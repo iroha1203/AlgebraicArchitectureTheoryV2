@@ -162,6 +162,20 @@ import Formal.SHIGURE.Part2.StackQuantities.StructureLawTransport
 import Formal.SHIGURE.Part2.StackQuantities.PrimitivePredicateExamples
 import Formal.SHIGURE.Part2.Schemes.FppfSubcanonical
 
+import Formal.SHIGURE.Part2.MinimalScheme.Systems
+import Formal.SHIGURE.Part2.MinimalRing.FiniteWords
+import Formal.SHIGURE.Part2.MinimalScheme.WordMaps
+import Formal.SHIGURE.Part2.MinimalScheme.AffineComparison
+import Formal.SHIGURE.Part2.MinimalScheme.EpiLocus
+import Formal.SHIGURE.Part2.MinimalScheme.LocalSurjectivity
+import Formal.SHIGURE.Part2.MinimalScheme.PullbackEpiLocus
+import Formal.SHIGURE.Part2.Schemes.ModuleHom
+import Formal.SHIGURE.Part2.MinimalScheme.Minimality
+import Formal.SHIGURE.Part2.MinimalScheme.FiniteLocallyFreeIsomorphism
+import Formal.SHIGURE.Part2.MinimalScheme.SelectedColumns
+import Formal.SHIGURE.Part2.MinimalScheme.LinearLaws
+import Formal.SHIGURE.Part2.MinimalScheme.Examples
+
 import Formal.SHIGURE.Part2.Families.FppfLawReflection
 import Formal.SHIGURE.Part2.Families.StructuredOperationDescent
 import Formal.SHIGURE.Part2.Families.PolynomialSignatureRename
