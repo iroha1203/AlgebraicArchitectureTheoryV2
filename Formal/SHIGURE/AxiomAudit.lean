@@ -182,6 +182,7 @@ import Formal.SHIGURE.Part2.Schemes.StrongTransDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescentExamples
 import Formal.SHIGURE.Part2.Families.StructuredZariskiComparison
+import Formal.SHIGURE.Part2.Families.DeclarationLawRestriction
 
 import Formal.SHIGURE.Part2.Marked.AffineMarkedRestriction
 import Formal.SHIGURE.Part2.Marked.SheafChartComparison
@@ -6799,7 +6800,61 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.RealizationFamilies.zariskiCarrierCompatibleSectionsIso_map_hom_app,
   SHIGURE.RealizationFamilies.zariskiCarrierCompatibleSectionsIso_map_hom_app_eq_counits,
   SHIGURE.RealizationFamilies.zariskiCarrierCompatibleSectionsIso_restrict,
-  SHIGURE.RealizationFamilies.zariskiCarrierCompatibleSectionsIso_pullback
+  SHIGURE.RealizationFamilies.zariskiCarrierCompatibleSectionsIso_pullback,
+  SHIGURE.RealizationFamilies.LawPresentationRestriction,
+  SHIGURE.RealizationFamilies.LawPresentationRestriction.satisfiesSchemeLaws,
+  SHIGURE.RealizationFamilies.lawDeclarationRestriction,
+  SHIGURE.RealizationFamilies.lawDeclarationRestrictionPullbackIso,
+  SHIGURE.RealizationFamilies.PolynomialLawText,
+  SHIGURE.RealizationFamilies.WrittenLaw,
+  SHIGURE.RealizationFamilies.WrittenLaw.rename,
+  SHIGURE.RealizationFamilies.writtenLawPresentation,
+  SHIGURE.RealizationFamilies.writtenLawRestriction,
+  SHIGURE.RealizationFamilies.selectedRequiredLawOfLE,
+  SHIGURE.RealizationFamilies.selectedRequiredLawOfLE_val,
+  SHIGURE.RealizationFamilies.selectedLawRestriction,
+  SHIGURE.RealizationFamilies.selectedLawDeclarationRestriction,
+  SHIGURE.RealizationFamilies.selectedLawDeclarationRestrictionPullbackIso,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.identityNames,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.noLaws,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.forgetLaw,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.source_law_nonempty,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.target_law_empty,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.cannot_restore_law,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.sourceObject,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.sourceZeroMap,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.restriction_carrier,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.restriction_primitive,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.restriction_map,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.forgetLawPullbackComponent,
+  SHIGURE.RealizationFamilies.LawForgettingExamples.forgetLawPullback_naturality,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.signature,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.primaryLaw,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.presentation,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.largeContext,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.smallContext,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.inclusion,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.keeps_sort,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.keeps_total,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.primaryName,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.no_small_required_name,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.primaryTensorLaw,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.largeWriting,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.smallWriting,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.writing_compatible,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.sourceStructure,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.source_satisfies,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.sourceObject,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.badStructure,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.badStructure_not_satisfies,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.sourceZeroMap,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.source_law_nonempty,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.target_law_empty,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.restrictedObject,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.restricted_primitive,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.restricted_map,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.pullbackComponent,
+  SHIGURE.RealizationFamilies.SelectedLawForgettingExamples.pullback_naturality
 ]
 
 
