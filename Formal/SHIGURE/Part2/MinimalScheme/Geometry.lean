@@ -1,6 +1,20 @@
 import Formal.SHIGURE.Part2.MinimalScheme.GeometryClassifier
 import Formal.SHIGURE.Part2.MinimalScheme.GeometryFullyFaithful
 
+/-! # Universal representation of minimal realizations
+
+The universal realization on the Grassmann construction gives an equivalence
+with the groupoid of minimal realizations on every test scheme. Its actual
+pullback comparisons give naturality for test morphisms.
+
+## Implementation notes
+
+For an arbitrary coefficient-ring map, the pulled-back universal realization
+and the universal realization for the changed written Laws classify each other.
+Uniqueness of their classifying maps gives the scheme isomorphism from the
+actual fiber product, together with its universal-realization comparison.
+-/
+
 namespace SHIGURE.MinimalScheme
 
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits Opposite

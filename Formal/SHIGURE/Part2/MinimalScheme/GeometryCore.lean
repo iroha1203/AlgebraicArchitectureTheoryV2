@@ -25,9 +25,9 @@ Written Laws are pairs of typed linear expressions in the actual input,
 operation, and output maps. Their syntax includes finite addition,
 scalar multiplication, and composition. Scheme satisfaction is tested
 using actual affine sections and the coefficient map of the test scheme.
-The final representation functor is explicitly pullback of the universal
-system. The geometric and comparison constructions are design statements
-until their proof bodies are completed.
+The geometric construction supplies the universal system and its rank,
+Law, and minimality properties. The downstream classification and fully
+faithful comparisons identify its actual pullback functor.
 -/
 
 namespace SHIGURE.MinimalScheme
