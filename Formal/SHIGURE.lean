@@ -143,6 +143,12 @@ import Formal.SHIGURE.Part2.Marked.ChartExamples
 import Formal.SHIGURE.Part2.StackQuantities.PrimitiveTypes
 import Formal.SHIGURE.Part2.StackQuantities.QuantityLaws
 import Formal.SHIGURE.Part2.StackQuantities.QuantityLawExamples
+import Formal.SHIGURE.Part2.StackQuantities.PrimitiveComparisons
+import Formal.SHIGURE.Part2.StackQuantities.CopyingTuplePartition
+import Formal.SHIGURE.Part2.StackQuantities.ScalarLawPolynomial
+import Formal.SHIGURE.Part2.StackQuantities.StructureLawTransport
+import Formal.SHIGURE.Part2.StackQuantities.PrimitivePredicateExamples
+import Formal.SHIGURE.Part2.Schemes.FppfSubcanonical
 
 /-! # SHIGURE
 
