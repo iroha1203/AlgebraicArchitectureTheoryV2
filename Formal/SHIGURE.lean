@@ -187,6 +187,34 @@ import Formal.SHIGURE.Part2.Families.StructuredDescentExamples
 import Formal.SHIGURE.Part2.Families.StructuredZariskiComparison
 import Formal.SHIGURE.Part2.Families.DeclarationLawRestriction
 
+import Formal.SHIGURE.Part2.Marked.AffineMarkedRestriction
+import Formal.SHIGURE.Part2.Marked.SheafChartComparison
+import Formal.SHIGURE.Part2.Marked.ChartAmbientDefs
+import Formal.SHIGURE.Part2.Marked.ChartAmbientLawInvariant
+import Formal.SHIGURE.Part2.Marked.ChartAmbientTransition
+import Formal.SHIGURE.Part2.Marked.ChartAmbientSpecialization
+import Formal.SHIGURE.Part2.Marked.SchemeChartGluing
+import Formal.SHIGURE.Part2.Marked.AllSchemeChartComparison
+import Formal.SHIGURE.Part2.Marked.MarkedPullbackCoherence
+import Formal.SHIGURE.Part2.Marked.ChartUniversalComparison
+import Formal.SHIGURE.Part2.Marked.ChartBasisOverlap
+import Formal.SHIGURE.Part2.Marked.MarkedMapGluing
+import Formal.SHIGURE.Part2.Marked.AffineMarkedOpenComparison
+import Formal.SHIGURE.Part2.Marked.MarkedChartFullFaithfulness
+import Formal.SHIGURE.Part2.Marked.ChartUniversalOverlap
+import Formal.SHIGURE.Part2.Marked.MarkedScheme
+import Formal.SHIGURE.Part2.Marked.RelativeMarkPullback
+import Formal.SHIGURE.Part2.Marked.MarkedObjectDescent
+import Formal.SHIGURE.Part2.Marked.MarkedGluingData
+import Formal.SHIGURE.Part2.Marked.MarkedUniversalGluing
+import Formal.SHIGURE.Part2.Marked.MarkedPointInjectivity
+import Formal.SHIGURE.Part2.Marked.MarkedPointLocalToGlobal
+import Formal.SHIGURE.Part2.Marked.MarkedPointSurjectivity
+import Formal.SHIGURE.Part2.Marked.LineProjectiveCharts
+import Formal.SHIGURE.Part2.Marked.LineMarkedSchemes
+import Formal.SHIGURE.Part2.Marked.SchemeCharts
+import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
