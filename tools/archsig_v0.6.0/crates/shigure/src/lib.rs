@@ -4,6 +4,7 @@
 //! 既存の `crates/computation/src/observed/` には依存しない独立境界を保つ。
 
 pub mod algebra;
+pub mod bridge;
 pub mod convert;
 pub mod ir;
 pub mod limits;

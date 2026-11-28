@@ -191,6 +191,35 @@ pub(super) fn convert_diagnostics_task(
                                 }
                             }
                         }
+                        ShigurePolyOrObserved::ObservedSubjectField(obs) => {
+                            let lookup = super::lower_observed::ObservedLookup::Subject(obs);
+                            let (cv, refs) = super::lower_observed::resolve_observed_coord_bound(
+                                archmap,
+                                snapshot_id,
+                                &super::ShigureBindings::default(),
+                                None,
+                                lookup,
+                                &bdom,
+                                &primary_ref,
+                            )?;
+                            let first_ref = refs.first().cloned();
+                            for r in refs {
+                                origins.insert(r);
+                            }
+                            match cv {
+                                CoordValue::Observed(lit) => PolyExpr::Const(lit),
+                                CoordValue::Missing => PolyExpr::Unobserved {
+                                    slot: lookup.missing_label(),
+                                    origin: first_ref.or_else(|| Some(primary_ref.clone())),
+                                },
+                                CoordValue::Symbolic => {
+                                    return Err(conv_err(format!(
+                                        "unexpected symbolic coord value for `{}`",
+                                        lookup.missing_label()
+                                    )));
+                                }
+                            }
+                        }
                         ShigurePolyOrObserved::Missing => PolyExpr::Unobserved {
                             slot: format!("{}.poly_law.{}.{s}", decl.name, law.law_name),
                             origin: Some(primary_ref.clone()),

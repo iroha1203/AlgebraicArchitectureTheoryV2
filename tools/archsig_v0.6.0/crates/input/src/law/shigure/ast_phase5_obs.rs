@@ -24,7 +24,16 @@ pub struct RawOpenSide {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RawSymbolicValue {
     Literal(String, Span),
-    ObservedField { field: QName, span: Span },
+    ObservedField {
+        field: QName,
+        span: Span,
+    },
+    ObservedSubjectField {
+        snapshot: String,
+        subject: String,
+        field: QName,
+        span: Span,
+    },
     Missing(Span),
 }
 
@@ -36,6 +45,7 @@ pub enum ShigureSymbolicValue {
         field: String,
         span: Span,
     },
+    ObservedSubjectField(super::ObservedSubjectRef),
     Missing,
 }
 

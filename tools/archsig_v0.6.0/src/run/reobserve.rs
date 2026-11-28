@@ -160,6 +160,15 @@ pub(super) fn execute(
     args: &ReobserveArgs,
     c: &Control,
 ) -> Outcome {
+    if !matches!(
+        super::shigure::classify_asks(&args.previous.asks),
+        super::shigure::AskPartition::None
+    ) || !matches!(
+        super::shigure::classify_asks(&args.current.asks),
+        super::shigure::AskPartition::None
+    ) {
+        return super::reobserve_shigure::execute(io, signals, args, c);
+    }
     let alignment_bytes = if let Some(path) = &args.alignment {
         let mut issues = Vec::new();
         let Some(bytes) = read(path, &mut issues) else {

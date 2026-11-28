@@ -1,7 +1,7 @@
 //! `CheckedInputs` から `CheckedPartialTask` への lowering（Phase 5 / 第18章）。
 
 use super::lower::lower_coeff_domain;
-use super::lower_expr::{conv_err, lower_scalar_lit, resolve_observed_coord};
+use super::lower_expr::{conv_err, lower_scalar_lit};
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use super::lower_phase4_lift_artin::lower_p4_origins;
 use super::lower_phase5_occ::lower_symbolic_value;
@@ -405,36 +405,20 @@ pub(super) fn lower_required_scalar(
     context: &str,
     origins: &mut BTreeSet<SourceRef>,
 ) -> Result<ScalarLit, ValidationError> {
-    match val {
-        ShigureMemberCoordValue::Literal(lit) => lower_scalar_lit(lit, coeff_domain, context),
-        ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
-            let (cv, refs) = resolve_observed_coord(
-                archmap,
-                snapshot_id,
-                entity,
-                field,
-                coeff_domain,
-                fallback_ref,
-            )?;
-            for r in refs {
-                origins.insert(r);
-            }
-            match cv {
-                CoordValue::Observed(lit) => Ok(lit),
-                CoordValue::Missing | CoordValue::Symbolic => {
-                    let field_display = if field.starts_with(&format!("{entity}.")) {
-                        field.clone()
-                    } else {
-                        format!("{entity}.{field}")
-                    };
-                    Err(conv_err(format!(
-                        "observed field `{field_display}` in {context} is missing or non-scalar"
-                    )))
-                }
-            }
-        }
-        ShigureMemberCoordValue::Missing => Err(conv_err(format!(
-            "explicit `missing` value is not permitted in {context}"
+    match super::lower_observed::resolve_member_coord_val(
+        val,
+        archmap,
+        snapshot_id,
+        &super::ShigureBindings::default(),
+        None,
+        coeff_domain,
+        fallback_ref,
+        context,
+        origins,
+    )? {
+        (CoordValue::Observed(lit), _) => Ok(lit),
+        (CoordValue::Missing | CoordValue::Symbolic, label) => Err(conv_err(format!(
+            "observed field `{label}` in {context} is missing or non-scalar"
         ))),
     }
 }

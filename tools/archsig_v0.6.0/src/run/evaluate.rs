@@ -54,10 +54,13 @@ pub(super) fn run_requests_validated(
     match super::shigure::classify_asks(&args.asks) {
         super::shigure::AskPartition::None => {}
         super::shigure::AskPartition::AllShigure => {
+            if super::shigure::has_shigure_dependencies(&args.asks) {
+                return super::unified::run_unified_validated(io, signals, args, control);
+            }
             return super::shigure::run_shigure_validated(io, signals, args, control);
         }
         super::shigure::AskPartition::Mixed => {
-            return super::shigure::mixed_asks_outcome(signals, control);
+            return super::unified::run_unified_validated(io, signals, args, control);
         }
     }
     crate::cli::emit_progress("run: reading and checking inputs");

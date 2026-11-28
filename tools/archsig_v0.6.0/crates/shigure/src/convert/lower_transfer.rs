@@ -24,6 +24,7 @@ pub(super) fn convert_transfer_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedTransferTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -92,9 +93,16 @@ pub(super) fn convert_transfer_task(
                     "presentation",
                     &cmp.name,
                 )?;
-                let before =
-                    lower_presentation(b_decl, archmap, snapshot_id, &empty, Some(&param_names))?;
-                let after = lower_presentation(a_decl, archmap, snapshot_id, &param_names, None)?;
+                let before = lower_presentation(
+                    b_decl,
+                    archmap,
+                    snapshot_id,
+                    bindings,
+                    &empty,
+                    Some(&param_names),
+                )?;
+                let after =
+                    lower_presentation(a_decl, archmap, snapshot_id, bindings, &param_names, None)?;
                 lower_comparison_pair(cmp, before, after, &param_names)?
             }
             ShigureTransferStepSource::Inline {
@@ -107,11 +115,19 @@ pub(super) fn convert_transfer_task(
                 let a_decl =
                     resolve_decl(&shigure.presentations, a_name, "presentation", &decl.name)?;
                 let before = if idx == 0 {
-                    lower_presentation(b_decl, archmap, snapshot_id, &empty, Some(&param_names))?
+                    lower_presentation(
+                        b_decl,
+                        archmap,
+                        snapshot_id,
+                        bindings,
+                        &empty,
+                        Some(&param_names),
+                    )?
                 } else {
-                    lower_presentation(b_decl, archmap, snapshot_id, &param_names, None)?
+                    lower_presentation(b_decl, archmap, snapshot_id, bindings, &param_names, None)?
                 };
-                let after = lower_presentation(a_decl, archmap, snapshot_id, &param_names, None)?;
+                let after =
+                    lower_presentation(a_decl, archmap, snapshot_id, bindings, &param_names, None)?;
                 let morph = lower_morphism_body(
                     morphism,
                     &shigure.comparisons,

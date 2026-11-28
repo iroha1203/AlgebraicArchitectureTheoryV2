@@ -216,10 +216,44 @@ pub enum RawPointDomain {
     UniversalRing(Span),
 }
 
+/// 構文解析段階の `@snapshot/subject.field` または `Entity.field` 参照。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RawObservedRef {
+    EntityField {
+        field: QName,
+        span: Span,
+    },
+    SubjectField {
+        snapshot: String,
+        subject: String,
+        field: QName,
+        span: Span,
+    },
+}
+
+/// 静的検査済みの `@snapshot/subject.field` 参照。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ObservedSubjectRef {
+    pub snapshot: String,
+    pub subject: String,
+    pub entity: Option<String>,
+    pub field: String,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RawCoordBinding {
     Symbolic,
-    ObservedField { field: QName, span: Span },
+    ObservedField {
+        field: QName,
+        span: Span,
+    },
+    ObservedSubjectField {
+        snapshot: String,
+        subject: String,
+        field: QName,
+        span: Span,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -462,6 +496,8 @@ pub enum ShigureCoordBinding {
         field: String,
         span: Span,
     },
+    /// `@snapshot/subject.field` で特定対象へ束縛する参照。
+    ObservedSubjectField(ObservedSubjectRef),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

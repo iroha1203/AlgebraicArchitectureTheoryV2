@@ -10,6 +10,10 @@ mod lower_diagram;
 mod lower_expr;
 mod lower_family;
 mod lower_morphism;
+mod lower_observed;
+pub(crate) use lower_observed::{
+    ObservedLookup, bind_task_scalar_params, resolve_observed_coord_bound,
+};
 mod lower_path;
 mod lower_phase3;
 mod lower_phase4_diag_atlas;
@@ -163,6 +167,34 @@ pub trait ToShigureMultisourceTask {
     ) -> Result<CheckedMultisourceTask, ValidationError>;
 }
 
+/// `@snapshot/subject` 形式の明示対象指定。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubjectTarget {
+    pub snapshot: String,
+    pub subject: String,
+}
+
+/// Observed `apply` の `Architecture` 経由などで注入する ArchMap 上書き値。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OverrideValue {
+    Scalar(crate::ir::term::ScalarLit),
+    Text(String),
+    Bool(bool),
+}
+
+/// CLI `bind` や先行問い（Observed / SHIGURE）から変換層へ渡す束縛集合。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShigureBindings {
+    /// 座標名 / Entity 完全名 / 短名 -> `@snapshot/subject` 指定。
+    pub subject_bindings: std::collections::BTreeMap<String, SubjectTarget>,
+    /// 座標名 / field 完全名 / 短名 -> 注入するスカラー値。
+    pub scalar_bindings: std::collections::BTreeMap<String, crate::ir::term::ScalarLit>,
+    /// `(snapshot, subject, field_full)` -> Observed `apply` などからの ArchMap 上書き値。
+    pub archmap_overrides: std::collections::BTreeMap<(String, String, String), OverrideValue>,
+    /// スカラー束縛キー -> 依存元リクエスト ID（由来追跡用）。
+    pub dep_origins: std::collections::BTreeMap<String, String>,
+}
+
 /// `CheckedInputs` から指定 SHIGURE タスクを抽出して `CheckedShigureTask` へ変換する標準変換器。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShigureConverter {
@@ -172,6 +204,8 @@ pub struct ShigureConverter {
     pub task_name: Option<String>,
     /// ArchMap の `observed` 座標参照で対象を絞る snapshot ID（省略時は全 snapshot で一意一致を要求）。
     pub snapshot_id: Option<String>,
+    /// 複数 subject 明示指定や先行問いからの依存束縛。
+    pub bindings: ShigureBindings,
 }
 
 impl ShigureConverter {
@@ -179,11 +213,17 @@ impl ShigureConverter {
         Self {
             task_name: Some(task_name.into()),
             snapshot_id: None,
+            bindings: ShigureBindings::default(),
         }
     }
 
     pub fn with_snapshot(mut self, snapshot_id: impl Into<String>) -> Self {
         self.snapshot_id = Some(snapshot_id.into());
+        self
+    }
+
+    pub fn with_bindings(mut self, bindings: ShigureBindings) -> Self {
+        self.bindings = bindings;
         self
     }
 }
@@ -194,6 +234,7 @@ impl ToShigureTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -207,6 +248,7 @@ impl ToShigureDiagramTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -217,6 +259,7 @@ impl ToShigurePathTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -230,6 +273,7 @@ impl ToShigureTransferTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -243,6 +287,7 @@ impl ToShigureRobustnessTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -256,6 +301,7 @@ impl ToShigureChevalleyTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -269,6 +315,7 @@ impl ToShigureObservationTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -351,6 +398,7 @@ impl ToShigureRevisionTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }

@@ -32,7 +32,7 @@ pub struct Token {
 }
 
 const SYMBOLS2: [&str; 5] = ["=>", "->", "!=", "<=", ">="];
-const SYMBOLS1: &str = ";{}()[]<>,:.=|+-*_";
+const SYMBOLS1: &str = ";{}()[]<>,:.=|+-*_@/";
 
 /// UTF-8・BOM を確かめてから字句に分ける。
 pub fn lex(bytes: &[u8]) -> Result<Vec<Token>, Box<Issue>> {

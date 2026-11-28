@@ -308,11 +308,21 @@ impl<E: InputError> Parser<E> {
         self.reject_forbidden_ident(&var, context)?;
         self.expect_sym("=")?;
         let val = if self.eat_kw("observed") {
-            let f_start = self.here().0;
-            let field = self.qname()?;
-            RawMemberCoordValue::ObservedField {
-                field,
-                span: (f_start, self.prev_end()),
+            match self.parse_observed_ref()? {
+                RawObservedRef::EntityField { field, span } => {
+                    RawMemberCoordValue::ObservedField { field, span }
+                }
+                RawObservedRef::SubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                } => RawMemberCoordValue::ObservedSubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                },
             }
         } else if self.eat_kw("missing") {
             RawMemberCoordValue::Missing(self.prev_span())

@@ -65,6 +65,13 @@ impl ControlledEq for ShigureMemberCoordValue {
                 c.eq(f1, f2)?;
                 c.eq(s1, s2)
             }
+            (Self::ObservedSubjectField(a), Self::ObservedSubjectField(b)) => {
+                c.eq(&a.snapshot, &b.snapshot)?;
+                c.eq(&a.subject, &b.subject)?;
+                c.eq(&a.entity, &b.entity)?;
+                c.eq(&a.field, &b.field)?;
+                c.eq(&a.span, &b.span)
+            }
             (Self::Missing, Self::Missing) => Ok(()),
             _ => c.mismatch(),
         }

@@ -43,6 +43,24 @@ pub(super) fn lower_symbolic_value(
             }
             Ok(resolved)
         }
+        ShigureSymbolicValue::ObservedSubjectField(obs) => {
+            let lookup = super::lower_observed::ObservedLookup::Subject(obs);
+            let (resolved, refs) = super::lower_observed::resolve_observed_symbolic_bound(
+                archmap,
+                snapshot_id,
+                &super::ShigureBindings::default(),
+                None,
+                lookup,
+                fallback_ref,
+            )?;
+            for r in refs {
+                origins.insert(r);
+            }
+            if resolved.is_none() {
+                missing_slots.push(lookup.missing_label());
+            }
+            Ok(resolved)
+        }
         ShigureSymbolicValue::Missing => {
             missing_slots.push(slot_label.to_owned());
             Ok(None)

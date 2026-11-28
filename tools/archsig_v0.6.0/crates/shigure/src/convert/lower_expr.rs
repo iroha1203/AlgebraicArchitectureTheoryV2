@@ -4,9 +4,7 @@ use crate::ir::presentation::CoordValue;
 use crate::ir::provenance::{OriginKind, SourceRef};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::ir::validate::ValidationError;
-use archsig_input::archmap::{
-    CheckedArchMap, Origin, OriginKind as InputOriginKind, Slot, Snapshot, Subject, Value,
-};
+use archsig_input::archmap::{CheckedArchMap, Origin, OriginKind as InputOriginKind};
 use archsig_input::law::shigure::{ShigurePolyExpr, ShigureScalarLit};
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -169,114 +167,18 @@ pub(super) fn resolve_observed_coord(
     domain: &CoeffDomain,
     fallback_law_ref: &SourceRef,
 ) -> Result<(CoordValue, Vec<SourceRef>), ValidationError> {
-    let mut matches: Vec<(&Snapshot, &Subject)> = Vec::new();
-    for snap in archmap.snapshots() {
-        if let Some(sid) = snapshot_id
-            && snap.id != sid
-        {
-            continue;
-        }
-        for subj in &snap.subjects {
-            if subj.ty.as_str() == entity {
-                matches.push((snap, subj));
-            }
-        }
-    }
-    if matches.len() > 1 {
-        return Err(conv_err(format!(
-            "ambiguous observed subjects for entity `{entity}` (found {}); specify a snapshot or narrow ArchMap",
-            matches.len()
-        )));
-    }
-    let Some((snap, subj)) = matches.first().copied() else {
-        let missing_ref = fallback_law_ref
-            .clone()
-            .with_atom_ref(format!("missing_subject:{entity}:{field_full}"));
-        return Ok((CoordValue::Missing, vec![missing_ref]));
-    };
-
-    let field = subj
-        .fields
-        .iter()
-        .find(|f| f.name.as_str() == field_full)
-        .ok_or_else(|| ValidationError::UnknownRef {
-            kind: "archmap field",
-            name: field_full.to_owned(),
-            context: format!("{}:{}", snap.id, subj.id),
-        })?;
-
-    match &field.slot {
-        Slot::Missing => {
-            let origin = archmap
-                .origins()
-                .iter()
-                .find(|o| o.id == subj.origin)
-                .ok_or_else(|| ValidationError::UnknownRef {
-                    kind: "origin",
-                    name: subj.origin.clone(),
-                    context: format!("{}:{}", snap.id, subj.id),
-                })?;
-            let atom_slot = format!("{}:{}:{}", snap.id, subj.id, field_full);
-            let refs = origin_to_source_refs(origin, Some(atom_slot))?;
-            Ok((CoordValue::Missing, refs))
-        }
-        Slot::Known {
-            atom,
-            origin: origin_id,
-            value,
-            ..
-        } => {
-            let origin = archmap
-                .origins()
-                .iter()
-                .find(|o| o.id == *origin_id)
-                .ok_or_else(|| ValidationError::UnknownRef {
-                    kind: "origin",
-                    name: origin_id.clone(),
-                    context: format!("{}:{}:{atom}", snap.id, subj.id),
-                })?;
-            let atom_ref = format!("{}:{}:{}:{atom}", snap.id, subj.id, field_full);
-            let refs = origin_to_source_refs(origin, Some(atom_ref))?;
-            let lit = archmap_value_to_scalar(value, domain, field_full)?;
-            Ok((CoordValue::Observed(lit), refs))
-        }
-    }
-}
-
-fn archmap_value_to_scalar(
-    value: &Value,
-    domain: &CoeffDomain,
-    context: &str,
-) -> Result<ScalarLit, ValidationError> {
-    match (value, domain) {
-        (Value::Z(n), CoeffDomain::Z) => Ok(ScalarLit::Z(n.clone())),
-        (Value::Q(num, den), CoeffDomain::Q) => {
-            if *den <= BigInt::zero() {
-                return Err(ValidationError::InvalidRational {
-                    context: context.to_owned(),
-                });
-            }
-            let g = num.gcd(den);
-            Ok(ScalarLit::Q {
-                num: num / &g,
-                den: den / g,
-            })
-        }
-        (Value::Fp(val), CoeffDomain::Fp(modulus)) => {
-            if val >= modulus {
-                return Err(ValidationError::InvalidFpLiteral {
-                    context: context.to_owned(),
-                });
-            }
-            Ok(ScalarLit::Fp {
-                value: val.clone(),
-                modulus: modulus.clone(),
-            })
-        }
-        _ => Err(conv_err(format!(
-            "observed field `{context}` value does not match presentation coefficient domain `{domain}`"
-        ))),
-    }
+    super::lower_observed::resolve_observed_coord_bound(
+        archmap,
+        snapshot_id,
+        &super::ShigureBindings::default(),
+        None,
+        super::lower_observed::ObservedLookup::Entity {
+            entity,
+            field: field_full,
+        },
+        domain,
+        fallback_law_ref,
+    )
 }
 
 /// 記号座標・状態用の `observed <Entity.field>` 解決（`Text`/`Bool`/`Z`/`Q`/`Fp` 対応・欠測時は `None`）。
@@ -287,103 +189,17 @@ pub(super) fn resolve_observed_symbolic(
     field_full: &str,
     fallback_law_ref: &SourceRef,
 ) -> Result<(Option<String>, Vec<SourceRef>), ValidationError> {
-    let mut matches: Vec<(&Snapshot, &Subject)> = Vec::new();
-    for snap in archmap.snapshots() {
-        if let Some(sid) = snapshot_id
-            && snap.id != sid
-        {
-            continue;
-        }
-        for subj in &snap.subjects {
-            if subj.ty.as_str() == entity {
-                matches.push((snap, subj));
-            }
-        }
-    }
-    if matches.len() > 1 {
-        return Err(conv_err(format!(
-            "ambiguous observed subjects for entity `{entity}` (found {}); specify a snapshot or narrow ArchMap",
-            matches.len()
-        )));
-    }
-    let Some((snap, subj)) = matches.first().copied() else {
-        let missing_ref = fallback_law_ref
-            .clone()
-            .with_atom_ref(format!("missing_subject:{entity}:{field_full}"));
-        return Ok((None, vec![missing_ref]));
-    };
-
-    let field = subj
-        .fields
-        .iter()
-        .find(|f| f.name.as_str() == field_full)
-        .ok_or_else(|| ValidationError::UnknownRef {
-            kind: "archmap field",
-            name: field_full.to_owned(),
-            context: format!("{}:{}", snap.id, subj.id),
-        })?;
-
-    match &field.slot {
-        Slot::Missing => {
-            let origin = archmap
-                .origins()
-                .iter()
-                .find(|o| o.id == subj.origin)
-                .ok_or_else(|| ValidationError::UnknownRef {
-                    kind: "origin",
-                    name: subj.origin.clone(),
-                    context: format!("{}:{}", snap.id, subj.id),
-                })?;
-            let atom_slot = format!("{}:{}:{}", snap.id, subj.id, field_full);
-            let refs = origin_to_source_refs(origin, Some(atom_slot))?;
-            Ok((None, refs))
-        }
-        Slot::Known {
-            atom,
-            origin: origin_id,
-            value,
-            ..
-        } => {
-            let origin = archmap
-                .origins()
-                .iter()
-                .find(|o| o.id == *origin_id)
-                .ok_or_else(|| ValidationError::UnknownRef {
-                    kind: "origin",
-                    name: origin_id.clone(),
-                    context: format!("{}:{}:{atom}", snap.id, subj.id),
-                })?;
-            let atom_ref = format!("{}:{}:{}:{atom}", snap.id, subj.id, field_full);
-            let refs = origin_to_source_refs(origin, Some(atom_ref))?;
-            let text = match value {
-                Value::Text(s) => s.clone(),
-                Value::Bool(b) => b.to_string(),
-                Value::Z(n) => n.to_string(),
-                Value::Fp(n) => n.to_string(),
-                Value::Q(num, den) => {
-                    if *den <= BigInt::zero() {
-                        return Err(ValidationError::InvalidRational {
-                            context: field_full.to_owned(),
-                        });
-                    }
-                    let g = num.gcd(den);
-                    let nn = num / &g;
-                    let dd = den / g;
-                    if dd == BigInt::one() {
-                        nn.to_string()
-                    } else {
-                        format!("{nn}/{dd}")
-                    }
-                }
-                _ => {
-                    return Err(conv_err(format!(
-                        "observed symbolic field `{field_full}` must have Z, Q, Fp, Text, or Bool value"
-                    )));
-                }
-            };
-            Ok((Some(text), refs))
-        }
-    }
+    super::lower_observed::resolve_observed_symbolic_bound(
+        archmap,
+        snapshot_id,
+        &super::ShigureBindings::default(),
+        None,
+        super::lower_observed::ObservedLookup::Entity {
+            entity,
+            field: field_full,
+        },
+        fallback_law_ref,
+    )
 }
 
 enum LowerFrame<'a> {
