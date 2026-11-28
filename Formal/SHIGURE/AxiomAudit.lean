@@ -142,6 +142,12 @@ import Formal.SHIGURE.Part2.Families.SchemeLawRestriction
 import Formal.SHIGURE.Part2.Families.SchemeRealizations
 import Formal.SHIGURE.Part2.Marked.MarkedRealizations
 import Formal.SHIGURE.Part2.Marked.MarkedExamples
+import Formal.SHIGURE.Part2.Schemes.FreeModuleSheafSections
+import Formal.SHIGURE.Part2.Schemes.AffineModuleEpimorphisms
+import Formal.SHIGURE.Part2.Marked.AffineMarkedComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedPullbackComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedSchemeComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedCoefficientPullback
 
 /-! # SHIGURE kernel audit entry point -/
 
@@ -5977,9 +5983,6 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.RealizationFamilies.Marked.freeStructure_quantity
 ]
 
-end SHIGURE.AxiomAudit
-
-#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit
 
 #shigure_assert_standard_axioms_of [
   SHIGURE.SchemeDescent.affinePullbackSectionsMap,
@@ -6058,6 +6061,7 @@ end SHIGURE.AxiomAudit
   SHIGURE.RealizationFamilies.Marked.SchemeMarkedCore,
   SHIGURE.RealizationFamilies.Marked.schemeMarked_hom_subsingleton,
   SHIGURE.RealizationFamilies.Marked.schemeMarked_endomorphism_eq_id,
+  SHIGURE.RealizationFamilies.Marked.markedIsoClassesSmall,
   SHIGURE.RealizationFamilies.Marked.Mark,
   SHIGURE.RealizationFamilies.Marked.markedCoreEquivDiscrete,
   SHIGURE.RealizationFamilies.Marked.schemeMarkedPullback,
@@ -6084,5 +6088,68 @@ end SHIGURE.AxiomAudit
   SHIGURE.RealizationFamilies.Marked.Examples.affineFirstMarkedData,
   SHIGURE.RealizationFamilies.Marked.Examples.affineZeroMarkedData,
   SHIGURE.RealizationFamilies.Marked.Examples.affineFirstMarkedData_surjective,
-  SHIGURE.RealizationFamilies.Marked.Examples.affineZeroMarkedData_not_surjective
+  SHIGURE.RealizationFamilies.Marked.Examples.affineZeroMarkedData_not_surjective,
+  SHIGURE.SchemeDescent.productSectionsEquiv,
+  SHIGURE.SchemeDescent.productSectionsEquiv_apply,
+  SHIGURE.SchemeDescent.finiteCoproductSectionsEquiv,
+  SHIGURE.SchemeDescent.freeModuleSheafSectionsEquiv,
+  SHIGURE.SchemeDescent.freeSheafProductIso,
+  SHIGURE.SchemeDescent.freeSheafProductIso_ι_π,
+  SHIGURE.SchemeDescent.freeModuleSheafSectionsEquiv_ιFree,
+  SHIGURE.SchemeDescent.freeModuleSheafSectionsEquiv_freeMap,
+  SHIGURE.SchemeDescent.freeModuleSheafSectionsEquiv_freeMap_linearMap,
+  SHIGURE.SchemeDescent.freeModuleSheafAffineIso,
+  SHIGURE.SchemeDescent.freeModuleSheafPullbackIso,
+  SHIGURE.SchemeDescent.freeModuleSheaf_quasiCoherent,
+  SHIGURE.SchemeDescent.affineSections_surjective_of_epi,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections_marking_eq,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections_mem_kernel_iff,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSectionsQuotientIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSectionsQuotientIso_mk,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections_kernel_comparison,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedAffineSections_kernel_baseChange,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientRealization,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientCarrierIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkingCoefficientMap,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkingCoefficientMap_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficients,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficients_kernel_baseChange,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientsKernelStructureIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientsKernelStructureIso_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientSectionsIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficientSectionsIso_marking,
+  SHIGURE.SchemeDescent.affinePullbackSectionsMap_naturality,
+  SHIGURE.SchemeDescent.freeModuleSheafPullbackIso_ιFree,
+  SHIGURE.SchemeDescent.freeModuleSheafPullbackSections_ιFree,
+  SHIGURE.SchemeDescent.freeModuleSheafPullbackSections_coordinates,
+  SHIGURE.SchemeDescent.freeModuleSheafPullbackSections_unit,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedPullback_marking_unit,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedPullbackSectionsIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedPullbackSectionsIso_marking_unit,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedPullbackSectionsIso_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedPullback_kernel_baseChange,
+  SHIGURE.RealizationFamilies.Marked.freeModuleSheafAffineIso,
+  SHIGURE.RealizationFamilies.Marked.freeModuleSheafAffineIso_ιFree,
+  SHIGURE.RealizationFamilies.Marked.freeModuleSheafAffineIso_freeMap,
+  SHIGURE.RealizationFamilies.Marked.affineMarkedToScheme,
+  SHIGURE.RealizationFamilies.Marked.basisNormalizedAffineData,
+  SHIGURE.RealizationFamilies.Marked.basisNormalizedAffineIso,
+  SHIGURE.RealizationFamilies.Marked.basisNormalizedAffineMarked,
+  SHIGURE.RealizationFamilies.Marked.basisNormalizedAffineIso_marking,
+  SHIGURE.RealizationFamilies.Marked.exists_chartPoint_of_selected_basis,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullback_baseMap,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedBaseMapCongrObj,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullback,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullbackCarrierIso,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedCoefficients_sections_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullbackCarrierIso_unit,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullbackCarrierIso_marking_unit,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullbackCarrierIso_marking,
+  SHIGURE.RealizationFamilies.Marked.schemeMarkedScalarPullback_kernel_baseChange
 ]
+
+end SHIGURE.AxiomAudit
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit
