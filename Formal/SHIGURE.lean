@@ -140,6 +140,10 @@ import Formal.SHIGURE.Part2.Marked.ChartRingRepresentation
 
 import Formal.SHIGURE.Part2.Marked.ChartExamples
 
+import Formal.SHIGURE.Part2.StackQuantities.PrimitiveTypes
+import Formal.SHIGURE.Part2.StackQuantities.QuantityLaws
+import Formal.SHIGURE.Part2.StackQuantities.QuantityLawExamples
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
