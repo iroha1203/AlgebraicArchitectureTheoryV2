@@ -185,6 +185,7 @@ import Formal.SHIGURE.Part2.Schemes.StrongTransDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescentExamples
 import Formal.SHIGURE.Part2.Families.StructuredZariskiComparison
+import Formal.SHIGURE.Part2.Families.DeclarationLawRestriction
 
 /-! # SHIGURE
 
