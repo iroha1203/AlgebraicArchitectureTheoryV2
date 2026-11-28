@@ -162,6 +162,16 @@ import Formal.SHIGURE.Part2.StackQuantities.StructureLawTransport
 import Formal.SHIGURE.Part2.StackQuantities.PrimitivePredicateExamples
 import Formal.SHIGURE.Part2.Schemes.FppfSubcanonical
 
+import Formal.SHIGURE.Part2.Families.FppfLawReflection
+import Formal.SHIGURE.Part2.Families.StructuredOperationDescent
+import Formal.SHIGURE.Part2.Families.PolynomialSignatureRename
+import Formal.SHIGURE.Part2.Families.SignatureRename
+import Formal.SHIGURE.Part2.Families.SignatureRenameEvaluation
+import Formal.SHIGURE.Part2.Schemes.StrongTransDescent
+import Formal.SHIGURE.Part2.Families.StructuredDescent
+import Formal.SHIGURE.Part2.Families.StructuredDescentExamples
+import Formal.SHIGURE.Part2.Families.StructuredZariskiComparison
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
