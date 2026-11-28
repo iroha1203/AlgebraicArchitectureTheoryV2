@@ -185,6 +185,7 @@ import Formal.SHIGURE.Part2.Schemes.StrongTransDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescent
 import Formal.SHIGURE.Part2.Families.StructuredDescentExamples
 import Formal.SHIGURE.Part2.Families.StructuredZariskiComparison
+import Formal.SHIGURE.Part2.Families.DeclarationLawRestriction
 
 import Formal.SHIGURE.Part2.Marked.AffineMarkedRestriction
 import Formal.SHIGURE.Part2.Marked.SheafChartComparison
@@ -212,6 +213,7 @@ import Formal.SHIGURE.Part2.Marked.MarkedPointSurjectivity
 import Formal.SHIGURE.Part2.Marked.LineProjectiveCharts
 import Formal.SHIGURE.Part2.Marked.LineMarkedSchemes
 import Formal.SHIGURE.Part2.Marked.SchemeCharts
+import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
 
 import Formal.SHIGURE.Part2.MinimalScheme.ModuleMapGeometry
 import Formal.SHIGURE.Part2.Schemes.AlgebraModuleMaps
