@@ -18,7 +18,7 @@ variable (P : AffineLawPresentation k sig) (generators rank : sig.SortType → �
 
 /-- The original composite structure map, identified with a common
 covering test map solely by its written equality. -/
-def markedCommonBase {X U T : Scheme.{u}} (b : X ⟶ Spec (CommRingCat.of k))
+theorem markedCommonBase {X U T : Scheme.{u}} (b : X ⟶ Spec (CommRingCat.of k))
     (f : U ⟶ X) (q : T ⟶ X) (p : T ⟶ U) (hp : p ≫ f = q) :
     p ≫ (f ≫ b) = q ≫ b :=
   (Category.assoc p f b).symm.trans (congrArg (fun h => h ≫ b) hp)

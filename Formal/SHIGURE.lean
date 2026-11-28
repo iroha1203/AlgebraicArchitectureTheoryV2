@@ -213,6 +213,7 @@ import Formal.SHIGURE.Part2.Marked.MarkedPointSurjectivity
 import Formal.SHIGURE.Part2.Marked.LineProjectiveCharts
 import Formal.SHIGURE.Part2.Marked.LineMarkedSchemes
 import Formal.SHIGURE.Part2.Marked.SchemeCharts
+import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
 
 /-! # SHIGURE
 
