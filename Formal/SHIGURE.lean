@@ -215,6 +215,18 @@ import Formal.SHIGURE.Part2.Marked.LineMarkedSchemes
 import Formal.SHIGURE.Part2.Marked.SchemeCharts
 import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
 
+import Formal.SHIGURE.Part2.MinimalScheme.ModuleMapGeometry
+import Formal.SHIGURE.Part2.Schemes.AlgebraModuleMaps
+import Formal.SHIGURE.Part2.StackQuantities.SymmetricLocalization
+import Formal.SHIGURE.Part2.StackQuantities.SymmetricAlgebraSheaf
+import Formal.SHIGURE.Part2.MinimalScheme.HomBundle
+import Formal.SHIGURE.Part2.MinimalScheme.HomBundleNaturality
+import Formal.SHIGURE.Part2.MinimalScheme.GrassmannScheme
+import Formal.SHIGURE.Part2.MinimalScheme.GeometryCore
+import Formal.SHIGURE.Part2.MinimalScheme.GeometryClassifier
+import Formal.SHIGURE.Part2.MinimalScheme.GeometryFullyFaithful
+import Formal.SHIGURE.Part2.MinimalScheme.Geometry
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
