@@ -140,6 +140,18 @@ import Formal.SHIGURE.Part2.Marked.ChartRingRepresentation
 
 import Formal.SHIGURE.Part2.Marked.ChartExamples
 
+import Formal.SHIGURE.Part2.Schemes.AffinePullbackSections
+import Formal.SHIGURE.Part2.Families.SchemeLawRestriction
+import Formal.SHIGURE.Part2.Families.SchemeRealizations
+import Formal.SHIGURE.Part2.Marked.MarkedRealizations
+import Formal.SHIGURE.Part2.Marked.MarkedExamples
+import Formal.SHIGURE.Part2.Schemes.FreeModuleSheafSections
+import Formal.SHIGURE.Part2.Schemes.AffineModuleEpimorphisms
+import Formal.SHIGURE.Part2.Marked.AffineMarkedComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedPullbackComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedSchemeComparison
+import Formal.SHIGURE.Part2.Marked.AffineMarkedCoefficientPullback
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
