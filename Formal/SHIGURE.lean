@@ -241,6 +241,46 @@ import Formal.SHIGURE.Part2.Quotient.SchemeGeometryExamples
 import Formal.SHIGURE.Part2.Quotient.SchemeRepresentedGeometry
 import Formal.SHIGURE.Part2.Schemes.PseudofunctorEquivalenceOfFibers
 
+import Formal.SHIGURE.Part2.Quotient.AllBaseRealizationIsoScheme
+import Formal.SHIGURE.Part2.Quotient.BasedPointIsomorphisms
+import Formal.SHIGURE.Part2.Quotient.BasedRealizationGeometry
+import Formal.SHIGURE.Part2.Quotient.FrameActions
+import Formal.SHIGURE.Part2.Quotient.FrameChartPoints
+import Formal.SHIGURE.Part2.Quotient.FrameGroups
+import Formal.SHIGURE.Part2.Quotient.FrameLocalCharts
+import Formal.SHIGURE.Part2.Quotient.FrameNativeActions
+import Formal.SHIGURE.Part2.Quotient.FrameRepresentation
+import Formal.SHIGURE.Part2.Quotient.FrameSchemePoints
+import Formal.SHIGURE.Part2.Quotient.FrameSchemePullback
+import Formal.SHIGURE.Part2.Quotient.FrameSheaf
+import Formal.SHIGURE.Part2.Quotient.FrameTorsorCoherence
+import Formal.SHIGURE.Part2.Quotient.FrameTorsorMorphisms
+import Formal.SHIGURE.Part2.Quotient.FrameTorsorPullback
+import Formal.SHIGURE.Part2.Quotient.FrameTorsors
+import Formal.SHIGURE.Part2.Quotient.FreeFramePullback
+import Formal.SHIGURE.Part2.Quotient.GeneralLinearGeometry
+import Formal.SHIGURE.Part2.Quotient.GenericQuotientActions
+import Formal.SHIGURE.Part2.Quotient.MarkedFrameActions
+import Formal.SHIGURE.Part2.Quotient.QuotientPullback
+import Formal.SHIGURE.Part2.Quotient.QuotientPullbackFunctor
+import Formal.SHIGURE.Part2.Quotient.RealizationDiagonal
+import Formal.SHIGURE.Part2.Quotient.RealizationFrameFaithful
+import Formal.SHIGURE.Part2.Quotient.RealizationFrameFull
+import Formal.SHIGURE.Part2.Quotient.RealizationFrameFunctor
+import Formal.SHIGURE.Part2.Quotient.RealizationFrameTransformation
+import Formal.SHIGURE.Part2.Quotient.RealizationIsoScheme
+import Formal.SHIGURE.Part2.Quotient.RealizationQuotientEquivalence
+import Formal.SHIGURE.Part2.Quotient.RegularQuotientCharts
+import Formal.SHIGURE.Part2.Quotient.SchemePointActions
+import Formal.SHIGURE.Part2.Quotient.SchemeTorsors
+import Formal.SHIGURE.Part2.Quotient.TorsorDescent
+import Formal.SHIGURE.Part2.Schemes.FppfIsomorphismDescent
+import Formal.SHIGURE.Part2.Schemes.FullyFaithfulLocalLifting
+import Formal.SHIGURE.Part2.Stack.IsoCommaDiagonal
+import Formal.SHIGURE.Part2.Quotient.RealizationAtlasRepresentation
+import Formal.SHIGURE.Part2.Quotient.RealizationAlgebraicStack
+import Formal.SHIGURE.Part2.Quotient.TorsorWitnesses
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.

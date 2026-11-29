@@ -179,6 +179,36 @@ theorem strongTransToDescentDataIso_inv_app_hom {X : C} {I : Type*} {U : I → C
     ((strongTransToDescentDataIso T f).inv.app M).hom i =
       (T.naturality (f i).op.toLoc).inv.toNatTrans.app M := rfl
 
+/-- Strong naturality transports an actual arrow between two pullbacks. -/
+def strongTransHomOnPullbacks {X₁ X₂ Y : C}
+    {M : F.obj (.mk (op X₁))} {N : F.obj (.mk (op X₂))}
+    {p : Y ⟶ X₁} {q : Y ⟶ X₂}
+    (m : (F.map p.op.toLoc).toFunctor.obj M ⟶ (F.map q.op.toLoc).toFunctor.obj N) :
+    (G.map p.op.toLoc).toFunctor.obj ((T.app (.mk (op X₁))).toFunctor.obj M) ⟶
+      (G.map q.op.toLoc).toFunctor.obj ((T.app (.mk (op X₂))).toFunctor.obj N) :=
+  strongTransPullHom T m
+
+/-- The transport keeps the original naturality comparisons on both sides. -/
+theorem strongTransHomOnPullbacks_eq {X₁ X₂ Y : C}
+    {M : F.obj (.mk (op X₁))} {N : F.obj (.mk (op X₂))}
+    {p : Y ⟶ X₁} {q : Y ⟶ X₂}
+    (m : (F.map p.op.toLoc).toFunctor.obj M ⟶ (F.map q.op.toLoc).toFunctor.obj N) :
+    strongTransHomOnPullbacks T m =
+      (T.naturality p.op.toLoc).inv.toNatTrans.app M ≫
+        (T.app (.mk (op Y))).toFunctor.map m ≫
+          (T.naturality q.op.toLoc).hom.toNatTrans.app N := rfl
+
+/-- Transporting an arrow commutes with every further test pullback. -/
+theorem strongTransHomOnPullbacks_pull {X₁ X₂ Y Y' : C}
+    {M : F.obj (.mk (op X₁))} {N : F.obj (.mk (op X₂))}
+    {p : Y ⟶ X₁} {q : Y ⟶ X₂}
+    (m : (F.map p.op.toLoc).toFunctor.obj M ⟶ (F.map q.op.toLoc).toFunctor.obj N)
+    (g : Y' ⟶ Y) (gp : Y' ⟶ X₁) (gq : Y' ⟶ X₂)
+    (hp : g ≫ p = gp) (hq : g ≫ q = gq) :
+    strongTransHomOnPullbacks T (pullHom m g gp gq hp hq) =
+      pullHom (strongTransHomOnPullbacks T m) g gp gq hp hq :=
+  strongTransPullHom_pull T m g gp gq hp hq
+
 end StrongTransformationDescent
 
 end SHIGURE.SchemeDescent
