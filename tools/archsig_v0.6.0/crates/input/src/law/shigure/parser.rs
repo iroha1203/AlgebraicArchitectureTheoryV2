@@ -155,6 +155,57 @@ impl<E: InputError> Parser<E> {
         self.err("expected point domain `algebraic_closure`, `rational_points`, `integer_points`, `finite_field_points(<prime>)`, or `universal_ring`")
     }
 
+    pub(super) fn parse_observed_ref(&mut self) -> PResult<RawObservedRef, E> {
+        let start = self.here().0;
+        if self.eat_sym("@") {
+            let snapshot = self.read_observed_segment("/", "snapshot")?;
+            self.expect_sym("/")?;
+            let subject = self.read_observed_segment(".", "subject")?;
+            self.expect_sym(".")?;
+            let field = self.qname()?;
+            return Ok(RawObservedRef::SubjectField {
+                snapshot,
+                subject,
+                field,
+                span: (start, self.prev_end()),
+            });
+        }
+        let field = self.qname()?;
+        Ok(RawObservedRef::EntityField {
+            field,
+            span: (start, self.prev_end()),
+        })
+    }
+
+    fn read_observed_segment(&mut self, stop_sym: &str, kind: &str) -> PResult<String, E> {
+        let mut text = String::new();
+        let mut last_end: Option<usize> = None;
+        while let Some(tok) = self.peek().cloned() {
+            if let Some(prev) = last_end
+                && tok.span.0 != prev
+            {
+                break;
+            }
+            if tok.kind == TokenKind::Sym && tok.text == stop_sym {
+                break;
+            }
+            let allowed = matches!(tok.kind, TokenKind::Name | TokenKind::Int)
+                || (tok.kind == TokenKind::Sym && matches!(tok.text.as_str(), "-" | "_"));
+            if !allowed {
+                break;
+            }
+            text.push_str(&tok.text);
+            last_end = Some(tok.span.1);
+            self.advance();
+        }
+        if text.is_empty() {
+            return self.err(format!(
+                "expected {kind} identifier after `@` in `observed` binding"
+            ));
+        }
+        Ok(text)
+    }
+
     pub(super) fn expect_int_token(&mut self) -> PResult<String, E> {
         match self.peek().cloned() {
             Some(t) if t.kind == TokenKind::Int => {
@@ -248,11 +299,21 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(":")?;
                 let sort = self.ident()?;
                 let binding = if self.eat_kw("observed") {
-                    let f_start = self.here().0;
-                    let field = self.qname()?;
-                    RawCoordBinding::ObservedField {
-                        field,
-                        span: (f_start, self.prev_end()),
+                    match self.parse_observed_ref()? {
+                        RawObservedRef::EntityField { field, span } => {
+                            RawCoordBinding::ObservedField { field, span }
+                        }
+                        RawObservedRef::SubjectField {
+                            snapshot,
+                            subject,
+                            field,
+                            span,
+                        } => RawCoordBinding::ObservedSubjectField {
+                            snapshot,
+                            subject,
+                            field,
+                            span,
+                        },
                     }
                 } else {
                     RawCoordBinding::Symbolic

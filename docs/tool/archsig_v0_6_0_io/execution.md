@@ -179,10 +179,11 @@ SHIGURE の 17 種別の問い（`shigure_preservation`・`shigure_solve`・`shi
 `shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・
 `shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
 `shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`）では、
-対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）の
+対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言、`shigure_revision` では `reading` 名）の
 完全名（`Reading.Decl`）または読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
-任意の `snapshot=Id` で `observed` 座標参照の対象 ArchMap snapshot を絞れる。
-同一の `archsig run` に上記 17 種別を含む複数の SHIGURE 問いを並べて実行できるが、通常の観測評価系の問いとは混在できない（混在は `usage` / exit 64）。
+通常 `reading` の自動変換で多項式・アフィン領域外の構文（不等式・`if`/`match`・guard など）が含まれる場合は近似せず、`SilenceReason::ApplicabilityConditionNotMet` による `undetermined`（exit 2）を返す。
+引数には任意の `snapshot=Id`（対象 snapshot 限定）、`bind.<Name>=@Snapshot/Subject`（複数 subject の明示指定）、`<Param>=$Id[.field]`（上流 Observed / SHIGURE 結果のスカラー注入）、`architecture=$Id`（Observed 構成済み `Architecture` の ArchMap 上書き注入）を指定できる。
+同一の `archsig run` に上記 SHIGURE 問い、通常の観測評価系問い、および SHIGURE 問いを指す `needed($shigure_id)`（欠測 `Slot` を列挙する `ObservationPlan`）を元の `--ask` 順とトポロジカルな依存順を保って混在実行でき、相互依存に閉路がある場合は `cycle` / exit 64 を返す。
 SHIGURE 問いへ `--reuse` を渡した場合はキャッシュを再利用せず、`warnings`（`details.argument: "--reuse"`）を添えて現在入力から再計算する。
 出力は通常と同じ `archsig.summary/1`（stdout）および `archsig.result/4`（`--out` 保存時）に従い、
 1 件以上の `undetermined`（判断不能）があれば `partial` / exit 2、全件確定かつ 1 件以上の `refuted` があれば `complete` / exit 1、

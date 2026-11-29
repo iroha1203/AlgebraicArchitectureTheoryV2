@@ -1034,6 +1034,7 @@ requirementsが空で完全な共通解を確定した場合だけ、回答の�
 入力検査で停止した場合、失敗した段階は issue の `stage` に記す。
 中断された段階の要約には、その中断の終了コードを記す。評価前に停止した現在段階の欄は省略する。保存先の `inputs/` に前後の Law・ArchMap と指定した対応表を、
 `inputs/definitions/` に前後の Atom 定義を保持する。各段階の node 参照は同じ段階の node 表で解決する。
+SHIGURE 問いまたは混在問いを含む再観測では、`shigure` 欄に `transitions`（各要求 ID の前後 status と変化有無）、`delta_slots`（前後 ArchMap 間の差分スロット）、`snf_reuse`（AAT 第 19 章 `reused_snf`・`umv_verified`・`reeval_verified`）を出力する。
 
 対応表を用いた再観測は `assembly` に `assembly_status`、`observations`、`layout_missing`、`candidates` を返す。
 観測対応の各行は前回の `needed` と、見つかった現在の `observed` を持つ。

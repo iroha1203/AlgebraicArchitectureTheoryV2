@@ -5,8 +5,10 @@ pub(crate) mod diagnostics;
 mod evaluate;
 pub(crate) mod output;
 mod reobserve;
+mod reobserve_shigure;
 mod reuse;
 mod shigure;
+mod unified;
 pub use evaluate::{run_internal_outcome, run_requests};
 
 pub use crate::cli::help::{CHECK_HELP, HELP, REOBSERVE_HELP, RUN_HELP};

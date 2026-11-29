@@ -6,7 +6,7 @@ pub(super) use super::check_diagram::check_diagram;
 use super::check_ext_common::check_scalar_lit;
 pub(super) use super::check_path::check_path;
 pub(super) use super::check_presentation::check_presentation;
-pub(super) use super::check_presentation::resolve_observed_field;
+pub(super) use super::check_presentation::{resolve_observed_field, resolve_observed_subject_ref};
 pub(super) use super::check_relations::{check_change_spec, check_eval_condition, check_task};
 pub(super) use super::check_transfer::check_transfer;
 use super::*;
@@ -100,6 +100,23 @@ pub(super) fn check_member_coord_value<E: InputError>(
                 field: field_full,
                 span: resolved_span,
             })
+        }
+        RawMemberCoordValue::ObservedSubjectField {
+            snapshot,
+            subject,
+            field,
+            span: fspan,
+        } => {
+            let resolved = resolve_observed_subject_ref(
+                snapshot,
+                subject,
+                field,
+                *fspan,
+                Some(ctx.coeff_domain),
+                &ctx.checker.imports[ctx.r_idx],
+                ctx.checker.definitions,
+            )?;
+            Ok(ShigureMemberCoordValue::ObservedSubjectField(resolved))
         }
         RawMemberCoordValue::Missing(_) => Ok(ShigureMemberCoordValue::Missing),
     }

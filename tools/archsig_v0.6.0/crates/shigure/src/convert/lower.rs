@@ -1,6 +1,10 @@
 //! `CheckedInputs` から `CheckedShigureTask` への厳密な lowering 実装。
 
-use super::lower_expr::{conv_err, law_source_ref, lower_poly_expr, resolve_observed_coord};
+use super::ShigureBindings;
+use super::lower_expr::{conv_err, law_source_ref, lower_poly_expr};
+use super::lower_observed::{
+    ObservedLookup, bind_task_scalar_params, resolve_observed_coord_bound,
+};
 use crate::ir::change::{
     ChangeSpec, EditableTarget, EvalCondition, FixedTarget, NamedPoly, ParamDecl, PointDomain,
 };
@@ -31,6 +35,7 @@ pub(super) fn convert_checked_inputs(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
 ) -> Result<CheckedShigureTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -81,21 +86,31 @@ pub(super) fn convert_checked_inputs(
         before_decl,
         archmap,
         snapshot_id,
+        bindings,
         &empty_params,
         Some(&param_names),
     )?;
-    let after = lower_presentation(after_decl, archmap, snapshot_id, &param_names, None)?;
+    let after = lower_presentation(
+        after_decl,
+        archmap,
+        snapshot_id,
+        bindings,
+        &param_names,
+        None,
+    )?;
 
-    let pair = lower_comparison_pair(selected.comparison, before, after, &param_names)?;
-    let change_spec = lower_change_spec(selected.change_spec);
+    let mut pair = lower_comparison_pair(selected.comparison, before, after, &param_names)?;
+    let mut change_spec = lower_change_spec(selected.change_spec);
 
     // task 省略経路でも明示 task 経路と同じく `editable` は `after` 側限定であることを強制する。
     ensure_editable_only_after(&change_spec, &pair.after.name)?;
 
-    let eval_condition = selected
+    let mut eval_condition = selected
         .eval_condition
         .map(|ec| lower_eval_condition(ec, &change_spec.coeff_domain, &param_names))
         .transpose()?;
+
+    bind_task_scalar_params(&mut pair, &mut change_spec, &mut eval_condition, bindings)?;
 
     CheckedShigureTask::validate(pair, change_spec, eval_condition)
 }
@@ -244,6 +259,7 @@ pub(super) fn lower_presentation(
     decl: &ShigurePresentation,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
     allowed_params: &BTreeSet<String>,
     forbidden_params: Option<&BTreeSet<String>>,
 ) -> Result<Presentation, ValidationError> {
@@ -273,11 +289,28 @@ pub(super) fn lower_presentation(
             let (value, provenance) = match &c.binding {
                 ShigureCoordBinding::Symbolic => (CoordValue::Symbolic, Some(pres_ref.clone())),
                 ShigureCoordBinding::ObservedField { entity, field, .. } => {
-                    let (val, refs) = resolve_observed_coord(
+                    let (val, refs) = resolve_observed_coord_bound(
                         archmap,
                         snapshot_id,
-                        entity,
-                        field,
+                        bindings,
+                        Some(&c.name),
+                        ObservedLookup::Entity { entity, field },
+                        &coeff_domain,
+                        &pres_ref,
+                    )?;
+                    let first = refs.first().cloned();
+                    for r in refs {
+                        pres_origins.insert(r);
+                    }
+                    (val, first)
+                }
+                ShigureCoordBinding::ObservedSubjectField(obs) => {
+                    let (val, refs) = resolve_observed_coord_bound(
+                        archmap,
+                        snapshot_id,
+                        bindings,
+                        Some(&c.name),
+                        ObservedLookup::Subject(obs),
                         &coeff_domain,
                         &pres_ref,
                     )?;

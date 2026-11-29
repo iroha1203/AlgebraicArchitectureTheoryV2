@@ -11,9 +11,9 @@
 //! - `Verdict::Undetermined`（判断不能）をエラーではなく正常な `partial` / exit 2 出力として返す
 
 mod concise;
-mod deliver;
-mod parse;
-mod resolve;
+pub(in crate::run) mod deliver;
+pub(in crate::run) mod parse;
+pub(in crate::run) mod resolve;
 
 #[cfg(test)]
 #[path = "shigure_tests.rs"]
@@ -23,8 +23,11 @@ use super::{Io, Outcome, RunArgs, Signals, output, read};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_input::input::{InputSources, InputStatus, check_inputs};
 use archsig_input::result::{ResultIssue, Status};
+use archsig_shigure::bridge::{ExtractedLinearSystem, extract_task_linear_system};
+use archsig_shigure::convert::SubjectTarget;
 use archsig_shigure::ir::artin::CheckedArtinTask;
 use archsig_shigure::ir::atlas::CheckedAtlasTask;
+use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::diagnostics::CheckedDiagnosticsTask;
 use archsig_shigure::ir::diagram::CheckedDiagramTask;
 use archsig_shigure::ir::lift::CheckedLiftTask;
@@ -33,9 +36,11 @@ use archsig_shigure::ir::observation::CheckedObservationTask;
 use archsig_shigure::ir::occurrence::CheckedOccurrenceTask;
 use archsig_shigure::ir::partial::CheckedPartialTask;
 use archsig_shigure::ir::path::CheckedPathTask;
-use archsig_shigure::ir::result::ShigureOutcome;
+use archsig_shigure::ir::provenance::Provenance;
+use archsig_shigure::ir::result::{ShigureOutcome, SilenceReason, Verdict};
 use archsig_shigure::ir::revision::CheckedRevisionTask;
 use archsig_shigure::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTask};
+use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::ir::transfer::CheckedTransferTask;
 use archsig_shigure::ir::validate::CheckedShigureTask;
 use archsig_shigure::solver::{
@@ -44,8 +49,9 @@ use archsig_shigure::solver::{
     solve_multisource_task, solve_observation_task, solve_occurrence_task, solve_partial_task,
     solve_path_task, solve_revision_task, solve_robustness_task, solve_transfer_task,
 };
+use std::collections::BTreeMap;
 
-pub(super) use parse::classify_asks;
+pub(in crate::run) use parse::{classify_asks, has_shigure_dependencies};
 
 /// `--ask` 群における SHIGURE 問いの分類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +65,7 @@ pub(super) enum AskPartition {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ShigureCliQuery {
+pub(in crate::run) enum ShigureCliQuery {
     Task(ShigureQueryKind),
     Diagram,
     Path,
@@ -78,7 +84,7 @@ enum ShigureCliQuery {
 }
 
 impl ShigureCliQuery {
-    fn kind_wire(self) -> &'static str {
+    pub(in crate::run) fn kind_wire(self) -> &'static str {
         match self {
             ShigureCliQuery::Task(ShigureQueryKind::SemanticPreservation) => "shigure_preservation",
             ShigureCliQuery::Task(ShigureQueryKind::ConditionalSolutionSpace) => "shigure_solve",
@@ -102,15 +108,25 @@ impl ShigureCliQuery {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct ParsedShigureRequest {
-    id: String,
-    text: String,
-    query: ShigureCliQuery,
-    task_name: String,
-    snapshot: Option<String>,
+pub(in crate::run) struct DepRef {
+    pub(in crate::run) request_id: String,
+    pub(in crate::run) field: Option<String>,
 }
 
-enum ResolvedShigurePayload {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::run) struct ParsedShigureRequest {
+    pub(in crate::run) id: String,
+    pub(in crate::run) text: String,
+    pub(in crate::run) query: ShigureCliQuery,
+    pub(in crate::run) task_name: String,
+    pub(in crate::run) snapshot: Option<String>,
+    pub(in crate::run) subject_bindings: BTreeMap<String, SubjectTarget>,
+    pub(in crate::run) scalar_dep_bindings: BTreeMap<String, DepRef>,
+    pub(in crate::run) architecture_dep: Option<String>,
+    pub(in crate::run) dependencies: Vec<String>,
+}
+
+pub(in crate::run) enum ResolvedShigurePayload {
     Task(CheckedShigureTask, ShigureQueryKind),
     Diagram(CheckedDiagramTask),
     Path(Box<CheckedPathTask>),
@@ -126,10 +142,39 @@ enum ResolvedShigurePayload {
     Partial(Box<CheckedPartialTask>),
     Revision(Box<CheckedRevisionTask>),
     Multisource(Box<CheckedMultisourceTask>),
+    Silenced(SilenceReason),
+}
+
+pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome {
+    ShigureOutcome {
+        verdict: Verdict::Undetermined(reason),
+        coeff_domain: CoeffDomain::Q,
+        point_domain: PointDomain::RationalPoints,
+        applicability: Vec::new(),
+        provenance: Provenance::new(Vec::new(), Vec::new()),
+        residual_ideal: Vec::new(),
+        empty_witness: None,
+        restored: None,
+        interaction: None,
+        diagram: None,
+        path: None,
+        transfer: None,
+        robustness: None,
+        chevalley: None,
+        observations: None,
+        lift: None,
+        artin: None,
+        diagnostics: None,
+        atlas: None,
+        occurrence: None,
+        partial: None,
+        revision: None,
+        multisource: None,
+    }
 }
 
 impl ResolvedShigurePayload {
-    fn execute(&self) -> ShigureOutcome {
+    pub(in crate::run) fn execute(&self) -> ShigureOutcome {
         match self {
             ResolvedShigurePayload::Task(task, kind) => execute_shigure_task(task, *kind),
             ResolvedShigurePayload::Diagram(task) => solve_diagram_task(task),
@@ -146,29 +191,23 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::Partial(task) => solve_partial_task(task),
             ResolvedShigurePayload::Revision(task) => solve_revision_task(task),
             ResolvedShigurePayload::Multisource(task) => solve_multisource_task(task),
+            ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
+        }
+    }
+
+    pub(in crate::run) fn extract_linear_system(&self) -> Option<ExtractedLinearSystem> {
+        match self {
+            ResolvedShigurePayload::Task(task, _) => extract_task_linear_system(task),
+            _ => None,
         }
     }
 }
 
-struct ResolvedShigureRequest {
-    parsed: ParsedShigureRequest,
-    resolved_task_name: String,
-    reading_name: String,
-    payload: ResolvedShigurePayload,
-}
-
-/// SHIGURE 問いと既存の observed 問いを同一 `run` で混在させたときの usage エラー。
-pub(super) fn mixed_asks_outcome(signals: &mut dyn Signals, control: &Control) -> Outcome {
-    output::notify(
-        signals,
-        Status::Invalid,
-        64,
-        control.stop_reason(),
-        vec![deliver::usage_issue(
-            None,
-            "SHIGURE queries (`shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`) cannot be combined with standard observed queries in the same `archsig run`; invoke them separately",
-        )],
-    )
+pub(in crate::run) struct ResolvedShigureRequest {
+    pub(in crate::run) parsed: ParsedShigureRequest,
+    pub(in crate::run) resolved_task_name: String,
+    pub(in crate::run) reading_name: String,
+    pub(in crate::run) payload: ResolvedShigurePayload,
 }
 
 /// 検査済み `RunArgs` に対して SHIGURE 問い列を実行し、`archsig.summary/1` / `archsig.result/4` を配送する。

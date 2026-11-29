@@ -1,7 +1,7 @@
 //! `CheckedInputs` から `CheckedRevisionTask` / `CheckedMultisourceTask` への lowering（Phase 5 / 第19章）。
 
 use super::lower::lower_coeff_domain;
-use super::lower_expr::{conv_err, lower_scalar_lit, resolve_observed_coord};
+use super::lower_expr::{conv_err, lower_scalar_lit};
 use super::lower_family::lower_shigure_origin;
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use super::lower_phase4_lift_artin::lower_p4_origins;
@@ -92,6 +92,7 @@ fn lower_optional_assignments(
     raw: &[(String, ShigureMemberCoordValue)],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     scope: &str,
@@ -100,40 +101,26 @@ fn lower_optional_assignments(
 ) -> Result<BTreeMap<String, ScalarLit>, ValidationError> {
     let mut out = BTreeMap::new();
     for (coord, val) in raw {
-        match val {
-            ShigureMemberCoordValue::Literal(lit) => {
-                out.insert(
-                    coord.clone(),
-                    lower_scalar_lit(lit, coeff_domain, &format!("{scope}.{coord}"))?,
-                );
+        match super::lower_observed::resolve_member_coord_val(
+            val,
+            archmap,
+            snapshot_id,
+            bindings,
+            Some(coord),
+            coeff_domain,
+            fallback_ref,
+            &format!("{scope}.{coord}"),
+            origins,
+        )? {
+            (CoordValue::Observed(lit), _) => {
+                out.insert(coord.clone(), lit);
             }
-            ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
-                let (cv, refs) = resolve_observed_coord(
-                    archmap,
-                    snapshot_id,
-                    entity,
-                    field,
-                    coeff_domain,
-                    fallback_ref,
-                )?;
-                for r in refs {
-                    origins.insert(r);
+            (CoordValue::Missing | CoordValue::Symbolic, label) => {
+                if matches!(val, ShigureMemberCoordValue::Missing) {
+                    missing_slots.push(format!("{scope}.{coord}"));
+                } else {
+                    missing_slots.push(label);
                 }
-                match cv {
-                    CoordValue::Observed(lit) => {
-                        out.insert(coord.clone(), lit);
-                    }
-                    CoordValue::Missing | CoordValue::Symbolic => {
-                        missing_slots.push(if field.starts_with(&format!("{entity}.")) {
-                            field.clone()
-                        } else {
-                            format!("{entity}.{field}")
-                        });
-                    }
-                }
-            }
-            ShigureMemberCoordValue::Missing => {
-                missing_slots.push(format!("{scope}.{coord}"));
             }
         }
     }
@@ -158,10 +145,12 @@ fn lower_single_origin(
     Ok(primary)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_matrix_rows(
     rows: &[Vec<ShigureMemberCoordValue>],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     label: &str,
@@ -175,6 +164,7 @@ fn lower_matrix_rows(
                 cell,
                 archmap,
                 snapshot_id,
+                bindings,
                 coeff_domain,
                 fallback_ref,
                 &format!("{label}[{r}][{c}]"),
@@ -190,6 +180,7 @@ pub(super) fn convert_revision_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedRevisionTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -215,6 +206,7 @@ pub(super) fn convert_revision_task(
             &decl.before.assignments,
             archmap,
             snapshot_id,
+            bindings,
             &coeff_domain,
             &primary_ref,
             &format!("{}.before", decl.name),
@@ -232,6 +224,7 @@ pub(super) fn convert_revision_task(
             &decl.after.assignments,
             archmap,
             snapshot_id,
+            bindings,
             &coeff_domain,
             &primary_ref,
             &format!("{}.after", decl.name),
@@ -271,6 +264,7 @@ pub(super) fn convert_revision_task(
                         rows,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &snf_dom,
                         &primary_ref,
                         "revision.snf.common_operator",
@@ -284,6 +278,7 @@ pub(super) fn convert_revision_task(
                         before,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &snf_dom,
                         &primary_ref,
                         "revision.snf.operator_before",
@@ -293,6 +288,7 @@ pub(super) fn convert_revision_task(
                         after,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &snf_dom,
                         &primary_ref,
                         "revision.snf.operator_after",
@@ -309,6 +305,7 @@ pub(super) fn convert_revision_task(
                         v,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &snf_dom,
                         &primary_ref,
                         &format!("revision.snf.rhs_before[{i}]"),
@@ -325,6 +322,7 @@ pub(super) fn convert_revision_task(
                         v,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &snf_dom,
                         &primary_ref,
                         &format!("revision.snf.rhs_after[{i}]"),
@@ -372,6 +370,7 @@ pub(super) fn convert_multisource_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedMultisourceTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -401,6 +400,7 @@ pub(super) fn convert_multisource_task(
             &src.assignments,
             archmap,
             snapshot_id,
+            bindings,
             &coeff_domain,
             &origin,
             &src_ctx,
@@ -415,6 +415,7 @@ pub(super) fn convert_multisource_task(
                     v,
                     archmap,
                     snapshot_id,
+                    bindings,
                     &coeff_domain,
                     &origin,
                     &format!("{src_ctx}.forbidden.{c}"),
@@ -438,6 +439,7 @@ pub(super) fn convert_multisource_task(
                 &sg.trusted_assignments,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.support_goal.trusted", decl.name),
@@ -453,6 +455,7 @@ pub(super) fn convert_multisource_task(
                     &cand.value,
                     archmap,
                     snapshot_id,
+                    bindings,
                     &coeff_domain,
                     &origin,
                     &c_ctx,
@@ -478,6 +481,7 @@ pub(super) fn convert_multisource_task(
                         v,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &origin,
                         &format!("{c_ctx}.verified_actual"),

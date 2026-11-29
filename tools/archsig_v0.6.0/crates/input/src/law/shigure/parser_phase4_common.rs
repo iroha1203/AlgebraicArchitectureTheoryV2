@@ -51,11 +51,21 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_p4_coord_value(&mut self) -> PResult<RawMemberCoordValue, E> {
         if self.eat_kw("observed") {
-            let f_start = self.here().0;
-            let field = self.qname()?;
-            Ok(RawMemberCoordValue::ObservedField {
-                field,
-                span: (f_start, self.prev_end()),
+            Ok(match self.parse_observed_ref()? {
+                RawObservedRef::EntityField { field, span } => {
+                    RawMemberCoordValue::ObservedField { field, span }
+                }
+                RawObservedRef::SubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                } => RawMemberCoordValue::ObservedSubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                },
             })
         } else if self.eat_kw("missing") {
             Ok(RawMemberCoordValue::Missing(self.prev_span()))

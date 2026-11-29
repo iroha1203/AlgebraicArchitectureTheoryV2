@@ -141,13 +141,27 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_poly_or_observed(&mut self) -> PResult<RawPolyOrObserved, E> {
-        if self.is_kw("observed") && self.peek_at(1).is_some_and(|t| t.kind == TokenKind::Name) {
+        if self.is_kw("observed")
+            && self.peek_at(1).is_some_and(|t| {
+                t.kind == TokenKind::Name || (t.kind == TokenKind::Sym && t.text == "@")
+            })
+        {
             self.advance();
-            let f_start = self.here().0;
-            let field = self.qname()?;
-            Ok(RawPolyOrObserved::ObservedField {
-                field,
-                span: (f_start, self.prev_end()),
+            Ok(match self.parse_observed_ref()? {
+                RawObservedRef::EntityField { field, span } => {
+                    RawPolyOrObserved::ObservedField { field, span }
+                }
+                RawObservedRef::SubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                } => RawPolyOrObserved::ObservedSubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                },
             })
         } else if self.is_kw("missing") && self.peek_at(1).is_some_and(|t| t.text == ";") {
             self.advance();
