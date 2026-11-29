@@ -82,56 +82,68 @@ private theorem pullHom_embedding_comm {C : Type u} [Category.{v} C]
 /-- The actual quasi-coherent module pseudofunctor used by atlas actions. -/
 private abbrev Q := quasiCoherentModulesPseudofunctor.{u}
 
-/-- On arbitrary scheme arrows, an ambient action identifies the pulled
-embedding square over a structural identity. The original monomorphism then
-forces the source unit through the native pseudofunctor unit. -/
-private theorem unit_of_embedding_at {F : StackGeometry.SchemePF.{u}}
-    {X Z : Scheme.{u}} {x : StackGeometry.Fiber F X}
-    (B : StackAtlasModuleAction F x) (M : Q.obj (.mk (op X))) (m : M ⟶ B.module)
-    (s t : Z ⟶ X)
-    (θ : (Q.map s.op.toLoc).toFunctor.obj M ⟶ (Q.map t.op.toLoc).toFunctor.obj M)
-    (ξ : (F.map s.op.toLoc).toFunctor.obj x ⟶ (F.map t.op.toLoc).toFunctor.obj x)
-    (square : (Q.map s.op.toLoc).toFunctor.map m ≫ B.hom s t ξ =
-      θ ≫ (Q.map t.op.toLoc).toFunctor.map m)
-    (u : X ⟶ Z) (us : u ≫ s = 𝟙 X) (ut : u ≫ t = 𝟙 X)
-    (structuralUnit : pullHom ξ u (𝟙 X) (𝟙 X) us ut = 𝟙 _)
-    (mono : Mono m) : pullHom θ u (𝟙 X) (𝟙 X) us ut = 𝟙 _ := by
-  letI := mono
-  have h := pullHom_embedding_comm (P := Q) M B.module m s t θ (B.hom s t ξ) square
-    u (𝟙 X) (𝟙 X) us ut
-  rw [B.pullHom_hom, structuralUnit, B.hom_id, Category.comp_id] at h
-  exact cancel_identity_pullback (Q.map (𝟙 X).op.toLoc).toFunctor
-    (Cat.Hom.toNatIso (Q.mapId (.mk (op X)))) m _ h.symm
+/-- Regard an atlas module action as a coefficient action in the quasi-coherent fibers. -/
+private def coefficientAction {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}}
+    {x : StackGeometry.Fiber F X} (B : StackAtlasModuleAction F x) : CoefficientAction Q F x where
+  module := B.module
+  hom := B.hom
+  hom_id := B.hom_id
+  hom_comp := B.hom_comp
+  pullHom_hom := B.pullHom_hom
 
-/-- On arbitrary scheme arrows, the ambient action transfers a structural
-composition identity to the source comparison. Only the embedding at the
-last original composite is cancelled; all three squares are actual pullbacks
-of the single original embedding square. -/
-private theorem cocycle_of_embedding_at {F : StackGeometry.SchemePF.{u}}
-    {X Z Y : Scheme.{u}} {x : StackGeometry.Fiber F X}
-    (B : StackAtlasModuleAction F x) (M : Q.obj (.mk (op X))) (m : M ⟶ B.module)
-    (s t : Z ⟶ X)
-    (θ : (Q.map s.op.toLoc).toFunctor.obj M ⟶ (Q.map t.op.toLoc).toFunctor.obj M)
-    (ξ : (F.map s.op.toLoc).toFunctor.obj x ⟶ (F.map t.op.toLoc).toFunctor.obj x)
-    (square : (Q.map s.op.toLoc).toFunctor.map m ≫ B.hom s t ξ =
-      θ ≫ (Q.map t.op.toLoc).toFunctor.map m)
-    (g h k : Y ⟶ Z) (a b c : Y ⟶ X)
-    (ha : g ≫ s = a) (hb : g ≫ t = b) (hb' : h ≫ s = b) (hc : h ≫ t = c)
-    (ha' : k ≫ s = a) (hc' : k ≫ t = c)
-    (structuralComp : pullHom ξ k a c ha' hc' =
-      pullHom ξ g a b ha hb ≫ pullHom ξ h b c hb' hc)
-    (lastMono : Mono ((Q.map c.op.toLoc).toFunctor.map m)) :
-    pullHom θ g a b ha hb ≫ pullHom θ h b c hb' hc = pullHom θ k a c ha' hc' := by
+/-- The coefficient map remains monic after pullback to the target of the second
+arrow of a composable pair. -/
+abbrev MonoOnLastTarget {F P : StackGeometry.SchemePF.{u}} {X : Scheme.{u}}
+    {x : StackGeometry.Fiber F X} (R : Representation F x)
+    {M N : P.obj (.mk (op X))} (m : M ⟶ N) : Prop :=
+  Mono ((P.map (pullback.snd (target R) (source R) ≫ target R).op.toLoc).toFunctor.map m)
+
+section
+variable {P F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}} {x : StackGeometry.Fiber F X}
+    (R : Representation F x) (M : P.obj (.mk (op X)))
+    (θ : (P.map (source R).op.toLoc).toFunctor.obj M ≅
+      (P.map (target R).op.toLoc).toFunctor.obj M)
+    (B : CoefficientAction P F x) (m : M ⟶ B.module)
+    (square : (P.map (source R).op.toLoc).toFunctor.map m ≫
+        B.hom (source R) (target R) (universalIso R).hom =
+      θ.hom ≫ (P.map (target R).op.toLoc).toFunctor.map m)
+
+include square
+
+/-- The identity pullback comparison transports the embedding to the original monomorphism. -/
+private theorem unit_of_coefficient_embedding (mono : Mono m) : UnitLaw (P := P) R M θ := by
+  letI := mono
+  have h := pullHom_embedding_comm (P := P) M B.module m (source R) (target R)
+    θ.hom (B.hom _ _ (universalIso R).hom) square (unit R) (𝟙 X) (𝟙 X)
+    (unit_source R) (unit_target R)
+  rw [B.pullHom_hom, unit_arrow, B.hom_id, Category.comp_id] at h
+  exact cancel_identity_pullback (P.map (𝟙 X).op.toLoc).toFunctor
+    (Cat.Hom.toNatIso (P.mapId (.mk (op X)))) m _ h.symm
+
+/-- Pull the embedding square back along both projections and the composition, then cancel
+the embedding at the last target. -/
+private theorem cocycle_of_coefficient_embedding
+    (lastMono : MonoOnLastTarget (P := P) R m) :
+    CocycleLaw (P := P) R M θ := by
   letI := lastMono
-  have h12 := pullHom_embedding_comm (P := Q) M B.module m s t θ (B.hom s t ξ) square
-    g a b ha hb
-  have h23 := pullHom_embedding_comm (P := Q) M B.module m s t θ (B.hom s t ξ) square
-    h b c hb' hc
-  have h13 := pullHom_embedding_comm (P := Q) M B.module m s t θ (B.hom s t ξ) square
-    k a c ha' hc'
+  let fst := pullback.fst (target R) (source R)
+  let snd := pullback.snd (target R) (source R)
+  let a := fst ≫ source R
+  let b := fst ≫ target R
+  let c := snd ≫ target R
+  have h12 := pullHom_embedding_comm (P := P) M B.module m (source R) (target R)
+    θ.hom (B.hom _ _ (universalIso R).hom) square fst a b rfl rfl
+  have h23 := pullHom_embedding_comm (P := P) M B.module m (source R) (target R)
+    θ.hom (B.hom _ _ (universalIso R).hom) square snd b c pullback.condition.symm rfl
+  have h13 := pullHom_embedding_comm (P := P) M B.module m (source R) (target R)
+    θ.hom (B.hom _ _ (universalIso R).hom) square (composition R) a c
+    (composition_source R) (composition_target R)
   rw [B.pullHom_hom] at h12 h23 h13
-  rw [structuralComp] at h13
-  exact composite_of_monic_last _ _ _ _ _ _ _ _ _ h12 h23 h13 (B.hom_comp a b c _ _)
+  rw [composition_arrow] at h13
+  exact composite_of_monic_last _ _ _ _ _ _ _ _ _ h12 h23 h13
+    (B.hom_comp a b c (firstIso R).hom (secondIso R).hom)
+
+end
 
 variable {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}} {x : StackGeometry.Fiber F X}
     (R : Representation F x) (M : Q.obj (.mk (op X)))
@@ -148,34 +160,15 @@ include square
 single relation square and the original monomorphism. The identity pullback
 is handled by the native pseudofunctor unit, without flatness of the unit map. -/
 theorem unit_of_mono_embedding (mono : Mono m) :
-    pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (unit R) (𝟙 X) (𝟙 X)
-      (unit_source R) (unit_target R) = 𝟙 _ := by
-  exact unit_of_embedding_at B M m (source R) (target R) θ.hom (universalIso R).hom
-    square (unit R) (unit_source R) (unit_target R) (unit_arrow R) mono
+    UnitLaw (P := Q) R M θ :=
+  unit_of_coefficient_embedding (P := Q) R M θ (coefficientAction B) m square mono
 
 /-- The original composition equation required by `ofDescent` follows from
 the single relation square and the ambient action law. Monicity is required
 only for the actual last composite on the original composable-pair scheme. -/
 theorem cocycle_of_mono_embedding
-    (lastMono : Mono ((Q.map
-      (pullback.snd (target R) (source R) ≫ target R).op.toLoc).toFunctor.map m)) :
-    pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.fst (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ source R)
-          (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
-        pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.snd (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ target R)
-          (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
-      pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (composition R)
-        (pullback.fst (target R) (source R) ≫ source R)
-        (pullback.snd (target R) (source R) ≫ target R)
-        (composition_source R) (composition_target R) := by
-  exact cocycle_of_embedding_at (Y := pullback (target R) (source R))
-    B M m (source R) (target R) θ.hom (universalIso R).hom square
-    (pullback.fst (target R) (source R)) (pullback.snd (target R) (source R)) (composition R)
-    (pullback.fst (target R) (source R) ≫ source R)
-    (pullback.fst (target R) (source R) ≫ target R)
-    (pullback.snd (target R) (source R) ≫ target R)
-    rfl rfl pullback.condition.symm rfl (composition_source R) (composition_target R)
-    (composition_arrow R) lastMono
+    (lastMono : MonoOnLastTarget (P := Q) R m) :
+    CocycleLaw (P := Q) R M θ :=
+  cocycle_of_coefficient_embedding (P := Q) R M θ (coefficientAction B) m square lastMono
 
 end SHIGURE.SchemeDescent.StackAtlasGroupoidAction

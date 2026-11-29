@@ -16,13 +16,8 @@ variable {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}}
 components. This proof does not unfold the generated descent objects. -/
 theorem descendedPullbackComparison_hom (s : StackAtlasLocalLifts F x T)
     (A : StackAtlasModuleAction F x) {Y : Scheme.{u}} (f : Y ⟶ T.base) (i : s.cover.I₀) :
-    (s.descendedPullbackComparison A f).hom.hom i =
-      (quasiCoherentModulesPseudofunctor.isoMapOfCommSq
-        (CommSq.mk (s.cover.pullbackHom_map f i)).op.toLoc).hom.toNatTrans.app
-          (s.descendedModule A) ≫
-        (quasiCoherentModulesPseudofunctor.map (s.cover.pullbackHom f i).op.toLoc).toFunctor.map
-          ((s.descendedModuleComparison A).hom.hom i) ≫
-        (s.moduleDescentPullbackIso A f).hom.hom i :=
+    AtlasPullbackComponentFormula quasiCoherentModulesPseudofunctor (s.cover.pullbackHom_map f)
+      (s.descendedModuleComparison A) (s.moduleDescentPullbackIso A f) (s.descendedPullbackComparison A f) i :=
   atlasFppfPullbackComparison_component s.cover f (s.descendedModule A)
     (s.descendedModuleComparison A) (s.moduleDescentPullbackIso A f) i
 

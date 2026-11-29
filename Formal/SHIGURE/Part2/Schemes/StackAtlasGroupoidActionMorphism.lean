@@ -73,17 +73,7 @@ variable (M : Q.obj (.mk (op X)))
 
 
 variable (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
-    (hu : pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _)
-    (hc : pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.fst (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ source R)
-          (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
-        pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.snd (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ target R)
-          (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
-      pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (composition R)
-        (pullback.fst (target R) (source R) ≫ source R)
-        (pullback.snd (target R) (source R) ≫ target R)
-        (composition_source R) (composition_target R))
+    (hu : UnitLaw (P := Q) R M θ) (hc : CocycleLaw (P := Q) R M θ)
 
 /-- The constructed action recovers the original relation comparison. -/
 theorem ofDescent_universal_hom_heq :

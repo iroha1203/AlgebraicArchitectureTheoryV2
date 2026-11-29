@@ -53,6 +53,19 @@ variable {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}} {x : StackGeometry.Fi
       A.hom (source R) (target R) (universalIso R).hom ≫
         (Q.map (target R).op.toLoc).toFunctor.map m)
 
+private theorem equivariance_on_pullback {U Y : Scheme.{u}}
+    (a b : U ⟶ X) (φ : (F.map a.op.toLoc).toFunctor.obj x ⟶ (F.map b.op.toLoc).toFunctor.obj x)
+    (square : (Q.map a.op.toLoc).toFunctor.map m ≫ B.hom a b φ =
+      A.hom a b φ ≫ (Q.map b.op.toLoc).toFunctor.map m)
+    (g : Y ⟶ U) (l r : Y ⟶ X) (hl : g ≫ a = l) (hr : g ≫ b = r)
+    (ψ : (F.map l.op.toLoc).toFunctor.obj x ⟶ (F.map r.op.toLoc).toFunctor.obj x)
+    (hψ : pullHom φ g l r hl hr = ψ) :
+    (Q.map l.op.toLoc).toFunctor.map m ≫ B.hom l r ψ =
+      A.hom l r ψ ≫ (Q.map r.op.toLoc).toFunctor.map m := by
+  have h := pullback_equivariance (P := Q) A.module B.module m a b
+    (A.hom a b φ) (B.hom a b φ) square g l r hl hr
+  simpa only [A.pullHom_hom, B.pullHom_hom, hψ] using h
+
 include R hm
 
 /-- Pulling the single original relation square back along the actual
@@ -61,12 +74,9 @@ theorem groupoid_equivariance_iso {Y : Scheme.{u}} (a b : Y ⟶ X)
     (α : (F.map a.op.toLoc).toFunctor.obj x ≅ (F.map b.op.toLoc).toFunctor.obj x) :
     (Q.map a.op.toLoc).toFunctor.map m ≫ B.hom a b α.hom =
       A.hom a b α.hom ≫ (Q.map b.op.toLoc).toFunctor.map m := by
-  have h := pullback_equivariance (P := Q) A.module B.module m (source R) (target R)
-    (A.hom (source R) (target R) (universalIso R).hom)
-    (B.hom (source R) (target R) (universalIso R).hom) hm
-    (classify R a b α) a b (classify_source R a b α) (classify_target R a b α)
-  rw [A.pullHom_hom, B.pullHom_hom, classify_arrow] at h
-  exact h
+  exact equivariance_on_pullback A B m (source R) (target R) (universalIso R).hom hm
+    (classify R a b α) a b (classify_source R a b α) (classify_target R a b α) α.hom
+    (classify_arrow R a b α)
 
 /-- Original groupoid equivariance yields a morphism of arbitrary atlas
 actions. All testwise squares are derived from their actual classifiers. -/

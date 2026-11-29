@@ -7,6 +7,10 @@ import Formal.SHIGURE.Part2.Schemes.StackModuleAtlasAction
 A quasi-coherent module on the original atlas, its comparison on the actual
 represented relation, and its ordinary unit and cocycle determine the action
 on every scheme test. The source modules are pulled back in full.
+
+The generic construction and its module specialization use `def` for
+`UnitLaw` and `CocycleLaw`. The kernel can compare applications of the same
+predicate before unfolding the quasi-coherent pullback functors.
 -/
 
 
@@ -222,9 +226,26 @@ variable {P : StackGeometry.SchemePF.{u}} (N : P.obj (.mk (op X)))
     (ψ : (P.map (source R).op.toLoc).toFunctor.obj N ≅
       (P.map (target R).op.toLoc).toFunctor.obj N)
 
+/-- The comparison along the unit of the represented groupoid is the identity. -/
+def UnitLaw : Prop :=
+  pullHom ψ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _
+
+/-- The comparison on a composable pair is the composite of its two comparisons. -/
+def CocycleLaw : Prop :=
+  pullHom ψ.hom (pullback.fst (target R) (source R))
+      (pullback.fst (target R) (source R) ≫ source R)
+      (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
+    pullHom ψ.hom (pullback.snd (target R) (source R))
+      (pullback.fst (target R) (source R) ≫ target R)
+      (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
+    pullHom ψ.hom (composition R)
+      (pullback.fst (target R) (source R) ≫ source R)
+      (pullback.snd (target R) (source R) ≫ target R)
+      (composition_source R) (composition_target R)
+
 /-- The unit equation makes the map assigned to an identity structural arrow the identity. -/
 private theorem actionHom_id (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
-    (hu : pullHom ψ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _)
+    (hu : UnitLaw (P := P) R N ψ)
     {Y : Scheme.{u}} (a : Y ⟶ X) :
     (classifiedIso R N ψ a a (structuralIso (F := F) (x := x) hF (𝟙 _))).hom = 𝟙 _ := by
   rw [structuralIso_id]
@@ -232,16 +253,7 @@ private theorem actionHom_id (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
 
 /-- The cocycle equation makes the assigned maps preserve composition of structural arrows. -/
 private theorem actionHom_comp (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
-    (hc : pullHom ψ.hom (pullback.fst (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ source R)
-          (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
-        pullHom ψ.hom (pullback.snd (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ target R)
-          (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
-      pullHom ψ.hom (composition R)
-        (pullback.fst (target R) (source R) ≫ source R)
-        (pullback.snd (target R) (source R) ≫ target R)
-        (composition_source R) (composition_target R))
+    (hc : CocycleLaw (P := P) R N ψ)
     {Y : Scheme.{u}} (a b c : Y ⟶ X)
     (α : (F.map a.op.toLoc).toFunctor.obj x ⟶ (F.map b.op.toLoc).toFunctor.obj x)
     (β : (F.map b.op.toLoc).toFunctor.obj x ⟶ (F.map c.op.toLoc).toFunctor.obj x) :
@@ -274,7 +286,7 @@ private theorem actionHom_iso (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
 end ActionLaws
 
 /-- An atlas coefficient object with maps on structural arrows, preserving identities, composition, and restriction in a chosen coefficient pseudofunctor. -/
-private structure RawAction (P : StackGeometry.SchemePF.{u}) (F : StackGeometry.SchemePF.{u}) {X : Scheme.{u}}
+structure CoefficientAction (P : StackGeometry.SchemePF.{u}) (F : StackGeometry.SchemePF.{u}) {X : Scheme.{u}}
     (x : F.obj (.mk (op X))) where
   module : P.obj (.mk (op X))
   hom {Y : Scheme.{u}} (a b : Y ⟶ X)
@@ -292,7 +304,7 @@ private structure RawAction (P : StackGeometry.SchemePF.{u}) (F : StackGeometry.
 
 
 /-- Specializing a coefficient action to quasi-coherent modules retains its object, maps, and three compatibility laws. -/
-private def toModuleAction (A : RawAction Q F x) : StackAtlasModuleAction F x where
+private def toModuleAction (A : CoefficientAction Q F x) : StackAtlasModuleAction F x where
   module := A.module
   hom a b α := A.hom a b α
   hom_id a := A.hom_id a
@@ -300,21 +312,11 @@ private def toModuleAction (A : RawAction Q F x) : StackAtlasModuleAction F x wh
   pullHom_hom a b α g ga gb ha hb := A.pullHom_hom a b α g ga gb ha hb
 
 /-- Pulling the relation comparison along classifiers constructs maps on every structural arrow; the unit and cocycle supply the action laws. -/
-private def rawOfDescent {P : StackGeometry.SchemePF.{u}}
+private def coefficientActionOfDescent {P : StackGeometry.SchemePF.{u}}
     (N : P.obj (.mk (op X)))
     (ψ : (P.map (source R).op.toLoc).toFunctor.obj N ≅
       (P.map (target R).op.toLoc).toFunctor.obj N) (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
-    (hu : pullHom (F := P) (M₁ := N) (M₂ := N) ψ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _)
-    (hc : pullHom (F := P) (M₁ := N) (M₂ := N) ψ.hom (pullback.fst (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ source R)
-          (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
-        pullHom (F := P) (M₁ := N) (M₂ := N) ψ.hom (pullback.snd (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ target R)
-          (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
-      pullHom (F := P) (M₁ := N) (M₂ := N) ψ.hom (composition R)
-        (pullback.fst (target R) (source R) ≫ source R)
-        (pullback.snd (target R) (source R) ≫ target R)
-        (composition_source R) (composition_target R)) : RawAction P F x where
+    (hu : UnitLaw (P := P) R N ψ) (hc : CocycleLaw (P := P) R N ψ) : CoefficientAction P F x where
   module := N
   hom a b α := (classifiedIso (F := F) (x := x) (P := P) R N ψ a b (structuralIso (F := F) (x := x) hF α)).hom
   hom_id a := actionHom_id (F := F) (x := x) (P := P) R N ψ hF hu a
@@ -331,18 +333,8 @@ an action on every scheme test, by full source-module pullback.
 The groupoid-valued hypothesis supplies invertibility of each original arrow;
 no flatness of the test scheme or of its classifying map is assumed. -/
 def ofDescent (hF : ∀ Y, IsGroupoid (StackGeometry.Fiber F Y))
-    (hu : pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _)
-    (hc : pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.fst (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ source R)
-          (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
-        pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.snd (target R) (source R))
-          (pullback.fst (target R) (source R) ≫ target R)
-          (pullback.snd (target R) (source R) ≫ target R) pullback.condition.symm rfl =
-      pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (composition R)
-        (pullback.fst (target R) (source R) ≫ source R)
-        (pullback.snd (target R) (source R) ≫ target R)
-        (composition_source R) (composition_target R)) : StackAtlasModuleAction F x := by
-  let A : RawAction Q F x := rawOfDescent (F := F) (x := x) (P := Q) R M θ hF hu hc
+    (hu : UnitLaw (P := Q) R M θ) (hc : CocycleLaw (P := Q) R M θ) : StackAtlasModuleAction F x := by
+  let A : CoefficientAction Q F x := coefficientActionOfDescent (F := F) (x := x) (P := Q) R M θ hF hu hc
   exact toModuleAction (F := F) (x := x) A
 
 

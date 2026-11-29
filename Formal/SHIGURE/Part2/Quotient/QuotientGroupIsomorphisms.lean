@@ -322,6 +322,38 @@ private theorem catNaturalityCompOfComponents {F K : SchemePF.{u}}
     ((K.map g).toFunctor.map ((N f).hom.toNatTrans.app Q))).symm
 
 
+/-- Read a composite in the quotient fiber on its original scheme arrows. -/
+private theorem quotient_composite_ext {T : Scheme.{u}} {A B C D E : QuotientObject a T}
+    (p : A ⟶ B) (q : B ⟶ E) (r : A ⟶ C) (s : C ⟶ D) (t : D ⟶ E)
+    (h : p.iso.iso.hom.left ≫ q.iso.iso.hom.left =
+      r.iso.iso.hom.left ≫ s.iso.iso.hom.left ≫ t.iso.iso.hom.left) :
+    p ≫ q = r ≫ s ≫ t := by
+  apply QuotientObject.Hom.ext
+  apply Iso.ext
+  apply Over.OverMorphism.ext
+  exact h
+
+private theorem comp_identities {C : Type*} [Category C] {A B : C} (k : A ⟶ B) :
+    𝟙 A ≫ k = k ≫ 𝟙 B ≫ 𝟙 B := by simp
+
+private theorem groupChangeApp_map_total (e : H ≅ G)
+    (c : LocallyDiscrete (Scheme.{u})ᵒᵖ) {P Q : QuotientObject a c.as.unop} (h : P ⟶ Q) :
+    ((quotientGroupChangeApp e c).toFunctor.map h).iso.iso.hom.left = h.iso.iso.hom.left := rfl
+
+private theorem groupChangeNatCat_total (e : H ≅ G)
+    {c d : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) (Q : QuotientObject a c.as.unop) :
+    ((quotientGroupChangeNatCat e f).hom.toNatTrans.app Q).iso.iso.hom.left =
+      𝟙 (pullback Q.torsor.total.hom f.as.unop) :=
+  quotientGroupChangePullbackIso_hom_left e Q f.as.unop
+
+private theorem groupChangeNatCat_map_total (e : H ≅ G)
+    {c d z : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) (g : d ⟶ z)
+    (Q : QuotientObject a c.as.unop) :
+    (((quotientPseudofunctor (a.restrict e.hom)).map g).toFunctor.map
+      ((quotientGroupChangeNatCat e f).hom.toNatTrans.app Q)).iso.iso.hom.left =
+        𝟙 (pullback (pullback.snd Q.torsor.total.hom f.as.unop) g.as.unop) :=
+  quotientGroupChangePullbackIso_baseChange e Q f.as.unop g.as.unop
+
 /-- The pullback composition comparison has the same native total map;
 the new comparisons are identities of the retained torsors. -/
 private theorem quotientGroupChangeNatCat_comp (e : H ≅ G)
@@ -344,20 +376,11 @@ private theorem quotientGroupChangeNatCat_comp (e : H ≅ G)
   apply catNaturalityCompOfComponents (quotientGroupChangeApp (a := a) e)
     (fun f => quotientGroupChangeNatCat (a := a) e f) f g
   intro Q
-  apply QuotientObject.Hom.ext
-  apply Iso.ext
-  apply Over.OverMorphism.ext
-  change (𝟙 _) ≫
-      (((quotientPseudofunctor (a.restrict e.hom)).mapComp f g).hom.toNatTrans.app
-        (quotientGroupChangeObject e Q)).iso.iso.hom.left =
-    (((quotientPseudofunctor a).mapComp f g).hom.toNatTrans.app Q).iso.iso.hom.left ≫
-      𝟙 _ ≫
-      ((quotientGroupChangePullbackIso e Q f.as.unop).hom.baseChange g.as.unop).iso.iso.hom.left
-  conv_lhs => arg 2; rw [quotientPF_mapComp_left]
-  conv_rhs => arg 1; rw [quotientPF_mapComp_left]
-  conv_rhs => arg 2; arg 2; rw [quotientGroupChangePullbackIso_baseChange]
-  simp only [Category.id_comp]
-  exact (Category.comp_id _).symm
+  apply quotient_composite_ext
+  rw [groupChangeNatCat_total, groupChangeApp_map_total, groupChangeNatCat_total,
+    groupChangeNatCat_map_total, quotientPF_mapComp_left, quotientPF_mapComp_left]
+  exact comp_identities (C := Scheme.{u}) ((Over.pullbackComp g.as.unop f.as.unop).hom.app Q.torsor.total).left
+
 
 
 /-- A native group isomorphism induces the actual natural

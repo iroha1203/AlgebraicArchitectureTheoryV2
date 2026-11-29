@@ -29,7 +29,7 @@ private abbrev R : StackGeometry.SchemePF.{u} :=
 original module data. -/
 private abbrev Q := quasiCoherentModulesPseudofunctor.{u}
 
-namespace StackModuleAtlasRecoveryConstruction
+namespace AtlasAmbientRecovery
 
 /-- The canonical restriction arrows realize pullback of a structural map between two different tests. -/
 private theorem mixedRestrictionArrow_square (P : StackGeometry.SchemePF.{u})
@@ -103,7 +103,7 @@ private theorem mixedAction_pullHom_of_squares (P : StackGeometry.SchemePF.{u})
 variable {F : StackGeometry.SchemePF.{u}} (E : ModuleOnStackData F)
 
 /-- The original normalized fiber map between pullbacks from two stack tests. -/
-private def crossHom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
+def crossHom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
     {X₁ X₂ Y : Scheme.{u}}
     (x₁ : F.obj (.mk (op X₁))) (x₂ : F.obj (.mk (op X₂)))
     (a : Y ⟶ X₁) (b : Y ⟶ X₂)
@@ -115,7 +115,7 @@ private def crossHom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
       (t := (F.map b.op.toLoc).toFunctor.obj x₂) α ≫ (comparison E hCart x₂ b).inv
 
 /-- Cartesian original transitions make the mixed-test comparison invertible. -/
-private def crossIso (hCart : E.IsCartesian)
+def crossIso (hCart : E.IsCartesian)
     {X₁ X₂ Y : Scheme.{u}}
     (x₁ : F.obj (.mk (op X₁))) (x₂ : F.obj (.mk (op X₂)))
     (a : Y ⟶ X₁) (b : Y ⟶ X₂)
@@ -127,7 +127,7 @@ private def crossIso (hCart : E.IsCartesian)
       (t := (F.map b.op.toLoc).toFunctor.obj x₂) α ≪≫ (comparison E hCart x₂ b).symm
 
 /-- The mixed-test comparison reads the original normalized fiber map. -/
-private theorem crossIso_hom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
+theorem crossIso_hom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
     {X₁ X₂ Y : Scheme.{u}}
     (x₁ : F.obj (.mk (op X₁))) (x₂ : F.obj (.mk (op X₂)))
     (a : Y ⟶ X₁) (b : Y ⟶ X₂)
@@ -137,7 +137,7 @@ private theorem crossIso_hom (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
   rfl
 
 /-- Composition of the mixed-test comparisons follows from original module coherence. -/
-private theorem crossHom_comp (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
+theorem crossHom_comp (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
     {X₁ X₂ X₃ Y : Scheme.{u}}
     (x₁ : F.obj (.mk (op X₁))) (x₂ : F.obj (.mk (op X₂)))
     (x₃ : F.obj (.mk (op X₃))) (a : Y ⟶ X₁) (b : Y ⟶ X₂) (c : Y ⟶ X₃)
@@ -193,8 +193,25 @@ private theorem descent_comm_of_readings {C : Type*} [Category C]
   rw [← hw]
   simp only [Category.assoc]
 
+/-- A specified pullHom equality gives the mapped morphism in its composition frames. -/
+private theorem mapped_of_pullHom (P : StackGeometry.SchemePF.{u})
+    {X₁ X₂ Y Y' : Scheme.{u}}
+    (M : P.obj (.mk (op X₁))) (N : P.obj (.mk (op X₂)))
+    (a : Y ⟶ X₁) (b : Y ⟶ X₂)
+    (m : (P.map a.op.toLoc).toFunctor.obj M ⟶ (P.map b.op.toLoc).toFunctor.obj N)
+    (g : Y' ⟶ Y) (ga : Y' ⟶ X₁) (gb : Y' ⟶ X₂)
+    (ha : g ≫ a = ga) (hb : g ≫ b = gb)
+    (n : (P.map ga.op.toLoc).toFunctor.obj M ⟶ (P.map gb.op.toLoc).toFunctor.obj N)
+    (hn : pullHom m g ga gb ha hb = n) :
+    (P.map g.op.toLoc).toFunctor.map m =
+      (P.mapComp' a.op.toLoc g.op.toLoc ga.op.toLoc
+        (congrArg (fun f => f.op.toLoc) ha)).inv.toNatTrans.app M ≫ n ≫
+      (P.mapComp' b.op.toLoc g.op.toLoc gb.op.toLoc
+        (congrArg (fun f => f.op.toLoc) hb)).hom.toNatTrans.app N := by
+  rw [map_eq_pullHom (F := P) m g ga gb ha hb, hn]
+
 /-- The original mixed-test comparison on a refinement retains both composition constraints. -/
-private theorem crossIso_pullback_reading (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
+theorem crossIso_pullback_reading (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
     {X₁ X₂ Y Y' : Scheme.{u}}
     (x₁ : F.obj (.mk (op X₁))) (x₂ : F.obj (.mk (op X₂)))
     (a : Y ⟶ X₁) (b : Y ⟶ X₂)
@@ -207,10 +224,11 @@ private theorem crossIso_pullback_reading (hCart : E.IsCartesian) (hCoh : E.IsCo
       crossHom E hCart hCoh x₁ x₂ ga gb (pullHom α g ga gb ha hb) ≫
       (R.mapComp' b.op.toLoc g.op.toLoc gb.op.toLoc
         (congrArg (fun f => f.op.toLoc) hb)).hom.toNatTrans.app (E.module ⟨X₂,x₂⟩) := by
-  rw [crossIso_hom E hCart hCoh]
-  have h := map_eq_pullHom (F := R) (crossHom E hCart hCoh x₁ x₂ a b α) g ga gb ha hb
-  rw [crossHom_pullHom] at h
-  exact h
+  have h := mapped_of_pullHom R (E.module ⟨X₁,x₁⟩) (E.module ⟨X₂,x₂⟩) a b
+    (crossHom E hCart hCoh x₁ x₂ a b α) g ga gb ha hb
+    (crossHom E hCart hCoh x₁ x₂ ga gb (pullHom α g ga gb ha hb))
+    (crossHom_pullHom E hCart hCoh x₁ x₂ a b α g ga gb ha hb)
+  exact (congrArg (R.map g.op.toLoc).toFunctor.map (crossIso_hom E hCart hCoh x₁ x₂ a b α)).trans h
 
 /-- The mixed-test comparison has the original inverse-vertical transition formula. -/
 private theorem crossIso_hom_inverse (hCart : E.IsCartesian) (hCoh : E.IsCoherent)
@@ -296,44 +314,52 @@ private def localComparisonIso (hQC : E.IsQuasiCoherent) (hCart : E.IsCartesian)
   ObjectProperty.isoMk _
     (crossIso E hCart x T.fiber (L.leg i) (L.cover.f i) (L.comparison i).hom)
 
+/-- Compatibility of chart isomorphisms over all common refinements. -/
+private def ChartCompatibility {P : StackGeometry.SchemePF.{u}} {ι : Type*}
+    {S : Scheme.{u}} {V : ι → Scheme.{u}} {f : ∀ i, V i ⟶ S}
+    {D₁ D₂ : P.DescentData f} (e : ∀ i, D₁.obj i ≅ D₂.obj i) : Prop :=
+  ∀ ⦃Y : Scheme.{u}⦄ (q : Y ⟶ S) ⦃i j : ι⦄ (a : Y ⟶ V i) (b : Y ⟶ V j)
+    (ha : a ≫ f i = q) (hb : b ≫ f j = q),
+    (P.map a.op.toLoc).toFunctor.map (e i).hom ≫ D₂.hom q a b ha hb =
+      D₁.hom q a b ha hb ≫ (P.map b.op.toLoc).toFunctor.map (e j).hom
+
+/-- Assemble compatible chart isomorphisms into a descent isomorphism. -/
+private def descentIsoOfCharts {P : StackGeometry.SchemePF.{u}} {ι : Type*}
+    {S : Scheme.{u}} {V : ι → Scheme.{u}} {f : ∀ i, V i ⟶ S}
+    {D₁ D₂ : P.DescentData f} (e : ∀ i, D₁.obj i ≅ D₂.obj i)
+    (comm : ChartCompatibility (D₁ := D₁) (D₂ := D₂) e) : D₁ ≅ D₂ :=
+  DescentData.isoMk e comm
+
+/-- Substitute the original action map into the framed native comparison square. -/
+private theorem square_of_middle_eq {C : Type*} [Category C] {A B D U V Z : C}
+    {s : A ⟶ B} {d : B ⟶ Z} {p : A ⟶ U} {m n : U ⟶ V} {q : V ⟶ D} {t : D ⟶ Z}
+    (hm : m = n) (square : s ≫ d = (p ≫ n ≫ q) ≫ t) :
+    s ≫ d = (p ≫ m ≫ q) ≫ t := hm.symm ▸ square
+
 /-- The chart comparisons respect the actual atlas-module descent datum. -/
 private theorem localComparisonIso_comm (hQC : E.IsQuasiCoherent) (hCart : E.IsCartesian)
     (hCoh : E.IsCoherent) (hF : ∀ Y : Scheme.{u}, IsGroupoid (F.obj (.mk (op Y))))
     {X : Scheme.{u}} (x : F.obj (.mk (op X))) {T : CoGrothendieck F}
-    (L : StackAtlasLocalLifts F x T) {Y : Scheme.{u}} (q : Y ⟶ T.base)
-    {i j : L.cover.I₀} (a : Y ⟶ L.cover.X i) (b : Y ⟶ L.cover.X j)
-    (ha : a ≫ L.cover.f i = q) (hb : b ≫ L.cover.f j = q) :
-    (Q.map a.op.toLoc).toFunctor.map (localComparisonIso E hQC hCart hCoh hF x L i).hom ≫
-        ((fppfModuleComparison L.cover).obj ⟨E.module T,hQC T⟩).hom q a b ha hb =
-      (L.moduleDescentData (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x)).hom
-        q a b ha hb ≫
-        (Q.map b.op.toLoc).toFunctor.map (localComparisonIso E hQC hCart hCoh hF x L j).hom := by
-  rw [L.moduleDescentData_hom]
+    (L : StackAtlasLocalLifts F x T) :
+    ChartCompatibility
+      (D₁ := L.moduleDescentData (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x))
+      (D₂ := (fppfModuleComparison L.cover).obj ⟨E.module T,hQC T⟩)
+      (localComparisonIso E hQC hCart hCoh hF x L) := by
+  intro Y q i j a b ha hb
+  subst q
   apply ObjectProperty.hom_ext
-  change (Scheme.Modules.pullback a).map
-        (crossIso E hCart x T.fiber (L.leg i) (L.cover.f i) (L.comparison i).hom).hom ≫
-      ((R.mapComp' (L.cover.f i).op.toLoc a.op.toLoc q.op.toLoc
-        (congrArg (fun f => f.op.toLoc) ha)).inv.toNatTrans.app (E.module T) ≫
-       (R.mapComp' (L.cover.f j).op.toLoc b.op.toLoc q.op.toLoc
-        (congrArg (fun f => f.op.toLoc) hb)).hom.toNatTrans.app (E.module T)) =
-    ((R.mapComp' (L.leg i).op.toLoc a.op.toLoc (a ≫ L.leg i).op.toLoc).inv.toNatTrans.app
-        (E.module ⟨X,x⟩) ≫
-      ((StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x).hom
-        (a ≫ L.leg i) (b ≫ L.leg j) (L.structuralHom q a b ha hb)).hom ≫
-      (R.mapComp' (L.leg j).op.toLoc b.op.toLoc (b ≫ L.leg j).op.toLoc).hom.toNatTrans.app
-        (E.module ⟨X,x⟩)) ≫
-      (Scheme.Modules.pullback b).map
-        (crossIso E hCart x T.fiber (L.leg j) (L.cover.f j) (L.comparison j).hom).hom
-  rw [StackAtlasModuleAction.ofModuleOnStackData_hom_forward]
-  exact nativeDatumComm E hCart hCoh x L q a b ha hb
+  exact square_of_middle_eq
+    (StackAtlasModuleAction.ofModuleOnStackData_hom_forward E hQC hCart hCoh hF x
+      (a ≫ L.leg i) (b ≫ L.leg j) (L.structuralHom (a ≫ L.cover.f i) a b rfl hb))
+    (nativeDatumComm E hCart hCoh x L (a ≫ L.cover.f i) a b rfl hb)
 
-end StackModuleAtlasRecoveryConstruction
+end AtlasAmbientRecovery
 end SHIGURE.SchemeDescent
 
 namespace SHIGURE.StackQuantities.ModuleOnStackData
 open AlgebraicGeometry CategoryTheory CategoryTheory.Limits Opposite
 open CategoryTheory.Pseudofunctor CategoryTheory.Pseudofunctor.LocallyDiscreteOpToCat
-open SHIGURE.SchemeDescent SHIGURE.SchemeDescent.StackModuleAtlasRecoveryConstruction
+open SHIGURE.SchemeDescent SHIGURE.SchemeDescent.AtlasAmbientRecovery
 universe u
 /-- Quasi-coherent pullback fibers allow the descended atlas data to be compared with the
 original native module. -/
@@ -349,10 +375,8 @@ def atlasDescentIso (E : SHIGURE.StackQuantities.ModuleOnStackData F)
     (L : StackAtlasLocalLifts F x T) :
     L.moduleDescentData (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x) ≅
       (fppfModuleComparison L.cover).obj ⟨E.module T,hQC T⟩ :=
-  DescentData.isoMk (localComparisonIso E hQC hCart hCoh hF x L)
-    (by
-      intro Y q i j a b ha hb
-      exact localComparisonIso_comm E hQC hCart hCoh hF x L q a b ha hb)
+  descentIsoOfCharts (localComparisonIso E hQC hCart hCoh hF x L)
+    (localComparisonIso_comm E hQC hCart hCoh hF x L)
 
 /-- Each chart reads the original atlas and test transitions, with the
 inverse of its original structural comparison and the native pullback unit. -/

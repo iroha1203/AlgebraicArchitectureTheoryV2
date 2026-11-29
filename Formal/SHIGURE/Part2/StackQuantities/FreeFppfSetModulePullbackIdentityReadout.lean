@@ -304,6 +304,32 @@ theorem FppfSetSplitting.pullbackComp_setCross {T U V Y : Scheme.{u}}
   rw [s.pullbackComp_onTest f g q i a b ha hb hleg]
   exact ((s.pullback (f ≫ g)).onTest q i b hb).inv_hom_id
 
+/-- The descended set-unit comparison preserves the original chart reading. -/
+private theorem FppfSetSplitting.changeSplitting_identity_readout {T Y : Scheme.{u}}
+    {D : FppfSetCarrier T} (s : FppfSetSplitting D) (q : Y ⟶ T) (i : s.cover.I₀)
+    (a : Y ⟶ (s.cover.pullback₁ (𝟙 T)).X i)
+    (ha : a ≫ (s.cover.pullback₁ (𝟙 T)).f i = q)
+    (hb : (a ≫ s.cover.pullbackHom (𝟙 T) i) ≫ s.cover.f i = q) :
+    (Scheme.Modules.pullback q).map ((s.pullback (𝟙 T)).descendedIso s
+      ((fppfTopology.overMapPullbackId (Type u) T).app D)).hom.hom ≫
+        (s.linearTestIso q i (a ≫ s.cover.pullbackHom (𝟙 T) i) hb).hom =
+      ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom := by
+  let e := (fppfTopology.overMapPullbackId (Type u) T).app D
+  let b := a ≫ s.cover.pullbackHom (𝟙 T) i
+  have cross : (s.pullback (𝟙 T)).setCrossIso s e q i i a b ha hb =
+      Iso.refl (splitFppfSet Y (s.Label i)) :=
+    s.pullbackId_setCross q i a ha hb
+  have hD₀ := (s.pullback (𝟙 T)).descendedIso_linearTest s e q i i a b ha hb
+  have mapCross : splitSetFreeModuleMap Y
+        ((s.pullback (𝟙 T)).setCrossIso s e q i i a b ha hb).hom.val =
+      𝟙 (splitFreeModule Y (s.Label i)) :=
+    (congrArg (fun v : splitFppfSet Y (s.Label i) ≅
+        splitFppfSet Y (s.Label i) => splitSetFreeModuleMap Y v.hom.val)
+      cross).trans (splitSetFreeModuleMap_id Y (s.Label i))
+  exact hD₀.trans ((congrArg (fun μ =>
+    ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom ≫ μ) mapCross).trans
+      (Category.comp_id ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom))
+
 /-- After a chart readout, identity pullback followed by the descended set-unit comparison agrees with the module pullback unit. -/
 private theorem FppfSetSplitting.descendedPullback_identity_local {T Y : Scheme.{u}}
     {D : FppfSetCarrier T} (s : FppfSetSplitting D) (q : Y ⟶ T) (i : s.cover.I₀)
@@ -318,38 +344,11 @@ private theorem FppfSetSplitting.descendedPullback_identity_local {T Y : Scheme.
       (Scheme.Modules.pullback q).map
           ((Scheme.Modules.pullbackId T).hom.app s.descendedModule.obj) ≫
         (s.linearTestIso q i (a ≫ s.cover.pullbackHom (𝟙 T) i) hb).hom := by
-  let e := (fppfTopology.overMapPullbackId (Type u) T).app D
-  generalize hm : (s.descendedPullbackIso (𝟙 T)).hom.hom = m
-  generalize hd : ((s.pullback (𝟙 T)).descendedIso s e).hom.hom = d
-  let b := a ≫ s.cover.pullbackHom (𝟙 T) i
-  have hb' : b ≫ s.cover.f i = q ≫ 𝟙 T := hb.trans (Category.comp_id q).symm
-  have cross : (s.pullback (𝟙 T)).setCrossIso s e q i i a b ha hb =
-      Iso.refl (splitFppfSet Y (s.Label i)) :=
-    s.pullbackId_setCross q i a ha hb
-  have hD₀ := (s.pullback (𝟙 T)).descendedIso_linearTest s e q i i a b ha hb
-  have hD₁ := (congrArg (fun μ => (Scheme.Modules.pullback q).map μ ≫
-    (s.linearTestIso q i b hb).hom) hd).symm.trans hD₀
-  have mapCross : splitSetFreeModuleMap Y
-        ((s.pullback (𝟙 T)).setCrossIso s e q i i a b ha hb).hom.val =
-      𝟙 (splitFreeModule Y (s.Label i)) :=
-    (congrArg (fun v : splitFppfSet Y (s.Label i) ≅
-        splitFppfSet Y (s.Label i) => splitSetFreeModuleMap Y v.hom.val)
-      cross).trans (splitSetFreeModuleMap_id Y (s.Label i))
-  have hD := hD₁.trans ((congrArg (fun μ =>
-    ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom ≫ μ) mapCross).trans
-      (Category.comp_id ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom))
-  have hPB₀ := s.descendedPullbackIso_linearTest (𝟙 T) q i a ha
-  have hPB := (congrArg (fun μ => (Scheme.Modules.pullback q).map μ ≫
-    ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom) hm).symm.trans hPB₀
-  have hUnit := s.linearTestIso_unit q i b hb hb'
-  generalize ht : (s.linearTestIso q i b hb).hom = t at hD hUnit ⊢
-  generalize hr : ((s.pullback (𝟙 T)).linearTestIso q i a ha).hom = r at hD hPB
-  generalize ht' : (s.linearTestIso (q ≫ 𝟙 T) i b hb').hom = t' at hPB hUnit
-  generalize hc : (Scheme.Modules.pullbackComp q (𝟙 T)).hom.app s.descendedModule.obj = c at hPB hUnit
-  generalize hv : (Scheme.Modules.pullback q).map
-    ((Scheme.Modules.pullbackId T).hom.app s.descendedModule.obj) = v at hUnit ⊢
-  exact (congrArg (fun μ => μ ≫ t) ((Scheme.Modules.pullback q).map_comp m d)).trans
-    (unit_readout_chase (C := Y.Modules) _ _ t r c t' v hD hPB hUnit)
+  rw [CategoryTheory.Functor.map_comp, Category.assoc,
+    s.changeSplitting_identity_readout q i a ha hb,
+    s.descendedPullbackIso_linearTest (𝟙 T) q i a ha]
+  exact (s.linearTestIso_unit q i (a ≫ s.cover.pullbackHom (𝟙 T) i) hb
+    (s.projectedLeg_comp (𝟙 T) q i a ha)).symm
 
 /-- Cancel the chart readout to identify the local module maps from identity pullback and the canonical unit. -/
 theorem FppfSetSplitting.descendedPullback_identity_local_hom {T Y : Scheme.{u}}

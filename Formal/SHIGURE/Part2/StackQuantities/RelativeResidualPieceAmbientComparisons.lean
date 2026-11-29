@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceBaseGeometry
-import Formal.SHIGURE.Part2.Schemes.DescentComparisons
+import Formal.SHIGURE.Part2.Schemes.CanonicalDescentComparison
 import Formal.SHIGURE.Part2.Schemes.FppfDescentData
 
 /-! # Original overlap maps into the canonical ambient descent datum
@@ -44,39 +44,6 @@ private theorem transition_congr {F : StackGeometry.SchemePF.{u}}
   exact pullbackCongr_transition (E.module T) (E.module S)
     CoGrothendieck.Hom.base (fun f => E.transition f) equal
 
-/-- The canonical descent comparison is preserved by any ordinary fiber
-functor, before any concrete module pullback is substituted. -/
-private theorem canonicalComparison_map {C : Type*} [Category C]
-    {G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat}
-    {ι : Type*} {X T : C} {U : ι → C} {f : ∀ i, U i ⟶ X}
-    (M : G.obj (.mk (op X))) (c : T ⟶ X) {i j : ι}
-    (a : T ⟶ U i) (b : T ⟶ U j) (ha : a ≫ f i = c) (hb : b ≫ f j = c)
-    {D : Type*} [Category D] (H : G.obj (.mk (op T)) ⥤ D) :
-    H.map (((G.toDescentData f).obj M).hom c a b ha hb) =
-      H.map ((G.mapComp' (f i).op.toLoc a.op.toLoc c.op.toLoc
-        (congrArg (fun g => g.op.toLoc) ha)).inv.toNatTrans.app M) ≫
-      H.map ((G.mapComp' (f j).op.toLoc b.op.toLoc c.op.toLoc
-        (congrArg (fun g => g.op.toLoc) hb)).hom.toNatTrans.app M) := by
-  change H.map ((DescentData.ofObj (F := G) (f := f) M).hom c a b ha hb) = _
-  simp only [DescentData.ofObj_hom, Functor.map_comp]
-
-/-- Forgetting quasi-coherence reads the canonical descent comparison as the
-two original native pullback-composition comparisons. -/
-private theorem canonicalComparison_forget {X T : Scheme.{u}} {ι : Type u}
-    (U : ι → Scheme.{u}) (f : ∀ i, U i ⟶ X)
-    (M : quasiCoherentModulesPseudofunctor.obj (.mk (op X)))
-    (c : T ⟶ X) {i j : ι} (a : T ⟶ U i) (b : T ⟶ U j)
-    (ha : a ≫ f i = c) (hb : b ≫ f j = c) :
-    (((quasiCoherentModulesPseudofunctor.toDescentData f).obj M).hom c a b ha hb).hom =
-      ((Scheme.Modules.pullbackComp a (f i)).hom.app M.obj ≫
-        (Scheme.Modules.pullbackCongr ha).hom.app M.obj) ≫
-      ((Scheme.Modules.pullbackCongr hb.symm).hom.app M.obj ≫
-        (Scheme.Modules.pullbackComp b (f j)).inv.app M.obj) := by
-  exact (canonicalComparison_map (G := quasiCoherentModulesPseudofunctor) (f := f)
-    M c a b ha hb (quasiCoherentModulesProperty.prop (.mk (op T))).ι).trans (congrArg₂ (· ≫ ·)
-    (quasiCoherentMapComp'_inv a (f i) c ha M)
-    (quasiCoherentMapComp'_hom b (f j) c hb M))
-
 /-- The identity native pullback congruence has identity components. This
 normalizes the first factor in the original canonical pair comparison. -/
 private theorem pullbackCongr_rfl_app {X Y : Scheme.{u}} (f : X ⟶ Y) (M : Y.Modules) :
@@ -97,18 +64,36 @@ private theorem canonicalPair_forget {X T : Scheme.{u}} {ι : Type u}
     a b rfl equal.symm).trans ?_
   rw [pullbackCongr_rfl_app, Category.comp_id]
 
+private theorem descentOverlap_hom {C : Type*} [Category C] [HasPullbacks C]
+    (P : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {X : C}
+    {ι : Type*} {U : ι → C} {f : ∀ i, U i ⟶ X} (D : P.DescentData f) (i j : ι) :
+    (descentOverlapIso D i j).hom = D.hom (pullback.fst (f i) (f j) ≫ f i)
+      (pullback.fst (f i) (f j)) (pullback.snd (f i) (f j)) rfl pullback.condition.symm := rfl
+
+private theorem canonicalCoverOverlap {X : Scheme.{u}} (cover : FppfCover.{u,u} X)
+    (M : quasiCoherentModulesPseudofunctor.obj (.mk (op X))) (i j : cover.I₀) :
+    (descentOverlapIso ((fppfModuleComparison cover).obj M) i j).hom.hom =
+      (Scheme.Modules.pullbackComp (pullback.fst (cover.f i) (cover.f j)) (cover.f i)).hom.app M.obj ≫
+        (Scheme.Modules.pullbackCongr (pullback.condition (f := cover.f i) (g := cover.f j))).hom.app M.obj ≫
+        (Scheme.Modules.pullbackComp (pullback.snd (cover.f i) (cover.f j)) (cover.f j)).inv.app M.obj :=
+  (congrArg (fun m => m.hom) (descentOverlap_hom quasiCoherentModulesPseudofunctor
+    ((fppfModuleComparison cover).obj M) i j)).trans
+    (canonicalPair_forget cover.X cover.f M i j _ _ pullback.condition)
+
 /-- Coherent transitions along two equal structural composites determine
 the ambient pair equation before concrete covering geometry is substituted. -/
 private theorem coherent_pair_factorization {F : StackGeometry.SchemePF.{u}}
     (E : ModuleOnStackData F) (hCoh : E.IsCoherent)
     {T Ti Tj Ty : CoGrothendieck F} (fi : Ti ⟶ T) (fj : Tj ⟶ T)
-    (gi : Ty ⟶ Ti) (gj : Ty ⟶ Tj) (equal : gi ≫ fi = gj ≫ fj) :
+    (gi : Ty ⟶ Ti) (gj : Ty ⟶ Tj) (equal : gi ≫ fi = gj ≫ fj)
+    (w : gi.base ≫ fi.base = gj.base ≫ fj.base) :
     ((Scheme.Modules.pullbackComp gi.base fi.base).hom.app (E.module T) ≫
-        (Scheme.Modules.pullbackCongr (congrArg CoGrothendieck.Hom.base equal)).hom.app (E.module T) ≫
+        (Scheme.Modules.pullbackCongr w).hom.app (E.module T) ≫
         (Scheme.Modules.pullbackComp gj.base fj.base).inv.app (E.module T)) ≫
         (Scheme.Modules.pullback gj.base).map (E.transition fj) ≫ E.transition gj =
       (Scheme.Modules.pullback gi.base).map (E.transition fi) ≫ E.transition gi := by
-  have coherence := transition_congr E equal
+  have coherence : (Scheme.Modules.pullbackCongr w).hom.app (E.module T) ≫
+      E.transition (gj ≫ fj) = E.transition (gi ≫ fi) := transition_congr E equal
   rw [hCoh.2 gi fi, hCoh.2 gj fj] at coherence
   have composed := congrArg
     ((Scheme.Modules.pullbackComp gi.base fi.base).hom.app (E.module T) ≫ ·) coherence
@@ -137,18 +122,14 @@ theorem ambientOverlap_transition (i j : cover.I₀) :
   let fj := CoGrothendieck.cartesianLift x (cover.f j)
   have equal : gi ≫ fi = gj ≫ fj :=
     (overlapLeft_atlas x cover i j).trans (overlapRight_atlas x cover i j).symm
-  have canonical := canonicalPair_forget (X := X)
-    (T := pullback (cover.f i) (cover.f j)) (ι := cover.I₀) cover.X cover.f
-    ⟨E.module ⟨X, x⟩, hQC ⟨X, x⟩⟩
-    i j (pullback.fst (cover.f i) (cover.f j))
-    (pullback.snd (cover.f i) (cover.f j)) pullback.condition
+  have canonical := canonicalCoverOverlap cover ⟨E.module ⟨X, x⟩, hQC ⟨X, x⟩⟩ i j
   refine (congrArg
     (fun k : (Scheme.Modules.pullback (pullback.fst (cover.f i) (cover.f j))).obj
           ((Scheme.Modules.pullback (cover.f i)).obj (E.module ⟨X, x⟩)) ⟶
         (Scheme.Modules.pullback (pullback.snd (cover.f i) (cover.f j))).obj
           ((Scheme.Modules.pullback (cover.f j)).obj (E.module ⟨X, x⟩)) =>
       k ≫ (Scheme.Modules.pullback gj.base).map (E.transition fj) ≫ E.transition gj) canonical).trans ?_
-  exact coherent_pair_factorization E hCoh fi fj gi gj equal
+  exact coherent_pair_factorization E hCoh fi fj gi gj equal pullback.condition
 
 /-- API for a source inclusion on the original overlap: an original transition
 square gives the canonical ambient descent square after the actual Cartesian

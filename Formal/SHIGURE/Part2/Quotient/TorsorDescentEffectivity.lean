@@ -106,9 +106,7 @@ private theorem quotientComparisonTransition_projection
     (quotientMapComp'_inv_projection P (cover.f i) p q hp opi)
     (quotientMapComp'_hom_projection P (cover.f j) r q hr opj)
 
-/-- Actual local quotient isomorphisms with their original geometric
-overlap equation assemble into the ordinary effective descent counit. -/
-def quotientDescentIsoOfLocalQuotientIsos
+private theorem quotientLocalIso_comm
     {S T : Scheme.{u}} {G : Grp (Over S)} {X : Over S}
     {action : RightSchemeAction G X} (cover : SchemeDescent.FppfCover.{u,v} T)
     (D : (quotientPseudofunctor action).DescentData cover.f)
@@ -121,10 +119,11 @@ def quotientDescentIsoOfLocalQuotientIsos
           pullback.fst (D.obj j).torsor.total.hom r ≫ (e j).inv.iso.iso.hom.left ≫
             pullback.fst P.torsor.total.hom (cover.f j) =
         pullback.fst (D.obj i).torsor.total.hom p ≫ (e i).inv.iso.iso.hom.left ≫
-          pullback.fst P.torsor.total.hom (cover.f i)) :
-    ((quotientPseudofunctor action).toDescentData cover.f).obj P ≅ D := by
-  refine (Pseudofunctor.DescentData.isoMk (fun i => (e i).symm) ?_).symm
-  intro U q i j p r hp hr
+          pullback.fst P.torsor.total.hom (cover.f i))
+    {U : Scheme.{u}} (q : U ⟶ T) {i j : cover.I₀} (p : U ⟶ cover.X i) (r : U ⟶ cover.X j)
+    (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q) :
+    (e i).inv.baseChange p ≫ (((quotientPseudofunctor action).toDescentData cover.f).obj P).hom q p r hp hr =
+      D.hom q p r hp hr ≫ (e j).inv.baseChange r := by
   let C := ((quotientPseudofunctor action).toDescentData cover.f).obj P
   let l := ((e i).inv.baseChange p) ≫ C.hom q p r hp hr
   let k := (D.hom q p r hp hr) ≫ ((e j).inv.baseChange r)
@@ -165,6 +164,26 @@ def quotientDescentIsoOfLocalQuotientIsos
         pullback.snd (P.baseChange (cover.f j)).torsor.total.hom r =
       ((D.obj i).baseChange p).torsor.total.hom := k.overTest
     exact hl.trans hk.symm
+
+/-- Actual local quotient isomorphisms with their original geometric
+overlap equation assemble into the ordinary effective descent counit. -/
+def quotientDescentIsoOfLocalQuotientIsos
+    {S T : Scheme.{u}} {G : Grp (Over S)} {X : Over S}
+    {action : RightSchemeAction G X} (cover : SchemeDescent.FppfCover.{u,v} T)
+    (D : (quotientPseudofunctor action).DescentData cover.f)
+    (P : QuotientObject action T)
+    (e : ∀ i, P.baseChange (cover.f i) ≅ D.obj i)
+    (overlap : ∀ {U : Scheme.{u}} (q : U ⟶ T) {i j : cover.I₀}
+      (p : U ⟶ cover.X i) (r : U ⟶ cover.X j)
+      (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q),
+      (D.hom q p r hp hr).iso.iso.hom.left ≫
+          pullback.fst (D.obj j).torsor.total.hom r ≫ (e j).inv.iso.iso.hom.left ≫
+            pullback.fst P.torsor.total.hom (cover.f j) =
+        pullback.fst (D.obj i).torsor.total.hom p ≫ (e i).inv.iso.iso.hom.left ≫
+          pullback.fst P.torsor.total.hom (cover.f i)) :
+    ((quotientPseudofunctor action).toDescentData cover.f).obj P ≅ D := by
+  exact (Pseudofunctor.DescentData.isoMk (fun i => (e i).symm)
+    (fun {_} q {_ _} p r hp hr => quotientLocalIso_comm cover D P e overlap q p r hp hr)).symm
 
 end
 
