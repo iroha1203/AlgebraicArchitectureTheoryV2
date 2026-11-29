@@ -166,7 +166,7 @@ manifest、定義の依存と語彙 digest は [Atom 定義](definitions.md#3-�
 定義内の意味を保持し、Law の view・条件を manifest に混ぜない。
 
 各ファイル読込（`--project` マニフェスト含む）は既定上限 `64 MiB`（`--max-file-bytes` で調整可能）、JSON パース／エンコードはネスト深度上限 `256` で保護し、超過時はメモリ展開前または再帰上限で停止する。
-3 入力と既定の問い群を明示的に束ねるプロジェクトマニフェスト（`archsig.project/1`）の形式は [型付き結果](results.md#1-resultjson) および [実行仕様](execution.md#1-コマンド) に従う。暗黙のファイル探索は行わない。
+3 入力と既定の問い群を明示的に束ねるプロジェクトマニフェスト（`archsig.project/1`）の形式は [型付き結果](results.md#8-shigure-の型付き結果shigureoutcome) および [実行仕様](execution.md#1-コマンド) に従う。暗黙のファイル探索は行わない。
 
 canonical JSON は key を Unicode scalar 順、空白なし、非 ASCII を UTF-8 で出力する。
 引用符・backslash を escape し、U+0000..001F は小文字4桁の `\u00xx`、その他は escape しない。

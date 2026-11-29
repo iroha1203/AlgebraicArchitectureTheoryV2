@@ -1233,10 +1233,10 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |
-| syntax, duplicate_key, duplicate_id, duplicate_fact, type, reference, cycle | typeは`{expected:Type,actual:Type}`。referenceは語彙bindingのnamespace未登録の場合に下記のavailable形式、それ以外は`{}`。入力の位置を必須（ただし SHIGURE 変換時の参照解決エラーでは `request` を付し `location` を省略）。該当入力または問いの診断に応じて任意欄 `suggestions: String[]`（類似識別子候補最大 3 件）・`hint: String` を補う場合がある |
-| vocabulary_mismatch | digest不一致は`{namespace:String,version:String,found_digest:Digest,expected_digest:Digest}`。binding自体がない場合はfound_digestを省略。指定version未登録は`{namespace:String,version:String,available:{namespace:String,version:String}[]}`。入力の位置を必須 |
+| syntax, duplicate_key, duplicate_id, duplicate_fact, type, reference, cycle | typeは`{expected:Type,actual:Type}`。referenceは語彙bindingのnamespace未登録の場合に下記のavailable形式、それ以外は`{}`。入力の位置を必須（ただし SHIGURE 変換時の参照解決エラーでは `request` を付し `location` を省略）。`reference` エラー時は類似識別子候補がある場合に任意欄 `suggestions: String[]`（最大 3 件）・`hint: String` を補う場合がある |
+| vocabulary_mismatch | digest不一致は`{namespace:String,version:String,found_digest:Digest,expected_digest:Digest}`。binding自体がない場合はfound_digestを省略。指定version未登録は`{namespace:String,version:String,available:{namespace:String,version:String}[]}`。入力の位置を必須。`archsig digest` 等による再計算案内として任意欄 `hint: String` を補う場合がある |
 | unsupported_version | `{found_format:String,found_semantics?:String}` |
-| usage | `{argument:String}`（類似フラグや問い構文案内がある場合は任意欄 `suggestions` / `hint` を含む） |
+| usage | `{argument:String}`（SHIGURE 問い種別・宣言名・snapshot の類似候補や問い引数案内がある場合は任意欄 `suggestions: String[]` / `hint: String` を含む） |
 | io | `{operation:"read"\|"create"\|"write"\|"flush"\|"rename",path:String}` |
 | internal | `{operation:String}`（またはパニック捕捉時 `{operation:String,panic_message:String,panic_location:String}`）。内部障害が起きた処理名を英語で示す |
 
@@ -1952,7 +1952,10 @@ InspectOutput = {
   primitives: { name: QName, namespace: String, kind: String, fields: String[] }[],
   declarations?: { name: QName, kind: String, returns?: Type }[],
   shigure_declarations?: { total_count: Nat, [Category]: QName[] },
-  sources?: Source[], origins?: Origin[], snapshots?: Json[], missing_slots?: Json[]
+  sources?: Source[],
+  origins?: { id: Id, mode: "observed"|"proposed"|"specification", method: String,
+              kind?: "static_analysis"|"runtime_observation"|"llm_candidate"|"human_adopted" }[],
+  snapshots?: Json[], missing_slots?: Json[]
 }
 
 InspectResultOutput = {

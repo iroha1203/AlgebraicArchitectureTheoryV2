@@ -22,20 +22,26 @@ archsig inspect --atom-definition D [--atom-definition D ...] [--law L] [--archm
 archsig inspect --result DIR [--answer ID ...] [--evidence]
                 [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
 archsig evidence --archmap A --atom SNAPSHOT/ATOM [--atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
-archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--jobs N]
-archsig evidence --project FILE --root REPO_DIR --all [--jobs N]
-archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH] [--source ID=FILE ...] [--jobs N]
-archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...] [--jobs N]
-archsig law-fibers --table TABLE
-archsig version | --version
+                 [--project FILE] [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...]
+                 [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig evidence --project FILE [--root REPO_DIR --all | --atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
+                 [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A --root REPO_DIR
+               [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig law-fibers --table TABLE [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig version [--format json|pretty|human] | --version
 archsig --help | -h | help
 archsig help run | help reobserve | help check | help digest | help inspect | help evidence | help impact | help law-fibers | help version
 archsig run --help | reobserve --help | check --help | digest --help | inspect --help | evidence --help | impact --help | law-fibers --help | version --help
 ```
 
-これが全コマンドと全flagである。`--atom-definition`、`--ask`、`--shigure-limit`、および `inspect --result` の `--answer` を反復でき、問い ID の重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
+これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、および `--source` を反復でき、問い ID や `--atom` / `--source` ID の重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
 単数flagの重複、未知flag、位置引数、必須flagの欠落は `usage`（exit `64`）。
-`run` と `impact` の問いは `--ask-file PATH`（1 行 1 問い、空行と `#` コメント行を無視、`-` 指定時のみ標準入力読込）でも与えられる。
+`run`・`reobserve`・`impact` の問いは `--ask-file PATH`（1 行 1 問い、空行と `#` コメント行を無視、`-` 指定時のみ標準入力読込）でも与えられる。
 `--project FILE` は 3 入力パスと既定問い・資源上限を明示的に束ねる `archsig.project/1` マニフェストを読み込む（ディレクトリ走査などの暗黙探索は行わない）。
 `reobserve` は各段階で定義と問いの flag を反復でき、`--before-atom-definition` または `--before-law` を省略した場合は現在側と同じファイルを引き継ぐ。指定方法は [メモリ内の再観測](#メモリ内の再観測) を参照。
 `run`の`--out`は任意で、省略時は回答の状態・値・反例・未決理由を一行の
@@ -45,7 +51,7 @@ archsig run --help | reobserve --help | check --help | digest --help | inspect -
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
 共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合の並列度を指定する `--jobs <N>`（既定値 `1`、出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保つ）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
-help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE=1` / `ARCHSIG_BACKTRACE=1` によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
+help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE`（`0` 以外の非空値）によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
 `archsig` バイナリは OS 依存のシグナル処理・原子的公開を `src/platform/` に分離し、呼び出し終了時は `ExitCode` でクリーンに終了する（`main` でリソースデストラクタを飛ばす即時終了をしない）。
 
 `check`は Atom 定義の構文・版・名前・型・依存、Law の構文・版・参照・型・再帰と、
@@ -201,8 +207,8 @@ SHIGURE の 17 種別の問い（`shigure_preservation`・`shigure_solve`・`shi
 `shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・
 `shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
 `shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`）では、
-対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言、`shigure_revision` では `reading` 名）の
-完全名（`Reading.Decl`）または読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
+対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
+完全名（`Reading.Decl` または `Reading`）もしくは読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
 通常 `reading` の自動変換で多項式・アフィン領域外の構文（不等式・`if`/`match`・guard など）が含まれる場合は近似せず、`SilenceReason::ApplicabilityConditionNotMet` による `undetermined`（exit 2）を返す。
 引数には任意の `snapshot=Id`（対象 snapshot 限定）、`bind.<Name>=@Snapshot/Subject`（複数 subject の明示指定）、`<Param>=$Id[.field]`（上流 Observed / SHIGURE 結果のスカラー注入）、`architecture=$Id`（Observed 構成済み `Architecture` の ArchMap 上書き注入）を指定できる。
 同一の `archsig run` に上記 SHIGURE 問い、通常の観測評価系問い、および SHIGURE 問いを指す `needed($shigure_id)`（欠測 `Slot` を列挙する `ObservationPlan`）を元の `--ask` 順とトポロジカルな依存順を保って混在実行でき、相互依存に閉路がある場合は `cycle` / exit 64 を返す。
@@ -562,7 +568,7 @@ check/runの引数では、既知flag（`--flag=value` または `--flag value`�
 出力先の指定を回復して失敗記録を保存する処理は行わない。
 入力が読めない、通常ファイルでない、または `--max-file-bytes` 上限を超える場合は`io`または構造化エラーとし、検査を始めない。
 入力の読込不能・構文や型の不正・非対応版、問いの不正、内部障害も標準エラー出力へ具体的なエラーを返す（定義・Law・ArchMap・問い構文の独立エラーは上限 50 件まで一括収集し決定論的順で返す）。
-パニック発生時はスレッドローカルのフックでメッセージと発生位置（`file:line`）を捕捉し、`internal` receipt（exit `70`）の `details` に `panic_message` と `panic_location` を含める（`--verbose` または `RUST_BACKTRACE=1` / `ARCHSIG_BACKTRACE=1` 時は stderr にバックトレース要約を出力する）。
+パニック発生時はスレッドローカルのフックでメッセージと発生位置（`file:line`）を捕捉し、`internal` receipt（exit `70`）の `details` に `panic_message` と `panic_location` を含める（`--verbose` または `RUST_BACKTRACE` が `0` 以外の非空値のときは stderr にバックトレース要約を出力する）。
 これらの失敗だけを記録するファイルは作らず、check/runで扱いを分けない。
 check/runとも検査・計算中のSIGINT/SIGTERM（および `--timeout`）を確認したら処理を止め、未完成の検査結果を公開しない。
 

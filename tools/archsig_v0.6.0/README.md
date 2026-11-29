@@ -28,7 +28,7 @@ Cargo workspaceは次の順に依存します。下位から上位への依存�
 | `archsig-common` | 型・名前・JSON（ネスト深度 `256` 上限）・読込上限（既定 `64 MiB`）・canonical表現・診断（スニペット/類似候補/`PanicInfo`）・中断制御（`Control`/`SharedControl`/timeout） | `crates/common/src/lib.rs` |
 | `archsig-input` | 定義・Law・ArchMap（多源 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
 | `archsig-computation` | construction・observedとowner補完 | `crates/computation/src/lib.rs` |
-| `archsig-shigure` | SHIGURE 原始表示 IR・33 項目一元上限 `ShigureLimits`（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/出現同定/三値評価/SNF/多源支持計算コア・各ソルバ・`Control` 協調中断・通常 `reading` 自動 lowering (`bridge/`)・concise 要約 (`summary.rs`) | `crates/shigure/src/lib.rs` |
+| `archsig-shigure` | SHIGURE 原始表示 IR・33 項目一元上限 `ShigureLimits`（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/出現同定/三値評価/SNF/多源支持計算コア・各ソルバ・`Control` 協調中断・通常 `reading` 自動 lowering (`bridge/`) | `crates/shigure/src/lib.rs` |
 | `archsig` | OS 依存分離 (`src/platform/`)・統一 CLI (`src/cli/`)・サブコマンド (`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`)・Observed+SHIGURE 統合ランナー (`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`)・`ExitCode` 終了 (`src/main.rs`) | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
