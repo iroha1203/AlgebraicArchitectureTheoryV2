@@ -440,6 +440,12 @@ fn solve_revision_inner(
         .chain(&task.after().extra_constraints)
         .collect();
     loop {
+        if let Some(sig) = crate::control::is_cancelled() {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: format!("cancelled:{}", sig.wire()),
+                detail: "revision cone closure interrupted".to_owned(),
+            });
+        }
         let mut changed = false;
         for con in &all_cons {
             if con.support.iter().any(|s| cone.contains(s)) {

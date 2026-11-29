@@ -32,18 +32,46 @@ pub(super) fn execute(
         Ok(s) => s,
         Err(outcome) => return stage_error_outcome(outcome, "previous"),
     };
-    crate::cli::emit_progress("reobserve: evaluating previous and current SHIGURE stages");
-    let curr = match unified::execute_stage_captured(&args.current, signals, control, need_saved) {
-        Ok(s) => s,
-        Err(outcome) => return stage_error_outcome(outcome, "current"),
+    let mut curr_interrupted_issues: Vec<Json> = Vec::new();
+    let curr = if control.stop_reason().is_some() || prev.status == Status::Interrupted {
+        None
+    } else {
+        crate::cli::emit_progress("reobserve: evaluating previous and current SHIGURE stages");
+        match unified::execute_stage_captured(&args.current, signals, control, need_saved) {
+            Ok(s) => Some(s),
+            Err(outcome)
+                if outcome.status == Status::Interrupted || control.stop_reason().is_some() =>
+            {
+                curr_interrupted_issues = stage_error_outcome(outcome, "current").issues;
+                None
+            }
+            Err(outcome) => return stage_error_outcome(outcome, "current"),
+        }
     };
 
-    let delta_slots = compute_delta_slots(prev.checked.archmap(), curr.checked.archmap());
-    let (transitions, snf_reuse) = compute_shigure_diff(&prev, &curr, control);
-
-    let (mut status, mut code) = combine_stage_status(&prev, &curr);
+    let (delta_slots, transitions, snf_reuse, mut status, mut code, curr_issues) = match &curr {
+        Some(curr) => {
+            let delta = compute_delta_slots(prev.checked.archmap(), curr.checked.archmap());
+            let (tr, snf) = if curr.status == Status::Interrupted || control.stop_reason().is_some()
+            {
+                (Vec::new(), Vec::new())
+            } else {
+                compute_shigure_diff(&prev, curr, control)
+            };
+            let (st, cd) = combine_stage_status(&prev, curr);
+            (delta, tr, snf, st, cd, curr.issues.clone())
+        }
+        None => (
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Status::Interrupted,
+            prev.exit_code.max(75),
+            curr_interrupted_issues,
+        ),
+    };
     let mut issues = prev.issues.clone();
-    for iss in &curr.issues {
+    for iss in &curr_issues {
         if !issues.contains(iss) {
             issues.push(iss.clone());
         }
@@ -65,7 +93,7 @@ pub(super) fn execute(
         ("snf_reuse", Json::Arr(snf_reuse)),
     ]);
 
-    let summary = JsonObject::from([
+    let mut summary = JsonObject::from([
         (
             "format".into(),
             Json::str("archsig.reobservation.summary/1"),
@@ -75,9 +103,11 @@ pub(super) fn execute(
         ("exit_code".into(), Json::Nat(u64::from(code))),
         ("issues".into(), Json::Arr(issues.clone())),
         ("previous".into(), prev.summary.clone()),
-        ("current".into(), curr.summary.clone()),
         ("shigure".into(), shigure_report.clone()),
     ]);
+    if let Some(curr) = &curr {
+        summary.insert("current".into(), curr.summary.clone());
+    }
     let summary_json = Json::Obj(summary);
 
     let outcome = Outcome {
@@ -100,17 +130,19 @@ pub(super) fn execute(
 
     let mut files: Vec<(String, &[u8])> = Vec::new();
     let prev_saved = saved_stage(&prev, "previous", &mut files);
-    let curr_saved = saved_stage(&curr, "current", &mut files);
-    let document = Json::obj([
-        ("format", Json::str("archsig.reobservation/1")),
-        ("semantics", Json::str(archsig_input::law::SEMANTICS)),
-        ("status", Json::str(status.wire())),
-        ("exit_code", Json::Nat(u64::from(code))),
-        ("issues", Json::Arr(issues)),
-        ("previous", prev_saved),
-        ("current", curr_saved),
-        ("shigure", shigure_report),
+    let mut doc_fields = JsonObject::from([
+        ("format".into(), Json::str("archsig.reobservation/1")),
+        ("semantics".into(), Json::str(archsig_input::law::SEMANTICS)),
+        ("status".into(), Json::str(status.wire())),
+        ("exit_code".into(), Json::Nat(u64::from(code))),
+        ("issues".into(), Json::Arr(issues)),
+        ("previous".into(), prev_saved),
+        ("shigure".into(), shigure_report),
     ]);
+    if let Some(curr) = &curr {
+        doc_fields.insert("current".into(), saved_stage(curr, "current", &mut files));
+    }
+    let document = Json::Obj(doc_fields);
     let copies: Vec<(&str, &[u8])> = files.iter().map(|(k, v)| (k.as_str(), *v)).collect();
     output::publish(io, out, document, &copies, outcome)
 }

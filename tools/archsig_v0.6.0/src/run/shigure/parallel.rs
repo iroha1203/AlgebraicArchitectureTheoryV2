@@ -61,6 +61,7 @@ pub(in crate::run) fn execute_shigure_batch(
 
     let limits = archsig_shigure::limits::active_limits();
     let progress = crate::cli::progress_enabled();
+    let max_file_bytes = crate::run::active_max_file_bytes();
     let shared = control.shared();
     let worker_count = jobs.min(requests.len());
     let next_idx = AtomicUsize::new(0);
@@ -76,24 +77,27 @@ pub(in crate::run) fn execute_shigure_batch(
             let limits_ref = &limits;
             scope.spawn(move || {
                 let local_control = worker_shared.into_control();
-                crate::cli::with_progress(progress, || {
-                    archsig_shigure::limits::with_active_limits(limits_ref, || {
-                        loop {
-                            if local_control.stop_reason().is_some() {
-                                break;
+                crate::run::with_max_file_bytes(max_file_bytes, || {
+                    crate::cli::with_progress(progress, || {
+                        archsig_shigure::limits::with_active_limits(limits_ref, || {
+                            loop {
+                                if local_control.stop_reason().is_some() {
+                                    break;
+                                }
+                                let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                                if idx >= req_slice.len() {
+                                    break;
+                                }
+                                let res = execute_single_shigure(
+                                    &req_slice[idx],
+                                    archmap,
+                                    root,
+                                    &local_control,
+                                );
+                                *slot_slice[idx].lock().expect("shigure result slot mutex") =
+                                    Some(res);
                             }
-                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
-                            if idx >= req_slice.len() {
-                                break;
-                            }
-                            let res = execute_single_shigure(
-                                &req_slice[idx],
-                                archmap,
-                                root,
-                                &local_control,
-                            );
-                            *slot_slice[idx].lock().expect("shigure result slot mutex") = Some(res);
-                        }
+                        });
                     });
                 });
             });

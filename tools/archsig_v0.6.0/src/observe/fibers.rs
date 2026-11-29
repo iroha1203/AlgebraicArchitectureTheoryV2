@@ -77,6 +77,9 @@ fn check_inner(table: &JNode, control: &Control) -> Result<(Json, bool)> {
             .checkpoint(Checkpoint::Work)
             .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
         for (offset, &left) in group.iter().enumerate() {
+            control
+                .checkpoint(Checkpoint::Work)
+                .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
             for &right in &group[offset + 1..] {
                 let differences: Vec<_> = laws
                     .iter()

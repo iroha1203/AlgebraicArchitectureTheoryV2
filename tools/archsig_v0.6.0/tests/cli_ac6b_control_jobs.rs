@@ -4,7 +4,7 @@
 
 use crate::common;
 use archsig::cli::{CliCommand, FibersArgs, parse_cli, with_jobs};
-use archsig::run::{FileIo, Signals, execute_command, parse_args};
+use archsig::run::{Command, FileIo, Signals, execute_command, parse_args};
 use archsig_common::canonical::sha256_digest;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::json::{JNode, JValue, parse};
@@ -648,4 +648,185 @@ reading B {{
     let issue = &arr(get(&rerr, "issues"))[0];
     assert_eq!(s(get(issue, "code")), "cancelled");
     assert_eq!(s(get(get(issue, "details"), "reason")), "timeout");
+}
+
+#[test]
+fn ac6b_jobs_parallel_shigure_inherits_max_file_bytes() {
+    let dir = workdir("ac6b-jobs-max-file-bytes");
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    // ソースファイルは 16 KiB（入力 JSON/Law は 4 KiB 未満だが `--max-file-bytes 4096` を超える）
+    let mut big = String::from("let edge = conflict_edge();\n");
+    big.push_str(&"// pad\n".repeat(2400));
+    assert!(big.len() > 4096);
+    std::fs::write(repo.join("src/big.rs"), big.as_bytes()).unwrap();
+
+    let defs_json = r#"{"format":"archsig.atom-definition/1","semantics":"archsig/0.6.0","vocabularies":[{"semantics":"archsig/0.6.0","namespace":"Repo","version":"1","dependencies":[],"declarations":[{"kind":"entity","name":"Repo.M","meaning":"m","parameters":[],"fields":[{"name":"a","type":"Z","meaning":"a"}],"alignments":[]}]}]}"#;
+    let checked = check_definitions(&[("defs.json", defs_json.as_bytes())]).unwrap();
+    let vdig = &checked.vocabularies().values().next().unwrap().digest;
+    let voc_digest = format!("sha256:{}", vdig.strip_prefix("sha256:").unwrap_or(vdig));
+    let src_digest = sha256_digest(big.as_bytes());
+    let law_src = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading Tri {{
+  use vocabulary Repo version "1" digest "{voc_digest}";
+  shigure multisource ThreeWay {{
+    domain Z;
+    origin static_analysis "obs_static";
+    coord a in [0, 1]; coord b in [0, 1]; coord c in [0, 1];
+    source s_ab {{ origin static_analysis "obs_static"; constraint e1 support [a, b] : eq(a, b); }}
+    source s_bc {{ origin runtime_observation "obs_static"; constraint e2 support [b, c] : eq(b, c); }}
+    source s_ac {{ origin llm_candidate "llm_cand"; constraint e3 support [a, c] : allowed_tuples([a, c], [[0, 1], [1, 0]]); }}
+    max_steps = 128;
+  }}
+}}"#
+    );
+    let map_src = format!(
+        r#"{{"format":"archsig.archmap/2","semantics":"archsig/0.6.0","vocabularies":[{{"namespace":"Repo","version":"1","digest":"{voc_digest}"}}],"sources":[{{"id":"src_e","uri":"file://src/big.rs","revision":"r1","digest":"{src_digest}"}}],"origins":[{{"id":"obs_static","mode":"observed","method":"static","kind":"static_analysis","locations":[{{"source":"src_e","path":"src/big.rs","span":[0,10]}}]}},{{"id":"llm_cand","mode":"proposed","method":"llm","kind":"llm_candidate","locations":[{{"source":"src_e","path":"src/big.rs","span":[0,10]}}],"note":"g"}}],"snapshots":[]}}"#
+    );
+    std::fs::write(dir.join("defs.json"), defs_json).unwrap();
+    std::fs::write(dir.join("law.law"), law_src).unwrap();
+    std::fs::write(dir.join("map.json"), map_src).unwrap();
+
+    let base = [
+        "run",
+        "--atom-definition",
+        "defs.json",
+        "--law",
+        "law.law",
+        "--archmap",
+        "map.json",
+        "--root",
+        repo.to_str().unwrap(),
+        "--max-file-bytes",
+        "4096",
+        "--ask",
+        "ms1=shigure_multisource(Tri.ThreeWay)",
+        "--ask",
+        "ms2=shigure_multisource(Tri.ThreeWay)",
+    ];
+    let mut a1 = base.to_vec();
+    a1.extend_from_slice(&["--jobs", "1"]);
+    let mut a4 = base.to_vec();
+    a4.extend_from_slice(&["--jobs", "4"]);
+    let r1 = run_binary(&dir, &a1);
+    let r4 = run_binary(&dir, &a4);
+    assert_eq!(r1.code, 1, "stderr={}", r1.stderr);
+    assert_eq!(r1.code, r4.code);
+    assert_eq!(
+        r1.stdout, r4.stdout,
+        "worker threads must inherit --max-file-bytes"
+    );
+    assert!(!r4.stdout.contains("line_start"));
+}
+
+#[test]
+fn ac6b_reobserve_shigure_interruption_preserves_previous_stage() {
+    let dir = workdir("ac6b-reobserve-interrupt");
+    let def = fixture("shigure-ledger", "ledger.atoms.json");
+    let law = fixture("shigure-ledger", "ledger.law");
+    let map = fixture("shigure-ledger", "ledger.archmap.json");
+    let build_cmd = |out_dir: &Path| {
+        let CliCommand::Reobserve(reobs_args) = parse_cli(&os_args(&[
+            "reobserve",
+            "--before-atom-definition",
+            def.to_str().unwrap(),
+            "--before-law",
+            law.to_str().unwrap(),
+            "--before-archmap",
+            map.to_str().unwrap(),
+            "--before-ask",
+            "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+            "--atom-definition",
+            def.to_str().unwrap(),
+            "--law",
+            law.to_str().unwrap(),
+            "--archmap",
+            map.to_str().unwrap(),
+            "--ask",
+            "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+            "--out",
+            out_dir.to_str().unwrap(),
+        ]))
+        .unwrap()
+        .command
+        else {
+            panic!("expected Reobserve");
+        };
+        Command::Reobserve(reobs_args)
+    };
+    let mut io = FileIo;
+    let mut signals = NoopSignals;
+
+    // 1. current 入力段階中断 (`curr = None` 経路)
+    let out_input = dir.join("out_input");
+    let cmd_input = build_cmd(&out_input);
+    let input_hits = Rc::new(Cell::new(0usize));
+    let input_counter = input_hits.clone();
+    let stop_in_input = Control::new(move |point| {
+        if point == Checkpoint::AfterArchMap {
+            input_counter.set(input_counter.get() + 1);
+            if input_counter.get() >= 2 {
+                return Some(Signal::Timeout);
+            }
+        }
+        None
+    });
+    let res_input = with_jobs(1, || {
+        execute_command(&cmd_input, &mut io, &mut signals, &stop_in_input)
+    })
+    .unwrap();
+    assert_eq!(input_hits.get(), 2);
+    assert_eq!(res_input.status, Status::Interrupted);
+    assert_eq!(res_input.exit_code, 124);
+    for doc_bytes in [
+        res_input.summary.as_ref().unwrap().canonical().into_bytes(),
+        std::fs::read(out_input.join("result.json")).unwrap(),
+    ] {
+        let doc = parse(&doc_bytes).unwrap();
+        assert_eq!(s(get(&doc, "status")), "interrupted");
+        assert!(jget_opt(&doc, "current").is_none());
+        let prev_ans = &arr(get(get(&doc, "previous"), "answers"))[0];
+        assert_eq!(s(get(prev_ans, "status")), "established");
+        let iss = &arr(get(&doc, "issues"))[0];
+        assert_eq!(s(get(iss, "code")), "cancelled");
+        assert_eq!(s(get(get(iss, "details"), "reason")), "timeout");
+    }
+
+    // 2. current 評価段階中断 (`curr = Some(interrupted)` 経路)
+    let out_eval = dir.join("out_eval");
+    let cmd_eval = build_cmd(&out_eval);
+    let eval_hits = Rc::new(Cell::new(0usize));
+    let eval_counter = eval_hits.clone();
+    let stop_in_eval = Control::new(move |point| {
+        if point == Checkpoint::AfterArchMap {
+            eval_counter.set(eval_counter.get() + 1);
+            return None;
+        }
+        (eval_counter.get() >= 2 && point == Checkpoint::Work).then_some(Signal::Timeout)
+    });
+    let res_eval = with_jobs(1, || {
+        execute_command(&cmd_eval, &mut io, &mut signals, &stop_in_eval)
+    })
+    .unwrap();
+    assert!(eval_hits.get() >= 2);
+    assert_eq!(res_eval.status, Status::Interrupted);
+    assert_eq!(res_eval.exit_code, 124);
+    for doc_bytes in [
+        res_eval.summary.as_ref().unwrap().canonical().into_bytes(),
+        std::fs::read(out_eval.join("result.json")).unwrap(),
+    ] {
+        let doc = parse(&doc_bytes).unwrap();
+        assert_eq!(s(get(&doc, "status")), "interrupted");
+        let prev_ans = &arr(get(get(&doc, "previous"), "answers"))[0];
+        assert_eq!(s(get(prev_ans, "status")), "established");
+        let curr = get(&doc, "current");
+        assert_eq!(s(get(curr, "status")), "interrupted");
+        let curr_ans = &arr(get(curr, "answers"))[0];
+        assert_eq!(s(get(curr_ans, "status")), "undetermined");
+        assert!(arr(get(get(&doc, "shigure"), "transitions")).is_empty());
+        let iss = &arr(get(&doc, "issues"))[0];
+        assert_eq!(s(get(iss, "code")), "cancelled");
+        assert_eq!(s(get(get(iss, "details"), "reason")), "timeout");
+    }
 }
