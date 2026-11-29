@@ -96,6 +96,7 @@ fn later_internal_failure_delivers_only_the_validated_prefix_and_no_empty_error_
                     },
                     asks: asks.iter().map(|s| (*s).to_owned()).collect(),
                     reuse: None,
+                    root: None,
                 };
                 let mut io = MemoryIo::default();
                 let mut signals = FinalSignal(signal, 0);
@@ -181,6 +182,7 @@ fn generated_replay_and_fresh_rendering_deliver_identical_bytes() {
                     },
                     asks: vec!["n=evaluate(CountCheck.amount,s=@v/s)".into()],
                     reuse: None,
+                    root: None,
                 };
                 let mut results = Vec::new();
                 for keep_replay in [false, true] {
@@ -291,6 +293,7 @@ fn quantified_delivery_keeps_raw_summary_save_reuse_and_final_signal_contracts()
             },
             asks: vec![ask.to_owned()],
             reuse: None,
+            root: None,
         };
         let control = Control::unlimited();
         let prepared = prepare_observed(sources(), &[ask], &control).unwrap();

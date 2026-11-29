@@ -92,6 +92,8 @@ pub struct EvidenceArgs {
     pub archmap: PathBuf,
     pub atoms: Vec<String>,
     pub sources: BTreeMap<String, PathBuf>,
+    pub root: Option<PathBuf>,
+    pub all: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,12 +120,24 @@ pub struct InspectResultArgs {
     pub evidence: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImpactArgs {
+    pub atom_definitions: Vec<PathBuf>,
+    pub law: PathBuf,
+    pub archmap: PathBuf,
+    pub root: PathBuf,
+    pub asks: Vec<String>,
+    pub sources: BTreeMap<String, PathBuf>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum CliCommand {
     Check(Checked<CheckArgs>),
     Run(Checked<RunArgs>),
     Reobserve(ReobserveArgs),
     Evidence(EvidenceArgs),
+    Impact(ImpactArgs),
     LawFibers(FibersArgs),
     Digest(DigestArgs),
     InspectInputs(InspectInputsArgs),

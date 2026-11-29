@@ -68,6 +68,7 @@ fn deliver_shigure_records_cancelled_issue_when_signal_arrives_during_final_task
         },
         asks: vec![req.parsed.text.clone()],
         reuse: None,
+        root: None,
     };
     let mut io = FileIo;
     let mut sigs = NoFreezeSignals;
@@ -477,6 +478,7 @@ reading Queries {{
             "t=shigure_transfer(Queries.Tr)".into(),
         ],
         reuse: None,
+        root: None,
     };
     let mut io = FileIo;
     let mut sigs = NoFreezeSignals;
@@ -697,6 +699,7 @@ reading Queries {{
             "o=shigure_observations(Queries.Obs)".into(),
         ],
         reuse: None,
+        root: None,
     };
     let mut io = FileIo;
     let mut sigs = NoFreezeSignals;

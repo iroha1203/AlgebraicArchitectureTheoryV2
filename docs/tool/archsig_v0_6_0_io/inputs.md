@@ -44,12 +44,14 @@ Origin = {id: Id, mode: "observed"|"proposed"|"specification",
           kind?: "static_analysis"|"runtime_observation"|"llm_candidate"|"human_adopted",
           locations: Location[], note?: String}
 Location = {source: Id, path: String, span?: [Nat,Nat]}
-Snapshot = {id: Id, origin: Id, subjects: Subject[], atoms: Atom[]}
+Snapshot = {id: Id, origin: Id, subjects: Subject[], atoms: Atom[], candidates?: CandidateAtom[]}
          | {id: Id, origin: Id, base: Id,
             subjects?: {put?: Subject[], remove?: Id[]},
-            atoms?: {put?: Atom[], remove?: Id[]}}
+            atoms?: {put?: Atom[], remove?: Id[]},
+            candidates?: {put?: CandidateAtom[], remove?: Id[]}}
 Subject = {id: Id, type: QName, origin: Id}
 Atom = {id: Id, subject: Id, field: QName, value: Value, origin: Id}
+CandidateAtom = {id: Id, subject: Id, field: QName, value: Value, origin: Id, cost?: String}
 ```
 
 各表は ID を key とする有限集合。vocabularies は namespace を key とし、重複を拒否する。
@@ -59,6 +61,11 @@ Subject は、その型の個体の存在という原始事実である。ID を
 
 Atom.field はその subject の型に宣言した field の完全名。
 同じ subject/field の二重記録は同値でも `duplicate_fact`。
+`Snapshot.candidates` は省略可能であり、省略時および空配列 `[]` のときの canonical JSON と `model_digest` は従来記述と完全に一致する（後方互換）。
+各 `CandidateAtom` は snapshot 内で `atoms[].id` とも重複しない一意な `id` を持ち、`cost` には非負整数または既約正分母有理数 `"p/q"` を任意指定できる。
+`candidates` では同一 `(subject, field)` に対し異なる `origin` からの競合候補を併存させることができ、同一 `(subject, field, origin)` の重複記録だけを `duplicate_fact` として拒否する。
+`atoms[]` が snapshot と同じ `origin.mode` を要求するのに対し、`candidates[]` は任意の登録済み `origin`（例: `observed` スナップショット上の `proposed` / `llm_candidate` 由来候補）を参照できる。
+差分 snapshot では `candidates: {put?, remove?}` により継承・削除された subject に属する候補の除外・rebase と追加置換を行う。
 五成分 `(kind, axis, element, attribute, value)` は、kind=宣言種別
 `entity|arrow|correspondence`、axis=subject の型完全名、element=subject 参照、
 attribute=field 完全名、value=型付き原始値として生成する。

@@ -101,7 +101,10 @@ fn main() -> ExitCode {
                     Err(outcome) => finish_formatted(Some(outcome), "", 0, format).1,
                 }
             }
-            CliCommand::Digest(_) | CliCommand::InspectInputs(_) | CliCommand::InspectResult(_) => {
+            CliCommand::Digest(_)
+            | CliCommand::InspectInputs(_)
+            | CliCommand::InspectResult(_)
+            | CliCommand::Impact(_) => {
                 let control = signals.control();
                 let res = with_progress(progress, || {
                     execute_cli_command(

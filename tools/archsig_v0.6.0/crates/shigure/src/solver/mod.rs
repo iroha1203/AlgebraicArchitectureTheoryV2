@@ -39,6 +39,7 @@ mod lift_backend;
 mod lift_common;
 mod lift_extensions;
 mod multisource;
+mod multisource_triage;
 mod observation;
 mod occurrence;
 mod occurrence_attr;

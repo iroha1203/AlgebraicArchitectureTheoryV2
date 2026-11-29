@@ -229,6 +229,12 @@ fn solve_multisource_inner(
         sg.minimal_supports.is_empty() || !sg.reevaluation.as_ref().is_none_or(|r| r.matched)
     });
 
+    let triage_items = super::multisource_triage::build_triage_items(
+        task,
+        &minimal_conflict_sets,
+        support_goal.as_ref(),
+    );
+
     let verdict = if !all_sources_consistent || !minimal_conflicts_verified || support_failed {
         Verdict::Refuted
     } else {
@@ -243,6 +249,7 @@ fn solve_multisource_inner(
             minimal_conflict_sets,
             minimal_conflicts_verified,
             support_goal,
+            triage_items,
         },
     ))
 }
@@ -457,6 +464,11 @@ fn solve_support_instance(
 ) -> Result<SupportRunOutput, SilenceReason> {
     let cons_refs: Vec<&RevisionConstraintSpec> = bg_constraints.iter().collect();
 
+    let comp_bg: &[&RevisionConstraintSpec] = match goal {
+        SupportGoalFormula::AllConstraints(_) => &[],
+        _ => &cons_refs,
+    };
+
     let mut all_assigns = trusted.to_vec();
     for c in cands {
         all_assigns.push((c.spec.coord.clone(), c.norm_val.clone()));
@@ -466,7 +478,7 @@ fn solve_support_instance(
         coords,
         &all_assigns,
         &[],
-        &cons_refs,
+        comp_bg,
         domain,
         max_support_completions,
     )?;
@@ -476,7 +488,7 @@ fn solve_support_instance(
         coords,
         trusted,
         &[],
-        &cons_refs,
+        comp_bg,
         domain,
         max_support_completions,
     )?;
@@ -552,7 +564,7 @@ fn solve_support_instance(
             coords,
             &s_assigns,
             &[],
-            &cons_refs,
+            comp_bg,
             domain,
             max_support_completions,
         )?;
@@ -598,7 +610,7 @@ fn solve_support_instance(
             verify_post_adoption_stability(
                 coords,
                 trusted,
-                &cons_refs,
+                comp_bg,
                 cands,
                 &cand_by_id,
                 &s,
@@ -816,6 +828,14 @@ fn eval_goal(
         SupportGoalFormula::CoordEquality(a, b) => Ok(env.get(a) == env.get(b)),
         SupportGoalFormula::CoordEqualsConst(c, lit) => {
             Ok(env.get(c) == Some(&NormScalar::from_lit(lit, domain)?))
+        }
+        SupportGoalFormula::AllConstraints(cons) => {
+            for c in cons {
+                if !crate::solver::revision::constraint_holds(c, env, domain)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         }
     }
 }

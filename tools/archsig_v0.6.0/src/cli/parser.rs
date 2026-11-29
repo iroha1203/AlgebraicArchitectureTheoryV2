@@ -131,6 +131,7 @@ fn is_known_bool_flag(flag: &str) -> bool {
             | "--verbose"
             | "--progress"
             | "--evidence"
+            | "--all"
     )
 }
 
@@ -140,6 +141,7 @@ fn is_value_flag(flag: &str) -> bool {
         "--atom-definition"
             | "--law"
             | "--archmap"
+            | "--root"
             | "--ask"
             | "--ask-file"
             | "--project"
@@ -163,7 +165,7 @@ fn is_value_flag(flag: &str) -> bool {
     )
 }
 
-fn read_ask_file(
+pub(super) fn read_ask_file(
     path_val: &OsString,
     max_file_bytes: u64,
     used_stdin: &mut bool,
@@ -379,6 +381,7 @@ fn help_for_command(cmd: &str) -> Option<&'static str> {
         "digest" => Some(help::DIGEST_HELP),
         "inspect" => Some(help::INSPECT_HELP),
         "evidence" => Some(help::EVIDENCE_HELP),
+        "impact" => Some(help::IMPACT_HELP),
         "law-fibers" => Some(help::FIBERS_HELP),
         "version" => Some(help::VERSION_HELP),
         _ => None,
@@ -440,10 +443,11 @@ pub fn parse_cli(args: &[OsString]) -> Result<ParsedCli, CliError> {
         "digest" => parser_sub::parse_digest(&args[1..]),
         "inspect" => parser_sub::parse_inspect(&args[1..]),
         "evidence" => parser_sub::parse_evidence(&args[1..]),
+        "impact" => parser_sub::parse_impact(&args[1..]),
         "law-fibers" => parser_sub::parse_law_fibers(&args[1..]),
         other => Err(usage(
             other,
-            "expected command check, run, reobserve, digest, inspect, evidence, law-fibers, or version",
+            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, or version",
         )),
     }
 }
@@ -483,7 +487,10 @@ fn parse_check_or_run(running: bool, rest: &[OsString]) -> Result<ParsedCli, Cli
             flag,
             "--atom-definition" | "--law" | "--archmap" | "--out" | "--project"
         ) || (running
-            && matches!(flag, "--ask" | "--ask-file" | "--reuse" | "--shigure-limit"));
+            && matches!(
+                flag,
+                "--ask" | "--ask-file" | "--reuse" | "--root" | "--shigure-limit"
+            ));
         if !known {
             return Err(usage(
                 flag,
@@ -609,6 +616,7 @@ fn parse_check_or_run(running: bool, rest: &[OsString]) -> Result<ParsedCli, Cli
             inputs,
             asks,
             reuse: singles.remove("--reuse").map(PathBuf::from),
+            root: singles.remove("--root").map(PathBuf::from),
         };
         Ok(ParsedCli {
             command: CliCommand::Run(Checked::from_parts(
@@ -812,6 +820,7 @@ fn parse_reobserve(rest: &[OsString]) -> Result<ParsedCli, CliError> {
             },
             asks: before_asks,
             reuse: None,
+            root: None,
         },
         options.max_file_bytes,
         options.shigure_limits.clone(),
@@ -826,6 +835,7 @@ fn parse_reobserve(rest: &[OsString]) -> Result<ParsedCli, CliError> {
             },
             asks: cur_asks,
             reuse: None,
+            root: None,
         },
         options.max_file_bytes,
         options.shigure_limits.clone(),
@@ -850,6 +860,7 @@ pub fn parse_legacy_command(args: &[OsString]) -> Result<Command, UsageError> {
             CliCommand::Version => Ok(Command::Version),
             CliCommand::Help(h) => Ok(Command::Help(h)),
             CliCommand::Evidence(_)
+            | CliCommand::Impact(_)
             | CliCommand::LawFibers(_)
             | CliCommand::Digest(_)
             | CliCommand::InspectInputs(_)

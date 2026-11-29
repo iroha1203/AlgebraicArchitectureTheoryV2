@@ -12,7 +12,7 @@
 
 mod concise;
 pub(in crate::run) mod deliver;
-pub(in crate::run) mod parse;
+pub(crate) mod parse;
 pub(in crate::run) mod resolve;
 
 #[cfg(test)]
@@ -302,7 +302,17 @@ pub(super) fn run_shigure_validated(
                 req.parsed.id,
                 req.parsed.query.kind_wire()
             ));
-            let outcome = req.payload.execute();
+            let mut outcome = req.payload.execute();
+            let ms_task = match &req.payload {
+                ResolvedShigurePayload::Multisource(task) => Some(task.as_ref()),
+                _ => None,
+            };
+            enrich_multisource_triage_locations(
+                &mut outcome,
+                ms_task,
+                checked.archmap(),
+                args.root.as_deref(),
+            );
             executed.push((req, Some(outcome)));
         }
     }
@@ -317,4 +327,108 @@ pub(super) fn run_shigure_validated(
         interrupted_reason,
         control,
     )
+}
+
+pub(crate) fn enrich_multisource_triage_locations(
+    outcome: &mut ShigureOutcome,
+    task: Option<&CheckedMultisourceTask>,
+    archmap: &archsig_input::archmap::CheckedArchMap,
+    root: Option<&std::path::Path>,
+) {
+    let Some(ms) = outcome.multisource.as_mut() else {
+        return;
+    };
+    if ms.triage_items.is_empty() {
+        return;
+    }
+    let source_to_origin: std::collections::BTreeMap<&str, &str> = task
+        .map(|t| {
+            t.sources()
+                .iter()
+                .map(|s| (s.source_id.as_str(), s.origin.origin_id.as_str()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let origin_locs: std::collections::BTreeMap<&str, &[archsig_input::archmap::SourceLocation]> =
+        archmap
+            .origins()
+            .iter()
+            .map(|o| (o.id.as_str(), o.locations.as_slice()))
+            .collect();
+    let mut cand_origin: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    for cands in archmap.all_candidates().values() {
+        for c in cands {
+            cand_origin.insert(c.id.as_str(), c.origin.as_str());
+        }
+    }
+    let mut file_cache: std::collections::BTreeMap<std::path::PathBuf, Option<String>> =
+        std::collections::BTreeMap::new();
+
+    for item in &mut ms.triage_items {
+        let mut orig_ids: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for sid in &item.source_ids {
+            if let Some(&mapped) = source_to_origin.get(sid.as_str()) {
+                orig_ids.insert(mapped);
+            } else {
+                orig_ids.insert(sid.split_once('#').map_or(sid.as_str(), |(base, _)| base));
+            }
+        }
+        for cid in &item.candidate_ids {
+            if let Some(&oid) = cand_origin.get(cid.as_str()) {
+                orig_ids.insert(oid);
+            }
+        }
+        type LocationKey<'a> = (&'a str, &'a str, Option<(usize, usize)>);
+        let mut dedup: std::collections::BTreeSet<LocationKey<'_>> =
+            std::collections::BTreeSet::new();
+        for oid in orig_ids {
+            if let Some(locs) = origin_locs.get(oid) {
+                for l in *locs {
+                    let span = l.span.map(|(s, e)| (s as usize, e as usize));
+                    dedup.insert((l.source.as_str(), l.path.as_str(), span));
+                }
+            }
+        }
+        item.locations = dedup
+            .into_iter()
+            .map(|(source, path, span)| {
+                let (line_start, line_end) = if let Some(repo_root) = root {
+                    let abs = repo_root.join(path);
+                    let text_opt = file_cache.entry(abs.clone()).or_insert_with(|| {
+                        archsig_common::limits::read_regular_file_bounded(
+                            &abs,
+                            crate::run::active_max_file_bytes(),
+                        )
+                        .ok()
+                        .and_then(|b| String::from_utf8(b).ok())
+                    });
+                    match (text_opt.as_deref(), span) {
+                        (Some(text), Some((s, e))) if text.get(s..e).is_some() => {
+                            let (ls, le) =
+                                crate::commands::evidence_all::byte_span_to_lines(text, s, e);
+                            (Some(ls), Some(le))
+                        }
+                        (Some(text), None) => {
+                            let (ls, le) = crate::commands::evidence_all::byte_span_to_lines(
+                                text,
+                                0,
+                                text.len(),
+                            );
+                            (Some(ls), Some(le))
+                        }
+                        _ => (None, None),
+                    }
+                } else {
+                    (None, None)
+                };
+                archsig_shigure::ir::TriageLocation {
+                    source: source.to_owned(),
+                    path: path.to_owned(),
+                    span,
+                    line_start,
+                    line_end,
+                }
+            })
+            .collect();
+    }
 }

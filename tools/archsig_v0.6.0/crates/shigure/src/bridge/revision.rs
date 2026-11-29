@@ -394,7 +394,7 @@ fn lit_to_bigint(l: &ScalarLit) -> Option<BigInt> {
 }
 
 #[allow(clippy::type_complexity, clippy::result_large_err)]
-fn collect_reading_equations(
+pub(super) fn collect_reading_equations(
     law: &CheckedLaw,
     reading: &str,
 ) -> Result<
@@ -695,7 +695,7 @@ fn poly_to_affine(expr: &PolyExpr) -> Result<AffineForm, SilenceReason> {
 }
 
 #[allow(clippy::type_complexity)]
-fn equations_to_linear_system(
+pub(super) fn equations_to_linear_system(
     eqs: &[PolyExpr],
     var_names: &[String],
     domain: &CoeffDomain,

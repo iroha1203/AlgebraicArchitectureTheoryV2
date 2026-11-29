@@ -31,6 +31,7 @@ fn setup(name: &str) -> (PathBuf, RunArgs) {
         },
         asks: vec![ASK.into()],
         reuse: None,
+        root: None,
     };
     (dir, args)
 }

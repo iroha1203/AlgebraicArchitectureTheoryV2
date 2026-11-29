@@ -760,6 +760,7 @@ fn rational_backing_stops_before_unchecked_solutions_and_saves_the_completed_pre
             },
             asks: [before, ask, after].map(str::to_owned).to_vec(),
             reuse: None,
+            root: None,
         };
         let seen = Rc::new(Cell::new(0));
         let count = Rc::clone(&seen);

@@ -12,7 +12,7 @@ mod lower_family;
 mod lower_morphism;
 mod lower_observed;
 pub(crate) use lower_observed::{
-    ObservedLookup, bind_task_scalar_params, resolve_observed_coord_bound,
+    ObservedLookup, archmap_value_to_scalar, bind_task_scalar_params, resolve_observed_coord_bound,
 };
 mod lower_path;
 mod lower_phase3;

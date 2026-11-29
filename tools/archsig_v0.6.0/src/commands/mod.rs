@@ -1,6 +1,10 @@
 //! 発見性サブコマンド（`archsig digest`・`archsig inspect`・`archsig inspect --result`）。
 
 pub mod digest;
+pub mod evidence_all;
+pub mod impact;
+mod impact_graph;
+mod impact_questions;
 pub mod inspect;
 pub mod inspect_result;
 
@@ -32,6 +36,7 @@ pub fn execute_cli_command(
         CliCommand::InspectResult(args) => {
             inspect_result::execute(args, max_file_bytes, signals, control)
         }
+        CliCommand::Impact(args) => impact::execute(args, max_file_bytes, signals, control),
         _ => Err(output::without_result(
             signals,
             Status::Error,

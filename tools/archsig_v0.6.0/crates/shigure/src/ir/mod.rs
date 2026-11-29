@@ -158,8 +158,8 @@ pub use result_phase5_obs::{
     SeparatingContextDetail,
 };
 pub use result_phase5_rev::{
-    MultisourceOutcomeDetail, RevisionOutcomeDetail, RevisionProbeResult, SnfReuseDetail,
-    SupportCostEntry, SupportGoalDetail,
+    MultisourceOutcomeDetail, MultisourceTriageItem, RevisionOutcomeDetail, RevisionProbeResult,
+    SnfReuseDetail, SupportCostEntry, SupportGoalDetail, TriageLocation,
 };
 pub use revision::{
     CheckedRevisionTask, RevisionConstraintSpec, RevisionCoordSpec, RevisionEvalProbe,

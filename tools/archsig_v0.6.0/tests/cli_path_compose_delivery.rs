@@ -31,6 +31,7 @@ fn setup(name: &str) -> (PathBuf, RunArgs) {
         },
         asks: ASKS.iter().map(|s| (*s).into()).collect(),
         reuse: None,
+        root: None,
     };
     (dir, args)
 }

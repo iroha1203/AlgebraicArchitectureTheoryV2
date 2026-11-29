@@ -85,6 +85,7 @@ fn finite_owner_partial_delivery_keeps_io_and_signal_precedence() {
         },
         asks: vec!["r=repair(Selected.valid,on=@v/root,using=Selected.choose)".into()],
         reuse: None,
+        root: None,
     };
     let mut io = RefuseIo(0);
     let result = run_requests(

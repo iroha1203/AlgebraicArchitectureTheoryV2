@@ -352,7 +352,17 @@ pub(super) fn execute_stage_captured(
             ) {
                 Ok(resolved_req) => {
                     let lin = resolved_req.payload.extract_linear_system();
-                    let outcome = resolved_req.payload.execute();
+                    let mut outcome = resolved_req.payload.execute();
+                    let ms_task = match &resolved_req.payload {
+                        shigure::ResolvedShigurePayload::Multisource(task) => Some(task.as_ref()),
+                        _ => None,
+                    };
+                    shigure::enrich_multisource_triage_locations(
+                        &mut outcome,
+                        ms_task,
+                        checked.archmap(),
+                        args.root.as_deref(),
+                    );
                     shig_resolved_by_id.insert(req.id.clone(), resolved_req);
                     shig_bindings_by_id.insert(req.id.clone(), bindings);
                     shig_outcomes_by_id.insert(req.id.clone(), Some(outcome));

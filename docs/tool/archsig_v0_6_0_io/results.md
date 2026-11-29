@@ -1870,7 +1870,66 @@ MultisourceOutcomeDetail = {
     post_verification_reeval_needed: Bool,
     post_verification_minimal_supports?: { support: String[], stability_verified: Bool, total_cost?: String }[],
     reevaluation?: ReevalCheck
-  }
+  },
+  triage_items?: {
+    priority: "high_llm_candidate" | "medium_conflict" | "low_unverified",
+    kind: "conflict_set" | "support_candidate" | "insufficient_candidates",
+    source_ids: String[],
+    candidate_ids: String[],
+    origin_kinds: ("static_analysis" | "runtime_observation" | "llm_candidate" | "human_adopted")[],
+    reason: String,
+    locations: {
+      source: String, path: String, span?: [Nat, Nat],
+      line_start?: Nat, line_end?: Nat
+    }[]
+  }[]
+}
+
+ObservedAtomReport = {
+  snapshot: String, atom: String, subject: String, field: String,
+  coord: String, origin: String, status: "matched" | "digest_mismatch" | "missing_file" | "span_out_of_bounds",
+  locations: {
+    source: String, path: String, resolved_path: String,
+    span?: [Nat, Nat], line_start?: Nat, line_end?: Nat,
+    status: "matched" | "digest_mismatch" | "missing_file" | "span_out_of_bounds",
+    actual_digest?: String
+  }[]
+}
+
+EvidenceReport = {
+  format: "archsig.evidence.report/1",
+  root: String,
+  all_fresh: Bool,
+  counts: {
+    sources: Nat, observed_atoms: Nat, matched: Nat,
+    digest_mismatch: Nat, missing_file: Nat, span_out_of_bounds: Nat, stale: Nat
+  },
+  sources: {
+    id: String, uri: String, expected_digest: String,
+    actual_digest?: String, checked_paths: String[],
+    status: "matched" | "digest_mismatch" | "missing_file" | "unreferenced"
+  }[],
+  observed_atoms: ObservedAtomReport[],
+  stale_atoms: ObservedAtomReport[],
+  verification: String
+}
+
+ImpactReport = {
+  format: "archsig.impact/1",
+  root: String,
+  has_impact: Bool,
+  freshness: { all_fresh: Bool, sources: Nat, observed_atoms: Nat, stale_atoms: Nat },
+  counts: {
+    universe_coords: Nat, delta: Nat, cone: Nat, outside_cone: Nat,
+    affected_laws: Nat, unaffected_laws: Nat,
+    affected_questions?: Nat, unaffected_questions?: Nat
+  },
+  delta: { coord: String, snapshot?: String, subject?: String, field?: String, status?: String, atom?: String }[],
+  invalidation_cone: String[],
+  outside_cone_coords: String[],
+  affected: { atoms: Json[], laws: Json[], questions: Json[] },
+  unaffected: { atoms: Json[], laws: Json[], questions: Json[] },
+  provenance: { clauses: String[], outside_projection_equal?: Bool }
 }
 
 ApplicabilityCheck = { condition: String, clause: String, satisfied: Bool, detail?: String }

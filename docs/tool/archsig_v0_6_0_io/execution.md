@@ -5,16 +5,20 @@
 ```text
 archsig check --atom-definition D [--atom-definition D ...] --law L [--archmap A] [--out NEW_DIRECTORY]
 archsig run --atom-definition D [--atom-definition D ...] --law L --archmap A --ask 'ID=QUESTION' [--ask 'ID=QUESTION' ...]
-            [--out NEW_DIRECTORY] [--reuse OLD_DIRECTORY]
+            [--out NEW_DIRECTORY] [--reuse OLD_DIRECTORY] [--root REPO_DIR]
 archsig reobserve --before-atom-definition D0 --before-law L0 --before-archmap A0 --before-ask 'ID=QUESTION'
                   --atom-definition D1 --law L1 --archmap A1 --ask 'ID=QUESTION'
                   [--alignment ALIGNMENT_JSON] [--out NEW_DIRECTORY]
 archsig evidence --archmap A --atom SNAPSHOT/ATOM [--atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
+archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...]
+archsig evidence --project FILE --root REPO_DIR --all
+archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH] [--source ID=FILE ...]
+archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...]
 archsig law-fibers --table TABLE
 archsig version | --version
 archsig --help | -h | help
-archsig help run | help reobserve | help check | help evidence | help law-fibers | help version
-archsig run --help | reobserve --help | check --help | evidence --help | law-fibers --help | version --help
+archsig help run | help reobserve | help check | help evidence | help impact | help law-fibers | help version
+archsig run --help | reobserve --help | check --help | evidence --help | impact --help | law-fibers --help | version --help
 ```
 
 これが全コマンドと全flagである。`--atom-definition`と`--ask`を反復でき、問い ID の重複を拒否する。
@@ -827,6 +831,20 @@ Atom配列は選択順、origin/source配列は初出順で共有参照を一度
 出力は `atoms`、`origins`、`sources`、`verification` を持つJSON。
 `verification` はローカルbytesと宣言digest/spanの一致を示し、revisionの真正性・観測の網羅性・意味・Law忠実性は読解側で確認する。
 ローカルの `--source` パスは出力に追加しない。
+
+`--root REPO_DIR --all` を指定すると、個別の `--atom` 指定なしに `archmap` 内の全登録 `sources` および全 `observed` Atom（`base` による差分 snapshot の継承・`put`/`remove` 展開後）を `--root` 相対パス（明示 `--source ID=FILE` があればそれを優先）で一括照合し、`archsig.evidence.report/1` JSON を出力する。
+どの `origin.locations` からも `--source` からも参照されない非 `file://` URI の source は `status: "unreferenced"` と記録し、ローカル欠落扱いにはしない。
+各ロケーションではファイル長上限と SHA-256 ダイジェストを検証し、UTF-8 byte 半開区間 `span` から 1-based の `line_start` / `line_end`（`span` 省略時はファイル全体範囲）を算出する。すべての参照 `sources` と `observed` Atom が一致すれば終了コード `0`、不整合（`digest_mismatch` / `missing_file` / `span_out_of_bounds`）が 1 件でもあれば終了コード `1` を返す。
+
+### impact
+
+`archsig impact` は `--root REPO_DIR` で一括検出した古い観測 Atom 集合 $\Delta$ を起点に、AAT 第 19 章（19.2）の無効化錐 $\mathrm{Cone}(\Delta)$ を `solve_revision_task` 経由で閉じ、影響を受ける Atom・Law・`--ask` / `--ask-file` の問いと無影響項目を分類した `archsig.impact/1` JSON を返す。
+単一 snapshot 構造上の錐閉包では前後値射影一致を検証しないため、`provenance.outside_projection_equal` は省略する。線形制約以外の複雑な構文や多引数相互作用、未展開 SHIGURE 宣言を含む場合で錐と交差しないことを確定できないときも、見落としを防ぐため fail-closed で影響側に含める。
+
+### run --root と shigure_multisource の Reading lowering
+
+`archsig run` に任意の `--root REPO_DIR` を与えると、`shigure_multisource` 結果の `triage_items[].locations` へ `--root` 相対のソース参照と 1-based 行範囲（`line_start` / `line_end`）を付与する。
+また、`shigure_multisource(Reading)` で明示 `shigure multisource` 宣言がない場合も、`Reading` の単一エンティティ上の線形等式 `law` と ArchMap の `atoms`・`Snapshot.candidates` から多源タスクを自動構成する（非線形・非スカラー・ガード付き宣言は近似せず `undetermined` / `applicability_condition_not_met` を返し、式が参照する座標に `atoms` も `candidates` も無い場合は `undetermined` / `unobserved_dependency` を返す）。候補 `cost` は全員に指定するか全員省略する（部分指定は変換エラーとなる）。
 
 ### law-fibers
 

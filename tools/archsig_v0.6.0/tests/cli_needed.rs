@@ -416,6 +416,7 @@ fn args(dir: &Path) -> archsig::run::RunArgs {
             "p=needed($n)".into(),
         ],
         reuse: None,
+        root: None,
     }
 }
 #[test]

@@ -7,7 +7,7 @@ pub(crate) mod output;
 mod reobserve;
 mod reobserve_shigure;
 mod reuse;
-mod shigure;
+pub(crate) mod shigure;
 mod unified;
 pub use evaluate::{run_internal_outcome, run_requests};
 
@@ -110,6 +110,7 @@ pub struct RunArgs {
     pub inputs: CheckArgs,
     pub asks: Vec<String>,
     pub reuse: Option<PathBuf>,
+    pub root: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -142,6 +143,7 @@ impl ReobserveArgs {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     Check(Checked<CheckArgs>),
     Run(Checked<RunArgs>),

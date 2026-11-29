@@ -184,6 +184,8 @@ fn render_human_jnode(node: &JNode, snippets: &[Option<SourceSnippet>]) -> Strin
         Some("archsig.digest/1") => render_human_digest(node, &mut out),
         Some("archsig.inspect/1") => render_human_inspect(node, &mut out),
         Some("archsig.inspect-result/1") => render_human_inspect_result(node, &mut out),
+        Some("archsig.evidence.report/1") => render_human_evidence_report(node, &mut out),
+        Some("archsig.impact/1") => render_human_impact(node, &mut out),
         _ => render_generic_human(node, 0, &mut out),
     }
     while out.ends_with('\n') {
@@ -646,6 +648,68 @@ fn render_human_inspect_result(node: &JNode, out: &mut String) {
                         continue;
                     }
                     let _ = writeln!(out, "      {key}: {}", scalar_text(val));
+                }
+            }
+        }
+    }
+}
+
+fn render_human_evidence_report(node: &JNode, out: &mut String) {
+    let fresh = matches!(
+        obj_field(node, "all_fresh").map(|n| &n.value),
+        Some(JValue::Bool(true))
+    );
+    let root = obj_field(node, "root").and_then(as_str).unwrap_or("?");
+    let _ = writeln!(
+        out,
+        "Evidence Freshness ({root}): {}",
+        if fresh { "FRESH" } else { "STALE" }
+    );
+    if let Some(counts) = obj_field(node, "counts") {
+        let _ = writeln!(out, "  counts: {}", scalar_text(counts));
+    }
+    if let Some(stale) = obj_field(node, "stale_atoms").and_then(as_arr)
+        && !stale.is_empty()
+    {
+        let _ = writeln!(out, "Stale Atoms ({}):", stale.len());
+        for a in stale {
+            let coord = obj_field(a, "coord").and_then(as_str).unwrap_or("?");
+            let st = obj_field(a, "status").and_then(as_str).unwrap_or("?");
+            let _ = writeln!(out, "  - {coord}: {st}");
+        }
+    }
+}
+
+fn render_human_impact(node: &JNode, out: &mut String) {
+    let cone_empty = obj_field(node, "invalidation_cone")
+        .and_then(as_arr)
+        .is_none_or(|c| c.is_empty());
+    let _ = writeln!(
+        out,
+        "Impact Cone Analysis (AAT Ch.19.2): {}",
+        if cone_empty { "NO_IMPACT" } else { "IMPACTED" }
+    );
+    if let Some(counts) = obj_field(node, "counts") {
+        let _ = writeln!(out, "  counts: {}", scalar_text(counts));
+    }
+    if let Some(cone) = obj_field(node, "invalidation_cone").and_then(as_arr) {
+        let _ = writeln!(out, "Invalidation Cone ({}):", cone.len());
+        for c in cone {
+            let _ = writeln!(out, "  - {}", scalar_text(c));
+        }
+    }
+    if let Some(aff) = obj_field(node, "affected") {
+        for section in ["laws", "questions"] {
+            if let Some(items) = obj_field(aff, section).and_then(as_arr)
+                && !items.is_empty()
+            {
+                let _ = writeln!(out, "Affected {section} ({}):", items.len());
+                for item in items {
+                    let label = obj_field(item, "name")
+                        .or_else(|| obj_field(item, "id"))
+                        .and_then(as_str)
+                        .unwrap_or("?");
+                    let _ = writeln!(out, "  - {label}");
                 }
             }
         }
