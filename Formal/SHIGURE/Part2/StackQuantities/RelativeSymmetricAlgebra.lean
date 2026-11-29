@@ -27,7 +27,7 @@ theorem StackQuantityProblem.quantitySheaf_cartesian
     P.quantitySheaf_isCoherent valid atlas atlas_valid⟩
 
 /-- The symmetric algebra is formed as an actual sheaf of commutative
-algebras on every test scheme. Its affine comparison is stated below. -/
+algebras on every test scheme. -/
 def StackQuantityProblem.symmetricAlgebra (valid : P.Valid)
     (atlas : CommonSplittingAtlas P) (atlas_valid : atlas.IsValid) : QuasiCoherentAlgebraOnStack F :=
   (P.quantitySheaf valid atlas atlas_valid).symmetricAlgebra
