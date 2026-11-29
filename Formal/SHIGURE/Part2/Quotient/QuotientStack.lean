@@ -98,7 +98,7 @@ def pullRealizationAut {T U V : Scheme.{u}} {b : T ⟶ Spec (CommRingCat.of k)}
 omit [Finite sig.SortType] in
 /-- The automorphism scheme represents its full test functor naturally,
 rather than merely giving pointwise bijections of unrelated sets. -/
-theorem automorphismGroupSchemePoints_natural [Finite sig.SortType] {T U V : Scheme.{u}}
+theorem automorphismGroupSchemePoints_natural {T U V : Scheme.{u}}
     {b : T ⟶ Spec (CommRingCat.of k)} (E : SchemeRealization P rank b)
     (f : U ⟶ T) (g : V ⟶ U) (a : Over.mk f ⟶ (automorphismGroupScheme P rank E).X) :
     automorphismGroupSchemePoints P rank E (g ≫ f)
@@ -111,7 +111,7 @@ theorem automorphismGroupSchemePoints_natural [Finite sig.SortType] {T U V : Sch
 
 omit [Finite sig.SortType] in
 /-- The automorphism representation preserves group multiplication. -/
-theorem automorphismGroupSchemePoints_mul [Finite sig.SortType] {T U : Scheme.{u}}
+theorem automorphismGroupSchemePoints_mul {T U : Scheme.{u}}
     {b : T ⟶ Spec (CommRingCat.of k)} (E : SchemeRealization P rank b)
     (f : U ⟶ T) (a c : Over.mk f ⟶ (automorphismGroupScheme P rank E).X) :
     automorphismGroupSchemePoints P rank E f
@@ -166,7 +166,7 @@ def automorphismInclusion {T : Scheme.{u}} {b : T ⟶ Spec (CommRingCat.of k)}
 omit [Finite sig.SortType] in
 /-- Operation-preservation equations cut out the automorphism group as
 a closed subgroup, even for an infinite small family of primitives. -/
-theorem automorphismInclusion_closed [Finite sig.SortType] {T : Scheme.{u}}
+theorem automorphismInclusion_closed {T : Scheme.{u}}
     {b : T ⟶ Spec (CommRingCat.of k)} (E : SchemeRealization P rank b) :
     IsClosedImmersion (automorphismInclusion P rank E).hom.hom.left := by
   change IsClosedImmersion (representedAutomorphismInclusion P rank E).hom.hom.left
