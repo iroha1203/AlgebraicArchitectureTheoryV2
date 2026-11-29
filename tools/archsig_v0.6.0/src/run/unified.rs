@@ -59,6 +59,8 @@ impl AskEntry {
 pub(super) struct ShigureExecRecord {
     pub(super) id: String,
     pub(super) reading_name: String,
+    pub(super) snapshot: Option<String>,
+    pub(super) bindings: ShigureBindings,
     pub(super) outcome: Option<ShigureOutcome>,
     pub(super) linear_system: Option<ExtractedLinearSystem>,
 }
@@ -286,6 +288,7 @@ pub(super) fn execute_stage_captured(
     let obs_node_map = node_lookup(&obs_nodes);
     let topo_order = topological_order(&entries);
     let mut shig_resolved_by_id: BTreeMap<String, ResolvedShigureRequest> = BTreeMap::new();
+    let mut shig_bindings_by_id: BTreeMap<String, ShigureBindings> = BTreeMap::new();
     let mut shig_outcomes_by_id: BTreeMap<String, Option<ShigureOutcome>> = BTreeMap::new();
     let mut shig_linear_by_id: BTreeMap<String, Option<ExtractedLinearSystem>> = BTreeMap::new();
     let mut shig_errors: Vec<(bool, Json)> = Vec::new();
@@ -311,6 +314,7 @@ pub(super) fn execute_stage_captured(
                     },
                 ),
             );
+            shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
             shig_outcomes_by_id.insert(req.id.clone(), None);
             shig_linear_by_id.insert(req.id.clone(), None);
             continue;
@@ -328,18 +332,20 @@ pub(super) fn execute_stage_captured(
                 resolved_req.reading_name = reading;
                 let outcome = silenced_outcome(silence);
                 shig_resolved_by_id.insert(req.id.clone(), resolved_req);
+                shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
                 shig_outcomes_by_id.insert(req.id.clone(), Some(outcome));
                 shig_linear_by_id.insert(req.id.clone(), None);
             }
             Ok(bindings) => match shigure::resolve::resolve_and_convert_single(
                 &checked,
                 req.clone(),
-                Some(bindings),
+                Some(bindings.clone()),
             ) {
                 Ok(resolved_req) => {
                     let lin = resolved_req.payload.extract_linear_system();
                     let outcome = resolved_req.payload.execute();
                     shig_resolved_by_id.insert(req.id.clone(), resolved_req);
+                    shig_bindings_by_id.insert(req.id.clone(), bindings);
                     shig_outcomes_by_id.insert(req.id.clone(), Some(outcome));
                     shig_linear_by_id.insert(req.id.clone(), lin);
                 }
@@ -367,6 +373,27 @@ pub(super) fn execute_stage_captured(
     }
 
     let frozen = signals.freeze();
+    let mut shig_node_id_by_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut next_extra_idx = obs_nodes.len();
+    for entry in &entries {
+        match entry {
+            AskEntry::Shigure(req) => {
+                if shig_outcomes_by_id
+                    .get(&req.id)
+                    .and_then(|o| o.as_ref())
+                    .is_some()
+                {
+                    shig_node_id_by_id.insert(req.id.clone(), format!("n{next_extra_idx}"));
+                    next_extra_idx += 1;
+                }
+            }
+            AskEntry::NeededShigure { .. } => {
+                next_extra_idx += 1;
+            }
+            AskEntry::Observed { .. } => {}
+        }
+    }
+
     let mut shig_has_undetermined = false;
     let mut shig_has_refuted = false;
     let mut extra_nodes: Vec<Json> = Vec::new();
@@ -398,7 +425,10 @@ pub(super) fn execute_stage_captured(
                         Verdict::Established => {}
                     }
                 }
-                let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
+                let node_id = shig_node_id_by_id
+                    .get(&req.id)
+                    .cloned()
+                    .unwrap_or_else(|| format!("n{}", obs_nodes.len() + extra_nodes.len()));
                 let wire = shigure::deliver::build_shigure_entry_wire(
                     &checked,
                     resolved,
@@ -414,9 +444,18 @@ pub(super) fn execute_stage_captured(
                     extra_nodes.push(n);
                 }
                 let lin = shig_linear_by_id.get(&req.id).and_then(|l| l.clone());
+                let mut eff_bindings = shig_bindings_by_id
+                    .get(&req.id)
+                    .cloned()
+                    .unwrap_or_default();
+                for (k, v) in &req.subject_bindings {
+                    eff_bindings.subject_bindings.insert(k.clone(), v.clone());
+                }
                 shigure_records.push(ShigureExecRecord {
                     id: req.id.clone(),
                     reading_name: resolved.reading_name.clone(),
+                    snapshot: req.snapshot.clone(),
+                    bindings: eff_bindings,
                     outcome: out_opt,
                     linear_system: lin,
                 });
@@ -428,8 +467,16 @@ pub(super) fn execute_stage_captured(
             } => {
                 let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
-                let wire =
-                    build_needed_shigure_entry(&checked, id, text, target_id, target_out, &node_id);
+                let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
+                let wire = build_needed_shigure_entry(
+                    &checked,
+                    id,
+                    text,
+                    target_id,
+                    target_node_id,
+                    target_out,
+                    &node_id,
+                );
                 all_requests.push(wire.request);
                 all_summary_answers.push(wire.summary_answer);
                 all_saved_answers.push(wire.saved_answer);
@@ -521,6 +568,9 @@ fn build_dep_bindings(
         for (k, v) in overrides {
             bindings.archmap_overrides.insert(k, v);
         }
+        bindings
+            .dep_origins
+            .insert("architecture".to_owned(), arch_dep.clone());
     }
     for (param_name, DepRef { request_id, field }) in &req.scalar_dep_bindings {
         let lit = if let Some(ans) = obs_ans_by_id.get(request_id) {

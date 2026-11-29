@@ -131,6 +131,7 @@ reading AcctBridge {{
 }}
 reading ZRepair {{
   use vocabulary Ledger version "1" digest "{digest}";
+  view zero_const_z(a: AcctZ): Q = 0;
   law required z_sum(a: AcctZ): a.checking + a.savings = 100;
   change edit_z_checking(a: AcctZ, new_c: Z) = a with {{
     checking = new_c,
@@ -327,6 +328,48 @@ reading ZRepair {{
         str_val(get(&arr(get(&cyc_doc, "issues"))[0], "code")),
         "cycle"
     );
+
+    // Major #3: scalar binding on parameter `eps` must keep Account state coordinates Symbolic
+    let map_z_only = format!(
+        r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Ledger", "version": "1", "digest": "{digest}"}}],
+  "sources": [{{"id": "src1", "uri": "file://ledger.rs", "revision": "r1", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"}}],
+  "origins": [{{"id": "o_rt", "mode": "observed", "kind": "runtime_observation", "method": "rt", "locations": [{{"source": "src1", "path": "src/ledger.rs", "span": [0, 10]}}], "note": "rt"}}],
+  "snapshots": [{{
+    "id": "s1", "origin": "o_rt",
+    "subjects": [{{"id": "z_bad", "type": "Ledger.AcctZ", "origin": "o_rt"}}],
+    "atoms": []
+  }}]
+}}"#
+    );
+    std::fs::write(dir.join("map_z_only.archmap.json"), &map_z_only).unwrap();
+    let (code_sym, stdout_sym, stderr_sym) = run_cli(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law.law",
+            "--archmap",
+            "map_z_only.archmap.json",
+            "--ask",
+            "o_const=evaluate(ZRepair.zero_const_z,a=@s1/z_bad)",
+            "--ask",
+            "s_sym=shigure_preservation(AcctBridge.bump_checking,eps=$o_const)",
+        ],
+    );
+    assert_eq!(
+        code_sym, 0,
+        "symbolic state with scalar binding failed: {stderr_sym}\n{stdout_sym}"
+    );
+    let sum_sym = parse(stdout_sym.as_bytes()).unwrap();
+    assert_eq!(
+        str_val(get(answer_by_id(&sum_sym, "s_sym"), "status")),
+        "established"
+    );
 }
 
 #[test]
@@ -367,7 +410,7 @@ reading Multi {{
       coord s: S observed Account.savings;
       law semantic trivial_inv: c - c = 0;
     }}
-    obs tot on Active = (c + s);
+    obs tot on Active = (c);
   }}
   shigure presentation PAfter {{
     domain Q;
@@ -376,7 +419,7 @@ reading Multi {{
       coord c: S observed Account.checking;
       coord s: S observed Account.savings;
     }}
-    obs tot on Active = (c + s);
+    obs tot on Active = (75);
   }}
   shigure comparison C {{ before P; after PAfter; state_map Active -> Active {{ c = c; s = s; }} }}
   shigure change_spec Sp {{
@@ -410,7 +453,7 @@ reading Multi {{
     assert!(combined_amb.contains("@s1/acc1"), "{combined_amb}");
     assert!(combined_amb.contains("@s1/acc2"), "{combined_amb}");
 
-    // 2. CLI bind.Account=@s1/acc2 disambiguates cleanly
+    // 2. CLI bind.Account=@s1/acc2 (c=75) establishes; bind.Account=@s1/acc1 (c=60) refutes
     let (code_bind, stdout_bind, stderr_bind) = run_cli(
         &dir,
         &[
@@ -426,6 +469,32 @@ reading Multi {{
         ],
     );
     assert_eq!(code_bind, 0, "{stderr_bind}\n{stdout_bind}");
+    let sum_bind = parse(stdout_bind.as_bytes()).unwrap();
+    assert_eq!(
+        str_val(get(answer_by_id(&sum_bind, "t"), "status")),
+        "established"
+    );
+
+    let (code_bind1, stdout_bind1, stderr_bind1) = run_cli(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law.law",
+            "--archmap",
+            "map.archmap.json",
+            "--ask",
+            "t=shigure_preservation(Multi.T,bind.Account=@s1/acc1)",
+        ],
+    );
+    assert_eq!(code_bind1, 1, "{stderr_bind1}\n{stdout_bind1}");
+    let sum_bind1 = parse(stdout_bind1.as_bytes()).unwrap();
+    assert_eq!(
+        str_val(get(answer_by_id(&sum_bind1, "t"), "status")),
+        "refuted"
+    );
 
     // 3. Law-level `@s1/acc1.field` disambiguates without CLI bind
     let law_explicit = format!(
@@ -440,7 +509,7 @@ reading MultiExplicit {{
       coord s: S observed @s1/acc1.savings;
       law semantic trivial_inv: c - c = 0;
     }}
-    obs tot on Active = (c + s);
+    obs tot on Active = (c);
   }}
   shigure presentation PAfter {{
     domain Q;
@@ -449,7 +518,7 @@ reading MultiExplicit {{
       coord c: S observed @s1/acc1.checking;
       coord s: S observed @s1/acc1.savings;
     }}
-    obs tot on Active = (c + s);
+    obs tot on Active = (60);
   }}
   shigure comparison C {{ before P; after PAfter; state_map Active -> Active {{ c = c; s = s; }} }}
   shigure change_spec Sp {{
@@ -494,6 +563,10 @@ reading Acct {{
   change bad_bump(a: Account) = a with {{
     checking = a.checking + 1,
     savings = a.savings
+  }};
+  change move_to_savings(a: Account, delta: Q) = a with {{
+    checking = a.checking - delta,
+    savings = a.savings + delta
   }};
 }}
 reading Guarded {{
@@ -544,28 +617,99 @@ reading Guarded {{
             "r=shigure_revision(Acct)",
             "--ask",
             "p=needed($r)",
+            "--out",
+            "miss_out",
         ],
     );
     assert_eq!(code_miss, 2, "{stderr_miss}\n{stdout_miss}");
     let sum_miss = parse(stdout_miss.as_bytes()).unwrap();
+    let ans_g = answer_by_id(&sum_miss, "g");
+    assert_eq!(str_val(get(ans_g, "status")), "undetermined");
     assert_eq!(
-        str_val(get(answer_by_id(&sum_miss, "g"), "status")),
-        "undetermined"
+        str_val(get(
+            get(get(get(ans_g, "outputs"), "shigure"), "silence_reason"),
+            "code"
+        )),
+        "applicability_condition_not_met"
     );
+    let ans_r = answer_by_id(&sum_miss, "r");
+    assert_eq!(str_val(get(ans_r, "status")), "undetermined");
     assert_eq!(
-        str_val(get(answer_by_id(&sum_miss, "r"), "status")),
-        "undetermined"
+        str_val(get(
+            get(get(get(ans_r, "outputs"), "shigure"), "silence_reason"),
+            "code"
+        )),
+        "unobserved_dependency"
     );
+
+    let miss_saved = parse(&std::fs::read(dir.join("miss_out/result.json")).unwrap()).unwrap();
+    let r_saved_node = str_val(get(
+        get(get(answer_by_id(&miss_saved, "r"), "outputs"), "shigure"),
+        "node",
+    ));
+    let p_saved_req = arr(get(&miss_saved, "requests"))
+        .iter()
+        .find(|req| str_val(get(req, "id")) == "p")
+        .expect("saved request `p` must exist");
+    let p_head = get(p_saved_req, "head");
+    assert_eq!(str_val(get(p_head, "kind")), "answer");
+    assert_eq!(str_val(get(p_head, "id")), "r");
+    assert!(arr(get(p_head, "path")).is_empty());
+
     let plan_ans = answer_by_id(&sum_miss, "p");
     assert_eq!(str_val(get(plan_ans, "status")), "established");
     let plan = get(get(plan_ans, "outputs"), "plan");
     assert_eq!(str_val(get(plan, "request")), "r");
+    assert!(arr(get(plan, "blockers")).is_empty());
     let reqs = arr(get(plan, "requirements"));
     assert!(!reqs.is_empty(), "needed($r) must report missing slots");
-    assert!(
-        reqs.iter()
-            .any(|item| str_val(get(item, "field")).contains("savings")),
-        "missing savings slot must appear in ObservationPlan: {reqs:?}"
+    let savings_req = reqs
+        .iter()
+        .find(|item| str_val(get(get(item, "field"), "field")).contains("savings"))
+        .unwrap_or_else(|| panic!("missing savings slot must appear in ObservationPlan: {reqs:?}"));
+    let field_ptr = get(savings_req, "field");
+    assert_eq!(str_val(get(field_ptr, "snapshot")), "s1");
+    assert!(!str_val(get(field_ptr, "subject")).is_empty());
+    let deps = arr(get(savings_req, "dependents"));
+    assert_eq!(deps.len(), 1);
+    assert_eq!(str_val(get(&deps[0], "node")), r_saved_node);
+
+    // Major #2: empty ArchMap (snapshots: []) must still yield unobserved_dependency (exit 2), never 0-fill
+    let map_empty = format!(
+        r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Ledger", "version": "1", "digest": "{digest}"}}],
+  "sources": [],
+  "origins": [],
+  "snapshots": []
+}}"#
+    );
+    std::fs::write(dir.join("map_empty.archmap.json"), &map_empty).unwrap();
+    let (code_emp, stdout_emp, stderr_emp) = run_cli(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law_v1.law",
+            "--archmap",
+            "map_empty.archmap.json",
+            "--ask",
+            "r=shigure_revision(Acct)",
+        ],
+    );
+    assert_eq!(code_emp, 2, "{stderr_emp}\n{stdout_emp}");
+    let sum_emp = parse(stdout_emp.as_bytes()).unwrap();
+    let ans_emp_r = answer_by_id(&sum_emp, "r");
+    assert_eq!(str_val(get(ans_emp_r, "status")), "undetermined");
+    assert_eq!(
+        str_val(get(
+            get(get(get(ans_emp_r, "outputs"), "shigure"), "silence_reason"),
+            "code"
+        )),
+        "unobserved_dependency"
     );
 
     // 2. reobserve: unchanged linear operator A with updated ArchMap -> reused_snf: true
@@ -586,6 +730,8 @@ reading Guarded {{
             "map_before.archmap.json",
             "--before-ask",
             "chk=shigure_preservation(Acct.bad_bump)",
+            "--before-ask",
+            "mv=shigure_preservation(Acct.move_to_savings)",
             "--atom-definition",
             "def.json",
             "--law",
@@ -594,6 +740,8 @@ reading Guarded {{
             "map_after.archmap.json",
             "--ask",
             "chk=shigure_preservation(Acct.bad_bump)",
+            "--ask",
+            "mv=shigure_preservation(Acct.move_to_savings)",
             "--out",
             "reobs_out",
         ],
@@ -611,15 +759,45 @@ reading Guarded {{
     let deltas = arr(get(shig_report, "delta_slots"));
     assert!(!deltas.is_empty(), "delta_slots must record changed atoms");
     let snf_list = arr(get(shig_report, "snf_reuse"));
-    assert_eq!(snf_list.len(), 1);
-    assert!(bool_val_j(get(&snf_list[0], "reused_snf")));
-    assert!(bool_val_j(get(&snf_list[0], "umv_verified")));
+    assert_eq!(snf_list.len(), 2);
+    for item in snf_list {
+        assert!(bool_val_j(get(item, "reused_snf")));
+        assert!(bool_val_j(get(item, "umv_verified")));
+    }
 
     let reobs_saved = parse(&std::fs::read(dir.join("reobs_out/result.json")).unwrap()).unwrap();
     assert_eq!(
         str_val(get(&reobs_saved, "format")),
         "archsig.reobservation/1"
     );
+
+    // Minor #1: reobserve with --alignment and SHIGURE ask rejects cleanly with exit 64
+    std::fs::write(dir.join("align.json"), "{}").unwrap();
+    let (code_align, _, _) = run_cli(
+        &dir,
+        &[
+            "reobserve",
+            "--before-atom-definition",
+            "def.json",
+            "--before-law",
+            "law_v1.law",
+            "--before-archmap",
+            "map_before.archmap.json",
+            "--before-ask",
+            "chk=shigure_preservation(Acct.bad_bump)",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law_v1.law",
+            "--archmap",
+            "map_after.archmap.json",
+            "--ask",
+            "chk=shigure_preservation(Acct.bad_bump)",
+            "--alignment",
+            "align.json",
+        ],
+    );
+    assert_eq!(code_align, 64);
 
     // 3. reobserve: changed linear operator A (checking + 2*savings) -> reused_snf: false
     let law_v2 = format!(
@@ -631,6 +809,10 @@ reading Acct {{
   change bad_bump(a: Account) = a with {{
     checking = a.checking + 1,
     savings = a.savings
+  }};
+  change move_to_savings(a: Account, delta: Q) = a with {{
+    checking = a.checking - delta,
+    savings = a.savings + delta
   }};
 }}
 "#
@@ -648,6 +830,8 @@ reading Acct {{
             "map_before.archmap.json",
             "--before-ask",
             "chk=shigure_preservation(Acct.bad_bump)",
+            "--before-ask",
+            "mv=shigure_preservation(Acct.move_to_savings)",
             "--atom-definition",
             "def.json",
             "--law",
@@ -656,6 +840,8 @@ reading Acct {{
             "map_after.archmap.json",
             "--ask",
             "chk=shigure_preservation(Acct.bad_bump)",
+            "--ask",
+            "mv=shigure_preservation(Acct.move_to_savings)",
         ],
     );
     assert!(
@@ -664,11 +850,13 @@ reading Acct {{
     );
     let chg_sum = parse(stdout_chg.as_bytes()).unwrap();
     let snf_chg = arr(get(get(&chg_sum, "shigure"), "snf_reuse"));
-    assert_eq!(snf_chg.len(), 1);
-    assert!(
-        !bool_val_j(get(&snf_chg[0], "reused_snf")),
-        "operator change must set reused_snf=false"
-    );
+    assert_eq!(snf_chg.len(), 2);
+    for item in snf_chg {
+        assert!(
+            !bool_val_j(get(item, "reused_snf")),
+            "operator change must set reused_snf=false: {item:?}"
+        );
+    }
 }
 
 fn bool_val_j(node: &JNode) -> bool {

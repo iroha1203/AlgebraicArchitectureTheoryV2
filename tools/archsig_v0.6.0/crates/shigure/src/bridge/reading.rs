@@ -386,11 +386,38 @@ pub fn lower_reading_task(
                 .iter()
                 .any(|subj| subj.ty.as_str() == entity_full)
     });
+    let has_entity_subject_bind = bindings.subject_bindings.values().any(|target| {
+        snapshot_id.is_none_or(|sid| sid == target.snapshot)
+            && archmap.snapshots().iter().any(|s| {
+                s.id == target.snapshot
+                    && s.subjects
+                        .iter()
+                        .any(|subj| subj.id == target.subject && subj.ty.as_str() == entity_full)
+            })
+    });
+    let has_entity_override = bindings.archmap_overrides.keys().any(|(snap, subj, fld)| {
+        scalar_field_names
+            .iter()
+            .any(|(f, _)| fld == f || fld == &format!("{entity_full}.{f}"))
+            && snapshot_id.is_none_or(|sid| sid == snap)
+            && archmap.snapshots().iter().any(|s| {
+                s.id == *snap
+                    && s.subjects
+                        .iter()
+                        .any(|sb| sb.id == *subj && sb.ty.as_str() == entity_full)
+            })
+    });
+    let has_entity_scalar_bind = scalar_field_names.iter().any(|(fname, _)| {
+        bindings.scalar_bindings.contains_key(fname)
+            || bindings
+                .scalar_bindings
+                .contains_key(&format!("{entity_full}.{fname}"))
+    });
     let ground_coords = snapshot_id.is_some()
-        || !bindings.subject_bindings.is_empty()
-        || !bindings.scalar_bindings.is_empty()
-        || !bindings.archmap_overrides.is_empty()
-        || has_entity_in_archmap;
+        || has_entity_in_archmap
+        || has_entity_subject_bind
+        || has_entity_override
+        || has_entity_scalar_bind;
 
     let law_ref =
         SourceRef::new("law", OriginKind::HumanAdopted).with_law_declaration(&change_full);

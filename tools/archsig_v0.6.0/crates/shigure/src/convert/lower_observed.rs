@@ -183,6 +183,14 @@ pub(crate) fn resolve_entity_subject<'a>(
         });
 
     if let Some(target) = explicit_target {
+        if let Some(sid) = snapshot_id
+            && target.snapshot != sid
+        {
+            return Err(conv_err(format!(
+                "bound subject `@{}/{}` is outside snapshot `{sid}`",
+                target.snapshot, target.subject
+            )));
+        }
         let (snap, subj) = find_explicit_subject(
             archmap,
             &target.snapshot,
@@ -400,8 +408,12 @@ pub(crate) fn resolve_observed_coord_bound(
             )));
         };
         let lit = normalize_scalar_lit(lit_raw, domain, field_full)?;
-        let src = fallback_law_ref
-            .clone()
+        let dep_src = bindings
+            .dep_origins
+            .get(&format!("arch:{}:{}:{}", snap.id, subj.id, field_full))
+            .or_else(|| bindings.dep_origins.get("architecture"))
+            .map_or("architecture_override", String::as_str);
+        let src = SourceRef::new(dep_src, OriginKind::HumanAdopted)
             .with_atom_ref(format!("{}:{}:{}:override", snap.id, subj.id, field_full));
         return Ok((CoordValue::Observed(lit), vec![src]));
     }
@@ -473,8 +485,12 @@ pub(crate) fn resolve_observed_symbolic_bound(
             OverrideValue::Bool(b) => b.to_string(),
             OverrideValue::Scalar(lit) => format_scalar_lit(lit, field_full)?,
         };
-        let src = fallback_law_ref
-            .clone()
+        let dep_src = bindings
+            .dep_origins
+            .get(&format!("arch:{}:{}:{}", snap.id, subj.id, field_full))
+            .or_else(|| bindings.dep_origins.get("architecture"))
+            .map_or("architecture_override", String::as_str);
+        let src = SourceRef::new(dep_src, OriginKind::HumanAdopted)
             .with_atom_ref(format!("{}:{}:{}:override", snap.id, subj.id, field_full));
         return Ok((Some(text), vec![src]));
     }

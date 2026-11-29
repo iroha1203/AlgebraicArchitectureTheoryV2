@@ -530,15 +530,6 @@ fn resolve_side_assignments(
     missing_slots: &mut Vec<String>,
 ) -> Result<BTreeMap<String, ScalarLit>, ValidationError> {
     let archmap = inputs.archmap();
-    let has_subject = archmap.snapshots().iter().any(|s| {
-        snapshot_id.is_none_or(|sid| sid == s.id)
-            && s.subjects
-                .iter()
-                .any(|subj| subj.ty.as_str() == entity_full)
-    });
-    if !has_subject && snapshot_id.is_none() && bindings.subject_bindings.is_empty() {
-        return Ok(BTreeMap::new());
-    }
     let mut out = BTreeMap::new();
     for cname in coord_names {
         let field_full = format!("{entity_full}.{cname}");

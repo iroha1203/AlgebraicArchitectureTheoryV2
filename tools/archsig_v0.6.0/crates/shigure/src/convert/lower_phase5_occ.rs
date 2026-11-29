@@ -1,6 +1,6 @@
 //! `CheckedInputs` から `CheckedOccurrenceTask` への lowering（Phase 5 / 第17章）。
 
-use super::lower_expr::{conv_err, resolve_observed_symbolic};
+use super::lower_expr::conv_err;
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use super::lower_phase4_lift_artin::lower_p4_origins;
 use crate::algebra::congruence::{OpOutputRecord, PredicateRecord, PredicateRecordKind};
@@ -17,10 +17,12 @@ use archsig_input::law::shigure::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn lower_symbolic_value(
     val: &ShigureSymbolicValue,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     fallback_ref: &SourceRef,
     slot_label: &str,
     origins: &mut BTreeSet<SourceRef>,
@@ -29,8 +31,14 @@ pub(super) fn lower_symbolic_value(
     match val {
         ShigureSymbolicValue::Literal(s) => Ok(Some(s.clone())),
         ShigureSymbolicValue::ObservedField { entity, field, .. } => {
-            let (resolved, refs) =
-                resolve_observed_symbolic(archmap, snapshot_id, entity, field, fallback_ref)?;
+            let (resolved, refs) = super::lower_observed::resolve_observed_symbolic_bound(
+                archmap,
+                snapshot_id,
+                bindings,
+                None,
+                super::lower_observed::ObservedLookup::Entity { entity, field },
+                fallback_ref,
+            )?;
             for r in refs {
                 origins.insert(r);
             }
@@ -48,7 +56,7 @@ pub(super) fn lower_symbolic_value(
             let (resolved, refs) = super::lower_observed::resolve_observed_symbolic_bound(
                 archmap,
                 snapshot_id,
-                &super::ShigureBindings::default(),
+                bindings,
                 None,
                 lookup,
                 fallback_ref,
@@ -68,10 +76,12 @@ pub(super) fn lower_symbolic_value(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_readings(
     raw: &[ShigureOccurrenceReading],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     fallback_ref: &SourceRef,
     decl_name: &str,
     origins: &mut BTreeSet<SourceRef>,
@@ -86,6 +96,7 @@ fn lower_readings(
                     v,
                     archmap,
                     snapshot_id,
+                    bindings,
                     fallback_ref,
                     &format!("{decl_name}.{}.{elem}", r.name),
                     origins,
@@ -108,6 +119,7 @@ pub(super) fn convert_occurrence_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedOccurrenceTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -159,6 +171,7 @@ pub(super) fn convert_occurrence_task(
             &rec.output,
             archmap,
             snapshot_id,
+            bindings,
             &primary_ref,
             &format!("{}.op_record.{}.{idx}", decl.name, rec.op_name),
             &mut origins,
@@ -194,6 +207,7 @@ pub(super) fn convert_occurrence_task(
         &decl.base_readings,
         archmap,
         snapshot_id,
+        bindings,
         &primary_ref,
         &decl.name,
         &mut origins,
@@ -203,6 +217,7 @@ pub(super) fn convert_occurrence_task(
         &decl.explicit_contexts,
         archmap,
         snapshot_id,
+        bindings,
         &primary_ref,
         &decl.name,
         &mut origins,
@@ -218,6 +233,7 @@ pub(super) fn convert_occurrence_task(
                 sym,
                 archmap,
                 snapshot_id,
+                bindings,
                 &primary_ref,
                 &slot_name,
                 &mut origins,

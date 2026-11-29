@@ -181,27 +181,6 @@ pub(super) fn resolve_observed_coord(
     )
 }
 
-/// 記号座標・状態用の `observed <Entity.field>` 解決（`Text`/`Bool`/`Z`/`Q`/`Fp` 対応・欠測時は `None`）。
-pub(super) fn resolve_observed_symbolic(
-    archmap: &CheckedArchMap,
-    snapshot_id: Option<&str>,
-    entity: &str,
-    field_full: &str,
-    fallback_law_ref: &SourceRef,
-) -> Result<(Option<String>, Vec<SourceRef>), ValidationError> {
-    super::lower_observed::resolve_observed_symbolic_bound(
-        archmap,
-        snapshot_id,
-        &super::ShigureBindings::default(),
-        None,
-        super::lower_observed::ObservedLookup::Entity {
-            entity,
-            field: field_full,
-        },
-        fallback_law_ref,
-    )
-}
-
 enum LowerFrame<'a> {
     Visit(&'a ShigurePolyExpr),
     ApplyNeg,

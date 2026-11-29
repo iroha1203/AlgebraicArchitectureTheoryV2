@@ -372,6 +372,7 @@ impl ToShigureOccurrenceTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -385,6 +386,7 @@ impl ToShigurePartialTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -412,6 +414,7 @@ impl ToShigureMultisourceTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }

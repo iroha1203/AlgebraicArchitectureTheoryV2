@@ -6,9 +6,8 @@ use archsig_common::canonical::{Json, JsonObject};
 use archsig_common::control::Control;
 use archsig_input::archmap::{CheckedArchMap, Slot};
 use archsig_input::input::CheckedInputs;
-use archsig_input::result::{Status, exit_code};
+use archsig_input::result::{ResultIssue, Status, exit_code};
 use archsig_shigure::bridge::{compute_linear_snf_reuse, lower_reading_revision};
-use archsig_shigure::convert::ShigureBindings;
 use archsig_shigure::ir::result::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +17,16 @@ pub(super) fn execute(
     args: &ReobserveArgs,
     control: &Control,
 ) -> Outcome {
+    if args.alignment.is_some() {
+        return output::without_result(
+            signals,
+            Status::Invalid,
+            vec![ResultIssue::Usage {
+                argument: "--alignment".to_owned(),
+                message: "SHIGURE reobserve does not accept `--alignment`; align subjects via `bind.<Name>=@Snapshot/Subject` or `@Snapshot/Subject.field`".to_owned(),
+            }],
+        );
+    }
     let prev = match unified::execute_stage_captured(&args.previous, signals, control) {
         Ok(s) => s,
         Err(outcome) => return stage_error_outcome(outcome, "previous"),
@@ -312,9 +321,9 @@ fn compute_shigure_diff(
                         &prev.checked,
                         &curr.checked,
                         &c_rec.reading_name,
-                        None,
-                        None,
-                        &ShigureBindings::default(),
+                        p_rec.snapshot.as_deref(),
+                        c_rec.snapshot.as_deref(),
+                        &c_rec.bindings,
                     )
             {
                 let rev_out = archsig_shigure::solver::solve_revision_task(&rev_task);

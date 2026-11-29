@@ -378,11 +378,12 @@ pub(super) fn build_needed_shigure_entry(
     id: &str,
     text: &str,
     target_id: &str,
+    target_node_id: Option<&str>,
     target_outcome: Option<&ShigureOutcome>,
     node_id: &str,
 ) -> NeededWireEntry {
     let mut missing_fields: BTreeSet<String> = BTreeSet::new();
-    let mut blockers: Vec<String> = Vec::new();
+    let mut blockers: Vec<Json> = Vec::new();
     if let Some(out) = target_outcome {
         if let Verdict::Undetermined(reason) = &out.verdict {
             match reason {
@@ -391,19 +392,39 @@ pub(super) fn build_needed_shigure_entry(
                         missing_fields.insert(slot.clone());
                     }
                 }
-                other => blockers.push(other.code().to_owned()),
+                other => blockers.push(Json::obj([
+                    ("code", Json::str(other.code())),
+                    ("message", Json::str(format!("{other:?}"))),
+                    ("dependencies", Json::Arr(vec![])),
+                    ("missing", Json::Arr(vec![])),
+                    ("details", Json::obj([])),
+                ])),
             }
         }
     } else {
-        blockers.push("unexecuted_target".to_owned());
+        blockers.push(Json::obj([
+            ("code", Json::str("unexecuted_target")),
+            (
+                "message",
+                Json::str(format!(
+                    "target SHIGURE request `{target_id}` did not finish execution"
+                )),
+            ),
+            ("dependencies", Json::Arr(vec![])),
+            ("missing", Json::Arr(vec![])),
+            ("details", Json::obj([])),
+        ]));
     }
 
+    let dependents = target_node_id
+        .map(|nid| vec![Json::obj([("node", Json::str(nid))])])
+        .unwrap_or_default();
     let requirements: Vec<Json> = missing_fields
         .into_iter()
-        .map(|field| {
+        .map(|slot| {
             Json::obj([
-                ("field", Json::str(field)),
-                ("dependents", Json::Arr(vec![Json::str(target_id)])),
+                ("field", slot_to_fact_pointer(checked, &slot, target_id)),
+                ("dependents", Json::Arr(dependents.clone())),
                 ("locations", Json::Arr(vec![])),
             ])
         })
@@ -411,10 +432,7 @@ pub(super) fn build_needed_shigure_entry(
     let plan_value = Json::obj([
         ("request", Json::str(target_id)),
         ("requirements", Json::Arr(requirements)),
-        (
-            "blockers",
-            Json::Arr(blockers.into_iter().map(Json::str).collect()),
-        ),
+        ("blockers", Json::Arr(blockers)),
     ]);
 
     let request = Json::obj([
@@ -424,8 +442,9 @@ pub(super) fn build_needed_shigure_entry(
         (
             "head",
             Json::obj([
-                ("kind", Json::str("request")),
-                ("name", Json::str(target_id)),
+                ("kind", Json::str("answer")),
+                ("id", Json::str(target_id)),
+                ("path", Json::Arr(vec![])),
             ]),
         ),
         ("arguments", Json::Arr(vec![])),
@@ -479,5 +498,30 @@ pub(super) fn build_needed_shigure_entry(
         summary_answer,
         saved_answer,
         saved_node,
+    }
+}
+
+fn slot_to_fact_pointer(checked: &CheckedInputs, slot: &str, fallback_subject: &str) -> Json {
+    let default_snap = checked
+        .archmap()
+        .snapshots()
+        .first()
+        .map_or("archmap", |s| s.id.as_str());
+    let parts: Vec<&str> = slot.splitn(3, ':').collect();
+    match parts.as_slice() {
+        [snap, subj, field] => Json::obj([
+            ("snapshot", Json::str(*snap)),
+            ("subject", Json::str(*subj)),
+            ("field", Json::str(*field)),
+        ]),
+        [snap, subj] => Json::obj([
+            ("snapshot", Json::str(*snap)),
+            ("subject", Json::str(*subj)),
+        ]),
+        _ => Json::obj([
+            ("snapshot", Json::str(default_snap)),
+            ("subject", Json::str(fallback_subject)),
+            ("field", Json::str(slot)),
+        ]),
     }
 }
