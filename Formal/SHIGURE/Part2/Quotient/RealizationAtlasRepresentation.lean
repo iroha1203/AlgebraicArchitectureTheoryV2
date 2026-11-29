@@ -528,7 +528,7 @@ private theorem atlasComma_obj_eq_of_hom {A B C : Type*}
 
 /-- The actual iso-comma category over two discrete sources is discrete;
 its comparison arrows remain part of its original objects. -/
-private def atlasComma_isDiscrete {A B C : Type*}
+private theorem atlasComma_isDiscrete {A B C : Type*}
     [Category A] [Category B] [Category C] [IsDiscrete A] [IsDiscrete B]
     (L : A ⥤ C) (R : B ⥤ C) : IsDiscrete (IsoComma L R) where
   subsingleton x y := ⟨fun f g => by

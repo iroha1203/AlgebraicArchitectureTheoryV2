@@ -75,6 +75,7 @@ section Finite
 
 variable [Fintype S] [∀ s, FiniteDimensional K (E s)]
 
+omit [Fintype S] [∀ s, FiniteDimensional K (E s)] in
 /-- Under all-word reachability, positive total dimension forces a nonzero input stage. -/
 theorem totalReach_zero_ne_bot (A : Word.LinearSystem (K := K) Op E I)
     (hall : ∀ s, allReach A s = ⊤)

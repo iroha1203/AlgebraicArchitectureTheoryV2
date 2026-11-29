@@ -156,7 +156,7 @@ theorem fixedSetUnitPullback_top {X Y : Scheme.{u}} (f : Y ⟶ X)
   simpa only [map_one] using value
 
 /-- Inverse image on opens is final: the whole target scheme gives a terminal structured arrow above each source open. -/
-private def fixedSetOpensFinal {X Y : Scheme.{u}} (f : Y ⟶ X) :
+private theorem fixedSetOpensFinal {X Y : Scheme.{u}} (f : Y ⟶ X) :
     (TopologicalSpace.Opens.map f.base).Final :=
   ⟨fun U => by
     let A : StructuredArrow U (TopologicalSpace.Opens.map f.base) :=

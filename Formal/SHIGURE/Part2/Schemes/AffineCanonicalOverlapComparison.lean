@@ -12,6 +12,9 @@ Appendix B.3 uses the actual geometric comparison and Lemma B.4 uses the
 canonical scalar comparison. We compare the two in the category of module
 sheaves after composing pullback functors. Writing the components of the
 natural comparisons with the same endpoints makes their equality explicit.
+Private proof helpers use `type_of%` on their existing comparison-lemma
+applications. This retains the original inferred proposition without forcing
+the kernel to unfold the large sheaf endpoints for a second presentation.
 -/
 
 namespace SHIGURE.SchemeDescent
@@ -82,7 +85,26 @@ private theorem computed_congruence {r s : R ⟶ T} (equal : r = s) (N : ModuleC
 
 set_option maxRecDepth 2048 in
 set_option maxHeartbeats 40000 in
-private def overlapComponents (p q : S ⟶ T) (h : f ≫ p = f ≫ q) :=
+/-- API lemma for Appendix B.4: the computed affine tilde charts identify the two scalar-overlap components; the equality of the two base composites is the only compatibility assumption. -/
+private theorem overlapComponents (p q : S ⟶ T) (h : f ≫ p = f ≫ q) :
+    type_of% (
+  compose_chart_components (C := (Spec T).Modules) (D := ModuleCat.{u} T) (tilde.functor T)
+    ((affinePullbackComposition f p).hom.app ((affineTildeFunctor R).obj M).obj)
+    ((affinePullbackComposition f q).hom.app ((affineTildeFunctor R).obj M).obj)
+    ((affinePullbackComposition f q).inv.app ((affineTildeFunctor R).obj M).obj)
+    (Iso.inv_hom_id_app (affinePullbackComposition f q) ((affineTildeFunctor R).obj M).obj)
+    (directChart (f ≫ p) M).hom
+    (directChart (f ≫ q) M).hom
+    ((pullbackCongr (congrArg (fun k : R ⟶ T => Spec.map k) h)).hom.app ((affineTildeFunctor R).obj M).obj)
+    (scalarCongruence h M).hom
+    (scalarComposition f M p)
+    (scalarComposition f M q)
+    (affineIteratedTildeChart f M p).hom
+    (affineIteratedTildeChart f M q)
+    (computed_composition f M p)
+    (computed_composition f M q)
+    (computed_congruence h M)
+    ) :=
   compose_chart_components (C := (Spec T).Modules) (D := ModuleCat.{u} T) (tilde.functor T)
     ((affinePullbackComposition f p).hom.app ((affineTildeFunctor R).obj M).obj)
     ((affinePullbackComposition f q).hom.app ((affineTildeFunctor R).obj M).obj)
@@ -183,9 +205,15 @@ private theorem singletonComparisonSchemeModules
         (pullbackCompositionFor a s b₁ h₁).inv.app N.obj) :=
   singletonCanonicalComparison_along a r s b₀ b₁ b hr hs h₀ h₁ equal N
 
-private def singletonFactorisation (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
+/-- API lemma for Appendix B.4: the original singleton descent transition factors through its canonical geometric overlap, for the two stated test-map factorizations. -/
+private theorem singletonFactorisation (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (M : ModuleCat.{u} R) (b : Spec T ⟶ Spec R)
-    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :=
+    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :
+    type_of% (
+  singletonComparisonSchemeModules (Spec.map f) (Spec.map p) (Spec.map q)
+    (Spec.map (f ≫ p)) (Spec.map (f ≫ q)) b hp hq (Spec.map_comp f p).symm
+    (Spec.map_comp f q).symm (congrArg (fun k : R ⟶ T => Spec.map k) h) ((affineTildeFunctor R).obj M)
+    ) :=
   singletonComparisonSchemeModules (Spec.map f) (Spec.map p) (Spec.map q)
     (Spec.map (f ≫ p)) (Spec.map (f ≫ q)) b hp hq (Spec.map_comp f p).symm
     (Spec.map_comp f q).symm (congrArg (fun k : R ⟶ T => Spec.map k) h) ((affineTildeFunctor R).obj M)
@@ -208,17 +236,35 @@ private theorem normaliseGeometricOverlap (f : R ⟶ S) (p q : S ⟶ T)
 
 set_option maxRecDepth 2048 in
 set_option maxHeartbeats 80000 in
-private def singletonFactorsNormal (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
+/-- API lemma for Appendix B.4: normalize the singleton transition factorization by the canonical geometric overlap equality. -/
+private theorem singletonFactorsNormal (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (M : ModuleCat.{u} R) (b : Spec T ⟶ Spec R)
-    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :=
+    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :
+    @Eq ((pullback (Spec.map f) ⋙ pullback (Spec.map p)).obj ((affineTildeFunctor R).obj M).obj ⟶
+      (pullback (Spec.map f) ⋙ pullback (Spec.map q)).obj ((affineTildeFunctor R).obj M).obj)
+      ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.map
+        (((Q.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
+          (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
+      ((affinePullbackComposition f p).hom.app ((affineTildeFunctor R).obj M).obj ≫
+        (pullbackCongr (congrArg (fun k : R ⟶ T => Spec.map k) h)).hom.app ((affineTildeFunctor R).obj M).obj ≫
+        (affinePullbackComposition f q).inv.app ((affineTildeFunctor R).obj M).obj) :=
   Eq.trans (singletonFactorisation f p q h M b hp hq)
     (normaliseGeometricOverlap f p q h ((affineTildeFunctor R).obj M).obj)
 
 set_option maxRecDepth 2048 in
 set_option maxHeartbeats 135000 in
-private def singletonComparisonProof (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
+/-- API lemma for Appendix B.4: compose the geometric normalization with the actual scalar-overlap comparison. -/
+private theorem singletonComparisonProof (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (M : ModuleCat.{u} R) (b : Spec T ⟶ Spec R)
-    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :=
+    (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :
+    @Eq ((pullback (Spec.map f) ⋙ pullback (Spec.map p)).obj ((affineTildeFunctor R).obj M).obj ⟶
+      (pullback (Spec.map f) ⋙ pullback (Spec.map q)).obj ((affineTildeFunctor R).obj M).obj)
+      ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.map
+        (((Q.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
+          (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
+      ((affineIteratedTildeChart f M p).hom ≫ (tilde.functor T).map
+        (canonicalScalarComparison f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M).hom ≫
+        (affineIteratedTildeChart f M q).inv) :=
   Eq.trans (singletonFactorsNormal f p q h M b hp hq) (affineCanonicalOverlapComparison f M p q h)
 
 set_option maxRecDepth 2048 in

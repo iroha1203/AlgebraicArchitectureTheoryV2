@@ -100,6 +100,7 @@ noncomputable def boundedWordDualObservationMap (A : Word.LinearSystem (K := K) 
   exact DirectSum.toModule K _ _
     (fun w => (w.1.2.evaluate A).dualMap.comp (observe w.1.1).dualMap)
 
+omit [Fintype S] [∀ s, FiniteDimensional K (E s)] in
 /-- The all-words dual observation span is the range of its direct-sum map. -/
 theorem range_allWordDualObservationMap (A : Word.LinearSystem (K := K) Op E I)
     (observe : ∀ s, E s →ₗ[K] O s) (s : S) :
@@ -114,6 +115,7 @@ theorem range_allWordDualObservationMap (A : Word.LinearSystem (K := K) Op E I)
   · rintro ⟨⟨t, w⟩, ℓ, rfl⟩
     exact ⟨t, w, ℓ, rfl⟩
 
+omit [Fintype S] [∀ s, FiniteDimensional K (E s)] in
 /-- The bounded dual observation span is the range of its direct-sum map. -/
 theorem range_boundedWordDualObservationMap (A : Word.LinearSystem (K := K) Op E I)
     (observe : ∀ s, E s →ₗ[K] O s) (s : S) (n : ℕ) :
