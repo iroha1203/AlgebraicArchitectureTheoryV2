@@ -1,6 +1,12 @@
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualNativeIdeals
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualAffineIdeals
 
+/-! # Native residual sources on original splitting charts
+
+The affine ideals `atlasPieceIdeal` glue through `nativeIdealModule`.
+Their source is constructed on each splitting piece before atlas descent.
+-/
+
 noncomputable section
 namespace SHIGURE.StackQuantities.ResidualPieceSources
 open AlgebraicGeometry CategoryTheory Opposite SchemeDescent

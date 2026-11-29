@@ -209,7 +209,7 @@ private def coeqAffineModel_iso {X : Scheme.{u}} {A B : Under X.sheaf} (f g : A 
 
 /-- Affine restriction preserves the coequalizer of these actual
 quasi-coherent inputs, as a derived property of its constructed model. -/
-private def coeqAffineRestriction_preserves {X : Scheme.{u}} {A B : Under X.sheaf}
+private theorem coeqAffineRestriction_preserves {X : Scheme.{u}} {A B : Under X.sheaf}
     (f g : A ⟶ B) (qcA : IsQuasiCoherentSheafAlgebra A) (qcB : IsQuasiCoherentSheafAlgebra B) :
     PreservesColimit (parallelPair f g) (coeqAffineRestriction X) :=
   coeqPreservationOfImage (coeqAffineRestriction X) f g (coeqAffineModel f g qcA qcB).algebraSheaf
