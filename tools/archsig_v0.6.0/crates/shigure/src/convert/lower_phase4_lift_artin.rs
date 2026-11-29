@@ -55,6 +55,7 @@ pub(super) fn lower_p4_coord_to_poly(
     val: &ShigureMemberCoordValue,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     slot_label: &str,
@@ -64,7 +65,7 @@ pub(super) fn lower_p4_coord_to_poly(
         val,
         archmap,
         snapshot_id,
-        &super::ShigureBindings::default(),
+        bindings,
         None,
         coeff_domain,
         fallback_ref,
@@ -87,6 +88,7 @@ pub(super) fn lower_p4_coord_vec(
     vals: &[ShigureMemberCoordValue],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     prefix: &str,
@@ -99,6 +101,7 @@ pub(super) fn lower_p4_coord_vec(
                 v,
                 archmap,
                 snapshot_id,
+                bindings,
                 coeff_domain,
                 fallback_ref,
                 &format!("{prefix}[{i}]"),
@@ -229,6 +232,7 @@ pub(super) fn convert_lift_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedLiftTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -254,6 +258,7 @@ pub(super) fn convert_lift_task(
             &rp.value_in_r_prime,
             archmap,
             snapshot_id,
+            bindings,
             &coeff_domain,
             &primary_ref,
             &format!("{}.ring_param.{}", decl.name, rp.name),
@@ -289,6 +294,7 @@ pub(super) fn convert_lift_task(
                 vals,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.base_point.{v}", decl.name),
@@ -309,6 +315,7 @@ pub(super) fn convert_lift_task(
                         vals,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &primary_ref,
                         &format!("{}.ambient_lift.{v}", decl.name),
@@ -357,6 +364,7 @@ pub(super) fn convert_lift_task(
                         vals,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &primary_ref,
                         &format!("{}.designated_obs_lift.{ov}", decl.name),
@@ -487,6 +495,7 @@ pub(super) fn convert_artin_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedArtinTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -551,6 +560,7 @@ pub(super) fn convert_artin_task(
                 val,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.base_point.{v}", decl.name),

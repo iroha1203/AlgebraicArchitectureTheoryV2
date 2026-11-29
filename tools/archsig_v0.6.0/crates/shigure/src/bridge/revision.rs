@@ -85,6 +85,7 @@ pub fn lower_reading_revision_single(
         Some(before_snapshot),
         Some(after_snapshot),
         bindings,
+        bindings,
     )
 }
 
@@ -95,7 +96,8 @@ pub fn lower_reading_revision(
     decl_name: &str,
     before_snapshot: Option<&str>,
     after_snapshot: Option<&str>,
-    bindings: &ShigureBindings,
+    before_bindings: &ShigureBindings,
+    after_bindings: &ShigureBindings,
 ) -> BridgeOutcome<CheckedRevisionTask> {
     let before_reading = match resolve_reading_revision_scope(before_inputs, decl_name) {
         Ok(r) => r,
@@ -169,7 +171,7 @@ pub fn lower_reading_revision(
         &before_entity,
         &coord_order,
         before_snapshot,
-        bindings,
+        before_bindings,
         &before_domain,
         &law_ref,
         &mut origins,
@@ -183,7 +185,7 @@ pub fn lower_reading_revision(
         &after_entity,
         &coord_order,
         after_snapshot,
-        bindings,
+        after_bindings,
         &before_domain,
         &law_ref,
         &mut origins,
@@ -545,6 +547,11 @@ fn resolve_side_assignments(
             domain,
             law_ref,
         )?;
+        let slot_label = refs
+            .first()
+            .and_then(|r| r.atom_ref.as_deref())
+            .filter(|ar| !ar.starts_with("missing_subject:"))
+            .map_or_else(|| field_full.clone(), str::to_owned);
         for r in refs {
             origins.insert(r);
         }
@@ -553,8 +560,8 @@ fn resolve_side_assignments(
                 out.insert(cname.clone(), lit);
             }
             CoordValue::Missing => {
-                if !missing_slots.contains(&field_full) {
-                    missing_slots.push(field_full);
+                if !missing_slots.contains(&slot_label) {
+                    missing_slots.push(slot_label);
                 }
             }
             CoordValue::Symbolic => {}

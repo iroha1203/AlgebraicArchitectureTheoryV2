@@ -181,6 +181,53 @@ pub(in crate::run) fn build_shigure_entry_wire(
             ("origin", Json::str("explicit")),
         ]));
     }
+    for (name, target) in &req.parsed.subject_bindings {
+        req_args.push(Json::obj([
+            ("name", Json::str(format!("bind.{name}"))),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("subject")),
+                    ("snapshot", Json::str(&target.snapshot)),
+                    ("subject", Json::str(&target.subject)),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    if let Some(arch_dep) = &req.parsed.architecture_dep {
+        req_args.push(Json::obj([
+            ("name", Json::str("architecture")),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("answer")),
+                    ("id", Json::str(arch_dep)),
+                    ("path", Json::Arr(vec![])),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    for (param, dep) in &req.parsed.scalar_dep_bindings {
+        let path: Vec<Json> = dep
+            .field
+            .as_ref()
+            .map(|f| vec![Json::str(f)])
+            .unwrap_or_default();
+        req_args.push(Json::obj([
+            ("name", Json::str(param)),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("answer")),
+                    ("id", Json::str(&dep.request_id)),
+                    ("path", Json::Arr(path)),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
     let deps_wire: Vec<Json> = req.parsed.dependencies.iter().map(Json::str).collect();
     let saved_request = Json::obj([
         ("id", Json::str(&req.parsed.id)),
@@ -627,7 +674,7 @@ pub(in crate::run) fn conversion_error_issue(request_id: &str, err: &ValidationE
     ])
 }
 
-fn silence_reason_issue(request_id: &str, reason: &SilenceReason) -> Json {
+pub(in crate::run) fn silence_reason_issue(request_id: &str, reason: &SilenceReason) -> Json {
     let (code, message) = match reason {
         SilenceReason::UnobservedDependency { slots } => (
             "unobserved",

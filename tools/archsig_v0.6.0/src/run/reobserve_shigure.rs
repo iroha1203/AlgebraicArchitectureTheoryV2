@@ -323,6 +323,7 @@ fn compute_shigure_diff(
                         &c_rec.reading_name,
                         p_rec.snapshot.as_deref(),
                         c_rec.snapshot.as_deref(),
+                        &p_rec.bindings,
                         &c_rec.bindings,
                     )
             {

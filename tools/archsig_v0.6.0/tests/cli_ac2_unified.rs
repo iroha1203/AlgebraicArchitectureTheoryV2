@@ -274,6 +274,36 @@ reading ZRepair {{
             "node ids must be sequential without collision"
         );
     }
+    // Minor #3: SHIGURE saved requests retain explicit architecture and scalar dep arguments
+    let saved_reqs = arr(get(&saved, "requests"));
+    let req_ground = saved_reqs
+        .iter()
+        .find(|r| str_val(get(r, "id")) == "s_ground")
+        .unwrap();
+    assert!(
+        arr(get(req_ground, "arguments")).iter().any(|arg| {
+            str_val(get(arg, "name")) == "architecture"
+                && str_val(get(get(arg, "value"), "kind")) == "answer"
+                && str_val(get(get(arg, "value"), "id")) == "o_arch"
+                && arr(get(get(arg, "value"), "path")).is_empty()
+        }),
+        "s_ground must preserve architecture=$o_arch in requests[].arguments"
+    );
+    let req_from_shig = saved_reqs
+        .iter()
+        .find(|r| str_val(get(r, "id")) == "s_from_shig")
+        .unwrap();
+    assert!(
+        arr(get(req_from_shig, "arguments")).iter().any(|arg| {
+            str_val(get(arg, "name")) == "eps"
+                && str_val(get(get(arg, "value"), "kind")) == "answer"
+                && str_val(get(get(arg, "value"), "id")) == "s_sol"
+                && arr(get(get(arg, "value"), "path"))
+                    .first()
+                    .is_some_and(|p| str_val(p) == "eps")
+        }),
+        "s_from_shig must preserve eps=$s_sol.eps in requests[].arguments"
+    );
 
     // Without architecture=$o_arch, GroundTask sees checking=10, savings=40 -> Refuted (exit 1)
     let (code_no_arch, stdout_no_arch, stderr_no_arch) = run_cli(
@@ -617,6 +647,8 @@ reading Guarded {{
             "r=shigure_revision(Acct)",
             "--ask",
             "p=needed($r)",
+            "--ask",
+            "pg=needed($g)",
             "--out",
             "miss_out",
         ],
@@ -669,10 +701,28 @@ reading Guarded {{
         .unwrap_or_else(|| panic!("missing savings slot must appear in ObservationPlan: {reqs:?}"));
     let field_ptr = get(savings_req, "field");
     assert_eq!(str_val(get(field_ptr, "snapshot")), "s1");
-    assert!(!str_val(get(field_ptr, "subject")).is_empty());
+    assert_eq!(str_val(get(field_ptr, "subject")), "acc1");
+    assert_eq!(str_val(get(field_ptr, "field")), "Ledger.Account.savings");
     let deps = arr(get(savings_req, "dependents"));
     assert_eq!(deps.len(), 1);
     assert_eq!(str_val(get(&deps[0], "node")), r_saved_node);
+
+    // Major #1: needed($g) exposes SilenceReason blocker via IssueCode "unsupported_algorithm"
+    let pg_ans = answer_by_id(&sum_miss, "pg");
+    assert_eq!(str_val(get(pg_ans, "status")), "established");
+    let pg_plan = get(get(pg_ans, "outputs"), "plan");
+    assert!(arr(get(pg_plan, "requirements")).is_empty());
+    let pg_blockers = arr(get(pg_plan, "blockers"));
+    assert_eq!(pg_blockers.len(), 1);
+    assert_eq!(
+        str_val(get(&pg_blockers[0], "code")),
+        "unsupported_algorithm"
+    );
+    assert_eq!(str_val(get(&pg_blockers[0], "request")), "g");
+    assert_eq!(
+        str_val(get(get(&pg_blockers[0], "details"), "code")),
+        "applicability_condition_not_met"
+    );
 
     // Major #2: empty ArchMap (snapshots: []) must still yield unobserved_dependency (exit 2), never 0-fill
     let map_empty = format!(
@@ -698,6 +748,8 @@ reading Guarded {{
             "map_empty.archmap.json",
             "--ask",
             "r=shigure_revision(Acct)",
+            "--ask",
+            "pe=needed($r)",
         ],
     );
     assert_eq!(code_emp, 2, "{stderr_emp}\n{stdout_emp}");
@@ -711,6 +763,12 @@ reading Guarded {{
         )),
         "unobserved_dependency"
     );
+    // Empty ArchMap has no concrete snapshot/subject -> needed($r) reports blockers, no fake FactPointer
+    let pe_plan = get(get(answer_by_id(&sum_emp, "pe"), "outputs"), "plan");
+    assert!(arr(get(pe_plan, "requirements")).is_empty());
+    let pe_blockers = arr(get(pe_plan, "blockers"));
+    assert!(!pe_blockers.is_empty());
+    assert_eq!(str_val(get(&pe_blockers[0], "code")), "unobserved");
 
     // 2. reobserve: unchanged linear operator A with updated ArchMap -> reused_snf: true
     let map_before = standard_map(&digest, "60", "40");
@@ -763,6 +821,7 @@ reading Guarded {{
     for item in snf_list {
         assert!(bool_val_j(get(item, "reused_snf")));
         assert!(bool_val_j(get(item, "umv_verified")));
+        assert!(bool_val_j(get(item, "reeval_verified")));
     }
 
     let reobs_saved = parse(&std::fs::read(dir.join("reobs_out/result.json")).unwrap()).unwrap();

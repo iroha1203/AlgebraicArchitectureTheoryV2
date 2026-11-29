@@ -326,6 +326,7 @@ impl ToShigureLiftTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -336,6 +337,7 @@ impl ToShigureArtinTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -349,6 +351,7 @@ impl ToShigureDiagnosticsTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }
@@ -359,6 +362,7 @@ impl ToShigureAtlasTask for ShigureConverter {
             inputs,
             self.task_name.as_deref(),
             self.snapshot_id.as_deref(),
+            &self.bindings,
         )
     }
 }

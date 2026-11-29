@@ -1,7 +1,7 @@
 //! `CheckedInputs` から `CheckedDiagnosticsTask` / `CheckedAtlasTask` への lowering（Phase 4 / AC2）。
 
 use super::lower::lower_coeff_domain;
-use super::lower_expr::{conv_err, lower_poly_expr, lower_scalar_lit, resolve_observed_coord};
+use super::lower_expr::{conv_err, lower_poly_expr, lower_scalar_lit};
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use super::lower_phase4_lift_artin::{
     lower_p4_coord_to_poly, lower_p4_coord_vec, lower_p4_named_polys, lower_p4_origins,
@@ -73,6 +73,7 @@ pub(super) fn convert_diagnostics_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedDiagnosticsTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -162,11 +163,12 @@ pub(super) fn convert_diagnostics_task(
                             &format!("{}.poly_law.{}.{s}", decl.name, law.law_name),
                         )?,
                         ShigurePolyOrObserved::ObservedField { entity, field, .. } => {
-                            let (cv, refs) = resolve_observed_coord(
+                            let (cv, refs) = super::lower_observed::resolve_observed_coord_bound(
                                 archmap,
                                 snapshot_id,
-                                entity,
-                                field,
+                                bindings,
+                                None,
+                                super::lower_observed::ObservedLookup::Entity { entity, field },
                                 &bdom,
                                 &primary_ref,
                             )?;
@@ -196,7 +198,7 @@ pub(super) fn convert_diagnostics_task(
                             let (cv, refs) = super::lower_observed::resolve_observed_coord_bound(
                                 archmap,
                                 snapshot_id,
-                                &super::ShigureBindings::default(),
+                                bindings,
                                 None,
                                 lookup,
                                 &bdom,
@@ -291,6 +293,7 @@ pub(super) fn convert_diagnostics_task(
                             vals,
                             archmap,
                             snapshot_id,
+                            bindings,
                             bdom,
                             &primary_ref,
                             &format!("{}.r_point.{}.{v}", decl.name, pt.label),
@@ -348,6 +351,7 @@ pub(super) fn convert_diagnostics_task(
                             val,
                             archmap,
                             snapshot_id,
+                            bindings,
                             &bdom,
                             &primary_ref,
                             &format!("{}.dim_real.probe.{}.{v}", decl.name, pt.label),
@@ -387,10 +391,12 @@ pub(super) fn convert_diagnostics_task(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_graph_edges(
     edges: &[ShigureGraphEdge],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     prefix: &str,
@@ -402,6 +408,7 @@ fn lower_graph_edges(
             &e.offset,
             archmap,
             snapshot_id,
+            bindings,
             coeff_domain,
             fallback_ref,
             &format!("{prefix}.edge.{}.offset", e.name),
@@ -421,6 +428,7 @@ pub(super) fn convert_atlas_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedAtlasTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -441,6 +449,7 @@ pub(super) fn convert_atlas_task(
         &decl.edges,
         archmap,
         snapshot_id,
+        bindings,
         &coeff_domain,
         &primary_ref,
         &decl.name,
@@ -450,6 +459,7 @@ pub(super) fn convert_atlas_task(
         &decl.mu,
         archmap,
         snapshot_id,
+        bindings,
         &coeff_domain,
         &primary_ref,
         &format!("{}.mu", decl.name),
@@ -464,6 +474,7 @@ pub(super) fn convert_atlas_task(
                 val,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.base_lambdas.{v}", decl.name),
@@ -480,6 +491,7 @@ pub(super) fn convert_atlas_task(
                 &r.fine_edges,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.refinement", decl.name),
@@ -550,6 +562,7 @@ pub(super) fn convert_atlas_task(
                         &fg.sample_values,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &primary_ref,
                         &format!("{}.forgetful_reading.sample_values", decl.name),
@@ -665,6 +678,7 @@ pub(super) fn convert_atlas_task(
                                     val,
                                     archmap,
                                     snapshot_id,
+                                    bindings,
                                     &coeff_domain,
                                     &primary_ref,
                                     &format!("{}.protocol_sequence.{name}.init.{v}", decl.name),
@@ -793,6 +807,7 @@ pub(super) fn convert_atlas_task(
                                     val,
                                     archmap,
                                     snapshot_id,
+                                    bindings,
                                     &coeff_domain,
                                     &primary_ref,
                                     &format!("{}.runtime_arg_op.{name}.sample.{v}", decl.name),

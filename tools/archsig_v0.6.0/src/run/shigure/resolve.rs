@@ -318,7 +318,9 @@ fn try_reading_bridge_fallback(
                 None if snaps.len() == 2 => (Some(snaps[0]), Some(snaps[1])),
                 None => (None, None),
             };
-            match lower_reading_revision(checked, checked, &reading, before_s, after_s, bindings) {
+            match lower_reading_revision(
+                checked, checked, &reading, before_s, after_s, bindings, bindings,
+            ) {
                 BridgeOutcome::Lowered(task) => Ok(Some((
                     reading,
                     ResolvedShigurePayload::Revision(Box::new(task)),

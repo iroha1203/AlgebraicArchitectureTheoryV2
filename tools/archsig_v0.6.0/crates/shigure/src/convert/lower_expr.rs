@@ -1,6 +1,5 @@
 //! ArchMap 由来・観測座標解決と多項式式の反復 lowering（名前空間分離）。
 
-use crate::ir::presentation::CoordValue;
 use crate::ir::provenance::{OriginKind, SourceRef};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::ir::validate::ValidationError;
@@ -155,30 +154,6 @@ pub(super) fn resolve_archmap_origin(
             context: context.to_owned(),
         })?;
     origin_to_source_refs(origin, None)
-}
-
-/// `observed <Entity.field>` 座標を ArchMap から解決し、値と全 `SourceLocation` 由来の
-/// `SourceRef` 列を返す（複数 location の `atom_ref` を落とさない）。
-pub(super) fn resolve_observed_coord(
-    archmap: &CheckedArchMap,
-    snapshot_id: Option<&str>,
-    entity: &str,
-    field_full: &str,
-    domain: &CoeffDomain,
-    fallback_law_ref: &SourceRef,
-) -> Result<(CoordValue, Vec<SourceRef>), ValidationError> {
-    super::lower_observed::resolve_observed_coord_bound(
-        archmap,
-        snapshot_id,
-        &super::ShigureBindings::default(),
-        None,
-        super::lower_observed::ObservedLookup::Entity {
-            entity,
-            field: field_full,
-        },
-        domain,
-        fallback_law_ref,
-    )
 }
 
 enum LowerFrame<'a> {

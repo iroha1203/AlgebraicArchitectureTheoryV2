@@ -1,9 +1,10 @@
 //! Observed / SHIGURE 上流出力の抽出および `needed($shigure_id)` の ObservationPlan 生成。
 
 use archsig_common::canonical::{Json, JsonObject};
+use archsig_input::archmap::Slot;
 use archsig_input::input::CheckedInputs;
 use archsig_shigure::bridge::{parse_fp_lit, parse_q_pair, parse_scalar_str, parse_z_lit};
-use archsig_shigure::convert::OverrideValue;
+use archsig_shigure::convert::{OverrideValue, ShigureBindings};
 use archsig_shigure::ir::result::{ShigureOutcome, SilenceReason, Verdict};
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet};
@@ -373,57 +374,102 @@ pub(super) struct NeededWireEntry {
     pub(super) saved_node: Json,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn build_needed_shigure_entry(
     checked: &CheckedInputs,
     id: &str,
     text: &str,
     target_id: &str,
     target_node_id: Option<&str>,
+    target_snapshot: Option<&str>,
+    target_bindings: Option<&ShigureBindings>,
     target_outcome: Option<&ShigureOutcome>,
     node_id: &str,
 ) -> NeededWireEntry {
-    let mut missing_fields: BTreeSet<String> = BTreeSet::new();
+    let mut resolved_ptrs: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut blockers: Vec<Json> = Vec::new();
     if let Some(out) = target_outcome {
         if let Verdict::Undetermined(reason) = &out.verdict {
             match reason {
                 SilenceReason::UnobservedDependency { slots } => {
+                    let mut unresolved_slots = Vec::new();
                     for slot in slots {
-                        missing_fields.insert(slot.clone());
+                        if slot.starts_with("architecture:$") || slot.starts_with('$') {
+                            let rest = slot
+                                .strip_prefix("architecture:$")
+                                .or_else(|| slot.strip_prefix('$'))
+                                .unwrap_or(slot);
+                            let upstream_id = rest.split('.').next().unwrap_or(rest);
+                            blockers.push(Json::obj([
+                                ("code", Json::str("dependency_blocked")),
+                                (
+                                    "message",
+                                    Json::str(format!(
+                                        "blocked by upstream dependency `{upstream_id}`"
+                                    )),
+                                ),
+                                ("request", Json::str(target_id)),
+                                ("dependencies", Json::Arr(vec![])),
+                                ("missing", Json::Arr(vec![])),
+                                ("details", Json::obj([("request", Json::str(upstream_id))])),
+                            ]));
+                        } else if let Some(ptr) = resolve_slot_fact_pointer(
+                            checked,
+                            target_snapshot,
+                            target_bindings,
+                            out,
+                            slot,
+                        ) {
+                            resolved_ptrs.insert(ptr);
+                        } else {
+                            unresolved_slots.push(slot.clone());
+                        }
+                    }
+                    if !unresolved_slots.is_empty() {
+                        blockers.push(crate::run::shigure::deliver::silence_reason_issue(
+                            target_id,
+                            &SilenceReason::UnobservedDependency {
+                                slots: unresolved_slots,
+                            },
+                        ));
                     }
                 }
-                other => blockers.push(Json::obj([
-                    ("code", Json::str(other.code())),
-                    ("message", Json::str(format!("{other:?}"))),
-                    ("dependencies", Json::Arr(vec![])),
-                    ("missing", Json::Arr(vec![])),
-                    ("details", Json::obj([])),
-                ])),
+                other => blockers.push(crate::run::shigure::deliver::silence_reason_issue(
+                    target_id, other,
+                )),
             }
         }
     } else {
         blockers.push(Json::obj([
-            ("code", Json::str("unexecuted_target")),
+            ("code", Json::str("cancelled")),
             (
                 "message",
                 Json::str(format!(
-                    "target SHIGURE request `{target_id}` did not finish execution"
+                    "target SHIGURE request `{target_id}` was interrupted before execution"
                 )),
             ),
+            ("request", Json::str(target_id)),
             ("dependencies", Json::Arr(vec![])),
             ("missing", Json::Arr(vec![])),
-            ("details", Json::obj([])),
+            ("details", Json::obj([("signal", Json::str("SIGINT"))])),
         ]));
     }
 
     let dependents = target_node_id
         .map(|nid| vec![Json::obj([("node", Json::str(nid))])])
         .unwrap_or_default();
-    let requirements: Vec<Json> = missing_fields
+    let requirements: Vec<Json> = resolved_ptrs
         .into_iter()
-        .map(|slot| {
+        .map(|(snapshot, subject, field)| {
             Json::obj([
-                ("field", slot_to_fact_pointer(checked, &slot, target_id)),
+                (
+                    "field",
+                    Json::obj([
+                        ("snapshot", Json::str(snapshot)),
+                        ("subject", Json::str(subject)),
+                        ("field", Json::str(field)),
+                    ]),
+                ),
                 ("dependents", Json::Arr(dependents.clone())),
                 ("locations", Json::Arr(vec![])),
             ])
@@ -501,27 +547,104 @@ pub(super) fn build_needed_shigure_entry(
     }
 }
 
-fn slot_to_fact_pointer(checked: &CheckedInputs, slot: &str, fallback_subject: &str) -> Json {
-    let default_snap = checked
+fn slot_matches_field(field_name: &str, slot: &str) -> bool {
+    let tail = slot.rsplit('.').next().unwrap_or(slot);
+    let field_tail = field_name.rsplit('.').next().unwrap_or(field_name);
+    field_name == slot || field_name.ends_with(&format!(".{slot}")) || field_tail == tail
+}
+
+fn archmap_has_subject(checked: &CheckedInputs, snap_id: &str, subj_id: &str) -> bool {
+    checked
         .archmap()
         .snapshots()
-        .first()
-        .map_or("archmap", |s| s.id.as_str());
+        .iter()
+        .any(|s| s.id == snap_id && s.subjects.iter().any(|sb| sb.id == subj_id))
+}
+
+fn resolve_slot_fact_pointer(
+    checked: &CheckedInputs,
+    target_snapshot: Option<&str>,
+    target_bindings: Option<&ShigureBindings>,
+    out: &ShigureOutcome,
+    slot: &str,
+) -> Option<(String, String, String)> {
     let parts: Vec<&str> = slot.splitn(3, ':').collect();
-    match parts.as_slice() {
-        [snap, subj, field] => Json::obj([
-            ("snapshot", Json::str(*snap)),
-            ("subject", Json::str(*subj)),
-            ("field", Json::str(*field)),
-        ]),
-        [snap, subj] => Json::obj([
-            ("snapshot", Json::str(*snap)),
-            ("subject", Json::str(*subj)),
-        ]),
-        _ => Json::obj([
-            ("snapshot", Json::str(default_snap)),
-            ("subject", Json::str(fallback_subject)),
-            ("field", Json::str(slot)),
-        ]),
+    if let [snap, subj, field] = parts.as_slice()
+        && archmap_has_subject(checked, snap, subj)
+    {
+        return Some(((*snap).to_owned(), (*subj).to_owned(), (*field).to_owned()));
     }
+
+    let archmap = checked.archmap();
+    for origin in &out.provenance.origins {
+        let Some(ar) = origin.atom_ref.as_deref() else {
+            continue;
+        };
+        if ar.starts_with("missing_subject:") || ar.starts_with("dep:") || ar.starts_with("param:")
+        {
+            continue;
+        }
+        let oparts: Vec<&str> = ar.split(':').collect();
+        if oparts.len() >= 3 {
+            let (snap_id, subj_id, field_name) = (oparts[0], oparts[1], oparts[2]);
+            if let Some(subj) = archmap
+                .snapshots()
+                .iter()
+                .find(|s| s.id == snap_id)
+                .and_then(|s| s.subjects.iter().find(|sb| sb.id == subj_id))
+                && let Some(fld) = subj.fields.iter().find(|f| {
+                    matches!(f.slot, Slot::Missing)
+                        && (f.name.as_str() == field_name
+                            || slot_matches_field(f.name.as_str(), slot))
+                })
+            {
+                return Some((
+                    snap_id.to_owned(),
+                    subj_id.to_owned(),
+                    fld.name.as_str().to_owned(),
+                ));
+            }
+        }
+    }
+
+    if let Some(bindings) = target_bindings {
+        for target in bindings.subject_bindings.values() {
+            if target_snapshot.is_some_and(|sid| sid != target.snapshot) {
+                continue;
+            }
+            if let Some(subj) = archmap
+                .snapshots()
+                .iter()
+                .find(|s| s.id == target.snapshot)
+                .and_then(|s| s.subjects.iter().find(|sb| sb.id == target.subject))
+                && let Some(fld) = subj.fields.iter().find(|f| {
+                    matches!(f.slot, Slot::Missing) && slot_matches_field(f.name.as_str(), slot)
+                })
+            {
+                return Some((
+                    target.snapshot.clone(),
+                    target.subject.clone(),
+                    fld.name.as_str().to_owned(),
+                ));
+            }
+        }
+    }
+
+    for snap in archmap.snapshots() {
+        if target_snapshot.is_some_and(|sid| sid != snap.id) {
+            continue;
+        }
+        for subj in &snap.subjects {
+            if let Some(fld) = subj.fields.iter().find(|f| {
+                matches!(f.slot, Slot::Missing) && slot_matches_field(f.name.as_str(), slot)
+            }) {
+                return Some((
+                    snap.id.clone(),
+                    subj.id.clone(),
+                    fld.name.as_str().to_owned(),
+                ));
+            }
+        }
+    }
+    None
 }

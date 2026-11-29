@@ -468,12 +468,18 @@ pub(super) fn execute_stage_captured(
                 let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
                 let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
+                let target_snapshot = shig_resolved_by_id
+                    .get(target_id)
+                    .and_then(|r| r.parsed.snapshot.as_deref());
+                let target_bindings = shig_bindings_by_id.get(target_id);
                 let wire = build_needed_shigure_entry(
                     &checked,
                     id,
                     text,
                     target_id,
                     target_node_id,
+                    target_snapshot,
+                    target_bindings,
                     target_out,
                     &node_id,
                 );
