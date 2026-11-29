@@ -355,7 +355,7 @@ fn impact_computes_invalidation_cone_and_separates_affected_and_unaffected() {
 
     let cone: Vec<&str> = jarr(jget(&doc, "invalidation_cone"))
         .iter()
-        .map(|v| jstr(v))
+        .map(jstr)
         .collect();
     assert!(cone.contains(&"v1:m:Repo.Module.a"), "cone: {cone:?}");
     assert!(cone.contains(&"v1:m:Repo.Module.b"), "cone: {cone:?}");
@@ -506,7 +506,7 @@ fn candidates_preserve_model_digest_and_multisource_triages_llm_with_lines() {
     assert_eq!(supports.len(), 1);
     let sup_ids: Vec<&str> = jarr(jget(&supports[0], "support"))
         .iter()
-        .map(|s| jstr(s))
+        .map(jstr)
         .collect();
     assert_eq!(sup_ids, vec!["c_obs_ok"]);
 
@@ -514,10 +514,7 @@ fn candidates_preserve_model_digest_and_multisource_triages_llm_with_lines() {
     assert!(!triage.is_empty());
     let first = &triage[0];
     assert_eq!(jstr(jget(first, "priority")), "high_llm_candidate");
-    let kinds: Vec<&str> = jarr(jget(first, "origin_kinds"))
-        .iter()
-        .map(|k| jstr(k))
-        .collect();
+    let kinds: Vec<&str> = jarr(jget(first, "origin_kinds")).iter().map(jstr).collect();
     assert!(kinds.contains(&"llm_candidate"));
     let loc = &jarr(jget(first, "locations"))[0];
     assert_eq!(jstr(jget(loc, "path")), "src/cand.rs");
@@ -616,7 +613,7 @@ reading Tri {{
     assert!(!jbool(jget(ms, "all_sources_consistent")));
     let conflicts = jarr(jget(ms, "minimal_conflict_sets"));
     assert_eq!(conflicts.len(), 1);
-    let cset: Vec<&str> = jarr(&conflicts[0]).iter().map(|s| jstr(s)).collect();
+    let cset: Vec<&str> = jarr(&conflicts[0]).iter().map(jstr).collect();
     assert_eq!(cset, vec!["s_ab", "s_ac", "s_bc"]);
 
     let triage = jarr(jget(ms, "triage_items"));

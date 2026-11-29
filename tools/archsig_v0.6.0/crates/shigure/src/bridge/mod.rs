@@ -21,7 +21,7 @@ use num_integer::Integer;
 use num_traits::Zero;
 
 pub use multisource::lower_reading_multisource;
-pub use reading::{lower_reading_task, resolve_reading_change_decl};
+pub use reading::{lower_reading_task, lower_reading_task_for_query, resolve_reading_change_decl};
 pub use revision::{
     ExtractedLinearSystem, compute_linear_snf_reuse, extract_task_linear_system,
     lower_reading_revision, lower_reading_revision_single, resolve_reading_revision_scope,

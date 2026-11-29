@@ -1,5 +1,6 @@
 use super::*;
 use crate::convert::{ShigureBindings, SubjectTarget};
+use crate::ir::change::PointDomain;
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::solver::{ShigureQueryKind, execute_shigure_task, solve_revision_task};
 use archsig_common::control::Control;
@@ -253,4 +254,51 @@ reading LinearAcct {{
         miss_out.verdict,
         Verdict::Undetermined(SilenceReason::UnobservedDependency { .. })
     ));
+}
+
+#[test]
+fn bridge_lowers_polynomial_reading_to_interaction_order() {
+    let digest = acct_digest();
+    let law = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading AcctInteract {{
+  use vocabulary Ledger version "1" digest "{digest}";
+  view total(a: Account): Q = a.checking + a.savings;
+  law required fixed_reserve(a: Account): a.checking + a.savings = 100;
+  change cross_bump(a: Account, p: Q, q: Q) = a with {{
+    checking = a.checking + p * q,
+    savings = a.savings
+  }};
+}}
+"#
+    );
+    let inputs = check_inputs(
+        InputSources::from_bytes(
+            vec![ACCT_DEF.as_bytes().to_vec()],
+            law.into_bytes(),
+            empty_archmap(&digest).into_bytes(),
+        ),
+        &Control::unlimited(),
+    )
+    .unwrap();
+
+    let task = lower_reading_task_for_query(
+        &inputs,
+        "AcctInteract.cross_bump",
+        None,
+        &ShigureBindings::default(),
+        ShigureQueryKind::InteractionAnalysis,
+    )
+    .unwrap();
+    let out = execute_shigure_task(&task, ShigureQueryKind::InteractionAnalysis);
+    assert_eq!(out.verdict, Verdict::Established);
+    assert_eq!(out.point_domain, PointDomain::UniversalRing);
+    let summary = out.interaction.expect("interaction summary");
+    assert_eq!(summary.parameters, vec!["p".to_owned(), "q".to_owned()]);
+    assert_eq!(summary.min_interacting_variables, Some(2));
+    assert_eq!(summary.max_vanishing_subset_size, Some(1));
+    assert_eq!(
+        summary.minimal_failing_subsets,
+        vec![vec!["p".to_owned(), "q".to_owned()]]
+    );
 }

@@ -16,6 +16,7 @@ use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::result::SilenceReason;
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::validate::{CheckedShigureTask, ValidationError};
+use crate::solver::ShigureQueryKind;
 use archsig_common::types::Type;
 use archsig_input::input::CheckedInputs;
 use archsig_input::law::ast::{ExprKind, Role};
@@ -92,6 +93,24 @@ pub fn lower_reading_task(
     decl_name: &str,
     snapshot_id: Option<&str>,
     bindings: &ShigureBindings,
+) -> BridgeOutcome<CheckedShigureTask> {
+    lower_reading_task_for_query(
+        inputs,
+        decl_name,
+        snapshot_id,
+        bindings,
+        ShigureQueryKind::ConditionalSolutionSpace,
+    )
+}
+
+/// 指定された `ShigureQueryKind` に適した既定点集合域で通常 `reading` を
+/// `CheckedShigureTask` へ自動変換する。
+pub fn lower_reading_task_for_query(
+    inputs: &CheckedInputs,
+    decl_name: &str,
+    snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
+    query: ShigureQueryKind,
 ) -> BridgeOutcome<CheckedShigureTask> {
     let change_full = match resolve_reading_change_decl(inputs, decl_name) {
         Ok(name) => name,
@@ -489,11 +508,6 @@ pub fn lower_reading_task(
         word_translation: WordTranslation::default(),
     };
 
-    let point_domain = match &coeff_domain {
-        CoeffDomain::Z => PointDomain::IntegerPoints,
-        CoeffDomain::Q => PointDomain::RationalPoints,
-        CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
-    };
     let mut change_spec = ChangeSpec {
         name: format!("{change_full}::change"),
         coeff_domain: coeff_domain.clone(),
@@ -511,15 +525,24 @@ pub fn lower_reading_task(
         }],
         provenance: Provenance::new(vec![law_ref.clone()], vec![]),
     };
-    let eval_condition = EvalCondition {
-        name: format!("{change_full}::eval"),
-        evaluations: vec![],
-        equations: vec![],
-        invertibles: vec![],
-        point_domain,
-        provenance: Provenance::new(vec![law_ref], vec![]),
+    let mut eval_opt = if query == ShigureQueryKind::InteractionAnalysis {
+        // G-141 F11 の相互作用解析は UniversalRing 上で定義されるため、明示的評価条件を付けない。
+        None
+    } else {
+        let point_domain = match &coeff_domain {
+            CoeffDomain::Z => PointDomain::IntegerPoints,
+            CoeffDomain::Q => PointDomain::RationalPoints,
+            CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
+        };
+        Some(EvalCondition {
+            name: format!("{change_full}::eval"),
+            evaluations: vec![],
+            equations: vec![],
+            invertibles: vec![],
+            point_domain,
+            provenance: Provenance::new(vec![law_ref], vec![]),
+        })
     };
-    let mut eval_opt = Some(eval_condition);
     if let Err(err) = bind_task_scalar_params(&mut pair, &mut change_spec, &mut eval_opt, bindings)
     {
         return BridgeOutcome::Error(err);

@@ -1,6 +1,8 @@
 //! 元 byte 列と検査済み三表を同じ定義 identity の下で保持する。
 
 mod comparison;
+mod comparison_archmap;
+mod comparison_law_ast;
 mod comparison_shigure;
 mod comparison_shigure_ext;
 mod comparison_shigure_phase3;

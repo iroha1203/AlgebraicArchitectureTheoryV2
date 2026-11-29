@@ -691,14 +691,8 @@ reading Guarded {{
     let r_scope = get(r_saved_ans, "scope");
     assert_eq!(str_val(get(p_scope, "domain")), "shigure_presentation");
     for field in ["readings", "snapshots", "modes"] {
-        let pv: Vec<&str> = arr(get(p_scope, field))
-            .iter()
-            .map(|v| str_val(v))
-            .collect();
-        let rv: Vec<&str> = arr(get(r_scope, field))
-            .iter()
-            .map(|v| str_val(v))
-            .collect();
+        let pv: Vec<&str> = arr(get(p_scope, field)).iter().map(str_val).collect();
+        let rv: Vec<&str> = arr(get(r_scope, field)).iter().map(str_val).collect();
         assert_eq!(pv, rv, "scope.{field} must match target answer `r`");
     }
     let r_saved_node = str_val(get(get(get(r_saved_ans, "outputs"), "shigure"), "node"));
@@ -946,6 +940,43 @@ reading Acct {{
             "operator change must set reused_snf=false: {item:?}"
         );
     }
+}
+
+#[test]
+fn ac2_normal_reading_automatic_lowering_supports_shigure_interaction() {
+    let dir = workdir("ac2-reading-interaction");
+    let digest = acct_digest();
+    let law = format!(
+        "law \"archsig.law/2\" semantics \"archsig/0.6.0\";\nreading AcctInteract {{\n  use vocabulary Ledger version \"1\" digest \"{digest}\";\n  law required fixed_reserve(a: Account): a.checking + a.savings = 100;\n  change cross_bump(a: Account, p: Q, q: Q) = a with {{ checking = a.checking + p * q, savings = a.savings }};\n}}\n"
+    );
+    write_inputs(&dir, &law, &standard_map(&digest, "60", "40"));
+    let args = [
+        "run",
+        "--atom-definition",
+        "def.json",
+        "--law",
+        "law.law",
+        "--archmap",
+        "map.archmap.json",
+        "--ask",
+        "inter=shigure_interaction(AcctInteract.cross_bump)",
+    ];
+    let (code, stdout, stderr) = run_cli(&dir, &args);
+    assert_eq!(code, 0, "stderr: {stderr}\nstdout: {stdout}");
+    let sum = parse(stdout.as_bytes()).unwrap();
+    let ans = answer_by_id(&sum, "inter");
+    assert_eq!(str_val(get(ans, "status")), "established");
+    let shig = get(get(ans, "outputs"), "shigure");
+    assert_eq!(str_val(get(shig, "point_domain")), "universal_ring");
+    let inter = get(shig, "interaction");
+    let params: Vec<&str> = arr(get(inter, "parameters")).iter().map(str_val).collect();
+    assert_eq!(params, vec!["p", "q"]);
+    let failing = arr(get(inter, "minimal_failing_subsets"));
+    assert_eq!(failing.len(), 1);
+    assert_eq!(
+        arr(&failing[0]).iter().map(str_val).collect::<Vec<_>>(),
+        vec!["p", "q"]
+    );
 }
 
 fn bool_val_j(node: &JNode) -> bool {

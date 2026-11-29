@@ -10,7 +10,7 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_input::input::CheckedInputs;
 use archsig_input::result::Status;
 use archsig_shigure::bridge::{
-    BridgeOutcome, lower_reading_multisource, lower_reading_revision, lower_reading_task,
+    BridgeOutcome, lower_reading_multisource, lower_reading_revision, lower_reading_task_for_query,
     resolve_reading_change_decl, resolve_reading_revision_scope,
 };
 use archsig_shigure::convert::{
@@ -293,7 +293,13 @@ fn try_reading_bridge_fallback(
             let Ok(decl_full) = resolve_reading_change_decl(checked, &req.task_name) else {
                 return Ok(None);
             };
-            match lower_reading_task(checked, &decl_full, req.snapshot.as_deref(), bindings) {
+            match lower_reading_task_for_query(
+                checked,
+                &decl_full,
+                req.snapshot.as_deref(),
+                bindings,
+                kind,
+            ) {
                 BridgeOutcome::Lowered(task) => {
                     Ok(Some((decl_full, ResolvedShigurePayload::Task(task, kind))))
                 }
