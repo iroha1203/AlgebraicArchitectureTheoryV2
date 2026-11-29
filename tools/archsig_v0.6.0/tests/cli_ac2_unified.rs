@@ -274,8 +274,17 @@ reading ZRepair {{
             "node ids must be sequential without collision"
         );
     }
-    // Minor #3: SHIGURE saved requests retain explicit architecture and scalar dep arguments
+    // Minor #3 & #1 (Round 3): saved requests retain explicit args sorted by name
     let saved_reqs = arr(get(&saved, "requests"));
+    for req in saved_reqs {
+        let names: Vec<&str> = arr(get(req, "arguments"))
+            .iter()
+            .map(|arg| str_val(get(arg, "name")))
+            .collect();
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        assert_eq!(names, sorted, "arguments must be sorted by name: {names:?}");
+    }
     let req_ground = saved_reqs
         .iter()
         .find(|r| str_val(get(r, "id")) == "s_ground")
@@ -642,11 +651,11 @@ reading Guarded {{
             "--archmap",
             "map_missing.archmap.json",
             "--ask",
+            "p=needed($r)",
+            "--ask",
             "g=shigure_preservation(Guarded.bump)",
             "--ask",
             "r=shigure_revision(Acct)",
-            "--ask",
-            "p=needed($r)",
             "--ask",
             "pg=needed($g)",
             "--out",
@@ -655,6 +664,7 @@ reading Guarded {{
     );
     assert_eq!(code_miss, 2, "{stderr_miss}\n{stdout_miss}");
     let sum_miss = parse(stdout_miss.as_bytes()).unwrap();
+    assert_eq!(answer_ids(&sum_miss), vec!["p", "g", "r", "pg"]);
     let ans_g = answer_by_id(&sum_miss, "g");
     assert_eq!(str_val(get(ans_g, "status")), "undetermined");
     assert_eq!(
@@ -675,10 +685,30 @@ reading Guarded {{
     );
 
     let miss_saved = parse(&std::fs::read(dir.join("miss_out/result.json")).unwrap()).unwrap();
-    let r_saved_node = str_val(get(
-        get(get(answer_by_id(&miss_saved, "r"), "outputs"), "shigure"),
-        "node",
-    ));
+    let r_saved_ans = answer_by_id(&miss_saved, "r");
+    let p_saved_ans = answer_by_id(&miss_saved, "p");
+    let p_scope = get(p_saved_ans, "scope");
+    let r_scope = get(r_saved_ans, "scope");
+    assert_eq!(str_val(get(p_scope, "domain")), "shigure_presentation");
+    for field in ["readings", "snapshots", "modes"] {
+        let pv: Vec<&str> = arr(get(p_scope, field))
+            .iter()
+            .map(|v| str_val(v))
+            .collect();
+        let rv: Vec<&str> = arr(get(r_scope, field))
+            .iter()
+            .map(|v| str_val(v))
+            .collect();
+        assert_eq!(pv, rv, "scope.{field} must match target answer `r`");
+    }
+    let r_saved_node = str_val(get(get(get(r_saved_ans, "outputs"), "shigure"), "node"));
+    let p_saved_node = str_val(get(get(get(p_saved_ans, "outputs"), "plan"), "node"));
+    let r_idx: usize = r_saved_node.strip_prefix('n').unwrap().parse().unwrap();
+    let p_idx: usize = p_saved_node.strip_prefix('n').unwrap().parse().unwrap();
+    assert!(
+        r_idx < p_idx,
+        "backward ref `p=needed($r)` before `r` must still order nodes topologically ({r_saved_node} < {p_saved_node})"
+    );
     let p_saved_req = arr(get(&miss_saved, "requests"))
         .iter()
         .find(|req| str_val(get(req, "id")) == "p")

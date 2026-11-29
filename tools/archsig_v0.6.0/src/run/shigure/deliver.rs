@@ -228,6 +228,16 @@ pub(in crate::run) fn build_shigure_entry_wire(
             ("origin", Json::str("explicit")),
         ]));
     }
+    fn arg_name(item: &Json) -> &str {
+        match item {
+            Json::Obj(fields) => match fields.get("name") {
+                Some(Json::Str(s)) => s.as_str(),
+                _ => "",
+            },
+            _ => "",
+        }
+    }
+    req_args.sort_by(|a, b| arg_name(a).cmp(arg_name(b)));
     let deps_wire: Vec<Json> = req.parsed.dependencies.iter().map(Json::str).collect();
     let saved_request = Json::obj([
         ("id", Json::str(&req.parsed.id)),

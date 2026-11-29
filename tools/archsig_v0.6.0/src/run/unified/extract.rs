@@ -1,6 +1,7 @@
 //! Observed / SHIGURE 上流出力の抽出および `needed($shigure_id)` の ObservationPlan 生成。
 
 use archsig_common::canonical::{Json, JsonObject};
+use archsig_common::control::Signal;
 use archsig_input::archmap::Slot;
 use archsig_input::input::CheckedInputs;
 use archsig_shigure::bridge::{parse_fp_lit, parse_q_pair, parse_scalar_str, parse_z_lit};
@@ -381,9 +382,11 @@ pub(super) fn build_needed_shigure_entry(
     text: &str,
     target_id: &str,
     target_node_id: Option<&str>,
+    target_scope: Option<&Json>,
     target_snapshot: Option<&str>,
     target_bindings: Option<&ShigureBindings>,
     target_outcome: Option<&ShigureOutcome>,
+    signal: Option<Signal>,
     node_id: &str,
 ) -> NeededWireEntry {
     let mut resolved_ptrs: BTreeSet<(String, String, String)> = BTreeSet::new();
@@ -440,6 +443,7 @@ pub(super) fn build_needed_shigure_entry(
             }
         }
     } else {
+        let sig_name = signal.map_or("SIGINT", Signal::wire);
         blockers.push(Json::obj([
             ("code", Json::str("cancelled")),
             (
@@ -451,7 +455,7 @@ pub(super) fn build_needed_shigure_entry(
             ("request", Json::str(target_id)),
             ("dependencies", Json::Arr(vec![])),
             ("missing", Json::Arr(vec![])),
-            ("details", Json::obj([("signal", Json::str("SIGINT"))])),
+            ("details", Json::obj([("signal", Json::str(sig_name))])),
         ]));
     }
 
@@ -512,12 +516,22 @@ pub(super) fn build_needed_shigure_entry(
         ("conditions", Json::Arr(vec![])),
         ("reasons", Json::Arr(vec![])),
     ]);
-    let snapshot_ids: Vec<Json> = checked
-        .archmap()
-        .snapshots()
-        .iter()
-        .map(|s| Json::str(&s.id))
-        .collect();
+    let scope = target_scope.cloned().unwrap_or_else(|| {
+        let snapshot_ids: Vec<Json> = checked
+            .archmap()
+            .snapshots()
+            .iter()
+            .map(|s| Json::str(&s.id))
+            .collect();
+        Json::obj([
+            ("readings", Json::Arr(vec![])),
+            ("snapshots", Json::Arr(snapshot_ids)),
+            ("modes", Json::Arr(vec![Json::str("specification")])),
+            ("domain", Json::str("shigure_presentation")),
+            ("quantifiers", Json::Arr(vec![])),
+            ("assumptions", Json::Arr(vec![])),
+        ])
+    });
     let saved_answer = Json::obj([
         ("id", Json::str(id)),
         ("status", Json::str("established")),
@@ -526,17 +540,7 @@ pub(super) fn build_needed_shigure_entry(
             Json::obj([("plan", Json::obj([("node", Json::str(node_id))]))]),
         ),
         ("reasons", Json::Arr(vec![])),
-        (
-            "scope",
-            Json::obj([
-                ("readings", Json::Arr(vec![])),
-                ("snapshots", Json::Arr(snapshot_ids)),
-                ("modes", Json::Arr(vec![Json::str("specification")])),
-                ("domain", Json::str("observation_plan")),
-                ("quantifiers", Json::Arr(vec![])),
-                ("assumptions", Json::Arr(vec![])),
-            ]),
-        ),
+        ("scope", scope),
     ]);
 
     NeededWireEntry {

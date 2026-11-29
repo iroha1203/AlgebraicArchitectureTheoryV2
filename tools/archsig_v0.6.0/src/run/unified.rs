@@ -121,6 +121,18 @@ pub(super) fn execute_stage_captured(
     control: &Control,
 ) -> Result<UnifiedStageOutput, Outcome> {
     let entries = parse_and_validate_unified(&args.asks, signals, control)?;
+    let obs_texts: Vec<&str> = entries
+        .iter()
+        .filter_map(|e| match e {
+            AskEntry::Observed { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    if !obs_texts.is_empty()
+        && let Err(err) = check_request_syntax(&obs_texts, control)
+    {
+        return Err(observed_request_failure(signals, err, control));
+    }
 
     let map_path = args.inputs.archmap.as_ref().expect("検査済みrunのArchMap");
     let mut io_issues = Vec::new();
@@ -199,9 +211,6 @@ pub(super) fn execute_stage_captured(
     let mut obs_interrupted = false;
 
     if !obs_texts.is_empty() {
-        if let Err(err) = check_request_syntax(&obs_texts, control) {
-            return Err(observed_request_failure(signals, err, control));
-        }
         let obs_sources = InputSources::from_bytes(
             definitions,
             law_bytes.expect("Law bytes"),
@@ -294,7 +303,7 @@ pub(super) fn execute_stage_captured(
     let mut shig_errors: Vec<(bool, Json)> = Vec::new();
     let mut interrupted_reason: Option<Signal> = None;
 
-    for idx in topo_order {
+    for &idx in &topo_order {
         let AskEntry::Shigure(req) = &entries[idx] else {
             continue;
         };
@@ -373,48 +382,19 @@ pub(super) fn execute_stage_captured(
     }
 
     let frozen = signals.freeze();
-    let mut shig_node_id_by_id: BTreeMap<String, String> = BTreeMap::new();
-    let mut next_extra_idx = obs_nodes.len();
-    for entry in &entries {
-        match entry {
-            AskEntry::Shigure(req) => {
-                if shig_outcomes_by_id
-                    .get(&req.id)
-                    .and_then(|o| o.as_ref())
-                    .is_some()
-                {
-                    shig_node_id_by_id.insert(req.id.clone(), format!("n{next_extra_idx}"));
-                    next_extra_idx += 1;
-                }
-            }
-            AskEntry::NeededShigure { .. } => {
-                next_extra_idx += 1;
-            }
-            AskEntry::Observed { .. } => {}
-        }
-    }
-
     let mut shig_has_undetermined = false;
     let mut shig_has_refuted = false;
+    let mut shig_node_id_by_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut shig_scope_by_id: BTreeMap<String, Json> = BTreeMap::new();
     let mut extra_nodes: Vec<Json> = Vec::new();
-    let mut all_requests = Vec::with_capacity(entries.len());
-    let mut all_summary_answers = Vec::with_capacity(entries.len());
-    let mut all_saved_answers = Vec::with_capacity(entries.len());
-    let mut shigure_records = Vec::new();
+    let mut wire_by_idx: Vec<Option<(Json, Json, Json)>> = vec![None; entries.len()];
+    let mut record_by_idx: Vec<Option<ShigureExecRecord>> =
+        (0..entries.len()).map(|_| None).collect();
 
-    for entry in &entries {
-        match entry {
-            AskEntry::Observed { id, .. } => {
-                if let Some(r) = obs_req_by_id.get(id) {
-                    all_requests.push(r.clone());
-                }
-                if let Some(s) = obs_summary_by_id.get(id) {
-                    all_summary_answers.push(s.clone());
-                }
-                if let Some(a) = obs_ans_by_id.get(id) {
-                    all_saved_answers.push(a.clone());
-                }
-            }
+    // Pass 1: 依存 DAG のトポロジカル順でノード ID 採番・extra_nodes 追加・scope 継承を行う。
+    for &idx in &topo_order {
+        match &entries[idx] {
+            AskEntry::Observed { .. } => {}
             AskEntry::Shigure(req) => {
                 let resolved = shig_resolved_by_id.get(&req.id).expect("resolved shigure");
                 let out_opt = shig_outcomes_by_id.get(&req.id).and_then(|o| o.clone());
@@ -425,10 +405,7 @@ pub(super) fn execute_stage_captured(
                         Verdict::Established => {}
                     }
                 }
-                let node_id = shig_node_id_by_id
-                    .get(&req.id)
-                    .cloned()
-                    .unwrap_or_else(|| format!("n{}", obs_nodes.len() + extra_nodes.len()));
+                let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
                 let wire = shigure::deliver::build_shigure_entry_wire(
                     &checked,
                     resolved,
@@ -437,12 +414,16 @@ pub(super) fn execute_stage_captured(
                     interrupted_reason,
                     frozen,
                 );
-                all_requests.push(wire.request);
-                all_summary_answers.push(wire.summary_answer);
-                all_saved_answers.push(wire.saved_answer);
+                if let Json::Obj(ref fields) = wire.saved_answer
+                    && let Some(scope) = fields.get("scope")
+                {
+                    shig_scope_by_id.insert(req.id.clone(), scope.clone());
+                }
                 if let Some(n) = wire.saved_node {
                     extra_nodes.push(n);
+                    shig_node_id_by_id.insert(req.id.clone(), node_id);
                 }
+                wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
                 let lin = shig_linear_by_id.get(&req.id).and_then(|l| l.clone());
                 let mut eff_bindings = shig_bindings_by_id
                     .get(&req.id)
@@ -451,7 +432,7 @@ pub(super) fn execute_stage_captured(
                 for (k, v) in &req.subject_bindings {
                     eff_bindings.subject_bindings.insert(k.clone(), v.clone());
                 }
-                shigure_records.push(ShigureExecRecord {
+                record_by_idx[idx] = Some(ShigureExecRecord {
                     id: req.id.clone(),
                     reading_name: resolved.reading_name.clone(),
                     snapshot: req.snapshot.clone(),
@@ -468,6 +449,7 @@ pub(super) fn execute_stage_captured(
                 let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
                 let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
+                let target_scope = shig_scope_by_id.get(target_id);
                 let target_snapshot = shig_resolved_by_id
                     .get(target_id)
                     .and_then(|r| r.parsed.snapshot.as_deref());
@@ -478,15 +460,54 @@ pub(super) fn execute_stage_captured(
                     text,
                     target_id,
                     target_node_id,
+                    target_scope,
                     target_snapshot,
                     target_bindings,
                     target_out,
+                    interrupted_reason.or(frozen),
                     &node_id,
                 );
-                all_requests.push(wire.request);
-                all_summary_answers.push(wire.summary_answer);
-                all_saved_answers.push(wire.saved_answer);
                 extra_nodes.push(wire.saved_node);
+                wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
+            }
+        }
+    }
+
+    // Pass 2: requests と answers は CLI `--ask` 指定順をそのまま保持して並べる。
+    let mut all_requests = Vec::with_capacity(entries.len());
+    let mut all_summary_answers = Vec::with_capacity(entries.len());
+    let mut all_saved_answers = Vec::with_capacity(entries.len());
+    let mut shigure_records = Vec::new();
+
+    for (idx, entry) in entries.iter().enumerate() {
+        match entry {
+            AskEntry::Observed { id, .. } => {
+                if let Some(r) = obs_req_by_id.get(id) {
+                    all_requests.push(r.clone());
+                }
+                if let Some(s) = obs_summary_by_id.get(id) {
+                    all_summary_answers.push(s.clone());
+                }
+                if let Some(a) = obs_ans_by_id.get(id) {
+                    all_saved_answers.push(a.clone());
+                }
+            }
+            AskEntry::Shigure(_) => {
+                if let Some((req_w, sum_w, ans_w)) = wire_by_idx[idx].take() {
+                    all_requests.push(req_w);
+                    all_summary_answers.push(sum_w);
+                    all_saved_answers.push(ans_w);
+                }
+                if let Some(rec) = record_by_idx[idx].take() {
+                    shigure_records.push(rec);
+                }
+            }
+            AskEntry::NeededShigure { .. } => {
+                if let Some((req_w, sum_w, ans_w)) = wire_by_idx[idx].take() {
+                    all_requests.push(req_w);
+                    all_summary_answers.push(sum_w);
+                    all_saved_answers.push(ans_w);
+                }
             }
         }
     }
