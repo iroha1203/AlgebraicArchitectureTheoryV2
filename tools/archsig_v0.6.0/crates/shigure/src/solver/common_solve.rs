@@ -806,7 +806,9 @@ pub(crate) fn solve_affine_or_nonlinear_z(
                 ));
                 return refuted_system(checks, residual_display, rab.empty_witness);
             }
-            Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+            Err(
+                e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. }),
+            ) => {
                 let reason = map_algebra_silence(e);
                 checks.push(ApplicabilityCheck::failed(
                     "integer_point_existence_decidable",

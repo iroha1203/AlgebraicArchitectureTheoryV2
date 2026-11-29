@@ -425,6 +425,7 @@ pub fn refine_partition(
     // 反復細分
     let mut iterations = 0usize;
     loop {
+        crate::control::check_cancelled("partition_refinement")?;
         if iterations >= input.max_iterations {
             return Err(AlgebraError::OutOfScope {
                 detail: format!(
@@ -693,6 +694,9 @@ pub fn enumerate_set_partitions(
         max_partitions: usize,
     ) -> Result<(), AlgebraError> {
         if idx == sorted.len() {
+            if result.len() & 31 == 0 {
+                crate::control::check_cancelled("partition_enumeration")?;
+            }
             if result.len() >= max_partitions {
                 return Err(AlgebraError::OutOfScope {
                     detail: format!("partition enumeration bound ({max_partitions}) exceeded"),

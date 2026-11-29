@@ -118,6 +118,14 @@ impl ConstructibleSet {
     ) -> Result<Self, SilenceReason> {
         let mut strata = Vec::new();
         for st in raw_strata {
+            if let Some(sig) = crate::control::is_cancelled() {
+                return Err(SilenceReason::ConstructibleStratificationOutOfScope {
+                    detail: format!(
+                        "constructible set construction interrupted ({})",
+                        sig.wire()
+                    ),
+                });
+            }
             if let Some(norm) = normalize_and_prune_stratum(&st.equations, &st.invertibles, &vars)?
             {
                 push_canonical_stratum(&mut strata, norm)?;

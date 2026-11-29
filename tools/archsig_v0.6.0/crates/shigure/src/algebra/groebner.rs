@@ -136,6 +136,7 @@ impl GroebnerBasis {
 
         let mut processed = 0usize;
         while let Some((i, j)) = pop_min_degree_pair(&mut pairs) {
+            crate::control::check_cancelled("groebner")?;
             processed += 1;
             if processed > max_pairs {
                 return Err(AlgebraError::OutOfScope {
@@ -495,8 +496,13 @@ fn reduce_tracked(
     let mut p = target.poly.clone();
     let mut cofactors = target.cofactors.clone();
     let mut rem = Poly::zero(n, Rat::zero());
+    let mut red_steps = 0usize;
 
     while let Some((lm_p, lc_p)) = p.leading_term(order) {
+        red_steps += 1;
+        if red_steps & 63 == 0 {
+            crate::control::check_cancelled("groebner_reduce")?;
+        }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
@@ -551,8 +557,13 @@ fn divide_with_quotients(
     let mut p = target.clone();
     let mut rem = Poly::zero(n, Rat::zero());
     let mut quotients = vec![Poly::zero(n, Rat::zero()); basis.len()];
+    let mut div_steps = 0usize;
 
     while let Some((lm_p, lc_p)) = p.leading_term(order) {
+        div_steps += 1;
+        if div_steps & 63 == 0 {
+            crate::control::check_cancelled("groebner_divide")?;
+        }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;

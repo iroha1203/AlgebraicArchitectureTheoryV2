@@ -715,7 +715,10 @@ fn enumerate_scheme_realizations(
                             detail: "cannot finitely enumerate infinite affine integer realization fiber".to_owned(),
                         });
                     }
-                    Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                    Err(
+                        e @ (AlgebraError::ResourceLimitExceeded { .. }
+                        | AlgebraError::Cancelled { .. }),
+                    ) => {
                         return Err(map_algebra_silence(e));
                     }
                     _ => {}
@@ -738,7 +741,10 @@ fn enumerate_scheme_realizations(
                             .to_owned(),
                     });
                 }
-                Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                Err(
+                    e @ (AlgebraError::ResourceLimitExceeded { .. }
+                    | AlgebraError::Cancelled { .. }),
+                ) => {
                     return Err(map_algebra_silence(e));
                 }
                 _ => {}

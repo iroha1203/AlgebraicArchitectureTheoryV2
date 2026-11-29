@@ -515,6 +515,12 @@ pub(crate) fn detect_order_field<C: FieldCoeff>(
             )
             .map_err(|e| match e {
                 AlgebraError::ResourceLimitExceeded { .. } => map_artin_err(e),
+                AlgebraError::Cancelled { signal, detail } => {
+                    SilenceReason::ApplicabilityConditionNotMet {
+                        condition: format!("cancelled:{}", signal.wire()),
+                        detail,
+                    }
+                }
                 other => SilenceReason::SyzygyOutOfScope {
                     detail: other.to_string(),
                 },

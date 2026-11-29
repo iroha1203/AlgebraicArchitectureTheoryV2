@@ -40,6 +40,7 @@ pub(crate) struct FixedInputIndexes<'a> {
     pub(super) modes: BTreeMap<String, &'static str>,
     pub(super) snapshot_origins: BTreeMap<String, String>,
     pub(super) completion: CompletionPreparation<'a>,
+    pub(super) reference_rosters: RefCell<HashMap<String, crate::observed::finite::Enumeration>>,
 }
 impl<'a> std::ops::Deref for InputIndexes<'a> {
     type Target = FixedInputIndexes<'a>;
@@ -265,6 +266,7 @@ impl<'a> InputIndexes<'a> {
                     control,
                     Checkpoint::FiniteIteration,
                 )?,
+                reference_rosters: RefCell::default(),
             }),
             observed_maps: RefCell::default(),
             original_requests: None,
@@ -299,6 +301,19 @@ impl InputIndexes<'_> {
         ) {
             return Err(internal!("plain参照族の元完全型名が原始参照型でない").into());
         }
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_cache = control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_cache = false;
+        if !skip_cache
+            && let Some(cached) = self.fixed.reference_rosters.borrow().get(entity).cloned()
+        {
+            for index in 0..self.inputs.archmap().snapshots().len() {
+                observer(index);
+                control.checkpoint(Checkpoint::FiniteIteration)?;
+            }
+            return Ok(cached);
+        }
         let mut family = crate::observed::finite::Enumeration::default();
         for (index, snapshot) in self.inputs.archmap().snapshots().iter().enumerate() {
             observer(index);
@@ -332,6 +347,12 @@ impl InputIndexes<'_> {
                 control.checkpoint(Checkpoint::FiniteIteration)?;
             }
             control.checkpoint(Checkpoint::FiniteIteration)?;
+        }
+        if !skip_cache {
+            self.fixed
+                .reference_rosters
+                .borrow_mut()
+                .insert(entity.to_owned(), family.clone());
         }
         Ok(family)
     }

@@ -122,6 +122,12 @@ impl SilenceReason {
         fallback: impl FnOnce(crate::algebra::poly::AlgebraError) -> Self,
     ) -> Self {
         match err {
+            crate::algebra::poly::AlgebraError::Cancelled { signal, detail } => {
+                Self::ApplicabilityConditionNotMet {
+                    condition: format!("cancelled:{}", signal.wire()),
+                    detail,
+                }
+            }
             crate::algebra::poly::AlgebraError::ResourceLimitExceeded {
                 limit_name,
                 limit,

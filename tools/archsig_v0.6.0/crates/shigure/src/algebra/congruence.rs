@@ -233,6 +233,9 @@ pub fn compute_congruence_closure(
     let mut steps_used = 0usize;
     let check_budget = |steps: &mut usize| -> Result<(), AlgebraError> {
         *steps += 1;
+        if *steps & 63 == 0 {
+            crate::control::check_cancelled("congruence_closure")?;
+        }
         if *steps > input.max_steps {
             return Err(AlgebraError::OutOfScope {
                 detail: format!(

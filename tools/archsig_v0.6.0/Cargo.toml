@@ -30,3 +30,8 @@ path = "tests/integration.rs"
 
 [profile.test]
 debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3

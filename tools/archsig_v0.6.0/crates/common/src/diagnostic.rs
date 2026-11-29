@@ -122,6 +122,13 @@ pub fn clear_last_panic() {
     });
 }
 
+/// ワーカースレッドから回収したパニック情報を呼び出し元スレッドへ引き継ぐ。
+pub fn record_last_panic(info: PanicInfo) {
+    LAST_PANIC.with(|cell| {
+        *cell.borrow_mut() = Some(info);
+    });
+}
+
 /// バックトレースが記録されている場合、stderr 用の簡潔な要約を整形する。
 pub fn format_panic_backtrace_stderr(info: &PanicInfo) -> Option<String> {
     let bt = info.backtrace.as_deref()?;

@@ -201,6 +201,11 @@ fn backtrack_coords(
     cur: &mut BTreeMap<String, NormScalar>,
     out: &mut Vec<BTreeMap<String, NormScalar>>,
 ) -> Result<(), SilenceReason> {
+    if let Some(sig) = crate::control::is_cancelled() {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
+        });
+    }
     if !constraints
         .iter()
         .filter(|con| con.support.iter().all(|s| cur.contains_key(s)))
@@ -435,6 +440,12 @@ fn solve_revision_inner(
         .chain(&task.after().extra_constraints)
         .collect();
     loop {
+        if let Some(sig) = crate::control::is_cancelled() {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: format!("cancelled:{}", sig.wire()),
+                detail: "revision cone closure interrupted".to_owned(),
+            });
+        }
         let mut changed = false;
         for con in &all_cons {
             if con.support.iter().any(|s| cone.contains(s)) {

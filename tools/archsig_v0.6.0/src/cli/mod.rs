@@ -70,6 +70,8 @@ pub struct CliOptions {
     pub verbose: bool,
     pub progress: bool,
     pub max_file_bytes: u64,
+    pub timeout: Option<std::time::Duration>,
+    pub jobs: usize,
     pub shigure_limits: Box<archsig_shigure::ShigureLimits>,
 }
 
@@ -82,6 +84,8 @@ impl Default for CliOptions {
             verbose: false,
             progress: false,
             max_file_bytes: archsig_common::limits::DEFAULT_MAX_FILE_BYTES,
+            timeout: None,
+            jobs: 1,
             shigure_limits: Box::default(),
         }
     }
@@ -209,6 +213,7 @@ thread_local! {
     static ACTIVE_DETAIL_LEVEL: std::cell::Cell<Option<DetailLevel>> =
         const { std::cell::Cell::new(None) };
     static ACTIVE_PROGRESS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static ACTIVE_JOBS: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
 }
 
 struct CellReset<T: Copy + 'static>(&'static std::thread::LocalKey<std::cell::Cell<T>>, T);
@@ -261,4 +266,17 @@ pub fn emit_progress(message: &str) {
     if progress_enabled() {
         let _ = platform::write_stderr_line(&format!("[archsig] {message}"));
     }
+}
+
+/// 現在のスレッド実行スコープで有効な並列ワーカー数（`--jobs`、既定 1）を返す。
+pub fn active_jobs() -> usize {
+    ACTIVE_JOBS.with(std::cell::Cell::get).max(1)
+}
+
+/// 指定した `--jobs` 並列数を現在のスレッド実行スコープへ適用する。
+pub fn with_jobs<R>(jobs: usize, f: impl FnOnce() -> R) -> R {
+    let prev = active_jobs();
+    ACTIVE_JOBS.with(|cell| cell.set(jobs.max(1)));
+    let _guard = CellReset(&ACTIVE_JOBS, prev);
+    f()
 }

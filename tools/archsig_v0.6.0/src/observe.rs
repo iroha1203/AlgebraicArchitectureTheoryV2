@@ -7,10 +7,11 @@ use crate::cli::{EvidenceArgs, FibersArgs, emit_progress};
 use crate::run::Outcome;
 use archsig_common::{
     canonical::Json,
+    control::{Checkpoint, Control},
     issue::{Code, Details, Issue, Location},
     json::{JNode, JValue},
 };
-use archsig_input::result::{ResultIssue, Status};
+use archsig_input::result::{ResultIssue, Status, exit_code};
 use std::{
     collections::BTreeMap,
     ffi::OsString,
@@ -51,13 +52,26 @@ pub fn execute(args: &[OsString]) -> std::result::Result<Response, Outcome> {
 pub fn execute_evidence(
     args: &EvidenceArgs,
     max_file_bytes: u64,
+    control: &Control,
 ) -> std::result::Result<Response, Outcome> {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if args.all {
-            crate::commands::evidence_all::execute(args, max_file_bytes)
+        if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+            return Err(Box::new(ResultIssue::Cancelled(sig)));
+        }
+        let inner = if args.all {
+            crate::commands::evidence_all::execute(
+                args,
+                max_file_bytes,
+                control,
+                crate::cli::active_jobs(),
+            )
         } else {
             run_evidence_inner(&args.archmap, &args.atoms, &args.sources, max_file_bytes)
+        }?;
+        if let Some(sig) = control.stop_reason() {
+            return Err(Box::new(ResultIssue::Cancelled(sig)));
         }
+        Ok(inner)
     }))
     .unwrap_or_else(|payload| {
         Err(Box::new(crate::run::diagnostics::panic_internal_issue(
@@ -72,9 +86,17 @@ pub fn execute_evidence(
 pub fn execute_fibers(
     args: &FibersArgs,
     max_file_bytes: u64,
+    control: &Control,
 ) -> std::result::Result<Response, Outcome> {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_fibers_inner(&args.table, max_file_bytes)
+        control
+            .checkpoint(Checkpoint::Work)
+            .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
+        let resp = run_fibers_inner(&args.table, max_file_bytes, control)?;
+        if let Some(sig) = control.stop_reason() {
+            return Err(Box::new(ResultIssue::Cancelled(sig)));
+        }
+        Ok(resp)
     }))
     .unwrap_or_else(|payload| {
         Err(Box::new(crate::run::diagnostics::panic_internal_issue(
@@ -92,6 +114,10 @@ fn map_observe_result(result: Result<Response>) -> std::result::Result<Response,
             ResultIssue::Usage { .. } => (Status::Invalid, 64),
             ResultIssue::Input(_) => (Status::Invalid, 65),
             ResultIssue::Io { .. } => (Status::Error, 74),
+            ResultIssue::Cancelled(sig) => (
+                Status::Interrupted,
+                exit_code(Status::Interrupted, Some(*sig), &[]),
+            ),
             _ => (Status::Error, 70),
         };
         Outcome {
@@ -215,7 +241,7 @@ fn execute_inner(args: &[OsString]) -> Result<Response> {
     if evidence {
         run_evidence_inner(&input, &atoms, &files, max_file_bytes)
     } else {
-        run_fibers_inner(&input, max_file_bytes)
+        run_fibers_inner(&input, max_file_bytes, &Control::unlimited())
     }
 }
 
@@ -239,9 +265,12 @@ fn run_evidence_inner(
     })
 }
 
-fn run_fibers_inner(table: &Path, max_file_bytes: u64) -> Result<Response> {
+fn run_fibers_inner(table: &Path, max_file_bytes: u64, control: &Control) -> Result<Response> {
     emit_progress(&format!("law-fibers: reading table {}", table.display()));
     let bytes = read(table, max_file_bytes)?;
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
     let node = archsig_common::json::parse(&bytes).map_err(|mut issue| {
         if let Location::ArchMap { pointer, span } = &issue.location {
             issue.location = Location::Definition {
@@ -253,7 +282,7 @@ fn run_fibers_inner(table: &Path, max_file_bytes: u64) -> Result<Response> {
         Box::new(ResultIssue::Input(*issue))
     })?;
     emit_progress("law-fibers: evaluating table fibers");
-    let (result, adequate) = fibers::check(&node)?;
+    let (result, adequate) = fibers::check(&node, control)?;
     Ok(Response {
         text: result.canonical(),
         code: u8::from(!adequate),

@@ -7,10 +7,14 @@ use std::sync::{
 #[cfg(any(test, feature = "test-support"))]
 use std::{rc::Rc, sync::Mutex};
 
+/// Timeout 記録用の予約フラグ値（OS の正のシグナル番号とは重複しない）。
+pub const TIMEOUT_FLAG: i32 = -1;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Signal {
     Int,
     Term,
+    Timeout,
 }
 
 impl Signal {
@@ -18,20 +22,28 @@ impl Signal {
         match self {
             Signal::Int => "SIGINT",
             Signal::Term => "SIGTERM",
+            Signal::Timeout => "timeout",
         }
     }
     /// 取消のIssue。要求固有の依存は呼出し側が付ける。
     pub fn issue(self) -> crate::canonical::Json {
         use crate::canonical::Json;
+        let (message, details) = match self {
+            Signal::Int | Signal::Term => (
+                format!("interrupted by signal {}", self.wire()),
+                Json::obj([("signal", Json::str(self.wire()))]),
+            ),
+            Signal::Timeout => (
+                "interrupted by timeout".to_owned(),
+                Json::obj([("reason", Json::str("timeout"))]),
+            ),
+        };
         Json::obj([
             ("code", Json::str("cancelled")),
             ("dependencies", Json::Arr(vec![])),
             ("missing", Json::Arr(vec![])),
-            (
-                "message",
-                Json::str(format!("interrupted by signal {}", self.wire())),
-            ),
-            ("details", Json::obj([("signal", Json::str(self.wire()))])),
+            ("message", Json::str(message)),
+            ("details", details),
         ])
     }
 }
@@ -147,8 +159,31 @@ pub struct Control {
     stopped: Arc<AtomicI32>,
     int: i32,
     term: i32,
+    deadline: Option<std::time::Instant>,
     #[cfg(any(test, feature = "test-support"))]
     probe: Option<Probe>,
+}
+
+/// ワーカースレッド間で `Send + Sync` に共有できる中断フラグとデッドライン。
+#[derive(Clone)]
+pub struct SharedControl {
+    stopped: Arc<AtomicI32>,
+    int: i32,
+    term: i32,
+    deadline: Option<std::time::Instant>,
+}
+
+impl SharedControl {
+    pub fn into_control(self) -> Control {
+        Control {
+            stopped: self.stopped,
+            int: self.int,
+            term: self.term,
+            deadline: self.deadline,
+            #[cfg(any(test, feature = "test-support"))]
+            probe: None,
+        }
+    }
 }
 
 impl std::fmt::Debug for Control {
@@ -185,16 +220,43 @@ impl Control {
     /// OSのsignal番号はCLIから渡し、共通層はOSに依存しない。
     pub fn from_signal_flag(stopped: Arc<AtomicI32>, int: i32, term: i32) -> Self {
         assert!(
-            int != 0 && term != 0 && int != term,
+            int != 0 && term != 0 && int != term && int != TIMEOUT_FLAG && term != TIMEOUT_FLAG,
             "distinct nonzero signal codes"
         );
         Self {
             stopped,
             int,
             term,
+            deadline: None,
             #[cfg(any(test, feature = "test-support"))]
             probe: None,
         }
+    }
+
+    /// 相対タイムアウト期限を設定した `Control` を返す。
+    pub fn with_timeout(mut self, timeout: std::time::Duration) -> Self {
+        let now = std::time::Instant::now();
+        self.deadline = Some(now.checked_add(timeout).unwrap_or_else(|| {
+            now.checked_add(std::time::Duration::from_secs(u64::from(u32::MAX)))
+                .unwrap_or(now)
+        }));
+        self
+    }
+
+    /// ワーカースレッドへ渡せる `Send + Sync` ハンドルを取り出す。
+    pub fn shared(&self) -> SharedControl {
+        SharedControl {
+            stopped: Arc::clone(&self.stopped),
+            int: self.int,
+            term: self.term,
+            deadline: self.deadline,
+        }
+    }
+
+    /// テスト用 probe が設定されているかどうかを返す。
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn has_probe(&self) -> bool {
+        self.probe.is_some()
     }
 
     /// 取消を観測しない内部計算用の制御。
@@ -202,16 +264,45 @@ impl Control {
         Self::from_signal_flag(Arc::new(AtomicI32::new(0)), 1, 2)
     }
 
-    pub fn stop_reason(&self) -> Option<Signal> {
-        // Signal carries no accompanying data; atomic coherence alone is sufficient.
+    fn stop_reason_from_flag(&self) -> Option<Signal> {
         let value = self.stopped.load(Ordering::Relaxed);
-        if value == self.int {
+        if value == TIMEOUT_FLAG {
+            Some(Signal::Timeout)
+        } else if value == self.int {
             Some(Signal::Int)
         } else if value == self.term {
             Some(Signal::Term)
         } else {
             None
         }
+    }
+
+    pub fn stop_reason(&self) -> Option<Signal> {
+        // Signal carries no accompanying data; atomic coherence alone is sufficient.
+        let value = self.stopped.load(Ordering::Relaxed);
+        if value == TIMEOUT_FLAG {
+            return Some(Signal::Timeout);
+        }
+        if value == self.int {
+            return Some(Signal::Int);
+        }
+        if value == self.term {
+            return Some(Signal::Term);
+        }
+        if value == 0
+            && self
+                .deadline
+                .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+        {
+            let _ = self.stopped.compare_exchange(
+                0,
+                TIMEOUT_FLAG,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            );
+            return self.stop_reason_from_flag();
+        }
+        None
     }
 
     #[inline]
@@ -226,11 +317,12 @@ impl Control {
             let code = match signal {
                 Signal::Int => self.int,
                 Signal::Term => self.term,
+                Signal::Timeout => TIMEOUT_FLAG,
             };
             let _ = self
                 .stopped
                 .compare_exchange(0, code, Ordering::Relaxed, Ordering::Relaxed);
-            return Err(self.stop_reason().expect("signal was recorded"));
+            return Err(self.stop_reason_from_flag().expect("signal was recorded"));
         }
         Ok(())
     }
