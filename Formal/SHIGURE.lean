@@ -227,6 +227,15 @@ import Formal.SHIGURE.Part2.MinimalScheme.GeometryClassifier
 import Formal.SHIGURE.Part2.MinimalScheme.GeometryFullyFaithful
 import Formal.SHIGURE.Part2.MinimalScheme.Geometry
 
+import Formal.SHIGURE.Part2.Quotient.SchemeSmoothness
+import Formal.SHIGURE.Part2.Quotient.StackGeometry
+import Formal.SHIGURE.Part2.Quotient.RankDecompositionGeometry
+import Formal.SHIGURE.Part2.Quotient.RankDecompositionGluing
+import Formal.SHIGURE.Part2.Schemes.LocallyFreeRank
+import Formal.SHIGURE.Part2.Quotient.RankDecompositionFunctor
+import Formal.SHIGURE.Part2.Schemes.PseudofunctorFiberTransport
+import Formal.SHIGURE.Part2.Quotient.RankDecompositionEquivalence
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
