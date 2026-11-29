@@ -306,6 +306,7 @@ import Formal.SHIGURE.Part2.Schemes.AlgebraOperations
 import Formal.SHIGURE.Part2.Schemes.FppfAlgebraDescent
 import Formal.SHIGURE.Part2.Schemes.ModuleTensorCoherence
 import Formal.SHIGURE.Part2.Schemes.QuasiCoherentAlgebraPseudofunctor
+import Formal.SHIGURE.Part2.Schemes.AlgebraOperationsExamples
 
 /-! # SHIGURE
 
