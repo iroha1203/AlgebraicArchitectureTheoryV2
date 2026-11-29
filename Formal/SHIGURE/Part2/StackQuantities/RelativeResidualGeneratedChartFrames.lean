@@ -47,7 +47,7 @@ private theorem original_pullbackCongr_cancel {X Y : Scheme.{u}} {a b : Y ⟶ X}
 
 /-- Original coherence computes a specified composite transition while
 retaining the actual equality of the two underlying scheme morphisms. -/
-theorem originalTransitionComposite {F : StackGeometry.SchemePF.{u}}
+theorem original_transition_composite {F : StackGeometry.SchemePF.{u}}
     (E : ModuleOnStackData F) (hCoh : E.IsCoherent)
     {S U T : CoGrothendieck F} (g : S ⟶ U) (f : U ⟶ T) (r : S ⟶ T)
     (equal : g ≫ f = r) :
@@ -66,9 +66,20 @@ theorem originalTransitionComposite {F : StackGeometry.SchemePF.{u}}
       rw [he]
     _ = E.transition r := by rw [← Category.assoc, hc, Category.id_comp]
 
+/-- Compatibility alias for `original_transition_composite`; use the snake_case API. -/
+@[deprecated original_transition_composite (since := "2026-11-28")]
+theorem originalTransitionComposite {F : StackGeometry.SchemePF.{u}}
+    (E : ModuleOnStackData F) (hCoh : E.IsCoherent)
+    {S U T : CoGrothendieck F} (g : S ⟶ U) (f : U ⟶ T) (r : S ⟶ T)
+    (equal : g ≫ f = r) :
+    (Scheme.Modules.pullbackCongr (congrArg CoGrothendieck.Hom.base equal).symm).hom.app
+        (E.module T) ≫ (Scheme.Modules.pullbackComp g.base f.base).inv.app (E.module T) ≫
+      (Scheme.Modules.pullback g.base).map (E.transition f) ≫ E.transition g = E.transition r := by
+  exact original_transition_composite E hCoh g f r equal
+
 /-- Two actual source and ambient frame equations give the original
 inclusion square after recovering the target structural module. -/
-theorem sourceFrameAmbient {C D : Type*} [Category C] [Category D]
+theorem source_frame_ambient {C D : Type*} [Category C] [Category D]
     (H : C ⥤ D) {N V W : C} {M L Z : D}
     (a : M ⟶ H.obj N) (n : N ⟶ V) (j : N ⟶ W) (e : V ≅ W)
     (u : M ⟶ L) (c : L ⟶ H.obj V) (t : H.obj W ⟶ Z) (v : L ⟶ Z)
@@ -79,5 +90,16 @@ theorem sourceFrameAmbient {C D : Type*} [Category C] [Category D]
   simp only [← Category.assoc]
   rw [ha]
   simpa only [Category.assoc] using congrArg (u ≫ ·) hv
+
+/-- Compatibility alias for `source_frame_ambient`; use the snake_case API. -/
+@[deprecated source_frame_ambient (since := "2026-11-28")]
+theorem sourceFrameAmbient {C D : Type*} [Category C] [Category D]
+    (H : C ⥤ D) {N V W : C} {M L Z : D}
+    (a : M ⟶ H.obj N) (n : N ⟶ V) (j : N ⟶ W) (e : V ≅ W)
+    (u : M ⟶ L) (c : L ⟶ H.obj V) (t : H.obj W ⟶ Z) (v : L ⟶ Z)
+    (hn : n ≫ e.hom = j) (ha : a ≫ H.map n = u ≫ c)
+    (hv : c ≫ H.map e.hom ≫ t = v) :
+    a ≫ H.map j ≫ t = u ≫ v := by
+  exact source_frame_ambient H a n j e u c t v hn ha hv
 
 end SHIGURE.StackQuantities.ResidualPieceSources

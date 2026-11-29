@@ -113,6 +113,6 @@ theorem generatedSourceChartLocalMap_inclusion {T : CoGrothendieck F}
   have ha : ambient = a ≫ original ≫ recovery :=
     originalAmbientMap_native_local E hQC hCart hCoh hA.2.1 s m z
   change (a ≫ b ≫ c₀ ≫ p) ≫ j = ambient
-  exact generatedLocalImageSquare a b c₀ p j u n t v w original recovery ambient hp hs hb hr ha
+  exact generated_local_image_square a b c₀ p j u n t v w original recovery ambient hp hs hb hr ha
 
 end SHIGURE.StackQuantities.ResidualPieceSources

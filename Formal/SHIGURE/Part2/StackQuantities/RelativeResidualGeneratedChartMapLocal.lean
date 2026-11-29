@@ -19,7 +19,7 @@ private theorem qc_iso_hom_isIso {X : Scheme.{u}} {M N : Q.obj (.mk (op X))}
 
 /-- A local image square follows from original source, recovery and
 coefficient-image equations, using only the actual target transition's monicity. -/
-theorem generatedLocalImageSquare {C : Type*} [Category C]
+theorem generated_local_image_square {C : Type*} [Category C]
     {S L M N K V U W H : C}
     (a : S ⟶ L) (b : L ⟶ M) (c : M ⟶ N) (p : N ⟶ K)
     (j : K ⟶ V) (u : V ⟶ W) [Mono u]
@@ -36,6 +36,21 @@ theorem generatedLocalImageSquare {C : Type*} [Category C]
   rw [ha, hb]
   simp only [Category.assoc]
   rw [hd]
+
+/-- Compatibility alias for `generated_local_image_square`; use the snake_case API. -/
+@[deprecated generated_local_image_square (since := "2026-11-28")]
+theorem generatedLocalImageSquare {C : Type*} [Category C]
+    {S L M N K V U W H : C}
+    (a : S ⟶ L) (b : L ⟶ M) (c : M ⟶ N) (p : N ⟶ K)
+    (j : K ⟶ V) (u : V ⟶ W) [Mono u]
+    (n : N ⟶ U) (t : U ⟶ W) (m : M ⟶ H) (r : H ⟶ W)
+    (hm : L ⟶ H) (d : H ⟶ V) (ambient : S ⟶ V)
+    (hp : p ≫ j ≫ u = n ≫ t)
+    (hc : c ≫ n ≫ t = m ≫ r)
+    (hb : hm = b ≫ m) (hd : d ≫ u = r)
+    (ha : ambient = a ≫ hm ≫ d) :
+    (a ≫ b ≫ c ≫ p) ≫ j = ambient := by
+  exact generated_local_image_square a b c p j u n t m r hm d ambient hp hc hb hd ha
 
 variable {k : Type u} [CommRing k] {F : StackGeometry.SchemePF.{u}}
     {B : PrimitiveStructureOnStack F k} (P : StackQuantityProblem B) (valid : P.Valid)

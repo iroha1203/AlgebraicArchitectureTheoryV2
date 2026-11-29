@@ -69,10 +69,10 @@ theorem originalAtlasChartTestIso_ambient {Y : Scheme.{u}} (r : Y ⟶ atlas.char
       e.inv) ≫ e.hom = _
     simp only [Category.assoc, Iso.inv_hom_id, Category.comp_id]
   have hs := originalAtlasChartTestIso_native_inclusion P valid atlas hA r i h fac
-  have ht := originalTransitionComposite E (residualAmbientFamily_properties P valid atlas hA).2.2
+  have ht := original_transition_composite E (residualAmbientFamily_properties P valid atlas hA).2.2
     gi fi (CoGrothendieck.cartesianLift atlas.point r)
     (originalChartPieceArrow_atlas atlas.point (atlas.cover.f i) h r fac)
-  exact sourceFrameAmbient (Scheme.Modules.pullback h)
+  exact source_frame_ambient (Scheme.Modules.pullback h)
     (originalAtlasChartTestIso P valid atlas hA r i h fac).hom.hom
     (commonPieceAmbientMap P valid atlas hA i).hom
     (chartInclusionToAmbient P valid atlas hA Ti (atlas.splitting i) (atlas.lawSplitting i)) e
