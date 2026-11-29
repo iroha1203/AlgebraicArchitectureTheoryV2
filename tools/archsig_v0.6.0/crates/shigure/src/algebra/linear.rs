@@ -116,6 +116,9 @@ pub fn smith_normal_form_z_with_limits(
 
     let mut k = 0usize;
     while k < m && k < num_cols {
+        if k & 7 == 0 {
+            crate::control::check_cancelled("snf_z")?;
+        }
         let Some((pr, pc)) = find_min_nonzero_pivot(&d, k, m, num_cols) else {
             break;
         };
@@ -589,6 +592,13 @@ pub fn solve_fp_enumeration(
     let mut solutions = Vec::new();
     let mut current = vec![field_elems[0].clone(); num_vars];
     for mut idx in 0..total {
+        if idx & 63 == 0
+            && let Some(sig) = crate::control::is_cancelled()
+        {
+            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!("finite F_p point enumeration interrupted ({})", sig.wire()),
+            });
+        }
         for slot in current.iter_mut().rev() {
             *slot = field_elems[idx % p_usize].clone();
             idx /= p_usize;

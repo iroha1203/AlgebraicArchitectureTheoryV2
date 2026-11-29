@@ -28,6 +28,7 @@ archsig run --help | reobserve --help | check --help | evidence --help | impact 
 `archsig.summary/1`として標準出力へ返す。保存する場合だけ`--out`を指定する。
 `run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
+共通実行オプションとして、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）と、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` のローカルハッシュ照合の並列度を指定する `--jobs <N>`（既定値 `1`、出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保つ）を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
 help以外の短縮flag、stdin、暗黙のファイル探索、環境変数による意味の変更を設けない。
 
@@ -634,6 +635,7 @@ RunStatusとexit codeは、下記のfinalize開始時の確定までに得た状
 | 条件 | status | exit |
 | --- | --- | --- |
 | 捕捉したSIGINT / SIGTERM | interrupted | 130 / 143 |
+| `--timeout` 超過 (timeout) | interrupted | 124 |
 | io / internal | error | 74 / 70 |
 | usageまたは問いの依存循環 | invalid | 64 |
 | 不正入力 | invalid | 65 |
@@ -664,8 +666,8 @@ stderr自体の出力失敗も非成功終了とし、BrokenPipeは141、その�
 最終directoryと有効なresultが存在すれば計算結果は確定済みであり、receiptの欠落だけを出力未完了と読む。
 この場合はプロセスの正常終了を確認したことにはせず、確定済みのstatus/exit_codeを事後に変更しない。
 
-時間とメモリの上限はCLIに持たない。実行時間を区切る場合は、呼び出し側がSIGINT/SIGTERMを送る。
-signalは検査・評価(計画の生成、再利用候補の検索と再検査を含む)の式評価と有限反復一回の前後で確かめる。
+実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。
+signal および timeout deadline は検査・評価(計画の生成、再利用候補の検索と再検査を含む)の式評価・代数/ソルバ反復および有限反復一回の前後で確かめる。`--timeout` 超過時は `issues[].code = "cancelled"`、`issues[].details = {"reason": "timeout"}`、`exit_code = 124` となる。
 入力読込中に受けたsignalは、その後の最初の検査で扱う。signalを捕捉した後は新しい導出を始めず、検査済みの結果だけをfinalizeする。
 未着手の問いにも停止理由を付け、暫定値を確定値として出さない。
 
@@ -873,7 +875,7 @@ partitionはsourcesの初出順、反例はq群の初出順・群内のsources�
 
 結果は一行のUTF-8 JSONをstdoutへ、失敗は既存の `archsig.receipt/1` をstderrへ返す。
 成功は0、有限表の反例は1。usageは64、入力不正は65、内部障害は70、I/Oは74、
-SIGINT/SIGTERMは130/143、broken pipeは141。読み取り専用のため中断時の部分結果は保存しない。
+timeout (`--timeout`) は124、SIGINT/SIGTERMは130/143、broken pipeは141。読み取り専用のため中断時の部分結果は保存しない。
 `archsig help evidence` / `archsig help law-fibers` と各 `--help` / `-h` は入力を読まず0を返す。
 
 旧Python補助の正常結果の欄と配列順を維持する。空白・object key順・Unicode escapeの綴りは固定しない。

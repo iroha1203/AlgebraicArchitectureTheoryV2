@@ -68,6 +68,9 @@ pub fn rref_field<C: FieldCoeff>(
     let mut pivot_cols = Vec::new();
     let mut pivot_row = 0usize;
     for col in 0..num_cols {
+        if col & 7 == 0 {
+            crate::control::check_cancelled("artin_rref_field")?;
+        }
         if pivot_row >= m {
             break;
         }

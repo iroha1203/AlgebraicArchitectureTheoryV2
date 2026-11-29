@@ -221,6 +221,10 @@ impl ResultIssue {
                     ),
                 ]),
             ),
+            ResultIssue::Cancelled(Signal::Timeout) => (
+                "interrupted by timeout".to_owned(),
+                Json::obj([("reason", Json::str("timeout"))]),
+            ),
             ResultIssue::Cancelled(s) => (
                 format!("interrupted by signal {}", s.wire()),
                 Json::obj([("signal", Json::str(s.wire()))]),
@@ -572,6 +576,7 @@ pub fn exit_code(status: Status, signal: Option<Signal>, issues: &[ResultIssue])
         Status::Interrupted => match signal {
             Some(Signal::Term) => 143,
             Some(Signal::Int) => 130,
+            Some(Signal::Timeout) => 124,
             None => 75,
         },
         Status::Error => {
@@ -703,7 +708,7 @@ mod signal_compatibility {
     use super::*;
     #[test]
     fn control_signal_preserves_cancelled_issue_wire() {
-        for signal in [Signal::Int, Signal::Term] {
+        for signal in [Signal::Int, Signal::Term, Signal::Timeout] {
             assert_eq!(signal.issue(), ResultIssue::Cancelled(signal).wire());
         }
     }

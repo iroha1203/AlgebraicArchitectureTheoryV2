@@ -148,6 +148,8 @@ fn is_value_flag(flag: &str) -> bool {
             | "--out"
             | "--reuse"
             | "--max-file-bytes"
+            | "--timeout"
+            | "--jobs"
             | "--shigure-limit"
             | "--format"
             | "--detail"
@@ -233,6 +235,42 @@ fn parse_shigure_limit(
     limits.set(name, parsed).map_err(|msg| usage(flag, msg))
 }
 
+fn parse_timeout_duration(val: &OsString) -> Result<std::time::Duration, CliError> {
+    let text = val
+        .to_str()
+        .ok_or_else(|| usage("--timeout", "duration must be UTF-8"))?;
+    let (digits, factor_ms): (&str, u64) = if let Some(n) = text.strip_suffix("ms") {
+        (n, 1)
+    } else if let Some(n) = text.strip_suffix('s') {
+        (n, 1_000)
+    } else if let Some(n) = text.strip_suffix('m') {
+        (n, 60_000)
+    } else if let Some(n) = text.strip_suffix('h') {
+        (n, 3_600_000)
+    } else {
+        return Err(usage(
+            "--timeout",
+            "expected positive integer with unit ms, s, m, or h (e.g. 500ms, 10s)",
+        ));
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(usage(
+            "--timeout",
+            "expected positive integer with unit ms, s, m, or h",
+        ));
+    }
+    let count = digits
+        .parse::<u64>()
+        .map_err(|_| usage("--timeout", "duration integer overflow"))?;
+    if count == 0 {
+        return Err(usage("--timeout", "duration must be positive"));
+    }
+    let ms = count
+        .checked_mul(factor_ms)
+        .ok_or_else(|| usage("--timeout", "duration overflow"))?;
+    Ok(std::time::Duration::from_millis(ms))
+}
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct CommonFlagPolicy {
     pub(super) allow_out_flags: bool,
@@ -244,6 +282,8 @@ pub(super) struct CommonFlagState {
     pub(super) saw_format: bool,
     pub(super) saw_detail: bool,
     pub(super) saw_max_file_bytes: bool,
+    pub(super) saw_timeout: bool,
+    pub(super) saw_jobs: bool,
 }
 
 pub(super) fn parse_common_flag(
@@ -350,6 +390,27 @@ pub(super) fn parse_common_flag(
             let val = take_value(token, args, cursor)?;
             options.max_file_bytes = parse_pos_u64("--max-file-bytes", &val, "byte limit")?;
             state.saw_max_file_bytes = true;
+            Ok(true)
+        }
+        "--timeout" => {
+            if state.saw_timeout {
+                return Err(usage("--timeout", "duplicate flag"));
+            }
+            let val = take_value(token, args, cursor)?;
+            options.timeout = Some(parse_timeout_duration(&val)?);
+            state.saw_timeout = true;
+            Ok(true)
+        }
+        "--jobs" => {
+            if state.saw_jobs {
+                return Err(usage("--jobs", "duplicate flag"));
+            }
+            let val = take_value(token, args, cursor)?;
+            let count = parse_pos_u64("--jobs", &val, "worker count")?;
+            let jobs = usize::try_from(count)
+                .map_err(|_| usage("--jobs", "worker count exceeds platform usize"))?;
+            options.jobs = jobs;
+            state.saw_jobs = true;
             Ok(true)
         }
         _ => Ok(false),

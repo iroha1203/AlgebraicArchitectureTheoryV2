@@ -13,7 +13,7 @@ Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|ve
   version     Print product and semantics versions as JSON
 Use archsig help COMMAND (or COMMAND --help) for options.
 Common options: --project FILE, --format json|pretty|human, --detail concise|full,
-  --max-file-bytes N, --verbose, --progress, --flag=value.
+  --max-file-bytes N, --timeout DURATION, --jobs N, --verbose, --progress, --flag=value.
 Example (no files are written):
   archsig run --atom-definition counter.atoms.json --law counter.law --archmap counter.archmap.json --ask 'n=evaluate(CountCheck.amount,s=@v/s)'
 --help, -h: show help; --version: show version.";
@@ -34,12 +34,14 @@ pub const RUN_HELP: &str = "Usage: archsig run --atom-definition D --law L --arc
   --format MODE            Output format: json (default), pretty, or human
   --detail LEVEL           Output detail level: concise (default for SHIGURE stdout) or full
   --max-file-bytes N       Bound input/artifact file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound execution wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Parallel workers for SHIGURE wave evaluation (default: 1)
   --shigure-limit KEY=N    Override a SHIGURE resource limit (repeatable)
   --verbose, --progress    Print execution phase and question progress to stderr
   --help, -h               Show this help
 Answers and warnings: stdout; execution errors: stderr.
 Exit: 0 established, 1 refuted, 2 undetermined, 64 usage, 65 invalid input,
-69 unsupported version, 70 internal, 74 I/O, 130 SIGINT, 141 broken pipe, 143 SIGTERM.
+69 unsupported version, 70 internal, 74 I/O, 124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.
 Example:
   archsig run --atom-definition counter.atoms.json --law counter.law --archmap counter.archmap.json --ask 'n=evaluate(CountCheck.amount,s=@v/s)'";
 
@@ -47,7 +49,7 @@ pub const REOBSERVE_HELP: &str = "Usage: archsig reobserve [--before-atom-defini
 Omitted --before-atom-definition or --before-law inherits the current-side files.
 Supports --ask-file PATH, --before-ask-file PATH, --alignment JSON, --out NEW_DIRECTORY,
 --create-parents, --overwrite, --no-fsync, --format json|pretty|human, --detail concise|full,
---max-file-bytes N, --shigure-limit KEY=N, --verbose, --progress.
+--max-file-bytes N, --timeout DURATION, --jobs N, --shigure-limit KEY=N, --verbose, --progress.
 The output contains separate previous and current evaluations. Exit status reflects the current evaluation or an execution failure.";
 
 pub const CHECK_HELP: &str =
@@ -62,6 +64,8 @@ pub const CHECK_HELP: &str =
   --no-fsync               Skip fsync calls when writing --out artifacts
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound validation wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Parallel worker count (default: 1)
   --verbose, --progress    Print execution progress to stderr
   --help, -h               Show this help
 Validation status: stdout; execution errors: stderr.
@@ -106,13 +110,15 @@ Options:
   --source ID=FILE         Bind a source ID to a local file (repeatable, distinct)
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound verification wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Parallel source hashing workers for --all (default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Expand explicit references or verify the whole ArchMap against local SHA-256, UTF-8 byte spans and line ranges.
 Revision provenance, coverage, meaning and Law fidelity remain reading obligations.
 Result: stdout; errors: receipt JSON/text on stderr. No files are written.
 Exit: 0 all fresh / verified, 1 stale evidence (--all), 64 usage, 65 invalid input, 70 internal, 74 I/O,
-130 SIGINT, 141 broken pipe, 143 SIGTERM.";
+124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
 
 pub const FIBERS_HELP: &str = "Usage: archsig law-fibers --table TABLE [options]
   --table TABLE            Explicit finite evaluation table JSON (required)

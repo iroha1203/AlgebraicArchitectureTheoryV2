@@ -335,6 +335,11 @@ fn backtrack_completions(
     cur: &mut CompleteFiniteWorld,
     out: &mut Vec<CompleteFiniteWorld>,
 ) -> Result<(), SilenceReason> {
+    if let Some(sig) = crate::control::is_cancelled() {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("finite completions interrupted ({})", sig.wire()),
+        });
+    }
     if !world_consistent_so_far(fin, records, cur) {
         return Ok(());
     }

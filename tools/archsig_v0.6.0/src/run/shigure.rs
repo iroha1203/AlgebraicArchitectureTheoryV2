@@ -12,6 +12,7 @@
 
 mod concise;
 pub(in crate::run) mod deliver;
+pub(in crate::run) mod parallel;
 pub(crate) mod parse;
 pub(in crate::run) mod resolve;
 
@@ -195,6 +196,20 @@ impl ResolvedShigurePayload {
         }
     }
 
+    /// `Control` をスレッドローカルへ束縛して実行し、実行前後・実行中に中断されていれば `Err(Signal)` を返す。
+    pub(in crate::run) fn execute_controlled(
+        &self,
+        control: &Control,
+    ) -> Result<ShigureOutcome, archsig_common::control::Signal> {
+        control.checkpoint(Checkpoint::Work)?;
+        let outcome = archsig_shigure::control::with_active_control(control, || self.execute());
+        if let Some(sig) = control.stop_reason() {
+            Err(sig)
+        } else {
+            Ok(outcome)
+        }
+    }
+
     pub(in crate::run) fn extract_linear_system(&self) -> Option<ExtractedLinearSystem> {
         match self {
             ResolvedShigurePayload::Task(task, _) => extract_task_linear_system(task),
@@ -285,37 +300,13 @@ pub(super) fn run_shigure_validated(
         "run: solving {} shigure question(s)",
         resolved.len()
     ));
-    let mut executed: Vec<(ResolvedShigureRequest, Option<ShigureOutcome>)> =
-        Vec::with_capacity(resolved.len());
-    let mut interrupted_reason = None;
-    for req in resolved {
-        if interrupted_reason.is_none()
-            && let Err(reason) = control.checkpoint(Checkpoint::Work)
-        {
-            interrupted_reason = Some(reason);
-        }
-        if interrupted_reason.is_some() {
-            executed.push((req, None));
-        } else {
-            crate::cli::emit_progress(&format!(
-                "run: executing question `{}` ({})",
-                req.parsed.id,
-                req.parsed.query.kind_wire()
-            ));
-            let mut outcome = req.payload.execute();
-            let ms_task = match &req.payload {
-                ResolvedShigurePayload::Multisource(task) => Some(task.as_ref()),
-                _ => None,
-            };
-            enrich_multisource_triage_locations(
-                &mut outcome,
-                ms_task,
-                checked.archmap(),
-                args.root.as_deref(),
-            );
-            executed.push((req, Some(outcome)));
-        }
-    }
+    let (executed, interrupted_reason) = parallel::execute_shigure_batch(
+        resolved,
+        checked.archmap(),
+        args.root.as_deref(),
+        control,
+        crate::cli::active_jobs(),
+    );
 
     deliver::deliver_shigure(
         io,

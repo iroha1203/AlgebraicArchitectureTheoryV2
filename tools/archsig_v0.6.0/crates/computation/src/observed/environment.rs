@@ -305,16 +305,16 @@ impl ValidationSnapshot {
                     return Ok(false);
                 }
             }
-        }
-        // 既存instanceの全内容は上で照合済み。新しいmember/domainを参照する
-        // 追加instanceは古いnodeのContextを変えないため、成功を破棄しない。
-        for instance in &g.instances[self.instances.len..] {
-            if !Self::after(
-                [instance.source, instance.domain, instance.member].into_iter(),
-                self.node_len,
-                control,
-            )? {
-                return Ok(false);
+            // 既存instanceの全内容は上で照合済み。新しいmember/domainを参照する
+            // 追加instanceは古いnodeのContextを変えないため、成功を破棄しない。
+            for instance in &g.instances[self.instances.len..] {
+                if !Self::after(
+                    [instance.source, instance.domain, instance.member].into_iter(),
+                    self.node_len,
+                    control,
+                )? {
+                    return Ok(false);
+                }
             }
         }
         for case in &g.cases[self.cases.len..] {

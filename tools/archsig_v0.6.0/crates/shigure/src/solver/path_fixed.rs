@@ -111,6 +111,25 @@ pub(crate) fn solve_fixed_change_path(
     let mut last_residuals = Vec::new();
 
     for seq in &candidates {
+        if crate::control::is_cancelled().is_some() {
+            return undetermined_path(
+                coeff_domain,
+                point_domain,
+                checks,
+                provenance,
+                vec![],
+                PathOutcomeKind::FixedProtocolChangePath,
+                spec.direction,
+                mode_wire,
+                spec.length,
+                None,
+                valid_paths,
+                rejected_candidates,
+                SilenceReason::UnboundedSearchOutOfScope {
+                    detail: "fixed path evaluation interrupted".to_owned(),
+                },
+            );
+        }
         match evaluate_fixed_candidate(task, seq, &init_state, &free_init_vars, point_domain) {
             Ok(CandidateEval::Valid { path, residuals }) => {
                 valid_paths.push(path);

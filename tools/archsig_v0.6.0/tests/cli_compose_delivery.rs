@@ -109,6 +109,7 @@ fn compose_request_resolution_stops_notify_without_starting_output() {
             match signal {
                 Signal::Int => 130,
                 Signal::Term => 143,
+                Signal::Timeout => 124,
             }
         );
         assert!(outcome.result.is_none());
@@ -157,6 +158,7 @@ fn compose_late_stops_publish_only_checked_values_with_consistent_status_and_exi
         let code = match signal {
             Signal::Int => 130,
             Signal::Term => 143,
+            Signal::Timeout => 124,
         };
         assert_eq!(outcome.status, Status::Interrupted);
         assert_eq!(outcome.exit_code, code);

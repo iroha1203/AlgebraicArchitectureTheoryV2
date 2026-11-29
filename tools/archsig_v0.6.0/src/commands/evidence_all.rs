@@ -3,12 +3,15 @@
 use crate::cli::EvidenceArgs;
 use crate::observe::Response;
 use archsig_common::canonical::{Json, JsonObject, sha256_digest};
+use archsig_common::control::{Checkpoint, Control};
 use archsig_common::issue::{Code, Details, Issue, Location};
 use archsig_common::json::{JNode, JValue};
 use archsig_common::limits::read_regular_file_bounded;
 use archsig_input::result::ResultIssue;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// `text` 内の UTF-8 byte 半開区間 `[start, end)` を 1-based 行範囲 `(line_start, line_end)` へ変換する。
 pub fn byte_span_to_lines(text: &str, start: usize, end: usize) -> (u64, u64) {
@@ -206,7 +209,12 @@ impl FreshnessReport {
     }
 }
 
-pub fn execute(args: &EvidenceArgs, max_file_bytes: u64) -> Result<Response, Box<ResultIssue>> {
+pub fn execute(
+    args: &EvidenceArgs,
+    max_file_bytes: u64,
+    control: &Control,
+    jobs: usize,
+) -> Result<Response, Box<ResultIssue>> {
     let root = args
         .root
         .as_deref()
@@ -220,7 +228,7 @@ pub fn execute(args: &EvidenceArgs, max_file_bytes: u64) -> Result<Response, Box
     })?;
     let node =
         archsig_common::json::parse(&bytes).map_err(|iss| Box::new(ResultIssue::Input(*iss)))?;
-    let report = check_repo_freshness(&node, root, &args.sources, max_file_bytes)?;
+    let report = check_repo_freshness(&node, root, &args.sources, max_file_bytes, control, jobs)?;
     let code = u8::from(!report.all_fresh);
     Ok(Response {
         text: report.to_json().canonical(),
@@ -235,24 +243,89 @@ enum CachedFile {
     Loaded { digest: String, text: String },
 }
 
+fn read_cached_entry(path: &Path, max_file_bytes: u64) -> CachedFile {
+    match read_regular_file_bounded(path, max_file_bytes) {
+        Ok(bytes) => {
+            let digest = sha256_digest(&bytes);
+            match String::from_utf8(bytes) {
+                Ok(text) => CachedFile::Loaded { digest, text },
+                Err(_) => CachedFile::NonUtf8 { digest },
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => CachedFile::Missing,
+        Err(_) => CachedFile::Unreadable,
+    }
+}
+
+fn prepopulate_file_cache(
+    paths: &[PathBuf],
+    max_file_bytes: u64,
+    control: &Control,
+    jobs: usize,
+) -> Result<BTreeMap<PathBuf, CachedFile>, Box<ResultIssue>> {
+    let mut cache = BTreeMap::new();
+    if paths.is_empty() {
+        return Ok(cache);
+    }
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Err(Box::new(ResultIssue::Cancelled(sig)));
+    }
+    if jobs <= 1 || paths.len() <= 1 {
+        for path in paths {
+            if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+                return Err(Box::new(ResultIssue::Cancelled(sig)));
+            }
+            cache.insert(path.clone(), read_cached_entry(path, max_file_bytes));
+        }
+        return Ok(cache);
+    }
+
+    let worker_count = jobs.min(paths.len());
+    let shared = control.shared();
+    let next_idx = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<CachedFile>>> =
+        (0..paths.len()).map(|_| Mutex::new(None)).collect();
+
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            let worker_shared = shared.clone();
+            let next_ref = &next_idx;
+            let slot_slice = slots.as_slice();
+            scope.spawn(move || {
+                let local_control = worker_shared.into_control();
+                loop {
+                    if local_control.checkpoint(Checkpoint::Work).is_err() {
+                        break;
+                    }
+                    let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                    if idx >= paths.len() {
+                        break;
+                    }
+                    let entry = read_cached_entry(&paths[idx], max_file_bytes);
+                    *slot_slice[idx].lock().expect("cache slot mutex") = Some(entry);
+                }
+            });
+        }
+    });
+
+    if let Some(sig) = control.stop_reason() {
+        return Err(Box::new(ResultIssue::Cancelled(sig)));
+    }
+    for (path, slot) in paths.iter().zip(slots) {
+        if let Some(entry) = slot.into_inner().expect("cache slot mutex") {
+            cache.insert(path.clone(), entry);
+        }
+    }
+    Ok(cache)
+}
+
 fn load_cached<'a>(
     path: &Path,
     max_file_bytes: u64,
     cache: &'a mut BTreeMap<PathBuf, CachedFile>,
 ) -> &'a CachedFile {
     if !cache.contains_key(path) {
-        let entry = match read_regular_file_bounded(path, max_file_bytes) {
-            Ok(bytes) => {
-                let digest = sha256_digest(&bytes);
-                match String::from_utf8(bytes) {
-                    Ok(text) => CachedFile::Loaded { digest, text },
-                    Err(_) => CachedFile::NonUtf8 { digest },
-                }
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => CachedFile::Missing,
-            Err(_) => CachedFile::Unreadable,
-        };
-        cache.insert(path.to_path_buf(), entry);
+        cache.insert(path.to_path_buf(), read_cached_entry(path, max_file_bytes));
     }
     &cache[path]
 }
@@ -262,6 +335,8 @@ pub fn check_repo_freshness(
     root: &Path,
     explicit_sources: &BTreeMap<String, PathBuf>,
     max_file_bytes: u64,
+    control: &Control,
+    jobs: usize,
 ) -> Result<FreshnessReport, Box<ResultIssue>> {
     let sources_arr = arr(field(archmap_node, "sources")?)?;
     let origins_arr = arr(field(archmap_node, "origins")?)?;
@@ -332,7 +407,30 @@ pub fn check_repo_freshness(
         .chain(explicit_sources.keys().map(String::as_str))
         .collect();
 
-    let mut file_cache: BTreeMap<PathBuf, CachedFile> = BTreeMap::new();
+    let expanded_snapshots = expand_snapshots(snapshots_arr)?;
+    let mut unique_paths: BTreeSet<PathBuf> = BTreeSet::new();
+    for (src_id, src) in &source_map {
+        if let Some(p) = explicit_sources.get(*src_id) {
+            unique_paths.insert(p.clone());
+        } else if let Some(rel_paths) = paths_by_source.get(src_id) {
+            for rel in rel_paths {
+                unique_paths.insert(root.join(rel));
+            }
+        } else if let Some(rel) = safe_file_uri_rel(src.uri) {
+            unique_paths.insert(root.join(rel));
+        }
+    }
+    for o in origin_map.values() {
+        for loc in &o.locations {
+            let resolved = explicit_sources
+                .get(loc.source)
+                .cloned()
+                .unwrap_or_else(|| root.join(loc.path));
+            unique_paths.insert(resolved);
+        }
+    }
+    let ordered_paths: Vec<PathBuf> = unique_paths.into_iter().collect();
+    let mut file_cache = prepopulate_file_cache(&ordered_paths, max_file_bytes, control, jobs)?;
     let mut source_results = Vec::with_capacity(source_map.len());
     let mut all_fresh = true;
 
@@ -389,9 +487,11 @@ pub fn check_repo_freshness(
         });
     }
 
-    let expanded_snapshots = expand_snapshots(snapshots_arr)?;
     let mut observed_atoms = Vec::new();
     for snap in &expanded_snapshots {
+        if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+            return Err(Box::new(ResultIssue::Cancelled(sig)));
+        }
         for atom in &snap.atoms {
             let origin = origin_map
                 .get(atom.origin)

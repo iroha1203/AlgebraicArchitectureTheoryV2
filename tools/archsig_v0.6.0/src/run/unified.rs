@@ -19,12 +19,13 @@ use archsig_shigure::bridge::ExtractedLinearSystem;
 use archsig_shigure::convert::ShigureBindings;
 use archsig_shigure::ir::result::{ShigureOutcome, SilenceReason, Verdict};
 use extract::{
-    build_needed_shigure_entry, extract_architecture_overrides, extract_observed_scalar,
-    extract_shigure_scalar, node_lookup,
+    build_needed_shigure_entry, detect_cycle, extract_architecture_overrides,
+    extract_observed_scalar, extract_shigure_scalar, node_lookup, scan_dollar_deps,
+    topological_order,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-enum AskEntry {
+pub(super) enum AskEntry {
     Shigure(ParsedShigureRequest),
     NeededShigure {
         id: String,
@@ -304,75 +305,102 @@ pub(super) fn execute_stage_captured(
     let mut shig_errors: Vec<(bool, Json)> = Vec::new();
     let mut interrupted_reason: Option<Signal> = None;
 
-    for &idx in &topo_order {
-        let AskEntry::Shigure(req) = &entries[idx] else {
-            continue;
-        };
+    let waves = shigure::parallel::partition_shigure_waves(topo_order.iter().filter_map(|&idx| {
+        if let AskEntry::Shigure(req) = &entries[idx] {
+            Some((idx, req.id.as_str(), req.dependencies.as_slice()))
+        } else {
+            None
+        }
+    }));
+    let jobs = crate::cli::active_jobs();
+
+    for wave in waves {
         if interrupted_reason.is_none()
             && let Err(sig) = control.checkpoint(Checkpoint::Work)
         {
             interrupted_reason = Some(sig);
         }
         if interrupted_reason.is_some() {
-            shig_resolved_by_id.insert(
-                req.id.clone(),
-                placeholder_resolved_request(
-                    req.clone(),
-                    SilenceReason::ApplicabilityConditionNotMet {
-                        condition: "interrupted".to_owned(),
-                        detail: "interrupted before evaluation".to_owned(),
-                    },
-                ),
-            );
-            shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
-            shig_outcomes_by_id.insert(req.id.clone(), None);
-            shig_linear_by_id.insert(req.id.clone(), None);
+            for idx in wave {
+                let AskEntry::Shigure(req) = &entries[idx] else {
+                    continue;
+                };
+                shig_resolved_by_id.insert(
+                    req.id.clone(),
+                    placeholder_resolved_request(
+                        req.clone(),
+                        SilenceReason::ApplicabilityConditionNotMet {
+                            condition: "interrupted".to_owned(),
+                            detail: "interrupted before evaluation".to_owned(),
+                        },
+                    ),
+                );
+                shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
+                shig_outcomes_by_id.insert(req.id.clone(), None);
+                shig_linear_by_id.insert(req.id.clone(), None);
+            }
             continue;
         }
 
-        let dep_bindings =
-            build_dep_bindings(req, &obs_ans_by_id, &obs_node_map, &shig_outcomes_by_id);
-        match dep_bindings {
-            Err(silence) => {
-                let mut resolved_req = placeholder_resolved_request(req.clone(), silence.clone());
-                let reading = resolved_req.parsed.task_name.rsplit_once('.').map_or_else(
-                    || resolved_req.parsed.task_name.clone(),
-                    |(r, _)| r.to_owned(),
-                );
-                resolved_req.reading_name = reading;
-                let outcome = silenced_outcome(silence);
-                shig_resolved_by_id.insert(req.id.clone(), resolved_req);
-                shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
-                shig_outcomes_by_id.insert(req.id.clone(), Some(outcome));
-                shig_linear_by_id.insert(req.id.clone(), None);
-            }
-            Ok(bindings) => match shigure::resolve::resolve_and_convert_single(
-                &checked,
-                req.clone(),
-                Some(bindings.clone()),
-            ) {
-                Ok(resolved_req) => {
-                    let lin = resolved_req.payload.extract_linear_system();
-                    let mut outcome = resolved_req.payload.execute();
-                    let ms_task = match &resolved_req.payload {
-                        shigure::ResolvedShigurePayload::Multisource(task) => Some(task.as_ref()),
-                        _ => None,
-                    };
-                    shigure::enrich_multisource_triage_locations(
-                        &mut outcome,
-                        ms_task,
-                        checked.archmap(),
-                        args.root.as_deref(),
+        let mut wave_reqs = Vec::with_capacity(wave.len());
+        let mut wave_meta: BTreeMap<String, (ShigureBindings, Option<ExtractedLinearSystem>)> =
+            BTreeMap::new();
+        for idx in wave {
+            let AskEntry::Shigure(req) = &entries[idx] else {
+                continue;
+            };
+            let dep_bindings =
+                build_dep_bindings(req, &obs_ans_by_id, &obs_node_map, &shig_outcomes_by_id);
+            match dep_bindings {
+                Err(silence) => {
+                    let mut resolved_req =
+                        placeholder_resolved_request(req.clone(), silence.clone());
+                    let reading = resolved_req.parsed.task_name.rsplit_once('.').map_or_else(
+                        || resolved_req.parsed.task_name.clone(),
+                        |(r, _)| r.to_owned(),
                     );
+                    resolved_req.reading_name = reading;
+                    let outcome = silenced_outcome(silence);
                     shig_resolved_by_id.insert(req.id.clone(), resolved_req);
-                    shig_bindings_by_id.insert(req.id.clone(), bindings);
+                    shig_bindings_by_id.insert(req.id.clone(), ShigureBindings::default());
                     shig_outcomes_by_id.insert(req.id.clone(), Some(outcome));
-                    shig_linear_by_id.insert(req.id.clone(), lin);
+                    shig_linear_by_id.insert(req.id.clone(), None);
                 }
-                Err(err) => {
-                    shig_errors.push(err);
-                }
-            },
+                Ok(bindings) => match shigure::resolve::resolve_and_convert_single(
+                    &checked,
+                    req.clone(),
+                    Some(bindings.clone()),
+                ) {
+                    Ok(resolved_req) => {
+                        let lin = resolved_req.payload.extract_linear_system();
+                        wave_meta.insert(req.id.clone(), (bindings, lin));
+                        wave_reqs.push(resolved_req);
+                    }
+                    Err(err) => {
+                        shig_errors.push(err);
+                    }
+                },
+            }
+        }
+
+        let (executed, wave_interrupted) = shigure::parallel::execute_shigure_batch(
+            wave_reqs,
+            checked.archmap(),
+            args.root.as_deref(),
+            control,
+            jobs,
+        );
+        if wave_interrupted.is_some() {
+            interrupted_reason = interrupted_reason.or(wave_interrupted);
+        }
+        for (resolved_req, maybe_outcome) in executed {
+            let id = resolved_req.parsed.id.clone();
+            let (bindings, lin) = wave_meta.remove(&id).unwrap_or_default();
+            let kept_lin = if maybe_outcome.is_some() { lin } else { None };
+            shig_resolved_by_id.insert(id.clone(), resolved_req);
+            shig_bindings_by_id.insert(id.clone(), bindings);
+            shig_outcomes_by_id.insert(id.clone(), maybe_outcome);
+            shig_linear_by_id.insert(id, kept_lin);
         }
     }
 
@@ -837,115 +865,6 @@ fn parse_and_validate_unified(
 
     let _ = ShigureCliQuery::Diagram;
     Ok(entries)
-}
-
-fn scan_dollar_deps(ask: &str) -> Vec<String> {
-    let rhs = ask.split_once('=').map_or(ask, |(_, r)| r);
-    let mut deps = Vec::new();
-    let mut seen = BTreeSet::new();
-    let bytes = rhs.as_bytes();
-    let mut i = 0;
-    let mut in_string = false;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'\\' && in_string {
-            i += 2;
-            continue;
-        }
-        if b == b'"' {
-            in_string = !in_string;
-            i += 1;
-            continue;
-        }
-        if !in_string && b == b'$' {
-            let start = i + 1;
-            let mut end = start;
-            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
-                end += 1;
-            }
-            if end > start {
-                let ident = &rhs[start..end];
-                if seen.insert(ident.to_owned()) {
-                    deps.push(ident.to_owned());
-                }
-            }
-            i = end;
-        } else {
-            i += 1;
-        }
-    }
-    deps
-}
-
-fn detect_cycle(entries: &[AskEntry]) -> Option<String> {
-    let idx_by_id: BTreeMap<&str, usize> = entries
-        .iter()
-        .enumerate()
-        .map(|(i, e)| (e.id(), i))
-        .collect();
-    let mut state = vec![0u8; entries.len()];
-    fn dfs(
-        u: usize,
-        entries: &[AskEntry],
-        idx_by_id: &BTreeMap<&str, usize>,
-        state: &mut [u8],
-    ) -> Option<String> {
-        state[u] = 1;
-        for dep in entries[u].deps() {
-            if let Some(&v) = idx_by_id.get(dep.as_str()) {
-                if state[v] == 1 {
-                    return Some(entries[v].id().to_owned());
-                }
-                if state[v] == 0
-                    && let Some(c) = dfs(v, entries, idx_by_id, state)
-                {
-                    return Some(c);
-                }
-            }
-        }
-        state[u] = 2;
-        None
-    }
-    for i in 0..entries.len() {
-        if state[i] == 0
-            && let Some(c) = dfs(i, entries, &idx_by_id, &mut state)
-        {
-            return Some(c);
-        }
-    }
-    None
-}
-
-fn topological_order(entries: &[AskEntry]) -> Vec<usize> {
-    let idx_by_id: BTreeMap<&str, usize> = entries
-        .iter()
-        .enumerate()
-        .map(|(i, e)| (e.id(), i))
-        .collect();
-    let mut visited = vec![false; entries.len()];
-    let mut order = Vec::with_capacity(entries.len());
-    fn visit(
-        u: usize,
-        entries: &[AskEntry],
-        idx_by_id: &BTreeMap<&str, usize>,
-        visited: &mut [bool],
-        order: &mut Vec<usize>,
-    ) {
-        if visited[u] {
-            return;
-        }
-        visited[u] = true;
-        for dep in entries[u].deps() {
-            if let Some(&v) = idx_by_id.get(dep.as_str()) {
-                visit(v, entries, idx_by_id, visited, order);
-            }
-        }
-        order.push(u);
-    }
-    for i in 0..entries.len() {
-        visit(i, entries, &idx_by_id, &mut visited, &mut order);
-    }
-    order
 }
 
 fn observed_request_failure(

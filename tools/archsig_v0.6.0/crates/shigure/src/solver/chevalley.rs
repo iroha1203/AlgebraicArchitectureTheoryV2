@@ -410,6 +410,11 @@ pub(crate) fn build_family_constructible_sets(
         RealizationSpace::FiniteMembers(members) => {
             let mut acc = ConstructibleSet::empty(u_vars.clone());
             for m in members {
+                if let Some(sig) = crate::control::is_cancelled() {
+                    return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                        detail: format!("chevalley realization set interrupted ({})", sig.wire()),
+                    });
+                }
                 let (vals, _) = map_scalar_assignments(family.u_vars(), &m.assignments, domain)?;
                 let mut eqs: Vec<Poly<Rat>> = vals
                     .iter()
@@ -449,6 +454,11 @@ pub(crate) fn build_family_constructible_sets(
         CandidateSpace::FiniteMembers(members) => {
             let mut acc = ConstructibleSet::empty(c_vars.clone());
             for m in members {
+                if let Some(sig) = crate::control::is_cancelled() {
+                    return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                        detail: format!("chevalley candidate set interrupted ({})", sig.wire()),
+                    });
+                }
                 let (vals, _) = map_scalar_assignments(family.c_vars(), &m.assignments, domain)?;
                 let mut eqs: Vec<Poly<Rat>> = vals
                     .iter()

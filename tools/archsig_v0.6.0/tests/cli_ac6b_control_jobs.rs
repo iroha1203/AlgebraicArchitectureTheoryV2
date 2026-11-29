@@ -1,0 +1,571 @@
+//! AC6(b): `--timeout`（終了コード `124` / `details.reason == "timeout"` / 部分保存）・
+//! `--jobs` 決定論的並列実行（`--jobs 1` vs `--jobs 4` バイト一致）・
+//! Observed 大規模（301 subject）実行の E2E 検証。
+
+use crate::common;
+use archsig::cli::{CliCommand, parse_cli, with_jobs};
+use archsig::run::{FileIo, Signals, execute_command, parse_args};
+use archsig_common::canonical::sha256_digest;
+use archsig_common::control::{Checkpoint, Control};
+use archsig_common::json::{JNode, JValue, parse};
+use archsig_input::definition::check_definitions;
+use archsig_input::result::{Signal, Status};
+use common::cli::{arr, get, run_binary, s, workdir};
+use std::cell::Cell;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::Duration;
+
+fn fixture(sub: &str, name: &str) -> PathBuf {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    if sub.is_empty() {
+        base.join(name)
+    } else {
+        base.join(sub).join(name)
+    }
+}
+
+fn os_args(items: &[&str]) -> Vec<OsString> {
+    items.iter().map(OsString::from).collect()
+}
+
+#[derive(Default)]
+struct NoopSignals;
+
+impl Signals for NoopSignals {
+    fn freeze(&mut self) -> Option<Signal> {
+        None
+    }
+}
+
+fn jget_opt<'a>(node: &'a JNode, key: &str) -> Option<&'a JNode> {
+    match &node.value {
+        JValue::Obj(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+        _ => None,
+    }
+}
+
+#[test]
+fn ac6b_rejects_invalid_and_duplicate_timeout_and_jobs_flags() {
+    let dir = workdir("ac6b-invalid-flags");
+    let def = fixture("shigure-ledger", "ledger.atoms.json");
+    let law = fixture("shigure-ledger", "ledger.law");
+    let map = fixture("shigure-ledger", "ledger.archmap.json");
+    let base = [
+        "check",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--archmap",
+        map.to_str().unwrap(),
+    ];
+
+    let timeout_cases: &[&[&str]] = &[
+        &["--timeout", "0s"],
+        &["--timeout", "10"],
+        &["--timeout", "abc"],
+        &["--timeout", "1s", "--timeout", "2s"],
+        &["--timeout"],
+    ];
+    for extra in timeout_cases {
+        let mut args = base.to_vec();
+        args.extend_from_slice(extra);
+        let r = run_binary(&dir, &args);
+        assert_eq!(r.code, 64, "timeout case {:?}: stderr={}", extra, r.stderr);
+        let receipt = parse(r.stderr.as_bytes()).unwrap();
+        assert_eq!(s(get(&receipt, "status")), "invalid");
+        let issue = &arr(get(&receipt, "issues"))[0];
+        assert_eq!(s(get(issue, "code")), "usage");
+        assert_eq!(s(get(get(issue, "details"), "argument")), "--timeout");
+    }
+
+    let jobs_cases: &[&[&str]] = &[
+        &["--jobs", "0"],
+        &["--jobs", "abc"],
+        &["--jobs", "1", "--jobs", "2"],
+        &["--jobs"],
+    ];
+    for extra in jobs_cases {
+        let mut args = base.to_vec();
+        args.extend_from_slice(extra);
+        let r = run_binary(&dir, &args);
+        assert_eq!(r.code, 64, "jobs case {:?}: stderr={}", extra, r.stderr);
+        let receipt = parse(r.stderr.as_bytes()).unwrap();
+        assert_eq!(s(get(&receipt, "status")), "invalid");
+        let issue = &arr(get(&receipt, "issues"))[0];
+        assert_eq!(s(get(issue, "code")), "usage");
+        assert_eq!(s(get(get(issue, "details"), "argument")), "--jobs");
+    }
+}
+
+#[test]
+fn ac6b_timeout_interrupts_deterministically_with_exit_124_and_partial_preservation() {
+    let def = fixture("shigure-ledger", "ledger.atoms.json");
+    let law = fixture("shigure-ledger", "ledger.law");
+    let map = fixture("shigure-ledger", "ledger.archmap.json");
+
+    // 1. Control::with_timeout 期限切れは SHIGURE / Observed 双方で exit 124・details.reason == "timeout"
+    let shig_cmd = parse_args(&os_args(&[
+        "run",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--archmap",
+        map.to_str().unwrap(),
+        "--ask",
+        "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+    ]))
+    .unwrap();
+    let expired = Control::unlimited().with_timeout(Duration::from_nanos(1));
+    std::thread::sleep(Duration::from_millis(2));
+    let mut io = FileIo;
+    let mut signals = NoopSignals;
+    let outcome = with_jobs(1, || {
+        execute_command(&shig_cmd, &mut io, &mut signals, &expired)
+    })
+    .unwrap();
+    assert_eq!(outcome.status, Status::Interrupted);
+    assert_eq!(outcome.exit_code, 124);
+    let receipt = parse(outcome.receipt().as_bytes()).unwrap();
+    assert_eq!(s(get(&receipt, "status")), "interrupted");
+    assert_eq!(
+        s(get(
+            get(&arr(get(&receipt, "issues"))[0], "details"),
+            "reason"
+        )),
+        "timeout"
+    );
+
+    let obs_def = fixture("", "reservations.atoms.json");
+    let obs_law = fixture("", "reservations.law");
+    let obs_map = fixture("", "reservations.archmap.json");
+    let obs_cmd = parse_args(&os_args(&[
+        "check",
+        "--atom-definition",
+        obs_def.to_str().unwrap(),
+        "--law",
+        obs_law.to_str().unwrap(),
+        "--archmap",
+        obs_map.to_str().unwrap(),
+    ]))
+    .unwrap();
+    let obs_out = with_jobs(1, || {
+        execute_command(&obs_cmd, &mut io, &mut signals, &expired)
+    })
+    .unwrap();
+    assert_eq!(obs_out.status, Status::Interrupted);
+    assert_eq!(obs_out.exit_code, 124);
+
+    // 2. 1問目完了後・2問目着手前の timeout で 1問目の established を部分保持し 2問目を cancelled にする
+    let multi_cmd = parse_args(&os_args(&[
+        "run",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--archmap",
+        map.to_str().unwrap(),
+        "--ask",
+        "p1u=shigure_preservation(LedgerMigration.P1AtomicUncond)",
+        "--ask",
+        "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+    ]))
+    .unwrap();
+    let counted_hits = Rc::new(Cell::new(0usize));
+    let counter_probe = counted_hits.clone();
+    let measure_control = Control::new(move |point| {
+        if point == Checkpoint::Work {
+            counter_probe.set(counter_probe.get() + 1);
+        }
+        None
+    });
+    let full_out = with_jobs(1, || {
+        execute_command(&multi_cmd, &mut io, &mut signals, &measure_control)
+    })
+    .unwrap();
+    assert_eq!(full_out.status, Status::Complete);
+    let total_work = counted_hits.get();
+    assert!(total_work >= 2);
+
+    let work_hits = Rc::new(Cell::new(0usize));
+    let work_counter = work_hits.clone();
+    let timeout_on_second = Control::new(move |point| {
+        if point == Checkpoint::Work {
+            work_counter.set(work_counter.get() + 1);
+            if work_counter.get() >= total_work {
+                return Some(Signal::Timeout);
+            }
+        }
+        None
+    });
+    let partial_out = with_jobs(1, || {
+        execute_command(&multi_cmd, &mut io, &mut signals, &timeout_on_second)
+    })
+    .unwrap();
+    assert_eq!(partial_out.status, Status::Interrupted);
+    assert_eq!(partial_out.exit_code, 124);
+    let summary_json = parse(partial_out.summary.as_ref().unwrap().canonical().as_bytes()).unwrap();
+    assert_eq!(s(get(&summary_json, "status")), "interrupted");
+    let answers = arr(get(&summary_json, "answers"));
+    assert_eq!(answers.len(), 2);
+    assert_eq!(s(get(&answers[0], "status")), "established");
+    assert_eq!(s(get(&answers[1], "status")), "undetermined");
+    let r1 = &arr(get(&answers[1], "reasons"))[0];
+    assert_eq!(s(get(r1, "code")), "cancelled");
+    assert_eq!(s(get(get(r1, "details"), "reason")), "timeout");
+
+    // 3. CLI パーサと実バイナリの `--timeout` 正常受理（`run` と `evidence --all`）
+    let parsed = parse_cli(&os_args(&[
+        "check",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--timeout",
+        "10s",
+        "--jobs",
+        "2",
+    ]))
+    .unwrap();
+    assert!(matches!(parsed.command, CliCommand::Check(_)));
+    assert_eq!(parsed.options.timeout, Some(Duration::from_secs(10)));
+    assert_eq!(parsed.options.jobs, 2);
+}
+
+#[test]
+fn ac6b_jobs_1_vs_jobs_4_byte_for_byte_parity_shigure_and_unified() {
+    let dir = workdir("ac6b-jobs-shigure");
+    let def = fixture("shigure-ledger", "ledger.atoms.json");
+    let law = fixture("shigure-ledger", "ledger.law");
+    let map = fixture("shigure-ledger", "ledger.archmap.json");
+
+    // 1. 独立複数問い SHIGURE での --jobs 1 vs --jobs 4 バイト単位完全一致（concise / full + --out）
+    for (mode, extra) in [("concise", &[][..]), ("full", &["--detail", "full"][..])] {
+        let mut base = vec![
+            "run",
+            "--atom-definition",
+            def.to_str().unwrap(),
+            "--law",
+            law.to_str().unwrap(),
+            "--archmap",
+            map.to_str().unwrap(),
+            "--ask",
+            "p1u=shigure_preservation(LedgerMigration.P1AtomicUncond)",
+            "--ask",
+            "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+            "--ask",
+            "uncond=shigure_preservation(LedgerMigration.P3SnapshotUncond)",
+            "--ask",
+            "dmu=shigure_solve(LedgerMigration.P3SnapshotDMu)",
+            "--ask",
+            "ddelta=shigure_solve(LedgerMigration.P3SnapshotDDelta)",
+            "--ask",
+            "dmudelta=shigure_solve(LedgerMigration.P3SnapshotDMuDelta)",
+        ];
+        base.extend_from_slice(extra);
+
+        let mut args_j1 = base.clone();
+        let out_j1 = format!("out_{mode}_j1");
+        args_j1.extend_from_slice(&["--jobs", "1", "--timeout", "30s", "--out", &out_j1]);
+
+        let mut args_j4 = base.clone();
+        let out_j4 = format!("out_{mode}_j4");
+        args_j4.extend_from_slice(&["--jobs", "4", "--timeout", "30s", "--out", &out_j4]);
+
+        let r1 = run_binary(&dir, &args_j1);
+        let r4 = run_binary(&dir, &args_j4);
+        assert_eq!(r1.code, 1, "stderr={}", r1.stderr);
+        assert_eq!(r1.code, r4.code);
+        assert!(r1.stderr.is_empty() && r4.stderr.is_empty());
+
+        let sum1 = parse(r1.stdout.as_bytes()).unwrap();
+        let sum4 = parse(r4.stdout.as_bytes()).unwrap();
+        assert_eq!(s(get(&sum1, "format")), "archsig.summary/1");
+        assert_eq!(get(&sum1, "answers"), get(&sum4, "answers"));
+
+        let res1 = std::fs::read_to_string(dir.join(&out_j1).join("result.json")).unwrap();
+        let res4 = std::fs::read_to_string(dir.join(&out_j4).join("result.json")).unwrap();
+        assert_eq!(res1, res4, "result.json differed between --jobs 1 and 4");
+    }
+
+    // 2. 混在 + SHIGURE 依存 DAG + needed($shig) の unified run でも --jobs 1 vs --jobs 4 バイト一致
+    let u_def = r#"{
+      "format": "archsig.atom-definition/1",
+      "semantics": "archsig/0.6.0",
+      "vocabularies": [{
+        "semantics": "archsig/0.6.0",
+        "namespace": "Acct",
+        "version": "1",
+        "dependencies": [],
+        "declarations": [{
+          "kind": "entity", "name": "Acct.Account", "meaning": "口座",
+          "parameters": [],
+          "fields": [
+            {"name": "checking", "type": "Q", "meaning": "当座"},
+            {"name": "savings", "type": "Q", "meaning": "貯蓄"}
+          ],
+          "alignments": []
+        }]
+      }]
+    }"#;
+    let checked = check_definitions(&[("def0", u_def.as_bytes())]).unwrap();
+    let vdig = &checked.vocabularies().values().next().unwrap().digest;
+    let digest = format!("sha256:{}", vdig.strip_prefix("sha256:").unwrap_or(vdig));
+    let u_law = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading AcctR {{
+  use vocabulary Acct version "1" digest "{digest}";
+  view zero_offset(a: Account): Q = a.checking - a.checking;
+  change bump(a: Account, eps: Q) = a with {{ checking = a.checking + eps, savings = a.savings }};
+  change swap_move(a: Account, d: Q) = a with {{ checking = a.checking - d, savings = a.savings + d }};
+}}"#
+    );
+    let u_map = format!(
+        r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Acct", "version": "1", "digest": "{digest}"}}],
+  "sources": [{{"id": "src1", "uri": "file://a.rs", "revision": "r1", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"}}],
+  "origins": [{{"id": "o1", "mode": "observed", "kind": "runtime_observation", "method": "rt", "locations": [{{"source": "src1", "path": "a.rs", "span": [0, 5]}}], "note": "rt"}}],
+  "snapshots": [{{"id": "s1", "origin": "o1", "subjects": [{{"id": "acc1", "type": "Acct.Account", "origin": "o1"}}], "atoms": [
+    {{"id": "a1", "subject": "acc1", "field": "Acct.Account.checking", "value": ["60", "1"], "origin": "o1"}},
+    {{"id": "a2", "subject": "acc1", "field": "Acct.Account.savings", "value": ["40", "1"], "origin": "o1"}}
+  ]}}]
+}}"#
+    );
+    let udir = dir.join("unified");
+    std::fs::create_dir_all(&udir).unwrap();
+    std::fs::write(udir.join("d.json"), u_def).unwrap();
+    std::fs::write(udir.join("l.law"), u_law).unwrap();
+    std::fs::write(udir.join("m.json"), u_map).unwrap();
+
+    let u_args_base = [
+        "run",
+        "--atom-definition",
+        "d.json",
+        "--law",
+        "l.law",
+        "--archmap",
+        "m.json",
+        "--ask",
+        "o_zero=evaluate(AcctR.zero_offset,a=@s1/acc1)",
+        "--ask",
+        "s_swap=shigure_preservation(AcctR.swap_move)",
+        "--ask",
+        "s_obs=shigure_preservation(AcctR.bump,eps=$o_zero)",
+        "--ask",
+        "s_sol=shigure_solve(AcctR.bump)",
+        "--ask",
+        "s_dep=shigure_preservation(AcctR.bump,eps=$s_sol.eps)",
+        "--ask",
+        "n_dep=needed($s_dep)",
+    ];
+    let mut u1 = u_args_base.to_vec();
+    u1.extend_from_slice(&["--jobs", "1"]);
+    let mut u4 = u_args_base.to_vec();
+    u4.extend_from_slice(&["--jobs", "4"]);
+    let ur1 = run_binary(&udir, &u1);
+    let ur4 = run_binary(&udir, &u4);
+    assert_eq!(ur1.code, 0, "stderr={}", ur1.stderr);
+    assert_eq!(ur1.code, ur4.code);
+    assert_eq!(ur1.stdout, ur4.stdout);
+}
+
+#[test]
+fn ac6b_jobs_1_vs_jobs_4_byte_for_byte_parity_evidence_all() {
+    let dir = workdir("ac6b-jobs-evidence");
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+
+    let mut sources = Vec::new();
+    let mut origins = Vec::new();
+    let mut subjects = Vec::new();
+    let mut atoms = Vec::new();
+    for i in 0..12usize {
+        let rel = format!("src/mod_{i:02}.rs");
+        let content = format!("pub fn item_{i}() -> i64 {{ {i} }}\n");
+        let digest = sha256_digest(content.as_bytes());
+        std::fs::write(repo.join(&rel), content.as_bytes()).unwrap();
+        sources.push(format!(
+            r#"{{"id":"s{i}","uri":"file://{rel}","revision":"r1","digest":"{digest}"}}"#
+        ));
+        origins.push(format!(
+            r#"{{"id":"o{i}","mode":"observed","kind":"static_analysis","method":"ast","locations":[{{"source":"s{i}","path":"{rel}","span":[0,10]}}],"note":"m{i}"}}"#
+        ));
+        subjects.push(format!(
+            r#"{{"id":"sub_{i}","type":"Mod.Node","origin":"o{i}"}}"#
+        ));
+        atoms.push(format!(
+            r#"{{"id":"at_{i}","subject":"sub_{i}","field":"Mod.Node.val","value":"{i}","origin":"o{i}"}}"#
+        ));
+    }
+    let map = format!(
+        r#"{{"format":"archsig.archmap/2","semantics":"archsig/0.6.0","vocabularies":[],"sources":[{}],"origins":[{}],"snapshots":[{{"id":"s1","origin":"o0","subjects":[{}],"atoms":[{}]}}]}}"#,
+        sources.join(","),
+        origins.join(","),
+        subjects.join(","),
+        atoms.join(",")
+    );
+    let map_path = dir.join("ev.archmap.json");
+    std::fs::write(&map_path, map).unwrap();
+
+    let r1 = run_binary(
+        &dir,
+        &[
+            "evidence",
+            "--archmap",
+            map_path.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--all",
+            "--jobs",
+            "1",
+            "--timeout",
+            "10s",
+        ],
+    );
+    let r4 = run_binary(
+        &dir,
+        &[
+            "evidence",
+            "--archmap",
+            map_path.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--all",
+            "--jobs",
+            "4",
+            "--timeout",
+            "10s",
+        ],
+    );
+    assert_eq!(r1.code, 0, "stdout={} stderr={}", r1.stdout, r1.stderr);
+    assert_eq!(r1.code, r4.code);
+    assert_eq!(r1.stdout, r4.stdout);
+
+    std::fs::write(
+        repo.join("src/mod_05.rs"),
+        b"pub fn item_5() -> i64 { 999 }\n",
+    )
+    .unwrap();
+    let s1 = run_binary(
+        &dir,
+        &[
+            "evidence",
+            "--archmap",
+            map_path.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--all",
+            "--jobs",
+            "1",
+        ],
+    );
+    let s4 = run_binary(
+        &dir,
+        &[
+            "evidence",
+            "--archmap",
+            map_path.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--all",
+            "--jobs",
+            "4",
+        ],
+    );
+    assert_eq!(s1.code, 1);
+    assert_eq!(s1.code, s4.code);
+    assert_eq!(s1.stdout, s4.stdout);
+}
+
+#[test]
+fn ac6b_observed_301_subjects_check_and_run_completes() {
+    let dir = workdir("ac6b-observed-301");
+    let mut fields_decl = Vec::new();
+    let mut rule_terms = Vec::new();
+    for f in 0..10usize {
+        fields_decl.push(format!(r#"{{"name":"f{f}","type":"Z","meaning":"m{f}"}}"#));
+        rule_terms.push(format!("s.f{f}"));
+    }
+    let def = format!(
+        r#"{{"format":"archsig.atom-definition/1","semantics":"archsig/0.6.0","vocabularies":[{{"semantics":"archsig/0.6.0","namespace":"Bench","version":"1","dependencies":[],"declarations":[{{"kind":"entity","name":"Bench.Tag","meaning":"tag","parameters":[],"fields":[],"alignments":[]}},{{"kind":"entity","name":"Bench.Service","meaning":"svc","parameters":[{{"name":"tag","type":["Ref","Bench.Tag"],"meaning":"tag"}}],"fields":[{}],"alignments":[]}}]}}]}}"#,
+        fields_decl.join(",")
+    );
+    let checked = check_definitions(&[("def0", def.as_bytes())]).unwrap();
+    let vdig = &checked.vocabularies().values().next().unwrap().digest;
+    let digest = format!("sha256:{}", vdig.strip_prefix("sha256:").unwrap_or(vdig));
+    let law = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading B {{
+  use vocabulary Bench version "1" digest "{digest}";
+  law required Rule(s: Service): {} = 100;
+}}"#,
+        rule_terms.join(" + ")
+    );
+
+    let mut subjects = Vec::with_capacity(302);
+    let mut atoms = Vec::with_capacity(301 * 11);
+    subjects.push(r#"{"id":"tag_0","type":"Bench.Tag","origin":"o1"}"#.to_owned());
+    for i in 0..301usize {
+        subjects.push(format!(
+            r#"{{"id":"sub_{i}","type":"Bench.Service","origin":"o1"}}"#
+        ));
+        atoms.push(format!(
+            r#"{{"id":"a_{i}_tag","subject":"sub_{i}","field":"Bench.Service.tag","value":["s","tag_0"],"origin":"o1"}}"#
+        ));
+        for f in 0..10usize {
+            atoms.push(format!(
+                r#"{{"id":"a_{i}_{f}","subject":"sub_{i}","field":"Bench.Service.f{f}","value":"10","origin":"o1"}}"#
+            ));
+        }
+    }
+    let map = format!(
+        r#"{{"format":"archsig.archmap/2","semantics":"archsig/0.6.0","vocabularies":[{{"namespace":"Bench","version":"1","digest":"{digest}"}}],"sources":[{{"id":"src1","uri":"file://b.rs","revision":"r1","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000001"}}],"origins":[{{"id":"o1","mode":"observed","kind":"runtime_observation","method":"rt","locations":[{{"source":"src1","path":"b.rs","span":[0,1]}}],"note":"rt"}}],"snapshots":[{{"id":"s","origin":"o1","subjects":[{}],"atoms":[{}]}}]}}"#,
+        subjects.join(","),
+        atoms.join(",")
+    );
+    std::fs::write(dir.join("def.json"), def).unwrap();
+    std::fs::write(dir.join("law.law"), law).unwrap();
+    std::fs::write(dir.join("map.json"), map).unwrap();
+
+    let rc = run_binary(
+        &dir,
+        &[
+            "check",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law.law",
+            "--archmap",
+            "map.json",
+        ],
+    );
+    assert_eq!(rc.code, 0, "stderr={}", rc.stderr);
+    assert_eq!(
+        s(get(&parse(rc.stdout.as_bytes()).unwrap(), "status")),
+        "complete"
+    );
+
+    let rr = run_binary(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law.law",
+            "--archmap",
+            "map.json",
+            "--ask",
+            "q=check(B.Rule,s=@s/sub_0)",
+        ],
+    );
+    assert_eq!(rr.code, 0, "stdout={} stderr={}", rr.stdout, rr.stderr);
+    let rjson = parse(rr.stdout.as_bytes()).unwrap();
+    assert_eq!(s(get(&rjson, "status")), "complete");
+    assert!(jget_opt(&rjson, "issues").is_none());
+}

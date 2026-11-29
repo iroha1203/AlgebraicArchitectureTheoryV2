@@ -82,27 +82,42 @@ pub fn execute(
             vec![ResultIssue::Input(*iss).wire()],
         )
     })?;
-    let freshness =
-        evidence_all::check_repo_freshness(&map_jnode, &args.root, &args.sources, max_file_bytes)
-            .map_err(|iss| {
-            let code = match iss.as_ref() {
-                ResultIssue::Io { .. } => 74,
-                ResultIssue::Usage { .. } => 64,
-                _ => 65,
-            };
-            let status = if code == 74 {
-                Status::Error
-            } else {
-                Status::Invalid
-            };
-            output::notify(
+    let freshness = evidence_all::check_repo_freshness(
+        &map_jnode,
+        &args.root,
+        &args.sources,
+        max_file_bytes,
+        control,
+        crate::cli::active_jobs(),
+    )
+    .map_err(|iss| {
+        if let ResultIssue::Cancelled(sig) = iss.as_ref() {
+            return output::notify(
                 signals,
-                status,
-                code,
-                control.stop_reason(),
+                Status::Interrupted,
+                archsig_input::result::exit_code(Status::Interrupted, Some(*sig), &[]),
+                control.stop_reason().or(Some(*sig)),
                 vec![iss.wire()],
-            )
-        })?;
+            );
+        }
+        let code = match iss.as_ref() {
+            ResultIssue::Io { .. } => 74,
+            ResultIssue::Usage { .. } => 64,
+            _ => 65,
+        };
+        let status = if code == 74 {
+            Status::Error
+        } else {
+            Status::Invalid
+        };
+        output::notify(
+            signals,
+            status,
+            code,
+            control.stop_reason(),
+            vec![iss.wire()],
+        )
+    })?;
 
     let mut atom_status_by_coord: BTreeMap<String, (&str, Option<String>)> = BTreeMap::new();
     for atom in &freshness.observed_atoms {

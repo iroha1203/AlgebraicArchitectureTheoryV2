@@ -1,5 +1,6 @@
 //! Observed / SHIGURE 上流出力の抽出および `needed($shigure_id)` の ObservationPlan 生成。
 
+use super::AskEntry;
 use archsig_common::canonical::{Json, JsonObject};
 use archsig_common::control::Signal;
 use archsig_input::archmap::Slot;
@@ -444,20 +445,17 @@ pub(super) fn build_needed_shigure_entry(
             }
         }
     } else {
-        let sig_name = signal.map_or("SIGINT", Signal::wire);
-        blockers.push(Json::obj([
-            ("code", Json::str("cancelled")),
-            (
-                "message",
+        let mut issue = signal.unwrap_or(Signal::Int).issue();
+        if let Json::Obj(ref mut map) = issue {
+            map.insert("request".into(), Json::str(target_id));
+            map.insert(
+                "message".into(),
                 Json::str(format!(
                     "target SHIGURE request `{target_id}` was interrupted before execution"
                 )),
-            ),
-            ("request", Json::str(target_id)),
-            ("dependencies", Json::Arr(vec![])),
-            ("missing", Json::Arr(vec![])),
-            ("details", Json::obj([("signal", Json::str(sig_name))])),
-        ]));
+            );
+        }
+        blockers.push(issue);
     }
 
     let dependents = target_node_id
@@ -670,4 +668,113 @@ fn resolve_slot_fact_pointer(
         }
     }
     None
+}
+
+pub(super) fn scan_dollar_deps(ask: &str) -> Vec<String> {
+    let rhs = ask.split_once('=').map_or(ask, |(_, r)| r);
+    let mut deps = Vec::new();
+    let mut seen = BTreeSet::new();
+    let bytes = rhs.as_bytes();
+    let mut i = 0;
+    let mut in_string = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\\' && in_string {
+            i += 2;
+            continue;
+        }
+        if b == b'"' {
+            in_string = !in_string;
+            i += 1;
+            continue;
+        }
+        if !in_string && b == b'$' {
+            let start = i + 1;
+            let mut end = start;
+            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+                end += 1;
+            }
+            if end > start {
+                let ident = &rhs[start..end];
+                if seen.insert(ident.to_owned()) {
+                    deps.push(ident.to_owned());
+                }
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    deps
+}
+
+pub(super) fn detect_cycle(entries: &[AskEntry]) -> Option<String> {
+    let idx_by_id: BTreeMap<&str, usize> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.id(), i))
+        .collect();
+    let mut state = vec![0u8; entries.len()];
+    fn dfs(
+        u: usize,
+        entries: &[AskEntry],
+        idx_by_id: &BTreeMap<&str, usize>,
+        state: &mut [u8],
+    ) -> Option<String> {
+        state[u] = 1;
+        for dep in entries[u].deps() {
+            if let Some(&v) = idx_by_id.get(dep.as_str()) {
+                if state[v] == 1 {
+                    return Some(entries[v].id().to_owned());
+                }
+                if state[v] == 0
+                    && let Some(c) = dfs(v, entries, idx_by_id, state)
+                {
+                    return Some(c);
+                }
+            }
+        }
+        state[u] = 2;
+        None
+    }
+    for i in 0..entries.len() {
+        if state[i] == 0
+            && let Some(c) = dfs(i, entries, &idx_by_id, &mut state)
+        {
+            return Some(c);
+        }
+    }
+    None
+}
+
+pub(super) fn topological_order(entries: &[AskEntry]) -> Vec<usize> {
+    let idx_by_id: BTreeMap<&str, usize> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.id(), i))
+        .collect();
+    let mut visited = vec![false; entries.len()];
+    let mut order = Vec::with_capacity(entries.len());
+    fn visit(
+        u: usize,
+        entries: &[AskEntry],
+        idx_by_id: &BTreeMap<&str, usize>,
+        visited: &mut [bool],
+        order: &mut Vec<usize>,
+    ) {
+        if visited[u] {
+            return;
+        }
+        visited[u] = true;
+        for dep in entries[u].deps() {
+            if let Some(&v) = idx_by_id.get(dep.as_str()) {
+                visit(v, entries, idx_by_id, visited, order);
+            }
+        }
+        order.push(u);
+    }
+    for i in 0..entries.len() {
+        visit(i, entries, &idx_by_id, &mut visited, &mut order);
+    }
+    order
 }

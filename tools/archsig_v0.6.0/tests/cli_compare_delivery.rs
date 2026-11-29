@@ -140,6 +140,7 @@ fn comparison_request_resolution_stops_notify_without_starting_output_case(kind:
             match signal {
                 Signal::Int => 130,
                 Signal::Term => 143,
+                Signal::Timeout => 124,
             }
         );
         assert!(outcome.result.is_none());
@@ -227,6 +228,7 @@ fn comparison_late_stops_publish_only_checked_values_with_consistent_status_and_
         let code = match signal {
             Signal::Int => 130,
             Signal::Term => 143,
+            Signal::Timeout => 124,
         };
         assert_eq!(outcome.status, Status::Interrupted);
         assert_eq!(outcome.exit_code, code);

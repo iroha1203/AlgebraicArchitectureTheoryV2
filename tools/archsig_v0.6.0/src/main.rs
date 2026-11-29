@@ -2,7 +2,8 @@
 
 use archsig::cli::format::{render_json_value, render_outcome, render_raw_json_str};
 use archsig::cli::{
-    CliCommand, OutputFormat, parse_cli, with_detail_level, with_out_options, with_progress,
+    CliCommand, OutputFormat, parse_cli, with_detail_level, with_jobs, with_out_options,
+    with_progress,
 };
 use archsig::commands::execute_cli_command;
 use archsig::platform::{self, PlatformError, ProcessSignals};
@@ -70,12 +71,18 @@ fn main() -> ExitCode {
                 finish_formatted(None, &rendered, 0, format).1
             }
             CliCommand::Evidence(ref ev_args) => {
-                ProcessSignals::enter_immediate_delivery();
-                if let Some(code) = signals.prior_signal_exit_code() {
-                    return ExitCode::from(u8::try_from(code).unwrap_or(70));
-                }
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let res = with_progress(progress, || {
-                    archsig::observe::execute_evidence(ev_args, options.max_file_bytes)
+                    with_jobs(options.jobs, || {
+                        archsig::observe::execute_evidence(
+                            ev_args,
+                            options.max_file_bytes,
+                            &control,
+                        )
+                    })
                 });
                 match res {
                     Ok(resp) => {
@@ -105,14 +112,19 @@ fn main() -> ExitCode {
             | CliCommand::InspectInputs(_)
             | CliCommand::InspectResult(_)
             | CliCommand::Impact(_) => {
-                let control = signals.control();
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let res = with_progress(progress, || {
-                    execute_cli_command(
-                        &parsed.command,
-                        options.max_file_bytes,
-                        &mut signals,
-                        &control,
-                    )
+                    with_jobs(options.jobs, || {
+                        execute_cli_command(
+                            &parsed.command,
+                            options.max_file_bytes,
+                            &mut signals,
+                            &control,
+                        )
+                    })
                 });
                 match res {
                     Ok(output) => {
@@ -139,11 +151,16 @@ fn main() -> ExitCode {
             CliCommand::Check(c) => {
                 let cmd = Command::Check(c);
                 let mut io = FileIo;
-                let control = signals.control();
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let outcome = with_progress(progress, || {
-                    with_out_options(options.out_options, || {
-                        with_detail_level(options.detail, || {
-                            execute_command(&cmd, &mut io, &mut signals, &control)
+                    with_jobs(options.jobs, || {
+                        with_out_options(options.out_options, || {
+                            with_detail_level(options.detail, || {
+                                execute_command(&cmd, &mut io, &mut signals, &control)
+                            })
                         })
                     })
                 });
@@ -152,11 +169,16 @@ fn main() -> ExitCode {
             CliCommand::Run(r) => {
                 let cmd = Command::Run(r);
                 let mut io = FileIo;
-                let control = signals.control();
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let outcome = with_progress(progress, || {
-                    with_out_options(options.out_options, || {
-                        with_detail_level(options.detail, || {
-                            execute_command(&cmd, &mut io, &mut signals, &control)
+                    with_jobs(options.jobs, || {
+                        with_out_options(options.out_options, || {
+                            with_detail_level(options.detail, || {
+                                execute_command(&cmd, &mut io, &mut signals, &control)
+                            })
                         })
                     })
                 });
@@ -165,12 +187,17 @@ fn main() -> ExitCode {
             CliCommand::Reobserve(r) => {
                 let cmd = Command::Reobserve(r);
                 let mut io = FileIo;
-                let control = signals.control();
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let outcome = with_progress(progress, || {
-                    with_out_options(options.out_options, || {
-                        with_detail_level(options.detail, || {
-                            with_max_file_bytes(options.max_file_bytes, || {
-                                execute_command(&cmd, &mut io, &mut signals, &control)
+                    with_jobs(options.jobs, || {
+                        with_out_options(options.out_options, || {
+                            with_detail_level(options.detail, || {
+                                with_max_file_bytes(options.max_file_bytes, || {
+                                    execute_command(&cmd, &mut io, &mut signals, &control)
+                                })
                             })
                         })
                     })

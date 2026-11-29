@@ -5,6 +5,7 @@
 
 pub mod algebra;
 pub mod bridge;
+pub mod control;
 pub mod convert;
 pub mod ir;
 pub mod limits;

@@ -67,6 +67,7 @@ impl ProcessSignals {
             let _ = first.compare_exchange(0, observed, Ordering::SeqCst, Ordering::SeqCst);
         }
         match first.load(Ordering::SeqCst) {
+            archsig_common::control::TIMEOUT_FLAG => Some(Signal::Timeout),
             SIGINT => Some(Signal::Int),
             SIGTERM => Some(Signal::Term),
             _ => None,
@@ -85,7 +86,7 @@ impl ProcessSignals {
 
     pub(super) fn prior_signal_exit_code(&self) -> Option<i32> {
         let prior = self.first.load(Ordering::SeqCst);
-        (prior != 0).then_some(128 + prior)
+        (prior > 0).then_some(128 + prior)
     }
 
     pub(super) fn freeze(&mut self) -> Option<Signal> {
@@ -126,7 +127,7 @@ pub(super) fn enter_immediate_delivery() {
 
 pub(super) fn begin_delivery(code: u8) -> Result<(), PlatformError> {
     DELIVERY.store(
-        if matches!(code, 130 | 143) {
+        if matches!(code, 124 | 130 | 143) {
             i32::from(code)
         } else {
             0
@@ -258,6 +259,12 @@ pub(super) fn send_signal(pid: u32, signal: Signal) -> Result<(), PlatformError>
     let os_sig = match signal {
         Signal::Int => OsSignal::SIGINT,
         Signal::Term => OsSignal::SIGTERM,
+        Signal::Timeout => {
+            return Err(PlatformError {
+                operation: "signal_send",
+                message: "timeout is an internal deadline signal, not an OS signal".to_owned(),
+            });
+        }
     };
     kill(Pid::from_raw(raw), os_sig).map_err(|err| PlatformError {
         operation: "signal_send",

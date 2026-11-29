@@ -305,6 +305,25 @@ pub(crate) fn solve_enlarged_protocol_path(
     let mut valid_paths = Vec::new();
     let mut rejected = Vec::new();
     for seq in &sequences {
+        if crate::control::is_cancelled().is_some() {
+            return undetermined_path(
+                coeff_domain,
+                point_domain,
+                checks,
+                provenance,
+                proto_solve.residual_display,
+                PathOutcomeKind::EnlargedProtocolExecutionPath,
+                spec.direction,
+                mode_wire,
+                Some(length),
+                Some(true),
+                valid_paths,
+                rejected,
+                SilenceReason::UnboundedSearchOutOfScope {
+                    detail: "protocol path evaluation interrupted".to_owned(),
+                },
+            );
+        }
         match evaluate_execution_sequence(
             &restored_after,
             &restored_morph,

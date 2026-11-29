@@ -254,6 +254,9 @@ impl SnfFactorizationQ {
 
         let mut k = 0usize;
         while k < rows && k < num_cols {
+            if k & 7 == 0 {
+                crate::control::check_cancelled("snf_q")?;
+            }
             let mut pivot = None;
             'search: for (r, row) in d.iter().enumerate().take(rows).skip(k) {
                 for (c, val) in row.iter().enumerate().take(num_cols).skip(k) {

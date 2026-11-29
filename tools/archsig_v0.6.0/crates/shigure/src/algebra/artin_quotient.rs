@@ -538,6 +538,7 @@ pub fn enumerate_monomials_up_to(
     let mut out = Vec::new();
     let mut current = vec![0u32; num_vars];
     for deg in 0..=max_deg_u32 {
+        crate::control::check_cancelled("artin_quotient")?;
         enumerate_degree_rec(num_vars, 0, deg, &mut current, &mut out, max_dim)?;
     }
     Ok(out)

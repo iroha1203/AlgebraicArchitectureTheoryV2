@@ -201,6 +201,11 @@ fn backtrack_coords(
     cur: &mut BTreeMap<String, NormScalar>,
     out: &mut Vec<BTreeMap<String, NormScalar>>,
 ) -> Result<(), SilenceReason> {
+    if let Some(sig) = crate::control::is_cancelled() {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
+        });
+    }
     if !constraints
         .iter()
         .filter(|con| con.support.iter().all(|s| cur.contains_key(s)))

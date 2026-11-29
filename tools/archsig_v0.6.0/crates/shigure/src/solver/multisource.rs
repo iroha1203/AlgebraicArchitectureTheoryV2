@@ -289,6 +289,13 @@ where
         return Ok(());
     }
     *steps += 1;
+    if *steps & 63 == 0
+        && let Some(sig) = crate::control::is_cancelled()
+    {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("source subset enumeration interrupted ({})", sig.wire()),
+        });
+    }
     if *steps > max_steps {
         return Err(SilenceReason::FiniteEnumerationOutOfScope {
             detail: format!("source subset enumeration exceeded max_steps ({max_steps})"),

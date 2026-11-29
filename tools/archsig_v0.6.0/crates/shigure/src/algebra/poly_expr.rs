@@ -31,6 +31,11 @@ pub enum AlgebraError {
         observed: u64,
         detail: String,
     },
+    /// SIGINT / SIGTERM / `--timeout` による協調中断。
+    Cancelled {
+        signal: archsig_common::control::Signal,
+        detail: String,
+    },
 }
 
 impl fmt::Display for AlgebraError {
@@ -66,6 +71,7 @@ impl fmt::Display for AlgebraError {
                 f,
                 "resource limit exceeded ({limit_name}: observed {observed} > limit {limit}): {detail}"
             ),
+            AlgebraError::Cancelled { detail, .. } => write!(f, "cancelled: {detail}"),
         }
     }
 }

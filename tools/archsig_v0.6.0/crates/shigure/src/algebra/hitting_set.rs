@@ -123,6 +123,9 @@ pub fn enumerate_minimal_hitting_sets(
         max_results: usize,
     ) -> Result<(), AlgebraError> {
         *steps += 1;
+        if *steps & 63 == 0 {
+            crate::control::check_cancelled("hitting_set")?;
+        }
         if *steps > max_steps {
             return Err(AlgebraError::OutOfScope {
                 detail: format!("hitting set search step bound ({max_steps}) exceeded"),

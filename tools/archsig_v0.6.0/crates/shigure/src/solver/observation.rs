@@ -478,6 +478,16 @@ fn enumerate_all_minimal_hitting_sets(
         let mut indices: Vec<usize> = (0..size).collect();
         loop {
             visited += 1;
+            if visited & 63 == 0
+                && let Some(sig) = crate::control::is_cancelled()
+            {
+                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                    detail: format!(
+                        "minimal observation subset search interrupted ({})",
+                        sig.wire()
+                    ),
+                });
+            }
             let max_subset_steps = crate::limits::active_limits().max_subset_steps;
             if visited > max_subset_steps {
                 return Err(SilenceReason::FiniteEnumerationOutOfScope {

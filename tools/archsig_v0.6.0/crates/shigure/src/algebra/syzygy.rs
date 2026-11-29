@@ -587,6 +587,7 @@ fn compute_tracked_gb<C: FieldCoeff>(
     let mut processed = 0usize;
 
     while let Some((i, j)) = pop_min_pair(&mut pairs) {
+        crate::control::check_cancelled("syzygy")?;
         processed += 1;
         if processed > max_pairs {
             return Err(AlgebraError::OutOfScope {
