@@ -235,6 +235,11 @@ import Formal.SHIGURE.Part2.Schemes.LocallyFreeRank
 import Formal.SHIGURE.Part2.Quotient.RankDecompositionFunctor
 import Formal.SHIGURE.Part2.Schemes.PseudofunctorFiberTransport
 import Formal.SHIGURE.Part2.Quotient.RankDecompositionEquivalence
+import Formal.SHIGURE.Part2.Quotient.CharacteristicTwoGeometry
+import Formal.SHIGURE.Part2.Quotient.RepresentedSchemeFibers
+import Formal.SHIGURE.Part2.Quotient.SchemeGeometryExamples
+import Formal.SHIGURE.Part2.Quotient.SchemeRepresentedGeometry
+import Formal.SHIGURE.Part2.Schemes.PseudofunctorEquivalenceOfFibers
 
 /-! # SHIGURE
 

@@ -232,6 +232,11 @@ import Formal.SHIGURE.Part2.Schemes.LocallyFreeRank
 import Formal.SHIGURE.Part2.Quotient.RankDecompositionFunctor
 import Formal.SHIGURE.Part2.Schemes.PseudofunctorFiberTransport
 import Formal.SHIGURE.Part2.Quotient.RankDecompositionEquivalence
+import Formal.SHIGURE.Part2.Quotient.CharacteristicTwoGeometry
+import Formal.SHIGURE.Part2.Quotient.RepresentedSchemeFibers
+import Formal.SHIGURE.Part2.Quotient.SchemeGeometryExamples
+import Formal.SHIGURE.Part2.Quotient.SchemeRepresentedGeometry
+import Formal.SHIGURE.Part2.Schemes.PseudofunctorEquivalenceOfFibers
 
 /-! # SHIGURE kernel audit entry point -/
 
@@ -7776,7 +7781,71 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.RealizationFamilies.Quotient.rankCoproductFiber,
   SHIGURE.RealizationFamilies.Quotient.rankDecompositionEquivalence,
   SHIGURE.RealizationFamilies.Quotient.rankCoproductPseudofunctor_map,
-  SHIGURE.RealizationFamilies.Quotient.rankDecompositionEquivalence_hom_app
+  SHIGURE.RealizationFamilies.Quotient.rankDecompositionEquivalence_hom_app,
+  SHIGURE.StackGeometry.flat_characteristicTwo_scheme_isEmpty,
+  SHIGURE.StackGeometry.characteristicTwo_no_empty_etalePresentation,
+  SHIGURE.StackGeometry.characteristicTwo_not_smoothOver,
+  SHIGURE.StackGeometry.representedIdentityPoint,
+  SHIGURE.StackGeometry.representedIdentityPointAppIso,
+  SHIGURE.StackGeometry.representedIdentityPointFiberEquivalence,
+  SHIGURE.StackGeometry.representedIdentityPointProjectionEquivalence,
+  SHIGURE.StackGeometry.representedIdentityPointProjectionEquivalence_hom,
+  SHIGURE.StackGeometry.representedSchemeIdMapIso,
+  SHIGURE.StackGeometry.representedIdentityPointRepresentation,
+  SHIGURE.StackGeometry.representedIdentityPoint_representable,
+  SHIGURE.StackGeometry.representedIdentityPoint_fppf,
+  SHIGURE.StackGeometry.identity_isNilpotentClosedImmersion,
+  SHIGURE.StackGeometry.integerSpectrum_identity_hasLocalNilpotentLifting,
+  SHIGURE.StackGeometry.integerSpectrum_empty_not_isNilpotentClosedImmersion,
+  SHIGURE.StackGeometry.characteristicTwoPoint,
+  SHIGURE.StackGeometry.characteristicTwoPoint_not_flat,
+  SHIGURE.StackGeometry.characteristicTwoPoint_lfp,
+  SHIGURE.StackGeometry.characteristicTwoPoint_not_hasLocalNilpotentLifting,
+  SHIGURE.StackGeometry.constantCategorySchemePF,
+  SHIGURE.StackGeometry.constantCategorySchemeMap,
+  SHIGURE.StackGeometry.orderedTwoPointPF,
+  SHIGURE.StackGeometry.constantTerminalPF,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal,
+  SHIGURE.StackGeometry.orderedTwoPointPF_not_groupoid,
+  SHIGURE.StackGeometry.representedScheme_isAlgebraicSpace,
+  SHIGURE.StackGeometry.orderedTwoPointPF_not_isAlgebraicSpace,
+  SHIGURE.StackGeometry.orderedTwoPointPF_not_isAlgebraicStack,
+  SHIGURE.StackGeometry.orderedTwoPoint_testFiber_no_schemeRepresentation,
+  SHIGURE.StackGeometry.orderedTwoPoint_testFiber_no_spaceRepresentation,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal_not_representableBySchemes,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal_not_representableBySpaces,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal_not_representablySmooth,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal_not_representablySurjective,
+  SHIGURE.StackGeometry.orderedTwoPointToTerminal_not_spaceRepresentablySmooth,
+  SHIGURE.StackGeometry.constantEmptyToTerminal,
+  SHIGURE.StackGeometry.constantEmptyToTerminal_not_locallyEssentiallySurjective,
+  SHIGURE.StackGeometry.representedSchemeIdentityMapRepresentation,
+  SHIGURE.StackGeometry.representedSchemeIdentityMap_representable,
+  SHIGURE.StackGeometry.representedSchemeIdentityMap_smooth,
+  SHIGURE.StackGeometry.representedSchemeIdentityMap_surjective,
+  SHIGURE.StackGeometry.integerSpectrum_identity_smoothOver,
+  SHIGURE.StackGeometry.emptyIntegerSpectrum_not_representablySurjective,
+  SHIGURE.StackGeometry.representedIdentityPoint_smooth,
+  SHIGURE.StackGeometry.representedIdentityPoint_surjective,
+  SHIGURE.StackGeometry.representedIdentityPoint_locallyEssentiallySurjective,
+  SHIGURE.StackGeometry.identityEtalePresentation,
+  SHIGURE.StackGeometry.representedScheme_smoothOver,
+  SHIGURE.StackGeometry.schemeRepresentationToSpace,
+  SHIGURE.StackGeometry.representedIdentityPoint_representableBySpaces,
+  SHIGURE.StackGeometry.representedIdentityPoint_spaceSmooth,
+  SHIGURE.StackGeometry.thinFiberEquivalenceRepresentation,
+  SHIGURE.StackGeometry.integerSpectrum_diagonal_representable,
+  SHIGURE.StackGeometry.integerSpectrum_isAlgebraicStack,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.fiberEquivalence,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.imageNaturality,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.inverseNaturality,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.inverseNaturality_hom_map,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.inverse,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.unit,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.counit,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.equivalence,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.equivalence_hom,
+  SHIGURE.SchemeDescent.PseudofunctorEquivalenceOfFibers.equivalence_inv_app
 ]
 
 end SHIGURE.AxiomAudit

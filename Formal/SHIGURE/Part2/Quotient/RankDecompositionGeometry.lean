@@ -196,9 +196,11 @@ omit [Finite sig.SortType] in
   subst gp
   rfl
 
+/-- The identity isomorphism on every piece defines the identity rank-data arrow. -/
 private def rankDecompositionId {T : Scheme.{u}} (A : RankDecompositionData P T) :
     RankDecompositionData.Hom P A A := ⟨rfl, rfl, fun _ => Iso.refl _⟩
 
+/-- Compose rank-data arrows on their corresponding open pieces. -/
 private def rankDecompositionComp {T : Scheme.{u}} {A B C : RankDecompositionData P T}
     (f : RankDecompositionData.Hom P A B) (g : RankDecompositionData.Hom P B C) :
     RankDecompositionData.Hom P A C := by
@@ -214,6 +216,7 @@ private def rankDecompositionComp {T : Scheme.{u}} {A B C : RankDecompositionDat
   subst co
   exact ⟨rfl, rfl, fun n => fp n ≪≫ gp n⟩
 
+/-- Invert a rank-data arrow on each corresponding open piece. -/
 private def rankDecompositionInv {T : Scheme.{u}} {A B : RankDecompositionData P T}
     (f : RankDecompositionData.Hom P A B) : RankDecompositionData.Hom P B A := by
   rcases A with ⟨ab, ao, ac, ad, av, ap⟩

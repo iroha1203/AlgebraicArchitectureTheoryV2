@@ -18,6 +18,7 @@ variable {k : Type u} [CommRing k] {sig : Signature.{u}}
 variable (P : AffineLawPresentation k sig)
 variable [Finite sig.SortType]
 
+/-- A clopen partition indexed by all rank vectors. -/
 private structure RankPartition (T : Scheme.{u}) where
   opens : (sig.SortType → ℕ) → T.Opens
   closed (n : sig.SortType → ℕ) : IsClosed (opens n : Set T)
@@ -25,6 +26,7 @@ private structure RankPartition (T : Scheme.{u}) where
   cover : (⨆ n, opens n) = ⊤
 
 omit [Finite sig.SortType] in
+/-- A rank partition is determined by its open subsets. -/
 private theorem RankPartition.ext {T : Scheme.{u}} (U V : RankPartition (sig := sig) T)
     (h : U.opens = V.opens) : U = V := by
   cases U
@@ -32,6 +34,7 @@ private theorem RankPartition.ext {T : Scheme.{u}} (U V : RankPartition (sig := 
   cases h
   rfl
 
+/-- Restrict a realization to the pieces of a given rank partition. -/
 private def partitionRealization {T : Scheme.{u}} (b : T ⟶ Spec (CommRingCat.of k))
     (A : SchemeTensorStructure T sig) (qc : ∀ s, IsQuasiCoherentModule (A.carrier s))
     (laws : SatisfiesSchemeLaws P b A) (U : RankPartition (sig := sig) T)
@@ -46,6 +49,7 @@ private def partitionRealization {T : Scheme.{u}} (b : T ⟶ Spec (CommRingCat.o
   piece n := ⟨(schemeStructurePullback (U.opens n).ι ⟨A, qc⟩).obj,
     ⟨ranks n, SatisfiesSchemeLaws.pullback laws (U.opens n).ι⟩⟩
 
+/-- Restrict a structure isomorphism along equal rank partitions. -/
 private def partitionRealizationHom {T : Scheme.{u}}
     {b c : T ⟶ Spec (CommRingCat.of k)}
     {A B : SchemeTensorStructure T sig}
@@ -89,6 +93,7 @@ private theorem partitionRealizationHom_onSort_heq {T : Scheme.{u}}
   rfl
 
 omit [Finite sig.SortType] in
+/-- Restriction to rank pieces preserves identity structure isomorphisms. -/
 private theorem partitionRealizationHom_id {T : Scheme.{u}}
     {b : T ⟶ Spec (CommRingCat.of k)} {A : SchemeTensorStructure T sig}
     {qc : ∀ s, IsQuasiCoherentModule (A.carrier s)}
@@ -107,6 +112,7 @@ private theorem partitionRealizationHom_id {T : Scheme.{u}}
   exact (Scheme.Modules.pullback (U.opens n).ι).map_id (A.carrier s)
 
 omit [Finite sig.SortType] in
+/-- Restriction to rank pieces preserves composition of structure isomorphisms. -/
 private theorem partitionRealizationHom_comp {T : Scheme.{u}}
     {b c d : T ⟶ Spec (CommRingCat.of k)} {A B C : SchemeTensorStructure T sig}
     {qcA : ∀ s, IsQuasiCoherentModule (A.carrier s)}
@@ -139,6 +145,7 @@ private theorem partitionRealizationHom_comp {T : Scheme.{u}}
   intro s
   exact (Scheme.Modules.pullback (U.opens n).ι).map_comp (e.hom.onSort s) (f.hom.onSort s)
 
+/-- The simultaneous stalk ranks give the canonical clopen partition. -/
 private def unrankedPartition {T : Scheme.{u}} (E : UnrankedRealization P T) :
     RankPartition (sig := sig) T where
   opens := locallyFreeRankStratum E.obj.2.carrier E.property.1
@@ -153,6 +160,7 @@ def unrankedRankDecomposition {T : Scheme.{u}} (E : UnrankedRealization P T) :
     E.property.2 (unrankedPartition P E)
     (locallyFreeRankStratum_rank E.obj.2.carrier E.property.1)
 
+/-- Read the underlying structure isomorphism of a realization-groupoid arrow. -/
 private def unrankedStructureIso {T : Scheme.{u}}
     {E F : Core (UnrankedRealization P T)} (e : E ⟶ F) : E.of.obj.2 ≅ F.of.obj.2 where
   hom := e.iso.hom.hom.2
@@ -160,6 +168,7 @@ private def unrankedStructureIso {T : Scheme.{u}}
   hom_inv_id := congrArg (fun m : E.of ⟶ E.of => m.hom.2) e.iso.hom_inv_id
   inv_hom_id := congrArg (fun m : F.of ⟶ F.of => m.hom.2) e.iso.inv_hom_id
 
+/-- A structure isomorphism preserves the canonical rank partition. -/
 private theorem unrankedPartition_eq {T : Scheme.{u}}
     {E F : Core (UnrankedRealization P T)} (e : E ⟶ F) :
     unrankedPartition P E.of = unrankedPartition P F.of := by

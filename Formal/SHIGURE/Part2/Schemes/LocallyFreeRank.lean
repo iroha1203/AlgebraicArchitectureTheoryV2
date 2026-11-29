@@ -16,6 +16,7 @@ noncomputable section
 universe u
 variable {X Y : Scheme.{u}}
 
+/-- Finite locally free rank is preserved by the given scalar extension. -/
 private theorem rank_extendScalars {R S : CommRingCat.{u}} (f : R ⟶ S)
     (N : ModuleCat.{u} R) (finite : FiniteLocallyFree R N) (q : PrimeSpectrum S) :
     Module.rankAtStalk ((ModuleCat.extendScalars f.hom).obj N) q =
@@ -53,6 +54,7 @@ private structure RankChart (M : X.Modules) (x : X) where
   presentation : (tilde.functor Γ(X, openSet.1)).obj module ≅
     M.restrict openSet.property.fromSpec
 
+/-- Every stalk admits an affine finite-free rank chart. -/
 private theorem rankChart_nonempty (M : X.Modules) (h : IsFiniteLocallyFreeModule M) (x : X) :
     Nonempty (RankChart M x) := by
   obtain ⟨U, hxU⟩ := Opens.mem_iSup.mp ((iSup_affineOpens_eq_top X).ge (Set.mem_univ x))

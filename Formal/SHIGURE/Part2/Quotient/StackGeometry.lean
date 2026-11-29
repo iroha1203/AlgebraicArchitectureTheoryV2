@@ -519,6 +519,7 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
     (((twoFiberProduct f g).map k).toFunctor.obj x).obj.left =
       (F.map k).toFunctor.obj x.obj.left := rfl
 
+/-- The right coordinate of an object follows the original right pullback functor. -/
 @[simp] private theorem twoFiberProduct_obj_right {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H)
     {a b : LocallyDiscrete (Scheme.{u})ᵒᵖ} (k : a ⟶ b)
@@ -526,6 +527,7 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
     (((twoFiberProduct f g).map k).toFunctor.obj x).obj.right =
       (G.map k).toFunctor.obj x.obj.right := rfl
 
+/-- The comparison arrow in a pulled-back object uses both original naturality isomorphisms. -/
 @[simp] private theorem twoFiberProduct_obj_hom {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H)
     {a b : LocallyDiscrete (Scheme.{u})ᵒᵖ} (k : a ⟶ b)
@@ -535,6 +537,7 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
         (H.map k).toFunctor.map x.obj.hom ≫
           (g.naturality k).inv.toNatTrans.app x.obj.right := rfl
 
+/-- The left coordinate of a pulled-back arrow is its original functorial image. -/
 @[simp] private theorem twoFiberProduct_map_left {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H)
     {a b : LocallyDiscrete (Scheme.{u})ᵒᵖ} (k : a ⟶ b)
