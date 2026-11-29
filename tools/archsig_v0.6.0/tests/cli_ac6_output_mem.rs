@@ -448,3 +448,76 @@ fn ac6a_reuse_without_out_matches_saved_reuse_answers() {
         s(get(get(get(a_no_out, "outputs"), "value"), "value"))
     );
 }
+
+#[test]
+fn ac6a_needed_shigure_summary_dependents_match_with_and_without_out() {
+    let dir = workdir("ac6a-needed-dependents");
+    let def = fixture("shigure-ledger", "ledger.atoms.json");
+    let law = fixture("shigure-ledger", "ledger.law");
+    let raw_map =
+        std::fs::read_to_string(fixture("shigure-ledger", "ledger.archmap.json")).unwrap();
+    let stripped = raw_map.replace(
+        r#"        {
+          "id": "a_bal",
+          "subject": "acc1",
+          "field": "LedgerVocab.Account.balance",
+          "value": ["3", "2"],
+          "origin": "o_static"
+        },
+"#,
+        "",
+    );
+    assert_ne!(stripped, raw_map);
+    let missing_map = dir.join("missing_balance.archmap.json");
+    std::fs::write(&missing_map, stripped).unwrap();
+
+    let r_no_out = run_binary(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            def.to_str().unwrap(),
+            "--law",
+            law.to_str().unwrap(),
+            "--archmap",
+            missing_map.to_str().unwrap(),
+            "--ask",
+            "obs=shigure_solve(LedgerMigration.ObservedBalanceTask)",
+            "--ask",
+            "plan=needed($obs)",
+        ],
+    );
+    assert_eq!(r_no_out.code, 2, "stderr={}", r_no_out.stderr);
+
+    let r_out = run_binary(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            def.to_str().unwrap(),
+            "--law",
+            law.to_str().unwrap(),
+            "--archmap",
+            missing_map.to_str().unwrap(),
+            "--ask",
+            "obs=shigure_solve(LedgerMigration.ObservedBalanceTask)",
+            "--ask",
+            "plan=needed($obs)",
+            "--out",
+            "needed_out",
+        ],
+    );
+    assert_eq!(r_out.code, 2, "stderr={}", r_out.stderr);
+
+    let s_no_out = parse(r_no_out.stdout.as_bytes()).unwrap();
+    let s_out = parse(r_out.stdout.as_bytes()).unwrap();
+    for (label, sum) in [("no_out", &s_no_out), ("with_out", &s_out)] {
+        let plan_ans = &arr(get(sum, "answers"))[1];
+        assert_eq!(s(get(plan_ans, "question")), "needed");
+        let reqs = arr(get(get(get(plan_ans, "outputs"), "plan"), "requirements"));
+        assert!(!reqs.is_empty(), "{label}: expected non-empty requirements");
+        let deps = arr(get(&reqs[0], "dependents"));
+        assert_eq!(deps.len(), 1, "{label}: expected 1 dependent node ref");
+        assert_eq!(s(get(&deps[0], "node")), "n0", "{label}: node id mismatch");
+    }
+}

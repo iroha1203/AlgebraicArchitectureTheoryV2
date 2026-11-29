@@ -83,11 +83,18 @@ pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
                             Json::Arr(
                                 arr.iter()
                                     .take(MAX_CONCISE_EXAMPLES)
-                                    .map(|item| trim_nested(item, None, &mut omitted_fields))
+                                    .map(|item| {
+                                        trim_nested(
+                                            item,
+                                            Some("empty_witness.generators"),
+                                            &mut omitted_fields,
+                                        )
+                                    })
                                     .collect(),
                             ),
                         );
                         if arr.len() > MAX_CONCISE_EXAMPLES {
+                            record_omitted(&mut omitted_fields, "empty_witness.generators");
                             slim.insert("generators_total".into(), Json::Nat(arr.len() as u64));
                         }
                     }
@@ -153,7 +160,7 @@ fn trim_nested(value: &Json, parent_key: Option<&str>, omitted_fields: &mut Vec<
                 items
                     .iter()
                     .take(cap)
-                    .map(|i| trim_nested(i, None, omitted_fields))
+                    .map(|i| trim_nested(i, parent_key, omitted_fields))
                     .collect(),
             )
         }
@@ -223,5 +230,70 @@ fn record_omitted(omitted_fields: &mut Vec<Json>, key: &str) {
     let entry = Json::str(key);
     if !omitted_fields.contains(&entry) {
         omitted_fields.push(entry);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trim_shigure_outcome_concise;
+    use archsig_common::canonical::Json;
+
+    #[test]
+    fn concise_records_omitted_for_truncated_generators_and_nested_strings() {
+        let long_gen = "x".repeat(1200);
+        let long_cell = "y".repeat(1200);
+        let input = Json::obj([
+            ("verdict", Json::str("refuted")),
+            (
+                "empty_witness",
+                Json::obj([
+                    (
+                        "generators",
+                        Json::Arr(vec![
+                            Json::str(&long_gen),
+                            Json::str("g1"),
+                            Json::str("g2"),
+                            Json::str("g3"),
+                            Json::str("g4"),
+                        ]),
+                    ),
+                    ("cofactors", Json::Arr(vec![Json::str("1")])),
+                    ("verified", Json::Bool(true)),
+                ]),
+            ),
+            (
+                "interaction",
+                Json::obj([(
+                    "minimal_failing_subsets",
+                    Json::Arr(vec![Json::Arr(vec![Json::str(&long_cell)])]),
+                )]),
+            ),
+        ]);
+
+        let trimmed = trim_shigure_outcome_concise(&input);
+        let Json::Obj(fields) = &trimmed else {
+            panic!("expected Obj");
+        };
+        let Some(Json::Obj(witness)) = fields.get("empty_witness") else {
+            panic!("expected empty_witness");
+        };
+        assert!(matches!(witness.get("generators"), Some(Json::Arr(a)) if a.len() == 3));
+        assert_eq!(witness.get("generators_total"), Some(&Json::Nat(5)));
+
+        let Some(Json::Arr(omitted)) = fields.get("omitted_fields") else {
+            panic!("expected omitted_fields");
+        };
+        for expected in [
+            "empty_witness.generators",
+            "empty_witness.generators (truncated string)",
+            "empty_witness.cofactors",
+            "empty_witness.verified",
+            "minimal_failing_subsets (truncated string)",
+        ] {
+            assert!(
+                omitted.contains(&Json::str(expected)),
+                "missing `{expected}` in {omitted:?}"
+            );
+        }
     }
 }

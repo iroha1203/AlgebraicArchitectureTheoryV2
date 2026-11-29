@@ -398,7 +398,9 @@ pub(super) fn execute_stage_captured(
     let mut shig_node_id_by_id: BTreeMap<String, String> = BTreeMap::new();
     let mut shig_scope_by_id: BTreeMap<String, Json> = BTreeMap::new();
     let mut extra_nodes: Vec<Json> = Vec::new();
-    let mut wire_by_idx: Vec<Option<(Json, Json, Json)>> = vec![None; entries.len()];
+    let mut next_extra_idx: usize = 0;
+    type WireTriple = (Option<Json>, Json, Option<Json>);
+    let mut wire_by_idx: Vec<Option<WireTriple>> = vec![None; entries.len()];
     let mut record_by_idx: Vec<Option<ShigureExecRecord>> =
         (0..entries.len()).map(|_| None).collect();
 
@@ -416,7 +418,11 @@ pub(super) fn execute_stage_captured(
                         Verdict::Established => {}
                     }
                 }
-                let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
+                let node_id = format!("n{}", obs_nodes.len() + next_extra_idx);
+                if out_opt.is_some() {
+                    next_extra_idx += 1;
+                    shig_node_id_by_id.insert(req.id.clone(), node_id.clone());
+                }
                 let wire = shigure::deliver::build_shigure_entry_wire(
                     &checked,
                     resolved,
@@ -426,16 +432,20 @@ pub(super) fn execute_stage_captured(
                     frozen,
                     need_saved,
                 );
-                if let Json::Obj(ref fields) = wire.saved_answer
+                if need_saved
+                    && let Json::Obj(ref fields) = wire.saved_answer
                     && let Some(scope) = fields.get("scope")
                 {
                     shig_scope_by_id.insert(req.id.clone(), scope.clone());
                 }
                 if let Some(n) = wire.saved_node {
                     extra_nodes.push(n);
-                    shig_node_id_by_id.insert(req.id.clone(), node_id);
                 }
-                wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
+                wire_by_idx[idx] = Some((
+                    need_saved.then_some(wire.request),
+                    wire.summary_answer,
+                    need_saved.then_some(wire.saved_answer),
+                ));
                 let lin = shig_linear_by_id.get(&req.id).and_then(|l| l.clone());
                 let mut eff_bindings = shig_bindings_by_id
                     .get(&req.id)
@@ -458,7 +468,8 @@ pub(super) fn execute_stage_captured(
                 text,
                 target_id,
             } => {
-                let node_id = format!("n{}", obs_nodes.len() + extra_nodes.len());
+                let node_id = format!("n{}", obs_nodes.len() + next_extra_idx);
+                next_extra_idx += 1;
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
                 let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
                 let target_scope = shig_scope_by_id.get(target_id);
@@ -478,37 +489,52 @@ pub(super) fn execute_stage_captured(
                     target_out,
                     interrupted_reason.or(frozen),
                     &node_id,
+                    need_saved,
                 );
-                extra_nodes.push(wire.saved_node);
+                if let Some(n) = wire.saved_node {
+                    extra_nodes.push(n);
+                }
                 wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
             }
         }
     }
 
     // Pass 2: requests と answers は CLI `--ask` 指定順をそのまま保持して並べる。
-    let mut all_requests = Vec::with_capacity(entries.len());
+    let mut all_requests = if need_saved {
+        Vec::with_capacity(entries.len())
+    } else {
+        Vec::new()
+    };
     let mut all_summary_answers = Vec::with_capacity(entries.len());
-    let mut all_saved_answers = Vec::with_capacity(entries.len());
+    let mut all_saved_answers = if need_saved {
+        Vec::with_capacity(entries.len())
+    } else {
+        Vec::new()
+    };
     let mut shigure_records = Vec::new();
 
     for (idx, entry) in entries.iter().enumerate() {
         match entry {
             AskEntry::Observed { id, .. } => {
-                if let Some(r) = obs_req_by_id.get(id) {
+                if need_saved && let Some(r) = obs_req_by_id.get(id) {
                     all_requests.push(r.clone());
                 }
                 if let Some(s) = obs_summary_by_id.get(id) {
                     all_summary_answers.push(s.clone());
                 }
-                if let Some(a) = obs_ans_by_id.get(id) {
+                if need_saved && let Some(a) = obs_ans_by_id.get(id) {
                     all_saved_answers.push(a.clone());
                 }
             }
             AskEntry::Shigure(_) => {
                 if let Some((req_w, sum_w, ans_w)) = wire_by_idx[idx].take() {
-                    all_requests.push(req_w);
+                    if let Some(r) = req_w {
+                        all_requests.push(r);
+                    }
                     all_summary_answers.push(sum_w);
-                    all_saved_answers.push(ans_w);
+                    if let Some(a) = ans_w {
+                        all_saved_answers.push(a);
+                    }
                 }
                 if let Some(rec) = record_by_idx[idx].take() {
                     shigure_records.push(rec);
@@ -516,9 +542,13 @@ pub(super) fn execute_stage_captured(
             }
             AskEntry::NeededShigure { .. } => {
                 if let Some((req_w, sum_w, ans_w)) = wire_by_idx[idx].take() {
-                    all_requests.push(req_w);
+                    if let Some(r) = req_w {
+                        all_requests.push(r);
+                    }
                     all_summary_answers.push(sum_w);
-                    all_saved_answers.push(ans_w);
+                    if let Some(a) = ans_w {
+                        all_saved_answers.push(a);
+                    }
                 }
             }
         }
@@ -570,8 +600,13 @@ pub(super) fn execute_stage_captured(
         summary_fields.insert("warnings".into(), Json::Arr(warnings.clone()));
     }
     let summary = Json::Obj(summary_fields);
-    let mut all_nodes = obs_nodes;
-    all_nodes.extend(extra_nodes);
+    let all_nodes = if need_saved {
+        let mut nodes = obs_nodes;
+        nodes.extend(extra_nodes);
+        nodes
+    } else {
+        Vec::new()
+    };
 
     Ok(UnifiedStageOutput {
         checked,

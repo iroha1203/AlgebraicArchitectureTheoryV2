@@ -369,10 +369,10 @@ pub(super) fn extract_shigure_scalar(
 
 /// `ID=needed($shigure_id)` に対する `ObservationPlan` の要求・回答・ノードを生成する。
 pub(super) struct NeededWireEntry {
-    pub(super) request: Json,
+    pub(super) request: Option<Json>,
     pub(super) summary_answer: Json,
-    pub(super) saved_answer: Json,
-    pub(super) saved_node: Json,
+    pub(super) saved_answer: Option<Json>,
+    pub(super) saved_node: Option<Json>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -388,6 +388,7 @@ pub(super) fn build_needed_shigure_entry(
     target_outcome: Option<&ShigureOutcome>,
     signal: Option<Signal>,
     node_id: &str,
+    need_saved: bool,
 ) -> NeededWireEntry {
     let mut resolved_ptrs: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut blockers: Vec<Json> = Vec::new();
@@ -479,11 +480,36 @@ pub(super) fn build_needed_shigure_entry(
             ])
         })
         .collect();
-    let plan_value = Json::obj([
+    let mut plan_value = Json::obj([
         ("request", Json::str(target_id)),
         ("requirements", Json::Arr(requirements)),
         ("blockers", Json::Arr(blockers)),
     ]);
+
+    let summary_answer = Json::obj([
+        ("id", Json::str(id)),
+        ("question", Json::str("needed")),
+        ("status", Json::str("established")),
+        (
+            "outputs",
+            Json::obj([(
+                "plan",
+                if need_saved {
+                    plan_value.clone()
+                } else {
+                    std::mem::replace(&mut plan_value, Json::Arr(vec![]))
+                },
+            )]),
+        ),
+    ]);
+    if !need_saved {
+        return NeededWireEntry {
+            request: None,
+            summary_answer,
+            saved_answer: None,
+            saved_node: None,
+        };
+    }
 
     let request = Json::obj([
         ("id", Json::str(id)),
@@ -500,13 +526,6 @@ pub(super) fn build_needed_shigure_entry(
         ("arguments", Json::Arr(vec![])),
         ("defaults", Json::Arr(vec![])),
         ("dependencies", Json::Arr(vec![Json::str(target_id)])),
-    ]);
-
-    let summary_answer = Json::obj([
-        ("id", Json::str(id)),
-        ("question", Json::str("needed")),
-        ("status", Json::str("established")),
-        ("outputs", Json::obj([("plan", plan_value.clone())])),
     ]);
     let saved_node = Json::obj([
         ("id", Json::str(node_id)),
@@ -544,10 +563,10 @@ pub(super) fn build_needed_shigure_entry(
     ]);
 
     NeededWireEntry {
-        request,
+        request: Some(request),
         summary_answer,
-        saved_answer,
-        saved_node,
+        saved_answer: Some(saved_answer),
+        saved_node: Some(saved_node),
     }
 }
 
