@@ -77,7 +77,7 @@ theorem frameCoordinates_pullback {T : Scheme.{u}} {b : T ⟶ Spec (CommRingCat.
 
 /-- Pulling a fixed chart frame along all further tests is natural; this
 uses the frame sheaf's actual restriction, retaining each structural-map equality. -/
-private theorem localBaseFrame_natural_over [Finite sig.SortType]
+private theorem localBaseFrame_natural_over
     {T V : Scheme.{u}} {b : T ⟶ Spec (CommRingCat.of k)}
     (E : SchemeRealization P rank b) (f : V ⟶ T) (a : Frames P rank E f)
     {U W : Over V} (g : W ⟶ U) :

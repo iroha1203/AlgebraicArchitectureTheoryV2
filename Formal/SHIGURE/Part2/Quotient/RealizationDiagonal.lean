@@ -454,7 +454,7 @@ def realizationDiagonal_representation {T : Scheme.{u}}
 
 /-- The realization diagonal is represented by the actual all-base
 isomorphism scheme on every test scheme and every pair of realizations. -/
-theorem realization_diagonal_representable [Finite sig.SortType] :
+theorem realization_diagonal_representable :
     RepresentableBySchemes (diagonal (schemeRealizationCorePseudofunctor P rank)) :=
   fun _ x => ⟨realizationDiagonal_representation P rank x⟩
 
