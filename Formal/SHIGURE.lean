@@ -308,6 +308,43 @@ import Formal.SHIGURE.Part2.Schemes.ModuleTensorCoherence
 import Formal.SHIGURE.Part2.Schemes.QuasiCoherentAlgebraPseudofunctor
 import Formal.SHIGURE.Part2.Schemes.AlgebraOperationsExamples
 
+import Formal.SHIGURE.Part2.Schemes.AffineTensorSections
+import Formal.SHIGURE.Part2.Schemes.ModulePullbackConstraints
+import Formal.SHIGURE.Part2.StackQuantities.BaseCompatibilityExamples
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetOriginalModels
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetProblem
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantityCoordinates
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantitySemantics
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModule
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleComparisons
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleFunctoriality
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalPullback
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalSplits
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackCoherence
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackComposition
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackCompositionComparison
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackIdentities
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackIdentityReadout
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackNaturality
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackNaturalityComparison
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleSplitComparisons
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleUniversal
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleUniversalExamples
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleValuesReadout
+import Formal.SHIGURE.Part2.StackQuantities.OriginalLawPredicateExamples
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityBilinearValues
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityCoherence
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityModels
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityValues
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityValuesRestriction
+import Formal.SHIGURE.Part2.StackQuantities.PrimitiveOperationExamples
+import Formal.SHIGURE.Part2.StackQuantities.PrimitiveStructureExamples
+import Formal.SHIGURE.Part2.StackQuantities.QuantityProblemExamples
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityAffineGenerators
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCoherence
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCore
+import Formal.SHIGURE.Part2.StackQuantities.SplitFreeModuleAffineLabels
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
