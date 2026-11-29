@@ -53,7 +53,11 @@ pub fn execute_evidence(
     max_file_bytes: u64,
 ) -> std::result::Result<Response, Outcome> {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_evidence_inner(&args.archmap, &args.atoms, &args.sources, max_file_bytes)
+        if args.all {
+            crate::commands::evidence_all::execute(args, max_file_bytes)
+        } else {
+            run_evidence_inner(&args.archmap, &args.atoms, &args.sources, max_file_bytes)
+        }
     }))
     .unwrap_or_else(|payload| {
         Err(Box::new(crate::run::diagnostics::panic_internal_issue(

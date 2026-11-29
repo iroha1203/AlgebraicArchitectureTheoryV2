@@ -73,12 +73,25 @@ pub struct RawAtom<'a> {
 }
 
 #[derive(Clone)]
+pub struct RawCandidateRef<'a> {
+    pub id: String,
+    pub subject: String,
+    pub field: String,
+    pub value: &'a JNode,
+    pub rebases: Rebases,
+    pub origin: String,
+    pub cost: Option<String>,
+    pub pointer: String,
+}
+
+#[derive(Clone)]
 pub struct RawSnapshot<'a> {
     pub id: String,
     pub origin: String,
     pub pointer: String,
     pub subjects: Vec<RawSubject>,
     pub atoms: Vec<RawAtom<'a>>,
+    pub candidates: Vec<RawCandidateRef<'a>>,
 }
 
 pub struct RawDocument<'a> {
@@ -88,12 +101,12 @@ pub struct RawDocument<'a> {
     pub snapshots: Vec<RawSnapshot<'a>>,
 }
 
-fn syntax(pointer: &str, message: impl Into<String>) -> Box<Issue> {
+pub(super) fn syntax(pointer: &str, message: impl Into<String>) -> Box<Issue> {
     issue(Code::Syntax, pointer, message)
 }
 
 // Every schema helper shares the caller's stop latch, including error exits.
-fn step<E: InputError, T>(
+pub(super) fn step<E: InputError, T>(
     control: &Control,
     run: impl FnOnce(&Control) -> Result<T, E>,
 ) -> Result<T, E> {
@@ -103,7 +116,7 @@ fn step<E: InputError, T>(
 }
 
 /// 決まった欄だけを持つ object。
-struct Obj<'a, E> {
+pub(super) struct Obj<'a, E> {
     pointer: String,
     entries: &'a [(String, JNode)],
     control: Control,
@@ -111,7 +124,7 @@ struct Obj<'a, E> {
 }
 
 impl<'a, E: InputError> Obj<'a, E> {
-    fn new(
+    pub(super) fn new(
         node: &'a JNode,
         pointer: &str,
         required: &[&str],
@@ -166,22 +179,22 @@ impl<'a, E: InputError> Obj<'a, E> {
             })
         })
     }
-    fn get(&self, key: &str) -> Result<Option<(&'a JNode, String)>, E> {
+    pub(super) fn get(&self, key: &str) -> Result<Option<(&'a JNode, String)>, E> {
         step::<E, _>(&self.control, |control| {
             Ok(field::<E>(self.entries, key, control)?
                 .map(|v| (v, pointer_push(&self.pointer, key))))
         })
     }
-    fn req(&self, key: &str) -> Result<(&'a JNode, String), E> {
+    pub(super) fn req(&self, key: &str) -> Result<(&'a JNode, String), E> {
         Ok(self.get(key)?.expect("必須欄は確認済み"))
     }
-    fn string(&self, key: &str) -> Result<String, E> {
+    pub(super) fn string(&self, key: &str) -> Result<String, E> {
         step::<E, _>(&self.control, |_| {
             let (v, p) = self.req(key)?;
             as_string(v, &p).map_err(E::from)
         })
     }
-    fn id(&self, key: &str) -> Result<String, E> {
+    pub(super) fn id(&self, key: &str) -> Result<String, E> {
         step::<E, _>(&self.control, |control| {
             let (v, p) = self.req(key)?;
             let s = as_string(v, &p)?;
@@ -294,7 +307,7 @@ pub fn is_qname(s: &str) -> bool {
 fn is_qname_controlled<E: InputError>(s: &str, control: &Control) -> Result<bool, E> {
     qname::<E>(s, control, None)
 }
-fn qname<E: InputError>(
+pub(super) fn qname<E: InputError>(
     s: &str,
     control: &Control,
     invalid: Option<&dyn Fn() -> Box<Issue>>,

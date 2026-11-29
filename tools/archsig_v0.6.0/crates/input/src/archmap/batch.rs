@@ -257,6 +257,25 @@ fn check_document_batch(
                 .checkpoint(Checkpoint::ArchMapIteration)
                 .map_err(CheckFailure::Stopped)?;
         }
+        for c in &snap.candidates {
+            control
+                .checkpoint(Checkpoint::ArchMapIteration)
+                .map_err(CheckFailure::Stopped)?;
+            if !origins.contains_key(c.origin.as_str()) {
+                push_issue(
+                    &mut issues,
+                    max_errors,
+                    issue(
+                        Code::Reference,
+                        &format!("{}/origin", c.pointer),
+                        format!("origin `{}` does not exist", c.origin),
+                    ),
+                );
+            }
+            control
+                .checkpoint(Checkpoint::ArchMapIteration)
+                .map_err(CheckFailure::Stopped)?;
+        }
         control
             .checkpoint(Checkpoint::ArchMapIteration)
             .map_err(CheckFailure::Stopped)?;
@@ -338,15 +357,16 @@ fn check_document_batch(
         return Err(CheckFailure::Input(issues));
     }
 
-    let snapshots = match check_snapshots_batch(&raw.snapshots, definitions, control, max_errors) {
-        Ok(s) => s,
-        Err(CheckFailure::Stopped(r)) => return Err(CheckFailure::Stopped(r)),
-        Err(CheckFailure::Input(atom_issues)) => {
-            issues.extend(atom_issues);
-            issues.truncate(max_errors);
-            return Err(CheckFailure::Input(issues));
-        }
-    };
+    let (snapshots, candidates) =
+        match check_snapshots_batch(&raw.snapshots, definitions, control, max_errors) {
+            Ok(s) => s,
+            Err(CheckFailure::Stopped(r)) => return Err(CheckFailure::Stopped(r)),
+            Err(CheckFailure::Input(atom_issues)) => {
+                issues.extend(atom_issues);
+                issues.truncate(max_errors);
+                return Err(CheckFailure::Input(issues));
+            }
+        };
     if let Err(err) = complete::check_completion::<E>(&snapshots, definitions, control) {
         return match err {
             CheckFailure::Stopped(r) => Err(CheckFailure::Stopped(r)),
@@ -381,6 +401,7 @@ fn check_document_batch(
         sources: sources_out,
         origins: origins_out,
         snapshots,
+        candidates,
     })
 }
 
@@ -389,7 +410,7 @@ fn check_snapshots_batch(
     definitions: &CheckedDefinitions,
     control: &Control,
     max_errors: usize,
-) -> Result<Vec<Snapshot>, CheckFailure<Vec<Issue>>> {
+) -> Result<value::CheckedSnapshotsOutput, CheckFailure<Vec<Issue>>> {
     control
         .checkpoint(Checkpoint::ArchMapSchema)
         .map_err(CheckFailure::Stopped)?;
@@ -406,7 +427,7 @@ fn check_snapshots_batch_inner(
     definitions: &CheckedDefinitions,
     control: &Control,
     max_errors: usize,
-) -> Result<Vec<Snapshot>, CheckFailure<Vec<Issue>>> {
+) -> Result<value::CheckedSnapshotsOutput, CheckFailure<Vec<Issue>>> {
     let mut types = HashMap::new();
     for snap in raw {
         control
@@ -427,6 +448,7 @@ fn check_snapshots_batch_inner(
     }
     let roster = value::Roster { types };
     let mut out = Vec::new();
+    let mut candidates_map = BTreeMap::new();
     let mut issues: Vec<Issue> = Vec::new();
 
     for snap in raw {
@@ -551,8 +573,9 @@ fn check_snapshots_batch_inner(
             let vptr = format!("{}/value", a.pointer);
             let namespace = &definitions.declarations[subject_ty.as_str()].namespace;
             let ty = &subjects[si].fields[fi].ty;
-            match value::read_atom_value::<E>(
-                a,
+            match value::read_value_node::<E>(
+                a.value,
+                &a.rebases,
                 ty,
                 namespace,
                 &vptr,
@@ -579,6 +602,23 @@ fn check_snapshots_batch_inner(
                 .map_err(CheckFailure::Stopped)?;
         }
 
+        let mut on_cand_issue = |iss: Box<Issue>| {
+            push_issue(&mut issues, max_errors, iss);
+        };
+        let cands = super::candidates::check_snapshot_candidates_batch(
+            snap,
+            &subjects,
+            &index,
+            definitions,
+            &roster,
+            control,
+            &mut on_cand_issue,
+        )
+        .map_err(CheckFailure::Stopped)?;
+        if !cands.is_empty() {
+            candidates_map.insert(snap.id.clone(), cands);
+        }
+
         out.push(Snapshot {
             id: snap.id.clone(),
             origin: snap.origin.clone(),
@@ -592,5 +632,5 @@ fn check_snapshots_batch_inner(
     if !issues.is_empty() {
         return Err(CheckFailure::Input(issues));
     }
-    Ok(out)
+    Ok((out, candidates_map))
 }

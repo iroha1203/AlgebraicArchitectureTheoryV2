@@ -546,6 +546,7 @@ fn public_architecture_delivery_cancellation_protects_unfinished_work_and_retain
                 "a=evaluate(Reservations.smallStates,on=$m.candidate.source)".into(),
             ],
             reuse: None,
+            root: None,
         };
         let signal = match mode {
             1 => Some(archsig_input::result::Signal::Int),

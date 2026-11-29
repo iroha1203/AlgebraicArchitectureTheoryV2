@@ -39,6 +39,7 @@ pub struct CandidateRecordSpec {
 pub enum SupportGoalFormula {
     CoordEquality(String, String),
     CoordEqualsConst(String, ScalarLit),
+    AllConstraints(Vec<RevisionConstraintSpec>),
 }
 
 /// 信頼済み提示 $T$・未確認候補 $(h_i)_{i \in I}$・目標結論 $(\varphi, v)$（設定 19.10）。
@@ -293,6 +294,22 @@ pub fn validate_multisource_task(
                     });
                 }
                 validate_scalar_lit(v, &spec.coeff_domain, "multisource.support_goal")?;
+            }
+            SupportGoalFormula::AllConstraints(cons) => {
+                if cons.is_empty() {
+                    return Err(ValidationError::ConversionError {
+                        detail: "multisource support_goal AllConstraints must be non-empty"
+                            .to_owned(),
+                    });
+                }
+                for con in cons {
+                    validate_constraint(
+                        con,
+                        &coord_names,
+                        &spec.coeff_domain,
+                        "multisource.support_goal",
+                    )?;
+                }
             }
         }
     }

@@ -2,9 +2,11 @@
 //! 参照・補完の存在を検査し、既知値と欠測 slot を持つ内部表現を返す。
 
 pub mod batch;
+mod candidates;
 mod canonical;
 mod complete;
 pub use batch::{ArchMapBatchFailure, check_archmap_batch_controlled};
+pub use candidates::CandidateAtom;
 pub use complete::{
     CompletionPreparation, FieldAssignment, check_completion_with_values,
     check_valuation_with_values,
@@ -284,6 +286,11 @@ fn check_document_inner<E: InputError>(
             }
             E::checkpoint(control, Checkpoint::ArchMapIteration)?;
         }
+        for c in &snap.candidates {
+            E::checkpoint(control, Checkpoint::ArchMapIteration)?;
+            let _cm = mode_of(&c.origin, &format!("{}/origin", c.pointer))?;
+            E::checkpoint(control, Checkpoint::ArchMapIteration)?;
+        }
         E::checkpoint(control, Checkpoint::ArchMapIteration)?;
     }
     let mut bound = BTreeMap::new();
@@ -332,7 +339,8 @@ fn check_document_inner<E: InputError>(
         }
         E::checkpoint(control, Checkpoint::ArchMapIteration)?;
     }
-    let snapshots = value::check_snapshots::<E>(&raw.snapshots, definitions, control)?;
+    let (snapshots, candidates) =
+        value::check_snapshots::<E>(&raw.snapshots, definitions, control)?;
     complete::check_completion::<E>(&snapshots, definitions, control)?;
     let mut sources = Vec::new();
     for (source, _) in raw.sources {
@@ -353,6 +361,7 @@ fn check_document_inner<E: InputError>(
         sources,
         origins,
         snapshots,
+        candidates,
     })
 }
 

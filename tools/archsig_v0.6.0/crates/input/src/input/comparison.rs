@@ -1050,6 +1050,18 @@ impl ControlledEq for crate::archmap::Snapshot {
         Ok(())
     }
 }
+impl ControlledEq for crate::archmap::CandidateAtom {
+    fn compare(&self, other: &Self, c: &mut Comparison<'_>) -> Result<(), BundleError> {
+        c.eq(&self.id, &other.id)?;
+        c.eq(&self.subject, &other.subject)?;
+        c.eq(&self.field, &other.field)?;
+        c.eq(&self.origin, &other.origin)?;
+        c.eq(&self.value, &other.value)?;
+        c.eq(&self.cost, &other.cost)?;
+        c.eq(&self.pointer, &other.pointer)?;
+        Ok(())
+    }
+}
 impl ControlledEq for crate::archmap::CheckedArchMap {
     fn compare(&self, other: &Self, c: &mut Comparison<'_>) -> Result<(), BundleError> {
         c.eq(&self.bytes_digest, &other.bytes_digest)?;
@@ -1058,6 +1070,7 @@ impl ControlledEq for crate::archmap::CheckedArchMap {
         c.eq(&self.sources, &other.sources)?;
         c.eq(&self.origins, &other.origins)?;
         c.eq(&self.snapshots, &other.snapshots)?;
+        c.eq(&self.candidates, &other.candidates)?;
         Ok(())
     }
 }

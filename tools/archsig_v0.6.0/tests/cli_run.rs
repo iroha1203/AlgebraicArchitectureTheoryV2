@@ -411,6 +411,7 @@ fn run_args(dir: &Path) -> archsig::run::RunArgs {
         },
         asks: ASKS.iter().map(|s| s.to_string()).collect(),
         reuse: None,
+        root: None,
     }
 }
 

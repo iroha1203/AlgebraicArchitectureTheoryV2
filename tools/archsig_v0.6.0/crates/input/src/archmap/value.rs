@@ -777,8 +777,10 @@ pub fn check_assignment<E: InputError>(
     check_assignment_for(value, ty, definitions, roster, namespace, control)
 }
 
-pub(super) fn read_atom_value<E: InputError>(
-    a: &super::schema::RawAtom<'_>,
+#[allow(clippy::too_many_arguments)]
+pub(super) fn read_value_node<E: InputError>(
+    node: &JNode,
+    rebases: &super::schema::Rebases,
     ty: &Type,
     namespace: &str,
     vptr: &str,
@@ -792,9 +794,9 @@ pub(super) fn read_atom_value<E: InputError>(
         definitions,
         roster,
         namespace,
-        rebases: &a.rebases,
+        rebases,
     };
-    reader.read(a.value, ty, vptr)
+    reader.read(node, ty, vptr)
 }
 
 pub(super) fn check_assignment_for<E: InputError>(
@@ -817,12 +819,17 @@ pub(super) fn check_assignment_for<E: InputError>(
     .read(&node, ty, "")
 }
 
+pub(super) type CheckedSnapshotsOutput = (
+    Vec<Snapshot>,
+    BTreeMap<String, Vec<super::candidates::CandidateAtom>>,
+);
+
 /// subject の宣言順の全 field と、Atom の値。
 pub(crate) fn check_snapshots<E: InputError>(
     raw: &[RawSnapshot<'_>],
     definitions: &CheckedDefinitions,
     control: &Control,
-) -> Result<Vec<Snapshot>, E> {
+) -> Result<CheckedSnapshotsOutput, E> {
     E::checkpoint(control, Checkpoint::ArchMapSchema)?;
     let result = check_snapshots_inner::<E>(raw, definitions, control);
     E::finish(result, control, Checkpoint::ArchMapSchema)
@@ -832,7 +839,7 @@ fn check_snapshots_inner<E: InputError>(
     raw: &[RawSnapshot<'_>],
     definitions: &CheckedDefinitions,
     control: &Control,
-) -> Result<Vec<Snapshot>, E> {
+) -> Result<CheckedSnapshotsOutput, E> {
     let mut types = HashMap::new();
     for snap in raw {
         E::checkpoint(control, Checkpoint::ArchMapIteration)?;
@@ -845,6 +852,8 @@ fn check_snapshots_inner<E: InputError>(
     }
     let roster = Roster { types };
     let mut out = Vec::new();
+    let mut candidates_map: BTreeMap<String, Vec<super::candidates::CandidateAtom>> =
+        BTreeMap::new();
     for snap in raw {
         E::checkpoint(control, Checkpoint::ArchMapIteration)?;
         let mut subjects: Vec<Subject> = Vec::new();
@@ -950,6 +959,17 @@ fn check_snapshots_inner<E: InputError>(
             };
             E::checkpoint(control, Checkpoint::ArchMapIteration)?;
         }
+        let cands = super::candidates::check_snapshot_candidates::<E>(
+            snap,
+            &subjects,
+            &index,
+            definitions,
+            &roster,
+            control,
+        )?;
+        if !cands.is_empty() {
+            candidates_map.insert(snap.id.clone(), cands);
+        }
         out.push(Snapshot {
             id: snap.id.clone(),
             origin: snap.origin.clone(),
@@ -957,7 +977,7 @@ fn check_snapshots_inner<E: InputError>(
         });
         E::checkpoint(control, Checkpoint::ArchMapIteration)?;
     }
-    Ok(out)
+    Ok((out, candidates_map))
 }
 
 #[cfg(test)]

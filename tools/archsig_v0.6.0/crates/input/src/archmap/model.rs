@@ -216,7 +216,7 @@ pub struct Snapshot {
 /// use archsig_input::archmap::CheckedArchMap;
 /// let forged = CheckedArchMap {
 ///     bytes_digest: String::new(), model_digest: String::new(),
-///     vocabularies: Default::default(), sources: vec![], origins: vec![], snapshots: vec![],
+///     vocabularies: Default::default(), sources: vec![], origins: vec![], snapshots: vec![], candidates: Default::default(),
 /// };
 /// ```
 #[derive(Debug)]
@@ -227,6 +227,7 @@ pub struct CheckedArchMap {
     pub(crate) sources: Vec<Source>,
     pub(crate) origins: Vec<Origin>,
     pub(crate) snapshots: Vec<Snapshot>,
+    pub(crate) candidates: BTreeMap<String, Vec<super::candidates::CandidateAtom>>,
 }
 impl CheckedArchMap {
     pub fn bytes_digest(&self) -> &str {
@@ -246,6 +247,12 @@ impl CheckedArchMap {
     }
     pub fn snapshots(&self) -> &[Snapshot] {
         &self.snapshots
+    }
+    pub fn candidates(&self, snapshot: &str) -> &[super::candidates::CandidateAtom] {
+        self.candidates.get(snapshot).map_or(&[], Vec::as_slice)
+    }
+    pub fn all_candidates(&self) -> &BTreeMap<String, Vec<super::candidates::CandidateAtom>> {
+        &self.candidates
     }
 }
 

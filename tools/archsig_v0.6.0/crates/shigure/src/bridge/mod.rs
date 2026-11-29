@@ -6,6 +6,7 @@
 //!   暗黙に近似せず `BridgeOutcome::Unsupported(SilenceReason::ApplicabilityConditionNotMet)` を返す
 
 mod expr;
+mod multisource;
 mod reading;
 mod revision;
 
@@ -19,6 +20,7 @@ use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
 use num_traits::Zero;
 
+pub use multisource::lower_reading_multisource;
 pub use reading::{lower_reading_task, resolve_reading_change_decl};
 pub use revision::{
     ExtractedLinearSystem, compute_linear_snf_reuse, extract_task_linear_system,

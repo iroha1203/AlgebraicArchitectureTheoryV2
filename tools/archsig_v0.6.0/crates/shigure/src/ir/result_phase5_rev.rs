@@ -1,5 +1,6 @@
 //! Phase 5 第19章（`RevisionOutcomeDetail`・`MultisourceOutcomeDetail`）の結果詳細型。
 
+use crate::ir::provenance::OriginKind;
 use crate::ir::result::ReevalCheck;
 use archsig_common::canonical::{Json, JsonObject};
 use std::collections::BTreeMap;
@@ -155,6 +156,79 @@ pub struct SupportGoalDetail {
     pub reevaluation: Option<ReevalCheck>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TriageLocation {
+    pub source: String,
+    pub path: String,
+    pub span: Option<(usize, usize)>,
+    pub line_start: Option<u64>,
+    pub line_end: Option<u64>,
+}
+
+impl TriageLocation {
+    pub fn to_json(&self) -> Json {
+        let mut obj = JsonObject::from([
+            ("source".into(), Json::str(&self.source)),
+            ("path".into(), Json::str(&self.path)),
+        ]);
+        if let Some((start, end)) = self.span {
+            obj.insert(
+                "span".into(),
+                Json::Arr(vec![Json::Nat(start as u64), Json::Nat(end as u64)]),
+            );
+        }
+        if let Some(ls) = self.line_start {
+            obj.insert("line_start".into(), Json::Nat(ls));
+        }
+        if let Some(le) = self.line_end {
+            obj.insert("line_end".into(), Json::Nat(le));
+        }
+        Json::Obj(obj)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MultisourceTriageItem {
+    pub priority: String,
+    pub kind: String,
+    pub source_ids: Vec<String>,
+    pub candidate_ids: Vec<String>,
+    pub origin_kinds: Vec<OriginKind>,
+    pub reason: String,
+    pub locations: Vec<TriageLocation>,
+}
+
+impl MultisourceTriageItem {
+    pub fn to_json(&self) -> Json {
+        Json::obj([
+            ("priority", Json::str(&self.priority)),
+            ("kind", Json::str(&self.kind)),
+            (
+                "source_ids",
+                Json::Arr(self.source_ids.iter().map(Json::str).collect()),
+            ),
+            (
+                "candidate_ids",
+                Json::Arr(self.candidate_ids.iter().map(Json::str).collect()),
+            ),
+            (
+                "origin_kinds",
+                Json::Arr(
+                    self.origin_kinds
+                        .iter()
+                        .map(|k| Json::str(k.wire()))
+                        .collect(),
+                ),
+            ),
+            ("reason", Json::str(&self.reason)),
+            (
+                "locations",
+                Json::Arr(self.locations.iter().map(TriageLocation::to_json).collect()),
+            ),
+        ])
+    }
+}
+
 /// `shigure_multisource`（第19章後半）の計算詳細結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MultisourceOutcomeDetail {
@@ -163,6 +237,7 @@ pub struct MultisourceOutcomeDetail {
     pub minimal_conflict_sets: Vec<Vec<String>>,
     pub minimal_conflicts_verified: bool,
     pub support_goal: Option<SupportGoalDetail>,
+    pub triage_items: Vec<MultisourceTriageItem>,
 }
 
 impl MultisourceOutcomeDetail {
@@ -246,6 +321,17 @@ impl MultisourceOutcomeDetail {
                 sgo.insert("reevaluation".into(), re.to_json());
             }
             obj.insert("support_goal".into(), Json::Obj(sgo));
+        }
+        if !self.triage_items.is_empty() {
+            obj.insert(
+                "triage_items".into(),
+                Json::Arr(
+                    self.triage_items
+                        .iter()
+                        .map(MultisourceTriageItem::to_json)
+                        .collect(),
+                ),
+            );
         }
         Json::Obj(obj)
     }

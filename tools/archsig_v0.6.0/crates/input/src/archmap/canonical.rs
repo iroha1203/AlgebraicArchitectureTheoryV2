@@ -150,12 +150,40 @@ pub(crate) fn model_json_controlled<E: InputError>(
             atom_json.push(atom);
             E::checkpoint(control, point)?;
         }
-        snapshot_json.push(Json::obj([
-            ("id", Json::str(snapshot.id.clone())),
-            ("origin", Json::str(snapshot.origin.clone())),
-            ("subjects", Json::Arr(subject_json)),
-            ("atoms", Json::Arr(atom_json)),
-        ]));
+        let mut snap_obj = archsig_common::canonical::JsonObject::from([
+            ("id".into(), Json::str(snapshot.id.clone())),
+            ("origin".into(), Json::str(snapshot.origin.clone())),
+            ("subjects".into(), Json::Arr(subject_json)),
+            ("atoms".into(), Json::Arr(atom_json)),
+        ]);
+        let snap_candidates = a.candidates(&snapshot.id);
+        if !snap_candidates.is_empty() {
+            let mut candidates: Vec<(&str, Json)> = Vec::with_capacity(snap_candidates.len());
+            for cand in snap_candidates {
+                E::checkpoint(control, point)?;
+                let mut co = archsig_common::canonical::JsonObject::from([
+                    ("id".into(), Json::str(cand.id.clone())),
+                    ("subject".into(), Json::str(cand.subject.clone())),
+                    ("field".into(), Json::str(cand.field.clone())),
+                    (
+                        "value".into(),
+                        cand.value.canonical_json_controlled::<E>(control)?,
+                    ),
+                    ("origin".into(), Json::str(cand.origin.clone())),
+                ]);
+                if let Some(cost) = &cand.cost {
+                    co.insert("cost".into(), Json::str(cost.clone()));
+                }
+                candidates.push((cand.id.as_str(), Json::Obj(co)));
+                E::checkpoint(control, point)?;
+            }
+            candidates.sort_by(|a, b| a.0.cmp(b.0));
+            snap_obj.insert(
+                "candidates".into(),
+                Json::Arr(candidates.into_iter().map(|(_, c)| c).collect()),
+            );
+        }
+        snapshot_json.push(Json::Obj(snap_obj));
         E::checkpoint(control, point)?;
     }
     let json = Json::obj([

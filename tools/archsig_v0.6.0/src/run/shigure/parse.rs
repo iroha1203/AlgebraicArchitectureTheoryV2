@@ -66,8 +66,32 @@ pub(in crate::run) fn has_shigure_dependencies(asks: &[String]) -> bool {
     })
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct ShigureAskSummary {
+    pub id: String,
+    pub task_name: String,
+    pub snapshot: Option<String>,
+    pub bound_subjects: Vec<(String, String)>,
+    pub dependencies: Vec<String>,
+}
+
+pub(crate) fn summarize_shigure_ask(ask: &str) -> Result<ShigureAskSummary, String> {
+    let parsed = parse_single_ask(ask)?;
+    Ok(ShigureAskSummary {
+        id: parsed.id,
+        task_name: parsed.task_name,
+        snapshot: parsed.snapshot,
+        bound_subjects: parsed
+            .subject_bindings
+            .into_values()
+            .map(|t| (t.snapshot, t.subject))
+            .collect(),
+        dependencies: parsed.dependencies,
+    })
+}
+
 /// `ID=needed($target)` 形式（空白許容）を `(id, target)` として解析する。
-pub(in crate::run) fn parse_needed_shigure_target(ask: &str) -> Option<(String, String)> {
+pub(crate) fn parse_needed_shigure_target(ask: &str) -> Option<(String, String)> {
     let eq_pos = ask.find('=')?;
     let id = ask[..eq_pos].trim();
     if !is_ident(id) {
@@ -85,7 +109,7 @@ pub(in crate::run) fn parse_needed_shigure_target(ask: &str) -> Option<(String, 
 }
 
 /// `asks` の中で `looks_like_shigure_ask` によって SHIGURE 問いと判定される先頭語を返す。
-pub(in crate::run) fn is_shigure_ask_str(ask: &str) -> bool {
+pub(crate) fn is_shigure_ask_str(ask: &str) -> bool {
     looks_like_shigure_ask(ask)
 }
 

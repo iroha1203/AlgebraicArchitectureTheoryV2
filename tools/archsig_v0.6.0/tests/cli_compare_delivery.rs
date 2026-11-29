@@ -56,6 +56,7 @@ fn setup(name: &str, kind: usize) -> (PathBuf, RunArgs) {
             ASKS.iter().map(|s| (*s).into()).collect()
         },
         reuse: None,
+        root: None,
     };
     (dir, args)
 }

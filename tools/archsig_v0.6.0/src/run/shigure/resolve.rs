@@ -10,8 +10,8 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_input::input::CheckedInputs;
 use archsig_input::result::Status;
 use archsig_shigure::bridge::{
-    BridgeOutcome, lower_reading_revision, lower_reading_task, resolve_reading_change_decl,
-    resolve_reading_revision_scope,
+    BridgeOutcome, lower_reading_multisource, lower_reading_revision, lower_reading_task,
+    resolve_reading_change_decl, resolve_reading_revision_scope,
 };
 use archsig_shigure::convert::{
     ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
@@ -324,6 +324,21 @@ fn try_reading_bridge_fallback(
                 BridgeOutcome::Lowered(task) => Ok(Some((
                     reading,
                     ResolvedShigurePayload::Revision(Box::new(task)),
+                ))),
+                BridgeOutcome::Unsupported(reason) => {
+                    Ok(Some((reading, ResolvedShigurePayload::Silenced(reason))))
+                }
+                BridgeOutcome::Error(err) => Err((false, conversion_error_issue(&req.id, &err))),
+            }
+        }
+        ShigureCliQuery::Multisource => {
+            let Ok(reading) = resolve_reading_revision_scope(checked, &req.task_name) else {
+                return Ok(None);
+            };
+            match lower_reading_multisource(checked, &reading, req.snapshot.as_deref(), bindings) {
+                BridgeOutcome::Lowered(task) => Ok(Some((
+                    reading,
+                    ResolvedShigurePayload::Multisource(Box::new(task)),
                 ))),
                 BridgeOutcome::Unsupported(reason) => {
                     Ok(Some((reading, ResolvedShigurePayload::Silenced(reason))))

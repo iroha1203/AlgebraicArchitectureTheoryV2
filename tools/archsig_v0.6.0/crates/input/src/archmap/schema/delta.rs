@@ -15,6 +15,7 @@ enum Input<'a> {
         base: String,
         subjects: Patch<RawSubject>,
         atoms: Patch<RawAtom<'a>>,
+        candidates: Patch<candidates::RawCandidate<'a>>,
     },
 }
 impl Input<'_> {
@@ -179,11 +180,17 @@ pub(super) fn read_snapshots<'a, E: InputError>(
                 node,
                 &p,
                 &["id", "origin", "base"],
-                &["subjects", "atoms"],
+                &["subjects", "atoms", "candidates"],
                 c,
             )?
         } else {
-            Obj::<E>::new(node, &p, &["id", "origin", "subjects", "atoms"], &[], c)?
+            Obj::<E>::new(
+                node,
+                &p,
+                &["id", "origin", "subjects", "atoms"],
+                &["candidates"],
+                c,
+            )?
         };
         let id = o.id("id")?;
         if ids.insert(id.clone(), i).is_some() {
@@ -203,17 +210,31 @@ pub(super) fn read_snapshots<'a, E: InputError>(
                 base: o.id("base")?,
                 subjects: patch(o.get("subjects")?, c, subjects::<E>, |v| &v.id)?,
                 atoms: patch(o.get("atoms")?, c, atoms::<E>, |v| &v.id)?,
+                candidates: patch(
+                    o.get("candidates")?,
+                    c,
+                    candidates::read_candidates::<E>,
+                    |v| &v.id,
+                )?,
             }
         } else {
             let (subs, sp) = o.array("subjects")?;
             let subjects = subjects::<E>(subs, &sp, c)?;
             let (ats, ap) = o.array("atoms")?;
+            let cands = match o.get("candidates")? {
+                Some((v, cp)) => match &v.value {
+                    JValue::Arr(items) => candidates::read_candidates::<E>(items, &cp, c)?,
+                    _ => return Err(syntax(&cp, "expected an array").into()),
+                },
+                None => vec![],
+            };
             Input::Full(RawSnapshot {
                 id,
                 origin,
                 pointer: p,
                 subjects,
                 atoms: atoms::<E>(ats, &ap, c)?,
+                candidates: cands,
             })
         };
         inputs.push(Some(input));
@@ -250,6 +271,7 @@ pub(super) fn read_snapshots<'a, E: InputError>(
                 base,
                 subjects,
                 atoms,
+                candidates,
             } => {
                 let parent = expanded[ids[&base]].as_ref().expect("基準を先に展開");
                 let mut subject_table = BTreeMap::new();
@@ -299,12 +321,38 @@ pub(super) fn read_snapshots<'a, E: InputError>(
                     E::checkpoint(c, Checkpoint::ArchMapIteration)?;
                     atom_table.insert(atom.id.clone(), atom);
                 }
+                let mut cand_table = BTreeMap::new();
+                for cand in &parent.candidates {
+                    E::checkpoint(c, Checkpoint::ArchMapIteration)?;
+                    if removed.contains(&cand.subject) {
+                        continue;
+                    }
+                    let mut cand = cand.clone();
+                    cand.rebases = cand.rebases.inherit(&base, &id);
+                    cand_table.insert(cand.id.clone(), cand);
+                }
+                for name in candidates.remove {
+                    E::checkpoint(c, Checkpoint::ArchMapIteration)?;
+                    if cand_table.remove(&name).is_none() {
+                        return Err(issue(
+                            Code::Reference,
+                            &format!("{pointer}/candidates/remove"),
+                            format!("candidate `{name}` to delete does not exist"),
+                        )
+                        .into());
+                    }
+                }
+                for cand in candidates.put {
+                    E::checkpoint(c, Checkpoint::ArchMapIteration)?;
+                    cand_table.insert(cand.id.clone(), cand);
+                }
                 RawSnapshot {
                     id,
                     origin,
                     pointer,
                     subjects: subject_table.into_values().collect(),
                     atoms: atom_table.into_values().collect(),
+                    candidates: cand_table.into_values().collect(),
                 }
             }
         };

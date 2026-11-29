@@ -1,13 +1,14 @@
 //! サブコマンドのヘルプ文言（AC3 統一 CLI）。
 
 pub const HELP: &str = "ArchSig: check inputs and answer questions from Atom definitions, Law and ArchMap.
-Usage: archsig <check|run|reobserve|digest|inspect|evidence|law-fibers|version> [options]
+Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|version> [options]
   check       Validate inputs without computing questions; saving is optional
   run         Compute answers; saving is optional
   reobserve   Evaluate previous and current inputs in one process
   digest      Print vocabulary manifests and canonical SHA-256 digests
   inspect     Inspect definitions/law/archmap declarations or saved result directories
-  evidence    Verify selected atoms against local source bytes
+  evidence    Verify selected atoms or whole ArchMap against local source bytes
+  impact      Compute AAT Ch.19.2 invalidation cone Cone(Delta) from stale local files
   law-fibers  Check an explicitly enumerated finite evaluation table
   version     Print product and semantics versions as JSON
 Use archsig help COMMAND (or COMMAND --help) for options.
@@ -29,6 +30,7 @@ pub const RUN_HELP: &str = "Usage: archsig run --atom-definition D --law L --arc
   --overwrite              Safely replace an existing --out directory after staging
   --no-fsync               Skip fsync calls when writing --out artifacts
   --reuse DIRECTORY        Recheck an earlier result (optional)
+  --root REPO_DIR          Resolve relative triage file paths for 1-based line numbers (optional)
   --format MODE            Output format: json (default), pretty, or human
   --detail LEVEL           Output detail level: concise or full
   --max-file-bytes N       Bound input/artifact file reads in bytes (default: 67108864)
@@ -93,17 +95,23 @@ Options:
 
 pub const EVIDENCE_HELP: &str =
     "Usage: archsig evidence --archmap A --atom SNAPSHOT/ATOM [--source ID=FILE ...] [options]
-  --archmap A              ArchMap JSON (required)
-  --atom ID                Select snapshot/atom (required, repeatable, distinct)
+       archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [options]
+       archsig evidence --project FILE --root REPO_DIR --all [options]
+Options:
+  --archmap A              ArchMap JSON (required unless --project)
+  --project FILE           Explicit archsig.project/1 manifest JSON
+  --root REPO_DIR          Repository root for local source verification
+  --all                    Verify all sources and observed atoms under --root
+  --atom ID                Select snapshot/atom (repeatable, distinct unless --all)
   --source ID=FILE         Bind a source ID to a local file (repeatable, distinct)
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound file reads in bytes (default: 67108864)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
-Expand explicit references and verify SHA256, UTF-8 byte spans and excerpts.
+Expand explicit references or verify the whole ArchMap against local SHA-256, UTF-8 byte spans and line ranges.
 Revision provenance, coverage, meaning and Law fidelity remain reading obligations.
 Result: stdout; errors: receipt JSON/text on stderr. No files are written.
-Exit: 0 verified bytes, 64 usage, 65 invalid input, 70 internal, 74 I/O,
+Exit: 0 all fresh / verified, 1 stale evidence (--all), 64 usage, 65 invalid input, 70 internal, 74 I/O,
 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
 
 pub const FIBERS_HELP: &str = "Usage: archsig law-fibers --table TABLE [options]
@@ -117,5 +125,21 @@ Complete enumeration and faithful equality tokens are caller obligations; no Law
 Result: stdout; errors: receipt JSON/text on stderr. No files are written.
 Exit: 0 adequate on table (including vacuous), 1 counterexamples, 64 usage,
 65 invalid input, 70 internal, 74 I/O, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
+
+pub const IMPACT_HELP: &str = "Usage: archsig impact --atom-definition D --law L --archmap A --root REPO_DIR [--ask 'ID=QUESTION' ...] [options]
+  --atom-definition D      Atom definition file (required unless --project, repeatable)
+  --law L                  Law file (required unless --project)
+  --archmap A              ArchMap file (required unless --project)
+  --root REPO_DIR          Repository root to check for stale observed facts (required)
+  --ask 'ID=QUESTION'      Question to classify against Cone(Delta) (repeatable)
+  --ask-file PATH          Read one question per line (`-` for stdin)
+  --source ID=FILE         Override a source ID path (repeatable, distinct)
+  --project FILE           Explicit archsig.project/1 manifest JSON
+  --format MODE            Output format: json (default), pretty, or human
+  --max-file-bytes N       Bound file reads in bytes (default: 67108864)
+  --verbose, --progress    Print progress to stderr
+  --help, -h               Show this help
+Extract stale observed Atom set Delta against --root, compute the Ch.19.2 invalidation cone Cone(Delta),
+and classify affected vs unaffected Atoms, Laws, and questions.";
 
 pub const VERSION_HELP: &str = "Usage: archsig version (or archsig --version) [--format json|pretty|human]\nPrint product and semantics versions.";
