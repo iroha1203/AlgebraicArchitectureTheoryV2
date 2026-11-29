@@ -134,7 +134,10 @@ private theorem nativeInput_iff_domain (l : (written.selection Full).laws)
   change (True ∧ e ∈ fixedDomain) ↔ e ∈ fixedDomain
   exact ⟨And.right, fun input => ⟨trivial, input⟩⟩
 
-private def fixedState : written.FixedState ambient selectedDomain where
+/-- API witness for the §5.4 restriction example: preserving the original
+relation and partial domain fixes the guard and its quantity argument across
+the permitted changes of quantity values. -/
+private theorem fixedState : written.FixedState ambient selectedDomain where
   guard l B same _ e := by
     change ambient.evaluation.holds guard (Set.subset_univ _) e ↔ B.holds guard (Set.subset_univ _) e
     rw [guard_iff_domain ambient.evaluation ambient.structural, guard_iff_domain B same.structural]

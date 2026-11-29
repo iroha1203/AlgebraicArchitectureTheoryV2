@@ -92,11 +92,26 @@ variable {R S T : CommRingCat.{u}}
     (M : ModuleCat.{u} R) (b : Spec T ⟶ Spec R)
     (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b)
 
-private def affineNamedHoms :=
+/-- API lemma for Appendix B.4: upgrade the named affine comparison of homomorphisms to equality of the corresponding isomorphisms. -/
+private theorem affineNamedHoms :
+    type_of% (
+  iso_of_named_homs (C := (Spec T).Modules)
+    (singletonCanonicalAffineComparison f p q h M b hp hq)
+    ) :=
   iso_of_named_homs (C := (Spec T).Modules)
     (singletonCanonicalAffineComparison f p q h M b hp hq)
 
-private def affineRightHoms :=
+/-- API lemma for Appendix B.4: specialize the named-hom comparison to the canonical scalar overlap and its iterated tilde charts. -/
+private theorem affineRightHoms :
+    type_of% (
+  affineNamedHoms f p q h M b hp hq
+    (affineIteratedTildeChart f M p ≪≫
+      (tilde.functor T).mapIso
+        (canonicalScalarComparison f.hom p.hom q.hom
+          (congrArg (fun k : R ⟶ T => k.hom) h) M) ≪≫
+      (affineIteratedTildeChart f M q).symm)
+    rfl
+    ) :=
   affineNamedHoms f p q h M b hp hq
     (affineIteratedTildeChart f M p ≪≫
       (tilde.functor T).mapIso
@@ -105,14 +120,29 @@ private def affineRightHoms :=
       (affineIteratedTildeChart f M q).symm)
     rfl
 
-private def affineBothIsos :=
+/-- API lemma for Appendix B.4: specialize the affine comparison to the actual singleton descent isomorphism. -/
+private theorem affineBothIsos :
+    type_of% (
+  affineRightHoms f p q h M b hp hq
+    ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.mapIso
+      (((quasiCoherentModulesPseudofunctor.toDescentData
+          (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).iso
+        b (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
+    ) :=
   affineRightHoms f p q h M b hp hq
     ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.mapIso
       (((quasiCoherentModulesPseudofunctor.toDescentData
           (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).iso
         b (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
 
-private def affineIsoProof :=
+/-- API lemma for Appendix B.4: the affine singleton comparison follows from the original mapped-isomorphism hom calculation. -/
+private theorem affineIsoProof :
+    type_of% (
+  affineBothIsos f p q h M b hp hq
+    (singletonMappedIso_hom_betweenPullbacks
+      (Spec.map f) (Spec.map p) (Spec.map q) b hp hq
+      ((affineTildeFunctor R).obj M))
+    ) :=
   affineBothIsos f p q h M b hp hq
     (singletonMappedIso_hom_betweenPullbacks
       (Spec.map f) (Spec.map p) (Spec.map q) b hp hq

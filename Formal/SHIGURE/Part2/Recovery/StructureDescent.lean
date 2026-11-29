@@ -55,12 +55,12 @@ def quantityCharts (q : sig.Quantity) :
   SheafCharts.Arrow.ofOverlap _ (fun i => (D.chart i).quantity q) (fun i j => (D.transition i j).hom.preservesQuantity q)
 
 /-- The transitions preserve the relation predicate in both directions. -/
-def relationCharts (r : sig.Rel) :
+theorem relationCharts (r : sig.Rel) :
     SheafCharts.PreservesPredicates D.carrierCharts (sig.relInputs r) (fun i => (D.chart i).relation r) :=
   ⟨fun i j => (D.transition i j).hom.preservesRelation r, fun i j => (D.transition i j).inv.preservesRelation r⟩
 
 /-- The transitions preserve the partial domain in both directions. -/
-def domainCharts (p : sig.Partial) :
+theorem domainCharts (p : sig.Partial) :
     SheafCharts.PreservesPredicates D.carrierCharts (sig.partialArity p).inputs (fun i => (D.chart i).partialDomain p) :=
   ⟨fun i j => (D.transition i j).hom.preservesDomain p, fun i j => (D.transition i j).inv.preservesDomain p⟩
 

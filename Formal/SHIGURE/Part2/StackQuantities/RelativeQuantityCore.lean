@@ -58,7 +58,7 @@ theorem linearTypeSheaf_quasiCoherent {S J : Type u} {T : Scheme.{u}}
 /-- Taking global sections of a module sheaf on `Spec R` sends the zero
 morphism to the zero linear map, providing the zero-preservation structure
 needed to form its cokernel comparison. -/
-private def moduleSpecΓ_preservesZero (R : CommRingCat.{u}) :
+private theorem moduleSpecΓ_preservesZero (R : CommRingCat.{u}) :
     (moduleSpecΓFunctor (R := R)).PreservesZeroMorphisms where
   map_zero := by intro M N; rfl
 
@@ -105,7 +105,7 @@ private theorem affineSections_cokernelComparison_isIso {R : CommRingCat.{u}}
 /-- Evaluation of module sheaves on an open sends a zero sheaf morphism
 to the zero map of sections. This supplies the structure used by the
 cokernel comparison for affine-open sections. -/
-private def affineModuleEvaluation_preservesZero (X : Scheme.{u}) (U : X.Opens) :
+private theorem affineModuleEvaluation_preservesZero (X : Scheme.{u}) (U : X.Opens) :
     (SheafOfModules.evaluation X.ringCatSheaf (op U)).PreservesZeroMorphisms where
   map_zero := by intro M N; rfl
 
