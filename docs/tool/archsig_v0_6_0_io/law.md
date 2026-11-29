@@ -1008,3 +1008,5 @@ ShigureMultisource ::= "multisource" Name "{"
 - **欠測と由来**: `observed Entity.field` の値が ArchMap で欠測（`Slot::Missing` または対象不在）の場合や `member` 座標に `missing` を明示した場合は、
   零へ補完せず未観測のまま保持し、計算時に `unobserved_dependency` として未決（`undetermined`）を返す。
   参照した観測座標や `origin archmap` が指す ArchMap `Origin` には `Origin.kind` の明示を要求し、未参照の `Origin` は結果由来へ混入させない。また `origin` で指定した 4 種（`static_analysis`・`runtime_observation`・`llm_candidate`・`human_adopted`）および複数 `SourceLocation` を結果まで区別保持する。
+同一スナップショット内に同じ `entity` 型の subject が複数存在する場合は、`observed @snapshot/subject.field`（または型修飾付き表記）もしくは CLI 引数 `bind.<Name>=@Snapshot/Subject` で一意に束縛する（候補が複数あるのに未指定なら候補 subject 一覧付きで拒否する）。
+また通常の `reading` のうち多項式・アフィン領域に収まる `view` / `law` / `change` 宣言は、`shigure_preservation` / `shigure_solve` / `shigure_interaction` / `shigure_revision` / `shigure_multisource` から自動 lowering して実行でき、再帰 `data`・不等式・`if`/`match`・未対応ガード等の領域外構文は暗黙近似せず理由付き `undetermined`（`applicability_condition_not_met`）または変換エラーを返す。

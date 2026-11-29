@@ -12,22 +12,24 @@
 リポジトリルートで実行します。Rust 2024 edition 対応のツールチェーンを使用してください。
 
 ```bash
-cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml -j 1
-export PATH="$PWD/tools/archsig_v0.6.0/target/debug:$PATH"
+cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml --release
+export PATH="$PWD/tools/archsig_v0.6.0/target/release:$PATH"
 archsig version
 ```
 
-## 開発時のクレート構成
+（開発ビルドは `--release` なしで `target/debug` に出力されます）
+
+## 開発時のクレート・モジュール構成
 
 Cargo workspaceは次の順に依存します。下位から上位への依存はありません。
 
 | package | 担当 | entry point |
 | --- | --- | --- |
-| `archsig-common` | 型・名前・JSON・canonical表現・診断・中断制御 | `crates/common/src/lib.rs` |
-| `archsig-input` | 定義・Law・ArchMapの検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
+| `archsig-common` | 型・名前・JSON（ネスト深度 `256` 上限）・読込上限（既定 `64 MiB`）・canonical表現・診断（スニペット/類似候補/`PanicInfo`）・中断制御（`Control`/`SharedControl`/timeout） | `crates/common/src/lib.rs` |
+| `archsig-input` | 定義・Law・ArchMap（多源 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
 | `archsig-computation` | construction・observedとowner補完 | `crates/computation/src/lib.rs` |
-| `archsig-shigure` | SHIGURE 原始表示 IR・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/出現同定/三値評価/SNF/多源支持計算コア・保存/解空間/相互作用/図式/経路/移送/頑健性/Chevalley 分類/追加観測/変形障害/Artin 試験/診断層/Atlas 細分化/出現同定/部分提示/改訂/多源衝突エンジン・入力変換層 | `crates/shigure/src/lib.rs` |
-| `archsig` | run・main | `src/lib.rs`、`src/main.rs` |
+| `archsig-shigure` | SHIGURE 原始表示 IR・33 項目一元上限 `ShigureLimits`（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/出現同定/三値評価/SNF/多源支持計算コア・各ソルバ・`Control` 協調中断・通常 `reading` 自動 lowering (`bridge/`)・concise 要約 (`summary.rs`) | `crates/shigure/src/lib.rs` |
+| `archsig` | OS 依存分離 (`src/platform/`)・統一 CLI (`src/cli/`)・サブコマンド (`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`)・Observed+SHIGURE 統合ランナー (`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`)・`ExitCode` 終了 (`src/main.rs`) | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
 依存の向きは `archsig-common` → `archsig-input` → `archsig-computation` / `archsig-shigure` → `archsig` であり、
@@ -266,3 +268,22 @@ archsig law-fibers --table table.json
 `law-fibers` は完全列挙した有限表の等号から反例対・partition・descentを計算します。
 両者の入力と出力、読解側の前提は[観測補助の実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md#8-観測補助)に従います。
 結果は標準出力JSON、エラーは標準エラー出力JSONです。保存先の指定は不要です。
+
+## 運用・発見性・制御コマンド
+
+- **`digest` / `inspect` / `inspect --result`**:
+  `archsig digest --atom-definition D ...` は一時 Law 不要で語彙 manifest と SHA-256 digest を返します。
+  `archsig inspect --atom-definition D [--law L] [--archmap A]` は宣言・snapshot・subject・未観測スロットを一覧し、
+  `archsig inspect --result DIR [--answer ID] [--evidence]` は保存済み `result.json`（Observed の `nodes` 参照解決を含む）から指定回答を抽出します。
+- **入力省力化と出力詳細制御**:
+  `--flag=value`、`--ask-file PATH`（`-` で stdin 読込）、明示マニフェスト `--project PATH`（`archsig.project/1`）、
+  `--format json|pretty|human`、`--detail concise|full`（SHIGURE stdout は既定 `concise`、監査全量は `--detail full` または `--out` の `result.json`）、
+  `--create-parents` / `--overwrite` / `--no-fsync`、`--verbose` / `--progress` に対応します。
+- **リポジトリ一括検査・無効化錐・多源トリアージ**:
+  `archsig evidence --root REPO_DIR --all` で出典と `observed` Atom を一括検証し、`archsig impact --root REPO_DIR ...` で無効化錐 $\operatorname{Cone}(\Delta)$ による影響分類を計算します。
+  ArchMap の `Snapshot.candidates` による多源候補は `shigure_multisource` と `run --root REPO_DIR` で 1-based 行範囲付きトリアージへ直結できます。
+- **混在実行・複数 subject・通常 `reading` 接続**:
+  同じ `archsig run` で Observed 問い・SHIGURE 問い・`needed($id)` を混在実行でき、`@snapshot/subject.field` / `bind.<Name>=@Snapshot/Subject`・通常 `reading` 自動 lowering・`reobserve` SHIGURE 連携を利用できます。
+- **協調中断・並列実行・資源上限**:
+  `--timeout DURATION`（超過時 exit `124`、`details.reason: "timeout"`）、`--jobs N`（SHIGURE wave と `evidence --all` の決定論的並列化）、
+  `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（33 上限）を指定できます。
