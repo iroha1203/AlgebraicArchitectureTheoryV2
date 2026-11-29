@@ -35,7 +35,9 @@ Law に特定の snapshot ID、subject ID、観測した値や完成した解析
 定義作者は語彙・型・意味を、Law 作者は値の読み、要求、局所で公開する情報、許す変更を宣言する。
 短い式と、束縛・view・構造再帰を使う詳細な定義は、同じ Law の型と評価規則に従う。
 `check` は宣言を解決し、明記した内容と版付きの既定規則を確認できる説明を返す。
-`run` は問いの選択を解決し、必要な構造を生成して結果と導出元を返す。
+`digest` は語彙 manifest と canonical SHA-256 digest を返し、`inspect` は入力宣言・欠測一覧や保存済み `result.json`（Observed の `nodes` 参照を含む）の要約を返す。
+`run` は Observed 問いと SHIGURE 問いの混合を含む問いの選択を依存順に解決し、必要な構造を生成して結果と導出元を返す（stdout は既定 `--detail concise` で結論と代表反例に絞り、全量証明は `--detail full` または `--out` の `result.json` で取得する）。
+`evidence --root --all` はリポジトリ全体の出典・観測をローカル実ファイルと照合し、`impact` は陳腐化 Atom 集合 $\Delta$ から無効化錐 $\operatorname{Cone}(\Delta)$ の影響範囲を分類する。
 
 Law と問いから決まる意味を、核の計算計画から区別する。
 核は必要な計算、算法、内部表現を選び、その条件と出力を検査する。

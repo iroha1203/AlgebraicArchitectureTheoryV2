@@ -916,3 +916,5 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
    変更の時間順（`time_order`: `before -> after`）を `MorphismDirection` として明示的に区別し、逆転混在を許さない。
 4. **数学モデル再評価と実コード再観測の分離**: 復元した操作式・状態 Law・$h$・$\tau$・経路・移送の元式への検算結果（`reevaluation`）は
    `scope: "mathematical_model_reevaluation"` として記録し、実コードへの変更適用と再観測（ArchMap 再抽出）の確認とは明確に区別する。
+5. **リソース上限の一元化と暴走ガード（`ShigureLimits`）**: `archsig-shigure` の 33 種の探索・代数上限（Buchberger S-pair、syzygy 対、`BigInt` ビット長上限 `16384`、多項式項数上限 `16384` 等）を `ShigureLimits` に一元化し、CLI の `--shigure-limit KEY=N` または `--project` マニフェストの `shigure_limits` で参照・調整できる。計算中に上限へ達した場合は誤った `established` / `refuted` へ倒さず、`AlgebraError::ResourceLimitExceeded` から `SilenceReason::ResourceLimitExceeded`（`code: "resource_limit_exceeded"`、CLI `partial` / exit `2`）を返す。
+6. **通常 `reading` からの自動 lowering と協調中断**: `crates/shigure/src/bridge/` は通常 `reading`（`view` / `law` / `change`）の多項式・アフィン部分言語を SHIGURE IR へ自動変換し、対象外構文は近似せず理由付き `undetermined` へ倒す。SHIGURE の代数核（Gröbner 基底・syzygy・SNF・Chevalley・Artin・hitting set 等）と solver ループは `Control`（SIGINT / SIGTERM / `--timeout`）を内部で検査し、中断時は `AlgebraError::Cancelled` を経由して `interrupted`（exit `130` / `143` / `124`）と確定済み他問いの結果を保持する。

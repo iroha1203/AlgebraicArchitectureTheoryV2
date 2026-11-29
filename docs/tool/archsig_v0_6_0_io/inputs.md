@@ -162,8 +162,11 @@ version は非空文字列、値の比較は [Atom 定義](definitions.md#1-フ�
 定義された全型の subject、全 field の Atom、Law の全宣言への観測事実を揃えることは要求しない。
 
 manifest、定義の依存と語彙 digest は [Atom 定義](definitions.md#3-依存参照digest)に従う。
-`archsig check --atom-definition D --law L --out DIR` が返す manifest と digest を観測側が使用する。
+`archsig digest --atom-definition D ...`（または `archsig check --atom-definition D --law L --out DIR`）が返す manifest と digest を観測側が使用する。
 定義内の意味を保持し、Law の view・条件を manifest に混ぜない。
+
+各ファイル読込（`--project` マニフェスト含む）は既定上限 `64 MiB`（`--max-file-bytes` で調整可能）、JSON パース／エンコードはネスト深度上限 `256` で保護し、超過時はメモリ展開前または再帰上限で停止する。
+3 入力と既定の問い群を明示的に束ねるプロジェクトマニフェスト（`archsig.project/1`）の形式は [型付き結果](results.md#8-shigure-の型付き結果shigureoutcome) および [実行仕様](execution.md#1-コマンド) に従う。暗黙のファイル探索は行わない。
 
 canonical JSON は key を Unicode scalar 順、空白なし、非 ASCII を UTF-8 で出力する。
 引用符・backslash を escape し、U+0000..001F は小文字4桁の `\u00xx`、その他は escape しない。

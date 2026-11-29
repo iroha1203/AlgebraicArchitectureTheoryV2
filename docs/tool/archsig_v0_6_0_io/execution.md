@@ -4,33 +4,55 @@
 
 ```text
 archsig check --atom-definition D [--atom-definition D ...] --law L [--archmap A] [--out NEW_DIRECTORY]
+              [--project FILE] [--create-parents] [--overwrite] [--no-fsync]
+              [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
 archsig run --atom-definition D [--atom-definition D ...] --law L --archmap A --ask 'ID=QUESTION' [--ask 'ID=QUESTION' ...]
-            [--out NEW_DIRECTORY] [--reuse OLD_DIRECTORY] [--root REPO_DIR]
-archsig reobserve --before-atom-definition D0 --before-law L0 --before-archmap A0 --before-ask 'ID=QUESTION'
-                  --atom-definition D1 --law L1 --archmap A1 --ask 'ID=QUESTION'
-                  [--alignment ALIGNMENT_JSON] [--out NEW_DIRECTORY]
+            [--ask-file PATH] [--project FILE] [--out NEW_DIRECTORY] [--create-parents] [--overwrite] [--no-fsync]
+            [--reuse OLD_DIRECTORY] [--root REPO_DIR] [--format json|pretty|human] [--detail concise|full]
+            [--max-file-bytes N] [--shigure-limit KEY=N ...] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig reobserve [--before-atom-definition D0 ...] [--before-law L0] --before-archmap A0 --before-ask 'ID=QUESTION' [--before-ask-file PATH]
+                  --atom-definition D1 --law L1 --archmap A1 --ask 'ID=QUESTION' [--ask-file PATH]
+                  [--alignment ALIGNMENT_JSON] [--out NEW_DIRECTORY] [--create-parents] [--overwrite] [--no-fsync]
+                  [--format json|pretty|human] [--detail concise|full]
+                  [--max-file-bytes N] [--shigure-limit KEY=N ...] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig digest --atom-definition D [--atom-definition D ...] [--project FILE]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig inspect --atom-definition D [--atom-definition D ...] [--law L] [--archmap A] [--project FILE]
+                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig inspect --result DIR [--answer ID ...] [--evidence]
+                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
 archsig evidence --archmap A --atom SNAPSHOT/ATOM [--atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
+                 [--project FILE] [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
 archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...]
-archsig evidence --project FILE --root REPO_DIR --all
-archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH] [--source ID=FILE ...]
-archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...]
-archsig law-fibers --table TABLE
-archsig version | --version
+                 [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig evidence --project FILE [--root REPO_DIR --all | --atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
+                 [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A --root REPO_DIR
+               [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig law-fibers --table TABLE [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig version [--format json|pretty|human] | --version
 archsig --help | -h | help
-archsig help run | help reobserve | help check | help evidence | help impact | help law-fibers | help version
-archsig run --help | reobserve --help | check --help | evidence --help | impact --help | law-fibers --help | version --help
+archsig help run | help reobserve | help check | help digest | help inspect | help evidence | help impact | help law-fibers | help version
+archsig run --help | reobserve --help | check --help | digest --help | inspect --help | evidence --help | impact --help | law-fibers --help | version --help
 ```
 
-これが全コマンドと全flagである。`--atom-definition`と`--ask`を反復でき、問い ID の重複を拒否する。
-単数flagの重複、未知flag、位置引数、必須flagの欠落は`usage`。
-`reobserve` は各段階で定義と問いの flag を反復できる。指定方法は [メモリ内の再観測](#メモリ内の再観測) を参照。
+これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、および `--source` を反復でき、問い ID や `--atom` / `--source` ID の重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
+単数flagの重複、未知flag、位置引数、必須flagの欠落は `usage`（exit `64`）。
+`run`・`reobserve`・`impact` の問いは `--ask-file PATH`（1 行 1 問い、空行と `#` コメント行を無視、`-` 指定時のみ標準入力読込）でも与えられる。
+`--project FILE` は 3 入力パスと既定問い・資源上限を明示的に束ねる `archsig.project/1` マニフェストを読み込む（ディレクトリ走査などの暗黙探索は行わない）。
+`reobserve` は各段階で定義と問いの flag を反復でき、`--before-atom-definition` または `--before-law` を省略した場合は現在側と同じファイルを引き継ぐ。指定方法は [メモリ内の再観測](#メモリ内の再観測) を参照。
 `run`の`--out`は任意で、省略時は回答の状態・値・反例・未決理由を一行の
 `archsig.summary/1`として標準出力へ返す。保存する場合だけ`--out`を指定する。
 `run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
+出力表現は `--format json|pretty|human`（既定 `json`）で切り替えでき、`human` では反例・修復案・欠測・由来・ソース抜粋キャレット・類似識別子候補（`suggestions`）および `SilenceReason` 対処案内（`hint`）を可読形式で表示する。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
-共通実行オプションとして、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）と、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` のローカルハッシュ照合の並列度を指定する `--jobs <N>`（既定値 `1`、出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保つ）を指定できる。
+共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合の並列度を指定する `--jobs <N>`（既定値 `1`、出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保つ）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
-help以外の短縮flag、stdin、暗黙のファイル探索、環境変数による意味の変更を設けない。
+help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE`（`0` 以外の非空値）によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
+`archsig` バイナリは OS 依存のシグナル処理・原子的公開を `src/platform/` に分離し、呼び出し終了時は `ExitCode` でクリーンに終了する（`main` でリソースデストラクタを飛ばす即時終了をしない）。
 
 `check`は Atom 定義の構文・版・名前・型・依存、Law の構文・版・参照・型・再帰と、
 指定された ArchMap の binding・値・参照をこの順に検査する。
@@ -185,8 +207,8 @@ SHIGURE の 17 種別の問い（`shigure_preservation`・`shigure_solve`・`shi
 `shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・
 `shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
 `shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`）では、
-対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言、`shigure_revision` では `reading` 名）の
-完全名（`Reading.Decl`）または読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
+対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
+完全名（`Reading.Decl` または `Reading`）もしくは読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
 通常 `reading` の自動変換で多項式・アフィン領域外の構文（不等式・`if`/`match`・guard など）が含まれる場合は近似せず、`SilenceReason::ApplicabilityConditionNotMet` による `undetermined`（exit 2）を返す。
 引数には任意の `snapshot=Id`（対象 snapshot 限定）、`bind.<Name>=@Snapshot/Subject`（複数 subject の明示指定）、`<Param>=$Id[.field]`（上流 Observed / SHIGURE 結果のスカラー注入）、`architecture=$Id`（Observed 構成済み `Architecture` の ArchMap 上書き注入）を指定できる。
 同一の `archsig run` に上記 SHIGURE 問い、通常の観測評価系問い、および SHIGURE 問いを指す `needed($shigure_id)`（欠測 `Slot` を列挙する `ObservationPlan`）を元の `--ask` 順とトポロジカルな依存順を保って混在実行でき、相互依存に閉路がある場合は `cycle` / exit 64 を返す。
@@ -540,14 +562,15 @@ symlinkを読込み開始時に解決し、開始時に読み切ったbyte列だ
 HTTP、ZIP、source uriや定義・Law参照からの追加読込みを行わない。
 再利用directoryは通常のdirectoryと下記固定pathの通常ファイルだけを読み、リンク先の追加探索をしない。
 
-`--out`を指定した場合、outは存在しないpath、親は既存directoryを要求する。満たさない場合は`usage`とし、出力を作らない。
-check/runの引数では、既知flagは次の語を値として取り、未知flagは値を取らないものとして読む。
+`--out`を指定した場合、既定では out が存在しないpath、親が既存directoryであることを要求し、満たさない場合は`usage`として出力を作らない。ただし `--create-parents` で不足する親ディレクトリを作成でき、`--overwrite` で一時ディレクトリ検証成功後に既存出力先を原子的置換できる。`--no-fsync` 指定時はテスト・一時用途向けに `fsync`（`sync_all()`）を省略する。
+check/runの引数では、既知flag（`--flag=value` または `--flag value`）は次の語を値として取り、未知flagは`usage`とする。
 不正なコマンド引数は標準エラー出力へusageを返し、入力を読まず、directory・result.json・入力コピーを作らない。
 出力先の指定を回復して失敗記録を保存する処理は行わない。
-入力が読めない、または通常ファイルでない場合は`io`(operation=read)とし、検査を始めない。
-入力の読込不能・構文や型の不正・非対応版、問いの不正、内部障害も標準エラー出力へ具体的なエラーを返す。
+入力が読めない、通常ファイルでない、または `--max-file-bytes` 上限を超える場合は`io`または構造化エラーとし、検査を始めない。
+入力の読込不能・構文や型の不正・非対応版、問いの不正、内部障害も標準エラー出力へ具体的なエラーを返す（定義・Law・ArchMap・問い構文の独立エラーは上限 50 件まで一括収集し決定論的順で返す）。
+パニック発生時はスレッドローカルのフックでメッセージと発生位置（`file:line`）を捕捉し、`internal` receipt（exit `70`）の `details` に `panic_message` と `panic_location` を含める（`--verbose` または `RUST_BACKTRACE` が `0` 以外の非空値のときは stderr にバックトレース要約を出力する）。
 これらの失敗だけを記録するファイルは作らず、check/runで扱いを分けない。
-check/runとも検査・計算中のSIGINT/SIGTERMを確認したら処理を止め、未完成の検査結果を公開しない。
+check/runとも検査・計算中のSIGINT/SIGTERM（および `--timeout`）を確認したら処理を止め、未完成の検査結果を公開しない。
 
 明示された`--out`へ保存するcheckの検査成功結果、およびrunの値・命題・反例・診断・解集合は依頼された成果物である。
 runの保存形式は[型付き結果](results.md#1-resultjson)の値の参照グラフであり、導出・証明は核の検査に保持する。
@@ -560,10 +583,8 @@ runの保存形式は[型付き結果](results.md#1-resultjson)の値の参照�
 検証済みの結果を保持する。
 checkが検査を完了した後に捕捉signalを反映する場合は、確認済みの検査結果を成果物として保持する。
 保持する結果のための入力コピーと由来も同梱する。
-同じ親に一時directoryを作り、入力コピーと結果を書きflushした後、既存pathを置換しない
-renameで最終directoryを作る。競合してoutが作られた場合も上書きしない。
-出力に失敗した場合は、今回の実行が作成した未完成の一時directoryを削除する。
-既存のpathや、有効な成果物のあるdirectoryは削除しない。削除できなかった一時directoryのpathと原因は、標準エラー出力のreceipt.issuesで知らせる。
+同じ親に乱数サフィックス付きの一時directoryを作り、入力コピーと結果を書き flush した（`--no-fsync` 省略時）後、`--overwrite` 無指定時は既存pathを置換しない rename で、指定時は既存先と入れ替える原子的交換で最終directoryを作る。失敗・中断・競合時は今回作成した一時directoryを確実に削除する。
+既存のpathや、有効な成果物のあるdirectoryは `--overwrite` 指定成功時を除き削除・破壊しない。削除できなかった一時directoryのpathと原因は、標準エラー出力のreceipt.issuesで知らせる。
 finalizeの状態確定と、その後の出力失敗は次節に従う。
 
 ```text
@@ -614,7 +635,7 @@ messageは英語で、原因と問題の引数または入力をその場で理�
 成果物を伴う通知のノード参照は、そのresult.jsonを指す。正常な完了ではissuesを省略する。
 実行失敗のreceiptはstderrへ出し、正常な検査状態・数学的な反証・未決の回答はstdoutへ出す。
 計算中の内部障害・中断までに検査済み回答がある場合はstdoutのsummaryを保持し、停止の診断をstderrのreceiptへ出す。
-進捗表示は追加しない。shell pipeline全体の終了状態はshellの`pipefail`設定等に従う。
+既定ではstdoutのJSON以外に余計な文字列を出さず、`--verbose` / `--progress` 指定時だけ実行フェーズと各問いの進捗行を stderr へ出力する。shell pipeline全体の終了状態はshellの`pipefail`設定等に従う。
 プログラムはreceiptのstatus/exit_codeとissuesのcode、または保存されたresultのcodeで分岐する。
 
 例えば、出力先を省略したcheckが成功するとファイルを作らず、次の一行と終了コード0を返す。
@@ -870,6 +891,12 @@ q/vの値は等号を保つと読解側で確認した非空文字列token。未
 partitionはsourcesの初出順、反例はq群の初出順・群内のsources順、差分Lawはlaws順。
 反例がなければ `descent` にq値→Law値objectを追加する。空族・空Lawは十分かつ `vacuous=true`。
 これは表の等号から計算する指定Law値の保存であり、Law DSL評価や診断保存の証明へ読み替えない。
+
+### digest と inspect
+
+- `archsig digest --atom-definition D ...`（または `--project FILE`）は Atom 定義を検証し、語彙 manifest と canonical SHA-256 digest（`archsig.digest/1`）を stdout へ返す。一時 `bootstrap.law` を作らずに `digest` を確認できる。
+- `archsig inspect --atom-definition D [--law L] [--archmap A]`（または `--project FILE`）は原始宣言・通常宣言・20 種 SHIGURE 宣言・出典/由来・snapshot/subject・未観測 `missing_slots` 一覧（`archsig.inspect/1`）を返す。
+- `archsig inspect --result DIR [--answer ID ...] [--evidence]` は保存済み `result.json`（`archsig.result/4`）から指定回答の結論・反例・ソース位置（および Observed の `nodes` 参照展開）を `archsig.inspect-result/1` として抽出し、`--evidence` 指定時のみ証明詳細と `inputs` を含める。
 
 ### 出力・終了コードと旧補助からの移行
 

@@ -1233,12 +1233,12 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |
-| syntax, duplicate_key, duplicate_id, duplicate_fact, type, reference, cycle | typeは`{expected:Type,actual:Type}`。referenceは語彙bindingのnamespace未登録の場合に下記のavailable形式、それ以外は`{}`。入力の位置を必須（ただし SHIGURE 変換時の参照解決エラーでは `request` を付し `location` を省略） |
-| vocabulary_mismatch | digest不一致は`{namespace:String,version:String,found_digest:Digest,expected_digest:Digest}`。binding自体がない場合はfound_digestを省略。指定version未登録は`{namespace:String,version:String,available:{namespace:String,version:String}[]}`。入力の位置を必須 |
+| syntax, duplicate_key, duplicate_id, duplicate_fact, type, reference, cycle | typeは`{expected:Type,actual:Type}`。referenceは語彙bindingのnamespace未登録の場合に下記のavailable形式、それ以外は`{}`。入力の位置を必須（ただし SHIGURE 変換時の参照解決エラーでは `request` を付し `location` を省略）。`reference` エラー時は類似識別子候補がある場合に任意欄 `suggestions: String[]`（最大 3 件）・`hint: String` を補う場合がある |
+| vocabulary_mismatch | digest不一致は`{namespace:String,version:String,found_digest:Digest,expected_digest:Digest}`。binding自体がない場合はfound_digestを省略。指定version未登録は`{namespace:String,version:String,available:{namespace:String,version:String}[]}`。入力の位置を必須。`archsig digest` 等による再計算案内として任意欄 `hint: String` を補う場合がある |
 | unsupported_version | `{found_format:String,found_semantics?:String}` |
-| usage | `{argument:String}` |
+| usage | `{argument:String}`（SHIGURE 問い種別・宣言名・snapshot の類似候補や問い引数案内がある場合は任意欄 `suggestions: String[]` / `hint: String` を含む） |
 | io | `{operation:"read"\|"create"\|"write"\|"flush"\|"rename",path:String}` |
-| internal | `{operation:String}`。内部障害が起きた処理名を英語で示す |
+| internal | `{operation:String}`（またはパニック捕捉時 `{operation:String,panic_message:String,panic_location:String}`）。内部障害が起きた処理名を英語で示す |
 
 語彙診断のexpected_digestは、指定されたAtom定義から計算したdigestである。
 bindingが指定するnamespace/versionがない場合はexpected_digestを返さず、availableにAtom定義内のnamespace/versionをnamespace順で示す。
@@ -1933,6 +1933,37 @@ ImpactReport = {
   provenance: { clauses: String[], outside_projection_equal?: Bool }
 }
 
+ProjectManifest = {
+  format: "archsig.project/1", semantics: "archsig/0.6.0",
+  atom_definitions: String[], law: String, archmap?: String,
+  asks?: String[], max_file_bytes?: Nat, shigure_limits?: { [Key]: Nat }
+}
+
+DigestOutput = {
+  format: "archsig.digest/1", semantics: "archsig/0.6.0",
+  inputs: { id: String, bytes_digest: Digest, model_digest?: Digest }[],
+  vocabularies: { namespace: String, version: String, digest: Digest,
+                  dependencies: VocabularyBinding[], manifest: Json }[]
+}
+
+InspectOutput = {
+  format: "archsig.inspect/1", semantics: "archsig/0.6.0",
+  vocabularies: { namespace: String, version: String, digest: Digest }[],
+  primitives: { name: QName, namespace: String, kind: String, fields: String[] }[],
+  declarations?: { name: QName, kind: String, returns?: Type }[],
+  shigure_declarations?: { total_count: Nat, [Category]: QName[] },
+  sources?: Source[],
+  origins?: { id: Id, mode: "observed"|"proposed"|"specification", method: String,
+              kind?: "static_analysis"|"runtime_observation"|"llm_candidate"|"human_adopted" }[],
+  snapshots?: Json[], missing_slots?: Json[]
+}
+
+InspectResultOutput = {
+  format: "archsig.inspect-result/1", source_format: "archsig.result/4",
+  status: RunStatus, exit_code: Nat, answers: Json[],
+  issues?: Issue[], warnings?: Issue[], inputs?: InputIdentity[]
+}
+
 ApplicabilityCheck = { condition: String, clause: String, satisfied: Bool, detail?: String }
 ShigureOriginRef = {
   origin_id: String,
@@ -1950,11 +1981,15 @@ SilenceReason = {
       | "syzygy_out_of_scope" | "artin_order_out_of_scope"
       | "diagnostics_stratification_out_of_scope" | "disconnected_graph_out_of_scope"
       | "unsupported_completion_class" | "operator_not_uniquely_determined"
-      | "operator_revision_reuse_rejected" | "applicability_condition_not_met",
+      | "operator_revision_reuse_rejected" | "resource_limit_exceeded"
+      | "applicability_condition_not_met",
   missing_slots?: String[],
   point_domain?: ShigurePointDomain,
   coeff_domain?: "Z" | "Q" | ["Fp", DecimalPrime],
   condition?: String,
+  limit_name?: String,
+  limit?: Nat,
+  observed?: Nat,
   detail?: String
 }
 ```

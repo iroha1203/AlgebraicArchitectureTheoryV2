@@ -1,4 +1,4 @@
-//! `--detail concise` 時の SHIGURE stdout 要約分離（PRD AC3 / AC6 仕様に準拠）。
+//! `--detail concise` 時の SHIGURE stdout 要約分離（`docs/tool/archsig_v0_6_0_io/results.md §8` 準拠）。
 
 use archsig_common::canonical::{Json, JsonObject};
 
