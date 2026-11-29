@@ -417,6 +417,64 @@ import Formal.SHIGURE.Part2.StackQuantities.SplitFreeModuleAffineLocallyConstant
 import Formal.SHIGURE.Part2.StackQuantities.SymmetricAlgebraModuleComparisons
 import Formal.SHIGURE.Part2.StackQuantities.SymmetricAlgebraOnStack
 
+import Formal.SHIGURE.Part2.Schemes.AffineLocalModuleMonomorphisms
+import Formal.SHIGURE.Part2.Schemes.AffineModuleMonomorphisms
+import Formal.SHIGURE.Part2.Schemes.AffineSubmodulePullbackEpi
+import Formal.SHIGURE.Part2.Schemes.FppfLocalModuleIsomorphisms
+import Formal.SHIGURE.Part2.Schemes.FppfLocalModuleMorphisms
+import Formal.SHIGURE.Part2.Schemes.FppfPairwiseMonoCoherence
+import Formal.SHIGURE.Part2.Schemes.ResidualAlgebraAffineImageQuotients
+import Formal.SHIGURE.Part2.Schemes.StackAtlasFlatLocalLifts
+import Formal.SHIGURE.Part2.Schemes.StackAtlasGroupoidMonoCoherence
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleAmbientMaps
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleAmbientRecovery
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleCoherence
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleFlatMonomorphisms
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleNativeCoherence
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleOriginalRecovery
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleStructuralExt
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleTransitionComposition
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleTransitionFibers
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleTransitionReadout
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleTransitionUnit
+import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleTransportReadout
+import Formal.SHIGURE.Part2.Schemes.StackModuleAtlasActionStructuralComparisons
+import Formal.SHIGURE.Part2.Schemes.StackModuleAtlasRecovery
+import Formal.SHIGURE.Part2.StackQuantities.RelativeFlatTestExamples
+import Formal.SHIGURE.Part2.StackQuantities.RelativeFlatTests
+import Formal.SHIGURE.Part2.StackQuantities.RelativeGeometryCore
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualAmbient
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualAtlasSource
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualChartPairTransport
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualFlatDescentMono
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidAction
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidCover
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidDescent
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidGeometry
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidLocalEquivariance
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidLocalSources
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualGroupoidRawComparisons
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualLawAlgebra
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualNativeCoordinatePullback
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualNativeIdealImages
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualNativeIdealPullbackEpi
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualOnStack
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPairwiseConstructor
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceAmbientComparisons
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceDescent
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceEmbeddings
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceOverlaps
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPiecePairwise
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualPieceSourcePullback
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualQCSourceFramePackages
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualQCSourceFrames
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualRelationAmbient
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualRelationArrows
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualRelationCover
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualRelationLocalComparisons
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceFrames
+import Formal.SHIGURE.Part2.StackQuantities.RelativeSymmetricAlgebra
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
