@@ -61,6 +61,7 @@ def quotientGroupChangeInverseIso (e : H ≅ G) {T : Scheme.{u}}
   · change 𝟙 _ ≫ Q.map = Q.map
     exact Category.id_comp _
 
+/-- Inverse native group change supplies a preimage for every quotient object. -/
 instance quotientGroupChange_essSurj (e : H ≅ G) (T : Scheme.{u}) :
     (quotientGroupChange (a := a) e T).EssSurj where
   mem_essImage Q := ⟨quotientGroupChangeInverseObject (a := a) e Q,
@@ -237,11 +238,13 @@ private theorem quotientGroupChangePullbackIso_baseChange (e : H ≅ G)
   exact quotientGroupChangePullbackIso_hom_left e Q f
 
 
+/-- The component functor for group transport, viewed in the native category of categories. -/
 private abbrev quotientGroupChangeApp (e : H ≅ G)
     (c : LocallyDiscrete (Scheme.{u})ᵒᵖ) :
     (quotientPseudofunctor a).obj c ⟶ (quotientPseudofunctor (a.restrict e.hom)).obj c :=
   (quotientGroupChange (a := a) e c.as.unop).toCatHom
 
+/-- The native category-level naturality isomorphism for group transport on each test map. -/
 private abbrev quotientGroupChangeNatCat (e : H ≅ G)
     {c d : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) :
     (quotientPseudofunctor a).map f ≫ quotientGroupChangeApp e d ≅
