@@ -207,6 +207,8 @@ fn shigure_ac3_ledger_migration_vertical_slice_via_cli() {
             "p1u=shigure_preservation(LedgerMigration.P1AtomicUncond)",
             "--ask",
             "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+            "--detail",
+            "full",
             "--out",
             "ac3a",
         ],
@@ -288,6 +290,8 @@ fn shigure_ac3_ledger_migration_vertical_slice_via_cli() {
             "ddelta=shigure_solve(LedgerMigration.P3SnapshotDDelta)",
             "--ask",
             "dmudelta=shigure_solve(LedgerMigration.P3SnapshotDMuDelta)",
+            "--detail",
+            "full",
         ],
     );
     // dmudelta が refuted なので全体 exit 1 / status complete
@@ -346,6 +350,8 @@ fn shigure_ac3_ledger_migration_vertical_slice_via_cli() {
             "p6c=shigure_solve(LedgerMigration.P6cEditableBusy)",
             "--ask",
             "p6d=shigure_solve(LedgerMigration.P6dFixedOldBusy)",
+            "--detail",
+            "full",
             "--out",
             "ac3cd",
         ],
@@ -558,6 +564,8 @@ fn shigure_ac5b_silence_provenance_and_cli_guards() {
             map.to_str().unwrap(),
             "--ask",
             "obs=shigure_solve(ObservedBalanceTask, snapshot=snap1)",
+            "--detail",
+            "full",
         ],
     );
     assert_eq!(

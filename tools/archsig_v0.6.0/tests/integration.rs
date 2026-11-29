@@ -15,6 +15,7 @@ mod cli_ac3_commands;
 mod cli_ac4_edge_cases;
 mod cli_ac4_repo_ops;
 mod cli_ac5_diagnostics;
+mod cli_ac6_output_mem;
 mod cli_architecture_environment;
 mod cli_arguments;
 mod cli_build_resolution;

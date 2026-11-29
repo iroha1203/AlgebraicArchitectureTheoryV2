@@ -76,10 +76,23 @@ pub(in crate::run) fn deliver_shigure(
     }
     output::sort_issues(&mut top_issues);
 
+    let need_saved = args.inputs.out.is_some();
     let mut summary_answers = Vec::with_capacity(executed.len());
-    let mut saved_requests = Vec::with_capacity(executed.len());
-    let mut saved_answers = Vec::with_capacity(executed.len());
-    let mut saved_nodes = Vec::with_capacity(executed.len());
+    let mut saved_requests = if need_saved {
+        Vec::with_capacity(executed.len())
+    } else {
+        Vec::new()
+    };
+    let mut saved_answers = if need_saved {
+        Vec::with_capacity(executed.len())
+    } else {
+        Vec::new()
+    };
+    let mut saved_nodes = if need_saved {
+        Vec::with_capacity(executed.len())
+    } else {
+        Vec::new()
+    };
 
     for (idx, (req, outcome_opt)) in executed.into_iter().enumerate() {
         let node_id = format!("n{idx}");
@@ -90,12 +103,15 @@ pub(in crate::run) fn deliver_shigure(
             &node_id,
             interrupted_reason,
             frozen,
+            need_saved,
         );
-        saved_requests.push(wire.request);
         summary_answers.push(wire.summary_answer);
-        saved_answers.push(wire.saved_answer);
-        if let Some(node) = wire.saved_node {
-            saved_nodes.push(node);
+        if need_saved {
+            saved_requests.push(wire.request);
+            saved_answers.push(wire.saved_answer);
+            if let Some(node) = wire.saved_node {
+                saved_nodes.push(node);
+            }
         }
     }
 
@@ -156,6 +172,7 @@ pub(in crate::run) fn build_shigure_entry_wire(
     node_id: &str,
     interrupted_reason: Option<Signal>,
     frozen: Option<Signal>,
+    need_saved: bool,
 ) -> ShigureEntryWire {
     let origin_modes: std::collections::BTreeMap<&str, &'static str> = checked
         .archmap()
@@ -293,6 +310,7 @@ pub(in crate::run) fn build_shigure_entry_wire(
         ("assumptions", Json::Arr(vec![])),
     ]);
 
+    let concise = crate::cli::effective_detail_level() == crate::cli::DetailLevel::Concise;
     if let Some(outcome) = outcome_opt {
         let mut outcome_json = outcome.to_json();
         if let Verdict::Undetermined(reason) = &outcome.verdict
@@ -310,27 +328,35 @@ pub(in crate::run) fn build_shigure_entry_wire(
             _ => Vec::new(),
         };
 
+        let summary_shigure = if concise {
+            super::concise::trim_shigure_outcome_concise(&outcome_json)
+        } else if need_saved {
+            outcome_json.clone()
+        } else {
+            // `need_saved == false && !concise`: move directly without cloning.
+            std::mem::replace(&mut outcome_json, Json::Obj(JsonObject::new()))
+        };
+
         let mut summary_answer = JsonObject::from([
             ("id".into(), Json::str(&req.parsed.id)),
             ("question".into(), Json::str(req.parsed.query.kind_wire())),
             ("status".into(), Json::str(outcome.verdict.wire())),
-            (
-                "outputs".into(),
-                Json::obj([(
-                    "shigure",
-                    if crate::cli::active_detail_level() == Some(crate::cli::DetailLevel::Concise) {
-                        super::concise::trim_shigure_outcome_concise(&outcome_json)
-                    } else {
-                        outcome_json.clone()
-                    },
-                )]),
-            ),
+            ("outputs".into(), Json::obj([("shigure", summary_shigure)])),
         ]);
         if !answer_reasons.is_empty() {
             summary_answer.insert(
                 "reasons".into(),
                 Json::Arr(answer_reasons.iter().map(summary_issue).collect()),
             );
+        }
+
+        if !need_saved {
+            return ShigureEntryWire {
+                request: saved_request,
+                summary_answer: Json::Obj(summary_answer),
+                saved_answer: Json::Obj(JsonObject::from([("scope".into(), scope)])),
+                saved_node: None,
+            };
         }
 
         let saved_node = Json::obj([

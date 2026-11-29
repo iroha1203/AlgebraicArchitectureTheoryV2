@@ -1281,6 +1281,7 @@ established・undetermined回答の表示と、`--out` 指定時のresult.json�
 標準出力の `archsig.summary/1` では `answers[].outputs.shigure` に直接保持し、
 `--out` 保存時の `archsig.result/4` では `type: "ShigureOutcome"` の `SavedNode`（`answers[].outputs.shigure = {"node": ...}`、
 `scope.domain = "shigure_presentation"`）として保存する。ここでも `null` は出力せず、省略可能な欄は値があるときだけ出力する。
+なお、標準出力は `--detail full` を明示しない限り既定 `--detail concise` として、`residual_ideal`（件数 `residual_ideal_count` へ置換）、通過済み `applicability`（`passed_applicability_count` へ集計）、`*_verified` / `verified`・`empty_witness.cofactors`・`cofactors`・`syzygy_generators`・`reevaluation`、および全 `provenance`（先頭由来 ID 群 `origin_ids` へ要約）を省略し、長大配列・文字列を上限制限したうえで `omitted_fields` と `detail_hint` を付与する（`--detail full` および `--out` の `result.json` は下表の全量 `ShigureOutcome` を保持する）。
 
 ```text
 ShigurePointDomain = "algebraic_closure" | "universal_ring" | "Q_points" | "Z_points"

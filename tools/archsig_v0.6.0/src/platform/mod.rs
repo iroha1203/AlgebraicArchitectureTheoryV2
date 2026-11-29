@@ -72,9 +72,23 @@ pub fn write_stdout_line(line: &str) -> std::io::Result<()> {
     imp::write_stdout_line(line)
 }
 
+/// stdout へ 1 行を `BufWriter` 経由でストリーミング出力する（Unix では閉じた fd に対する EBADF を維持）。
+pub fn write_stdout_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    imp::write_stdout_stream(write_fn)
+}
+
 /// stderr へ 1 行を出力する。
 pub fn write_stderr_line(line: &str) -> std::io::Result<()> {
     imp::write_stderr_line(line)
+}
+
+/// stderr へ 1 行を `BufWriter` 経由でストリーミング出力する。
+pub fn write_stderr_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    imp::write_stderr_stream(write_fn)
 }
 
 /// 既存の出力先を置き換えずにディレクトリをリネームする。

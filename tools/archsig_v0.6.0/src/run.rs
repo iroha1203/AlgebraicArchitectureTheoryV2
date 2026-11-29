@@ -172,32 +172,74 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    pub fn receipt(&self) -> String {
-        if let Some(summary) = &self.summary {
-            let mut summary = summary.clone();
-            if let (Some(result), Json::Obj(fields)) = (&self.result, &mut summary) {
-                fields.insert("result".into(), Json::str(result.to_string_lossy()));
+    /// `archsig.summary/1` または `archsig.receipt/1` の 1 行 canonical JSON を全文 `String` 化せずに書き出す。
+    pub fn write_receipt<W: std::io::Write + ?Sized>(&self, out: &mut W) -> std::io::Result<()> {
+        match (&self.summary, &self.result) {
+            (Some(summary), None) => summary.write_canonical(out),
+            (Some(Json::Obj(fields)), Some(result)) => {
+                let res_val = Json::str(result.to_string_lossy());
+                let mut wrote_result = false;
+                let mut first = true;
+                out.write_all(b"{")?;
+                for (k, v) in fields.iter() {
+                    if !wrote_result && k.as_str() >= "result" {
+                        if !first {
+                            out.write_all(b",")?;
+                        }
+                        first = false;
+                        out.write_all(b"\"result\":")?;
+                        res_val.write_canonical(out)?;
+                        wrote_result = true;
+                        if k == "result" {
+                            continue;
+                        }
+                    }
+                    if !first {
+                        out.write_all(b",")?;
+                    }
+                    first = false;
+                    Json::str(k).write_canonical(out)?;
+                    out.write_all(b":")?;
+                    v.write_canonical(out)?;
+                }
+                if !wrote_result {
+                    if !first {
+                        out.write_all(b",")?;
+                    }
+                    out.write_all(b"\"result\":")?;
+                    res_val.write_canonical(out)?;
+                }
+                out.write_all(b"}")
             }
-            return summary.canonical();
+            (Some(summary), Some(_)) => summary.write_canonical(out),
+            (None, _) => {
+                let mut entries = vec![
+                    ("format", Json::str("archsig.receipt/1")),
+                    ("status", Json::str(self.status.wire())),
+                    ("exit_code", Json::Nat(u64::from(self.exit_code))),
+                ];
+                if let Some(r) = &self.result {
+                    entries.push(("result", Json::str(r.to_string_lossy().into_owned())));
+                }
+                if !self.issues.is_empty() {
+                    entries.push(("issues", Json::Arr(self.issues.clone())));
+                }
+                Json::Obj(
+                    entries
+                        .into_iter()
+                        .map(|(k, v)| (k.to_owned(), v))
+                        .collect(),
+                )
+                .write_canonical(out)
+            }
         }
-        let mut entries = vec![
-            ("format", Json::str("archsig.receipt/1")),
-            ("status", Json::str(self.status.wire())),
-            ("exit_code", Json::Nat(u64::from(self.exit_code))),
-        ];
-        if let Some(r) = &self.result {
-            entries.push(("result", Json::str(r.to_string_lossy().into_owned())));
-        }
-        if !self.issues.is_empty() {
-            entries.push(("issues", Json::Arr(self.issues.clone())));
-        }
-        Json::Obj(
-            entries
-                .into_iter()
-                .map(|(k, v)| (k.to_owned(), v))
-                .collect(),
-        )
-        .canonical()
+    }
+
+    pub fn receipt(&self) -> String {
+        let mut buf = Vec::new();
+        self.write_receipt(&mut buf)
+            .expect("canonical receipt encoding to Vec<u8> cannot fail");
+        String::from_utf8(buf).expect("canonical JSON is valid UTF-8")
     }
 }
 

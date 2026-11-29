@@ -97,7 +97,7 @@ pub(super) fn run_requests_validated(
             );
         }
     };
-    let verification = candidate.verify(&evaluation, control);
+    let verification = candidate.verify(&evaluation, args.inputs.out.is_some(), control);
     deliver(io, signals, args, evaluation, verification, control)
 }
 

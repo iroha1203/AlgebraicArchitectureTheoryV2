@@ -32,7 +32,7 @@ pub const RUN_HELP: &str = "Usage: archsig run --atom-definition D --law L --arc
   --reuse DIRECTORY        Recheck an earlier result (optional)
   --root REPO_DIR          Resolve relative triage file paths for 1-based line numbers (optional)
   --format MODE            Output format: json (default), pretty, or human
-  --detail LEVEL           Output detail level: concise or full
+  --detail LEVEL           Output detail level: concise (default for SHIGURE stdout) or full
   --max-file-bytes N       Bound input/artifact file reads in bytes (default: 67108864)
   --shigure-limit KEY=N    Override a SHIGURE resource limit (repeatable)
   --verbose, --progress    Print execution phase and question progress to stderr

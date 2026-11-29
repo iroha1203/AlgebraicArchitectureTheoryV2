@@ -116,6 +116,20 @@ fn main() -> ExitCode {
                 });
                 match res {
                     Ok(output) => {
+                        if format == OutputFormat::Json {
+                            let encode_depth =
+                                archsig_common::limits::DEFAULT_MAX_JSON_DEPTH.saturating_mul(2);
+                            let json_ref = &output.json;
+                            if json_ref
+                                .write_canonical_with_max_depth(&mut std::io::sink(), encode_depth)
+                                .is_ok()
+                            {
+                                return stream_json_stdout(output.exit_code, |w| {
+                                    json_ref.write_canonical_with_max_depth(w, encode_depth)
+                                })
+                                .1;
+                            }
+                        }
                         let rendered = render_json_value(&output.json, format);
                         finish_formatted(None, &rendered, output.exit_code, format).1
                     }
@@ -167,6 +181,68 @@ fn main() -> ExitCode {
     })
 }
 
+fn stream_json_stdout(
+    success_code: u8,
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> (u8, ExitCode) {
+    if let Err(err) = ProcessSignals::begin_delivery(success_code) {
+        let failure = signal_init_failure_outcome(&err);
+        let _ = platform::write_stderr_stream(|w| failure.write_receipt(w));
+        return (70, ExitCode::from(70));
+    }
+    match platform::write_stdout_stream(write_fn) {
+        Ok(()) => (success_code, ExitCode::from(success_code)),
+        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => (141, ExitCode::from(141)),
+        Err(error) => {
+            let diagnostic = Outcome {
+                status: Status::Error,
+                exit_code: 74,
+                result: None,
+                summary: None,
+                snippets: Vec::new(),
+                issues: vec![
+                    ResultIssue::Io {
+                        operation: "write",
+                        path: "stdout".into(),
+                        message: format!("cannot deliver stdout: {error}"),
+                    }
+                    .wire(),
+                ],
+            };
+            if let Err(err) = platform::write_stderr_stream(|w| diagnostic.write_receipt(w))
+                && err.kind() == std::io::ErrorKind::BrokenPipe
+            {
+                return (141, ExitCode::from(141));
+            }
+            (74, ExitCode::from(74))
+        }
+    }
+}
+
+fn deliver_outcome_line(
+    outcome: Option<&Outcome>,
+    rendered_fallback: &str,
+    format: OutputFormat,
+    to_stderr: bool,
+) -> std::io::Result<()> {
+    match (format, outcome) {
+        (OutputFormat::Json, Some(o)) => {
+            if to_stderr {
+                platform::write_stderr_stream(|w| o.write_receipt(w))
+            } else {
+                platform::write_stdout_stream(|w| o.write_receipt(w))
+            }
+        }
+        _ => {
+            if to_stderr {
+                platform::write_stderr_line(rendered_fallback)
+            } else {
+                platform::write_stdout_line(rendered_fallback)
+            }
+        }
+    }
+}
+
 fn finish_formatted(
     outcome: Option<Outcome>,
     information: &str,
@@ -179,9 +255,11 @@ fn finish_formatted(
         let _ = platform::write_stderr_line(&render_outcome(&failure, format));
         return (70, ExitCode::from(70));
     }
-    let rendered = outcome
-        .as_ref()
-        .map_or_else(|| information.to_owned(), |o| render_outcome(o, format));
+    let rendered = match (format, outcome.as_ref()) {
+        (OutputFormat::Json, Some(_)) => String::new(),
+        (_, Some(o)) => render_outcome(o, format),
+        (_, None) => information.to_owned(),
+    };
     let failed = outcome.as_ref().is_some_and(|o| {
         matches!(
             o.status,
@@ -200,7 +278,12 @@ fn finish_formatted(
             issues: o.issues.clone(),
             snippets: o.snippets.clone(),
         };
-        if let Err(error) = platform::write_stderr_line(&render_outcome(&diagnostic, format)) {
+        let diag_rendered = if format == OutputFormat::Json {
+            String::new()
+        } else {
+            render_outcome(&diagnostic, format)
+        };
+        if let Err(error) = deliver_outcome_line(Some(&diagnostic), &diag_rendered, format, true) {
             let c = if error.kind() == std::io::ErrorKind::BrokenPipe {
                 141
             } else {
@@ -209,11 +292,7 @@ fn finish_formatted(
             return (c, ExitCode::from(c));
         }
     }
-    let result = if failed && !has_answers {
-        platform::write_stderr_line(&rendered)
-    } else {
-        platform::write_stdout_line(&rendered)
-    };
+    let result = deliver_outcome_line(outcome.as_ref(), &rendered, format, failed && !has_answers);
     let exit = match result {
         Ok(()) => code,
         Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => 141,
@@ -234,8 +313,13 @@ fn finish_formatted(
                         .wire(),
                     ],
                 };
+                let diag_rendered = if format == OutputFormat::Json {
+                    String::new()
+                } else {
+                    render_outcome(&diagnostic, format)
+                };
                 if let Err(error) =
-                    platform::write_stderr_line(&render_outcome(&diagnostic, format))
+                    deliver_outcome_line(Some(&diagnostic), &diag_rendered, format, true)
                     && error.kind() == std::io::ErrorKind::BrokenPipe
                 {
                     return (141, ExitCode::from(141));
