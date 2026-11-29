@@ -91,7 +91,7 @@ theorem cokernelDesc_isIso_of_fppfPullbacks {X : Scheme.{u}} {E M N : X.Modules}
   exact IsIso.of_isIso_fac_left (cokernelComparison_desc (Scheme.Modules.pullback (cover.f a)) i p hi)
 
 /-- Global sections of a spectrum preserve zero module maps. -/
-private def moduleSpecΓ_preservesZero (R : CommRingCat.{u}) :
+private theorem moduleSpecΓ_preservesZero (R : CommRingCat.{u}) :
     (moduleSpecΓFunctor (R := R)).PreservesZeroMorphisms where
   map_zero := by intro M N; rfl
 
@@ -133,7 +133,7 @@ private theorem spectrum_cokernelComparison_isIso {R : CommRingCat.{u}}
   exact isIso_of_reflects_iso (cokernelComparison f G) T
 
 /-- Evaluation on an actual open preserves zero native module maps. -/
-private def affineEvaluation_preservesZero (X : Scheme.{u}) (U : X.Opens) :
+private theorem affineEvaluation_preservesZero (X : Scheme.{u}) (U : X.Opens) :
     (SheafOfModules.evaluation X.ringCatSheaf (op U)).PreservesZeroMorphisms where
   map_zero := by intro M N; rfl
 

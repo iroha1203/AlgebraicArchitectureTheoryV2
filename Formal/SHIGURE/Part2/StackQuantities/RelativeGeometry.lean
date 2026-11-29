@@ -420,7 +420,7 @@ theorem StackQuantityProblem.residualImageIdeal_baseChange {T T' : CoGrothendiec
 
 /-- The Law quotient on an arbitrary test uses the image ideal of the
 pulled-back residual map, rather than its source module. -/
-def StackQuantityProblem.quotient_affineIso
+theorem StackQuantityProblem.quotient_affineIso
     (T : CoGrothendieck F) (c : CommonSplittingChart B T)
     (d : CommonLawSplittingChart P T c) (U : T.base.affineOpens)
     (splitOperations : c.PreservesOperations) (splitInputs : d.PreservesInputs) :
