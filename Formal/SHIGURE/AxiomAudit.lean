@@ -303,6 +303,7 @@ import Formal.SHIGURE.Part2.Schemes.AlgebraOperations
 import Formal.SHIGURE.Part2.Schemes.FppfAlgebraDescent
 import Formal.SHIGURE.Part2.Schemes.ModuleTensorCoherence
 import Formal.SHIGURE.Part2.Schemes.QuasiCoherentAlgebraPseudofunctor
+import Formal.SHIGURE.Part2.Schemes.AlgebraOperationsExamples
 
 import Formal.SHIGURE.Part2.Schemes.AffineTensorSections
 import Formal.SHIGURE.Part2.Schemes.ModulePullbackConstraints
@@ -8904,7 +8905,9 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SchemeDescent.pullbackAlgebraComp_comp_id,
   SHIGURE.SchemeDescent.sheafAlgebrasPseudofunctor,
   SHIGURE.SchemeDescent.quasiCoherentSheafAlgebrasProperty,
-  SHIGURE.SchemeDescent.quasiCoherentSheafAlgebrasPseudofunctor
+  SHIGURE.SchemeDescent.quasiCoherentSheafAlgebrasPseudofunctor,
+  SHIGURE.SchemeDescent.zeroModuleAlgebraOperations,
+  SHIGURE.SchemeDescent.zeroModuleAlgebraOperations_not_isCommRing
 ]
 
 

@@ -53,10 +53,12 @@ def quotientTargetChange (e : EquivariantIso a b) (T : Scheme.{u}) :
   map_id _ := by apply QuotientObject.Hom.ext; rfl
   map_comp _ _ := by apply QuotientObject.Hom.ext; rfl
 
+/-- Target transport retains the original torsor isomorphism and therefore reflects equality of arrows. -/
 instance quotientTargetChange_faithful (e : EquivariantIso a b) (T : Scheme.{u}) :
     (quotientTargetChange e T).Faithful where
   map_injective h := QuotientObject.Hom.ext _ _ (congrArg (fun f => f.iso.iso) h)
 
+/-- Every transported arrow recovers an original arrow by cancelling the target isomorphism. -/
 instance quotientTargetChange_full (e : EquivariantIso a b) (T : Scheme.{u}) :
     (quotientTargetChange e T).Full where
   map_surjective {P Q} f := by
@@ -146,11 +148,13 @@ private theorem quotientTargetChangePullbackIso_baseChange (e : EquivariantIso a
       pullback.snd (pullback.snd Q.torsor.total.hom f) g at hs
     simpa only [Category.id_comp] using hs
 
+/-- The target-transport component, viewed in the native category of categories. -/
 private abbrev quotientTargetChangeApp (e : EquivariantIso a b)
     (c : LocallyDiscrete (Scheme.{u})ᵒᵖ) :
     (quotientPseudofunctor a).obj c ⟶ (quotientPseudofunctor b).obj c :=
   (quotientTargetChange e c.as.unop).toCatHom
 
+/-- The category-level naturality isomorphism for target transport along an arbitrary test map. -/
 private abbrev quotientTargetChangeNatCat (e : EquivariantIso a b)
     {c d : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) :
     (quotientPseudofunctor a).map f ≫ quotientTargetChangeApp e d ≅
@@ -399,6 +403,7 @@ def quotientGroupChange (e : H ≅ G) (T : Scheme.{u}) :
   map_id _ := by apply QuotientObject.Hom.ext; rfl
   map_comp _ _ := by apply QuotientObject.Hom.ext; rfl
 
+/-- Group transport retains the original torsor isomorphism and therefore reflects equality of arrows. -/
 instance quotientGroupChange_faithful (e : H ≅ G) (T : Scheme.{u}) :
     (quotientGroupChange (a := a) e T).Faithful where
   map_injective h := QuotientObject.Hom.ext _ _ (congrArg (fun f => f.iso.iso) h)
