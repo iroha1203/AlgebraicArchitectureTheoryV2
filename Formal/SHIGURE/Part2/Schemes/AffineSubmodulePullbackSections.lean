@@ -30,4 +30,3 @@ theorem affinePullbackSectionsMap_naturality {X Y : Scheme.{u}}
 
 end
 end SHIGURE.SchemeDescent
-

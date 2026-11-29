@@ -628,4 +628,3 @@ theorem inverse_arrow :
 
 end AtlasGroupoid
 end SHIGURE.StackGeometry
-
