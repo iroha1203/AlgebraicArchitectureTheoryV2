@@ -1,6 +1,11 @@
 import Formal.SHIGURE.Part2.Schemes.StackAtlasModuleLinearReadout
 
-/-! # Componentwise further-test readings of pullback descent comparisons -/
+/-! # Componentwise further-test readings of pullback descent comparisons
+
+The two formulas are regular definitions so the kernel can match their arguments without
+expanding the pullback functors. The `reducible` attribute also exposes their equations to
+`simp only` when downstream proofs use the component and test theorems as rewrite rules.
+-/
 
 noncomputable section
 namespace SHIGURE.SchemeDescent
@@ -15,7 +20,7 @@ private abbrev Q := quasiCoherentModulesPseudofunctor.{u}
 With a constant coefficient category, a singleton identity chart, and identity comparisons
 `e` and `k`, the identity comparison `c` satisfies the formula. Taking `c` to be negation
 on the additive group of integers gives the false equation `-id = id`. -/
-abbrev AtlasPullbackComponentFormula {C : Type*} [Category C]
+@[reducible] def AtlasPullbackComponentFormula {C : Type*} [Category C]
     (P : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {S S' : C}
     {ι : Type*} {X X' : ι → C} {f : ∀ i, X i ⟶ S} {g : ∀ i, X' i ⟶ S'}
     {p : S' ⟶ S} {r : ∀ i, X' i ⟶ X i} (w : ∀ i, r i ≫ f i = g i ≫ p)
@@ -44,7 +49,7 @@ theorem AtlasPullbackComponentFormula.iff {C : Type*} [Category C]
 /-- Read a specified comparison on a chart of a base change.
 On the same singleton identity chart with identity `e` and `k`, the identity test reads off
 the component of `e'`. The formula holds for the identity on the integers and fails for negation. -/
-abbrev AtlasPullbackTestFormula {C : Type*} [Category C]
+@[reducible] def AtlasPullbackTestFormula {C : Type*} [Category C]
     (P : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {S S' : C}
     {ι : Type*} {X X' : ι → C} {f : ∀ i, X i ⟶ S} {g : ∀ i, X' i ⟶ S'}
     {p : S' ⟶ S} {r : ∀ i, X' i ⟶ X i} (w : ∀ i, r i ≫ f i = g i ≫ p)

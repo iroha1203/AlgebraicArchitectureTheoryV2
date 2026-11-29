@@ -8,9 +8,9 @@ A quasi-coherent module on the original atlas, its comparison on the actual
 represented relation, and its ordinary unit and cocycle determine the action
 on every scheme test. The source modules are pulled back in full.
 
-The generic construction and its module specialization use `def` for
-`UnitLaw` and `CocycleLaw`. The kernel can compare applications of the same
-predicate before unfolding the quasi-coherent pullback functors.
+The generic construction and its module specialization share `UnitLaw` and
+`CocycleLaw`. Their reducibility attribute lets `simp only` use the laws as equations.
+Regular definitions let the kernel compare predicate applications before expanding pullbacks.
 -/
 
 
@@ -229,13 +229,13 @@ variable {P : StackGeometry.SchemePF.{u}} (N : P.obj (.mk (op X)))
 /-- The comparison along the unit of the represented groupoid is the identity.
 For the identity groupoid on a point with constant coefficients in abelian groups,
 the identity of the integers satisfies this equation and negation fails it. -/
-abbrev UnitLaw : Prop :=
+@[reducible] def UnitLaw : Prop :=
   pullHom ψ.hom (unit R) (𝟙 X) (𝟙 X) (unit_source R) (unit_target R) = 𝟙 _
 
 /-- The comparison on a composable pair is the composite of its two comparisons.
 On the identity groupoid with constant coefficients the equation reads `ψ.hom ≫ ψ.hom = ψ.hom`.
 The identity of the integers satisfies it. Negation squares to the identity and fails it. -/
-abbrev CocycleLaw : Prop :=
+@[reducible] def CocycleLaw : Prop :=
   pullHom ψ.hom (pullback.fst (target R) (source R))
       (pullback.fst (target R) (source R) ≫ source R)
       (pullback.fst (target R) (source R) ≫ target R) rfl rfl ≫
