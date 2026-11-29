@@ -42,7 +42,11 @@ pub(super) fn execute(
             Err(outcome)
                 if outcome.status == Status::Interrupted || control.stop_reason().is_some() =>
             {
-                curr_interrupted_issues = stage_error_outcome(outcome, "current").issues;
+                curr_interrupted_issues = stage_error_outcome(outcome, "current")
+                    .issues
+                    .into_iter()
+                    .filter(|iss| !(control.stop_reason().is_some() && is_cancelled_issue(iss)))
+                    .collect();
                 None
             }
             Err(outcome) => return stage_error_outcome(outcome, "current"),
@@ -81,7 +85,7 @@ pub(super) fn execute(
         status = Status::Interrupted;
         code = exit_code(status, Some(sig), &[]);
         let sig_issue = sig.issue();
-        if !issues.contains(&sig_issue) {
+        if !issues.iter().any(is_cancelled_issue) {
             issues.push(sig_issue);
         }
     }
@@ -384,4 +388,11 @@ fn compute_shigure_diff(
     }
 
     (transitions, snf_reuse)
+}
+
+fn is_cancelled_issue(issue: &Json) -> bool {
+    matches!(
+        issue,
+        Json::Obj(fields) if fields.get("code") == Some(&Json::str("cancelled"))
+    )
 }

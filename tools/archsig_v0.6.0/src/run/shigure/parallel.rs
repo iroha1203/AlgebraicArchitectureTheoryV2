@@ -62,11 +62,13 @@ pub(in crate::run) fn execute_shigure_batch(
     let limits = archsig_shigure::limits::active_limits();
     let progress = crate::cli::progress_enabled();
     let max_file_bytes = crate::run::active_max_file_bytes();
+    let verbose_backtrace = archsig_common::diagnostic::backtrace_requested();
     let shared = control.shared();
     let worker_count = jobs.min(requests.len());
     let next_idx = AtomicUsize::new(0);
     let slots: Vec<Mutex<Option<Result<ShigureOutcome, Signal>>>> =
         (0..requests.len()).map(|_| Mutex::new(None)).collect();
+    let worker_panic: Mutex<Option<archsig_common::diagnostic::PanicInfo>> = Mutex::new(None);
 
     std::thread::scope(|scope| {
         for _ in 0..worker_count {
@@ -75,34 +77,52 @@ pub(in crate::run) fn execute_shigure_batch(
             let slot_slice = slots.as_slice();
             let next_ref = &next_idx;
             let limits_ref = &limits;
+            let panic_ref = &worker_panic;
             scope.spawn(move || {
-                let local_control = worker_shared.into_control();
-                crate::run::with_max_file_bytes(max_file_bytes, || {
-                    crate::cli::with_progress(progress, || {
-                        archsig_shigure::limits::with_active_limits(limits_ref, || {
-                            loop {
-                                if local_control.stop_reason().is_some() {
-                                    break;
-                                }
-                                let idx = next_ref.fetch_add(1, Ordering::Relaxed);
-                                if idx >= req_slice.len() {
-                                    break;
-                                }
-                                let res = execute_single_shigure(
-                                    &req_slice[idx],
-                                    archmap,
-                                    root,
-                                    &local_control,
-                                );
-                                *slot_slice[idx].lock().expect("shigure result slot mutex") =
-                                    Some(res);
-                            }
+                run_worker_with_panic_capture(
+                    verbose_backtrace,
+                    panic_ref,
+                    || next_ref.store(req_slice.len(), Ordering::Relaxed),
+                    || {
+                        let local_control = worker_shared.into_control();
+                        crate::run::with_max_file_bytes(max_file_bytes, || {
+                            crate::cli::with_progress(progress, || {
+                                archsig_shigure::limits::with_active_limits(limits_ref, || {
+                                    loop {
+                                        if local_control.stop_reason().is_some() {
+                                            break;
+                                        }
+                                        let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                                        if idx >= req_slice.len() {
+                                            break;
+                                        }
+                                        let res = execute_single_shigure(
+                                            &req_slice[idx],
+                                            archmap,
+                                            root,
+                                            &local_control,
+                                        );
+                                        *slot_slice[idx]
+                                            .lock()
+                                            .expect("shigure result slot mutex") = Some(res);
+                                    }
+                                });
+                            });
                         });
-                    });
-                });
+                    },
+                );
             });
         }
     });
+
+    if let Some(info) = worker_panic
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    {
+        let msg = info.message.clone();
+        archsig_common::diagnostic::record_last_panic(info);
+        std::panic::resume_unwind(Box::new(msg));
+    }
 
     let mut interrupted = control.stop_reason();
     let mut executed = Vec::with_capacity(requests.len());
@@ -175,4 +195,73 @@ pub(in crate::run) fn partition_shigure_waves<'a>(
         waves[wave].push(idx);
     }
     waves
+}
+
+fn run_worker_with_panic_capture(
+    verbose_backtrace: bool,
+    worker_panic: &Mutex<Option<archsig_common::diagnostic::PanicInfo>>,
+    stop_claiming: impl FnOnce(),
+    work: impl FnOnce(),
+) {
+    let outcome =
+        archsig_common::diagnostic::with_verbose_panic_backtrace(verbose_backtrace, || {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+        });
+    if let Err(payload) = outcome {
+        stop_claiming();
+        let info = archsig_common::diagnostic::capture_panic_from_unwind(payload);
+        let mut guard = worker_panic
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if guard.is_none() {
+            *guard = Some(info);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_worker_with_panic_capture;
+    use archsig_common::diagnostic::{
+        PanicInfo, capture_panic_from_unwind, clear_last_panic, install_panic_hook,
+        record_last_panic, with_verbose_panic_backtrace,
+    };
+    use std::sync::Mutex;
+
+    #[test]
+    fn scoped_worker_panic_preserves_location_and_verbose_backtrace() {
+        install_panic_hook();
+        clear_last_panic();
+        let captured = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            with_verbose_panic_backtrace(true, || {
+                let verbose = archsig_common::diagnostic::backtrace_requested();
+                let worker_panic: Mutex<Option<PanicInfo>> = Mutex::new(None);
+                std::thread::scope(|scope| {
+                    scope.spawn(|| {
+                        run_worker_with_panic_capture(
+                            verbose,
+                            &worker_panic,
+                            || {},
+                            || panic!("scoped worker boom"),
+                        );
+                    });
+                });
+                if let Some(info) = worker_panic.into_inner().unwrap() {
+                    let msg = info.message.clone();
+                    record_last_panic(info);
+                    std::panic::resume_unwind(Box::new(msg));
+                }
+            });
+        }))
+        .expect_err("worker panic should unwind to caller");
+
+        let info = capture_panic_from_unwind(captured);
+        assert_eq!(info.message, "scoped worker boom");
+        let loc = info.location.as_deref().expect("worker panic location");
+        assert!(loc.contains("parallel.rs:"), "unexpected location={loc}");
+        assert!(
+            info.backtrace.as_deref().is_some_and(|b| !b.is_empty()),
+            "verbose worker panic must keep backtrace summary"
+        );
+    }
 }

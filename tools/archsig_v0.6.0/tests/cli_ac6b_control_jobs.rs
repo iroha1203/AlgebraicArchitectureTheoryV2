@@ -788,9 +788,10 @@ fn ac6b_reobserve_shigure_interruption_preserves_previous_stage() {
         assert!(jget_opt(&doc, "current").is_none());
         let prev_ans = &arr(get(get(&doc, "previous"), "answers"))[0];
         assert_eq!(s(get(prev_ans, "status")), "established");
-        let iss = &arr(get(&doc, "issues"))[0];
-        assert_eq!(s(get(iss, "code")), "cancelled");
-        assert_eq!(s(get(get(iss, "details"), "reason")), "timeout");
+        let issues = arr(get(&doc, "issues"));
+        assert_eq!(issues.len(), 1);
+        assert_eq!(s(get(&issues[0], "code")), "cancelled");
+        assert_eq!(s(get(get(&issues[0], "details"), "reason")), "timeout");
     }
 
     // 2. current 評価段階中断 (`curr = Some(interrupted)` 経路)
@@ -825,8 +826,9 @@ fn ac6b_reobserve_shigure_interruption_preserves_previous_stage() {
         let curr_ans = &arr(get(curr, "answers"))[0];
         assert_eq!(s(get(curr_ans, "status")), "undetermined");
         assert!(arr(get(get(&doc, "shigure"), "transitions")).is_empty());
-        let iss = &arr(get(&doc, "issues"))[0];
-        assert_eq!(s(get(iss, "code")), "cancelled");
-        assert_eq!(s(get(get(iss, "details"), "reason")), "timeout");
+        let issues = arr(get(&doc, "issues"));
+        assert_eq!(issues.len(), 1);
+        assert_eq!(s(get(&issues[0], "code")), "cancelled");
+        assert_eq!(s(get(get(&issues[0], "details"), "reason")), "timeout");
     }
 }
