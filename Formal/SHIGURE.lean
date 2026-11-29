@@ -324,6 +324,16 @@ import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityModels
 import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCoherence
 import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCore
 
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetOriginalModels
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetProblem
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantityCoordinates
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantitySemantics
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalPullback
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalSplits
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleSplitComparisons
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityAffineGenerators
+import Formal.SHIGURE.Part2.StackQuantities.SplitFreeModuleAffineLabels
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
