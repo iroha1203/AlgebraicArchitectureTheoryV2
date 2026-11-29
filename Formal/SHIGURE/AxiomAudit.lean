@@ -322,6 +322,16 @@ import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityModels
 import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCoherence
 import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCore
 
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetOriginalModels
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetProblem
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantityCoordinates
+import Formal.SHIGURE.Part2.StackQuantities.FixedSetQuantitySemantics
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalPullback
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleGlobalSplits
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleSplitComparisons
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityAffineGenerators
+import Formal.SHIGURE.Part2.StackQuantities.SplitFreeModuleAffineLabels
+
 /-! # SHIGURE kernel audit entry point -/
 
 
@@ -9136,6 +9146,79 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.StackQuantities.StackQuantityProblem.quantitySheaf_isCartesian,
   SHIGURE.StackQuantities.StackQuantityProblem.quantitySheafAffineEquiv,
   SHIGURE.StackQuantities.originalCandidateOnChart
+]
+
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.StackQuantities.fixedSetChart_freeMap_basis,
+  SHIGURE.StackQuantities.fixedSetChart_split_inv_basis,
+  SHIGURE.StackQuantities.fixedSetQuantityTypeIso_inv,
+  SHIGURE.StackQuantities.fixedSetChartCoordinate_eq_section,
+  SHIGURE.StackQuantities.fixedSetUnitPullback_top,
+  SHIGURE.StackQuantities.fixedSetFreeBasis_pullback,
+  SHIGURE.StackQuantities.fixedSetQuantityGenerator,
+  SHIGURE.StackQuantities.fixedSetQuantityHomEquiv_unitHom,
+  SHIGURE.StackQuantities.fixedSetCanonicalChart,
+  SHIGURE.StackQuantities.fixedSetCanonicalChart_operations,
+  SHIGURE.StackQuantities.fixedSetIdentityTest,
+  SHIGURE.StackQuantities.fixedSetBaseAffineTop,
+  SHIGURE.StackQuantities.fixedSetBaseAffineAlgebra_map,
+  SHIGURE.StackQuantities.fixedSetBaseScalarBack,
+  SHIGURE.StackQuantities.fixedSetFreeTypeTransition,
+  SHIGURE.StackQuantities.fixedSetScalar_pullback_affine,
+  SHIGURE.StackQuantities.fixedSetHolds_base_iff,
+  SHIGURE.StackQuantities.fixedSetQuantityGenerator_factor,
+  SHIGURE.StackQuantities.fixedSetQuantityGenerator_pullback,
+  SHIGURE.StackQuantities.fixedSetQuantityReadout_restrict_top,
+  SHIGURE.StackQuantities.fixedSetRestrictedCoordinate_eq_scalar,
+  SHIGURE.StackQuantities.fixedSetOriginalLawsHold_iff_holds,
+  SHIGURE.StackQuantities.fixedSetOriginalModelsEquivalence,
+  SHIGURE.StackQuantities.fixedSetPrimitiveStructure,
+  SHIGURE.StackQuantities.fixedSetQuantityProblem,
+  SHIGURE.StackQuantities.fixedSetQuantityProblem_valid,
+  SHIGURE.StackQuantities.fixedSetSplittingAtlas,
+  SHIGURE.StackQuantities.fixedSetSplittingAtlas_operations,
+  SHIGURE.StackQuantities.fixedSetSplittingAtlas_inputs,
+  SHIGURE.StackQuantities.fixedSetBasePoint,
+  SHIGURE.StackQuantities.fixedSetSplittingAtlas_valid,
+  SHIGURE.StackQuantities.fixedSetQuantityTypeIso,
+  SHIGURE.StackQuantities.fixedSetQuantityHomEquiv,
+  SHIGURE.StackQuantities.fixedSetQuantityValuesEquiv,
+  SHIGURE.StackQuantities.fixedSetQuantityValuesEquiv_apply,
+  SHIGURE.StackQuantities.moduleSectionsTopEquiv,
+  SHIGURE.StackQuantities.fixedSetScalarEquiv,
+  SHIGURE.StackQuantities.fixedSetOriginalCandidateEquiv,
+  SHIGURE.StackQuantities.fixedSetChart_namedLabel,
+  SHIGURE.StackQuantities.fixedSetChart_namedLabel_hom,
+  SHIGURE.StackQuantities.fixedSetExpressionTerm,
+  SHIGURE.StackQuantities.fixedSetExpressionTerm_left,
+  SHIGURE.StackQuantities.fixedSetExpressionTerm_right,
+  SHIGURE.StackQuantities.fixedSetChartCoordinate,
+  SHIGURE.StackQuantities.fixedSetExpressionTerm_eval,
+  SHIGURE.StackQuantities.fixedSetCommonLawChart,
+  SHIGURE.StackQuantities.fixedSetCommonLawChart_inputs,
+  SHIGURE.StackQuantities.fixedSetChartLaws_of_holds,
+  SHIGURE.StackQuantities.fixedSetChartHolds_of_laws,
+  SHIGURE.StackQuantities.fixedSetOriginalLawsHold_iff_charts,
+  SHIGURE.StackQuantities.fixedSetQuantityHomEquiv_section,
+  SHIGURE.StackQuantities.fixedSetChartCoordinate_original,
+  SHIGURE.StackQuantities.freeFppfSetModuleSplitIso_constant_pullback,
+  SHIGURE.StackQuantities.FppfSetSplitting.linearTestIso_local,
+  SHIGURE.StackQuantities.freeFppfSetModuleSplitIso_hom_comp,
+  SHIGURE.StackQuantities.freeFppfSetModuleSplitIso_conjugation,
+  SHIGURE.StackQuantities.modulePullbackSection_id,
+  SHIGURE.StackQuantities.modulePullbackSection_id_eq,
+  SHIGURE.StackQuantities.splitFreeModulePullbackIso_id,
+  SHIGURE.StackQuantities.FppfSetSplitting.changeSplitting_comp,
+  SHIGURE.StackQuantities.ResidualComparisons.quantityTypeAffineIso_π,
+  SHIGURE.StackQuantities.ResidualComparisons.quantityTypeAffineIso_mkQ,
+  SHIGURE.StackQuantities.ResidualComparisons.quantitySheafAffineEquiv_quantityGenerator,
+  SHIGURE.StackQuantities.splitFreeModuleSpecSections,
+  SHIGURE.StackQuantities.splitFreeModuleSpecSections_inv_single,
+  SHIGURE.StackQuantities.restrictPullbackIso_inv_section_top,
+  SHIGURE.StackQuantities.splitFreeModuleAffineSections_inv_apply,
+  SHIGURE.StackQuantities.splitFreeModuleAffineSections_inv_single,
+  SHIGURE.StackQuantities.splitFreeModuleAffineSections_freeSection
 ]
 
 end SHIGURE.AxiomAudit
