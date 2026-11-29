@@ -1,5 +1,6 @@
 //! `shigure occurrence` 宣言の構文解析および Phase 5 共通記号パーサ（AC2）。
 
+use super::RawObservedRef;
 use super::ast_phase3::RawMemberCoordValue;
 use super::ast_phase5_obs::*;
 use super::parser::PResult;
@@ -66,11 +67,21 @@ impl<E: InputError> Parser<E> {
         context: &str,
     ) -> PResult<RawSymbolicValue, E> {
         if self.eat_kw("observed") {
-            let f_start = self.here().0;
-            let field = self.qname()?;
-            Ok(RawSymbolicValue::ObservedField {
-                field,
-                span: (f_start, self.prev_end()),
+            Ok(match self.parse_observed_ref()? {
+                RawObservedRef::EntityField { field, span } => {
+                    RawSymbolicValue::ObservedField { field, span }
+                }
+                RawObservedRef::SubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                } => RawSymbolicValue::ObservedSubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                },
             })
         } else if self.eat_kw("missing") {
             Ok(RawSymbolicValue::Missing(self.prev_span()))

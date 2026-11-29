@@ -824,14 +824,8 @@ fn shigure_ac5b_silence_provenance_and_cli_guards() {
         "ArchMap origin with id `law` must preserve observed mode"
     );
 
-    // SHIGURE 問いと通常問いの混在・未知タスク・未知 snapshot・重複 ID・不正構文・予約語・先頭 _ は exit 64
+    // 未知タスク・未知 snapshot・重複 ID・不正構文・予約語・先頭 _ は exit 64
     for bad_args in [
-        vec![
-            "--ask",
-            "a=evaluate(LedgerMigration.read_balance,a=@snap1/acc1)",
-            "--ask",
-            "b=shigure_solve(LedgerMigration.P1AtomicMarked)",
-        ],
         vec!["--ask", "x=shigure_solve(LedgerMigration.NoSuchTask)"],
         vec![
             "--ask",

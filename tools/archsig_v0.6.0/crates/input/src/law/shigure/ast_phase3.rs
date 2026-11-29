@@ -50,7 +50,16 @@ pub enum ShigureOriginRef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RawMemberCoordValue {
     Literal(ShigureScalarLit),
-    ObservedField { field: QName, span: Span },
+    ObservedField {
+        field: QName,
+        span: Span,
+    },
+    ObservedSubjectField {
+        snapshot: String,
+        subject: String,
+        field: QName,
+        span: Span,
+    },
     Missing(Span),
 }
 
@@ -62,6 +71,7 @@ pub enum ShigureMemberCoordValue {
         field: String,
         span: Span,
     },
+    ObservedSubjectField(super::ObservedSubjectRef),
     Missing,
 }
 

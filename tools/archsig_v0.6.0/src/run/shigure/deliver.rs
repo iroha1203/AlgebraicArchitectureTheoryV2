@@ -15,7 +15,7 @@ use archsig_shigure::ir::validate::ValidationError;
 use std::collections::BTreeSet;
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn deliver_shigure(
+pub(in crate::run) fn deliver_shigure(
     io: &mut dyn Io,
     signals: &mut dyn Signals,
     args: &RunArgs,
@@ -76,180 +76,26 @@ pub(super) fn deliver_shigure(
     }
     output::sort_issues(&mut top_issues);
 
-    let origin_modes: std::collections::BTreeMap<&str, &'static str> = checked
-        .archmap()
-        .origins()
-        .iter()
-        .map(|o| (o.id.as_str(), o.mode.wire()))
-        .collect();
-
-    let snapshot_ids: Vec<Json> = checked
-        .archmap()
-        .snapshots()
-        .iter()
-        .map(|s| Json::str(&s.id))
-        .collect();
-
     let mut summary_answers = Vec::with_capacity(executed.len());
     let mut saved_requests = Vec::with_capacity(executed.len());
     let mut saved_answers = Vec::with_capacity(executed.len());
     let mut saved_nodes = Vec::with_capacity(executed.len());
 
     for (idx, (req, outcome_opt)) in executed.into_iter().enumerate() {
-        let mut req_args = Vec::new();
-        if let Some(sid) = &req.parsed.snapshot {
-            req_args.push(Json::obj([
-                ("name", Json::str("snapshot")),
-                (
-                    "value",
-                    Json::obj([("kind", Json::str("enum")), ("value", Json::str(sid))]),
-                ),
-                ("origin", Json::str("explicit")),
-            ]));
-        }
-        saved_requests.push(Json::obj([
-            ("id", Json::str(&req.parsed.id)),
-            ("text", Json::str(&req.parsed.text)),
-            ("kind", Json::str(req.parsed.query.kind_wire())),
-            (
-                "head",
-                Json::obj([
-                    ("kind", Json::str("declaration")),
-                    ("name", Json::str(&req.resolved_task_name)),
-                ]),
-            ),
-            ("arguments", Json::Arr(req_args)),
-            ("defaults", Json::Arr(vec![])),
-            ("dependencies", Json::Arr(vec![])),
-        ]));
-
-        let req_snapshots = match &req.parsed.snapshot {
-            Some(sid) => vec![Json::str(sid)],
-            None => snapshot_ids.clone(),
-        };
-        let mut mode_set = BTreeSet::from(["specification"]);
-        if let Some(outcome) = &outcome_opt {
-            for origin_ref in &outcome.provenance.origins {
-                if origin_ref.law_declaration.is_none()
-                    && let Some(&mode_str) = origin_modes.get(origin_ref.origin_id.as_str())
-                {
-                    mode_set.insert(mode_str);
-                }
-            }
-        }
-        let modes: Vec<Json> = ["observed", "proposed", "specification"]
-            .into_iter()
-            .filter(|m| mode_set.contains(m))
-            .map(Json::str)
-            .collect();
-        let scope_readings = collect_scope_readings(
-            checked.law().shigure(),
-            req.parsed.query,
-            &req.resolved_task_name,
-            &req.reading_name,
+        let node_id = format!("n{idx}");
+        let wire = build_shigure_entry_wire(
+            checked,
+            &req,
             outcome_opt.as_ref(),
+            &node_id,
+            interrupted_reason,
+            frozen,
         );
-        let scope = Json::obj([
-            (
-                "readings",
-                Json::Arr(scope_readings.into_iter().map(Json::str).collect()),
-            ),
-            ("snapshots", Json::Arr(req_snapshots)),
-            ("modes", Json::Arr(modes)),
-            ("domain", Json::str("shigure_presentation")),
-            ("quantifiers", Json::Arr(vec![])),
-            ("assumptions", Json::Arr(vec![])),
-        ]);
-
-        if let Some(outcome) = outcome_opt {
-            let node_id = format!("n{idx}");
-            let mut outcome_json = outcome.to_json();
-            if let Verdict::Undetermined(reason) = &outcome.verdict
-                && let Json::Obj(ref mut fields) = outcome_json
-            {
-                fields.insert(
-                    "silence_reason".to_owned(),
-                    crate::run::diagnostics::silence_reason_details_with_hint(reason),
-                );
-            }
-            let answer_reasons: Vec<Json> = match &outcome.verdict {
-                Verdict::Undetermined(reason) => {
-                    vec![silence_reason_issue(&req.parsed.id, reason)]
-                }
-                _ => Vec::new(),
-            };
-
-            let mut summary_answer = JsonObject::from([
-                ("id".into(), Json::str(&req.parsed.id)),
-                ("question".into(), Json::str(req.parsed.query.kind_wire())),
-                ("status".into(), Json::str(outcome.verdict.wire())),
-                (
-                    "outputs".into(),
-                    Json::obj([(
-                        "shigure",
-                        if crate::cli::active_detail_level()
-                            == Some(crate::cli::DetailLevel::Concise)
-                        {
-                            super::concise::trim_shigure_outcome_concise(&outcome_json)
-                        } else {
-                            outcome_json.clone()
-                        },
-                    )]),
-                ),
-            ]);
-            if !answer_reasons.is_empty() {
-                summary_answer.insert(
-                    "reasons".into(),
-                    Json::Arr(answer_reasons.iter().map(summary_issue).collect()),
-                );
-            }
-            summary_answers.push(Json::Obj(summary_answer));
-
-            saved_nodes.push(Json::obj([
-                ("id", Json::str(&node_id)),
-                ("type", Json::str("ShigureOutcome")),
-                ("state", Json::str("value")),
-                ("value", outcome_json),
-                ("conditions", Json::Arr(vec![])),
-                ("reasons", Json::Arr(answer_reasons.clone())),
-            ]));
-
-            saved_answers.push(Json::obj([
-                ("id", Json::str(&req.parsed.id)),
-                ("status", Json::str(outcome.verdict.wire())),
-                (
-                    "outputs",
-                    Json::obj([("shigure", Json::obj([("node", Json::str(&node_id))]))]),
-                ),
-                ("reasons", Json::Arr(answer_reasons)),
-                ("scope", scope),
-            ]));
-        } else {
-            let cancel_reasons = interrupted_reason
-                .or(frozen)
-                .map(|sig| vec![sig.issue()])
-                .unwrap_or_default();
-            let mut summary_answer = JsonObject::from([
-                ("id".into(), Json::str(&req.parsed.id)),
-                ("question".into(), Json::str(req.parsed.query.kind_wire())),
-                ("status".into(), Json::str("undetermined")),
-                ("outputs".into(), Json::Obj(JsonObject::new())),
-            ]);
-            if !cancel_reasons.is_empty() {
-                summary_answer.insert(
-                    "reasons".into(),
-                    Json::Arr(cancel_reasons.iter().map(summary_issue).collect()),
-                );
-            }
-            summary_answers.push(Json::Obj(summary_answer));
-
-            saved_answers.push(Json::obj([
-                ("id", Json::str(&req.parsed.id)),
-                ("status", Json::str("undetermined")),
-                ("outputs", Json::Obj(JsonObject::new())),
-                ("reasons", Json::Arr(cancel_reasons)),
-                ("scope", scope),
-            ]));
+        saved_requests.push(wire.request);
+        summary_answers.push(wire.summary_answer);
+        saved_answers.push(wire.saved_answer);
+        if let Some(node) = wire.saved_node {
+            saved_nodes.push(node);
         }
     }
 
@@ -281,6 +127,284 @@ pub(super) fn deliver_shigure(
         };
     };
 
+    publish_shigure_document(
+        io,
+        out,
+        checked,
+        status,
+        code,
+        summary,
+        saved_requests,
+        saved_answers,
+        saved_nodes,
+        top_issues,
+        warnings,
+    )
+}
+
+pub(in crate::run) struct ShigureEntryWire {
+    pub(in crate::run) request: Json,
+    pub(in crate::run) summary_answer: Json,
+    pub(in crate::run) saved_answer: Json,
+    pub(in crate::run) saved_node: Option<Json>,
+}
+
+pub(in crate::run) fn build_shigure_entry_wire(
+    checked: &CheckedInputs,
+    req: &ResolvedShigureRequest,
+    outcome_opt: Option<&ShigureOutcome>,
+    node_id: &str,
+    interrupted_reason: Option<Signal>,
+    frozen: Option<Signal>,
+) -> ShigureEntryWire {
+    let origin_modes: std::collections::BTreeMap<&str, &'static str> = checked
+        .archmap()
+        .origins()
+        .iter()
+        .map(|o| (o.id.as_str(), o.mode.wire()))
+        .collect();
+    let snapshot_ids: Vec<Json> = checked
+        .archmap()
+        .snapshots()
+        .iter()
+        .map(|s| Json::str(&s.id))
+        .collect();
+
+    let mut req_args = Vec::new();
+    if let Some(sid) = &req.parsed.snapshot {
+        req_args.push(Json::obj([
+            ("name", Json::str("snapshot")),
+            (
+                "value",
+                Json::obj([("kind", Json::str("enum")), ("value", Json::str(sid))]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    for (name, target) in &req.parsed.subject_bindings {
+        req_args.push(Json::obj([
+            ("name", Json::str(format!("bind.{name}"))),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("subject")),
+                    ("snapshot", Json::str(&target.snapshot)),
+                    ("subject", Json::str(&target.subject)),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    if let Some(arch_dep) = &req.parsed.architecture_dep {
+        req_args.push(Json::obj([
+            ("name", Json::str("architecture")),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("answer")),
+                    ("id", Json::str(arch_dep)),
+                    ("path", Json::Arr(vec![])),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    for (param, dep) in &req.parsed.scalar_dep_bindings {
+        let path: Vec<Json> = dep
+            .field
+            .as_ref()
+            .map(|f| vec![Json::str(f)])
+            .unwrap_or_default();
+        req_args.push(Json::obj([
+            ("name", Json::str(param)),
+            (
+                "value",
+                Json::obj([
+                    ("kind", Json::str("answer")),
+                    ("id", Json::str(&dep.request_id)),
+                    ("path", Json::Arr(path)),
+                ]),
+            ),
+            ("origin", Json::str("explicit")),
+        ]));
+    }
+    fn arg_name(item: &Json) -> &str {
+        match item {
+            Json::Obj(fields) => match fields.get("name") {
+                Some(Json::Str(s)) => s.as_str(),
+                _ => "",
+            },
+            _ => "",
+        }
+    }
+    req_args.sort_by(|a, b| arg_name(a).cmp(arg_name(b)));
+    let deps_wire: Vec<Json> = req.parsed.dependencies.iter().map(Json::str).collect();
+    let saved_request = Json::obj([
+        ("id", Json::str(&req.parsed.id)),
+        ("text", Json::str(&req.parsed.text)),
+        ("kind", Json::str(req.parsed.query.kind_wire())),
+        (
+            "head",
+            Json::obj([
+                ("kind", Json::str("declaration")),
+                ("name", Json::str(&req.resolved_task_name)),
+            ]),
+        ),
+        ("arguments", Json::Arr(req_args)),
+        ("defaults", Json::Arr(vec![])),
+        ("dependencies", Json::Arr(deps_wire)),
+    ]);
+
+    let req_snapshots = match &req.parsed.snapshot {
+        Some(sid) => vec![Json::str(sid)],
+        None => snapshot_ids,
+    };
+    let mut mode_set = BTreeSet::from(["specification"]);
+    if let Some(outcome) = outcome_opt {
+        for origin_ref in &outcome.provenance.origins {
+            if origin_ref.law_declaration.is_none()
+                && let Some(&mode_str) = origin_modes.get(origin_ref.origin_id.as_str())
+            {
+                mode_set.insert(mode_str);
+            }
+        }
+    }
+    let modes: Vec<Json> = ["observed", "proposed", "specification"]
+        .into_iter()
+        .filter(|m| mode_set.contains(m))
+        .map(Json::str)
+        .collect();
+    let scope_readings = collect_scope_readings(
+        checked.law().shigure(),
+        req.parsed.query,
+        &req.resolved_task_name,
+        &req.reading_name,
+        outcome_opt,
+    );
+    let scope = Json::obj([
+        (
+            "readings",
+            Json::Arr(scope_readings.into_iter().map(Json::str).collect()),
+        ),
+        ("snapshots", Json::Arr(req_snapshots)),
+        ("modes", Json::Arr(modes)),
+        ("domain", Json::str("shigure_presentation")),
+        ("quantifiers", Json::Arr(vec![])),
+        ("assumptions", Json::Arr(vec![])),
+    ]);
+
+    if let Some(outcome) = outcome_opt {
+        let mut outcome_json = outcome.to_json();
+        if let Verdict::Undetermined(reason) = &outcome.verdict
+            && let Json::Obj(ref mut fields) = outcome_json
+        {
+            fields.insert(
+                "silence_reason".to_owned(),
+                crate::run::diagnostics::silence_reason_details_with_hint(reason),
+            );
+        }
+        let answer_reasons: Vec<Json> = match &outcome.verdict {
+            Verdict::Undetermined(reason) => {
+                vec![silence_reason_issue(&req.parsed.id, reason)]
+            }
+            _ => Vec::new(),
+        };
+
+        let mut summary_answer = JsonObject::from([
+            ("id".into(), Json::str(&req.parsed.id)),
+            ("question".into(), Json::str(req.parsed.query.kind_wire())),
+            ("status".into(), Json::str(outcome.verdict.wire())),
+            (
+                "outputs".into(),
+                Json::obj([(
+                    "shigure",
+                    if crate::cli::active_detail_level() == Some(crate::cli::DetailLevel::Concise) {
+                        super::concise::trim_shigure_outcome_concise(&outcome_json)
+                    } else {
+                        outcome_json.clone()
+                    },
+                )]),
+            ),
+        ]);
+        if !answer_reasons.is_empty() {
+            summary_answer.insert(
+                "reasons".into(),
+                Json::Arr(answer_reasons.iter().map(summary_issue).collect()),
+            );
+        }
+
+        let saved_node = Json::obj([
+            ("id", Json::str(node_id)),
+            ("type", Json::str("ShigureOutcome")),
+            ("state", Json::str("value")),
+            ("value", outcome_json),
+            ("conditions", Json::Arr(vec![])),
+            ("reasons", Json::Arr(answer_reasons.clone())),
+        ]);
+        let saved_answer = Json::obj([
+            ("id", Json::str(&req.parsed.id)),
+            ("status", Json::str(outcome.verdict.wire())),
+            (
+                "outputs",
+                Json::obj([("shigure", Json::obj([("node", Json::str(node_id))]))]),
+            ),
+            ("reasons", Json::Arr(answer_reasons)),
+            ("scope", scope),
+        ]);
+        ShigureEntryWire {
+            request: saved_request,
+            summary_answer: Json::Obj(summary_answer),
+            saved_answer,
+            saved_node: Some(saved_node),
+        }
+    } else {
+        let cancel_reasons = interrupted_reason
+            .or(frozen)
+            .map(|sig| vec![sig.issue()])
+            .unwrap_or_default();
+        let mut summary_answer = JsonObject::from([
+            ("id".into(), Json::str(&req.parsed.id)),
+            ("question".into(), Json::str(req.parsed.query.kind_wire())),
+            ("status".into(), Json::str("undetermined")),
+            ("outputs".into(), Json::Obj(JsonObject::new())),
+        ]);
+        if !cancel_reasons.is_empty() {
+            summary_answer.insert(
+                "reasons".into(),
+                Json::Arr(cancel_reasons.iter().map(summary_issue).collect()),
+            );
+        }
+        let saved_answer = Json::obj([
+            ("id", Json::str(&req.parsed.id)),
+            ("status", Json::str("undetermined")),
+            ("outputs", Json::Obj(JsonObject::new())),
+            ("reasons", Json::Arr(cancel_reasons)),
+            ("scope", scope),
+        ]);
+        ShigureEntryWire {
+            request: saved_request,
+            summary_answer: Json::Obj(summary_answer),
+            saved_answer,
+            saved_node: None,
+        }
+    }
+}
+
+/// `archsig.result/4` の保存ドキュメントとコピー入力を組立てる（`deliver_shigure` / `unified` 共用）。
+#[allow(clippy::too_many_arguments)]
+pub(in crate::run) fn publish_shigure_document(
+    io: &mut dyn Io,
+    out: &std::path::Path,
+    checked: &CheckedInputs,
+    status: Status,
+    code: u8,
+    summary: Json,
+    saved_requests: Vec<Json>,
+    saved_answers: Vec<Json>,
+    saved_nodes: Vec<Json>,
+    top_issues: Vec<Json>,
+    warnings: Vec<Json>,
+) -> Outcome {
     let sources = checked.sources();
     let mut copies: Vec<(String, &[u8])> = sources
         .definitions()
@@ -352,7 +476,7 @@ pub(super) fn deliver_shigure(
 }
 
 /// `archsig.summary/1` の理由・通知から `dependencies` を除く（実行仕様 §5）。
-fn summary_issue(issue: &Json) -> Json {
+pub(in crate::run) fn summary_issue(issue: &Json) -> Json {
     let Json::Obj(fields) = issue else {
         return issue.clone();
     };
@@ -528,7 +652,7 @@ fn collect_decl_readings(
     }
 }
 
-pub(super) fn usage_issue(request_id: Option<&str>, message: &str) -> Json {
+pub(in crate::run) fn usage_issue(request_id: Option<&str>, message: &str) -> Json {
     let mut obj = JsonObject::from([
         ("code".into(), Json::str("usage")),
         ("message".into(), Json::str(message)),
@@ -545,7 +669,7 @@ pub(super) fn usage_issue(request_id: Option<&str>, message: &str) -> Json {
     Json::Obj(obj)
 }
 
-pub(super) fn conversion_error_issue(request_id: &str, err: &ValidationError) -> Json {
+pub(in crate::run) fn conversion_error_issue(request_id: &str, err: &ValidationError) -> Json {
     let code = match err {
         ValidationError::UnknownRef { .. } => "reference",
         _ => "inconsistent_observation",
@@ -560,7 +684,7 @@ pub(super) fn conversion_error_issue(request_id: &str, err: &ValidationError) ->
     ])
 }
 
-fn silence_reason_issue(request_id: &str, reason: &SilenceReason) -> Json {
+pub(in crate::run) fn silence_reason_issue(request_id: &str, reason: &SilenceReason) -> Json {
     let (code, message) = match reason {
         SilenceReason::UnobservedDependency { slots } => (
             "unobserved",

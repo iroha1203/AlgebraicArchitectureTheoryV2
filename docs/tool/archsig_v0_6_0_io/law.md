@@ -348,7 +348,7 @@ ShigurePresentation ::= "presentation" Name "{"
   "domain" ("Z" | "Q" | "Fp" "(" Integer ")") ";"
   ("sort" Name ("rank" Integer)? ";")*
   ("phase" Name "{"
-    ("coord" Name ":" Name ("observed" QName)? ";")*
+    ("coord" Name ":" Name ("observed" ("@" Seg "/" Seg "." QName | QName))? ";")*
     ("law" ShigureLawClause)*
   "}")*
   (("op" | "operation") Name "(" (Name ":" Name ("," Name ":" Name)*)? ")" ":" Name "->" Name "{"
@@ -778,7 +778,7 @@ ShigureAtlas ::= "atlas" Name "{"
 "}"
 
 ShigureSym      ::= Name | ("-")? Integer | String
-ShigureSymValue ::= "observed" QName | "missing" | ShigureSym
+ShigureSymValue ::= "observed" ("@" Seg "/" Seg "." QName | QName) | "missing" | ShigureSym
 ShigureSymList  ::= "[" (ShigureSym ("," ShigureSym)*)? "]"
 
 ShigureOccurrence ::= "occurrence" Name "{"

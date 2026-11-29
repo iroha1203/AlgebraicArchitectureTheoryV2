@@ -4,7 +4,7 @@ use super::ast_ext::ShigureScalarLit;
 use super::ast_phase4_diag_atlas::*;
 use super::check::{
     CResult, CoordCheckCtx, LiteralDomainRule, check_coeff_domain, check_poly_literals,
-    check_poly_vars, resolve_observed_field,
+    check_poly_vars, resolve_observed_field, resolve_observed_subject_ref,
 };
 use super::check_ext_common::check_scalar_lit;
 use super::check_family::check_named_polys_in_scope;
@@ -450,6 +450,23 @@ pub(super) fn check_diagnostics<E: InputError>(
                                 field: field_full,
                                 span: resolved_span,
                             }
+                        }
+                        RawPolyOrObserved::ObservedSubjectField {
+                            snapshot,
+                            subject,
+                            field,
+                            span: fspan,
+                        } => {
+                            let resolved = resolve_observed_subject_ref(
+                                snapshot,
+                                subject,
+                                field,
+                                *fspan,
+                                Some(&bdom),
+                                &checker.imports[r_idx],
+                                checker.definitions,
+                            )?;
+                            ShigurePolyOrObserved::ObservedSubjectField(resolved)
                         }
                         RawPolyOrObserved::Missing(_) => ShigurePolyOrObserved::Missing,
                     };

@@ -28,6 +28,7 @@ pub(super) fn convert_path_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedPathTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -88,7 +89,14 @@ pub(super) fn convert_path_task(
             "presentation",
             &decl.name,
         )?;
-        let pres = lower_presentation(pres_decl, archmap, snapshot_id, &param_names, None)?;
+        let pres = lower_presentation(
+            pres_decl,
+            archmap,
+            snapshot_id,
+            bindings,
+            &param_names,
+            None,
+        )?;
         for o in &pres.provenance.origins {
             origins.insert(o.clone());
         }
@@ -283,10 +291,18 @@ pub(super) fn convert_path_task(
                 before_decl,
                 archmap,
                 snapshot_id,
+                bindings,
                 &empty_params,
                 Some(&param_names),
             )?;
-            let after = lower_presentation(after_decl, archmap, snapshot_id, &param_names, None)?;
+            let after = lower_presentation(
+                after_decl,
+                archmap,
+                snapshot_id,
+                bindings,
+                &param_names,
+                None,
+            )?;
             for o in before
                 .provenance
                 .origins

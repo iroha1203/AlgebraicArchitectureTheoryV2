@@ -1,12 +1,13 @@
 //! `ShigureFamilySpec` → `FamilySpec` の厳密な lowering（由来・欠測保持）。
 
+use super::ShigureBindings;
 use super::lower::{
     ensure_editable_only_after, lower_change_spec, lower_coeff_domain, lower_comparison_pair,
     lower_presentation,
 };
 use super::lower_expr::{
     law_source_ref, lower_poly_expr, lower_scalar_lit, lower_shigure_origin_kind,
-    resolve_archmap_origin, resolve_observed_coord,
+    resolve_archmap_origin,
 };
 use super::lower_morphism::resolve_decl;
 use crate::ir::change::NamedPoly;
@@ -70,10 +71,12 @@ pub(super) fn lower_param_named_polys(
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_member_assignments(
     raw_assigns: &BTreeMap<String, ShigureMemberCoordValue>,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     context: &str,
@@ -81,38 +84,29 @@ fn lower_member_assignments(
 ) -> Result<BTreeMap<String, CoordValue>, ValidationError> {
     let mut out = BTreeMap::new();
     for (var, val) in raw_assigns {
-        let cv = match val {
-            ShigureMemberCoordValue::Literal(lit) => CoordValue::Observed(lower_scalar_lit(
-                lit,
-                coeff_domain,
-                &format!("{context}.{var}"),
-            )?),
-            ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
-                let (cv, refs) = resolve_observed_coord(
-                    archmap,
-                    snapshot_id,
-                    entity,
-                    field,
-                    coeff_domain,
-                    fallback_ref,
-                )?;
-                for r in refs {
-                    collected_origins.insert(r);
-                }
-                cv
-            }
-            ShigureMemberCoordValue::Missing => CoordValue::Missing,
-        };
+        let (cv, _) = super::lower_observed::resolve_member_coord_val(
+            val,
+            archmap,
+            snapshot_id,
+            bindings,
+            Some(var),
+            coeff_domain,
+            fallback_ref,
+            &format!("{context}.{var}"),
+            collected_origins,
+        )?;
         out.insert(var.clone(), cv);
     }
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_preservation_source(
     pres: &ShigurePreservationSource,
     shigure: &CheckedShigureDecls,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
     allowed_vars: &BTreeSet<String>,
     context: &str,
     collected_origins: &mut BTreeSet<SourceRef>,
@@ -147,8 +141,15 @@ fn lower_preservation_source(
         .map(|p| p.name.clone())
         .collect();
     let empty = BTreeSet::new();
-    let before = lower_presentation(b_decl, archmap, snapshot_id, &empty, Some(&spec_params))?;
-    let after = lower_presentation(a_decl, archmap, snapshot_id, &spec_params, None)?;
+    let before = lower_presentation(
+        b_decl,
+        archmap,
+        snapshot_id,
+        bindings,
+        &empty,
+        Some(&spec_params),
+    )?;
+    let after = lower_presentation(a_decl, archmap, snapshot_id, bindings, &spec_params, None)?;
     let pair = lower_comparison_pair(cmp_decl, before, after, &spec_params)?;
     let change_spec = lower_change_spec(spec_decl);
     let coeff_domain = &change_spec.coeff_domain;
@@ -185,6 +186,7 @@ pub(super) fn lower_family(
     shigure: &CheckedShigureDecls,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &ShigureBindings,
 ) -> Result<(FamilySpec, BTreeSet<SourceRef>), ValidationError> {
     let coeff_domain = lower_coeff_domain(&decl.coeff_domain);
     let fam_ref = law_source_ref(&decl.name);
@@ -225,6 +227,7 @@ pub(super) fn lower_family(
                     &m.assignments,
                     archmap,
                     snapshot_id,
+                    bindings,
                     &coeff_domain,
                     &primary_origin,
                     &format!("{}.realizations.{}", decl.name, m.id),
@@ -240,8 +243,14 @@ pub(super) fn lower_family(
                             "presentation",
                             &format!("{}.{}", decl.name, m.id),
                         )?;
-                        let lowered =
-                            lower_presentation(p_decl, archmap, snapshot_id, &empty, None)?;
+                        let lowered = lower_presentation(
+                            p_decl,
+                            archmap,
+                            snapshot_id,
+                            bindings,
+                            &empty,
+                            None,
+                        )?;
                         for o in &lowered.provenance.origins {
                             origins.insert(o.clone());
                         }
@@ -328,6 +337,7 @@ pub(super) fn lower_family(
                     &m.assignments,
                     archmap,
                     snapshot_id,
+                    bindings,
                     &coeff_domain,
                     &primary_origin,
                     &format!("{}.candidates.{}", decl.name, m.id),
@@ -408,6 +418,7 @@ pub(super) fn lower_family(
                         shigure,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &uc_set,
                         &decl.name,
                         &mut origins,
@@ -492,6 +503,7 @@ pub(super) fn lower_family(
                         shigure,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &ucw_set,
                         &decl.name,
                         &mut origins,

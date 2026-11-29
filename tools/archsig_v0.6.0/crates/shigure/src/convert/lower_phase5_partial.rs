@@ -1,7 +1,7 @@
 //! `CheckedInputs` から `CheckedPartialTask` への lowering（Phase 5 / 第18章）。
 
 use super::lower::lower_coeff_domain;
-use super::lower_expr::{conv_err, lower_scalar_lit, resolve_observed_coord};
+use super::lower_expr::{conv_err, lower_scalar_lit};
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use super::lower_phase4_lift_artin::lower_p4_origins;
 use super::lower_phase5_occ::lower_symbolic_value;
@@ -252,10 +252,12 @@ fn lower_truth(t: &ShigurePartialTruth) -> PartialTruth {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_finite_partial(
     fin: &ShigureFinitePartial,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     fallback_ref: &SourceRef,
     decl_name: &str,
     origins: &mut BTreeSet<SourceRef>,
@@ -322,6 +324,7 @@ fn lower_finite_partial(
                             sym,
                             archmap,
                             snapshot_id,
+                            bindings,
                             fallback_ref,
                             &format!("{decl_name}.record.{}", rec.id),
                             origins,
@@ -396,45 +399,31 @@ fn lower_finite_partial(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn lower_required_scalar(
     val: &ShigureMemberCoordValue,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     context: &str,
     origins: &mut BTreeSet<SourceRef>,
 ) -> Result<ScalarLit, ValidationError> {
-    match val {
-        ShigureMemberCoordValue::Literal(lit) => lower_scalar_lit(lit, coeff_domain, context),
-        ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
-            let (cv, refs) = resolve_observed_coord(
-                archmap,
-                snapshot_id,
-                entity,
-                field,
-                coeff_domain,
-                fallback_ref,
-            )?;
-            for r in refs {
-                origins.insert(r);
-            }
-            match cv {
-                CoordValue::Observed(lit) => Ok(lit),
-                CoordValue::Missing | CoordValue::Symbolic => {
-                    let field_display = if field.starts_with(&format!("{entity}.")) {
-                        field.clone()
-                    } else {
-                        format!("{entity}.{field}")
-                    };
-                    Err(conv_err(format!(
-                        "observed field `{field_display}` in {context} is missing or non-scalar"
-                    )))
-                }
-            }
-        }
-        ShigureMemberCoordValue::Missing => Err(conv_err(format!(
-            "explicit `missing` value is not permitted in {context}"
+    match super::lower_observed::resolve_member_coord_val(
+        val,
+        archmap,
+        snapshot_id,
+        bindings,
+        None,
+        coeff_domain,
+        fallback_ref,
+        context,
+        origins,
+    )? {
+        (CoordValue::Observed(lit), _) => Ok(lit),
+        (CoordValue::Missing | CoordValue::Symbolic, label) => Err(conv_err(format!(
+            "observed field `{label}` in {context} is missing or non-scalar"
         ))),
     }
 }
@@ -443,6 +432,7 @@ fn lower_affine_partial(
     aff: &ShigureAffinePartial,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     fallback_ref: &SourceRef,
     origins: &mut BTreeSet<SourceRef>,
 ) -> Result<AffinePartialPresentation, ValidationError> {
@@ -456,6 +446,7 @@ fn lower_affine_partial(
                 v,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 fallback_ref,
                 &format!("affine.x0[{i}]"),
@@ -473,6 +464,7 @@ fn lower_affine_partial(
                     v,
                     archmap,
                     snapshot_id,
+                    bindings,
                     &coeff_domain,
                     fallback_ref,
                     &format!("affine.direction_t[{r}][{c}]"),
@@ -497,6 +489,7 @@ fn lower_affine_partial(
                         v,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         fallback_ref,
                         &format!("{label}.{}.coeff[{i}]", row.id),
@@ -508,6 +501,7 @@ fn lower_affine_partial(
                 &row.rhs,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 fallback_ref,
                 &format!("{label}.{}.rhs", row.id),
@@ -614,6 +608,7 @@ pub(super) fn convert_partial_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedPartialTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -635,15 +630,23 @@ pub(super) fn convert_partial_task(
                 fin,
                 archmap,
                 snapshot_id,
+                bindings,
                 &primary_ref,
                 &decl.name,
                 &mut origins,
                 &mut missing_slots,
             )?)
         }
-        ShigurePartialRepresentation::Affine(aff) => PartialRepresentation::Affine(
-            lower_affine_partial(aff, archmap, snapshot_id, &primary_ref, &mut origins)?,
-        ),
+        ShigurePartialRepresentation::Affine(aff) => {
+            PartialRepresentation::Affine(lower_affine_partial(
+                aff,
+                archmap,
+                snapshot_id,
+                bindings,
+                &primary_ref,
+                &mut origins,
+            )?)
+        }
         ShigurePartialRepresentation::UnsupportedClass { description } => {
             PartialRepresentation::UnsupportedClass {
                 description: description.clone(),

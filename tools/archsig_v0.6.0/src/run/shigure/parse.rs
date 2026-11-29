@@ -1,12 +1,13 @@
 //! SHIGURE CLI `--ask` 構文の分類と解析。
 
 use super::deliver::usage_issue;
-use super::{AskPartition, ParsedShigureRequest, ShigureCliQuery};
+use super::{AskPartition, DepRef, ParsedShigureRequest, ShigureCliQuery};
 use crate::run::{Outcome, Signals, output};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_input::result::Status;
+use archsig_shigure::convert::SubjectTarget;
 use archsig_shigure::solver::ShigureQueryKind;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SHIGURE_QUERY_PREFIXES: [&str; 17] = [
     "shigure_preservation",
@@ -43,6 +44,49 @@ pub(in crate::run) fn classify_asks(asks: &[String]) -> AskPartition {
     } else {
         AskPartition::Mixed
     }
+}
+
+/// `asks` の SHIGURE 問い同士・`needed($shigure_id)` に `$id` 依存があるか判定する。
+pub(in crate::run) fn has_shigure_dependencies(asks: &[String]) -> bool {
+    let mut shigure_ids = BTreeSet::new();
+    let mut has_deps = false;
+    for ask in asks {
+        if let Ok(parsed) = parse_single_ask(ask) {
+            if !parsed.dependencies.is_empty() {
+                has_deps = true;
+            }
+            shigure_ids.insert(parsed.id);
+        }
+    }
+    if has_deps {
+        return true;
+    }
+    asks.iter().any(|ask| {
+        parse_needed_shigure_target(ask).is_some_and(|(_, target)| shigure_ids.contains(&target))
+    })
+}
+
+/// `ID=needed($target)` 形式（空白許容）を `(id, target)` として解析する。
+pub(in crate::run) fn parse_needed_shigure_target(ask: &str) -> Option<(String, String)> {
+    let eq_pos = ask.find('=')?;
+    let id = ask[..eq_pos].trim();
+    if !is_ident(id) {
+        return None;
+    }
+    let rhs = ask[eq_pos + 1..].trim();
+    let inner = rhs.strip_prefix("needed")?.trim();
+    let inner = inner.strip_prefix('(')?.strip_suffix(')')?.trim();
+    let target = inner.strip_prefix('$')?.trim();
+    if is_ident(target) {
+        Some((id.to_owned(), target.to_owned()))
+    } else {
+        None
+    }
+}
+
+/// `asks` の中で `looks_like_shigure_ask` によって SHIGURE 問いと判定される先頭語を返す。
+pub(in crate::run) fn is_shigure_ask_str(ask: &str) -> bool {
+    looks_like_shigure_ask(ask)
 }
 
 fn looks_like_shigure_ask(ask: &str) -> bool {
@@ -147,16 +191,16 @@ fn enrich_shigure_parse_issue(issue: &mut archsig_common::canonical::Json, ask: 
         details.insert(
             "hint".to_owned(),
             archsig_common::canonical::Json::str(
-                "supported SHIGURE arguments: optional `snapshot=<SnapshotId>`",
+                "supported SHIGURE arguments: optional `snapshot=<SnapshotId>`, `bind.<Name>=@<Snapshot>/<Subject>`, `<Param>=$<Id>[.<Field>]`, `architecture=$<Id>`",
             ),
         );
     }
 }
 
-pub(super) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String> {
+pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String> {
     let Some(eq_pos) = ask.find('=') else {
         return Err(format!(
-            "invalid SHIGURE request `{ask}`: expected `ID=shigure_<kind>(DeclName[, snapshot=SnapshotId])`"
+            "invalid SHIGURE request `{ask}`: expected `ID=shigure_<kind>(DeclName[, ...])`"
         ));
     };
     let id = ask[..eq_pos].trim();
@@ -204,7 +248,7 @@ pub(super) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String
     let inner = rhs[open_pos + 1..rhs.len() - 1].trim();
     if inner.is_empty() {
         return Err(format!(
-            "missing SHIGURE declaration name in `{ask}`; expected `{kind_str}(DeclName[, snapshot=SnapshotId])`"
+            "missing SHIGURE declaration name in `{ask}`; expected `{kind_str}(DeclName[, ...])`"
         ));
     }
     let mut parts = inner.split(',');
@@ -215,6 +259,18 @@ pub(super) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String
         ));
     }
     let mut snapshot: Option<String> = None;
+    let mut subject_bindings: BTreeMap<String, SubjectTarget> = BTreeMap::new();
+    let mut scalar_dep_bindings: BTreeMap<String, DepRef> = BTreeMap::new();
+    let mut architecture_dep: Option<String> = None;
+    let mut dependencies: Vec<String> = Vec::new();
+    let mut seen_deps: BTreeSet<String> = BTreeSet::new();
+
+    let push_dep = |dep_id: &str, deps: &mut Vec<String>, seen: &mut BTreeSet<String>| {
+        if seen.insert(dep_id.to_owned()) {
+            deps.push(dep_id.to_owned());
+        }
+    };
+
     for raw_arg in parts {
         let arg = raw_arg.trim();
         if arg.is_empty() {
@@ -224,28 +280,92 @@ pub(super) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String
         }
         let Some(arg_eq) = arg.find('=') else {
             return Err(format!(
-                "invalid argument `{arg}` in `{ask}`: expected `snapshot=SnapshotId`"
+                "invalid argument `{arg}` in `{ask}`: expected `key=value`"
             ));
         };
         let key = arg[..arg_eq].trim();
         let val = arg[arg_eq + 1..].trim();
-        match key {
-            "snapshot" => {
-                if snapshot.is_some() {
-                    return Err(format!("duplicate argument `snapshot` in `{ask}`"));
-                }
-                if !is_snapshot_id(val) {
-                    return Err(format!(
-                        "invalid snapshot id `{val}` in `{ask}`: expected non-empty ArchMap snapshot identifier"
-                    ));
-                }
-                snapshot = Some(val.to_owned());
+        if key == "snapshot" {
+            if snapshot.is_some() {
+                return Err(format!("duplicate argument `snapshot` in `{ask}`"));
             }
-            other => {
+            if !is_snapshot_id(val) {
                 return Err(format!(
-                    "unknown argument `{other}` in SHIGURE request `{ask}`; only optional `snapshot=SnapshotId` is supported"
+                    "invalid snapshot id `{val}` in `{ask}`: expected non-empty ArchMap snapshot identifier"
                 ));
             }
+            snapshot = Some(val.to_owned());
+        } else if key == "architecture" {
+            if architecture_dep.is_some() {
+                return Err(format!("duplicate argument `architecture` in `{ask}`"));
+            }
+            let dep_id = val.strip_prefix('$').ok_or_else(|| {
+                format!("invalid architecture binding `{arg}` in `{ask}`: expected `architecture=$DepId`")
+            })?;
+            if !is_ident(dep_id) {
+                return Err(format!(
+                    "invalid architecture dependency id `{dep_id}` in `{ask}`"
+                ));
+            }
+            architecture_dep = Some(dep_id.to_owned());
+            push_dep(dep_id, &mut dependencies, &mut seen_deps);
+        } else if let Some(target_at) = val.strip_prefix('@') {
+            let bind_name = key.strip_prefix("bind.").unwrap_or(key);
+            if !is_qname(bind_name) {
+                return Err(format!("invalid subject binding key `{key}` in `{ask}`"));
+            }
+            let Some((snap, subj)) = target_at.split_once('/') else {
+                return Err(format!(
+                    "invalid subject target `{val}` in `{ask}`: expected `@Snapshot/Subject`"
+                ));
+            };
+            if !is_snapshot_id(snap) || !is_subject_id(subj) {
+                return Err(format!(
+                    "invalid subject target `{val}` in `{ask}`: expected `@Snapshot/Subject`"
+                ));
+            }
+            subject_bindings.insert(
+                bind_name.to_owned(),
+                SubjectTarget {
+                    snapshot: snap.to_owned(),
+                    subject: subj.to_owned(),
+                },
+            );
+        } else if let Some(dep_str) = val.strip_prefix('$') {
+            let bind_name = key.strip_prefix("bind.").unwrap_or(key);
+            if !is_qname(bind_name) {
+                return Err(format!("invalid dependency binding key `{key}` in `{ask}`"));
+            }
+            let (dep_id, field) = match dep_str.split_once('.') {
+                Some((id_part, fld_part)) => {
+                    if !is_ident(id_part) || !is_qname(fld_part) {
+                        return Err(format!(
+                            "invalid dependency reference `{val}` in `{ask}`: expected `$Id` or `$Id.field`"
+                        ));
+                    }
+                    (id_part.to_owned(), Some(fld_part.to_owned()))
+                }
+                None => {
+                    if !is_ident(dep_str) {
+                        return Err(format!(
+                            "invalid dependency reference `{val}` in `{ask}`: expected `$Id` or `$Id.field`"
+                        ));
+                    }
+                    (dep_str.to_owned(), None)
+                }
+            };
+            push_dep(&dep_id, &mut dependencies, &mut seen_deps);
+            scalar_dep_bindings.insert(
+                bind_name.to_owned(),
+                DepRef {
+                    request_id: dep_id,
+                    field,
+                },
+            );
+        } else {
+            return Err(format!(
+                "unknown argument `{key}` in SHIGURE request `{ask}`; expected `snapshot=SnapshotId`, `bind.<Name>=@Snapshot/Subject`, `<Param>=$Id[.field]`, or `architecture=$Id`"
+            ));
         }
     }
     Ok(ParsedShigureRequest {
@@ -254,7 +374,15 @@ pub(super) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest, String
         query,
         task_name: head.to_owned(),
         snapshot,
+        subject_bindings,
+        scalar_dep_bindings,
+        architecture_dep,
+        dependencies,
     })
+}
+
+pub(in crate::run) fn is_valid_ident(s: &str) -> bool {
+    is_ident(s)
 }
 
 fn is_ident(s: &str) -> bool {
@@ -278,4 +406,10 @@ fn is_snapshot_id(s: &str) -> bool {
     };
     first.is_ascii_alphabetic()
         && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
+
+fn is_subject_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b':'))
 }

@@ -5,33 +5,42 @@ use super::{
     ParsedShigureRequest, ResolvedShigurePayload, ResolvedShigureRequest, ShigureCliQuery,
 };
 use crate::run::{Outcome, Signals, output};
+use archsig_common::canonical::Json;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_input::input::CheckedInputs;
 use archsig_input::result::Status;
+use archsig_shigure::bridge::{
+    BridgeOutcome, lower_reading_revision, lower_reading_task, resolve_reading_change_decl,
+    resolve_reading_revision_scope,
+};
 use archsig_shigure::convert::{
-    ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask, ToShigureChevalleyTask,
-    ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask, ToShigureMultisourceTask,
-    ToShigureObservationTask, ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask,
-    ToShigureRevisionTask, ToShigureRobustnessTask, ToShigureTask, ToShigureTransferTask,
+    ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
+    ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
+    ToShigureMultisourceTask, ToShigureObservationTask, ToShigureOccurrenceTask,
+    ToShigurePartialTask, ToShigurePathTask, ToShigureRevisionTask, ToShigureRobustnessTask,
+    ToShigureTask, ToShigureTransferTask,
 };
 use std::collections::BTreeMap;
 
-pub(super) fn resolve_and_convert(
+pub(in crate::run) fn resolve_and_convert(
     checked: &CheckedInputs,
     parsed_requests: Vec<ParsedShigureRequest>,
     signals: &mut dyn Signals,
     control: &Control,
 ) -> Result<Vec<ResolvedShigureRequest>, Outcome> {
+    resolve_and_convert_with_bindings(checked, parsed_requests, &BTreeMap::new(), signals, control)
+}
+
+pub(in crate::run) fn resolve_and_convert_with_bindings(
+    checked: &CheckedInputs,
+    parsed_requests: Vec<ParsedShigureRequest>,
+    extra_bindings: &BTreeMap<String, ShigureBindings>,
+    signals: &mut dyn Signals,
+    control: &Control,
+) -> Result<Vec<ResolvedShigureRequest>, Outcome> {
     let max_errors = archsig_common::diagnostic::DEFAULT_MAX_COLLECTED_ERRORS;
-    let shigure_decls = checked.law().shigure();
     let mut resolved = Vec::with_capacity(parsed_requests.len());
-    let mut errors: Vec<(bool, archsig_common::canonical::Json)> = Vec::new();
-    let snapshot_ids: Vec<&str> = checked
-        .archmap()
-        .snapshots()
-        .iter()
-        .map(|s| s.id.as_str())
-        .collect();
+    let mut errors: Vec<(bool, Json)> = Vec::new();
 
     for req in parsed_requests {
         if let Err(signal) = control.checkpoint(Checkpoint::Resolve) {
@@ -44,194 +53,15 @@ pub(super) fn resolve_and_convert(
             ));
         }
 
-        let name_res = match req.query {
-            ShigureCliQuery::Task(_) => {
-                resolve_decl_with_suggestions(&shigure_decls.tasks, "shigure task", &req.task_name)
-            }
-            ShigureCliQuery::Diagram => resolve_decl_with_suggestions(
-                &shigure_decls.diagrams,
-                "shigure diagram",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Path => {
-                resolve_decl_with_suggestions(&shigure_decls.paths, "shigure path", &req.task_name)
-            }
-            ShigureCliQuery::Transfer => resolve_decl_with_suggestions(
-                &shigure_decls.transfers,
-                "shigure transfer",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Robustness => resolve_decl_with_suggestions(
-                &shigure_decls.robustness_tasks,
-                "shigure robustness",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Chevalley => resolve_decl_with_suggestions(
-                &shigure_decls.chevalley_tasks,
-                "shigure chevalley",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Observations => resolve_decl_with_suggestions(
-                &shigure_decls.observation_tasks,
-                "shigure observations",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Lift => resolve_decl_with_suggestions(
-                &shigure_decls.lift_tasks,
-                "shigure lift",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Artin => resolve_decl_with_suggestions(
-                &shigure_decls.artin_tasks,
-                "shigure artin",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Diagnostics => resolve_decl_with_suggestions(
-                &shigure_decls.diagnostics_tasks,
-                "shigure diagnostics",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Atlas => resolve_decl_with_suggestions(
-                &shigure_decls.atlas_tasks,
-                "shigure atlas",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Occurrence => resolve_decl_with_suggestions(
-                &shigure_decls.occurrence_tasks,
-                "shigure occurrence",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Partial => resolve_decl_with_suggestions(
-                &shigure_decls.partial_tasks,
-                "shigure partial",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Revision => resolve_decl_with_suggestions(
-                &shigure_decls.revision_tasks,
-                "shigure revision",
-                &req.task_name,
-            ),
-            ShigureCliQuery::Multisource => resolve_decl_with_suggestions(
-                &shigure_decls.multisource_tasks,
-                "shigure multisource",
-                &req.task_name,
-            ),
-        };
-        let resolved_task_name = match name_res {
-            Ok(name) => name,
-            Err((msg, suggestions)) => {
-                if errors.len() < max_errors {
-                    let mut issue = usage_issue(Some(&req.id), &msg);
-                    if let archsig_common::canonical::Json::Obj(fields) = &mut issue
-                        && let Some(archsig_common::canonical::Json::Obj(details)) =
-                            fields.get_mut("details")
-                    {
-                        crate::run::diagnostics::attach_suggestions(details, suggestions);
-                    }
-                    errors.push((true, issue));
-                }
-                continue;
-            }
-        };
-
-        if let Some(sid) = &req.snapshot
-            && !checked.archmap().snapshots().iter().any(|s| s.id == *sid)
-        {
-            if errors.len() < max_errors {
-                let mut issue = usage_issue(
-                    Some(&req.id),
-                    &format!(
-                        "unknown ArchMap snapshot `{sid}` in SHIGURE request `{}`",
-                        req.id
-                    ),
-                );
-                let suggestions = archsig_common::diagnostic::suggest_identifiers(
-                    sid,
-                    snapshot_ids.iter().copied(),
-                    3,
-                );
-                if let archsig_common::canonical::Json::Obj(fields) = &mut issue
-                    && let Some(archsig_common::canonical::Json::Obj(details)) =
-                        fields.get_mut("details")
-                {
-                    crate::run::diagnostics::attach_suggestions(details, suggestions);
-                }
-                errors.push((true, issue));
-            }
-            continue;
-        }
-
-        let mut converter = ShigureConverter::for_task(&resolved_task_name);
-        if let Some(sid) = &req.snapshot {
-            converter = converter.with_snapshot(sid);
-        }
-        let payload = match req.query {
-            ShigureCliQuery::Task(kind) => converter
-                .convert(checked)
-                .map(|task| ResolvedShigurePayload::Task(task, kind)),
-            ShigureCliQuery::Diagram => converter
-                .convert_diagram(checked)
-                .map(ResolvedShigurePayload::Diagram),
-            ShigureCliQuery::Path => converter
-                .convert_path(checked)
-                .map(|p| ResolvedShigurePayload::Path(Box::new(p))),
-            ShigureCliQuery::Transfer => converter
-                .convert_transfer(checked)
-                .map(ResolvedShigurePayload::Transfer),
-            ShigureCliQuery::Robustness => converter
-                .convert_robustness(checked)
-                .map(|t| ResolvedShigurePayload::Robustness(Box::new(t))),
-            ShigureCliQuery::Chevalley => converter
-                .convert_chevalley(checked)
-                .map(|t| ResolvedShigurePayload::Chevalley(Box::new(t))),
-            ShigureCliQuery::Observations => converter
-                .convert_observation(checked)
-                .map(|t| ResolvedShigurePayload::Observations(Box::new(t))),
-            ShigureCliQuery::Lift => converter
-                .convert_lift(checked)
-                .map(|t| ResolvedShigurePayload::Lift(Box::new(t))),
-            ShigureCliQuery::Artin => converter
-                .convert_artin(checked)
-                .map(|t| ResolvedShigurePayload::Artin(Box::new(t))),
-            ShigureCliQuery::Diagnostics => converter
-                .convert_diagnostics(checked)
-                .map(|t| ResolvedShigurePayload::Diagnostics(Box::new(t))),
-            ShigureCliQuery::Atlas => converter
-                .convert_atlas(checked)
-                .map(|t| ResolvedShigurePayload::Atlas(Box::new(t))),
-            ShigureCliQuery::Occurrence => converter
-                .convert_occurrence(checked)
-                .map(|t| ResolvedShigurePayload::Occurrence(Box::new(t))),
-            ShigureCliQuery::Partial => converter
-                .convert_partial(checked)
-                .map(|t| ResolvedShigurePayload::Partial(Box::new(t))),
-            ShigureCliQuery::Revision => converter
-                .convert_revision(checked)
-                .map(|t| ResolvedShigurePayload::Revision(Box::new(t))),
-            ShigureCliQuery::Multisource => converter
-                .convert_multisource(checked)
-                .map(|t| ResolvedShigurePayload::Multisource(Box::new(t))),
-        };
-        let payload = match payload {
-            Ok(payload) => payload,
+        let extra = extra_bindings.get(&req.id).cloned();
+        match resolve_and_convert_single(checked, req, extra) {
+            Ok(item) => resolved.push(item),
             Err(err) => {
                 if errors.len() < max_errors {
-                    errors.push((false, conversion_error_issue(&req.id, &err)));
+                    errors.push(err);
                 }
-                continue;
             }
-        };
-
-        let reading_name = resolved_task_name
-            .rsplit_once('.')
-            .map_or_else(|| resolved_task_name.clone(), |(r, _)| r.to_owned());
-
-        resolved.push(ResolvedShigureRequest {
-            parsed: req,
-            resolved_task_name,
-            reading_name,
-            payload,
-        });
+        }
     }
 
     if !errors.is_empty() {
@@ -251,6 +81,258 @@ pub(super) fn resolve_and_convert(
     }
 
     Ok(resolved)
+}
+
+pub(in crate::run) fn resolve_and_convert_single(
+    checked: &CheckedInputs,
+    req: ParsedShigureRequest,
+    extra: Option<ShigureBindings>,
+) -> Result<ResolvedShigureRequest, (bool, Json)> {
+    let shigure_decls = checked.law().shigure();
+    let snapshot_ids: Vec<&str> = checked
+        .archmap()
+        .snapshots()
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+
+    if let Some(sid) = &req.snapshot
+        && !snapshot_ids.iter().any(|&s| s == sid)
+    {
+        let mut issue = usage_issue(
+            Some(&req.id),
+            &format!(
+                "unknown ArchMap snapshot `{sid}` in SHIGURE request `{}`",
+                req.id
+            ),
+        );
+        let suggestions =
+            archsig_common::diagnostic::suggest_identifiers(sid, snapshot_ids.iter().copied(), 3);
+        if let Json::Obj(fields) = &mut issue
+            && let Some(Json::Obj(details)) = fields.get_mut("details")
+        {
+            crate::run::diagnostics::attach_suggestions(details, suggestions);
+        }
+        return Err((true, issue));
+    }
+
+    let mut bindings = extra.unwrap_or_default();
+    for (k, v) in &req.subject_bindings {
+        bindings.subject_bindings.insert(k.clone(), v.clone());
+    }
+
+    let name_res = match req.query {
+        ShigureCliQuery::Task(_) => {
+            resolve_decl_with_suggestions(&shigure_decls.tasks, "shigure task", &req.task_name)
+        }
+        ShigureCliQuery::Diagram => resolve_decl_with_suggestions(
+            &shigure_decls.diagrams,
+            "shigure diagram",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Path => {
+            resolve_decl_with_suggestions(&shigure_decls.paths, "shigure path", &req.task_name)
+        }
+        ShigureCliQuery::Transfer => resolve_decl_with_suggestions(
+            &shigure_decls.transfers,
+            "shigure transfer",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Robustness => resolve_decl_with_suggestions(
+            &shigure_decls.robustness_tasks,
+            "shigure robustness",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Chevalley => resolve_decl_with_suggestions(
+            &shigure_decls.chevalley_tasks,
+            "shigure chevalley",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Observations => resolve_decl_with_suggestions(
+            &shigure_decls.observation_tasks,
+            "shigure observations",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Lift => {
+            resolve_decl_with_suggestions(&shigure_decls.lift_tasks, "shigure lift", &req.task_name)
+        }
+        ShigureCliQuery::Artin => resolve_decl_with_suggestions(
+            &shigure_decls.artin_tasks,
+            "shigure artin",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Diagnostics => resolve_decl_with_suggestions(
+            &shigure_decls.diagnostics_tasks,
+            "shigure diagnostics",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Atlas => resolve_decl_with_suggestions(
+            &shigure_decls.atlas_tasks,
+            "shigure atlas",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Occurrence => resolve_decl_with_suggestions(
+            &shigure_decls.occurrence_tasks,
+            "shigure occurrence",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Partial => resolve_decl_with_suggestions(
+            &shigure_decls.partial_tasks,
+            "shigure partial",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Revision => resolve_decl_with_suggestions(
+            &shigure_decls.revision_tasks,
+            "shigure revision",
+            &req.task_name,
+        ),
+        ShigureCliQuery::Multisource => resolve_decl_with_suggestions(
+            &shigure_decls.multisource_tasks,
+            "shigure multisource",
+            &req.task_name,
+        ),
+    };
+
+    if let Err(decl_err) = name_res {
+        if let Some((resolved_name, payload)) =
+            try_reading_bridge_fallback(checked, &req, &bindings)?
+        {
+            let reading_name = resolved_name
+                .rsplit_once('.')
+                .map_or_else(|| resolved_name.clone(), |(r, _)| r.to_owned());
+            return Ok(ResolvedShigureRequest {
+                parsed: req,
+                resolved_task_name: resolved_name,
+                reading_name,
+                payload,
+            });
+        }
+        let (msg, suggestions) = decl_err;
+        let mut issue = usage_issue(Some(&req.id), &msg);
+        if let Json::Obj(fields) = &mut issue
+            && let Some(Json::Obj(details)) = fields.get_mut("details")
+        {
+            crate::run::diagnostics::attach_suggestions(details, suggestions);
+        }
+        return Err((true, issue));
+    }
+
+    let resolved_task_name = name_res.expect("handled Err above");
+    let mut converter = ShigureConverter::for_task(&resolved_task_name).with_bindings(bindings);
+    if let Some(sid) = &req.snapshot {
+        converter = converter.with_snapshot(sid);
+    }
+    let payload = match req.query {
+        ShigureCliQuery::Task(kind) => converter
+            .convert(checked)
+            .map(|task| ResolvedShigurePayload::Task(task, kind)),
+        ShigureCliQuery::Diagram => converter
+            .convert_diagram(checked)
+            .map(ResolvedShigurePayload::Diagram),
+        ShigureCliQuery::Path => converter
+            .convert_path(checked)
+            .map(|p| ResolvedShigurePayload::Path(Box::new(p))),
+        ShigureCliQuery::Transfer => converter
+            .convert_transfer(checked)
+            .map(ResolvedShigurePayload::Transfer),
+        ShigureCliQuery::Robustness => converter
+            .convert_robustness(checked)
+            .map(|t| ResolvedShigurePayload::Robustness(Box::new(t))),
+        ShigureCliQuery::Chevalley => converter
+            .convert_chevalley(checked)
+            .map(|t| ResolvedShigurePayload::Chevalley(Box::new(t))),
+        ShigureCliQuery::Observations => converter
+            .convert_observation(checked)
+            .map(|t| ResolvedShigurePayload::Observations(Box::new(t))),
+        ShigureCliQuery::Lift => converter
+            .convert_lift(checked)
+            .map(|t| ResolvedShigurePayload::Lift(Box::new(t))),
+        ShigureCliQuery::Artin => converter
+            .convert_artin(checked)
+            .map(|t| ResolvedShigurePayload::Artin(Box::new(t))),
+        ShigureCliQuery::Diagnostics => converter
+            .convert_diagnostics(checked)
+            .map(|t| ResolvedShigurePayload::Diagnostics(Box::new(t))),
+        ShigureCliQuery::Atlas => converter
+            .convert_atlas(checked)
+            .map(|t| ResolvedShigurePayload::Atlas(Box::new(t))),
+        ShigureCliQuery::Occurrence => converter
+            .convert_occurrence(checked)
+            .map(|t| ResolvedShigurePayload::Occurrence(Box::new(t))),
+        ShigureCliQuery::Partial => converter
+            .convert_partial(checked)
+            .map(|t| ResolvedShigurePayload::Partial(Box::new(t))),
+        ShigureCliQuery::Revision => converter
+            .convert_revision(checked)
+            .map(|t| ResolvedShigurePayload::Revision(Box::new(t))),
+        ShigureCliQuery::Multisource => converter
+            .convert_multisource(checked)
+            .map(|t| ResolvedShigurePayload::Multisource(Box::new(t))),
+    }
+    .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
+
+    let reading_name = resolved_task_name
+        .rsplit_once('.')
+        .map_or_else(|| resolved_task_name.clone(), |(r, _)| r.to_owned());
+
+    Ok(ResolvedShigureRequest {
+        parsed: req,
+        resolved_task_name,
+        reading_name,
+        payload,
+    })
+}
+
+fn try_reading_bridge_fallback(
+    checked: &CheckedInputs,
+    req: &ParsedShigureRequest,
+    bindings: &ShigureBindings,
+) -> Result<Option<(String, ResolvedShigurePayload)>, (bool, Json)> {
+    match req.query {
+        ShigureCliQuery::Task(kind) => {
+            let Ok(decl_full) = resolve_reading_change_decl(checked, &req.task_name) else {
+                return Ok(None);
+            };
+            match lower_reading_task(checked, &decl_full, req.snapshot.as_deref(), bindings) {
+                BridgeOutcome::Lowered(task) => {
+                    Ok(Some((decl_full, ResolvedShigurePayload::Task(task, kind))))
+                }
+                BridgeOutcome::Unsupported(reason) => {
+                    Ok(Some((decl_full, ResolvedShigurePayload::Silenced(reason))))
+                }
+                BridgeOutcome::Error(err) => Err((false, conversion_error_issue(&req.id, &err))),
+            }
+        }
+        ShigureCliQuery::Revision => {
+            let Ok(reading) = resolve_reading_revision_scope(checked, &req.task_name) else {
+                return Ok(None);
+            };
+            let snaps: Vec<&str> = checked
+                .archmap()
+                .snapshots()
+                .iter()
+                .map(|s| s.id.as_str())
+                .collect();
+            let (before_s, after_s) = match req.snapshot.as_deref() {
+                Some(s) => (Some(s), Some(s)),
+                None if snaps.len() == 2 => (Some(snaps[0]), Some(snaps[1])),
+                None => (None, None),
+            };
+            match lower_reading_revision(
+                checked, checked, &reading, before_s, after_s, bindings, bindings,
+            ) {
+                BridgeOutcome::Lowered(task) => Ok(Some((
+                    reading,
+                    ResolvedShigurePayload::Revision(Box::new(task)),
+                ))),
+                BridgeOutcome::Unsupported(reason) => {
+                    Ok(Some((reading, ResolvedShigurePayload::Silenced(reason))))
+                }
+                BridgeOutcome::Error(err) => Err((false, conversion_error_issue(&req.id, &err))),
+            }
+        }
+        _ => Ok(None),
+    }
 }
 
 fn resolve_decl_with_suggestions<T>(

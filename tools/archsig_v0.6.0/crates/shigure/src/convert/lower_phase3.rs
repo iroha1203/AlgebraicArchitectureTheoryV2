@@ -53,6 +53,7 @@ pub(super) fn convert_robustness_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedRobustnessTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -70,7 +71,7 @@ pub(super) fn convert_robustness_task(
         "shigure family",
         &decl.name,
     )?;
-    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id)?;
+    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id, bindings)?;
     origins.insert(law_source_ref(&decl.name));
 
     let base_value = lower_lit_vec(
@@ -120,6 +121,7 @@ pub(super) fn convert_chevalley_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedChevalleyTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -137,7 +139,7 @@ pub(super) fn convert_chevalley_task(
         "shigure family",
         &decl.name,
     )?;
-    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id)?;
+    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id, bindings)?;
     origins.insert(law_source_ref(&decl.name));
 
     let base_value = decl
@@ -214,6 +216,7 @@ pub(super) fn convert_observation_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedObservationTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -235,7 +238,7 @@ pub(super) fn convert_observation_task(
         "shigure family",
         &decl.name,
     )?;
-    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id)?;
+    let (family, mut origins) = lower_family(fam_decl, shigure, archmap, snapshot_id, bindings)?;
     let task_ref = law_source_ref(&decl.name);
     origins.insert(task_ref.clone());
 

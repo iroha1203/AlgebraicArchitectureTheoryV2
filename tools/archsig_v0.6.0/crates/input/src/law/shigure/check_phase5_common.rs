@@ -130,6 +130,23 @@ pub(super) fn check_symbolic_value<E: InputError>(
                 span: *span,
             })
         }
+        RawSymbolicValue::ObservedSubjectField {
+            snapshot,
+            subject,
+            field,
+            span,
+        } => {
+            let resolved = super::check_presentation::resolve_observed_subject_ref(
+                snapshot,
+                subject,
+                field,
+                *span,
+                None,
+                &checker.imports[r_idx],
+                checker.definitions,
+            )?;
+            Ok(ShigureSymbolicValue::ObservedSubjectField(resolved))
+        }
         RawSymbolicValue::Missing(_) => Ok(ShigureSymbolicValue::Missing),
     }
 }

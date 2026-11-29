@@ -1,9 +1,7 @@
 //! `CheckedInputs` から `CheckedLiftTask` / `CheckedArtinTask` への lowering（Phase 4 / AC2）。
 
 use super::lower::lower_coeff_domain;
-use super::lower_expr::{
-    conv_err, law_source_ref, lower_poly_expr, lower_scalar_lit, resolve_observed_coord,
-};
+use super::lower_expr::{conv_err, law_source_ref, lower_poly_expr, lower_scalar_lit};
 use super::lower_family::lower_shigure_origin;
 use super::lower_morphism::{ensure_snapshot_exists, select_named_decl};
 use crate::ir::artin::{
@@ -57,49 +55,31 @@ pub(super) fn lower_p4_coord_to_poly(
     val: &ShigureMemberCoordValue,
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     slot_label: &str,
     origins: &mut BTreeSet<SourceRef>,
 ) -> Result<PolyExpr, ValidationError> {
-    match val {
-        ShigureMemberCoordValue::Literal(lit) => Ok(PolyExpr::Const(lower_scalar_lit(
-            lit,
-            coeff_domain,
-            slot_label,
-        )?)),
-        ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
-            let (cv, refs) = resolve_observed_coord(
-                archmap,
-                snapshot_id,
-                entity,
-                field,
-                coeff_domain,
-                fallback_ref,
-            )?;
-            let first_ref = refs.first().cloned();
-            for r in refs {
-                origins.insert(r);
-            }
-            match cv {
-                CoordValue::Observed(lit) => Ok(PolyExpr::Const(lit)),
-                CoordValue::Missing => Ok(PolyExpr::Unobserved {
-                    slot: if field.starts_with(&format!("{entity}.")) {
-                        field.clone()
-                    } else {
-                        format!("{entity}.{field}")
-                    },
-                    origin: first_ref.or_else(|| Some(fallback_ref.clone())),
-                }),
-                CoordValue::Symbolic => Err(conv_err(format!(
-                    "unexpected symbolic coord value for observed field `{entity}.{field}`"
-                ))),
-            }
-        }
-        ShigureMemberCoordValue::Missing => Ok(PolyExpr::Unobserved {
-            slot: slot_label.to_owned(),
+    match super::lower_observed::resolve_member_coord_val(
+        val,
+        archmap,
+        snapshot_id,
+        bindings,
+        None,
+        coeff_domain,
+        fallback_ref,
+        slot_label,
+        origins,
+    )? {
+        (CoordValue::Observed(lit), _) => Ok(PolyExpr::Const(lit)),
+        (CoordValue::Missing, slot) => Ok(PolyExpr::Unobserved {
+            slot,
             origin: Some(fallback_ref.clone()),
         }),
+        (CoordValue::Symbolic, label) => Err(conv_err(format!(
+            "unexpected symbolic coord value for observed field `{label}`"
+        ))),
     }
 }
 
@@ -108,6 +88,7 @@ pub(super) fn lower_p4_coord_vec(
     vals: &[ShigureMemberCoordValue],
     archmap: &CheckedArchMap,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
     coeff_domain: &CoeffDomain,
     fallback_ref: &SourceRef,
     prefix: &str,
@@ -120,6 +101,7 @@ pub(super) fn lower_p4_coord_vec(
                 v,
                 archmap,
                 snapshot_id,
+                bindings,
                 coeff_domain,
                 fallback_ref,
                 &format!("{prefix}[{i}]"),
@@ -250,6 +232,7 @@ pub(super) fn convert_lift_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedLiftTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -275,6 +258,7 @@ pub(super) fn convert_lift_task(
             &rp.value_in_r_prime,
             archmap,
             snapshot_id,
+            bindings,
             &coeff_domain,
             &primary_ref,
             &format!("{}.ring_param.{}", decl.name, rp.name),
@@ -310,6 +294,7 @@ pub(super) fn convert_lift_task(
                 vals,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.base_point.{v}", decl.name),
@@ -330,6 +315,7 @@ pub(super) fn convert_lift_task(
                         vals,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &primary_ref,
                         &format!("{}.ambient_lift.{v}", decl.name),
@@ -378,6 +364,7 @@ pub(super) fn convert_lift_task(
                         vals,
                         archmap,
                         snapshot_id,
+                        bindings,
                         &coeff_domain,
                         &primary_ref,
                         &format!("{}.designated_obs_lift.{ov}", decl.name),
@@ -508,6 +495,7 @@ pub(super) fn convert_artin_task(
     inputs: &CheckedInputs,
     task_name: Option<&str>,
     snapshot_id: Option<&str>,
+    bindings: &super::ShigureBindings,
 ) -> Result<CheckedArtinTask, ValidationError> {
     let shigure = inputs.law().shigure();
     if shigure.is_empty() {
@@ -572,6 +560,7 @@ pub(super) fn convert_artin_task(
                 val,
                 archmap,
                 snapshot_id,
+                bindings,
                 &coeff_domain,
                 &primary_ref,
                 &format!("{}.base_point.{v}", decl.name),

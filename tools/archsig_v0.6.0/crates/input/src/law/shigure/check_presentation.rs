@@ -81,6 +81,20 @@ pub(super) fn check_presentation<E: InputError>(
                     &checker.imports[r_idx],
                     checker.definitions,
                 )?,
+                RawCoordBinding::ObservedSubjectField {
+                    snapshot,
+                    subject,
+                    field,
+                    span,
+                } => ShigureCoordBinding::ObservedSubjectField(resolve_observed_subject_ref(
+                    snapshot,
+                    subject,
+                    field,
+                    *span,
+                    Some(&coeff_domain),
+                    &checker.imports[r_idx],
+                    checker.definitions,
+                )?),
             };
             coords.push(ShigureCoordDecl {
                 name: c.name.name.clone(),
@@ -288,15 +302,126 @@ pub(super) fn check_presentation<E: InputError>(
     })
 }
 
-pub(super) fn resolve_observed_field<E: InputError>(
+fn check_observed_field_type<E: InputError>(
+    field_ty: &Type,
+    expected_coeff: Option<&ShigureCoeffDomain>,
+    span: Span,
+    label: &str,
+) -> CResult<(), E> {
+    match expected_coeff {
+        Some(domain) => {
+            let expected_ty = match domain {
+                ShigureCoeffDomain::Z => Type::Z,
+                ShigureCoeffDomain::Q => Type::Q,
+                ShigureCoeffDomain::Fp(p) => Type::Fp(p.to_string()),
+            };
+            if *field_ty != expected_ty {
+                return Err(Box::new(Issue {
+                    code: Code::Type,
+                    message: format!(
+                        "observed field `{label}` type does not match presentation coefficient domain"
+                    ),
+                    location: Location::Law { span },
+                    details: Details::Type {
+                        expected: expected_ty,
+                        actual: field_ty.clone(),
+                    },
+                })
+                .into());
+            }
+        }
+        None => {
+            if !matches!(
+                field_ty,
+                Type::Z | Type::Q | Type::Fp(_) | Type::Text | Type::Bool
+            ) {
+                return Err(Box::new(Issue::law(
+                    Code::Type,
+                    span,
+                    format!("observed field `{label}` must have scalar, text, or bool type"),
+                ))
+                .into());
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn resolve_observed_subject_ref<E: InputError>(
+    snapshot: &str,
+    subject: &str,
     qname: &QName,
     span: Span,
-    domain: &ShigureCoeffDomain,
+    expected_coeff: Option<&ShigureCoeffDomain>,
     imported_vocabs: &BTreeSet<String>,
     definitions: &CheckedDefinitions,
-) -> CResult<ShigureCoordBinding, E> {
+) -> CResult<ObservedSubjectRef, E> {
     let parts: Vec<&str> = qname.parts.iter().map(|p| p.name.as_str()).collect();
-    let (entity_full, field_short) = match parts.as_slice() {
+    if parts.len() == 1 {
+        let field_short = parts[0];
+        let mut saw_field = false;
+        let mut last_type_err: Option<E> = None;
+        for decl in definitions.declarations.values() {
+            if !imported_vocabs.contains(&decl.namespace) {
+                continue;
+            }
+            let Some((params, fields)) = decl.signature.record_fields() else {
+                continue;
+            };
+            let Some(field_def) = params.iter().chain(fields).find(|f| f.name == field_short)
+            else {
+                continue;
+            };
+            saw_field = true;
+            let label = format!("{}.{field_short}", decl.name);
+            match check_observed_field_type::<E>(&field_def.ty, expected_coeff, span, &label) {
+                Ok(()) => {
+                    return Ok(ObservedSubjectRef {
+                        snapshot: snapshot.to_owned(),
+                        subject: subject.to_owned(),
+                        entity: None,
+                        field: field_short.to_owned(),
+                        span,
+                    });
+                }
+                Err(err) => last_type_err = Some(err),
+            }
+        }
+        if let Some(err) = last_type_err {
+            return Err(err);
+        }
+        if !saw_field {
+            return reference(
+                span,
+                format!("unknown field `{field_short}` in imported vocabularies"),
+            );
+        }
+    }
+    let Some((entity_full, field_full)) =
+        resolve_qualified_entity_field(&parts, span, expected_coeff, imported_vocabs, definitions)?
+    else {
+        return syntax(
+            span,
+            "observed subject field binding must be `@snapshot/subject.field`, `@snapshot/subject.Entity.field`, or `@snapshot/subject.Namespace.Entity.field`",
+        );
+    };
+    Ok(ObservedSubjectRef {
+        snapshot: snapshot.to_owned(),
+        subject: subject.to_owned(),
+        entity: Some(entity_full),
+        field: field_full,
+        span,
+    })
+}
+
+fn resolve_qualified_entity_field<E: InputError>(
+    parts: &[&str],
+    span: Span,
+    expected_coeff: Option<&ShigureCoeffDomain>,
+    imported_vocabs: &BTreeSet<String>,
+    definitions: &CheckedDefinitions,
+) -> CResult<Option<(String, String)>, E> {
+    let (entity_full, field_short) = match parts {
         [entity, field] => {
             let mut matches = Vec::new();
             for ns in imported_vocabs {
@@ -334,12 +459,7 @@ pub(super) fn resolve_observed_field<E: InputError>(
             }
             (candidate, *field)
         }
-        _ => {
-            return syntax(
-                span,
-                "observed field binding must be `Entity.field` or `Namespace.Entity.field`",
-            );
-        }
+        _ => return Ok(None),
     };
 
     let decl = &definitions.declarations[&entity_full];
@@ -357,28 +477,33 @@ pub(super) fn resolve_observed_field<E: InputError>(
             format!("unknown field `{field_short}` on `{entity_full}`"),
         );
     };
-    let expected_ty = match domain {
-        ShigureCoeffDomain::Z => Type::Z,
-        ShigureCoeffDomain::Q => Type::Q,
-        ShigureCoeffDomain::Fp(p) => Type::Fp(p.to_string()),
+    let label = format!("{entity_full}.{field_short}");
+    check_observed_field_type::<E>(&field_def.ty, expected_coeff, span, &label)?;
+    Ok(Some((
+        entity_full.clone(),
+        format!("{entity_full}.{field_short}"),
+    )))
+}
+
+pub(super) fn resolve_observed_field<E: InputError>(
+    qname: &QName,
+    span: Span,
+    domain: &ShigureCoeffDomain,
+    imported_vocabs: &BTreeSet<String>,
+    definitions: &CheckedDefinitions,
+) -> CResult<ShigureCoordBinding, E> {
+    let parts: Vec<&str> = qname.parts.iter().map(|p| p.name.as_str()).collect();
+    let Some((entity_full, field_full)) =
+        resolve_qualified_entity_field(&parts, span, Some(domain), imported_vocabs, definitions)?
+    else {
+        return syntax(
+            span,
+            "observed field binding must be `Entity.field` or `Namespace.Entity.field`",
+        );
     };
-    if field_def.ty != expected_ty {
-        return Err(Box::new(Issue {
-            code: Code::Type,
-            message: format!(
-                "observed field `{entity_full}.{field_short}` type does not match presentation coefficient domain"
-            ),
-            location: Location::Law { span },
-            details: Details::Type {
-                expected: expected_ty,
-                actual: field_def.ty.clone(),
-            },
-        })
-        .into());
-    }
     Ok(ShigureCoordBinding::ObservedField {
-        entity: entity_full.clone(),
-        field: format!("{entity_full}.{field_short}"),
+        entity: entity_full,
+        field: field_full,
         span,
     })
 }
