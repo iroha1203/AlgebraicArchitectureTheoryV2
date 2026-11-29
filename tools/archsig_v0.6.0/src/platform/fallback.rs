@@ -32,15 +32,27 @@ pub(super) fn begin_delivery(_code: u8) -> Result<(), PlatformError> {
 }
 
 pub(super) fn write_stdout_line(line: &str) -> std::io::Result<()> {
-    let mut out = std::io::stdout().lock();
-    out.write_all(line.as_bytes())?;
+    write_stdout_stream(|w| w.write_all(line.as_bytes()))
+}
+
+pub(super) fn write_stderr_line(line: &str) -> std::io::Result<()> {
+    write_stderr_stream(|w| w.write_all(line.as_bytes()))
+}
+
+pub(super) fn write_stdout_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let mut out = std::io::BufWriter::with_capacity(64 * 1024, std::io::stdout().lock());
+    write_fn(&mut out)?;
     out.write_all(b"\n")?;
     out.flush()
 }
 
-pub(super) fn write_stderr_line(line: &str) -> std::io::Result<()> {
-    let mut err = std::io::stderr().lock();
-    err.write_all(line.as_bytes())?;
+pub(super) fn write_stderr_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let mut err = std::io::BufWriter::with_capacity(64 * 1024, std::io::stderr().lock());
+    write_fn(&mut err)?;
     err.write_all(b"\n")?;
     err.flush()
 }

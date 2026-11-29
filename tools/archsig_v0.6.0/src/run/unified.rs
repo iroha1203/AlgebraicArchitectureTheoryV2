@@ -84,7 +84,7 @@ pub(super) fn run_unified_validated(
     args: &RunArgs,
     control: &Control,
 ) -> Outcome {
-    let stage = match execute_stage_captured(args, signals, control) {
+    let stage = match execute_stage_captured(args, signals, control, args.inputs.out.is_some()) {
         Ok(s) => s,
         Err(outcome) => return outcome,
     };
@@ -119,6 +119,7 @@ pub(super) fn execute_stage_captured(
     args: &RunArgs,
     signals: &mut dyn Signals,
     control: &Control,
+    need_saved: bool,
 ) -> Result<UnifiedStageOutput, Outcome> {
     let entries = parse_and_validate_unified(&args.asks, signals, control)?;
     let obs_texts: Vec<&str> = entries
@@ -423,6 +424,7 @@ pub(super) fn execute_stage_captured(
                     &node_id,
                     interrupted_reason,
                     frozen,
+                    need_saved,
                 );
                 if let Json::Obj(ref fields) = wire.saved_answer
                     && let Some(scope) = fields.get("scope")

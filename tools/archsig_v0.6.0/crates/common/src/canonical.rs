@@ -121,13 +121,13 @@ impl Json {
 
     /// 確定済みの表示を全文Stringなしで配送する。計算の停止制御は再導入しない。
     /// flushと公開の確定は呼出し側が担う。
-    pub fn write_canonical(&self, out: &mut impl std::io::Write) -> std::io::Result<()> {
+    pub fn write_canonical(&self, out: &mut (impl std::io::Write + ?Sized)) -> std::io::Result<()> {
         self.write_canonical_with_max_depth(out, crate::limits::DEFAULT_MAX_JSON_DEPTH)
     }
 
     pub fn write_canonical_with_max_depth(
         &self,
-        out: &mut impl std::io::Write,
+        out: &mut (impl std::io::Write + ?Sized),
         max_depth: usize,
     ) -> std::io::Result<()> {
         self.write_controlled(

@@ -36,6 +36,9 @@ fn run_p4(dir: &Path, def: &Path, law: &Path, map: &Path, extra: &[&str]) -> Bin
         "--archmap",
         map.to_str().unwrap(),
     ];
+    if !extra.contains(&"--detail") {
+        args.extend(["--detail", "full"]);
+    }
     args.extend(extra);
     run_binary(dir, &args)
 }

@@ -52,6 +52,7 @@ impl Candidate {
     pub(super) fn verify(
         mut self,
         evaluation: &DeliveryEvaluation,
+        retain_replay: bool,
         control: &Control,
     ) -> Verification {
         let mut replay = None;
@@ -63,7 +64,9 @@ impl Candidate {
                 control.checkpoint(Checkpoint::Reuse)?;
                 let current = evaluation.result_wire_controlled(control, Checkpoint::Reuse)?;
                 let result = verify(candidate, &current, evaluation, control);
-                replay = Some(current);
+                if retain_replay {
+                    replay = Some(current);
+                }
                 result
             })();
             match checked {

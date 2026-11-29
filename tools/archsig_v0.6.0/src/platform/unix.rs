@@ -144,27 +144,59 @@ pub(super) fn begin_delivery(code: u8) -> Result<(), PlatformError> {
 }
 
 pub(super) fn write_stdout_line(line: &str) -> std::io::Result<()> {
-    write_line(&mut std::io::stdout().lock(), line)
+    write_stdout_stream(|w| w.write_all(line.as_bytes()))
 }
 
 pub(super) fn write_stderr_line(line: &str) -> std::io::Result<()> {
-    write_line(&mut std::io::stderr().lock(), line)
+    write_stderr_stream(|w| w.write_all(line.as_bytes()))
 }
 
-fn write_line(writer: &mut impl AsFd, line: &str) -> std::io::Result<()> {
-    // std::io::Stdout suppresses EBADF for a closed descriptor. Use unbuffered
-    // descriptor writes so a missing or read-only destination is a real failure.
-    for mut bytes in [line.as_bytes(), b"\n".as_slice()] {
-        while !bytes.is_empty() {
-            match rustix::io::write(&*writer, bytes) {
+pub(super) fn write_stdout_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    write_stream(std::io::stdout().lock(), write_fn)
+}
+
+pub(super) fn write_stderr_stream(
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    write_stream(std::io::stderr().lock(), write_fn)
+}
+
+struct FdWriter<F: AsFd>(F);
+
+impl<F: AsFd> std::io::Write for FdWriter<F> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            match rustix::io::write(&self.0, buf) {
                 Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
-                Ok(written) => bytes = &bytes[written..],
+                Ok(written) => return Ok(written),
                 Err(rustix::io::Errno::INTR) => continue,
                 Err(error) => return Err(error.into()),
             }
         }
     }
-    Ok(())
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn write_stream(
+    fd: impl AsFd,
+    write_fn: impl FnOnce(&mut dyn std::io::Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    use std::io::Write as _;
+    // std::io::Stdout suppresses EBADF for a closed descriptor. Wrap unbuffered
+    // rustix writes inside BufWriter so large receipts stream without String allocation
+    // while closed descriptors still surface EBADF on flush.
+    let mut writer = std::io::BufWriter::with_capacity(64 * 1024, FdWriter(fd));
+    write_fn(&mut writer)?;
+    writer.write_all(b"\n")?;
+    writer.flush()
 }
 
 pub(super) fn rename_noreplace(from: &Path, to: &Path) -> std::io::Result<()> {

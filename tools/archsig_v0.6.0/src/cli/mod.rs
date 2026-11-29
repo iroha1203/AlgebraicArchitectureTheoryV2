@@ -234,6 +234,10 @@ pub fn active_detail_level() -> Option<DetailLevel> {
     ACTIVE_DETAIL_LEVEL.with(std::cell::Cell::get)
 }
 
+pub fn effective_detail_level() -> DetailLevel {
+    active_detail_level().unwrap_or(DetailLevel::Concise)
+}
+
 pub fn with_detail_level<R>(detail: Option<DetailLevel>, f: impl FnOnce() -> R) -> R {
     let prev = active_detail_level();
     ACTIVE_DETAIL_LEVEL.with(|cell| cell.set(detail));

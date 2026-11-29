@@ -26,6 +26,7 @@ archsig run --help | reobserve --help | check --help | evidence --help | impact 
 `reobserve` は各段階で定義と問いの flag を反復できる。指定方法は [メモリ内の再観測](#メモリ内の再観測) を参照。
 `run`の`--out`は任意で、省略時は回答の状態・値・反例・未決理由を一行の
 `archsig.summary/1`として標準出力へ返す。保存する場合だけ`--out`を指定する。
+`run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
 help以外の短縮flag、stdin、暗黙のファイル探索、環境変数による意味の変更を設けない。
@@ -577,7 +578,7 @@ NEW_DIRECTORY/
 表示用の要約を後続計算の入力へ使わず、全量が必要な値は明示保存した結果から読む。
 宣言の解決説明と導出は、この結果を読むための出力であり、新しいLawや実行計画の入力形式にしない。
 元の宣言は同梱した Atom 定義と Law の byte 列と Location で保持し、説明用の展開によって語彙manifestを変更しない。
-stdoutは計算成果を完了時に一行だけ出力する。`run`の計算成果は保存の有無によらず次の形式とする。
+stdoutは計算成果を完了時に一行だけ、`--format json` では canonical JSON としてバッファ経由で直接ストリーム出力する。`run`の計算成果は保存の有無によらず次の形式とする。
 
 ```text
 {format:"archsig.summary/1",status:RunStatus,exit_code:Nat,answers:SummaryAnswer[],result?:String,issues?:Issue[],warnings?:Issue[]}

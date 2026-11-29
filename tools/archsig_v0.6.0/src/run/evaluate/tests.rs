@@ -341,7 +341,11 @@ fn quantified_delivery_keeps_raw_summary_save_reuse_and_final_signal_contracts()
                                 &control,
                             )
                             .unwrap()
-                            .verify(&evaluation, &control);
+                            .verify(
+                                &evaluation,
+                                arguments.inputs.out.is_some(),
+                                &control,
+                            );
                             assert!(
                                 checked.rejected.is_empty(),
                                 "{body}, missing={missing}, normal={normal_delivery}: {:?}",

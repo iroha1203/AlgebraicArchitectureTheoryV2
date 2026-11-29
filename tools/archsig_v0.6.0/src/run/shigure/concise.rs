@@ -3,9 +3,11 @@
 use archsig_common::canonical::{Json, JsonObject};
 
 const MAX_CONCISE_EXAMPLES: usize = 3;
+const MAX_CONCISE_ARRAY: usize = 8;
+const MAX_CONCISE_STR_BYTES: usize = 1024;
 
 /// `ShigureOutcome::to_json()` から stdout 要約に必要な結論・反例・不足情報だけを抽出し、
-/// 通過済み `applicability`、内部 `*_verified`、詳細証明配列、全 `provenance` を省略する。
+/// 通過済み `applicability`、内部 `*_verified`/`verified`、詳細証明配列、全 `provenance` を省略する。
 pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
     let Json::Obj(fields) = outcome_json else {
         return outcome_json.clone();
@@ -19,23 +21,27 @@ pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
                 if let Json::Arr(items) = value
                     && !items.is_empty()
                 {
-                    omitted_fields.push(Json::str("residual_ideal"));
+                    record_omitted(&mut omitted_fields, "residual_ideal");
                     out.insert("residual_ideal_count".into(), Json::Nat(items.len() as u64));
                 }
             }
             "provenance" => {
-                omitted_fields.push(Json::str("provenance"));
+                record_omitted(&mut omitted_fields, "provenance");
                 if let Json::Obj(prov) = value
                     && let Some(Json::Arr(origins)) = prov.get("origins")
                 {
-                    let origin_ids: Vec<Json> = origins
-                        .iter()
-                        .filter_map(|o| match o {
-                            Json::Obj(m) => m.get("origin_id").cloned(),
-                            _ => None,
-                        })
-                        .take(MAX_CONCISE_EXAMPLES)
-                        .collect();
+                    let mut origin_ids: Vec<Json> = Vec::new();
+                    for o in origins {
+                        if let Json::Obj(m) = o
+                            && let Some(id) = m.get("origin_id")
+                            && !origin_ids.contains(id)
+                        {
+                            origin_ids.push(id.clone());
+                            if origin_ids.len() >= MAX_CONCISE_EXAMPLES {
+                                break;
+                            }
+                        }
+                    }
                     if !origin_ids.is_empty() {
                         out.insert("origin_ids".into(), Json::Arr(origin_ids));
                     }
@@ -51,11 +57,11 @@ pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
                                 Json::Obj(m) if m.get("satisfied") == Some(&Json::Bool(true))
                             )
                         })
-                        .cloned()
+                        .map(|item| trim_nested(item, None, &mut omitted_fields))
                         .collect();
                     let passed_count = items.len().saturating_sub(failed.len());
                     if passed_count > 0 {
-                        omitted_fields.push(Json::str("passed_applicability"));
+                        record_omitted(&mut omitted_fields, "passed_applicability");
                         out.insert(
                             "passed_applicability_count".into(),
                             Json::Nat(passed_count as u64),
@@ -74,19 +80,27 @@ pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
                     {
                         slim.insert(
                             "generators".into(),
-                            Json::Arr(arr.iter().take(MAX_CONCISE_EXAMPLES).cloned().collect()),
+                            Json::Arr(
+                                arr.iter()
+                                    .take(MAX_CONCISE_EXAMPLES)
+                                    .map(|item| trim_nested(item, None, &mut omitted_fields))
+                                    .collect(),
+                            ),
                         );
                         if arr.len() > MAX_CONCISE_EXAMPLES {
                             slim.insert("generators_total".into(), Json::Nat(arr.len() as u64));
                         }
                     }
-                    omitted_fields.push(Json::str("empty_witness.cofactors"));
-                    omitted_fields.push(Json::str("empty_witness.verified"));
+                    record_omitted(&mut omitted_fields, "empty_witness.cofactors");
+                    record_omitted(&mut omitted_fields, "empty_witness.verified");
                     out.insert("empty_witness".into(), Json::Obj(slim));
                 }
             }
             _ => {
-                out.insert(key.clone(), trim_nested(value, &mut omitted_fields));
+                out.insert(
+                    key.clone(),
+                    trim_nested(value, Some(key.as_str()), &mut omitted_fields),
+                );
             }
         }
     }
@@ -101,7 +115,7 @@ pub(super) fn trim_shigure_outcome_concise(outcome_json: &Json) -> Json {
     Json::Obj(out)
 }
 
-fn trim_nested(value: &Json, omitted_fields: &mut Vec<Json>) -> Json {
+fn trim_nested(value: &Json, parent_key: Option<&str>, omitted_fields: &mut Vec<Json>) -> Json {
     const CAP_LIST_KEYS: &[&str] = &[
         "distinguishing_pairs",
         "rejected_candidates",
@@ -109,18 +123,48 @@ fn trim_nested(value: &Json, omitted_fields: &mut Vec<Json>) -> Json {
         "counterexamples",
         "minimal_origin_supports",
         "minimal_observation_sets",
+        "minimal_supports",
+        "min_cost_supports",
+        "collisions",
+        "triage_items",
+        "strata",
+        "completions",
     ];
     stacker::maybe_grow(64 * 1024, 1024 * 1024, || match value {
-        Json::Arr(items) => Json::Arr(
-            items
-                .iter()
-                .map(|i| trim_nested(i, omitted_fields))
-                .collect(),
-        ),
+        Json::Str(s) if s.len() > MAX_CONCISE_STR_BYTES => {
+            if let Some(k) = parent_key {
+                record_omitted(omitted_fields, &format!("{k} (truncated string)"));
+            }
+            let cut = s.floor_char_boundary(MAX_CONCISE_STR_BYTES);
+            let mut out = s[..cut].to_owned();
+            out.push('…');
+            Json::Str(out)
+        }
+        Json::Arr(items) => {
+            let cap = if items.len() > MAX_CONCISE_ARRAY {
+                if let Some(k) = parent_key {
+                    record_omitted(omitted_fields, k);
+                }
+                MAX_CONCISE_ARRAY
+            } else {
+                items.len()
+            };
+            Json::Arr(
+                items
+                    .iter()
+                    .take(cap)
+                    .map(|i| trim_nested(i, None, omitted_fields))
+                    .collect(),
+            )
+        }
         Json::Obj(entries) => {
             let mut out = JsonObject::new();
             for (k, v) in entries {
-                if k == "syzygy_generators" || k.ends_with("_verified") || k == "verified" {
+                if k == "syzygy_generators"
+                    || k == "cofactors"
+                    || k.ends_with("_verified")
+                    || k == "verified"
+                {
                     record_omitted(omitted_fields, k);
                     if let Json::Arr(arr) = v {
                         out.insert(format!("{k}_total"), Json::Nat(arr.len() as u64));
@@ -133,7 +177,25 @@ fn trim_nested(value: &Json, omitted_fields: &mut Vec<Json>) -> Json {
                 }
                 if CAP_LIST_KEYS.contains(&k.as_str())
                     && let Json::Arr(items) = v
-                    && items.len() > MAX_CONCISE_EXAMPLES
+                {
+                    if items.len() > MAX_CONCISE_EXAMPLES {
+                        record_omitted(omitted_fields, k);
+                        out.insert(format!("{k}_total"), Json::Nat(items.len() as u64));
+                    }
+                    out.insert(
+                        k.clone(),
+                        Json::Arr(
+                            items
+                                .iter()
+                                .take(MAX_CONCISE_EXAMPLES)
+                                .map(|i| trim_nested(i, Some(k.as_str()), omitted_fields))
+                                .collect(),
+                        ),
+                    );
+                    continue;
+                }
+                if let Json::Arr(items) = v
+                    && items.len() > MAX_CONCISE_ARRAY
                 {
                     record_omitted(omitted_fields, k);
                     out.insert(format!("{k}_total"), Json::Nat(items.len() as u64));
@@ -142,14 +204,14 @@ fn trim_nested(value: &Json, omitted_fields: &mut Vec<Json>) -> Json {
                         Json::Arr(
                             items
                                 .iter()
-                                .take(MAX_CONCISE_EXAMPLES)
-                                .map(|i| trim_nested(i, omitted_fields))
+                                .take(MAX_CONCISE_ARRAY)
+                                .map(|i| trim_nested(i, Some(k.as_str()), omitted_fields))
                                 .collect(),
                         ),
                     );
                     continue;
                 }
-                out.insert(k.clone(), trim_nested(v, omitted_fields));
+                out.insert(k.clone(), trim_nested(v, Some(k.as_str()), omitted_fields));
             }
             Json::Obj(out)
         }

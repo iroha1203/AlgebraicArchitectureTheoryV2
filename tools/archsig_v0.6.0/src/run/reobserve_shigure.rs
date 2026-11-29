@@ -27,12 +27,13 @@ pub(super) fn execute(
             }],
         );
     }
-    let prev = match unified::execute_stage_captured(&args.previous, signals, control) {
+    let need_saved = args.current.inputs.out.is_some();
+    let prev = match unified::execute_stage_captured(&args.previous, signals, control, need_saved) {
         Ok(s) => s,
         Err(outcome) => return stage_error_outcome(outcome, "previous"),
     };
     crate::cli::emit_progress("reobserve: evaluating previous and current SHIGURE stages");
-    let curr = match unified::execute_stage_captured(&args.current, signals, control) {
+    let curr = match unified::execute_stage_captured(&args.current, signals, control, need_saved) {
         Ok(s) => s,
         Err(outcome) => return stage_error_outcome(outcome, "current"),
     };
