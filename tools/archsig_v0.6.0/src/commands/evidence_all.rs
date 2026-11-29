@@ -645,9 +645,14 @@ enum RawSnapInput<'a> {
 
 fn parse_raw_atoms<'a>(nodes: &'a [JNode]) -> Result<Vec<RawAtomEntry<'a>>, Box<ResultIssue>> {
     let mut out = Vec::with_capacity(nodes.len());
+    let mut seen = BTreeSet::new();
     for atom in nodes {
+        let id = req_str(atom, "id")?;
+        if !seen.insert(id) {
+            return Err(invalid(format!("duplicate atom id `{id}`")));
+        }
         out.push(RawAtomEntry {
-            id: req_str(atom, "id")?,
+            id,
             subject: req_str(atom, "subject")?,
             field: req_str(atom, "field")?,
             origin: req_str(atom, "origin")?,
@@ -658,8 +663,13 @@ fn parse_raw_atoms<'a>(nodes: &'a [JNode]) -> Result<Vec<RawAtomEntry<'a>>, Box<
 
 fn parse_raw_subjects(nodes: &[JNode]) -> Result<Vec<&str>, Box<ResultIssue>> {
     let mut out = Vec::with_capacity(nodes.len());
+    let mut seen = BTreeSet::new();
     for subj in nodes {
-        out.push(req_str(subj, "id")?);
+        let id = req_str(subj, "id")?;
+        if !seen.insert(id) {
+            return Err(invalid(format!("duplicate subject id `{id}`")));
+        }
+        out.push(id);
     }
     Ok(out)
 }
@@ -682,6 +692,7 @@ fn parse_str_array<'a>(node: &'a JNode, key: &str) -> Result<Vec<&'a str>, Box<R
 fn parse_patch<'a, T>(
     node_opt: Option<&'a JNode>,
     read_put: impl FnOnce(&'a [JNode]) -> Result<Vec<T>, Box<ResultIssue>>,
+    id_of: impl Fn(&T) -> &'a str,
 ) -> Result<PatchSpec<'a, T>, Box<ResultIssue>> {
     let Some(node) = node_opt else {
         return Ok(PatchSpec {
@@ -694,8 +705,17 @@ fn parse_patch<'a, T>(
     } else {
         Vec::new()
     };
+    let mut seen: BTreeSet<&'a str> = put.iter().map(id_of).collect();
     let remove = if let Some(r) = opt_field(node, "remove")? {
-        parse_str_array(r, "remove")?
+        let items = parse_str_array(r, "remove")?;
+        for &target_id in &items {
+            if !seen.insert(target_id) {
+                return Err(invalid(format!(
+                    "cannot modify or delete the same ID `{target_id}` more than once in delta patch"
+                )));
+            }
+        }
+        items
     } else {
         Vec::new()
     };
@@ -716,8 +736,8 @@ fn expand_snapshots<'a>(
             let JValue::Str(base) = &base_node.value else {
                 return Err(invalid(format!("invalid `base` on snapshot `{id}`")));
             };
-            let subjects = parse_patch(opt_field(snap, "subjects")?, parse_raw_subjects)?;
-            let atoms = parse_patch(opt_field(snap, "atoms")?, parse_raw_atoms)?;
+            let subjects = parse_patch(opt_field(snap, "subjects")?, parse_raw_subjects, |s| *s)?;
+            let atoms = parse_patch(opt_field(snap, "atoms")?, parse_raw_atoms, |a| a.id)?;
             inputs.push(Some(RawSnapInput::Delta {
                 id,
                 base: base.as_str(),

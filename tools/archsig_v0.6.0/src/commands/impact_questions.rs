@@ -16,8 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) struct ParsedImpactQuestion {
     pub id: String,
     pub kind_label: &'static str,
+    pub verb: Option<String>,
     pub raw: String,
     pub head: Option<String>,
+    pub extra_decls: Vec<String>,
     pub snapshot: Option<String>,
     pub bound_subjects: Vec<(String, String)>,
     pub deps: Vec<String>,
@@ -43,8 +45,10 @@ pub(super) fn parse_impact_questions(
             out.push(ParsedImpactQuestion {
                 id: sum.id,
                 kind_label: "shigure",
+                verb: None,
                 raw: ask.clone(),
                 head: Some(sum.task_name),
+                extra_decls: vec![],
                 snapshot: sum.snapshot,
                 bound_subjects: sum.bound_subjects,
                 deps: sum.dependencies,
@@ -53,8 +57,10 @@ pub(super) fn parse_impact_questions(
             out.push(ParsedImpactQuestion {
                 id,
                 kind_label: "needed",
+                verb: None,
                 raw: ask.clone(),
                 head: None,
+                extra_decls: vec![],
                 snapshot: None,
                 bound_subjects: vec![],
                 deps: vec![target],
@@ -95,8 +101,10 @@ pub(super) fn parse_impact_questions(
             out.push(ParsedImpactQuestion {
                 id: parsed.id,
                 kind_label: "observed",
+                verb: parsed.verb,
                 raw: ask.clone(),
                 head: parsed.head,
+                extra_decls: parsed.extra_decls,
                 snapshot: None,
                 bound_subjects: parsed.bound_subjects,
                 deps: parsed.deps,
@@ -108,22 +116,170 @@ pub(super) fn parse_impact_questions(
 
 struct ParsedObservedAsk {
     id: String,
+    verb: Option<String>,
     head: Option<String>,
+    extra_decls: Vec<String>,
     bound_subjects: Vec<(String, String)>,
     deps: Vec<String>,
+}
+
+fn split_top_level_args(args: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    let mut in_quotes = false;
+    let mut escaped = false;
+    for (idx, ch) in args.char_indices() {
+        if in_quotes {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_quotes = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_quotes = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                parts.push(args[start..idx].trim());
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = args[start..].trim();
+    if !tail.is_empty() {
+        parts.push(tail);
+    }
+    parts
+}
+
+fn split_top_level_kv(item: &str) -> Option<(&str, &str)> {
+    let mut depth = 0usize;
+    let mut in_quotes = false;
+    let mut escaped = false;
+    for (idx, ch) in item.char_indices() {
+        if in_quotes {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_quotes = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_quotes = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            '=' if depth == 0 => return Some((item[..idx].trim(), item[idx + 1..].trim())),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn is_decl_token(tok: &str) -> bool {
+    let bytes = tok.as_bytes();
+    !bytes.is_empty()
+        && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        && !bytes
+            .iter()
+            .any(|&b| !(b.is_ascii_alphanumeric() || b == b'_' || b == b'.'))
+        && !tok.starts_with('.')
+        && !tok.ends_with('.')
+        && !tok.contains("..")
+}
+
+fn is_decl_keyword(key: &str) -> bool {
+    matches!(
+        key,
+        "using"
+            | "law"
+            | "laws"
+            | "along"
+            | "reading"
+            | "to_reading"
+            | "from_reading"
+            | "inputs"
+            | "internal"
+            | "relation"
+            | "change"
+            | "view"
+            | "local"
+            | "target"
+            | "source"
+            | "with"
+            | "via"
+            | "correspondence"
+            | "arrow"
+            | "entity"
+            | "by"
+            | "through"
+    )
+}
+
+fn extract_decl_tokens(val: &str, key: &str, out: &mut Vec<String>) {
+    let inner = val
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .or_else(|| val.strip_prefix('{').and_then(|s| s.strip_suffix('}')))
+        .unwrap_or(val)
+        .trim();
+    for piece in split_top_level_args(inner) {
+        let tok = piece.trim();
+        if !is_decl_token(tok) {
+            continue;
+        }
+        let non_decl_kw = matches!(
+            key,
+            "mode"
+                | "order"
+                | "limit"
+                | "degree"
+                | "index"
+                | "candidate"
+                | "policy"
+                | "strategy"
+                | "snapshot"
+                | "on"
+                | "at"
+        );
+        if is_decl_keyword(key) || (tok.contains('.') && !non_decl_kw) {
+            out.push(tok.to_owned());
+        }
+    }
 }
 
 fn parse_observed_ask_refs(ask: &str) -> ParsedObservedAsk {
     let (id_part, rhs) = ask.split_once('=').unwrap_or(("", ask));
     let id = id_part.trim().to_owned();
+    let mut verb = None;
     let mut head = None;
+    let mut extra_decls = Vec::new();
     if let (Some(open), Some(close)) = (rhs.find('('), rhs.rfind(')'))
         && open < close
     {
+        let verb_raw = rhs[..open].trim();
+        if !verb_raw.is_empty() {
+            verb = Some(verb_raw.to_owned());
+        }
         let args = &rhs[open + 1..close];
-        let first = args.split(',').next().unwrap_or("").trim();
-        if !first.is_empty() && !first.starts_with('@') && !first.starts_with('$') {
-            head = Some(first.to_owned());
+        for arg in split_top_level_args(args) {
+            if let Some((key, val)) = split_top_level_kv(arg) {
+                extract_decl_tokens(val, key, &mut extra_decls);
+            } else if is_decl_token(arg) {
+                if head.is_none() {
+                    head = Some(arg.to_owned());
+                } else {
+                    extra_decls.push(arg.to_owned());
+                }
+            }
         }
     }
     let mut subjects = Vec::new();
@@ -159,7 +315,9 @@ fn parse_observed_ask_refs(ask: &str) -> ParsedObservedAsk {
     }
     ParsedObservedAsk {
         id,
+        verb,
         head,
+        extra_decls,
         bound_subjects: subjects,
         deps,
     }
@@ -249,7 +407,11 @@ pub(super) fn classify_questions(
                 decl_coords.contains_key(head)
                     || decl_coords.keys().any(|k| k.ends_with(&format!(".{head}")))
             });
-            if !head_resolved_to_decl {
+            let can_narrow_by_head = q.kind_label == "observed"
+                && matches!(q.verb.as_deref(), Some("evaluate" | "check"))
+                && q.extra_decls.is_empty()
+                && head_resolved_to_decl;
+            if !can_narrow_by_head {
                 for (snap, subj) in &q.bound_subjects {
                     let prefix = format!("{snap}:{subj}:");
                     if cone_coords.iter().any(|c| c.starts_with(&prefix)) {
@@ -267,23 +429,24 @@ pub(super) fn classify_questions(
                     reasons.insert(format!("snapshot `{snap}` intersects Cone(Delta)"));
                 }
             }
-            if let Some(head) = &q.head {
+            for decl_ref in q.head.iter().chain(q.extra_decls.iter()) {
                 let (is_aff, r_opt) = resolve_decl_match(
                     checked,
-                    head,
+                    decl_ref,
                     has_stale,
                     affected_decls,
                     affected_readings,
                     decl_coords,
                 );
                 if is_aff {
-                    reasons.insert(
-                        r_opt.unwrap_or_else(|| {
-                            format!("declaration `{head}` intersects Cone(Delta)")
-                        }),
-                    );
+                    reasons.insert(r_opt.unwrap_or_else(|| {
+                        format!("declaration `{decl_ref}` intersects Cone(Delta)")
+                    }));
                 }
-            } else if has_stale
+            }
+            if q.head.is_none()
+                && q.extra_decls.is_empty()
+                && has_stale
                 && q.kind_label != "needed"
                 && q.deps.is_empty()
                 && q.bound_subjects.is_empty()

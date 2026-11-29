@@ -455,3 +455,219 @@ fn run_unified_and_multisource_edge_cases_work_end_to_end() {
     );
     assert_eq!(code, 65);
 }
+
+#[test]
+fn round2_edge_cases_secondary_decls_arrow_ref_hops_and_patch_overlap() {
+    let dir = workdir("ac4-round2-edges");
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    let f1 = "fn m1() -> i32 { 1 }\n";
+    let f2 = "fn m2() -> i32 { 2 }\n";
+    let f_ok = "fn mok() -> i32 { 7 }\n";
+    std::fs::write(repo.join("src/m1.rs"), f1).unwrap();
+    std::fs::write(repo.join("src/m2.rs"), f2).unwrap();
+    std::fs::write(repo.join("src/ok.rs"), f_ok).unwrap();
+    let d1 = sha256_digest(f1.as_bytes());
+    let d2 = sha256_digest(f2.as_bytes());
+    let dok = sha256_digest(f_ok.as_bytes());
+
+    let defs_src = r#"{
+  "format": "archsig.atom-definition/1",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{
+    "semantics": "archsig/0.6.0",
+    "namespace": "Net",
+    "version": "1",
+    "dependencies": [],
+    "declarations": [
+      {
+        "kind": "entity",
+        "name": "Net.Graph",
+        "meaning": "graph",
+        "parameters": [],
+        "fields": [],
+        "alignments": []
+      },
+      {
+        "kind": "entity",
+        "name": "Net.Node",
+        "meaning": "node",
+        "parameters": [
+          {"name": "owner", "type": ["Ref", "Net.Graph"], "meaning": "owner"}
+        ],
+        "fields": [
+          {"name": "a", "type": "Z", "meaning": "a"},
+          {"name": "d", "type": "Z", "meaning": "d"},
+          {"name": "next", "type": ["Ref", "Net.Node"], "meaning": "next"}
+        ],
+        "alignments": []
+      },
+      {
+        "kind": "arrow",
+        "name": "Net.Edge",
+        "meaning": "edge",
+        "parameters": [
+          {"name": "owner", "type": ["Ref", "Net.Graph"], "meaning": "owner"},
+          {"name": "from", "type": ["Owned", "Net.Node", "owner"], "meaning": "from"},
+          {"name": "to", "type": ["Owned", "Net.Node", "owner"], "meaning": "to"}
+        ],
+        "fields": [
+          {"name": "w", "type": "Z", "meaning": "weight"}
+        ],
+        "alignments": []
+      }
+    ]
+  }]
+}"#;
+    let voc_digest = check_definitions(&[("defs.json", defs_src.as_bytes())])
+        .unwrap()
+        .vocabularies()["Net"]
+        .digest
+        .clone();
+    let law_src = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading GraphOps {{
+  use vocabulary Net version "1" digest "{voc_digest}";
+  view keep_d(n: Node): Z = n.d;
+  change c_a(n: Node) = n with {{ a = n.a + 1 }};
+  law required same_a(x: Node, y: Node): x.a = y.a;
+  law required eq_edge(e1: Edge, e2: Edge): e1.w = e2.w;
+  view hop_ref(n: Node): Node = n.next;
+}}
+"#
+    );
+    let map_src = format!(
+        r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Net", "version": "1", "digest": "{voc_digest}"}}],
+  "sources": [
+    {{"id": "s1", "uri": "file://src/m1.rs", "revision": "r1", "digest": "{d1}"}},
+    {{"id": "s2", "uri": "file://src/m2.rs", "revision": "r1", "digest": "{d2}"}},
+    {{"id": "sok", "uri": "file://src/ok.rs", "revision": "r1", "digest": "{dok}"}}
+  ],
+  "origins": [
+    {{"id": "o1", "mode": "observed", "method": "static", "locations": [{{"source": "s1", "path": "src/m1.rs", "span": [0, 20]}}]}},
+    {{"id": "o2", "mode": "observed", "method": "static", "locations": [{{"source": "s2", "path": "src/m2.rs", "span": [0, 20]}}]}},
+    {{"id": "ook", "mode": "observed", "method": "static", "locations": [{{"source": "sok", "path": "src/ok.rs", "span": [0, 21]}}]}}
+  ],
+  "snapshots": [{{
+    "id": "v1",
+    "origin": "o1",
+    "subjects": [
+      {{"id": "g1", "type": "Net.Graph", "origin": "ook"}},
+      {{"id": "n1", "type": "Net.Node", "origin": "o1"}},
+      {{"id": "n_ok", "type": "Net.Node", "origin": "ook"}},
+      {{"id": "e1", "type": "Net.Edge", "origin": "o1"}},
+      {{"id": "e2", "type": "Net.Edge", "origin": "o2"}}
+    ],
+    "atoms": [
+      {{"id": "n1o", "subject": "n1", "field": "Net.Node.owner", "value": ["v1", "g1"], "origin": "ook"}},
+      {{"id": "an1", "subject": "n1", "field": "Net.Node.a", "value": "1", "origin": "o1"}},
+      {{"id": "noko", "subject": "n_ok", "field": "Net.Node.owner", "value": ["v1", "g1"], "origin": "ook"}},
+      {{"id": "an_next", "subject": "n_ok", "field": "Net.Node.next", "value": ["v1", "n1"], "origin": "ook"}},
+      {{"id": "ad_ok", "subject": "n_ok", "field": "Net.Node.d", "value": "7", "origin": "ook"}},
+      {{"id": "e1o", "subject": "e1", "field": "Net.Edge.owner", "value": ["v1", "g1"], "origin": "ook"}},
+      {{"id": "e1f", "subject": "e1", "field": "Net.Edge.from", "value": ["v1", "n1"], "origin": "ook"}},
+      {{"id": "e1t", "subject": "e1", "field": "Net.Edge.to", "value": ["v1", "n_ok"], "origin": "ook"}},
+      {{"id": "ae1", "subject": "e1", "field": "Net.Edge.w", "value": "5", "origin": "o1"}},
+      {{"id": "e2o", "subject": "e2", "field": "Net.Edge.owner", "value": ["v1", "g1"], "origin": "ook"}},
+      {{"id": "e2f", "subject": "e2", "field": "Net.Edge.from", "value": ["v1", "n_ok"], "origin": "ook"}},
+      {{"id": "e2t", "subject": "e2", "field": "Net.Edge.to", "value": ["v1", "n1"], "origin": "ook"}},
+      {{"id": "ae2", "subject": "e2", "field": "Net.Edge.w", "value": "5", "origin": "o2"}}
+    ]
+  }}]
+}}"#
+    );
+    let defs_p = dir.join("defs.json");
+    let law_p = dir.join("graph.law");
+    let map_p = dir.join("graph.archmap.json");
+    std::fs::write(&defs_p, defs_src).unwrap();
+    std::fs::write(&law_p, law_src).unwrap();
+    std::fs::write(&map_p, map_src).unwrap();
+
+    // Mutate s1 (src/m1.rs): affects n1.a and e1.w; eq_edge couples e2.w into Cone(Delta);
+    // hop_ref fails closed due to Ref field dereference; secondary decl args in solve/localize mark affected!
+    std::fs::write(repo.join("src/m1.rs"), "fn m1() -> i32 { 9 }\n").unwrap();
+    let (code, stdout, stderr) = run_cli(
+        &dir,
+        &[
+            "impact",
+            "--atom-definition",
+            defs_p.to_str().unwrap(),
+            "--law",
+            law_p.to_str().unwrap(),
+            "--archmap",
+            map_p.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--ask",
+            "q_solve=solve(GraphOps.keep_d, using=GraphOps.c_a, on=@v1/n_ok)",
+            "--ask",
+            "q_loc=localize(@v1/n_ok, law=GraphOps.same_a)",
+            "--ask",
+            "q_eval=evaluate(GraphOps.keep_d, n=@v1/n_ok)",
+        ],
+    );
+    assert_eq!(code, 0, "stderr: {stderr}");
+    let doc = parse(stdout.trim().as_bytes()).unwrap();
+    let cone: Vec<&str> = jarr(jget(&doc, "invalidation_cone"))
+        .iter()
+        .map(jstr)
+        .collect();
+    assert!(cone.contains(&"v1:e1:Net.Edge.w"), "cone: {cone:?}");
+    assert!(cone.contains(&"v1:e2:Net.Edge.w"), "cone: {cone:?}");
+
+    let aff_laws: Vec<&str> = jarr(jget(jget(&doc, "affected"), "laws"))
+        .iter()
+        .map(|l| jstr(jget(l, "name")))
+        .collect();
+    assert!(aff_laws.contains(&"GraphOps.eq_edge"), "laws: {aff_laws:?}");
+    assert!(aff_laws.contains(&"GraphOps.hop_ref"), "laws: {aff_laws:?}");
+
+    let aff_q: Vec<&str> = jarr(jget(jget(&doc, "affected"), "questions"))
+        .iter()
+        .map(|q| jstr(jget(q, "id")))
+        .collect();
+    let unaff_q: Vec<&str> = jarr(jget(jget(&doc, "unaffected"), "questions"))
+        .iter()
+        .map(|q| jstr(jget(q, "id")))
+        .collect();
+    assert!(aff_q.contains(&"q_solve"), "aff_q: {aff_q:?}");
+    assert!(aff_q.contains(&"q_loc"), "aff_q: {aff_q:?}");
+    assert_eq!(unaff_q, vec!["q_eval"]);
+
+    // Standalone evidence --all rejects overlapping put + remove ID in delta patch (exit 65)
+    let bad_delta = dir.join("bad_delta.archmap.json");
+    std::fs::write(
+        &bad_delta,
+        format!(
+            r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Net", "version": "1", "digest": "{voc_digest}"}}],
+  "sources": [],
+  "origins": [{{"id": "ook", "mode": "observed", "method": "static", "locations": []}}],
+  "snapshots": [
+    {{"id": "v1", "origin": "ook", "subjects": [{{"id": "n_ok", "type": "Net.Node", "origin": "ook"}}],
+      "atoms": [{{"id": "ad_ok", "subject": "n_ok", "field": "Net.Node.d", "value": "7", "origin": "ook"}}]}},
+    {{"id": "v2", "origin": "ook", "base": "v1",
+      "atoms": {{"put": [{{"id": "ad_ok", "subject": "n_ok", "field": "Net.Node.d", "value": "8", "origin": "ook"}}], "remove": ["ad_ok"]}}}}
+  ]
+}}"#
+        ),
+    )
+    .unwrap();
+    let (code, _, _) = run_cli(
+        &dir,
+        &[
+            "evidence",
+            "--archmap",
+            bad_delta.to_str().unwrap(),
+            "--root",
+            repo.to_str().unwrap(),
+            "--all",
+        ],
+    );
+    assert_eq!(code, 65);
+}

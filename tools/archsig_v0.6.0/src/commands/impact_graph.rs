@@ -92,7 +92,11 @@ fn is_const_int_expr(law: &CheckedLaw, mut id: ExprId) -> bool {
     }
 }
 
-fn collect_expr_fields(law: &CheckedLaw, roots: &[ExprId]) -> (BTreeSet<(String, String)>, bool) {
+fn collect_expr_fields(
+    law: &CheckedLaw,
+    roots: &[ExprId],
+    subject_decls: &BTreeSet<&str>,
+) -> (BTreeSet<(String, String)>, bool) {
     let nodes = &law.program().nodes;
     let mut visited = BTreeSet::new();
     let mut stack = roots.to_vec();
@@ -108,10 +112,20 @@ fn collect_expr_fields(law: &CheckedLaw, roots: &[ExprId]) -> (BTreeSet<(String,
         };
         if let Some(fld) = &node.field {
             push_field_ref(fld.as_str(), &mut out);
+            if node
+                .ty
+                .as_ref()
+                .is_some_and(|ty| classify_param_entities(ty, subject_decls).0 > 0)
+            {
+                unbounded = true;
+            }
         }
         if let Some(lex) = &node.lexical {
             for proj in &lex.projections {
                 push_field_ref(proj.name.as_str(), &mut out);
+                if classify_param_entities(&proj.ty, subject_decls).0 > 0 {
+                    unbounded = true;
+                }
             }
         }
         match &node.kind {
@@ -337,14 +351,21 @@ pub(super) fn collect_law_hyperedges(
     let law = checked.law();
     let archmap = checked.archmap();
 
-    let mut entity_decls: BTreeSet<&str> = checked
+    let mut subject_decls: BTreeSet<&str> = checked
         .definitions()
         .declarations()
         .iter()
-        .filter_map(|(name, decl)| (decl.signature.kind() == "entity").then_some(name.as_str()))
+        .filter_map(|(name, decl)| {
+            matches!(decl.signature.kind(), "entity" | "arrow" | "correspondence")
+                .then_some(name.as_str())
+        })
         .collect();
-    entity_decls.extend(law.declarations().iter().filter_map(|(name, decl)| {
-        matches!(decl.signature, Signature::Entity { .. }).then_some(name.as_str())
+    subject_decls.extend(law.declarations().iter().filter_map(|(name, decl)| {
+        matches!(
+            decl.signature,
+            Signature::Entity { .. } | Signature::Arrow { .. } | Signature::Correspondence { .. }
+        )
+        .then_some(name.as_str())
     }));
 
     let mut direct_fields: BTreeMap<String, BTreeSet<(String, String)>> = BTreeMap::new();
@@ -376,7 +397,7 @@ pub(super) fn collect_law_hyperedges(
             }
             _ => {}
         }
-        let (fields, unbounded) = collect_expr_fields(law, &roots);
+        let (fields, unbounded) = collect_expr_fields(law, &roots, &subject_decls);
         direct_fields.insert(name.clone(), fields);
         unbounded_map.insert(name.clone(), unbounded);
     }
@@ -426,7 +447,7 @@ pub(super) fn collect_law_hyperedges(
                 decl_params(&decl.signature)
                     .iter()
                     .fold((0usize, false), |(c, comp), p| {
-                        let (pc, pcomp) = classify_param_entities(&p.ty, &entity_decls);
+                        let (pc, pcomp) = classify_param_entities(&p.ty, &subject_decls);
                         (c + pc, comp || pcomp)
                     })
             })
