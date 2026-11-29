@@ -10,7 +10,7 @@ use common::cli::{bin, workdir};
 use std::path::Path;
 use std::process::Stdio;
 
-fn run_cli(dir: &Path, args: &[&str]) -> (i32, String, String) {
+pub(super) fn run_cli(dir: &Path, args: &[&str]) -> (i32, String, String) {
     let out = bin()
         .current_dir(dir)
         .args(args)
@@ -26,7 +26,7 @@ fn run_cli(dir: &Path, args: &[&str]) -> (i32, String, String) {
     )
 }
 
-fn jget<'a>(node: &'a JNode, key: &str) -> &'a JNode {
+pub(super) fn jget<'a>(node: &'a JNode, key: &str) -> &'a JNode {
     match &node.value {
         JValue::Obj(entries) => entries
             .iter()
@@ -37,42 +37,42 @@ fn jget<'a>(node: &'a JNode, key: &str) -> &'a JNode {
     }
 }
 
-fn jget_opt<'a>(node: &'a JNode, key: &str) -> Option<&'a JNode> {
+pub(super) fn jget_opt<'a>(node: &'a JNode, key: &str) -> Option<&'a JNode> {
     match &node.value {
         JValue::Obj(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
         _ => None,
     }
 }
 
-fn jarr(node: &JNode) -> &[JNode] {
+pub(super) fn jarr(node: &JNode) -> &[JNode] {
     match &node.value {
         JValue::Arr(items) => items,
         _ => panic!("expected JSON array"),
     }
 }
 
-fn jstr(node: &JNode) -> &str {
+pub(super) fn jstr(node: &JNode) -> &str {
     match &node.value {
         JValue::Str(s) => s.as_str(),
         _ => panic!("expected JSON string"),
     }
 }
 
-fn jbool(node: &JNode) -> bool {
+pub(super) fn jbool(node: &JNode) -> bool {
     match node.value {
         JValue::Bool(b) => b,
         _ => panic!("expected JSON bool"),
     }
 }
 
-fn jnat(node: &JNode) -> u64 {
+pub(super) fn jnat(node: &JNode) -> u64 {
     match &node.value {
         JValue::Num(s) => s.parse::<u64>().unwrap(),
         _ => panic!("expected JSON nat"),
     }
 }
 
-const AC4_DEFS: &str = r#"{
+pub(super) const AC4_DEFS: &str = r#"{
   "format": "archsig.atom-definition/1",
   "semantics": "archsig/0.6.0",
   "vocabularies": [{
@@ -96,12 +96,12 @@ const AC4_DEFS: &str = r#"{
   }]
 }"#;
 
-fn def_digest() -> String {
+pub(super) fn def_digest() -> String {
     let checked = check_definitions(&[("defs.json", AC4_DEFS.as_bytes())]).unwrap();
     checked.vocabularies()["Repo"].digest.clone()
 }
 
-fn ac4_law(digest: &str) -> String {
+pub(super) fn ac4_law(digest: &str) -> String {
     format!(
         r#"law "archsig.law/2" semantics "archsig/0.6.0";
 reading CoupledOps {{
@@ -385,9 +385,11 @@ fn impact_computes_invalidation_cone_and_separates_affected_and_unaffected() {
     assert!(aff_q.contains(&"q_aff"));
     assert!(aff_q.contains(&"q_dep"));
     assert_eq!(unaff_q, vec!["q_unaff"]);
-    assert_eq!(
-        jget_opt(jget(&doc, "provenance"), "outside_projection_equal").map(|v| jbool(v)),
-        Some(true)
+    assert!(jbool(jget(&doc, "has_impact")));
+    assert_eq!(jnat(jget(jget(&doc, "freshness"), "sources")), 2);
+    assert!(
+        jget_opt(jget(&doc, "provenance"), "outside_projection_equal").is_none(),
+        "single-snapshot structural impact should omit outside_projection_equal"
     );
 
     let (hcode, hstdout, _) = run_cli(

@@ -1885,6 +1885,17 @@ MultisourceOutcomeDetail = {
   }[]
 }
 
+ObservedAtomReport = {
+  snapshot: String, atom: String, subject: String, field: String,
+  coord: String, origin: String, status: "matched" | "digest_mismatch" | "missing_file" | "span_out_of_bounds",
+  locations: {
+    source: String, path: String, resolved_path: String,
+    span?: [Nat, Nat], line_start?: Nat, line_end?: Nat,
+    status: "matched" | "digest_mismatch" | "missing_file" | "span_out_of_bounds",
+    actual_digest?: String
+  }[]
+}
+
 EvidenceReport = {
   format: "archsig.evidence.report/1",
   root: String,
@@ -1895,17 +1906,10 @@ EvidenceReport = {
   },
   sources: {
     id: String, uri: String, expected_digest: String,
-    actual_digest?: String, checked_paths: String[], status: String
+    actual_digest?: String, checked_paths: String[],
+    status: "matched" | "digest_mismatch" | "missing_file" | "unreferenced"
   }[],
-  observed_atoms: {
-    snapshot: String, atom: String, subject: String, field: String,
-    coord: String, origin: String, status: String,
-    locations: {
-      source: String, path: String, resolved_path: String,
-      span?: [Nat, Nat], line_start?: Nat, line_end?: Nat,
-      status: String, actual_digest?: String
-    }[]
-  }[],
+  observed_atoms: ObservedAtomReport[],
   stale_atoms: ObservedAtomReport[],
   verification: String
 }
@@ -1913,7 +1917,8 @@ EvidenceReport = {
 ImpactReport = {
   format: "archsig.impact/1",
   root: String,
-  freshness: { all_fresh: Bool, observed_atoms: Nat, stale_atoms: Nat },
+  has_impact: Bool,
+  freshness: { all_fresh: Bool, sources: Nat, observed_atoms: Nat, stale_atoms: Nat },
   counts: {
     universe_coords: Nat, delta: Nat, cone: Nat, outside_cone: Nat,
     affected_laws: Nat, unaffected_laws: Nat,

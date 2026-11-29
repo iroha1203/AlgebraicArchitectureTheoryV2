@@ -1,17 +1,13 @@
 //! 無効化錐による差分影響分析（`archsig impact`・AAT 第19章 19.2 / AC4）。
 
+use super::impact_graph::{CoordMeta, LawEdge, build_coord_universe, collect_law_hyperedges};
 use super::impact_questions::{classify_questions, parse_impact_questions};
 use super::{CommandOutput, evidence_all, stopped};
 use crate::cli::{ImpactArgs, emit_progress};
 use crate::run::{Signals, output};
 use archsig_common::canonical::{Json, JsonObject};
 use archsig_common::control::{Checkpoint, Control};
-use archsig_input::archmap::{CheckedArchMap, Slot};
 use archsig_input::input::{CheckedInputs, InputSources, InputStatus, check_inputs};
-use archsig_input::law::CheckedLaw;
-use archsig_input::law::ast::{ExprId, ExprKind, QuantDomain, QuantSplit};
-use archsig_input::law::model::Signature;
-use archsig_input::law::shigure::ShigureCoordBinding;
 use archsig_input::result::{ResultIssue, Status};
 use archsig_shigure::bridge::parse_z_lit;
 use archsig_shigure::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
@@ -22,26 +18,6 @@ use archsig_shigure::ir::revision::{
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solver::solve_revision_task;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-
-#[derive(Clone, Debug)]
-struct CoordMeta {
-    snapshot: String,
-    subject: String,
-    subject_ty: String,
-    field: String,
-    atom_id: Option<String>,
-    origin_id: Option<String>,
-    known: bool,
-    stale_status: &'static str,
-}
-
-#[derive(Clone, Debug)]
-struct LawEdge {
-    name: String,
-    kind: &'static str,
-    reading: String,
-    coords: BTreeSet<String>,
-}
 
 pub fn execute(
     args: &ImpactArgs,
@@ -188,13 +164,14 @@ pub fn execute(
         }
     }
 
-    let decls = classify_declarations(&checked, &cone_coords, &hyperedges);
+    let decls = classify_declarations(&checked, &delta_coords, &cone_coords, &hyperedges);
     let affected_laws = decls.affected;
     let unaffected_laws = decls.unaffected;
 
     let (affected_questions, unaffected_questions) = classify_questions(
         &parsed_questions,
         &checked,
+        &delta_coords,
         &cone_coords,
         &decls.affected_names,
         &decls.affected_readings,
@@ -316,363 +293,6 @@ pub fn execute(
     Ok(CommandOutput { json, exit_code: 0 })
 }
 
-fn build_coord_universe(
-    archmap: &CheckedArchMap,
-    atom_status: &BTreeMap<String, (&'static str, Option<String>)>,
-) -> BTreeMap<String, CoordMeta> {
-    let mut out = BTreeMap::new();
-    for snap in archmap.snapshots() {
-        for subj in &snap.subjects {
-            for fld in &subj.fields {
-                let coord = format!("{}:{}:{}", snap.id, subj.id, fld.name.as_str());
-                let (atom_id, origin_id, known) = match &fld.slot {
-                    Slot::Known { atom, origin, .. } => {
-                        (Some(atom.clone()), Some(origin.clone()), true)
-                    }
-                    Slot::Missing => (None, Some(subj.origin.clone()), false),
-                };
-                let stale_status = atom_status
-                    .get(&coord)
-                    .map(|(st, _)| *st)
-                    .unwrap_or(if known { "matched" } else { "missing_slot" });
-                out.insert(
-                    coord,
-                    CoordMeta {
-                        snapshot: snap.id.clone(),
-                        subject: subj.id.clone(),
-                        subject_ty: subj.ty.as_str().to_owned(),
-                        field: fld.name.as_str().to_owned(),
-                        atom_id,
-                        origin_id,
-                        known,
-                        stale_status,
-                    },
-                );
-            }
-        }
-    }
-    out
-}
-
-fn push_field_ref(raw: &str, out: &mut BTreeSet<(String, String)>) {
-    if let Some((entity_part, _)) = raw.rsplit_once('.') {
-        out.insert((entity_part.to_owned(), raw.to_owned()));
-    }
-}
-
-fn collect_expr_fields(law: &CheckedLaw, roots: &[ExprId]) -> BTreeSet<(String, String)> {
-    let nodes = &law.program().nodes;
-    let mut visited = BTreeSet::new();
-    let mut stack = roots.to_vec();
-    let mut out = BTreeSet::new();
-
-    while let Some(id) = stack.pop() {
-        if !visited.insert(id) {
-            continue;
-        }
-        let Some(node) = nodes.get(id) else {
-            continue;
-        };
-        if let Some(fld) = &node.field {
-            push_field_ref(fld.as_str(), &mut out);
-        }
-        if let Some(lex) = &node.lexical {
-            for proj in &lex.projections {
-                push_field_ref(proj.name.as_str(), &mut out);
-            }
-        }
-        match &node.kind {
-            ExprKind::Let { value, body, .. } => {
-                stack.push(*value);
-                stack.push(*body);
-            }
-            ExprKind::If {
-                cond,
-                then_branch,
-                else_branch,
-            } => {
-                stack.push(*cond);
-                stack.push(*then_branch);
-                stack.push(*else_branch);
-            }
-            ExprKind::Match { scrutinee, arms } => {
-                stack.push(*scrutinee);
-                for arm in arms {
-                    stack.push(arm.body);
-                }
-            }
-            ExprKind::Quant { split, .. } => match split {
-                QuantSplit::Fixed { domain, body } => {
-                    if let QuantDomain::In(e) = domain {
-                        stack.push(*e);
-                    }
-                    stack.push(*body);
-                }
-                QuantSplit::Candidates(cands) => {
-                    for (dom, body) in cands {
-                        if let QuantDomain::In(e) = dom {
-                            stack.push(*e);
-                        }
-                        stack.push(*body);
-                    }
-                }
-            },
-            ExprKind::Binary { lhs, rhs, .. } => {
-                stack.push(*lhs);
-                stack.push(*rhs);
-            }
-            ExprKind::Unary { operand, .. }
-            | ExprKind::Field { base: operand, .. }
-            | ExprKind::Index { base: operand, .. }
-            | ExprKind::Group(operand)
-            | ExprKind::Some(operand)
-            | ExprKind::Fn { body: operand, .. }
-            | ExprKind::Family { owner: operand, .. } => {
-                stack.push(*operand);
-            }
-            ExprKind::Call { callee, args } => {
-                stack.push(*callee);
-                stack.extend(args.iter().copied());
-            }
-            ExprKind::With { base, updates } => {
-                stack.push(*base);
-                for (_, e) in updates {
-                    stack.push(*e);
-                }
-            }
-            ExprKind::Tuple(items)
-            | ExprKind::ListLit { items, .. }
-            | ExprKind::SetLit { items, .. } => {
-                stack.extend(items.iter().copied());
-            }
-            ExprKind::Comprehension {
-                elem,
-                domain,
-                filter,
-                ..
-            } => {
-                stack.push(*elem);
-                stack.push(*domain);
-                if let Some(f) = filter {
-                    stack.push(*f);
-                }
-            }
-            ExprKind::Dotted(_)
-            | ExprKind::ThenOp
-            | ExprKind::Int(_)
-            | ExprKind::Str(_)
-            | ExprKind::Bool(_)
-            | ExprKind::Unit
-            | ExprKind::None(_) => {}
-        }
-    }
-    out
-}
-
-fn collect_law_hyperedges(
-    checked: &CheckedInputs,
-    coord_universe: &BTreeMap<String, CoordMeta>,
-) -> Vec<LawEdge> {
-    let law = checked.law();
-    let archmap = checked.archmap();
-
-    let mut direct_fields: BTreeMap<String, BTreeSet<(String, String)>> = BTreeMap::new();
-    for (name, decl) in law.declarations() {
-        let mut roots = Vec::new();
-        match &decl.signature {
-            Signature::View { body, .. } => roots.push(*body),
-            Signature::Law { guard, body, .. } | Signature::Change { guard, body, .. } => {
-                if let Some(g) = guard {
-                    roots.push(*g);
-                }
-                roots.push(*body);
-            }
-            Signature::Local { guard, reads, .. } => {
-                if let Some(g) = guard {
-                    roots.push(*g);
-                }
-                roots.extend(reads.iter().copied());
-            }
-            Signature::Relation {
-                guard, left, right, ..
-            } => {
-                if let Some(g) = guard {
-                    roots.push(*g);
-                }
-                roots.push(*left);
-                roots.push(*right);
-            }
-            _ => {}
-        }
-        direct_fields.insert(name.clone(), collect_expr_fields(law, &roots));
-    }
-
-    let mut closure_fields = direct_fields;
-    loop {
-        let mut changed = false;
-        for info in law.infos() {
-            let mut merged = closure_fields.get(&info.name).cloned().unwrap_or_default();
-            let before = merged.len();
-            for dep in &info.dependencies {
-                if let Some(df) = closure_fields.get(dep) {
-                    merged.extend(df.iter().cloned());
-                }
-            }
-            if merged.len() > before {
-                closure_fields.insert(info.name.clone(), merged);
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
-    let mut edges = Vec::new();
-    for info in law.infos() {
-        if !matches!(info.kind, "law" | "view" | "local" | "change" | "relation") {
-            continue;
-        }
-        let reading = info
-            .name
-            .rsplit_once('.')
-            .map_or_else(|| info.name.clone(), |(r, _)| r.to_owned());
-        let fields = closure_fields.get(&info.name).cloned().unwrap_or_default();
-        if fields.is_empty() {
-            edges.push(LawEdge {
-                name: info.name.clone(),
-                kind: info.kind,
-                reading,
-                coords: BTreeSet::new(),
-            });
-            continue;
-        }
-        let distinct_entities: BTreeSet<&str> =
-            fields.iter().map(|(ent, _)| ent.as_str()).collect();
-        for snap in archmap.snapshots() {
-            if distinct_entities.len() == 1 {
-                let target_ent = *distinct_entities.iter().next().expect("1 entity");
-                for subj in snap.subjects.iter().filter(|s| s.ty.as_str() == target_ent) {
-                    let mut coords = BTreeSet::new();
-                    for (_, fld_full) in &fields {
-                        let key = format!("{}:{}:{}", snap.id, subj.id, fld_full);
-                        if coord_universe.contains_key(&key) {
-                            coords.insert(key);
-                        }
-                    }
-                    if !coords.is_empty() {
-                        edges.push(LawEdge {
-                            name: info.name.clone(),
-                            kind: info.kind,
-                            reading: reading.clone(),
-                            coords,
-                        });
-                    }
-                }
-            } else {
-                let mut coords = BTreeSet::new();
-                for subj in &snap.subjects {
-                    for (ent, fld_full) in &fields {
-                        if subj.ty.as_str() == ent {
-                            let key = format!("{}:{}:{}", snap.id, subj.id, fld_full);
-                            if coord_universe.contains_key(&key) {
-                                coords.insert(key);
-                            }
-                        }
-                    }
-                }
-                if !coords.is_empty() {
-                    edges.push(LawEdge {
-                        name: info.name.clone(),
-                        kind: info.kind,
-                        reading: reading.clone(),
-                        coords,
-                    });
-                }
-            }
-        }
-    }
-
-    let shig = law.shigure();
-    let mut pres_coords: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (pname, pres) in &shig.presentations {
-        let mut entity_fields: BTreeSet<(String, String)> = BTreeSet::new();
-        let mut exact_coords = BTreeSet::new();
-        for ph in &pres.phases {
-            for c in &ph.coords {
-                match &c.binding {
-                    ShigureCoordBinding::Symbolic => {}
-                    ShigureCoordBinding::ObservedField { entity, field, .. } => {
-                        let field_full = if field.starts_with(&format!("{entity}.")) {
-                            field.clone()
-                        } else {
-                            format!("{entity}.{field}")
-                        };
-                        entity_fields.insert((entity.clone(), field_full));
-                    }
-                    ShigureCoordBinding::ObservedSubjectField(obs) => {
-                        let prefix = format!("{}:{}:", obs.snapshot, obs.subject);
-                        for (coord, meta) in coord_universe {
-                            if coord.starts_with(&prefix)
-                                && (meta.field == obs.field
-                                    || meta.field.ends_with(&format!(".{}", obs.field)))
-                            {
-                                exact_coords.insert(coord.clone());
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let mut all_c = exact_coords;
-        for (ent, fld) in entity_fields {
-            for (coord, meta) in coord_universe {
-                if meta.subject_ty == ent
-                    && (meta.field == fld || meta.field.ends_with(&format!(".{fld}")))
-                {
-                    all_c.insert(coord.clone());
-                }
-            }
-        }
-        pres_coords.insert(pname.clone(), all_c.clone());
-        edges.push(LawEdge {
-            name: pname.clone(),
-            kind: "shigure_presentation",
-            reading: pres.reading.clone(),
-            coords: all_c,
-        });
-    }
-    for (cname, cmp) in &shig.comparisons {
-        let mut coords = pres_coords.get(&cmp.before).cloned().unwrap_or_default();
-        if let Some(ac) = pres_coords.get(&cmp.after) {
-            coords.extend(ac.iter().cloned());
-        }
-        edges.push(LawEdge {
-            name: cname.clone(),
-            kind: "shigure_comparison",
-            reading: cmp.reading.clone(),
-            coords,
-        });
-    }
-    for (tname, task) in &shig.tasks {
-        let coords = pres_coords
-            .get(
-                shig.comparisons
-                    .get(&task.comparison)
-                    .map_or("", |c| c.before.as_str()),
-            )
-            .cloned()
-            .unwrap_or_default();
-        edges.push(LawEdge {
-            name: tname.clone(),
-            kind: "shigure_task",
-            reading: task.reading.clone(),
-            coords,
-        });
-    }
-    edges
-}
-
 type ConeComputation = (BTreeSet<String>, BTreeSet<String>, Option<bool>);
 
 fn compute_cone_via_revision(
@@ -683,7 +303,7 @@ fn compute_cone_via_revision(
     control: &Control,
 ) -> Result<ConeComputation, crate::run::Outcome> {
     if coord_universe.is_empty() {
-        return Ok((BTreeSet::new(), BTreeSet::new(), Some(true)));
+        return Ok((BTreeSet::new(), BTreeSet::new(), None));
     }
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Err(stopped(signals, sig));
@@ -785,10 +405,11 @@ fn compute_cone_via_revision(
             ],
         )
     })?;
+    // 単一 snapshot の構造的な錐閉包では前後値比較を行わないため `outside_projection_equal` は返さない。
     Ok((
         rev_detail.invalidation_cone.into_iter().collect(),
         rev_detail.outside_cone_coords.into_iter().collect(),
-        rev_detail.outside_projection_equal,
+        None,
     ))
 }
 
@@ -844,22 +465,25 @@ struct DeclClassification {
 
 fn classify_declarations(
     checked: &CheckedInputs,
+    delta_coords: &BTreeSet<String>,
     cone_coords: &BTreeSet<String>,
     hyperedges: &[LawEdge],
 ) -> DeclClassification {
-    let mut coords_by_decl: BTreeMap<String, (&'static str, String, BTreeSet<String>)> =
+    let has_stale = !delta_coords.is_empty();
+    let mut coords_by_decl: BTreeMap<String, (&'static str, String, BTreeSet<String>, bool)> =
         BTreeMap::new();
     for edge in hyperedges {
         let entry = coords_by_decl
             .entry(edge.name.clone())
-            .or_insert_with(|| (edge.kind, edge.reading.clone(), BTreeSet::new()));
+            .or_insert_with(|| (edge.kind, edge.reading.clone(), BTreeSet::new(), false));
         entry.2.extend(edge.coords.iter().cloned());
+        entry.3 |= edge.unbounded_fail_closed;
     }
 
     let mut affected_names = BTreeSet::new();
     let mut affected_readings = BTreeSet::new();
-    for (name, (_, reading, coords)) in &coords_by_decl {
-        if coords.iter().any(|c| cone_coords.contains(c)) {
+    for (name, (_, reading, coords, fail_closed)) in &coords_by_decl {
+        if coords.iter().any(|c| cone_coords.contains(c)) || (has_stale && *fail_closed) {
             affected_names.insert(name.clone());
             affected_readings.insert(reading.clone());
         }
@@ -886,7 +510,7 @@ fn classify_declarations(
     let mut affected = Vec::new();
     let mut unaffected = Vec::new();
     let mut decl_coords_out = BTreeMap::new();
-    for (name, (kind, reading, coords)) in coords_by_decl {
+    for (name, (kind, reading, coords, fail_closed)) in coords_by_decl {
         let touching: Vec<String> = coords.intersection(cone_coords).cloned().collect();
         decl_coords_out.insert(name.clone(), coords.clone());
         let entry = Json::obj([
@@ -898,6 +522,7 @@ fn classify_declarations(
                 "touching_cone_coords",
                 Json::Arr(touching.iter().map(Json::str).collect()),
             ),
+            ("fail_closed", Json::Bool(has_stale && fail_closed)),
         ]);
         if affected_names.contains(&name) {
             affected.push(entry);

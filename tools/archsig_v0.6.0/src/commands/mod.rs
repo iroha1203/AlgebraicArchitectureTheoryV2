@@ -3,6 +3,7 @@
 pub mod digest;
 pub mod evidence_all;
 pub mod impact;
+mod impact_graph;
 mod impact_questions;
 pub mod inspect;
 pub mod inspect_result;

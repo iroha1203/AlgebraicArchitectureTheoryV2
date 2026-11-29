@@ -7,7 +7,7 @@ use archsig_common::issue::{Code, Details, Issue, Location};
 use archsig_common::json::{JNode, JValue};
 use archsig_common::limits::read_regular_file_bounded;
 use archsig_input::result::ResultIssue;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// `text` 内の UTF-8 byte 半開区間 `[start, end)` を 1-based 行範囲 `(line_start, line_end)` へ変換する。
@@ -326,6 +326,12 @@ pub fn check_repo_freshness(
         }
     }
 
+    let referenced_sources: BTreeSet<&str> = paths_by_source
+        .keys()
+        .copied()
+        .chain(explicit_sources.keys().map(String::as_str))
+        .collect();
+
     let mut file_cache: BTreeMap<PathBuf, CachedFile> = BTreeMap::new();
     let mut source_results = Vec::with_capacity(source_map.len());
     let mut all_fresh = true;
@@ -349,8 +355,12 @@ pub fn check_repo_freshness(
         let mut actual_digest = None;
         let mut checked_paths = Vec::with_capacity(candidate_paths.len());
         if candidate_paths.is_empty() {
-            worst_status = "missing_file";
-            all_fresh = false;
+            if !referenced_sources.contains(src_id) && !src.uri.starts_with("file://") {
+                worst_status = "unreferenced";
+            } else {
+                worst_status = "missing_file";
+                all_fresh = false;
+            }
         }
         for (display, abs_path) in candidate_paths {
             checked_paths.push(display);
@@ -366,7 +376,7 @@ pub fn check_repo_freshness(
                 }
             }
         }
-        if worst_status != "matched" {
+        if !matches!(worst_status, "matched" | "unreferenced") {
             all_fresh = false;
         }
         source_results.push(SourceFreshness {
@@ -379,89 +389,83 @@ pub fn check_repo_freshness(
         });
     }
 
+    let expanded_snapshots = expand_snapshots(snapshots_arr)?;
     let mut observed_atoms = Vec::new();
-    for snap in snapshots_arr {
-        let snap_id = req_str(snap, "id")?;
-        if let Some(atoms) = opt_field(snap, "atoms")? {
-            for atom in arr(atoms)? {
-                let atom_id = req_str(atom, "id")?;
-                let subject = req_str(atom, "subject")?;
-                let field_name = req_str(atom, "field")?;
-                let origin_id = req_str(atom, "origin")?;
-                let origin = origin_map
-                    .get(origin_id)
-                    .ok_or_else(|| invalid(format!("missing origin reference: {origin_id}")))?;
-                if origin.mode != "observed" {
-                    continue;
-                }
-                let mut atom_status = if origin.locations.is_empty() {
-                    "missing_file"
-                } else {
-                    "matched"
-                };
-                let mut loc_checks = Vec::with_capacity(origin.locations.len());
-                for loc in &origin.locations {
-                    let src = source_map.get(loc.source).ok_or_else(|| {
-                        invalid(format!("missing source reference: {}", loc.source))
-                    })?;
-                    let resolved = explicit_sources
-                        .get(loc.source)
-                        .cloned()
-                        .unwrap_or_else(|| root.join(loc.path));
-                    let resolved_str = resolved.to_string_lossy().into_owned();
-                    let (loc_status, actual_digest, line_start, line_end) =
-                        match load_cached(&resolved, max_file_bytes, &mut file_cache) {
-                            CachedFile::Missing | CachedFile::Unreadable => {
-                                ("missing_file", None, None, None)
+    for snap in &expanded_snapshots {
+        for atom in &snap.atoms {
+            let origin = origin_map
+                .get(atom.origin)
+                .ok_or_else(|| invalid(format!("missing origin reference: {}", atom.origin)))?;
+            if origin.mode != "observed" {
+                continue;
+            }
+            let mut atom_status = if origin.locations.is_empty() {
+                "missing_file"
+            } else {
+                "matched"
+            };
+            let mut loc_checks = Vec::with_capacity(origin.locations.len());
+            for loc in &origin.locations {
+                let src = source_map
+                    .get(loc.source)
+                    .ok_or_else(|| invalid(format!("missing source reference: {}", loc.source)))?;
+                let resolved = explicit_sources
+                    .get(loc.source)
+                    .cloned()
+                    .unwrap_or_else(|| root.join(loc.path));
+                let resolved_str = resolved.to_string_lossy().into_owned();
+                let (loc_status, actual_digest, line_start, line_end) =
+                    match load_cached(&resolved, max_file_bytes, &mut file_cache) {
+                        CachedFile::Missing | CachedFile::Unreadable => {
+                            ("missing_file", None, None, None)
+                        }
+                        CachedFile::NonUtf8 { digest } => {
+                            if digest != src.digest {
+                                ("digest_mismatch", Some(digest.clone()), None, None)
+                            } else {
+                                ("span_out_of_bounds", Some(digest.clone()), None, None)
                             }
-                            CachedFile::NonUtf8 { digest } => {
-                                if digest != src.digest {
-                                    ("digest_mismatch", Some(digest.clone()), None, None)
+                        }
+                        CachedFile::Loaded { digest, text } => {
+                            if digest != src.digest {
+                                ("digest_mismatch", Some(digest.clone()), None, None)
+                            } else if let Some((start, end)) = loc.span {
+                                if text.get(start..end).is_some() {
+                                    let (ls, le) = byte_span_to_lines(text, start, end);
+                                    ("matched", Some(digest.clone()), Some(ls), Some(le))
                                 } else {
                                     ("span_out_of_bounds", Some(digest.clone()), None, None)
                                 }
+                            } else {
+                                let (ls, le) = byte_span_to_lines(text, 0, text.len());
+                                ("matched", Some(digest.clone()), Some(ls), Some(le))
                             }
-                            CachedFile::Loaded { digest, text } => {
-                                if digest != src.digest {
-                                    ("digest_mismatch", Some(digest.clone()), None, None)
-                                } else if let Some((start, end)) = loc.span {
-                                    if text.get(start..end).is_some() {
-                                        let (ls, le) = byte_span_to_lines(text, start, end);
-                                        ("matched", Some(digest.clone()), Some(ls), Some(le))
-                                    } else {
-                                        ("span_out_of_bounds", Some(digest.clone()), None, None)
-                                    }
-                                } else {
-                                    let (ls, le) = byte_span_to_lines(text, 0, text.len());
-                                    ("matched", Some(digest.clone()), Some(ls), Some(le))
-                                }
-                            }
-                        };
-                    atom_status = worse_status(atom_status, loc_status);
-                    loc_checks.push(AtomLocationCheck {
-                        source: loc.source.to_owned(),
-                        path: loc.path.to_owned(),
-                        resolved_path: resolved_str,
-                        span: loc.span,
-                        line_start,
-                        line_end,
-                        status: loc_status,
-                        actual_digest,
-                    });
-                }
-                if atom_status != "matched" {
-                    all_fresh = false;
-                }
-                observed_atoms.push(AtomFreshness {
-                    snapshot: snap_id.to_owned(),
-                    atom: atom_id.to_owned(),
-                    subject: subject.to_owned(),
-                    field: field_name.to_owned(),
-                    origin: origin_id.to_owned(),
-                    status: atom_status,
-                    locations: loc_checks,
+                        }
+                    };
+                atom_status = worse_status(atom_status, loc_status);
+                loc_checks.push(AtomLocationCheck {
+                    source: loc.source.to_owned(),
+                    path: loc.path.to_owned(),
+                    resolved_path: resolved_str,
+                    span: loc.span,
+                    line_start,
+                    line_end,
+                    status: loc_status,
+                    actual_digest,
                 });
             }
+            if atom_status != "matched" {
+                all_fresh = false;
+            }
+            observed_atoms.push(AtomFreshness {
+                snapshot: snap.id.to_owned(),
+                atom: atom.id.to_owned(),
+                subject: atom.subject.to_owned(),
+                field: atom.field.to_owned(),
+                origin: atom.origin.to_owned(),
+                status: atom_status,
+                locations: loc_checks,
+            });
         }
     }
     observed_atoms.sort_by(|a, b| (&a.snapshot, &a.atom).cmp(&(&b.snapshot, &b.atom)));
@@ -603,4 +607,213 @@ fn req_str<'a>(node: &'a JNode, key: &str) -> Result<&'a str, Box<ResultIssue>> 
     Err(invalid(format!(
         "expected nonempty string for field `{key}`"
     )))
+}
+
+#[derive(Clone)]
+struct RawAtomEntry<'a> {
+    id: &'a str,
+    subject: &'a str,
+    field: &'a str,
+    origin: &'a str,
+}
+
+#[derive(Clone)]
+struct ExpandedSnapshot<'a> {
+    id: &'a str,
+    subjects: BTreeSet<&'a str>,
+    atoms: Vec<RawAtomEntry<'a>>,
+}
+
+struct PatchSpec<'a, T> {
+    put: Vec<T>,
+    remove: Vec<&'a str>,
+}
+
+enum RawSnapInput<'a> {
+    Full {
+        id: &'a str,
+        subjects: Vec<&'a str>,
+        atoms: Vec<RawAtomEntry<'a>>,
+    },
+    Delta {
+        id: &'a str,
+        base: &'a str,
+        subjects: PatchSpec<'a, &'a str>,
+        atoms: PatchSpec<'a, RawAtomEntry<'a>>,
+    },
+}
+
+fn parse_raw_atoms<'a>(nodes: &'a [JNode]) -> Result<Vec<RawAtomEntry<'a>>, Box<ResultIssue>> {
+    let mut out = Vec::with_capacity(nodes.len());
+    for atom in nodes {
+        out.push(RawAtomEntry {
+            id: req_str(atom, "id")?,
+            subject: req_str(atom, "subject")?,
+            field: req_str(atom, "field")?,
+            origin: req_str(atom, "origin")?,
+        });
+    }
+    Ok(out)
+}
+
+fn parse_raw_subjects(nodes: &[JNode]) -> Result<Vec<&str>, Box<ResultIssue>> {
+    let mut out = Vec::with_capacity(nodes.len());
+    for subj in nodes {
+        out.push(req_str(subj, "id")?);
+    }
+    Ok(out)
+}
+
+fn parse_str_array<'a>(node: &'a JNode, key: &str) -> Result<Vec<&'a str>, Box<ResultIssue>> {
+    let items = arr(node)?;
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        if let JValue::Str(s) = &item.value
+            && !s.is_empty()
+        {
+            out.push(s.as_str());
+        } else {
+            return Err(invalid(format!("expected nonempty string in `{key}`")));
+        }
+    }
+    Ok(out)
+}
+
+fn parse_patch<'a, T>(
+    node_opt: Option<&'a JNode>,
+    read_put: impl FnOnce(&'a [JNode]) -> Result<Vec<T>, Box<ResultIssue>>,
+) -> Result<PatchSpec<'a, T>, Box<ResultIssue>> {
+    let Some(node) = node_opt else {
+        return Ok(PatchSpec {
+            put: Vec::new(),
+            remove: Vec::new(),
+        });
+    };
+    let put = if let Some(p) = opt_field(node, "put")? {
+        read_put(arr(p)?)?
+    } else {
+        Vec::new()
+    };
+    let remove = if let Some(r) = opt_field(node, "remove")? {
+        parse_str_array(r, "remove")?
+    } else {
+        Vec::new()
+    };
+    Ok(PatchSpec { put, remove })
+}
+
+fn expand_snapshots<'a>(
+    snapshots_arr: &'a [JNode],
+) -> Result<Vec<ExpandedSnapshot<'a>>, Box<ResultIssue>> {
+    let mut inputs = Vec::with_capacity(snapshots_arr.len());
+    let mut id_to_idx: BTreeMap<&'a str, usize> = BTreeMap::new();
+    for (idx, snap) in snapshots_arr.iter().enumerate() {
+        let id = req_str(snap, "id")?;
+        if id_to_idx.insert(id, idx).is_some() {
+            return Err(invalid(format!("duplicate snapshot id: {id}")));
+        }
+        if let Some(base_node) = opt_field(snap, "base")? {
+            let JValue::Str(base) = &base_node.value else {
+                return Err(invalid(format!("invalid `base` on snapshot `{id}`")));
+            };
+            let subjects = parse_patch(opt_field(snap, "subjects")?, parse_raw_subjects)?;
+            let atoms = parse_patch(opt_field(snap, "atoms")?, parse_raw_atoms)?;
+            inputs.push(Some(RawSnapInput::Delta {
+                id,
+                base: base.as_str(),
+                subjects,
+                atoms,
+            }));
+        } else {
+            let subjects = parse_raw_subjects(arr(field(snap, "subjects")?)?)?;
+            let atoms = parse_raw_atoms(arr(field(snap, "atoms")?)?)?;
+            inputs.push(Some(RawSnapInput::Full {
+                id,
+                subjects,
+                atoms,
+            }));
+        }
+    }
+
+    let mut children = vec![Vec::new(); inputs.len()];
+    let mut ready = VecDeque::new();
+    for (idx, item) in inputs.iter().enumerate() {
+        match item.as_ref().expect("unexpanded") {
+            RawSnapInput::Full { .. } => ready.push_back(idx),
+            RawSnapInput::Delta { id, base, .. } => {
+                let &parent = id_to_idx.get(base).ok_or_else(|| {
+                    invalid(format!("base snapshot `{base}` on `{id}` does not exist"))
+                })?;
+                children[parent].push(idx);
+            }
+        }
+    }
+
+    let mut expanded: Vec<Option<ExpandedSnapshot<'a>>> = vec![None; inputs.len()];
+    while let Some(idx) = ready.pop_front() {
+        let snap = match inputs[idx].take().expect("expanded once") {
+            RawSnapInput::Full {
+                id,
+                subjects,
+                atoms,
+            } => ExpandedSnapshot {
+                id,
+                subjects: subjects.into_iter().collect(),
+                atoms,
+            },
+            RawSnapInput::Delta {
+                id,
+                base,
+                subjects,
+                atoms,
+            } => {
+                let parent = expanded[id_to_idx[base]]
+                    .as_ref()
+                    .expect("parent expanded before child");
+                let mut subj_set = parent.subjects.clone();
+                let mut removed_subjs = BTreeSet::new();
+                for s in subjects.remove {
+                    if !subj_set.remove(s) {
+                        return Err(invalid(format!(
+                            "subject `{s}` to delete in snapshot `{id}` does not exist"
+                        )));
+                    }
+                    removed_subjs.insert(s);
+                }
+                for s in subjects.put {
+                    subj_set.insert(s);
+                }
+                let mut atom_map: BTreeMap<&'a str, RawAtomEntry<'a>> = BTreeMap::new();
+                for atom in &parent.atoms {
+                    if !removed_subjs.contains(atom.subject) {
+                        atom_map.insert(atom.id, atom.clone());
+                    }
+                }
+                for a_id in atoms.remove {
+                    if atom_map.remove(a_id).is_none() {
+                        return Err(invalid(format!(
+                            "atom `{a_id}` to delete in snapshot `{id}` does not exist"
+                        )));
+                    }
+                }
+                for atom in atoms.put {
+                    atom_map.insert(atom.id, atom);
+                }
+                ExpandedSnapshot {
+                    id,
+                    subjects: subj_set,
+                    atoms: atom_map.into_values().collect(),
+                }
+            }
+        };
+        expanded[idx] = Some(snap);
+        for &child in &children[idx] {
+            ready.push_back(child);
+        }
+    }
+
+    expanded
+        .into_iter()
+        .map(|s| s.ok_or_else(|| invalid("delta snapshot inheritance cycle")))
+        .collect()
 }

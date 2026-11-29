@@ -168,8 +168,10 @@ fn parse_observed_ask_refs(ask: &str) -> ParsedObservedAsk {
 fn resolve_decl_match(
     checked: &CheckedInputs,
     head: &str,
+    has_stale: bool,
     affected_decls: &BTreeSet<String>,
     affected_readings: &BTreeSet<String>,
+    decl_coords: &BTreeMap<String, BTreeSet<String>>,
 ) -> (bool, Option<String>) {
     let law = checked.law();
     if affected_decls.contains(head) || affected_readings.contains(head) {
@@ -206,16 +208,16 @@ fn resolve_decl_match(
         }
         return (false, None);
     }
-    let known = law.declarations().contains_key(head)
+    let known = decl_coords.contains_key(head)
+        || decl_coords.keys().any(|k| k.ends_with(&suffix))
+        || law.declarations().contains_key(head)
         || law
             .declarations()
             .keys()
             .any(|k| k.ends_with(&suffix) || k.starts_with(&format!("{head}.")))
         || law.shigure().tasks.contains_key(head)
-        || law.shigure().tasks.keys().any(|k| k.ends_with(&suffix))
-        || law.shigure().revision_tasks.contains_key(head)
-        || law.shigure().multisource_tasks.contains_key(head);
-    if !known {
+        || law.shigure().tasks.keys().any(|k| k.ends_with(&suffix));
+    if !known && has_stale {
         return (
             true,
             Some(format!(
@@ -229,11 +231,13 @@ fn resolve_decl_match(
 pub(super) fn classify_questions(
     questions: &[ParsedImpactQuestion],
     checked: &CheckedInputs,
+    delta_coords: &BTreeSet<String>,
     cone_coords: &BTreeSet<String>,
     affected_decls: &BTreeSet<String>,
     affected_readings: &BTreeSet<String>,
     decl_coords: &BTreeMap<String, BTreeSet<String>>,
 ) -> (Vec<Json>, Vec<Json>) {
+    let has_stale = !delta_coords.is_empty();
     let mut affected_ids: BTreeSet<String> = BTreeSet::new();
     let mut reasons_by_id: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
@@ -264,8 +268,14 @@ pub(super) fn classify_questions(
                 }
             }
             if let Some(head) = &q.head {
-                let (is_aff, r_opt) =
-                    resolve_decl_match(checked, head, affected_decls, affected_readings);
+                let (is_aff, r_opt) = resolve_decl_match(
+                    checked,
+                    head,
+                    has_stale,
+                    affected_decls,
+                    affected_readings,
+                    decl_coords,
+                );
                 if is_aff {
                     reasons.insert(
                         r_opt.unwrap_or_else(|| {
@@ -273,7 +283,11 @@ pub(super) fn classify_questions(
                         }),
                     );
                 }
-            } else if q.kind_label != "needed" && q.deps.is_empty() && q.bound_subjects.is_empty() {
+            } else if has_stale
+                && q.kind_label != "needed"
+                && q.deps.is_empty()
+                && q.bound_subjects.is_empty()
+            {
                 reasons.insert(
                     "question scope could not be bounded disjoint from Cone(Delta)".to_owned(),
                 );

@@ -329,7 +329,7 @@ pub(super) fn run_shigure_validated(
     )
 }
 
-fn enrich_multisource_triage_locations(
+pub(crate) fn enrich_multisource_triage_locations(
     outcome: &mut ShigureOutcome,
     task: Option<&CheckedMultisourceTask>,
     archmap: &archsig_input::archmap::CheckedArchMap,
@@ -397,7 +397,7 @@ fn enrich_multisource_triage_locations(
                     let text_opt = file_cache.entry(abs.clone()).or_insert_with(|| {
                         archsig_common::limits::read_regular_file_bounded(
                             &abs,
-                            archsig_common::limits::DEFAULT_MAX_FILE_BYTES,
+                            crate::run::active_max_file_bytes(),
                         )
                         .ok()
                         .and_then(|b| String::from_utf8(b).ok())

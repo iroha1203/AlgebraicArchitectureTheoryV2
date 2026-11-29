@@ -89,20 +89,26 @@ pub(super) fn read_candidates<'a, E: InputError>(
     Ok(result)
 }
 
+fn is_canonical_uint(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && (s == "0" || !s.starts_with('0'))
+}
+
 fn is_valid_nonneg_cost(raw: &str) -> bool {
-    let trimmed = raw.trim();
-    if let Some((n_str, d_str)) = trimmed.split_once('/') {
-        let Ok(n) = n_str.parse::<BigInt>() else {
+    if raw != raw.trim() {
+        return false;
+    }
+    if let Some((n_str, d_str)) = raw.split_once('/') {
+        if !is_canonical_uint(n_str) || !is_canonical_uint(d_str) {
             return false;
-        };
-        let Ok(d) = d_str.parse::<BigInt>() else {
+        }
+        let (Ok(n), Ok(d)) = (n_str.parse::<BigInt>(), d_str.parse::<BigInt>()) else {
             return false;
         };
         !n.is_negative()
             && d.is_positive()
-            && (n.is_zero() && d.is_one() || (!n.is_zero() && n.gcd(&d).is_one()))
+            && ((n.is_zero() && d.is_one()) || (!n.is_zero() && n.gcd(&d).is_one()))
     } else {
-        trimmed.parse::<BigInt>().is_ok_and(|n| !n.is_negative())
+        is_canonical_uint(raw)
     }
 }
 
@@ -433,5 +439,26 @@ mod tests {
             .map(|c| c.id.as_str())
             .collect();
         assert_eq!(s1_cands, vec!["c1", "c3"]);
+    }
+
+    #[test]
+    fn candidate_cost_requires_canonical_nonneg_int_or_reduced_rational() {
+        let defs = defs_checked();
+        for bad in ["-0", "+1", "001", " 1", "1 ", "1/02", "2/4", "-1/2", "1/0"] {
+            let doc = sample_doc(&format!(
+                r#", "candidates": [{{"id": "c1", "subject": "n0", "field": "M.Node.x", "value": "2", "origin": "llm1", "cost": "{bad}"}}]"#
+            ));
+            let err = check_archmap(doc.as_bytes(), &defs).unwrap_err();
+            assert_eq!(err.issue.code, Code::Syntax, "expected Syntax for `{bad}`");
+        }
+        for ok in ["0", "1", "42", "3/2", "0/1"] {
+            let doc = sample_doc(&format!(
+                r#", "candidates": [{{"id": "c1", "subject": "n0", "field": "M.Node.x", "value": "2", "origin": "llm1", "cost": "{ok}"}}]"#
+            ));
+            assert!(
+                check_archmap(doc.as_bytes(), &defs).is_ok(),
+                "expected Ok for `{ok}`"
+            );
+        }
     }
 }

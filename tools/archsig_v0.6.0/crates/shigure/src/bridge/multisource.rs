@@ -337,11 +337,27 @@ pub fn lower_reading_multisource(
         });
     }
 
+    let mut referenced_fields: BTreeSet<&str> = BTreeSet::new();
+    for row in &matrix {
+        for (coeff, fname) in row.iter().zip(&field_names) {
+            if !scalar_is_zero(coeff) {
+                referenced_fields.insert(fname.as_str());
+            }
+        }
+    }
+
+    let mut missing_slots: Vec<String> = Vec::new();
     let mut coords: Vec<RevisionCoordSpec> = field_names
         .iter()
         .map(|f| {
             let mut vals = coord_vals.remove(f).unwrap_or_default();
             if vals.is_empty() {
+                if referenced_fields.contains(f.as_str()) {
+                    missing_slots.push(format!("{entity_full}.{f}"));
+                }
+                // `CheckedMultisourceTask::validate` requires non-empty `domain_values`;
+                // the solver short-circuits to `Undetermined(UnobservedDependency)` via
+                // `undeclared_unobserved_slots`.
                 vals.push(zero_lit.clone());
             }
             RevisionCoordSpec {
@@ -358,11 +374,12 @@ pub fn lower_reading_multisource(
     }
 
     let support_goal = if !cand_specs.is_empty() {
-        let all_with_cost = cand_specs.iter().all(|c| c.cost.is_some());
-        if !all_with_cost {
-            for c in &mut cand_specs {
-                c.cost = None;
-            }
+        let with_cost = cand_specs.iter().filter(|c| c.cost.is_some()).count();
+        if with_cost > 0 && with_cost < cand_specs.len() {
+            return BridgeOutcome::Error(ValidationError::ConversionError {
+                detail: "candidate costs must be specified on either all candidates or none"
+                    .to_owned(),
+            });
         }
         Some(SupportGoalSpec {
             trusted_assignments,
@@ -386,7 +403,7 @@ pub fn lower_reading_multisource(
         max_sources_subset_steps: 4096,
         max_results: 64,
         provenance: Provenance::new(prov_origins.into_iter().collect(), vec![]),
-        undeclared_unobserved_slots: vec![],
+        undeclared_unobserved_slots: missing_slots,
     };
 
     match CheckedMultisourceTask::validate(spec) {
@@ -538,6 +555,39 @@ reading R {{
         assert!(matches!(
             lower_reading_multisource(&inputs, "R", Some("s0"), &ShigureBindings::default()),
             BridgeOutcome::Unsupported(_)
+        ));
+    }
+
+    #[test]
+    fn missing_referenced_field_yields_undetermined_unobserved_dependency() {
+        let inputs = make_inputs("", "");
+        let BridgeOutcome::Lowered(task) =
+            lower_reading_multisource(&inputs, "R", Some("s0"), &ShigureBindings::default())
+        else {
+            panic!("expected lowered multisource task");
+        };
+        assert_eq!(task.undeclared_unobserved_slots(), &["M.Sys.c".to_owned()]);
+        let out = solve_multisource_task(&task);
+        assert!(matches!(
+            out.verdict,
+            crate::ir::result::Verdict::Undetermined(
+                crate::ir::result::SilenceReason::UnobservedDependency { ref slots }
+            ) if slots == &vec!["M.Sys.c".to_owned()]
+        ));
+    }
+
+    #[test]
+    fn partial_candidate_cost_returns_conversion_error() {
+        let inputs = make_inputs(
+            "",
+            r#", "candidates": [
+                {"id": "cand_c1", "subject": "sys0", "field": "M.Sys.c", "value": "5", "origin": "obs_static", "cost": "1"},
+                {"id": "cand_c2", "subject": "sys0", "field": "M.Sys.c", "value": "9", "origin": "llm_guess"}
+            ]"#,
+        );
+        assert!(matches!(
+            lower_reading_multisource(&inputs, "R", Some("s0"), &ShigureBindings::default()),
+            BridgeOutcome::Error(ValidationError::ConversionError { .. })
         ));
     }
 }
