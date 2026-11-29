@@ -72,6 +72,8 @@ private theorem pullbackCongr_chain {S T : Scheme.{u}}
   cases g₁
   exact Category.id_comp _
 
+/-- Inserts the middle factorization between the two outer comparison maps in the singleton descent
+calculation. -/
 private theorem comparison_factors {C : Type*} [Category C] {A B C₁ D E F G : C}
     (a : A ⟶ B) (l : B ⟶ C₁) (r : C₁ ⟶ D) (z : D ⟶ E)
     (u : B ⟶ F) (v : F ⟶ G) (w : G ⟶ D)

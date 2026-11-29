@@ -53,6 +53,8 @@ variable {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}} {x : StackGeometry.Fi
       A.hom (source R) (target R) (universalIso R).hom ≫
         (Q.map (target R).op.toLoc).toFunctor.map m)
 
+/-- Transports the equivariance square of an atlas action map to a test scheme along the specified
+structural arrow. -/
 private theorem equivariance_on_pullback {U Y : Scheme.{u}}
     (a b : U ⟶ X) (φ : (F.map a.op.toLoc).toFunctor.obj x ⟶ (F.map b.op.toLoc).toFunctor.obj x)
     (square : (Q.map a.op.toLoc).toFunctor.map m ≫ B.hom a b φ =

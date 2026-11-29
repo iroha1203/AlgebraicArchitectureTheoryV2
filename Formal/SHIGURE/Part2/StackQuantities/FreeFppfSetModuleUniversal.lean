@@ -90,11 +90,13 @@ private def chartMapsCompatible (m : ∀ i, A.obj i ⟶ B.obj i) : Prop :=
     (F.map a.op.toLoc).toFunctor.map (m i) ≫ B.hom q a b ha hb =
       A.hom q a b ha hb ≫ (F.map b.op.toLoc).toFunctor.map (m j)
 
+/-- A chartwise presentation of an existing descent morphism inherits its overlap compatibility. -/
 private theorem chartMapsCompatible_of_hom (g : A ⟶ B) (m : ∀ i, A.obj i ⟶ B.obj i)
     (h : ∀ i, m i = g.hom i) : chartMapsCompatible m := by
   rw [funext h]
   exact g.comm
 
+/-- Assembles the chosen chart maps into a descent morphism using their overlap equations. -/
 private def descentHomOfChartMaps (m : ∀ i, A.obj i ⟶ B.obj i)
     (h : chartMapsCompatible m) : A ⟶ B where
   hom := m

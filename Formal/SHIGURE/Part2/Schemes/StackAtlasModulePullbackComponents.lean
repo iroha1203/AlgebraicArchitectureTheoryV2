@@ -53,7 +53,7 @@ theorem atlasPullbackIsoChain_component {C : Type*} [Category C]
     AtlasPullbackComponentFormula P w e k
       ((Pseudofunctor.DescentData.toDescentDataCompPullFunctorIso P (α := id) w).symm.app M ≪≫
       (Pseudofunctor.DescentData.pullFunctor P (α := id) w).mapIso e ≪≫ k) i := by
-  unfold AtlasPullbackComponentFormula
+  apply (AtlasPullbackComponentFormula.iff ..).2
   rw [atlasDatumIsoChain_component, atlasComparisonBaseChange_component,
     atlasPullDatumIso_component]
 

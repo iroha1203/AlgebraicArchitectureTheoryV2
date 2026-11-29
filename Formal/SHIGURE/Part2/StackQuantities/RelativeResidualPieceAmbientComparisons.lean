@@ -64,12 +64,15 @@ private theorem canonicalPair_forget {X T : Scheme.{u}} {ι : Type u}
     a b rfl equal.symm).trans ?_
   rw [pullbackCongr_rfl_app, Category.comp_id]
 
+/-- Reads the forward map of the overlap isomorphism on the fiber product of two charts. -/
 private theorem descentOverlap_hom {C : Type*} [Category C] [HasPullbacks C]
     (P : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {X : C}
     {ι : Type*} {U : ι → C} {f : ∀ i, U i ⟶ X} (D : P.DescentData f) (i j : ι) :
     (descentOverlapIso D i j).hom = D.hom (pullback.fst (f i) (f j) ≫ f i)
       (pullback.fst (f i) (f j)) (pullback.snd (f i) (f j)) rfl pullback.condition.symm := rfl
 
+/-- Specializes the canonical pair comparison to the fiber product used by the residual-cover
+descent datum. -/
 private theorem canonicalCoverOverlap {X : Scheme.{u}} (cover : FppfCover.{u,u} X)
     (M : quasiCoherentModulesPseudofunctor.obj (.mk (op X))) (i j : cover.I₀) :
     (descentOverlapIso ((fppfModuleComparison cover).obj M) i j).hom.hom =

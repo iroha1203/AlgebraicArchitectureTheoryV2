@@ -106,6 +106,8 @@ private theorem quotientComparisonTransition_projection
     (quotientMapComp'_inv_projection P (cover.f i) p q hp opi)
     (quotientMapComp'_hom_projection P (cover.f j) r q hr opj)
 
+/-- Turns agreement of the local quotient isomorphisms on every common refinement into the
+commutativity field of a descent morphism. -/
 private theorem quotientLocalIso_comm
     {S T : Scheme.{u}} {G : Grp (Over S)} {X : Over S}
     {action : RightSchemeAction G X} (cover : SchemeDescent.FppfCover.{u,v} T)

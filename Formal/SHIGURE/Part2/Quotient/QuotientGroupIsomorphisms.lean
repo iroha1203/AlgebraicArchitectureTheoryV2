@@ -333,19 +333,25 @@ private theorem quotient_composite_ext {T : Scheme.{u}} {A B C D E : QuotientObj
   apply Over.OverMorphism.ext
   exact h
 
+/-- Closes the total-map equation for the composition comparison once all three comparisons have
+been identified with identities. -/
 private theorem comp_identities {C : Type*} [Category C] {A B : C} (k : A ⟶ B) :
     𝟙 A ≫ k = k ≫ 𝟙 B ≫ 𝟙 B := by simp
 
+/-- Reads the total map of a quotient morphism after changing the acting group. -/
 private theorem groupChangeApp_map_total (e : H ≅ G)
     (c : LocallyDiscrete (Scheme.{u})ᵒᵖ) {P Q : QuotientObject a c.as.unop} (h : P ⟶ Q) :
     ((quotientGroupChangeApp e c).toFunctor.map h).iso.iso.hom.left = h.iso.iso.hom.left := rfl
 
+/-- Identifies the total map of the group-change comparison with the identity on the pullback
+torsor. -/
 private theorem groupChangeNatCat_total (e : H ≅ G)
     {c d : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) (Q : QuotientObject a c.as.unop) :
     ((quotientGroupChangeNatCat e f).hom.toNatTrans.app Q).iso.iso.hom.left =
       𝟙 (pullback Q.torsor.total.hom f.as.unop) :=
   quotientGroupChangePullbackIso_hom_left e Q f.as.unop
 
+/-- Reads the total map after a second base change in the composition law for group change. -/
 private theorem groupChangeNatCat_map_total (e : H ≅ G)
     {c d z : LocallyDiscrete (Scheme.{u})ᵒᵖ} (f : c ⟶ d) (g : d ⟶ z)
     (Q : QuotientObject a c.as.unop) :
