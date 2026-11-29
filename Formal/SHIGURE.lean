@@ -307,6 +307,23 @@ import Formal.SHIGURE.Part2.Schemes.FppfAlgebraDescent
 import Formal.SHIGURE.Part2.Schemes.ModuleTensorCoherence
 import Formal.SHIGURE.Part2.Schemes.QuasiCoherentAlgebraPseudofunctor
 
+import Formal.SHIGURE.Part2.Schemes.AffineTensorSections
+import Formal.SHIGURE.Part2.Schemes.ModulePullbackConstraints
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModule
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleComparisons
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModuleFunctoriality
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackCoherence
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackComposition
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackCompositionComparison
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackIdentities
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackIdentityReadout
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackNaturality
+import Formal.SHIGURE.Part2.StackQuantities.FreeFppfSetModulePullbackNaturalityComparison
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityCoherence
+import Formal.SHIGURE.Part2.StackQuantities.OriginalQuantityModels
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCoherence
+import Formal.SHIGURE.Part2.StackQuantities.RelativeQuantityCore
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
