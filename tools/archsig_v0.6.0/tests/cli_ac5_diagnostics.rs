@@ -485,7 +485,7 @@ fn multi_error_batch_collects_asks_and_caps_at_50() {
     assert_eq!(
         arr(get(get(q3_issue, "details"), "suggestions"))
             .iter()
-            .map(|v| s(v))
+            .map(s)
             .collect::<Vec<_>>(),
         vec!["shigure_solve"]
     );
