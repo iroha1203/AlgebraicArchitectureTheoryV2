@@ -281,6 +281,32 @@ import Formal.SHIGURE.Part2.Quotient.RealizationAtlasRepresentation
 import Formal.SHIGURE.Part2.Quotient.RealizationAlgebraicStack
 import Formal.SHIGURE.Part2.Quotient.TorsorWitnesses
 
+import Formal.SHIGURE.Part2.Quotient.AffineTorsors
+import Formal.SHIGURE.Part2.Quotient.AutomorphismGeometry
+import Formal.SHIGURE.Part2.Quotient.AutomorphismStabilizer
+import Formal.SHIGURE.Part2.Quotient.MarkingBundleGeometry
+import Formal.SHIGURE.Part2.Quotient.MarkingForgetRepresentation
+import Formal.SHIGURE.Part2.Quotient.QuotientAlgebraDescent
+import Formal.SHIGURE.Part2.Quotient.QuotientGroupIsomorphisms
+import Formal.SHIGURE.Part2.Quotient.QuotientPresentationIsomorphisms
+import Formal.SHIGURE.Part2.Quotient.QuotientStack
+import Formal.SHIGURE.Part2.Quotient.QuotientStackEffectivity
+import Formal.SHIGURE.Part2.Quotient.RankOneEquationExamples
+import Formal.SHIGURE.Part2.Quotient.RankOnePresentationInputs
+import Formal.SHIGURE.Part2.Quotient.RankOneQuotientExamples
+import Formal.SHIGURE.Part2.Quotient.RealizationMarkingForget
+import Formal.SHIGURE.Part2.Quotient.SchemeStabilizers
+import Formal.SHIGURE.Part2.Quotient.TorsorActionsGluing
+import Formal.SHIGURE.Part2.Quotient.TorsorDescentEffectivity
+import Formal.SHIGURE.Part2.Quotient.TorsorObjectGluing
+import Formal.SHIGURE.Part2.Schemes.AffineSchemeAlgebraIso
+import Formal.SHIGURE.Part2.Schemes.AlgebraModuleAffinePullback
+import Formal.SHIGURE.Part2.Schemes.AlgebraModulePullback
+import Formal.SHIGURE.Part2.Schemes.AlgebraOperations
+import Formal.SHIGURE.Part2.Schemes.FppfAlgebraDescent
+import Formal.SHIGURE.Part2.Schemes.ModuleTensorCoherence
+import Formal.SHIGURE.Part2.Schemes.QuasiCoherentAlgebraPseudofunctor
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
