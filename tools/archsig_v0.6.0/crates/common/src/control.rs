@@ -235,7 +235,11 @@ impl Control {
 
     /// 相対タイムアウト期限を設定した `Control` を返す。
     pub fn with_timeout(mut self, timeout: std::time::Duration) -> Self {
-        self.deadline = std::time::Instant::now().checked_add(timeout);
+        let now = std::time::Instant::now();
+        self.deadline = Some(now.checked_add(timeout).unwrap_or_else(|| {
+            now.checked_add(std::time::Duration::from_secs(u64::from(u32::MAX)))
+                .unwrap_or(now)
+        }));
         self
     }
 

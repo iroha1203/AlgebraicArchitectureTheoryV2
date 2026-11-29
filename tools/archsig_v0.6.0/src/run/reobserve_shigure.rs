@@ -39,7 +39,7 @@ pub(super) fn execute(
     };
 
     let delta_slots = compute_delta_slots(prev.checked.archmap(), curr.checked.archmap());
-    let (transitions, snf_reuse) = compute_shigure_diff(&prev, &curr);
+    let (transitions, snf_reuse) = compute_shigure_diff(&prev, &curr, control);
 
     let (mut status, mut code) = combine_stage_status(&prev, &curr);
     let mut issues = prev.issues.clone();
@@ -253,6 +253,7 @@ fn verdict_wire(out: Option<&archsig_shigure::ir::result::ShigureOutcome>) -> &'
 fn compute_shigure_diff(
     prev: &UnifiedStageOutput,
     curr: &UnifiedStageOutput,
+    control: &Control,
 ) -> (Vec<Json>, Vec<Json>) {
     let prev_by_id: BTreeMap<&str, &ShigureExecRecord> = prev
         .shigure_records
@@ -316,6 +317,9 @@ fn compute_shigure_diff(
                 ]));
                 continue;
             }
+            if control.stop_reason().is_some() {
+                break;
+            }
             if p_rec.reading_name == c_rec.reading_name
                 && let archsig_shigure::bridge::BridgeOutcome::Lowered(rev_task) =
                     lower_reading_revision(
@@ -328,7 +332,12 @@ fn compute_shigure_diff(
                         &c_rec.bindings,
                     )
             {
-                let rev_out = archsig_shigure::solver::solve_revision_task(&rev_task);
+                let rev_out = archsig_shigure::control::with_active_control(control, || {
+                    archsig_shigure::solver::solve_revision_task(&rev_task)
+                });
+                if control.stop_reason().is_some() {
+                    break;
+                }
                 if let Some(rev) = rev_out.revision.as_ref().and_then(|r| r.snf_reuse.as_ref()) {
                     snf_reuse.push(Json::obj([
                         ("id", Json::str(id)),

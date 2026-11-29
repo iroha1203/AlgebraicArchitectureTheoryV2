@@ -3,7 +3,7 @@
 //! Observed 大規模（301 subject）実行の E2E 検証。
 
 use crate::common;
-use archsig::cli::{CliCommand, parse_cli, with_jobs};
+use archsig::cli::{CliCommand, FibersArgs, parse_cli, with_jobs};
 use archsig::run::{FileIo, Signals, execute_command, parse_args};
 use archsig_common::canonical::sha256_digest;
 use archsig_common::control::{Checkpoint, Control};
@@ -66,6 +66,8 @@ fn ac6b_rejects_invalid_and_duplicate_timeout_and_jobs_flags() {
         &["--timeout", "0s"],
         &["--timeout", "10"],
         &["--timeout", "abc"],
+        &["--timeout", "6000000000000h"],
+        &["--timeout", "20000000000000000s"],
         &["--timeout", "1s", "--timeout", "2s"],
         &["--timeout"],
     ];
@@ -233,6 +235,29 @@ fn ac6b_timeout_interrupts_deterministically_with_exit_124_and_partial_preservat
     assert!(matches!(parsed.command, CliCommand::Check(_)));
     assert_eq!(parsed.options.timeout, Some(Duration::from_secs(10)));
     assert_eq!(parsed.options.jobs, 2);
+
+    // 4. `execute_fibers` も deadline 期限切れで `Interrupted` / exit 124 を返す
+    let fdir = workdir("ac6b-fibers-timeout");
+    let table_path = fdir.join("table.json");
+    std::fs::write(
+        &table_path,
+        r#"{"scope":"t","sources":["a"],"laws":["l"],"q":{"a":"1"},"v":{"a":{"l":"1"}}}"#,
+    )
+    .unwrap();
+    let fib_err =
+        archsig::observe::execute_fibers(&FibersArgs { table: table_path }, 64 * 1024, &expired)
+            .err()
+            .expect("expired Control must cancel law-fibers");
+    assert_eq!(fib_err.status, Status::Interrupted);
+    assert_eq!(fib_err.exit_code, 124);
+    let fib_receipt = parse(fib_err.receipt().as_bytes()).unwrap();
+    assert_eq!(
+        s(get(
+            get(&arr(get(&fib_receipt, "issues"))[0], "details"),
+            "reason"
+        )),
+        "timeout"
+    );
 }
 
 #[test]
@@ -290,6 +315,37 @@ fn ac6b_jobs_1_vs_jobs_4_byte_for_byte_parity_shigure_and_unified() {
         let res4 = std::fs::read_to_string(dir.join(&out_j4).join("result.json")).unwrap();
         assert_eq!(res1, res4, "result.json differed between --jobs 1 and 4");
     }
+
+    // --jobs 4 --progress でもワーカースレッドが進捗ログを継承する
+    let rp = run_binary(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            def.to_str().unwrap(),
+            "--law",
+            law.to_str().unwrap(),
+            "--archmap",
+            map.to_str().unwrap(),
+            "--ask",
+            "p1u=shigure_preservation(LedgerMigration.P1AtomicUncond)",
+            "--ask",
+            "p1m=shigure_solve(LedgerMigration.P1AtomicMarked)",
+            "--jobs",
+            "4",
+            "--progress",
+        ],
+    );
+    assert_eq!(rp.code, 0, "stderr={}", rp.stderr);
+    assert!(
+        rp.stderr
+            .contains("[archsig] run: executing question `p1u`")
+            && rp
+                .stderr
+                .contains("[archsig] run: executing question `p1m`"),
+        "expected parallel worker progress lines in stderr, got:\n{}",
+        rp.stderr
+    );
 
     // 2. 混在 + SHIGURE 依存 DAG + needed($shig) の unified run でも --jobs 1 vs --jobs 4 バイト一致
     let u_def = r#"{
@@ -568,4 +624,28 @@ reading B {{
     let rjson = parse(rr.stdout.as_bytes()).unwrap();
     assert_eq!(s(get(&rjson, "status")), "complete");
     assert!(jget_opt(&rjson, "issues").is_none());
+
+    // 実バイナリ CLI の `--timeout 1ms` 超過で exit 124・status "interrupted"・reason "timeout" を返す E2E
+    let rt = run_binary(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            "def.json",
+            "--law",
+            "law.law",
+            "--archmap",
+            "map.json",
+            "--ask",
+            "q=check(B.Rule)",
+            "--timeout",
+            "1ms",
+        ],
+    );
+    assert_eq!(rt.code, 124, "stdout={} stderr={}", rt.stdout, rt.stderr);
+    let rerr = parse(rt.stderr.as_bytes()).unwrap();
+    assert_eq!(s(get(&rerr, "status")), "interrupted");
+    let issue = &arr(get(&rerr, "issues"))[0];
+    assert_eq!(s(get(issue, "code")), "cancelled");
+    assert_eq!(s(get(get(issue, "details"), "reason")), "timeout");
 }

@@ -1,7 +1,10 @@
 //! 支持は直factと共有因子の和。Fact列への射影は消費側が明示する。
 use super::{Fact, FlatFacts, ValidationFailure};
 use archsig_common::control::{Checkpoint, Control};
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, OnceLock},
+};
 
 #[derive(Clone)]
 pub(crate) struct Support(Arc<Expression>);
@@ -15,6 +18,7 @@ struct Expression {
     own: FlatFacts,
     factors: Vec<Support>,
     union: Option<UnionOrder>,
+    materialized: OnceLock<FlatFacts>,
 }
 impl Default for Support {
     fn default() -> Self {
@@ -32,6 +36,7 @@ impl From<FlatFacts> for Support {
             own,
             factors: Vec::new(),
             union: None,
+            materialized: OnceLock::new(),
         }))
     }
 }
@@ -55,6 +60,7 @@ impl Support {
             own: own.into(),
             factors,
             union: Some(UnionOrder::Fact),
+            materialized: OnceLock::new(),
         }))
     }
     /// 旧native factoryのwire canonical順を保つunion。
@@ -68,6 +74,7 @@ impl Support {
             own: own.into(),
             factors: factors.into_iter().collect(),
             union: Some(UnionOrder::CanonicalWire),
+            materialized: OnceLock::new(),
         }))
     }
     /// 元factoryが整列・重複除去しなかった列の追記。
@@ -76,6 +83,7 @@ impl Support {
             own: FlatFacts::default(),
             factors: factors.into_iter().collect(),
             union: None,
+            materialized: OnceLock::new(),
         }))
     }
     /// 表現の高速一致。意味上のFact集合同値とは区別する。
@@ -126,7 +134,7 @@ impl Support {
         if self.0.factors.is_empty() {
             return Ok(self.0.own.as_slice() == facts);
         }
-        Ok(self.materialize(control)?.as_slice() == facts)
+        Ok(self.to_flat_facts(control)?.as_slice() == facts)
     }
     pub(crate) fn is_empty(&self, control: &Control) -> Result<bool, ValidationFailure> {
         Ok(!self.any_fact(control, |_| true)?)
@@ -257,7 +265,18 @@ impl Support {
         if self.0.factors.is_empty() {
             return Ok(self.0.own.clone());
         }
-        self.materialize(control).map(FlatFacts::from)
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_cache = control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_cache = false;
+        if !skip_cache && let Some(cached) = self.0.materialized.get() {
+            return Ok(cached.clone());
+        }
+        let flat = FlatFacts::from(self.materialize(control)?);
+        if !skip_cache {
+            let _ = self.0.materialized.set(flat.clone());
+        }
+        Ok(flat)
     }
     #[cfg(test)]
     pub(crate) fn shares_recipe_storage_for_test(&self, other: &Self) -> bool {

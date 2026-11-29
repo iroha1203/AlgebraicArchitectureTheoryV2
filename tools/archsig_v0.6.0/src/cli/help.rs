@@ -65,7 +65,6 @@ pub const CHECK_HELP: &str =
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input file reads in bytes (default: 67108864)
   --timeout DURATION       Bound validation wall-clock time (e.g. 500ms, 10s, 2m, 1h)
-  --jobs N                 Parallel worker count (default: 1)
   --verbose, --progress    Print execution progress to stderr
   --help, -h               Show this help
 Validation status: stdout; execution errors: stderr.
@@ -76,6 +75,7 @@ pub const DIGEST_HELP: &str = "Usage: archsig digest --atom-definition D [--atom
   --project FILE           Explicit archsig.project/1 manifest JSON
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound digest wall-clock time (e.g. 500ms, 10s, 2m, 1h)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Print checked vocabulary manifests and canonical SHA-256 digests directly without bootstrap Law files.";
@@ -94,6 +94,7 @@ Options:
   --evidence               Include full proof/node evidence in --result output
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input/result file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound inspect wall-clock time (e.g. 500ms, 10s, 2m, 1h)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help";
 
@@ -124,13 +125,14 @@ pub const FIBERS_HELP: &str = "Usage: archsig law-fibers --table TABLE [options]
   --table TABLE            Explicit finite evaluation table JSON (required)
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound table file read in bytes (default: 67108864)
+  --timeout DURATION       Bound check wall-clock time (e.g. 500ms, 10s, 2m, 1h)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Compute counterexamples, partitions and descent on the supplied table.
 Complete enumeration and faithful equality tokens are caller obligations; no Law DSL evaluation.
 Result: stdout; errors: receipt JSON/text on stderr. No files are written.
 Exit: 0 adequate on table (including vacuous), 1 counterexamples, 64 usage,
-65 invalid input, 70 internal, 74 I/O, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
+65 invalid input, 70 internal, 74 I/O, 124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
 
 pub const IMPACT_HELP: &str = "Usage: archsig impact --atom-definition D --law L --archmap A --root REPO_DIR [--ask 'ID=QUESTION' ...] [options]
   --atom-definition D      Atom definition file (required unless --project, repeatable)
@@ -143,9 +145,13 @@ pub const IMPACT_HELP: &str = "Usage: archsig impact --atom-definition D --law L
   --project FILE           Explicit archsig.project/1 manifest JSON
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound file reads in bytes (default: 67108864)
+  --timeout DURATION       Bound impact analysis wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Parallel source hashing workers (default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Extract stale observed Atom set Delta against --root, compute the Ch.19.2 invalidation cone Cone(Delta),
-and classify affected vs unaffected Atoms, Laws, and questions.";
+and classify affected vs unaffected Atoms, Laws, and questions.
+Exit: 0 complete, 64 usage, 65 invalid input, 70 internal, 74 I/O,
+124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
 
 pub const VERSION_HELP: &str = "Usage: archsig version (or archsig --version) [--format json|pretty|human]\nPrint product and semantics versions.";

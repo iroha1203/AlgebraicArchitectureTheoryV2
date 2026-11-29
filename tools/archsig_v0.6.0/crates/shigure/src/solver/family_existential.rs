@@ -267,7 +267,10 @@ fn evaluate_existential_q_or_z(
                         None,
                     ));
                 }
-                Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                Err(
+                    e @ (AlgebraError::ResourceLimitExceeded { .. }
+                    | AlgebraError::Cancelled { .. }),
+                ) => {
                     return Err(map_algebra_silence(e));
                 }
                 _ => {}
@@ -402,7 +405,9 @@ fn evaluate_existential_q_or_z(
                     witness_assignments = build_assignment_map(w_names, &vals);
                 }
             }
-            Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+            Err(
+                e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. }),
+            ) => {
                 return Err(map_algebra_silence(e));
             }
             _ => {}
@@ -622,7 +627,10 @@ fn solve_existential_with_preservation(
                                 &st.equations,
                                 &st.invertibles,
                             )?,
-                            Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                            Err(
+                                e @ (AlgebraError::ResourceLimitExceeded { .. }
+                                | AlgebraError::Cancelled { .. }),
+                            ) => {
                                 return Err(map_algebra_silence(e));
                             }
                             _ => None,
@@ -656,7 +664,10 @@ fn solve_existential_with_preservation(
                             &st.equations,
                             &st.invertibles,
                         )?,
-                        Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                        Err(
+                            e @ (AlgebraError::ResourceLimitExceeded { .. }
+                            | AlgebraError::Cancelled { .. }),
+                        ) => {
                             return Err(map_algebra_silence(e));
                         }
                         _ => None,

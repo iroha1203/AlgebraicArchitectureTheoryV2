@@ -20,8 +20,8 @@ fn exact(node: &JNode, expected: &[&str]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn check(table: &JNode) -> Result<(Json, bool)> {
-    check_inner(table).map_err(|mut issue| {
+pub(super) fn check(table: &JNode, control: &Control) -> Result<(Json, bool)> {
+    check_inner(table, control).map_err(|mut issue| {
         if let ResultIssue::Input(issue) = issue.as_mut() {
             issue.location = Location::Definition {
                 input: "table".into(),
@@ -33,7 +33,10 @@ pub(super) fn check(table: &JNode) -> Result<(Json, bool)> {
     })
 }
 
-fn check_inner(table: &JNode) -> Result<(Json, bool)> {
+fn check_inner(table: &JNode, control: &Control) -> Result<(Json, bool)> {
+    control
+        .checkpoint(Checkpoint::Work)
+        .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
     exact(table, &["scope", "sources", "laws", "q", "v"])?;
     let scope = token(field(table, "scope")?)?;
     let sources = names(field(table, "sources")?)?;
@@ -46,6 +49,9 @@ fn check_inner(table: &JNode) -> Result<(Json, bool)> {
     let mut q_groups: Vec<(&str, Vec<usize>)> = Vec::new();
     let mut joint_groups: Vec<(Vec<&str>, Vec<&str>)> = Vec::new();
     for (i, source) in sources.iter().enumerate() {
+        control
+            .checkpoint(Checkpoint::Work)
+            .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
         let q_value = token(field(q, source)?)?;
         let row = field(v, source)?;
         exact(row, &laws)?;
@@ -67,6 +73,9 @@ fn check_inner(table: &JNode) -> Result<(Json, bool)> {
     }
     let mut witnesses = Vec::new();
     for (_, group) in &q_groups {
+        control
+            .checkpoint(Checkpoint::Work)
+            .map_err(|sig| Box::new(ResultIssue::Cancelled(sig)))?;
         for (offset, &left) in group.iter().enumerate() {
             for &right in &group[offset + 1..] {
                 let differences: Vec<_> = laws
@@ -146,7 +155,7 @@ mod tests {
     use super::*;
     use archsig_common::json::parse;
     fn check_text(text: &str) -> Result<(Json, bool)> {
-        check(&parse(text.as_bytes()).unwrap())
+        check(&parse(text.as_bytes()).unwrap(), &Control::unlimited())
     }
     #[test]
     fn exhaustive_three_sources_two_binary_laws() {

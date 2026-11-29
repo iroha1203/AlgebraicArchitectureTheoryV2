@@ -646,6 +646,10 @@ pub fn solve_fp_enumeration(
 
 fn map_system_alg_err(condition: &str, err: AlgebraError) -> SilenceReason {
     match err {
+        AlgebraError::Cancelled { signal, detail } => SilenceReason::ApplicabilityConditionNotMet {
+            condition: format!("cancelled:{}", signal.wire()),
+            detail,
+        },
         AlgebraError::ResourceLimitExceeded {
             limit_name,
             limit,
@@ -724,7 +728,10 @@ pub fn solve_polynomial_system_q(
                         let (mat, rhs) = extract_affine_q(&rab.parameter_equations, vars.len());
                         match solve_affine_q(&mat, &rhs, vars.len()) {
                             Ok(sol) => return SystemPointOutcome::AffineQ(sol),
-                            Err(e @ AlgebraError::ResourceLimitExceeded { .. }) => {
+                            Err(
+                                e @ (AlgebraError::ResourceLimitExceeded { .. }
+                                | AlgebraError::Cancelled { .. }),
+                            ) => {
                                 return SystemPointOutcome::Undetermined(map_system_alg_err(
                                     "rational_affine_solver",
                                     e,

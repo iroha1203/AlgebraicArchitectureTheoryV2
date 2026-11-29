@@ -268,7 +268,11 @@ fn parse_timeout_duration(val: &OsString) -> Result<std::time::Duration, CliErro
     let ms = count
         .checked_mul(factor_ms)
         .ok_or_else(|| usage("--timeout", "duration overflow"))?;
-    Ok(std::time::Duration::from_millis(ms))
+    let dur = std::time::Duration::from_millis(ms);
+    if std::time::Instant::now().checked_add(dur).is_none() {
+        return Err(usage("--timeout", "duration exceeds platform clock range"));
+    }
+    Ok(dur)
 }
 
 #[derive(Clone, Copy, Default)]

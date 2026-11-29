@@ -93,12 +93,12 @@ fn main() -> ExitCode {
                 }
             }
             CliCommand::LawFibers(ref fib_args) => {
-                ProcessSignals::enter_immediate_delivery();
-                if let Some(code) = signals.prior_signal_exit_code() {
-                    return ExitCode::from(u8::try_from(code).unwrap_or(70));
-                }
+                let control = match options.timeout {
+                    Some(d) => signals.control().with_timeout(d),
+                    None => signals.control(),
+                };
                 let res = with_progress(progress, || {
-                    archsig::observe::execute_fibers(fib_args, options.max_file_bytes)
+                    archsig::observe::execute_fibers(fib_args, options.max_file_bytes, &control)
                 });
                 match res {
                     Ok(resp) => {

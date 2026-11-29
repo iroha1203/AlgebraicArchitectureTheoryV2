@@ -401,7 +401,18 @@ fn compute_cone_via_revision(
             ],
         )
     })?;
-    let outcome = solve_revision_task(&checked_rev);
+    let outcome = archsig_shigure::control::with_active_control(control, || {
+        solve_revision_task(&checked_rev)
+    });
+    if let Some(sig) = control.stop_reason() {
+        return Err(output::notify(
+            signals,
+            Status::Interrupted,
+            archsig_input::result::exit_code(Status::Interrupted, Some(sig), &[]),
+            Some(sig),
+            vec![sig.issue()],
+        ));
+    }
     let rev_detail = outcome.revision.ok_or_else(|| {
         output::notify(
             signals,

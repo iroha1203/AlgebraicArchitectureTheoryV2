@@ -40,8 +40,7 @@ pub(crate) struct FixedInputIndexes<'a> {
     pub(super) modes: BTreeMap<String, &'static str>,
     pub(super) snapshot_origins: BTreeMap<String, String>,
     pub(super) completion: CompletionPreparation<'a>,
-    pub(super) reference_rosters:
-        RefCell<HashMap<String, std::rc::Rc<crate::observed::finite::Enumeration>>>,
+    pub(super) reference_rosters: RefCell<HashMap<String, crate::observed::finite::Enumeration>>,
 }
 impl<'a> std::ops::Deref for InputIndexes<'a> {
     type Target = FixedInputIndexes<'a>;
@@ -313,7 +312,7 @@ impl InputIndexes<'_> {
                 observer(index);
                 control.checkpoint(Checkpoint::FiniteIteration)?;
             }
-            return Ok((*cached).clone());
+            return Ok(cached);
         }
         let mut family = crate::observed::finite::Enumeration::default();
         for (index, snapshot) in self.inputs.archmap().snapshots().iter().enumerate() {
@@ -353,7 +352,7 @@ impl InputIndexes<'_> {
             self.fixed
                 .reference_rosters
                 .borrow_mut()
-                .insert(entity.to_owned(), std::rc::Rc::new(family.clone()));
+                .insert(entity.to_owned(), family.clone());
         }
         Ok(family)
     }

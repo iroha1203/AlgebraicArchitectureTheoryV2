@@ -69,6 +69,7 @@ pub(crate) fn solve_affine_direct_z(
                         if matches!(
                             e,
                             crate::algebra::poly::AlgebraError::ResourceLimitExceeded { .. }
+                                | crate::algebra::poly::AlgebraError::Cancelled { .. }
                         ) =>
                     {
                         let reason = map_algebra_silence(e);

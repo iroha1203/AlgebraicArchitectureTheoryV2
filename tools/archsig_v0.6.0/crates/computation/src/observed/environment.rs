@@ -2417,7 +2417,8 @@ impl<'a> Environment<'a> {
                         internal!("Evaluation の支持が元 AST・原始事実の完全な集合と違う").into(),
                     );
                 }
-                let mut used_support = Vec::new();
+                let mut used_factors =
+                    Vec::with_capacity(parts[0].children.len() + usize::from(value.is_some()));
                 if let Some(reference) = value {
                     let expected = analysis
                         .scalar_scope
@@ -2428,7 +2429,7 @@ impl<'a> Environment<'a> {
                             internal!("評価値Scalarの範囲が元Source・束縛・originと違う").into(),
                         );
                     }
-                    used_support.extend(graph.get(*reference)?.support.materialize(&self.control)?);
+                    used_factors.push(graph.get(*reference)?.support.clone());
                 }
                 let expected_evidence = if let Some(value) = value {
                     graph.get(*value)?.evidence.as_slice()
@@ -2441,17 +2442,14 @@ impl<'a> Environment<'a> {
                 let children = &parts[0].children;
                 for &child in children {
                     self.tick()?;
-                    used_support.extend(graph.get(child)?.support.materialize(&self.control)?);
+                    used_factors.push(graph.get(child)?.support.clone());
                     self.tick()?;
                 }
-                let path_support =
-                    self.path_used_support(graph, *expression, &parts[0].children)?;
-                if let Some(support) = &path_support {
-                    used_support.extend(support.iter().cloned())
-                }
-                used_support.sort();
-                used_support.dedup();
-                if !node.support.matches_flat(&used_support, &self.control)? {
+                let path_support = self
+                    .path_used_support(graph, *expression, &parts[0].children)?
+                    .unwrap_or_default();
+                let used_support = Support::sum(path_support, used_factors);
+                if !node.support.same_facts(&used_support, &self.control)? {
                     return Err(
                         internal!("Evaluation の支持が使用した値・子評価の和集合と違う").into(),
                     );
@@ -10919,16 +10917,13 @@ impl<'a> Environment<'a> {
                 continue;
             }
 
-            let mut support = Vec::new();
+            let mut support_factors = Vec::with_capacity(
+                usize::from(value.is_some())
+                    + parts.iter().map(|p| p.children.len()).sum::<usize>(),
+            );
             if let Some(value) = value {
                 self.validate_at(graph, graph.get(*value)?, value.0)?;
-                support.extend(
-                    graph
-                        .get(*value)?
-                        .support
-                        .materialize(&self.control)?
-                        .into_iter(),
-                );
+                support_factors.push(graph.get(*value)?.support.clone());
             }
             for part in parts {
                 self.tick()?;
@@ -10938,13 +10933,7 @@ impl<'a> Environment<'a> {
                         return Err(internal!("再検査する子評価が既出でない").into());
                     }
                     pending.push(child);
-                    support.extend(
-                        graph
-                            .get(child)?
-                            .support
-                            .materialize(&self.control)?
-                            .into_iter(),
-                    );
+                    support_factors.push(graph.get(child)?.support.clone());
                     self.tick()?;
                 }
                 self.tick()?;
@@ -10953,14 +10942,11 @@ impl<'a> Environment<'a> {
                 .iter()
                 .flat_map(|p| p.children.iter().copied())
                 .collect();
-            if let Some(path_support) =
-                self.path_used_support(graph, *expression, &path_children)?
-            {
-                support.extend(path_support)
-            }
-            support.sort();
-            support.dedup();
-            if !node.support.matches_flat(&support, &self.control)? {
+            let path_support = self
+                .path_used_support(graph, *expression, &path_children)?
+                .unwrap_or_default();
+            let expected_support = Support::sum(path_support, support_factors);
+            if !node.support.same_facts(&expected_support, &self.control)? {
                 return Err(internal!("評価の支持が元値・子評価に合わない").into());
             }
             self.tick()?;
