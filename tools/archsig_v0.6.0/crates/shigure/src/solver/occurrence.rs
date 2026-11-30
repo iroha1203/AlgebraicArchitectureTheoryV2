@@ -56,11 +56,12 @@ pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> ShigureOutcome {
     let cong = match compute_congruence_closure(&cong_input) {
         Ok(res) => res,
         Err(err) => {
-            let reason = map_algebra_error_to_silence(&format!("{err:?}"));
+            let detail = format!("{err:?}");
+            let reason = map_algebra_error_to_silence(err);
             checks.push(ApplicabilityCheck::failed(
                 "congruence_closure_within_bound",
                 MathClause::AatCh17Thm17Dot2,
-                format!("{err:?}"),
+                detail,
             ));
             return build_outcome(Verdict::Undetermined(reason), checks, provenance, None);
         }
@@ -282,10 +283,12 @@ fn build_outcome(
     }
 }
 
-fn map_algebra_error_to_silence(detail: &str) -> SilenceReason {
-    SilenceReason::FiniteEnumerationOutOfScope {
-        detail: detail.to_owned(),
-    }
+pub(super) fn map_algebra_error_to_silence(
+    err: crate::algebra::poly::AlgebraError,
+) -> SilenceReason {
+    SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
+        detail: format!("{other:?}"),
+    })
 }
 
 /// 定義 17.1 の含意（正のグラフ記録 $G_e^+(\bar{a}, y)$ は定義域記録 $D_p^+(\bar{a})$ を伴う）を
@@ -689,7 +692,7 @@ fn analyze_general_finite(
             vec![sort.elements.iter().map(|e| vec![e.clone()]).collect()]
         } else {
             enumerate_set_partitions(&sort.elements, max_part)
-                .map_err(|e| map_algebra_error_to_silence(&format!("{e:?}")))?
+                .map_err(map_algebra_error_to_silence)?
         };
         per_sort_partitions.push((sort.name.clone(), parts));
     }

@@ -343,3 +343,25 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
         Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
     ));
 }
+
+#[test]
+fn ch19_multisource_hitting_set_error_preserves_resource_limit_exceeded() {
+    use super::multisource::map_hitting_set_algebra_error;
+    use crate::algebra::poly::AlgebraError;
+
+    let res = map_hitting_set_algebra_error(AlgebraError::ResourceLimitExceeded {
+        limit_name: "max_poly_terms".to_owned(),
+        limit: 8,
+        observed: 9,
+        detail: "term limit exceeded".to_owned(),
+    });
+    assert!(matches!(
+        res,
+        SilenceReason::ResourceLimitExceeded {
+            ref limit_name,
+            limit: 8,
+            observed: 9,
+            ..
+        } if limit_name == "max_poly_terms"
+    ));
+}

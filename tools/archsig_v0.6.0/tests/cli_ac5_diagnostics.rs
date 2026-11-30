@@ -667,3 +667,40 @@ fn human_format_shows_snippet_suggestions_and_silence_reason_hints() {
         "stdout={stdout_u}"
     );
 }
+
+#[test]
+fn ac5_shigure_duplicate_parameter_bindings_rejected_with_usage() {
+    let dir = workdir("ac5-shigure-duplicate-bindings");
+    let atoms = shigure_fixture("ledger.atoms.json");
+    let law = shigure_fixture("ledger.law");
+    let map = shigure_fixture("ledger.archmap.json");
+    for ask in [
+        "r=shigure_preservation(LedgerMigration.P1AtomicMarked,p=@s1/p1,bind.p=@s1/p2)",
+        "r=shigure_solve(LedgerMigration.P1AtomicMarked,bind.x=@s1/a,bind.x=@s1/b)",
+        "r=shigure_solve(LedgerMigration.P1AtomicMarked,d=@s1/a,d=$a.d)",
+    ] {
+        let (code, stdout, stderr) = run_raw(
+            &dir,
+            &[
+                "run",
+                "--atom-definition",
+                atoms.to_str().unwrap(),
+                "--law",
+                law.to_str().unwrap(),
+                "--archmap",
+                map.to_str().unwrap(),
+                "--ask",
+                ask,
+            ],
+        );
+        assert_eq!(code, 64, "ask={ask} stdout={stdout} stderr={stderr}");
+        let rec = parse(stderr.trim().as_bytes()).unwrap();
+        let issues = arr(get(&rec, "issues"));
+        assert!(!issues.is_empty(), "ask={ask} stderr={stderr}");
+        assert_eq!(s(get(&issues[0], "code")), "usage");
+        assert!(
+            s(get(&issues[0], "message")).contains("duplicate binding"),
+            "ask={ask} stderr={stderr}"
+        );
+    }
+}

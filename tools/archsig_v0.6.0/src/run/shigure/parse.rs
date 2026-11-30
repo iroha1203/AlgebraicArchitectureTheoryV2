@@ -285,6 +285,7 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
     let mut snapshot: Option<String> = None;
     let mut subject_bindings: BTreeMap<String, SubjectTarget> = BTreeMap::new();
     let mut scalar_dep_bindings: BTreeMap<String, DepRef> = BTreeMap::new();
+    let mut bound_names: BTreeMap<String, String> = BTreeMap::new();
     let mut architecture_dep: Option<String> = None;
     let mut dependencies: Vec<String> = Vec::new();
     let mut seen_deps: BTreeSet<String> = BTreeSet::new();
@@ -348,6 +349,11 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
                     "invalid subject target `{val}` in `{ask}`: expected `@Snapshot/Subject`"
                 ));
             }
+            if let Some(prev_key) = bound_names.insert(bind_name.to_owned(), key.to_owned()) {
+                return Err(format!(
+                    "duplicate binding for parameter `{bind_name}` (`{prev_key}` and `{key}`) in `{ask}`"
+                ));
+            }
             subject_bindings.insert(
                 bind_name.to_owned(),
                 SubjectTarget {
@@ -378,6 +384,11 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
                     (dep_str.to_owned(), None)
                 }
             };
+            if let Some(prev_key) = bound_names.insert(bind_name.to_owned(), key.to_owned()) {
+                return Err(format!(
+                    "duplicate binding for parameter `{bind_name}` (`{prev_key}` and `{key}`) in `{ask}`"
+                ));
+            }
             push_dep(&dep_id, &mut dependencies, &mut seen_deps);
             scalar_dep_bindings.insert(
                 bind_name.to_owned(),
@@ -436,4 +447,37 @@ fn is_subject_id(s: &str) -> bool {
     !s.is_empty()
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b':'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_single_ask;
+
+    #[test]
+    fn parse_single_ask_rejects_duplicate_and_conflicting_parameter_bindings() {
+        for bad in [
+            "r=shigure_preservation(R.move,p=@s1/p1,p=@s1/p2)",
+            "r=shigure_solve(R.move,bind.x=@s1/a,bind.x=@s1/b)",
+            "r=shigure_preservation(R.move,p=@s1/p1,bind.p=@s1/p2)",
+            "r=shigure_preservation(R.move,bind.p=@s1/p1,p=@s1/p2)",
+            "r=shigure_solve(R.move,d=$q0.x,d=$q1.x)",
+            "r=shigure_solve(R.move,d=$q0.x,bind.d=$q1.x)",
+            "r=shigure_solve(R.move,d=@s1/a,d=$q0.x)",
+            "r=shigure_solve(R.move,d=$q0.x,bind.d=@s1/a)",
+        ] {
+            let err = parse_single_ask(bad).expect_err(&format!("must reject duplicate: {bad}"));
+            assert!(
+                err.contains("duplicate binding for parameter"),
+                "unexpected message for `{bad}`: {err}"
+            );
+        }
+
+        let ok = parse_single_ask(
+            "r=shigure_solve(R.move,snapshot=s1,bind.Account=@s1/acc1,eps=$q0,architecture=$arch)",
+        )
+        .expect("distinct bindings must succeed");
+        assert!(ok.subject_bindings.contains_key("Account"));
+        assert!(ok.scalar_dep_bindings.contains_key("eps"));
+        assert_eq!(ok.architecture_dep.as_deref(), Some("arch"));
+    }
 }
