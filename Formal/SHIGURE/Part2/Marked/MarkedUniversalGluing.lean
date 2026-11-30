@@ -84,7 +84,7 @@ private def isoAtObjects {C : Type*} [Category C] (A B : C) {A' B' : C}
 
 omit [Finite sig.SortType] in
 /-- Restriction to a common test carries the same marked object as pullback along the chart point. -/
-private theorem commonChartObject {X U T : Scheme.{u}} (b : X ⟶ Spec (CommRingCat.of k))
+private theorem markedCommonPullback_eq_chart_pullback {X U T : Scheme.{u}} (b : X ⟶ Spec (CommRingCat.of k))
     (f : U ⟶ X) (c : U ⟶ Spec (CommRingCat.of k)) (hc : c = f ≫ b)
     (A : SchemeMarkedRealization P generators rank c) (q : T ⟶ X) (p : T ⟶ U) (hp : p ≫ f = q)
     (w : p ≫ c = q ≫ b) :
@@ -121,9 +121,9 @@ def universalMarkedLocalData :
     let fI : Over.mk b ⟶ Over.mk (chartBase P generators rank I) := Over.homMk p baseI
     let fJ : Over.mk b ⟶ Over.mk (chartBase P generators rank J) := Over.homMk r baseJ
     exact isoAtObjects _ _ (chartPointObjects_overlapIso P generators rank b I J overlap fI fJ hI hJ).symm
-      (commonChartObject P generators rank _ _ _ (chartInclusion_base P generators rank I).symm
+      (markedCommonPullback_eq_chart_pullback P generators rank _ _ _ (chartInclusion_base P generators rank I).symm
         (chartUniversalMarked P generators rank I) q p hp baseI)
-      (commonChartObject P generators rank _ _ _ (chartInclusion_base P generators rank J).symm
+      (markedCommonPullback_eq_chart_pullback P generators rank _ _ _ (chartInclusion_base P generators rank J).symm
         (chartUniversalMarked P generators rank J) q r hr baseJ)
 
 /-- The glued universal realization retains the surjective sheaf markings
