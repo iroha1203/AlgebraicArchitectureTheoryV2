@@ -77,6 +77,22 @@ theorem relativeMarkPullback_markClass {X T : Scheme.{u}}
       (markBaseCongr_mk P generators rank (Over.w f)
         ((schemeMarkedPullback P generators rank f.left b).obj A))
 
+/-- Reindex a chart comparison along the identifications of its two marked objects. -/
+private def isoAtObjects {C : Type*} [Category C] (A B : C) {A' B' : C}
+    (e : A' ≅ B') (hA : A = A') (hB : B = B') : A ≅ B :=
+  hA ▸ hB ▸ e
+
+omit [Finite sig.SortType] in
+/-- Restriction to a common test carries the same marked object as pullback along the chart point. -/
+private theorem commonChartObject {X U T : Scheme.{u}} (b : X ⟶ Spec (CommRingCat.of k))
+    (f : U ⟶ X) (c : U ⟶ Spec (CommRingCat.of k)) (hc : c = f ≫ b)
+    (A : SchemeMarkedRealization P generators rank c) (q : T ⟶ X) (p : T ⟶ U) (hp : p ≫ f = q)
+    (w : p ≫ c = q ≫ b) :
+    markedCommonPullback P generators rank b f ((schemeMarkedBaseCongrFunctor P generators rank hc).obj A) q p hp =
+      (schemeMarkedBaseCongrFunctor P generators rank w).obj ((schemeMarkedPullback P generators rank p c).obj A) := by
+  subst c
+  rfl
+
 /-- The original universal chart objects with their actual overlap
 isomorphisms form genuine marked gluing data on the glued scheme. -/
 def universalMarkedLocalData :
@@ -104,7 +120,11 @@ def universalMarkedLocalData :
         (markedCommonBase (markedSchemeBase P generators rank) (chartInclusion P generators rank J) q r hr)
     let fI : Over.mk b ⟶ Over.mk (chartBase P generators rank I) := Over.homMk p baseI
     let fJ : Over.mk b ⟶ Over.mk (chartBase P generators rank J) := Over.homMk r baseJ
-    exact (chartPointObjects_overlapIso P generators rank b I J overlap fI fJ hI hJ).symm
+    exact isoAtObjects _ _ (chartPointObjects_overlapIso P generators rank b I J overlap fI fJ hI hJ).symm
+      (commonChartObject P generators rank _ _ _ (chartInclusion_base P generators rank I).symm
+        (chartUniversalMarked P generators rank I) q p hp baseI)
+      (commonChartObject P generators rank _ _ _ (chartInclusion_base P generators rank J).symm
+        (chartUniversalMarked P generators rank J) q r hr baseJ)
 
 /-- The glued universal realization retains the surjective sheaf markings
 and the original multilinear operations satisfying all required Laws. -/

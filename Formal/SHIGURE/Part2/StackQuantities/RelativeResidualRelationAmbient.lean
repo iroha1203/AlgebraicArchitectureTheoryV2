@@ -70,12 +70,13 @@ private theorem pullbackCongr_symm_cancel {X W : Scheme.{u}} {a b : W ⟶ X}
   cases h
   exact Category.id_comp _
 
-/-- Equality of structural arrows transports their actual transitions along the native base equality. -/
+/-- Equality of a structural composite with a single arrow identifies their transitions. -/
 private theorem transition_congr {F : StackGeometry.SchemePF.{u}}
-    (E : ModuleOnStackData F) {T S : CoGrothendieck F} {a b : S ⟶ T} (equal : a = b) :
-    (Scheme.Modules.pullbackCongr (congrArg CoGrothendieck.Hom.base equal)).hom.app (E.module T) ≫
-      E.transition b = E.transition a := by
-  cases equal
+    (E : ModuleOnStackData F) {T S U : CoGrothendieck F} (a : S ⟶ U) (f : U ⟶ T)
+    (b : S ⟶ T) (equal : a ≫ f = b) (fac : a.base ≫ f.base = b.base) :
+    (Scheme.Modules.pullbackCongr fac).hom.app (E.module T) ≫ E.transition b =
+      E.transition (a ≫ f) := by
+  subst b
   exact Category.id_comp _
 
 /-- The original composition equation normalizes an ambient frame along any actual structural factor. -/
@@ -94,11 +95,7 @@ private theorem frame_transition {F : StackGeometry.SchemePF.{u}}
         E.transition (⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ CoGrothendieck.domainCartesianLift x f) =
       (Scheme.Modules.pullbackComp w s).hom.app (E.module ⟨X,x⟩) ≫
         E.transition (⟨w ≫ s, β⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ ⟨X,x⟩) := by
-  have he := transition_congr E equal
-  have he' : (Scheme.Modules.pullbackCongr fac).hom.app (E.module ⟨X,x⟩) ≫
-      E.transition (⟨w ≫ s, β⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ ⟨X,x⟩) =
-      E.transition ((⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶
-        CoGrothendieck.domainCartesianLift x f) ≫ CoGrothendieck.cartesianLift x f) := he
+  have he := transition_congr E _ (CoGrothendieck.cartesianLift x f) _ equal fac
   have hc : E.transition ((⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶
       CoGrothendieck.domainCartesianLift x f) ≫ CoGrothendieck.cartesianLift x f) =
       (Scheme.Modules.pullbackComp l f).inv.app (E.module ⟨X,x⟩) ≫
@@ -107,7 +104,7 @@ private theorem frame_transition {F : StackGeometry.SchemePF.{u}}
             CoGrothendieck.domainCartesianLift x f) := hCoh.2 _ _
   rw [native_iterationFrame_hom]
   simp only [Category.assoc]
-  rw [← hc, ← he', ← Category.assoc
+  rw [← hc, ← he, ← Category.assoc
     ((Scheme.Modules.pullbackCongr fac.symm).hom.app (E.module ⟨X,x⟩)),
     pullbackCongr_symm_cancel, Category.id_comp]
 

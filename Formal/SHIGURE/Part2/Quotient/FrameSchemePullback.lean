@@ -86,13 +86,14 @@ private theorem module_framePullback_natural {S T U V : Scheme.{u}}
     (c ≪≫ (Scheme.Modules.pullback h).mapIso (a ≪≫ (Scheme.Modules.pullbackComp g f).app M) ≪≫
       (Scheme.Modules.pullbackComp h (g ≫ f)).app M) ≪≫
       (Scheme.Modules.pullbackCongr w').app M := by
+  subst j
   exact map_frame_iso_triangle (Scheme.Modules.pullback h) c a
     ((Scheme.Modules.pullbackComp g f).app M)
     ((Scheme.Modules.pullbackComp h g).app ((Scheme.Modules.pullback f).obj M))
-    ((Scheme.Modules.pullbackCongr w).app ((Scheme.Modules.pullback f).obj M))
-    ((Scheme.Modules.pullbackComp j f).app M)
+    ((Scheme.Modules.pullbackCongr (rfl : h ≫ g = h ≫ g)).app ((Scheme.Modules.pullback f).obj M))
+    ((Scheme.Modules.pullbackComp (h ≫ g) f).app M)
     ((Scheme.Modules.pullbackComp h (g ≫ f)).app M)
-    ((Scheme.Modules.pullbackCongr w').app M) (module_pullbackComp_triangle f g h j w w' M)
+    ((Scheme.Modules.pullbackCongr w').app M) (module_pullbackComp_triangle f g h (h ≫ g) rfl w' M)
 
 
 variable {k : Type u} [CommRing k] {sig : Signature.{u}}
