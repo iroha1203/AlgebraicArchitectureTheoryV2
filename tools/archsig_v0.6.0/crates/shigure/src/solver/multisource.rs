@@ -18,6 +18,14 @@ use crate::solver::partial_affine::scalar_to_rat;
 use crate::solver::revision::{NormScalar, enumerate_coord_completions, point_domain_for};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(super) fn map_hitting_set_algebra_error(
+    err: crate::algebra::poly::AlgebraError,
+) -> SilenceReason {
+    SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
+        detail: format!("{other:?}"),
+    })
+}
+
 /// `shigure_multisource`（第19章後半）の計算核入口。
 pub fn solve_multisource_task(task: &CheckedMultisourceTask) -> ShigureOutcome {
     let provenance = with_ch19_multi_clauses(task.provenance());
@@ -538,9 +546,7 @@ fn solve_support_instance(
         max_steps,
         max_results,
     })
-    .map_err(|e| SilenceReason::FiniteEnumerationOutOfScope {
-        detail: format!("{e:?}"),
-    })?;
+    .map_err(map_hitting_set_algebra_error)?;
 
     let raw_sets = match hs {
         HittingSetOutcome::EmptyHyperedge { .. } => vec![],

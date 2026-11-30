@@ -890,3 +890,25 @@ fn rel_task_gen_setup() -> OccurrenceTaskSpec {
         undeclared_unobserved_slots: vec![],
     }
 }
+
+#[test]
+fn ch17_occurrence_algebra_error_preserves_resource_limit_exceeded() {
+    use super::occurrence::map_algebra_error_to_silence;
+    use crate::algebra::poly::AlgebraError;
+
+    let res = map_algebra_error_to_silence(AlgebraError::ResourceLimitExceeded {
+        limit_name: "max_congruence_steps".to_owned(),
+        limit: 4,
+        observed: 5,
+        detail: "steps limit exceeded".to_owned(),
+    });
+    assert!(matches!(
+        res,
+        SilenceReason::ResourceLimitExceeded {
+            ref limit_name,
+            limit: 4,
+            observed: 5,
+            ..
+        } if limit_name == "max_congruence_steps"
+    ));
+}
