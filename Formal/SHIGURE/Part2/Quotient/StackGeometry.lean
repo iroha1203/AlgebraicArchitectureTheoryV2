@@ -91,6 +91,11 @@ def liftedDiscrete : Type u ⥤ Cat.{u,u+1} where
     refine CategoryTheory.Functor.ext (h_obj := fun _ => rfl) ?_
     exact fun _ _ _ => liftedDiscrete_hom_ext _ _
 
+/-- The lifted Yoneda presheaf in a category with small homs. -/
+private def liftedYoneda {C : Type*} [Category.{u} C] (X : C) :
+    Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{u,u+1} :=
+  ((yoneda.obj X) ⋙ liftedDiscrete).toPseudoFunctor'
+
 /-- The actual functor of points of a scheme, viewed as a groupoid
 pseudofunctor by the discrete-category embedding. -/
 def representedScheme (X : Scheme.{u}) : SchemePF.{u} :=
@@ -138,9 +143,10 @@ def representedSchemeMap {X Y : Scheme.{u}} (f : X ⟶ Y) :
     funext x
     exact liftedDiscrete_hom_ext _ _
 
-/-- An object of a groupoid pseudofunctor gives its 2-Yoneda test map. -/
-@[simps!] def schemePoint (F : SchemePF.{u}) {T : Scheme.{u}} (x : Fiber F T) :
-    (representedScheme T).StrongTrans F where
+/-- The coherence of point evaluation only uses the category laws of the base. -/
+private def liftedYonedaPoint {C : Type*} [Category.{u} C]
+    (F : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{u,u+1})
+    {T : C} (x : F.obj (.mk (op T))) : (liftedYoneda T).StrongTrans F where
   app a := (ULift.downFunctor ⋙ Discrete.functor
     (fun (f : unop a.as ⟶ T) => (F.map f.op.toLoc).toFunctor.obj x)).toCatHom
   naturality g := Cat.Hom.isoMk (liftedDiscreteNatIso
@@ -160,7 +166,7 @@ def representedSchemeMap {X Y : Scheme.{u}} (f : X ⟶ Y) :
     simp only [Bicategory.Strict.rightUnitor_eqToIso, eqToIso.hom,
       PrelaxFunctor.map₂_eqToHom, Cat.Hom₂.comp_app, Cat.whiskerLeft_app,
       Cat.eqToHom_app] at h
-    simp [liftedDiscreteNatIso, representedScheme, liftedDiscrete]
+    simp [liftedDiscreteNatIso, liftedYoneda, liftedDiscrete]
     simpa using h
   naturality_comp {a b c} f g := by
     apply Cat.Hom₂.ext
@@ -169,9 +175,9 @@ def representedSchemeMap {X Y : Scheme.{u}} (f : X ⟶ Y) :
     have ht :
         (ULift.downFunctor ⋙ Discrete.functor
           (fun (h : unop c.as ⟶ T) => (F.map h.op.toLoc).toFunctor.obj x)).map
-            (((representedScheme T).mapComp f g).hom.toNatTrans.app a) =
+            (((liftedYoneda T).mapComp f g).hom.toNatTrans.app a) =
           (F.map₂ (Bicategory.associator a.down.as.op.toLoc f g).inv).toNatTrans.app x := by
-      simp only [representedScheme, CategoryTheory.Functor.toPseudoFunctor'_mapComp,
+      simp only [liftedYoneda, CategoryTheory.Functor.toPseudoFunctor'_mapComp,
         eqToIso.hom, Cat.eqToHom_app, eqToHom_map,
         Bicategory.Strict.associator_eqToIso, eqToIso.inv,
         PrelaxFunctor.map₂_eqToHom]
@@ -187,6 +193,17 @@ def representedSchemeMap {X Y : Scheme.{u}} (f : X ⟶ Y) :
     rw [ht]
     exact h
 
+/-- An object of a groupoid pseudofunctor gives its 2-Yoneda test map. -/
+@[simps!] def schemePoint (F : SchemePF.{u}) {T : Scheme.{u}} (x : Fiber F T) :
+    (representedScheme T).StrongTrans F where
+  app a := (ULift.downFunctor ⋙ Discrete.functor
+    (fun (f : unop a.as ⟶ T) => (F.map f.op.toLoc).toFunctor.obj x)).toCatHom
+  naturality g := Cat.Hom.isoMk (liftedDiscreteNatIso
+    (fun a => (Cat.Hom.toNatIso (F.mapComp a.down.as.op.toLoc g)).app x))
+  naturality_naturality η := (liftedYonedaPoint F x).naturality_naturality η
+  naturality_id a := (liftedYonedaPoint F x).naturality_id a
+  naturality_comp f g := (liftedYonedaPoint F x).naturality_comp f g
+
 /-- Iso-comma keeps only invertible comparison arrows even when the
 common target is not a groupoid. This is the actual 2-pullback category. -/
 abbrev IsoComma {A B C : Type*} [Category A] [Category B] [Category C]
@@ -198,19 +215,21 @@ abbrev IsoComma {A B C : Type*} [Category A] [Category B] [Category C]
 private def isoCommaNatIso {A B C D : Type*}
     [Category A] [Category B] [Category C] [Category D]
     {L : A ⥤ C} {R : B ⥤ C} (P Q : D ⥤ IsoComma L R)
-    (el : P ⋙ (show ObjectProperty (Comma L R) from fun x => IsIso x.hom).ι ⋙ Comma.fst L R ≅
-      Q ⋙ (show ObjectProperty (Comma L R) from fun x => IsIso x.hom).ι ⋙ Comma.fst L R)
-    (er : P ⋙ (show ObjectProperty (Comma L R) from fun x => IsIso x.hom).ι ⋙ Comma.snd L R ≅
-      Q ⋙ (show ObjectProperty (Comma L R) from fun x => IsIso x.hom).ι ⋙ Comma.snd L R)
-    (comm : ∀ x, L.map (el.app x).hom ≫ (Q.obj x).obj.hom =
-      (P.obj x).obj.hom ≫ R.map (er.app x).hom) : P ≅ Q :=
-  NatIso.ofComponents (fun x => ObjectProperty.isoMk _
-    (Comma.isoMk (el.app x) (er.app x) (comm x))) (by
-      intro x y p
-      apply ObjectProperty.hom_ext
-      apply Comma.hom_ext
-      · exact el.hom.naturality p
-      · exact er.hom.naturality p)
+    (el : ∀ x, (P.obj x).obj.left ≅ (Q.obj x).obj.left)
+    (er : ∀ x, (P.obj x).obj.right ≅ (Q.obj x).obj.right)
+    (comm : ∀ x, L.map (el x).hom ≫ (Q.obj x).obj.hom = (P.obj x).obj.hom ≫ R.map (er x).hom)
+    (nl : ∀ {x y} (v : x ⟶ y), (P.map v).hom.left ≫ (el y).hom =
+      (el x).hom ≫ (Q.map v).hom.left)
+    (nr : ∀ {x y} (v : x ⟶ y), (P.map v).hom.right ≫ (er y).hom =
+      (er x).hom ≫ (Q.map v).hom.right) : P ≅ Q :=
+  NatIso.ofComponents (fun x => ObjectProperty.isoMk _ (Comma.isoMk (el x) (er x) (comm x))) (by
+    intro x y v
+    apply ObjectProperty.hom_ext
+    exact Comma.hom_ext _ _ (nl v) (nr v))
+
+private theorem comp_id_eq_id_comp {C : Type*} [Category C] {X Y : C} (v : X ⟶ Y) :
+    v ≫ 𝟙 Y = 𝟙 X ≫ v :=
+  (Category.comp_id v).trans (Category.id_comp v).symm
 
 /-- Composition of two commuting squares is proved over abstract arrows before comma data. -/
 private theorem isoCommaPaste_square {A B C D : Type*}
@@ -699,7 +718,7 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
     (twoFiberProduct (twoFiberProjection₂ f g) h).map k ≫ twoFiberPasteApp f g h b ≅
       twoFiberPasteApp f g h a ≫ (twoFiberProduct f (Pseudofunctor.StrongTrans.vcomp h g)).map k :=
   Cat.Hom.isoMk (isoCommaNatIso _ _
-    (eqToIso rfl) (eqToIso rfl) (by
+    (fun _ => Iso.refl _) (fun _ => Iso.refl _) (by
       intro x
       change (f.app b).toFunctor.map (𝟙 _) ≫
           ((f.naturality k).hom.toNatTrans.app x.obj.left.obj.left ≫
@@ -728,10 +747,11 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
         (f.naturality k).hom.toNatTrans.app x.obj.left.obj.left ≫
           (H.map k).toFunctor.map x.obj.left.obj.hom ≫
             (g.naturality k).inv.toNatTrans.app x.obj.left.obj.right ≫
-              (g.app b).toFunctor.map ((G.map k).toFunctor.map x.obj.hom) ≫ z) hid)))
+              (g.app b).toFunctor.map ((G.map k).toFunctor.map x.obj.hom) ≫ z) hid))
+    (fun _ => comp_id_eq_id_comp _) (fun _ => comp_id_eq_id_comp _))
 
 /-- Pasting the two invertible comparison arrows is pseudonatural in every test scheme. -/
-@[simps! app_toFunctor_obj_obj_left app_toFunctor_obj_obj_right app_toFunctor_obj_obj_hom app_toFunctor_map_hom_left app_toFunctor_map_hom_right naturality_hom_toNatTrans_app_hom_left naturality_hom_toNatTrans_app_hom_right] private def twoFiberPaste {F G H K : SchemePF.{u}}
+@[simps app naturality] private def twoFiberPaste {F G H K : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) (h : K.StrongTrans G) :
     (twoFiberProduct (twoFiberProjection₂ f g) h).StrongTrans
       (twoFiberProduct f (Pseudofunctor.StrongTrans.vcomp h g)) where
@@ -783,38 +803,59 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
     (twoFiberProduct f (Pseudofunctor.StrongTrans.vcomp h g)).obj a ⟶ (twoFiberProduct (twoFiberProjection₂ f g) h).obj a :=
   { toFunctor := isoCommaUnpaste (f.app a).toFunctor (g.app a).toFunctor (h.app a).toFunctor }
 
+/-- A comparison in a nested comma category is specified by its three coordinates. -/
+@[simps! hom_app_hom_left_hom_left hom_app_hom_left_hom_right hom_app_hom_right
+  inv_app_hom_left_hom_left inv_app_hom_left_hom_right inv_app_hom_right]
+private def nestedCommaNatIso {A B C D E : Type*}
+    [Category A] [Category B] [Category C] [Category D] [Category E]
+    {L : A ⥤ C} {R : B ⥤ C} {H : D ⥤ B}
+    (P Q : E ⥤ IsoComma ((show ObjectProperty (Comma L R) from fun z => IsIso z.hom).ι ⋙
+      Comma.snd L R) H)
+    (l : ∀ x, (P.obj x).obj.left.obj.left ≅ (Q.obj x).obj.left.obj.left)
+    (m : ∀ x, (P.obj x).obj.left.obj.right ≅ (Q.obj x).obj.left.obj.right)
+    (r : ∀ x, (P.obj x).obj.right ≅ (Q.obj x).obj.right)
+    (inner : ∀ x, L.map (l x).hom ≫ (Q.obj x).obj.left.obj.hom =
+      (P.obj x).obj.left.obj.hom ≫ R.map (m x).hom)
+    (outer : ∀ x, (m x).hom ≫ (Q.obj x).obj.hom = (P.obj x).obj.hom ≫ H.map (r x).hom)
+    (nl : ∀ {x y} (v : x ⟶ y), (P.map v).hom.left.hom.left ≫ (l y).hom =
+      (l x).hom ≫ (Q.map v).hom.left.hom.left)
+    (nm : ∀ {x y} (v : x ⟶ y), (P.map v).hom.left.hom.right ≫ (m y).hom =
+      (m x).hom ≫ (Q.map v).hom.left.hom.right)
+    (nr : ∀ {x y} (v : x ⟶ y), (P.map v).hom.right ≫ (r y).hom =
+      (r x).hom ≫ (Q.map v).hom.right) : P ≅ Q :=
+  isoCommaNatIso P Q (fun x => ObjectProperty.isoMk _ (Comma.isoMk (l x) (m x) (inner x)))
+    r outer (fun v => ObjectProperty.hom_ext _ (Comma.hom_ext _ _ (nl v) (nm v))) nr
+
 /-- The naturality comparison is built before the strong transformation coherence. -/
 @[simps! hom_toNatTrans_app_hom_left_hom_left hom_toNatTrans_app_hom_left_hom_right hom_toNatTrans_app_hom_right inv_toNatTrans_app_hom_left_hom_left inv_toNatTrans_app_hom_left_hom_right inv_toNatTrans_app_hom_right] private def twoFiberUnpasteNat {F G H K : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) (h : K.StrongTrans G)
     {a b : LocallyDiscrete (Scheme.{u})ᵒᵖ} (k : a ⟶ b) :
     (twoFiberProduct f (Pseudofunctor.StrongTrans.vcomp h g)).map k ≫ twoFiberUnpasteApp f g h b ≅
       twoFiberUnpasteApp f g h a ≫ (twoFiberProduct (twoFiberProjection₂ f g) h).map k :=
-  Cat.Hom.isoMk (isoCommaNatIso _ _
-    (isoCommaNatIso _ _ (eqToIso rfl)
-      (CategoryTheory.Functor.isoWhiskerLeft
-        ((twoFiberProjection₂ f (Pseudofunctor.StrongTrans.vcomp h g)).app a).toFunctor
-        (Cat.Hom.toNatIso (h.naturality k))) (by
-          intro x
-          change (f.app b).toFunctor.map (𝟙 _) ≫
-              ((f.naturality k).hom.toNatTrans.app x.obj.left ≫
-                (H.map k).toFunctor.map x.obj.hom ≫
-                  (g.naturality k).inv.toNatTrans.app ((h.app a).toFunctor.obj x.obj.right)) =
-            ((f.naturality k).hom.toNatTrans.app x.obj.left ≫
-              (H.map k).toFunctor.map x.obj.hom ≫
-                ((Pseudofunctor.StrongTrans.vcomp h g).naturality k).inv.toNatTrans.app x.obj.right) ≫
-                  (g.app b).toFunctor.map ((h.naturality k).hom.toNatTrans.app x.obj.right)
-          simp only [CategoryTheory.Functor.map_id, Category.id_comp, strongTrans_vcomp_inv_app,
-            Category.assoc, ← CategoryTheory.Functor.map_comp,
-            Cat.Hom.inv_hom_id_toNatTrans_app]
-          have hm := (g.app b).toFunctor.map_id
-            ((h.app a ≫ G.map k).toFunctor.obj x.obj.right)
-          have hi := (Category.comp_id ((g.naturality k).inv.toNatTrans.app
-            ((h.app a).toFunctor.obj x.obj.right))).symm
-          exact congrArg (fun z => (f.naturality k).hom.toNatTrans.app x.obj.left ≫
-            (H.map k).toFunctor.map x.obj.hom ≫ z)
-            (hi.trans (congrArg (fun z => (g.naturality k).inv.toNatTrans.app
-              ((h.app a).toFunctor.obj x.obj.right) ≫ z) hm.symm))))
-    (eqToIso rfl) (by
+  Cat.Hom.isoMk (nestedCommaNatIso _ _ (fun _ => Iso.refl _)
+    (fun x => (Cat.Hom.toNatIso (h.naturality k)).app x.obj.right) (fun _ => Iso.refl _)
+    (by
+      intro x
+      change (f.app b).toFunctor.map (𝟙 _) ≫
+          ((f.naturality k).hom.toNatTrans.app x.obj.left ≫
+            (H.map k).toFunctor.map x.obj.hom ≫
+              (g.naturality k).inv.toNatTrans.app ((h.app a).toFunctor.obj x.obj.right)) =
+        ((f.naturality k).hom.toNatTrans.app x.obj.left ≫
+          (H.map k).toFunctor.map x.obj.hom ≫
+            ((Pseudofunctor.StrongTrans.vcomp h g).naturality k).inv.toNatTrans.app x.obj.right) ≫
+              (g.app b).toFunctor.map ((h.naturality k).hom.toNatTrans.app x.obj.right)
+      simp only [CategoryTheory.Functor.map_id, Category.id_comp, strongTrans_vcomp_inv_app,
+        Category.assoc, ← CategoryTheory.Functor.map_comp,
+        Cat.Hom.inv_hom_id_toNatTrans_app]
+      have hm := (g.app b).toFunctor.map_id
+        ((h.app a ≫ G.map k).toFunctor.obj x.obj.right)
+      have hi := (Category.comp_id ((g.naturality k).inv.toNatTrans.app
+        ((h.app a).toFunctor.obj x.obj.right))).symm
+      exact congrArg (fun z => (f.naturality k).hom.toNatTrans.app x.obj.left ≫
+        (H.map k).toFunctor.map x.obj.hom ≫ z)
+        (hi.trans (congrArg (fun z => (g.naturality k).inv.toNatTrans.app
+          ((h.app a).toFunctor.obj x.obj.right) ≫ z) hm.symm)))
+    (by
       intro x
       change (h.naturality k).hom.toNatTrans.app x.obj.right ≫
           (𝟙 _ ≫ (G.map k).toFunctor.map (𝟙 _) ≫
@@ -823,10 +864,13 @@ private theorem twoFiberProduct_mapComp {F G H : SchemePF.{u}}
       simp only [CategoryTheory.Functor.map_id, Category.id_comp]
       exact (congrArg (fun z => (h.naturality k).hom.toNatTrans.app x.obj.right ≫ z)
         (Category.id_comp ((h.naturality k).inv.toNatTrans.app x.obj.right))).trans
-          (Cat.Hom.hom_inv_id_toNatTrans_app (h.naturality k) x.obj.right)))
+          (Cat.Hom.hom_inv_id_toNatTrans_app (h.naturality k) x.obj.right))
+    (fun _ => comp_id_eq_id_comp _)
+    (fun v => (h.naturality k).hom.toNatTrans.naturality v.hom.right)
+    (fun _ => comp_id_eq_id_comp _))
 
 /-- Inserting the final object and its identity comparison reverses pseudonatural pasting. -/
-@[simps!] private def twoFiberUnpaste {F G H K : SchemePF.{u}}
+@[simps app naturality] private def twoFiberUnpaste {F G H K : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) (h : K.StrongTrans G) :
     (twoFiberProduct f (Pseudofunctor.StrongTrans.vcomp h g)).StrongTrans
       (twoFiberProduct (twoFiberProjection₂ f g) h) where
@@ -1064,7 +1108,7 @@ private def twoFiberLegNat {F G H : SchemePF.{u}} (f : F.StrongTrans H)
     {a b : LocallyDiscrete (Scheme.{u})ᵒᵖ} (k : a ⟶ b) :
     (twoFiberProduct f g).map k ≫ twoFiberLegApp f e b ≅
       twoFiberLegApp f e a ≫ (twoFiberProduct f h).map k :=
-  Cat.Hom.isoMk (isoCommaNatIso _ _ (eqToIso rfl) (eqToIso rfl) (by
+  Cat.Hom.isoMk (isoCommaNatIso _ _ (fun _ => Iso.refl _) (fun _ => Iso.refl _) (by
     intro x
     have he := CategoryTheory.congr_app (congrArg Cat.Hom₂.toNatTrans
       (e.hom.as.naturality k)) x.obj.right
@@ -1087,11 +1131,11 @@ private def twoFiberLegNat {F G H : SchemePF.{u}} (f : F.StrongTrans H)
     simp only [CategoryTheory.Functor.map_id, CategoryTheory.Functor.map_comp,
       Category.id_comp, Category.comp_id, Category.assoc]
     exact congrArg (fun z => (f.naturality k).hom.toNatTrans.app x.obj.left ≫
-      (H.map k).toFunctor.map x.obj.hom ≫ z) he'.symm))
+      (H.map k).toFunctor.map x.obj.hom ≫ z) he'.symm) (fun _ => comp_id_eq_id_comp _)
+    (fun _ => comp_id_eq_id_comp _))
 
 /-- A modification of the right leg induces the corresponding transformation of 2-fibers. -/
-@[simps! app_toFunctor_obj_obj_left app_toFunctor_obj_obj_right app_toFunctor_obj_obj_hom app_toFunctor_map_hom_left app_toFunctor_map_hom_right naturality_hom_toNatTrans_app_hom_left naturality_hom_toNatTrans_app_hom_right]
-private def twoFiberLegMap {F G H : SchemePF.{u}} (f : F.StrongTrans H)
+@[simps app naturality] private def twoFiberLegMap {F G H : SchemePF.{u}} (f : F.StrongTrans H)
     {g h : G.StrongTrans H} (e : TransIso g h) :
     (twoFiberProduct f g).StrongTrans (twoFiberProduct f h) where
   app := twoFiberLegApp f e
@@ -1120,9 +1164,10 @@ private def twoFiberLegUnit {F G H : SchemePF.{u}} (f : F.StrongTrans H)
     (𝟙 (twoFiberProduct f g)) ≅ Pseudofunctor.StrongTrans.vcomp
       (twoFiberLegMap f e) (twoFiberLegMap f e.symm) :=
   Pseudofunctor.StrongTrans.isoMk (fun a => Cat.Hom.isoMk
-    (isoCommaNatIso _ _ (eqToIso rfl) (eqToIso rfl) (by
+    (isoCommaNatIso _ _ (fun _ => Iso.refl _) (fun _ => Iso.refl _) (by
       intro x
-      simp [Iso.app, Category.assoc]))) (by
+      simp [Category.assoc])
+      (fun _ => comp_id_eq_id_comp _) (fun _ => comp_id_eq_id_comp _))) (by
         intro a b k
         apply Cat.Hom₂.ext
         apply CategoryTheory.NatTrans.ext
@@ -1230,14 +1275,15 @@ structure SchemeRepresentationOver {T : Scheme.{u}} (H : SchemePF.{u})
 /-- Transport an actual scheme representation through an equivalence over the same test scheme. -/
 private def transportSchemeRepresentation {T : Scheme.{u}} {H K : SchemePF.{u}}
     {q : H.StrongTrans (representedScheme T)}
-    (r : SchemeRepresentationOver H q) (e : Bicategory.Equivalence H K)
+    (P : MorphismProperty Scheme.{u}) (r : SchemeRepresentationOver H q) (hr : P r.projection)
+    (e : Bicategory.Equivalence H K)
     (p : K.StrongTrans (representedScheme T)) (over : TransIso (e.hom ≫ p) q) :
-    SchemeRepresentationOver K p where
-  total := r.total
-  projection := r.projection
-  equivalence := schemePFEquivalenceTrans r.equivalence e
-  over := Bicategory.associator r.equivalence.hom e.hom p ≪≫
-    Bicategory.whiskerLeftIso r.equivalence.hom over ≪≫ r.over
+    { s : SchemeRepresentationOver K p // P s.projection } :=
+  ⟨{ total := r.total
+     projection := r.projection
+     equivalence := schemePFEquivalenceTrans r.equivalence e
+     over := Bicategory.associator r.equivalence.hom e.hom p ≪≫
+       Bicategory.whiskerLeftIso r.equivalence.hom over ≪≫ r.over }, hr⟩
 
 open Bicategory
 
@@ -1318,17 +1364,17 @@ abbrev RepresentablySurjective {F G : SchemePF.{u}} (f : F.StrongTrans G) : Prop
 /-- Pasting and the actual 2-Yoneda comparison identify the base-changed test fiber over T. -/
 private def baseChangeSchemeRepresentation {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) {T : Scheme.{u}} (x : Fiber G T)
-    (r : SchemeRepresentationOver
+    (P : MorphismProperty Scheme.{u}) (r : SchemeRepresentationOver
       (twoFiberProduct f (schemePoint H ((g.app (.mk (op T))).toFunctor.obj x)))
-      (twoFiberProjection₂ f (schemePoint H ((g.app (.mk (op T))).toFunctor.obj x)))) :
-    SchemeRepresentationOver (twoFiberProduct (twoFiberProjection₂ f g) (schemePoint G x))
-      (twoFiberProjection₂ (twoFiberProjection₂ f g) (schemePoint G x)) := by
+      (twoFiberProjection₂ f (schemePoint H ((g.app (.mk (op T))).toFunctor.obj x)))) (hr : P r.projection) :
+    { s : SchemeRepresentationOver (twoFiberProduct (twoFiberProjection₂ f g) (schemePoint G x))
+      (twoFiberProjection₂ (twoFiberProjection₂ f g) (schemePoint G x)) // P s.projection } := by
   let h := schemePoint G x
   let η := schemePointCompIso g x
-  let r' := transportSchemeRepresentation r (twoFiberLegEquivalence f η.symm)
+  let r' := transportSchemeRepresentation P r hr (twoFiberLegEquivalence f η.symm)
     (twoFiberProjection₂ f (Pseudofunctor.StrongTrans.vcomp h g))
     (twoFiberLegOver f η.symm)
-  exact transportSchemeRepresentation r' (twoFiberPastingEquivalence f g h)
+  exact transportSchemeRepresentation P r'.1 r'.2 (twoFiberPastingEquivalence f g h)
     (twoFiberProjection₂ (twoFiberProjection₂ f g) h) (twoFiberUnpasteOver f g h)
 
 /-- Scheme representability is stable under arbitrary 2-base change. -/
@@ -1337,23 +1383,28 @@ theorem representableBySchemes_baseChange {F G H : SchemePF.{u}}
     RepresentableBySchemes (twoFiberProjection₂ f g) := by
   intro T x
   obtain ⟨r⟩ := h T ((g.app (.mk (op T))).toFunctor.obj x)
-  exact ⟨baseChangeSchemeRepresentation f g x r⟩
+  exact ⟨(baseChangeSchemeRepresentation f g x ⊤ r trivial).1⟩
+
+/-- The transported test fiber uses exactly the original projection, for any property. -/
+private theorem schemeMorphProperty_baseChange {F G H : SchemePF.{u}}
+    (f : F.StrongTrans H) (g : G.StrongTrans H) (P : MorphismProperty Scheme.{u})
+    (h : SchemeMorphProperty f P) : SchemeMorphProperty (twoFiberProjection₂ f g) P := by
+  intro T x
+  obtain ⟨r, hr⟩ := h T ((g.app (.mk (op T))).toFunctor.obj x)
+  obtain ⟨s, hs⟩ := baseChangeSchemeRepresentation f g x P r hr
+  exact ⟨s, hs⟩
 
 /-- Native smoothness of represented test fibers is stable under 2-base change. -/
 theorem representablySmooth_baseChange {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) (h : RepresentablySmooth f) :
-    RepresentablySmooth (twoFiberProjection₂ f g) := by
-  intro T x
-  obtain ⟨r, hr⟩ := h T ((g.app (.mk (op T))).toFunctor.obj x)
-  exact ⟨baseChangeSchemeRepresentation f g x r, hr⟩
+    RepresentablySmooth (twoFiberProjection₂ f g) :=
+  schemeMorphProperty_baseChange f g _ h
 
 /-- Point-surjectivity of represented test fibers is stable under 2-base change. -/
 theorem representablySurjective_baseChange {F G H : SchemePF.{u}}
     (f : F.StrongTrans H) (g : G.StrongTrans H) (h : RepresentablySurjective f) :
-    RepresentablySurjective (twoFiberProjection₂ f g) := by
-  intro T x
-  obtain ⟨r, hr⟩ := h T ((g.app (.mk (op T))).toFunctor.obj x)
-  exact ⟨baseChangeSchemeRepresentation f g x r, hr⟩
+    RepresentablySurjective (twoFiberProjection₂ f g) :=
+  schemeMorphProperty_baseChange f g _ h
 
 /-- Essential surjectivity locally for the fppf topology. A point-indexed
 subcover permits the same scheme universe without a finite-cover restriction. -/

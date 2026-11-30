@@ -77,7 +77,12 @@ private theorem reflect_conjugated_composition {C D E : Type*} [Category C] [Cat
   apply (cancel_mono (chart k).inv).1
   simpa only [Category.assoc, (chart j).inv_hom_id_assoc] using h
 
-set_option maxHeartbeats 850000 in
+/-- Unfold only the pair abbreviation when matching the original geometric cocycle. -/
+private theorem geometricPair_comp (D : AffineSingletonDescentData A B) (i j k : Fin 3) :
+    geometricPair D i j ≫ geometricPair D j k = geometricPair D i k := by
+  unfold geometricPair
+  with_reducible exact affineTensorCocycle A B (affineTildeDescentData D) i j k
+
 /-- The scalar extensions of the original affine descent datum satisfy the
 triple cocycle before choosing tensor coordinates for their modules. -/
 theorem affineDescentPairScalarHom_cocycle (D : AffineSingletonDescentData A B) (i j k : Fin 3) :
@@ -89,7 +94,7 @@ theorem affineDescentPairScalarHom_cocycle (D : AffineSingletonDescentData A B) 
     (fun l => (F.map (affineTripleProjection A B l).op.toLoc).toFunctor.obj ((affineTildeDescentData D).obj ()))
     (fun l => (tildePullbackIso (tripleRing (A := A) (B := B) l)).app (affineDescentCoefficientModule D))
     (affineDescentPairScalarHom D) (geometricPair D)
-    (affineTensorCocycle A B (affineTildeDescentData D)) (affineDescentPairScalarHom_tilde D) i j k
+    (geometricPair_comp D) (affineDescentPairScalarHom_tilde D) i j k
 
 end
 
