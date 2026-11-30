@@ -48,11 +48,8 @@ theorem relationSourceIso_equivariant :
 
 /-- The original source transport has unit, by the proved monicity on the atlas. -/
 theorem residualAtlasAction_unit :
-    let R := representation P atlas hA
-    let M := commonAtlasResidualModule P valid atlas hA
-    let θ := relationSourceIso P valid atlas hA
-    pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (AtlasGroupoid.unit R) (𝟙 atlas.chart) (𝟙 atlas.chart)
-      (AtlasGroupoid.unit_source R) (AtlasGroupoid.unit_target R) = 𝟙 _ :=
+    StackAtlasGroupoidAction.UnitLaw (P := Q) (representation P atlas hA)
+      (commonAtlasResidualModule P valid atlas hA) (relationSourceIso P valid atlas hA) :=
   StackAtlasGroupoidAction.unit_of_mono_embedding (representation P atlas hA)
     (commonAtlasResidualModule P valid atlas hA) (relationSourceIso P valid atlas hA)
     (relationAmbientAction P valid atlas hA) (commonAtlasResidualMap P valid atlas hA)
@@ -60,9 +57,8 @@ theorem residualAtlasAction_unit :
 
 /-- The actual last composable-relation projection preserves the original source embedding. -/
 theorem residualAtlasAction_last_mono :
-    let R := representation P atlas hA
-    Mono ((Q.map (pullback.snd (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.target R).op.toLoc).toFunctor.map
-      (commonAtlasResidualMap P valid atlas hA)) := by
+    StackAtlasGroupoidAction.MonoOnLastTarget (P := Q) (representation P atlas hA)
+      (commonAtlasResidualMap P valid atlas hA) := by
   let R := representation P atlas hA
   haveI : Flat (AtlasGroupoid.source R) := ResidualGroupoidGeometry.source_flat P atlas hA
   haveI : Flat (AtlasGroupoid.target R) := ResidualGroupoidGeometry.target_flat P atlas hA
@@ -71,19 +67,8 @@ theorem residualAtlasAction_last_mono :
 /-- The original source transport has its actual composable-pair cocycle,
 by the proved monicity after the original flat last projection. -/
 theorem residualAtlasAction_cocycle :
-    let R := representation P atlas hA
-    let M := commonAtlasResidualModule P valid atlas hA
-    let θ := relationSourceIso P valid atlas hA
-    pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.fst (AtlasGroupoid.target R) (AtlasGroupoid.source R))
-        (pullback.fst (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.source R)
-        (pullback.fst (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.target R) rfl rfl ≫
-      pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (pullback.snd (AtlasGroupoid.target R) (AtlasGroupoid.source R))
-        (pullback.fst (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.target R)
-        (pullback.snd (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.target R) pullback.condition.symm rfl =
-      pullHom (F := Q) (M₁ := M) (M₂ := M) θ.hom (AtlasGroupoid.composition R)
-        (pullback.fst (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.source R)
-        (pullback.snd (AtlasGroupoid.target R) (AtlasGroupoid.source R) ≫ AtlasGroupoid.target R)
-        (AtlasGroupoid.composition_source R) (AtlasGroupoid.composition_target R) :=
+    StackAtlasGroupoidAction.CocycleLaw (P := Q) (representation P atlas hA)
+      (commonAtlasResidualModule P valid atlas hA) (relationSourceIso P valid atlas hA) :=
   StackAtlasGroupoidAction.cocycle_of_mono_embedding (representation P atlas hA)
     (commonAtlasResidualModule P valid atlas hA) (relationSourceIso P valid atlas hA)
     (relationAmbientAction P valid atlas hA) (commonAtlasResidualMap P valid atlas hA)

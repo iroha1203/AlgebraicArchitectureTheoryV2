@@ -102,32 +102,6 @@ private theorem carrierFrameHomEquiv_natural {T U V : Scheme.{u}}
     (Scheme.Modules.pullbackComp g f).hom.app M.obj
   rw [Functor.map_comp, Category.assoc]
 
-/-- A commuting test triangle preserves the same carrier-frame pullback,
-with its actual structural-map equality retained as a pullback comparison. -/
-private theorem carrierFrameHomEquiv_natural_target {T U V : Scheme.{u}}
-    (M : Q.obj (.mk (op T))) (n : ℕ) (f : U ⟶ T) (g : V ⟶ U) (h : V ⟶ T)
-    (hw : g ≫ f = h) (a : (carrierFrameHomSheaf M n).val.obj (op (Over.mk f))) :
-    carrierFrameHomEquiv M n (Over.mk h)
-      ((carrierFrameHomSheaf M n).val.map (Over.homMk g hw : Over.mk h ⟶ Over.mk f).op a) =
-    (freeModuleSheafPullbackIso g n).symm ≪≫
-      (Scheme.Modules.pullback g).mapIso (carrierFrameHomEquiv M n (Over.mk f) a) ≪≫
-      (Scheme.Modules.pullbackComp g f).app M.obj ≪≫
-      (Scheme.Modules.pullbackCongr hw).app M.obj := by
-  subst h
-  simpa only [Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.trans_refl] using
-    carrierFrameHomEquiv_natural M n f g a
-
-/-- The carrier-frame Hom comparison is natural for every slice morphism. -/
-private theorem carrierFrameHomEquiv_natural_over {T : Scheme.{u}}
-    (M : Q.obj (.mk (op T))) (n : ℕ) {U V : Over T} (f : V ⟶ U)
-    (a : (carrierFrameHomSheaf M n).val.obj (op U)) :
-    carrierFrameHomEquiv M n V ((carrierFrameHomSheaf M n).val.map f.op a) =
-    (freeModuleSheafPullbackIso f.left n).symm ≪≫
-      (Scheme.Modules.pullback f.left).mapIso (carrierFrameHomEquiv M n U a) ≪≫
-      (Scheme.Modules.pullbackComp f.left U.hom).app M.obj ≪≫
-      (Scheme.Modules.pullbackCongr (Over.w f)).app M.obj :=
-  carrierFrameHomEquiv_natural_target M n U.hom f.left V.hom (Over.w f) a
-
 /-- Evaluation of an actual sheaf product is the product of its values. -/
 private def sheafProductPointEquiv {D : Type*} [Category D] (J : GrothendieckTopology D)
     {I : Type u} (F : I → Sheaf J (Type u)) (U : Dᵒᵖ) :
@@ -209,6 +183,19 @@ theorem frameSheafPointsEquiv_natural {T U V : Scheme.{u}}
   rw [← frameSheafPointsEquiv_apply]
   rfl
 
+/-- Read the restriction on an explicitly named target of a commuting test triangle. -/
+private theorem frameSheafPointsEquiv_natural_triangle {T U V : Scheme.{u}}
+    {b : T ⟶ Spec (CommRingCat.of k)} (E : SchemeRealization P rank b)
+    (f : U ⟶ T) (g : V ⟶ U) (h : V ⟶ T) (w : g ≫ f = h)
+    (a : (frameSheaf P rank E).val.obj (op (Over.mk f))) :
+    frameSheafPointsEquiv P rank E (Over.mk h)
+        ((frameSheaf P rank E).val.map (Over.homMk g w : Over.mk h ⟶ Over.mk f).op a) =
+      fun s => pullFrames P rank E f g (frameSheafPointsEquiv P rank E (Over.mk f) a) s ≪≫
+        (Scheme.Modules.pullbackCongr w).app (E.obj.carrier s) := by
+  subst h
+  simpa only [Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.trans_refl] using
+    frameSheafPointsEquiv_natural P rank E f g a
+
 /-- Frame-sheaf points are natural for all morphisms in the slice, retaining
 the structural-map equality of the morphism as its canonical comparison. -/
 theorem frameSheafPointsEquiv_natural_over {T : Scheme.{u}}
@@ -216,26 +203,8 @@ theorem frameSheafPointsEquiv_natural_over {T : Scheme.{u}}
     {U V : Over T} (f : V ⟶ U) (a : (frameSheaf P rank E).val.obj (op U)) :
     frameSheafPointsEquiv P rank E V ((frameSheaf P rank E).val.map f.op a) =
       fun s => pullFrames P rank E U.hom f.left (frameSheafPointsEquiv P rank E U a) s ≪≫
-        (Scheme.Modules.pullbackCongr (Over.w f)).app (E.obj.carrier s) := by
-  funext s
-  rw [frameSheafPointsEquiv_apply]
-  have hp := congr_fun ((Pi.π (frameFactorSheaf P rank E) s).val.naturality f.op) a
-  change (Pi.π (frameFactorSheaf P rank E) s).val.app (op V)
-      ((frameSheaf P rank E).val.map f.op a) =
-    (frameFactorSheaf P rank E s).val.map f.op
-      ((Pi.π (frameFactorSheaf P rank E) s).val.app (op U) a) at hp
-  rw [hp]
-  refine (carrierFrameHomEquiv_natural_over
-    (⟨E.obj.carrier s, (E.property.1 s).1.quasiCoherent⟩ : Q.obj (.mk (op T)))
-    (rank s) f ((Pi.π (frameFactorSheaf P rank E) s).val.app (op U) a)).trans ?_
-  change (freeModuleSheafPullbackIso f.left (rank s)).symm ≪≫
-    (Scheme.Modules.pullback f.left).mapIso
-      (carrierFrameHomEquiv _ _ U
-        ((Pi.π (frameFactorSheaf P rank E) s).val.app (op U) a)) ≪≫
-    (Scheme.Modules.pullbackComp f.left U.hom).app (E.obj.carrier s) ≪≫
-    (Scheme.Modules.pullbackCongr (Over.w f)).app (E.obj.carrier s) = _
-  rw [← frameSheafPointsEquiv_apply]
-  rfl
+        (Scheme.Modules.pullbackCongr (Over.w f)).app (E.obj.carrier s) :=
+  frameSheafPointsEquiv_natural_triangle P rank E U.hom f.left V.hom (Over.w f) a
 
 end
 end SHIGURE.RealizationFamilies.Quotient

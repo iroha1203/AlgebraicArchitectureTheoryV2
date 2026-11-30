@@ -731,36 +731,39 @@ private def quotientBaseFunctor {S : Scheme.{u}} {G : Grp (Over S)} {X : Over S}
   map_id _ := quotientBase_hom_ext _ _
   map_comp _ _ := quotientBase_hom_ext _ _
 
+/-- Two natural transformations to a represented fiber agree by uniqueness of each arrow. -/
+private theorem representedTwoCell_ext {S : Scheme.{u}} {C : Cat.{u,u+1}}
+    {a : LocallyDiscrete (Scheme.{u})ᵒᵖ} {F G : C ⟶ (representedScheme S).obj a}
+    (f g : F ⟶ G) : f = g := by
+  apply Cat.Hom₂.ext
+  apply NatTrans.ext
+  funext P
+  exact quotientBase_hom_ext _ _
+
+/-- Fiberwise functors and naturality isomorphisms into a represented scheme supply all
+three coherence equations by discreteness of its fibers. -/
+private def strongTransToRepresented {F : SchemePF.{u}} (S : Scheme.{u})
+    (app : ∀ a, F.obj a ⟶ (representedScheme S).obj a)
+    (nat : ∀ {a b} (g : a ⟶ b), F.map g ≫ app b ≅ app a ≫ (representedScheme S).map g) :
+    F.StrongTrans (representedScheme S) where
+  app := app
+  naturality := nat
+  naturality_naturality _ := representedTwoCell_ext _ _
+  naturality_id _ := representedTwoCell_ext _ _
+  naturality_comp _ _ := representedTwoCell_ext _ _
+
 /-- The quotient's actual map to its original coefficient scheme reads
 the structural base map, naturally on all test schemes and pullbacks. -/
 def quotientBase {S : Scheme.{u}} {G : Grp (Over S)} {X : Over S}
     (action : RightSchemeAction G X) :
-    (quotientPseudofunctor action).StrongTrans (representedScheme S) where
-  app a := (quotientBaseFunctor action a.as.unop).toCatHom
-  naturality g := Cat.Hom.isoMk (NatIso.ofComponents (fun P => eqToIso (by
-    apply ULift.ext
-    apply Discrete.ext
-    rfl)) (by
-      intros
-      exact quotientBase_hom_ext _ _))
-  naturality_naturality := by
-    intros
-    apply Cat.Hom₂.ext
-    apply NatTrans.ext
-    funext P
-    exact quotientBase_hom_ext _ _
-  naturality_id := by
-    intros
-    apply Cat.Hom₂.ext
-    apply NatTrans.ext
-    funext P
-    exact quotientBase_hom_ext _ _
-  naturality_comp := by
-    intros
-    apply Cat.Hom₂.ext
-    apply NatTrans.ext
-    funext P
-    exact quotientBase_hom_ext _ _
+    (quotientPseudofunctor action).StrongTrans (representedScheme S) :=
+  strongTransToRepresented S (fun a => (quotientBaseFunctor action a.as.unop).toCatHom)
+    (fun _ => Cat.Hom.isoMk (NatIso.ofComponents (fun P => eqToIso (by
+      apply ULift.ext
+      apply Discrete.ext
+      rfl)) (by
+        intros
+        exact quotientBase_hom_ext _ _)))
 
 end
 end SHIGURE.StackGeometry

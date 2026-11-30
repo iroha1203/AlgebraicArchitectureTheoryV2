@@ -125,24 +125,54 @@ def minimalGrassmannMap (n : S → ℕ)
     (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s) T).symm
       (minimalGrassmannPoint A n hrank hpositive hminimal s))
 
+/-- The Grassmann factor recording the long words ending at one sort. -/
+private abbrev wordFactor (k : Type u) [CommRing k] (Op : S → S → Type u)
+    [∀ s t, Finite (Op s t)] (p n : S → ℕ) (s : S) :=
+  grassmannian k (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s)
+
+/-- The chosen quotient point is the corresponding projection of the product point. -/
+private theorem wordFactor_triangle (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
+    (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
+    (hminimal : IsMinimal A) (s : S) :
+    (minimalGrassmannMap n T A hrank hpositive hminimal).left ≫ (Pi.π (wordFactor k Op p n) s).left =
+      ((grassmannHomEquiv k (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s) T).symm
+        (minimalGrassmannPoint A n hrank hpositive hminimal s)).left :=
+  congrArg (fun a : T ⟶ wordFactor k Op p n s => a.left) (Pi.lift_π _ s)
+
 /-- The product-classifying map pulls its actual universal states back to the original carriers. -/
 def minimalGrassmannStateIso (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
     (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
     (hminimal : IsMinimal A) (s : S) :
     (Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).obj
-      (grassmannState k Op p n s) ≅ A.carrier s := by
-  let f := minimalGrassmannMap n T A hrank hpositive hminimal
-  let factors := fun t => grassmannian k
-    (MinimalRing.InputCoordinate (Op := Op) p t (wordBound n + 1)) (n t)
-  let π := (Pi.π factors s).left
-  let Q := grassmannUniversalQuotient k
-    (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s)
-  have triangle : f ≫ Pi.π factors s =
-      (grassmannHomEquiv k (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s) T).symm
-        (minimalGrassmannPoint A n hrank hpositive hminimal s) := Pi.lift_π _ s
-  have leftTriangle := congrArg (fun z : T ⟶ factors s => z.left) triangle
-  exact modulePullbackFactorIso f.left π _ leftTriangle Q
+      (grassmannState k Op p n s) ≅ A.carrier s :=
+  modulePullbackFactorIso (minimalGrassmannMap n T A hrank hpositive hminimal).left
+    (Pi.π (wordFactor k Op p n) s).left _ (wordFactor_triangle n T A hrank hpositive hminimal s) _
     (minimalGrassmannQuotientIso n T A hrank hpositive hminimal s)
+
+/-- On the product, the universal long projection reads the quotient on its original factor. -/
+private theorem longProjection_on_factor (n : S → ℕ) (s : S) :
+    grassmannLongProjection k Op p n s =
+      (inputCoordinateSheafIso _ Op p s (wordBound n + 1)).hom ≫
+        coordinateMapPullback (Pi.π (wordFactor k Op p n) s).left
+          (grassmannUniversalProjection k (MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)) (n s)) := rfl
+
+omit [Fintype S] in
+/-- Transport a coordinate quotient after identifying the product state sheaf and its projection. -/
+private theorem projectedReach {Z : Scheme.{u}} (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z)
+    (w : f ≫ g = h) (Op : S → S → Type u) (p : S → ℕ) (s : S) (d : ℕ)
+    (Q : Z.Modules) (U : X.Modules) (M : Y.Modules)
+    (q : coordinateSheaf Z (MinimalRing.InputCoordinate (Op := Op) p s d) ⟶ Q)
+    (u : boundedInputModule X Op p s d ⟶ U) (c : (Scheme.Modules.pullback f).obj U ≅ M)
+    (e : (Scheme.Modules.pullback h).obj Q ≅ M) (r : boundedInputModule Y Op p s d ⟶ M)
+    (hU : U = (Scheme.Modules.pullback g).obj Q)
+    (hu : HEq u ((inputCoordinateSheafIso X Op p s d).hom ≫ coordinateMapPullback g q))
+    (hc : HEq c (modulePullbackFactorIso f g h w Q e))
+    (hr : coordinateMapPullback h q ≫ e.hom = (inputCoordinateSheafIso Y Op p s d).inv ≫ r) :
+    boundedInputMapPullback f Op p s d u ≫ c.hom = r := by
+  subst U
+  obtain rfl := eq_of_heq hu
+  obtain rfl := eq_of_heq hc
+  exact inputCoordinateProjection_pullback_comp_eq f g h w Op p s d q e r hr
 
 /-- The product-state comparison identifies the actual long universal quotient with the original long reach map. -/
 theorem minimalGrassmannStateIso_longProjection (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
@@ -152,25 +182,13 @@ theorem minimalGrassmannStateIso_longProjection (n : S → ℕ) (T : Over (Spec 
       Op p s (wordBound n + 1) (grassmannLongProjection k Op p n s) ≫
       (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom =
     boundedWordReachMap A s (wordBound n + 1) := by
-  let f := minimalGrassmannMap n T A hrank hpositive hminimal
-  let factors := fun t => grassmannian k
-    (MinimalRing.InputCoordinate (Op := Op) p t (wordBound n + 1)) (n t)
-  let π := (Pi.π factors s).left
-  let J := MinimalRing.InputCoordinate (Op := Op) p s (wordBound n + 1)
-  let Q := grassmannUniversalQuotient k J (n s)
-  let q₀ := grassmannUniversalProjection k J (n s)
-  let K := minimalGrassmannPoint A n hrank hpositive hminimal s
-  let fₛ := (grassmannHomEquiv k J (n s) T).symm K
-  have triangle : f ≫ Pi.π factors s = fₛ := Pi.lift_π _ s
-  have leftTriangle := congrArg (fun z : T ⟶ factors s => z.left) triangle
-  let c := Scheme.Modules.pullbackComp f.left π
-  let d := Scheme.Modules.pullbackCongr leftTriangle
-  let e := minimalGrassmannQuotientIso n T A hrank hpositive hminimal s
-  have candidate : coordinateMapPullback fₛ.left q₀ ≫ e.hom =
-      inputCoordinateReachMap A s (wordBound n + 1) :=
-    minimalGrassmannQuotientIso_projection n T A hrank hpositive hminimal s
-  exact inputCoordinateProjection_pullback_comp_eq f.left π fₛ.left leftTriangle Op p s
-    (wordBound n + 1) q₀ e (boundedWordReachMap A s (wordBound n + 1)) candidate
+  exact projectedReach (minimalGrassmannMap n T A hrank hpositive hminimal).left
+    (Pi.π (wordFactor k Op p n) s).left _ (wordFactor_triangle n T A hrank hpositive hminimal s)
+    Op p s (wordBound n + 1) (grassmannUniversalQuotient k _ (n s)) (grassmannState k Op p n s) (A.carrier s)
+    (grassmannUniversalProjection k _ (n s)) (grassmannLongProjection k Op p n s)
+    (minimalGrassmannStateIso n T A hrank hpositive hminimal s) (minimalGrassmannQuotientIso n T A hrank hpositive hminimal s)
+    (boundedWordReachMap A s (wordBound n + 1)) rfl (heq_of_eq (longProjection_on_factor (k := k) (Op := Op) n s))
+    HEq.rfl (minimalGrassmannQuotientIso_projection n T A hrank hpositive hminimal s)
 
 /-- The same comparison also retains the actual short-word quotient. -/
 theorem minimalGrassmannStateIso_shortProjection (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
@@ -184,29 +202,26 @@ theorem minimalGrassmannStateIso_shortProjection (n : S → ℕ) (T : Over (Spec
     (grassmannLongProjection k Op p n s) (minimalGrassmannStateIso n T A hrank hpositive hminimal s)
     (minimalGrassmannStateIso_longProjection n T A hrank hpositive hminimal s)
 
+/-- An epimorphic map remains epimorphic after removing its source
+comparison and target isomorphism. -/
+private theorem epi_of_framed_map {C : Type*} [Category C]
+    {A B D E : C} (a : A ⟶ B) (m : B ⟶ D) (e : D ≅ E) (r : A ⟶ E)
+    (w : (a ≫ m) ≫ e.hom = r) (hr : Epi r) : Epi m := by
+  haveI : Epi (a ≫ m ≫ e.hom) := by rwa [← Category.assoc, w]
+  exact (epi_comp_iff_of_isIso m e.hom).mp (epi_of_epi a (m ≫ e.hom))
+
 /-- Actual minimality makes the pulled product short quotient surjective. -/
 theorem minimalGrassmannShortProjection_epi (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
     (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
     (hminimal : IsMinimal A) (s : S) :
     Epi ((Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
       (grassmannShortProjection k Op p n s)) := by
-  have short := ((isMinimal_iff_bounded A n hrank hpositive).mp hminimal).1 s
-  have composite : Epi (boundedInputMapPullback (minimalGrassmannMap n T A hrank hpositive hminimal).left
-      Op p s (wordBound n) (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) := by
-    rw [minimalGrassmannStateIso_shortProjection]
-    exact short
-  letI : Epi ((boundedInputModulePullbackIso
-      (minimalGrassmannMap n T A hrank hpositive hminimal).left Op p s (wordBound n)).inv ≫
-      (Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
-        (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) := composite
-  have last : Epi ((Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
-      (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) :=
-    epi_of_epi (boundedInputModulePullbackIso
-      (minimalGrassmannMap n T A hrank hpositive hminimal).left Op p s (wordBound n)).inv _
-  exact (epi_comp_iff_of_isIso _ _).mp last
+  exact epi_of_framed_map
+    (boundedInputModulePullbackIso (minimalGrassmannMap n T A hrank hpositive hminimal).left
+      Op p s (wordBound n)).inv _ (minimalGrassmannStateIso n T A hrank hpositive hminimal s)
+    (boundedWordReachMap A s (wordBound n))
+    (minimalGrassmannStateIso_shortProjection n T A hrank hpositive hminimal s)
+    (((isMinimal_iff_bounded A n hrank hpositive).mp hminimal).1 s)
 
 /-- The actual Grassmann classifier of a minimal system lies in the short-reachability open. -/
 theorem minimalGrassmannMap_range_shortReach (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
@@ -519,39 +534,144 @@ private theorem fixedInputMapPullback_factor_eq {Z : Scheme.{u}}
       (modulePullbackFactorIso f g h triangle Q e).hom = v := by
   simpa only [Category.assoc] using (fixedInputMapPullback_factor f g h triangle m r e).trans he
 
+/-- Read the output through a test point over the operation scheme. The
+comparison uses the slice triangle belonging to that point. -/
+private theorem observationAtPoint {Z : Scheme.{u}} (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z)
+    (w : f ≫ g = h) (Q : Z.Modules) {M N : Y.Modules}
+    (e : (Scheme.Modules.pullback h).obj Q ≅ M) (v : M ⟶ N)
+    (out : (Scheme.Modules.pullback f).obj ((Scheme.Modules.pullback g).obj Q) ⟶ N)
+    (point : (Scheme.Modules.pullback h).obj Q ⟶ N)
+    (universal : out = (Scheme.Modules.pullbackComp f g).hom.app Q ≫
+      (Scheme.Modules.pullbackCongr w).hom.app Q ≫ point) (hp : point = e.hom ≫ v) :
+    (modulePullbackFactorIso f g h w Q e).hom ≫ v = out := by
+  subst h
+  rw [universal, hp]
+  simp only [modulePullbackFactorIso, Iso.trans_hom, Category.assoc]
+  rfl
+
+/-- An output family over a scheme equips the pulled inputs and operations with observations. -/
+private def systemWithOutputs {Z : Scheme.{u}} (g : X ⟶ Z) (Q : S → Z.Modules)
+    (input : ∀ s, freeModule Z (p s) ⟶ Q s) (operation : ∀ {s t}, Op s t → (Q s ⟶ Q t))
+    (output : ∀ s, (Scheme.Modules.pullback g).obj (Q s) ⟶ freeModule X (q s)) : LinearSystem X Op p q where
+  carrier s := (Scheme.Modules.pullback g).obj (Q s)
+  input s := (freeModulePullbackIso g (p s)).inv ≫ (Scheme.Modules.pullback g).map (input s)
+  operation i := (Scheme.Modules.pullback g).map (operation i)
+  observe := output
+
+/-- The three structure maps respected by a family of state isomorphisms. -/
+private structure CompatibleStates (B A : LinearSystem X Op p q) (c : ∀ s, B.carrier s ≅ A.carrier s) : Prop where
+  input : ∀ s, B.input s ≫ (c s).hom = A.input s
+  operation : ∀ {s t} (i : Op s t), B.operation i ≫ (c t).hom = (c s).hom ≫ A.operation i
+  observe : ∀ s, (c s).hom ≫ A.observe s = B.observe s
+
+private def isoOfCompatibleStates (B A : LinearSystem X Op p q) (c : ∀ s, B.carrier s ≅ A.carrier s)
+    (laws : CompatibleStates B A c) : B ≅ A :=
+  LinearSystem.isoMk c laws.input laws.operation laws.observe
+
+/-- The coordinate represented by a pulled-back output along a triangle of schemes. -/
+private def RepresentsOutput {Z : Scheme.{u}} (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z)
+    (w : f ≫ g = h) (Q : Z.Modules) (m : ℕ)
+    (output : (Scheme.Modules.pullback g).obj Q ⟶ freeModule X m)
+    (point : (Scheme.Modules.pullback h).obj Q ⟶ freeModule Y m) : Prop :=
+  (Scheme.Modules.pullback f).map output ≫ (freeModulePullbackIso f m).hom =
+    (Scheme.Modules.pullbackComp f g).hom.app Q ≫ (Scheme.Modules.pullbackCongr w).hom.app Q ≫ point
+
+omit [Fintype S] [∀ s t, Finite (Op s t)] in
+/-- A factored pullback respects the three structure maps when its base comparisons do. -/
+private theorem compatibleFactoredOutputs {Z : Scheme.{u}} (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z)
+    (w : f ≫ g = h) (Q : S → Z.Modules)
+    (input : ∀ s, freeModule Z (p s) ⟶ Q s) (operation : ∀ {s t}, Op s t → (Q s ⟶ Q t))
+    (output : ∀ s, (Scheme.Modules.pullback g).obj (Q s) ⟶ freeModule X (q s))
+    (B : LinearSystem X Op p q) (hB : B = systemWithOutputs g Q input operation output)
+    (A : LinearSystem Y Op p q) (e : ∀ s, (Scheme.Modules.pullback h).obj (Q s) ≅ A.carrier s)
+    (c : ∀ s, (pullbackSystem f B).carrier s ≅ A.carrier s)
+    (hc : HEq c (fun s => modulePullbackFactorIso f g h w (Q s) (e s)))
+    (hi : ∀ s, (freeModulePullbackIso h (p s)).inv ≫ (Scheme.Modules.pullback h).map (input s) ≫
+      (e s).hom = A.input s)
+    (ho : ∀ {s t} (i : Op s t), (Scheme.Modules.pullback h).map (operation i) ≫ (e t).hom =
+      (e s).hom ≫ A.operation i)
+    (point : ∀ s, (Scheme.Modules.pullback h).obj (Q s) ⟶ freeModule Y (q s))
+    (universal : ∀ s, RepresentsOutput f g h w (Q s) (q s) (output s) (point s))
+    (hv : ∀ s, point s = (e s).hom ≫ A.observe s) :
+    CompatibleStates (pullbackSystem f B) A c := by
+  subst B
+  obtain rfl := eq_of_heq hc
+  constructor
+  · exact fun s => fixedInputMapPullback_factor_eq f g h w (p s) (input s) (e s) (A.input s) (hi s)
+  · exact fun i => modulePullbackFactorIso_comm f g h w (operation i) (A.operation i) _ _ (ho i)
+  · exact fun s => observationAtPoint f g h w (Q s) (e s) (A.observe s) _ (point s) (universal s) (hv s)
+
+/-- Identify the two sides of an equality independently when their ambient types differ. -/
+private theorem eqFromHEq {α β : Sort u} (l r : α) (x y : β) (h : x = y)
+    (hl : HEq l x) (hr : HEq r y) : l = r :=
+  eq_of_heq (hl.trans ((heq_of_eq h).trans hr.symm))
+
+/-- The slice writes the source of the bundle projection through the identity functor.
+Read the same equality over the underlying schemes by identifying each morphism separately. -/
+private theorem coordinatesFromSlice {Z : Scheme.{u}} (h : Y ⟶ Z)
+    (f : (Over.mk h).left ⟶ X) (g : (𝟭 Scheme).obj X ⟶ Z)
+    (w : f ≫ g = (Over.mk h).hom) (Q : Z.Modules) (m : ℕ)
+    (output : (Scheme.Modules.pullback g).obj Q ⟶ freeModule X m)
+    (point : (Scheme.Modules.pullback h).obj Q ⟶ freeModule Y m)
+    (coordinates : (Scheme.Modules.pullback f).map output ≫ (freeModulePullbackIso f m).hom =
+      (Scheme.Modules.pullbackComp f g).hom.app Q ≫ (Scheme.Modules.pullbackCongr w).hom.app Q ≫ point) :
+    RepresentsOutput f g h w Q m output point := by
+  unfold RepresentsOutput
+  exact eqFromHEq _ _ _ _ coordinates HEq.rfl HEq.rfl
+
+/-- Pulling an output along an identified base map uses the same coordinate and triangle. -/
+private theorem outputAtEqualMap {Z : Scheme.{u}} (D : Over Z) (h : Y ⟶ Z) (a : Over.mk h ⟶ D)
+    (f : Y ⟶ D.left) (hf : f = a.left) (w : f ≫ D.hom = h) (Q : Z.Modules) (m : ℕ)
+    (output : (Scheme.Modules.pullback D.hom).obj Q ⟶ freeModule D.left m)
+    (point : (Scheme.Modules.pullback h).obj Q ⟶ freeModule Y m)
+    (universal : RepresentsOutput a.left D.hom h (Over.w a) Q m output point) :
+    RepresentsOutput f D.hom h w Q m output point := by
+  subst f
+  exact universal
+
+/-- Evaluate the observation coordinates after identifying the underlying map of a slice point. -/
+private theorem universalObservationAtMap (p q n : S → ℕ) (T : Scheme.{u})
+    (b : T ⟶ (operationZeroSpace k Op p n).left) (a : Over.mk b ⟶ observationBundle k Op p q n)
+    (f : T ⟶ (observationBundle k Op p q n).left) (hf : f = a.left)
+    (w : f ≫ (observationBundle k Op p q n).hom = b) (s : S) :
+    RepresentsOutput f (observationBundle k Op p q n).hom b w (operationState k Op p n s) (q s)
+      (universalObservation k Op p q n s) (observationBundleHomEquiv k Op p q n T b a s) :=
+  outputAtEqualMap (observationBundle k Op p q n) b a f hf w (operationState k Op p n s) (q s)
+    (universalObservation k Op p q n s) (observationBundleHomEquiv k Op p q n T b a s)
+    (coordinatesFromSlice b a.left (observationBundle k Op p q n).hom (Over.w a)
+      (operationState k Op p n s) (q s) (universalObservation k Op p q n s) (observationBundleHomEquiv k Op p q n T b a s)
+      (observationBundleHomEquiv_universal k Op p q n T b a s))
+
+/-- Input, operation and output compatibility for the actual classifying point. -/
+private theorem minimalObservation_compatible (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
+    (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
+    (hminimal : IsMinimal A) :
+    CompatibleStates (pullbackSystem (minimalObservationMap n T A hrank hpositive hminimal)
+      (observationSystem k Op p q n)) A (minimalObservationStateIso n T A hrank hpositive hminimal) :=
+  compatibleFactoredOutputs (minimalObservationMap n T A hrank hpositive hminimal)
+    (observationBundle k Op p q n).hom (minimalOperationMap n T A hrank hpositive hminimal)
+    (minimalObservationMap_fac n T A hrank hpositive hminimal)
+    (operationState k Op p n) (inducedInput k Op p n) (inducedOperation k Op p n) (universalObservation k Op p q n)
+    (observationSystem k Op p q n) rfl A (minimalOperationStateIso n T A hrank hpositive hminimal)
+    (minimalObservationStateIso n T A hrank hpositive hminimal) HEq.rfl
+    (minimalOperationStateIso_input n T A hrank hpositive hminimal)
+    (minimalOperationStateIso_operation n T A hrank hpositive hminimal)
+    (observationBundleHomEquiv k Op p q n T.left (minimalOperationMap n T A hrank hpositive hminimal)
+      (minimalObservationPoint n T A hrank hpositive hminimal))
+    (universalObservationAtMap p q n T.left (minimalOperationMap n T A hrank hpositive hminimal)
+      (minimalObservationPoint n T A hrank hpositive hminimal) (minimalObservationMap n T A hrank hpositive hminimal) rfl
+      (minimalObservationMap_fac n T A hrank hpositive hminimal))
+    (fun s => congrFun ((observationBundleHomEquiv k Op p q n T.left
+      (minimalOperationMap n T A hrank hpositive hminimal)).apply_symm_apply _) s)
+
 /-- The actual observation classifier preserves every primitive input and operation. -/
 def minimalObservationSystemIso (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
     (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
     (hminimal : IsMinimal A) :
     pullbackSystem (minimalObservationMap n T A hrank hpositive hminimal)
-      (observationSystem k Op p q n) ≅ A := by
-  apply LinearSystem.isoMk (minimalObservationStateIso n T A hrank hpositive hminimal)
-  · intro s
-    exact fixedInputMapPullback_factor_eq (minimalObservationMap n T A hrank hpositive hminimal)
-      (observationBundle k Op p q n).hom (minimalOperationMap n T A hrank hpositive hminimal)
-      (minimalObservationMap_fac n T A hrank hpositive hminimal) (p s) (inducedInput k Op p n s)
-      (minimalOperationStateIso n T A hrank hpositive hminimal s) (A.input s)
-      (minimalOperationStateIso_input n T A hrank hpositive hminimal s)
-  · intro s t e
-    exact modulePullbackFactorIso_comm (minimalObservationMap n T A hrank hpositive hminimal)
-      (observationBundle k Op p q n).hom (minimalOperationMap n T A hrank hpositive hminimal)
-      (minimalObservationMap_fac n T A hrank hpositive hminimal) (inducedOperation k Op p n e) (A.operation e)
-      (minimalOperationStateIso n T A hrank hpositive hminimal s)
-      (minimalOperationStateIso n T A hrank hpositive hminimal t)
-      (minimalOperationStateIso_operation n T A hrank hpositive hminimal e)
-  · intro s
-    have universal := observationBundleHomEquiv_universal k Op p q n T.left
-      (minimalOperationMap n T A hrank hpositive hminimal)
-      (minimalObservationPoint n T A hrank hpositive hminimal) s
-    have point : observationBundleHomEquiv k Op p q n T.left
-        (minimalOperationMap n T A hrank hpositive hminimal)
-        (minimalObservationPoint n T A hrank hpositive hminimal) s =
-      (minimalOperationStateIso n T A hrank hpositive hminimal s).hom ≫ A.observe s :=
-      congrFun ((observationBundleHomEquiv k Op p q n T.left
-        (minimalOperationMap n T A hrank hpositive hminimal)).apply_symm_apply _) s
-    rw [point] at universal
-    simpa only [minimalObservationStateIso, modulePullbackFactorIso, Iso.trans_hom, Category.assoc]
-      using universal.symm
+      (observationSystem k Op p q n) ≅ A :=
+  isoOfCompatibleStates _ A (minimalObservationStateIso n T A hrank hpositive hminimal)
+    (minimalObservation_compatible n T A hrank hpositive hminimal)
 
 /-- Written Laws give the actual closed-locus factorization of the observation classifier. -/
 def minimalLawPoint (P : LinearLawPresentation k Op) (p q n : S → ℕ)

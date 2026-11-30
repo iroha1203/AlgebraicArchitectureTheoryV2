@@ -17,14 +17,6 @@ private def globalReadout {T : Scheme.{u}} {D : FppfSetCarrier T} {X : Type u}
   ((Scheme.Modules.pullbackId T).app _).symm ≪≫
     (FppfSetSplitting.ofGlobalSplit D e).descendedLocalIso PUnit.unit
 
-/-- The global readout first inserts identity pullback, then applies the local
-trivialization of the globally split module. -/
-private theorem globalReadout_hom {T : Scheme.{u}} {D : FppfSetCarrier T} {X : Type u}
-    (e : D.val ≅ splitSetPresheaf T X) :
-    (globalReadout (X := X) e).hom =
-      (Scheme.Modules.pullbackId T).inv.app (FppfSetSplitting.ofGlobalSplit D e).descendedModule.obj ≫
-        ((FppfSetSplitting.ofGlobalSplit D e).descendedLocalIso PUnit.unit).hom := rfl
-
 /-- The pullback coherence maps for composing with the target identity equal
 pullback of the inverse identity comparison. -/
 private theorem module_left_unit_readout {T Y : Scheme.{u}} (f : Y ⟶ T)
@@ -145,9 +137,11 @@ private theorem linearTest_underlying {T Y : Scheme.{u}} {D : FppfSetCarrier T}
       (Scheme.Modules.pullbackComp a (s.cover.f i)).inv.app s.descendedModule.obj ≫
         (Scheme.Modules.pullback a).map (s.descendedLocalIso i).hom ≫
           (splitFreeModulePullbackIso a (s.Label i)).hom := by
+  subst q
+  let q := a ≫ s.cover.f i
   rw [linearTest_hom]
-  have h := congrArg ((ObjectProperty.ι _).map) (s.descendedTestIso_hom q i a ha)
-  have hn := qcTestMap_underlying (s.cover.f i) a q ha s.descendedModule
+  have h := congrArg ((ObjectProperty.ι _).map) (s.descendedTestIso_hom q i a rfl)
+  have hn := qcTestMap_underlying (s.cover.f i) a q rfl s.descendedModule
     (s.moduleDescentData.obj i) (s.descendedModuleComparison.hom.hom i)
     (s.descendedLocalIso i).hom (localIso_hom s i).symm
   rw [postcomp_readout _ _ _ _ (splitFreeModulePullbackIso a (s.Label i)).hom (h.trans hn)]
@@ -248,7 +242,7 @@ private theorem pullbackModuleIso_linearTest {T T' : Scheme.{u}} {D : FppfSetCar
       ((s.pullback f).linearTestIso q i a ha).hom =
     (Scheme.Modules.pullbackComp q f).hom.app s.descendedModule.obj ≫
       (s.linearTestIso (q ≫ f) i (a ≫ s.cover.pullbackHom f i)
-        (by rw [Category.assoc, s.cover.pullbackHom_map, ← Category.assoc, ha])).hom :=
+        (s.projectedLeg_comp f q i a ha)).hom :=
   s.descendedPullbackIso_linearTest f q i a ha
 
 /-- Reading a change of splitting in target coordinates equals the
@@ -325,7 +319,7 @@ private theorem splitting_target_readout {T T' : Scheme.{u}} {D : FppfSetCarrier
       (Scheme.Modules.pullbackId T').inv.app ((Scheme.Modules.pullback f).obj s.descendedModule.obj) ≫
         (Scheme.Modules.pullbackComp (𝟙 T') f).hom.app s.descendedModule.obj ≫
           (s.linearTestIso (𝟙 T' ≫ f) i (a ≫ s.cover.pullbackHom f i)
-            (by rw [Category.assoc, s.cover.pullbackHom_map, ← Category.assoc, ha])).hom := by
+            (s.projectedLeg_comp f (𝟙 T') i a ha)).hom := by
   rw [identity_readout (Scheme.Modules.pullback (𝟙 T')) (Scheme.Modules.pullbackId T')
     (pullbackModuleIso s f).hom c l _ _ hc
     (pullbackModuleIso_linearTest s f (𝟙 T') i a ha)]
@@ -342,17 +336,13 @@ private theorem constant_global_target_readout {T T' : Scheme.{u}}
     (Scheme.Modules.pullbackId T').inv.app ((Scheme.Modules.pullback f).obj s.descendedModule.obj) ≫
       (Scheme.Modules.pullbackComp (𝟙 T') f).hom.app s.descendedModule.obj ≫
         (s.linearTestIso (𝟙 T' ≫ f) PUnit.unit (a ≫ s.cover.pullbackHom f PUnit.unit)
-          (by
-            rw [Category.assoc, s.cover.pullbackHom_map, ← Category.assoc]
-            change (a ≫ pullback.fst f (𝟙 T)) ≫ f = (𝟙 T') ≫ f
-            rw [ha])).hom := by
+          (s.projectedLeg_comp f (𝟙 T') PUnit.unit a ha)).hom := by
   dsimp only
-  rw [globalReadout_hom]
   let s := FppfSetSplitting.ofGlobalSplit (splitFppfSet T X) (X := X) (Iso.refl (splitSetPresheaf T X))
   let v := FppfSetSplitting.ofGlobalSplit (splitFppfSet T' X) (X := X) (Iso.refl (splitSetPresheaf T' X))
-  rw [splitting_target_readout s f PUnit.unit a ha v.descendedModule.obj
+  exact splitting_target_readout s f PUnit.unit a ha v.descendedModule.obj
     (comparisonModuleIso (s.pullback f) v (Iso.refl _)).hom
-    (v.descendedLocalIso PUnit.unit).hom (constant_global_comparison_local f X a ha)]
+    (v.descendedLocalIso PUnit.unit).hom (constant_global_comparison_local f X a ha)
 
 /-- The original splitting readout on the identity test scheme reduces
 to pullback of its global readout followed by free-module pullback. -/
@@ -363,10 +353,7 @@ private theorem constant_global_source_readout {T T' : Scheme.{u}}
     (Scheme.Modules.pullbackId T').inv.app ((Scheme.Modules.pullback f).obj s.descendedModule.obj) ≫
       (Scheme.Modules.pullbackComp (𝟙 T') f).hom.app s.descendedModule.obj ≫
         (s.linearTestIso (𝟙 T' ≫ f) PUnit.unit (a ≫ s.cover.pullbackHom f PUnit.unit)
-          (by
-            rw [Category.assoc, s.cover.pullbackHom_map, ← Category.assoc]
-            change (a ≫ pullback.fst f (𝟙 T)) ≫ f = (𝟙 T') ≫ f
-            rw [ha])).hom =
+          (s.projectedLeg_comp f (𝟙 T') PUnit.unit a ha)).hom =
     (Scheme.Modules.pullback f).map (globalReadout (D := splitFppfSet T X) (X := X) (Iso.refl (splitSetPresheaf T X))).hom ≫
       (splitFreeModulePullbackIso f X).hom := by
   dsimp only
@@ -378,11 +365,10 @@ private theorem constant_global_source_readout {T T' : Scheme.{u}}
   have hb : (a ≫ s.cover.pullbackHom f PUnit.unit) ≫ s.cover.f PUnit.unit = f := by
     rw [leg]
     exact Category.comp_id f
-  rw [identity_linearTest_readout s f PUnit.unit
-    (a ≫ s.cover.pullbackHom f PUnit.unit) hb (by rw [hb, Category.id_comp])]
-  rw [s.linearTestIso_congr_leg f PUnit.unit leg hb (Category.comp_id f)]
-  erw [globalReadout_linearTest (D := splitFppfSet T X) (X := X)
-    (Iso.refl (splitSetPresheaf T X)) f]
+  exact (identity_linearTest_readout s f PUnit.unit
+    (a ≫ s.cover.pullbackHom f PUnit.unit) hb (s.projectedLeg_comp f (𝟙 T') PUnit.unit a ha)).trans
+    ((congrArg Iso.hom (s.linearTestIso_congr_leg f PUnit.unit leg hb (Category.comp_id f))).trans
+      (globalReadout_linearTest (D := splitFppfSet T X) (X := X) (Iso.refl (splitSetPresheaf T X)) f))
 
 /-- For the constant global splittings, pulling back the source readout
 agrees with pullback descent, change to the target splitting, and target readout. -/
@@ -396,7 +382,8 @@ private theorem constant_global_pullback {T T' : Scheme.{u}} (f : T' ⟶ T) (X :
   dsimp only
   let a : T' ⟶ pullback f (𝟙 T) := pullback.lift (𝟙 T') f (by simp)
   have ha : a ≫ pullback.fst f (𝟙 T) = 𝟙 T' := pullback.lift_fst _ _ _
-  rw [constant_global_target_readout f X a ha, constant_global_source_readout f X a ha]
+  exact ((constant_global_target_readout f X a ha).trans
+    (constant_global_source_readout f X a ha)).symm
 
 /-- The chosen free-module splitting readout factors through the change
 from the chosen local splitting to the specified global splitting. -/

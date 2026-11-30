@@ -47,6 +47,13 @@ theorem atlasDescentPullbackComparison_component {C : Type*} [Category C]
       (F.isoMapOfCommSq (CommSq.mk (w i)).op.toLoc).hom.toNatTrans.app M ≫
         (F.map (r i).op.toLoc).toFunctor.map (e.hom.hom i) := rfl
 
+/-- A test leg composed with the upper arrow of a base-change square lies over
+the composite of its test map with the lower arrow. -/
+theorem atlasTestLeg_comp {C : Type*} [Category C] {S S' X X' Y : C}
+    {f : X ⟶ S} {p : S' ⟶ S} {g : X' ⟶ S'} {r : X' ⟶ X}
+    (w : r ≫ f = g ≫ p) {q : Y ⟶ S'} {a : Y ⟶ X'} (ha : a ≫ g = q) :
+    (a ≫ r) ≫ f = q ≫ p := by rw [Category.assoc, w, ← Category.assoc, ha]
+
 /-- A chart reading after base change agrees with the original composite-test reading and native composition constraints. -/
 private theorem atlasTestComponent_baseChange {C : Type*} [Category C]
     (F : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {S S' X X' Y : C}
@@ -63,7 +70,7 @@ private theorem atlasTestComponent_baseChange {C : Type*} [Category C]
     (F.mapComp' p.op.toLoc q.op.toLoc (q ≫ p).op.toLoc rfl).inv.toNatTrans.app M ≫
       (F.mapComp' f.op.toLoc (a ≫ r).op.toLoc (q ≫ p).op.toLoc
         (congrArg (fun k : Y ⟶ S => k.op.toLoc)
-          (show (a ≫ r) ≫ f = q ≫ p by rw [Category.assoc, w, ← Category.assoc, ha]))).hom.toNatTrans.app M ≫
+          (atlasTestLeg_comp w ha))).hom.toNatTrans.app M ≫
       (F.map (a ≫ r).op.toLoc).toFunctor.map c ≫
       (F.mapComp' r.op.toLoc a.op.toLoc (a ≫ r).op.toLoc rfl).hom.toNatTrans.app L := by
   have hrf : p.op.toLoc ≫ g.op.toLoc = (r ≫ f).op.toLoc :=
@@ -102,7 +109,7 @@ theorem atlasDescentTestIso_baseChange {C : Type*} [Category C]
     (atlasDescentTestIso F (atlasDescentPullbackComparison F w e) q i a ha).hom =
       (F.mapComp' p.op.toLoc q.op.toLoc (q ≫ p).op.toLoc rfl).inv.toNatTrans.app M ≫
         (atlasDescentTestIso F e (q ≫ p) i (a ≫ r i)
-          (by rw [Category.assoc, w, ← Category.assoc, ha])).hom ≫
+          (atlasTestLeg_comp (w i) ha)).hom ≫
         (F.mapComp' (r i).op.toLoc a.op.toLoc (a ≫ r i).op.toLoc rfl).hom.toNatTrans.app
           (D.obj i) := by
   let ht : (a ≫ r i) ≫ f i = q ≫ p := by
@@ -183,6 +190,24 @@ theorem descendedPullbackIso_local (s : StackAtlasLocalLifts F x T) (A : StackAt
       ((Q.map f.op.toLoc).toFunctor.obj (s.descendedModule A)) ⟶ (s.pullback f).moduleDescentData A =>
     m.hom i) h
 
+/-- Change the chart factor in a naturality square before specializing the module maps. -/
+private theorem chart_naturality_of_hom_eq {C : Type*} [Category C] {X Y Z : C}
+    {m : X ⟶ Y} {chart original : Y ⟶ Z} {target : X ⟶ Z}
+    (h : m ≫ original = target) (hc : chart = original) : m ≫ chart = target := hc.symm ▸ h
+
+/-- Read naturality on the named chart before choosing a particular pulled cover. -/
+private theorem chartTest_naturality (s : StackAtlasLocalLifts F x T) (A : StackAtlasModuleAction F x)
+    {M : Q.obj (.mk (op T.base))} (e : (fppfModuleComparison s.cover).obj M ≅ s.moduleDescentData A)
+    (m : M ⟶ s.descendedModule A)
+    (hm : ∀ i, (Q.map (s.cover.f i).op.toLoc).toFunctor.map m ≫
+      (s.descendedModuleComparison A).hom.hom i = e.hom.hom i)
+    {Z : Scheme.{u}} (q : Z ⟶ T.base) (i : s.cover.I₀) (a : Z ⟶ s.cover.X i)
+    (ha : a ≫ s.cover.f i = q) :
+    (Q.map q.op.toLoc).toFunctor.map m ≫ (s.descendedTestIso A q i a ha).hom =
+      (atlasDescentTestIso Q e q i a ha).hom :=
+  chart_naturality_of_hom_eq
+    (atlasDescentTestIso_naturality Q e (s.descendedModuleComparison A) m hm q i a ha) rfl
+
 /-- The actual source pullback comparison can be read on any further
 chart test, without replacing its source by an image. -/
 theorem descendedPullbackIso_test (s : StackAtlasLocalLifts F x T) (A : StackAtlasModuleAction F x)
@@ -191,9 +216,8 @@ theorem descendedPullbackIso_test (s : StackAtlasLocalLifts F x T) (A : StackAtl
     (Q.map q.op.toLoc).toFunctor.map (s.descendedPullbackIso A f).hom ≫
         ((s.pullback f).descendedTestIso A q i a ha).hom =
       (atlasDescentTestIso Q (s.descendedPullbackComparison A f) q i a ha).hom :=
-  atlasDescentTestIso_naturality Q (s.descendedPullbackComparison A f)
-    ((s.pullback f).descendedModuleComparison A) (s.descendedPullbackIso A f).hom
-    (s.descendedPullbackIso_local A f) q i a ha
+  (s.pullback f).chartTest_naturality A (s.descendedPullbackComparison A f)
+    (s.descendedPullbackIso A f).hom (s.descendedPullbackIso_local A f) q i a ha
 
 end StackAtlasLocalLifts
 end SHIGURE.SchemeDescent

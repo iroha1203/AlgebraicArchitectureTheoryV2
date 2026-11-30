@@ -50,10 +50,10 @@ theorem atlasPullbackIsoChain_component {C : Type*} [Category C]
     {M : P.obj (.mk (op S))} {D : P.DescentData f} {E : P.DescentData g}
     (e : (P.toDescentData f).obj M ≅ D)
     (k : (Pseudofunctor.DescentData.pullFunctor P (α := id) w).obj D ≅ E) (i : ι) :
-    ((Pseudofunctor.DescentData.toDescentDataCompPullFunctorIso P (α := id) w).symm.app M ≪≫
-      (Pseudofunctor.DescentData.pullFunctor P (α := id) w).mapIso e ≪≫ k).hom.hom i =
-      (P.isoMapOfCommSq (CommSq.mk (w i)).op.toLoc).hom.toNatTrans.app M ≫
-        (P.map (r i).op.toLoc).toFunctor.map (e.hom.hom i) ≫ k.hom.hom i := by
+    AtlasPullbackComponentFormula P w e k
+      ((Pseudofunctor.DescentData.toDescentDataCompPullFunctorIso P (α := id) w).symm.app M ≪≫
+      (Pseudofunctor.DescentData.pullFunctor P (α := id) w).mapIso e ≪≫ k) i := by
+  apply (AtlasPullbackComponentFormula.iff ..).2
   rw [atlasDatumIsoChain_component, atlasComparisonBaseChange_component,
     atlasPullDatumIso_component]
 
@@ -64,10 +64,9 @@ theorem atlasFppfPullbackComparison_component {T Y : Scheme.{u}}
     {D : FppfModuleDescentData C} {E : FppfModuleDescentData (C.pullback₁ f)}
     (e : (fppfModuleComparison C).obj M ≅ D)
     (k : (fppfDescentBaseChange C f).obj D ≅ E) (i : C.I₀) :
-    ((fppfComparisonBaseChange C f).symm.app M ≪≫
-      (fppfDescentBaseChange C f).mapIso e ≪≫ k).hom.hom i =
-      (Q.isoMapOfCommSq (CommSq.mk (C.pullbackHom_map f i)).op.toLoc).hom.toNatTrans.app M ≫
-        (Q.map (C.pullbackHom f i).op.toLoc).toFunctor.map (e.hom.hom i) ≫ k.hom.hom i :=
+    AtlasPullbackComponentFormula Q (C.pullbackHom_map f) e k
+      ((fppfComparisonBaseChange C f).symm.app M ≪≫
+      (fppfDescentBaseChange C f).mapIso e ≪≫ k) i :=
   atlasPullbackIsoChain_component Q (C.pullbackHom_map f) e k i
 
 end SHIGURE.SchemeDescent

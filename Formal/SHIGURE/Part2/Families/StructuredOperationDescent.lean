@@ -137,11 +137,14 @@ theorem canonicalModuleTransition_eq_composition {X Y : Scheme.{u}} (cover : Fpp
     (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q) :
     canonicalModuleTransition cover M hM q p r hp hr =
       (moduleCompositionIso (cover.f i) p q hp M).hom ≫
-        (moduleCompositionIso (cover.f j) r q hr M).inv :=
-  (canonicalModuleTransition_eq cover M hM q p r hp hr).trans
-    (congrArg₂ (fun a b => a ≫ b)
-      (module_composition_hom (cover.f i) p q hp M hM)
-      (module_composition_inv (cover.f j) r q hr M hM))
+        (moduleCompositionIso (cover.f j) r q hr M).inv := by
+  -- Each comparison reduces at its own composite base map.
+  refine (canonicalModuleTransition_eq cover M hM q p r hp hr).trans
+    (congrArg₂ (fun a b => a ≫ b) ?_ ?_)
+  · subst hp
+    exact module_composition_hom (cover.f i) p _ rfl M hM
+  · subst hr
+    exact module_composition_inv (cover.f j) r _ rfl M hM
 
 /-- Finite tensor pullback respects the actual equal-composite comparison
 on every carrier, including the unit for an empty input list. -/

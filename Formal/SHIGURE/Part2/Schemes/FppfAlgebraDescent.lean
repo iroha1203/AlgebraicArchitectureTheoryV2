@@ -267,6 +267,18 @@ private theorem algebraModuleDescent_raw_comm {Y : Scheme.{u}}
       (D.hom q p r hp hr).hom ≫ (Scheme.Modules.pullback r).map (m.hom j).hom :=
   congrArg (fun m => m.hom) (m.comm q p r hp hr)
 
+/-- Read the overlap square of a comparison while its global module and descent datum are arbitrary. -/
+private theorem moduleComparisonIso_comm {Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
+    (M : X.Modules) (qc : IsQuasiCoherentModule M) (E : FppfModuleDescentData cover)
+    (e : (fppfModuleComparison cover).obj ⟨M, qc⟩ ≅ E)
+    (q : Y ⟶ X) {i j : cover.I₀} (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j)
+    (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q) :
+    (Scheme.Modules.pullback p).map (e.hom.hom i).hom ≫ (E.hom q p r hp hr).hom =
+      RealizationFamilies.canonicalModuleTransition cover M qc q p r hp hr ≫
+        (Scheme.Modules.pullback r).map (e.hom.hom j).hom :=
+  algebraModuleDescent_raw_comm cover (D := (fppfModuleComparison cover).obj ⟨M, qc⟩)
+    (E := E) e.hom q (i := i) (j := j) p r hp hr
+
 /-- The actual effective module counit intertwines every original
 overlap algebra transition with the canonical global module transition. -/
 theorem algebraDescendedCarrierIso_comm (cover : FppfCover.{u,v} X)
@@ -277,8 +289,11 @@ theorem algebraDescendedCarrierIso_comm (cover : FppfCover.{u,v} X)
       algebraDescentTransition cover D q p r hp hr =
     RealizationFamilies.canonicalModuleTransition cover (algebraDescendedCarrier cover D)
       (algebraDescendedCarrier_quasiCoherent cover D) q p r hp hr ≫
-        (Scheme.Modules.pullback r).map (algebraDescendedCarrierIso cover D j).hom :=
-  algebraModuleDescent_raw_comm cover (algebraCarrierComparisonIso cover D).hom q p r hp hr
+        (Scheme.Modules.pullback r).map (algebraDescendedCarrierIso cover D j).hom := by
+  dsimp only [algebraDescendedCarrierIso, algebraDescentTransition]
+  exact moduleComparisonIso_comm cover (algebraDescendedCarrier cover D)
+    (algebraDescendedCarrier_quasiCoherent cover D) (algebraCarrierDescentData cover D)
+    (algebraCarrierComparisonIso cover D) q (i := i) (j := j) p r hp hr
 
 open RealizationFamilies
 
@@ -447,6 +462,13 @@ def localAlgebraModuleMap {Y : Scheme.{u}} (f : Y ⟶ X) {M : X.Modules}
   (Scheme.Modules.pullbackPushforwardAdjunction f).unit.app M ≫
     (Scheme.Modules.pushforward f).map e.hom
 
+/-- The adjoint of the local comparison is its corresponding direct-image module map. -/
+private theorem localAlgebraModuleMap_homEquiv {Y : Scheme.{u}} (f : Y ⟶ X) {M : X.Modules}
+    {C : Under Y.sheaf} (e : (Scheme.Modules.pullback f).obj M ≅ algebraUnderlyingModule C) :
+    (Scheme.Modules.pullbackPushforwardAdjunction f).homEquiv M _ e.hom =
+      localAlgebraModuleMap f e := by
+  simp only [Adjunction.homEquiv_unit, localAlgebraModuleMap]
+
 /-- Local module identifications preserve the section detection of the
 original fppf units. This is the separatedness used to reflect ring laws. -/
 theorem section_eq_of_fppf_local_algebra (cover : FppfCover.{u,v} X)
@@ -519,6 +541,12 @@ theorem ModuleAlgebraOperations.isCommRing_of_fppf {M : X.Modules}
 
 open RealizationFamilies
 
+/-- Over the given composite the module comparison is the native composition map. -/
+private theorem moduleCompositionIso_refl_hom {Y Z : Scheme.{u}} (f : Y ⟶ X)
+    (g : Z ⟶ Y) (M : X.Modules) :
+    (moduleCompositionIso f g (g ≫ f) rfl M).hom = (Scheme.Modules.pullbackComp g f).hom.app M := by
+  simp [moduleCompositionIso, Scheme.Modules.pullbackCongr]
+
 /-- Binary tensor pullback respects the canonical equal-composite
 module identification. This is the tensor-source comparison for B.5. -/
 theorem binaryTensorPullbackIso_composition
@@ -532,8 +560,7 @@ theorem binaryTensorPullbackIso_composition
       (moduleCompositionIso f g q eq (tensorModule M N)).hom ≫
         (quasiCoherentPullbackTensorIso q hM hN).hom := by
   subst q
-  simp only [moduleCompositionIso, Iso.trans_hom, Scheme.Modules.pullbackCongr,
-    eqToIso_refl]
+  rw [moduleCompositionIso_refl_hom, moduleCompositionIso_refl_hom, moduleCompositionIso_refl_hom]
   exact pullbackTensorMap_comp f g M N
 
 /-- The specified one-sided inverse cancellations turn the two comparison squares into the
@@ -841,7 +868,7 @@ theorem unit_localAlgebraModuleMap {Y : Scheme.{u}} (f : Y ⟶ X) {M : X.Modules
   have mapped := congrArg ((Scheme.Modules.pullbackPushforwardAdjunction f).homEquiv
     (unitModule X) (algebraUnderlyingModule C)) h
   rw [Adjunction.homEquiv_naturality_left, Adjunction.homEquiv_naturality_right,
-    unitModulePullbackIso_homEquiv] at mapped
+    unitModulePullbackIso_homEquiv, localAlgebraModuleMap_homEquiv f e] at mapped
   exact mapped.trans (algebraUnitMap_pushforward f C).symm
 
 /-- The descended pullback multiplication equation is the actual
@@ -863,12 +890,7 @@ theorem mul_localAlgebraModuleMap {Y : Scheme.{u}} (f : Y ⟶ X) {M : X.Modules}
   have mapped := congrArg ((Scheme.Modules.pullbackPushforwardAdjunction f).homEquiv
     (tensorModule M M) (algebraUnderlyingModule C)) h
   rw [Adjunction.homEquiv_naturality_left, Adjunction.homEquiv_naturality_right,
-    pullbackTensorMap_homEquiv] at mapped
-  change mul ≫ localAlgebraModuleMap f e =
-    (tensorModuleMap ((Scheme.Modules.pullbackPushforwardAdjunction f).unit.app M)
-      ((Scheme.Modules.pullbackPushforwardAdjunction f).unit.app M) ≫
-        pushforwardTensorMap f ((Scheme.Modules.pullback f).obj M) ((Scheme.Modules.pullback f).obj M)) ≫
-      (Scheme.Modules.pushforward f).map (tensorModuleMap e.hom e.hom ≫ algebraMulMap C) at mapped
+    pullbackTensorMap_homEquiv, localAlgebraModuleMap_homEquiv f e] at mapped
   rw [Functor.map_comp, Category.assoc, ← Category.assoc (pushforwardTensorMap f _ _) _ _,
     ← pushforwardTensorMap_naturality] at mapped
   simpa only [localAlgebraModuleMap, tensorModuleMap_comp, algebraMulMap_pushforward,
@@ -1453,6 +1475,12 @@ theorem fppfAlgebraComparison_essSurj (cover : FppfCover.{u,v} X) :
     (fppfAlgebraComparison cover).EssSurj where
   mem_essImage D := ⟨algebraDescendedObject cover D, ⟨algebraDescendedComparisonIso cover D⟩⟩
 
+/-- A comparison of functors transports the image of a morphism between two restrictions. -/
+private def mapBetweenRestrictions {C D E : Type*} [Category C] [Category D] [Category E]
+    (F : C ⥤ D) (H : D ⥤ E) {K : C ⥤ E} (e : F ⋙ H ≅ K)
+    {A B : C} (m : F.obj A ⟶ F.obj B) : K.obj A ⟶ K.obj B :=
+  (e.app A).inv ≫ H.map m ≫ (e.app B).hom
+
 /-- A morphism between restrictions of global algebras induces a module-datum morphism through the
  natural carrier comparisons. -/
 private def algebraCanonicalCarrierMap (cover : FppfCover.{u,v} X)
@@ -1460,9 +1488,10 @@ private def algebraCanonicalCarrierMap (cover : FppfCover.{u,v} X)
     (m : (fppfAlgebraComparison cover).obj A ⟶ (fppfAlgebraComparison cover).obj B) :
     (fppfModuleComparison cover).obj ((quasiCoherentAlgebraUnderlyingFunctor X).obj A) ⟶
       (fppfModuleComparison cover).obj ((quasiCoherentAlgebraUnderlyingFunctor X).obj B) :=
-  ((strongTransToDescentDataIso algebraCarrierStrongTrans cover.f).app A).inv ≫
-    (strongTransDescentFunctor algebraCarrierStrongTrans cover.f).map m ≫
-      ((strongTransToDescentDataIso algebraCarrierStrongTrans cover.f).app B).hom
+  mapBetweenRestrictions (fppfAlgebraComparison cover)
+    (strongTransDescentFunctor algebraCarrierStrongTrans cover.f)
+    (K := quasiCoherentAlgebraUnderlyingFunctor X ⋙ fppfModuleComparison cover)
+    (strongTransToDescentDataIso algebraCarrierStrongTrans cover.f) (A := A) (B := B) m
 
 /-- The carrier-datum component is the given local algebra map conjugated by the two canonical
  underlying-module pullback comparisons. -/
@@ -1523,13 +1552,19 @@ private theorem algebraCanonicalCarrierPreimage_recovers (cover : FppfCover.{u,v
   exact congrArg (fun k => (k.hom i).hom)
     ((fppfModuleComparison cover).map_preimage (algebraCanonicalCarrierMap cover m))
 
+/-- Forgetting an algebra map into a direct image preserves its map on sections. -/
+private theorem algebraUnderlyingFunctor_map_directImage {Y : Scheme.{u}} (f : Y ⟶ X)
+    {A : Under X.sheaf} {C : Under Y.sheaf} (g : A ⟶ (pushforwardAlgebra f).obj C) :
+    (algebraUnderlyingFunctor X).map g = algebraUnderlyingDirectImageMap f g := rfl
+
 /-- Forgetting the algebra adjunction unit gives the module unit followed by the canonical
  underlying-module pullback comparison. -/
 private theorem algebraAdjunctionUnit_recovers {Y : Scheme.{u}} (f : Y ⟶ X)
     (B : Under X.sheaf) (qc : IsQuasiCoherentSheafAlgebra B) :
     (algebraUnderlyingFunctor X).map ((pullbackAlgebraAdjunction f).unit.app B) =
-      localAlgebraModuleMap f (pullbackAlgebraUnderlyingModuleIso f B qc) :=
-  (pullbackAlgebraUnderlyingMap_moduleUnit f B).symm
+      localAlgebraModuleMap f (pullbackAlgebraUnderlyingModuleIso f B qc) := by
+  rw [algebraUnderlyingFunctor_map_directImage f, localAlgebraModuleMap,
+    pullbackAlgebraUnderlyingModuleIso_hom, pullbackAlgebraUnderlyingMap_moduleUnit]
 
 /-- The adjoint of a pulled-back global algebra map is that map followed by the algebra adjunction
  unit. -/

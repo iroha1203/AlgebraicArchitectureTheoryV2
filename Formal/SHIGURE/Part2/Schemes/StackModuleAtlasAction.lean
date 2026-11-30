@@ -408,9 +408,11 @@ def ofModuleOnStackData (E : ModuleOnStackData F)
       originalAction_eq_rawAction E hCart hCoh,
       originalAction_eq_rawAction E hCart hCoh, rawAction_comp]
   pullHom_hom a b α g ga gb ha hb := by
+    subst ga
+    subst gb
     apply ObjectProperty.hom_ext
-    change pullHom (F := R) (originalAction E hCart hF x a b α) g ga gb ha hb =
-      originalAction E hCart hF x ga gb (pullHom α g ga gb ha hb)
+    change pullHom (F := R) (originalAction E hCart hF x a b α) g (g ≫ a) (g ≫ b) rfl rfl =
+      originalAction E hCart hF x (g ≫ a) (g ≫ b) (pullHom α g (g ≫ a) (g ≫ b) rfl rfl)
     rw [originalAction_eq_rawAction E hCart hCoh,
       originalAction_eq_rawAction E hCart hCoh, rawAction_pullHom]
 

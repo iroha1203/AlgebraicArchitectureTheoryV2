@@ -17,16 +17,9 @@ theorem atlasModuleDescentTestIso_componentBaseChange {S S' : Scheme.{u}}
     (e : (quasiCoherentModulesPseudofunctor.toDescentData f).obj M ≅ D)
     (e' : (quasiCoherentModulesPseudofunctor.toDescentData g).obj ((quasiCoherentModulesPseudofunctor.map p.op.toLoc).toFunctor.obj M) ≅ E)
     (k : (Pseudofunctor.DescentData.pullFunctor quasiCoherentModulesPseudofunctor (α := id) w).obj D ≅ E)
-    (hc : ∀ i, e'.hom.hom i =
-      (quasiCoherentModulesPseudofunctor.isoMapOfCommSq (CommSq.mk (w i)).op.toLoc).hom.toNatTrans.app M ≫
-        (quasiCoherentModulesPseudofunctor.map (r i).op.toLoc).toFunctor.map (e.hom.hom i) ≫ k.hom.hom i)
+    (hc : ∀ i, AtlasPullbackComponentFormula quasiCoherentModulesPseudofunctor w e k e' i)
     {Y : Scheme.{u}} (q : Y ⟶ S') (i : ι) (a : Y ⟶ X' i) (ha : a ≫ g i = q) :
-    (atlasDescentTestIso quasiCoherentModulesPseudofunctor e' q i a ha).hom =
-      (quasiCoherentModulesPseudofunctor.mapComp' p.op.toLoc q.op.toLoc (q ≫ p).op.toLoc).inv.toNatTrans.app M ≫
-        (atlasDescentTestIso quasiCoherentModulesPseudofunctor e (q ≫ p) i (a ≫ r i)
-          (by rw [Category.assoc, w, ← Category.assoc, ha])).hom ≫
-        (quasiCoherentModulesPseudofunctor.mapComp' (r i).op.toLoc a.op.toLoc (a ≫ r i).op.toLoc).hom.toNatTrans.app
-          (D.obj i) ≫ (quasiCoherentModulesPseudofunctor.map a.op.toLoc).toFunctor.map (k.hom.hom i) :=
+    AtlasPullbackTestFormula quasiCoherentModulesPseudofunctor w e e' k q i a ha :=
   atlasDescentTestIso_componentBaseChange quasiCoherentModulesPseudofunctor w e e' k hc q i a ha
 
 /-- Native inverse composition constraints are combined before any of
@@ -42,11 +35,10 @@ theorem atlasModuleLinearConstraint_baseChange {X V W Y : Scheme.{u}}
       (quasiCoherentModulesPseudofunctor.mapComp' l.op.toLoc (a ≫ h).op.toLoc ((a ≫ h) ≫ l).op.toLoc).inv.toNatTrans.app M :=
   atlasLinearConstraint_baseChange l h a M
 
-/-- Evaluating the natural isomorphism associated to a Cat isomorphism gives the component of its
-inverse 2-morphism as the inverse map. -/
-private theorem atlasCatIso_inv_app {C D : Cat} {F G : C ⟶ D}
-    (e : F ≅ G) (M : C) :
-    ((Cat.Hom.toNatIso e).app M).inv = e.inv.toNatTrans.app M := rfl
+/-- Read an inverse component after composing with a chart isomorphism. -/
+private theorem trans_cat_inv_app {C D : Cat} {F G : C ⟶ D}
+    (e : F ≅ G) (M : C) {V : D} (v : V ≅ G.toFunctor.obj M) :
+    (v ≪≫ ((Cat.Hom.toNatIso e).app M).symm).hom = v.hom ≫ e.inv.toNatTrans.app M := rfl
 
 namespace StackAtlasLocalLifts
 variable {F : StackGeometry.SchemePF.{u}} {X : Scheme.{u}}
@@ -61,16 +53,10 @@ theorem linearTestIsoAt_hom (s : StackAtlasLocalLifts F x T) (A : StackAtlasModu
     (s.linearTestIsoAt A q i a ha r hr).hom =
       (s.descendedTestIso A q i a ha).hom ≫
         (quasiCoherentModulesPseudofunctor.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-          (congrArg (fun k : Y ⟶ X => k.op.toLoc) hr)).inv.toNatTrans.app A.module := by
-  have hc := atlasCatIso_inv_app
-    (quasiCoherentModulesPseudofunctor.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k : Y ⟶ X => k.op.toLoc) hr)) A.module
-  have ht : (s.linearTestIsoAt A q i a ha r hr).hom =
-      (s.descendedTestIso A q i a ha).hom ≫
-        ((Cat.Hom.toNatIso (quasiCoherentModulesPseudofunctor.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-          (congrArg (fun k : Y ⟶ X => k.op.toLoc) hr))).app A.module).inv :=
-    Iso.trans_hom _ _
-  exact ht.trans (congrArg ((s.descendedTestIso A q i a ha).hom ≫ ·) hc)
+          (congrArg (fun k : Y ⟶ X => k.op.toLoc) hr)).inv.toNatTrans.app A.module :=
+  trans_cat_inv_app (quasiCoherentModulesPseudofunctor.mapComp' (s.leg i).op.toLoc
+    a.op.toLoc r.op.toLoc (congrArg (fun k : Y ⟶ X => k.op.toLoc) hr)) A.module
+    (s.descendedTestIso A q i a ha)
 
 /-- The named-composite frame recovers the previous direct atlas frame. -/
 theorem linearTestIsoAt_eq_linearTestIso (s : StackAtlasLocalLifts F x T)

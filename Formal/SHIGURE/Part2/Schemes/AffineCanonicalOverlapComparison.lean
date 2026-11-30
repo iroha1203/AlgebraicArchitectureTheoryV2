@@ -122,11 +122,18 @@ private theorem overlapComponents (p q : S ⟶ T) (h : f ≫ p = f ≫ q) :
     (computed_composition f M q)
     (computed_congruence h M)
 
-private theorem canonical_comparison_hom {R S T : Type u} [CommRing R] [CommRing S] [CommRing T]
-    (f : R →+* S) (p q : S →+* T) (equal : p.comp f = q.comp f) (M : ModuleCat.{u} R) :
-    (canonicalScalarComparison f p q equal M).hom =
-      ((ModuleCat.extendScalarsComp f p).app M).inv ≫
-        (extensionAlongCongruence equal).hom.app M ≫ ((ModuleCat.extendScalarsComp f q).app M).hom :=
+/-- Substitute an identified coefficient map between the same two chart comparisons. -/
+private theorem substitute_chart_map {C D : Type*} [Category C] [Category D] (G : D ⥤ C)
+    {A B : C} {U V : D} (a : A ⟶ G.obj U) (b : G.obj V ⟶ B) (x : A ⟶ B)
+    (m n : U ⟶ V) (hm : m = n) (hx : x = a ≫ G.map n ≫ b) :
+    x = a ≫ G.map m ≫ b := hm.symm ▸ hx
+
+/-- Evaluate the forward map after identifying the three original isomorphisms. -/
+private theorem iso_comparison_hom {C : Type*} [Category C] {A B D E : C}
+    (a : B ≅ A) (e : B ≅ D) (b : D ≅ E) (c : A ≅ E)
+    (hc : c = a.symm ≪≫ e ≪≫ b) :
+    c.hom = a.inv ≫ e.hom ≫ b.hom := by
+  subst c
   rfl
 
 set_option maxRecDepth 2048 in
@@ -140,19 +147,19 @@ theorem affineCanonicalOverlapComparison (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (affineIteratedTildeChart f M p).hom ≫ (tilde.functor T).map
       (canonicalScalarComparison f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M).hom ≫
       (affineIteratedTildeChart f M q).inv := by
-  have canonicalHom : (canonicalScalarComparison f.hom p.hom q.hom
-      (congrArg (fun k : R ⟶ T => k.hom) h) M).hom =
-      (scalarComposition f M p).inv ≫ (scalarCongruence h M).hom ≫ (scalarComposition f M q).hom :=
-    canonical_comparison_hom f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M
-  rw [canonicalHom]
-  exact overlapComponents f M p q h
+  let e := scalarCongruence h M
+  let a := scalarComposition f M p
+  let b := scalarComposition f M q
+  let scalar := canonicalScalarComparison f.hom p.hom q.hom
+    (congrArg (fun k : R ⟶ T => k.hom) h) M
+  have scalar_eq : scalar = a.symm ≪≫ e ≪≫ b := rfl
+  exact substitute_chart_map (tilde.functor T) (affineIteratedTildeChart f M p).hom
+    (affineIteratedTildeChart f M q).inv _ scalar.hom (a.inv ≫ e.hom ≫ b.hom)
+    (iso_comparison_hom a e b scalar scalar_eq) (overlapComponents f M p q h)
 
 end Affine
 
 variable {R S T : CommRingCat.{u}}
-
-/-- The quasi-coherent pseudofunctor used for affine descent in Appendix B.3. -/
-private abbrev Q := quasiCoherentModulesPseudofunctor.{u}
 
 private theorem mappedDescentIso_hom
     {C : Type*} [Category C]
@@ -170,51 +177,27 @@ two iterated pullbacks of the original module sheaf. -/
 theorem singletonMappedIso_hom_betweenPullbacks
     {X Y Z : Scheme.{u}} (a : Y ⟶ X) (r s : Z ⟶ Y) (b : Z ⟶ X)
     (hr : r ≫ a = b) (hs : s ≫ a = b)
-    (N : Q.obj (.mk (op X))) :
-    @Eq ((pullback a ⋙ pullback r).obj N.obj ⟶
-         (pullback a ⋙ pullback s).obj N.obj)
-      (Iso.hom (C := Z.Modules)
-        (X := (pullback a ⋙ pullback r).obj N.obj)
-        (Y := (pullback a ⋙ pullback s).obj N.obj)
-        ((quasiCoherentModulesProperty.prop (.mk (op Z))).ι.mapIso
-          (((quasiCoherentModulesPseudofunctor.toDescentData
-              (fun _ : Unit => a)).obj N).iso b
-            (i₁ := ()) (i₂ := ()) r s hr hs)))
-      ((quasiCoherentModulesProperty.prop (.mk (op Z))).ι.map
-        (((Q.toDescentData (fun _ : Unit => a)).obj N).hom b
-          (i₁ := ()) (i₂ := ()) r s hr hs)) := by
-  unfold Q
-  exact mappedDescentIso_hom
-    (F := quasiCoherentModulesPseudofunctor) (f := fun _ : Unit => a)
-    ((quasiCoherentModulesPseudofunctor.toDescentData
-      (fun _ : Unit => a)).obj N)
-    b (i := ()) (j := ()) r s hr hs
-    (quasiCoherentModulesProperty.prop (.mk (op Z))).ι
-
-/-- State the comparison in the actual category of module sheaves. -/
-private theorem singletonComparisonSchemeModules
-    {X Y Z : Scheme.{u}} (a : Y ⟶ X) (r s : Z ⟶ Y) (b₀ b₁ b : Z ⟶ X)
-    (hr : r ≫ a = b) (hs : s ≫ a = b) (h₀ : r ≫ a = b₀) (h₁ : s ≫ a = b₁) (equal : b₀ = b₁)
-    (N : Q.obj (.mk (op X))) :
-    @Eq ((pullback a ⋙ pullback r).obj N.obj ⟶ (pullback a ⋙ pullback s).obj N.obj)
-      ((quasiCoherentModulesProperty.prop (.mk (op Z))).ι.map
-        (((Q.toDescentData (fun _ : Unit => a)).obj N).hom b
-          (i₁ := ()) (i₂ := ()) r s hr hs))
-      ((pullbackCompositionFor a r b₀ h₀).hom.app N.obj ≫
-        (pullbackCongr equal).hom.app N.obj ≫
-        (pullbackCompositionFor a s b₁ h₁).inv.app N.obj) :=
-  singletonCanonicalComparison_along a r s b₀ b₁ b hr hs h₀ h₁ equal N
+    (N : quasiCoherentModulesPseudofunctor.obj (.mk (op X))) :
+    ((quasiCoherentModulesProperty.prop (.mk (op Z))).ι.mapIso
+      (((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => a)).obj N).iso b
+        (i₁ := ()) (i₂ := ()) r s hr hs)).hom =
+      (quasiCoherentModulesProperty.prop (.mk (op Z))).ι.map
+        (((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => a)).obj N).hom b
+          (i₁ := ()) (i₂ := ()) r s hr hs) :=
+  mappedDescentIso_hom (F := quasiCoherentModulesPseudofunctor) (f := fun _ : Unit => a)
+    ((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => a)).obj N)
+    b (i := ()) (j := ()) r s hr hs (quasiCoherentModulesProperty.prop (.mk (op Z))).ι
 
 /-- API lemma for Appendix B.4: the original singleton descent transition factors through its canonical geometric overlap, for the two stated test-map factorizations. -/
 private theorem singletonFactorisation (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (M : ModuleCat.{u} R) (b : Spec T ⟶ Spec R)
     (hp : Spec.map p ≫ Spec.map f = b) (hq : Spec.map q ≫ Spec.map f = b) :
     type_of% (
-  singletonComparisonSchemeModules (Spec.map f) (Spec.map p) (Spec.map q)
+  singletonCanonicalComparison_along (Spec.map f) (Spec.map p) (Spec.map q)
     (Spec.map (f ≫ p)) (Spec.map (f ≫ q)) b hp hq (Spec.map_comp f p).symm
     (Spec.map_comp f q).symm (congrArg (fun k : R ⟶ T => Spec.map k) h) ((affineTildeFunctor R).obj M)
     ) :=
-  singletonComparisonSchemeModules (Spec.map f) (Spec.map p) (Spec.map q)
+  singletonCanonicalComparison_along (Spec.map f) (Spec.map p) (Spec.map q)
     (Spec.map (f ≫ p)) (Spec.map (f ≫ q)) b hp hq (Spec.map_comp f p).symm
     (Spec.map_comp f q).symm (congrArg (fun k : R ⟶ T => Spec.map k) h) ((affineTildeFunctor R).obj M)
 
@@ -243,7 +226,7 @@ private theorem singletonFactorsNormal (f : R ⟶ S) (p q : S ⟶ T) (h : f ≫ 
     @Eq ((pullback (Spec.map f) ⋙ pullback (Spec.map p)).obj ((affineTildeFunctor R).obj M).obj ⟶
       (pullback (Spec.map f) ⋙ pullback (Spec.map q)).obj ((affineTildeFunctor R).obj M).obj)
       ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.map
-        (((Q.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
+        (((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
           (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
       ((affinePullbackComposition f p).hom.app ((affineTildeFunctor R).obj M).obj ≫
         (pullbackCongr (congrArg (fun k : R ⟶ T => Spec.map k) h)).hom.app ((affineTildeFunctor R).obj M).obj ≫
@@ -260,7 +243,7 @@ private theorem singletonComparisonProof (f : R ⟶ S) (p q : S ⟶ T) (h : f �
     @Eq ((pullback (Spec.map f) ⋙ pullback (Spec.map p)).obj ((affineTildeFunctor R).obj M).obj ⟶
       (pullback (Spec.map f) ⋙ pullback (Spec.map q)).obj ((affineTildeFunctor R).obj M).obj)
       ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.map
-        (((Q.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
+        (((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
           (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
       ((affineIteratedTildeChart f M p).hom ≫ (tilde.functor T).map
         (canonicalScalarComparison f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M).hom ≫
@@ -279,7 +262,7 @@ theorem singletonCanonicalAffineComparison (f : R ⟶ S) (p q : S ⟶ T) (h : f 
     @Eq ((pullback (Spec.map f) ⋙ pullback (Spec.map p)).obj ((affineTildeFunctor R).obj M).obj ⟶
       (pullback (Spec.map f) ⋙ pullback (Spec.map q)).obj ((affineTildeFunctor R).obj M).obj)
       ((quasiCoherentModulesProperty.prop (.mk (op (Spec T)))).ι.map
-        (((Q.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
+        (((quasiCoherentModulesPseudofunctor.toDescentData (fun _ : Unit => Spec.map f)).obj ((affineTildeFunctor R).obj M)).hom b
           (i₁ := ()) (i₂ := ()) (Spec.map p) (Spec.map q) hp hq))
       ((affineIteratedTildeChart f M p).hom ≫ (tilde.functor T).map
         (canonicalScalarComparison f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M).hom ≫

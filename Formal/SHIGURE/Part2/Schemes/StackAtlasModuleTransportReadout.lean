@@ -66,23 +66,27 @@ theorem descendedTransportIso_linearTestAt (s : StackAtlasLocalLifts F x T)
     (Q.map q.op.toLoc).toFunctor.map (s.descendedTransportIso A e).hom ≫
       ((s.transport e).linearTestIsoAt A q i a ha r hr).hom =
         (s.linearTestIsoAt A q i a ha r hr).hom := by
+  subst q
+  subst r
+  let q := a ≫ s.cover.f i
+  let r := a ≫ s.leg i
   have h := atlasDescentMap_test Q (s.descendedModuleComparison A)
     ((s.transport e).descendedModuleComparison A) (s.descendedTransportIso A e).hom
     (s.transportDataIso A e).hom (fun i => by
       rewrite [s.transportDataIso_hom A e i]
-      exact (s.descendedTransportIso_local A e i).trans (Category.comp_id _).symm) q i a ha
+      exact (s.descendedTransportIso_local A e i).trans (Category.comp_id _).symm) q i a rfl
   rewrite [s.transportDataIso_hom A e i] at h
   have hi := CategoryTheory.Functor.map_id (Q.map a.op.toLoc).toFunctor
     ((Q.map (s.leg i).op.toLoc).toFunctor.obj A.module)
-  have h' := h.trans ((congrArg ((s.descendedTestIso A q i a ha).hom ≫ ·) hi).trans
+  have h' := h.trans ((congrArg ((s.descendedTestIso A q i a rfl).hom ≫ ·) hi).trans
     (Category.comp_id _))
   exact (Category.assoc
     ((Q.map q.op.toLoc).toFunctor.map (s.descendedTransportIso A e).hom)
-    (((s.transport e).descendedTestIso A q i a ha).hom)
+    (((s.transport e).descendedTestIso A q i a rfl).hom)
     ((Q.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k => k.op.toLoc) hr)).inv.toNatTrans.app A.module)).symm.trans
+      rfl).inv.toNatTrans.app A.module)).symm.trans
     (congrArg (· ≫ (Q.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k => k.op.toLoc) hr)).inv.toNatTrans.app A.module) h')
+      rfl).inv.toNatTrans.app A.module) h')
 
 /-- Every descended equivariant map retains its original atlas map on
 arbitrary linear chart readings. -/
@@ -94,21 +98,25 @@ theorem descendedMap_linearTestAt (s : StackAtlasLocalLifts F x T)
     (Q.map q.op.toLoc).toFunctor.map (s.descendedMap m) ≫
       (s.linearTestIsoAt B q i a ha r hr).hom =
     (s.linearTestIsoAt A q i a ha r hr).hom ≫ (Q.map r.op.toLoc).toFunctor.map m.hom := by
+  subst q
+  subst r
+  let q := a ≫ s.cover.f i
+  let r := a ≫ s.leg i
   have h := atlasDescentMap_test Q (s.descendedModuleComparison A)
     (s.descendedModuleComparison B) (s.descendedMap m) (s.moduleDescentMap m)
-    (s.descendedMap_local m) q i a ha
+    (s.descendedMap_local m) q i a rfl
   exact atlasNaturalLinearReading
     ((Q.map q.op.toLoc).toFunctor.map (s.descendedMap m))
-    ((s.descendedTestIso B q i a ha).hom)
+    ((s.descendedTestIso B q i a rfl).hom)
     ((Q.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k => k.op.toLoc) hr)).inv.toNatTrans.app B.module)
-    ((s.descendedTestIso A q i a ha).hom)
+      rfl).inv.toNatTrans.app B.module)
+    ((s.descendedTestIso A q i a rfl).hom)
     ((Q.map a.op.toLoc).toFunctor.map ((Q.map (s.leg i).op.toLoc).toFunctor.map m.hom))
     ((Q.mapComp' (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k => k.op.toLoc) hr)).inv.toNatTrans.app A.module)
+      rfl).inv.toNatTrans.app A.module)
     ((Q.map r.op.toLoc).toFunctor.map m.hom) h
     (Q.mapComp'_inv_naturality (s.leg i).op.toLoc a.op.toLoc r.op.toLoc
-      (congrArg (fun k => k.op.toLoc) hr) m.hom)
+      rfl m.hom)
 
 end StackAtlasLocalLifts
 end SHIGURE.SchemeDescent

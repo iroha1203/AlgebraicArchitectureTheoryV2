@@ -66,24 +66,24 @@ private theorem presentationSections_chain_core {U : X.Opens} (hU : IsAffineOpen
     (M : X.Modules) (N : ModuleCat.{u} Γ(X, U))
     (e : tilde N ≅ M.restrict hU.fromSpec)
     {P₁ P₂ P₃ P₄ P₅ : (Spec Γ(X, U)).Modules}
-    (d₁ : tilde N ⟶ P₁) (d₂ : P₁ ⟶ P₂) (d₃ : P₂ ⟶ P₃)
-    (d₄ : P₃ ⟶ P₄) (d₅ : P₄ ⟶ P₅) (d₆ : P₅ ⟶ M.restrict hU.fromSpec)
-    (hd : e.hom = d₁ ≫ d₂ ≫ d₃ ≫ d₄ ≫ d₅ ≫ d₆)
+    (d₁ : tilde N ≅ P₁) (d₂ : P₁ ≅ P₂) (d₃ : P₂ ≅ P₃)
+    (d₄ : P₃ ≅ P₄) (d₅ : P₄ ≅ P₅) (d₆ : P₅ ≅ M.restrict hU.fromSpec)
+    (he : e = d₁ ≪≫ d₂ ≪≫ d₃ ≪≫ d₄ ≪≫ d₅ ≪≫ d₆)
     (x : N) (z₁ : P₁.val.obj (op ⊤)) (z₂ : P₂.val.obj (op ⊤))
     (z₃ : P₃.val.obj (op ⊤)) (z₄ : P₄.val.obj (op ⊤)) (z₅ : P₅.val.obj (op ⊤))
     (y : M.val.obj (op U))
-    (h₁ : d₁.val.app (op ⊤) (StructureSheaf.toOpenₗ Γ(X, U) N ⊤ x) = z₁)
-    (h₂ : d₂.val.app (op ⊤) z₁ = z₂) (h₃ : d₃.val.app (op ⊤) z₂ = z₃)
-    (h₄ : d₄.val.app (op ⊤) z₃ = z₄) (h₅ : d₅.val.app (op ⊤) z₄ = z₅)
-    (h₆ : (affineModuleSectionsIso hU M).hom (d₆.val.app (op ⊤) z₅) = y) :
+    (h₁ : d₁.hom.val.app (op ⊤) (StructureSheaf.toOpenₗ Γ(X, U) N ⊤ x) = z₁)
+    (h₂ : d₂.hom.val.app (op ⊤) z₁ = z₂) (h₃ : d₃.hom.val.app (op ⊤) z₂ = z₃)
+    (h₄ : d₄.hom.val.app (op ⊤) z₃ = z₄) (h₅ : d₅.hom.val.app (op ⊤) z₄ = z₅)
+    (h₆ : (affineModuleSectionsIso hU M).hom (d₆.hom.val.app (op ⊤) z₅) = y) :
     (affinePresentationSectionsIso hU M N e).hom x = y := by
-  rw [presentationSections_apply, hd]
-  simp only [moduleHom_comp_apply]
+  rw [presentationSections_apply, he]
+  simp only [Iso.trans_hom, moduleHom_comp_apply]
   exact eq_chain_five
-    (f₁ := d₁.val.app (op ⊤)) (f₂ := d₂.val.app (op ⊤))
-    (f₃ := d₃.val.app (op ⊤)) (f₄ := d₄.val.app (op ⊤))
-    (f₅ := d₅.val.app (op ⊤))
-    (tail := fun z => (affineModuleSectionsIso hU M).hom (d₆.val.app (op ⊤) z))
+    (f₁ := d₁.hom.val.app (op ⊤)) (f₂ := d₂.hom.val.app (op ⊤))
+    (f₃ := d₃.hom.val.app (op ⊤)) (f₄ := d₄.hom.val.app (op ⊤))
+    (f₅ := d₅.hom.val.app (op ⊤))
+    (tail := fun z => (affineModuleSectionsIso hU M).hom (d₆.hom.val.app (op ⊤) z))
     h₁ h₂ h₃ h₄ h₅ h₆
 
 /-- Pull a section along the actual adjunction unit and restrict to a related open. -/
@@ -267,6 +267,18 @@ private theorem sectionPull_top (f : Y ⟶ X) (M : X.Modules)
     (((pullbackPushforwardAdjunction f).unit.app M).val.app (op ⊤) x))
     (((pullback f).obj M).presheaf.map_id (op ⊤))
 
+/-- The inverse tilde comparison reads a unit tensor as pullback along the affine map. -/
+private theorem tildeInverse_unit {R S : CommRingCat.{u}} (a : R ⟶ S) (N : ModuleCat.{u} R)
+    (x : N) :
+    ((tildePullbackIso a).inv.app N).val.app (op ⊤)
+      (StructureSheaf.toOpenₗ S ((ModuleCat.extendScalars a.hom).obj N) ⊤
+        ((1 : S) ⊗ₜ[R, a.hom] x)) =
+      sectionPull (Spec.map a) (tilde N) ⊤ ⊤ le_top (StructureSheaf.toOpenₗ R N ⊤ x) := by
+  rw [sectionPull_top]
+  exact (congrArg (fun z => ((tildePullbackIso a).inv.app N).val.app (op ⊤) z)
+    (affineTildePullbackIso_unit_top a N x).symm).trans
+    (moduleIso_hom_inv_apply ((tildePullbackIso a).app N) ⊤ _)
+
 /-- Normalize the affine pullback presentation against the original section-unit map. -/
 private theorem pullbackPresentationSections_unit {f : Y ⟶ X} {U : X.Opens} {V : Y.Opens}
     (hU : IsAffineOpen U) (hV : IsAffineOpen V) (M : X.Modules)
@@ -288,15 +300,7 @@ private theorem pullbackPresentationSections_unit {f : Y ⟶ X} {U : X.Opens} {V
   have iv : (⊤ : (Spec Γ(Y, V)).Opens) ≤ h ⁻¹ᵁ V := hV.fromSpec_preimage_self.symm.le
   have square : b ≫ g = h ≫ f := IsAffineOpen.SpecMap_appLE_fromSpec f hU hV inside
   let q := e.hom ≫ (restrictFunctorIsoPullback g).hom.app M
-  have first :
-      ((tildePullbackIso a).inv.app N).val.app (op ⊤)
-        (StructureSheaf.toOpenₗ Γ(Y, V) ((ModuleCat.extendScalars a.hom).obj N) ⊤
-          ((1 : Γ(Y, V)) ⊗ₜ[Γ(X, U), a.hom] x)) =
-      sectionPull b (tilde N) ⊤ ⊤ le_top n := by
-    rw [sectionPull_top]
-    have unit := affineTildePullbackIso_unit_top a N x
-    exact (congrArg (fun z => ((tildePullbackIso a).inv.app N).val.app (op ⊤) z)
-      unit.symm).trans (moduleIso_hom_inv_apply ((tildePullbackIso a).app N) ⊤ _)
+  have first := tildeInverse_unit a N x
   have second :
       ((pullback b).map q).val.app (op ⊤) (sectionPull b (tilde N) ⊤ ⊤ le_top n) =
       sectionPull b ((pullback g).obj M) ⊤ ⊤ le_top (sectionPull g M U ⊤ iu y) := by
@@ -309,13 +313,6 @@ private theorem pullbackPresentationSections_unit {f : Y ⟶ X} {U : X.Opens} {V
     (iv.trans (h.preimage_mono inside)) y
   have fifth := sectionPull_comp_inv f h M U V ⊤ inside iv y
   have last := sectionPull_restrict_unit hV P iv (sectionPull f M U V inside y)
-  have displayed : (pullbackTildePresentationIso (hU := hU) (hV := hV) inside e).hom =
-      (tildePullbackIso a).inv.app N ≫
-        (pullback b).map q ≫
-          (pullbackComp b g).hom.app M ≫
-            (pullbackCongr square).hom.app M ≫
-              (pullbackComp h f).inv.app M ≫
-                (restrictFunctorIsoPullback h).inv.app P := rfl
   have normalized := presentationSections_chain_core (X := Y) (U := V) hV P
     ((ModuleCat.extendScalars a.hom).obj N)
     (pullbackTildePresentationIso (hU := hU) (hV := hV) inside e)
@@ -324,10 +321,11 @@ private theorem pullbackPresentationSections_unit {f : Y ⟶ X} {U : X.Opens} {V
     (P₃ := (pullback (b ≫ g)).obj M)
     (P₄ := (pullback (h ≫ f)).obj M)
     (P₅ := (pullback h).obj P)
-    ((tildePullbackIso a).inv.app N) ((pullback b).map q)
-    ((pullbackComp b g).hom.app M) ((pullbackCongr square).hom.app M)
-    ((pullbackComp h f).inv.app M) ((restrictFunctorIsoPullback h).inv.app P)
-    displayed ((1 : Γ(Y, V)) ⊗ₜ[Γ(X, U), a.hom] x) _ _ _ _ _
+    ((tildePullbackIso a).app N).symm
+    ((pullback b).mapIso (e ≪≫ (restrictFunctorIsoPullback g).app M))
+    ((pullbackComp b g).app M) ((pullbackCongr square).app M)
+    ((pullbackComp h f).app M).symm ((restrictFunctorIsoPullback h).app P).symm
+    rfl ((1 : Γ(Y, V)) ⊗ₜ[Γ(X, U), a.hom] x) _ _ _ _ _
     (sectionPull f M U V inside y) first second third fourth fifth last
   simpa only [a, P, y] using normalized
 

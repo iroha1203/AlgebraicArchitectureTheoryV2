@@ -62,45 +62,39 @@ theorem affineDescentPairScalarHom_tilde (D : AffineSingletonDescentData A B) (i
 
 /-- Reflect the three-chart cocycle after conjugating each B.3 transition by the associated
 comparison. -/
-private theorem reflect_conjugated_composition {C D : Type*} [Category C] [Category D]
-    (G : C ⥤ D) [G.Faithful] {X₀ X₁ X₂ : C} {Y₀ Y₁ Y₂ : D}
-    (a : Y₀ ≅ G.obj X₀) (b : Y₁ ≅ G.obj X₁) (c : Y₂ ≅ G.obj X₂)
-    (m : X₀ ⟶ X₁) (n : X₁ ⟶ X₂) (p : X₀ ⟶ X₂)
-    (h : (a.hom ≫ G.map m ≫ b.inv) ≫ (b.hom ≫ G.map n ≫ c.inv) = a.hom ≫ G.map p ≫ c.inv) :
-    m ≫ n = p := by
+private theorem reflect_conjugated_composition {C D E : Type*} [Category C] [Category D] [Category E]
+    {ι : Type*} (G : C ⥤ D) [G.Faithful] (I : E ⥤ D) (X : ι → C) (Y : ι → E)
+    (chart : ∀ i, I.obj (Y i) ≅ G.obj (X i))
+    (m : ∀ i j, X i ⟶ X j) (g : ∀ i j, Y i ⟶ Y j)
+    (geometry : ∀ i j k, g i j ≫ g j k = g i k)
+    (reading : ∀ i j, I.map (g i j) = (chart i).hom ≫ G.map (m i j) ≫ (chart j).inv)
+    (i j k : ι) : m i j ≫ m j k = m i k := by
+  have h := (I.map_comp (g i j) (g j k)).symm.trans (congrArg I.map (geometry i j k))
+  simp only [reading] at h
   apply G.map_injective
   rw [G.map_comp]
-  apply (cancel_epi a.hom).1
-  apply (cancel_mono c.inv).1
-  simpa only [Category.assoc, b.inv_hom_id_assoc] using h
+  apply (cancel_epi (chart i).hom).1
+  apply (cancel_mono (chart k).inv).1
+  simpa only [Category.assoc, (chart j).inv_hom_id_assoc] using h
 
-set_option maxHeartbeats 850000 in
+/-- Unfold only the pair abbreviation when matching the original geometric cocycle. -/
+private theorem geometricPair_comp (D : AffineSingletonDescentData A B) (i j k : Fin 3) :
+    geometricPair D i j ≫ geometricPair D j k = geometricPair D i k := by
+  unfold geometricPair
+  with_reducible exact affineTensorCocycle A B (affineTildeDescentData D) i j k
+
 /-- The scalar extensions of the original affine descent datum satisfy the
 triple cocycle before choosing tensor coordinates for their modules. -/
 theorem affineDescentPairScalarHom_cocycle (D : AffineSingletonDescentData A B) (i j k : Fin 3) :
     affineDescentPairScalarHom D i j ≫ affineDescentPairScalarHom D j k = affineDescentPairScalarHom D i k := by
-  let T := CommRingCat.of B₃
-  let I := forget (Spec T)
-  let G := tilde.functor T
-  let M := affineDescentCoefficientModule D
-  let a := (tildePullbackIso (tripleRing (A := A) (B := B) i)).app M
-  let b := (tildePullbackIso (tripleRing (A := A) (B := B) j)).app M
-  let c := (tildePullbackIso (tripleRing (A := A) (B := B) k)).app M
-  let x := geometricPair D i j
-  let y := geometricPair D j k
-  let z := geometricPair D i k
-  have geometry : x ≫ y = z := affineTensorCocycle A B (affineTildeDescentData D) i j k
-  have original : I.map x ≫ I.map y = I.map z :=
-    (I.map_comp x y).symm.trans (congrArg I.map geometry)
-  let d := affineDescentPairScalarHom D i j
-  let e := affineDescentPairScalarHom D j k
-  let f := affineDescentPairScalarHom D i k
-  have first : I.map x = a.hom ≫ G.map d ≫ b.inv := affineDescentPairScalarHom_tilde D i j
-  have second : I.map y = b.hom ≫ G.map e ≫ c.inv := affineDescentPairScalarHom_tilde D j k
-  have last : I.map z = a.hom ≫ G.map f ≫ c.inv := affineDescentPairScalarHom_tilde D i k
-  rw [first, second, last] at original
-  letI : G.Faithful := (tilde.fullyFaithfulFunctor (R := T)).faithful
-  exact reflect_conjugated_composition G a b c d e f original
+  let G := tilde.functor (CommRingCat.of B₃)
+  letI : G.Faithful := (tilde.fullyFaithfulFunctor (R := CommRingCat.of B₃)).faithful
+  exact reflect_conjugated_composition G (forget (Spec (CommRingCat.of B₃)))
+    (fun l => (ModuleCat.extendScalars (tripleRing (A := A) (B := B) l).hom).obj (affineDescentCoefficientModule D))
+    (fun l => (F.map (affineTripleProjection A B l).op.toLoc).toFunctor.obj ((affineTildeDescentData D).obj ()))
+    (fun l => (tildePullbackIso (tripleRing (A := A) (B := B) l)).app (affineDescentCoefficientModule D))
+    (affineDescentPairScalarHom D) (geometricPair D)
+    (geometricPair_comp D) (affineDescentPairScalarHom_tilde D) i j k
 
 end
 

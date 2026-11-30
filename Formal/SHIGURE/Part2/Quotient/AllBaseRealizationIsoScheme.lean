@@ -264,6 +264,15 @@ private theorem allBaseStructureIsoEquiv_trans {T : Scheme.{u}}
   apply Iso.ext
   rfl
 
+/-- Read a composite using the two identified underlying structure isomorphisms. -/
+private theorem allBaseStructureIsoEquiv_trans_of_eq {T : Scheme.{u}}
+    {E F H : allSchemeRealizations P rank T} (e : E ≅ F) (f : F ≅ H)
+    (l : E.obj.2 ≅ F.obj.2) (r : F.obj.2 ≅ H.obj.2)
+    (he : (allBaseStructureIsoEquiv P rank E F e).1 = l)
+    (hf : (allBaseStructureIsoEquiv P rank F H f).1 = r) :
+    (allBaseStructureIsoEquiv P rank E H (e ≪≫ f)).1 = l ≪≫ r :=
+  (allBaseStructureIsoEquiv_trans P rank e f).trans (congrArg₂ (· ≪≫ ·) he hf)
+
 /-- The all-base comparison preserves isomorphisms induced by equality. -/
 private theorem allBaseStructureIsoEquiv_eqToIso {T : Scheme.{u}}
     {E F : allSchemeRealizations P rank T} (h : E = F) :
@@ -295,6 +304,22 @@ private theorem allBaseRealizationPullbackCongr_raw {T U : Scheme.{u}}
   subst g'
   rfl
 
+/-- The normalized slice comparison equals the composite of the two structure comparisons. -/
+private theorem structureSliceComparison {T U V : Scheme.{u}} (E : SchemeTensorStructure T sig)
+    (hE : ∀ s, SchemeDescent.IsFiniteLocallyFreeModule (E.carrier s)) {g : U ⟶ T} {g' : V ⟶ T}
+    (t : Over.mk g' ⟶ Over.mk g) :
+    pullStructureCompIso g t.left E hE ≪≫ pullStructureCongrIso (Over.w t) E hE =
+      pullStructureOverIso (Over.mk g) t E hE := by
+  apply Iso.ext
+  apply SchemeTensorStructure.Hom.ext
+  intro s
+  rw [pullStructureOverIso_onSort]
+  change (pullStructureCompIso g t.left E hE).hom.onSort s ≫
+      (pullStructureCongrIso (Over.w t) E hE).hom.onSort s = _
+  rw [pullStructureCongrIso_onSort]
+  exact congrArg (· ≫ (Scheme.Modules.pullbackCongr (Over.w t)).hom.app (E.carrier s))
+    (schemeStructurePullbackComp_onSort g t.left ⟨E, fun s => (hE s).quasiCoherent⟩ s)
+
 /-- Read the underlying structure isomorphism over an isomorphism of test schemes. -/
 private theorem allBaseRealizationPullbackOverIso_raw {T U V : Scheme.{u}}
     (E : allSchemeRealizations P rank T) {g : U ⟶ T} {g' : V ⟶ T}
@@ -306,18 +331,10 @@ private theorem allBaseRealizationPullbackOverIso_raw {T U V : Scheme.{u}}
       (allBaseRealizationPullbackOverIso P rank E t)).1 =
     pullStructureOverIso (Over.mk g) t E.obj.2 (fun s => (E.property.1 s).1) := by
   unfold allBaseRealizationPullbackOverIso
-  rw [allBaseStructureIsoEquiv_trans, allBaseRealizationPullbackComp_raw,
-    allBaseRealizationPullbackCongr_raw]
-  apply Iso.ext
-  apply SchemeTensorStructure.Hom.ext
-  intro s
-  rw [pullStructureOverIso_onSort]
-  change (pullStructureCompIso g t.left E.obj.2 (fun s => (E.property.1 s).1)).hom.onSort s ≫
-      (pullStructureCongrIso (Over.w t) E.obj.2 (fun s => (E.property.1 s).1)).hom.onSort s = _
-  rw [pullStructureCongrIso_onSort]
-  exact congrArg (fun z => z ≫ (Scheme.Modules.pullbackCongr (Over.w t)).hom.app (E.obj.2.carrier s))
-    (schemeStructurePullbackComp_onSort g t.left
-      ⟨E.obj.2, fun s => (E.property.1 s).1.quasiCoherent⟩ s)
+  exact (allBaseStructureIsoEquiv_trans_of_eq P rank _ _ _ _
+    (allBaseRealizationPullbackComp_raw P rank E g t.left)
+    (allBaseRealizationPullbackCongr_raw P rank E (Over.w t))).trans
+      (structureSliceComparison E.obj.2 (fun s => (E.property.1 s).1) t)
 
 /-- The all-base comparison preserves inverse structure isomorphisms. -/
 private theorem allBaseStructureIsoEquiv_symm {T : Scheme.{u}}

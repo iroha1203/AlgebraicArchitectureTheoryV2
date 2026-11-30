@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualRelationArrows
-import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceFrames
+import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualQCSourceFrames
 import Formal.SHIGURE.Part2.Schemes.StackModuleAtlasActionStructuralComparisons
 
 /-! # The original ambient module diagram on a relation cover
@@ -14,22 +14,19 @@ namespace SHIGURE.StackQuantities.ResidualRelationAmbient
 open AlgebraicGeometry CategoryTheory Opposite CategoryTheory.Bicategory
 open CategoryTheory.Pseudofunctor CategoryTheory.Pseudofunctor.LocallyDiscreteOpToCat
 open SchemeDescent
+open ResidualQCSourceFrames (nativeModules)
 universe u
-
-/-- The actual module pseudofunctor used for the ambient frames. -/
-private abbrev R : StackGeometry.SchemePF.{u} :=
-  Scheme.Modules.pseudofunctor.comp Adj.forget₁
 
 /-- The native flexible comparison is the actual pullback congruence followed by composition. -/
 private theorem native_mapComp'_hom {X Y W : Scheme.{u}} (p : Y ⟶ X)
     (g : W ⟶ Y) (q : W ⟶ X) (h : g ≫ p = q) (M : X.Modules) :
-    (R.mapComp' p.op.toLoc g.op.toLoc q.op.toLoc
+    (nativeModules.mapComp' p.op.toLoc g.op.toLoc q.op.toLoc
       (congrArg (fun k => k.op.toLoc) h)).hom.toNatTrans.app M =
       (Scheme.Modules.pullbackCongr h.symm).hom.app M ≫
         (Scheme.Modules.pullbackComp g p).inv.app M := by
   subst q
-  have eq : R.mapComp' p.op.toLoc g.op.toLoc (g ≫ p).op.toLoc rfl =
-      R.mapComp p.op.toLoc g.op.toLoc := R.mapComp'_eq_mapComp p.op.toLoc g.op.toLoc
+  have eq : nativeModules.mapComp' p.op.toLoc g.op.toLoc (g ≫ p).op.toLoc rfl =
+      nativeModules.mapComp p.op.toLoc g.op.toLoc := nativeModules.mapComp'_eq_mapComp p.op.toLoc g.op.toLoc
   rw [eq]
   change (Scheme.Modules.pullbackComp g p).inv.app M =
     𝟙 _ ≫ (Scheme.Modules.pullbackComp g p).inv.app M
@@ -48,20 +45,20 @@ private theorem iterationFrame_hom_generic {C : Type*} [Category* C]
 /-- The inverse native composition comparison is the original forward pullback comparison. -/
 private theorem native_mapComp_inv_app {X Y W : Scheme.{u}} (p : Y ⟶ X)
     (g : W ⟶ Y) (M : X.Modules) :
-    (R.mapComp p.op.toLoc g.op.toLoc).inv.toNatTrans.app M =
+    (nativeModules.mapComp p.op.toLoc g.op.toLoc).inv.toNatTrans.app M =
       (Scheme.Modules.pullbackComp g p).hom.app M := rfl
 
 /-- A native iteration frame retains the actual equality of its two composite scheme maps. -/
 private theorem native_iterationFrame_hom {X Y U W : Scheme.{u}}
     (s : Y ⟶ X) (w : W ⟶ Y) (f : U ⟶ X) (l : W ⟶ U)
     (fac : l ≫ f = w ≫ s) (M : X.Modules) :
-    (ResidualSourceFrames.iterationFrame R s w f l fac).hom.app M =
+    (ResidualSourceFrames.iterationFrame nativeModules s w f l fac).hom.app M =
       (Scheme.Modules.pullbackComp w s).hom.app M ≫
         (Scheme.Modules.pullbackCongr fac.symm).hom.app M ≫
           (Scheme.Modules.pullbackComp l f).inv.app M := by
   rewrite [iterationFrame_hom_generic]
-  have eq : R.mapComp' s.op.toLoc w.op.toLoc (w ≫ s).op.toLoc rfl =
-      R.mapComp s.op.toLoc w.op.toLoc := R.mapComp'_eq_mapComp s.op.toLoc w.op.toLoc
+  have eq : nativeModules.mapComp' s.op.toLoc w.op.toLoc (w ≫ s).op.toLoc rfl =
+      nativeModules.mapComp s.op.toLoc w.op.toLoc := nativeModules.mapComp'_eq_mapComp s.op.toLoc w.op.toLoc
   rewrite [eq, native_mapComp'_hom f l (w ≫ s) fac M, native_mapComp_inv_app]
   rfl
 
@@ -73,12 +70,13 @@ private theorem pullbackCongr_symm_cancel {X W : Scheme.{u}} {a b : W ⟶ X}
   cases h
   exact Category.id_comp _
 
-/-- Equality of structural arrows transports their actual transitions along the native base equality. -/
+/-- Equality of a structural composite with a single arrow identifies their transitions. -/
 private theorem transition_congr {F : StackGeometry.SchemePF.{u}}
-    (E : ModuleOnStackData F) {T S : CoGrothendieck F} {a b : S ⟶ T} (equal : a = b) :
-    (Scheme.Modules.pullbackCongr (congrArg CoGrothendieck.Hom.base equal)).hom.app (E.module T) ≫
-      E.transition b = E.transition a := by
-  cases equal
+    (E : ModuleOnStackData F) {T S U : CoGrothendieck F} (a : S ⟶ U) (f : U ⟶ T)
+    (b : S ⟶ T) (equal : a ≫ f = b) (fac : a.base ≫ f.base = b.base) :
+    (Scheme.Modules.pullbackCongr fac).hom.app (E.module T) ≫ E.transition b =
+      E.transition (a ≫ f) := by
+  subst b
   exact Category.id_comp _
 
 /-- The original composition equation normalizes an ambient frame along any actual structural factor. -/
@@ -92,16 +90,12 @@ private theorem frame_transition {F : StackGeometry.SchemePF.{u}}
     (equal : (⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ CoGrothendieck.domainCartesianLift x f) ≫
       CoGrothendieck.cartesianLift x f =
       (⟨w ≫ s, β⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ ⟨X,x⟩)) :
-    (ResidualSourceFrames.iterationFrame R s w f l fac).hom.app (E.module ⟨X,x⟩) ≫
+    (ResidualSourceFrames.iterationFrame nativeModules s w f l fac).hom.app (E.module ⟨X,x⟩) ≫
       (Scheme.Modules.pullback l).map (E.transition (CoGrothendieck.cartesianLift x f)) ≫
         E.transition (⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ CoGrothendieck.domainCartesianLift x f) =
       (Scheme.Modules.pullbackComp w s).hom.app (E.module ⟨X,x⟩) ≫
         E.transition (⟨w ≫ s, β⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ ⟨X,x⟩) := by
-  have he := transition_congr E equal
-  have he' : (Scheme.Modules.pullbackCongr fac).hom.app (E.module ⟨X,x⟩) ≫
-      E.transition (⟨w ≫ s, β⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶ ⟨X,x⟩) =
-      E.transition ((⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶
-        CoGrothendieck.domainCartesianLift x f) ≫ CoGrothendieck.cartesianLift x f) := he
+  have he := transition_congr E _ (CoGrothendieck.cartesianLift x f) _ equal fac
   have hc : E.transition ((⟨l, γ⟩ : (⟨W,z⟩ : CoGrothendieck F) ⟶
       CoGrothendieck.domainCartesianLift x f) ≫ CoGrothendieck.cartesianLift x f) =
       (Scheme.Modules.pullbackComp l f).inv.app (E.module ⟨X,x⟩) ≫
@@ -110,7 +104,7 @@ private theorem frame_transition {F : StackGeometry.SchemePF.{u}}
             CoGrothendieck.domainCartesianLift x f) := hCoh.2 _ _
   rw [native_iterationFrame_hom]
   simp only [Category.assoc]
-  rw [← hc, ← he', ← Category.assoc
+  rw [← hc, ← he, ← Category.assoc
     ((Scheme.Modules.pullbackCongr fac.symm).hom.app (E.module ⟨X,x⟩)),
     pullbackCongr_symm_cancel, Category.id_comp]
 
@@ -149,10 +143,10 @@ theorem relationAmbientFrame_comm {F : StackGeometry.SchemePF.{u}}
     (hl : l ≫ fi = u ≫ a) (hr : r ≫ fj = u ≫ b) :
     (Scheme.Modules.pullback u).map
         (((StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x).hom a b α.hom).hom) ≫
-      (ResidualSourceFrames.iterationFrame R b u fj r hr).hom.app (E.module ⟨X,x⟩) ≫
+      (ResidualSourceFrames.iterationFrame nativeModules b u fj r hr).hom.app (E.module ⟨X,x⟩) ≫
         (Scheme.Modules.pullback r).map (E.transition (CoGrothendieck.cartesianLift x fj)) ≫
           E.transition (ResidualRelationArrows.rightArrow x a b α u fj r hr) =
-    (ResidualSourceFrames.iterationFrame R a u fi l hl).hom.app (E.module ⟨X,x⟩) ≫
+    (ResidualSourceFrames.iterationFrame nativeModules a u fi l hl).hom.app (E.module ⟨X,x⟩) ≫
       (Scheme.Modules.pullback l).map (E.transition (CoGrothendieck.cartesianLift x fi)) ≫
         E.transition (ResidualRelationArrows.leftArrow x a u fi l hl) := by
   have hi := frame_transition E hCoh x _ a u fi l hl
@@ -162,12 +156,12 @@ theorem relationAmbientFrame_comm {F : StackGeometry.SchemePF.{u}}
     (ResidualRelationArrows.rightArrow x a b α u fj r hr).fiber
     (pullHom α.hom u (u ≫ a) (u ≫ b) rfl rfl)
     (ResidualRelationArrows.rightArrow_atlas x a b α u fj r hr)
-  have hi' : (ResidualSourceFrames.iterationFrame R a u fi l hl).hom.app (E.module ⟨X,x⟩) ≫
+  have hi' : (ResidualSourceFrames.iterationFrame nativeModules a u fi l hl).hom.app (E.module ⟨X,x⟩) ≫
       (Scheme.Modules.pullback l).map (E.transition (CoGrothendieck.cartesianLift x fi)) ≫
         E.transition (ResidualRelationArrows.leftArrow x a u fi l hl) =
       (Scheme.Modules.pullbackComp u a).hom.app (E.module ⟨X,x⟩) ≫
         E.transition (CoGrothendieck.cartesianLift x (u ≫ a)) := hi
-  have hj' : (ResidualSourceFrames.iterationFrame R b u fj r hr).hom.app (E.module ⟨X,x⟩) ≫
+  have hj' : (ResidualSourceFrames.iterationFrame nativeModules b u fj r hr).hom.app (E.module ⟨X,x⟩) ≫
       (Scheme.Modules.pullback r).map (E.transition (CoGrothendieck.cartesianLift x fj)) ≫
         E.transition (ResidualRelationArrows.rightArrow x a b α u fj r hr) =
       (Scheme.Modules.pullbackComp u b).hom.app (E.module ⟨X,x⟩) ≫

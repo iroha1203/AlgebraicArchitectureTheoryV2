@@ -310,21 +310,17 @@ private theorem conjugate_map {C D : Type*} [Category C] [Category D]
     e.inv.app M ≫ L.map m ≫ e.hom.app N = R.map m := by
   rw [e.hom.naturality, Iso.inv_hom_id_app_assoc]
 
-omit [Finite sig.SortType] in
-/-- Two successive canonical comparisons normalize an abstract functor map. -/
-private theorem conjugate_map_twice {C D : Type*} [Category C] [Category D]
-    {L M N : C ⥤ D} (e : L ≅ M) (d : M ≅ N) {A B : C} (f : A ⟶ B) :
-    d.inv.app A ≫ (e.inv.app A ≫ L.map f ≫ e.hom.app B) ≫ d.hom.app B = N.map f := by
-  rw [conjugate_map e, conjugate_map d]
-
-/-- The actual pullback of a global module map has the original slice restriction formula. -/
-private theorem homMapPullbackOver_map {T U V : Scheme.{u}}
-    {f : U ⟶ T} {g : V ⟶ T} (t : Over.mk g ⟶ Over.mk f)
+/-- In the actual pullback square the map on a global morphism is its pullback along the target. -/
+private theorem homMapPullback_triangle {T U V : Scheme.{u}}
+    (f : U ⟶ T) (k : V ⟶ U) (g : V ⟶ T) (w : k ≫ f = g)
     {M N : T.Modules} (m : M ⟶ N) :
-    MinimalScheme.homMapPullbackOver t ((Scheme.Modules.pullback f).map m) =
-      (Scheme.Modules.pullback g).map m := by
-  exact conjugate_map_twice (Scheme.Modules.pullbackComp t.left f)
-    (Scheme.Modules.pullbackCongr (Over.w t)) m
+    MinimalScheme.homMapPullbackOver (Over.homMk k w : Over.mk g ⟶ Over.mk f)
+      ((Scheme.Modules.pullback f).map m) = (Scheme.Modules.pullback g).map m := by
+  subst g
+  simpa only [MinimalScheme.homMapPullbackOver, MinimalScheme.homMapPullback,
+    Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.refl_inv, Iso.refl_hom, NatTrans.id_app,
+    Category.id_comp, Category.comp_id, Functor.comp_map] using
+    conjugate_map (Scheme.Modules.pullbackComp k f) m
 
 omit [Finite sig.SortType] in
 /-- Pulling back an actual global realization isomorphism agrees with represented slice restriction. -/
@@ -338,45 +334,36 @@ private theorem pullRealizationIsoOver_mapIso {T U V : Scheme.{u}}
   apply SchemeTensorStructure.Hom.ext
   intro s
   rw [pullRealizationIsoOver_onSort]
-  exact homMapPullbackOver_map t (i.hom.hom.onSort s)
+  exact homMapPullback_triangle f t.left g (Over.w t) (i.hom.hom.onSort s)
 
-/-- Two successive canonical comparisons preserve the exact image of an abstract basis. -/
+/-- One composition frame on the target preserves the image of a basis under a functor. -/
 private theorem transported_basis_preserves {C D : Type*} [Category C] [Category D]
-    (L : C ⥤ D) {K A B : C} {K' A₀ A' B₀ B' : D}
-    (source : K' ≅ L.obj K) (left : L.obj A ≅ A₀) (left' : A₀ ≅ A')
-    (right : L.obj B ≅ B₀) (right' : B₀ ≅ B')
+    (L : C ⥤ D) {K A B : C} {K' A' B' : D}
+    (source : K' ≅ L.obj K) (left : L.obj A ≅ A') (right : L.obj B ≅ B')
     (a : K ≅ A) (c : K ≅ B) (m : A ⟶ B) (h : a.hom ≫ m = c.hom) :
-    ((source ≪≫ L.mapIso a ≪≫ left) ≪≫ left').hom ≫
-        (left'.inv ≫ (left.inv ≫ L.map m ≫ right.hom) ≫ right'.hom) =
-      ((source ≪≫ L.mapIso c ≪≫ right) ≪≫ right').hom := by
+    (source ≪≫ L.mapIso a ≪≫ left).hom ≫ (left.inv ≫ L.map m ≫ right.hom) =
+      (source ≪≫ L.mapIso c ≪≫ right).hom := by
   simp only [Iso.trans_hom, Functor.mapIso_hom, Category.assoc, Iso.hom_inv_id_assoc]
   rw [← L.map_comp_assoc, h]
 
-/-- Restriction of an arbitrary free module basis along a slice triangle. -/
-private def restrictModuleFrame {T U V : Scheme.{u}} {f : U ⟶ T} {g : V ⟶ T}
-    (t : Over.mk g ⟶ Over.mk f) (M : T.Modules) (n : ℕ)
-    (a : Marked.freeModuleSheaf U n ≅ (Scheme.Modules.pullback f).obj M) :
-    Marked.freeModuleSheaf V n ≅ (Scheme.Modules.pullback g).obj M :=
-  ((freeModuleSheafPullbackIso t.left n).symm ≪≫ (Scheme.Modules.pullback t.left).mapIso a ≪≫
-    (Scheme.Modules.pullbackComp t.left f).app M) ≪≫
-      (Scheme.Modules.pullbackCongr (Over.w t)).app M
-
-/-- Restriction of a module frame preserves the original frame comparison. -/
+/-- Slice restriction along an explicit triangle preserves the original basis equation. -/
 private theorem restrictModuleFrame_preserves {T U V : Scheme.{u}}
-    {f : U ⟶ T} {g : V ⟶ T} (t : Over.mk g ⟶ Over.mk f) {M N : T.Modules} (n : ℕ)
+    (f : U ⟶ T) (k : V ⟶ U) (g : V ⟶ T) (w : k ≫ f = g) {M N : T.Modules} (n : ℕ)
     (a : Marked.freeModuleSheaf U n ≅ (Scheme.Modules.pullback f).obj M)
     (c : Marked.freeModuleSheaf U n ≅ (Scheme.Modules.pullback f).obj N)
     (m : (Scheme.Modules.pullback f).obj M ⟶ (Scheme.Modules.pullback f).obj N)
     (h : a.hom ≫ m = c.hom) :
-    (restrictModuleFrame t M n a).hom ≫ MinimalScheme.homMapPullbackOver t m =
-      (restrictModuleFrame t N n c).hom := by
-  exact transported_basis_preserves (Scheme.Modules.pullback t.left)
-    (freeModuleSheafPullbackIso t.left n).symm
-    ((Scheme.Modules.pullbackComp t.left f).app M)
-    ((Scheme.Modules.pullbackCongr (Over.w t)).app M)
-    ((Scheme.Modules.pullbackComp t.left f).app N)
-    ((Scheme.Modules.pullbackCongr (Over.w t)).app N) a c m h
-
+    (((freeModuleSheafPullbackIso k n).symm ≪≫ (Scheme.Modules.pullback k).mapIso a ≪≫
+      (Scheme.Modules.pullbackComp k f).app M) ≪≫ (Scheme.Modules.pullbackCongr w).app M).hom ≫
+        MinimalScheme.homMapPullbackOver (Over.homMk k w : Over.mk g ⟶ Over.mk f) m =
+    (((freeModuleSheafPullbackIso k n).symm ≪≫ (Scheme.Modules.pullback k).mapIso c ≪≫
+      (Scheme.Modules.pullbackComp k f).app N) ≪≫ (Scheme.Modules.pullbackCongr w).app N).hom := by
+  subst g
+  simpa only [MinimalScheme.homMapPullbackOver, MinimalScheme.homMapPullback,
+    Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.refl_inv, Iso.refl_hom, NatTrans.id_app,
+    Iso.trans_refl, Category.id_comp, Category.comp_id] using
+    transported_basis_preserves (Scheme.Modules.pullback k) (freeModuleSheafPullbackIso k n).symm
+      ((Scheme.Modules.pullbackComp k f).app M) ((Scheme.Modules.pullbackComp k f).app N) a c m h
 
 omit [Finite sig.SortType] in
 /-- Slice pullback retains the actual equality expressing preservation of a carrier basis. -/
@@ -390,9 +377,10 @@ private theorem restrictFrame_preserves {T : Scheme.{u}}
     (restrictFrame P rank E t a s).hom ≫
       (pullRealizationIsoOver P rank E F (Over.homMk t.left (Over.w t)) i).hom.hom.onSort s =
         (restrictFrame P rank F t c s).hom := by
-  rw [pullRealizationIsoOver_onSort]
-  exact restrictModuleFrame_preserves (Over.homMk t.left (Over.w t)) (rank s)
-    (a s) (c s) (i.hom.hom.onSort s) (h s)
+  exact (congrArg ((restrictFrame P rank E t a s).hom ≫ ·)
+    (pullRealizationIsoOver_onSort P rank E F (Over.homMk t.left (Over.w t)) i s)).trans
+    (restrictModuleFrame_preserves U.hom t.left V.hom (Over.w t)
+      (M := E.obj.carrier s) (N := F.obj.carrier s) (rank s) (a s) (c s) _ (h s))
 
 /-- The recovered local isomorphisms are natural before any chosen cover is introduced. -/
 theorem quotientLocalIso_natural {T : Scheme.{u}}

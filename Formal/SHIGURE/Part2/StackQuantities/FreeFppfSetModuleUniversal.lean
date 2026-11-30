@@ -78,21 +78,41 @@ private theorem FppfSetSplitting.extendValuesQC_read {T : Scheme.{u}} {D : FppfS
   exact (SheafOfModules.freeHomEquiv
     ((Scheme.Modules.pullback (s.cover.f i)).obj N)).symm_apply_apply f.hom
 
+section ChartMaps
+
+variable {C : Type*} [Category C] {F : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat}
+  {ι : Type*} {X : C} {U : ι → C} {f : ∀ i, U i ⟶ X} {A B : F.DescentData f}
+
+/-- The overlap equation for a family of morphisms of descent charts. -/
+private def chartMapsCompatible (m : ∀ i, A.obj i ⟶ B.obj i) : Prop :=
+  ∀ ⦃Y : C⦄ (q : Y ⟶ X) ⦃i j : ι⦄ (a : Y ⟶ U i) (b : Y ⟶ U j)
+    (ha : a ≫ f i = q) (hb : b ≫ f j = q),
+    (F.map a.op.toLoc).toFunctor.map (m i) ≫ B.hom q a b ha hb =
+      A.hom q a b ha hb ≫ (F.map b.op.toLoc).toFunctor.map (m j)
+
+/-- A chartwise presentation of an existing descent morphism inherits its overlap compatibility. -/
+private theorem chartMapsCompatible_of_hom (g : A ⟶ B) (m : ∀ i, A.obj i ⟶ B.obj i)
+    (h : ∀ i, m i = g.hom i) : chartMapsCompatible m := by
+  rw [funext h]
+  exact g.comm
+
+/-- Assembles the chosen chart maps into a descent morphism using their overlap equations. -/
+private def descentHomOfChartMaps (m : ∀ i, A.obj i ⟶ B.obj i)
+    (h : chartMapsCompatible m) : A ⟶ B where
+  hom := m
+  comm := h
+
+end ChartMaps
+
 /-- Independently assigned original-label values agree under each actual
 set-sheaf overlap.  The free extension merely expresses linear compatibility;
 the data in this predicate are sections indexed by the original labels. -/
 def FppfSetSplitting.ValuesCompatible {T : Scheme.{u}} {D : FppfSetCarrier T}
     (s : FppfSetSplitting D) (N : T.Modules) (hN : IsQuasiCoherentModule N)
     (v : ∀ i, s.Label i → ((Scheme.Modules.pullback (s.cover.f i)).obj N).sections) : Prop :=
-  ∀ ⦃Y : Scheme.{u}⦄ (q : Y ⟶ T) ⦃i j : s.cover.I₀⦄
-    (a : Y ⟶ s.cover.X i) (b : Y ⟶ s.cover.X j)
-    (ha : a ≫ s.cover.f i = q) (hb : b ≫ s.cover.f j = q),
-    (quasiCoherentModulesPseudofunctor.map a.op.toLoc).toFunctor.map
-        (s.extendValuesQC N hN i (v i)) ≫
-      ((fppfModuleComparison s.cover).obj (valueModule N hN)).hom q a b ha hb =
-    s.moduleDescentData.hom q a b ha hb ≫
-      (quasiCoherentModulesPseudofunctor.map b.op.toLoc).toFunctor.map
-        (s.extendValuesQC N hN j (v j))
+  chartMapsCompatible (A := s.moduleDescentData)
+    (B := (fppfModuleComparison s.cover).obj (valueModule N hN))
+    (fun i => s.extendValuesQC N hN i (v i))
 
 /-- Values on the actual labels of the original fppf carrier, satisfying
 its set-sheaf overlap compatibility.  No descended-module Hom is input data. -/
@@ -114,26 +134,16 @@ private def FppfSetSplitting.readValues {T : Scheme.{u}} {D : FppfSetCarrier T}
 private theorem FppfSetSplitting.readValues_compatible {T : Scheme.{u}} {D : FppfSetCarrier T}
     (s : FppfSetSplitting D) (N : T.Modules) (hN : IsQuasiCoherentModule N)
     (f : s.moduleDescentData ⟶ (fppfModuleComparison s.cover).obj (valueModule N hN)) :
-    s.ValuesCompatible N hN (s.readValues N hN f) := by
-  intro Y q i j a b ha hb
-  change (quasiCoherentModulesPseudofunctor.map a.op.toLoc).toFunctor.map
-    (s.extendValuesQC N hN i
-      (SheafOfModules.freeHomEquiv ((Scheme.Modules.pullback (s.cover.f i)).obj N) (f.hom i).hom)) ≫ _ = _ ≫
-    (quasiCoherentModulesPseudofunctor.map b.op.toLoc).toFunctor.map
-      (s.extendValuesQC N hN j
-        (SheafOfModules.freeHomEquiv ((Scheme.Modules.pullback (s.cover.f j)).obj N) (f.hom j).hom))
-  rw [s.extendValuesQC_read N hN i (f.hom i),
-    s.extendValuesQC_read N hN j (f.hom j)]
-  exact f.comm q a b ha hb
+    s.ValuesCompatible N hN (s.readValues N hN f) :=
+  chartMapsCompatible_of_hom f _ (fun i => s.extendValuesQC_read N hN i (f.hom i))
 
 /-- Independently specified label values extend to an actual descent arrow. -/
 private def FppfSetSplitting.valuesDescentHom {T : Scheme.{u}} {D : FppfSetCarrier T}
     (s : FppfSetSplitting D) (N : T.Modules) (hN : IsQuasiCoherentModule N)
     (v : {v : ∀ i, s.Label i → ((Scheme.Modules.pullback (s.cover.f i)).obj N).sections //
       s.ValuesCompatible N hN v}) :
-    s.moduleDescentData ⟶ (fppfModuleComparison s.cover).obj (valueModule N hN) where
-  hom i := s.extendValuesQC N hN i (v.val i)
-  comm := v.property
+    s.moduleDescentData ⟶ (fppfModuleComparison s.cover).obj (valueModule N hN) :=
+  descentHomOfChartMaps (fun i => s.extendValuesQC N hN i (v.val i)) v.property
 
 /-- Label values are equivalent to arrows between the original free
 splitting descent datum and the target's canonical descent datum. -/

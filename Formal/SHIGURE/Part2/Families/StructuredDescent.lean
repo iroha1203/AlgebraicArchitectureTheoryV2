@@ -192,6 +192,12 @@ def realizationCarrierDescentData {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
   hom_comp _ q _ _ _ p r t hp hr ht := ObjectProperty.hom_ext _
     (congrArg (fun m => m.hom.2.onSort s) (D.hom_comp q p r t hp hr ht))
 
+/-- Carrier families for the operation descent theorem, indexed by the original cover. -/
+private def realizationLocalCarriers {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
+    (D : FppfRealizationDescentData P rank cover) (i : cover.I₀) :
+    sig.SortType → (cover.X i).Modules :=
+  (D.obj i).obj.2.carrier
+
 /-- Read an overlap carrier map through the thin quasi-coherent datum,
 so applying the operation descent API retains no primitive-structure parameters. -/
 private def realizationTransitionCarrier {X : Scheme.{u}}
@@ -199,8 +205,8 @@ private def realizationTransitionCarrier {X : Scheme.{u}}
     ∀ {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}
       (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j)
       (_hp : p ≫ cover.f i = q) (_hr : r ≫ cover.f j = q) (s : sig.SortType),
-      (Scheme.Modules.pullback p).obj ((D.obj i).obj.2.carrier s) ⟶
-        (Scheme.Modules.pullback r).obj ((D.obj j).obj.2.carrier s) :=
+      (Scheme.Modules.pullback p).obj (realizationLocalCarriers P rank cover D i s) ⟶
+        (Scheme.Modules.pullback r).obj (realizationLocalCarriers P rank cover D j s) :=
   fun {_Y} q {_i _j} p r hp hr s =>
     ((realizationCarrierDescentData P rank cover D s).hom q p r hp hr).hom
 
@@ -557,38 +563,38 @@ theorem realizationDescendedBaseMap_recovers {X : Scheme.{u}} (cover : FppfCover
 /-- Finite local freeness supplies the local carrier quasi-coherence. -/
 private theorem realizationLocalCarrier_quasiCoherent {X : Scheme.{u}}
     (cover : FppfCover.{u,v} X) (D : FppfRealizationDescentData P rank cover)
-    (i : cover.I₀) : ∀ s, IsQuasiCoherentModule ((D.obj i).obj.2.carrier s) :=
+    (i : cover.I₀) : ∀ s, IsQuasiCoherentModule (realizationLocalCarriers P rank cover D i s) :=
   fun s => ((D.obj i).property.1 s).1.quasiCoherent
 
 /-- Operation gluing applies to each original local primitive map of a structured datum. -/
 private theorem realization_operation_exists {X : Scheme.{u}}
     (cover : FppfCover.{u,v} X) (D : FppfRealizationDescentData P rank cover)
     (ss : List sig.SortType) (out : sig.SortType)
-    (a : ∀ i, tensorModules (D.obj i).obj.2.carrier ss ⟶ (D.obj i).obj.2.carrier out)
+    (a : ∀ i, tensorModules (realizationLocalCarriers P rank cover D i) ss ⟶ realizationLocalCarriers P rank cover D i out)
     (preserves : ∀ {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}
       (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j)
       (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q),
-      (tensorModulesPullbackIso p (D.obj i).obj.2.carrier
+      (tensorModulesPullbackIso p (realizationLocalCarriers P rank cover D i)
         (realizationLocalCarrier_quasiCoherent P rank cover D i) ss).inv ≫
         (Scheme.Modules.pullback p).map (a i) ≫ realizationTransitionCarrier P rank cover D q p r hp hr out =
       tensorModulesMap (realizationTransitionCarrier P rank cover D q p r hp hr) ss ≫
-        (tensorModulesPullbackIso r (D.obj j).obj.2.carrier
+        (tensorModulesPullbackIso r (realizationLocalCarriers P rank cover D j)
           (realizationLocalCarrier_quasiCoherent P rank cover D j) ss).inv ≫
           (Scheme.Modules.pullback r).map (a j)) :
-    ∃ op : tensorModules (fun s => realizationDescendedRawCarrier P rank cover D s) ss ⟶
+    ∃ op : tensorModules (realizationDescendedRawCarrier P rank cover D) ss ⟶
       realizationDescendedRawCarrier P rank cover D out,
       ∀ i,
       ((tensorModulesPullbackIso (cover.f i)
-          (fun s => realizationDescendedRawCarrier P rank cover D s)
-          (fun s => realizationDescendedRawCarrier_quasiCoherent P rank cover D s) ss).inv ≫
+          (realizationDescendedRawCarrier P rank cover D)
+          (realizationDescendedRawCarrier_quasiCoherent P rank cover D) ss).inv ≫
         (Scheme.Modules.pullback (cover.f i)).map op) ≫
           (realizationDescendedCarrierIso P rank cover D i out).hom =
         tensorModulesMap (fun s => (realizationDescendedCarrierIso P rank cover D i s).hom) ss ≫ a i :=
   exists_operation_of_fppf_carrier_isomorphisms cover
-    (fun s => (realizationDescendedRawCarrier P rank cover D s))
-    (fun s => (realizationDescendedRawCarrier_quasiCoherent P rank cover D s))
-    (fun i => (D.obj i).obj.2.carrier)
-    (fun i => (realizationLocalCarrier_quasiCoherent P rank cover D i))
+    (realizationDescendedRawCarrier P rank cover D)
+    (realizationDescendedRawCarrier_quasiCoherent P rank cover D)
+    (realizationLocalCarriers P rank cover D)
+    (realizationLocalCarrier_quasiCoherent P rank cover D)
     (realizationDescendedCarrierIso P rank cover D) ss out a
     (realizationTransitionCarrier P rank cover D)
     (fun {_Y} q {_i _j} p r hp hr s =>

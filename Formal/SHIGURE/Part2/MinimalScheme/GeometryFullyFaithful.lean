@@ -243,6 +243,19 @@ theorem observationPoint_shortReach (p q n : S → ℕ)
     boundedInputMapPullback_comp_congr a.left (observationBundle k Op p q n).hom b
       (Over.w a) Op p s (wordBound n) (operationShortProjection k Op p n s) (Iso.refl _)
 
+/-- Read an output map through a factored pullback while its three scheme maps
+and the module are still arbitrary. -/
+private theorem output_via_comparison {Z : Scheme.{u}} (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z)
+    (w : f ≫ g = h) (M : Z.Modules) {N : Y.Modules}
+    (v : (Scheme.Modules.pullback h).obj M ⟶ N)
+    (r : (Scheme.Modules.pullback f).obj ((Scheme.Modules.pullback g).obj M) ⟶ N)
+    (hr : r = (Scheme.Modules.pullbackComp f g).hom.app M ≫
+      (Scheme.Modules.pullbackCongr w).hom.app M ≫ v) :
+    r = (modulePullbackFactorIso f g h w M (Iso.refl _)).hom ≫ v := by
+  subst h
+  simpa only [modulePullbackFactorIso, Iso.trans_hom, Iso.refl_hom,
+    Category.comp_id, Category.assoc] using hr
+
 /-- The canonical fixed-base carrier comparison retains the point's actual
 output map, by the observation vector bundle's universal property. -/
 theorem observationPoint_observe (p q n : S → ℕ)
@@ -252,9 +265,9 @@ theorem observationPoint_observe (p q n : S → ℕ)
       (modulePullbackFactorIso a.left (observationBundle k Op p q n).hom b
         (Over.w a) (operationState k Op p n s) (Iso.refl _)).hom ≫
         observationBundleHomEquiv k Op p q n X b a s := by
-  simpa only [modulePullbackFactorIso, Iso.trans_hom, Iso.refl_hom,
-    Category.comp_id, Category.assoc] using
-    observationBundleHomEquiv_universal k Op p q n X b a s
+  exact output_via_comparison a.left (observationBundle k Op p q n).hom b (Over.w a)
+    (operationState k Op p n s) (observationBundleHomEquiv k Op p q n X b a s) _
+    (observationBundleHomEquiv_universal k Op p q n X b a s)
 
 /-- Actual isomorphisms of pulled observation systems determine the same
 bundle point when the source's short input-word map is epimorphic. This API

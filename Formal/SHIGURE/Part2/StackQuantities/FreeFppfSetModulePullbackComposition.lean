@@ -109,8 +109,9 @@ private theorem FppfSetSplitting.pullback_readout_same_label {T U Y : Scheme.{u}
         ((s.pullback f).linearTestIso q i a ha).hom)
       ((Scheme.Modules.pullbackComp q f).hom.app s.descendedModule.obj ≫
         (s.linearTestIso (q ≫ f) i b hb).hom) := by
-  subst b
-  exact s.descendedPullbackIso_linearTest f q i a ha
+  exact (s.descendedPullbackIso_linearTest f q i a ha).trans
+    (congrArg (fun z => (Scheme.Modules.pullbackComp q f).hom.app s.descendedModule.obj ≫ z.hom)
+      (s.linearTestIso_congr_leg (q ≫ f) i he.symm (s.projectedLeg_comp f q i a ha) hb))
 
 /-- For a splitting already pulled along `g`, the next pullback reading along `f`
 is the composition map followed by its reading along the projected nested chart leg. -/
@@ -129,8 +130,7 @@ private theorem FppfSetSplitting.nested_readout_same_label {T U V Y : Scheme.{u}
         (((s.pullback g).pullback f).linearTestIso q i a ha).hom)
       ((Scheme.Modules.pullbackComp q f).hom.app (s.pullback g).descendedModule.obj ≫
         ((s.pullback g).linearTestIso (q ≫ f) i c hc).hom) := by
-  subst c
-  exact (s.pullback g).descendedPullbackIso_linearTest f q i a ha
+  exact (s.pullback g).pullback_readout_same_label f q i a ha c hc he
 
 /-- On compatible direct and iterated pulled charts with the same label, descent
 of the inverse set-sheaf composition comparison preserves the free-module chart reading. -/

@@ -296,13 +296,13 @@ theorem quotientPullHom_apply_total
       (F := quotientPseudofunctor action) e g q q w w).iso.iso.hom.left ≫
         pullback.fst Q.torsor.total.hom q =
       a ≫ e.iso.iso.hom.left ≫ pullback.fst Q.torsor.total.hom f := by
-  have wop : f.op.toLoc ≫ g.op.toLoc = q.op.toLoc := by
-    simpa only [op_comp, Quiver.Hom.comp_toLoc] using
-      congrArg (fun z : V ⟶ T => z.op.toLoc) w
+  subst q
+  let q := g ≫ f
+  have wop : f.op.toLoc ≫ g.op.toLoc = q.op.toLoc := rfl
   let cp := ((quotientPseudofunctor action).mapComp' f.op.toLoc g.op.toLoc q.op.toLoc wop).hom.toNatTrans.app P
   let cq := ((quotientPseudofunctor action).mapComp' f.op.toLoc g.op.toLoc q.op.toLoc wop).inv.toNatTrans.app Q
-  have hp := congrArg (fun z => z.left) (quotientMapComp'_hom_projection P f g q w wop)
-  have hq := congrArg (fun z => z.left) (quotientMapComp'_inv_projection Q f g q w wop)
+  have hp := congrArg (fun z => z.left) (quotientMapComp'_hom_projection P f g q rfl wop)
+  have hq := congrArg (fun z => z.left) (quotientMapComp'_inv_projection Q f g q rfl wop)
   change cp.iso.iso.hom.left ≫
     (pullback.fst (pullback.snd P.torsor.total.hom f) g ≫ pullback.fst P.torsor.total.hom f) =
       pullback.fst P.torsor.total.hom q at hp

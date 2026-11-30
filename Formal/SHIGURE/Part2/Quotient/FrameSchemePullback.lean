@@ -49,54 +49,51 @@ private theorem module_pullbackComp_assoc {S T U V : Scheme.{u}}
 
 /-- Module composition comparisons respect a commuting triangle of test schemes. -/
 private theorem module_pullbackComp_triangle {S T U V : Scheme.{u}}
-    (f : T ⟶ S) (g : U ⟶ T) (h : V ⟶ U) (j : V ⟶ T) (w : h ≫ g = j) (M : S.Modules) :
+    (f : T ⟶ S) (g : U ⟶ T) (h : V ⟶ U) (j : V ⟶ T) (w : h ≫ g = j) (w' : h ≫ (g ≫ f) = j ≫ f) (M : S.Modules) :
     (Scheme.Modules.pullbackComp h g).hom.app ((Scheme.Modules.pullback f).obj M) ≫
       (Scheme.Modules.pullbackCongr w).hom.app ((Scheme.Modules.pullback f).obj M) ≫
       (Scheme.Modules.pullbackComp j f).hom.app M =
     (Scheme.Modules.pullback h).map ((Scheme.Modules.pullbackComp g f).hom.app M) ≫
       (Scheme.Modules.pullbackComp h (g ≫ f)).hom.app M ≫
-      (Scheme.Modules.pullbackCongr ((Category.assoc h g f).symm.trans
-        (congrArg (· ≫ f) w))).hom.app M := by
+      (Scheme.Modules.pullbackCongr w').hom.app M := by
   subst j
   simpa only [Scheme.Modules.pullbackCongr, eqToIso_refl, NatTrans.id_app,
     Category.id_comp] using module_pullbackComp_assoc f g h M
 
 
-/-- Composition with a frame respects a functorial comparison triangle. -/
-private theorem map_frame_triangle {C D : Type*} [Category C] [Category D]
-    (F : C ⥤ D) {A B B' : C} {Z Y Z' : D}
-    (c : Z ⟶ F.obj A) (a : A ⟶ B) (b : B ⟶ B')
-    (i : F.obj B ⟶ Y) (j : Y ⟶ Z') (e : F.obj B' ⟶ Z')
-    (h : i ≫ j = F.map b ≫ e) :
-    (c ≫ F.map a ≫ i) ≫ j = c ≫ F.map (a ≫ b) ≫ e := by
-  rw [F.map_comp]
-  simpa only [Category.assoc] using congrArg (fun t => c ≫ F.map a ≫ t) h
+/-- Lift a commuting triangle of module maps to the isomorphisms of frames. -/
+private theorem map_frame_iso_triangle {C D : Type*} [Category C] [Category D]
+    (F : C ⥤ D) {A B B' : C} {Z Y Y' Z' X : D}
+    (c : Z ≅ F.obj A) (a : A ≅ B) (b : B ≅ B')
+    (i : F.obj B ≅ Y) (j : Y ≅ Y') (k : Y' ≅ Z')
+    (l : F.obj B' ≅ X) (m : X ≅ Z')
+    (h : i.hom ≫ j.hom ≫ k.hom = F.map b.hom ≫ l.hom ≫ m.hom) :
+    ((c ≪≫ F.mapIso a ≪≫ i) ≪≫ j) ≪≫ k = (c ≪≫ F.mapIso (a ≪≫ b) ≪≫ l) ≪≫ m := by
+  apply Iso.ext
+  simpa only [Iso.trans_hom, Functor.mapIso_hom, F.map_comp, Category.assoc] using
+    congrArg (fun t => c.hom ≫ F.map a.hom ≫ t) h
 
 /-- Postcomposition of one module frame respects an arbitrary test triangle. -/
 private theorem module_framePullback_natural {S T U V : Scheme.{u}}
-    (f : T ⟶ S) (g : U ⟶ T) (h : V ⟶ U) (j : V ⟶ T) (w : h ≫ g = j)
+    (f : T ⟶ S) (g : U ⟶ T) (h : V ⟶ U) (j : V ⟶ T) (w : h ≫ g = j) (w' : h ≫ (g ≫ f) = j ≫ f)
     (M : S.Modules) {L : U.Modules} {N : V.Modules}
     (c : N ≅ (Scheme.Modules.pullback h).obj L)
     (a : L ≅ (Scheme.Modules.pullback g).obj ((Scheme.Modules.pullback f).obj M)) :
-    (c ≪≫
-      (Scheme.Modules.pullback h).mapIso a ≪≫
-      (Scheme.Modules.pullbackComp h g).app ((Scheme.Modules.pullback f).obj M) ≪≫
+    ((c ≪≫ (Scheme.Modules.pullback h).mapIso a ≪≫
+      (Scheme.Modules.pullbackComp h g).app ((Scheme.Modules.pullback f).obj M)) ≪≫
       (Scheme.Modules.pullbackCongr w).app ((Scheme.Modules.pullback f).obj M)) ≪≫
       (Scheme.Modules.pullbackComp j f).app M =
-    c ≪≫
-      (Scheme.Modules.pullback h).mapIso (a ≪≫ (Scheme.Modules.pullbackComp g f).app M) ≪≫
-      (Scheme.Modules.pullbackComp h (g ≫ f)).app M ≪≫
-      (Scheme.Modules.pullbackCongr ((Category.assoc h g f).symm.trans
-        (congrArg (· ≫ f) w))).app M := by
-  exact Iso.ext (map_frame_triangle (Scheme.Modules.pullback h) c.hom a.hom
-    ((Scheme.Modules.pullbackComp g f).hom.app M)
-    ((Scheme.Modules.pullbackComp h g).hom.app ((Scheme.Modules.pullback f).obj M) ≫
-      (Scheme.Modules.pullbackCongr w).hom.app ((Scheme.Modules.pullback f).obj M))
-    ((Scheme.Modules.pullbackComp j f).hom.app M)
-    ((Scheme.Modules.pullbackComp h (g ≫ f)).hom.app M ≫
-      (Scheme.Modules.pullbackCongr ((Category.assoc h g f).symm.trans
-        (congrArg (· ≫ f) w))).hom.app M)
-    (module_pullbackComp_triangle f g h j w M))
+    (c ≪≫ (Scheme.Modules.pullback h).mapIso (a ≪≫ (Scheme.Modules.pullbackComp g f).app M) ≪≫
+      (Scheme.Modules.pullbackComp h (g ≫ f)).app M) ≪≫
+      (Scheme.Modules.pullbackCongr w').app M := by
+  subst j
+  exact map_frame_iso_triangle (Scheme.Modules.pullback h) c a
+    ((Scheme.Modules.pullbackComp g f).app M)
+    ((Scheme.Modules.pullbackComp h g).app ((Scheme.Modules.pullback f).obj M))
+    ((Scheme.Modules.pullbackCongr (rfl : h ≫ g = h ≫ g)).app ((Scheme.Modules.pullback f).obj M))
+    ((Scheme.Modules.pullbackComp (h ≫ g) f).app M)
+    ((Scheme.Modules.pullbackComp h (g ≫ f)).app M)
+    ((Scheme.Modules.pullbackCongr w').app M) (module_pullbackComp_triangle f g h (h ≫ g) rfl w' M)
 
 
 variable {k : Type u} [CommRing k] {sig : Signature.{u}}
@@ -135,7 +132,7 @@ theorem pullbackFramesEquiv_natural {T U : Scheme.{u}} {b : T ⟶ Spec (CommRing
       (Scheme.Modules.pullbackCongr (Over.w ((Over.map f).map g))).app (E.obj.carrier s)) := by
   funext s
   simp only [pullbackFramesEquiv_apply, pullFrames]
-  exact module_framePullback_natural f V.hom g.left W.hom (Over.w g) (E.obj.carrier s)
+  exact module_framePullback_natural f V.hom g.left W.hom (Over.w g) (Over.w ((Over.map f).map g)) (E.obj.carrier s)
     (freeModuleSheafPullbackIso g.left (rank s)).symm (a s)
 
 /-- The actual frame sheaf commutes with arbitrary scheme base change. -/
