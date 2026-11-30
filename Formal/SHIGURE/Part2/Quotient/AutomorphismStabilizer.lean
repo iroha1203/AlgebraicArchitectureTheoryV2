@@ -300,8 +300,13 @@ private theorem moduleBasis_iso_over {X U V : Scheme.{u}} {f : U ⟶ X} {g : V �
       (freeModuleSheafPullbackIso t.left n).symm ≪≫
         (Scheme.Modules.pullback t.left).mapIso
           ((freeModuleSheafPullbackIso f n).symm ≪≫ (Scheme.Modules.pullback f).mapIso c) ≪≫
-        moduleOverComparison t M :=
-  Iso.ext (moduleBasis_pullback_over t M n c).symm
+        moduleOverComparison t M := by
+  obtain ⟨l, w, rfl⟩ := Over.homMk_surjective t
+  change V ⟶ U at l
+  change l ≫ f = g at w
+  subst g
+  apply Iso.ext
+  exact (moduleBasis_pullback_over (f := f) (g := l ≫ f) (Over.homMk l rfl) M n c).symm
 
 /-- A module automorphism with the pulled map is conjugation by the slice comparison. -/
 private theorem moduleAut_iso_over {X U V : Scheme.{u}} {f : U ⟶ X} {g : V ⟶ X}
@@ -310,6 +315,10 @@ private theorem moduleAut_iso_over {X U V : Scheme.{u}} {f : U ⟶ X} {g : V ⟶
     (hd : d.hom = homMapPullbackOver t a.hom) :
     d = (moduleOverComparison t M).symm ≪≫
       (Scheme.Modules.pullback t.left).mapIso a ≪≫ moduleOverComparison t M := by
+  obtain ⟨l, w, rfl⟩ := Over.homMk_surjective t
+  change V ⟶ U at l
+  change l ≫ f = g at w
+  subst g
   apply Iso.ext
   simpa only [homMapPullbackOver, homMapPullback, moduleOverComparison, Iso.trans_hom,
     Iso.trans_inv, Iso.symm_hom, Functor.mapIso_hom, Iso.app_hom, Iso.app_inv, Category.assoc] using hd
