@@ -77,6 +77,7 @@ pub(super) struct UnifiedStageOutput {
     pub(super) issues: Vec<Json>,
     pub(super) warnings: Vec<Json>,
     pub(super) shigure_records: Vec<ShigureExecRecord>,
+    pub(super) frozen: Option<archsig_input::result::Signal>,
 }
 
 pub(super) fn run_unified_validated(
@@ -95,7 +96,7 @@ pub(super) fn run_unified_validated(
             signals,
             Status::Interrupted,
             75,
-            control.stop_reason(),
+            control.stop_reason().or(stage.frozen),
             stage.issues,
         );
     }
@@ -516,7 +517,6 @@ pub(super) fn execute_stage_captured(
                 target_id,
             } => {
                 let node_id = format!("n{}", obs_nodes.len() + next_extra_idx);
-                next_extra_idx += 1;
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
                 let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
                 let target_scope = shig_scope_by_id.get(target_id);
@@ -539,6 +539,7 @@ pub(super) fn execute_stage_captured(
                     need_saved,
                 );
                 if let Some(n) = wire.saved_node {
+                    next_extra_idx += 1;
                     extra_nodes.push(n);
                 }
                 wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
@@ -665,6 +666,7 @@ pub(super) fn execute_stage_captured(
         issues: top_issues,
         warnings,
         shigure_records,
+        frozen,
     })
 }
 

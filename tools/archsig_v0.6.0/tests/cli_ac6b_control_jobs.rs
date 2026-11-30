@@ -909,4 +909,86 @@ fn ac6b_mixed_zero_completed_interruption_omits_stdout_summary_and_dedups_cancel
     assert_eq!(r_issues.len(), 1);
     assert_eq!(s(get(&r_issues[0], "code")), "cancelled");
     assert_eq!(s(get(get(&r_issues[0], "details"), "reason")), "timeout");
+
+    // 2. `shig + needed($shig)` が 0 件完了中断時は `needed` も未実行となり stdout 空・`--out` 非公開
+    let out_needed = dir.join("out_needed");
+    let CliCommand::Run(needed_args) = parse_cli(&os_args(&[
+        "run",
+        "--atom-definition",
+        def_path.to_str().unwrap(),
+        "--law",
+        law_path.to_str().unwrap(),
+        "--archmap",
+        map_path.to_str().unwrap(),
+        "--ask",
+        "shig=shigure_preservation(B.Bump)",
+        "--ask",
+        "n=needed($shig)",
+        "--out",
+        out_needed.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .command
+    else {
+        panic!("expected Run command");
+    };
+    let stop_before_shig = Control::new(|pt| (pt == Checkpoint::Work).then_some(Signal::Timeout));
+    let res_needed = execute_command(
+        &Command::Run(needed_args),
+        &mut io,
+        &mut signals,
+        &stop_before_shig,
+    )
+    .unwrap();
+    assert_eq!(res_needed.status, Status::Interrupted);
+    assert_eq!(res_needed.exit_code, 124);
+    assert!(res_needed.summary.is_none());
+    assert!(res_needed.result.is_none());
+    assert!(!out_needed.exists());
+    assert_eq!(res_needed.issues.len(), 1);
+
+    // 3. `Control` 無中断かつ評価完了後に `signals.freeze()` が `Some(Signal::Int)` を返す経路でも `cancelled` が重複しない
+    struct FreezeSignal(Option<Signal>);
+    impl archsig::run::Signals for FreezeSignal {
+        fn freeze(&mut self) -> Option<Signal> {
+            self.0
+        }
+    }
+    let out_freeze = dir.join("out_freeze");
+    let CliCommand::Run(freeze_args) = parse_cli(&os_args(&[
+        "run",
+        "--atom-definition",
+        def_path.to_str().unwrap(),
+        "--law",
+        law_path.to_str().unwrap(),
+        "--archmap",
+        map_path.to_str().unwrap(),
+        "--ask",
+        "shig=shigure_preservation(B.Bump)",
+        "--ask",
+        "n=needed($shig)",
+        "--out",
+        out_freeze.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .command
+    else {
+        panic!("expected Run command");
+    };
+    let mut freeze_sig = FreezeSignal(Some(Signal::Int));
+    let res_freeze = execute_command(
+        &Command::Run(freeze_args),
+        &mut io,
+        &mut freeze_sig,
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(res_freeze.status, Status::Interrupted);
+    assert_eq!(res_freeze.exit_code, 130);
+    assert!(
+        res_freeze.summary.is_some(),
+        "完了済み回答がある場合は summary を返す"
+    );
+    assert!(out_freeze.join("result.json").exists());
+    assert_eq!(res_freeze.issues.len(), 1, "issues={:?}", res_freeze.issues);
 }
