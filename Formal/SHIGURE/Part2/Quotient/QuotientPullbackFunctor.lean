@@ -640,7 +640,7 @@ private theorem quotientPF_associativity {S : Scheme.{u}} {G : Grp (Over S)} {X 
   apply NatTrans.ext
   funext P
   simp only [Cat.Hom₂.comp_app, Cat.whiskerRight_app, Cat.whiskerLeft_app,
-    Cat.associator_hom_app, Category.id_comp, Cat.eqToHom_app]
+    Cat.associator_hom_app, Cat.eqToHom_app]
   apply QuotientObject.Hom.baseChange_ext_projection
   change (inv (quotientPullbackCompComponent P (g.unop ≫ f.unop) h.unop)).iso.iso.hom ≫
     ((inv (quotientPullbackCompComponent P f.unop g.unop)).baseChange h.unop).iso.iso.hom ≫
