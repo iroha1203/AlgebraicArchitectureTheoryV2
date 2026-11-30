@@ -77,6 +77,7 @@ pub(super) struct UnifiedStageOutput {
     pub(super) issues: Vec<Json>,
     pub(super) warnings: Vec<Json>,
     pub(super) shigure_records: Vec<ShigureExecRecord>,
+    pub(super) frozen: Option<archsig_input::result::Signal>,
 }
 
 pub(super) fn run_unified_validated(
@@ -89,6 +90,16 @@ pub(super) fn run_unified_validated(
         Ok(s) => s,
         Err(outcome) => return outcome,
     };
+
+    if stage.status == Status::Interrupted && !summary_has_completed_answer(&stage.summary) {
+        return output::notify(
+            signals,
+            Status::Interrupted,
+            75,
+            control.stop_reason().or(stage.frozen),
+            stage.issues,
+        );
+    }
 
     let Some(out) = &args.inputs.out else {
         return Outcome {
@@ -223,7 +234,16 @@ pub(super) fn execute_stage_captured(
             Err(PrepareFailure::Requests { failure, .. }) => {
                 return Err(observed_request_failure(signals, failure, control));
             }
-            Err(PrepareFailure::Inputs(_)) => {
+            Err(PrepareFailure::Inputs(failure)) => {
+                if failure.status() == InputStatus::Interrupted {
+                    return Err(output::notify(
+                        signals,
+                        Status::Interrupted,
+                        75,
+                        control.stop_reason(),
+                        failure.issues().to_vec(),
+                    ));
+                }
                 return Err(output::without_result(
                     signals,
                     Status::Error,
@@ -497,7 +517,6 @@ pub(super) fn execute_stage_captured(
                 target_id,
             } => {
                 let node_id = format!("n{}", obs_nodes.len() + next_extra_idx);
-                next_extra_idx += 1;
                 let target_out = shig_outcomes_by_id.get(target_id).and_then(|o| o.as_ref());
                 let target_node_id = shig_node_id_by_id.get(target_id).map(String::as_str);
                 let target_scope = shig_scope_by_id.get(target_id);
@@ -520,6 +539,7 @@ pub(super) fn execute_stage_captured(
                     need_saved,
                 );
                 if let Some(n) = wire.saved_node {
+                    next_extra_idx += 1;
                     extra_nodes.push(n);
                 }
                 wire_by_idx[idx] = Some((wire.request, wire.summary_answer, wire.saved_answer));
@@ -600,9 +620,8 @@ pub(super) fn execute_stage_captured(
     if let Some(sig) = control.stop_reason().or(frozen) {
         status = Status::Interrupted;
         code = exit_code(status, Some(sig), &[]);
-        let sig_issue = sig.issue();
-        if !top_issues.contains(&sig_issue) {
-            top_issues.push(sig_issue);
+        if !top_issues.iter().any(is_cancelled_issue) {
+            top_issues.push(sig.issue());
         }
     }
     output::sort_issues(&mut top_issues);
@@ -647,6 +666,33 @@ pub(super) fn execute_stage_captured(
         issues: top_issues,
         warnings,
         shigure_records,
+        frozen,
+    })
+}
+
+fn is_cancelled_issue(issue: &Json) -> bool {
+    matches!(issue, Json::Obj(fields) if matches!(fields.get("code"), Some(Json::Str(code)) if code == "cancelled"))
+}
+
+fn summary_has_completed_answer(summary: &Json) -> bool {
+    let Json::Obj(fields) = summary else {
+        return false;
+    };
+    let Some(Json::Arr(answers)) = fields.get("answers") else {
+        return false;
+    };
+    answers.iter().any(|ans| {
+        let Json::Obj(af) = ans else {
+            return false;
+        };
+        match af.get("status") {
+            Some(Json::Str(s)) if matches!(s.as_str(), "established" | "refuted") => true,
+            Some(Json::Str(s)) if s == "undetermined" => !matches!(
+                af.get("reasons"),
+                Some(Json::Arr(reasons)) if reasons.iter().any(is_cancelled_issue)
+            ),
+            _ => false,
+        }
     })
 }
 

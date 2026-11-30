@@ -832,3 +832,163 @@ fn ac6b_reobserve_shigure_interruption_preserves_previous_stage() {
         assert_eq!(s(get(get(&issues[0], "details"), "reason")), "timeout");
     }
 }
+
+#[test]
+fn ac6b_mixed_zero_completed_interruption_omits_stdout_summary_and_dedups_cancelled_issue() {
+    let dir = workdir("ac6b-mixed-zero-completed-cancel");
+    let def_path = dir.join("def.json");
+    let law_path = dir.join("law.law");
+    let map_path = dir.join("map.json");
+    let out_dir = dir.join("out");
+    let def = r#"{"format":"archsig.atom-definition/1","semantics":"archsig/0.6.0","vocabularies":[{"semantics":"archsig/0.6.0","namespace":"Bench","version":"1","dependencies":[],"declarations":[{"kind":"entity","name":"Bench.S","meaning":"s","parameters":[],"fields":[{"name":"x","type":"Z","meaning":"x"}],"alignments":[]}]}]}"#;
+    let checked = check_definitions(&[("def0", def.as_bytes())]).unwrap();
+    let vdig = &checked.vocabularies().values().next().unwrap().digest;
+    let digest = format!("sha256:{}", vdig.strip_prefix("sha256:").unwrap_or(vdig));
+    let law = format!(
+        "law \"archsig.law/2\" semantics \"archsig/0.6.0\";\nreading B {{\n  use vocabulary Bench version \"1\" digest \"{digest}\";\n  law required Rule(s: S): s.x = 1;\n  change Bump(s: S) = s with {{ x = s.x }};\n}}\n"
+    );
+    let map = format!(
+        r#"{{"format":"archsig.archmap/2","semantics":"archsig/0.6.0","vocabularies":[{{"namespace":"Bench","version":"1","digest":"{digest}"}}],"sources":[{{"id":"src1","uri":"file://b.rs","revision":"r1","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000001"}}],"origins":[{{"id":"o1","mode":"observed","kind":"runtime_observation","method":"rt","locations":[{{"source":"src1","path":"b.rs","span":[0,1]}}],"note":"rt"}}],"snapshots":[{{"id":"s","origin":"o1","subjects":[{{"id":"s0","type":"Bench.S","origin":"o1"}}],"atoms":[{{"id":"a0","subject":"s0","field":"Bench.S.x","value":"1","origin":"o1"}}]}}]}}"#
+    );
+    std::fs::write(&def_path, def).unwrap();
+    std::fs::write(&law_path, law).unwrap();
+    std::fs::write(&map_path, map).unwrap();
+
+    let mut io = FileIo;
+    let mut signals = NoopSignals;
+    let CliCommand::Run(run_args) = parse_cli(&os_args(&[
+        "run",
+        "--atom-definition",
+        def_path.to_str().unwrap(),
+        "--law",
+        law_path.to_str().unwrap(),
+        "--archmap",
+        map_path.to_str().unwrap(),
+        "--ask",
+        "obs=check(B.Rule)",
+        "--ask",
+        "shig=shigure_preservation(B.Bump)",
+        "--out",
+        out_dir.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .command
+    else {
+        panic!("expected Run command");
+    };
+    let cmd = Command::Run(run_args);
+    let after_archmap_count = Rc::new(Cell::new(0usize));
+    let seen = after_archmap_count.clone();
+    let stop_after_inputs = Control::new(move |pt| {
+        if pt == Checkpoint::AfterArchMap {
+            seen.set(seen.get() + 1);
+            return None;
+        }
+        (seen.get() >= 2 && matches!(pt, Checkpoint::FiniteIteration | Checkpoint::Work))
+            .then_some(Signal::Timeout)
+    });
+
+    let res = execute_command(&cmd, &mut io, &mut signals, &stop_after_inputs).unwrap();
+    assert_eq!(res.status, Status::Interrupted);
+    assert_eq!(res.exit_code, 124);
+    assert!(
+        res.summary.is_none(),
+        "0件完了時は stdout summary を返さない"
+    );
+    assert!(
+        res.result.is_none(),
+        "0件完了時は部分 result.json を返さない"
+    );
+    assert!(
+        !out_dir.exists(),
+        "0件完了時は --out ディレクトリを公開しない"
+    );
+    assert_eq!(res.issues.len(), 1, "issues={:?}", res.issues);
+    let receipt = parse(res.receipt().as_bytes()).unwrap();
+    let r_issues = arr(get(&receipt, "issues"));
+    assert_eq!(r_issues.len(), 1);
+    assert_eq!(s(get(&r_issues[0], "code")), "cancelled");
+    assert_eq!(s(get(get(&r_issues[0], "details"), "reason")), "timeout");
+
+    // 2. `shig + needed($shig)` が 0 件完了中断時は `needed` も未実行となり stdout 空・`--out` 非公開
+    let out_needed = dir.join("out_needed");
+    let CliCommand::Run(needed_args) = parse_cli(&os_args(&[
+        "run",
+        "--atom-definition",
+        def_path.to_str().unwrap(),
+        "--law",
+        law_path.to_str().unwrap(),
+        "--archmap",
+        map_path.to_str().unwrap(),
+        "--ask",
+        "shig=shigure_preservation(B.Bump)",
+        "--ask",
+        "n=needed($shig)",
+        "--out",
+        out_needed.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .command
+    else {
+        panic!("expected Run command");
+    };
+    let stop_before_shig = Control::new(|pt| (pt == Checkpoint::Work).then_some(Signal::Timeout));
+    let res_needed = execute_command(
+        &Command::Run(needed_args),
+        &mut io,
+        &mut signals,
+        &stop_before_shig,
+    )
+    .unwrap();
+    assert_eq!(res_needed.status, Status::Interrupted);
+    assert_eq!(res_needed.exit_code, 124);
+    assert!(res_needed.summary.is_none());
+    assert!(res_needed.result.is_none());
+    assert!(!out_needed.exists());
+    assert_eq!(res_needed.issues.len(), 1);
+
+    // 3. `Control` 無中断かつ評価完了後に `signals.freeze()` が `Some(Signal::Int)` を返す経路でも `cancelled` が重複しない
+    struct FreezeSignal(Option<Signal>);
+    impl archsig::run::Signals for FreezeSignal {
+        fn freeze(&mut self) -> Option<Signal> {
+            self.0
+        }
+    }
+    let out_freeze = dir.join("out_freeze");
+    let CliCommand::Run(freeze_args) = parse_cli(&os_args(&[
+        "run",
+        "--atom-definition",
+        def_path.to_str().unwrap(),
+        "--law",
+        law_path.to_str().unwrap(),
+        "--archmap",
+        map_path.to_str().unwrap(),
+        "--ask",
+        "shig=shigure_preservation(B.Bump)",
+        "--ask",
+        "n=needed($shig)",
+        "--out",
+        out_freeze.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .command
+    else {
+        panic!("expected Run command");
+    };
+    let mut freeze_sig = FreezeSignal(Some(Signal::Int));
+    let res_freeze = execute_command(
+        &Command::Run(freeze_args),
+        &mut io,
+        &mut freeze_sig,
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(res_freeze.status, Status::Interrupted);
+    assert_eq!(res_freeze.exit_code, 130);
+    assert!(
+        res_freeze.summary.is_some(),
+        "完了済み回答がある場合は summary を返す"
+    );
+    assert!(out_freeze.join("result.json").exists());
+    assert_eq!(res_freeze.issues.len(), 1, "issues={:?}", res_freeze.issues);
+}

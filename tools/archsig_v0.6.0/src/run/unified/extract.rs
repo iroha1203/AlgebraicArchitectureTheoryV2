@@ -391,63 +391,10 @@ pub(super) fn build_needed_shigure_entry(
     node_id: &str,
     need_saved: bool,
 ) -> NeededWireEntry {
-    let mut resolved_ptrs: BTreeSet<(String, String, String)> = BTreeSet::new();
-    let mut blockers: Vec<Json> = Vec::new();
-    if let Some(out) = target_outcome {
-        if let Verdict::Undetermined(reason) = &out.verdict {
-            match reason {
-                SilenceReason::UnobservedDependency { slots } => {
-                    let mut unresolved_slots = Vec::new();
-                    for slot in slots {
-                        if slot.starts_with("architecture:$") || slot.starts_with('$') {
-                            let rest = slot
-                                .strip_prefix("architecture:$")
-                                .or_else(|| slot.strip_prefix('$'))
-                                .unwrap_or(slot);
-                            let upstream_id = rest.split('.').next().unwrap_or(rest);
-                            blockers.push(Json::obj([
-                                ("code", Json::str("dependency_blocked")),
-                                (
-                                    "message",
-                                    Json::str(format!(
-                                        "blocked by upstream dependency `{upstream_id}`"
-                                    )),
-                                ),
-                                ("request", Json::str(target_id)),
-                                ("dependencies", Json::Arr(vec![])),
-                                ("missing", Json::Arr(vec![])),
-                                ("details", Json::obj([("request", Json::str(upstream_id))])),
-                            ]));
-                        } else if let Some(ptr) = resolve_slot_fact_pointer(
-                            checked,
-                            target_snapshot,
-                            target_bindings,
-                            out,
-                            slot,
-                        ) {
-                            resolved_ptrs.insert(ptr);
-                        } else {
-                            unresolved_slots.push(slot.clone());
-                        }
-                    }
-                    if !unresolved_slots.is_empty() {
-                        blockers.push(crate::run::shigure::deliver::silence_reason_issue(
-                            target_id,
-                            &SilenceReason::UnobservedDependency {
-                                slots: unresolved_slots,
-                            },
-                        ));
-                    }
-                }
-                other => blockers.push(crate::run::shigure::deliver::silence_reason_issue(
-                    target_id, other,
-                )),
-            }
-        }
-    } else {
+    let Some(out) = target_outcome else {
         let mut issue = signal.unwrap_or(Signal::Int).issue();
         if let Json::Obj(ref mut map) = issue {
-            map.insert("request".into(), Json::str(target_id));
+            map.insert("request".into(), Json::str(id));
             map.insert(
                 "message".into(),
                 Json::str(format!(
@@ -455,7 +402,88 @@ pub(super) fn build_needed_shigure_entry(
                 )),
             );
         }
-        blockers.push(issue);
+        let summary_reason = crate::run::shigure::deliver::summary_issue(&issue);
+        let summary_answer = Json::obj([
+            ("id", Json::str(id)),
+            ("question", Json::str("needed")),
+            ("status", Json::str("undetermined")),
+            ("outputs", Json::obj([])),
+            ("reasons", Json::Arr(vec![summary_reason])),
+        ]);
+        if !need_saved {
+            return NeededWireEntry {
+                request: None,
+                summary_answer,
+                saved_answer: None,
+                saved_node: None,
+            };
+        }
+        let saved_answer = Json::obj([
+            ("id", Json::str(id)),
+            ("status", Json::str("undetermined")),
+            ("outputs", Json::obj([])),
+            ("reasons", Json::Arr(vec![issue])),
+            ("scope", build_needed_shigure_scope(checked, target_scope)),
+        ]);
+        return NeededWireEntry {
+            request: Some(build_needed_shigure_request(id, text, target_id)),
+            summary_answer,
+            saved_answer: Some(saved_answer),
+            saved_node: None,
+        };
+    };
+
+    let mut resolved_ptrs: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut blockers: Vec<Json> = Vec::new();
+    if let Verdict::Undetermined(reason) = &out.verdict {
+        match reason {
+            SilenceReason::UnobservedDependency { slots } => {
+                let mut unresolved_slots = Vec::new();
+                for slot in slots {
+                    if slot.starts_with("architecture:$") || slot.starts_with('$') {
+                        let rest = slot
+                            .strip_prefix("architecture:$")
+                            .or_else(|| slot.strip_prefix('$'))
+                            .unwrap_or(slot);
+                        let upstream_id = rest.split('.').next().unwrap_or(rest);
+                        blockers.push(Json::obj([
+                            ("code", Json::str("dependency_blocked")),
+                            (
+                                "message",
+                                Json::str(format!(
+                                    "blocked by upstream dependency `{upstream_id}`"
+                                )),
+                            ),
+                            ("request", Json::str(target_id)),
+                            ("dependencies", Json::Arr(vec![])),
+                            ("missing", Json::Arr(vec![])),
+                            ("details", Json::obj([("request", Json::str(upstream_id))])),
+                        ]));
+                    } else if let Some(ptr) = resolve_slot_fact_pointer(
+                        checked,
+                        target_snapshot,
+                        target_bindings,
+                        out,
+                        slot,
+                    ) {
+                        resolved_ptrs.insert(ptr);
+                    } else {
+                        unresolved_slots.push(slot.clone());
+                    }
+                }
+                if !unresolved_slots.is_empty() {
+                    blockers.push(crate::run::shigure::deliver::silence_reason_issue(
+                        target_id,
+                        &SilenceReason::UnobservedDependency {
+                            slots: unresolved_slots,
+                        },
+                    ));
+                }
+            }
+            other => blockers.push(crate::run::shigure::deliver::silence_reason_issue(
+                target_id, other,
+            )),
+        }
     }
 
     let dependents = target_node_id
@@ -509,7 +537,35 @@ pub(super) fn build_needed_shigure_entry(
         };
     }
 
-    let request = Json::obj([
+    let saved_node = Json::obj([
+        ("id", Json::str(node_id)),
+        ("type", Json::str("ObservationPlan")),
+        ("state", Json::str("value")),
+        ("value", plan_value),
+        ("conditions", Json::Arr(vec![])),
+        ("reasons", Json::Arr(vec![])),
+    ]);
+    let saved_answer = Json::obj([
+        ("id", Json::str(id)),
+        ("status", Json::str("established")),
+        (
+            "outputs",
+            Json::obj([("plan", Json::obj([("node", Json::str(node_id))]))]),
+        ),
+        ("reasons", Json::Arr(vec![])),
+        ("scope", build_needed_shigure_scope(checked, target_scope)),
+    ]);
+
+    NeededWireEntry {
+        request: Some(build_needed_shigure_request(id, text, target_id)),
+        summary_answer,
+        saved_answer: Some(saved_answer),
+        saved_node: Some(saved_node),
+    }
+}
+
+fn build_needed_shigure_request(id: &str, text: &str, target_id: &str) -> Json {
+    Json::obj([
         ("id", Json::str(id)),
         ("text", Json::str(text)),
         ("kind", Json::str("needed")),
@@ -524,16 +580,11 @@ pub(super) fn build_needed_shigure_entry(
         ("arguments", Json::Arr(vec![])),
         ("defaults", Json::Arr(vec![])),
         ("dependencies", Json::Arr(vec![Json::str(target_id)])),
-    ]);
-    let saved_node = Json::obj([
-        ("id", Json::str(node_id)),
-        ("type", Json::str("ObservationPlan")),
-        ("state", Json::str("value")),
-        ("value", plan_value),
-        ("conditions", Json::Arr(vec![])),
-        ("reasons", Json::Arr(vec![])),
-    ]);
-    let scope = target_scope.cloned().unwrap_or_else(|| {
+    ])
+}
+
+fn build_needed_shigure_scope(checked: &CheckedInputs, target_scope: Option<&Json>) -> Json {
+    target_scope.cloned().unwrap_or_else(|| {
         let snapshot_ids: Vec<Json> = checked
             .archmap()
             .snapshots()
@@ -548,24 +599,7 @@ pub(super) fn build_needed_shigure_entry(
             ("quantifiers", Json::Arr(vec![])),
             ("assumptions", Json::Arr(vec![])),
         ])
-    });
-    let saved_answer = Json::obj([
-        ("id", Json::str(id)),
-        ("status", Json::str("established")),
-        (
-            "outputs",
-            Json::obj([("plan", Json::obj([("node", Json::str(node_id))]))]),
-        ),
-        ("reasons", Json::Arr(vec![])),
-        ("scope", scope),
-    ]);
-
-    NeededWireEntry {
-        request: Some(request),
-        summary_answer,
-        saved_answer: Some(saved_answer),
-        saved_node: Some(saved_node),
-    }
+    })
 }
 
 fn slot_matches_field(field_name: &str, slot: &str) -> bool {

@@ -358,7 +358,7 @@ pub fn silence_reason_hint(reason_key: &str, limit_name: Option<&str>, slots: &[
         "resource_limit_exceeded" => {
             if let Some(name) = limit_name {
                 format!(
-                    "increase `--shigure-limit {name}=<value>` (run `archsig help` to list defaults) or split the presentation into smaller modules"
+                    "increase `--shigure-limit {name}=<value>` (see `archsig help run` for `--shigure-limit KEY=N` usage) or split the presentation into smaller modules"
                 )
             } else {
                 "adjust `--shigure-limit <name>=<value>` or simplify/decompose the polynomial presentation".to_owned()

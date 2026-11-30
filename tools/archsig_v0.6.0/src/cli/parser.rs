@@ -496,7 +496,7 @@ pub fn parse_cli(args: &[OsString]) -> Result<ParsedCli, CliError> {
     let Some(cmd) = cmd_raw.to_str() else {
         return Err(usage(
             "",
-            "expected command check, run, reobserve, digest, inspect, evidence, law-fibers, or version",
+            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, or version",
         ));
     };
 

@@ -287,3 +287,15 @@ archsig law-fibers --table table.json
 - **協調中断・並列実行・資源上限**:
   `--timeout DURATION`（超過時 exit `124`、`details.reason: "timeout"`）、`--jobs N`（SHIGURE wave と `evidence --all` の決定論的並列化）、
   `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（33 上限）を指定できます。
+
+## 代表規模ベンチマーク（実測条件と結果）
+
+- **測定環境・条件**: Apple Silicon Mac 上で `cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml --release`（`opt-level = 3`, `lto = "thin"`, `codegen-units = 1`）を `/usr/bin/time -l` で各 3 回計測（対照ベースライン `e5f6257e6` と最適化後 `47586144d` の比較、および統合監査時点 `8f3bfe5a6` での追試確認）。出力は全ケースで `--jobs 1`・`--detail full` と SHA-256 一致を確認しています。
+
+| ベンチマーク | 条件・比較 | 実測結果 |
+| --- | --- | --- |
+| Observed 301 subjects（302 subjects / 3,311 atoms、`check(B.Rule)` 非束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `32.35s → 6.23s`（**5.19x 高速化**、stdout SHA-256 一致；`8f3bfe5a6` 追試中央値 `6.18s` / 最大 RSS `~190 MiB`） |
+| Observed 301 subjects（`check(B.Rule,s=@s/sub_0)` 束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `0.02s → 0.02s`（退行なし） |
+| SHIGURE `lift` 120 問（stdout `--detail concise` 既定化・RSS） | `--detail full`（`e5f6257e6`）vs 既定 `concise`（`47586144d`） | stdout `253,167 B → 145,927 B`（**-42.4%**）、最大 RSS `14.33 MB → 11.81 MB`（**-17.6%**） |
+| SHIGURE `chevalley` 180 問（`--jobs` 並列化） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.14s → 0.06s`（**2.33x 高速化**、stdout SHA-256 一致） |
+| `evidence --root --all` 200 ファイル × 512 KiB（約 100 MiB） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.32s → 0.08s`（**4.00x 高速化**、stdout SHA-256 一致） |
