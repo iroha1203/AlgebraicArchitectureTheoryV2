@@ -42,6 +42,18 @@ private theorem composite_frame_square {C : Type*} [Category C]
   rw [← ha, ← Category.assoc χ lt e', hc]
   simp only [Category.assoc]
 
+/-- Forgetting a full-subcategory comparison preserves the five chart
+maps, with the two base-change maps identified separately. -/
+private theorem forget_comparison_frame {C : Type*} [Category C] (P : ObjectProperty C)
+    {U V W X Z : P.FullSubcategory} (a : U ⟶ V) (b : V ⟶ Z)
+    (c : U ⟶ W) (d : W ⟶ X) (e : X ⟶ Z) (h : a ≫ b = c ≫ d ≫ e)
+    {a' : U.obj ⟶ V.obj} {c' : U.obj ⟶ W.obj}
+    (ha : a.hom = a') (hc : c.hom = c') :
+    a' ≫ b.hom = c' ≫ d.hom ≫ e.hom := by
+  subst a'
+  subst c'
+  exact congrArg (fun m => m.hom) h
+
 /-- Expresses a naturality square in inverse frames for comparing iterated pullbacks. -/
 private theorem inverse_naturality {C D : Type*} [Category C] [Category D]
     {F G : C ⥤ D} (e : F ≅ G) {M N : C} (m : M ⟶ N) :
@@ -84,71 +96,69 @@ private theorem recovery_hom :
     (E.atlasModuleIso hQC hCart hCoh hF x s).hom =
       (E.atlasQuasiCoherentModuleIso hQC hCart hCoh hF x s).hom.hom := rfl
 
-/-- Recovery of an original Cartesian module commutes with every
-actual structural arrow and every genuine pair of local lifting covers. -/
-theorem atlasQuasiCoherentModuleIso_comparisonAlong :
-    (Q.map f.base.op.toLoc).toFunctor.map
-        (E.atlasQuasiCoherentModuleIso hQC hCart hCoh hF x s).hom ≫
-      ObjectProperty.homMk (E.transition f) =
-    (s.comparisonAlong t (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x) f).hom ≫
-      (E.atlasQuasiCoherentModuleIso hQC hCart hCoh hF x t).hom := by
-  let c := s.cover.pullback₁ f.base
-  let d := t.cover
-  let cover := ambientCommonCover c d
-  let p₁ := ambientCommonCoverFst c d
-  let p₀ := ambientCommonCoverSnd c d
-  apply atlasFppfModule_hom_ext cover
-  intro z
-  let Y : Scheme.{u} := cover.X z
-  let q : Y ⟶ T'.base := cover.f z
-  let i := p₁.s₀ z
-  let a := p₁.h₀ z
-  have ha : a ≫ (s.cover.pullback₁ f.base).f i = q := p₁.w₀ z
-  let j := p₀.s₀ z
-  let b := p₀.h₀ z
-  have hb : b ≫ t.cover.f j = q := p₀.w₀ z
-  let r₁ := (a ≫ s.cover.pullbackHom f.base i) ≫ s.leg i
-  let r₀ := b ≫ t.leg j
-  have hr₁ : (a ≫ s.cover.pullbackHom f.base i) ≫ s.leg i = r₁ := rfl
-  have hr₀ : b ≫ t.leg j = r₀ := rfl
-  apply ObjectProperty.hom_ext
-  simp only [CategoryTheory.Functor.map_comp]
-  change (R.map q.op.toLoc).toFunctor.map
+/-- Project the comparison of linear frames before specializing its atlas action. -/
+private theorem native_comparison_frame (B : StackAtlasModuleAction F x)
+    {Y : Scheme.{u}} (q : Y ⟶ T'.base) (i : s.cover.I₀)
+    (a : Y ⟶ (s.cover.pullback₁ f.base).X i) (ha : a ≫ (s.cover.pullback₁ f.base).f i = q)
+    (j : t.cover.I₀) (b : Y ⟶ t.cover.X j) (hb : b ≫ t.cover.f j = q)
+    (r₁ r₀ : Y ⟶ X) (hr₁ : (a ≫ s.cover.pullbackHom f.base i) ≫ s.leg i = r₁)
+    (hr₀ : b ≫ t.leg j = r₀) :
+    (R.map q.op.toLoc).toFunctor.map (s.comparisonAlong t B f).hom.hom ≫
+      (t.linearTestIsoAt B q j b hb r₀ hr₀).hom.hom =
+    (R.mapComp' f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc).inv.toNatTrans.app
+      (s.descendedModule B).obj ≫
+      (s.linearTestIsoAt B (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i)
+        (by rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]) r₁ hr₁).hom.hom ≫
+      (B.hom r₁ r₀ (s.comparisonAlongCrossAt t f q i a ha j b hb r₁ r₀ hr₁ hr₀).hom).hom :=
+  forget_comparison_frame (quasiCoherentModulesProperty.prop (.mk (op Y)))
+    _ _ _ _ _ (s.comparisonAlong_linearTestAt t B f q i a ha j b hb r₁ r₀ hr₁ hr₀)
+    (forget_map q _) (forget_comp_inv f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc
+      rfl (s.descendedModule B))
+
+/-- The triangle for the recovered action depends only on the two structural
+isomorphisms and their composite through the test arrow. -/
+private theorem recovery_action_triangle
+    {Y : Scheme.{u}} (q : Y ⟶ T'.base) (r₁ r₀ : Y ⟶ X)
+    (β₁ : (F.map r₁.op.toLoc).toFunctor.obj x ≅ (F.map (q ≫ f.base).op.toLoc).toFunctor.obj T.fiber)
+    (β₀ : (F.map r₀.op.toLoc).toFunctor.obj x ≅ (F.map q.op.toLoc).toFunctor.obj T'.fiber)
+    (γ : (F.map r₁.op.toLoc).toFunctor.obj x ≅ (F.map r₀.op.toLoc).toFunctor.obj x)
+    (hγ : γ = β₁ ≪≫ (stackPullFiberIso f q (q ≫ f.base) rfl).symm ≪≫ β₀.symm) :
+    ((StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x).hom r₁ r₀ γ.hom).hom ≫
+      AtlasAmbientRecovery.crossHom E hCart hCoh x T'.fiber r₀ q β₀.hom =
+      AtlasAmbientRecovery.crossHom E hCart hCoh x T.fiber r₁ (q ≫ f.base) β₁.hom ≫
+        (R.mapComp' f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc).hom.toNatTrans.app
+          (E.module T) ≫ (R.map q.op.toLoc).toFunctor.map (E.transition f) := by
+  subst γ
+  rw [originalAction_cross]
+  exact AtlasAmbientRecovery.crossHom_structural_triangle E hCart hCoh x f q r₁ r₀ β₁ β₀
+
+/-- On any test refining both lifting covers, the comparison factors through
+the two linear frames and the mixed structural action. -/
+private theorem recovery_comparison_on_test
+    {Y : Scheme.{u}} (q : Y ⟶ T'.base) (i : s.cover.I₀)
+    (a : Y ⟶ (s.cover.pullback₁ f.base).X i) (ha : a ≫ (s.cover.pullback₁ f.base).f i = q)
+    (j : t.cover.I₀) (b : Y ⟶ t.cover.X j) (hb : b ≫ t.cover.f j = q) :
+    (R.map q.op.toLoc).toFunctor.map
       ((R.map f.base.op.toLoc).toFunctor.map (E.atlasModuleIso hQC hCart hCoh hF x s).hom) ≫
     (R.map q.op.toLoc).toFunctor.map (E.transition f) =
       (R.map q.op.toLoc).toFunctor.map
         (s.comparisonAlong t (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x) f).hom.hom ≫
-      (R.map q.op.toLoc).toFunctor.map (E.atlasModuleIso hQC hCart hCoh hF x t).hom
+      (R.map q.op.toLoc).toFunctor.map (E.atlasModuleIso hQC hCart hCoh hF x t).hom := by
+  let r₁ := (a ≫ s.cover.pullbackHom f.base i) ≫ s.leg i
+  let r₀ := b ≫ t.leg j
+  have hr₁ : (a ≫ s.cover.pullbackHom f.base i) ≫ s.leg i = r₁ := rfl
+  have hr₀ : b ≫ t.leg j = r₀ := rfl
   let B := StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x
-  let hs : (a ≫ s.cover.pullbackHom f.base i) ≫ s.cover.f i = q ≫ f.base := by
-    rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]
   have hηs := s.atlasModuleIso_linearTestAt E hQC hCart hCoh hF
-    (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁
+    (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i)
+        (by rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]) r₁ hr₁
   have hηt := t.atlasModuleIso_linearTestAt E hQC hCart hCoh hF q j b hb r₀ hr₀
-  have hχ := congrArg (fun m => m.hom)
-    (s.comparisonAlong_linearTestAt t B f q i a ha j b hb r₁ r₀ hr₁ hr₀)
-  change ((Q.map q.op.toLoc).toFunctor.map (s.comparisonAlong t B f).hom).hom ≫
-      (t.linearTestIsoAt B q j b hb r₀ hr₀).hom.hom =
-    ((Q.mapComp' f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc).inv.toNatTrans.app
-      (s.descendedModule B)).hom ≫
-      (s.linearTestIsoAt B (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁).hom.hom ≫
-      (B.hom r₁ r₀ (s.comparisonAlongCrossAt t f q i a ha j b hb r₁ r₀ hr₁ hr₀).hom).hom at hχ
-  rw [forget_map, forget_comp_inv] at hχ
-  have hA := AtlasAmbientRecovery.crossHom_structural_triangle E hCart hCoh x f q r₁ r₀
-    (s.comparisonOnTest (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁)
+  have hχ := s.native_comparison_frame t f B q i a ha j b hb r₁ r₀ hr₁ hr₀
+  have hA' := recovery_action_triangle (x := x) E hQC hCart hCoh hF f q r₁ r₀
+    (s.comparisonOnTest (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i)
+        (by rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]) r₁ hr₁)
     (t.comparisonOnTest q j b hb r₀ hr₀)
-  have hA' : (B.hom r₁ r₀
-      (s.comparisonAlongCrossAt t f q i a ha j b hb r₁ r₀ hr₁ hr₀).hom).hom ≫
-      AtlasAmbientRecovery.crossHom E hCart hCoh x T'.fiber r₀ q
-        (t.comparisonOnTest q j b hb r₀ hr₀).hom =
-      AtlasAmbientRecovery.crossHom E hCart hCoh x T.fiber r₁ (q ≫ f.base)
-        (s.comparisonOnTest (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁).hom ≫
-      (R.mapComp' f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc).hom.toNatTrans.app
-        (E.module T) ≫ (R.map q.op.toLoc).toFunctor.map (E.transition f) := by
-    dsimp only [B]
-    rewrite [originalAction_cross]
-    dsimp only [comparisonAlongCrossAt]
-    exact hA
+    (s.comparisonAlongCrossAt t f q i a ha j b hb r₁ r₀ hr₁ hr₀) rfl
   have hu := inverse_naturality
     (Cat.Hom.toNatIso (R.mapComp' f.base.op.toLoc q.op.toLoc (q ≫ f.base).op.toLoc))
     (E.atlasModuleIso hQC hCart hCoh hF x s).hom
@@ -171,9 +181,11 @@ theorem atlasQuasiCoherentModuleIso_comparisonAlong :
     (R.map (q ≫ f.base).op.toLoc).toFunctor.map (E.atlasModuleIso hQC hCart hCoh hF x s).hom
   let ls : (Scheme.Modules.pullback (q ≫ f.base)).obj (s.descendedModule B).obj ⟶
       (Scheme.Modules.pullback r₁).obj (E.module ⟨X,x⟩) :=
-    (s.linearTestIsoAt B (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁).hom.hom
+    (s.linearTestIsoAt B (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i)
+        (by rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]) r₁ hr₁).hom.hom
   let es := AtlasAmbientRecovery.crossHom E hCart hCoh x T.fiber r₁ (q ≫ f.base)
-    (s.comparisonOnTest (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i) hs r₁ hr₁).hom
+    (s.comparisonOnTest (q ≫ f.base) i (a ≫ s.cover.pullbackHom f.base i)
+        (by rw [Category.assoc, s.cover.pullbackHom_map f.base i, ← Category.assoc, ha]) r₁ hr₁).hom
   let ch : (Scheme.Modules.pullback q).obj
       ((Scheme.Modules.pullback f.base).obj (s.descendedModule B).obj) ⟶
       (Scheme.Modules.pullback q).obj (t.descendedModule B).obj :=
@@ -200,6 +212,33 @@ theorem atlasQuasiCoherentModuleIso_comparisonAlong :
   change u ≫ tau = ch ≫ eta
   with_reducible exact composite_frame_square (C := Y.Modules) ci dh u v ls es ch lt et eta act tau hu' hs' ht' hc' ha'
 
+
+/-- Recovery of an original Cartesian module commutes with every
+actual structural arrow and every genuine pair of local lifting covers. -/
+theorem atlasQuasiCoherentModuleIso_comparisonAlong :
+    (Q.map f.base.op.toLoc).toFunctor.map
+        (E.atlasQuasiCoherentModuleIso hQC hCart hCoh hF x s).hom ≫
+      ObjectProperty.homMk (E.transition f) =
+    (s.comparisonAlong t (StackAtlasModuleAction.ofModuleOnStackData E hQC hCart hCoh hF x) f).hom ≫
+      (E.atlasQuasiCoherentModuleIso hQC hCart hCoh hF x t).hom := by
+  let c := s.cover.pullback₁ f.base
+  let d := t.cover
+  let cover := ambientCommonCover c d
+  let p₁ := ambientCommonCoverFst c d
+  let p₀ := ambientCommonCoverSnd c d
+  apply atlasFppfModule_hom_ext cover
+  intro z
+  let Y : Scheme.{u} := cover.X z
+  let q : Y ⟶ T'.base := cover.f z
+  let i := p₁.s₀ z
+  let a := p₁.h₀ z
+  have ha : a ≫ (s.cover.pullback₁ f.base).f i = q := p₁.w₀ z
+  let j := p₀.s₀ z
+  let b := p₀.h₀ z
+  have hb : b ≫ t.cover.f j = q := p₀.w₀ z
+  apply ObjectProperty.hom_ext
+  simp only [CategoryTheory.Functor.map_comp]
+  exact s.recovery_comparison_on_test E hQC hCart hCoh hF t f q i a ha j b hb
 
 /-- The native recovery maps have the same arbitrary-pullback square. -/
 theorem atlasModuleIso_comparisonAlong :

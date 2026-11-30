@@ -163,6 +163,12 @@ def realizationCarrierDescentData {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
   hom_comp _ q _ _ _ p r t hp hr ht := ObjectProperty.hom_ext _
     (congrArg (fun m => m.hom.2.onSort s) (D.hom_comp q p r t hp hr ht))
 
+/-- Carrier families for the operation descent theorem, indexed by the original cover. -/
+private def realizationLocalCarriers {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
+    (D : FppfRealizationDescentData P cover) (i : cover.I₀) :
+    sig.SortType → (cover.X i).Modules :=
+  (D.obj i).obj.2.carrier
+
 /-- Read an overlap carrier map through the thin quasi-coherent datum,
 so applying the operation descent API retains no primitive-structure parameters. -/
 private def realizationTransitionCarrier {X : Scheme.{u}}
@@ -170,8 +176,8 @@ private def realizationTransitionCarrier {X : Scheme.{u}}
     ∀ {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}
       (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j)
       (_hp : p ≫ cover.f i = q) (_hr : r ≫ cover.f j = q) (s : sig.SortType),
-      (Scheme.Modules.pullback p).obj ((D.obj i).obj.2.carrier s) ⟶
-        (Scheme.Modules.pullback r).obj ((D.obj j).obj.2.carrier s) :=
+      (Scheme.Modules.pullback p).obj (realizationLocalCarriers P cover D i s) ⟶
+        (Scheme.Modules.pullback r).obj (realizationLocalCarriers P cover D j s) :=
   fun {_Y} q {_i _j} p r hp hr s =>
     ((realizationCarrierDescentData P cover D s).hom q p r hp hr).hom
 
@@ -480,38 +486,39 @@ theorem realizationDescendedBaseMap_recovers {X : Scheme.{u}} (cover : FppfCover
 /-- Finite local freeness supplies the local carrier quasi-coherence. -/
 private theorem realizationLocalCarrier_quasiCoherent {X : Scheme.{u}}
     (cover : FppfCover.{u,v} X) (D : FppfRealizationDescentData P cover)
-    (i : cover.I₀) : ∀ s, IsQuasiCoherentModule ((D.obj i).obj.2.carrier s) :=
+    (i : cover.I₀) : ∀ s, IsQuasiCoherentModule (realizationLocalCarriers P cover D i s) :=
   fun s => ((D.obj i).property.1 s).quasiCoherent
 
 /-- Operation gluing applies to each original local primitive map of a structured datum. -/
 private theorem realization_operation_exists {X : Scheme.{u}}
     (cover : FppfCover.{u,v} X) (D : FppfRealizationDescentData P cover)
     (ss : List sig.SortType) (out : sig.SortType)
-    (a : ∀ i, tensorModules (D.obj i).obj.2.carrier ss ⟶ (D.obj i).obj.2.carrier out)
+    (a : ∀ i, tensorModules (realizationLocalCarriers P cover D i) ss ⟶
+      realizationLocalCarriers P cover D i out)
     (preserves : ∀ {Y : Scheme.{u}} (q : Y ⟶ X) {i j : cover.I₀}
       (p : Y ⟶ cover.X i) (r : Y ⟶ cover.X j)
       (hp : p ≫ cover.f i = q) (hr : r ≫ cover.f j = q),
-      (tensorModulesPullbackIso p (D.obj i).obj.2.carrier
+      (tensorModulesPullbackIso p (realizationLocalCarriers P cover D i)
         (realizationLocalCarrier_quasiCoherent P cover D i) ss).inv ≫
         (Scheme.Modules.pullback p).map (a i) ≫ realizationTransitionCarrier P cover D q p r hp hr out =
       tensorModulesMap (realizationTransitionCarrier P cover D q p r hp hr) ss ≫
-        (tensorModulesPullbackIso r (D.obj j).obj.2.carrier
+        (tensorModulesPullbackIso r (realizationLocalCarriers P cover D j)
           (realizationLocalCarrier_quasiCoherent P cover D j) ss).inv ≫
           (Scheme.Modules.pullback r).map (a j)) :
-    ∃ op : tensorModules (fun s => realizationDescendedRawCarrier P cover D s) ss ⟶
+    ∃ op : tensorModules (realizationDescendedRawCarrier P cover D) ss ⟶
       realizationDescendedRawCarrier P cover D out,
       ∀ i,
       ((tensorModulesPullbackIso (cover.f i)
-          (fun s => realizationDescendedRawCarrier P cover D s)
-          (fun s => realizationDescendedRawCarrier_quasiCoherent P cover D s) ss).inv ≫
+          (realizationDescendedRawCarrier P cover D)
+          (realizationDescendedRawCarrier_quasiCoherent P cover D) ss).inv ≫
         (Scheme.Modules.pullback (cover.f i)).map op) ≫
           (realizationDescendedCarrierIso P cover D i out).hom =
         tensorModulesMap (fun s => (realizationDescendedCarrierIso P cover D i s).hom) ss ≫ a i :=
   exists_operation_of_fppf_carrier_isomorphisms cover
-    (fun s => (realizationDescendedRawCarrier P cover D s))
-    (fun s => (realizationDescendedRawCarrier_quasiCoherent P cover D s))
-    (fun i => (D.obj i).obj.2.carrier)
-    (fun i => (realizationLocalCarrier_quasiCoherent P cover D i))
+    (realizationDescendedRawCarrier P cover D)
+    (realizationDescendedRawCarrier_quasiCoherent P cover D)
+    (realizationLocalCarriers P cover D)
+    (realizationLocalCarrier_quasiCoherent P cover D)
     (realizationDescendedCarrierIso P cover D) ss out a
     (realizationTransitionCarrier P cover D)
     (fun {_Y} q {_i _j} p r hp hr s =>

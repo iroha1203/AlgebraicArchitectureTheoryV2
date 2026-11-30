@@ -83,6 +83,24 @@ private theorem canonicalCoverOverlap {X : Scheme.{u}} (cover : FppfCover.{u,u} 
     ((fppfModuleComparison cover).obj M) i j)).trans
     (canonicalPair_forget cover.X cover.f M i j _ _ pullback.condition)
 
+/-- Reindex a comparison component along the two presentations of its base arrows. -/
+private theorem reindex_comparison {I : Type*} {C : Type*} [Category C] {V : I → C}
+    (cmp : ∀ {a b : I}, a = b → (V a ⟶ V b)) {a b a' b' : I}
+    (ha : a = a') (hb : b = b') (h : a = b) (h' : a' = b') :
+    HEq (cmp h) (cmp h') := by
+  subst a'
+  subst b'
+  rfl
+
+/-- Express both transition equations in their composition frames before cancellation. -/
+private theorem compareTransitions {C : Type*} [Category* C] {A B D E Z : C}
+    (a : A ≅ B) (b : E ≅ D) (k : B ⟶ D) (s : A ⟶ Z) (t : E ⟶ Z)
+    (u : B ⟶ Z) (v : D ⟶ Z) (k₀ : B ⟶ D) (h : k₀ ≫ v = u) (hk : k₀ = k)
+    (hu : u = a.inv ≫ s) (hv : v = b.inv ≫ t) :
+    (a.hom ≫ k ≫ b.inv) ≫ t = s := by
+  rw [hk, hu, hv] at h
+  simpa only [Category.assoc, Iso.hom_inv_id_assoc] using congrArg (a.hom ≫ ·) h
+
 /-- Coherent transitions along two equal structural composites determine
 the ambient pair equation before concrete covering geometry is substituted. -/
 private theorem coherent_pair_factorization {F : StackGeometry.SchemePF.{u}}
@@ -95,12 +113,18 @@ private theorem coherent_pair_factorization {F : StackGeometry.SchemePF.{u}}
         (Scheme.Modules.pullbackComp gj.base fj.base).inv.app (E.module T)) ≫
         (Scheme.Modules.pullback gj.base).map (E.transition fj) ≫ E.transition gj =
       (Scheme.Modules.pullback gi.base).map (E.transition fi) ≫ E.transition gi := by
-  have coherence : (Scheme.Modules.pullbackCongr w).hom.app (E.module T) ≫
-      E.transition (gj ≫ fj) = E.transition (gi ≫ fi) := transition_congr E equal
-  rw [hCoh.2 gi fi, hCoh.2 gj fj] at coherence
-  have composed := congrArg
-    ((Scheme.Modules.pullbackComp gi.base fi.base).hom.app (E.module T) ≫ ·) coherence
-  simpa only [Category.assoc, Iso.hom_inv_id_app_assoc] using composed
+  exact compareTransitions
+    ((Scheme.Modules.pullbackComp gi.base fi.base).app (E.module T))
+    ((Scheme.Modules.pullbackComp gj.base fj.base).app (E.module T))
+    ((Scheme.Modules.pullbackCongr w).hom.app (E.module T)) _ _
+    (E.transition (gi ≫ fi)) (E.transition (gj ≫ fj)) _ (transition_congr E equal)
+    (eq_of_heq (reindex_comparison
+      (V := fun a : Ty.base ⟶ T.base => (Scheme.Modules.pullback a).obj (E.module T))
+      (fun {a b} e => (Scheme.Modules.pullbackCongr (f := a) (g := b) e).hom.app (E.module T))
+      (a := (gi ≫ fi).base) (b := (gj ≫ fj).base)
+      (a' := gi.base ≫ fi.base) (b' := gj.base ≫ fj.base)
+      rfl rfl (congrArg CoGrothendieck.Hom.base equal) w))
+    (hCoh.2 gi fi) (hCoh.2 gj fj)
 
 variable {F : StackGeometry.SchemePF.{u}} (E : ModuleOnStackData F)
     (hQC : E.IsQuasiCoherent) (hCart : E.IsCartesian) (hCoh : E.IsCoherent)

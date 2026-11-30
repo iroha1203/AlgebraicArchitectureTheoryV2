@@ -184,29 +184,26 @@ theorem minimalGrassmannStateIso_shortProjection (n : S → ℕ) (T : Over (Spec
     (grassmannLongProjection k Op p n s) (minimalGrassmannStateIso n T A hrank hpositive hminimal s)
     (minimalGrassmannStateIso_longProjection n T A hrank hpositive hminimal s)
 
+/-- An epimorphic map remains epimorphic after removing its source
+comparison and target isomorphism. -/
+private theorem epi_of_framed_map {C : Type*} [Category C]
+    {A B D E : C} (a : A ⟶ B) (m : B ⟶ D) (e : D ≅ E) (r : A ⟶ E)
+    (w : (a ≫ m) ≫ e.hom = r) (hr : Epi r) : Epi m := by
+  haveI : Epi (a ≫ m ≫ e.hom) := by rwa [← Category.assoc, w]
+  exact (epi_comp_iff_of_isIso m e.hom).mp (epi_of_epi a (m ≫ e.hom))
+
 /-- Actual minimality makes the pulled product short quotient surjective. -/
 theorem minimalGrassmannShortProjection_epi (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))
     (A : LinearSystem T.left Op p q) (hrank : HasRanks A n) (hpositive : 0 < ∑ s, n s)
     (hminimal : IsMinimal A) (s : S) :
     Epi ((Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
       (grassmannShortProjection k Op p n s)) := by
-  have short := ((isMinimal_iff_bounded A n hrank hpositive).mp hminimal).1 s
-  have composite : Epi (boundedInputMapPullback (minimalGrassmannMap n T A hrank hpositive hminimal).left
-      Op p s (wordBound n) (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) := by
-    rw [minimalGrassmannStateIso_shortProjection]
-    exact short
-  letI : Epi ((boundedInputModulePullbackIso
-      (minimalGrassmannMap n T A hrank hpositive hminimal).left Op p s (wordBound n)).inv ≫
-      (Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
-        (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) := composite
-  have last : Epi ((Scheme.Modules.pullback (minimalGrassmannMap n T A hrank hpositive hminimal).left).map
-      (grassmannShortProjection k Op p n s) ≫
-      (minimalGrassmannStateIso n T A hrank hpositive hminimal s).hom) :=
-    epi_of_epi (boundedInputModulePullbackIso
-      (minimalGrassmannMap n T A hrank hpositive hminimal).left Op p s (wordBound n)).inv _
-  exact (epi_comp_iff_of_isIso _ _).mp last
+  exact epi_of_framed_map
+    (boundedInputModulePullbackIso (minimalGrassmannMap n T A hrank hpositive hminimal).left
+      Op p s (wordBound n)).inv _ (minimalGrassmannStateIso n T A hrank hpositive hminimal s)
+    (boundedWordReachMap A s (wordBound n))
+    (minimalGrassmannStateIso_shortProjection n T A hrank hpositive hminimal s)
+    (((isMinimal_iff_bounded A n hrank hpositive).mp hminimal).1 s)
 
 /-- The actual Grassmann classifier of a minimal system lies in the short-reachability open. -/
 theorem minimalGrassmannMap_range_shortReach (n : S → ℕ) (T : Over (Spec (CommRingCat.of k)))

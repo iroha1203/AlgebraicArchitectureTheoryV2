@@ -190,6 +190,11 @@ theorem descendedPullbackIso_local (s : StackAtlasLocalLifts F x T) (A : StackAt
       ((Q.map f.op.toLoc).toFunctor.obj (s.descendedModule A)) ⟶ (s.pullback f).moduleDescentData A =>
     m.hom i) h
 
+/-- Change the chart factor in a naturality square before specializing the module maps. -/
+private theorem chart_naturality_of_hom_eq {C : Type*} [Category C] {X Y Z : C}
+    {m : X ⟶ Y} {chart original : Y ⟶ Z} {target : X ⟶ Z}
+    (h : m ≫ original = target) (hc : chart = original) : m ≫ chart = target := hc.symm ▸ h
+
 /-- Read naturality on the named chart before choosing a particular pulled cover. -/
 private theorem chartTest_naturality (s : StackAtlasLocalLifts F x T) (A : StackAtlasModuleAction F x)
     {M : Q.obj (.mk (op T.base))} (e : (fppfModuleComparison s.cover).obj M ≅ s.moduleDescentData A)
@@ -200,7 +205,8 @@ private theorem chartTest_naturality (s : StackAtlasLocalLifts F x T) (A : Stack
     (ha : a ≫ s.cover.f i = q) :
     (Q.map q.op.toLoc).toFunctor.map m ≫ (s.descendedTestIso A q i a ha).hom =
       (atlasDescentTestIso Q e q i a ha).hom :=
-  atlasDescentTestIso_naturality Q e (s.descendedModuleComparison A) m hm q i a ha
+  chart_naturality_of_hom_eq
+    (atlasDescentTestIso_naturality Q e (s.descendedModuleComparison A) m hm q i a ha) rfl
 
 /-- The actual source pullback comparison can be read on any further
 chart test, without replacing its source by an image. -/

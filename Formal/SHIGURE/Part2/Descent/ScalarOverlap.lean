@@ -547,21 +547,25 @@ def scalarExtensionEquivCompIso :
   ModuleCat.extendScalarsComp f e.toRingHom ≪≫
     Functor.isoWhiskerLeft (ModuleCat.extendScalars f) (scalarExtensionEquivIso e)
 
+/-- Evaluate a composed comparison before substituting the scalar-extension functors. -/
+private theorem whiskeredComparison_apply {C D : Type*} [Category C] [Category D]
+    {F : C ⥤ D} {G H : D ⥤ ModuleCat.{u} T} {K : C ⥤ ModuleCat.{u} T}
+    (c : K ≅ F ⋙ G) (h : G ≅ H) (M : C) (y : K.obj M)
+    (z : G.obj (F.obj M)) (w : H.obj (F.obj M))
+    (hc : c.hom.app M y = z) (hh : h.hom.app (F.obj M) z = w) :
+    (c ≪≫ Functor.isoWhiskerLeft F h).hom.app M y = w :=
+  (congrArg (h.hom.app (F.obj M)) hc).trans hh
+
 /-- The composite comparison preserves the unit tensor under transport of scalars. -/
 theorem scalarExtensionEquivCompIso_unit (M : ModuleCat.{u} R) (m : M) :
     (scalarExtensionEquivCompIso f e).hom.app M
       ((ModuleCat.extendRestrictScalarsAdj (e.toRingHom.comp f)).unit.app M m) =
-    (ModuleCat.extendRestrictScalarsAdj f).unit.app M m := by
-  let N := (ModuleCat.extendScalars f).obj M
-  let x := (ModuleCat.extendRestrictScalarsAdj f).unit.app M m
-  let y := (ModuleCat.extendRestrictScalarsAdj (e.toRingHom.comp f)).unit.app M m
-  let comp := (ModuleCat.extendScalarsComp f e.toRingHom).hom.app M
-  let last := (scalarExtensionEquivIso e).hom.app N
-  have fact : comp y = (ModuleCat.extendRestrictScalarsAdj e.toRingHom).unit.app N x :=
-    ModuleCat.extendScalarsComp_hom_app_one_tmul f e.toRingHom M m
-  change last (comp y) = x
-  rw [fact]
-  exact scalarExtensionEquivIso_unit e N x
+    (ModuleCat.extendRestrictScalarsAdj f).unit.app M m :=
+  whiskeredComparison_apply (ModuleCat.extendScalarsComp f e.toRingHom)
+    (scalarExtensionEquivIso e) M _ _ _
+    (ModuleCat.extendScalarsComp_hom_app_one_tmul f e.toRingHom M m)
+    (scalarExtensionEquivIso_unit e ((ModuleCat.extendScalars f).obj M)
+      ((ModuleCat.extendRestrictScalarsAdj f).unit.app M m))
 
 end RingEquivalence
 

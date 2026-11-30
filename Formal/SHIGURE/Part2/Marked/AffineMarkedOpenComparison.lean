@@ -261,18 +261,43 @@ private def transportExtendedIso {R S : Type u} [CommRing R] [CommRing S]
   subst actual
   exact e
 
-/-- Unit-tensor formulas are preserved by abstract algebra-instance
-transport, before any concrete affine spectrum is substituted. -/
-private theorem transportExtendedIso_unit {R S : Type u} [CommRing R] [CommRing S]
-    [canonical : Algebra R S] (actual : Algebra R S) (same : actual = canonical)
-    (A : TensorStructure R sig) (B : TensorStructure S sig)
-    (e : @TensorRealization.extendStructure R _ S _ actual sig A ≅ B)
-    (s : sig.SortType) (x : A.carrier s) (y : B.carrier s)
-    (unit : letI := actual; e.hom.onSort s ((1 : S) ⊗ₜ[R] x) = y) :
-    letI : Algebra R S := canonical
-    (transportExtendedIso (canonical := canonical) actual same A B e).hom.onSort s ((1 : S) ⊗ₜ[R] x) = y := by
-  subst actual
-  exact unit
+section CoefficientChange
+
+variable {X Y : Scheme.{u}} {b : X ⟶ Spec (CommRingCat.of k)} {c : Y ⟶ Spec (CommRingCat.of k)}
+    (f : Y ⟶ X) (w : f ≫ b = c) (A : SchemeMarkedRealization P generators rank b)
+    (U : X.affineOpens) (V : Y.affineOpens) (inside : V.1 ≤ f ⁻¹ᵁ U.1)
+    [coefficients : Algebra Γ(X, U.1) Γ(Y, V.1)]
+    (scalars : (f.appLE U.1 V.1 inside).hom.toAlgebra = coefficients)
+
+include inside scalars in
+/-- Change the scalar instance of the section comparison before the affine test
+and its coefficient map are specialized. -/
+private def pullbackSectionsWithScalars :
+    TensorRealization.extendStructure Γ(X, U.1) Γ(Y, V.1)
+      (schemeMarkedAffineSections P generators rank A U).val.realization.obj ≅
+      (schemeMarkedAffineSections P generators rank
+        ((schemeMarkedBaseCongrFunctor P generators rank w).obj
+          ((schemeMarkedPullback P generators rank f b).obj A)) V).val.realization.obj :=
+  transportExtendedIso (canonical := coefficients) _ scalars _ _
+    (schemeMarkedPullbackSectionsIso P generators rank f A U V inside)
+
+/-- The changed section comparison takes unit tensors to the marked section
+with coefficients read through the specified ring map. -/
+private theorem pullbackSectionsWithScalars_marking (j : Γ(X, U.1) → Γ(Y, V.1))
+    (hj : ∀ z, (f.appLE U.1 V.1 inside) z = j z)
+    (s : sig.SortType) (x : Fin (generators s) → Γ(X, U.1)) :
+    (pullbackSectionsWithScalars P generators rank f w A U V inside scalars).hom.onSort s
+        ((1 : Γ(Y, V.1)) ⊗ₜ[Γ(X, U.1)] ((schemeMarkedAffineSections P generators rank A U).val.marking s x)) =
+      (schemeMarkedAffineSections P generators rank
+        ((schemeMarkedBaseCongrFunctor P generators rank w).obj
+          ((schemeMarkedPullback P generators rank f b).obj A)) V).val.marking s (fun i => j (x i)) := by
+  subst coefficients
+  have h := schemeMarkedPullbackSectionsIso_marking_unit P generators rank f A U V inside s x
+  exact h.trans (congrArg ((schemeMarkedAffineSections P generators rank
+    ((schemeMarkedPullback P generators rank f b).obj A) V).val.marking s)
+    (funext fun i => hj (x i)))
+
+end CoefficientChange
 
 /-- Pullback to an affine open compares the original section structure
 with the actual top sections over its spectrum, using the canonical scalars. -/
@@ -285,11 +310,8 @@ def schemeMarkedAffineTopPullbackIso {T : Scheme.{u}}
         (schemeMarkedOnAffine P generators rank A U) ⟨⊤, isAffineOpen_top _⟩).val.realization.obj := by
   have inside : (⊤ : (Spec Γ(T, U.1)).Opens) ≤ U.property.fromSpec ⁻¹ᵁ U.1 := by
     rw [U.property.fromSpec_preimage_self]
-  exact transportExtendedIso
-    (canonical := (inferInstance : Algebra Γ(T, U.1) Γ(Spec Γ(T, U.1), ⊤)))
-    _ (affineFromSpec_top_algebra U inside) _ _
-    (schemeMarkedPullbackSectionsIso P generators rank U.property.fromSpec
-      A U ⟨⊤, isAffineOpen_top _⟩ inside)
+  exact pullbackSectionsWithScalars P generators rank U.property.fromSpec (affineFromSpec_base b U)
+    A U ⟨⊤, isAffineOpen_top _⟩ inside (affineFromSpec_top_algebra U inside)
 
 /-- The affine top-section comparison preserves every named marking on
 unit tensors, with its actual canonical spectrum coefficients. -/
@@ -305,23 +327,9 @@ theorem schemeMarkedAffineTopPullbackIso_marking_unit {T : Scheme.{u}}
           (fun a => (Scheme.ΓSpecIso Γ(T, U.1)).inv (x a)) := by
   have inside : (⊤ : (Spec Γ(T, U.1)).Opens) ≤ U.property.fromSpec ⁻¹ᵁ U.1 := by
     rw [U.property.fromSpec_preimage_self]
-  refine transportExtendedIso_unit
-    (canonical := (inferInstance : Algebra Γ(T, U.1) Γ(Spec Γ(T, U.1), ⊤)))
-    (U.property.fromSpec.appLE U.1 ⊤ inside).hom.toAlgebra
-    (affineFromSpec_top_algebra U inside)
-    (schemeMarkedAffineSections P generators rank A U).val.realization.obj
-    (schemeMarkedAffineSections P generators rank
-      (schemeMarkedOnAffine P generators rank A U) ⟨⊤, isAffineOpen_top _⟩).val.realization.obj
-    (schemeMarkedPullbackSectionsIso P generators rank U.property.fromSpec A U
-      ⟨⊤, isAffineOpen_top _⟩ inside) s _ _ ?_
-  have original := schemeMarkedPullbackSectionsIso_marking_unit P generators rank
-    U.property.fromSpec A U ⟨⊤, isAffineOpen_top _⟩ inside s x
-  refine original.trans ?_
-  apply congrArg ((schemeMarkedAffineSections P generators rank
-    ((schemeMarkedPullback P generators rank U.property.fromSpec b).obj A)
-      ⟨⊤, isAffineOpen_top _⟩).val.marking s)
-  funext a
-  exact ConcreteCategory.congr_hom (affineFromSpec_appLE_self U inside) (x a)
+  exact pullbackSectionsWithScalars_marking P generators rank U.property.fromSpec (affineFromSpec_base b U)
+    A U ⟨⊤, isAffineOpen_top _⟩ inside (affineFromSpec_top_algebra U inside) _
+    (fun z => ConcreteCategory.congr_hom (affineFromSpec_appLE_self U inside) z) s x
 
 /-- The canonical spectrum coefficient algebra is its canonical global
 section-ring isomorphism. This scalar API is independent of any sheaf realization. -/

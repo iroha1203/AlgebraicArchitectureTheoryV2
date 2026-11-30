@@ -432,66 +432,60 @@ private def structureIsoWithCarriers {A B : SchemeTensorStructure X sig} (e : A 
       hom_inv_id := SchemeTensorStructure.Hom.ext (fun s => (c s).hom_inv_id)
       inv_hom_id := SchemeTensorStructure.Hom.ext (fun s => (c s).inv_hom_id) }
 
-/-- The normalized isomorphism has the supplied actual forward carrier maps. -/
-private theorem structureIsoWithCarriers_onSort {A B : SchemeTensorStructure X sig} (e : A ≅ B)
-    (c : ∀ s, A.carrier s ≅ B.carrier s) (h : ∀ s, e.hom.onSort s = (c s).hom) (s) :
-    (structureIsoWithCarriers e c h).hom.onSort s = (c s).hom := rfl
+/-- Compose structure isomorphisms with prescribed carrier isomorphisms.
+Keeping the two comparisons separate makes both coordinate formulas reduce directly. -/
+private def composeWithCarriers {A B C : SchemeTensorStructure X sig}
+    (e : A ≅ B) (f : B ≅ C) (c : ∀ s, A.carrier s ≅ B.carrier s)
+    (d : ∀ s, B.carrier s ≅ C.carrier s)
+    (he : ∀ s, e.hom.onSort s = (c s).hom) (hf : ∀ s, f.hom.onSort s = (d s).hom) : A ≅ C :=
+  structureIsoWithCarriers (e ≪≫ f) (fun s => c s ≪≫ d s) (fun s =>
+    (structureIso_trans_onSort e f s).trans (congrArg₂ (· ≫ ·) (he s) (hf s)))
 
-/-- The normalized isomorphism has the supplied actual inverse carrier maps. -/
-private theorem structureIsoWithCarriers_inv_onSort {A B : SchemeTensorStructure X sig} (e : A ≅ B)
-    (c : ∀ s, A.carrier s ≅ B.carrier s) (h : ∀ s, e.hom.onSort s = (c s).hom) (s) :
-    (structureIsoWithCarriers e c h).inv.onSort s = (c s).inv := rfl
-
-/-- The existing structure comparisons first give the actual slice comparison. -/
-private def pullStructureOverActualIso {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
+/-- Normalize the structure comparison of a triangle with explicitly specified scheme maps. -/
+private def structureTriangleIso (f : Y ⟶ X) (a : Z ⟶ Y) (g : Z ⟶ X) (w : a ≫ f = g)
     (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) :
-    pullStructure a.left (pullStructure A.hom E hE) (fun s => (hE s).pullback) ≅
-      pullStructure g E hE :=
-  pullStructureCompIso A.hom a.left E hE ≪≫ pullStructureCongrIso (Over.w a) E hE
+    pullStructure a (pullStructure f E hE) (fun s => (hE s).pullback) ≅ pullStructure g E hE :=
+  composeWithCarriers (pullStructureCompIso f a E hE) (pullStructureCongrIso w E hE)
+    (fun s => (Scheme.Modules.pullbackComp a f).app (E.carrier s))
+    (fun s => (Scheme.Modules.pullbackCongr w).app (E.carrier s))
+    (pullStructureCompIso_onSort f a E hE) (pullStructureCongrIso_onSort w E hE)
 
-/-- Canonical actual module comparisons on the slice comparison's carriers. -/
-private def pullStructureOverCarriers {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
-    (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) :
-    ∀ s, (pullStructure a.left (pullStructure A.hom E hE) (fun s => (hE s).pullback)).carrier s ≅
-      (pullStructure g E hE).carrier s :=
-  fun s => (Scheme.Modules.pullbackComp a.left A.hom).app (E.carrier s) ≪≫
-    (Scheme.Modules.pullbackCongr (Over.w a)).app (E.carrier s)
-
-/-- The existing actual structure comparison has these canonical actual carrier maps. -/
-private theorem pullStructureOverActualIso_onSort {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
+/-- The forward map on a sort is the composite of the two given module comparisons. -/
+private theorem structureTriangleIso_hom (f : Y ⟶ X) (a : Z ⟶ Y) (g : Z ⟶ X) (w : a ≫ f = g)
     (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) (s) :
-    (pullStructureOverActualIso A a E hE).hom.onSort s =
-      (pullStructureOverCarriers A a E hE s).hom :=
-  (structureIso_trans_onSort (pullStructureCompIso A.hom a.left E hE)
-    (pullStructureCongrIso (Over.w a) E hE) s).trans
-      (congrArg₂ (fun f g => f ≫ g) (pullStructureCompIso_onSort A.hom a.left E hE s)
-        (pullStructureCongrIso_onSort (Over.w a) E hE s))
+    (structureTriangleIso f a g w E hE).hom.onSort s =
+      (Scheme.Modules.pullbackComp a f).hom.app (E.carrier s) ≫
+        (Scheme.Modules.pullbackCongr w).hom.app (E.carrier s) := rfl
+
+/-- The inverse map on a sort uses the inverse comparisons in reverse order. -/
+private theorem structureTriangleIso_inv (f : Y ⟶ X) (a : Z ⟶ Y) (g : Z ⟶ X) (w : a ≫ f = g)
+    (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) (s) :
+    (structureTriangleIso f a g w E hE).inv.onSort s =
+      (Scheme.Modules.pullbackCongr w).inv.app (E.carrier s) ≫
+        (Scheme.Modules.pullbackComp a f).inv.app (E.carrier s) := rfl
 
 /-- A slice triangle identifies the iterated pulled primitive structure with the direct test pullback. -/
 def pullStructureOverIso {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
     (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) :
     pullStructure a.left (pullStructure A.hom E hE) (fun s => (hE s).pullback) ≅
       pullStructure g E hE :=
-  structureIsoWithCarriers (pullStructureOverActualIso A a E hE)
-    (pullStructureOverCarriers A a E hE) (pullStructureOverActualIso_onSort A a E hE)
+  structureTriangleIso A.hom a.left g (Over.w a) E hE
 
 /-- The forward slice comparison uses the actual composition and equality comparisons of module pullback. -/
 @[simp] theorem pullStructureOverIso_onSort {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
     (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) (s) :
     (pullStructureOverIso A a E hE).hom.onSort s =
       (Scheme.Modules.pullbackComp a.left A.hom).hom.app (E.carrier s) ≫
-        (Scheme.Modules.pullbackCongr (Over.w a)).hom.app (E.carrier s) := by
-  unfold pullStructureOverIso
-  exact structureIsoWithCarriers_onSort _ _ _ s
+        (Scheme.Modules.pullbackCongr (Over.w a)).hom.app (E.carrier s) :=
+  structureTriangleIso_hom A.hom a.left g (Over.w a) E hE s
 
 /-- The inverse slice comparison uses the actual inverse equality and composition comparisons. -/
 @[simp] theorem pullStructureOverIso_inv_onSort {g : Y ⟶ X} (A : Over X) (a : Over.mk g ⟶ A)
     (E : SchemeTensorStructure X sig) (hE : ∀ s, IsFiniteLocallyFreeModule (E.carrier s)) (s) :
     (pullStructureOverIso A a E hE).inv.onSort s =
       (Scheme.Modules.pullbackCongr (Over.w a)).inv.app (E.carrier s) ≫
-        (Scheme.Modules.pullbackComp a.left A.hom).inv.app (E.carrier s) := by
-  unfold pullStructureOverIso
-  exact structureIsoWithCarriers_inv_onSort _ _ _ s
+        (Scheme.Modules.pullbackComp a.left A.hom).inv.app (E.carrier s) :=
+  structureTriangleIso_inv A.hom a.left g (Over.w a) E hE s
 
 /-- Transport both actual carrier-map directions through actual primitive-structure isomorphisms. -/
 def transportCarrierPair {E F E' F' : SchemeTensorStructure X sig}
@@ -554,6 +548,28 @@ def pullCarrierPairOver {g : Y ⟶ X} {g' : Z ⟶ X}
     CarrierMapPair (pullStructure g' E hE) (pullStructure g' F hF) :=
   ⟨fun s => homMapPullbackOver t (p.1 s), fun s => homMapPullbackOver t (p.2 s)⟩
 
+/-- Reassociate the two source and two target comparison factors around a mapped morphism. -/
+private theorem map_with_comparisons {C : Type*} [Category C] {A B D K L H : C}
+    (a : A ⟶ B) (b : B ⟶ D) (m : D ⟶ K) (c : K ⟶ L) (d : L ⟶ H)
+    (l : A ⟶ D) (r : K ⟶ H) (hl : l = a ≫ b) (hr : r = c ≫ d) :
+    a ≫ (b ≫ m ≫ c) ≫ d = l ≫ m ≫ r := by
+  simp only [hl, hr, Category.assoc]
+
+/-- Transport a module map through the inverse source and forward target slice comparisons. -/
+private theorem homMapPullbackOver_frames {g : Y ⟶ X} {g' : Z ⟶ X}
+    (t : Over.mk g' ⟶ Over.mk g) {M N : X.Modules}
+    (m : (Scheme.Modules.pullback g).obj M ⟶ (Scheme.Modules.pullback g).obj N)
+    (l : (Scheme.Modules.pullback g').obj M ⟶
+      (Scheme.Modules.pullback t.left).obj ((Scheme.Modules.pullback g).obj M))
+    (r : (Scheme.Modules.pullback t.left).obj ((Scheme.Modules.pullback g).obj N) ⟶
+      (Scheme.Modules.pullback g').obj N)
+    (hl : l = (Scheme.Modules.pullbackCongr (Over.w t)).inv.app M ≫
+      (Scheme.Modules.pullbackComp t.left g).inv.app M)
+    (hr : r = (Scheme.Modules.pullbackComp t.left g).hom.app N ≫
+      (Scheme.Modules.pullbackCongr (Over.w t)).hom.app N) :
+    homMapPullbackOver t m = l ≫ (Scheme.Modules.pullback t.left).map m ≫ r :=
+  map_with_comparisons _ _ ((Scheme.Modules.pullback t.left).map m) _ _ l r hl hr
+
 /-- The slice pullback formula agrees with transport by the actual structure comparisons. -/
 theorem pullCarrierPairOver_eq_transport {g : Y ⟶ X} {g' : Z ⟶ X}
     (E F : SchemeTensorStructure X sig)
@@ -565,10 +581,15 @@ theorem pullCarrierPairOver_eq_transport {g : Y ⟶ X} {g' : Z ⟶ X}
       transportCarrierPair (pullStructureOverIso (Over.mk g) t E hE)
         (pullStructureOverIso (Over.mk g) t F hF)
         (pullCarrierPair t.left (fun s => (hE s).pullback) (fun s => (hF s).pullback) p) := by
-  apply Prod.ext <;> funext s <;>
-    simp only [pullCarrierPairOver, transportCarrierPair, pullCarrierPair,
-      pullStructureOverIso_onSort, pullStructureOverIso_inv_onSort,
-      homMapPullbackOver, homMapPullback, Category.assoc] <;> rfl
+  apply Prod.ext
+  · funext s
+    exact homMapPullbackOver_frames t (M := E.carrier s) (N := F.carrier s) (p.1 s) _ _
+      (pullStructureOverIso_inv_onSort (Over.mk g) t E hE s)
+      (pullStructureOverIso_onSort (Over.mk g) t F hF s)
+  · funext s
+    exact homMapPullbackOver_frames t (M := F.carrier s) (N := E.carrier s) (p.2 s) _ _
+      (pullStructureOverIso_inv_onSort (Over.mk g) t F hF s)
+      (pullStructureOverIso_onSort (Over.mk g) t E hE s)
 
 /-- The raw Hom-product correspondence is natural for every actual slice test morphism. -/
 theorem carrierPairSchemePoints_precomp (E F : SchemeTensorStructure X sig)

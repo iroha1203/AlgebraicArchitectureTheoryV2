@@ -162,19 +162,6 @@ private theorem freePullback_comp {Z : Scheme.{u}} (f : Y ⟶ X) (g : Z ⟶ Y) (
   simp only [Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.refl_hom,
     NatTrans.id_app, Category.comp_id]
 
-/-- Free-coordinate comparisons retain both composition and an actual slice triangle. -/
-private theorem freePullback_comp_congr {Z : Scheme.{u}}
-    (f : Y ⟶ X) (g : X ⟶ Z) (h : Y ⟶ Z) (triangle : f ≫ g = h) (m : ℕ) :
-    (Scheme.Modules.pullback f).map (freeModulePullbackIso g m).hom ≫
-      (freeModulePullbackIso f m).hom =
-    (Scheme.Modules.pullbackComp f g).hom.app (freeModule Z m) ≫
-      (Scheme.Modules.pullbackCongr triangle).hom.app (freeModule Z m) ≫
-        (freeModulePullbackIso h m).hom := by
-  subst h
-  simp only [Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.refl_hom,
-    NatTrans.id_app, Category.id_comp]
-  exact freePullback_comp g f m
-
 /-- The actual identity module-pullback constraint preserves every primitive system map. -/
 def pullbackIdIso (X : Scheme.{u}) (A : LinearSystem X Op p q) :
     pullbackSystem (𝟙 X) A ≅ A := by
@@ -405,9 +392,14 @@ theorem fixedOutputMapPullbackOver {Z : Scheme.{u}} {f : Y ⟶ Z} {g : X ⟶ Z}
     (Scheme.Modules.pullbackComp a.left g).hom.app M ≫
       (Scheme.Modules.pullbackCongr (Over.w a)).hom.app M ≫
       homMapPullbackOver a r ≫ (freeModulePullbackIso f m).hom := by
-  simp only [homMapPullbackOver, homMapPullback, Functor.map_comp, Category.assoc,
-    Iso.hom_inv_id_app_assoc]
-  rw [LinearSystem.freePullback_comp_congr a.left g f (Over.w a) m]
+  obtain ⟨v, hv, rfl⟩ := Over.homMk_surjective a
+  change Y ⟶ X at v
+  change v ≫ g = f at hv
+  subst f
+  simp only [homMapPullbackOver, homMapPullback, Over.homMk_left, Over.mk_hom,
+    Scheme.Modules.pullbackCongr, eqToIso_refl, Iso.refl_hom, Iso.refl_inv, NatTrans.id_app, Functor.map_comp,
+    Category.assoc, Iso.hom_inv_id_app_assoc, Category.id_comp, Category.comp_id]
+  rw [LinearSystem.freePullback_comp g v m]
 
 /-- A Hom-bundle point with fixed free outputs pulls back its actual tautological maps. -/
 theorem moduleHomBundleFixedOutput_universal {I : Type u} (M : I → X.Modules)
@@ -953,14 +945,15 @@ theorem modulePullbackFactorIso_comm {Z : Scheme.{u}}
     (Scheme.Modules.pullback f).map ((Scheme.Modules.pullback g).map r) ≫
       (modulePullbackFactorIso f g h triangle Q' e').hom =
       (modulePullbackFactorIso f g h triangle Q e).hom ≫ v := by
+  subst h
   let c := Scheme.Modules.pullbackComp f g
-  let d := Scheme.Modules.pullbackCongr triangle
+  let d := Scheme.Modules.pullbackCongr (rfl : f ≫ g = f ≫ g)
   have hc := c.hom.naturality r
   have hd := d.hom.naturality r
   change (Scheme.Modules.pullback f).map ((Scheme.Modules.pullback g).map r) ≫ c.hom.app Q' =
     c.hom.app Q ≫ (Scheme.Modules.pullback (f ≫ g)).map r at hc
   change (Scheme.Modules.pullback (f ≫ g)).map r ≫ d.hom.app Q' =
-    d.hom.app Q ≫ (Scheme.Modules.pullback h).map r at hd
+    d.hom.app Q ≫ (Scheme.Modules.pullback (f ≫ g)).map r at hd
   change (Scheme.Modules.pullback f).map ((Scheme.Modules.pullback g).map r) ≫
     c.hom.app Q' ≫ d.hom.app Q' ≫ e'.hom = (c.hom.app Q ≫ d.hom.app Q ≫ e.hom) ≫ v
   rw [reassoc_of% hc, reassoc_of% hd, he, Category.assoc, Category.assoc]
@@ -974,14 +967,15 @@ theorem fixedInputMapPullback_factor {Z : Scheme.{u}}
       (Scheme.Modules.pullback f).map ((freeModulePullbackIso g m).inv ≫ (Scheme.Modules.pullback g).map r) ≫
       (modulePullbackFactorIso f g h triangle Q e).hom =
     (freeModulePullbackIso h m).inv ≫ (Scheme.Modules.pullback h).map r ≫ e.hom := by
+  subst h
   let c := Scheme.Modules.pullbackComp f g
-  let d := Scheme.Modules.pullbackCongr triangle
+  let d := Scheme.Modules.pullbackCongr (rfl : f ≫ g = f ≫ g)
   have hc := c.hom.naturality r
   have hd := d.hom.naturality r
   change (Scheme.Modules.pullback f).map ((Scheme.Modules.pullback g).map r) ≫ c.hom.app Q =
     c.hom.app (freeModule Z m) ≫ (Scheme.Modules.pullback (f ≫ g)).map r at hc
   change (Scheme.Modules.pullback (f ≫ g)).map r ≫ d.hom.app Q =
-    d.hom.app (freeModule Z m) ≫ (Scheme.Modules.pullback h).map r at hd
+    d.hom.app (freeModule Z m) ≫ (Scheme.Modules.pullback (f ≫ g)).map r at hd
   change (freeModulePullbackIso f m).inv ≫
     (Scheme.Modules.pullback f).map ((freeModulePullbackIso g m).inv ≫ (Scheme.Modules.pullback g).map r) ≫
     c.hom.app Q ≫ d.hom.app Q ≫ e.hom = _
@@ -999,8 +993,9 @@ theorem boundedInputMapPullback_comp_congr {Z : Scheme.{u}}
     boundedInputMapPullback f Op p s d (boundedInputMapPullback g Op p s d q) ≫
       (modulePullbackFactorIso f g h triangle Q e).hom =
       boundedInputMapPullback h Op p s d q ≫ e.hom := by
+  subst h
   change boundedInputMapPullback f Op p s d (boundedInputMapPullback g Op p s d q) ≫
-    (Scheme.Modules.pullbackComp f g).hom.app Q ≫ (Scheme.Modules.pullbackCongr triangle).hom.app Q ≫ e.hom = _
+    (Scheme.Modules.pullbackComp f g).hom.app Q ≫ (Scheme.Modules.pullbackCongr rfl).hom.app Q ≫ e.hom = _
   rw [boundedInputMapPullback_comp_assoc, boundedInputMapPullback_congr_assoc]
 
 /-- Abstract coordinate flattening commutes with a factored quotient pullback. -/
@@ -1014,14 +1009,15 @@ theorem inputCoordinateProjection_pullback_comp {Z : Scheme.{u}}
       ((inputCoordinateSheafIso X Op p s d).hom ≫ coordinateMapPullback g q) ≫
       (modulePullbackFactorIso f g h triangle Q e).hom =
       (inputCoordinateSheafIso Y Op p s d).hom ≫ coordinateMapPullback h q ≫ e.hom := by
+  subst h
   change (boundedInputModulePullbackIso f Op p s d).inv ≫
     (Scheme.Modules.pullback f).map ((inputCoordinateSheafIso X Op p s d).hom ≫ coordinateMapPullback g q) ≫
       (Scheme.Modules.pullbackComp f g).hom.app Q ≫
-      (Scheme.Modules.pullbackCongr triangle).hom.app Q ≫ e.hom = _
+      (Scheme.Modules.pullbackCongr rfl).hom.app Q ≫ e.hom = _
   rw [Functor.map_comp, Category.assoc, inputCoordinateSheafIso_pullback_inv_assoc]
   change (inputCoordinateSheafIso Y Op p s d).hom ≫
     coordinateMapPullback f (coordinateMapPullback g q) ≫ (Scheme.Modules.pullbackComp f g).hom.app Q ≫
-      (Scheme.Modules.pullbackCongr triangle).hom.app Q ≫ e.hom = _
+      (Scheme.Modules.pullbackCongr rfl).hom.app Q ≫ e.hom = _
   rw [coordinateMapPullback_comp_assoc, coordinateMapPullback_congr_assoc]
 
 /-- Abstract transport of an established actual word-source comparison. -/

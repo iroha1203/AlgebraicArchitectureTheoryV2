@@ -122,11 +122,18 @@ private theorem overlapComponents (p q : S ⟶ T) (h : f ≫ p = f ≫ q) :
     (computed_composition f M q)
     (computed_congruence h M)
 
-private theorem canonical_comparison_hom {R S T : Type u} [CommRing R] [CommRing S] [CommRing T]
-    (f : R →+* S) (p q : S →+* T) (equal : p.comp f = q.comp f) (M : ModuleCat.{u} R) :
-    (canonicalScalarComparison f p q equal M).hom =
-      ((ModuleCat.extendScalarsComp f p).app M).inv ≫
-        (extensionAlongCongruence equal).hom.app M ≫ ((ModuleCat.extendScalarsComp f q).app M).hom :=
+/-- Substitute an identified coefficient map between the same two chart comparisons. -/
+private theorem substitute_chart_map {C D : Type*} [Category C] [Category D] (G : D ⥤ C)
+    {A B : C} {U V : D} (a : A ⟶ G.obj U) (b : G.obj V ⟶ B) (x : A ⟶ B)
+    (m n : U ⟶ V) (hm : m = n) (hx : x = a ≫ G.map n ≫ b) :
+    x = a ≫ G.map m ≫ b := hm.symm ▸ hx
+
+/-- Evaluate the forward map after identifying the three original isomorphisms. -/
+private theorem iso_comparison_hom {C : Type*} [Category C] {A B D E : C}
+    (a : B ≅ A) (e : B ≅ D) (b : D ≅ E) (c : A ≅ E)
+    (hc : c = a.symm ≪≫ e ≪≫ b) :
+    c.hom = a.inv ≫ e.hom ≫ b.hom := by
+  subst c
   rfl
 
 set_option maxRecDepth 2048 in
@@ -140,12 +147,15 @@ theorem affineCanonicalOverlapComparison (p q : S ⟶ T) (h : f ≫ p = f ≫ q)
     (affineIteratedTildeChart f M p).hom ≫ (tilde.functor T).map
       (canonicalScalarComparison f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M).hom ≫
       (affineIteratedTildeChart f M q).inv := by
-  have canonicalHom : (canonicalScalarComparison f.hom p.hom q.hom
-      (congrArg (fun k : R ⟶ T => k.hom) h) M).hom =
-      (scalarComposition f M p).inv ≫ (scalarCongruence h M).hom ≫ (scalarComposition f M q).hom :=
-    canonical_comparison_hom f.hom p.hom q.hom (congrArg (fun k : R ⟶ T => k.hom) h) M
-  rw [canonicalHom]
-  exact overlapComponents f M p q h
+  let e := scalarCongruence h M
+  let a := scalarComposition f M p
+  let b := scalarComposition f M q
+  let scalar := canonicalScalarComparison f.hom p.hom q.hom
+    (congrArg (fun k : R ⟶ T => k.hom) h) M
+  have scalar_eq : scalar = a.symm ≪≫ e ≪≫ b := rfl
+  exact substitute_chart_map (tilde.functor T) (affineIteratedTildeChart f M p).hom
+    (affineIteratedTildeChart f M q).inv _ scalar.hom (a.inv ≫ e.hom ≫ b.hom)
+    (iso_comparison_hom a e b scalar scalar_eq) (overlapComponents f M p q h)
 
 end Affine
 

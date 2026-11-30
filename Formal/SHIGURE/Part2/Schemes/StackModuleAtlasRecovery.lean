@@ -336,6 +336,59 @@ private theorem square_of_middle_eq {C : Type*} [Category C] {A B D U V Z : C}
     (hm : m = n) (square : s ≫ d = (p ≫ n ≫ q) ≫ t) :
     s ≫ d = (p ≫ m ≫ q) ≫ t := hm.symm ▸ square
 
+/-- Forgetting the QC fiber preserves each leg of the composition frame. -/
+private theorem qcFrame_hom {X Y Z : LocallyDiscrete Scheme.{u}ᵒᵖ}
+    (f : X ⟶ Y) (g : Y ⟶ Z) (fg : X ⟶ Z) (h : f ≫ g = fg) (M : quasiCoherentModulesPseudofunctor.obj X) :
+    ((quasiCoherentModulesPseudofunctor.mapComp' f g fg h).hom.toNatTrans.app M).hom =
+      (R.mapComp' f g fg h).hom.toNatTrans.app M.obj := by
+  subst fg
+  rw [mapComp'_eq_mapComp, mapComp'_eq_mapComp]
+  rfl
+
+private theorem qcFrame_inv {X Y Z : LocallyDiscrete Scheme.{u}ᵒᵖ}
+    (f : X ⟶ Y) (g : Y ⟶ Z) (fg : X ⟶ Z) (h : f ≫ g = fg) (M : quasiCoherentModulesPseudofunctor.obj X) :
+    ((quasiCoherentModulesPseudofunctor.mapComp' f g fg h).inv.toNatTrans.app M).hom =
+      (R.mapComp' f g fg h).inv.toNatTrans.app M.obj := by
+  subst fg
+  rw [mapComp'_eq_mapComp, mapComp'_eq_mapComp]
+  rfl
+
+/-- The chart arrows of a canonical descent datum are the two composition frames. -/
+private theorem canonicalDatum_hom {C : Type*} [Category C]
+    (P : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat) {S Y : C} {ι : Type*}
+    {V : ι → C} (f : ∀ i, V i ⟶ S) (M : P.obj (.mk (op S)))
+    (q : Y ⟶ S) {i j : ι} (a : Y ⟶ V i) (b : Y ⟶ V j)
+    (ha : a ≫ f i = q) (hb : b ≫ f j = q) :
+    ((P.toDescentData f).obj M).hom q a b ha hb =
+      (P.mapComp' (f i).op.toLoc a.op.toLoc q.op.toLoc
+        (congrArg (fun k => k.op.toLoc) ha)).inv.toNatTrans.app M ≫
+      (P.mapComp' (f j).op.toLoc b.op.toLoc q.op.toLoc
+        (congrArg (fun k => k.op.toLoc) hb)).hom.toNatTrans.app M := by
+  change (DescentData.ofObj (F := P) (f := f) M).hom q a b ha hb = _
+  rw [DescentData.ofObj_hom]
+
+/-- The canonical datum reads as the two native composition frames. -/
+private theorem target_native_reading
+    {T Y : Scheme.{u}} {ι : Type*} {U : ι → Scheme.{u}} (f : ∀ i, U i ⟶ T)
+    (M : quasiCoherentModulesPseudofunctor.obj (.mk (op T))) (q : Y ⟶ T) {i j : ι}
+    (a : Y ⟶ U i) (b : Y ⟶ U j) (ha : a ≫ f i = q) (hb : b ≫ f j = q) :
+    (((quasiCoherentModulesPseudofunctor.toDescentData f).obj M).hom q a b ha hb).hom =
+      (R.mapComp' (f i).op.toLoc a.op.toLoc q.op.toLoc
+        (congrArg (fun f => f.op.toLoc) ha)).inv.toNatTrans.app M.obj ≫
+      (R.mapComp' (f j).op.toLoc b.op.toLoc q.op.toLoc
+        (congrArg (fun f => f.op.toLoc) hb)).hom.toNatTrans.app M.obj := by
+  subst q
+  let q := a ≫ f i
+  have ha : a ≫ f i = q := rfl
+  have read := congrArg (fun m => m.hom)
+    (canonicalDatum_hom quasiCoherentModulesPseudofunctor f M q a b ha hb)
+  exact read.trans (congrArg₂ (· ≫ ·)
+    (qcFrame_inv _ _ _ (congrArg (fun k => k.op.toLoc) ha) M)
+    (qcFrame_hom _ _ _ (congrArg (fun k => k.op.toLoc) hb) M))
+
+private theorem qcComp_hom {Y : Scheme.{u}} {A B C : quasiCoherentModulesPseudofunctor.obj (.mk (op Y))}
+    (a : A ⟶ B) (b : B ⟶ C) : (a ≫ b).hom = a.hom ≫ b.hom := rfl
+
 /-- The chart comparisons respect the actual atlas-module descent datum. -/
 private theorem localComparisonIso_comm (hQC : E.IsQuasiCoherent) (hCart : E.IsCartesian)
     (hCoh : E.IsCoherent) (hF : ∀ Y : Scheme.{u}, IsGroupoid (F.obj (.mk (op Y))))
@@ -348,6 +401,8 @@ private theorem localComparisonIso_comm (hQC : E.IsQuasiCoherent) (hCart : E.IsC
   intro Y q i j a b ha hb
   subst q
   apply ObjectProperty.hom_ext
+  rw [qcComp_hom, qcComp_hom, target_native_reading L.cover.f ⟨E.module T,hQC T⟩
+    (a ≫ L.cover.f i) a b rfl hb]
   exact square_of_middle_eq
     (StackAtlasModuleAction.ofModuleOnStackData_hom_forward E hQC hCart hCoh hF x
       (a ≫ L.leg i) (b ≫ L.leg j) (L.structuralHom (a ≫ L.cover.f i) a b rfl hb))

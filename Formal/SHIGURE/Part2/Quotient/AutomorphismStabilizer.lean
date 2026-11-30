@@ -293,6 +293,27 @@ private def moduleOverComparison {X U V : Scheme.{u}} {f : U ⟶ X} {g : V ⟶ X
   (Scheme.Modules.pullbackComp t.left f).app M ≪≫
     (Scheme.Modules.pullbackCongr (Over.w t)).app M
 
+/-- Express pullback of a free basis as an equality of module isomorphisms. -/
+private theorem moduleBasis_iso_over {X U V : Scheme.{u}} {f : U ⟶ X} {g : V ⟶ X}
+    (t : Over.mk g ⟶ Over.mk f) (M : X.Modules) (n : ℕ) (c : Marked.freeModuleSheaf X n ≅ M) :
+    (freeModuleSheafPullbackIso g n).symm ≪≫ (Scheme.Modules.pullback g).mapIso c =
+      (freeModuleSheafPullbackIso t.left n).symm ≪≫
+        (Scheme.Modules.pullback t.left).mapIso
+          ((freeModuleSheafPullbackIso f n).symm ≪≫ (Scheme.Modules.pullback f).mapIso c) ≪≫
+        moduleOverComparison t M :=
+  Iso.ext (moduleBasis_pullback_over t M n c).symm
+
+/-- A module automorphism with the pulled map is conjugation by the slice comparison. -/
+private theorem moduleAut_iso_over {X U V : Scheme.{u}} {f : U ⟶ X} {g : V ⟶ X}
+    (t : Over.mk g ⟶ Over.mk f) (M : X.Modules)
+    (a : Aut ((Scheme.Modules.pullback f).obj M)) (d : Aut ((Scheme.Modules.pullback g).obj M))
+    (hd : d.hom = homMapPullbackOver t a.hom) :
+    d = (moduleOverComparison t M).symm ≪≫
+      (Scheme.Modules.pullback t.left).mapIso a ≪≫ moduleOverComparison t M := by
+  apply Iso.ext
+  simpa only [homMapPullbackOver, homMapPullback, moduleOverComparison, Iso.trans_hom,
+    Iso.trans_inv, Iso.symm_hom, Functor.mapIso_hom, Iso.app_hom, Iso.app_inv, Category.assoc] using hd
+
 omit [Finite sig.SortType] in
 /-- The actual pulled basis has precisely the canonical free and target comparisons on every slice morphism. -/
 private theorem basedTestBasis_natural (E : Marked.SchemeBasedRealization P rank b)
@@ -300,15 +321,8 @@ private theorem basedTestBasis_natural (E : Marked.SchemeBasedRealization P rank
     (basedRealizationPullback P rank E A.hom).basis s =
       (freeModuleSheafPullbackIso t.left (rank s)).symm ≪≫
         (Scheme.Modules.pullback t.left).mapIso ((basedRealizationPullback P rank E B.hom).basis s) ≪≫
-          moduleOverComparison t (E.realization.obj.carrier s) := by
-  apply Iso.ext
-  exact (moduleBasis_pullback_over t (E.realization.obj.carrier s) (rank s) (E.basis s)).symm
-
-omit [Finite sig.SortType] in
-/-- The carrier-forgetting actual automorphism homomorphism keeps its original forward carrier map. -/
-private theorem realizationAutCarriersHom_hom (E : SchemeRealization P rank b)
-    {U : Scheme.{u}} (f : U ⟶ T) (a : Aut ((schemeRealizationPullback P rank b f).obj E)) (s) :
-    (realizationAutCarriersHom P rank E f a s).hom = a.hom.hom.onSort s := rfl
+          moduleOverComparison t (E.realization.obj.carrier s) :=
+  moduleBasis_iso_over t (E.realization.obj.carrier s) (rank s) (E.basis s)
 
 omit [Finite sig.SortType] in
 /-- Pullback of actual realization automorphisms has the same original carrier comparison as actual module pullback. -/
@@ -318,12 +332,10 @@ private theorem realizationCarrierAut_pull (E : SchemeRealization P rank b)
     realizationAutCarriersHom P rank E A.hom (pullRealizationIsoOver P rank E E t a) s =
       (moduleOverComparison t (E.obj.carrier s)).symm ≪≫
         (Scheme.Modules.pullback t.left).mapIso (realizationAutCarriersHom P rank E B.hom a s) ≪≫
-          moduleOverComparison t (E.obj.carrier s) := by
-  apply Iso.ext
-  rw [realizationAutCarriersHom_hom, Iso.trans_hom, Iso.trans_hom, Iso.symm_hom,
-    Functor.mapIso_hom, realizationAutCarriersHom_hom, pullRealizationIsoOver_onSort]
-  simp only [homMapPullbackOver, homMapPullback, moduleOverComparison,
-    Iso.trans_hom, Iso.trans_inv, Iso.app_hom, Iso.app_inv, schemeRealizationToQuasiCoherent, Category.assoc]
+          moduleOverComparison t (E.obj.carrier s) :=
+  moduleAut_iso_over t (E.obj.carrier s) (realizationAutCarriersHom P rank E B.hom a s)
+    (realizationAutCarriersHom P rank E A.hom (pullRealizationIsoOver P rank E E t a) s)
+    (pullRealizationIsoOver_onSort P rank E E t a s)
 
 /-- The native categorical conjugation equivalence has the original conjugated forward morphism. -/
 private theorem autConjugation_hom {C : Type*} [Category C] {X Y : C} (h : X ≅ Y) (a : Aut X) :

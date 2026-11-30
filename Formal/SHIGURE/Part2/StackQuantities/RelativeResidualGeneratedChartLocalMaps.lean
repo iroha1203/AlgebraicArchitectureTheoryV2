@@ -87,18 +87,19 @@ theorem originalAmbientDescentComponent_crossHom {F : StackGeometry.SchemePF.{u}
     {X : Scheme.{u}} (x : F.obj (.mk (op X))) {T : CoGrothendieck F}
     (s : StackAtlasLocalLifts F x T) (i : s.cover.I₀) :
     ((E.atlasDescentIso hQC hCart hCoh hF x s).hom.hom i).hom =
-      crossHom E hCart hCoh x T.fiber (s.leg i) (s.cover.f i) (s.comparison i).hom := by
-  rw [E.atlasDescentIso_hom hQC hCart hCoh hF x s i]
-  have hf := fiberMap_inverse E hCart hCoh
-    (s := (F.map (s.leg i).op.toLoc).toFunctor.obj x)
-    (t := (F.map (s.cover.f i).op.toLoc).toFunctor.obj T.fiber) (s.comparison i).hom
-  have hi : inv (s.comparison i).hom = (s.comparison i).inv :=
-    IsIso.inv_eq_of_hom_inv_id (s.comparison i).hom_inv_id
-  simp only [fiberIso, Iso.trans_inv, Iso.symm_inv, asIso_hom] at hf
-  rw [hi] at hf
-  dsimp only [crossHom, comparison]
-  rw [hf]
-  simp only [Category.assoc, asIso_hom, asIso_inv, Iso.app_inv]
+      crossHom E hCart hCoh x T.fiber (s.leg i) (s.cover.f i) (s.comparison i).hom :=
+  AtlasAmbientRecovery.crossIso_hom E hCart hCoh x T.fiber
+    (s.leg i) (s.cover.f i) (s.comparison i).hom
+
+/-- Extend a chart isomorphism to a test using the specified composition comparison. -/
+private def chartTestIso {C : Type*} [Category C]
+    (G : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat)
+    {X U Y : C} (f : U ⟶ X) (h : Y ⟶ U) (r : Y ⟶ X) (fac : h ≫ f = r)
+    (M : G.obj (.mk (op X))) (N : G.obj (.mk (op U)))
+    (e : (G.map f.op.toLoc).toFunctor.obj M ≅ N) :
+    (G.map r.op.toLoc).toFunctor.obj M ≅ (G.map h.op.toLoc).toFunctor.obj N :=
+  ((Cat.Hom.toNatIso (G.mapComp' f.op.toLoc h.op.toLoc r.op.toLoc
+    (congrArg (fun a => a.op.toLoc) fac))).app M) ≪≫ (G.map h.op.toLoc).toFunctor.mapIso e
 
 /-- Original chart counits preserve an inclusion through any specified
 composite atlas map, before actual descended modules are substituted. -/
@@ -109,10 +110,7 @@ private theorem original_chart_frame_square {C : Type*} [Category C]
     (e : (G.map f.op.toLoc).toFunctor.obj M ≅ N)
     (m : M ⟶ V) (n : N ⟶ (G.map f.op.toLoc).toFunctor.obj V)
     (compatible : e.hom ≫ n = (G.map f.op.toLoc).toFunctor.map m) :
-    (((Cat.Hom.toNatIso (G.mapComp' f.op.toLoc h.op.toLoc r.op.toLoc
-        (congrArg (fun a => a.op.toLoc) fac))).app M) ≪≫
-      (G.map h.op.toLoc).toFunctor.mapIso e).hom ≫
-        (G.map h.op.toLoc).toFunctor.map n =
+    (chartTestIso G f h r fac M N e).hom ≫ (G.map h.op.toLoc).toFunctor.map n =
       (G.map r.op.toLoc).toFunctor.map m ≫
         (G.mapComp' f.op.toLoc h.op.toLoc r.op.toLoc
           (congrArg (fun a => a.op.toLoc) fac)).hom.toNatTrans.app V := by
@@ -159,9 +157,8 @@ def originalAtlasChartTestIso {Y : Scheme.{u}} (r : Y ⟶ atlas.chart)
     (i : atlas.cover.I₀) (h : Y ⟶ atlas.cover.X i) (fac : h ≫ atlas.cover.f i = r) :
     (Q.map r.op.toLoc).toFunctor.obj (commonAtlasResidualModule P valid atlas hA) ≅
       (Q.map h.op.toLoc).toFunctor.obj (commonPieceSource P valid atlas hA i) :=
-  ((Cat.Hom.toNatIso (Q.mapComp' (atlas.cover.f i).op.toLoc h.op.toLoc r.op.toLoc
-      (congrArg (fun a => a.op.toLoc) fac))).app (commonAtlasResidualModule P valid atlas hA)) ≪≫
-    (Q.map h.op.toLoc).toFunctor.mapIso (commonAtlasResidualChartIso P valid atlas hA i)
+  chartTestIso Q (atlas.cover.f i) h r fac (commonAtlasResidualModule P valid atlas hA)
+    (commonPieceSource P valid atlas hA i) (commonAtlasResidualChartIso P valid atlas hA i)
 
 /-- The recovered original source counit retains its actual map to the
 original atlas ambient, with the genuine pullback composition comparison. -/

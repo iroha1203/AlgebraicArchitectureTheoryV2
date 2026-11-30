@@ -22,10 +22,6 @@ universe u
 /-- The genuine quasi-coherent module pseudofunctor containing both frames. -/
 private abbrev Q := quasiCoherentModulesPseudofunctor.{u}
 
-/-- The genuine native module pseudofunctor used by the original readouts. -/
-private abbrev R : Pseudofunctor (LocallyDiscrete Scheme.{u}ᵒᵖ) Cat.{u,u+1} :=
-  Scheme.Modules.pseudofunctor.comp CategoryTheory.Bicategory.Adj.forget₁
-
 /-- The proved outputs of the original chart frame construction.
 The compatibility proof is retained as an input index to keep the output
 factory's ordinary input interface uniform; its mathematical use is the
@@ -49,10 +45,10 @@ structure FramePackage {X Y U W : Scheme.{u}}
     (Q.map w.op.toLoc).toFunctor.map ((Q.map s.op.toLoc).toFunctor.map m) ≫ ambientIso.hom
   /-- The ambient frame reads the original native pseudofunctor comparison. -/
   ambient_native : ambientIso.hom.hom =
-    (ResidualSourceFrames.iterationFrame R s w f l fac).hom.app V.obj
+    (ResidualSourceFrames.iterationFrame ResidualQCSourceFrames.nativeModules s w f l fac).hom.app V.obj
   /-- The source frame reads the original native full-source comparison. -/
   source_native : sourceIso.hom.hom =
-    (ResidualSourceFrames.sourceIso R s w f l fac M.obj
+    (ResidualSourceFrames.sourceIso ResidualQCSourceFrames.nativeModules s w f l fac M.obj
       (((quasiCoherentModulesProperty.prop (.mk (op U))).ι).mapIso e)).hom
 
 variable {X Y U W : Scheme.{u}}
