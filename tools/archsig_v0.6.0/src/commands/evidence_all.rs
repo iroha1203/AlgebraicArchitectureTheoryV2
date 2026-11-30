@@ -282,31 +282,50 @@ fn prepopulate_file_cache(
 
     let worker_count = jobs.min(paths.len());
     let shared = control.shared();
+    let verbose_backtrace = archsig_common::diagnostic::backtrace_requested();
     let next_idx = AtomicUsize::new(0);
     let slots: Vec<Mutex<Option<CachedFile>>> =
         (0..paths.len()).map(|_| Mutex::new(None)).collect();
+    let worker_panic: Mutex<Option<archsig_common::diagnostic::PanicInfo>> = Mutex::new(None);
 
     std::thread::scope(|scope| {
         for _ in 0..worker_count {
             let worker_shared = shared.clone();
             let next_ref = &next_idx;
             let slot_slice = slots.as_slice();
+            let panic_ref = &worker_panic;
             scope.spawn(move || {
-                let local_control = worker_shared.into_control();
-                loop {
-                    if local_control.checkpoint(Checkpoint::Work).is_err() {
-                        break;
-                    }
-                    let idx = next_ref.fetch_add(1, Ordering::Relaxed);
-                    if idx >= paths.len() {
-                        break;
-                    }
-                    let entry = read_cached_entry(&paths[idx], max_file_bytes);
-                    *slot_slice[idx].lock().expect("cache slot mutex") = Some(entry);
-                }
+                crate::run::shigure::parallel::run_worker_with_panic_capture(
+                    verbose_backtrace,
+                    panic_ref,
+                    || next_ref.store(paths.len(), Ordering::Relaxed),
+                    || {
+                        let local_control = worker_shared.into_control();
+                        loop {
+                            if local_control.checkpoint(Checkpoint::Work).is_err() {
+                                break;
+                            }
+                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                            if idx >= paths.len() {
+                                break;
+                            }
+                            let entry = read_cached_entry(&paths[idx], max_file_bytes);
+                            *slot_slice[idx].lock().expect("cache slot mutex") = Some(entry);
+                        }
+                    },
+                );
             });
         }
     });
+
+    if let Some(info) = worker_panic
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    {
+        let msg = info.message.clone();
+        archsig_common::diagnostic::record_last_panic(info);
+        std::panic::resume_unwind(Box::new(msg));
+    }
 
     if let Some(sig) = control.stop_reason() {
         return Err(Box::new(ResultIssue::Cancelled(sig)));

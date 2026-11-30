@@ -12,7 +12,7 @@
 
 mod concise;
 pub(in crate::run) mod deliver;
-pub(in crate::run) mod parallel;
+pub(crate) mod parallel;
 pub(crate) mod parse;
 pub(in crate::run) mod resolve;
 

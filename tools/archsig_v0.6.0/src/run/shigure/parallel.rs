@@ -197,7 +197,7 @@ pub(in crate::run) fn partition_shigure_waves<'a>(
     waves
 }
 
-fn run_worker_with_panic_capture(
+pub(crate) fn run_worker_with_panic_capture(
     verbose_backtrace: bool,
     worker_panic: &Mutex<Option<archsig_common::diagnostic::PanicInfo>>,
     stop_claiming: impl FnOnce(),

@@ -90,6 +90,16 @@ pub(super) fn run_unified_validated(
         Err(outcome) => return outcome,
     };
 
+    if stage.status == Status::Interrupted && !summary_has_completed_answer(&stage.summary) {
+        return output::notify(
+            signals,
+            Status::Interrupted,
+            75,
+            control.stop_reason(),
+            stage.issues,
+        );
+    }
+
     let Some(out) = &args.inputs.out else {
         return Outcome {
             status: stage.status,
@@ -223,7 +233,16 @@ pub(super) fn execute_stage_captured(
             Err(PrepareFailure::Requests { failure, .. }) => {
                 return Err(observed_request_failure(signals, failure, control));
             }
-            Err(PrepareFailure::Inputs(_)) => {
+            Err(PrepareFailure::Inputs(failure)) => {
+                if failure.status() == InputStatus::Interrupted {
+                    return Err(output::notify(
+                        signals,
+                        Status::Interrupted,
+                        75,
+                        control.stop_reason(),
+                        failure.issues().to_vec(),
+                    ));
+                }
                 return Err(output::without_result(
                     signals,
                     Status::Error,
@@ -600,9 +619,8 @@ pub(super) fn execute_stage_captured(
     if let Some(sig) = control.stop_reason().or(frozen) {
         status = Status::Interrupted;
         code = exit_code(status, Some(sig), &[]);
-        let sig_issue = sig.issue();
-        if !top_issues.contains(&sig_issue) {
-            top_issues.push(sig_issue);
+        if !top_issues.iter().any(is_cancelled_issue) {
+            top_issues.push(sig.issue());
         }
     }
     output::sort_issues(&mut top_issues);
@@ -647,6 +665,32 @@ pub(super) fn execute_stage_captured(
         issues: top_issues,
         warnings,
         shigure_records,
+    })
+}
+
+fn is_cancelled_issue(issue: &Json) -> bool {
+    matches!(issue, Json::Obj(fields) if matches!(fields.get("code"), Some(Json::Str(code)) if code == "cancelled"))
+}
+
+fn summary_has_completed_answer(summary: &Json) -> bool {
+    let Json::Obj(fields) = summary else {
+        return false;
+    };
+    let Some(Json::Arr(answers)) = fields.get("answers") else {
+        return false;
+    };
+    answers.iter().any(|ans| {
+        let Json::Obj(af) = ans else {
+            return false;
+        };
+        match af.get("status") {
+            Some(Json::Str(s)) if matches!(s.as_str(), "established" | "refuted") => true,
+            Some(Json::Str(s)) if s == "undetermined" => !matches!(
+                af.get("reasons"),
+                Some(Json::Arr(reasons)) if reasons.iter().any(is_cancelled_issue)
+            ),
+            _ => false,
+        }
     })
 }
 

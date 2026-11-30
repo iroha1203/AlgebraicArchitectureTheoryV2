@@ -5,7 +5,7 @@
 ```text
 archsig check --atom-definition D [--atom-definition D ...] --law L [--archmap A] [--out NEW_DIRECTORY]
               [--project FILE] [--create-parents] [--overwrite] [--no-fsync]
-              [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+              [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig run --atom-definition D [--atom-definition D ...] --law L --archmap A --ask 'ID=QUESTION' [--ask 'ID=QUESTION' ...]
             [--ask-file PATH] [--project FILE] [--out NEW_DIRECTORY] [--create-parents] [--overwrite] [--no-fsync]
             [--reuse OLD_DIRECTORY] [--root REPO_DIR] [--format json|pretty|human] [--detail concise|full]
@@ -16,13 +16,13 @@ archsig reobserve [--before-atom-definition D0 ...] [--before-law L0] --before-a
                   [--format json|pretty|human] [--detail concise|full]
                   [--max-file-bytes N] [--shigure-limit KEY=N ...] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig digest --atom-definition D [--atom-definition D ...] [--project FILE]
-               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+               [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig inspect --atom-definition D [--atom-definition D ...] [--law L] [--archmap A] [--project FILE]
-                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig inspect --result DIR [--answer ID ...] [--evidence]
-                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig evidence --archmap A --atom SNAPSHOT/ATOM [--atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
-                 [--project FILE] [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+                 [--project FILE] [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...]
                  [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig evidence --project FILE [--root REPO_DIR --all | --atom SNAPSHOT/ATOM ...] [--source ID=FILE ...]
@@ -32,7 +32,7 @@ archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A
                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
-archsig law-fibers --table TABLE [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--verbose|--progress]
+archsig law-fibers --table TABLE [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig version [--format json|pretty|human] | --version
 archsig --help | -h | help
 archsig help run | help reobserve | help check | help digest | help inspect | help evidence | help impact | help law-fibers | help version
@@ -49,7 +49,7 @@ archsig run --help | reobserve --help | check --help | digest --help | inspect -
 `run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
 出力表現は `--format json|pretty|human`（既定 `json`）で切り替えでき、`human` では反例・修復案・欠測・由来・ソース抜粋キャレット・類似識別子候補（`suggestions`）および `SilenceReason` 対処案内（`hint`）を可読形式で表示する。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
-共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合の並列度を指定する `--jobs <N>`（既定値 `1`、出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保つ）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
+共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、ワーカー並列度を指定する `--jobs <N>`（既定値 `1`、`version` を除く各サブコマンドで共通受理し、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合で出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保って並列化する）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
 help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE`（`0` 以外の非空値）によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
 `archsig` バイナリは OS 依存のシグナル処理・原子的公開を `src/platform/` に分離し、呼び出し終了時は `ExitCode` でクリーンに終了する（`main` でリソースデストラクタを飛ばす即時終了をしない）。

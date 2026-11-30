@@ -12,8 +12,9 @@ Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|ve
   law-fibers  Check an explicitly enumerated finite evaluation table
   version     Print product and semantics versions as JSON
 Use archsig help COMMAND (or COMMAND --help) for options.
-Common options: --project FILE, --format json|pretty|human, --detail concise|full,
-  --max-file-bytes N, --timeout DURATION, --jobs N, --verbose, --progress, --flag=value.
+Common options: --project FILE, --format json|pretty|human, --max-file-bytes N,
+  --timeout DURATION, --jobs N, --verbose, --progress, --flag=value.
+Run/reobserve options: --detail concise|full, --shigure-limit KEY=N.
 Example (no files are written):
   archsig run --atom-definition counter.atoms.json --law counter.law --archmap counter.archmap.json --ask 'n=evaluate(CountCheck.amount,s=@v/s)'
 --help, -h: show help; --version: show version.";
@@ -36,7 +37,7 @@ pub const RUN_HELP: &str = "Usage: archsig run --atom-definition D --law L --arc
   --max-file-bytes N       Bound input/artifact file reads in bytes (default: 67108864)
   --timeout DURATION       Bound execution wall-clock time (e.g. 500ms, 10s, 2m, 1h)
   --jobs N                 Parallel workers for SHIGURE wave evaluation (default: 1)
-  --shigure-limit KEY=N    Override a SHIGURE resource limit (repeatable)
+  --shigure-limit KEY=N    Override a SHIGURE resource limit (e.g. max_bigint_bits=16384, max_poly_terms=16384, max_buchberger_pairs=4096; repeatable)
   --verbose, --progress    Print execution phase and question progress to stderr
   --help, -h               Show this help
 Answers and warnings: stdout; execution errors: stderr.
@@ -65,6 +66,7 @@ pub const CHECK_HELP: &str =
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input file reads in bytes (default: 67108864)
   --timeout DURATION       Bound validation wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Worker threads (accepted as common option; default: 1)
   --verbose, --progress    Print execution progress to stderr
   --help, -h               Show this help
 Validation status: stdout; execution errors: stderr.
@@ -76,6 +78,7 @@ pub const DIGEST_HELP: &str = "Usage: archsig digest --atom-definition D [--atom
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input file reads in bytes (default: 67108864)
   --timeout DURATION       Bound digest wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Worker threads (accepted as common option; default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Print checked vocabulary manifests and canonical SHA-256 digests directly without bootstrap Law files.";
@@ -95,6 +98,7 @@ Options:
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound input/result file reads in bytes (default: 67108864)
   --timeout DURATION       Bound inspect wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Worker threads (accepted as common option; default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help";
 
@@ -126,6 +130,7 @@ pub const FIBERS_HELP: &str = "Usage: archsig law-fibers --table TABLE [options]
   --format MODE            Output format: json (default), pretty, or human
   --max-file-bytes N       Bound table file read in bytes (default: 67108864)
   --timeout DURATION       Bound check wall-clock time (e.g. 500ms, 10s, 2m, 1h)
+  --jobs N                 Worker threads (accepted as common option; default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
 Compute counterexamples, partitions and descent on the supplied table.
