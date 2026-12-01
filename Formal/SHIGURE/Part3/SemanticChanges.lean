@@ -1,0 +1,14 @@
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
+import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheoryFamily
+import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
+import Formal.SHIGURE.Part3.SemanticChanges.OperationWordTranslation
+import Formal.SHIGURE.Part3.SemanticChanges.OperationWordExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TensorStructuralWiring
+import Formal.SHIGURE.Part3.SemanticChanges.TensorDerivationContexts
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorDomainFamily
+import Formal.SHIGURE.Part3.SemanticChanges.TensorDeclarationContexts
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorDeclarationContexts
+import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
+
+/-! # Meaning-preserving changes and concrete coefficient families -/
