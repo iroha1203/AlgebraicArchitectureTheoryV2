@@ -1,7 +1,5 @@
 import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
 import Mathlib.CategoryTheory.EpiMono
-import Mathlib.CategoryTheory.PathCategory.Basic
-import Mathlib.CategoryTheory.Quotient
 import Mathlib.CategoryTheory.Functor.FullyFaithful
 
 /-! # Preserving sections and commuting idempotents

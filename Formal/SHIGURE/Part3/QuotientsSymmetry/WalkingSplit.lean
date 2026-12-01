@@ -1,3 +1,5 @@
+import Mathlib.CategoryTheory.PathCategory.Basic
+import Mathlib.CategoryTheory.Quotient
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
 
 /-! # The fixed split-diagram shape
