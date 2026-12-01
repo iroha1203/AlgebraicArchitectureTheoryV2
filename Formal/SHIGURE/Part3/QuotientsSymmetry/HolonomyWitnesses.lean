@@ -194,3 +194,96 @@ theorem vertical_flip_not_preserves_full_observation :
 
 end TwoCycle
 end SHIGURE.Holonomy
+
+namespace SHIGURE.Holonomy.OneVertexTwoLoops
+
+open CategoryTheory
+
+/-!
+## One vertex with two distinct named loops
+
+This is the fixed example of
+`ResearchLean/AG/ProtocolHolonomy/OneVertexTwoLoops.lean`, reconstructed using the
+native protocol and lift of Definition 9.10. The sole vertex has the same Boolean
+fiber before and after every visible change. The obstruction comes from exchanging
+the original edge names: the identity edge action cannot intertwine with a
+fixed-point-free transposition. Theorem 9.12 transfers this failure to its root
+coordinates.
+
+### Implementation notes
+
+The quiver retains both Boolean edge names even though both endpoints are the sole
+vertex. All permutations of those names form the visible group; their vertex action
+is trivial, so faithfulness uses the edge action. Collapsing parallel edges would
+lose the specified visible change. The unequal-fiber example above tests a different
+failure of lifting. No Research import or finite search procedure is used here.
+-/
+
+/-- The graph of the fixed Research example has one vertex and two distinct named loops. -/
+scoped instance quiver : Quiver PUnit.{1} where Hom _ _ := Bool
+
+/-- The fixed example imposes no generating path equations beyond free-groupoid cancellation. -/
+def noLaw : Law PUnit.{1} := fun {_ _} _ _ => False
+
+/-- Definition 9.10 on the fixed Research example: false acts identically and true flips Bool.
+Both edge actions are equivalences on the same fiber, with no additional assumptions. -/
+def model : Model noLaw where
+  fiber _ := Bool
+  edge e := if e then Equiv.swap false true else Equiv.refl Bool
+  respects := by intro _ _ _ _ h; exact h.elim
+
+/-- The visible group fixes the vertex and permutes the two original edge names.
+Faithfulness in Definition 9.10 is supplied by the named-edge action. -/
+def visibleGroupAction : Visible noLaw (Equiv.Perm Bool) where
+  vertexMap := 1
+  edgeMap := fun g {_ _} e => g e
+  edge_one := by intro _ _ e; exact HEq.rfl
+  edge_mul := by intro _ _ _ _ e; exact HEq.rfl
+  faithful := by
+    intro g _ h
+    ext e
+    exact eq_of_heq (h (x := PUnit.unit) (y := PUnit.unit) e)
+  preserves := by intro _ _ _ _ _ h; exact h.elim
+
+/-- The fixed Research change exchanges the original false and true edge names. -/
+def chosenSwap : Equiv.Perm Bool := Equiv.swap false true
+
+/-- The sole vertex is its normalized root for the root coordinates of Theorem 9.12. -/
+def roots : Roots noLaw Unit where
+  component _ := ()
+  root _ := PUnit.unit
+  root_mem _ := rfl
+  edge_mem _ := rfl
+  path _ v _ := by cases v; exact 𝟙 _
+  normalized _ := rfl
+
+/-- Positive instance of Definition 9.10: the identity visible change has an actual lift
+and therefore a solution of the root equations of Theorem 9.12. -/
+theorem identity_lift_and_root_solution :
+    Nonempty (Lift model visibleGroupAction 1) ∧
+      Nonempty (RootData model visibleGroupAction roots 1) := by
+  have ha := (liftable_iff model visibleGroupAction 1).mp
+    (Liftable model visibleGroupAction).one_mem
+  exact ⟨ha, ha.map (rootEquiv model visibleGroupAction roots 1)⟩
+
+/-- The native Definition 9.10 lift has the same impossible false-edge square as
+Research `oneLoopSwap_noLift`: its fiber bijection would produce a fixed point of
+Boolean transposition. Every datum is constructed above, so no material premise remains. -/
+theorem noLift : ¬ Nonempty (Lift model visibleGroupAction chosenSwap) := by
+  rintro ⟨a⟩
+  have h := Equiv.congr_fun (a.natural (v := PUnit.unit) (w := PUnit.unit) false) false
+  change a.atVertex PUnit.unit false =
+    (Equiv.swap false true) (a.atVertex PUnit.unit false) at h
+  cases hv : a.atVertex PUnit.unit false <;> simp [hv] at h
+
+/-- Proposition 9.14 excludes the specified edge-name swap from the actual liftable subgroup. -/
+theorem notLiftable : chosenSwap ∉ Liftable model visibleGroupAction := by
+  intro h
+  exact noLift ((liftable_iff model visibleGroupAction _).mp h)
+
+/-- Theorem 9.12 excludes root-coordinate solutions for the fixed Research edge-name swap. -/
+theorem noRootData : ¬ Nonempty (RootData model visibleGroupAction roots chosenSwap) := by
+  intro h
+  exact noLift (h.map (rootEquiv model visibleGroupAction roots chosenSwap).symm)
+
+end SHIGURE.Holonomy.OneVertexTwoLoops

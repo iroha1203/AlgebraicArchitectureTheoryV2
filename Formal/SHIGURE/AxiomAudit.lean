@@ -10892,7 +10892,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
 ]
 
 
--- Chapter 9.4–9.5: protocol semantics, lifts, root coherence and witnesses.
+-- Chapter 9.4–9.5: protocol semantics, lifts, root coherence and named-edge witnesses.
 #shigure_assert_standard_axioms_of [
   SHIGURE.Holonomy.Centralizers,
   SHIGURE.Holonomy.Change,
@@ -10916,6 +10916,16 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.Holonomy.Model.transport_namedEdge,
   SHIGURE.Holonomy.NormalizedSection,
   SHIGURE.Holonomy.Observation,
+  SHIGURE.Holonomy.OneVertexTwoLoops.chosenSwap,
+  SHIGURE.Holonomy.OneVertexTwoLoops.identity_lift_and_root_solution,
+  SHIGURE.Holonomy.OneVertexTwoLoops.model,
+  SHIGURE.Holonomy.OneVertexTwoLoops.noLaw,
+  SHIGURE.Holonomy.OneVertexTwoLoops.noLift,
+  SHIGURE.Holonomy.OneVertexTwoLoops.noRootData,
+  SHIGURE.Holonomy.OneVertexTwoLoops.notLiftable,
+  SHIGURE.Holonomy.OneVertexTwoLoops.quiver,
+  SHIGURE.Holonomy.OneVertexTwoLoops.roots,
+  SHIGURE.Holonomy.OneVertexTwoLoops.visibleGroupAction,
   SHIGURE.Holonomy.Path,
   SHIGURE.Holonomy.Paths,
   SHIGURE.Holonomy.Preserves,
