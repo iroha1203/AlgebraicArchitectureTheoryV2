@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArchSig Observe"
+  short_description: "既存コードから ArchSig 0.6.0 の3入力を作成し全36問い・鮮度検証・影響分析を実行する"
+  default_prompt: "$archsig-observe を使い、対象リポジトリの実装と要求根拠から ArchSig 0.6.0 の Atom 定義・Law・ArchMap を作成または更新し、必要な問いの計算・根拠照合・再観測を実行してください。"
+policy:
+  allow_implicit_invocation: true

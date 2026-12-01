@@ -1,14 +1,29 @@
-# 必要情報から選択・再観測まで
+# Observed 変更計画・組立てループ
 
-要求を満たす変更の有無と、実際に採用する変更を決めるために必要な情報は異なる。
-この二つを比較する問いでは、同じ `RepairProblem` から範囲・観測・候補を読む。
-Law の作者が入力族、読んでよい原始位置、変更の意味を定める。CLI はソースの意味を抽出しない。
+## 目次
 
-## 同梱例を実行する
+1. [共通修復問題ループの概要](#1-共通修復問題ループの概要)
+2. [同梱の有限・整数ループ例](#2-同梱の有限整数ループ例)
+3. [結果の読み方と Phase 6 確認コマンド](#3-結果の読み方と-phase-6-確認コマンド)
+4. [担当別モデルの全体組立て（`assemble` / `assemble_map`）](#4-担当別モデルの全体組立てassemble--assemble_map)
+5. [変更後の再観測（`reobserve --alignment`）](#5-変更後の再観測reobserve---alignment)
 
-SKILL 本体の `cli`・`skill`・`work` を実際の絶対パスに設定する。以下は架空の仕様例であり、
-対象リポジトリを観測した結果ではない。`common-loop` の三入力・asks・shell だけを使い、cwd は任意。
-`--out` は毎回新しい directory 名にする。
+---
+
+## 1. 共通修復問題ループの概要
+
+要求を満たす変更の有無（`output=decision`）と、実際に採用する元割当ての確定（`output=assignment`）では必要な追加観測が異なる。同じ `RepairProblem` を `prepare` で生成し、`observe`・`scopes`・`solve`・`candidate`・`apply`・`check` の順に繋ぐ。
+
+1. `prepare(Law,using=Change,on=Handle,internal=Handle?,inputs=View?,B)`: 変更対象・内部常時変更単位・未観測入力族を固定した `RepairProblem` を作る。
+2. `observe(View,on=$p.problem,within=Handle,output=decision|assignment,B)`: 許可した読取り集合から包含極小の必要スロット集合（`plan`）を求める。
+3. ソースを読み足して ArchMap を更新し、同じ問いを再実行する。
+4. `scopes($p.problem)` で包含極小な修復可能範囲一覧（`ranges`）を求め、`solve($p.problem,within=$r.ranges[0])` で全解集合を得る。
+5. `candidate($s.solutions,index=0)` で元座標の `Assignment` を復元し、`apply($c.assignment,in=$s.solutions)` で適用済み `object` を得る。
+6. `check(Law,on=$a.object)` で元 Law を再検査し、実コードへ復元・変更後に新 revision を再観測する。
+
+## 2. 同梱の有限・整数ループ例
+
+`cli`・`skill`・`work` を絶対パスへ設定して実行する（以下は架空の仕様例であり、実 OSS の観測結果ではない）。`--out` は毎回未使用のディレクトリ名を指定する。
 
 ```sh
 example="$skill/assets/common-loop"
@@ -21,77 +36,60 @@ sh "$example/run.sh" "$cli" "$work/integer-observed" integer observed "$work/int
 sh "$example/run.sh" "$cli" "$work/integer-reobserved" integer reobserved "$work/integer-observed"
 ```
 
-`observed` の両例と `integer reobserved` は比較対象 `small` が `refuted` なので終了値1。
-全体の `status=complete` と、採用した `wide`、`first`、`ap`、`ok` の成立を読む。
-有限の `reobserved` は small も成立し終了値0となる。
-入力を変えた `--reuse` に identity 不一致の warning が出るのは、旧結果を採用せず現在入力で計算したため。
-`missing` は観測計画の成立だけを返す。観測計画が成立しても未観測の実値や採用済みの修復は得られない。
+- **有限例（`finite.*`）**: `Root.h` は外部確認の Bool、要求は `x/y` が `h` に一致、`z` は自由。`missing` では `decision` が追加読取り不要、`assignment` が `Root.h` を要求する。`observed`（`h=true`）では `scopes` が `{x,y}` を返し、`small` は反証（全体 exit `1`）、`wide` で `candidate(index=0)` を選んで `apply`・`check` が成立する。`reobserved`（`h=false`）では `small` も成立し全体 exit `0` になる。
+- **整数例（`integer.*`）**: `h/k` を変更し `h = b` を満たす。未観測 `b` は全整数域として保持し仮値で埋めない。`observed`（`b=2`）では `h=2`・`k` 自由の無限族から `candidate(index=0)`（`k=0`）を復元して適用する。`reobserved`（`b=4`）では `h=4` へ更新し再検査する。
+- 入力変更後に `--reuse` を渡した際の identity 不一致 `warnings` は、旧結果を採用せず現在入力から再計算した通知である。
 
-### 有限例で分かること
+## 3. 結果の読み方と Phase 6 確認コマンド
 
-`finite.law` の Root.h は外部から確認する Bool。x/y/z の flag は初め false。
-要求は x/y が h と等しいこと、z の flag は自由である。
-`finite-observe.asks` は次を順に実行する。
+- 通常は stdout の `archsig.summary/1`（調査時は `--format human`）で回答 ID・`status`・主要 `outputs` を確認する。
+- 追加読取りの実位置や選択内容を詳しく辿る場合は、保存ディレクトリに対して `archsig inspect --result` を使う。
 
-1. `u` は全3部品、`n` は x だけの変更範囲を読む。
-2. `p=prepare(...)` が Law、change、基準対象、入力 view を固定する。
-3. `d=observe(...,output=decision)` は、全範囲なら h の両値で修復できるので追加読取りを要求しない。
-4. `a=observe(...,output=assignment)` は、両方の h に共通の x/y 割当てがないので Root.h を要求する。
+```sh
+"$cli" inspect --result "$work/finite-missing" --answer a --format human
+```
 
-作業者が実際の値を確認して ArchMap に記録する段階を、同梱例では `finite-observed.archmap.json` の
-h=true で表す。実務でこの値をそのまま転記しない。
-`finite-choose.asks` は同じ問題から `scopes`、small/wide の `solve`、候補二つを求める。
-small は y を false に固定するため反証され、wide は x=y=true、z は false/true の二候補を持つ。
-`scopes` は包含極小の範囲 {x,y} を返す。許された範囲と実際に値が変わる部品は区別する。
+全量の証明詳細・入力一覧が必要なときだけ `--evidence` を付ける。
 
-例は「要求に無関係な z を初期値 false に保つ」という選択理由で、`first` の index=0 を `apply` する。
-`other` の index=1 も有効だが採用しない。これは利用者の選択であり、CLI の最適性・一意性の結論ではない。
-`apply` は元の `Assignment` の所属と再代入を検査し、`Selection` と新しい `Architecture` を返す。
-`ok` はその対象の元 Law を再検査する。後続変更ならこの object を次の prepare の on へ渡す。
+- `plan.requirements[].field` が追加観測すべき `(snapshot, subject, field)`、`locations` が Law 内の使用位置を示す。
+- `observe` の `refuted` は「許可した読取り集合では目的を決めきれない」ことを意味し、修復不能とは限らない。
+- `candidate` の `index=0` は辞書式または整数核順序での 1 候補にすぎず、最適解・唯一解ではない。選択理由は人間と確認する。
 
-h=false の再観測では、同じ問いでも small が成立し、最小範囲は空となる。
-以前の x=y=true という採用理由を現在の事実へ持ち越さず、候補・範囲・Law を読み直す。
+## 4. 担当別モデルの全体組立て（`assemble` / `assemble_map`）
 
-### 整数例で分かること
-
-`integer.law` は h/k を変え、要求 h=b を満たす。未観測 b は全整数域を意味し、有限の仮値へ置換しない。
-入力によらず何らかの整数修復は存在するので、定数 view の `decision` に追加読取りは不要。
-共通の具体的修復には b の観測が必要で、`assignment` は State.b を要求する。
-観測 b=2 後は h=2、k は全整数域のまま。候補0は k=0、候補1は k=1 で、例は初期 k=0 を保つ候補0を採る。
-small は空範囲で h=0 を固定するため反証される。wide は State 一つの変更を許し成立する。
-再観測 b=4 後は h=4 へ変わり、適用後の Law も再検査する。
-無限族を列挙し終える必要はなく、`SolutionSet` から必要な元割当てだけを `candidate` で復元する。
-
-## 読む結果を絞る
-
-通常は CLI の summary の answer id、status、必要な output を読む。
-追加読取りの実位置と選択内容を説明する必要があるときだけ、保存 `result.json` で当該 answer の
-`outputs.plan` / `outputs.assignment` / `outputs.selection` の node を辿る。
-plan の `requirements[].field` が観測する snapshot/subject/field を、locations が Law の使用位置を示す。
-`cases` や affine 表現の全件閲覧、内部消去計画の選択、証拠 node の手入力は不要。
-
-各 status はその問いの命題について読む。`observe` の refuted は許した読取りでは目的を満たせないという意味で、
-修復不能とは限らない。`solve` の refuted はその範囲に解がないこと。
-`undetermined` は reasons の欠測・依存先・`unsupported_algorithm` を確認し、反証へ読み替えない。
-未対応族を通すために Law を弱めず、必要なら対象や問いを見直す判断を利用者へ返す。
-
-保存済みの表示は現在の根拠を代替しない。観測を追加・訂正・撤回したら、現在の三入力と同じ asks を再実行する。
-`--reuse` は任意であり、使わない実行と同じ意味を保つ。Law・語彙の変更時も型・所属・元 Law を再検査する。
-
-## 担当別のモデルを全体へ構成するとき
-
-必要なのが部品の修復ではなく担当別記述の統合なら、`assemble` を選ぶ。
-担当 root と共有個体の対は Law/ArchMap の作者が意味を確認して記録し、全体対象や包含写像は CLI が構成する。
-`assemble_map` には担当別の原始対応を与える。完成した全体写像や保存証拠を利用者が手動で組み立てない。
+担当別の局所モデルと共有個体対から全体対象を構成する場合は `assemble` を、担当別の原始 correspondence から全体写像を構成する場合は `assemble_map` を使う。
 
 ```sh
 sh "$example/run.sh" "$cli" "$work/assembled" assembly observed
 ```
 
-`assembly.asks` は二担当 A/B の局所対象を G へ構成し、元 Law の検査、共有個体の所属の読取り、
-局所対応の全体写像への構成を行う。全 answer が established、終了値0となる。
-構成後の object は check/evaluate と次の変更計算の on に使える。
-写像の作用を compose/compare に渡す出力は `$m.configuration_map`（ConfigurationMap）。
-`$m.map`（ModelMapAssembly）は、局所対応・全体対象・操作と Law の保存をまとめた構成結果である。
-共有箇所の値が矛盾したらその根拠を修正し、現在入力から構成し直す。
-全体にしか書けない要求を局所の検査だけで満たした扱いにしない。
+- `assembly.asks` は 2 担当 A/B を全体 G へ構成し、元 Law 検査・共有個体所属・局所対応の全体写像構成を実行する（全回答 `established`、exit `0`）。
+- 局所修復済みの状態を使う場合は `local.<parameter>=$applyId.object`、有限の構造設計候補を切り替える場合は `design.<parameter>=$applyId.object` を明示する。
+- 構成後の `$a.object` は `check`/`evaluate`/`localize`/後続 `prepare` の `on` へ渡せる。
+- `compose`/`compare` へ渡す写像作用は `$m.configuration_map`（`ConfigurationMap`）、全体構成の検査まとめは `$m.map`（`ModelMapAssembly`）を使う。
+- 局所で成立した Law を全体の成立へ読み替えず、構成後の全体 `object` に対して元 Law を検査する。
+
+## 5. 変更後の再観測（`reobserve --alignment`）
+
+組立てを含むモデルの変更前後を一括照合する場合は、`archsig reobserve` へ `--alignment ALIGNMENT_JSON` を渡す。
+
+```json
+{
+  "before_snapshot": "before",
+  "after_snapshot": "after",
+  "reading": "Assembly",
+  "assembly": "joined",
+  "subjects": [["A", "A2"], ["B", "B"], ["G", "G"]],
+  "candidates": [{"participant": "a", "previous_candidate": "pick", "current_solve": "solveIt"}]
+}
+```
+
+```sh
+"$cli" reobserve \
+  --before-archmap "$work/before.archmap.json" --before-ask-file "$work/before.asks" \
+  --atom-definition "$work/definitions.json" --law "$work/laws.law" \
+  --archmap "$work/after.archmap.json" --ask-file "$work/after.asks" \
+  --alignment "$work/alignment.json" --out "$work/reobserve-assembly"
+```
+
+出力の `assembly.candidates[].status`（`retained` / `excluded` / `undetermined`）は候補番号ではなく現在の元 Assignment の所属によって判定される。`assembly.observations` で前回 `needed` だったスロットが現在観測されたかを確認し、未観測が残れば `layout_missing` / `missing` を辿る。
