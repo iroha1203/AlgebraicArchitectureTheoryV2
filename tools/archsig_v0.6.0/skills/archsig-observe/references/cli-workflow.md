@@ -113,9 +113,9 @@
 
 | exit | `status` | 意味と典型原因 |
 | --- | --- | --- |
-| `0` | `complete` | `check`/`digest`/`inspect`/`impact`/`version`/`help` 成功、`run`/`reobserve` 全問い確定かつ反証なし、`evidence` 全一致、`law-fibers` 十分（空族含む） |
-| `1` | `complete` | `run`/`reobserve` 全問い確定かつ 1 件以上 `refuted`、`evidence --all` で 1 件以上不整合（`digest_mismatch`/`missing_file`/`span_out_of_bounds`）、`law-fibers` 反例あり |
-| `2` | `partial` | `run`/`reobserve` で 1 件以上の `undetermined` を含む（欠測・適用条件外・リソース上限超過・依存ブロック）。確定済み反例は同じ出力内に保持される |
+| `0` | `complete` | `check`/`digest`/`inspect`/`impact`/`version`/`help` 成功、`run` 全問い確定かつ反証なし、`reobserve` 現在側（`current`）全問い確定かつ反証なし（`--alignment` 候補照合も確定）、`evidence` 全一致、`law-fibers` 十分（空族含む） |
+| `1` | `complete` | `run` 全問い確定かつ 1 件以上 `refuted`、`reobserve` 現在側全問い確定かつ 1 件以上 `refuted`、`evidence --all` で 1 件以上不整合（`digest_mismatch`/`missing_file`/`span_out_of_bounds`）、`law-fibers` 反例あり |
+| `2` | `partial` | `run` で 1 件以上の `undetermined` を含む、または `reobserve` で現在側に `undetermined` があるか `--alignment` 候補照合に判定不能がある（欠測・適用条件外・リソース上限超過・依存ブロック）。確定済み反例は同じ出力内に保持される |
 | `64` | `invalid` | CLI 引数不正、未知フラグ、問い構文エラー、問いの依存循環（`cycle`）、`reobserve --alignment` の対応不一致 |
 | `65` | `invalid` | JSON/Law 構文エラー、型/参照エラー、`vocabulary_mismatch`、`duplicate_*`、`inconsistent_observation`、SHIGURE 変換検査エラー（`Origin.kind` 欠落・曖昧な subject 解決・結論注入等）、不正な `law-fibers` 表 |
 | `69` | `unsupported` | 未対応の `format` / `semantics`、または `reobserve --alignment` の未対応組合せ |
@@ -126,7 +126,8 @@
 | `141` | `error` | stdout/stderr の `BrokenPipe`（後段パイプによる早期終了） |
 | `143` | `interrupted` | `SIGTERM` 捕捉（`SIGINT` と同様の協調停止） |
 
-終了コード `0` でも `check` の `applicability: "not_applicable"`（guard=false）は「条件が適用外」であり、本体が成立した証拠には数えない。
+- `reobserve` の仕様上の終了コードは現在側（`current`）の回答に従い、`--alignment` 候補照合に判定不能があれば `partial`/`2` となる。なお現行 `0.6.0` バイナリの SHIGURE 問い再観測では `previous` 側の `partial`/`refuted` が全体終了コード `2`/`1` に引き継がれる既知挙動があるため、遷移の解消判定は `current.status` と `shigure.transitions` を併せて確認する。
+- 終了コード `0` でも `check` の `applicability: "not_applicable"`（guard=false）は「条件が適用外」であり、本体が成立した証拠には数えない。
 
 ## 6. 21 種 `SilenceReason` の読み分けと対処
 
