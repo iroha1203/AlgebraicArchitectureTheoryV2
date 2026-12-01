@@ -1,3 +1,7 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialTotalization
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialQuotients
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialSplittings
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialQuotientExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Chapter9QuotientExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.CongruenceExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Congruences
