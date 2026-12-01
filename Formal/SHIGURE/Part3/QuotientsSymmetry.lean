@@ -3,6 +3,10 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehaviorExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearObservationLaws
 import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearMinimalRecovery
 import Formal.SHIGURE.Part3.QuotientsSymmetry.NamedBehaviorComparison
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialTotalization
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialQuotients
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialSplittings
+import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialQuotientExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyLifts
 import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootCoherence
