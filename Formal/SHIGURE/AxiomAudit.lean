@@ -10984,7 +10984,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.splitting_requirement_iff
 ]
 
--- Part III, Chapter 9.8: terminal behavior, typed linear Laws and minimal recovery.
+-- Part III, Chapter 9.8: terminal behavior, typed linear Laws and named minimal recovery.
 #shigure_assert_standard_axioms_of [
   SHIGURE.FinalBehavior.Examples.boolPartial,
   SHIGURE.FinalBehavior.Examples.boolPartial_not_reachable,
@@ -11000,6 +11000,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.LinearObservationQuotient,
   SHIGURE.FinalBehavior.LinearRealization,
   SHIGURE.FinalBehavior.LinearRealization.evaluateExpression,
+  SHIGURE.FinalBehavior.LinearRealization.toNamedSystem,
   SHIGURE.FinalBehavior.LinearRealization.toPart2,
   SHIGURE.FinalBehavior.LinearRealization.toTotalModel,
   SHIGURE.FinalBehavior.Omega,
@@ -11036,7 +11037,10 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.linearBehavior,
   SHIGURE.FinalBehavior.linearBehavior_apply,
   SHIGURE.FinalBehavior.linearBehavior_ker_eq_bot_of_allWordDual_surjective,
+  SHIGURE.FinalBehavior.linearBehavior_ker_eq_bot_of_named_surjective,
   SHIGURE.FinalBehavior.linearObservationQuotientEquivCarrier,
+  SHIGURE.FinalBehavior.linearObservationQuotientEquivCarrierOfNamed,
+  SHIGURE.FinalBehavior.linearObservationQuotientEquivCarrierOfNamed_mk,
   SHIGURE.FinalBehavior.linearObservationQuotientEquivCarrier_mk,
   SHIGURE.FinalBehavior.linearObservationQuotientEquivRange,
   SHIGURE.FinalBehavior.linear_behavior_range_eq_span,
@@ -11049,6 +11053,10 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.minimalModel_behavior_injective,
   SHIGURE.FinalBehavior.minimalModel_reachable,
   SHIGURE.FinalBehavior.minimalModel_realizes,
+  SHIGURE.FinalBehavior.namedWordPath,
+  SHIGURE.FinalBehavior.namedWord_evaluate,
+  SHIGURE.FinalBehavior.named_allWordDual_range_le,
+  SHIGURE.FinalBehavior.named_allWordReach_range_le,
   SHIGURE.FinalBehavior.omegaModel,
   SHIGURE.FinalBehavior.omegaTerminal,
   SHIGURE.FinalBehavior.omega_isTerminal,
@@ -11120,6 +11128,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.quotientLinearRealization,
   SHIGURE.FinalBehavior.quotientLinearRealization_preserves_law,
   SHIGURE.FinalBehavior.quotientLinearRealization_preserves_presentation,
+  SHIGURE.FinalBehavior.quotientLinearRealization_reachable,
   SHIGURE.FinalBehavior.quotient_linear_input_observation_eq,
   SHIGURE.FinalBehavior.reach,
   SHIGURE.FinalBehavior.reach_behavior_eq_residual,
@@ -11132,6 +11141,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.reachableStates,
   SHIGURE.FinalBehavior.reachableSubmodule,
   SHIGURE.FinalBehavior.reachableSubmodule_eq_top_of_allWordReach_surjective,
+  SHIGURE.FinalBehavior.reachableSubmodule_eq_top_of_named_surjective,
   SHIGURE.FinalBehavior.residual,
   SHIGURE.FinalBehavior.restrictedLinearBehavior,
   SHIGURE.FinalBehavior.restrictedLinearBehavior_ker,

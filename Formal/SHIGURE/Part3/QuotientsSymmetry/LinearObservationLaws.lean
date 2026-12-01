@@ -55,6 +55,7 @@ abbrev LinearRealization.evaluateExpression
   evaluateLinearExpression (fun s => ModuleCat.of R (E s))
     { input := A.input, operation := fun e => A.act (path e) } A.observe c e
 
+/-- Extend a map of state families by the identity at the fixed input and output ports of Setting 23.7. -/
 private def portMap (p q : C → ℕ) (φ : ∀ s, E s →ₗ[R] F s) :
     ∀ a : LinearPort C, moduleAtPort (fun s => ModuleCat.of R (E s)) p q a →ₗ[R]
       moduleAtPort (fun s => ModuleCat.of R (F s)) p q a
@@ -62,6 +63,7 @@ private def portMap (p q : C → ℕ) (φ : ∀ s, E s →ₗ[R] F s) :
   | .input _ => LinearMap.id
   | .output _ => LinearMap.id
 
+/-- Commutation with inputs, operations and observations extends to every typed written expression. -/
 private theorem expression_natural
     (A : LinearRealization (R := R) E (fun s => Fin (p s) → R) (fun s => Fin (q s) → R))
     (B : LinearRealization (R := R) F (fun s => Fin (p s) → R) (fun s => Fin (q s) → R))

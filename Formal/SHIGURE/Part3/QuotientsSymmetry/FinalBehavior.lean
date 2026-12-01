@@ -143,10 +143,12 @@ def TotalModel.toUnarySystem (A : TotalModel O) (s : C) :
   operation := A.act
   observe := A.observe s
 
+/-- Compose a one-sort list of operations in execution order for equation (9.1). -/
 private def composeWord (s : C) : List (s ⟶ s) → (s ⟶ s)
   | [] => 𝟙 s
   | e :: w => e ≫ composeWord s w
 
+/-- The one-sort unary action evaluates a list by the corresponding category arrow. -/
 private theorem total_word_action (A : TotalModel O) (s : C) (w : List (s ⟶ s)) (x : A.State s) :
     (A.toUnarySystem s).word w x = A.act (composeWord s w) x := by
   induction w generalizing x with
@@ -272,16 +274,19 @@ def partialResidual {s t : C} (b : PartialOmega O s)
 def partialOmegaAct {s t : C} (f : s ⟶ t) : PartialOmega O s →. PartialOmega O t :=
   fun b => ⟨b.domain f, fun hf => partialResidual b f hf⟩
 
+/-- Equal paths have the same value in a partial behavior for either proof of definedness. -/
 private theorem path_value_congr {s t : C} (b : PartialOmega O s) {f g : s ⟶ t}
     (e : f = g) (hf : b.domain f) (hg : b.domain g) : b.value f hf = b.value g hg := by
   cases e
   rfl
 
+/-- Transporting an enabled path through equality of partial behaviors preserves its value. -/
 private theorem same_value {s t : C} {a b : PartialOmega O s} (e : a = b)
     (f : s ⟶ t) (ha : a.domain f) (hb : b.domain f) : a.value f ha = b.value f hb := by
   cases e
   rfl
 
+/-- Taking the residual at the identity preserves both the domain and the observed values. -/
 private theorem residual_id {s : C} (b : PartialOmega O s) (h : b.domain (𝟙 s)) :
     partialResidual b (𝟙 s) h = b := by
   apply PartialOmega.ext
@@ -291,6 +296,7 @@ private theorem residual_id {s : C} (b : PartialOmega O s) (h : b.domain (𝟙 s
   · intro t g
     exact path_value_congr b (Category.id_comp g)
 
+/-- Two enabled residuals give the same partial behavior as the composite path. -/
 private theorem residual_comp {s t r : C} (b : PartialOmega O s)
     (f : s ⟶ t) (g : t ⟶ r) (hf : b.domain f) (h : b.domain (f ≫ g)) :
     partialResidual b (f ≫ g) h = partialResidual (partialResidual b f hf) g h := by
@@ -346,6 +352,7 @@ def partialBehaviorState (A : PartialModel O) {s : C} (x : A.State s) : PartialO
   prefix_closed f g := partial_act_prefix A f g x
   value f hf := A.observe _ ((A.act f x).get hf)
 
+/-- Once the first path is enabled, execution of the composite equals execution from its result. -/
 private theorem act_after_get (A : PartialModel O) {s t r : C} (f : s ⟶ t) (g : t ⟶ r)
     (x : A.State s) (hf : (A.act f x).Dom) :
     A.act (f ≫ g) x = A.act g ((A.act f x).get hf) := by
@@ -472,6 +479,7 @@ theorem totalizedObservation_eq_construction_9_19 (A : PartialModel O)
   · rw [Part.Dom.toOption hf, totalizedObservation, dif_pos hf]; rfl
   · rw [Part.toOption_eq_none_iff.mpr hf, totalizedObservation, dif_neg hf]; rfl
 
+/-- A one-sort list evaluated as partial operations has the same domain and value as its path. -/
 private theorem partial_word_action (A : PartialModel O) (s : C) (w : List (s ⟶ s))
     (x : A.State s) : (A.toPartialUnarySystem s).run w x = A.act (composeWord s w) x := by
   induction w generalizing x with
@@ -480,6 +488,7 @@ private theorem partial_word_action (A : PartialModel O) (s : C) (w : List (s �
     change (A.act e x).bind ((A.toPartialUnarySystem s).run w) = A.act (e ≫ composeWord s w) x
     rw [funext ih, A.act_comp]; rfl
 
+/-- The separated totalization reads the observed result of the composite partial path. -/
 private theorem word_observation (A : PartialModel O) (s : C) (w : List (s ⟶ s)) (x : A.State s) :
     (A.toPartialUnarySystem s).totalObserve ((A.toPartialUnarySystem s).totalRun w (some x)) =
       totalizedObservation A (composeWord s w) x := by
@@ -582,6 +591,7 @@ theorem reach_is_morphism (A : TotalModel O) (i : ∀ s, I s → A.State s)
 def reachableStates (A : TotalModel O) (i : ∀ s, I s → A.State s) (t : C) : Set (A.State t) :=
   Set.range (reach I A i t)
 
+/-- The behavior image of reachable total states is exactly the residual image of the named behaviors. -/
 private theorem total_image_eq (A : TotalModel O) (i : ∀ s, I s → A.State s)
     (h : ∀ s, I s → Omega O s) (hi : TotalRealizes I A i h) (t : C) :
     Set.range (fun x : reachableStates I A i t => (behavior A).map t x.1) = reachableBehaviors I h t := by
@@ -611,6 +621,7 @@ theorem minimalModel_reachable (h : ∀ s, I s → Omega O s) :
   obtain ⟨s, a, w, hw⟩ := b.2
   exact ⟨s, a, w, Subtype.ext hw⟩
 
+/-- Reading all paths from a state of the minimal total model returns its underlying behavior. -/
 private theorem minimal_behavior_val (h : ∀ s, I s → Omega O s) (s : C)
     (x : (minimalModel I h).State s) : (behavior (minimalModel I h)).map s x = x.1 := by
   funext t f
@@ -636,6 +647,7 @@ theorem minimalModel_behavior_injective (h : ∀ s, I s → Omega O s) (t : C) :
   intro x y e
   exact Subtype.ext (((minimal_behavior_val I h t x).symm.trans e).trans (minimal_behavior_val I h t y))
 
+/-- A sortwise bijective morphism of total models has an operation- and observation-preserving inverse. -/
 private def totalIso {A B : TotalModel O} (f : A ⟶ B) (hf : ∀ s, Function.Bijective (f.map s)) :
     A ≅ B := by
   let e (s : C) := Equiv.ofBijective (f.map s) (hf s)
@@ -833,6 +845,7 @@ theorem partial_reach_is_morphism (A : PartialModel O) (i : ∀ s, I s → A.Sta
 def partialReachableStates (A : PartialModel O) (i : ∀ s, I s → A.State s) (t : C) : Set (A.State t) :=
   {x | ∃ (s : C) (a : I s) (w : s ⟶ t), x ∈ A.act w (i s a)}
 
+/-- The behavior image of reachable partial states consists precisely of the enabled named residuals. -/
 private theorem partial_image_eq (A : PartialModel O) (i : ∀ s, I s → A.State s)
     (h : ∀ s, I s → PartialOmega O s) (hi : PartialRealizes I A i h) (t : C) :
     Set.range (fun x : partialReachableStates I A i t => (partialBehavior A).map t x.1) =
@@ -867,6 +880,7 @@ theorem partialMinimalModel_reachable (h : ∀ s, I s → PartialOmega O s) :
   obtain ⟨s,a,w,hw,e⟩ := b.2
   exact ⟨s,a,w,hw,Subtype.ext e⟩
 
+/-- The complete behavior of a minimal partial state agrees with its underlying domain and values. -/
 private theorem partial_minimal_behavior_val (h : ∀ s, I s → PartialOmega O s) (s : C)
     (x : (partialMinimalModel I h).State s) : (partialBehavior (partialMinimalModel I h)).map s x = x.1 := by
   apply PartialOmega.ext
@@ -888,6 +902,7 @@ theorem partialMinimalModel_behavior_injective (h : ∀ s, I s → PartialOmega 
   exact Subtype.ext (((partial_minimal_behavior_val I h t x).symm.trans e).trans
     (partial_minimal_behavior_val I h t y))
 
+/-- Mapping partial values along an injection reflects equality of both their domains and values. -/
 private theorem map_injective_of_injective {X Y : Type*} (f : X → Y) (hf : Function.Injective f) :
     Function.Injective (Part.map f) := by
   intro a b e
@@ -897,6 +912,7 @@ private theorem map_injective_of_injective {X Y : Type*} (f : X → Y) (hf : Fun
   have hv := Part.get_eq_get_of_eq (Part.map f a) ha e
   exact hf hv
 
+/-- A sortwise bijective morphism of partial models has an inverse preserving observations and domains. -/
 private def partialIso {A B : PartialModel O} (f : A ⟶ B) (hf : ∀ s, Function.Bijective (f.map s)) :
     A ≅ B := by
   let e (s : C) := Equiv.ofBijective (f.map s) (hf s)
@@ -1245,6 +1261,7 @@ theorem linearBehavior_apply (A : LinearRealization (R := R) E J Q) {s t : C}
     linearBehavior A s x ⟨t, w⟩ =
       (behavior A.toTotalModel).map s x t w := rfl
 
+/-- Each path applied to an input lands in the corresponding summand of the reachable submodule. -/
 private theorem path_input_mem (A : LinearRealization (R := R) E J Q) {s t : C} (w : s ⟶ t) (a : J s) :
     A.act w (A.input s a) ∈ reachableSubmodule A t :=
   (le_iSup_of_le s (le_iSup_of_le w le_rfl) :
