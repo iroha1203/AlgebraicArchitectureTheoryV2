@@ -526,6 +526,8 @@ import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceImageBaseChang
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceKernelSections
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualTensorRange
 
+import Formal.SHIGURE.Part3
+
 /-! # SHIGURE
 
 The entry point for the SHIGURE formalization.
