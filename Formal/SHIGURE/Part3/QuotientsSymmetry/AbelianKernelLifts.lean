@@ -44,10 +44,19 @@ def appendEdge (G : Graph) (e : G.Edge) {v : G.Vertex} (p : Path G v (G.src e)) 
     Path G v (G.dst e) := p.cons ⟨e, rfl, rfl⟩
 
 /-- Product in traversal order: the last edge acts on the left. -/
-def word {G : Graph} {M : Type*} [Monoid M] (a : G.Edge → M) :
-    {v w : G.Vertex} → Path G v w → M
-  | _, _, .nil => 1
-  | _, _, .cons p e => a e.1 * word a p
+def word {G : Graph} {M : Type*} [Monoid M] (a : G.Edge → M) {v : G.Vertex} :
+    {w : G.Vertex} → Path G v w → M
+  | _, .nil => 1
+  | _, .cons p e => a e.1 * word a p
+
+/-- The empty word evaluates to the identity. -/
+@[simp] theorem word_nil {G : Graph} {M : Type*} [Monoid M]
+    (a : G.Edge → M) (v : G.Vertex) : word a (Quiver.Path.nil (a := v)) = 1 := rfl
+
+/-- Appending a named edge multiplies its value on the left. -/
+@[simp] theorem word_appendEdge {G : Graph} {M : Type*} [Monoid M]
+    (a : G.Edge → M) (e : G.Edge) {v : G.Vertex} (p : Path G v (G.src e)) :
+    word a (appendEdge G e p) = a e * word a p := rfl
 
 /-- A family of equations between parallel quiver paths, allowing empty words. -/
 structure Laws (G : Graph.{x,y}) where
@@ -130,9 +139,18 @@ theorem act_independent {a a' : E} (h : S.rightHom a = S.rightHom a') :
   rw [he, act_mul_apply, act_inl]
 
 /-- The correction accumulated along a path, with each earlier term conjugated by later edges. -/
-def phi (a : G.Edge → E) : {v w : G.Vertex} → Path G v w → (G.Edge → A) → A
-  | _, _, .nil, _ => 0
-  | _, _, .cons p e, b => b e.1 + act S (a e.1) (phi a p b)
+def phi (a : G.Edge → E) {v : G.Vertex} : {w : G.Vertex} → Path G v w → (G.Edge → A) → A
+  | _, .nil, _ => 0
+  | _, .cons p e, b => b e.1 + act S (a e.1) (phi a p b)
+
+/-- An empty path accumulates no edge correction. -/
+@[simp] theorem phi_nil (a : G.Edge → E) (v : G.Vertex) (b : G.Edge → A) :
+    phi S a (Quiver.Path.nil (a := v)) b = 0 := rfl
+
+/-- Appending an edge adds its correction after transporting the preceding correction. -/
+@[simp] theorem phi_appendEdge (a : G.Edge → E) (e : G.Edge)
+    {v : G.Vertex} (p : Path G v (G.src e)) (b : G.Edge → A) :
+    phi S a (appendEdge G e p) b = b e + act S (a e) (phi S a p b) := rfl
 
 /-- The vertex differential uses target minus transported source, the sign convention of Chapter 9. -/
 def d0 (a : G.Edge → E) : (G.Vertex → A) →+ (G.Edge → A) where
@@ -159,6 +177,10 @@ def d1 (a : G.Edge → E) : (G.Edge → A) →+ (L.Rel → A) where
   toFun b f := phi S a (L.lhs f) b - phi S a (L.rhs f) b
   map_zero' := by ext; simp [phi_zero]
   map_add' := by intro b c; ext; simp [phi_add, add_sub_add_comm]
+
+/-- Evaluate the edge differential on an original primitive path Law. -/
+theorem d1_apply (a : G.Edge → E) (b : G.Edge → A) (f : L.Rel) :
+    d1 L S a b f = phi S a (L.lhs f) b - phi S a (L.rhs f) b := rfl
 
 /-- Original group-valued path equations evaluated on the named edges. -/
 def Satisfies {M : Type*} [Monoid M] (a : G.Edge → M) : Prop :=

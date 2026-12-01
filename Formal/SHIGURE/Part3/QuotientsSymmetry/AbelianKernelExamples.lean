@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.QuotientsSymmetry.AbelianKernelLifts
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyExamples
 import Mathlib.GroupTheory.GroupExtension.Basic
 import Mathlib.Data.ZMod.Basic
 import Mathlib.GroupTheory.Perm.Sign
@@ -30,16 +31,17 @@ private theorem square_iff {M : Type*} [Monoid M] (a : squareGraph.Edge → M) :
     Satisfies squareLaws a ↔ a () * a () = 1 := by
   constructor
   · intro h
-    simpa only [squareLaws, word, appendEdge, mul_one] using h ()
+    simpa only [squareLaws, word_appendEdge, word_nil, mul_one] using h ()
   · intro h f
-    simpa only [squareLaws, word, appendEdge, mul_one] using h
+    simpa only [squareLaws, word_appendEdge, word_nil, mul_one] using h
 
 /-- The two occurrences of the loop contribute an edge correction and its transport. -/
 private theorem square_d1 {A E H : Type*} [AddCommGroup A] [Group E] [Group H]
     (S : GroupExtension (Multiplicative A) E H) (a : squareGraph.Edge → E)
     (b : squareGraph.Edge → A) (f : squareLaws.Rel) :
     d1 squareLaws S a b f = b () + act S (a ()) (b ()) := by
-  simp [d1, squareLaws, appendEdge, phi]
+  rw [d1_apply squareLaws S a b f]
+  simp [squareLaws, phi_appendEdge, phi_nil]
 
 namespace CyclicFour
 /-- The cyclic group of order four in multiplicative notation. -/
@@ -84,7 +86,7 @@ def reference : Reference extension visible := ⟨fun _ => .ofAdd 1, fun _ => by
 /-- The visible nonidentity element has square one. -/
 theorem lawful : Satisfies squareLaws visible := by
   intro f
-  simp only [squareLaws, visible, appendEdge, word, mul_one]
+  simp only [squareLaws, visible, word_appendEdge, word_nil, mul_one]
   decide
 
 /-- Example 9.24(a). The nonzero defect survives the zero differential, preventing a square lift. -/
@@ -99,7 +101,7 @@ theorem cyclicFour_obstruction :
     calc
       _ = _ := inl_delta squareLaws extension lawful reference ()
       _ = inclusion (.ofAdd 1) := by
-        simp only [squareLaws, appendEdge, word, mul_one, inv_one]
+        simp only [squareLaws, word_appendEdge, word_nil, mul_one, inv_one]
         decide
   have ha (k : ZMod 2) : act extension (reference.edge ()) k = k := by
     apply Multiplicative.ofAdd.injective
@@ -119,6 +121,42 @@ theorem cyclicFour_obstruction :
   have hb' := congrFun hb ()
   rw [h1, hd] at hb'
   exact (by decide : (0 : ZMod 2) ≠ 1) hb'
+
+open SHIGURE.Holonomy
+open scoped SHIGURE.Holonomy.TwoCycle
+
+/-- A section of the actual two-vertex protocol would give a square lift of the
+nonidentity residue. Its edge is the cyclic coordinate of that section at the vertex exchange. -/
+theorem two_cycle_section_square_lift
+    (s : Equiv.Perm Bool →* Change TwoCycle.model TwoCycle.visible)
+    (hs : Function.RightInverse s (projection TwoCycle.model TwoCycle.visible)) :
+    ∃ (coord : Change TwoCycle.model TwoCycle.visible ≃* C4)
+      (t : Lift squareLaws extension visible), t.1.edge () = coord (s TwoCycle.flip) := by
+  obtain ⟨coord, vis, hπ⟩ := TwoCycle.projection_mod_two
+  have hn : TwoCycle.flip ≠ 1 := fun h => Bool.noConfusion (Equiv.congr_fun h false)
+  have hg : vis TwoCycle.flip = Multiplicative.ofAdd 1 := by
+    apply (by decide : ∀ x : C2, x ≠ 1 → x = Multiplicative.ofAdd 1)
+    exact fun h => hn (vis.injective (h.trans vis.map_one.symm))
+  have ho : π (coord (s TwoCycle.flip)) = Multiplicative.ofAdd 1 := by
+    apply Multiplicative.toAdd.injective
+    calc
+      _ = ((coord (s TwoCycle.flip)).toAdd.val : ZMod 2) :=
+        (by decide : ∀ x : C4, (π x).toAdd = (x.toAdd.val : ZMod 2)) _
+      _ = (vis (projection TwoCycle.model TwoCycle.visible (s TwoCycle.flip))).toAdd := (hπ _).symm
+      _ = (1 : ZMod 2) := by simp only [hs TwoCycle.flip, hg, toAdd_ofAdd]
+  have hsq : TwoCycle.flip * TwoCycle.flip = 1 := by ext b; cases b <;> rfl
+  refine ⟨coord, ⟨⟨fun _ => coord (s TwoCycle.flip), fun _ => ho⟩, (square_iff _).2 ?_⟩, rfl⟩
+  change coord (s TwoCycle.flip) * coord (s TwoCycle.flip) = 1
+  rw [← coord.map_mul, ← s.map_mul, hsq, map_one, map_one]
+
+/-- The nonzero square-law defect of Example 9.24(a) rules out a section of the
+original projection in Example 9.16, evaluated on the same vertex exchange. -/
+theorem cyclic_four_no_two_cycle_section_of_obstruction :
+    ¬ ∃ s : Equiv.Perm Bool →* Change TwoCycle.model TwoCycle.visible,
+      Function.RightInverse s (projection TwoCycle.model TwoCycle.visible) := by
+  rintro ⟨s, hs⟩
+  obtain ⟨_, t, _⟩ := two_cycle_section_square_lift s hs
+  exact cyclicFour_obstruction.2.2.2.2.false t
 
 /-- Over the visible identity, zero and two are square lifts in distinct gauge orbits.
 The visible generator satisfies the law, whereas its chosen preimage does not. -/
@@ -199,7 +237,7 @@ theorem reference_sign : π transposition = -1 := Equiv.Perm.sign_swap (by decid
 def reference : Reference extension visible := ⟨fun _ => transposition, fun _ => reference_sign⟩
 
 /-- The visible nonidentity element has square one. -/
-theorem lawful : Satisfies squareLaws visible := by intro f; simp [squareLaws, visible, word, appendEdge]
+theorem lawful : Satisfies squareLaws visible := by intro f; simp [squareLaws, visible, word_appendEdge, word_nil]
 
 /-- Example 9.24(b). Conjugation negates kernel coordinates; the degree-zero differential doubles them. -/
 theorem symmetricThree_differentials :
@@ -221,7 +259,7 @@ theorem symmetricThree_differentials :
     calc
       _ = _ := inl_delta squareLaws extension lawful reference ()
       _ = inclusion (.ofAdd 0) := by
-        simp only [squareLaws, appendEdge, word, mul_one, inv_one]
+        simp only [squareLaws, word_appendEdge, word_nil, mul_one, inv_one]
         decide
   have h1 : d1 squareLaws extension reference.edge = 0 := by
     ext b f

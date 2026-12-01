@@ -36,7 +36,7 @@ def multiplicationLaws (H : Type w) [Group H] : Laws (multiplicationGraph H) whe
 /-- The visible edge labels satisfy the multiplication presentation. -/
 theorem multiplication_valid : Satisfies (multiplicationLaws H) (id : H → H) := by
   intro f
-  cases f <;> simp [multiplicationLaws, edgePath, word, appendEdge]
+  cases f <;> simp [multiplicationLaws, edgePath, word_appendEdge, word_nil]
 
 /-- A set-theoretic section based at the unit, as used for the factor set. -/
 abbrev Normalized := {r : S.Section // r 1 = 1}
@@ -62,10 +62,10 @@ private theorem multiplication_law_iff (a : H → E) :
     Satisfies (multiplicationLaws H) a ↔ a 1 = 1 ∧ ∀ g h, a (g*h) = a g * a h := by
   constructor
   · intro ha
-    exact ⟨by simpa [multiplicationLaws, edgePath, word, appendEdge] using ha none,
-      fun g h => by simpa [multiplicationLaws, edgePath, word, appendEdge] using
+    exact ⟨by simpa [multiplicationLaws, edgePath, word_appendEdge, word_nil] using ha none,
+      fun g h => by simpa [multiplicationLaws, edgePath, word_appendEdge, word_nil] using
         (ha (some (g,h))).symm⟩
-  · rintro ⟨ho, hm⟩ (_ | ⟨g,h⟩) <;> simp [multiplicationLaws, edgePath, word, appendEdge, ho, hm]
+  · rintro ⟨ho, hm⟩ (_ | ⟨g,h⟩) <;> simp [multiplicationLaws, edgePath, word_appendEdge, word_nil, ho, hm]
 
 /-- Lawful lifts of the multiplication presentation are exactly group splittings. -/
 theorem multiplication_splittings :
@@ -90,7 +90,7 @@ def factor (r : Normalized S) (p : H × H) : A :=
 /-- Embedding the factor into the extension recovers the actual group product discrepancy. -/
 theorem factor_value (r : Normalized S) (g h : H) :
     S.inl (.ofAdd (factor S r (g,h))) = r.1 g * r.1 h * (r.1 (g*h))⁻¹ := by
-  simpa only [multiplicationLaws, sectionReference, edgePath, word, appendEdge, mul_one] using
+  simpa only [multiplicationLaws, sectionReference, edgePath, word_appendEdge, word_nil, mul_one] using
     inl_delta (multiplicationLaws H) S multiplication_valid (sectionReference S r.1) (some (g,h))
 
 /-- The visible group acts on the kernel via conjugation in the extension. -/
@@ -144,7 +144,8 @@ private theorem alpha_section (r : S.Section) (g : H) : alpha S g = act S (r g) 
 theorem groupD1_from_paths (r : Normalized S) (b : H → A) (g h : H) :
     groupD1 S b (g,h) =
       d1 (multiplicationLaws H) S (sectionReference S r.1).edge b (some (g,h)) := by
-  simp [groupD1, d1, phi, multiplicationLaws, edgePath, appendEdge, sectionReference,
+  rw [d1_apply (multiplicationLaws H) S (sectionReference S r.1).edge b (some (g,h))]
+  simp [groupD1, multiplicationLaws, edgePath, phi_appendEdge, phi_nil, sectionReference,
     alpha_section S r.1]
 
 /-- The degree-two differential annihilates degree-one coboundaries. -/
@@ -190,7 +191,7 @@ private theorem unit_defect (r : Normalized S) :
   apply Multiplicative.ofAdd.injective
   apply S.inl_injective
   rw [inl_delta]
-  simp [multiplicationLaws, word, edgePath, appendEdge, sectionReference, r.2]
+  simp [multiplicationLaws, edgePath, word_appendEdge, word_nil, sectionReference, r.2]
 
 /-- The correction equation on the unit and product laws splits into its two components. -/
 private theorem multiplication_solution_iff (r : Normalized S) (b : H → A) :
@@ -198,7 +199,8 @@ private theorem multiplication_solution_iff (r : Normalized S) (b : H → A) :
       -delta (multiplicationLaws H) S multiplication_valid (sectionReference S r.1) ↔
     b 1 = 0 ∧ groupD1 S b = -factor S r := by
   have hu : d1 (multiplicationLaws H) S (sectionReference S r.1).edge b none = b 1 := by
-    simp [d1, multiplicationLaws, phi, edgePath, appendEdge]
+    rw [d1_apply (multiplicationLaws H) S (sectionReference S r.1).edge b none]
+    simp [multiplicationLaws, edgePath, phi_appendEdge, phi_nil]
   constructor
   · intro hb
     exact ⟨by simpa only [hu, Pi.neg_apply, unit_defect, neg_zero] using congrFun hb none,
