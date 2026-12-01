@@ -269,7 +269,7 @@ theorem identity_lift_and_root_solution :
 /-- The native Definition 9.10 lift has the same impossible false-edge square as
 Research `oneLoopSwap_noLift`: its fiber bijection would produce a fixed point of
 Boolean transposition. Every datum is constructed above, so no material premise remains. -/
-theorem noLift : ¬ Nonempty (Lift model visibleGroupAction chosenSwap) := by
+theorem no_lift : ¬ Nonempty (Lift model visibleGroupAction chosenSwap) := by
   rintro ⟨a⟩
   have h := Equiv.congr_fun (a.natural (v := PUnit.unit) (w := PUnit.unit) false) false
   change a.atVertex PUnit.unit false =
@@ -277,13 +277,13 @@ theorem noLift : ¬ Nonempty (Lift model visibleGroupAction chosenSwap) := by
   cases hv : a.atVertex PUnit.unit false <;> simp [hv] at h
 
 /-- Proposition 9.14 excludes the specified edge-name swap from the actual liftable subgroup. -/
-theorem notLiftable : chosenSwap ∉ Liftable model visibleGroupAction := by
+theorem not_liftable : chosenSwap ∉ Liftable model visibleGroupAction := by
   intro h
-  exact noLift ((liftable_iff model visibleGroupAction _).mp h)
+  exact no_lift ((liftable_iff model visibleGroupAction _).mp h)
 
 /-- Theorem 9.12 excludes root-coordinate solutions for the fixed Research edge-name swap. -/
-theorem noRootData : ¬ Nonempty (RootData model visibleGroupAction roots chosenSwap) := by
+theorem no_root_data : ¬ Nonempty (RootData model visibleGroupAction roots chosenSwap) := by
   intro h
-  exact noLift (h.map (rootEquiv model visibleGroupAction roots chosenSwap).symm)
+  exact no_lift (h.map (rootEquiv model visibleGroupAction roots chosenSwap).symm)
 
 end SHIGURE.Holonomy.OneVertexTwoLoops
