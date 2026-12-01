@@ -10,5 +10,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorDeclarationContexts
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorDeclarationContexts
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPredicateExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

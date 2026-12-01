@@ -10,6 +10,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorDeclarationContexts
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorDeclarationContexts
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPredicateExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialTotalization
 import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialQuotients
 import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialSplittings
@@ -11456,6 +11457,25 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Interpretation.identity,
   SHIGURE.SemanticChanges.TensorTheory.Models,
   SHIGURE.SemanticChanges.TensorTheory.Ports,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.choices,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.closed_detects_unit_and_composition,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.collapse,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.comparison_supported_detects_chosen_law,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.compositeComparison,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.constantLaw,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.equivalent_accepts_identity_rejects_collapse,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.keep,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.rationalModel,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.rationalModel_designates_one,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.representative,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.signature,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.specified_supported_detects_partial_name,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.structural_equation_accepts_wiring_rejects_trans,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.supported_detects_chosen_law,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.theory,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.unitComparison,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.valid_accepts_leaf_rejects_unary_refl,
+  SHIGURE.SemanticChanges.TensorTheory.PredicateExamples.wiring_accepts_identity_rejects_zero,
   SHIGURE.SemanticChanges.TensorTheory.Presentation,
   SHIGURE.SemanticChanges.TensorTheory.ProofTree,
   SHIGURE.SemanticChanges.TensorTheory.ProofTree.reembed_restrict,

@@ -10,7 +10,7 @@ Example 7.3 uses the same translation, including empty target words.
 
 ## Implementation notes
 
-The source and target may have different sort and operation universes.
+The source and target may have different sort and operation types in one common universe.
 Observation maps are indexed by source sorts, allowing their value types to
 be shared along a noninjective sort translation without equality transports.
 -/

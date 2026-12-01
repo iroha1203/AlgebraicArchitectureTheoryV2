@@ -5,8 +5,9 @@ import Formal.SHIGURE.Part2.Tensor.DomainUnit
 # The coherent tensor family with specified submodules
 
 Each relation or partial operation adds its actual typed submodule to the ordinary
-tensor presentation. Universal injectivity of a partial-domain inclusion is exactly
-the hypothesis required to extend its value map through an arbitrary change of scalars.
+tensor presentation. Universal injectivity of a partial-domain inclusion identifies
+its scalar extension with the image submodule, so every linear value map can be
+transported by the construction of Chapter 4.
 The linear family underlying a morphism can be noninvertible.
 -/
 

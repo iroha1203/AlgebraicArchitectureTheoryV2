@@ -3439,8 +3439,9 @@ theorem domain_admits_baseChange (i : SpecifiedDomainSubstitution k S T) (A : Te
   exact domainComap_admits (domainInputs A.toTensorStructure i.onSort _ _ (i.partialInputs p))
     (A.dom (i.partialOp p)) (hA (i.partialOp p))
 
-/-- Pure tensor transport for the submodule and its linear value uses exactly
-the universal injectivity hypothesis of Chapter 4. -/
+/-- Apply a coefficient map to the replacement programs while retaining the
+relation and partial-operation names and their typing equalities. This syntactic
+construction does not require an admissibility hypothesis on a model. -/
 def SpecifiedDomainSubstitution.mapScalars (i : SpecifiedDomainSubstitution k S T) (b : k →+* R) :
     SpecifiedDomainSubstitution R S T where
   toSubstitution := i.toSubstitution.mapScalars b
