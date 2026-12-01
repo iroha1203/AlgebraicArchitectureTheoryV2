@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.NamedBehaviorComparison
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehavior
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehaviorExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearObservationLaws
@@ -10984,7 +10985,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.splitting_requirement_iff
 ]
 
--- Part III, Chapter 9.8: terminal behavior, typed linear Laws and named minimal recovery.
+-- Part III, Chapter 9.8: terminal behavior, primitive words and named minimal recovery.
 #shigure_assert_standard_axioms_of [
   SHIGURE.FinalBehavior.Examples.boolPartial,
   SHIGURE.FinalBehavior.Examples.boolPartial_not_reachable,
@@ -11003,6 +11004,26 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.LinearRealization.toNamedSystem,
   SHIGURE.FinalBehavior.LinearRealization.toPart2,
   SHIGURE.FinalBehavior.LinearRealization.toTotalModel,
+  SHIGURE.FinalBehavior.Named.PresentedSort,
+  SHIGURE.FinalBehavior.Named.free_partial_behavior_eq,
+  SHIGURE.FinalBehavior.Named.free_total_behavior_eq,
+  SHIGURE.FinalBehavior.Named.partialModel,
+  SHIGURE.FinalBehavior.Named.partialModel_act_word,
+  SHIGURE.FinalBehavior.Named.partial_behavior_eq_totalized_words,
+  SHIGURE.FinalBehavior.Named.presentedCategory,
+  SHIGURE.FinalBehavior.Named.primitiveArrow,
+  SHIGURE.FinalBehavior.Named.star,
+  SHIGURE.FinalBehavior.Named.totalModel,
+  SHIGURE.FinalBehavior.Named.totalModel_act_word,
+  SHIGURE.FinalBehavior.Named.total_behavior_eq_observationCongruence,
+  SHIGURE.FinalBehavior.Named.totalizedObservation_wordArrow,
+  SHIGURE.FinalBehavior.Named.wordArrow,
+  SHIGURE.FinalBehavior.Named.wordArrow_append,
+  SHIGURE.FinalBehavior.Named.wordArrow_cons,
+  SHIGURE.FinalBehavior.Named.wordArrow_eq_iff,
+  SHIGURE.FinalBehavior.Named.wordArrow_nil,
+  SHIGURE.FinalBehavior.Named.wordArrow_surjective,
+  SHIGURE.FinalBehavior.Named.wordCongruence,
   SHIGURE.FinalBehavior.Omega,
   SHIGURE.FinalBehavior.PartialHom,
   SHIGURE.FinalBehavior.PartialHom.comp,

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.NamedBehaviorComparison
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehavior
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehaviorExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearObservationLaws
