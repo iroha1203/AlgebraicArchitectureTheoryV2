@@ -104,15 +104,15 @@ noncomputable def kernelFunctor : PartialQuotientRepair A R ⥤ A.PartialRepairI
   map_id _ := Subsingleton.elim _ _
   map_comp _ _ := Subsingleton.elim _ _
 
-/-- The factor function uses a preimage under the surjection. Kernel inclusion indexes the
-permitted comparisons and proves independence of the chosen preimage in `factorFunction_over`. -/
-noncomputable def factorFunction (Q Q' : PartialQuotientRepair A R)
-    (_h : Q.kernel ≤ Q'.kernel) : Q.target.State → Q'.target.State :=
+/-- Apply the second projection to a chosen preimage under the first. Kernel inclusion gives
+independence of the representative in `factorFunction_over`. -/
+noncomputable def factorFunction (Q Q' : PartialQuotientRepair A R) :
+    Q.target.State → Q'.target.State :=
   fun z => Q'.q.toFun (Function.surjInv Q.surjective z)
 
 /-- Factor values over the source are independent of the chosen preimage. -/
 theorem factorFunction_over (Q Q' : PartialQuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
-    (x : A.State) : Q.factorFunction Q' h (Q.q.toFun x) = Q'.q.toFun x := by
+    (x : A.State) : Q.factorFunction Q' (Q.q.toFun x) = Q'.q.toFun x := by
   apply (Q'.kernel_some_iff _ _).mp
   apply h
   exact (Q.kernel_some_iff _ _).mpr (Function.surjInv_eq Q.surjective (Q.q.toFun x))
@@ -121,7 +121,7 @@ theorem factorFunction_over (Q Q' : PartialQuotientRepair A R) (h : Q.kernel ≤
 theorem factorFunction_domain (Q Q' : PartialQuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
     (e : E) (z : Q.target.State) :
     (Q.target.operation e z).Dom ↔
-      (Q'.target.operation e (Q.factorFunction Q' h z)).Dom := by
+      (Q'.target.operation e (Q.factorFunction Q' z)).Dom := by
   obtain ⟨x, rfl⟩ := Q.surjective z
   rw [Q.factorFunction_over Q' h x]
   exact (Q.q.domain_iff e x).symm.trans (Q'.q.domain_iff e x)
@@ -130,13 +130,13 @@ theorem factorFunction_domain (Q Q' : PartialQuotientRepair A R) (h : Q.kernel �
 theorem factorFunction_operation (Q Q' : PartialQuotientRepair A R)
     (h : Q.kernel ≤ Q'.kernel) (e : E) (z : Q.target.State)
     (hz : (Q.target.operation e z).Dom) :
-    Q.factorFunction Q' h ((Q.target.operation e z).get hz) =
-      (Q'.target.operation e (Q.factorFunction Q' h z)).get
+    Q.factorFunction Q' ((Q.target.operation e z).get hz) =
+      (Q'.target.operation e (Q.factorFunction Q' z)).get
         ((Q.factorFunction_domain Q' h e z).mp hz) := by
   obtain ⟨x, rfl⟩ := Q.surjective z
   have hx := (Q.q.domain_iff e x).mpr hz
   calc
-    _ = Q.factorFunction Q' h (Q.q.toFun ((A.operation e x).get hx)) :=
+    _ = Q.factorFunction Q' (Q.q.toFun ((A.operation e x).get hx)) :=
       congrArg _ (Q.q.operation_comm e x hx).symm
     _ = Q'.q.toFun ((A.operation e x).get hx) := Q.factorFunction_over Q' h _
     _ = (Q'.target.operation e (Q'.q.toFun x)).get _ := Q'.q.operation_comm e x hx
@@ -146,7 +146,7 @@ theorem factorFunction_operation (Q Q' : PartialQuotientRepair A R)
 /-- The induced factor preserves the fixed observation. -/
 theorem factorFunction_observe (Q Q' : PartialQuotientRepair A R)
     (h : Q.kernel ≤ Q'.kernel) (z : Q.target.State) :
-    Q'.target.observe (Q.factorFunction Q' h z) = Q.target.observe z := by
+    Q'.target.observe (Q.factorFunction Q' z) = Q.target.observe z := by
   obtain ⟨x, rfl⟩ := Q.surjective z
   rw [Q.factorFunction_over Q' h x, Q'.q.observe_comm, Q.q.observe_comm]
 
@@ -154,7 +154,7 @@ theorem factorFunction_observe (Q Q' : PartialQuotientRepair A R)
 noncomputable def factor (Q Q' : PartialQuotientRepair A R)
     (h : Q.kernel ≤ Q'.kernel) : Q ⟶ Q' where
   map :=
-    { toFun := Q.factorFunction Q' h
+    { toFun := Q.factorFunction Q'
       domain_iff := Q.factorFunction_domain Q' h
       operation_comm := Q.factorFunction_operation Q' h
       observe_comm := Q.factorFunction_observe Q' h }

@@ -4,6 +4,20 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
 /-! # Actual image splittings of exact-domain partial systems
 
 Theorem 9.21 retains all semantic comparisons and the specified requirements.
+
+## Implementation notes
+
+The inverse uses the actual image of the partial idempotent and retains its
+source system. Its unit and counit are identity maps on the source, while the
+image coordinate maps compute the target comparisons. The concrete image is
+used instead of an abstract chosen quasi-inverse so that its carrier, domains
+and maps have the formulas of Theorem 9.21. For fixed source and
+requirements, full subcategories retain all the commuting comparisons already
+present in the splitting and idempotent categories. Source equality transports
+the requested pairs without introducing a second copy of the state carrier.
+A separate category carrying duplicate source-equality and requirement records
+would reproduce the existing full-subcategory construction; restricting source
+maps to identities would instead describe its strict fiber.
 -/
 
 universe u
