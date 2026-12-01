@@ -497,6 +497,10 @@ assert_contains oc_run '"invalidation_cone":["eta","xi"]'
 assert_contains oc_run '"minimal_conflict_sets":[["s_ab","s_ac","s_bc"]]'
 assert_contains oc_run '"priority":"high_llm_candidate"'
 assert_contains oc_run '"line_start":2'
+assert_contains oc_run '"line_start":4'
+run_expect oc_ev 0 "$cli" evidence --archmap "$oc/obs-core.archmap.json" --root "$oc" --all
+assert_contains oc_ev '"format":"archsig.evidence.report/1"'
+assert_contains oc_ev '"all_fresh":true'
 pass_case "new-4: shigure-observation-core (occurrence/partial/revision/multisource + candidates + --root)"
 
 echo "ALL $pass_count CHECKS PASSED."

@@ -13,7 +13,7 @@
       "id": "svc_src",
       "uri": "file://sample_service.txt",
       "revision": "fictional-svc-1",
-      "digest": "sha256:b5544eaed0bbf3dc5fa2875af10a9e01a906b2bf62de49ca9bc10840621c0fde"
+      "digest": "sha256:f3e616fdb5b03ec2053c93b364cd5c91ddbd63a1ff134a6c1e9a35724186162c"
     }
   ],
   "origins": [
@@ -33,13 +33,13 @@
     {
       "id": "o_rt",
       "mode": "observed",
-      "method": "Fictional runtime observation of weight line",
+      "method": "Fictional runtime observation of runtime_override_weight line",
       "kind": "runtime_observation",
       "locations": [
         {
           "source": "svc_src",
           "path": "sample_service.txt",
-          "span": [50, 60]
+          "span": [72, 99]
         }
       ]
     },
@@ -60,13 +60,13 @@
     {
       "id": "o_human",
       "mode": "observed",
-      "method": "Fictional human-adopted observation",
+      "method": "Fictional human-adopted observation of target and runtime_override_weight lines",
       "kind": "human_adopted",
       "locations": [
         {
           "source": "svc_src",
           "path": "sample_service.txt",
-          "span": [50, 71]
+          "span": [61, 99]
         }
       ]
     }

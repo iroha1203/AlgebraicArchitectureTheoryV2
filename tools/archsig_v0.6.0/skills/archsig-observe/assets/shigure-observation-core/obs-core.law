@@ -24,7 +24,7 @@ reading ObsCore {
     context_closed = true;
   }
 
-  // Ch. 18: Partial presentation MUS (Ex. 18.2) and correlated formulas (Ex. 18.7)
+  // Ch. 18: Partial presentation MUS (Thm. 18.3) and correlated formulas (Ex. 18.7)
   shigure partial InconsistentMus {
     origin runtime_observation "part_mus";
     finite_table {
