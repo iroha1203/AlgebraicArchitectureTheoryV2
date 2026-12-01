@@ -3,6 +3,7 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FiniteTables
 import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialSystems
 import Formal.SHIGURE.Part3.QuotientsSymmetry.CongruenceExamples
+import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part1.Chapter2Examples
 import Formal.SHIGURE.Part1.ContextBaseChange
@@ -10876,8 +10877,12 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.repair_core_discrete_isEquivalence,
   SHIGURE.QuotientsSymmetry.requirement_has_finite_table,
   SHIGURE.QuotientsSymmetry.requirement_le_generated,
+  SHIGURE.QuotientsSymmetry.twoStageObservedRepair,
+  SHIGURE.QuotientsSymmetry.two_stage_image_request_repairable,
   SHIGURE.QuotientsSymmetry.two_stage_kernel,
   SHIGURE.QuotientsSymmetry.two_stage_observation_iff,
+  SHIGURE.QuotientsSymmetry.two_stage_observed_kernel,
+  SHIGURE.QuotientsSymmetry.two_stage_observed_quotient_iso,
   SHIGURE.QuotientsSymmetry.two_stage_quotient_iso
 ]
 

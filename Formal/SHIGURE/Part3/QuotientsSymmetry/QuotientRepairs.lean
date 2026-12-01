@@ -57,7 +57,7 @@ structure Hom (Q Q' : QuotientRepair A R) where
   /-- It lies over the original state set. -/
   over (x : A.State) : map.toFun (Q.q.toFun x) = Q'.q.toFun x
 
-/-- Quotient repairs form the non-thin presentation of the interval category. -/
+/-- Actual quotient models and all source-preserving factor maps form the repair category. -/
 instance category : Category (QuotientRepair A R) where
   Hom := Hom
   id Q := ⟨𝟙 Q.target, fun _ => rfl⟩
@@ -113,37 +113,37 @@ def kernelFunctor : QuotientRepair A R ⥤ RepairInterval A R where
   map_id _ := Subsingleton.elim _ _
   map_comp _ _ := Subsingleton.elim _ _
 
-/-- The actual state function of the unique factor map, using only surjectivity and kernel inclusion. -/
-noncomputable def factorFunction (Q Q' : QuotientRepair A R) (_h : Q.kernel ≤ Q'.kernel) :
+/-- A candidate state function from chosen preimages; kernel inclusion supplies its factor law below. -/
+noncomputable def factorFunction (Q Q' : QuotientRepair A R) :
     Q.target.State → Q'.target.State :=
   fun z => Q'.q.toFun (Function.surjInv Q.surjective z)
 
 /-- The factor function is independent of the chosen preimage. -/
 theorem factorFunction_over (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
-    (x : A.State) : Q.factorFunction Q' h (Q.q.toFun x) = Q'.q.toFun x := by
+    (x : A.State) : Q.factorFunction Q' (Q.q.toFun x) = Q'.q.toFun x := by
   apply h
   exact Function.surjInv_eq Q.surjective (Q.q.toFun x)
 
 /-- Kernel inclusion makes the factor function operation preserving. -/
 theorem factorFunction_operation (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
     (e : E) (z : Q.target.State) :
-    Q.factorFunction Q' h (Q.target.operation e z) =
-      Q'.target.operation e (Q.factorFunction Q' h z) := by
+    Q.factorFunction Q' (Q.target.operation e z) =
+      Q'.target.operation e (Q.factorFunction Q' z) := by
   obtain ⟨x, rfl⟩ := Q.surjective z
-  rw [← Q.q.operation_comm, Q.factorFunction_over, Q.factorFunction_over,
+  rw [← Q.q.operation_comm, Q.factorFunction_over Q' h, Q.factorFunction_over Q' h,
     Q'.q.operation_comm]
 
 /-- The factor function preserves observations. -/
 theorem factorFunction_observe (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q'.kernel)
     (z : Q.target.State) :
-    Q'.target.observe (Q.factorFunction Q' h z) = Q.target.observe z := by
+    Q'.target.observe (Q.factorFunction Q' z) = Q.target.observe z := by
   obtain ⟨x, rfl⟩ := Q.surjective z
-  rw [Q.factorFunction_over, Q'.q.observe_comm, Q.q.observe_comm]
+  rw [Q.factorFunction_over Q' h, Q'.q.observe_comm, Q.q.observe_comm]
 
 /-- Theorem 9.5's inverse on arrows: construct the unique semantic factor. -/
 noncomputable def factor (Q Q' : QuotientRepair A R) (h : Q.kernel ≤ Q'.kernel) : Q ⟶ Q' where
   map :=
-    { toFun := Q.factorFunction Q' h
+    { toFun := Q.factorFunction Q'
       operation_comm := Q.factorFunction_operation Q' h
       observe_comm := Q.factorFunction_observe Q' h }
   over := Q.factorFunction_over Q' h

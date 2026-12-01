@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.Part3.QuotientsSymmetry.CongruenceExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Congruences
 import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
