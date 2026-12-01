@@ -1,0 +1,33 @@
+{
+  "format": "archsig.atom-definition/1",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "semantics": "archsig/0.6.0",
+      "namespace": "ObsCoreModel",
+      "version": "1",
+      "dependencies": [],
+      "declarations": [
+        {
+          "kind": "entity",
+          "name": "ObsCoreModel.Service",
+          "meaning": "Fictional minimal service entity for occurrence, partial, revision, and multisource examples.",
+          "parameters": [],
+          "fields": [
+            {
+              "name": "weight",
+              "type": "Z",
+              "meaning": "Observed integer weight coordinate."
+            },
+            {
+              "name": "target",
+              "type": "Z",
+              "meaning": "Target integer coordinate for linear equality law."
+            }
+          ],
+          "alignments": []
+        }
+      ]
+    }
+  ]
+}

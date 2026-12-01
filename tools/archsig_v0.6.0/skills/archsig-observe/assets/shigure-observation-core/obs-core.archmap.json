@@ -1,0 +1,141 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "ObsCoreModel",
+      "version": "1",
+      "digest": "sha256:b9acee6f96b31ca075d7dff4bffbaf98765bcc84808c2eb0e42eb11d4c676992"
+    }
+  ],
+  "sources": [
+    {
+      "id": "svc_src",
+      "uri": "file://sample_service.txt",
+      "revision": "fictional-svc-1",
+      "digest": "sha256:f3e616fdb5b03ec2053c93b364cd5c91ddbd63a1ff134a6c1e9a35724186162c"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_static",
+      "mode": "observed",
+      "method": "Fictional static observation of target line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "svc_src",
+          "path": "sample_service.txt",
+          "span": [61, 71]
+        }
+      ]
+    },
+    {
+      "id": "o_rt",
+      "mode": "observed",
+      "method": "Fictional runtime observation of runtime_override_weight line",
+      "kind": "runtime_observation",
+      "locations": [
+        {
+          "source": "svc_src",
+          "path": "sample_service.txt",
+          "span": [72, 99]
+        }
+      ]
+    },
+    {
+      "id": "o_llm",
+      "mode": "proposed",
+      "method": "Fictional LLM reading candidate for weight line",
+      "kind": "llm_candidate",
+      "locations": [
+        {
+          "source": "svc_src",
+          "path": "sample_service.txt",
+          "span": [50, 60]
+        }
+      ],
+      "note": "Unverified candidate value for triage demonstration."
+    },
+    {
+      "id": "o_human",
+      "mode": "observed",
+      "method": "Fictional human-adopted observation of target and runtime_override_weight lines",
+      "kind": "human_adopted",
+      "locations": [
+        {
+          "source": "svc_src",
+          "path": "sample_service.txt",
+          "span": [61, 99]
+        }
+      ]
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "v1",
+      "origin": "o_static",
+      "subjects": [
+        {
+          "id": "svc1",
+          "type": "ObsCoreModel.Service",
+          "origin": "o_static"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_target",
+          "subject": "svc1",
+          "field": "ObsCoreModel.Service.target",
+          "value": "0",
+          "origin": "o_static"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "c_weight_llm",
+          "subject": "svc1",
+          "field": "ObsCoreModel.Service.weight",
+          "value": "0",
+          "origin": "o_llm",
+          "cost": "1"
+        },
+        {
+          "id": "c_weight_rt",
+          "subject": "svc1",
+          "field": "ObsCoreModel.Service.weight",
+          "value": "1",
+          "origin": "o_rt",
+          "cost": "2"
+        }
+      ]
+    },
+    {
+      "id": "v_obs",
+      "origin": "o_human",
+      "subjects": [
+        {
+          "id": "svc1",
+          "type": "ObsCoreModel.Service",
+          "origin": "o_human"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_weight_obs",
+          "subject": "svc1",
+          "field": "ObsCoreModel.Service.weight",
+          "value": "1",
+          "origin": "o_rt"
+        },
+        {
+          "id": "a_target_obs",
+          "subject": "svc1",
+          "field": "ObsCoreModel.Service.target",
+          "value": "0",
+          "origin": "o_static"
+        }
+      ]
+    }
+  ]
+}

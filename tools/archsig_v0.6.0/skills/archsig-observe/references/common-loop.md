@@ -26,14 +26,14 @@
 `cli`・`skill`・`work` を絶対パスへ設定して実行する（以下は架空の仕様例であり、実 OSS の観測結果ではない）。`--out` は毎回未使用のディレクトリ名を指定する。
 
 ```sh
-example="$skill/assets/common-loop"
-sh "$example/run.sh" "$cli" "$work/finite-missing" finite missing
-sh "$example/run.sh" "$cli" "$work/finite-observed" finite observed "$work/finite-missing"
-sh "$example/run.sh" "$cli" "$work/finite-reobserved" finite reobserved "$work/finite-observed"
+loop_script="$skill/scripts/run-common-loop.sh"
+sh "$loop_script" "$cli" "$work/finite-missing" finite missing
+sh "$loop_script" "$cli" "$work/finite-observed" finite observed "$work/finite-missing"
+sh "$loop_script" "$cli" "$work/finite-reobserved" finite reobserved "$work/finite-observed"
 
-sh "$example/run.sh" "$cli" "$work/integer-missing" integer missing
-sh "$example/run.sh" "$cli" "$work/integer-observed" integer observed "$work/integer-missing"
-sh "$example/run.sh" "$cli" "$work/integer-reobserved" integer reobserved "$work/integer-observed"
+sh "$loop_script" "$cli" "$work/integer-missing" integer missing
+sh "$loop_script" "$cli" "$work/integer-observed" integer observed "$work/integer-missing"
+sh "$loop_script" "$cli" "$work/integer-reobserved" integer reobserved "$work/integer-observed"
 ```
 
 - **有限例（`finite.*`）**: `Root.h` は外部確認の Bool、要求は `x/y` が `h` に一致、`z` は自由。`missing` では `decision` が追加読取り不要、`assignment` が `Root.h` を要求する。`observed`（`h=true`）では `scopes` が `{x,y}` を返し、`small` は反証（全体 exit `1`）、`wide` で `candidate(index=0)` を選んで `apply`・`check` が成立する。`reobserved`（`h=false`）では `small` も成立し全体 exit `0` になる。
@@ -60,7 +60,7 @@ sh "$example/run.sh" "$cli" "$work/integer-reobserved" integer reobserved "$work
 担当別の局所モデルと共有個体対から全体対象を構成する場合は `assemble` を、担当別の原始 correspondence から全体写像を構成する場合は `assemble_map` を使う。
 
 ```sh
-sh "$example/run.sh" "$cli" "$work/assembled" assembly observed
+sh "$skill/scripts/run-common-loop.sh" "$cli" "$work/assembled" assembly observed
 ```
 
 - `assembly.asks` は 2 担当 A/B を全体 G へ構成し、元 Law 検査・共有個体所属・局所対応の全体写像構成を実行する（全回答 `established`、exit `0`）。

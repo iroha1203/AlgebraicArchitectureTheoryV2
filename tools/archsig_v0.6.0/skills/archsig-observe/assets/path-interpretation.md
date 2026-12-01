@@ -61,7 +61,7 @@ engineがその式を反証しても、実装の対象欠落を示す証拠に�
 raw表のqはraw文字列、interpreted表のqは由来・解釈・rawのtupleを読む。
 後者のtoken内の `|` はこの二要素だけの符号化で、任意文字列の一般serializerではない。
 
-`cli` と `skill` は [SKILLのバンドル指定](../SKILL.md#バンドルを使う)に従う。
+`cli` と `skill` は [SKILLのバンドル指定](../SKILL.md#1-バンドルと-cli-の確認)に従う。
 
 ```sh
 "$cli" law-fibers --table "$skill/assets/path-raw.json"

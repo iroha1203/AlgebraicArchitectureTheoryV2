@@ -1,0 +1,17 @@
+law "archsig.law/2" semantics "archsig/0.6.0";
+
+// Fictional minimal specification example (not real OSS)
+reading Workflow {
+  use vocabulary WorkflowModel version "1" digest "sha256:c4c92af708b454073c81e90bc4de13d36f0af8a12329492f6634ac6adeccd27f";
+
+  view total(s: Ledger): Q = s.balance + s.reserve;
+
+  law required balanced(s: Ledger): s.balance + s.reserve = 0;
+
+  law optional zeroPending(s: Ledger): s.pending = 0;
+
+  change adjust(s: Ledger, d: Q) = s with {
+    balance = s.balance + d,
+    reserve = s.reserve - d
+  };
+}

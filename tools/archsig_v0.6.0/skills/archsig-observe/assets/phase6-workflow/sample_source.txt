@@ -1,0 +1,6 @@
+# Fictional minimal source example rev-1 (not real OSS)
+acc1.balance = 10
+acc1.reserve = -10
+acc2.balance = 5
+acc2.reserve = -5
+acc2.pending = 0

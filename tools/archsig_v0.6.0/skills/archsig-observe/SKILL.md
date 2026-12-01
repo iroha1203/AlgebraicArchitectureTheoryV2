@@ -145,12 +145,20 @@ cli="$bundle/bin/archsig"
 3. **解空間が空（`refuted`）のときの見直し**: どの制約・保存 Law・許容変更範囲を見直すか。
 4. **複数解・残余自由度の選択**: 複数の有効解や包含極小な変更範囲・追加観測集合のうちどれを採用するか。
 
-## 6. 同梱の最小例（架空モデル）
+## 6. 同梱の最小例（架空モデル）と一括検証
 
-以下はすべて動作・入力形式を確認するための架空の最小仕様例であり、実 OSS の観測結果ではない。
+以下はすべて動作・入力形式を確認するための架空の最小仕様例であり、実 OSS の観測結果ではない。隔離した出力先で全資産を一括再現検証するには [資産検証スクリプト](scripts/verify-assets.sh) を実行する。
+
+```sh
+sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
+```
 
 - 最小 3 入力と編集例: [operation 定義](assets/operation.atoms.json) / [Law](assets/operation.law) / [ArchMap](assets/operation.archmap.json)（改訂対照: [v2 定義](assets/operation-edited.atoms.json) / [Law](assets/operation-edited.law) / [ArchMap](assets/operation-edited.archmap.json)）
 - 別名と変換の区別: [connection 定義](assets/connection.atoms.json) / [Law](assets/connection.law) / [ArchMap](assets/connection.archmap.json)
 - 局所公開（合計 vs 成分）・`solve`/`repair`/`quotient`/`diagnose`: [local 定義](assets/local.atoms.json) / [Law](assets/local.law) / [ArchMap](assets/local.archmap.json)
 - 変更 root（`on`）と量化束縛（`bind`）の分離: [plan 定義](assets/plan.atoms.json) / [Law](assets/plan.law) / [ArchMap](assets/plan.archmap.json)
 - 読解落とし穴の対照例: [cache 分岐と callback 後の読取り](assets/callback-read.md)、[パスの由来と解釈](assets/path-interpretation.md)、[未決の map と確認済み Operation](assets/partial-operation.md)、[描画条件と表示の検証](assets/rendering-reading.md)
+- 統一 CLI・マニフェスト・混在実行・鮮度/影響・再観測: [project マニフェスト](assets/phase6-workflow/project.json) / [Law](assets/phase6-workflow/workflow.law) / [混在問い](assets/phase6-workflow/queries.asks)
+- SHIGURE 設計・図式・経路・移送: [design-paths Law](assets/shigure-design-paths/design-paths.law) / [ArchMap](assets/shigure-design-paths/design-paths.archmap.json)
+- SHIGURE 複数解釈族・変形・診断・Atlas: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
+- AAT 第VI部観測コア・多源候補トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)

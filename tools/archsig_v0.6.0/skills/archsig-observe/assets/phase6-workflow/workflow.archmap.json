@@ -1,0 +1,141 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "WorkflowModel",
+      "version": "1",
+      "digest": "sha256:c4c92af708b454073c81e90bc4de13d36f0af8a12329492f6634ac6adeccd27f"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src",
+      "uri": "file://sample_source.txt",
+      "revision": "fictional-rev-1",
+      "digest": "sha256:2d4f58aeeaefcb727013cb3a60a1467d4e20ccd06c01e81eebba7192a28b6460"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_acc1_bal",
+      "mode": "observed",
+      "method": "Fictional static observation of acc1.balance line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [56, 73]
+        }
+      ]
+    },
+    {
+      "id": "o_acc1_res",
+      "mode": "observed",
+      "method": "Fictional static observation of acc1.reserve line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [74, 92]
+        }
+      ]
+    },
+    {
+      "id": "o_acc2_bal",
+      "mode": "observed",
+      "method": "Fictional static observation of acc2.balance line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [93, 109]
+        }
+      ]
+    },
+    {
+      "id": "o_acc2_res",
+      "mode": "observed",
+      "method": "Fictional static observation of acc2.reserve line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [110, 127]
+        }
+      ]
+    },
+    {
+      "id": "o_acc2_pend",
+      "mode": "observed",
+      "method": "Fictional static observation of acc2.pending line",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [128, 144]
+        }
+      ]
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "v1",
+      "origin": "o_acc1_bal",
+      "subjects": [
+        {
+          "id": "acc1",
+          "type": "WorkflowModel.Ledger",
+          "origin": "o_acc1_bal"
+        },
+        {
+          "id": "acc2",
+          "type": "WorkflowModel.Ledger",
+          "origin": "o_acc2_bal"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_bal1",
+          "subject": "acc1",
+          "field": "WorkflowModel.Ledger.balance",
+          "value": ["10", "1"],
+          "origin": "o_acc1_bal"
+        },
+        {
+          "id": "a_res1",
+          "subject": "acc1",
+          "field": "WorkflowModel.Ledger.reserve",
+          "value": ["-10", "1"],
+          "origin": "o_acc1_res"
+        },
+        {
+          "id": "a_bal2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.balance",
+          "value": ["5", "1"],
+          "origin": "o_acc2_bal"
+        },
+        {
+          "id": "a_res2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.reserve",
+          "value": ["-5", "1"],
+          "origin": "o_acc2_res"
+        },
+        {
+          "id": "a_pend2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.pending",
+          "value": ["0", "1"],
+          "origin": "o_acc2_pend"
+        }
+      ]
+    }
+  ]
+}

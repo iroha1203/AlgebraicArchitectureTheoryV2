@@ -1,0 +1,51 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "DesignPathModel",
+      "version": "1",
+      "digest": "sha256:45b0c3c395e46e125493b8223595ae008ef7feba21729191a8b9234cf85b1ed0"
+    }
+  ],
+  "sources": [
+    {
+      "id": "spec",
+      "uri": "urn:fictional:shigure-design-paths",
+      "revision": "fictional-1",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_spec",
+      "mode": "specification",
+      "method": "Fictional minimal SHIGURE specification example (not real OSS)",
+      "kind": "human_adopted",
+      "locations": [],
+      "note": "Fictional minimal specification example for SHIGURE preservation, solve, interaction, diagram, path, and transfer."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "v1",
+      "origin": "o_spec",
+      "subjects": [
+        {
+          "id": "acc1",
+          "type": "DesignPathModel.Ledger",
+          "origin": "o_spec"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_bal",
+          "subject": "acc1",
+          "field": "DesignPathModel.Ledger.balance",
+          "value": ["2", "1"],
+          "origin": "o_spec"
+        }
+      ]
+    }
+  ]
+}
