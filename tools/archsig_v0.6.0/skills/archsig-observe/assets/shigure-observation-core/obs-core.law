@@ -7,7 +7,7 @@ reading ObsCore {
   // Normal reading for shigure_multisource auto-lowering with Snapshot.candidates + run --root
   law required weightMatchesTarget(s: Service): s.weight = s.target;
 
-  // Ch. 17: Context equivalence and minimal auxiliary attribute range (Ex. 17.12)
+  // Ch. 17: Context equivalence and coarsest sound quotient (Prop. 17.8)
   shigure occurrence ContextQuot {
     origin human_adopted "occ_quot";
     sort S = [a, b, c];

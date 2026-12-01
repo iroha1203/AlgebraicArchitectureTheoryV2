@@ -50,24 +50,61 @@ assert_contains() {
     fi
 }
 
-# Verify that a specific answer id in archsig.summary/1 has the exact expected status
-# (canonical JSON places "id":"<ID>" before "question":"..." and "status":"<STATUS>" within each answer object).
+# Verify that a specific top-level answer id in archsig.summary/1 has the exact expected top-level status.
+# Tracks JSON string literals and brace/bracket nesting so nested fields (e.g. outputs.existence.status)
+# and empty outputs can never produce false positives.
 assert_answer() {
     name=$1
     ans_id=$2
     expected_status=$3
     out_file="$work/$name.stdout.json"
     if ! awk -v id="$ans_id" -v st="$expected_status" '
+        BEGIN { found = 0 }
         {
-            needle = "\"id\":\"" id "\","
-            pos = index($0, needle)
-            if (pos == 0) exit 1
-            rest = substr($0, pos + length(needle))
-            next_id = index(rest, "\"id\":\"")
-            chunk = (next_id > 0) ? substr(rest, 1, next_id - 1) : rest
-            if (index(chunk, "\"status\":\"" st "\"") == 0) exit 1
-            exit 0
+            start = index($0, "\"answers\":[")
+            if (start == 0) next
+            s = substr($0, start + 11)
+            n = length(s)
+            depth = 0
+            in_str = 0
+            esc = 0
+            top = ""
+            for (i = 1; i <= n; i++) {
+                c = substr(s, i, 1)
+                if (in_str) {
+                    if (depth == 1) top = top c
+                    if (esc) {
+                        esc = 0
+                    } else if (c == "\\") {
+                        esc = 1
+                    } else if (c == "\"") {
+                        in_str = 0
+                    }
+                    continue
+                }
+                if (c == "\"") {
+                    in_str = 1
+                    if (depth == 1) top = top c
+                } else if (c == "{" || c == "[") {
+                    depth++
+                    if (depth == 1 && c == "{") top = "{"
+                } else if (c == "}" || c == "]") {
+                    if (depth == 0 && c == "]") break
+                    if (depth == 1 && c == "}") {
+                        top = top "}"
+                        if (index(top, "\"id\":\"" id "\"") > 0 && index(top, "\"status\":\"" st "\"") > 0) {
+                            found = 1
+                            exit 0
+                        }
+                        top = ""
+                    }
+                    depth--
+                } else if (depth == 1) {
+                    top = top c
+                }
+            }
         }
+        END { exit (found ? 0 : 1) }
     ' "$out_file"; then
         echo "FAIL [$name]: expected answer id=$ans_id status=$expected_status" >&2
         cat "$out_file" >&2
@@ -343,9 +380,19 @@ assert_contains p6_insp_res '"format":"archsig.inspect-result/1"'
 run_expect p6_ev 0 "$cli" evidence --project "$p6/project.json" --root "$p6" --all
 assert_contains p6_ev '"format":"archsig.evidence.report/1"'
 assert_contains p6_ev '"all_fresh":true'
+run_expect p6_ev_v2 0 "$cli" evidence --archmap "$p6/workflow-v2.archmap.json" --root "$p6" --all
+assert_contains p6_ev_v2 '"format":"archsig.evidence.report/1"'
+assert_contains p6_ev_v2 '"all_fresh":true'
 run_expect p6_imp 0 "$cli" impact --project "$p6/project.json" --root "$p6" --ask-file "$p6/queries.asks"
 assert_contains p6_imp '"format":"archsig.impact/1"'
 assert_contains p6_imp '"has_impact":false'
+mkdir -p "$work/stale-root"
+cp "$p6/sample_source.txt" "$work/stale-root/sample_source.txt"
+printf '\n# modified in isolated copy\n' >> "$work/stale-root/sample_source.txt"
+run_expect p6_imp_stale 0 "$cli" impact --project "$p6/project.json" --root "$work/stale-root" --ask-file "$p6/queries.asks"
+assert_contains p6_imp_stale '"format":"archsig.impact/1"'
+assert_contains p6_imp_stale '"has_impact":true'
+assert_contains p6_imp_stale '"invalidation_cone":['
 run_expect p6_reobs 2 "$cli" reobserve \
     --before-archmap "$p6/workflow.archmap.json" \
     --before-ask 's=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc1)' \
