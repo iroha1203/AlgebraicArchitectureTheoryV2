@@ -240,7 +240,119 @@ theorem image_composite (N : CommutingIdempotent (UnarySystem E O)) :
     N.imageProjection ≫ N.imageInclusion = N.map := by
   rfl
 
+/-- Theorem 9.8 inverse-arrow API: a commuting comparison maps the actual image into
+its target image. Commutation supplies the image witness; no inverse to the comparison is used. -/
+theorem comparison_image_mem {N N' : CommutingIdempotent (UnarySystem E O)}
+    (f : N ⟶ N') (x : Set.range N.map.toFun) :
+    f.map.toFun x.val ∈ Set.range N'.map.toFun := by
+  rcases x.property with ⟨y, hy⟩
+  refine ⟨f.map.toFun y, ?_⟩
+  have hf := congrArg (fun k : N.source ⟶ N'.source => k.toFun y) f.comm
+  change f.map.toFun (N.map.toFun y) = N'.map.toFun (f.map.toFun y) at hf
+  rw [← hf, hy]
+
+/-- Theorem 9.8 inverse arrow: retain the ambient comparison on original states and restrict
+its actual state function to the two images on quotient states. -/
+def imageComparison {N N' : CommutingIdempotent (UnarySystem E O)} (f : N ⟶ N') :
+    N.imageSplitting ⟶ N'.imageSplitting where
+  sourceMap := f.map
+  targetMap :=
+    { toFun := fun x => ⟨f.map.toFun x.val, comparison_image_mem f x⟩
+      operation_comm := fun e x => Subtype.ext (f.map.operation_comm e x.val)
+      observe_comm := fun x => f.map.observe_comm x.val }
+  quotient_comm := by
+    apply UnarySystem.Hom.ext
+    funext x
+    apply Subtype.ext
+    exact congrArg (fun k : N.source ⟶ N'.source => k.toFun x) f.comm
+  section_comm := by
+    apply UnarySystem.Hom.ext
+    rfl
+
+/-- Computation API for Theorem 9.8's inverse arrow: the quotient comparison is the actual
+restriction of the given state function at every point of the image. -/
+@[simp] theorem imageComparison_targetMap_toFun
+    {N N' : CommutingIdempotent (UnarySystem E O)} (f : N ⟶ N')
+    (x : Set.range N.map.toFun) :
+    ((imageComparison f).targetMap.toFun x).val = f.map.toFun x.val := rfl
+
 end CommutingIdempotent
+
+/-- Theorem 9.8 inverse functor: send each idempotent to its actual image splitting and each
+commuting comparison to its restriction, with arbitrary noninvertible comparisons retained. -/
+def idempotentToSplitting :
+    CommutingIdempotent (UnarySystem E O) ⥤ Splitting (UnarySystem E O) where
+  obj N := N.imageSplitting
+  map f := CommutingIdempotent.imageComparison f
+  map_id N := by
+    apply Splitting.Hom.ext
+    · rfl
+    · apply UnarySystem.Hom.ext
+      rfl
+  map_comp f g := by
+    apply Splitting.Hom.ext
+    · rfl
+    · apply UnarySystem.Hom.ext
+      rfl
+
+/-- Theorem 9.8 inverse-functor API: its original-state comparison is exactly the given arrow. -/
+@[simp] theorem idempotentToSplitting_map_sourceMap
+    {N N' : CommutingIdempotent (UnarySystem E O)} (f : N ⟶ N') :
+    (idempotentToSplitting.map f).sourceMap = f.map := rfl
+
+/-- Theorem 9.8 inverse-functor computation: its quotient-state comparison is the actual
+restriction of the given arrow to the image, point by point. -/
+@[simp] theorem idempotentToSplitting_map_targetMap_toFun
+    {N N' : CommutingIdempotent (UnarySystem E O)} (f : N ⟶ N')
+    (x : Set.range N.map.toFun) :
+    ((idempotentToSplitting.map f).targetMap.toFun x).val = f.map.toFun x.val := rfl
+
+/-- Theorem 9.8 splitting round trip: the source component is identity and the quotient
+component sends `y` to the image point represented by `s(y)`. Full faithfulness constructs
+this isomorphism, and the comparison squares prove naturality for every comparison. -/
+def splittingImageUnitIso : 𝟭 (Splitting (UnarySystem E O)) ≅
+    splittingToIdempotent (UnarySystem E O) ⋙ idempotentToSplitting :=
+  NatIso.ofComponents
+    (fun Z => (splittingFullyFaithful (UnarySystem E O)).preimageIso (Iso.refl _))
+    (fun f => by
+      apply (splittingFullyFaithful (UnarySystem E O)).map_injective
+      apply CommutingIdempotent.Hom.ext
+      apply UnarySystem.Hom.ext
+      rfl)
+
+/-- Theorem 9.8 unit computation: the original-state comparison of the round trip is identity. -/
+@[simp] theorem splittingImageUnitIso_sourceMap (Z : Splitting (UnarySystem E O)) :
+    (splittingImageUnitIso.hom.app Z).sourceMap = 𝟙 Z.source := rfl
+
+/-- Theorem 9.8 unit computation: the quotient component is the text's map `j(y)=s(y)`
+into the actual image of the split composite. The section equation proves its value formula. -/
+@[simp] theorem splittingImageUnitIso_targetMap_toFun
+    (Z : Splitting (UnarySystem E O)) (y : Z.target.State) :
+    ((splittingImageUnitIso.hom.app Z).targetMap.toFun y).val = Z.s.toFun y := by
+  change Z.s.toFun (Z.q.toFun (Z.s.toFun y)) = Z.s.toFun y
+  exact congrArg Z.s.toFun
+    (congrArg (fun k : Z.target ⟶ Z.target => k.toFun y) Z.section_q)
+
+/-- Theorem 9.8 inverse-unit computation: recover quotient states by applying the original
+quotient map to the underlying point of the actual image. -/
+@[simp] theorem splittingImageUnitIso_inv_targetMap_toFun
+    (Z : Splitting (UnarySystem E O))
+    (x : Set.range (Z.q ≫ Z.s).toFun) :
+    (splittingImageUnitIso.inv.app Z).targetMap.toFun x = Z.q.toFun x.val := rfl
+
+/-- Theorem 9.8 idempotent round trip: projection followed by image inclusion recovers the
+original idempotent, and its identity comparison is natural for every commuting arrow. -/
+def splittingImageCounitIso :
+    idempotentToSplitting ⋙ splittingToIdempotent (UnarySystem E O) ≅
+      𝟭 (CommutingIdempotent (UnarySystem E O)) :=
+  NatIso.ofComponents (fun N => Iso.refl N) (fun f => by
+    apply CommutingIdempotent.Hom.ext
+    apply UnarySystem.Hom.ext
+    rfl)
+
+/-- Theorem 9.8 counit computation: the ambient state comparison is the identity. -/
+@[simp] theorem splittingImageCounitIso_map (N : CommutingIdempotent (UnarySystem E O)) :
+    (splittingImageCounitIso.hom.app N).map = 𝟙 N.source := rfl
 
 /-- Theorem 9.8: equation (9.6) is fully faithful and essentially surjective in `UnarySystem`.
 The comparison inverse is constructed from the two sections, and `imageSplitting`
@@ -253,22 +365,25 @@ theorem splittingToIdempotent_isEquivalence :
       essSurj := ⟨fun N => ⟨N.imageSplitting, ⟨eqToIso (by cases N; rfl)⟩⟩⟩ }
 
 /-- Theorem 9.8: the entire splitting and commuting-idempotent categories are equivalent.
-This uses `splittingToIdempotent_isEquivalence`, including its constructed image splitting. -/
+The inverse is the actual image functor, with the explicit round-trip natural isomorphisms
+`splittingImageUnitIso` and `splittingImageCounitIso`. -/
 noncomputable def splittingIdempotentEquivalence :
-    Splitting (UnarySystem E O) ≌ CommutingIdempotent (UnarySystem E O) := by
-  letI := splittingToIdempotent_isEquivalence (E := E) (O := O)
-  exact (splittingToIdempotent (UnarySystem E O)).asEquivalence
+    Splitting (UnarySystem E O) ≌ CommutingIdempotent (UnarySystem E O) where
+  functor := splittingToIdempotent (UnarySystem E O)
+  inverse := idempotentToSplitting
+  unitIso := splittingImageUnitIso
+  counitIso := splittingImageCounitIso
+  functor_unitIso_comp Z := by
+    apply CommutingIdempotent.Hom.ext
+    apply UnarySystem.Hom.ext
+    rfl
 
-/-- Theorem 9.8 inverse API: the quasi-inverse chosen by mathlib is isomorphic to `imageSplitting`.
-Full faithfulness lifts the counit isomorphism to the splitting category. -/
+/-- Theorem 9.8 inverse API: the equivalence's actual image inverse is isomorphic to
+`imageSplitting`; the inverse functor already has exactly that object. -/
 theorem splittingIdempotentEquivalence_inverse_iso
     (N : CommutingIdempotent (UnarySystem E O)) :
     Nonempty (splittingIdempotentEquivalence.inverse.obj N ≅ N.imageSplitting) := by
-  let F := splittingToIdempotent (UnarySystem E O)
-  letI := splittingToIdempotent_isEquivalence (E := E) (O := O)
-  exact ⟨F.preimageIso
-    (splittingIdempotentEquivalence.counitIso.app N ≪≫
-      eqToIso (by cases N; rfl))⟩
+  exact ⟨Iso.refl _⟩
 
 /-- Theorem 9.8: the split composite and quotient have equal kernels on original states.
 The section equation recovers quotient equality from split-composite equality. -/

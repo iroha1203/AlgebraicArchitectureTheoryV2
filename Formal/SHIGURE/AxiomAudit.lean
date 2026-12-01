@@ -1,3 +1,6 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
+import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplit
+import Formal.SHIGURE.Part3.QuotientsSymmetry.Chapter9QuotientExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Congruences
 import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FiniteTables
@@ -10886,12 +10889,15 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.two_stage_quotient_iso
 ]
 
-/-- Part III, Chapter 9.3: split diagrams and preserving idempotents. -/
+-- Part III, Chapter 9.3: split diagrams, explicit image inverse and preserving idempotents.
 #shigure_assert_standard_axioms_of [
   SHIGURE.QuotientsSymmetry.CommutingIdempotent,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.Hom,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.category,
+  SHIGURE.QuotientsSymmetry.CommutingIdempotent.comparison_image_mem,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.identity,
+  SHIGURE.QuotientsSymmetry.CommutingIdempotent.imageComparison,
+  SHIGURE.QuotientsSymmetry.CommutingIdempotent.imageComparison_targetMap_toFun,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.imageInclusion,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.imageProjection,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.imageSplitting,
@@ -10900,9 +10906,9 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.image_fixed,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.image_operation_mem,
   SHIGURE.QuotientsSymmetry.CommutingIdempotent.image_section_q,
+  SHIGURE.QuotientsSymmetry.PreservingSection,
   SHIGURE.QuotientsSymmetry.RequiredIdempotent,
   SHIGURE.QuotientsSymmetry.RequiredSplitting,
-  SHIGURE.QuotientsSymmetry.PreservingSection,
   SHIGURE.QuotientsSymmetry.Splitting,
   SHIGURE.QuotientsSymmetry.Splitting.Hom,
   SHIGURE.QuotientsSymmetry.Splitting.category,
@@ -10910,21 +10916,16 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.Splitting.identity,
   SHIGURE.QuotientsSymmetry.Splitting.mapFunctor,
   SHIGURE.QuotientsSymmetry.Splitting.toSplitEpi,
-  SHIGURE.QuotientsSymmetry.mapPreservingSection,
-  SHIGURE.QuotientsSymmetry.mapPreservingSection_bijective,
-  SHIGURE.QuotientsSymmetry.preservingSectionEquiv,
-  SHIGURE.QuotientsSymmetry.requiredIdempotentProperty,
-  SHIGURE.QuotientsSymmetry.requiredSplittingIdempotentEquivalence,
-  SHIGURE.QuotientsSymmetry.requiredSplittingProperty,
-  SHIGURE.QuotientsSymmetry.requiredSplittingToIdempotent,
-  SHIGURE.QuotientsSymmetry.requiredSplittingToIdempotent_isEquivalence,
-  SHIGURE.QuotientsSymmetry.requiredSplitting_maps,
-  SHIGURE.QuotientsSymmetry.splittingIdempotentEquivalence,
-  SHIGURE.QuotientsSymmetry.splittingIdempotentEquivalence_inverse_iso,
-  SHIGURE.QuotientsSymmetry.splittingToIdempotent,
-  SHIGURE.QuotientsSymmetry.splittingToIdempotent_isEquivalence,
-  SHIGURE.QuotientsSymmetry.splitting_kernel_eq,
-  SHIGURE.QuotientsSymmetry.splitting_requirement_iff,
+  SHIGURE.QuotientsSymmetry.SwapExample.identity_idempotent_equality,
+  SHIGURE.QuotientsSymmetry.SwapExample.identity_idempotent_not_universal,
+  SHIGURE.QuotientsSymmetry.SwapExample.identity_splitting_equality,
+  SHIGURE.QuotientsSymmetry.SwapExample.identity_splitting_not_universal,
+  SHIGURE.QuotientsSymmetry.SwapExample.no_constant_idempotent,
+  SHIGURE.QuotientsSymmetry.SwapExample.no_preserving_section,
+  SHIGURE.QuotientsSymmetry.SwapExample.quotientMap,
+  SHIGURE.QuotientsSymmetry.SwapExample.quotientSystem,
+  SHIGURE.QuotientsSymmetry.SwapExample.quotient_repair_exists,
+  SHIGURE.QuotientsSymmetry.SwapExample.system,
   SHIGURE.QuotientsSymmetry.WalkingSplit.Edge,
   SHIGURE.QuotientsSymmetry.WalkingSplit.QuotientEdge,
   SHIGURE.QuotientsSymmetry.WalkingSplit.QuotientShape,
@@ -10951,12 +10952,30 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.WalkingSplit.source,
   SHIGURE.QuotientsSymmetry.WalkingSplit.sourceInclusion,
   SHIGURE.QuotientsSymmetry.WalkingSplit.target,
-  SHIGURE.QuotientsSymmetry.SwapExample.no_constant_idempotent,
-  SHIGURE.QuotientsSymmetry.SwapExample.no_preserving_section,
-  SHIGURE.QuotientsSymmetry.SwapExample.quotientMap,
-  SHIGURE.QuotientsSymmetry.SwapExample.quotientSystem,
-  SHIGURE.QuotientsSymmetry.SwapExample.quotient_repair_exists,
-  SHIGURE.QuotientsSymmetry.SwapExample.system
+  SHIGURE.QuotientsSymmetry.idempotentToSplitting,
+  SHIGURE.QuotientsSymmetry.idempotentToSplitting_map_sourceMap,
+  SHIGURE.QuotientsSymmetry.idempotentToSplitting_map_targetMap_toFun,
+  SHIGURE.QuotientsSymmetry.mapPreservingSection,
+  SHIGURE.QuotientsSymmetry.mapPreservingSection_bijective,
+  SHIGURE.QuotientsSymmetry.preservingSectionEquiv,
+  SHIGURE.QuotientsSymmetry.requiredIdempotentProperty,
+  SHIGURE.QuotientsSymmetry.requiredSplittingIdempotentEquivalence,
+  SHIGURE.QuotientsSymmetry.requiredSplittingProperty,
+  SHIGURE.QuotientsSymmetry.requiredSplittingToIdempotent,
+  SHIGURE.QuotientsSymmetry.requiredSplittingToIdempotent_isEquivalence,
+  SHIGURE.QuotientsSymmetry.requiredSplitting_maps,
+  SHIGURE.QuotientsSymmetry.splittingIdempotentEquivalence,
+  SHIGURE.QuotientsSymmetry.splittingIdempotentEquivalence_inverse_iso,
+  SHIGURE.QuotientsSymmetry.splittingImageCounitIso,
+  SHIGURE.QuotientsSymmetry.splittingImageCounitIso_map,
+  SHIGURE.QuotientsSymmetry.splittingImageUnitIso,
+  SHIGURE.QuotientsSymmetry.splittingImageUnitIso_inv_targetMap_toFun,
+  SHIGURE.QuotientsSymmetry.splittingImageUnitIso_sourceMap,
+  SHIGURE.QuotientsSymmetry.splittingImageUnitIso_targetMap_toFun,
+  SHIGURE.QuotientsSymmetry.splittingToIdempotent,
+  SHIGURE.QuotientsSymmetry.splittingToIdempotent_isEquivalence,
+  SHIGURE.QuotientsSymmetry.splitting_kernel_eq,
+  SHIGURE.QuotientsSymmetry.splitting_requirement_iff
 ]
 
 end SHIGURE.AxiomAudit

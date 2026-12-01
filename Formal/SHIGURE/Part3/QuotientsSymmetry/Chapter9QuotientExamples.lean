@@ -62,6 +62,40 @@ theorem no_constant_idempotent :
   rw [he] at h
   cases hb : N.toFun false <;> simp [hb] at h
 
+/-- Theorem 9.8's fixed requirement predicate accepts the identity split for equality. -/
+theorem identity_splitting_equality :
+    requiredSplittingProperty system (fun x y => x = y) (Splitting.identity system) := by
+  refine ⟨rfl, ?_⟩
+  intro x y h
+  exact h
+
+/-- The universal identification request fails for the same two-state identity split. -/
+theorem identity_splitting_not_universal :
+    ¬ requiredSplittingProperty system (fun _ _ => True) (Splitting.identity system) := by
+  rintro ⟨h, hR⟩
+  have hc := hR false true trivial
+  have hh : h = rfl := Subsingleton.elim _ _
+  cases hh
+  change false = true at hc
+  cases hc
+
+/-- Theorem 9.8's independent idempotent requirement predicate accepts equality. -/
+theorem identity_idempotent_equality :
+    requiredIdempotentProperty system (fun x y => x = y) (CommutingIdempotent.identity system) := by
+  refine ⟨rfl, ?_⟩
+  intro x y h
+  exact h
+
+/-- The universal request fails for the identity idempotent on the same state system. -/
+theorem identity_idempotent_not_universal :
+    ¬ requiredIdempotentProperty system (fun _ _ => True) (CommutingIdempotent.identity system) := by
+  rintro ⟨h, hR⟩
+  have hc := hR false true trivial
+  have hh : h = rfl := Subsingleton.elim _ _
+  cases hh
+  change false = true at hc
+  cases hc
+
 end SwapExample
 
 end SHIGURE.QuotientsSymmetry
