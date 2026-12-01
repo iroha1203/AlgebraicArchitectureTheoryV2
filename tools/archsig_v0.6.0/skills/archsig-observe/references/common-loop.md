@@ -4,7 +4,7 @@
 
 1. [共通修復問題ループの概要](#1-共通修復問題ループの概要)
 2. [同梱の有限・整数ループ例](#2-同梱の有限整数ループ例)
-3. [結果の読み方と Phase 6 確認コマンド](#3-結果の読み方と-phase-6-確認コマンド)
+3. [結果の読み方と `inspect --result` 確認コマンド](#3-結果の読み方と-inspect---result-確認コマンド)
 4. [担当別モデルの全体組立て（`assemble` / `assemble_map`）](#4-担当別モデルの全体組立てassemble--assemble_map)
 5. [変更後の再観測（`reobserve --alignment`）](#5-変更後の再観測reobserve---alignment)
 
@@ -40,7 +40,7 @@ sh "$example/run.sh" "$cli" "$work/integer-reobserved" integer reobserved "$work
 - **整数例（`integer.*`）**: `h/k` を変更し `h = b` を満たす。未観測 `b` は全整数域として保持し仮値で埋めない。`observed`（`b=2`）では `h=2`・`k` 自由の無限族から `candidate(index=0)`（`k=0`）を復元して適用する。`reobserved`（`b=4`）では `h=4` へ更新し再検査する。
 - 入力変更後に `--reuse` を渡した際の identity 不一致 `warnings` は、旧結果を採用せず現在入力から再計算した通知である。
 
-## 3. 結果の読み方と Phase 6 確認コマンド
+## 3. 結果の読み方と `inspect --result` 確認コマンド
 
 - 通常は stdout の `archsig.summary/1`（調査時は `--format human`）で回答 ID・`status`・主要 `outputs` を確認する。
 - 追加読取りの実位置や選択内容を詳しく辿る場合は、保存ディレクトリに対して `archsig inspect --result` を使う。

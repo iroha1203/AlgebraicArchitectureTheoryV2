@@ -21,14 +21,14 @@
 | `digest` | 語彙 manifest と canonical SHA-256 digest を直接取得（一時 Law 不要） | `archsig digest --atom-definition D [--atom-definition D ...] [--project FILE] [共通]` |
 | `check` | 定義・Law・ArchMap（SHIGURE 宣言含む）の静的検査。計算は実行しない | `archsig check --atom-definition D ... --law L [--archmap A] [--project FILE] [--out DIR] [保存/共通]` |
 | `inspect`（入力） | 原始宣言・通常宣言・20 種 SHIGURE 宣言・出典・由来・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
-| `inspect`（結果） | 保存済み `result.json`（Observed の `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
+| `inspect`（結果） | 保存済み `result.json`（`archsig.result/4` のみ対象、Observed の `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
 | `run` | Observed 19 種・SHIGURE 17 種・`needed` を依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
-| `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再評価・比較（Observed・SHIGURE・`--alignment` 対応） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
+| `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再評価・比較（Observed・SHIGURE 対応。`--alignment` は Observed 組立て専用で SHIGURE 併用不可） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `evidence`（単体） | 指定 `snapshot/atom` の既存参照とローカルファイルの SHA-256・UTF-8 byte span・抜粋を照合 | `archsig evidence --archmap A --atom SNAP/ATOM ... [--source ID=FILE ...] [--project FILE] [共通]` |
 | `evidence`（一括） | `--root` 下の全登録 `sources` と全 `observed` Atom（差分 snapshot 展開後）を一括鮮度検証 | `archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--project FILE] [共通]` |
 | `impact` | `--root` の古い観測 Atom 集合 $\Delta$ から無効化錐 $\operatorname{Cone}(\Delta)$ を閉じ影響・無影響を分類 | `archsig impact --atom-definition D ... --law L --archmap A --root REPO_DIR [--ask 'ID=Q' ...] [--ask-file PATH ...] [--source ID=FILE ...] [--project FILE] [共通]` |
 | `law-fibers` | 完全列挙した有限評価表 JSON から反例対・partition・descent を計算 | `archsig law-fibers --table TABLE [共通]` |
-| `version` | 製品版と `semantics` を JSON 出力（`--version` も同等） | `archsig version [--format json\|pretty\|human]` |
+| `version` | 製品版と `semantics` を JSON 出力（既定 JSON 出力は `--version` 単体でも同等） | `archsig version [--format json\|pretty\|human]` |
 | `help` | 入力を読まずコマンドヘルプを表示し exit `0`（`--help` / `-h` / `COMMAND --help` 同等） | `archsig help [check\|run\|reobserve\|digest\|inspect\|evidence\|impact\|law-fibers\|version]` |
 
 - `reobserve` で `--before-atom-definition` または `--before-law` を省略すると現在側のファイルを引き継ぐ。
@@ -100,7 +100,9 @@
 | `law-fibers` | `{scope, source_count, law_count, adequate_on_table, vacuous, q_partition, joint_law_partition, counterexamples, descent?}` | `archsig.receipt/1` |
 | `version` | `{"product":"archsig","version":"0.6.0","semantics":["archsig/0.6.0"]}` | `archsig.receipt/1` |
 
-- `--out DIR` 保存時の構成: `DIR/inputs/definitions/0.json`（連番）、`DIR/inputs/law.law`、`DIR/inputs/archmap.json`、`DIR/result.json`（`archsig.result/4`、`reobserve` は `archsig.reobservation/1`）。
+- `--out DIR` 保存時の構成:
+  - `check` / `run`: `DIR/inputs/definitions/0.json`（連番）、`DIR/inputs/law.law`、`DIR/inputs/archmap.json`、`DIR/result.json`（`archsig.result/4`、`inspect --result DIR` の対象）。
+  - `reobserve`: `DIR/inputs/definitions/{previous,current}-0.json`（連番）、`DIR/inputs/{previous,current}.law`、`DIR/inputs/{previous,current}.archmap.json`、`DIR/inputs/alignment.json`（`--alignment` 指定時）、`DIR/result.json`（`archsig.reobservation/1`。`inspect --result` は `archsig.result/4` 専用のため `reobserve` 保存先は `result.json` を直接参照する）。
 - 入力不正・構文エラー・問い循環時はエラーを最大 50 件まで一括収集して stderr へ返し、失敗記録用の `--out` ファイルは生成しない。
 - `run` の保存（write/flush/rename）だけ失敗した場合は、計算済み `archsig.summary/1` が stdout へ出たうえで stderr に `error/74` receipt が出て exit `74` となる。必ず stdout と stderr と終了コードの 3 つを確認する。
 - `evidence --root --all` では、どの `origin.locations` からも `--source` からも参照されない非 `file://` URI の source は `status: "unreferenced"` となり、ローカル欠落エラーにはしない。

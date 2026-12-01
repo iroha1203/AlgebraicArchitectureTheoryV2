@@ -6,8 +6,8 @@
 2. [Observed 19 問いの構文と出力](#2-observed-19-問いの構文と出力)
 3. [SHIGURE 17 問いの構文と出力](#3-shigure-17-問いの構文と出力)
 4. [混在実行・ハンドル連携・`reobserve`・多源トリアージ](#4-混在実行ハンドル連携reobserve多源トリアージ)
-5. [係数域と点域の整合・解釈規律（G-139〜G-142）](#5-係数域と点域の整合解釈規律g-139g-142)
-6. [適用境界とよくある落とし穴](#6-適用境界とよくある落とし穴)
+5. [係数域と点域の整合・複数実現と診断の解釈規律](#5-係数域と点域の整合複数実現と診断の解釈規律)
+6. [よくある落とし穴](#6-よくある落とし穴)
 
 ---
 
@@ -22,9 +22,9 @@
 | 担当別モデルの全体組立て・局所対応からの全体写像 | `assemble`, `assemble_map` |
 | 変更可能性探索・修復・必要情報計画・十分商・欠測確認 | `prepare`, `observe`, `scopes`, `solve`, `repair`, `candidate`, `apply`, `quotient`, `needed` |
 | 多項式・アフィン領域の意味保存・条件付き解空間・変数相互作用（通常 `reading` 自動 lowering 可） | `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
-| 複数 PR 統合（図式補完）・段階移行経路・有効状態の移送（G-140） | `shigure_diagram`, `shigure_path`, `shigure_transfer` |
-| 複数解釈族下の頑健性・Chevalley 四分類・最小追加観測集合（G-140〜G-142） | `shigure_robustness`, `shigure_chevalley`, `shigure_observations` |
-| 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・Atlas 細分化（G-141〜G-142） | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `law-fibers` |
+| 複数 PR 統合（図式補完）・段階移行経路・有効状態の移送 | `shigure_diagram`, `shigure_path`, `shigure_transfer` |
+| 複数解釈族下の頑健性・Chevalley 四分類・最小追加観測集合 | `shigure_robustness`, `shigure_chevalley`, `shigure_observations` |
+| 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・Atlas 細分化 | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `law-fibers` |
 | 出現同定・部分提示と開領域・改訂再利用・多源衝突と検証トリアージ（AAT 第17〜19章） | `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`（`run --root`）, `reobserve` |
 
 ## 2. Observed 19 問いの構文と出力
@@ -88,18 +88,18 @@
 "$cli" run --project "$work/project.json" \
   --ask 'base=evaluate(Ledger.balance,bind.s=@v/acc1)' \
   --ask 'rep=repair(Ledger.balanced,using=Ledger.adjust,on=@v/root)' \
-  --ask 'sh=shigure_solve(Ledger.adjust,snapshot=v,bind.s=@v/acc1,architecture=$rep,limit=$base.value)' \
+  --ask 'sh=shigure_solve(Ledger.adjust,snapshot=v,bind.Account=@v/acc1,architecture=$rep,limit=$base.value)' \
   --ask 'need=needed($sh)' \
   --out "$work/mixed-run"
 ```
 
-- **複数 subject 束縛**: Law 内に `observed @snap/subj.N.E.f` を直接書くか、実行時に `snapshot=v,bind.s=@v/acc1` を渡す。
+- **複数 subject 束縛**: Law 内に `observed @snap/subj.N.E.f` を直接書くか、実行時に `snapshot=v,bind.<Name>=@v/subj` を渡す。`<Name>` には対象 entity 名（完全名 `N.E` または短縮名 `E`、明示 SHIGURE 宣言では座標名も可）を指定する。特に `shigure_multisource` の通常 `reading` 自動 lowering では entity 名（`N.E` または `E`）の一致が必須（パラメータ名では照合されない）。
 - **上流結果の注入**: `<Param>=$id[.field]`（Observed/SHIGURE スカラー結果の注入）、`architecture=$rep`（Observed 構成済み `Architecture` を返す回答 ID を `$id` で渡して ArchMap を上書き注入）。
 - **欠測追跡**: `needed($sh)` は SHIGURE 問いが `unobserved_dependency` のときも欠測 `Slot` 一覧を `ObservationPlan` として返す。
 
 ### `reobserve` の SHIGURE 連携
 
-`reobserve` に SHIGURE 問い（または Observed との混在問い）を渡すと、出力の `shigure` 欄へ次が自動出力される。
+`reobserve` に SHIGURE 問い（または Observed との混在問い）を渡すと、出力の `shigure` 欄へ次が自動出力される。`--alignment` は Observed 組立て専用であり、SHIGURE / 混在 `reobserve` では併用不可（exit `64`）のため、対象の対応づけは `bind.<Entity>=@Snapshot/Subject` または `@Snapshot/Subject.field` で行う。
 
 - `transitions`: 各問い ID ごとの変更前後の `status` と変化有無
 - `delta_slots`: 変更前後 ArchMap 間の差分スロット一覧
@@ -111,13 +111,13 @@
 
 ```sh
 "$cli" run --project "$work/project.json" --root "/path/to/target-repo" \
-  --ask 'tri=shigure_multisource(OrderReading,snapshot=v,bind.s=@v/order1)' \
+  --ask 'tri=shigure_multisource(OrderReading,snapshot=v,bind.Order=@v/order1)' \
   --format human
 ```
 
 出力の `multisource.triage_items[]` は優先度（`high_llm_candidate` → `medium_conflict` → `low_unverified`）、種別（`conflict_set` / `support_candidate` / `insufficient_candidates`）、`origin_kinds`、および `--root` 解決済みの 1-based 行範囲（`line_start` / `line_end`）を返す。
 
-## 5. 係数域と点域の整合・解釈規律（G-139〜G-142）
+## 5. 係数域と点域の整合・複数実現と診断の解釈規律
 
 ### 係数域と点域の対応規則
 
@@ -131,16 +131,15 @@
 - `shigure robustness` / `chevalley` / `observations` のトップレベル `point_domain` には `universal_ring` を指定できない（全係数移送安定性は `check_universal_ring true;` で調べる）。
 - `algebraic_closure` 上で非空でも、`Q_points` や `Z_points` に点があるとは限らない（例: $x^2 + 1 = 0$）。また `Q_points` と `Z_points` の非線形存在判定は `nonlinear_point_existence_out_of_scope`（exit `2`）を返す。
 
-### G-139〜G-142 の解釈規律
+### 複数実現族・診断次元・モデル検算の解釈規律
 
 - **複数実現族と空ファイバー**: 観測と整合する複数の実現を 1 点へ恣意的に絞り込まない。`fiber_non_empty.non_empty == false`（`vacuously_true_empty_fiber == true`）の空実現ファイバーを「全実現で成立」と報告しない。
 - **診断 Betti 次元 $\beta_1$ と指定障害類**: 診断層の次元 $\beta_1$ の増減だけで意味的な修復障害を断定しない。実際の障害判定は指定障害類 $o_b$ / $\kappa_b$（`o_b_is_zero`, `kappa_b_is_zero`）および Atlas 細分化条件 C0–C6（`condition_c.all_passed`・`repair_fiber_isomorphism_verified`）と分けて読む。
-- **モデル検算と実コード復元**: `reevaluation.scope == "mathematical_model_reevaluation"` は数学表示上での検算完了のみを示す。実コードへの復元時は遷移の原子性・位相前提・外部副作用を確認し、変更後の新 revision を再観測してから `reobserve` / `evidence --root --all` で実コード上の成立を確認する。
+- **モデル検算のスコープ**: `reevaluation.scope == "mathematical_model_reevaluation"` は数学表示上での検算であり、実コードへの復元時は遷移の原子性・位相前提・外部副作用を確認したうえで新 revision を再観測する。
 
-## 6. 適用境界とよくある落とし穴
+## 6. よくある落とし穴
 
 - **変更 root（`on`）と量化束縛（`bind`）の混同**: `solve(Law,using=Chg,on=@v/target)` では `on` が変更対象 root を選ぶだけで、Law の未束縛 parameter は別 snapshot を含む同型 subject 全体へ全称量化される。特定個体だけに課す Law なら `bind.p=@v/target` を明示する。全個体への要求なら他個体の反証は正当な結果であり、通すためだけに `bind` 追加や subject 削除をしない。
 - **存在問いの誤置換**: `exists` を含む Law は候補探索であり、単一対象への `bind` へ書き換えない。
 - **`repair` の非一意と不存在の混同**: `repair` が `refuted`（exit `1`）でも、`existence == established` なら解は存在し複数ある（非一意）。非一意を修復不能と読み替えない。複数候補から選ぶ場合は `prepare` → `solve` → `candidate` → `apply` を使う。
 - **局所公開の合計と成分**: `local` が合計 `x + y` だけを公開しているとき、各成分 `x`, `y` は独立に読めないため `localize` が `visibility_insufficient` になり得る。各成分が必要な場合は Tuple などで明示公開する。
-- **現行 v0.6.0 の適用境界**: 整数線形不等式の修復/SHIGURE lowering、`change` による `Ref`/`owner`/`Map`/subject roster 再配線（有限 `design.*`＋`assemble` 除く）、非線形 `Q_points`/`Z_points` 存在、通常 `reading` 自動 lowering のガード/`if`/`match`/量化/非スカラー域、`impact` の非線形/複雑式に対する fail-closed 分類、33 種 `ShigureLimits` 超過。これらに当たった場合は `undetermined` 理由をそのまま保って人間へ返す。
