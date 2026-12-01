@@ -134,7 +134,7 @@ cli="$bundle/bin/archsig"
 - 整数線形不等式（`Z` の `<`/`<=`/`>`/`>=` の修復・SHIGURE lowering）
 - `change` による `Ref` / `owner` / `Map` / subject roster の再配線（有限候補の `design.*`＋`assemble` を除く）
 - `Q_points` / `Z_points` 上の非線形点存在判定
-- 通常 `reading` 自動 lowering におけるガード付き `change`・`if`/`match`・量化・非スカラー域
+- 通常 `reading` 自動 lowering におけるガード付き `change`/`law`・`if`/`match`・量化・非スカラー域
 - `impact` における非線形・複雑式・未展開 SHIGURE 宣言（見落とし防止のため fail-closed で影響側へ分類）
 - 33 種 `ShigureLimits` 上限の超過
 

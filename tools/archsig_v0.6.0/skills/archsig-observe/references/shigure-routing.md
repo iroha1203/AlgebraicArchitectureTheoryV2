@@ -125,7 +125,7 @@
 | --- | --- | --- |
 | `Z` | `algebraic_closure`, `Q_points`（$\mathbb{Z}\hookrightarrow\mathbb{Q}$）, `Z_points`, `universal_ring`（`eval_condition` のみ） | `Fp_points(p)` |
 | `Q` | `algebraic_closure`, `Q_points`, `universal_ring`（`eval_condition` のみ） | `Z_points`, `Fp_points(p)` |
-| `Fp(p)` | `Fp_points(p)`（同一素数 `p`） | `algebraic_closure`, `Q_points`, `Z_points`, 法不一致の `Fp_points(q)` |
+| `Fp(p)` | `Fp_points(p)`（同一素数 `p`）, `universal_ring`（`eval_condition` のみ） | `algebraic_closure`, `Q_points`, `Z_points`, 法不一致の `Fp_points(q)` |
 
 - `shigure chevalley` は `domain Q`/`Z` かつ `point_domain algebraic_closure` のみ受理する。
 - `shigure robustness` / `chevalley` / `observations` のトップレベル `point_domain` には `universal_ring` を指定できない（全係数移送安定性は `check_universal_ring true;` で調べる）。

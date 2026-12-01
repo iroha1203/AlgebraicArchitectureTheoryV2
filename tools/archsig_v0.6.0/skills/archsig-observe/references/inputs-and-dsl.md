@@ -139,6 +139,6 @@ reading R {
 | `shigure_revision(Reading)` | `Reading` 名 | `Reading` の線形等式と前後 ArchMap（`reobserve` 等）から無効化錐・SNF 再利用を構成 |
 | `shigure_multisource(Reading)` | `Reading` 名 | 単一 entity 上の線形等式 `law` と ArchMap の `atoms`＋`Snapshot.candidates` から多源衝突・最小由来支持・トリアージを構成 |
 
-- **領域外構文の扱い**: ガード付き `change`、不等式（`<`/`<=`/`>`/`>=`）、`if`/`match`、量化、再帰 `data`、非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。
+- **領域外構文・係数域の扱い**: ガード付き `change`・`when` ガード付き `required law`・不等式（`<`/`<=`/`>`/`>=`）・`if`/`match`・量化・再帰 `data`・非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。また `shigure_revision` / `shigure_multisource` の自動 lowering が対応する係数域は `Z`/`Q` のみ（`Fp(p)` は `unsupported_coeff_ring`, exit `2`）。
 - 参照座標に `atoms` も `candidates` もない場合は `undetermined`（`unobserved_dependency`, exit `2`）を返す。
 - 複数 subject が存在する場合は `snapshot=Id` と `bind.<Entity>=@Snapshot/Subject`（entity 完全名 `N.E` または短縮名 `E`。特に `shigure_multisource` では entity 名一致が必須）で対象を固定する。
