@@ -965,4 +965,56 @@ theorem splitting_iff_unit_defects :
 
 end Defect
 
+/-- Empty paths in Definition 9.10 act identically on their vertex fibers. -/
+theorem Model.transport_id (v : V) : X.transport (𝟙 (vertex R v)) = Equiv.refl _ :=
+  SHIGURE.Holonomy.transport_id X v
+
+/-- In Definition 9.10 transport follows the factors of a path composite in traversal order. -/
+theorem Model.transport_comp {u v w : V} (p : Path R u v) (q : Path R v w) :
+    X.transport (p ≫ q) = (X.transport p).trans (X.transport q) :=
+  SHIGURE.Holonomy.transport_comp X p q
+
+/-- Traversing a path backwards in Definition 9.10 acts by the inverse fiber bijection. -/
+theorem Model.transport_inv {u v : V} (p : Path R u v) :
+    X.transport (Groupoid.inv p) = (X.transport p).symm :=
+  SHIGURE.Holonomy.transport_inv X p
+
+/-- The functor induced by a visible change in Definition 9.10 sends every named path
+generator to the image of its edge under the specified graph action. -/
+theorem Visible.mapPath_namedEdge (g : G) {u v : V} (e : u ⟶ v) :
+    A.mapPath g (namedEdge R e) = namedEdge R (A.edgeMap g e) :=
+  map_named A g e
+
+/-- The vertex functions determine a lift satisfying (9.7). -/
+@[ext] theorem Lift.ext {g : G} {a b : Lift X A g}
+    (h : ∀ v z, a.atVertex v z = b.atVertex v z) : a = b :=
+  lift_ext X A h
+
+/-- Equation (9.7) extends from the named edges to every morphism of the path quotient. -/
+theorem Lift.natural_path {g : G} (a : Lift X A g) {u v : V} (p : Path R u v) (z : X.fiber u) :
+    a.atVertex v (X.transport p z) = X.transport (A.mapPath g p) (a.atVertex u z) :=
+  lift_on_path X A a p z
+
+/-- The identity state map has a lift over the visible identity in Definition 9.10.
+Its vertex evaluations identify the original fibers with their identity reindexing. -/
+theorem identity_lift_exists :
+    ∃ a : Lift X A 1, ∀ v z, (⟨v, z⟩ : State X) = ⟨A.vertexMap 1 v, a.atVertex v z⟩ :=
+  identity_lift X A
+
+/-- Root evaluations determine data satisfying the intertwining equations (9.9). -/
+@[ext] theorem RootData.ext {g : G} {a b : RootData X A D g}
+    (h : ∀ j, a.atRoot j = b.atRoot j) : a = b :=
+  rootData_ext X A D h
+
+/-- Right multiplication in Proposition 9.14 defines a mathlib action of the opposite kernel.
+Its carrier is the actual projection fiber, including a possibly empty fiber. -/
+instance changeFiberMulAction (g : G) : MulAction (Vertical X A)ᵐᵒᵖ (ChangeFiber X A g) where
+  smul k a := rightTranslate X A a k.unop
+  one_smul := rightTranslate_one X A
+  mul_smul k l a := (rightTranslate_mul X A a l.unop k.unop).symm
+
+/-- The opposite-kernel scalar acts by the right translation used in the torsor theorem. -/
+theorem op_smul_changeFiber {g : G} (k : Vertical X A) (a : ChangeFiber X A g) :
+    MulOpposite.op k • a = rightTranslate X A a k := rfl
+
 end SHIGURE.Holonomy
