@@ -1,0 +1,96 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "WorkflowModel",
+      "version": "1",
+      "digest": "sha256:c4c92af708b454073c81e90bc4de13d36f0af8a12329492f6634ac6adeccd27f"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src",
+      "uri": "file://sample_source.txt",
+      "revision": "fictional-rev-2",
+      "digest": "sha256:0c928d3ab0a9cf30b8234233d7b7be96e63bfe5e17c0ac25b843c46aa7100c39"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_v2",
+      "mode": "observed",
+      "method": "Fictional reobservation after adjustment",
+      "kind": "human_adopted",
+      "locations": [
+        {
+          "source": "src",
+          "path": "sample_source.txt",
+          "span": [50, 76]
+        }
+      ]
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "v1",
+      "origin": "o_v2",
+      "subjects": [
+        {
+          "id": "acc1",
+          "type": "WorkflowModel.Ledger",
+          "origin": "o_v2"
+        },
+        {
+          "id": "acc2",
+          "type": "WorkflowModel.Ledger",
+          "origin": "o_v2"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_bal1",
+          "subject": "acc1",
+          "field": "WorkflowModel.Ledger.balance",
+          "value": ["12", "1"],
+          "origin": "o_v2"
+        },
+        {
+          "id": "a_res1",
+          "subject": "acc1",
+          "field": "WorkflowModel.Ledger.reserve",
+          "value": ["-12", "1"],
+          "origin": "o_v2"
+        },
+        {
+          "id": "a_pend1",
+          "subject": "acc1",
+          "field": "WorkflowModel.Ledger.pending",
+          "value": ["0", "1"],
+          "origin": "o_v2"
+        },
+        {
+          "id": "a_bal2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.balance",
+          "value": ["5", "1"],
+          "origin": "o_v2"
+        },
+        {
+          "id": "a_res2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.reserve",
+          "value": ["-5", "1"],
+          "origin": "o_v2"
+        },
+        {
+          "id": "a_pend2",
+          "subject": "acc2",
+          "field": "WorkflowModel.Ledger.pending",
+          "value": ["0", "1"],
+          "origin": "o_v2"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# Fictional minimal source example (not real OSS)
+balance = 10
+reserve = -10

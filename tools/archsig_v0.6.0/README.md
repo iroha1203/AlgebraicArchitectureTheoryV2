@@ -255,13 +255,14 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5
 - [実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md): コマンド、問い、出力と終了コード。
 - [型付き結果](../../docs/tool/archsig_v0_6_0_io/results.md): 回答、値、根拠と入力の元位置。
 
-## 観測の補助
+## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/SKILL.md` が使う根拠照合と有限表計算は、同じRust実行ファイルで完結します。利用時にPythonを要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 5 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンド・全 36 問い（Observed 19 種＋SHIGURE 17 種）・AAT 第VI部観測規律を単一 Rust 実行ファイルのみで駆動します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs
 archsig law-fibers --table table.json
+sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh tools/archsig_v0.6.0/target/release/archsig /tmp/archsig-verify
 ```
 
 `evidence` は既存参照を辿り、ローカルファイルのSHA256・UTF-8 byte spanと抜粋を照合します。

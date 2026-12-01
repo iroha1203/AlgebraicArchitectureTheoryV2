@@ -1,0 +1,16 @@
+{
+  "format": "archsig.project/1",
+  "semantics": "archsig/0.6.0",
+  "atom_definitions": ["workflow.atoms.json"],
+  "law": "workflow.law",
+  "archmap": "workflow.archmap.json",
+  "asks": [
+    "tot=evaluate(Workflow.total,bind.s=@v1/acc1)",
+    "bal=check(Workflow.balanced,bind.s=@v1/acc1)",
+    "sh_pres=shigure_preservation(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)",
+    "sh_solve_ok=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)"
+  ],
+  "shigure_limits": {
+    "max_buchberger_pairs": 4096
+  }
+}

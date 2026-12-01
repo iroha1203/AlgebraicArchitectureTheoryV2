@@ -1,0 +1,28 @@
+{
+  "format": "archsig.atom-definition/1",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "semantics": "archsig/0.6.0",
+      "namespace": "DesignPathModel",
+      "version": "1",
+      "dependencies": [],
+      "declarations": [
+        {
+          "kind": "entity",
+          "name": "DesignPathModel.Ledger",
+          "meaning": "Fictional minimal ledger entity for SHIGURE design, diagram, path, and transfer examples.",
+          "parameters": [],
+          "fields": [
+            {
+              "name": "balance",
+              "type": "Q",
+              "meaning": "Rational base balance coordinate."
+            }
+          ],
+          "alignments": []
+        }
+      ]
+    }
+  ]
+}

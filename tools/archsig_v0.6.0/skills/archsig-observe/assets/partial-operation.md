@@ -24,7 +24,7 @@ baseのconfiguration保存を確認済みなら `outputs.operation` を保持す
 
 ## 同じrunで確認済みoutputを使う
 
-`cli`、`skill`、`work` は [SKILLのバンドル指定](../SKILL.md#バンドルを使う)を使う。
+`cli`、`skill`、`work` は [SKILLのバンドル指定](../SKILL.md#1-バンドルと-cli-の確認)を使う。
 `--out` には未存在のディレクトリを指定する。
 
 ```sh
