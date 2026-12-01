@@ -140,6 +140,6 @@ reading R {
 | `shigure_multisource(Reading)` | `Reading` 名 | 単一 entity 上の線形等式 `law` と ArchMap の `atoms`＋`Snapshot.candidates` から多源衝突・最小由来支持・トリアージを構成 |
 
 - **領域外構文・係数域の扱い**: ガード付き `change`・`when` ガード付き `required law`・不等式（`<`/`<=`/`>`/`>=`）・`if`/`match`・量化・再帰 `data`・非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。また `shigure_revision` / `shigure_multisource` の自動 lowering が対応する係数域は `Z`/`Q` のみ（`Fp(p)` は `unsupported_coeff_ring`, exit `2`）。
-- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動 lowering では観測済み座標が現在値に固定され、`rat(n,d)` 定数は多項式ブリッジ対象外（`applicability_condition_not_met`, exit `2`）となる。座標値を動かしながら自由パラメータの保存条件を調べる場合や `rat(n,d)` を使う場合は、整数リテラルまたは明示 `shigure presentation` / `task` を使う。
+- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動 lowering では ArchMap 上の観測済み座標が現在値に固定されるため、座標を記号変数として動かしながら自由パラメータの保存条件を調べる場合は明示 `shigure presentation` / `task` を使う。また通常 `reading` の多項式ブリッジ全般（上記 5 問いすべて）では `rat(n,d)` 定数が対象外（`applicability_condition_not_met`, exit `2`）となるため、分母を払った整数リテラルまたは明示 `shigure` 宣言を使う。
 - 参照座標に `atoms` も `candidates` もない場合は `undetermined`（`unobserved_dependency`, exit `2`）を返す。
 - 複数 subject が存在する場合は `snapshot=Id` と `bind.<Entity>=@Snapshot/Subject`（entity 完全名 `N.E` または短縮名 `E`。特に `shigure_multisource` では entity 名一致が必須）で対象を固定する。
