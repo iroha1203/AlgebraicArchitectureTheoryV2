@@ -1,3 +1,9 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyLifts
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyExamples
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyRootCoherence
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyProtocolSemantics
+import Formal.SHIGURE.Part3.QuotientsSymmetry.HolonomyWitnesses
+import Formal.SHIGURE.Part3.QuotientsSymmetry.ProtocolLiftCompletions
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Chapter9QuotientExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.CongruenceExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.Congruences
