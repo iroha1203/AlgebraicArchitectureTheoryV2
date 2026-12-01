@@ -2,7 +2,18 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.AbelianKernelLifts
 import Mathlib.GroupTheory.GroupExtension.Basic
 import Mathlib.RepresentationTheory.Homological.GroupCohomology.LowDegree
 
-/-! # The multiplication presentation and the obstruction to a group section -/
+/-! # The multiplication presentation and the obstruction to a group section
+
+## Implementation notes
+
+`GroupH2` is the explicit quotient of cocycles by coboundaries for the
+inhomogeneous kernel-action complex. This presentation keeps the coefficient,
+extension and visible-group universes independent. Mathlib's low-degree API
+places the ground ring and group in a common universe; the comparison with
+integer coefficients therefore uses coefficient and visible groups in `Type`.
+In that universe, `compare_factor` constructs an additive equivalence with
+mathlib's actual `groupCohomology.H2` and identifies the original factor class.
+-/
 namespace SHIGURE.AbelianKernelLifts
 
 noncomputable section
@@ -373,8 +384,6 @@ theorem splitting_stabilizer (s : S.Splitting) (k : A) :
     rw [← gauge_value, hk]
     simp
 
-/- mathlib's low-degree category uses a common universe for the ground ring and group.
-The preceding concrete complex works with independently universe-polymorphic coefficients. -/
 section MathlibComparison
 variable {M G : Type} {F : Type v} [AddCommGroup M] [Group F] [Group G]
 variable (X : GroupExtension (Multiplicative M) F G)
