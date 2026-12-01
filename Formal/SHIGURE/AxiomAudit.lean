@@ -10934,6 +10934,8 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.QuotientsSymmetry.WalkingSplit.Vertex,
   SHIGURE.QuotientsSymmetry.WalkingSplit.diagram,
   SHIGURE.QuotientsSymmetry.WalkingSplit.diagramComparison,
+  SHIGURE.QuotientsSymmetry.WalkingSplit.diagram_map_q,
+  SHIGURE.QuotientsSymmetry.WalkingSplit.diagram_map_s,
   SHIGURE.QuotientsSymmetry.WalkingSplit.diagrams,
   SHIGURE.QuotientsSymmetry.WalkingSplit.diagramsEquivalence,
   SHIGURE.QuotientsSymmetry.WalkingSplit.diagrams_isEquivalence,

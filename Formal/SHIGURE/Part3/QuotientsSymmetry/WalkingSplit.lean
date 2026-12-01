@@ -95,6 +95,18 @@ def diagram (Z : Splitting C) : Shape ⥤ C :=
   CategoryTheory.Quotient.lift relations (Paths.lift (edgeInterpretation Z))
     (pathInterpretation_respects Z)
 
+/-- The `J_split` interpretation reads its quotient generator as the supplied quotient.
+The normal form removes the presentation's two path/quotient lifts. -/
+@[simp] theorem diagram_map_q (Z : Splitting C) : (diagram Z).map q = Z.q := by
+  simp only [diagram, q, CategoryTheory.Quotient.lift_map_functor_map,
+    Paths.lift_toPath, edgeInterpretation]
+
+/-- The `J_split` interpretation reads its section generator as the supplied section.
+The normal form removes the presentation's two path/quotient lifts. -/
+@[simp] theorem diagram_map_s (Z : Splitting C) : (diagram Z).map s = Z.s := by
+  simp only [diagram, s, CategoryTheory.Quotient.lift_map_functor_map,
+    Paths.lift_toPath, edgeInterpretation]
+
 /-- Evaluation at the two vertices and primitive arrows recovers a split quotient. -/
 def evaluateDiagram (F : Shape ⥤ C) : Splitting C where
   source := F.obj source
@@ -159,20 +171,22 @@ private def comparisonOfDiagram {Z Z' : Splitting C} (τ : diagram Z ⟶ diagram
   sourceMap := τ.app source
   targetMap := τ.app target
   quotient_comm := by
-    simpa only [diagram, q, CategoryTheory.Quotient.lift_map_functor_map,
-      Paths.lift_toPath, edgeInterpretation] using τ.naturality q
+    simpa only [diagram_map_q] using τ.naturality q
   section_comm := by
-    simpa only [diagram, s, CategoryTheory.Quotient.lift_map_functor_map,
-      Paths.lift_toPath, edgeInterpretation] using τ.naturality s
+    simpa only [diagram_map_s] using τ.naturality s
 
 /-- Evaluation and interpretation recover every functor of the presentation. -/
 private theorem diagram_evaluate (F : Shape ⥤ C) : diagram (evaluateDiagram F) = F := by
   apply CategoryTheory.Quotient.lift_unique' relations
   refine Paths.ext_functor (by funext x; cases x <;> rfl) ?_
   intro x y e
-  cases e <;>
-    simp [diagram, evaluateDiagram, edgeInterpretation, q, s,
-      CategoryTheory.Quotient.lift_map_functor_map, Paths.lift_toPath]
+  cases e with
+  | q =>
+    simpa only [Functor.comp_map, eqToHom_refl, Category.id_comp, Category.comp_id] using
+      diagram_map_q (evaluateDiagram F)
+  | s =>
+    simpa only [Functor.comp_map, eqToHom_refl, Category.id_comp, Category.comp_id] using
+      diagram_map_s (evaluateDiagram F)
 
 /-- This presentation recovers all split diagrams and all their comparison maps. -/
 theorem diagrams_isEquivalence : (diagrams (C := C)).IsEquivalence := by
