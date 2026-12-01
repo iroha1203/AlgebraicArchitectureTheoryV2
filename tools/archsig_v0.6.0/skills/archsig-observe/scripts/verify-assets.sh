@@ -393,17 +393,31 @@ run_expect p6_imp_stale 0 "$cli" impact --project "$p6/project.json" --root "$wo
 assert_contains p6_imp_stale '"format":"archsig.impact/1"'
 assert_contains p6_imp_stale '"has_impact":true'
 assert_contains p6_imp_stale '"invalidation_cone":['
-run_expect p6_reobs 2 "$cli" reobserve \
+run_expect p6_reobs_obs 0 "$cli" reobserve \
     --before-archmap "$p6/workflow.archmap.json" \
-    --before-ask 's=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc1)' \
+    --before-ask 'z=check(Workflow.zeroPending,bind.s=@v1/acc1)' \
     --atom-definition "$p6/workflow.atoms.json" \
     --law "$p6/workflow.law" \
     --archmap "$p6/workflow-v2.archmap.json" \
-    --ask 's=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc1)' \
-    --out "$work/out-p6-reobs"
-assert_contains p6_reobs '"format":"archsig.reobservation.summary/1"'
-assert_contains p6_reobs '"current_status":"established"'
-assert_contains p6_reobs '"previous_status":"undetermined"'
+    --ask 'z=check(Workflow.zeroPending,bind.s=@v1/acc1)' \
+    --out "$work/out-p6-reobs-obs"
+assert_contains p6_reobs_obs '"format":"archsig.reobservation.summary/1"'
+assert_contains p6_reobs_obs '"exit_code":0,"format":"archsig.summary/1","status":"complete"'
+assert_contains p6_reobs_obs '"exit_code":2,"format":"archsig.summary/1","status":"partial"'
+assert_contains p6_reobs_obs '"id":"z","outputs":{},"question":"check","status":"established"'
+assert_contains p6_reobs_obs '"status":"undetermined"}],"exit_code":2'
+run_expect p6_reobs_sh 0 "$cli" reobserve \
+    --before-archmap "$p6/workflow.archmap.json" \
+    --before-ask 's=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)' \
+    --atom-definition "$p6/workflow.atoms.json" \
+    --law "$p6/workflow.law" \
+    --archmap "$p6/workflow-v2.archmap.json" \
+    --ask 's=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)' \
+    --out "$work/out-p6-reobs-sh"
+assert_contains p6_reobs_sh '"format":"archsig.reobservation.summary/1"'
+assert_contains p6_reobs_sh '"current_status":"established"'
+assert_contains p6_reobs_sh '"previous_status":"established"'
+assert_contains p6_reobs_sh '"snf_reuse":'
 pass_case "new-1: phase6-workflow (digest/check/inspect/project/mixed/needed/evidence/impact/reobserve)"
 
 # 11. New family: shigure-design-paths

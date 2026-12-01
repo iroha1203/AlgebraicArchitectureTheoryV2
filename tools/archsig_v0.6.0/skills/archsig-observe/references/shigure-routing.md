@@ -129,6 +129,8 @@
 
 - `shigure chevalley` は `domain Q`/`Z` かつ `point_domain algebraic_closure` のみ受理する。
 - `shigure robustness` / `chevalley` / `observations` のトップレベル `point_domain` には `universal_ring` を指定できない（全係数移送安定性は `check_universal_ring true;` で調べる）。
+- 明示 `shigure task` に対する `shigure_interaction` では、`eval_condition` に `point_domain universal_ring;` を指定する必要がある（それ以外の点域は `applicability_condition_not_met` / exit `2`）。
+- `domain Z` かつ状態 Law を持つ商環上のパラメトリック保存判定（`algebraic_closure` 以外）は `quotient_ideal_out_of_scope`（exit `2`）となるため、有理数係数で表現できる場合は `domain Q` を使う。
 - `algebraic_closure` 上で非空でも、`Q_points` や `Z_points` に点があるとは限らない（例: $x^2 + 1 = 0$）。また `Q_points` と `Z_points` の非線形存在判定は `nonlinear_point_existence_out_of_scope`（exit `2`）を返す。
 
 ### 複数実現族・診断次元・モデル検算の解釈規律
