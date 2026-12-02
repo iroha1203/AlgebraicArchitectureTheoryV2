@@ -1,0 +1,108 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "IntakeModel",
+      "version": "1",
+      "digest": "sha256:58a9df33fcb4072f2f2100ee510ecee0d5d37f31b412867c3bfa693a8a5276c4"
+    }
+  ],
+  "sources": [
+    {
+      "id": "mod_src",
+      "uri": "file://sample_module.txt",
+      "revision": "fictional-mod-1",
+      "digest": "sha256:0c62183fb83be3d2d37b0c0dea535c7006babb9324176f7fb4ad18779e0dd047"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_static_impl",
+      "mode": "observed",
+      "method": "Fictional static analyzer constant extraction (IMPL_MAX_RETRIES)",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "mod_src",
+          "path": "sample_module.txt",
+          "span": [47, 75]
+        }
+      ]
+    },
+    {
+      "id": "o_static_eff",
+      "mode": "observed",
+      "method": "Fictional static analyzer constant extraction (EFFECTIVE_LIMIT)",
+      "kind": "static_analysis",
+      "locations": [
+        {
+          "source": "mod_src",
+          "path": "sample_module.txt",
+          "span": [103, 130]
+        }
+      ]
+    },
+    {
+      "id": "o_llm_spec",
+      "mode": "proposed",
+      "method": "Fictional LLM reading candidate from DOC_SPEC_RETRIES",
+      "kind": "llm_candidate",
+      "locations": [
+        {
+          "source": "mod_src",
+          "path": "sample_module.txt",
+          "span": [75, 103]
+        }
+      ],
+      "note": "Unverified LLM candidate preserved in Snapshot.candidates without overwriting static_analysis facts."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "v1_static",
+      "origin": "o_static_impl",
+      "subjects": [
+        {
+          "id": "policy1",
+          "type": "IntakeModel.RetryPolicy",
+          "origin": "o_static_impl"
+        }
+      ],
+      "atoms": [
+        {
+          "id": "a_static_configured",
+          "subject": "policy1",
+          "field": "IntakeModel.RetryPolicy.configured_retries",
+          "value": "3",
+          "origin": "o_static_impl"
+        },
+        {
+          "id": "a_static_effective",
+          "subject": "policy1",
+          "field": "IntakeModel.RetryPolicy.effective_limit",
+          "value": "3",
+          "origin": "o_static_eff"
+        }
+      ],
+      "candidates": [
+        {
+          "id": "c_spec_llm",
+          "subject": "policy1",
+          "field": "IntakeModel.RetryPolicy.spec_retries",
+          "value": "5",
+          "origin": "o_llm_spec",
+          "cost": "1"
+        },
+        {
+          "id": "c_spec_static",
+          "subject": "policy1",
+          "field": "IntakeModel.RetryPolicy.spec_retries",
+          "value": "3",
+          "origin": "o_static_impl",
+          "cost": "2"
+        }
+      ]
+    }
+  ]
+}

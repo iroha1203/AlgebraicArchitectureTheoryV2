@@ -10,7 +10,7 @@
 - [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md): Atom 定義・Law・ArchMap・問い・計算範囲・実行・型付き結果の実装要件。
 - [Atom と Law のエンジン設計](archsig_atom_law_engine/README.md): 計算核の設計判断と具体例。
 - [ArchSig v0.6.0 実装 README](../../tools/archsig_v0.6.0/README.md): クレート構成、ビルド、CLI 実行、観測補助、テスト手順。
-- [同梱観測 SKILL](../../tools/archsig_v0.6.0/skills/archsig-observe/SKILL.md): 実コードから Atom 定義・Law・ArchMap を構成し、CLI 計算へ接続する製品 SKILL。
+- [同梱観測 SKILL](../../tools/archsig_v0.6.0/skills/archsig-observe/SKILL.md): 実コードから Atom 定義・Law・ArchMap を構成し、CLI 計算へ接続する製品 SKILL（言語非依存の既存静的解析ツール連携・競合トリアージ手順 [static-analysis-intake.md](../../tools/archsig_v0.6.0/skills/archsig-observe/references/static-analysis-intake.md) を含む）。
 
 ## ツール構成
 

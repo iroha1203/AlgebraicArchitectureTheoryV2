@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled archsig-observe assets (9 existing + 4 new families) against a real archsig 0.6.0 binary.
+# Verify all bundled archsig-observe assets (9 existing + 5 new families) against a real archsig 0.6.0 binary.
 # Usage: sh scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
 set -eu
@@ -516,5 +516,53 @@ run_expect oc_ev 0 "$cli" evidence --archmap "$oc/obs-core.archmap.json" --root 
 assert_contains oc_ev '"format":"archsig.evidence.report/1"'
 assert_contains oc_ev '"all_fresh":true'
 pass_case "new-4: shigure-observation-core (occurrence/partial/revision/multisource + candidates + --root)"
+
+# 14. New family: static-analysis-intake
+sa="$assets/static-analysis-intake"
+run_expect sa_check 0 "$cli" check \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake.archmap.json"
+run_expect sa_ev 0 "$cli" evidence --archmap "$sa/intake.archmap.json" --root "$sa" --all
+assert_contains sa_ev '"format":"archsig.evidence.report/1"'
+assert_contains sa_ev '"all_fresh":true'
+run_expect sa_run 1 "$cli" run \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake.archmap.json" \
+    --root "$sa" \
+    --ask 'eff=check(RetryPolicyRule.matchesEffective,bind.p=@v1_static/policy1)' \
+    --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
+    --out "$work/out-static-analysis-intake"
+assert_answer sa_run eff established
+assert_answer sa_run tri refuted
+assert_contains sa_run '"minimal_conflict_sets":[["o_llm_spec"]]'
+assert_contains sa_run '"support":["c_spec_static"]'
+assert_contains sa_run '"priority":"high_llm_candidate"'
+assert_contains sa_run '"origin_kinds":["llm_candidate"]'
+assert_contains sa_run '"origin_kinds":["static_analysis"]'
+assert_contains sa_run '"line_start":3'
+assert_contains sa_run '"line_start":2'
+run_expect sa_reobs 0 "$cli" reobserve \
+    --before-archmap "$sa/intake.archmap.json" \
+    --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake-resolved.archmap.json" \
+    --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2_resolved,bind.RetryPolicy=@v2_resolved/policy1)' \
+    --out "$work/out-static-analysis-reobs"
+assert_contains sa_reobs '"format":"archsig.reobservation.summary/1"'
+assert_contains sa_reobs '"previous_status":"refuted"'
+assert_contains sa_reobs '"current_status":"established"'
+assert_contains sa_reobs '"all_sources_consistent":true'
+run_expect sa_bad 65 "$cli" check \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake-conclusion-rejected.law"
+if ! grep -F -- 'conclusion injection is forbidden' "$work/sa_bad.stderr.txt" >/dev/null 2>&1; then
+    echo "FAIL [sa_bad]: stderr missing expected conclusion-injection rejection message" >&2
+    cat "$work/sa_bad.stderr.txt" >&2
+    exit 1
+fi
+pass_case "new-5: static-analysis-intake (static_analysis + candidates triage + reobserve + conclusion-injection rejection)"
 
 echo "ALL $pass_count CHECKS PASSED."

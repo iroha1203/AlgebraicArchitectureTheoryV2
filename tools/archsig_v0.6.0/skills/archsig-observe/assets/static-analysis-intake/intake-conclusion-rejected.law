@@ -1,0 +1,12 @@
+law "archsig.law/2" semantics "archsig/0.6.0";
+
+// Negative example: injecting computed conclusion words (such as minimal_conflict_sets) into Law must be rejected (exit 65)
+reading BadConclusionInjection {
+  use vocabulary IntakeModel version "1" digest "sha256:58a9df33fcb4072f2f2100ee510ecee0d5d37f31b412867c3bfa693a8a5276c4";
+
+  shigure multisource BadInjected {
+    domain Z;
+    origin static_analysis "bad_linter_conclusion";
+    coord minimal_conflict_sets in [0, 1];
+  }
+}

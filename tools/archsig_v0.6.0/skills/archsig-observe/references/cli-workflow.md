@@ -126,7 +126,7 @@
 | `141` | `error` | stdout/stderr の `BrokenPipe`（後段パイプによる早期終了） |
 | `143` | `interrupted` | `SIGTERM` 捕捉（`SIGINT` と同様の協調停止） |
 
-- `reobserve` の仕様上の終了コードは現在側（`current`）の回答に従い、`--alignment` 候補照合に判定不能があれば `partial`/`2` となる。なお現行 `0.6.0` バイナリの SHIGURE 問い再観測では `previous` 側の `partial`/`refuted` が全体終了コード `2`/`1` に引き継がれる既知挙動があるため、遷移の解消判定は `current.status` と `shigure.transitions` を併せて確認する。
+- `reobserve` の終了コードは現在側（`current`）の回答に従い、`--alignment` 候補照合に判定不能があれば `partial`/`2` となる。遷移の解消判定は終了コードと併せて `current.status` と `shigure.transitions` を確認する。
 - 終了コード `0` でも `check` の `applicability: "not_applicable"`（guard=false）は「条件が適用外」であり、本体が成立した証拠には数えない。
 
 ## 6. 21 種の判定不能理由（`SilenceReason`）の読み分けと対処
