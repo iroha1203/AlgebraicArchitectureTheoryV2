@@ -53,5 +53,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialExpressionRules
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialComparisonPresentation
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidates
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoreExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateGeneratedEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialTypedCoreExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialLedgerSchemePoints
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialLedgerWords
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialFixedDiagramExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

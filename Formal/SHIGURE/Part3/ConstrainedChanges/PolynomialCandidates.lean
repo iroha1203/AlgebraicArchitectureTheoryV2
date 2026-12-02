@@ -1,3 +1,5 @@
+import Formal.SHIGURE.Part2.AffineFoundations
+import Mathlib.RingTheory.Ideal.Quotient.Operations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialComparisonPresentation
 import Formal.SHIGURE.Part3.SemanticChanges.OperationWordExamples
 import Mathlib.Data.Fin.VecNotation
@@ -33,7 +35,8 @@ namespace LedgerData
 variable {R}
 
 /-- All-algebra preservation of `apply` and of the empty-word translation of
-`compact`. It also states preservation of the linear read map. -/
+`compact`. The split read is the projection, and the atomic read is the identity,
+so comparison by the projection preserves read by definition. -/
 def Preserves (A : LedgerData R) : Prop :=
   ∀ (S : Type u) [CommRing S] [Algebra R S]
     (x : Fin 2 → S) (u t : Fin 1 → S),
@@ -511,18 +514,6 @@ theorem fixed_ledger_coefficients_iff (a : LedgerCandidate R) :
     constructor
     · exact congrFun hp 0
     · exact congrFun hp 1
-
-/-- The fixed candidate recovers Example 7.3's projection on every operation word,
-including all compactions translated to the empty word. -/
-theorem fixedLedger_word (lam mu : R)
-    (w : @Quiver.Path (Ledger.SplitSort R) (Ledger.splitQuiver R)
-      Ledger.SplitSort.state Ledger.SplitSort.state)
-    (x : R × R) (hx : ((Ledger.split R lam mu).run w x).Dom) :
-    (Ledger.projection R lam mu).mapState _ (((Ledger.split R lam mu).run w x).get hx) =
-      ((Ledger.atomic R).run ((Ledger.translation R).word w) (x.1 + x.2)).get
-        (run_dom_forward (Ledger.projection R lam mu) (Ledger.projection_forward R lam mu) w x hx) :=
-  Ledger.projection_word R lam mu w x hx
-
 
 /-- The fixed-row ledger supplies admissible candidates over every ring. -/
 theorem fixedLedger_preserves (lam mu : R) :

@@ -1,9 +1,7 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NaturalPolynomialMaps
-import Formal.SHIGURE.Part2.AffineFoundations
 import Mathlib.Data.Finsupp.Weight
 import Mathlib.CategoryTheory.Groupoid
 import Mathlib.CategoryTheory.Equivalence
-import Mathlib.RingTheory.Ideal.Quotient.Operations
 
 /-!
 # Normal polynomial candidates and independent natural diagrams
@@ -295,7 +293,7 @@ theorem expand_eval (c : k →+* R) (A : SyntaxData D R)
       MvPolynomial.aeval_C, ih]
 
 /-- Evaluation followed by extraction retains every coefficient and matrix. -/
-private theorem coefficients_evaluate (A : SyntaxData D R) : A.evaluate.coefficients = A := by
+theorem coefficients_evaluate (A : SyntaxData D R) : A.evaluate.coefficients = A := by
   apply SyntaxData.ext
   · funext f j
     exact MvPolynomial.aeval_X_left_apply _
@@ -305,7 +303,7 @@ private theorem coefficients_evaluate (A : SyntaxData D R) : A.evaluate.coeffici
   · rfl
 
 /-- Extraction determines all independent natural operations on every test algebra. -/
-private theorem evaluate_coefficients (A : SemanticData D R) : A.coefficients.evaluate = A := by
+theorem evaluate_coefficients (A : SemanticData D R) : A.coefficients.evaluate = A := by
   apply SemanticData.ext
   · funext f; exact NaturalPolynomialMap.evaluate_coefficients (A.primitive f)
   · funext e; exact NaturalLinearMap.matrixEquiv.left_inv _
@@ -354,7 +352,7 @@ private theorem sound (P : Presentation D k) (c : k →+* R) (A : SyntaxObject P
     exact isUnit_iff_exists_inv'.mpr ⟨_, hu a⟩
 
 /-- Reconstruct a normal candidate by coefficient extraction and unit inversion. -/
-private def extractObject (P : Presentation D k) (c : k →+* R) (A : SemanticObject P c) :
+def extractObject (P : Presentation D k) (c : k →+* R) (A : SemanticObject P c) :
     SyntaxObject P c where
   data := A.val.coefficients
   inverse a := ↑((A.property.2.2.2.2 a).unit⁻¹)
@@ -742,7 +740,7 @@ private theorem act_carrier {A B : SemanticData D R} (f : SemanticComparison A B
   ((carrierMap f s).run_eq_mulVec x).symm
 
 /-- Extract all comparison matrices and their inverses using independent naturality. -/
-private def extractComparison {A B : SyntaxData D R}
+def extractComparison {A B : SyntaxData D R}
     (f : SemanticComparison A.evaluate B.evaluate) : SyntaxComparison A B where
   matrix s := (carrierMap f s).matrix
   inverse s := (carrierMap f.symm s).matrix
@@ -1097,11 +1095,25 @@ def AdditionalAdmissible (P : Presentation D k) (c : k →+* R) (A : SyntaxData 
   (∀ a, MvPolynomial.eval₂ c A.slot (P.additional a) = 0) ∧
   (∀ a, IsUnit (MvPolynomial.eval₂ c A.slot (P.unitPolynomial a)))
 
-/-- The comparison-invariance assumption imposed on the additional conditions
-by Definition 8.5. The structural equivalence theorem itself proves more: its
-coefficient extraction works for any such coordinate conditions. -/
+/-- The underlying presentation conditions before imposing additional equations and units. -/
+def SyntaxStructurallyAdmissible (P : Presentation D k) (c : k →+* R)
+    (A : SyntaxData D R) : Prop :=
+  A.DegreeBounded ∧
+  (∀ a ν, MvPolynomial.coeff ν
+    (A.expand c (P.left a) - A.expand c (P.right a)) = 0) ∧
+  (∀ a, A.frame a * A.frameInverse a = 1 ∧ A.frameInverse a * A.frame a = 1)
+
+/-- A candidate satisfies the underlying presentation conditions. -/
+theorem SyntaxAdmissible.structural {P : Presentation D k} {c : k →+* R}
+    {A : SyntaxData D R} {inverse : Fin P.unitCount → R}
+    (h : SyntaxAdmissible P c A inverse) : SyntaxStructurallyAdmissible P c A :=
+  ⟨h.1, h.2.1, h.2.2.1⟩
+
+/-- Definition 8.5 requires the additional equations and units to be invariant
+under comparisons between records satisfying the underlying presentation conditions. -/
 def AdditionalComparisonInvariant (P : Presentation D k) (c : k →+* R) : Prop :=
-  ∀ (A B : SyntaxData D R), SyntaxComparison A B →
+  ∀ (A B : SyntaxData D R), SyntaxStructurallyAdmissible P c A →
+    SyntaxStructurallyAdmissible P c B → SyntaxComparison A B →
     (AdditionalAdmissible P c A ↔ AdditionalAdmissible P c B)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates

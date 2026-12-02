@@ -154,7 +154,7 @@ theorem one_parameter_not_semantic_admissible :
 /-- The retained-parameter equation is invariant under the full comparison family. -/
 theorem parameter_condition_comparison_invariant :
     AdditionalComparisonInvariant parameterCondition (RingHom.id ℤ) := by
-  intro A B e
+  intro A B _ _ e
   rw [parameter_condition_iff, parameter_condition_iff, e.parameter]
 
 /-- The matrix of multiplication by minus one on the rank-one carrier. -/
@@ -184,6 +184,39 @@ private def signComparison (a : ℤ) : SyntaxComparison (constantDatum a 0) (con
   frame i := nomatch i
   fixedSort _ h := h.elim
   parameter := rfl
+
+/-- The sign change is a comparison between the constant one and minus one. -/
+theorem sign_syntax_comparison :
+    Nonempty (SyntaxComparison (constantDatum 1 0) (constantDatum (-1) 0)) :=
+  ⟨signComparison 1⟩
+
+/-- Evaluating the sign change gives a comparison of the corresponding natural operations. -/
+theorem sign_semantic_comparison :
+    Nonempty (SemanticComparison (constantDatum 1 0).evaluate (constantDatum (-1) 0).evaluate) :=
+  ⟨(signComparison 1).evaluate⟩
+
+/-- A linear equivalence sends the zero operation to zero on the coefficient algebra. -/
+theorem zero_one_no_semantic_comparison :
+    ¬ Nonempty (SemanticComparison (constantDatum 0 0).evaluate (constantDatum 1 0).evaluate) := by
+  rintro ⟨f⟩
+  have hz : (fun j : Fin 1 =>
+      ((constantDatum 0 0).evaluate.primitive 0 j).run (fun _ => (0 : ℤ))) = 0 := by
+    funext j
+    change aeval (fun _ : shape.InputCoordinate 0 => (0 : ℤ)) (C 0) = 0
+    simp
+  have h := f.primitive (S := ℤ) 0 (fun _ => 0)
+  rw [hz, map_zero] at h
+  have h₀ := congrFun h 0
+  change (0 : ℤ) = aeval (fun i : shape.InputCoordinate 0 =>
+    f.onCarrier (S := ℤ) (shape.input 0 i.1) (fun _ => 0) i.2) (C 1) at h₀
+  rw [aeval_C, map_one] at h₀
+  exact zero_ne_one h₀
+
+/-- A comparison of the zero and one coefficient records would evaluate to a linear comparison. -/
+theorem zero_one_no_syntax_comparison :
+    ¬ Nonempty (SyntaxComparison (constantDatum 0 0) (constantDatum 1 0)) := by
+  rintro ⟨f⟩
+  exact zero_one_no_semantic_comparison ⟨f.evaluate⟩
 
 /-- The degree-zero coefficient of the unique primitive. -/
 private def constantSlot : shape.Slot :=
@@ -217,8 +250,11 @@ private theorem coordinate_condition_iff (a : ℤ) :
 theorem coordinate_condition_not_comparison_invariant :
     ¬ AdditionalComparisonInvariant coordinateCondition (RingHom.id ℤ) := by
   intro h
+  have hs (a : ℤ) :
+      SyntaxStructurallyAdmissible coordinateCondition (RingHom.id ℤ) (constantDatum a 0) :=
+    ⟨constant_degree_bounded a 0, fun i => Fin.elim0 i, fun i => Fin.elim0 i⟩
   have h₀ := (coordinate_condition_iff 1).2 rfl
-  have h₁ := (h _ _ (signComparison 1)).1 h₀
+  have h₁ := (h _ _ (hs 1) (hs (-1)) (signComparison 1)).1 h₀
   exact (by decide : (-1 : ℤ) ≠ 1) ((coordinate_condition_iff (-1)).1 h₁)
 
 /-- With the additional equation satisfied, making the prescribed unit zero fails the same test. -/
@@ -230,6 +266,122 @@ theorem zero_parameter_not_unit :
   have hz : IsUnit (0 : ℤ) := by
     simpa only [eval₂_X, SyntaxData.slot, constantDatum, datum] using h₀
   exact not_isUnit_zero hz
+
+/-- One rank-one carrier with a fixed frame and no operations, edges, or parameters. -/
+private abbrev framedShape : DiagramSignature where
+  carrierCount := 1
+  rank _ := 1
+  primitiveCount := 0
+  arity := Fin.elim0
+  input i := nomatch i
+  output := Fin.elim0
+  degree := Fin.elim0
+  fixedSort _ := False
+  fixedPrimitive := Fin.elim0
+  fixedPrimitive_input i := nomatch i
+  fixedPrimitive_output i := nomatch i
+  edgeCount := 0
+  source := Fin.elim0
+  target := Fin.elim0
+  fixedCount := 1
+  fixedCarrier _ := 0
+  parameterCount := 0
+
+/-- A raw fixed frame with identity forward matrix and specified inverse matrix. -/
+private def framedDatum (inverse : Matrix (Fin 1) (Fin 1) ℤ) : SyntaxData framedShape ℤ where
+  primitive i := nomatch i
+  edge i := nomatch i
+  frame _ := 1
+  frameInverse _ := inverse
+  parameter := Fin.elim0
+
+/-- The single entry of the forward fixed-frame matrix. -/
+private def frameSlot : framedShape.Slot := .frame 0 0 0
+
+/-- The single entry of the inverse fixed-frame matrix. -/
+private def inverseFrameSlot : framedShape.Slot := .frameInverse 0 0 0
+
+/-- The coordinate residual for the frame and inverse product. -/
+private def frameEquation : MvPolynomial framedShape.Slot ℤ :=
+  X frameSlot * X inverseFrameSlot - C 1
+
+/-- The fixed frame and its inverse multiply to one in their sole coordinate. -/
+private abbrev frameCondition : Presentation framedShape ℤ where
+  equationCount := 0
+  variableCount := Fin.elim0
+  left i := nomatch i
+  right i := nomatch i
+  additionalCount := 1
+  additional _ := frameEquation
+  unitCount := 0
+  unitPolynomial := Fin.elim0
+
+/-- Evaluation of the residual uses the two named entries of the record. -/
+private theorem eval_frame_equation (A : SyntaxData framedShape ℤ) :
+    eval₂ (RingHom.id ℤ) A.slot frameEquation = A.frame 0 0 0 * A.frameInverse 0 0 0 - 1 := by
+  calc
+    _ = A.slot frameSlot * A.slot inverseFrameSlot - 1 := by
+      simp only [frameEquation, eval₂_sub, eval₂_mul, eval₂_X, eval₂_C, RingHom.id_apply]
+    _ = _ := rfl
+
+/-- The written additional equation reads the forward and inverse frame entries. -/
+private theorem frame_condition_iff (A : SyntaxData framedShape ℤ) :
+    AdditionalAdmissible frameCondition (RingHom.id ℤ) A ↔
+      A.frame 0 0 0 * A.frameInverse 0 0 0 = 1 := by
+  constructor
+  · intro h
+    have he : eval₂ (RingHom.id ℤ) A.slot frameEquation = 0 := h.1 (0 : Fin 1)
+    rw [eval_frame_equation] at he
+    exact sub_eq_zero.mp he
+  · intro h
+    constructor
+    · intro i
+      change eval₂ (RingHom.id ℤ) A.slot frameEquation = 0
+      exact (eval_frame_equation A).trans (sub_eq_zero.mpr h)
+    · intro i
+      exact Fin.elim0 i
+
+/-- Every genuine fixed frame satisfies the additional coordinate equation. -/
+private theorem frame_condition_of_structural {A : SyntaxData framedShape ℤ}
+    (h : SyntaxStructurallyAdmissible frameCondition (RingHom.id ℤ) A) :
+    AdditionalAdmissible frameCondition (RingHom.id ℤ) A := by
+  apply (frame_condition_iff A).mpr
+  have he := congrFun (congrFun (h.2.2 0).1 0) 0
+  simpa only [Matrix.mul_apply, Fin.sum_univ_one, Matrix.one_apply_eq] using he
+
+/-- The inverse-frame equation is invariant throughout the structural domain. -/
+theorem frame_inverse_condition_comparison_invariant :
+    AdditionalComparisonInvariant frameCondition (RingHom.id ℤ) := by
+  intro A B hA hB _
+  exact iff_of_true (frame_condition_of_structural hA) (frame_condition_of_structural hB)
+
+/-- Identity matrices compare two records with the same forward frame, even with a wrong inverse. -/
+private def rawFrameComparison : SyntaxComparison (framedDatum 1) (framedDatum 0) where
+  matrix _ := 1
+  inverse _ := 1
+  inverse_left _ := one_mul 1
+  inverse_right _ := one_mul 1
+  primitive i := nomatch i
+  edge i := nomatch i
+  frame _ := one_mul 1
+  fixedSort _ h := h.elim
+  parameter := rfl
+
+/-- The raw identity comparison crosses out of the structural domain and can change the test. -/
+theorem invalid_inverse_raw_comparison :
+    Nonempty (SyntaxComparison (framedDatum 1) (framedDatum 0)) ∧
+    SyntaxStructurallyAdmissible frameCondition (RingHom.id ℤ) (framedDatum 1) ∧
+    ¬ SyntaxStructurallyAdmissible frameCondition (RingHom.id ℤ) (framedDatum 0) ∧
+    AdditionalAdmissible frameCondition (RingHom.id ℤ) (framedDatum 1) ∧
+    ¬ AdditionalAdmissible frameCondition (RingHom.id ℤ) (framedDatum 0) := by
+  have good : SyntaxStructurallyAdmissible frameCondition (RingHom.id ℤ) (framedDatum 1) :=
+    ⟨fun i => Fin.elim0 i, fun i => Fin.elim0 i, fun _ => ⟨one_mul 1, one_mul 1⟩⟩
+  have bad : ¬ AdditionalAdmissible frameCondition (RingHom.id ℤ) (framedDatum 0) := by
+    intro h
+    have he := (frame_condition_iff _).mp h
+    simp [framedDatum] at he
+  exact ⟨⟨rawFrameComparison⟩, good, fun h => bad (frame_condition_of_structural h),
+    frame_condition_of_structural good, bad⟩
 
 end
 
