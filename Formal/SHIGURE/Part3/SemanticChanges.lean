@@ -12,4 +12,33 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPredicateExamples
 
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonPresentation
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonSyntax
+import Formal.SHIGURE.Part3.SemanticChanges.SetComparisonInterpretation
+import Formal.SHIGURE.Part3.SemanticChanges.SetComparisonSyntax
+import Formal.SHIGURE.Part3.SemanticChanges.FixedSetComparisonGroupoid
+import Formal.SHIGURE.Part3.SemanticChanges.ReindexedComparisonInterpretation
+import Formal.SHIGURE.Part3.SemanticChanges.IndexedComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.DeclarationContextFamily
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonFamily
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerve
+import Formal.SHIGURE.Part3.SemanticChanges.LedgerNativeExample
+import Formal.SHIGURE.Part3.SemanticChanges.FixedDeclarationContexts
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveIndexedChanges
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveIndexedTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NamedFixedRealizationFamily
+import Formal.SHIGURE.Part3.SemanticChanges.NamedFixedCarrierComponents
+import Formal.SHIGURE.Part3.SemanticChanges.DerivedFixedDeclarationContexts
+import Formal.SHIGURE.Part3.SemanticChanges.DerivedFixedContextEvaluation
+import Formal.SHIGURE.Part3.SemanticChanges.FixedRelationRepresentativeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NamedFixedDeclarationRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.SelectedInterpretationDerivations
+import Formal.SHIGURE.Part3.SemanticChanges.RestrictedLawLeafExample
+import Formal.SHIGURE.Part3.SemanticChanges.SelectedSyntaxNames
+import Formal.SHIGURE.Part3.SemanticChanges.SelectedDerivationRecords
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ContextPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.DerivedFixedContextPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CarrierActionExamples
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
