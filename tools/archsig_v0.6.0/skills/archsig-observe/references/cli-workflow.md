@@ -7,8 +7,8 @@
 3. [プロジェクトマニフェスト（`archsig.project/1`）](#3-プロジェクトマニフェストarchsigproject1)
 4. [出力形式・詳細度・保存先](#4-出力形式詳細度保存先)
 5. [終了コード体系](#5-終了コード体系)
-6. [21 種 `SilenceReason` の読み分けと対処](#6-21-種-silencereason-の読み分けと対処)
-7. [33 種 `ShigureLimits` 上限一覧](#7-33-種-shigurelimits-上限一覧)
+6. [21 種の判定不能理由（`SilenceReason`）の読み分けと対処](#6-21-種の判定不能理由silencereasonの読み分けと対処)
+7. [33 種の SHIGURE 計算上限一覧（`--shigure-limit`）](#7-33-種の-shigure-計算上限一覧--shigure-limit)
 
 ---
 
@@ -18,16 +18,16 @@
 
 | コマンド | 用途 | 構文 |
 | --- | --- | --- |
-| `digest` | 語彙 manifest と canonical SHA-256 digest を直接取得（一時 Law 不要） | `archsig digest --atom-definition D [--atom-definition D ...] [--project FILE] [共通]` |
-| `check` | 定義・Law・ArchMap（SHIGURE 宣言含む）の静的検査。計算は実行しない | `archsig check --atom-definition D ... --law L [--archmap A] [--project FILE] [--out DIR] [保存/共通]` |
-| `inspect`（入力） | 原始宣言・通常宣言・20 種 SHIGURE 宣言・出典・由来・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
-| `inspect`（結果） | 保存済み `result.json`（`archsig.result/4` のみ対象、Observed の `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
-| `run` | Observed 19 種・SHIGURE 17 種・`needed` を依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
-| `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再評価・比較（Observed・SHIGURE 対応。`--alignment` は Observed 組立て専用で SHIGURE 併用不可） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
+| `digest` | スキーマ（Atom 定義）の manifest と canonical SHA-256 digest を直接取得（一時 Law 不要） | `archsig digest --atom-definition D [--atom-definition D ...] [--project FILE] [共通]` |
+| `check` | スキーマ・設計ルール・観測データ（SHIGURE 宣言含む）の静的検査。計算は実行しない | `archsig check --atom-definition D ... --law L [--archmap A] [--project FILE] [--out DIR] [保存/共通]` |
+| `inspect`（入力） | 原始宣言・通常宣言・20 種 SHIGURE 宣言・出典・記録区分・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
+| `inspect`（結果） | 保存済み `result.json`（`archsig.result/4` のみ対象、基本チェックの `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
+| `run` | 基本チェック・修復の 19 問い、SHIGURE エンジンの 17 問い、`needed` を依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
+| `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再検証・比較（基本チェック・SHIGURE 対応。`--alignment` は分担モデル統合専用で SHIGURE 併用不可） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `evidence`（単体） | 指定 `snapshot/atom` の既存参照とローカルファイルの SHA-256・UTF-8 byte span・抜粋を照合 | `archsig evidence --archmap A --atom SNAP/ATOM ... [--source ID=FILE ...] [--project FILE] [共通]` |
 | `evidence`（一括） | `--root` 下の全登録 `sources` と全 `observed` Atom（差分 snapshot 展開後）を一括鮮度検証 | `archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--project FILE] [共通]` |
-| `impact` | `--root` の古い観測 Atom 集合 $\Delta$ から無効化錐 $\operatorname{Cone}(\Delta)$ を閉じ影響・無影響を分類 | `archsig impact --atom-definition D ... --law L --archmap A --root REPO_DIR [--ask 'ID=Q' ...] [--ask-file PATH ...] [--source ID=FILE ...] [--project FILE] [共通]` |
-| `law-fibers` | 完全列挙した有限評価表 JSON から反例対・partition・descent を計算 | `archsig law-fibers --table TABLE [共通]` |
+| `impact` | `--root` の古い観測 Atom から影響範囲（`invalidation_cone`）を計算し影響・無影響を分類 | `archsig impact --atom-definition D ... --law L --archmap A --root REPO_DIR [--ask 'ID=Q' ...] [--ask-file PATH ...] [--source ID=FILE ...] [--project FILE] [共通]` |
+| `law-fibers` | 完全列挙した有限対応表 JSON について「同じ観測値ならルール判定も一致するか」を検査 | `archsig law-fibers --table TABLE [共通]` |
 | `version` | 製品版と `semantics` を JSON 出力（既定 JSON 出力は `--version` 単体でも同等） | `archsig version [--format json\|pretty\|human]` |
 | `help` | 入力を読まずコマンドヘルプを表示し exit `0`（`--help` / `-h` / `COMMAND --help` 同等） | `archsig help [check\|run\|reobserve\|digest\|inspect\|evidence\|impact\|law-fibers\|version]` |
 
@@ -129,18 +129,18 @@
 - `reobserve` の仕様上の終了コードは現在側（`current`）の回答に従い、`--alignment` 候補照合に判定不能があれば `partial`/`2` となる。なお現行 `0.6.0` バイナリの SHIGURE 問い再観測では `previous` 側の `partial`/`refuted` が全体終了コード `2`/`1` に引き継がれる既知挙動があるため、遷移の解消判定は `current.status` と `shigure.transitions` を併せて確認する。
 - 終了コード `0` でも `check` の `applicability: "not_applicable"`（guard=false）は「条件が適用外」であり、本体が成立した証拠には数えない。
 
-## 6. 21 種 `SilenceReason` の読み分けと対処
+## 6. 21 種の判定不能理由（`SilenceReason`）の読み分けと対処
 
-SHIGURE 問いが `verdict: "undetermined"`（exit `2`）を返すとき、`answers[].reasons[]` には次の `IssueCode` と `details`（`SilenceReason`＋推奨対処案内 `hint`）が入る。
+SHIGURE エンジンの問いが `verdict: "undetermined"`（exit `2`）を返すとき、`answers[].reasons[]` には次の `IssueCode` と `details`（判定不能理由コード＋推奨対処案内 `hint`）が入る。
 
 - `unobserved_dependency` → `IssueCode: "unobserved"`
 - `resource_limit_exceeded` → `IssueCode: "resource_limit_exceeded"`
 - その他 19 種 → `IssueCode: "unsupported_algorithm"`
 
-| `SilenceReason.code` | 原因 | 対処アクション |
+| 理由コード（`SilenceReason.code`） | 原因 | 対処アクション |
 | --- | --- | --- |
 | `unobserved_dependency` | `observed` 座標が欠測（`missing_slots` に列挙） | `needed($id)` / `archsig inspect` で対象スロットの型・owner を確認し、実コードを読み足して ArchMap へ記録する |
-| `resource_limit_exceeded` | `ShigureLimits` / `BigInt` ビット長 / 多項式項数上限超過（`limit_name`, `limit`, `observed`） | `--shigure-limit <limit_name>=<値>` を引き上げるか、表示を小さいモジュールへ分割する |
+| `resource_limit_exceeded` | SHIGURE 計算上限 / `BigInt` ビット長 / 多項式項数上限超過（`limit_name`, `limit`, `observed`） | `--shigure-limit <limit_name>=<値>` を引き上げるか、表示を小さいモジュールへ分割する |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式点存在（代数閉包では非空でも有理・整数点は決定範囲外） | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上の問いへ切り分けて評価する |
 | `infinite_presentation_not_finitely_reducible` | 無限表示で Gröbner 簡約が有限還元できない | 次数・有限商への仮定を追加するか、有限表示に落ちる部分問題へ分解する |
 | `unsupported_coeff_ring` | 問いが要求する係数環の適用外 | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |
@@ -149,19 +149,19 @@ SHIGURE 問いが `verdict: "undetermined"`（exit `2`）を返すとき、`answ
 | `unbounded_search_out_of_scope` | `shigure path` の `length` 省略（`find`/`subdivide`）や `old_word_lift` の `max_length` 省略などの無界探索 | 探索長 `length` / `max_length` を明示するか、変更候補を有限域へ限定する |
 | `constructible_stratification_out_of_scope` | 構成可能集合の層別・射影の次元または分岐が適用範囲外 | 層別次元を下げるか、パラメータ断面を固定して評価する |
 | `finite_enumeration_out_of_scope` | 有限列挙・観測候補数・部分集合探索が上限または有限域外 | 有限域の濃度を絞る、ArchMap で追加スロットを確定する、または `--shigure-limit` を調整する |
-| `universal_ring_out_of_scope` | 全係数移送安定性 $\mathcal{R}(R)$ の検査が適用外（存在型・未対応非線形等） | 具体的な係数環（`Q`・`Z`・`Fp(p)`）を明示して評価する |
+| `universal_ring_out_of_scope` | 全係数安定性の検査が適用外（存在型・未対応非線形等） | 具体的な係数環（`Q`・`Z`・`Fp(p)`）を明示して評価する |
 | `non_noetherian_infinite_presentation` | 非 Noetherian 無限表示（例: 無限生成鎖）により全 Artin 試験から局所同型を導けない | 有限生成 ideal 仮定で切り出せる範囲へ限定し、無限表示側の結論は留保する |
 | `square_zero_condition_violated` | 1 次 lift に必要な平方零条件 $M^2 = 0$ または拡大準同型条件を満たさない | 高次積項を除くか、`extension` の拡大表・次数を見直す |
 | `syzygy_out_of_scope` | syzygy 生成族計算の適用域外・生成元数超過 | 対応する可換環であることを確認し、加群の生成元数を減らすか `--shigure-limit max_syzygy_pairs` を調整する |
 | `artin_order_out_of_scope` | Artin 試験の打ち切り次数・次元上限超過または適用域外 | `max_order` を下げるか線形性前提を確認し、必要なら `--shigure-limit max_artin_dim` を調整する |
 | `diagnostics_stratification_out_of_scope` | 診断層の partition 層別上限超過または適用域外 | 低次元の stratum へ分解するか不変パラメータを固定し、必要なら `--shigure-limit max_diagnostic_partitions` を調整する |
 | `disconnected_graph_out_of_scope` | `shigure atlas` 等のグラフが非連結または単純有向グラフ条件外 | 連結成分ごとに別タスクへ分割して解析する |
-| `unsupported_completion_class` | `shigure partial` で有限表でもアフィン表示でもない補完クラス | 有限表（`finite_table`）またはアフィン表示（`affine`）へ定式化できる範囲に絞る |
-| `operator_not_uniquely_determined` | `shigure revision` の共通部分 $P_0$ から修復作用素 $M$ が一意に定まらない | 作用素を決定する原始記録を共通部分へ明示的に確定させる |
+| `unsupported_completion_class` | `shigure partial` で有限表でもアフィン表示でもない候補空間クラス | 有限表（`finite_table`）またはアフィン表示（`affine`）へ定式化できる範囲に絞る |
+| `operator_not_uniquely_determined` | `shigure revision` の共通部分から修復作用素が一意に定まらない | 作用素を決定する原始記録を共通部分へ明示的に確定させる |
 | `operator_revision_reuse_rejected` | 作用素自体が変わる改訂に対して SNF 再利用（`force_reuse = true`）を指定した | `force_reuse` を外し、通常 `run` または完全 `reobserve` で作用素から再計算する |
-| `applicability_condition_not_met` | その他の適用条件未充足（通常 `reading` 自動 lowering の非線形・不等式・`if`/`match`・ガード等を含む） | `--detail full` または `archsig inspect --result DIR --evidence` で `applicability[]` の不成立項目を確認し、適用可能な表現または適切な Observed 問いへ切り替える |
+| `applicability_condition_not_met` | その他の適用条件未充足（通常ルールセットからの SHIGURE 向け自動変換での非線形・不等式・`if`/`match`・ガード・`rat(n,d)` 等を含む） | `--detail full` または `archsig inspect --result DIR --evidence` で `applicability[]` の不成立項目を確認し、適用可能な表現または基本チェックの問いへ切り替える |
 
-## 7. 33 種 `ShigureLimits` 上限一覧
+## 7. 33 種の SHIGURE 計算上限一覧（`--shigure-limit`）
 
 `--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で指定できる全 33 キーと既定値（すべて正整数、`0` は拒否）。
 
@@ -172,4 +172,4 @@ SHIGURE 問いが `verdict: "undetermined"`（exit `2`）を返すとき、`answ
 | 点列挙・有理根・経路・語 lift | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`) |
 | Artin・診断層・次元実現 | `max_artin_dim` (`256`), `max_diagnostic_partitions` (`128`), `max_dim_realization_vertices` (`16`) |
 | 複数解釈族・観測選択 | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`) |
-| AAT 第VI部（出現・部分提示・改訂・多源） | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
+| 同値性・部分評価・差分再利用・競合トリアージ | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
