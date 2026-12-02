@@ -41,4 +41,21 @@ import Formal.SHIGURE.Part3.SemanticChanges.ContextPredicateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.DerivedFixedContextPredicateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CarrierActionExamples
 
+import Formal.SHIGURE.Part3.SemanticChanges.AmbientPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextNames
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonNameSubstitution
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTranslationDiagrams
+import Formal.SHIGURE.Part3.SemanticChanges.OrderedPrimitiveInputs
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextTranslations
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextSymbols
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextLaws
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextModels
+import Formal.SHIGURE.Part3.SemanticChanges.WrittenComparisonEquations
+import Formal.SHIGURE.Part3.SemanticChanges.WrittenComparisonInterpretation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCartesianInputs
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTranslationPrograms
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTranslationPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextEvaluation
+import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextRealizations
+
 /-! # Meaning-preserving changes and concrete coefficient families -/

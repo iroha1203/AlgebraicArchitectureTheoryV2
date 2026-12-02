@@ -3,7 +3,17 @@ import Formal.SHIGURE.Part3.SemanticChanges.NamedFixedRealizationFamily
 /-! # Restricting models together with their shared reference
 
 A square of inclusions of selected declarations restricts both the variable
-presentation and the vocabulary carrying its specified reference. -/
+presentation and the vocabulary carrying its specified reference.
+
+## Implementation notes
+
+Restriction carries the reference of Definition 2.2 along the shared-vocabulary
+inclusion. At each endpoint the original identification is pulled back and composed
+with the comparison for the square of theories. This gives the identification
+required in Setting 7.1 even when the two iterated reducts are related by a
+nonidentity compositor. A construction using literal equality of those reducts
+would require a strictly commuting square of realization functors.
+-/
 
 open CategoryTheory CategoryTheory.Bicategory
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
@@ -211,24 +221,6 @@ def DeclarationRestriction.models (b : B) (x : I) :
   map_id A := Subtype.ext (CategoryTheory.Functor.map_id _ _)
   map_comp f g := Subtype.ext (Functor.map_comp _ _ _)
 
-/-- Underlying state map of the named unitor, expressed at the actual identity translation. -/
-private theorem named_unit (b : B) (x : I) (A : Model P T V b x) :
-    ((pullbackUnit P T V b x).hom.app A).val =
-      eqToHom (congrArg (fun t => (P.theoryPullback b t).obj A.model) (translation_id T x)) ≫
-        (P.theoryUnit b (label T x)).inv.app A.model := by
-  change (((T ⋙ Under.forget K).op.toPseudoFunctor.comp (P.obj (.mk b))).mapId
-    (.mk (Opposite.op x))).hom.toNatTrans.app A.model = _
-  simp [Pseudofunctor.comp, CoefficientTheoryFamily.theoryUnit]
-
-/-- Underlying state map of the named compositor, including transport of the actual composite. -/
-private theorem named_comp (b : B) {x y z : I} (f : x ⟶ y) (g : y ⟶ z) (A : Model P T V b z) :
-    ((pullbackComposition P T V b f g).hom.app A).val =
-      (contract P b (translation T f) (translation T g) (translation T (f ≫ g))
-        (translation_comp T f g).symm).inv.app A.model := by
-  change (((T ⋙ Under.forget K).op.toPseudoFunctor.comp (P.obj (.mk b))).mapComp
-    g.op.toLoc f.op.toLoc).hom.toNatTrans.app A.model = _
-  simp [Pseudofunctor.comp, contract, CoefficientTheoryFamily.theoryComposition]
-
 /-- A pasted fixed square still carries the specified identification of the full shared reduct. -/
 private theorem action_fixes (b : B) {x y : I} (f : x ⟶ y) (A : Model P T V b y) :
     Fixes P T' (L.reference V)
@@ -241,7 +233,7 @@ private theorem action_fixes (b : B) {x y : I} (f : x ⟶ y) (A : Model P T V b 
     (triangle T f) (triangle T' f) A.model
   apply (cancel_epi ((P.theoryPullback b (inclusion T' x)).map
     ((compareSquare P b _ _ _ _ (L.theorySquare f)).hom.app A.model))).mp
-  simpa [Fixes, DeclarationRestriction.models, pullback, compareReduct, contract,
+  simpa [Fixes, DeclarationRestriction.models, pullback_obj_model, pullback_obj_fixed, compareReduct, contract,
     Category.assoc, ← Functor.map_comp_assoc, -Functor.map_comp] using
       congrArg (fun k => k ≫ (P.theoryPullback b L.shared).map A.fixed.hom) h.symm
 
@@ -263,18 +255,38 @@ def DeclarationRestriction.action (b : B) :
     apply NatTrans.ext
     funext A
     apply Subtype.ext
-    simpa [family, theorySemantics, modelIso, DeclarationRestriction.models, named_unit] using
-      square_unit P b (L.vertex x.as.unop) _ _ (translation_id T x.as.unop)
-        (translation_id T' x.as.unop) (L.theorySquare (𝟙 x.as.unop)) A.model
+    simp only [Cat.Hom₂.comp_app, Cat.whiskerLeft_app, Cat.whiskerRight_app,
+      Cat.leftUnitor_hom_app, Cat.rightUnitor_inv_app, eqToHom_refl, Category.comp_id]
+    change (compareSquare P b _ _ _ _ (L.theorySquare (𝟙 x.as.unop))).inv.app A.model ≫
+        Subtype.val (((family P T' (L.reference V)).theoryUnit b x.as.unop).inv.app
+          ((L.models V b x.as.unop).obj A)) =
+      (P.theoryPullback b (L.vertex x.as.unop)).map
+        (Subtype.val (((family P T V).theoryUnit b x.as.unop).inv.app A))
+    rw [family_theoryUnit_inv_app, family_theoryUnit_inv_app]
+    exact square_unit P b (L.vertex x.as.unop) _ _ (translation_id T x.as.unop)
+      (translation_id T' x.as.unop) (L.theorySquare (𝟙 x.as.unop)) A.model
   naturality_comp u v := by
     apply Cat.Hom₂.ext
     apply NatTrans.ext
     funext A
     apply Subtype.ext
-    simpa [family, theorySemantics, modelIso, DeclarationRestriction.models, pullback, named_comp] using
-      square_paste_inv P b _ _ _ _ _ _ _ _ _ (L.theorySquare v.as.unop) (L.theorySquare u.as.unop)
-        (L.theorySquare (v.as.unop ≫ u.as.unop)) (translation_comp T v.as.unop u.as.unop).symm
-        (translation_comp T' v.as.unop u.as.unop).symm A.model
+    simp only [Cat.Hom₂.comp_app, Cat.whiskerLeft_app, Cat.whiskerRight_app,
+      Cat.associator_hom_app, Cat.associator_inv_app, eqToHom_refl, Category.id_comp, Category.comp_id]
+    let f := v.as.unop
+    let g := u.as.unop
+    change (compareSquare P b _ _ _ _ (L.theorySquare (f ≫ g))).inv.app A.model ≫
+        Subtype.val (((family P T' (L.reference V)).theoryComposition b f g).inv.app
+          ((L.models V b _).obj A)) =
+      (P.theoryPullback b (L.vertex _)).map
+        (Subtype.val (((family P T V).theoryComposition b f g).inv.app A)) ≫
+      (compareSquare P b _ _ _ _ (L.theorySquare f)).inv.app
+        ((P.theoryPullback b (translation T g)).obj A.model) ≫
+      (P.theoryPullback b (translation T' f)).map
+        ((compareSquare P b _ _ _ _ (L.theorySquare g)).inv.app A.model)
+    rw [family_theoryComposition_inv_app, family_theoryComposition_inv_app]
+    simpa [contract] using square_paste_inv P b _ _ _ _ _ _ _ _ _
+      (L.theorySquare f) (L.theorySquare g) (L.theorySquare (f ≫ g))
+      (translation_comp T f g).symm (translation_comp T' f g).symm A.model
 
 /-- Read a commuting six-isomorphism diagram starting from its second vertex. -/
 private theorem grid_naturality {C : Type*} [Category* C] {x y z u v w : C}
@@ -325,7 +337,7 @@ private theorem scalar_fixes {b c : B} (f : b ⟶ c) (x : I) (A : Model P T V b 
     ((compareSquare P c s t i i' w).app _) (square_scalar P f s t i i' w A.model)
   have hn := (P.interchange f s).hom.naturality A.fixed.hom
   simp only [Functor.comp_map] at hn
-  simpa [Fixes, DeclarationRestriction.models, DeclarationRestriction.reference, scalar,
+  simpa [Fixes, DeclarationRestriction.models, DeclarationRestriction.reference, scalar_obj_model, scalar_obj_fixed,
     Category.assoc, reassoc_of% hn, s, t, i, i', w] using
       congrArg (fun k => k ≫ (P.theoryPullback c s).map ((P.coefficientChange f K).map A.fixed.hom) ≫
         (P.theoryPullback c s).map (V.change f).hom) h
@@ -409,7 +421,14 @@ def DeclarationRestriction.coefficientAction :
     apply Subtype.ext
     have h := P.interchange_coefficientUnit b.as (L.vertex x.as.unop) A.model
     have h' := congrArg (fun k => (P.interchange (𝟙 b.as) (L.vertex x.as.unop)).inv.app A.model ≫ k) h
-    simpa [Category.assoc] using h'
+    have unitSquare : (P.interchange (𝟙 b.as) (L.vertex x.as.unop)).inv.app A.model ≫
+        Subtype.val (((family P T' (L.reference V)).coefficientUnit b.as x.as.unop).hom.app
+          ((L.models V b.as x.as.unop).obj A)) =
+      (P.theoryPullback b.as (L.vertex x.as.unop)).map
+        (Subtype.val (((family P T V).coefficientUnit b.as x.as.unop).hom.app A)) := by
+      rw [family_coefficientUnit_hom_app, family_coefficientUnit_hom_app]
+      simpa [Category.assoc] using h'
+    simpa [Category.assoc] using unitSquare
   naturality_comp f g := by
     apply Pseudofunctor.StrongTrans.homCategory.ext
     intro x
@@ -417,7 +436,16 @@ def DeclarationRestriction.coefficientAction :
     apply NatTrans.ext
     funext A
     apply Subtype.ext
-    simpa [Category.assoc] using
-      scalar_tower_inverse (P := P) f.as g.as (L.vertex x.as.unop) A.model
+    let v := L.vertex x.as.unop
+    have towerSquare : (P.interchange (f.as ≫ g.as) v).inv.app A.model ≫
+        Subtype.val (((family P T' (L.reference V)).coefficientComposition f.as g.as x.as.unop).inv.app
+          ((L.models V _ x.as.unop).obj A)) =
+      (P.theoryPullback _ v).map
+        (Subtype.val (((family P T V).coefficientComposition f.as g.as x.as.unop).inv.app A)) ≫
+        (P.interchange g.as v).inv.app ((P.coefficientChange f.as (label T x.as.unop)).obj A.model) ≫
+        (P.coefficientChange g.as (label T' x.as.unop)).map ((P.interchange f.as v).inv.app A.model) := by
+      rw [family_coefficientComposition_inv_app, family_coefficientComposition_inv_app]
+      exact scalar_tower_inverse (P := P) f.as g.as v A.model
+    simpa [Category.assoc] using towerSquare
 
 end SHIGURE.SemanticChanges.NamedFixed

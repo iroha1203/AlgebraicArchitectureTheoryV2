@@ -3,10 +3,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.ComparisonPresentation
 /-!
 # Comparison symbols on the actual target carriers
 
-Construction 7.5's symbol `H_s : s₀ → u(s)₁` is interpreted between the
-independent source and target models. Setting 7.1 identifies the target
-carrier with the carrier of the actual theory pullback. This module makes
-that identification explicit before applying primitive preservation.
+A variable symbol `H_s : s₀ → u(s)₁` gives a map between independent
+endpoints. Carrier identification allows that map to be expressed on the
+pullback object. The calculation here concerns preservation of the
+primitive diagrams already present in that object.
 
 ## Implementation notes
 
@@ -87,16 +87,16 @@ theorem reindexedCarrierMap_variable
       x.value s ≫ eqToHom (carrierEq x.target s.val).symm := by
   simp only [reindexedCarrierMap, dif_neg s.property]
 
-/-- All primitive preservation equations evaluated on the reconstructed
-carrier family. The pullback primitives are the translated evaluations
-specified and verified by the realization mode in Setting 7.1. -/
+/-- Preservation of the given pullback primitives by the reconstructed
+carrier family. Agreement with evaluated target programs is proved in
+`WrittenComparisonEquations` from the realization data. -/
 def ReindexedComparisonEquations
     (carrierEq : PullbackCarrierIdentification r₀ r₁ P onSort)
     (fixed : ReindexedFixedAgreement r₀ r₁ onSort shared)
     (x : ReindexedSymbolData r₀ r₁ onSort shared) : Prop :=
   r₀.Preserves (reindexedCarrierMap r₀ r₁ P onSort shared carrierEq fixed x)
 
-/-- Construction 7.5's actual target-carrier mixed interpretation. -/
+/-- Assigned target-carrier symbols preserving the given pullback primitives. -/
 abbrev ReindexedMixedInterpretation
     (carrierEq : PullbackCarrierIdentification r₀ r₁ P onSort)
     (fixed : ReindexedFixedAgreement r₀ r₁ onSort shared) :=
@@ -136,8 +136,8 @@ theorem reindexedCarrierMap_ofHom
   · rw [reindexedCarrierMap_variable r₀ r₁ P onSort shared carrierEq fixed _ ⟨s, hs⟩]
     simp only [Category.assoc, eqToHom_trans, eqToHom_refl, Category.comp_id]
 
-/-- Theorem 7.6: strict-endpoint recovery from the actual declared variable
-maps into `u(s)₁`, including every fixed component and every noninvertible map. -/
+/-- Strict-endpoint recovery for the pullback preservation predicate,
+including fixed components and noninvertible maps. -/
 noncomputable def reindexedStrictFiberEquiv
     (carrierEq : PullbackCarrierIdentification r₀ r₁ P onSort)
     (fixed : ReindexedFixedAgreement r₀ r₁ onSort shared)
@@ -176,9 +176,8 @@ noncomputable def reindexedReadout
     ReindexedComparisonGroupoid r₀ r₁ P onSort shared carrierEq fixed ⥤
       Core (Comma (𝟭 r₀.Category) P) := inducedFunctor _
 
-/-- The primitive readout recovers every object and comparison square for
-arbitrary shared signatures with Setting 7.1's carrier and fixed-map data.
-This API lemma supplies Theorem 7.6 on the closed comparison fibers. -/
+/-- The pullback-preservation readout recovers every object and square
+when endpoint maps have the required fixed components. -/
 theorem reindexedReadout_isEquivalence
     (carrierEq : PullbackCarrierIdentification r₀ r₁ P onSort)
     (fixed : ReindexedFixedAgreement r₀ r₁ onSort shared)

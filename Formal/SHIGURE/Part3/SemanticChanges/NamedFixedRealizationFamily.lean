@@ -7,6 +7,18 @@ The permitted theories form a diagram under the common fixed theory K.
 The reference is an object of its actual realization category, including
 all primitive values and domains. Objects carry isomorphisms from their
 reducts to the reference, and morphisms must preserve those identifications.
+
+## Implementation notes
+
+Definition 2.2 fixes a structure on a closed subsignature and requires state maps
+to act by the identity on its sorts. At each coefficient of Setting 7.1 the reference
+here interprets the common theory, including its operations and domains. The chosen
+isomorphism from each endpoint reduct to the reference gives coordinates in which
+its restricted state map must be the identity. Two different identifications can
+therefore impose different conditions on a state map. Pullback composes the identification with the
+theory compositor, and scalar extension uses the interchange and the reference's
+coefficient comparison. Literal equality of the reduct and the reference would
+require choices of representatives for which these transports are strict.
 -/
 
 open CategoryTheory CategoryTheory.Bicategory
@@ -518,6 +530,129 @@ def family : CoefficientTheoryFamily B I := by
       CoefficientTheoryFamily.coefficientChange, coefficient_cell] using
       congrArg (fun t => (t.as.app (.mk (Opposite.op (label T x.as.unop)))).toNatTrans.app A.model)
         (P.map₂_right_unitor f.toLoc).symm
+
+/-- Forgetting the identification recovers the forward map of a lifted semantic isomorphism. -/
+theorem modelIso_hom_val {b : B} {x : I} {A C : Model P T V b x} (e : A.model ≅ C.model)
+    (h : Fixes P T V A C e.hom) : (modelIso P T V e h).hom.val = e.hom := rfl
+
+/-- Forgetting the identification recovers the inverse map of a lifted semantic isomorphism. -/
+theorem modelIso_inv_val {b : B} {x : I} {A C : Model P T V b x} (e : A.model ≅ C.model)
+    (h : Fixes P T V A C e.hom) : (modelIso P T V e h).inv.val = e.inv := rfl
+
+/-- Interpretation restricts the underlying model along the named theory arrow. -/
+theorem pullback_obj_model (b : B) {x y : I} (f : x ⟶ y) (A : Model P T V b y) :
+    ((pullback P T V b f).obj A).model = (P.theoryPullback b (translation T f)).obj A.model := rfl
+
+/-- The restricted identification first compares the common reduct, then uses the endpoint identification. -/
+theorem pullback_obj_fixed (b : B) {x y : I} (f : x ⟶ y) (A : Model P T V b y) :
+    ((pullback P T V b f).obj A).fixed = (compareReduct P T b f).app A.model ≪≫ A.fixed := rfl
+
+/-- A restricted state map acts by the named theory pullback on the underlying map. -/
+theorem pullback_map_val (b : B) {x y : I} (f : x ⟶ y) {A C : Model P T V b y} (h : A ⟶ C) :
+    ((pullback P T V b f).map h).val = (P.theoryPullback b (translation T f)).map h.val := rfl
+
+/-- Scalar extension of the underlying model is coefficient change at the endpoint theory. -/
+theorem scalar_obj_model {b c : B} (f : b ⟶ c) (x : I) (A : Model P T V b x) :
+    ((scalar P T V f x).obj A).model = (P.coefficientChange f (label T x)).obj A.model := rfl
+
+/-- Scalar extension transports the reference identification across the interchange square. -/
+theorem scalar_obj_fixed {b c : B} (f : b ⟶ c) (x : I) (A : Model P T V b x) :
+    ((scalar P T V f x).obj A).fixed =
+      (P.interchange f (inclusion T x)).symm.app A.model ≪≫
+      (P.coefficientChange f K).mapIso A.fixed ≪≫ V.change f := rfl
+
+/-- Scalar extension acts on each preserving state map by coefficient change. -/
+theorem scalar_map_val {b c : B} (f : b ⟶ c) (x : I) {A C : Model P T V b x} (h : A ⟶ C) :
+    ((scalar P T V f x).map h).val = (P.coefficientChange f (label T x)).map h.val := rfl
+
+/-- The forward interchange of identified models is the original semantic interchange. -/
+theorem interchange_hom_app_val {b c : B} (f : b ⟶ c) {x y : I} (g : x ⟶ y) (A : Model P T V b y) :
+    ((interchange P T V f g).hom.app A).val = (P.interchange f (translation T g)).hom.app A.model := rfl
+
+/-- The inverse interchange of identified models retains the original inverse semantic map. -/
+theorem interchange_inv_app_val {b c : B} (f : b ⟶ c) {x y : I} (g : x ⟶ y) (A : Model P T V b y) :
+    ((interchange P T V f g).inv.app A).val = (P.interchange f (translation T g)).inv.app A.model := rfl
+
+/-- The theory diagram sends a named arrow to the restriction functor on identified models. -/
+theorem theorySemantics_map (b : B) {x y : LocallyDiscrete Iᵒᵖ} (g : x ⟶ y) :
+    (theorySemantics P T V b).map g = (pullback P T V b g.as.unop).toCatHom := rfl
+
+/-- The unit cell of the theory diagram is the lifted named unitor. -/
+theorem theorySemantics_mapId (b : B) (x : LocallyDiscrete Iᵒᵖ) :
+    (theorySemantics P T V b).mapId x = Cat.Hom.isoMk (pullbackUnit P T V b x.as.unop) := rfl
+
+/-- The compositor of the theory diagram is the lifted named compositor in contravariant order. -/
+theorem theorySemantics_mapComp (b : B) {x y z : LocallyDiscrete Iᵒᵖ} (f : x ⟶ y) (g : y ⟶ z) :
+    (theorySemantics P T V b).mapComp f g =
+      Cat.Hom.isoMk (pullbackComposition P T V b g.as.unop f.as.unop) := rfl
+
+/-- The theory unit inserts the original unit followed by transport to the actual translated identity. -/
+theorem family_theoryUnit_hom_app (b : B) (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).theoryUnit b x).hom.app A) =
+      (P.theoryUnit b (label T x)).hom.app A.model ≫
+        eqToHom (congrArg (fun h => (P.theoryPullback b h).obj A.model) (translation_id T x).symm) := by
+  change ((underlying P T b).mapId (.mk (Opposite.op x))).inv.toNatTrans.app A.model = _
+  simp [underlying, Pseudofunctor.comp, CoefficientTheoryFamily.theoryUnit]
+
+/-- The inverse unit transports the named identity before applying the inverse underlying unit. -/
+theorem family_theoryUnit_inv_app (b : B) (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).theoryUnit b x).inv.app A) =
+      eqToHom (congrArg (fun h => (P.theoryPullback b h).obj A.model) (translation_id T x)) ≫
+        (P.theoryUnit b (label T x)).inv.app A.model :=
+  underlying_unit P T b x A.model
+
+/-- Theory composition uses the original compositor and the equation identifying the named composite. -/
+theorem family_theoryComposition_hom_app (b : B) {x y z : I} (f : x ⟶ y) (g : y ⟶ z)
+    (A : Model P T V b z) :
+    Subtype.val (((family P T V).theoryComposition b f g).hom.app A) =
+      (P.theoryComposition b (translation T f) (translation T g)).hom.app A.model ≫
+        eqToHom (congrArg (fun h => (P.theoryPullback b h).obj A.model) (translation_comp T f g).symm) := by
+  change ((underlying P T b).mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app A.model = _
+  simp [underlying, Pseudofunctor.comp, CoefficientTheoryFamily.theoryComposition]
+
+/-- Inverse theory composition compares the named composite with the two successive restrictions. -/
+theorem family_theoryComposition_inv_app (b : B) {x y z : I} (f : x ⟶ y) (g : y ⟶ z)
+    (A : Model P T V b z) :
+    Subtype.val (((family P T V).theoryComposition b f g).inv.app A) =
+      eqToHom (congrArg (fun h => (P.theoryPullback b h).obj A.model) (translation_comp T f g)) ≫
+        (P.theoryComposition b (translation T f) (translation T g)).inv.app A.model :=
+  underlying_comp P T b f g A.model
+
+/-- The coefficient unitor on an identified model has the original forward coefficient comparison. -/
+theorem family_coefficientUnit_hom_app (b : B) (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).coefficientUnit b x).hom.app A) =
+      (P.coefficientUnit b (label T x)).hom.app A.model := rfl
+
+/-- The inverse coefficient unitor uses the original inverse coefficient comparison. -/
+theorem family_coefficientUnit_inv_app (b : B) (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).coefficientUnit b x).inv.app A) =
+      (P.coefficientUnit b (label T x)).inv.app A.model := rfl
+
+/-- The coefficient tower comparison acts by the original tower map on every underlying model. -/
+theorem family_coefficientComposition_hom_app {b c d : B} (f : b ⟶ c) (g : c ⟶ d)
+    (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).coefficientComposition f g x).hom.app A) =
+      (P.coefficientComposition f g (label T x)).hom.app A.model := rfl
+
+/-- The inverse coefficient tower comparison acts by the original inverse tower map. -/
+theorem family_coefficientComposition_inv_app {b c d : B} (f : b ⟶ c) (g : c ⟶ d)
+    (x : I) (A : Model P T V b x) :
+    Subtype.val (((family P T V).coefficientComposition f g x).inv.app A) =
+      (P.coefficientComposition f g (label T x)).inv.app A.model := rfl
+
+/-- Interchange in the assembled family evaluates to interchange at the translated theory arrow. -/
+theorem family_interchange_hom_app {b c : B} (f : b ⟶ c) {x y : I} (g : x ⟶ y)
+    (A : Model P T V b y) :
+    Subtype.val (((family P T V).interchange f g).hom.app A) =
+      (P.interchange f (translation T g)).hom.app A.model :=
+  interchange_hom_app_val P T V f g A
+
+/-- Inverse interchange in the assembled family evaluates to the original inverse comparison. -/
+theorem family_interchange_inv_app {b c : B} (f : b ⟶ c) {x y : I} (g : x ⟶ y)
+    (A : Model P T V b y) :
+    Subtype.val (((family P T V).interchange f g).inv.app A) =
+      (P.interchange f (translation T g)).inv.app A.model :=
+  interchange_inv_app_val P T V f g A
 
 end SHIGURE.SemanticChanges.NamedFixed
 end

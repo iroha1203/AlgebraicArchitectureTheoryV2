@@ -231,6 +231,23 @@ structure TheoryPresentationData (J : Type j) [Category.{v} J] where
     InterpretationWitness (representative (f ≫ g))
       ((representative g).comp (representative f))
 
+namespace ComparisonContext
+
+/-- The common fixed vocabulary has no required Laws of its own. -/
+def fixedPresentation (F : Signature.{u}) : PrimitivePresentation where
+  signature := F
+  laws :=
+    { LawName := PEmpty
+      statement := fun n => nomatch n
+      role := fun n => nomatch n }
+  derived n := nomatch n
+
+/-- An embedding of primitive names determines the ambient declaration of every common name. -/
+def fixedName {F : Signature.{u}} {P : PrimitivePresentation.{u}} (n : SignatureNames F P.signature) :
+    Declaration (fixedPresentation F) → Declaration P := Declaration.renameNames n (fun l => nomatch l)
+
+end ComparisonContext
+
 namespace TheoryPresentationData
 
 variable {J : Type j} [Category.{v} J] (D : TheoryPresentationData J)
@@ -273,17 +290,12 @@ def ComparisonCtx.toCtx (U : D.ComparisonCtx) : D.Ctx := ⟨U.val, U.property.1�
 
 /-- The fixed signature as primitive declaration data; fixing a structure
 does not add required Laws to this auxiliary reduct presentation. -/
-def fixedPresentation : PrimitivePresentation where
-  signature := D.fixedSignature
-  laws :=
-    { LawName := PEmpty
-      statement := fun name => nomatch name
-      role := fun name => nomatch name }
-  derived name := nomatch name
+def fixedPresentation : PrimitivePresentation :=
+  ComparisonContext.fixedPresentation D.fixedSignature
 
 /-- The actual fixed declaration names inside a chosen theory presentation. -/
 def fixedDeclarationName (i : J) : Declaration D.fixedPresentation → Declaration (D.presentation i) :=
-  Declaration.renameNames (D.fixedNames i).val (fun name => nomatch name)
+  ComparisonContext.fixedName (D.fixedNames i).val
 
 /-- Pulling back a retained primitive operation retains every sort in its profile. -/
 private theorem fixedOperationSorts (U : D.Ctx) (i : J) (op : Operation D.fixedSignature)

@@ -62,7 +62,11 @@ theorem nativePrimitive_comp {S T U : Theory.{u}} (f : S ⟶ T) (g : T ⟶ U)
 namespace TheoryCarrierRules
 
 variable {J : Type j} [Category.{jh} J] {F : TheorySemantics.{j,jh,t,max u v} J}
-variable (D : TheoryCarrierRules.{j,jh,u,v,w,t,a,d} F) (R : D.Reindexing)
+variable (D : TheoryCarrierRules.{j,jh,u,v,w,t,a,d} F)
+
+section
+
+variable (R : D.CarrierReindexing)
 
 /-- The actual pullback carrier, compared with the carrier of the translated sort. -/
 def actualCarrier {i k : J} (f : i ⟶ k) (B : theoryFiber F k) (s : (D.signature i).SortType) :
@@ -89,18 +93,6 @@ private theorem carrier_transport (i : J) {X Y : (D.rule i).Category} (e : X = Y
 private theorem carrier_comp (i : J) {X Y Z : (D.rule i).Category} (h : X ⟶ Y) (k : Y ⟶ Z)
     (s : (D.signature i).SortType) : (h ≫ k).val s = h.val s ≫ k.val s := rfl
 
-/-- The computed component at every variable sort is the value of the
-primitive symbol interpreted in the independent target endpoint. -/
-theorem evaluate_component {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : theoryFiber F k)
-    (H : D.Symbols R f A B) (s : (D.shared i k).VariableSort) :
-    D.component R f ((D.primitiveMode R).evaluate f A B H) s.val = H.val s := by
-  let h := (D.primitiveMode R).evaluate f A B H
-  have read := congrArg (fun K : D.Symbols R f A B => K.val s)
-    ((D.primitiveMode R).recover_evaluate f A B H)
-  change (D.displayMap f h).val s.val ≫ eqToHom (R.carrierEq f ((D.display k).obj B) s.val) = _ at read
-  simpa only [component, displayMap, D.carrier_comp, D.carrier_transport, Category.assoc,
-    eqToHom_trans, h, actualCarrier] using read
-
 /-- The original carrier conditions on the realization action from
 Setting 7.1: pullback reindexes maps, and the two theoretical
 comparison isomorphisms are identities on carriers. -/
@@ -120,7 +112,23 @@ structure CarrierAction : Prop where
     ∃ e, ((D.display i).map ((F.mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app A)).val s =
       eqToHom e
 
-variable (action : D.CarrierAction R)
+end
+
+variable (R : D.Reindexing)
+
+/-- The computed component at every variable sort is the value of the
+primitive symbol interpreted in the independent target endpoint. -/
+theorem evaluate_component {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : theoryFiber F k)
+    (H : D.Symbols R f A B) (s : (D.shared i k).VariableSort) :
+    D.component R.toCarrierReindexing f ((D.primitiveMode R).evaluate f A B H) s.val = H.val s := by
+  let h := (D.primitiveMode R).evaluate f A B H
+  have read := congrArg (fun K : D.Symbols R f A B => K.val s)
+    ((D.primitiveMode R).recover_evaluate f A B H)
+  change (D.displayMap f h).val s.val ≫ eqToHom (R.carrierEq f ((D.display k).obj B) s.val) = _ at read
+  simpa only [component, displayMap, D.carrier_comp, D.carrier_transport, Category.assoc,
+    eqToHom_trans, h, actualCarrier] using read
+
+variable (action : D.CarrierAction R.toCarrierReindexing)
 
 /-- For *arbitrary* admitted state changes, evaluation reads the symbol
 of the total composite as K at the translated sort after H, with fixed
@@ -129,10 +137,10 @@ theorem component_comp {A B C : TotalCategory F} (f : A.base ⟶ B.base) (g : B.
     (H : D.Symbols R f A.fiber B.fiber) (K : D.Symbols R g B.fiber C.fiber)
     (s : (D.signature A.base).SortType) :
     let P := D.primitiveMode R
-    D.component R (f ≫ g)
+    D.component R.toCarrierReindexing (f ≫ g)
       (P.evaluate (f ≫ g) _ _ (P.comp (A := A) (B := B) (C := C) f g H K)) s =
-      D.component R f (P.evaluate f _ _ H) s ≫
-      D.component R g (P.evaluate g _ _ K) (D.onSort f s) ≫
+      D.component R.toCarrierReindexing f (P.evaluate f _ _ H) s ≫
+      D.component R.toCarrierReindexing g (P.evaluate g _ _ K) (D.onSort f s) ≫
       eqToHom (congrArg ((D.rule C.base).carrier ((D.display C.base).obj C.fiber))
         (action.sort_comp f g s).symm) := by
   let P := D.primitiveMode R
@@ -147,7 +155,7 @@ theorem component_comp {A B C : TotalCategory F} (f : A.base ⟶ B.base) (g : B.
   simp only [Functor.map_comp, D.carrier_comp, Category.assoc, he, eqToHom_trans]
   change ((D.display A.base).map h).val s ≫ _ = ((D.display A.base).map h).val s ≫ _
   apply congrArg (fun z => ((D.display A.base).map h).val s ≫ z)
-  have tail := congrArg (fun z => z ≫ eqToHom (D.actualCarrier R g C.fiber (D.onSort f s)) ≫
+  have tail := congrArg (fun z => z ≫ eqToHom (D.actualCarrier R.toCarrierReindexing g C.fiber (D.onSort f s)) ≫
     eqToHom (congrArg ((D.rule C.base).carrier ((D.display C.base).obj C.fiber))
       (action.sort_comp f g s).symm)) hp
   simpa only [Category.assoc, eqToHom_trans] using tail
@@ -491,8 +499,8 @@ theorem fixedPrimitive_comp (U : D.Ctx) {i k l : J} (f : i ⟶ k) (g : k ⟶ l)
   rw [values]
   change cast _ ((FixedModel.forget.map (h ≫ (D.selectedFixedPullback permitted U M f).map k' ≫
     ((D.fixedSemantics permitted U M).mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app C)).hom.onSort s x) = _
-  simp only [fixedSemantics, Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app,
-    Functor.map_comp, eqToHom_map, Model.comp_apply, Model.eqToHom_apply, cast_cast, cast_eq]
+  simp only [D.fixedSemantics_mapComp_inv_app, Functor.map_comp, eqToHom_map, Model.comp_apply,
+    Model.eqToHom_apply, cast_cast, cast_eq]
   rfl
 
 /-- Identity declaration restriction fixes the selected fixed-model category. -/

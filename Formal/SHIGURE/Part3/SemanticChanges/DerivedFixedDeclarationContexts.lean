@@ -372,6 +372,16 @@ def derivedFixedTheoryFunctor (M : Structure D.fixedSignature) : Jᵒᵖ ⥤ Cat
 def derivedFixedSemantics (M : Structure D.fixedSignature) : TheorySemantics J :=
   (D.derivedFixedTheoryFunctor W U M).toPseudoFunctor'
 
+/-- The inverse composition comparison on a model with derivably fixed data transports along the composition
+law of the underlying contravariant functor. -/
+theorem derivedFixedSemantics_mapComp_inv_app (M : Structure D.fixedSignature)
+    {i k l : J} (f : i ⟶ k) (g : k ⟶ l) (A : D.SelectedFixedModels U.val l M) :
+    ((D.derivedFixedSemantics W U M).mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app A =
+      eqToHom (congrArg (fun F : Cat.of (D.SelectedFixedModels U.val l M) ⟶
+        Cat.of (D.SelectedFixedModels U.val i M) => F.toFunctor.obj A)
+        ((D.derivedFixedTheoryFunctor W U M).map_comp g.op f.op).symm) := by
+  simp only [derivedFixedSemantics, Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app]
+
 /-- Restriction reads precisely the surviving declarations on both sides of pullback. -/
 theorem derivedRestriction_pullback_eq {U V : D.SupportedFixedCtx W} (h : U ≤ V)
     (M : Structure D.fixedSignature) {i k : J} (f : i ⟶ k) :

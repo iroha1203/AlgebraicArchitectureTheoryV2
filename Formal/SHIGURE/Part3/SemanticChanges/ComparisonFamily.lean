@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.ComparisonPresentation
-import Formal.SHIGURE.Part3.SemanticChanges.ReindexedComparisonInterpretation
+import Formal.SHIGURE.Part3.SemanticChanges.WrittenComparisonInterpretation
 import Formal.SHIGURE.Part2.Schemes.PseudofunctorFiberTransport
 
 /-!
@@ -25,7 +25,7 @@ interpretation and the actual declaration functors, is constructed in
 open CategoryTheory
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
-universe b bh ch c u v w t₀ t₁ h₀ h₁ d₀ d₁
+universe b bh ch c u v w t₀ t₁ h d l z
 
 namespace SHIGURE.SemanticChanges
 
@@ -66,8 +66,8 @@ end SHIGURE.SemanticChanges
 namespace SHIGURE.SemanticChanges
 
 /-- The primitive data of one actual comparison fiber in Setting 7.1.
-The fields are the original endpoint rules and fixed/reindexing conditions;
-no readout equivalence is assumed. -/
+The fixed mode interprets the chosen representative and identifies each
+evaluated program with its corresponding pullback primitive. -/
 structure ReindexedComparisonFiber where
   /-- The independent source vocabulary. -/
   sourceSignature : Signature.{u}
@@ -80,9 +80,9 @@ structure ReindexedComparisonFiber where
   /-- Independently admitted target models. -/
   targetObject : Type t₁
   /-- The actual source primitive evaluation rule. -/
-  sourceRule : StructureRule.{u,v,w,t₀,h₀,d₀} sourceSignature carrier sourceObject
+  sourceRule : StructureRule.{u,v,w,t₀,h,d} sourceSignature carrier sourceObject
   /-- The actual target primitive evaluation rule. -/
-  targetRule : StructureRule.{u,v,w,t₁,h₁,d₁} targetSignature carrier targetObject
+  targetRule : StructureRule.{u,v,w,t₁,h,d} targetSignature carrier targetObject
   /-- Actual theory pullback on the independently admitted models and all maps. -/
   pullback : targetRule.Category ⥤ sourceRule.Category
   /-- The sort component of the permitted interpretation. -/
@@ -93,8 +93,14 @@ structure ReindexedComparisonFiber where
   closed : shared.IsSubsignature
   /-- Setting 7.1's actual carrier reindexing equality. -/
   carrierEq : PullbackCarrierIdentification sourceRule targetRule pullback onSort
-  /-- The independent endpoints carry the prescribed common fixed structure. -/
-  fixed : ReindexedFixedAgreement sourceRule targetRule onSort shared
+  /-- The mode's written target language and its actual endpoint interpretation. -/
+  language : PrimitiveProgramLanguage.{u,l} targetSignature
+  /-- Evaluation in the independent target model. -/
+  evaluation : TargetProgramEvaluation targetRule language
+  /-- The permitted representative type and its extraction of typed syntax. -/
+  syntaxData : RuleTranslationSyntax.{u,l,z} sourceSignature targetSignature language
+  /-- The chosen representative, its named fixed data, and its primitive agreement. -/
+  written : WrittenRuleInterpretation sourceRule targetRule pullback onSort shared carrierEq evaluation syntaxData
   /-- Endpoint maps have the fixed-sort components required by Definition 2.2. -/
   fixedMaps : EndpointMapsFixShared sourceRule shared
 
@@ -107,17 +113,16 @@ abbrev semanticCategory : Cat := Cat.of (Core (Comma (𝟭 D.sourceRule.Category
 
 /-- The actual interpretations of new `H_s` symbols and their comparison squares. -/
 noncomputable abbrev primitiveCategory : Cat := Cat.of
-  (ReindexedComparisonGroupoid D.sourceRule D.targetRule D.pullback D.onSort D.shared D.carrierEq D.fixed)
+  D.written.Comparisons
 
 /-- Evaluation of the actual reindexed primitive symbols. -/
 noncomputable def readout : D.primitiveCategory ⥤ D.semanticCategory :=
-  reindexedReadout D.sourceRule D.targetRule D.pullback D.onSort D.shared D.carrierEq D.fixed
+  D.written.readout
 
 /-- The existing concrete readout theorem supplies equivalence; it is not
 an input to the family constructor. -/
 theorem readout_isEquivalence : D.readout.IsEquivalence :=
-  reindexedReadout_isEquivalence D.sourceRule D.targetRule D.pullback D.onSort D.shared
-    D.carrierEq D.fixed D.fixedMaps
+  D.written.readout_isEquivalence D.fixedMaps
 
 /-- The actual primitive evaluation equivalence, generated from the proved
 reindexed readout theorem and the original Setting 7.1 data. -/
@@ -128,7 +133,7 @@ noncomputable def readoutEquivalence : D.primitiveCategory ≌ D.semanticCategor
 /-- Forget only the explicit target-carrier reindexing, retaining the
 primitive maps and every comparison in the original mixed interpretation API. -/
 noncomputable def forgetToMixed : D.primitiveCategory ⥤ MixedGroupoid D.sourceRule D.pullback where
-  obj x := readReindexedMixed D.sourceRule D.targetRule D.pullback D.onSort D.shared D.carrierEq D.fixed x
+  obj x := D.written.readMixed x
   map f := InducedCategory.homMk f.hom
   map_id := by
     intro X
@@ -176,7 +181,7 @@ variable (fiber_eq : ∀ b : B, P.obj (.mk b) = (fibers b).semanticCategory)
 
 /-- Identify the semantic fiber by its specified type equality and apply
 the existing reindexed readout equivalence. No equivalence is supplied by a
-caller: the nontrivial part is generated by `reindexedReadout_isEquivalence`. -/
+caller: the primitive readout equivalence is derived for the selected representative. -/
 noncomputable def reindexedFamilyReadout (b : B) : (fibers b).primitiveCategory ≌ P.obj (.mk b) :=
   (fibers b).readoutEquivalence.trans (Cat.equivOfIso (eqToIso (fiber_eq b).symm))
 
@@ -191,7 +196,7 @@ coefficient/context semantics, using the generated equivalences above. -/
 noncomputable def reindexedComparisonEvaluation : reindexedComparisonFamily fibers P fiber_eq ⟶ P :=
   comparisonEvaluation P (fun b => (fibers b).primitiveCategory) (reindexedFamilyReadout fibers P fiber_eq)
 
-/-- Each evaluation component is the actual `reindexedReadout`, followed
+/-- Each evaluation component reads the written primitive programs, followed
 only by the specified semantic-fiber type identification. -/
 theorem reindexedComparisonEvaluation_component (b : B) :
     ((reindexedComparisonEvaluation fibers P fiber_eq).app (.mk b)).toFunctor =

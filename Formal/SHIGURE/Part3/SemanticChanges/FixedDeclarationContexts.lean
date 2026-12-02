@@ -534,6 +534,16 @@ noncomputable def fixedTheoryFunctor (U : D.Ctx) (M : Structure D.fixedSignature
 noncomputable def fixedSemantics (U : D.Ctx) (M : Structure D.fixedSignature) : TheorySemantics J :=
   (D.fixedTheoryFunctor permitted U M).toPseudoFunctor'
 
+/-- The inverse composition comparison on a fixed model transports along the composition
+law of the underlying contravariant functor. -/
+theorem fixedSemantics_mapComp_inv_app (U : D.Ctx) (M : Structure D.fixedSignature)
+    {i k l : J} (f : i ⟶ k) (g : k ⟶ l) (A : D.SelectedFixedModels U l M) :
+    ((D.fixedSemantics permitted U M).mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app A =
+      eqToHom (congrArg (fun F : Cat.of (D.SelectedFixedModels U l M) ⟶
+        Cat.of (D.SelectedFixedModels U i M) => F.toFunctor.obj A)
+        ((D.fixedTheoryFunctor permitted U M).map_comp g.op f.op).symm) := by
+  simp only [fixedSemantics, Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app]
+
 /-- Restricting declarations commutes with the theory pullback on fixed
 objects, the surviving primitive values, and all identity-on-fixed morphisms. -/
 theorem fixedRestriction_pullback_eq {U V : D.Ctx} (inside : U ≤ V) (M : Structure D.fixedSignature)

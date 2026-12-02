@@ -72,17 +72,10 @@ def permutationRules (σ : Bool → Bool) : TheoryCarrierRules permutationSemant
   shared _ _ := ⟨emptyVocabulary, emptyNames _, emptyNames _⟩
   closed _ _ := ⟨emptyNames_inclusion _, emptyNames_inclusion _⟩
 
-/-- The unique permutation carrier supplies the required pullback equality
-even when the named target sort changes. Both fixed conditions range over
-the empty shared signature. -/
-def permutationReindexing (σ : Bool → Bool) : (permutationRules σ).Reindexing where
+/-- Both target sorts have the same permutation carrier, so any choice of
+sort map identifies each pulled-back carrier with its target carrier. -/
+def permutationReindexing (σ : Bool → Bool) : (permutationRules σ).CarrierReindexing where
   carrierEq _ _ _ := rfl
-  fixed _ _ _ _ hs := by
-    obtain ⟨s, _⟩ := hs
-    exact nomatch s
-  fixedMaps := by
-    rintro i k A B h s ⟨name, _⟩
-    exact Empty.elim name
 
 /-- Constant identity restriction preserves every permutation map. Its unit
 and composition comparisons act on both sorts by the identity permutation. -/
@@ -101,8 +94,7 @@ theorem identity_carrier_action : (permutationRules id).CarrierAction (permutati
     intro i k l f g A s
     exact ⟨rfl, rfl⟩
 
-/-- The swap fails the carrier-action identity law at the first sort even
-though its raw reindexing satisfies the same carrier and fixed conditions. -/
+/-- The swap identifies the carriers and fails the identity law at the first sort. -/
 theorem swap_rejects_carrier_action :
     ¬ (permutationRules Bool.not).CarrierAction (permutationReindexing Bool.not) := by
   intro h

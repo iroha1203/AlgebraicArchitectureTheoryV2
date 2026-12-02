@@ -107,8 +107,8 @@ theorem derivedFixedPrimitive_comp {i k l : J} (f : i ⟶ k) (g : k ⟶ l)
   rw [values]
   change cast _ ((FixedModel.forget.map (h ≫ (D.derivedFixedPullback W U M f).map k' ≫
     ((D.derivedFixedSemantics W U M).mapComp g.op.toLoc f.op.toLoc).inv.toNatTrans.app C)).hom.onSort s x) = _
-  simp only [derivedFixedSemantics, Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app,
-    Functor.map_comp, eqToHom_map, Model.comp_apply, Model.eqToHom_apply, cast_cast, cast_eq]
+  simp only [D.derivedFixedSemantics_mapComp_inv_app, Functor.map_comp, eqToHom_map, Model.comp_apply,
+    Model.eqToHom_apply, cast_cast, cast_eq]
   rfl
 
 /-- The actual context restriction square is induced by equality of the two pullback functors. -/
@@ -139,6 +139,18 @@ private def derivedCompMod {X Y Z : (D.SupportedFixedCtx W)ᵒᵖ} (f : X ⟶ Y)
         simp only [fixed_iso_of_eq, Pseudofunctor.StrongTrans.categoryStruct_comp_naturality_hom,
           D.derived_square, Strict.associator_eqToIso, eqToIso.hom, eqToIso.inv,
           whiskerLeft_eqToHom, eqToHom_whiskerRight, eqToHom_trans])
+
+/-- The unit modification of the supported-context family, expressed on the independently selected model categories. -/
+def derived_context_unit (X : D.SupportedFixedCtx W) :
+    D.derivedFixedContextRestriction W (le_refl X) M ≅ 𝟙 (D.derivedFixedSemantics W X M) :=
+  D.derivedUnitMod W M (Opposite.op X)
+
+/-- The composition modification of restrictions on the three specified supported model categories. -/
+def derived_context_composition {X Y Z : D.SupportedFixedCtx W} (h : X ≤ Y) (k : Y ≤ Z) :
+    D.derivedFixedContextRestriction W (h.trans k) M ≅
+      D.derivedFixedContextRestriction W k M ≫ D.derivedFixedContextRestriction W h M :=
+  D.derivedCompMod W M (show Opposite.op Z ⟶ Opposite.op Y from (homOfLE k).op)
+    (show Opposite.op Y ⟶ Opposite.op X from (homOfLE h).op)
 
 /-- Pointwise equality transports on theory fibers compose coherently as modifications. -/
 private def familyOfTransports {K : Type*} [Category* K] (F : K → TheorySemantics J)
