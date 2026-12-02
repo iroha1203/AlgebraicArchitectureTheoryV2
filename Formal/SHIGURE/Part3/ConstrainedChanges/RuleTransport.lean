@@ -76,9 +76,27 @@ def admissibleTransport (Q : AdmissibleData R) (Q' : AdmissibleData R')
     ((show ObjectProperty (R.Data S.outputType) from Q S.outputType).ι ⋙ F)
     (fun x => preserves x.obj x.property)
 
+/-- Projection API for restricting a semantic functor to admissible records:
+the original object action is retained. -/
+@[simp]
+theorem admissibleTransport_obj_obj (Q : AdmissibleData R) (Q' : AdmissibleData R')
+    (F : R.Data S.outputType ⥤ R'.Data S.outputType)
+    (preserves : ∀ x, x ∈ Q S.outputType → F.obj x ∈ Q' S.outputType)
+    (x : AdmissibleGroupoid R Q) :
+    ((admissibleTransport Q Q' F preserves).obj x).obj = F.obj x.obj := rfl
+
+/-- Projection API for restricting a semantic functor: every original
+comparison is mapped by its original semantic arrow action. -/
+@[simp]
+theorem admissibleTransport_map_hom (Q : AdmissibleData R) (Q' : AdmissibleData R')
+    (F : R.Data S.outputType ⥤ R'.Data S.outputType)
+    (preserves : ∀ x, x ∈ Q S.outputType → F.obj x ∈ Q' S.outputType)
+    {x y : AdmissibleGroupoid R Q} (f : x ⟶ y) :
+    ((admissibleTransport Q Q' F preserves).map f).hom = F.map f.hom := rfl
+
 /-- API for the mathlib free-groupoid lift: a primitive positive edge
 is evaluated by the original prefunctor. -/
-private theorem free_lift_map_generator {V D : Type*} [Quiver V] [Groupoid D]
+theorem free_lift_map_generator {V D : Type*} [Quiver V] [Groupoid D]
     (A : V ⥤q D) {x y : V} (e : x ⟶ y) :
     (Quiver.FreeGroupoid.lift A).map ((Quiver.FreeGroupoid.of V).map e) = A.map e := by
   change (Paths.lift (Quiver.Symmetrify.lift A)).map e.toPosPath = A.map e
@@ -180,7 +198,7 @@ def evaluationTransportIso {f : RuleMap R R'}
       exact freeEvaluation_transport g F objects sound word)
 
 /-- Coherence API for Definition 8.1: specified unit and composite
-comparison words are natural precisely when their naturality loops are
+comparison words become natural when their naturality equations are
 among the designated quotient relations. -/
 theorem quotient_comparison_naturality {P : RulePresentation R}
     {T : Type u} [Category.{v} T] (F G : T ⥤ FreeRuleGroupoid P.graph)

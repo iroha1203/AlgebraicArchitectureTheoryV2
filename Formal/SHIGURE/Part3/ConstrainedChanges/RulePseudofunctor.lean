@@ -296,8 +296,8 @@ def semanticRuleFamily : Pseudofunctor (LocallyDiscrete B) Cat.{w,v} :=
       apply ObjectProperty.hom_ext
       rw [semanticEqToHom A (Category.assoc f g k) x]
       have law := A.pentagon f g k x.obj
-      dsimp [ruleSemanticMap, admissibleTransport]
-      simp only [Category.id_comp]
+      simp only [Cat.Hom₂.comp_app, Cat.whiskerRight_app, Cat.whiskerLeft_app,
+        Cat.associator_hom_app, eqToHom_refl, ruleSemanticMap, Category.id_comp]
       exact cancelPentagon _ _ _ ((A.comp f (g ≫ k)).app x.obj)
         ((A.comp g k).app ((A.map f).obj x.obj)) law)
     (by
@@ -308,8 +308,8 @@ def semanticRuleFamily : Pseudofunctor (LocallyDiscrete B) Cat.{w,v} :=
       apply ObjectProperty.hom_ext
       rw [semanticEqToHom A (Category.id_comp f) x]
       have law := A.left_triangle f x.obj
-      dsimp [ruleSemanticMap, admissibleTransport]
-      simp only [Category.comp_id]
+      simp only [Cat.Hom₂.comp_app, Cat.whiskerRight_app, Cat.leftUnitor_hom_app,
+        eqToHom_refl, ruleSemanticMap, Category.comp_id]
       exact law)
     (by
       intro a b f
@@ -319,8 +319,8 @@ def semanticRuleFamily : Pseudofunctor (LocallyDiscrete B) Cat.{w,v} :=
       apply ObjectProperty.hom_ext
       rw [semanticEqToHom A (Category.comp_id f) x]
       have law := A.right_triangle f x.obj
-      dsimp [ruleSemanticMap, admissibleTransport]
-      simp only [Category.comp_id]
+      simp only [Cat.Hom₂.comp_app, Cat.whiskerLeft_app, Cat.rightUnitor_hom_app,
+        eqToHom_refl, ruleSemanticMap, Category.comp_id]
       exact law)
 
 /-- On vertices the evaluation comparison is computed from recursive rule

@@ -80,8 +80,7 @@ def PointCondition (x : Fin P.coordinateCount → R) : Prop :=
     ∀ j, IsUnit (MvPolynomial.aeval x (P.unitValue j))
 
 /-- The generated finite chart imposes exactly the original candidate
-equations and the evaluation's stated subset conditions. This is the
-direct connection from the chart algebra to Equation (8.1). -/
+equations and the evaluation's stated subset conditions on coordinate tuples. -/
 theorem pullback_pointCondition {n q r s t : ℕ}
     (baseEquation : Fin r → MvPolynomial (Fin n) k)
     (evaluation : Fin q → MvPolynomial (Fin n) k)
@@ -184,7 +183,7 @@ private theorem left_inverse_unique {a b c : R} (ha : a * c = 1)
     _ = b := by rw [ha, one_mul]
 
 /-- The affine-chart assertion following Corollary 8.9: the point
-representation recovers all data and adds only unique inverse variables. -/
+bijection recovers the coordinate tuple and its unique inverse variables. -/
 def pointEquiv : (P.CoordinateRing →ₐ[k] R) ≃ P.Point (R := R) where
   toFun := P.homToPoint
   invFun := P.pointToHom
@@ -214,7 +213,7 @@ def pointEquiv : (P.CoordinateRing →ₐ[k] R) ≃ P.Point (R := R) where
     rfl
 
 /-- The geometric chart assertion after Corollary 8.9 is connected to
-the actual relative spectrum and its full scheme-point functor. -/
+the relative spectrum through its set of scheme-valued test points. -/
 def schemePointEquiv (T : Over (Scheme.Spec.obj (Opposite.op (CommRingCat.of k)))) :
     letI := SHIGURE.globalSectionsAlgebra T
     (T ⟶ SHIGURE.specOver P.CoordinateRing) ≃ P.Point (R := Γ(T.left, ⊤)) := by
@@ -233,8 +232,7 @@ def mapPoint {S : Type u} [CommRing S] [Algebra k S] (f : R →ₐ[k] S)
       rw [← MvPolynomial.comp_aeval_apply]
       exact (x.property.2 j).map f.toMonoidHom⟩
 
-/-- Naturality in the test algebra, as required by Corollary 8.9's
-scheme/groupoid presentation assertion. No flatness assumption is used. -/
+/-- The coordinate-point bijection commutes with every test-algebra map. -/
 theorem pointEquiv_natural {S : Type u} [CommRing S] [Algebra k S]
     (f : R →ₐ[k] S) (x : P.CoordinateRing →ₐ[k] R) :
     P.pointEquiv (f.comp x) = P.mapPoint f (P.pointEquiv x) := by
@@ -242,7 +240,7 @@ theorem pointEquiv_natural {S : Type u} [CommRing S] [Algebra k S]
   rfl
 
 /-- The chart has no nontrivial choice of inverse variables over a fixed
-independent point. This is the uniqueness needed for all comparisons. -/
+independent coordinate point. -/
 theorem inverse_variables_unique (x : Fin P.coordinateCount → R)
     (t t' : Fin P.unitCount → R)
     (ht : ∀ j, t j * MvPolynomial.aeval x (P.unitValue j) = 1)

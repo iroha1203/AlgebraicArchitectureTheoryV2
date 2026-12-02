@@ -11,5 +11,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.EquivalentFiberFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictConditionalFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialEvaluationChartExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransportPredicateExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PointedCoefficientFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRuleFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibilityExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.TwoRuleEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFiber
+import Formal.SHIGURE.Part3.ConstrainedChanges.ExpandedEndpointTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.ExpandedConditionalTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalRecordStrictification
+import Formal.SHIGURE.Part3.ConstrainedChanges.RuleWordMeaningExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

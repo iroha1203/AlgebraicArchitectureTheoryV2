@@ -285,6 +285,19 @@ def strictifyExpandedFunctor {A : Type u₂} [Category.{v₂} A]
   map_id := by intro x; apply ObjectProperty.hom_ext; simp
   map_comp := by intros; apply ObjectProperty.hom_ext; simp [Category.assoc]
 
+/-- Strictification computes its target by replacing the displayed change. -/
+@[simp] theorem strictifyExpandedFunctor_obj {A : Type u₂} [Category.{v₂} A]
+    (Φ : C ⥤ ChangeGroupoid A) (p : EndpointChoice) (a : ModelGroupoid A)
+    (x : ExpandedEndpointFiber Φ p a) :
+    (strictifyExpandedFunctor Φ p a).obj x = strictifyExpandedObj Φ p a x := rfl
+
+/-- The underlying map conjugates by the endpoint replacement at each end. -/
+@[simp] theorem strictifyExpandedFunctor_map_hom {A : Type u₂} [Category.{v₂} A]
+    (Φ : C ⥤ ChangeGroupoid A) (p : EndpointChoice) (a : ModelGroupoid A)
+    {x y : ExpandedEndpointFiber Φ p a} (f : x ⟶ y) :
+    ((strictifyExpandedFunctor Φ p a).map f).hom =
+      (strictifyExpandedIso Φ p a x).inv ≫ f ≫ (strictifyExpandedIso Φ p a y).hom := rfl
+
 /-- Corollary 8.9: strictification is an equivalence after expansion,
 without requiring endpoint transport inside the original record groupoid. -/
 theorem strictifyExpandedFunctor_isEquivalence {A : Type u₂} [Category.{v₂} A]

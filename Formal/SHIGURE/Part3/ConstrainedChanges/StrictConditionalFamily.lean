@@ -39,7 +39,7 @@ def strictEndpointPresentation :
       change f.hom ≫ H.unitIso.hom.app y.obj ≫ _ = (H.unitIso.hom.app x.obj ≫ _) ≫ _
       dsimp only [Functor.id_map] at law
       rw [← Category.assoc, law]
-      dsimp [H, strictifyExpandedFunctor]
+      dsimp only [H, Functor.comp_map, ObjectProperty.ι_map, strictifyExpandedFunctor_map_hom]
       simp [Category.assoc]
       exact law)
   counitIso := NatIso.ofComponents (fun x =>
@@ -49,7 +49,13 @@ def strictEndpointPresentation :
       intro x y f
       let H := expandedEndpointEquivalence Φ p a
       have law := H.counitIso.hom.naturality f
-      dsimp [strictifyExpandedFunctor]
+      dsimp only [Functor.comp_map, ObjectProperty.ι_map, strictifyExpandedFunctor_map_hom]
+      change _ ≫ ((collapseExpandedFiber Φ p a).map
+          (strictifyExpandedIso Φ p a ((expandEndpointFiber Φ p a).obj y)).inv ≫
+          H.counitIso.hom.app y) =
+        ((collapseExpandedFiber Φ p a).map
+          (strictifyExpandedIso Φ p a ((expandEndpointFiber Φ p a).obj x)).inv ≫
+          H.counitIso.hom.app x) ≫ f
       simp only [Functor.map_comp, Category.assoc, Iso.map_hom_inv_id_assoc]
       exact congrArg (fun t => (collapseExpandedFiber Φ p a).map
         ((strictifyExpandedIso Φ p a ((expandEndpointFiber Φ p a).obj x)).inv) ≫ t) law)
