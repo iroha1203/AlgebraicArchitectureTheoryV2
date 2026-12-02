@@ -15,6 +15,7 @@ namespace SHIGURE.ConstrainedChanges.ConditionalIntegerExamples
 open CategoryTheory SHIGURE.SemanticChanges PrimitiveOutputRules
 open NativeExamples (theory)
 
+/-- The coefficient category consists of commutative algebras over the integers. -/
 abbrev Base := CommAlgCat.{0} Int
 
 /-- Each untested integer state is decorated with a Boolean witness. -/

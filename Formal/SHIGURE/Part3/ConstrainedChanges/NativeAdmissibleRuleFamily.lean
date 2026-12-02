@@ -28,6 +28,7 @@ def carrier (σ : Signature.{u}) : Structure σ ⥤ (σ.SortType → Type u) whe
   map_id _ := rfl
   map_comp _ _ := rfl
 
+/-- A structure map is determined by its functions on all sorted carriers. -/
 instance (σ : Signature.{u}) : (carrier σ).Faithful where
   map_injective h := StructureMap.ext fun s x => congrFun (congrFun h s) x
 
