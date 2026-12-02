@@ -222,6 +222,9 @@ pub(super) fn lower_poly_ast(
             lower_poly_ast(&sub, *body)
         }
         ExprKind::Call { callee, args } => {
+            if let Some(Callee::Builtin("rat")) = ctx.law.program().callees.get(callee) {
+                return lower_rat_builtin(ctx, args, node.span);
+            }
             if ctx.depth >= MAX_VIEW_INLINE_DEPTH {
                 return Err(ctx.unsupported(
                     "view call expansion depth limit exceeded in polynomial bridge",
@@ -320,6 +323,50 @@ trait InsertCheck {
 impl InsertCheck for BTreeSet<String> {
     fn insert_or_check(&self, k: &str) -> bool {
         !self.contains(k)
+    }
+}
+
+fn lower_rat_builtin(
+    ctx: &ExprLowerCtx<'_>,
+    args: &[ExprId],
+    span: (usize, usize),
+) -> Result<PolyExpr, SilenceReason> {
+    if *ctx.domain != CoeffDomain::Q {
+        return Err(ctx.unsupported(
+            format!("rat(n, d) constant requires Q domain, got `{}`", ctx.domain),
+            span,
+        ));
+    }
+    let [num_id, den_id] = args else {
+        return Err(ctx.unsupported("rat(n, d) requires exactly 2 arguments", span));
+    };
+    let num = extract_int_literal(ctx, *num_id, span)?;
+    let den = extract_int_literal(ctx, *den_id, span)?;
+    if den <= BigInt::from(0) {
+        return Err(ctx.unsupported("rat(n, d) requires a positive denominator", span));
+    }
+    let lit = ScalarLit::rat(num, den)
+        .ok_or_else(|| ctx.unsupported("invalid rational literal in rat(n, d)", span))?;
+    Ok(PolyExpr::Const(lit))
+}
+
+fn extract_int_literal(
+    ctx: &ExprLowerCtx<'_>,
+    expr_id: ExprId,
+    span: (usize, usize),
+) -> Result<BigInt, SilenceReason> {
+    let id = unwrap_group(ctx.law, expr_id);
+    let Some(node) = ctx.law.program().nodes.get(id) else {
+        return Err(ctx.unsupported("missing integer literal in rat(n, d)", span));
+    };
+    match &node.kind {
+        ExprKind::Int(raw) => raw.parse::<BigInt>().map_err(|e| {
+            ctx.unsupported(format!("invalid integer literal `{raw}`: {e}"), node.span)
+        }),
+        _ => Err(ctx.unsupported(
+            "rat(n, d) arguments must be integer literals in polynomial bridge",
+            node.span,
+        )),
     }
 }
 

@@ -10,6 +10,7 @@ mod archmap_values;
 mod checked_models;
 mod cli;
 mod cli_ac1_limits;
+mod cli_ac2_regressions;
 mod cli_ac2_unified;
 mod cli_ac3_commands;
 mod cli_ac4_edge_cases;
