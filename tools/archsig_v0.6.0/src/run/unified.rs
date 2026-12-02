@@ -277,7 +277,6 @@ pub(super) fn execute_stage_captured(
         if eval.has_refuted_answer() {
             obs_has_refuted = true;
         }
-        top_issues.extend(eval.issues_wire());
         let sum_wire = eval.summary_wire(eval.status(), 0, &[]);
         if let Json::Obj(sfields) = &sum_wire
             && let Some(Json::Arr(sanswers)) = sfields.get("answers")
@@ -292,6 +291,11 @@ pub(super) fn execute_stage_captured(
         }
         let res_wire = eval.result_wire();
         if let Json::Obj(ref rfields) = res_wire {
+            if let Some(Json::Arr(rissues)) = rfields.get("issues") {
+                top_issues.extend(rissues.iter().cloned());
+            } else {
+                top_issues.extend(eval.issues_wire());
+            }
             if let Some(Json::Arr(reqs)) = rfields.get("requests") {
                 for r in reqs {
                     if let Json::Obj(rf) = r
@@ -625,6 +629,7 @@ pub(super) fn execute_stage_captured(
         }
     }
     output::sort_issues(&mut top_issues);
+    output::dedup_issues(&mut top_issues);
 
     let mut summary_fields = JsonObject::from([
         ("format".into(), Json::str("archsig.summary/1")),
@@ -633,15 +638,12 @@ pub(super) fn execute_stage_captured(
         ("answers".into(), Json::Arr(all_summary_answers)),
     ]);
     if !top_issues.is_empty() {
-        summary_fields.insert(
-            "issues".into(),
-            Json::Arr(
-                top_issues
-                    .iter()
-                    .map(shigure::deliver::summary_issue)
-                    .collect(),
-            ),
-        );
+        let mut summary_issues: Vec<Json> = top_issues
+            .iter()
+            .map(shigure::deliver::summary_issue)
+            .collect();
+        output::dedup_issues(&mut summary_issues);
+        summary_fields.insert("issues".into(), Json::Arr(summary_issues));
     }
     if !warnings.is_empty() {
         summary_fields.insert("warnings".into(), Json::Arr(warnings.clone()));

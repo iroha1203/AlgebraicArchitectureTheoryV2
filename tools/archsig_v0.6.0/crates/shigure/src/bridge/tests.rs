@@ -302,3 +302,189 @@ reading AcctInteract {{
         vec![vec!["p".to_owned(), "q".to_owned()]]
     );
 }
+
+#[test]
+fn bridge_lowers_rat_constants_in_q_reading_and_rejects_other_builtins() {
+    let digest = acct_digest();
+    let law = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading RatOps {{
+  use vocabulary Ledger version "1" digest "{digest}";
+  view shifted_total(a: Account): Q = a.checking + a.savings - rat(1, 2);
+  law required target_sum(a: Account): a.checking + a.savings = rat(3, 2);
+  law required half_unit(a: Account): a.checking - a.checking + rat(2, 4) = rat(1, 2);
+  change move_exact(a: Account, delta: Q) = a with {{
+    checking = a.checking - delta,
+    savings = a.savings + delta
+  }};
+  change bump_half(a: Account, eps: Q) = a with {{
+    checking = a.checking + eps - rat(1, 2),
+    savings = a.savings
+  }};
+  change cross_rat(a: Account, p: Q, q: Q) = a with {{
+    checking = a.checking + rat(1, 2) * p * q,
+    savings = a.savings
+  }};
+}}
+"#
+    );
+    let map = format!(
+        r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Ledger", "version": "1", "digest": "{digest}"}}],
+  "sources": [{{"id": "src1", "uri": "file://acct.rs", "revision": "r1", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"}}],
+  "origins": [{{"id": "o_rt", "mode": "observed", "kind": "runtime_observation", "method": "rt", "locations": [{{"source": "src1", "path": "src/acct.rs", "span": [0, 10]}}], "note": "rt"}}],
+  "snapshots": [{{
+    "id": "s1", "origin": "o_rt",
+    "subjects": [{{"id": "acc1", "type": "Ledger.Account", "origin": "o_rt"}}],
+    "atoms": [
+      {{"id": "a1", "subject": "acc1", "field": "Ledger.Account.checking", "value": ["1", "1"], "origin": "o_rt"}},
+      {{"id": "a2", "subject": "acc1", "field": "Ledger.Account.savings", "value": ["1", "2"], "origin": "o_rt"}}
+    ]
+  }}]
+}}"#
+    );
+    let inputs = check_inputs(
+        InputSources::from_bytes(
+            vec![ACCT_DEF.as_bytes().to_vec()],
+            law.into_bytes(),
+            map.into_bytes(),
+        ),
+        &Control::unlimited(),
+    )
+    .unwrap();
+
+    // 1. SemanticPreservation with rat(3, 2), rat(2, 4), rat(1, 2)
+    let task_pres = lower_reading_task(
+        &inputs,
+        "RatOps.move_exact",
+        None,
+        &ShigureBindings::default(),
+    )
+    .unwrap();
+    let out_pres = execute_shigure_task(&task_pres, ShigureQueryKind::SemanticPreservation);
+    assert_eq!(out_pres.verdict, Verdict::Established);
+
+    // 2. ConditionalSolutionSpace: bump_half adds (eps - 1/2), so eps = 1/2 restores invariant
+    let task_solve = lower_reading_task(
+        &inputs,
+        "RatOps.bump_half",
+        None,
+        &ShigureBindings::default(),
+    )
+    .unwrap();
+    let out_solve = execute_shigure_task(&task_solve, ShigureQueryKind::ConditionalSolutionSpace);
+    assert_eq!(out_solve.verdict, Verdict::Established);
+    let restored = out_solve.restored.expect("eps = 1/2 restored");
+    assert_eq!(
+        restored
+            .parameter_assignments
+            .get("eps")
+            .map(String::as_str),
+        Some("1/2")
+    );
+
+    // 3. InteractionAnalysis with rat(1, 2) coefficient
+    let task_inter = lower_reading_task_for_query(
+        &inputs,
+        "RatOps.cross_rat",
+        None,
+        &ShigureBindings::default(),
+        ShigureQueryKind::InteractionAnalysis,
+    )
+    .unwrap();
+    let out_inter = execute_shigure_task(&task_inter, ShigureQueryKind::InteractionAnalysis);
+    assert_eq!(out_inter.verdict, Verdict::Established);
+    let inter = out_inter.interaction.expect("interaction summary");
+    assert_eq!(
+        inter.minimal_failing_subsets,
+        vec![vec!["p".to_owned(), "q".to_owned()]]
+    );
+
+    // 4. Revision lowering with rat(3, 2) constant and negative -rat(1, 2)
+    let rev_task = lower_reading_revision_single(
+        &inputs,
+        "RatOps",
+        "s1",
+        "s1",
+        &ShigureBindings::default(),
+    )
+    .unwrap();
+    let rev_out = solve_revision_task(&rev_task);
+    assert_eq!(rev_out.verdict, Verdict::Established);
+
+    // 5. Negative rat (-rat(1, 2)) also lowers accurately
+    let law_neg = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading NegRat {{
+  use vocabulary Ledger version "1" digest "{digest}";
+  law required neg_sum(a: Account): a.checking + a.savings = -rat(1, 2);
+  change fix_neg(a: Account, eps: Q) = a with {{
+    checking = a.checking + eps + -rat(1, 2),
+    savings = a.savings
+  }};
+}}
+"#
+    );
+    let inputs_neg = check_inputs(
+        InputSources::from_bytes(
+            vec![ACCT_DEF.as_bytes().to_vec()],
+            law_neg.into_bytes(),
+            empty_archmap(&digest).into_bytes(),
+        ),
+        &Control::unlimited(),
+    )
+    .unwrap();
+    let task_neg = lower_reading_task(
+        &inputs_neg,
+        "NegRat.fix_neg",
+        None,
+        &ShigureBindings::default(),
+    )
+    .unwrap();
+    let out_neg = execute_shigure_task(&task_neg, ShigureQueryKind::ConditionalSolutionSpace);
+    assert_eq!(out_neg.verdict, Verdict::Established);
+    assert_eq!(
+        out_neg
+            .restored
+            .expect("eps = 1/2 restored")
+            .parameter_assignments
+            .get("eps")
+            .map(String::as_str),
+        Some("1/2")
+    );
+
+    // 6. Non-rat non-view function call (lambda value call) remains outside bridge_polynomial_subset
+    let law_non_rat_call = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading NonRatCall {{
+  use vocabulary Ledger version "1" digest "{digest}";
+  law required via_fn(a: Account): a.checking = (let id = fn(x: Q) => x in id(a.savings));
+  change noop(a: Account) = a with {{
+    checking = a.checking,
+    savings = a.savings
+  }};
+}}
+"#
+    );
+    let inputs_non_rat = check_inputs(
+        InputSources::from_bytes(
+            vec![ACCT_DEF.as_bytes().to_vec()],
+            law_non_rat_call.into_bytes(),
+            empty_archmap(&digest).into_bytes(),
+        ),
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert!(matches!(
+        lower_reading_task(
+            &inputs_non_rat,
+            "NonRatCall.noop",
+            None,
+            &ShigureBindings::default()
+        ),
+        BridgeOutcome::Unsupported(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+            if condition == "bridge_polynomial_subset"
+    ));
+}
