@@ -1,0 +1,15 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRules
+import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRuleExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.RulePseudofunctor
+import Formal.SHIGURE.Part3.ConstrainedChanges.CategoricalPullbackPseudofunctor
+import Formal.SHIGURE.Part3.ConstrainedChanges.ConditionalChangePseudofunctor
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialEvaluationChart
+import Formal.SHIGURE.Part3.ConstrainedChanges.ConstrainedFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.ConstrainedFamilyExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.EquivalentFiberFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictConditionalFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialEvaluationChartExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransportPredicateExamples
+
+/-! # Admissible rules and conditional changes with fixed identification -/
