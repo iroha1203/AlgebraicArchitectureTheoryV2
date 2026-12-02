@@ -45,6 +45,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCoherentTheoryMode
 import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicComonoidObjects
 import Formal.SHIGURE.Part3.SemanticChanges.NativeStandardCoefficientRestrictionExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CanonicalIndexedRestrictionExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingOriginalReadout
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorTypedReadout
+import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicUnaryProgramExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TypedTensorOperandExamples
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalProgramPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalDescentPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingOriginalPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpanPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicProgramPredicateExamples
 
 import Formal.SHIGURE.Part3.SemanticChanges.ComparisonPresentation
 import Formal.SHIGURE.Part3.SemanticChanges.ComparisonSyntax

@@ -1,13 +1,14 @@
-import Formal.SHIGURE.Part3.SemanticChanges.NativeIntrinsicProgramCharts
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSelectedOriginalPrograms
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCanonicalPrimitiveComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.CanonicalPrimitiveTheoryMode
 
 /-!
 # Native interpretations in the coherent theory mode
 
 The representative of each theory arrow is evaluated in its target Part I
-model. All five primitive values descend along the native input comparison.
-Every representative entering this target uses the same ordered singleton
-coordinates. Arbitrary endpoint reference isomorphisms are retained.
+model. At a fixed sort map, every representative uses the same actual
+assignment comparison. The original terms and formulas determine their
+source stage graphs before comparison with the native pullback. Arbitrary endpoint reference isomorphisms are retained.
 
 A display of another semantic family needs only its fiber equivalences and
 their natural comparison with these actual native pullback functors.
@@ -26,31 +27,31 @@ open CanonicalPrimitive
 variable {P Q : PrimitivePresentation.{u}} {sh : SharedSignature P.signature Q.signature}
 variable {i : Interpretation P.theory Q.theory}
 
-/-- The actual native realization of one interpretation at every target
-model, including the certified guard and the complete reference comparison. -/
+/-- Realize the representative through the native operations on terms and positive formulas.
+The source profiles are assigned independently of the representative at a given sort map. -/
 def realizedInterpretationData (closed : sh.IsSubsignature)
     (w : FixedTranslationWitness (P := P) (Q := Q) sh i) :
     RealizedInterpretationData (signatureRealization P.theory sh.left)
-      (signatureRealization Q.theory sh.right) (pullback i) i :=
-  .ofAligned (interpretationData closed w) orderedProgramChart
+      (signatureRealization Q.theory sh.right) (pullback i) i originalAlgebra
+      (originalContexts P.theory Q.theory i.onSort) where
+  carrier := carrierEq i
+  pull_map := fun _ _ => rfl
+  reference := sharedPullback closed w
+  formed B := originalFormed B i
+  guards B p := original_guards B i p
+  computes B := original_computes B i
 
-/-- All five projected values are the original native evaluation, including
-the partial arrow on its original represented domain. -/
+/-- All five original source graphs and predicates agree with their native Part I evaluations. -/
 theorem realized_values (closed : sh.IsSubsignature)
     (w : FixedTranslationWitness (P := P) (Q := Q) sh i) (B : Model Q.theory) :
-    ((realizedInterpretationData closed w).programs B).values = (programRealization i B).values := rfl
+    (realizedInterpretationData closed w).stages B = nativeStageData B i := original_stages_eq B i
 
-/-- The native model has the same specified structural coordinates for every
-incoming representative, independently of its source presentation. -/
-theorem realized_structural (closed : sh.IsSubsignature)
-    (w : FixedTranslationWitness (P := P) (Q := Q) sh i) (B : Model Q.theory) :
-    ((realizedInterpretationData closed w).programs B).structural = Intrinsic.testing (programInputPoints Q.theory) B := rfl
-
-/-- The independently computed descended native diagram is the original
-written diagram on all the source primitive profiles. -/
+/-- The descended diagram represents the same native source data on every generalized input. -/
 theorem realized_target (closed : sh.IsSubsignature)
     (w : FixedTranslationWitness (P := P) (Q := Q) sh i) (B : Model Q.theory) :
-    (realizedInterpretationData closed w).target B = (interpretationData closed w).target B := rfl
+    (nativeStageData B i).Computes ((realizedInterpretationData closed w).target B) := by
+  rw [← realized_values closed w B]
+  exact (realizedInterpretationData closed w).target_computes B
 
 /-- The genuine equation readout recovers the complete native comparison
 category over an arbitrary common reference model of the fixed vocabulary. -/
@@ -66,14 +67,15 @@ variable (M : (rule (signatureTheory D.fixedSignature)).Category)
 
 /-- The native family over one common model. Its fibers include all native
 structure maps commuting with the chosen whole-reference isomorphisms. -/
-def nativeTheoryModels : TheoryModels.{j,jh,u,u,u+1,u+1,u,u+1,u+1,0,0} D where
+def nativeTheoryModels : TheoryModels D where
   carrier := Cat.of (Type u)
   fixedModels := Model (signatureTheory D.fixedSignature)
   fixedRule := rule (signatureTheory D.fixedSignature)
   reference := M
   models k := Model (D.presentation k).theory
   rule k := NativeCartesian.rule (D.presentation k).theory
-  structural k B := Intrinsic.testing (programInputPoints (D.presentation k).theory) B
+  operations _ B := originalAlgebra B
+  sourceContexts i k σ B := originalContexts (D.presentation i).theory (D.presentation k).theory σ B
   inputs k := (NativeCartesian.inputs (signatureTheory D.fixedSignature) (D.presentation k).theory
     (D.fixedNames k).val.onSort).toSupported
   reduct k := signatureRealization (D.presentation k).theory (D.fixedNames k).val
@@ -99,7 +101,6 @@ def theoryAction (F : TheorySemantics.{j,jh,c,u} J)
   display := display
   pull f := pullback (D.representative f)
   interpreted f := realizedInterpretationData (D.sharedNames_closed _ _) (W f)
-  interpretedStructure _ _ := rfl
   restrict := restrict
 
 end SHIGURE.SemanticChanges.NativeCartesian

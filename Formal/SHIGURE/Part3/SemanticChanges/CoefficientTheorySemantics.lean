@@ -469,7 +469,7 @@ private theorem mem_formula_rename
     rw [hs]
 
 /-- API for single valuedness of a translated term graph in a copying model. -/
-private theorem term_graph_unique (A : Models T B) {Γ : List T.signature.SortType}
+theorem term_graph_unique (A : Models T B) {Γ : List T.signature.SortType}
     {s : T.signature.SortType} (t : Term T.signature Γ s) (U : (Over B)ᵒᵖ)
     (x : (sheafTuple A.obj.carrier Γ).val.obj U)
     {y z : (A.obj.carrier s).val.obj U}
@@ -506,7 +506,7 @@ private theorem term_graph_unique (A : Models T B) {Γ : List T.signature.SortTy
   exact hl U hyp
 
 /-- API for the unique-choice principle for the actual sheaf interpretation of term graphs. -/
-private theorem term_graph_exists_unique (A : Models T B)
+theorem term_graph_exists_unique (A : Models T B)
     {Γ : List T.signature.SortType} {s : T.signature.SortType}
     (t : Term T.signature Γ s) (U : (Over B)ᵒᵖ)
     (x : (sheafTuple A.obj.carrier Γ).val.obj U)
@@ -649,7 +649,7 @@ def structurePullback (i : Interpretation S T) (A : Models T B) :
                           ((partial_graph i A p V x'.val).mp x'.property).exists.choose_spec}⟩
 
 /-- API comparing primitive graph sections with their translated term graph. -/
-private theorem pullback_graph_iff (i : Interpretation S T) (A : Models T B)
+theorem pullback_graph_iff (i : Interpretation S T) (A : Models T B)
     (op : Operation S.signature) (U : (Over B)ᵒᵖ)
     (x : (sheafTuple (A.obj.carrier ∘ i.onSort) op.arity.inputs).val.obj U)
     (y : (A.obj.carrier (i.onSort op.arity.output)).val.obj U) :

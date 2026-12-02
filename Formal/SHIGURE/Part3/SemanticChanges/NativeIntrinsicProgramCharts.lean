@@ -1,5 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicPrimitivePrograms
-import Formal.SHIGURE.Part3.SemanticChanges.NativeCanonicalPrimitiveComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicStructuralWires
 import Formal.SHIGURE.Part3.SemanticChanges.NativeGuardedProgramExamples
 
 /-!
@@ -85,12 +84,6 @@ def orderedProgramChart {T : Theory.{u}} (B : Model T) :
     apply ConcreteCategory.hom_ext (C := Type u)
     exact ordered_read B P Γ x
   unary _ _ _ := rfl
-
-/-- Native Part I evaluation supplies the five intrinsic meanings of any
-actual interpretation with their original values and predicate domains. -/
-noncomputable def intrinsicPrograms {S T : Theory.{u}} (i : Interpretation S T) (B : Model T) :
-    IntrinsicProgramRealization (rule T) i B :=
-  IntrinsicProgramRealization.ofProbed (programRealization i B) (orderedProgramChart B)
 
 namespace TwistedChart
 

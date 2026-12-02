@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveProgramDescent
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalInterpretationData
+import Formal.SHIGURE.Part3.SemanticChanges.WrittenOriginalPrograms
 import Formal.SHIGURE.Part3.SemanticChanges.SupportedInputExamples
 import Formal.SHIGURE.Part1.IdentityInterpretation
 
@@ -21,7 +22,7 @@ open CategoryTheory
 
 namespace SHIGURE.SemanticChanges.UsedProfileDescentExamples
 
-open CanonicalPrimitive PrimitiveComparisonSquares
+open CanonicalPrimitive PrimitiveComparisonSquares ProgramTerm
 
 noncomputable section
 
@@ -114,20 +115,8 @@ def interpretation : Interpretation sourceTheory targetTheory where
   definedPartial name := nomatch name
   preserves name := nomatch name
 
-/-- The translated primitive is realized by its actual target zero map,
-with the intrinsic named-primitive constructor as its proof of meaning. -/
-def programs (B : Bool → ModuleCat k) :
-    IntrinsicProgramRealization.{0,0,1,1,0,1,0,0} (targetRule k) interpretation B where
-  structural := Intrinsic.ordered (targetRule k) B
-  total _ := ⟨(targetRule k).total B (), by
-    change Intrinsic.Total (Intrinsic.ordered (targetRule k) B)
-      (Term.primitive (.total (sig := targetTheory.signature) ())) ((targetRule k).total B ())
-    exact Intrinsic.Total.total (r := targetRule k) (B := B)
-      (F := Intrinsic.ordered (targetRule k) B) ()⟩
-  relation name := nomatch name
-  domain name := nomatch name
-  partialValue name := nomatch name
-  quantity name := nomatch name
+private abbrev mode (B : Bool → ModuleCat k) : WrittenStage.Mode.{0,0,1,1,0,1,0,0} (targetRule k) B :=
+  WrittenStage.Mode.ordered (Intrinsic.ordered _ B)
 
 /-- The actual source input at the used declaration, in the module category. -/
 private abbrev sourceInput (B : Bool → ModuleCat k) : ModuleCat k :=
@@ -137,53 +126,57 @@ private abbrev sourceInput (B : Bool → ModuleCat k) : ModuleCat k :=
 private abbrev targetInput (B : Bool → ModuleCat k) : ModuleCat k :=
   ((targetRule k).input [false, false]).obj B
 
-/-- The common ordered word at the source declaration. -/
-private abbrev wordInput (B : Bool → ModuleCat k) : ModuleCat k :=
-  orderedCarrierWord (sourceRule k) ([false, true].map (B ∘ SupportedInputExamples.collapse))
+/-- The source input is read in its own tensor presentation, in the common module frame. -/
+private def usedView (B : Bool → ModuleCat k) :
+    WrittenStage.View (targetRule k) B [false, false] (sourceInput k B) :=
+  ⟨sourceWord (r₀ := sourceRule k) (r₁ := targetRule k) rfl interpretation.onSort B [false, true], inferInstance⟩
 
-/-- The source presents its used tensor input by its own ordered-word map. -/
-private def sourcePresentation (B : Bool → ModuleCat k) : wordInput k B ⟶ sourceInput k B :=
-  orderedInputPresentation (sourceRule k) [false, true] (B ∘ SupportedInputExamples.collapse)
+/-- The target quotient is zero and the source tensor maps to it. -/
+private def inputToZero (B : Bool → ModuleCat k) : sourceInput k B ⟶ targetInput k B :=
+  ModuleCat.ofHom 0
 
-/-- The translated declaration has its actual word map to the zero input. -/
-private def targetPresentation (B : Bool → ModuleCat k) : wordInput k B ⟶ targetInput k B :=
-  targetWord (S := sourceTheory) (T := targetTheory) (r₀ := sourceRule k) (r₁ := targetRule k)
-    rfl interpretation.onSort B [false, true]
+private theorem wire_toZero (B : Bool → ModuleCat k) :
+    WrittenStage.wire (mode k B) (usedView k B) (fun i => i) = some (inputToZero k B) := by
+  unfold WrittenStage.wire
+  rw [WrittenStage.wordRoute_identity, Option.bind_some]
+  apply WrittenStage.View.descend_eq_some
+  apply ModuleCat.hom_ext
+  ext x
+  exact Subsingleton.elim (α := PUnit) _ _
 
-/-- A zero value descends through any two actual presentations in modules. -/
-private def zeroValue {W X Y V : ModuleCat k} (a : W ⟶ X) (b : W ⟶ Y)
-    (v : Y ⟶ V) (hv : v = ModuleCat.ofHom (0 : Y →ₗ[k] V)) : WordDescent.Value a b v where
-  value := ModuleCat.ofHom (0 : X →ₗ[k] V)
-  factors := by
-    rw [hv]
-    apply ModuleCat.hom_ext
-    ext x
-    rfl
+/-- The named target primitive acts on the image of the actual source input. -/
+private def sourceGraph (B : Bool → ModuleCat k) : StageValue (sourceInput k B) (B false) :=
+  (StageValue.ofTotal (inputToZero k B)).comp (WrittenStage.primitive (targetRule k) B (.total ()))
 
-/-- Expressing the selected target primitive in the common frame retains
-its actual zero value, independently of either word presentation. -/
-private theorem framed_program_zero (B : Bool → ModuleCat k) (f : Unit) :
-    framedValue (S := sourceTheory) (T := targetTheory) (r₀ := sourceRule k) (r₁ := targetRule k)
-      rfl B ((programs k B).total f).val =
-        ModuleCat.ofHom (0 : targetInput k B →ₗ[k] B false) := by
-  change ModuleCat.ofHom (0 : targetInput k B →ₗ[k] B false) ≫ 𝟙 (B false) = _
-  exact Category.comp_id _
+/-- The context reads its supplied ordered quotient at every profile of this sort map. -/
+private def contexts (B : Bool → ModuleCat k) :
+    SelectedOriginal.Contexts (r₀ := sourceRule k) interpretation.onSort B rfl (mode k B).originalAlgebra :=
+  fun _ => some ()
 
-/-- The factorization of the selected primitive is proved as one typed
-module calculation before constructing the whole descent record. -/
-private def totalDescent (B : Bool → ModuleCat k) (f : Unit) :
-    WordDescent.Value (sourcePresentation k B) (targetPresentation k B)
-      (framedValue (S := sourceTheory) (T := targetTheory) (r₀ := sourceRule k) (r₁ := targetRule k)
-        rfl B ((programs k B).total f).val) :=
-  zeroValue k _ _ _ (framed_program_zero k B f)
+private theorem source_evaluated (B : Bool → ModuleCat k) (f : Unit) :
+    SelectedOriginal.operation interpretation (contexts k B) (.total f) = some (sourceGraph k B) := by
+  cases f
+  change (((mode k B).originalAlgebra.readTerm (word := (usedView k B).word) (epi := (usedView k B).epi)
+    () (Term.primitive (.total ()))).map _) = _
+  rw [WrittenStage.originalAlgebra_readTerm (mode k B) (usedView k B)]
+  rw [WrittenStage.foldTerm_primitive_atView (mode k B) (.total ()) (usedView k B)
+    (inputToZero k B) (wire_toZero k B)]
+  rfl
 
-/-- Each selected primitive descends separately. The used binary value is
-zero, and its factorization uses only the two actual word presentations. -/
-def descent (B : Bool → ModuleCat k) : ProgramDescent (sourceRule k) B (programs k B) where
-  frame := rfl
-  total f := totalDescent k B f
+/-- At the generic source input the original computation gives the actual source zero map. -/
+private theorem source_zero (B : Bool → ModuleCat k) :
+    (sourceGraph k B).holds (𝟙 _) (ModuleCat.ofHom (0 : sourceInput k B →ₗ[k] B false)) := by
+  refine ⟨inputToZero k B, Category.id_comp _, ?_⟩
+  apply ModuleCat.hom_ext
+  ext x
+  rfl
+
+/-- The single selected primitive succeeds on the actual source presentation. -/
+private def formed (B : Bool → ModuleCat k) : SelectedOriginal.Formed interpretation (contexts k B) where
+  total f := by rw [source_evaluated]; rfl
   quantity name := nomatch name
   relation name := nomatch name
+  guard name := nomatch name
   partialOp name := nomatch name
 
 /-- Every linear family preserves a binary zero primitive. -/
@@ -210,15 +203,17 @@ def pull : (targetRule k).Category ⥤ (sourceRule k).Category where
   map_id _ := Subtype.ext (funext fun _ => rfl)
   map_comp _ _ := Subtype.ext (funext fun _ => rfl)
 
-/-- The actual source zero primitive equals the independently descended zero value. -/
-private def agreement (B : Bool → ModuleCat k) : PrimitiveDiagramAgreement (sourceRule k)
+/-- The actual source primitive is the generic value of this independent computation. -/
+private theorem computes (B : Bool → ModuleCat k) : (formed k B).stages.Computes
     (PrimitiveDiagram.reindex (sourceRule k) (funext (fun _ => rfl))
-      (primitiveAt (sourceRule k) ((pull k).obj B))) (descent k B).diagram where
-  total _ := rfl
-  relation name := nomatch name
-  domain name := nomatch name
-  partialValue name := nomatch name
+      (primitiveAt (sourceRule k) ((pull k).obj B))) where
+  total f := by
+    have root := ((formed k B).reads.1 f).symm.trans (source_evaluated k B f)
+    rw [Option.some.inj root]
+    exact source_zero k B
   quantity name := nomatch name
+  relation name := nomatch name
+  partialOp name := nomatch name
 
 /-- The common reference vocabulary is empty. -/
 private def emptySignature : Signature where
@@ -304,14 +299,14 @@ private def reference : SharedPullback (sh := shared) (reduct k [false, true])
 
 /-- A genuine realized interpretation with per-primitive descent accepts
 this used binary profile without assuming any input isomorphism. -/
-def data : RealizedInterpretationData.{0,0,1,1,1,0,1,0,0,0} (sh := shared) (reduct k [false, true])
-    (reduct k [false, false]) (pull k) interpretation where
+def data : RealizedInterpretationData (sh := shared) (reduct k [false, true])
+    (reduct k [false, false]) (pull k) interpretation (fun B => (mode k B).originalAlgebra) (contexts k) where
   carrier _ _ := rfl
   pull_map := pull_map k
   reference := reference k
-  programs := programs k
-  descent := descent k
-  agreement := agreement k
+  formed := formed k
+  guards _ name := nomatch name
+  computes := computes k
 
 /-- Every source module assignment has its actual empty reference coordinates. -/
 private def sourceEndpoint (A : Bool → ModuleCat k) :
@@ -354,8 +349,8 @@ theorem not_supported_inputComparison [Nontrivial k] :
 /-- Genuine per-primitive descent is inhabited together with the failure of
 input isomorphism on a used declaration profile. -/
 theorem realized_accepts_without_used_iso [Nontrivial k] :
-    Nonempty (RealizedInterpretationData.{0,0,1,1,1,0,1,0,0,0} (sh := shared) (reduct k [false, true])
-      (reduct k [false, false]) (pull k) interpretation) ∧
+    Nonempty (RealizedInterpretationData (sh := shared) (reduct k [false, true])
+      (reduct k [false, false]) (pull k) interpretation (fun B => (mode k B).originalAlgebra) (contexts k)) ∧
       ¬ Nonempty (SupportedInputComparison (sourceRule k) (targetRule k) interpretation.onSort) :=
   ⟨⟨data k⟩, not_supported_inputComparison k⟩
 

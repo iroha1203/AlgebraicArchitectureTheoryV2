@@ -523,10 +523,10 @@ variable {S T : Theory.{u}} {C : Cat.{v,w}} {O₀ : Type t₀} {O₁ : Type t₁
 variable {r₀ : StructureRule.{u,v,w,t₀,h,d} S.signature C O₀}
 variable {r₁ : StructureRule.{u,v,w,t₁,h,d} T.signature C O₁}
 
-/-- The five selected programs of an actual Part I interpretation are
-realized as typed ambient arrows and subobjects. Each projection carries
-its own proof of meaning on its original syntax. In particular the guarded
-value is certified on the very mono selected for its domain. -/
+/-- Supplied target representatives for the five families of translated declarations.
+Total-operation and quantity arrows agree with term evaluation on the chosen tuple
+probes. Relations and designated domains satisfy the displayed-predicate judgment.
+Each guarded value has a formation proof on its designated domain mono. -/
 structure ProgramRealization (i : Interpretation S T)
     (tests : StructureInputPoints.{u,v,w,t₁,hp,dp,h,d} r₁) (B : O₁) where
   total (f : S.signature.Total) :
@@ -542,8 +542,8 @@ structure ProgramRealization (i : Interpretation S T)
 
 variable {i : Interpretation S T} {tests : StructureInputPoints.{u,v,w,t₁,hp,dp,h,d} r₁}
 
-/-- Read the selected program on its original target input, then identify
-only its used declaration profile with the supported source input. -/
+/-- Transport the supplied target arrows and predicate representatives along the
+supported source-profile isomorphisms to obtain a primitive diagram. -/
 noncomputable def writtenDiagram (D : SupportedInputComparison r₀ r₁ i.onSort)
     (B : O₁) (programs : ProgramRealization i tests B) :
     PrimitiveDiagram r₀ (r₁.carrier B ∘ i.onSort) where
@@ -568,9 +568,9 @@ variable (L : NamedPrimitiveReduct.Realization r₀ rk sh.left DL)
 variable (R : NamedPrimitiveReduct.Realization r₁ rk sh.right DR)
 variable (P : r₁.Category ⥤ r₀.Category)
 
-/-- Setting 7.1 for one actual interpretation. Its program meanings are
-obtained on the independent target. The pullback is compared only with
-their computed primitive diagram and the action on endpoint maps. -/
+/-- Pullback comparison for the supplied target representatives and their chosen tuple
+tests. The data include the supported input isomorphisms, agreement with the model
+pullback diagram, and the pullback action on endpoint maps. -/
 structure InterpretationData (i : Interpretation S T)
     (tests : StructureInputPoints.{u,v,w,t₁,hp,dp,h,d} r₁) where
   carrier : PullbackCarrierIdentification r₀ r₁ P i.onSort
@@ -586,24 +586,23 @@ namespace InterpretationData
 
 variable {L R P} (I : InterpretationData L R P i tests)
 
-/-- The genuine target diagram of Construction 7.5, computed on the given
-representative, before the source endpoint or its variables are chosen. -/
+/-- The transported primitive diagram of the supplied representatives at `B`. -/
 noncomputable abbrev target (B : O₁) := writtenDiagram I.inputs B (I.programs B)
 
-/-- Theorem 7.6 for all semantic arrows between independently referenced
-endpoints, with the actual selected programs in its six equations. -/
+/-- Via `I.agreement`, variable assignments satisfying the six equations for `I.target`
+correspond to all arrows from the referenced source to the pullback of the referenced target. -/
 noncomputable abbrev allHomEquiv {M : rk.Category} (A : ReferencedPrimitiveModel L.reduct M) (B : ReferencedPrimitiveModel R.reduct M) :=
   strictHomEquiv I.reference I.target I.agreement A B
 
-/-- All pairs commuting with the true variables are precisely the
-isomorphisms of semantic changes, using the actual action on every map. -/
+/-- Via `I.agreement` and `I.pull_map`, pairs of endpoint isomorphisms commuting with
+the given variable assignments correspond to isomorphisms of the associated semantic changes. -/
 noncomputable abbrev rawHomEquiv {M : rk.Category} {A A' : ReferencedPrimitiveModel L.reduct M} {B B' : ReferencedPrimitiveModel R.reduct M}
     (H : {H // SixEquations I.reference I.target A B H})
     (H' : {H // SixEquations I.reference I.target A' B' H}) :=
   comparisonHomEquiv I.reference I.target I.agreement I.pull_map H H'
 
-/-- The fixed-interpretation equivalence for the chosen actual syntax
-and the two endpoints over a single common primitive realization. -/
+/-- For the supplied representatives, `I.agreement` gives the readout equivalence
+with the core of the referenced comma category. -/
 theorem readout_equivalence (M : rk.Category) :
     (readout I.reference I.target I.agreement M).IsEquivalence :=
   readout_isEquivalence I.reference I.target I.agreement M

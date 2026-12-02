@@ -141,7 +141,7 @@ private theorem kept {m n : ℕ} (e : m ≤ n) {i k : Fin 2}
       H.val ((named e).variableName s) :=
   NamedRestriction.symbols_variable (display e) (compatible e) f A B H s
 
-/-- The nonidentity theory index in the walking arrow. -/
+/-- The nonidentity theory change from index zero to index one. -/
 private abbrev edge : (0 : Fin 2) ⟶ 1 := homOfLE (by decide)
 
 /-- The whole native indexed presentation uses the same original written
@@ -155,8 +155,8 @@ private abbrev written : (action 3).Symbols edge
     partialValue := fun n => nomatch n.val
     quantity := fun n => nomatch n.val }, fun n => nomatch n.val⟩⟩
 
-/-- At the nonidentity theory index negation survives both proper inclusions,
-and the second symbol survives the first inclusion as the identity. -/
+/-- Along the nonidentity theory change, negation survives both proper
+inclusions, and the second symbol survives the first inclusion as the identity. -/
 theorem two_stage_values :
     scope 1 < scope 2 ∧ scope 2 < scope 3 ∧
     (let j := (by decide : 2 ≤ 3)
@@ -170,8 +170,9 @@ theorem two_stage_values :
   exact ⟨rfl, rfl⟩
 
 /-- The two directly computed restrictions agree with the two genuine
-semantic transports on all indexed comparison morphisms, including those
-whose two endpoint theory indices change. -/
+semantic transports on all indexed comparison morphisms. Here comparison
+morphisms retain both theory indices, since every isomorphism in `Fin 2`
+is an identity. -/
 theorem two_stage_comparison_functors :
     let j := (by decide : 2 ≤ 3)
     let h := (by decide : 1 ≤ 2)

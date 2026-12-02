@@ -20,7 +20,7 @@ open CategoryTheory
 open CategoryTheory.Bicategory
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
-universe j b c u v w t a d k hp dp w' t' a' d' k' hp' dp' m n
+universe j b c u v w t a d k cv cp ch cl cx w' t' a' d' k' cv' cp' ch' cl' cx' m n
 
 noncomputable section
 
@@ -32,7 +32,7 @@ open CanonicalPrimitiveDirectRestriction
 variable {J : Type j} [Category.{b} J]
 variable {P Q : TheoryPresentationData.{u,j,b} J}
 variable {F G : TheorySemantics.{j,b,c,max u v} J}
-variable {V : TheoryModels.{j,b,u,v,w,t,a,d,k,hp,dp} P}
+variable {V : TheoryModels.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} P}
 
 /-- The carrier image of the actual indexed action uses its original
 displayed carrier functors and the natural pullback chart. -/
@@ -106,7 +106,7 @@ theorem evaluate_toImage {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : theo
   apply values_injective (chart E) f
   exact (values_evaluate (chart E) f A B _).trans (funext (E.component_evaluate f A B H)).symm
 
-variable {W : TheoryModels.{j,b,u,v,w',t',a',d',k',hp',dp'} Q} (U : W.Action G) {α : F ⟶ G}
+variable {W : TheoryModels.{j,b,u,v,w',t',a',d',k',cv',cp',ch',cl',cx'} Q} (U : W.Action G) {α : F ⟶ G}
 
 /-- Direct coefficient action on genuine six-equation variables. Its
 object formula is the dependent coefficient action on the original maps. -/
@@ -174,33 +174,37 @@ structure ModelsAt (C : Cat.{v,w}) (P : TheoryPresentationData.{u,j,b} J) where
   models : J → Type t
   /-- The actual model rule at an endpoint. -/
   rule (i : J) : StructureRule.{u,v,w,t,a,d} (P.presentation i).signature C (models i)
-  /-- The structural interpretation shared by incoming arrows at this target model. -/
-  structural (i : J) (B : models i) : Intrinsic.Structure.{u,v,w,t,a,d,hp,dp} (rule i) B
+  /-- The original constructor operations shared by incoming arrows at this model. -/
+  operations (i : J) (B : models i) : OriginalProgram.Algebra.{u,v,w,t,a,d,cv,cp,ch,cl,cx} (rule i) B
   /-- Shared input comparisons for the named fixed vocabulary of each endpoint. -/
   inputs (i : J) : SupportedInputComparison fixedRule (rule i) (P.fixedNames i).val.onSort
+  /-- The profile correspondence of the two rules at the fixed sort map and model. -/
+  sourceContexts (i k : J) (σ : (P.presentation i).signature.SortType → (P.presentation k).signature.SortType)
+      (B : models k) : SelectedOriginal.Contexts σ B
+        ((inputs k).sameFrame.trans (inputs i).sameFrame.symm) (operations k B)
   /-- The whole named shared reduct of the actual endpoint. -/
   reduct (i : J) : NamedPrimitiveReduct.Realization (rule i) fixedRule (P.fixedNames i).val (inputs i)
 
 /-- Read an ambient-indexed presentation as the original theory model family. -/
 def ModelsAt.pack (A : ModelsAt C P) : TheoryModels P :=
-  ⟨C, A.fixedModels, A.fixedRule, A.reference, A.models, A.rule, A.structural, A.inputs, A.reduct⟩
+  ⟨C, A.fixedModels, A.fixedRule, A.reference, A.models, A.rule, A.operations, A.inputs, A.sourceContexts, A.reduct⟩
 
 /-- Every original family has the indicated ambient-indexed presentation. -/
 def ModelsAt.ofTheoryModels (V : TheoryModels P) : ModelsAt V.carrier P :=
-  ⟨V.fixedModels, V.fixedRule, V.reference, V.models, V.rule, V.structural, V.inputs, V.reduct⟩
+  ⟨V.fixedModels, V.fixedRule, V.reference, V.models, V.rule, V.operations, V.inputs, V.sourceContexts, V.reduct⟩
 
 /-- Returning a model family from its ambient fiber preserves all its
 original data and model functors. -/
 theorem ModelsAt.pack_ofTheoryModels (V : TheoryModels P) : (ModelsAt.ofTheoryModels V).pack = V := rfl
 
-variable {A : ModelsAt.{j,b,u,v,w,t,a,d,k,hp,dp} C P}
-variable {B : ModelsAt.{j,b,u,v,w,t',a,d,k',hp',dp'} C Q}
+variable {A : ModelsAt.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} C P}
+variable {B : ModelsAt.{j,b,u,v,w,t',a,d,k',cv',cp',ch',cl',cx'} C Q}
 
 /-- Model-level declaration restriction between two genuine presentations
 in their common ambient category. All retained model functors must realize
 the original named primitive projections. -/
-structure NamedRestriction (A : ModelsAt.{j,b,u,v,w,t,a,d,k,hp,dp} C P)
-    (B : ModelsAt.{j,b,u,v,w,t',a,d,k',hp',dp'} C Q) where
+structure NamedRestriction (A : ModelsAt.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} C P)
+    (B : ModelsAt.{j,b,u,v,w,t',a,d,k',cv',cp',ch',cl',cx'} C Q) where
   /-- The retained fixed vocabulary. -/
   fixed : Subsignature Q.fixedSignature P.fixedSignature
   /-- The supported input comparison along its actual inclusion. -/
@@ -381,7 +385,7 @@ section Coherence
 
 variable {Z : Type m} [Category.{n} Z] (L : CoefficientTheoryFamily.{m,j,n,b,max u v,c} Z J)
 variable {T : Z → TheoryPresentationData.{u,j,b} J}
-variable {C : Cat.{v,w}} {A : ∀ z, ModelsAt.{j,b,u,v,w,t,a,d,k,hp,dp} C (T z)}
+variable {C : Cat.{v,w}} {A : ∀ z, ModelsAt.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} C (T z)}
 variable (E : ∀ z, (A z).pack.Action (L.obj (.mk z)))
 
 /-- Direct naming and coordinate change use the unit of the actual model
@@ -404,7 +408,7 @@ def contextComposition {x y z : Z} (f : x ⟶ y) (g : y ⟶ z)
     eqToIso (congrArg₂ (fun P Q => P ⋙ Q) (NamedRestriction.functor_eq p h).symm
       (NamedRestriction.functor_eq q i).symm)
 
-variable {V : ∀ z, TheoryModels.{j,b,u,v,w,t,a,d,k,hp,dp} (T z)}
+variable {V : ∀ z, TheoryModels.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} (T z)}
 variable (R : ∀ z, (V z).Action (L.obj (.mk z)))
 
 /-- The genuine direct coefficient functor at an identity arrow carries
@@ -429,10 +433,10 @@ end Coherence
 section Interchange
 
 variable {F₀ F₁ F₂ F₃ : TheorySemantics.{j,b,c,max u v} J} {C : Cat.{v,w}} {C' : Cat.{v,w'}}
-variable {A : ModelsAt.{j,b,u,v,w,t,a,d,k,hp,dp} C P}
-variable {B : ModelsAt.{j,b,u,v,w,t,a,d,k,hp,dp} C Q}
-variable {A' : ModelsAt.{j,b,u,v,w',t',a',d',k',hp',dp'} C' P}
-variable {B' : ModelsAt.{j,b,u,v,w',t',a',d',k',hp',dp'} C' Q}
+variable {A : ModelsAt.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} C P}
+variable {B : ModelsAt.{j,b,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} C Q}
+variable {A' : ModelsAt.{j,b,u,v,w',t',a',d',k',cv',cp',ch',cl',cx'} C' P}
+variable {B' : ModelsAt.{j,b,u,v,w',t',a',d',k',cv',cp',ch',cl',cx'} C' Q}
 variable {E : A.pack.Action F₀} {U : B.pack.Action F₁}
 variable {E' : A'.pack.Action F₂} {U' : B'.pack.Action F₃}
 

@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveProgramDescent
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalInterpretationData
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveIndexedTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveDirectRestriction
 
@@ -21,7 +21,7 @@ classification are constructed from the fixed-interpretation calculation.
 open CategoryTheory
 open CategoryTheory.Bicategory
 
-universe j jh c u v w t a d k hp dp
+universe j jh c u v w t a d k cv cp ch cl cx
 
 noncomputable section
 
@@ -40,16 +40,19 @@ structure TheoryModels (D : TheoryPresentationData.{u,j,jh} J) where
   reference : fixedRule.Category
   models : J → Type t
   rule (i : J) : StructureRule.{u,v,w,t,a,d} (D.presentation i).signature carrier (models i)
-  /-- Structural interpretation of variable positions in this realization at
-  the given target model, shared by all incoming theory arrows. -/
-  structural (i : J) (B : models i) : Intrinsic.Structure.{u,v,w,t,a,d,hp,dp} (rule i) B
+  /-- Original constructor operations at this model, shared by every incoming representative. -/
+  operations (i : J) (B : models i) : OriginalProgram.Algebra.{u,v,w,t,a,d,cv,cp,ch,cl,cx} (rule i) B
   inputs (i : J) : SupportedInputComparison fixedRule (rule i) (D.fixedNames i).val.onSort
+  /-- Input correspondence determined by the two rules and the sort map at this model. -/
+  sourceContexts (i k : J) (σ : (D.presentation i).signature.SortType → (D.presentation k).signature.SortType)
+      (B : models k) : SelectedOriginal.Contexts σ B
+        ((inputs k).sameFrame.trans (inputs i).sameFrame.symm) (operations k B)
   reduct (i : J) : NamedPrimitiveReduct.Realization (rule i) fixedRule (D.fixedNames i).val (inputs i)
 
 namespace TheoryModels
 
 variable {D : TheoryPresentationData.{u,j,jh} J}
-variable (V : TheoryModels.{j,jh,u,v,w,t,a,d,k,hp,dp} D)
+variable (V : TheoryModels.{j,jh,u,v,w,t,a,d,k,cv,cp,ch,cl,cx} D)
 
 /-- The actual model category for a theory after choosing its common reference. -/
 abbrev Models (i : J) := ReferencedPrimitiveModel (V.reduct i).reduct V.reference
@@ -60,12 +63,9 @@ The selected programs carry their own intrinsic meanings at each target model. -
 structure Action (F : TheorySemantics.{j,jh,c,max u v} J) where
   display (i : J) : theoryFiber F i ≌ V.Models i
   pull {i k : J} (f : i ⟶ k) : (V.rule k).Category ⥤ (V.rule i).Category
-  interpreted {i k : J} (f : i ⟶ k) : RealizedInterpretationData.{u,v,w,t,t,a,d,hp,dp,k} (sh := D.sharedNames i k)
+  interpreted {i k : J} (f : i ⟶ k) : RealizedInterpretationData (sh := D.sharedNames i k)
     (V.reduct i) (V.reduct k) (pull f) (D.representative f)
-  /-- Every incoming interpretation uses the specified structural data of
-  its target model. This also applies to the identity and composite representatives. -/
-  interpretedStructure {i k : J} (f : i ⟶ k) (B : V.models k) :
-    ((interpreted f).programs B).structural = V.structural k B
+    (V.operations k) (V.sourceContexts i k (D.representative f).onSort)
   restrict {i k : J} (f : i ⟶ k) :
     theoryRestriction F f ⋙ (display i).functor ≅
       (display k).functor ⋙ ReferencedPrimitiveModel.lift (pull f) (interpreted f).reference.comparison V.reference
@@ -74,23 +74,18 @@ namespace Action
 
 variable {V} {F : TheorySemantics.{j,jh,c,max u v} J} (E : V.Action F)
 
-/-- Each of the five selected program values admits its formation at the
-one structural interpretation fixed by the target model. Both the domain
-and the partial value refer to the original represented mono. -/
+/-- Read all five original translations using the target model's constructor operations
+and the common source context at their respective profiles. -/
 theorem programFormation {i k : J} (f : i ⟶ k) (B : V.models k) :
-    let p := (E.interpreted f).programs B
-    let tr := (D.representative f).translation
-    let F := V.structural k B
-    (∀ a, Intrinsic.Total F (tr.operation (.total a)) (p.total a).val) ∧
-    (∀ s, Intrinsic.Predicate F (tr.relation s) (p.relation s).val) ∧
-    (∀ a, Intrinsic.Predicate F (tr.partialDomain a) (p.domain a).val) ∧
-    (∀ a, Intrinsic.Guarded F (tr.operation (.partialOp a)) (p.domain a).val (p.partialValue a).val) ∧
-    (∀ a, Intrinsic.Total F (tr.operation (.quantity a)) (p.quantity a).val) := by
-  dsimp only
-  rw [← E.interpretedStructure f B]
-  let p := (E.interpreted f).programs B
-  exact ⟨fun a => (p.total a).property, fun s => (p.relation s).property,
-    fun a => (p.domain a).property, fun a => (p.partialValue a).property, fun a => (p.quantity a).property⟩
+    let tr := D.representative f
+    let ctx := V.sourceContexts i k tr.onSort B
+    let v := (E.interpreted f).stages B
+    (∀ a, SelectedOriginal.operation tr ctx (.total a) = some (v.total a)) ∧
+    (∀ j, SelectedOriginal.relation tr ctx j = some (v.relation j)) ∧
+    (∀ p, SelectedOriginal.guard tr ctx p = some (v.guard p)) ∧
+    (∀ p, SelectedOriginal.operation tr ctx (.partialOp p) = some (v.partialOp p)) ∧
+    (∀ q, SelectedOriginal.operation tr ctx (.quantity q) = some (v.quantity q)) :=
+  ((E.interpreted f).formed B).reads
 
 /-- Display the actual semantic state map and identify the target with the
 literal referenced pullback using the model-level natural comparison. -/
@@ -103,8 +98,7 @@ def displayHomEquiv {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : theoryFib
 /-- All independent variables and equations of the chosen theory arrow at the
 two displayed endpoints. No derivation selection is an additional object field. -/
 abbrev Symbols {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : theoryFiber F k) :=
-  {H // SixEquations (E.interpreted f).reference (E.interpreted f).target
-    ((E.display i).functor.obj A) ((E.display k).functor.obj B) H}
+  (E.interpreted f).Symbols ((E.display i).functor.obj A) ((E.display k).functor.obj B)
 
 /-- The strict readout for this index, formed from the actual primitive
 diagram and the display of the chosen pullback functor at this target. -/
@@ -139,7 +133,7 @@ theorem evaluate_variable {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : the
   let B' := (E.display k).functor.obj B
   change (e (e.symm (I.allHomEquiv A' B' H))).val.val s.val ≫ eqToHom _ = _
   rw [e.apply_symm_apply]
-  exact I.reference.evaluate_variable I.target I.agreement A' B' H s
+  exact I.reference.evaluate_variable I.target I.agreement A' B' (I.displaySymbols A' B' H) s
 
 /-- Read the actual carrier family of a displayed referenced theory model. -/
 def carriers (i : J) : theoryFiber F i ⥤ ((D.presentation i).signature.SortType → V.carrier) :=
@@ -212,7 +206,7 @@ theorem component_evaluate {i k : J} (f : i ⟶ k) (A : theoryFiber F i) (B : th
   let I := E.interpreted f
   let A' := (E.display i).functor.obj A
   let B' := (E.display k).functor.obj B
-  have h := I.reference.evaluate_components I.target I.agreement A' B' H s
+  have h := I.reference.evaluate_components I.target I.agreement A' B' (I.displaySymbols A' B' H) s
   have eq : e (E.primitiveMode.evaluate f A B H) = I.allHomEquiv A' B' H := e.apply_symm_apply _
   have val := congrArg (fun g : A' ⟶ (ReferencedPrimitiveModel.lift _ I.reference.comparison V.reference).obj B' =>
     g.val.val s ≫ eqToHom (I.carrier B'.endpoint s)) eq

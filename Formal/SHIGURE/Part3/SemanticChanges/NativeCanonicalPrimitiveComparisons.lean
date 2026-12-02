@@ -2,6 +2,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativePrimitiveReducts
 import Formal.SHIGURE.Part3.SemanticChanges.CanonicalPrimitiveInterpretations
 import Formal.SHIGURE.Part3.SemanticChanges.NativePrimitivePredicates
 import Formal.SHIGURE.Part3.SemanticChanges.NativeGuardedProgramTerms
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveReductExamples
 
 /-!
 # The shared comparison for a native interpretation

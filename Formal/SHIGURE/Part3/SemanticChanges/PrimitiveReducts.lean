@@ -1,6 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.SupportedPrimitiveInputs
 import Formal.SHIGURE.Part3.SemanticChanges.ReferencedPrimitiveModels
-import Formal.SHIGURE.Part3.SemanticChanges.AmbientPredicateExamples
 
 /-!
 # Actual named primitive reducts
@@ -90,42 +89,5 @@ abbrev Endpoint (R : Realization r rk n D) (M : rk.Category) :=
   ReferencedPrimitiveModel R.reduct M
 
 end NamedPrimitiveReduct
-
-namespace ReferencedPrimitiveExamples
-
-open FixedRelationRepresentativeExample
-
-/-- A singleton carrying the full unary relation. -/
-def fullUnary : Structure signature :=
-  { AmbientPredicateExamples.emptyRelation with relation := fun _ => Set.univ }
-
-/-- The one directional preservation map exists from the empty to the full relation. -/
-def emptyToFull : AmbientPredicateExamples.emptyRelation ⟶ fullUnary where
-  onSort _ := id
-  total_comm f := nomatch f
-  quantity_comm q := nomatch q
-  partial_mem p := nomatch p
-  partial_comm p := nomatch p
-  relation_mem _ _ _ := Set.mem_univ _
-
-/-- The two structures cannot both identify their actual reduct with one reference. -/
-theorem no_shared_unary_reference (M : Structure signature)
-    (e : AmbientPredicateExamples.emptyRelation ≅ M) (f : fullUnary ≅ M) : False := by
-  let g : StructureMap fullUnary AmbientPredicateExamples.emptyRelation := (f ≪≫ e.symm).hom
-  let x : Assignment fullUnary.carrier [()] := .cons () .empty
-  exact g.relation_mem () x (Set.mem_univ _)
-
-private def flip : Bool ≃ Bool where
-  toFun := Bool.not
-  invFun := Bool.not
-  left_inv b := by cases b <;> rfl
-  right_inv b := by cases b <;> rfl
-
-/-- The change of reference coordinates can actually exchange two carrier elements. -/
-theorem nonidentity_reference :
-    (ReferencedPrimitiveModel.identify (ReferencedPrimitiveModel.withCoordinates flip.toIso)
-      (ReferencedPrimitiveModel.withCoordinates (Iso.refl Bool))).hom false = true := rfl
-
-end ReferencedPrimitiveExamples
 
 end SHIGURE.SemanticChanges

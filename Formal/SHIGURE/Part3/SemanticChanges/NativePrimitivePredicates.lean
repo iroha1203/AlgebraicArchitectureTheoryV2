@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.ActualPrimitivePredicates
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCartesianTermProbes
+import Formal.SHIGURE.Part3.SemanticChanges.GenuineProgramDenotationExamples
 
 /-!
 # Native interpretation of every supported positive formula

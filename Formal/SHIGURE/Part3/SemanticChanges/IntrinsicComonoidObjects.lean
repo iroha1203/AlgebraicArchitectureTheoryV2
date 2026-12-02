@@ -17,19 +17,10 @@ namespace SHIGURE.SemanticChanges.CanonicalPrimitive.Intrinsic
 
 variable {C : Type u} [Category.{v} C] [MonoidalCategory C]
 
-/-- Read the selected structural object as a mathlib comonoid. -/
-def Comonoid.toComonObj {X : C} (m : Comonoid X) : ComonObj X := m
-
-/-- Use a mathlib comonoid as the selected structural object. -/
-def Comonoid.ofComonObj {X : C} (m : ComonObj X) : Comonoid X := m
-
-/-- The structural and standard comonoid objects are definitionally identical. -/
-def Comonoid.equiv (X : C) : Comonoid X ≃ ComonObj X := Equiv.refl _
-
 /-- Commuting the two copies is the mathlib cocommutativity condition on
 the identical diagonal in the specified symmetry. -/
 theorem Comonoid.commutes_iff [SymmetricCategory C] {X : C} (m : Comonoid X) :
-    (letI := m; Commutes X) ↔ (letI := Comonoid.toComonObj m; Nonempty (IsCommComonObj X)) := by
+    (letI := m; Commutes X) ↔ (letI := m; Nonempty (IsCommComonObj X)) := by
   letI := m
   change Commutes X ↔ Nonempty (IsCommComonObj X)
   constructor
@@ -43,7 +34,7 @@ theorem Comonoid.commutes_iff [SymmetricCategory C] {X : C} (m : Comonoid X) :
 a morphism of the corresponding mathlib comonoid objects. -/
 theorem Comonoid.preserves_iff {X Y : C} (m : Comonoid X) (n : Comonoid Y) (f : X ⟶ Y) :
     (letI := m; letI := n; PreservesComonoid f) ↔
-      (letI := Comonoid.toComonObj m; letI := Comonoid.toComonObj n; IsComonHom f) := by
+      (letI := m; letI := n; IsComonHom f) := by
   letI := m
   letI := n
   change PreservesComonoid f ↔ IsComonHom f
