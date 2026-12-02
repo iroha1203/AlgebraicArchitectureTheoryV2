@@ -4,8 +4,7 @@
 
 度重なる実行時の審査の誤判定により、作業の進行が難しいため、ArchSig v0.6.0のリリースは差し止めする。
 
-共通の Atom 定義を参照する Law・ArchMap から、観測した値と設計上の要求の
-成立・反証・未決を計算する CLI ツールです。結果から型、根拠、入力の元位置を確認できます。
+共通のスキーマ（Atom 定義）を参照する設計ルール（Law）と観測データ（ArchMap）から、ルール整合性の検証・修復案の探索・影響範囲分析・複数情報源の競合トリアージを計算する CLI ツールです。代数・制約ソルバエンジン **SHIGURE** を内蔵し、結果から型・根拠・ソースコードの元位置を確認できます。
 
 ## ビルド
 
@@ -25,11 +24,11 @@ Cargo workspaceは次の順に依存します。下位から上位への依存�
 
 | package | 担当 | entry point |
 | --- | --- | --- |
-| `archsig-common` | 型・名前・JSON（ネスト深度 `256` 上限）・読込上限（既定 `64 MiB`）・canonical表現・診断（スニペット/類似候補/`PanicInfo`）・中断制御（`Control`/`SharedControl`/timeout） | `crates/common/src/lib.rs` |
-| `archsig-input` | 定義・Law・ArchMap（多源 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
-| `archsig-computation` | construction・observedとowner補完 | `crates/computation/src/lib.rs` |
-| `archsig-shigure` | SHIGURE 原始表示 IR・33 項目一元上限 `ShigureLimits`（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/出現同定/三値評価/SNF/多源支持計算コア・各ソルバ・`Control` 協調中断・通常 `reading` 自動 lowering (`bridge/`) | `crates/shigure/src/lib.rs` |
-| `archsig` | OS 依存分離 (`src/platform/`)・統一 CLI (`src/cli/`)・サブコマンド (`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`)・Observed+SHIGURE 統合ランナー (`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`)・`ExitCode` 終了 (`src/main.rs`) | `src/lib.rs`、`src/main.rs` |
+| `archsig-common` | 型・名前・JSON（ネスト深度 `256` 上限）・読込上限（既定 `64 MiB`）・canonical 表現・診断（スニペット/類似候補/`PanicInfo`）・中断制御（`Control`/`SharedControl`/timeout） | `crates/common/src/lib.rs` |
+| `archsig-input` | スキーマ（Atom 定義）・設計ルール（Law）・観測データ（ArchMap、複数情報源の競合候補 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
+| `archsig-computation` | 基本のモデル構築・値評価・ルール検査・修復探索（`observed`）と owner 補完 | `crates/computation/src/lib.rs` |
+| `archsig-shigure` | SHIGURE エンジンの中間表現・33 項目の計算上限（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/同値性解析/欠測部分評価/SNF/競合トリアージ計算コア・各ソルバ・協調中断・通常ルールからの自動変換（`bridge/`） | `crates/shigure/src/lib.rs` |
+| `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
 依存の向きは `archsig-common` → `archsig-input` → `archsig-computation` / `archsig-shigure` → `archsig` であり、
@@ -87,12 +86,11 @@ archsig check --atom-definition tools/archsig_v0.6.0/tests/fixtures/counter.atom
 実行失敗は標準エラー出力の機械可読JSONと終了コードで確認できます。
 終了コードと中断時の扱いは実行仕様を参照してください。
 
-### SHIGURE の実行例
+### SHIGURE エンジンの実行例
 
-SHIGURE 宣言を含む入力では、`shigure_preservation`・`shigure_solve`・`shigure_interaction`・
-`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・
-`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
-`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource` の 17 種別の問いを実行できます。
+SHIGURE エンジンを使う宣言を含む入力では、修正パラメータの求解・複数変更の統合・段階移行・頑健性・同値性解析・欠測を含む部分評価・変更前後の差分再利用・複数情報源の競合トリアージなど、17 種別の問いを実行できます（目的別の一覧は [ArchSig 公開用語集](../../docs/tool/archsig_terminology.md) を参照）。
+
+#### 修正パラメータの求解（`shigure_solve`）
 
 ```bash
 archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-ledger/ledger.atoms.json \
@@ -102,10 +100,9 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-ledger
   --ask 'p6d=shigure_solve(LedgerMigration.P6dFixedOldBusy)'
 ```
 
-この例では `p6c` が `established`（`rho = 1`・`finish` と Busy Law を復元し再評価一致）、
-`p6d` が `refuted`（検算済みの解なし witness 付き）となり、反証を含むため終了コードは 1 です。
+1 つ目の問いは解が存在し（`established`、パラメータ `rho = 1` と更新後の操作・ルールを復元してモデル上で検算一致）、2 つ目の問いは制約を満たす解が存在しないこと（`refuted`、解なしの検算証拠付き）を返すため、反証ありとして終了コード 1 になります。
 
-図式補完・変更経路・有効状態の移送は対応する問いで実行します。
+#### 複数変更の統合・段階移行・状態移行（`shigure_diagram` / `shigure_path` / `shigure_transfer`）
 
 ```bash
 archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase2/phase2.atoms.json \
@@ -126,11 +123,11 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase2
   --ask 'p53=shigure_transfer(TransferSuite.P53BusyRefuted)'
 ```
 
-1 つ目の例は四角形補完（`k = "1"`, `established`, 終了コード 0）、
-2 つ目の例は固定 protocol 間 4 順序と拡大 protocol 4 実行経路（両件 `established`, 終了コード 0）、
-3 つ目の例は 3 段移送合成（`domain_relation = "full_isomorphic"`, `established`）と Busy 状態移送反証（`p53` が `refuted`, 終了コード 1）を返します。
+- 1 つ目のコマンド: 分岐した 2 つの変更を合流させる統合パラメータ（`k = "1"`）を復元します（`established`, 終了コード 0）。
+- 2 つ目のコマンド: 固定プロトコル間・拡大プロトコル間の有効な段階移行経路を探索します（両件 `established`, 終了コード 0）。
+- 3 つ目のコマンド: 3 段の状態移行合成（`domain_relation = "full_isomorphic"`, `established`）と、移行不能な状態遷移の反証（`refuted`, 終了コード 1）を返します。
 
-複数解釈族の頑健性判定・Chevalley 四分類・包含極小の追加観測は次のように実行します。
+#### 複数解釈下の頑健性・領域分類・最小追加観測・判定不能理由
 
 ```bash
 archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase3/phase3.atoms.json \
@@ -159,12 +156,55 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase3
   --ask 'nl=shigure_robustness(SilenceSuite.NonlinearRob, snapshot=snap1)'
 ```
 
-1 つ目の例は存在型 witness 復元（`w = "2"`, `reevaluation.matched = true`）と 4 種由来保持の頑健成立（両件 `established`, 終了コード 0）、
-2 つ目の例は Chevalley 4 領域分類・有理 fiber probe / Laurent 障害・双対数全係数移送対照（全件 `established`, 終了コード 0）、
-3 つ目の例は W4 の両包含極小集合（`["e1"]` と `["e2", "e3"]`）＋費用順位と差なし空集合解（両件 `established`, 終了コード 0）、
-4 つ目の例は未観測座標依存（`unobserved_dependency`）と非線形有理点範囲外（`nonlinear_point_existence_out_of_scope`）を理由付き `undetermined`（`status = "partial"`, 終了コード 2）として返します。
+- 1 つ目のコマンド: 複数の解釈候補にまたがる頑健性チェックと解の復元を実行します（両件 `established`, 終了コード 0）。
+- 2 つ目のコマンド: 解が存在するパラメータ領域を 4 区分（全成立・全不成立・混在・空）へ分類し、有理点の探索や係数環に対する安定性を検証します（全件 `established`, 終了コード 0）。
+- 3 つ目のコマンド: 結論を確定するために追加確認が必要な最小の観測項目セット（`["e1"]` と `["e2", "e3"]`）と費用順位を計算します（両件 `established`, 終了コード 0）。
+- 4 つ目のコマンド: 未観測項目への依存（`unobserved_dependency`）や適用範囲外の非線形問題（`nonlinear_point_existence_out_of_scope`）を、理由付きの判定不能（`undetermined`、`status = "partial"`, 終了コード 2）として返します。
 
-全 syzygy 平方零 lift・全 Artin 試験・診断層 $B_\pi$・有限グラフ実 adapter と Atlas 細分化は次のように実行します。
+#### 同値性解析・欠測を含む部分評価・変更前後の差分再利用・複数情報源の競合トリアージ
+
+```bash
+archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
+  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/occurrence.law \
+  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
+  --ask 'quot=shigure_occurrence(OccAC3.Prop17_8Quotient)' \
+  --ask 'attr=shigure_occurrence(OccAC3.Ex17_12AttrOk)'
+
+archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
+  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/partial.law \
+  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
+  --ask 'kl=shigure_partial(PartAC4.KleeneStrictLet, snapshot=snap1)' \
+  --ask 'mus=shigure_partial(PartAC4.Ex18_2Mus)'
+
+archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
+  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/revision.law \
+  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
+  --ask 'cone=shigure_revision(RevAC5.Ex19_5ConeSpan, snapshot=snap1)' \
+  --ask 'snf=shigure_revision(RevAC5.Thm19_7SnfZ2Ok)'
+
+archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
+  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/multisource.law \
+  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
+  --ask 'supp=shigure_multisource(MultiAC6.Ex19_13MinimalSupports)' \
+  --ask 'conf=shigure_multisource(MultiAC6.Thm19_9ThreeWayConflict)'
+
+archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
+  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/silence.law \
+  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
+  --ask 'unobs=shigure_occurrence(SilenceAC7.OccUnobs, snapshot=snap_missing)' \
+  --ask 'unsup=shigure_partial(SilenceAC7.PartUnsup)' \
+  --ask 'force=shigure_revision(SilenceAC7.RevForceReuse)'
+```
+
+- 1 つ目のコマンド: 使用文脈に応じた同値性分類と補助属性の最小分離数を計算します（両件 `established`, 終了コード 0）。
+- 2 つ目のコマンド: 未観測値を含む三値論理評価と、矛盾を引き起こす極小不整合部分集合（MUS）の抽出を実行します（`mus` が `refuted` のため終了コード 1）。
+- 3 つ目のコマンド: 変更時の影響範囲の算出と、作用素不変な更新に対する Smith normal form（SNF）計算結果の再利用復元を確認します（両件 `established`, 終了コード 0）。
+- 4 つ目のコマンド: 複数情報源の競合候補から最小費用の根拠セットと 3 源高次矛盾を検出します（`conf` が `refuted` のため終了コード 1）。
+- 5 つ目のコマンド: 未観測依存（`unobserved_dependency`）・非対応の候補空間クラス（`unsupported_completion_class`）・作用素変更時の再利用拒否（`operator_revision_reuse_rejected`）を理由付き `undetermined`（`status = "partial"`, 終了コード 2）として返します。
+
+#### 高度な代数・幾何解析（詳細機能: `shigure_lift` / `shigure_artin` / `shigure_diagnostics` / `shigure_atlas`）
+
+高次の変形障害・次数打ち切り判定・診断層の層別・有限グラフ細分化などの高度な数学的解析も CLI から実行できます。
 
 ```bash
 archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4/phase4.atoms.json \
@@ -202,62 +242,18 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4
   --ask 'h7=shigure_artin(SilenceAC7.ArtinH7Infinite)'
 ```
 
-1 つ目の例は H1 の affine 修復・H2 の冗長生成族障害比較（`refuted`）・H10 `finish_snap` の相対リフト復元（`reevaluation.matched = true`）を返します（反証を含むため終了コード 1）。
-2 つ目の例は H4（$\nu = 2$）・H5（$\nu = 8$, 鋭い構文次数上界 8）・H6（$\mathbb{Z}\to\mathbb{F}_2$ で $\nu: 2 \to 3$, $D_2$ 像零）を返します（終了コード 1）。
-3 つ目の例は W1 の $\mathbb{Z}\to\mathbb{F}_2$ 非 flat 対比・W2 の 5 stratum 層別と Mayer–Vietoris 合流・D1 の 4 probe 次元実現を返します（全件 `established`, 終了コード 0）。
-4 つ目の例は H8 三角形の可解修復（`solv` が `established`）と W3 の 8 点細分化（Condition C0–C6 全合格・全修復 fiber 同型・F7/H12 反例、非移送反例を含むため `w3` が `refuted`）を返します（終了コード 1）。
-5 つ目の例は未観測座標依存（`unobserved_dependency`）・平方零違反（`square_zero_condition_violated`）・非 Noetherian 無限表示（`non_noetherian_infinite_presentation`）を理由付き `undetermined`（`status = "partial"`, 終了コード 2）として返します。
-
-出現同定・部分提示・改訂・多源衝突は次のように実行します。
-
-```bash
-archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
-  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/occurrence.law \
-  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
-  --ask 'quot=shigure_occurrence(OccAC3.Prop17_8Quotient)' \
-  --ask 'attr=shigure_occurrence(OccAC3.Ex17_12AttrOk)'
-
-archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
-  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/partial.law \
-  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
-  --ask 'kl=shigure_partial(PartAC4.KleeneStrictLet, snapshot=snap1)' \
-  --ask 'mus=shigure_partial(PartAC4.Ex18_2Mus)'
-
-archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
-  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/revision.law \
-  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
-  --ask 'cone=shigure_revision(RevAC5.Ex19_5ConeSpan, snapshot=snap1)' \
-  --ask 'snf=shigure_revision(RevAC5.Thm19_7SnfZ2Ok)'
-
-archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
-  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/multisource.law \
-  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
-  --ask 'supp=shigure_multisource(MultiAC6.Ex19_13MinimalSupports)' \
-  --ask 'conf=shigure_multisource(MultiAC6.Thm19_9ThreeWayConflict)'
-
-archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.atoms.json \
-  --law tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/silence.law \
-  --archmap tools/archsig_v0.6.0/tests/fixtures/shigure-phase5/phase5.archmap.json \
-  --ask 'unobs=shigure_occurrence(SilenceAC7.OccUnobs, snapshot=snap_missing)' \
-  --ask 'unsup=shigure_partial(SilenceAC7.PartUnsup)' \
-  --ask 'force=shigure_revision(SilenceAC7.RevForceReuse)'
-```
-
-1 つ目の例は最粗健全商・例 17.12 の属性値域分離（両件 `established`, 終了コード 0）、
-2 つ目の例は正格 `let` / 排中律と例 18.2 の MUS 抽出（`mus` が `refuted` のため終了コード 1）、
-3 つ目の例は例 19.5 の無効化錐と $2p=b$ の SNF 再利用復元（両件 `established`, 終了コード 0）、
-4 つ目の例は例 19.13 の費用最小由来支持と 3 源高次衝突（`conf` が `refuted` のため終了コード 1）、
-5 つ目の例は未観測座標依存（`unobserved_dependency`）・非対応補完クラス（`unsupported_completion_class`）・作用素改訂再利用拒否（`operator_revision_reuse_rejected`）を理由付き `undetermined`（`status = "partial"`, 終了コード 2）として返します。
+1 つ目は syzygy による 1 次リフト修復と冗長生成族の障害比較（終了コード 1）、2 つ目は Artin 試験の初回障害次数と係数環変更（$\mathbb{Z}\to\mathbb{F}_2$）の比較（終了コード 1）、3 つ目は診断複体の係数比較・層別・Mayer–Vietoris 合流・次元実現（全件 `established`, 終了コード 0）、4 つ目は有限グラフ上の可解修復と 8 点細分化における修復同型・反例比較（終了コード 1）、5 つ目は適用条件外（`unobserved_dependency` / `square_zero_condition_violated` / `non_noetherian_infinite_presentation`）に対する理由付き `undetermined`（終了コード 2）を返します。
 
 ## 仕様
 
+- [ArchSig 公開用語集](../../docs/tool/archsig_terminology.md): 外向け標準語彙、最小核概念 6 語、独自造語・研究内部記号の言い換え表。
 - [I/O 仕様](../../docs/tool/archsig_v0_6_0_io/README.md): Atom 定義・Law・ArchMap と問いの全体像。
 - [実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md): コマンド、問い、出力と終了コード。
 - [型付き結果](../../docs/tool/archsig_v0_6_0_io/results.md): 回答、値、根拠と入力の元位置。
 
 ## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 5 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンド・全 36 問い（Observed 19 種＋SHIGURE 17 種）・AAT 第VI部観測規律を単一 Rust 実行ファイルのみで駆動します。利用時に Python を要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 5 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）を単一 Rust 実行ファイルのみで駆動します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs
@@ -265,29 +261,29 @@ archsig law-fibers --table table.json
 sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh tools/archsig_v0.6.0/target/release/archsig /tmp/archsig-verify
 ```
 
-`evidence` は既存参照を辿り、ローカルファイルのSHA256・UTF-8 byte spanと抜粋を照合します。
-`law-fibers` は完全列挙した有限表の等号から反例対・partition・descentを計算します。
-両者の入力と出力、読解側の前提は[観測補助の実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md#8-観測補助)に従います。
-結果は標準出力JSON、エラーは標準エラー出力JSONです。保存先の指定は不要です。
+`evidence` は既存参照を辿り、ローカルファイルの SHA-256・UTF-8 byte span と抜粋を照合します。
+`law-fibers` は完全列挙した有限対応表について「同じ観測値ならルール判定も一致するか」を検査します。
+両者の入力と出力、読解側の前提は [観測補助の実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md#8-観測補助) に従います。
+結果は標準出力 JSON、エラーは標準エラー出力 JSON です。保存先の指定は不要です。
 
 ## 運用・発見性・制御コマンド
 
 - **`digest` / `inspect` / `inspect --result`**:
-  `archsig digest --atom-definition D ...` は一時 Law 不要で語彙 manifest と SHA-256 digest を返します。
+  `archsig digest --atom-definition D ...` は一時 Law 不要でスキーマの manifest と SHA-256 digest を返します。
   `archsig inspect --atom-definition D [--law L] [--archmap A]` は宣言・snapshot・subject・未観測スロットを一覧し、
-  `archsig inspect --result DIR [--answer ID] [--evidence]` は保存済み `result.json`（Observed の `nodes` 参照解決を含む）から指定回答を抽出します。
+  `archsig inspect --result DIR [--answer ID] [--evidence]` は保存済み `result.json`（基本チェックの `nodes` 参照解決を含む）から指定回答を抽出します。
 - **入力省力化と出力詳細制御**:
   `--flag=value`、`--ask-file PATH`（`-` で stdin 読込）、明示マニフェスト `--project PATH`（`archsig.project/1`）、
   `--format json|pretty|human`、`--detail concise|full`（SHIGURE stdout は既定 `concise`、監査全量は `--detail full` または `--out` の `result.json`）、
   `--create-parents` / `--overwrite` / `--no-fsync`、`--verbose` / `--progress` に対応します。
-- **リポジトリ一括検査・無効化錐・多源トリアージ**:
-  `archsig evidence --root REPO_DIR --all` で出典と `observed` Atom を一括検証し、`archsig impact --root REPO_DIR ...` で無効化錐 $\operatorname{Cone}(\Delta)$ による影響分類を計算します。
-  ArchMap の `Snapshot.candidates` による多源候補は `shigure_multisource` と `run --root REPO_DIR` で 1-based 行範囲付きトリアージへ直結できます。
-- **混在実行・複数 subject・通常 `reading` 接続**:
-  同じ `archsig run` で Observed 問い・SHIGURE 問い・`needed($id)` を混在実行でき、`@snapshot/subject.field` / `bind.<Name>=@Snapshot/Subject`・通常 `reading` 自動 lowering・`reobserve` SHIGURE 連携を利用できます。
-- **協調中断・並列実行・資源上限**:
-  `--timeout DURATION`（超過時 exit `124`、`details.reason: "timeout"`）、`--jobs N`（SHIGURE wave と `evidence --all` の決定論的並列化）、
-  `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（33 上限）を指定できます。
+- **リポジトリ一括鮮度検証・影響範囲分析・競合トリアージ**:
+  `archsig evidence --root REPO_DIR --all` で出典と `observed` Atom を一括鮮度検証し、`archsig impact --root REPO_DIR ...` で古くなった観測からの影響範囲（`invalidation_cone`）を分類します。
+  ArchMap の `Snapshot.candidates` に記録した複数情報源の競合候補は、`shigure_multisource` と `run --root REPO_DIR` で 1-based 行範囲付きの確認優先度付け（トリアージ）へ直結できます。
+- **混在実行・複数 subject・通常ルールからの自動変換**:
+  同じ `archsig run` で基本チェック・修復の問い、SHIGURE エンジンの問い、`needed($id)` を混在実行でき、`@snapshot/subject.field` / `bind.<Name>=@Snapshot/Subject`・通常ルールセット（`reading`）からの SHIGURE 向け自動変換・`reobserve` での変更後再検証を利用できます。
+- **協調中断・並列実行・リソース上限**:
+  `--timeout DURATION`（超過時 exit `124`、`details.reason: "timeout"`）、`--jobs N`（SHIGURE 独立計算と `evidence --all` の決定論的並列化）、
+  `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（33 項目の SHIGURE 計算上限）を指定できます。
 
 ## 代表規模ベンチマーク（実測条件と結果）
 
@@ -295,8 +291,8 @@ sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh tools/ar
 
 | ベンチマーク | 条件・比較 | 実測結果 |
 | --- | --- | --- |
-| Observed 301 subjects（302 subjects / 3,311 atoms、`check(B.Rule)` 非束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `32.35s → 6.23s`（**5.19x 高速化**、stdout SHA-256 一致；`8f3bfe5a6` 追試中央値 `6.18s` / 最大 RSS `~190 MiB`） |
-| Observed 301 subjects（`check(B.Rule,s=@s/sub_0)` 束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `0.02s → 0.02s`（退行なし） |
+| 基本チェック 301 subjects（302 subjects / 3,311 atoms、`check(B.Rule)` 非束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `32.35s → 6.23s`（**5.19x 高速化**、stdout SHA-256 一致；`8f3bfe5a6` 追試中央値 `6.18s` / 最大 RSS `~190 MiB`） |
+| 基本チェック 301 subjects（`check(B.Rule,s=@s/sub_0)` 束縛 `run`） | `e5f6257e6` vs `47586144d`（`--release`, 3 回平均） | `0.02s → 0.02s`（退行なし） |
 | SHIGURE `lift` 120 問（stdout `--detail concise` 既定化・RSS） | `--detail full`（`e5f6257e6`）vs 既定 `concise`（`47586144d`） | stdout `253,167 B → 145,927 B`（**-42.4%**）、最大 RSS `14.33 MB → 11.81 MB`（**-17.6%**） |
 | SHIGURE `chevalley` 180 問（`--jobs` 並列化） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.14s → 0.06s`（**2.33x 高速化**、stdout SHA-256 一致） |
 | `evidence --root --all` 200 ファイル × 512 KiB（約 100 MiB） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.32s → 0.08s`（**4.00x 高速化**、stdout SHA-256 一致） |

@@ -1,4 +1,4 @@
-# Observed 変更計画・組立てループ
+# 基本修復ループと分担モデル統合
 
 ## 目次
 
@@ -6,7 +6,7 @@
 2. [同梱の有限・整数ループ例](#2-同梱の有限整数ループ例)
 3. [結果の読み方と `inspect --result` 確認コマンド](#3-結果の読み方と-inspect---result-確認コマンド)
 4. [担当別モデルの全体組立て（`assemble` / `assemble_map`）](#4-担当別モデルの全体組立てassemble--assemble_map)
-5. [変更後の再観測（`reobserve --alignment`）](#5-変更後の再観測reobserve---alignment)
+5. [変更後の再検証（`reobserve --alignment`）](#5-変更後の再検証reobserve---alignment)
 
 ---
 
@@ -69,7 +69,7 @@ sh "$skill/scripts/run-common-loop.sh" "$cli" "$work/assembled" assembly observe
 - `compose`/`compare` へ渡す写像作用は `$m.configuration_map`（`ConfigurationMap`）、全体構成の検査まとめは `$m.map`（`ModelMapAssembly`）を使う。
 - 局所で成立した Law を全体の成立へ読み替えず、構成後の全体 `object` に対して元 Law を検査する。
 
-## 5. 変更後の再観測（`reobserve --alignment`）
+## 5. 変更後の再検証（`reobserve --alignment`）
 
 組立てを含むモデルの変更前後を一括照合する場合は、`archsig reobserve` へ `--alignment ALIGNMENT_JSON` を渡す。
 

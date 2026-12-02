@@ -2,27 +2,27 @@
 
 ## 目次
 
-1. [共通規約と語彙 digest（`archsig digest`）](#1-共通規約と語彙-digestarchsig-digest)
-2. [Atom 定義（`archsig.atom-definition/1`）と型・値](#2-atom-定義archsigatom-definition1と型値)
-3. [ArchMap（`archsig.archmap/2`）・`Origin.kind`・`Snapshot.candidates`](#3-archmaparchsigarchmap2originkindsnapshotcandidates)
-4. [通常 Law DSL（`archsig.law/2`）](#4-通常-law-dslarchsiglaw2)
+1. [共通規約とスキーマ digest（`archsig digest`）](#1-共通規約とスキーマ-digestarchsig-digest)
+2. [スキーマ / Atom 定義（`archsig.atom-definition/1`）と型・値](#2-スキーマ--atom-定義archsigatom-definition1と型値)
+3. [観測データ / ArchMap（`archsig.archmap/2`）・`Origin.kind`・`Snapshot.candidates`](#3-観測データ--archmaparchsigarchmap2originkindsnapshotcandidates)
+4. [設計ルール / 通常 Law DSL（`archsig.law/2`）](#4-設計ルール--通常-law-dslarchsiglaw2)
 5. [SHIGURE 20 宣言の構文と検査規則](#5-shigure-20-宣言の構文と検査規則)
-6. [通常 `reading` の SHIGURE 自動 lowering](#6-通常-reading-の-shigure-自動-lowering)
+6. [通常ルールセット（`reading`）からの SHIGURE 向け自動変換](#6-通常ルールセットreadingからの-shigure-向け自動変換)
 
 ---
 
-## 1. 共通規約と語彙 digest（`archsig digest`）
+## 1. 共通規約とスキーマ digest（`archsig digest`）
 
 - 共通 `semantics`: `"archsig/0.6.0"`。全 3 入力で一致させる。
 - JSON は UTF-8・BOM なし・重複キー禁止・未知欄禁止・`null` 禁止・ネスト深度上限 `256`・読込サイズ上限既定 `64 MiB`（`--max-file-bytes` で調整可能）。
 - 識別子: `Id` は `[A-Za-z][A-Za-z0-9_.-]*`、Law の `Name` は `[A-Za-z][A-Za-z0-9_]*`、`QName` は `Name` の `.` 区切り、`Digest` は `sha256:`＋小文字 16 進 64 桁。
-- 語彙 binding digest は `archsig digest` で計算し、Law の `use vocabulary` と ArchMap の `vocabularies` へ設定する（一時 Law ファイルは不要）。定義（`meaning` や宣言・依存を含む）を変更したら新しい `version` と再計算した `digest` へ更新する。
+- スキーマの binding digest は `archsig digest` で計算し、Law の `use vocabulary` と ArchMap の `vocabularies` へ設定する（一時 Law ファイルは不要）。定義（`meaning` や宣言・依存を含む）を変更したら新しい `version` と再計算した `digest` へ更新する。
 
 ```sh
 "$cli" digest --atom-definition "$work/definitions.json"
 ```
 
-## 2. Atom 定義（`archsig.atom-definition/1`）と型・値
+## 2. スキーマ / Atom 定義（`archsig.atom-definition/1`）と型・値
 
 ```text
 AtomDefinition = {format:"archsig.atom-definition/1", semantics:"archsig/0.6.0", vocabularies:[Vocabulary]}
@@ -52,7 +52,7 @@ Field          = {name:Name, type:Type, meaning:String}
 | `["Map",E,F]` | `Map<E,F>` | `[[keyRef,valRef],...]`（始域族上の全域単一値対応） |
 | `["Term",[T,...],U]` | `Term<(T,...)->U>` | `{"params":["x",...],"body":"x + 1"}`（純粋閉式。参照・field・view・Path・`with` 不可） |
 
-## 3. ArchMap（`archsig.archmap/2`）・`Origin.kind`・`Snapshot.candidates`
+## 3. 観測データ / ArchMap（`archsig.archmap/2`）・`Origin.kind`・`Snapshot.candidates`
 
 ```text
 ArchMap       = {format:"archsig.archmap/2", semantics:"archsig/0.6.0",
@@ -72,18 +72,18 @@ CandidateAtom = {id:Id, subject:Id, field:QName, value:Value, origin:Id, cost?:S
 ```
 
 - **位置と digest**: `Source.digest` は対象ファイルの全 bytes の SHA-256。`Location.path` は source root 相対の `/` 区切り（空・絶対パス・`.`/`..` 禁止）。`span` は UTF-8 **byte** 半開区間 `[start,end)`（行番号ではない）。
-- **`Origin.mode` と `Origin.kind`**:
+- **事実の区分（`Origin.mode`）と取得手段（`Origin.kind`）**:
   - `observed` は実装コードへの `locations` を 1 件以上必須とする。`proposed` / `specification` で `locations` が空なら非空 `note` が必須。
   - `snapshot` と所属する `subjects`/`atoms` の `origin.mode` は一致させる。
-  - SHIGURE の `observed` 座標および `origin archmap` が参照する `Origin` には **`kind`（4 種のいずれか）が必須**。省略時は変換検査エラー（exit `65`）。
-- **`Snapshot.candidates`（多源候補）**:
+  - SHIGURE の `observed` 座標および `origin archmap` が参照する `Origin` には **取得手段 `kind`（4 種のいずれか）が必須**。省略時は変換検査エラー（exit `65`）。
+- **複数情報源の競合候補（`Snapshot.candidates`）**:
   - 確定事実 `atoms[]`（同一 `(subject, field)` の重複禁止）とは別に、競合する未確認候補を保持する。
   - `candidates[]` の `id` は snapshot 内で `atoms[].id` とも一意にし、同一 `(subject, field)` に対して異なる `origin` の候補を併存できる（同一 `(subject, field, origin)` 重複のみ `duplicate_fact`）。
   - `atoms[]` と異なり、`candidates[]` は任意の登録済み `origin`（例: `observed` snapshot 上の `proposed`＋`llm_candidate` 由来）を参照できる。
-  - `cost` は非負整数または既約正分母有理数文字列 `"p/q"`。通常 `reading` の `shigure_multisource` 自動 lowering では、候補全員に `cost` を付けるか全員省略する（部分指定は変換エラー）。
+  - `cost` は非負整数または既約正分母有理数文字列 `"p/q"`。通常ルールセットの `shigure_multisource` 自動変換では、候補全員に `cost` を付けるか全員省略する（部分指定は変換エラー）。
 - **差分 snapshot（`base`）**: 基準 snapshot の全表を継承し、`put`（追加/置換）と `remove`（削除）を適用する。継承した Atom 内の自 snapshot 向け `Ref` は新 snapshot へ自動移送される（`put` 明示値は移送しない）。`atoms.remove` で除かれた field は未知に戻る。
 
-## 4. 通常 Law DSL（`archsig.law/2`）
+## 4. 設計ルール / 通常 Law DSL（`archsig.law/2`）
 
 ```text
 law "archsig.law/2" semantics "archsig/0.6.0";
@@ -114,32 +114,32 @@ reading R {
 | 群 | 宣言種別（全 20 種） | 主な構成句と用途 |
 | --- | --- | --- |
 | 基本・タスク | `presentation`, `comparison`, `change_spec`, `eval_condition`, `task` | `presentation`: `domain`（`Z`/`Q`/`Fp(p)`）、`sort`、`phase { coord ... observed (@snap/subj.N.E.f \| N.E.f); law semantic\|required\|representation ... }`、`op`/`operation`、`obs`/`observation`。`comparison`: `before`/`after`/`state_map`/`translate`。`change_spec`: `domain`/`param`/`fixed`/`editable`。`eval_condition`: `point_domain`/`eval`/`equation`/`invertible`。`task`: `comparison`＋`change_spec`＋任意 `eval_condition` |
-| 図式・経路・移送 | `diagram`, `path`, `transfer` | `diagram`: `direction`（`state_map`\|`time_order`）、`vertex [fixed]`、`edge [fixed]`、`relation`、`change_spec`、`eval_condition`、`edge_eval_condition`。`path`: `kind`（`fixed_protocol_change_path`\|`enlarged_protocol_execution_path`）、`direction`、`mode`（`find`\|`concatenate`\|`subdivide`）、`length`、`vertex`/`start`/`end`/`rule`/`protocol`。`transfer`: 1 個以上の `step`（`source_phase`/`target_phase`/`domain_law`/`lift`＋射）、`word_check`、`old_word_lift`、`require_full_domain` |
+| 複数変更統合・段階移行・状態移行 | `diagram`, `path`, `transfer` | `diagram`: `direction`（`state_map`\|`time_order`）、`vertex [fixed]`、`edge [fixed]`、`relation`、`change_spec`、`eval_condition`、`edge_eval_condition`。`path`: `kind`（`fixed_protocol_change_path`\|`enlarged_protocol_execution_path`）、`direction`、`mode`（`find`\|`concatenate`\|`subdivide`）、`length`、`vertex`/`start`/`end`/`rule`/`protocol`。`transfer`: 1 個以上の `step`（`source_phase`/`target_phase`/`domain_law`/`lift`＋射）、`word_check`、`old_word_lift`、`require_full_domain` |
 | 複数解釈族・観測選択 | `family`, `robustness`, `chevalley`, `observations` | `family`: `domain`、`realizations`（`u_vars`/`b_vars`/`reading_q`/`member` or `scheme`）、`candidates`（`c_vars`/`pi`/`member` or `scheme`）、`goodness`（`direct`\|`existential`＋任意 `preservation`/`raw_sequence`）、任意 `reading_comparison`。`robustness`/`chevalley`/`observations`: `family`、`point_domain`、`base_value`、`designated_candidate`、`probe`/`observe`/`law_readout` |
-| 高次変形・診断・Atlas | `lift`, `artin`, `diagnostics`, `atlas` | `lift`: `domain`/`origin`/`vars`/`law`/`extension`（`truncated`\|`explicit_table`）/`base_point`＋任意 `relative_reading`/`declaration_cover`/`affine_allowed`/`redundant_comparison`/`etale_descent`。`artin`: `obs_vars`/`obs_relation`/`aux_def`（依存順）/`extra_law`/`base_point`/`max_order`＋任意 `composite_stage`/`base_change`。`diagnostics`: `diagnostic_coeff`/`nerve`/(`static_readout`\|`poly_readout`)+任意 `coeff_change`/`collision`/`r_point_probe`/`dimension_realization`。`atlas`: `vertices`/`edge`/`mu`/`base_lambdas`＋任意 `allowed_vertices`/`allowed_edges`/`refinement`/`extended_language_check` |
-| AAT 第VI部観測コア | `occurrence`, `partial`, `revision`, `multisource` | `occurrence`: `origin`/`[fixed_value] sort`/`[partial_]operation`/`relation`/`identify`/`op_record`/`domain_record`/`rel_record`/`base_reading`/`explicit_context`/`initial_readout`。`partial`: `origin`/(`finite_table`\|`affine`\|`unsupported`)+`eval_law`（`finite_table`/`background` 内へ入れない）/`quantifier`/`open_domain`。`revision`: `kind`（`extension`\|`span`）/`domain`/`origin`/`coord`/`shared_constraint`/`before`/`after`/`explicit_delta`/`probe`/`snf`。`multisource`: `domain`/`origin`/`coord`/`background_constraint`/`source`（`assign`/`forbidden`/`constraint`）/`support_goal`（`trusted`/`candidate`/`goal`/`expected_truth`） |
+| 高度な代数・幾何解析 | `lift`, `artin`, `diagnostics`, `atlas` | `lift`: `domain`/`origin`/`vars`/`law`/`extension`（`truncated`\|`explicit_table`）/`base_point`＋任意 `relative_reading`/`declaration_cover`/`affine_allowed`/`redundant_comparison`/`etale_descent`。`artin`: `obs_vars`/`obs_relation`/`aux_def`（依存順）/`extra_law`/`base_point`/`max_order`＋任意 `composite_stage`/`base_change`。`diagnostics`: `diagnostic_coeff`/`nerve`/(`static_readout`\|`poly_readout`)+任意 `coeff_change`/`collision`/`r_point_probe`/`dimension_realization`。`atlas`: `vertices`/`edge`/`mu`/`base_lambdas`＋任意 `allowed_vertices`/`allowed_edges`/`refinement`/`extended_language_check` |
+| 同値性・欠測・差分・競合トリアージ | `occurrence`, `partial`, `revision`, `multisource` | `occurrence`: `origin`/`[fixed_value] sort`/`[partial_]operation`/`relation`/`identify`/`op_record`/`domain_record`/`rel_record`/`base_reading`/`explicit_context`/`initial_readout`。`partial`: `origin`/(`finite_table`\|`affine`\|`unsupported`)+`eval_law`（`finite_table`/`background` 内へ入れない）/`quantifier`/`open_domain`。`revision`: `kind`（`extension`\|`span`）/`domain`/`origin`/`coord`/`shared_constraint`/`before`/`after`/`explicit_delta`/`probe`/`snf`。`multisource`: `domain`/`origin`/`coord`/`background_constraint`/`source`（`assign`/`forbidden`/`constraint`）/`support_goal`（`trusted`/`candidate`/`goal`/`expected_truth`） |
 
 主な静的・変換検査規則:
 
 - **多項式 `PolyExpr`**: 整数・`rat(n,d)`・`fp(v,p)`、変数、`+`/`-`/`*`/単項 `-`/`pow(e, k)`/括弧。
-- **由来句 `ShigureOriginRef`**: `origin (static_analysis | runtime_observation | llm_candidate | human_adopted | archmap) "説明またはArchMap由来ID";`。`origin archmap "id"` は `Origin.kind` 明示済みの ArchMap 由来を指す。
+- **取得手段句 `ShigureOriginRef`**: `origin (static_analysis | runtime_observation | llm_candidate | human_adopted | archmap) "説明またはArchMap記録ID";`。`origin archmap "id"` は `Origin.kind` 明示済みの ArchMap 記録を指す。
 - **複数 subject 束縛**: 同一 snapshot に同型 entity の subject が複数ある場合、`observed @snapshot/subject.N.E.f` で明示するか、実行時に `bind.<Name>=@Snapshot/Subject` を渡す。`<Name>` には対象 entity 名（`N.E` または短縮名 `E`、明示 SHIGURE 宣言では座標名も可）を指定する（未指定で曖昧なら候補一覧付きで exit `65`）。
 - **結論注入の拒否**: `residual_ideal`・`solutions`・`empty_witness`・`obstruction`・`syzygy`・`cohomology`・`condition_c`・`invalidation_cone`・`minimal_conflict_sets`・`minimal_supports` 等の計算結論語を宣言種別・フィールド・識別子・変数位置に置くと構文検査で拒否される。
 - **保護規則**: `editable semantic_law`・`shigure diagram` の固定部分圏編集・`shigure transfer` 初段始端編集・`shigure partial` の `finite_table`/`background` 内への `eval_law` 混入はいずれも拒否される。
 
-## 6. 通常 `reading` の SHIGURE 自動 lowering
+## 6. 通常ルールセット（`reading`）からの SHIGURE 向け自動変換
 
-明示的な `shigure ...` 宣言を書かなくても、多項式・アフィン領域に収まる通常 `reading` を次の 5 種の SHIGURE 問いへ直接渡せる。
+明示的な `shigure ...` 宣言を書かなくても、多項式・アフィン領域に収まる通常ルールセット（`reading`）を次の 5 種の SHIGURE 問いへ直接渡せる。
 
 | 問い | 頭語に指定する通常宣言 | 自動構成される対象 |
 | --- | --- | --- |
-| `shigure_preservation(Target)` | `Reading.Change`（一意な短名、または `change` が 1 件の `Reading` 名） | 同 `reading` 内の `required` 等式 `law`・スカラー `view`・`change` から保存タスクを構成 |
-| `shigure_solve(Target)` | 同上 | 同上（条件付き解空間を求解しパラメータ復元・再評価検算） |
+| `shigure_preservation(Target)` | `Reading.Change`（一意な短名、または `change` が 1 件の `Reading` 名） | 同ルールセット内の `required` 等式 `law`・スカラー `view`・`change` から保存タスクを構成 |
+| `shigure_solve(Target)` | 同上 | 同上（条件付き解空間を求解しパラメータ復元・モデル上の検算を実行） |
 | `shigure_interaction(Target)` | 同上 | 同上（相互作用変数数と極小不成立部分族を解析） |
-| `shigure_revision(Reading)` | `Reading` 名 | `Reading` の線形等式と前後 ArchMap（`reobserve` 等）から無効化錐・SNF 再利用を構成 |
-| `shigure_multisource(Reading)` | `Reading` 名 | 単一 entity 上の線形等式 `law` と ArchMap の `atoms`＋`Snapshot.candidates` から多源衝突・最小由来支持・トリアージを構成 |
+| `shigure_revision(Reading)` | `Reading` 名 | `Reading` の線形等式と前後 ArchMap（`reobserve` 等）から影響範囲・SNF 再利用を構成 |
+| `shigure_multisource(Reading)` | `Reading` 名 | 単一 entity 上の線形等式 `law` と ArchMap の `atoms`＋`Snapshot.candidates` から複数情報源の競合・最小の根拠セット・優先度付けを構成 |
 
-- **領域外構文・係数域の扱い**: ガード付き `change`・`when` ガード付き `required law`・不等式（`<`/`<=`/`>`/`>=`）・`if`/`match`・量化・再帰 `data`・非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。また `shigure_revision` / `shigure_multisource` の自動 lowering が対応する係数域は `Z`/`Q` のみ（`Fp(p)` は `unsupported_coeff_ring`, exit `2`）。
-- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動 lowering では ArchMap 上の観測済み座標が現在値に固定されるため、座標を記号変数として動かしながら自由パラメータの保存条件を調べる場合は明示 `shigure presentation` / `task` を使う。また通常 `reading` の多項式ブリッジ全般（上記 5 問いすべて）では `rat(n,d)` 定数が対象外（`applicability_condition_not_met`, exit `2`）となるため、分母を払った整数リテラルまたは明示 `shigure` 宣言を使う。
+- **領域外構文・係数域の扱い**: ガード付き `change`・`when` ガード付き `required law`・不等式（`<`/`<=`/`>`/`>=`）・`if`/`match`・量化・再帰 `data`・非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。また `shigure_revision` / `shigure_multisource` の自動変換が対応する係数域は `Z`/`Q` のみ（`Fp(p)` は `unsupported_coeff_ring`, exit `2`）。
+- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動変換では ArchMap 上の観測済み座標が現在値に固定されるため、座標を記号変数として動かしながら自由パラメータの保存条件を調べる場合は明示 `shigure presentation` / `task` を使う。また通常ルールセットからの自動変換全般（上記 5 問いすべて）では `rat(n,d)` 定数が対象外（`applicability_condition_not_met`, exit `2`）となるため、分母を払った整数リテラルまたは明示 `shigure` 宣言を使う。
 - 参照座標に `atoms` も `candidates` もない場合は `undetermined`（`unobserved_dependency`, exit `2`）を返す。
 - 複数 subject が存在する場合は `snapshot=Id` と `bind.<Entity>=@Snapshot/Subject`（entity 完全名 `N.E` または短縮名 `E`。特に `shigure_multisource` では entity 名一致が必須）で対象を固定する。
