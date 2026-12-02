@@ -47,5 +47,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientRules
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientConditionalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientDiagrams
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCoefficientNegativeExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

@@ -215,6 +215,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientRules
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientConditionalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientDiagrams
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCoefficientNegativeExamples
 
 import Formal.SHIGURE.Part2.Marked.Coordinates
 import Formal.SHIGURE.Part2.Marked.UniversalOperations
@@ -12682,6 +12683,12 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PrimitiveModuleRules.values,
   SHIGURE.ConstrainedChanges.PrimitiveModuleRules.vertex,
   SHIGURE.ConstrainedChanges.PrimitiveModuleRules.words
+]
+
+/- Negative witnesses for the primitive coefficient conditions. -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PrimitiveCoefficientNegativeExamples.faithful_display_without_pointwiseLift,
+  SHIGURE.ConstrainedChanges.PrimitiveCoefficientNegativeExamples.zero_action_without_rawDiagramTransport
 ]
 
 end SHIGURE.AxiomAudit
