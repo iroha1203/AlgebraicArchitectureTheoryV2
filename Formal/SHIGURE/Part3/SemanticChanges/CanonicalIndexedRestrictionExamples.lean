@@ -151,7 +151,7 @@ private abbrev written : (action 3).Symbols edge
   ⟨(initial 3).val, ⟨{
     total := fun n => nomatch n.val
     relation := fun n => nomatch n.val
-    domain := fun n => nomatch n.val
+    guard := fun n => nomatch n.val
     partialValue := fun n => nomatch n.val
     quantity := fun n => nomatch n.val }, fun n => nomatch n.val⟩⟩
 
