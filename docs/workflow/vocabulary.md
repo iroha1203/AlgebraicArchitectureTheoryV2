@@ -4,7 +4,8 @@
 日本語で書くことと、英語の技術用語をそのまま扱うことは
 [Workflow guideline](guideline.md) の「言語」を前提とする。
 AAT / Lean の状態語の決まり（「境界」の使用禁止と状態対応表）は
-[AAT guideline](../aat/guideline.md) にある。
+[AAT guideline](../aat/guideline.md) に、ArchSig ツール領域の公開語彙と言い換え・隔離ルールは
+[ArchSig 公開用語集](../tool/archsig_terminology.md) にある。
 
 ## 中心規則
 

@@ -160,6 +160,12 @@ pub(super) fn sort_issues(issues: &mut [Json]) {
     });
 }
 
+/// 並び順を保ったまま、canonical JSON が完全に一致する重複 issue を取り除く。
+pub(super) fn dedup_issues(issues: &mut Vec<Json>) {
+    let mut seen = std::collections::BTreeSet::new();
+    issues.retain(|issue| seen.insert(issue.canonical()));
+}
+
 /// finalize: signal を確定してから結果を一時 directory に書き、置き換えない rename で公開する。
 pub(super) fn finalize(
     io: &mut dyn Io,

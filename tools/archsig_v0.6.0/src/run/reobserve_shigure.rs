@@ -74,12 +74,14 @@ pub(super) fn execute(
             curr_interrupted_issues,
         ),
     };
-    let mut issues = prev.issues.clone();
-    for iss in &curr_issues {
-        if !issues.contains(iss) {
-            issues.push(iss.clone());
+    let mut issues = match &curr {
+        Some(_) if !matches!(prev.status, Status::Interrupted | Status::Error) => curr_issues,
+        _ => {
+            let mut merged = prev.issues.clone();
+            merged.extend(curr_issues);
+            merged
         }
-    }
+    };
     let frozen = signals.freeze();
     if let Some(sig) = control.stop_reason().or(frozen) {
         status = Status::Interrupted;
@@ -90,6 +92,7 @@ pub(super) fn execute(
         }
     }
     output::sort_issues(&mut issues);
+    output::dedup_issues(&mut issues);
 
     let shigure_report = Json::obj([
         ("transitions", Json::Arr(transitions)),
@@ -159,12 +162,9 @@ fn combine_stage_status(prev: &UnifiedStageOutput, curr: &UnifiedStageOutput) ->
         )
     } else if prev.status == Status::Error || curr.status == Status::Error {
         (Status::Error, 70)
-    } else if curr.status == Status::Partial || prev.status == Status::Partial {
-        (Status::Partial, 2)
-    } else if curr.exit_code == 1 || prev.exit_code == 1 {
-        (Status::Complete, 1)
     } else {
-        (Status::Complete, 0)
+        // 入力・対応が有効な場合、終了状態は現在の回答に従う（execution.md §再観測）。
+        (curr.status, curr.exit_code)
     }
 }
 
