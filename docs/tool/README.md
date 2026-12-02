@@ -5,6 +5,7 @@
 ## ArchSig v0.6.0 の入口
 
 - [Tooling 編集ガイドライン](guideline.md): ツールの責務範囲、設計・Rust 品質・肥大化停止線、テストと代表規模ベンチマークの規律。
+- [ArchSig 公開用語集](archsig_terminology.md): 外向け文書・同梱 SKILL・人間向け報告で使う標準語彙、最小核概念 6 語、独自造語・研究内部記号の言い換え・隔離ルール。
 - [ArchSig v0.6.0 製品コンセプト](archsig_v0_6_0_concept.md): AI Agent SKILL を通して AAT の構造を解析する、AI ネイティブなアーキテクチャ計算基盤の製品像と設計原則。
 - [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md): Atom 定義・Law・ArchMap・問い・計算範囲・実行・型付き結果の実装要件。
 - [Atom と Law のエンジン設計](archsig_atom_law_engine/README.md): 計算核の設計判断と具体例。

@@ -5,6 +5,7 @@
 ## 位置づけ
 
 - ArchSig の製品像は [ArchSig v0.6.0 製品コンセプト](archsig_v0_6_0_concept.md) に、コマンド・入出力・計算仕様の詳細は [ArchSig v0.6.0 I/O 仕様](archsig_v0_6_0_io/README.md) と [クレート README](../../tools/archsig_v0.6.0/README.md) に置く。
+- 外向け文書・同梱 SKILL・人間向け出力・QA 報告で使う語彙の基準は [ArchSig 公開用語集](archsig_terminology.md) に従う。
 - このガイドラインには作り方の規律を書き、仕様の詳細は上記仕様書群に置く。
 - 文書と作業記録の分担は [Workflow guideline](../workflow/guideline.md) の
   「ドキュメントをステートレスに保つ規則」に、PRD の扱いは [PRD guideline](../prd/guideline.md) に従う。
