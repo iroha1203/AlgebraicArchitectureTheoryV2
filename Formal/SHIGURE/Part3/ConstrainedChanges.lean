@@ -20,5 +20,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.ExpandedEndpointTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.ExpandedConditionalTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalRecordStrictification
 import Formal.SHIGURE.Part3.ConstrainedChanges.RuleWordMeaningExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveNativeChanges
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveNativeChangeExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveAdmissibleRecords
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeAdmissibleRuleFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveOutputRuleFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.VariableNativeRuleRecords
+import Formal.SHIGURE.Part3.ConstrainedChanges.VariableNativeRuleRecordExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveConditionalRuleFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveConditionalRuleExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/
