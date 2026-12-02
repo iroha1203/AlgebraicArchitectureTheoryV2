@@ -11,5 +11,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorDeclarationContexts
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPredicateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NaturalPolynomialMaps
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

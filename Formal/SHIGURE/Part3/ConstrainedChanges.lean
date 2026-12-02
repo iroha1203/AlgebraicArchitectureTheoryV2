@@ -48,5 +48,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientConditi
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientDiagrams
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCoefficientNegativeExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialDiagrams
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialExpressionRules
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialComparisonPresentation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidates
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoreExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

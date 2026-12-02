@@ -12691,6 +12691,183 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PrimitiveCoefficientNegativeExamples.zero_action_without_rawDiagramTransport
 ]
 
+/- Chapter 8.2: natural polynomial and linear maps -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.SemanticChanges.NaturalLinearMap,
+  SHIGURE.SemanticChanges.NaturalLinearMap.changeBase,
+  SHIGURE.SemanticChanges.NaturalLinearMap.coefficients_toPolynomialMap,
+  SHIGURE.SemanticChanges.NaturalLinearMap.matrix,
+  SHIGURE.SemanticChanges.NaturalLinearMap.matrixEquiv,
+  SHIGURE.SemanticChanges.NaturalLinearMap.matrix_changeBase,
+  SHIGURE.SemanticChanges.NaturalLinearMap.ofMatrix,
+  SHIGURE.SemanticChanges.NaturalLinearMap.run_eq_mulVec,
+  SHIGURE.SemanticChanges.NaturalLinearMap.toPolynomialMap,
+  SHIGURE.SemanticChanges.NaturalLinearMap.toPolynomialMap_changeBase,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.changeBase,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.coefficientEquiv,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.coefficients,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.coefficients_changeBase,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.evaluate,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.evaluate_coefficients,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.run,
+  SHIGURE.SemanticChanges.NaturalPolynomialMap.run_eq_aeval,
+  SHIGURE.SemanticChanges.NaturalScalarOperation,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.changeBase,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.coefficients,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.coefficients_eq_part2,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.evaluate,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.ofScalarOperation,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.scalarOperationEquiv,
+  SHIGURE.SemanticChanges.NaturalScalarOperation.toScalarOperation
+]
+
+/- Chapter 8.2: polynomial candidates and finite free evaluation -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.AdditionalAdmissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.AdditionalComparisonInvariant,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.DiagramSignature,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.DiagramSignature.CoordinateTerm,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.DiagramSignature.InputCoordinate,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.DiagramSignature.Monomial,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.DiagramSignature.Slot,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.Presentation,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticAdmissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticComparison,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticComparison.map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticComparison.refl,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticComparison.symm,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticComparison.trans,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticData,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticData.coefficients,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticData.eval,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticData.map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SemanticObject,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxAdmissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison.evaluate,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison.map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison.refl,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison.symm,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxComparison.trans,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData.DegreeBounded,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData.evaluate,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData.expand,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData.map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxData.slot,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxObject,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxObject.ext_data,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.SyntaxObject.inverse_eq_of_data_eq,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.boundedMonomialFinite,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.coefficients_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluate_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluate_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluation,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluation_baseChange,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluation_hom_bijective,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.evaluation_isEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.exists_candidate_equivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.expand_eval,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.linearChangeBase,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixPolynomial,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.semanticAdmissible_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.semanticBaseChange,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.semanticGroupoid,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.slotFinite,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.syntaxAdmissible_map,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.syntaxBaseChange,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.syntaxGroupoid,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.unitInverse_unique
+]
+
+/- Chapter 8.2: normalization of polynomial expressions -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionData,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionData.encode,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionData.normalize,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionData.normalize_encode,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionObject,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ExpressionObject.normalize,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.NormalExpressionObject,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression.encode,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression.monomialExpression,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression.normalize,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression.normalize_encode,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialExpression.power,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.expressionSetoid,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpression,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpression_bijective
+]
+
+/- Chapter 8.2: generators and relations for comparison words -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.MatrixComparisonWords,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.MatrixRuleVertex,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.MatrixWordRelation,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.NormalExpressionGroupoid,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixLetter,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixOneLetter,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixRuleNormalization,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixRuleQuiver,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixWordNormalization,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.matrixWordRelation_sound,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpressionFullyFaithful,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpressionFunctor,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpressionFunctor_isEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalExpressionFunctor_oneLetter,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalPolynomialEvaluation,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.normalPolynomialEvaluation_isEquivalence,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.oneLetter_normalExpressionFunctor
+]
+
+/- Example 8.7: ledger coefficients and all comparisons -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.FixedLedgerRing,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerCandidate,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerData,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerData.Preserves,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerData.coefficients,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerMatrixComparison,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerRing,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerSemantic,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.LedgerSemanticComparison,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.NaturalLinearIso,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixedLedgerCoefficients,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixedLedgerIdeal,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixedLedgerRing_polynomial,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixedLedger_preserves,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixedLedger_word,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.fixed_ledger_coefficients_iff,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerDataOfCoefficients,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerEvaluation,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerEvaluation_bijective,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerGenerator,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerIdeal,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerRing_points,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledgerScheme,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledger_coefficients_complete,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledger_comparisons_complete,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.ledger_preserves_iff,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.zeroLedger_not_preserves
+]
+
+/- Chapter 8.2: positive and negative witnesses for polynomial candidate conditions -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.constant_degree_bounded,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.constant_semantic_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.constant_syntax_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.coordinate_condition_not_comparison_invariant,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.one_parameter_not_additionally_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.one_parameter_not_semantic_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.one_parameter_not_syntax_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.parameter_condition_comparison_invariant,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.variable_not_degree_bounded,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.zero_parameter_additionally_admissible,
+  SHIGURE.ConstrainedChanges.PolynomialCandidates.CoreExamples.zero_parameter_not_unit
+]
+
 end SHIGURE.AxiomAudit
 
 #shigure_assert_standard_axioms_only SHIGURE.AxiomAudit
