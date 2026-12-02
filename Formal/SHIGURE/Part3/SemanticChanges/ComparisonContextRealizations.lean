@@ -66,8 +66,10 @@ def writtenValues (N : D.WrittenRealization W U M f A B) : D.DerivedSymbols W U 
     funext s x
     classical
     by_cases hs : s ∈ Set.range (D.selectedFixedNames U.val i).onSort
-    · rw [derivedStateValues, dif_pos hs, nativeStateMap, dif_pos ((D.written_fixed_iff W U f s).2 hs)]
-    · rw [derivedStateValues, dif_neg hs, nativeStateMap, dif_neg (fun h => hs ((D.written_fixed_iff W U f s).1 h))]
+    · rw [derivedStateValues, dif_pos hs,
+        nativeStateMap_fixed p.shared p.representative _ a b values s ((D.written_fixed_iff W U f s).2 hs) x]
+    · rw [derivedStateValues, dif_neg hs,
+        nativeStateMap_variable p.shared p.representative _ a b values s (fun h => hs ((D.written_fixed_iff W U f s).1 h)) x]
   rw [same]
   exact nativeSyntaxValues_preserves p.shared p.representative (p.fixes_sorts (D.fixedSorts f)) a b N
 
@@ -83,12 +85,11 @@ private theorem written_evaluate (N : D.WrittenRealization W U M f A B) :
   let a := D.writtenSource W U M f A
   let b := D.writtenTarget W U M f B
   change D.derivedStateValues W U M f A B (D.writtenValues W U M f A B N).val s x =
-    nativeStateMap p.shared p.representative (p.fixes_sorts (D.fixedSorts f)) a b
-      (nativeSyntaxValues p.shared p.representative (p.fixes_sorts (D.fixedSorts f)) a b N) s x
-  simp only [derivedStateValues, nativeStateMap]
+    (nativeSyntaxReadout p.shared p.representative (p.fixes_sorts (D.fixedSorts f)) a b N).val.hom.onSort s x
+  simp only [derivedStateValues]
   by_cases hs : s ∈ Set.range (D.selectedFixedNames U.val i).onSort
-  · rw [dif_pos hs, dif_pos ((D.written_fixed_iff W U f s).2 hs)]
-  · rw [dif_neg hs, dif_neg (fun h => hs ((D.written_fixed_iff W U f s).1 h))]
+  · rw [dif_pos hs, nativeSyntaxReadout_fixed N s ((D.written_fixed_iff W U f s).2 hs) x]
+  · rw [dif_neg hs, nativeSyntaxReadout_variable N s (fun h => hs ((D.written_fixed_iff W U f s).1 h)) x]
     rfl
 
 /-- Every admissible state map has a unique written realization over the prescribed endpoints. -/
@@ -151,12 +152,13 @@ private theorem rebase_readout {P Q : Theory} (S : SharedSignature P.signature Q
   rcases N with ⟨raw, l, r⟩
   rcases N' with ⟨raw', l', r'⟩
   cases same
-  simp only [nativeSyntaxReadout, setMixedReadout_onSort, nativeStateMap]
   by_cases fixed : s ∈ Set.range S.left.onSort
-  · rw [dif_pos fixed, dif_pos fixed]
+  · rw [nativeSyntaxReadout_fixed (A := A) (B := B) _ s fixed x,
+      nativeSyntaxReadout_fixed (A := A') (B := B') _ s fixed y]
     exact (cast_heq _ x).trans (xy.trans (cast_heq _ y).symm)
-  · rw [dif_neg fixed, dif_neg fixed]
-    unfold nativeSyntaxValues
+  · rw [nativeSyntaxReadout_variable (A := A) (B := B) _ s fixed x,
+      nativeSyntaxReadout_variable (A := A') (B := B') _ s fixed y]
+    simp only [nativeSyntaxValues_apply]
     apply (cast_heq _ _).trans
     apply HEq.trans _ (cast_heq _ _).symm
     apply heq_of_eq

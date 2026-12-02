@@ -175,7 +175,7 @@ theorem restrictRealization_value (j₀ : U.source ≤ V.source) (j₁ : U.targe
     (N : V.Realization c A B) (s : U.shared.VariableSort) (x : A.model.obj.carrier (U.includeVariable V j₀ s).val) :
     nativeSyntaxValues U.shared U.representative (U.fixes_sorts c) _ _ (U.restrictRealization V j₀ j₁ c N) s x =
       nativeSyntaxValues V.shared V.representative (V.fixes_sorts c) A B N (U.includeVariable V j₀ s) x := by
-  unfold nativeSyntaxValues
+  simp only [nativeSyntaxValues_apply]
   exact congrArg (cast _) (U.inclusion_value V j₀ j₁ N.model.obj s _)
 
 /-- The ambient realization keeps the value of each retained independent state symbol. -/
@@ -185,7 +185,7 @@ theorem restrictAmbientRealization_value {M : Structure S.signature}
     (N : NativeSyntaxRealization S u₀ c A B) (s : U.shared.VariableSort) (x : A.model.obj.carrier s.val.val) :
     nativeSyntaxValues U.shared U.representative (U.fixes_sorts c) _ _ (U.restrictAmbientRealization c N) s x =
       nativeSyntaxValues S u₀ c A B N (U.ambientVariable s) x := by
-  unfold nativeSyntaxValues
+  simp only [nativeSyntaxValues_apply]
   exact congrArg (cast _) (U.ambient_value N.model.obj s _)
 
 /-- The full readout of the actual model reduct retains the original map on variable and shared sorts alike. -/
@@ -195,10 +195,11 @@ theorem restrictRealization_readout (j₀ : U.source ≤ V.source) (j₁ : U.tar
     (nativeSyntaxReadout U.shared U.representative (U.fixes_sorts c) _ _ (U.restrictRealization V j₀ j₁ c N)).val.hom.onSort s x =
       (nativeSyntaxReadout V.shared V.representative (V.fixes_sorts c) A B N).val.hom.onSort ((namesOfLE j₀).onSort s) x := by
   classical
-  simp only [nativeSyntaxReadout, setMixedReadout_onSort, nativeStateMap]
   by_cases h : s ∈ Set.range U.shared.left.onSort
-  · rw [dif_pos h, dif_pos ((U.fixed_inclusion_iff V j₀ s).2 h)]
-  · rw [dif_neg h, dif_neg (fun fixed => h ((U.fixed_inclusion_iff V j₀ s).1 fixed))]
+  · rw [nativeSyntaxReadout_fixed (U.restrictRealization V j₀ j₁ c N) s h x,
+      nativeSyntaxReadout_fixed N _ ((U.fixed_inclusion_iff V j₀ s).2 h) x]
+  · rw [nativeSyntaxReadout_variable (U.restrictRealization V j₀ j₁ c N) s h x,
+      nativeSyntaxReadout_variable N _ (fun fixed => h ((U.fixed_inclusion_iff V j₀ s).1 fixed)) x]
     exact U.restrictRealization_value V c j₀ j₁ N ⟨s, h⟩ x
 
 /-- The full readout from the ambient reduct agrees on every retained carrier, including all shared carriers. -/
@@ -209,10 +210,11 @@ theorem restrictAmbientRealization_readout {M : Structure S.signature}
     (nativeSyntaxReadout U.shared U.representative (U.fixes_sorts c) _ _ (U.restrictAmbientRealization c N)).val.hom.onSort s x =
       (nativeSyntaxReadout S u₀ c A B N).val.hom.onSort s.val x := by
   classical
-  simp only [nativeSyntaxReadout, setMixedReadout_onSort, nativeStateMap]
   by_cases h : s ∈ Set.range U.shared.left.onSort
-  · rw [dif_pos h, dif_pos ((U.fixed_iff s).1 h)]
-  · rw [dif_neg h, dif_neg (fun fixed => h ((U.fixed_iff s).2 fixed))]
+  · rw [nativeSyntaxReadout_fixed (U.restrictAmbientRealization c N) s h x,
+      nativeSyntaxReadout_fixed N _ ((U.fixed_iff s).1 h) x]
+  · rw [nativeSyntaxReadout_variable (U.restrictAmbientRealization c N) s h x,
+      nativeSyntaxReadout_variable N _ (fun fixed => h ((U.fixed_iff s).2 fixed)) x]
     exact U.restrictAmbientRealization_value c N ⟨s, h⟩ x
 
 end Pair

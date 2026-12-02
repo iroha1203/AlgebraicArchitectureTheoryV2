@@ -57,6 +57,20 @@ noncomputable def nativeStateMap (H : NativeSymbolValues shared u A B) :
     cast (nativeFixedCarrierEq shared u compatible A B s hs) x
   else H ⟨s, hs⟩ x
 
+/-- On a shared sort the state map is the identity transported between the two fixed endpoint carriers. -/
+theorem nativeStateMap_fixed (H : NativeSymbolValues shared u A B) (s : P.signature.SortType)
+    (fixed : s ∈ Set.range shared.left.onSort) (x : A.model.obj.carrier s) :
+    nativeStateMap shared u compatible A B H s x = cast (nativeFixedCarrierEq shared u compatible A B s fixed) x := by
+  classical
+  simp only [nativeStateMap, dif_pos fixed]
+
+/-- On a variable sort the state map is the assigned unary comparison map at that source position. -/
+theorem nativeStateMap_variable (H : NativeSymbolValues shared u A B) (s : P.signature.SortType)
+    (variableSort : s ∉ Set.range shared.left.onSort) (x : A.model.obj.carrier s) :
+    nativeStateMap shared u compatible A B H s x = H ⟨s, variableSort⟩ x := by
+  classical
+  simp only [nativeStateMap, dif_neg variableSort]
+
 /-- A raw interpretation recovers the two independent endpoint structures
 and assigns exactly the specified maps to every actual new symbol. -/
 def RecoversNativeSymbols (H : NativeSymbolValues shared u A B)
@@ -754,6 +768,15 @@ def nativeSyntaxValues (M : NativeSyntaxRealization shared u compatible A B) :
     (M.model.obj.total (.inr s) (Assignment.cons
       (cast (congrArg (fun X => X.carrier s.val) M.sourceEq).symm x) Assignment.empty))
 
+/-- The value at a variable sort evaluates its named unary symbol in the original comparison model,
+using the two specified endpoint identifications. -/
+theorem nativeSyntaxValues_apply (M : NativeSyntaxRealization shared u compatible A B)
+    (s : shared.VariableSort) (x : A.model.obj.carrier s.val) :
+    nativeSyntaxValues shared u compatible A B M s x =
+      cast (congrArg (fun X => X.carrier (u.onSort s.val)) M.targetEq)
+        (M.model.obj.total (.inr s) (Assignment.cons
+          (cast (congrArg (fun X => X.carrier s.val) M.sourceEq).symm x) Assignment.empty)) := rfl
+
 /-- The syntax model recovers its own independently fixed endpoints and
 exactly the comparison-symbol values just read. -/
 theorem nativeSyntaxValues_recovers (M : NativeSyntaxRealization shared u compatible A B) :
@@ -778,6 +801,26 @@ noncomputable def nativeSyntaxReadout (M : NativeSyntaxRealization shared u comp
       nativeSyntaxValues_preserves shared u compatible A B M⟩, by
     intro s hs x
     simp only [setMixedReadout_onSort, nativeStateMap, dif_pos hs]⟩
+
+section
+
+variable {shared u compatible A B}
+
+/-- The readout on a shared sort is the transported identity of the fixed carrier. -/
+theorem nativeSyntaxReadout_fixed (M : NativeSyntaxRealization shared u compatible A B)
+    (s : P.signature.SortType) (fixed : s ∈ Set.range shared.left.onSort) (x : A.model.obj.carrier s) :
+    (nativeSyntaxReadout shared u compatible A B M).val.hom.onSort s x =
+      cast (nativeFixedCarrierEq shared u compatible A B s fixed) x :=
+  (nativeSyntaxReadout shared u compatible A B M).property s fixed x
+
+/-- The readout on a variable sort is the value of the corresponding unary symbol of the written model. -/
+theorem nativeSyntaxReadout_variable (M : NativeSyntaxRealization shared u compatible A B)
+    (s : P.signature.SortType) (variableSort : s ∉ Set.range shared.left.onSort) (x : A.model.obj.carrier s) :
+    (nativeSyntaxReadout shared u compatible A B M).val.hom.onSort s x =
+      nativeSyntaxValues shared u compatible A B M ⟨s, variableSort⟩ x :=
+  nativeStateMap_variable shared u compatible A B (nativeSyntaxValues shared u compatible A B M) s variableSort x
+
+end
 
 /-- Theorem 7.6's actual primitive readout is both injective and surjective. -/
 theorem nativeSyntaxReadout_bijective :
