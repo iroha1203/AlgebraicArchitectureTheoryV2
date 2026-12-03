@@ -253,7 +253,7 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4
 
 ## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 5 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）を単一 Rust 実行ファイルのみで駆動します。利用時に Python を要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 6 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。静的解析ツールが使えない環境では単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs

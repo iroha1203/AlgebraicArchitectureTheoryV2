@@ -35,6 +35,7 @@ cli="$bundle/bin/archsig"
 | スキーマ（Atom 定義）・観測データ（ArchMap）・`Origin.kind`・`Snapshot.candidates`・Law DSL・SHIGURE 20 宣言・通常ルールからの自動変換を確認するとき | [入力スキーマと DSL](references/inputs-and-dsl.md) |
 | 依頼を 4 つ組へ整理し、全 36 問い（基本チェック・修復 19＋SHIGURE エンジン 17）の選択・混在実行・探索ドメイン・適用境界を決めるとき | [問いの目的別ルーティングと SHIGURE 運用](references/shigure-routing.md) |
 | コードの使用文脈読解・根拠鮮度照合・同値性/欠測/差分/競合トリアージ規律・`law-fibers`・精度評価を確認するとき | [観測規律と実践手順](references/observation-discipline.md) |
+| 既存静的解析ツールとの分業取り込み（`static_analysis`）・結論注入防止・`Snapshot.candidates` 競合トリアージ手順を確認するとき | [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md) |
 | 基本の修復計画ループ（`prepare`/`observe`/`scopes`/`solve`/`candidate`/`apply`）や分担モデル統合（`assemble`/`assemble_map`）を回すとき | [基本修復ループと分担モデル統合](references/common-loop.md) |
 
 ## 3. 責務境界と非妥協規律
@@ -73,6 +74,7 @@ cli="$bundle/bin/archsig"
 
 ### ステップ 2: 使用文脈を読み、3 つの基本入力を作る
 
+- 既存の静的解析ツール（コンパイラ・型チェッカ・Linter・パッケージ検査等）が使える環境では、公開可視性・型・定数・依存関係・未使用シンボル等の機械確定できる事実を優先実行して `Origin.kind = "static_analysis"` で取り込み、仕様意図・使用文脈・設計ルール（Law）を LLM 読解で補う（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。静的解析ツールが使えない環境では、ArchSig 単体＋LLM 読解のみの経路でそのまま完結させる。
 - 操作は「入力・状態の条件／作用と呼出し順／正常・例外・無作用の出口」を一単位として読む。共有文脈は「初期値・束縛／公開値と変更手段／参照元」、ルール根拠は「関係／適用範囲／根拠（仕様・設計規約・実装のふるまい）」を読む。
 - 名前一致だけで出現をまとめず、使用文脈の同値性と別名・変換の区別を確認する。複数情報源で競合する候補事実は上書きせず `Snapshot.candidates` へ保持する。
 - Atom 定義を作成または改訂したら、`archsig digest` でスキーマ manifest と canonical SHA-256 digest を取得し、Law の `use vocabulary` と ArchMap の `vocabularies` へ設定する。
@@ -162,3 +164,4 @@ sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 - SHIGURE 複数変更統合・段階移行・状態移行: [design-paths Law](assets/shigure-design-paths/design-paths.law) / [ArchMap](assets/shigure-design-paths/design-paths.archmap.json)
 - SHIGURE 複数解釈族・高次変形・診断・細分化: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
 - 同値性・欠測部分評価・差分再利用・競合トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)
+- 静的解析取り込み・結論注入拒否・`Snapshot.candidates` 競合トリアージと解消再検証: [static-analysis-intake Law](assets/static-analysis-intake/intake.law) / [ArchMap](assets/static-analysis-intake/intake.archmap.json) / [解消後 ArchMap](assets/static-analysis-intake/intake-resolved.archmap.json) / [結論注入拒否例](assets/static-analysis-intake/intake-conclusion-rejected.law)
