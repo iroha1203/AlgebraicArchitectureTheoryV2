@@ -137,7 +137,7 @@ theorem accepted_iff (square : Bool) (a b : ℤ) :
   · intro h
     apply ((L square).semantic_iff c _).mpr
     refine ⟨⟨?_,⟨fun z => z.elim0,fun z => z.1.elim0⟩,fun i => (target_iff square a b i).mpr h,
-      fun z => z.property.elim,?_,fun z => z.1.property.elim,?_,fun z => z.elim0, NativeTyping.Source.empty_holds c _⟩,
+      fun z => z.property.elim,?_,fun z => z.1.property.elim,?_,fun z => z.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩,
       fun z => z.elim0,fun z => z.elim0⟩
     · rw [coefficients_evaluate]
       intro p j ν hν

@@ -92,12 +92,14 @@ private def nullaryArguments {n : ℕ} {Γ : Fin n → Fin V.signature.typedShap
 private def nullaryLaw : ScalarLaw V.signature ℤ where
   variableCount := 0
   lawContext := Fin.elim0
-  left := .variable (ScalarProbe.primitive (0 : Fin 2) True.intro nullaryArguments (0 : Fin 1))
+  left := .variable (ScalarProbe.primitive (0 : Fin 2)
+    (V.shared_is_fixed (V.output (0 : Fin 2)) trivial) nullaryArguments (0 : Fin 1))
   right := .scalar 1
 
 /-- Only the unary quantity has a native multilinear declaration. -/
 private def profile : Profile V.signature V.kind :=
-  fun f => if f = (1 : Fin 2) then .native (fun _ => True.intro) else .polynomial
+  fun f => if f = (1 : Fin 2) then
+    .native (fun _ => V.shared_is_fixed (V.output f) trivial) else .polynomial
 
 private theorem profile_marked : (profile (1 : Fin 2)).nativeFlag = true := rfl
 
@@ -115,11 +117,10 @@ private def nativeName : Fin profile.signature.primitiveCount :=
 private theorem native_name_arity : profile.signature.arity nativeName = 1 :=
   congrArg Fin.val (original_is_quantity nativeName)
 
-private def component : Component profile.signature profile.quantityKind :=
-  ⟨⟨nativeName, (0 : Fin 1)⟩, by
-    refine ⟨?_, True.intro⟩
-    change V.kind (profile.original nativeName) = true
-    exact congrArg V.kind (original_is_quantity nativeName)⟩
+private def component : Component profile.signature profile.quantityKind := by
+  have quantity : profile.quantityKind nativeName = true :=
+    congrArg V.kind (original_is_quantity nativeName)
+  exact ⟨⟨nativeName, (0 : Fin 1)⟩, quantity, profile.quantity_fixed nativeName quantity⟩
 
 private abbrev context : Fin 1 → Fin profile.signature.carrierCount := fun _ => (0 : Fin 1)
 
@@ -356,7 +357,7 @@ theorem scalar_laws_semantic_admissible :
   refine ⟨⟨?_, ⟨fun i => i.elim0, fun i => i.1.elim0⟩, fun i => i.1.elim0,
     fun f => f.property.elim, fun _ _ _ i => (noFrame i).elim, fun i => i.1.val.elim0,
     ⟨fun i => i.1.property.elim, fun i => i.val.1.elim0, fun i => (noFrame i.val).elim⟩,
-    fun _ => nullary_one_accepted, ⟨typed_quantity 1 epsilon, fun _ => quantity_nilpotent_accepted.2⟩⟩,
+    fun _ => nullary_one_accepted, ⟨typed_quantity 1 epsilon, fun _ => quantity_nilpotent_accepted.2⟩, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩,
     fun i => i.elim0, fun i => i.elim0⟩
   rw [coefficients_evaluate]
   exact datum_degree 1 epsilon

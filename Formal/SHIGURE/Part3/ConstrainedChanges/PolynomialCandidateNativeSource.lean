@@ -74,12 +74,13 @@ theorem empty_holds (c : k →+* R) (A : SemanticData D R) : (empty D k kind).Ho
 
 /-- The actual native model reconstructs the candidate exactly on every typed
 primitive, and it retains the original shared carrier labels. -/
-theorem recovers (c : k →+* R) (A : SemanticData D R) (h : S.Holds c A) :
+theorem recovers (c : k →+* R) (A : SemanticData D R)
+    (typed : letI := c.toAlgebra; ∀ f, Multilinear (S.profile.restrict A) f) :
     letI := c.toAlgebra
     (reconstructed (k := k) (S.profile.restrict A) S.profile.quantity_fixed).realize (S.profile.restrict A) =
       S.profile.restrict A := by
   letI := c.toAlgebra
-  exact realize_eq _ _ h.1
+  exact realize_eq _ _ typed
 
 end Source
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.NativeTyping

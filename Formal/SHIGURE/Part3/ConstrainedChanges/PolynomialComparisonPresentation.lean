@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.ComparisonWordReduction
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialExpressionRules
 import Mathlib.CategoryTheory.Groupoid.FreeGroupoid
 import Mathlib.CategoryTheory.Quotient
@@ -125,63 +126,21 @@ theorem normalExpressionFunctor_oneLetter (a b : NormalExpressionGroupoid R P c)
     (normalExpressionFunctor R P c).map (matrixOneLetter R P c a b m) = m := by
   exact matrixWordNormalization_letter R P c a.as.as b.as.as m
 
-/-- Induction over comparison words uses the public quotient and path APIs.
-The two letter cases distinguish positive generators from their formal inverses. -/
-private theorem matrixWords_induction
-    (M : ∀ {a b : MatrixComparisonWords R P c}, (a ⟶ b) → Prop)
-    (hid : ∀ a, M (𝟙 a))
-    (hcomp : ∀ {a b d : MatrixComparisonWords R P c}
-      (f : a ⟶ b) (g : b ⟶ d), M f → M g → M (f ≫ g))
-    (hletter : ∀ (a b : MatrixRuleVertex R P c) (m : a ⟶ b),
-      M (matrixLetter R P c a b m))
-    (hinverse : ∀ (a b : MatrixRuleVertex R P c) (m : a ⟶ b),
-      M (Groupoid.inv (matrixLetter R P c a b m))) :
-    ∀ {a b : MatrixComparisonWords R P c} (f : a ⟶ b), M f := by
-  intro a b f
-  refine CategoryTheory.Quotient.induction (r :=
-    @Quiver.FreeGroupoid.redStep (MatrixRuleVertex R P c) _) (P := M) ?_ f
-  intro x y p
-  induction p using Paths.induction with
-  | id =>
-      simpa only [Functor.map_id] using hid _
-  | comp p q ih =>
-      rw [Functor.map_comp]
-      apply hcomp _ _ ih
-      cases q with
-      | inl m => exact hletter _ _ m
-      | inr m => exact hinverse _ _ m
-
 /-- The three defining relations reduce a free comparison word to the letter
 for its evaluated matrix. The proof retains every matrix comparison. -/
 private theorem matrixWord_oneLetter {a b : MatrixComparisonWords R P c} (f : a ⟶ b) :
     (CategoryTheory.Quotient.functor (MatrixWordRelation R P c)).map
       (matrixLetter R P c a.as b.as ((matrixWordNormalization R P c).map f)) =
     (CategoryTheory.Quotient.functor (MatrixWordRelation R P c)).map f := by
-  let Q := CategoryTheory.Quotient.functor (MatrixWordRelation R P c)
-  refine matrixWords_induction R P c (M := fun {a b} f =>
-    Q.map (matrixLetter R P c a.as b.as ((matrixWordNormalization R P c).map f)) =
-      Q.map f) ?_ ?_ ?_ ?_ f
+  refine ComparisonWord.quotient_map_letter_eq (MatrixWordRelation R P c)
+    (matrixWordNormalization R P c) (fun _ _ m => m)
+    (matrixWordNormalization_letter R P c) ?_ ?_ ?_ f
   · intro a
-    rw [(matrixWordNormalization R P c).map_id]
-    exact CategoryTheory.Quotient.sound _ (MatrixWordRelation.identity a.as)
-  · intro a b d f g hf hg
-    rw [(matrixWordNormalization R P c).map_comp]
-    calc
-      Q.map (matrixLetter R P c a.as d.as
-          ((matrixWordNormalization R P c).map f ≫ (matrixWordNormalization R P c).map g)) =
-          Q.map (matrixLetter R P c a.as b.as ((matrixWordNormalization R P c).map f) ≫
-            matrixLetter R P c b.as d.as ((matrixWordNormalization R P c).map g)) :=
-        (CategoryTheory.Quotient.sound _ (MatrixWordRelation.product a.as b.as d.as
-          ((matrixWordNormalization R P c).map f)
-          ((matrixWordNormalization R P c).map g))).symm
-      _ = Q.map f ≫ Q.map g := by rw [Q.map_comp, hf, hg]
-      _ = Q.map (f ≫ g) := (Q.map_comp f g).symm
+    exact MatrixWordRelation.identity a
+  · intro a b d m n
+    exact MatrixWordRelation.product a b d m n
   · intro a b m
-    rw [matrixWordNormalization_letter]
-    rfl
-  · intro a b m
-    rw [matrixWordNormalization_inv, matrixWordNormalization_letter]
-    exact (CategoryTheory.Quotient.sound _ (MatrixWordRelation.inverse a b m)).symm
+    exact MatrixWordRelation.inverse a b m
 
 /-- Every comparison word reduces, using the three specified relations, to
 the letter for its matrix product. This is the converse to soundness. -/

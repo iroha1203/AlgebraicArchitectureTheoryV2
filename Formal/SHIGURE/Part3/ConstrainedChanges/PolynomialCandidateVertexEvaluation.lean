@@ -14,7 +14,7 @@ variable {V : VertexSignatures} {k R : Type u} [CommRing k] [CommRing R]
 variable (L : Declarations V k) (c : k →+* R)
 
 /-- Every structural condition is invariant under arbitrary ambient comparisons.
-The fixed vertex, path, primitive, identity and scalar conditions are transported
+The fixed vertex, path, primitive, identity and local Law conditions are transported
 before the independent hypothesis about additional constraints is applied. -/
 theorem structure_of_comparison {A B : SemanticObject (rawPresentation V.signature k) c}
     (g : A ⟶ B) (h : L.StructureHolds c A.val) : L.StructureHolds c B.val := by
@@ -26,7 +26,9 @@ theorem structure_of_comparison {A B : SemanticObject (rawPresentation V.signatu
     fun i => V.targetSquare_reflect (L.translation i) c g.symm (h.preservation i),
     fun f j => (fixed_coefficients_eq g f j).symm.trans (h.strict f j), B.property.2.2.1,
     fun i => ?_, V.frameAndShared_of_comparison L.referenceValue c g h.referenceAndShared,
-    fun i => (L.scalarLaw i).holds_of_comparison g (h.scalar i),L.native.holds_of_comparison c g h.native⟩
+    fun i => (L.scalarLaw i).holds_of_comparison g (h.scalar i), L.native.holds_of_comparison c g h.native,
+    fun i s => L.fixedPaths.naturalSquare_of_comparison c g i s (h.fixedPathSquares i s),
+    L.localLawsHold_of_comparison c g h.localLaws⟩
   let z := V.fixedArrow L.referenceArrow i
   exact (z.naturalSquare_iff c B.val).mpr
     (z.holds_of_comparison c (extractComparison sc) ((z.naturalSquare_iff c A.val).mp (h.fixedArrows i)))
@@ -60,12 +62,19 @@ theorem generated_evaluation (extras : L.AdditionalInvariant c) :
   intro A B g
   exact ⟨L.admissible_of_comparison c extras g, L.admissible_of_comparison c extras (Groupoid.inv g)⟩
 
+/-- Every actual rule candidate realizes each specified fixed generating arrow
+of the original subdiagram, with its own endpoint frames and ambient word. -/
+theorem actual_fixed_path (x : SyntaxGroupoid (PolynomialRules.presentation L.presentation c))
+    (i : Fin L.fixedPaths.count) (s : V.SortAt (L.fixedPaths.path i).source.val) :
+    L.fixedPaths.NaturalSquare c ((PolynomialRules.actualEvaluation L.presentation c).obj x).val i s :=
+  ((L.semantic_iff c _).mp ((PolynomialRules.actualEvaluation L.presentation c).obj x).property).1.fixedPathSquares i s
+
 /-- The very same ambient candidate in the rule domain recovers its restricted native model. -/
 theorem native_recovery (A : SemanticObject L.presentation c) :
     letI := c.toAlgebra
     let a := L.native.profile.restrict A.val
     (NativeTyping.reconstructed (k := k) a L.native.profile.quantity_fixed).realize a = a :=
-  L.native.recovers c A.val (((L.semantic_iff c A.val).mp A.property).1.native)
+  L.native.recovers c A.val (((L.semantic_iff c A.val).mp A.property).1.native.1)
 
 /-- The raw native AST is evaluated on every original input of this candidate's
 reconstructed actual operators and quantity model. -/

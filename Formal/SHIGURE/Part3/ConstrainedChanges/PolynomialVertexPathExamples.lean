@@ -252,7 +252,7 @@ theorem identity_loop_admissible : SemanticAdmissible declarations.presentation 
   refine ⟨⟨?_, ⟨fun i => i.elim0, fun i => identity_relation i.2⟩, translated_primitive_preserved 1,
     fun i => i.property.elim, fun _ _ _ a => (noFrame a).elim, fun i => i.1.property.elim,
     ⟨fun i => i.1.property.elim, fun i => i.property.elim, fun i => (noFrame i.val).elim⟩,
-    fun i => i.elim0, NativeTyping.Source.empty_holds c _⟩, fun i => i.elim0, fun i => i.elim0⟩
+    fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩, fun i => i.elim0, fun i => i.elim0⟩
   rw [coefficients_evaluate]
   intro f j ν h
   apply coeff_eq_zero_of_totalDegree_lt

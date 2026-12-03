@@ -57,12 +57,14 @@ def TargetSquare (i : V.PreservationIndex) (p : V.Target k i) (c : k →+* R) (A
     ((V.component i.1 (V.sourceOutput i)).natural A).run (fun j => (A.primitive i.2.val j).run x) =
       p.value c A (fun a => ((V.component i.1 (V.sourceInput i a)).natural A).run (fun z => x ⟨a,z⟩))
 
+/-- Compile the source output and the simultaneous translated inputs into a residual of Definition 8.5. -/
 def preservationRow (tr : V.PolynomialTranslation k) (r : V.PreservationRows) : ScalarEquation V.signature k :=
   let i := r.1
   let η := Fintype.equivFin (V.signature.InputCoordinate i.2.val)
   ⟨_, (V.component i.1 (V.sourceOutput i)).term (fun l => .primitive i.2.val (fun a => .variable (η a)) l) r.2,
     (tr i).build (fun a => (V.component i.1 (V.sourceInput i a)).term (fun z => .variable (η ⟨a,z⟩))) r.2⟩
 
+/-- Every generated residual tests the corresponding original square on all algebras and inputs. -/
 theorem preservationRows_iff (tr : V.PolynomialTranslation k) (c : k →+* R) (A : SemanticData V.signature R) :
     (∀ r, (V.preservationRow tr r).Holds c A) ↔ ∀ i, V.TargetSquare i (tr i) c A := by
   have atRow (i : V.PreservationIndex) (j : Fin (V.rank (V.onSort i.1 (V.sourceOutput i)).val))
@@ -86,6 +88,7 @@ theorem preservationRows_iff (tr : V.PolynomialTranslation k) (c : k →+* R) (A
   · rintro h ⟨i,j⟩ T _ _ y
     exact (atRow i j T y).mpr (congrFun (h i T _) j)
 
+/-- Any ambient natural linear comparison reflects the translated square of Proposition 7.9. -/
 theorem targetSquare_reflect {i : V.PreservationIndex} (p : V.Target k i) (c : k →+* R)
     {A B : SemanticData V.signature R} (g : SemanticComparison A B) (h : V.TargetSquare i p c B) :
     V.TargetSquare i p c A := by

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.ComparisonWordReduction
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRuleGeneration
 import Mathlib.CategoryTheory.HomCongr
 
@@ -157,32 +158,6 @@ theorem evaluation_letter (a b : Vertex P c) (m : a ⟶ b) :
       (letter P c a b m))).hom =
         matrixMeaning c a.candidate.eval b.candidate.eval m := free_letter P c a b m
 
-/-- Induction over comparison words uses the public quotient and path APIs.
-The two letter cases distinguish positive generators from their formal inverses. -/
-private theorem words_induction
-    (M : ∀ {a b : Words P c}, (a ⟶ b) → Prop)
-    (hid : ∀ a, M (𝟙 a))
-    (hcomp : ∀ {a b d : Words P c}
-      (f : a ⟶ b) (g : b ⟶ d), M f → M g → M (f ≫ g))
-    (hletter : ∀ (a b : Vertex P c) (m : a ⟶ b),
-      M (letter P c a b m))
-    (hinverse : ∀ (a b : Vertex P c) (m : a ⟶ b),
-      M (Groupoid.inv (letter P c a b m))) :
-    ∀ {a b : Words P c} (f : a ⟶ b), M f := by
-  intro a b f
-  refine CategoryTheory.Quotient.induction (r :=
-    @Quiver.FreeGroupoid.redStep (Vertex P c) _) (P := M) ?_ f
-  intro x y p
-  induction p using Paths.induction with
-  | id =>
-      simpa only [Functor.map_id] using hid _
-  | comp p q ih =>
-      rw [Functor.map_comp]
-      apply hcomp _ _ ih
-      cases q with
-      | inl m => exact hletter _ _ m
-      | inr m => exact hinverse _ _ m
-
 /-- Recover the full matrix array of a natural comparison between two candidate values. -/
 private abbrev labelOf (a b : Vertex P c) (f : a.candidate.eval ⟶ b.candidate.eval) :
     a ⟶ b :=
@@ -194,50 +169,28 @@ private theorem word_oneLetter {a b : Words P c} (f : a ⟶ b) :
     (CategoryTheory.Quotient.functor (Relation P c)).map
       (letter P c a.as b.as (labelOf P c a.as b.as ((graph P c).freeEvaluation.map f))) =
     (CategoryTheory.Quotient.functor (Relation P c)).map f := by
-  let Q := CategoryTheory.Quotient.functor (Relation P c)
-  refine words_induction P c (M := fun {a b} f =>
-    Q.map (letter P c a.as b.as (labelOf P c a.as b.as ((graph P c).freeEvaluation.map f))) =
-      Q.map f) ?_ ?_ ?_ ?_ f
-  · intro a
-    rw [(graph P c).freeEvaluation.map_id]
-    have ha : labelOf P c a.as a.as (𝟙 ((graph P c).freeEvaluation.obj a)) =
-        SyntaxComparison.refl a.as.candidate.eval.val.coefficients :=
-      matrixMeaning_symm_id c a.as.candidate.eval
-    rw [ha]
-    exact CategoryTheory.Quotient.sound _ (Relation.identity a.as)
-  · intro a b d f g hf hg
-    let mf := labelOf P c a.as b.as ((graph P c).freeEvaluation.map f)
-    let mg := labelOf P c b.as d.as ((graph P c).freeEvaluation.map g)
-    rw [(graph P c).freeEvaluation.map_comp]
-    have hfg : labelOf P c a.as d.as
-        ((graph P c).freeEvaluation.map f ≫ (graph P c).freeEvaluation.map g) =
-          SyntaxComparison.trans mf mg :=
-      matrixMeaning_symm_comp c a.as.candidate.eval b.as.candidate.eval d.as.candidate.eval
-        ((graph P c).freeEvaluation.map f) ((graph P c).freeEvaluation.map g)
-    rw [hfg]
-    calc
-      Q.map (letter P c a.as d.as (SyntaxComparison.trans mf mg)) =
-          Q.map (letter P c a.as b.as mf ≫ letter P c b.as d.as mg) :=
-        (CategoryTheory.Quotient.sound _ (Relation.product a.as b.as d.as mf mg)).symm
-      _ = Q.map f ≫ Q.map g :=
-        (Q.map_comp _ _).trans (congrArg₂ (· ≫ ·) hf hg)
-      _ = Q.map (f ≫ g) := (Q.map_comp f g).symm
+  refine ComparisonWord.quotient_map_letter_eq (Relation P c) (graph P c).freeEvaluation
+    (labelOf P c) ?_ ?_ ?_ ?_ f
   · intro a b m
+    change labelOf P c a b ((graph P c).freeEvaluation.map (letter P c a b m)) = m
     rw [free_letter]
-    let M := matrixMeaning c a.candidate.eval b.candidate.eval
-    change Q.map (letter P c a b (labelOf P c a b (M m))) = Q.map (letter P c a b m)
-    have hm : labelOf P c a b (M m) = m := M.symm_apply_apply m
-    rw [hm]
+    exact (matrixMeaning c a.candidate.eval b.candidate.eval).symm_apply_apply m
+  · intro a
+    change Relation P c (letter P c a a
+      ((matrixMeaning c a.candidate.eval a.candidate.eval).symm (𝟙 a.candidate.eval))) (𝟙 _)
+    rw [matrixMeaning_symm_id]
+    exact Relation.identity a
+  · intro a b d f g
+    change Relation P c (letter P c a b (labelOf P c a b f) ≫
+      letter P c b d (labelOf P c b d g))
+      (letter P c a d ((matrixMeaning c a.candidate.eval d.candidate.eval).symm (f ≫ g)))
+    rw [matrixMeaning_symm_comp]
+    exact Relation.product a b d (labelOf P c a b f) (labelOf P c b d g)
   · intro a b m
-    rw [free_inv, free_letter]
-    let M := matrixMeaning c a.candidate.eval b.candidate.eval
-    change Q.map (letter P c b a (labelOf P c b a (Groupoid.inv (M m)))) =
-      Q.map (Groupoid.inv (letter P c a b m))
-    have hm : labelOf P c b a (Groupoid.inv (M m)) = SyntaxComparison.symm m :=
-      (matrixMeaning_symm_inverse c a.candidate.eval b.candidate.eval (M m)).trans
-        (congrArg SyntaxComparison.symm (M.symm_apply_apply m))
-    rw [hm]
-    exact (CategoryTheory.Quotient.sound _ (Relation.inverse a b m)).symm
+    change Relation P c (Groupoid.inv (letter P c a b (labelOf P c a b m)))
+      (letter P c b a ((matrixMeaning c b.candidate.eval a.candidate.eval).symm (Groupoid.inv m)))
+    rw [matrixMeaning_symm_inverse]
+    exact Relation.inverse a b (labelOf P c a b m)
 
 /-- Recover a natural comparison as its matrix letter in the original syntax groupoid. -/
 def oneLetter (a b : SyntaxGroupoid (presentation P c))
