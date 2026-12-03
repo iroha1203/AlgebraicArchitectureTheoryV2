@@ -577,6 +577,7 @@ pub(crate) const TLA_RESERVED_IDENTS: &[&str] = &[
     "PICK",
     "PROOF",
     "PROPOSITION",
+    "PROVE",
     "QED",
     "RECURSIVE",
     "SF_",
@@ -602,13 +603,17 @@ pub(crate) const TLA_RESERVED_IDENTS: &[&str] = &[
     "vars",
 ];
 
+fn is_tla_reserved_ident(name: &str) -> bool {
+    TLA_RESERVED_IDENTS.contains(&name) || name.starts_with("WF_") || name.starts_with("SF_")
+}
+
 /// TLA+ 識別子として安全な名前へ写し、`used` 集合とも衝突しない一意名を割り当てる。
 pub(crate) fn allocate_tla_ident(raw: &str, prefix: &str, used: &mut BTreeSet<String>) -> String {
     let valid_chars = raw
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'_')
         && raw.bytes().next().is_some_and(|b| b.is_ascii_alphabetic());
-    let base = if valid_chars && !TLA_RESERVED_IDENTS.contains(&raw) {
+    let base = if valid_chars && !is_tla_reserved_ident(raw) {
         raw.to_owned()
     } else {
         let cleaned: String = raw
@@ -623,13 +628,13 @@ pub(crate) fn allocate_tla_ident(raw: &str, prefix: &str, used: &mut BTreeSet<St
             .collect();
         format!("{prefix}{cleaned}")
     };
-    if !TLA_RESERVED_IDENTS.contains(&base.as_str()) && used.insert(base.clone()) {
+    if !is_tla_reserved_ident(&base) && used.insert(base.clone()) {
         return base;
     }
     let mut n: usize = 1;
     loop {
         let cand = format!("{base}_{n}");
-        if !TLA_RESERVED_IDENTS.contains(&cand.as_str()) && used.insert(cand.clone()) {
+        if !is_tla_reserved_ident(&cand) && used.insert(cand.clone()) {
             return cand;
         }
         n += 1;
@@ -640,7 +645,7 @@ pub(crate) fn is_valid_tla_module_name(name: &str) -> bool {
     !name.is_empty()
         && name.bytes().next().is_some_and(|b| b.is_ascii_alphabetic())
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        && !TLA_RESERVED_IDENTS.contains(&name)
+        && !is_tla_reserved_ident(name)
         && !TLA_STDLIB_MODULES.contains(&name)
 }
 
@@ -762,6 +767,9 @@ mod tests {
         assert_eq!(allocate_tla_ident("STATE", "v_", &mut used), "v_STATE");
         assert_eq!(allocate_tla_ident("ACTION", "p_", &mut used), "p_ACTION");
         assert_eq!(allocate_tla_ident("LAMBDA", "p_", &mut used), "p_LAMBDA");
+        assert_eq!(allocate_tla_ident("PROVE", "v_", &mut used), "v_PROVE");
+        assert_eq!(allocate_tla_ident("WF_flag", "v_", &mut used), "v_WF_flag");
+        assert_eq!(allocate_tla_ident("SF_step", "p_", &mut used), "p_SF_step");
         assert_eq!(allocate_tla_ident("MyMod", "v_", &mut used), "MyMod_1");
     }
 
@@ -781,6 +789,9 @@ mod tests {
         assert!(is_valid_tla_module_name("ClaimAtomic"));
         assert!(!is_valid_tla_module_name("Spec"));
         assert!(!is_valid_tla_module_name("vars"));
+        assert!(!is_valid_tla_module_name("PROVE"));
+        assert!(!is_valid_tla_module_name("WF_flag"));
+        assert!(!is_valid_tla_module_name("SF_step"));
         assert!(!is_valid_tla_module_name("Integers"));
         assert!(!is_valid_tla_module_name("Naturals"));
         assert!(!is_valid_tla_module_name("TLC"));
