@@ -2,7 +2,7 @@
 
 use super::{
     CliCommand, CliError, CliOptions, DetailLevel, OutOptions, OutputFormat, ParsedCli, help,
-    parser_sub,
+    parser_sub, parser_tla,
 };
 use crate::platform;
 use crate::run::{CheckArgs, Checked, Command, ReobserveArgs, RunArgs, UsageError};
@@ -164,6 +164,18 @@ fn is_value_flag(flag: &str) -> bool {
             | "--table"
             | "--result"
             | "--answer"
+            | "--reading"
+            | "--snapshot"
+            | "--subject"
+            | "--module"
+            | "--bound"
+            | "--param"
+            | "--check-deadlock"
+            | "--mapping"
+            | "--tlc-log"
+            | "--snapshot-id"
+            | "--record-entity"
+            | "--record-subject"
     )
 }
 
@@ -448,6 +460,7 @@ fn help_for_command(cmd: &str) -> Option<&'static str> {
         "evidence" => Some(help::EVIDENCE_HELP),
         "impact" => Some(help::IMPACT_HELP),
         "law-fibers" => Some(help::FIBERS_HELP),
+        "tla" => Some(help::TLA_HELP),
         "version" => Some(help::VERSION_HELP),
         _ => None,
     }
@@ -510,9 +523,10 @@ pub fn parse_cli(args: &[OsString]) -> Result<ParsedCli, CliError> {
         "evidence" => parser_sub::parse_evidence(&args[1..]),
         "impact" => parser_sub::parse_impact(&args[1..]),
         "law-fibers" => parser_sub::parse_law_fibers(&args[1..]),
+        "tla" => parser_tla::parse_tla(&args[1..]),
         other => Err(usage(
             other,
-            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, or version",
+            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, tla, or version",
         )),
     }
 }
@@ -929,7 +943,9 @@ pub fn parse_legacy_command(args: &[OsString]) -> Result<Command, UsageError> {
             | CliCommand::LawFibers(_)
             | CliCommand::Digest(_)
             | CliCommand::InspectInputs(_)
-            | CliCommand::InspectResult(_) => Err(UsageError {
+            | CliCommand::InspectResult(_)
+            | CliCommand::TlaExport(_)
+            | CliCommand::TlaIngest(_) => Err(UsageError {
                 argument: args
                     .first()
                     .map(|a| a.to_string_lossy().into_owned())

@@ -250,10 +250,11 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4
 - [I/O 仕様](../../docs/tool/archsig_v0_6_0_io/README.md): Atom 定義・Law・ArchMap と問いの全体像。
 - [実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md): コマンド、問い、出力と終了コード。
 - [型付き結果](../../docs/tool/archsig_v0_6_0_io/results.md): 回答、値、根拠と入力の元位置。
+- [TLA+（TLC）双方向連携仕様](../../docs/tool/archsig_tla_bridge.md): `archsig tla export` / `archsig tla ingest` による状態・操作・保存ルールの TLA+ 導出と TLC 結果・反例トレースの ArchMap 還流規約。
 
 ## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 6 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。静的解析ツールが使えない環境では単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 7 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）および後段 TLA+ 連携（`tla export` / `tla ingest`）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。並行性・状態遷移のモデル検査が必要な場合は `references/tla-bridge.md` に沿って TLA+（TLC）へ仕様を導出し、結果・反例トレースを根拠付きで ArchMap へ還流できます。静的解析ツールや TLA+ が未導入の環境でも単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs

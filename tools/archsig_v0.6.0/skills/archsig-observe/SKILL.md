@@ -36,6 +36,7 @@ cli="$bundle/bin/archsig"
 | 依頼を 4 つ組へ整理し、全 36 問い（基本チェック・修復 19＋SHIGURE エンジン 17）の選択・混在実行・探索ドメイン・適用境界を決めるとき | [問いの目的別ルーティングと SHIGURE 運用](references/shigure-routing.md) |
 | コードの使用文脈読解・根拠鮮度照合・同値性/欠測/差分/競合トリアージ規律・`law-fibers`・精度評価を確認するとき | [観測規律と実践手順](references/observation-discipline.md) |
 | 既存静的解析ツールとの分業取り込み（`static_analysis`）・結論注入防止・`Snapshot.candidates` 競合トリアージ手順を確認するとき | [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md) |
+| TLA+（TLC）への仕様導出（`tla export`）とモデル検査結果・反例トレースの ArchMap 還流（`tla ingest`）を行うとき | [TLA+（TLC）との双方向連携手順](references/tla-bridge.md) |
 | 基本の修復計画ループ（`prepare`/`observe`/`scopes`/`solve`/`candidate`/`apply`）や分担モデル統合（`assemble`/`assemble_map`）を回すとき | [基本修復ループと分担モデル統合](references/common-loop.md) |
 
 ## 3. 責務境界と非妥協規律
@@ -165,3 +166,4 @@ sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 - SHIGURE 複数解釈族・高次変形・診断・細分化: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
 - 同値性・欠測部分評価・差分再利用・競合トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)
 - 静的解析取り込み・結論注入拒否・`Snapshot.candidates` 競合トリアージと解消再検証: [static-analysis-intake Law](assets/static-analysis-intake/intake.law) / [ArchMap](assets/static-analysis-intake/intake.archmap.json) / [解消後 ArchMap](assets/static-analysis-intake/intake-resolved.archmap.json) / [結論注入拒否例](assets/static-analysis-intake/intake-conclusion-rejected.law)
+- TLA+（TLC）双方向連携・反例トレース還流・設計案絞り込み・過大一般化防止: [tla-bridge Law](assets/tla-bridge/claim.law) / [ArchMap](assets/tla-bridge/claim.archmap.json) / [反例 TLC ログ](assets/tla-bridge/tlc-cand-a.log) / [通過 TLC ログ](assets/tla-bridge/tlc-cand-b.log)

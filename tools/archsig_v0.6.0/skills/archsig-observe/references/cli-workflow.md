@@ -28,8 +28,9 @@
 | `evidence`（一括） | `--root` 下の全登録 `sources` と全 `observed` Atom（差分 snapshot 展開後）を一括鮮度検証 | `archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--project FILE] [共通]` |
 | `impact` | `--root` の古い観測 Atom から影響範囲（`invalidation_cone`）を計算し影響・無影響を分類 | `archsig impact --atom-definition D ... --law L --archmap A --root REPO_DIR [--ask 'ID=Q' ...] [--ask-file PATH ...] [--source ID=FILE ...] [--project FILE] [共通]` |
 | `law-fibers` | 完全列挙した有限対応表 JSON について「同じ観測値ならルール判定も一致するか」を検査 | `archsig law-fibers --table TABLE [共通]` |
+| `tla` | ArchSig モデルから TLA+ 仕様（`.tla`/`.cfg`/対応表）を導出し（`tla export`）、TLC ログ・反例トレースを根拠付きで ArchMap へ還流（`tla ingest`） | `archsig tla (export \| ingest) ... [保存/共通]` |
 | `version` | 製品版と `semantics` を JSON 出力（既定 JSON 出力は `--version` 単体でも同等） | `archsig version [--format json\|pretty\|human]` |
-| `help` | 入力を読まずコマンドヘルプを表示し exit `0`（`--help` / `-h` / `COMMAND --help` 同等） | `archsig help [check\|run\|reobserve\|digest\|inspect\|evidence\|impact\|law-fibers\|version]` |
+| `help` | 入力を読まずコマンドヘルプを表示し exit `0`（`--help` / `-h` / `COMMAND --help` 同等） | `archsig help [check\|run\|reobserve\|digest\|inspect\|evidence\|impact\|law-fibers\|tla\|version]` |
 
 - `reobserve` で `--before-atom-definition` または `--before-law` を省略すると現在側のファイルを引き継ぐ。
 - `--atom-definition`・`--before-atom-definition`・`--ask`・`--before-ask`・`--ask-file`・`--before-ask-file`・`--shigure-limit`・`--answer`・`--atom`・`--source` は反復指定できる。重複した問い ID・`--atom`・`--source` ID は拒否される。

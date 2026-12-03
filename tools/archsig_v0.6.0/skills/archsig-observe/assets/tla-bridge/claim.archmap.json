@@ -1,0 +1,103 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "ClaimModel",
+      "version": "1",
+      "digest": "sha256:225d44f534a0f48e60e3f779bbb8e7a7d6494f88d41029343bb781e07bed3e11"
+    }
+  ],
+  "sources": [
+    {
+      "id": "proto_src",
+      "uri": "file://sample_claim_protocol.txt",
+      "revision": "fictional-claim-1",
+      "digest": "sha256:fcee94e1330a52ffd64e2fef5b0cc11bab49fef373154cbfeaee858b0417f5e9"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_init",
+      "mode": "observed",
+      "method": "Fictional initial state observation for concurrent delivery-claim protocol",
+      "kind": "human_adopted",
+      "locations": [
+        {
+          "source": "proto_src",
+          "path": "sample_claim_protocol.txt",
+          "span": [213, 268]
+        }
+      ]
+    },
+    {
+      "id": "o_bad_overgen",
+      "mode": "proposed",
+      "method": "Negative test candidate falsely claiming unconditional proof from a bounded TLC run",
+      "kind": "llm_candidate",
+      "locations": [
+        {
+          "source": "proto_src",
+          "path": "sample_claim_protocol.txt",
+          "span": [143, 213]
+        }
+      ],
+      "note": "Negative fixture to verify ClaimSelection.noOvergeneralization refutes bounded-to-universal inflation."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "cand_a",
+      "origin": "o_init",
+      "subjects": [
+        {
+          "id": "state_a",
+          "type": "ClaimModel.ClaimState",
+          "origin": "o_init"
+        }
+      ],
+      "atoms": [
+        {"id": "a_w1", "subject": "state_a", "field": "ClaimModel.ClaimState.w1_phase", "value": "0", "origin": "o_init"},
+        {"id": "a_w2", "subject": "state_a", "field": "ClaimModel.ClaimState.w2_phase", "value": "0", "origin": "o_init"},
+        {"id": "a_cl", "subject": "state_a", "field": "ClaimModel.ClaimState.claimed", "value": "0", "origin": "o_init"},
+        {"id": "a_cap", "subject": "state_a", "field": "ClaimModel.ClaimState.capacity", "value": "1", "origin": "o_init"}
+      ]
+    },
+    {
+      "id": "cand_b",
+      "origin": "o_init",
+      "subjects": [
+        {
+          "id": "state_b",
+          "type": "ClaimModel.ClaimState",
+          "origin": "o_init"
+        }
+      ],
+      "atoms": [
+        {"id": "b_w1", "subject": "state_b", "field": "ClaimModel.ClaimState.w1_phase", "value": "0", "origin": "o_init"},
+        {"id": "b_w2", "subject": "state_b", "field": "ClaimModel.ClaimState.w2_phase", "value": "0", "origin": "o_init"},
+        {"id": "b_cl", "subject": "state_b", "field": "ClaimModel.ClaimState.claimed", "value": "0", "origin": "o_init"},
+        {"id": "b_cap", "subject": "state_b", "field": "ClaimModel.ClaimState.capacity", "value": "1", "origin": "o_init"}
+      ]
+    },
+    {
+      "id": "cand_overgen_negative",
+      "origin": "o_bad_overgen",
+      "subjects": [
+        {
+          "id": "rec_overgen",
+          "type": "ClaimModel.TlaCheckRecord",
+          "origin": "o_bad_overgen"
+        }
+      ],
+      "atoms": [
+        {"id": "og_gen", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.states_generated", "value": "10", "origin": "o_bad_overgen"},
+        {"id": "og_dist", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.distinct_states", "value": "5", "origin": "o_bad_overgen"},
+        {"id": "og_ce", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.counterexample_length", "value": "0", "origin": "o_bad_overgen"},
+        {"id": "og_bnd", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.is_bounded_scope", "value": true, "origin": "o_bad_overgen"},
+        {"id": "og_univ", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.universal_proof_claimed", "value": true, "origin": "o_bad_overgen"},
+        {"id": "og_kind", "subject": "rec_overgen", "field": "ClaimModel.TlaCheckRecord.correspondence_kind", "value": "finite_model_bounded", "origin": "o_bad_overgen"}
+      ]
+    }
+  ]
+}

@@ -111,19 +111,23 @@ fn main() -> ExitCode {
             CliCommand::Digest(_)
             | CliCommand::InspectInputs(_)
             | CliCommand::InspectResult(_)
-            | CliCommand::Impact(_) => {
+            | CliCommand::Impact(_)
+            | CliCommand::TlaExport(_)
+            | CliCommand::TlaIngest(_) => {
                 let control = match options.timeout {
                     Some(d) => signals.control().with_timeout(d),
                     None => signals.control(),
                 };
                 let res = with_progress(progress, || {
                     with_jobs(options.jobs, || {
-                        execute_cli_command(
-                            &parsed.command,
-                            options.max_file_bytes,
-                            &mut signals,
-                            &control,
-                        )
+                        with_out_options(options.out_options, || {
+                            execute_cli_command(
+                                &parsed.command,
+                                options.max_file_bytes,
+                                &mut signals,
+                                &control,
+                            )
+                        })
                     })
                 });
                 match res {
