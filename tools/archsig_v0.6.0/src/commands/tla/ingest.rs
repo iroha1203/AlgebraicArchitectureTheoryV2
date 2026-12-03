@@ -59,8 +59,8 @@ pub fn execute(
         archsig_common::limits::DEFAULT_MAX_JSON_DEPTH,
     )
     .map_err(|iss| invalid_issue(signals, iss.code, iss.message))?;
-    let mapping =
-        parse_mapping(&mapping_jnode).map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
+    let mapping = parse_mapping(&mapping_jnode)
+        .map_err(|(code, msg)| invalid_issue(signals, code, msg))?;
 
     let log_text = std::str::from_utf8(&log_bytes).map_err(|err| {
         invalid_issue(
@@ -85,6 +85,10 @@ pub fn execute(
         archsig_common::limits::DEFAULT_MAX_JSON_DEPTH,
     )
     .map_err(|iss| invalid_issue(signals, iss.code, iss.message))?;
+    // 仕様（execution.md §7）に従い、未知版の null や新欄を schema/JSON 変換エラーにせず
+    // format / semantics を先に判定する。
+    validate_jnode_header(&base_map_jnode, "archsig.archmap/2", "base ArchMap")
+        .map_err(|(code, msg)| invalid_issue(signals, code, msg))?;
     let mut base_json =
         jnode_to_json(&base_map_jnode).map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
     let Json::Obj(ref mut root_obj) = base_json else {
@@ -94,8 +98,6 @@ pub fn execute(
             "base ArchMap root must be a JSON object",
         ));
     };
-    validate_base_archmap_header(root_obj)
-        .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
 
     let root_ref = args.root.as_deref();
     let log_rel_path = relative_slash_path(&args.tlc_log, root_ref)
@@ -474,30 +476,55 @@ pub fn execute(
     })
 }
 
-fn validate_base_archmap_header(root_obj: &JsonObject) -> Result<(), String> {
-    match root_obj.get("format") {
-        Some(Json::Str(s)) if s == "archsig.archmap/2" => {}
-        Some(Json::Str(other)) => {
-            return Err(format!(
-                "unsupported base ArchMap format `{other}` (expected `archsig.archmap/2`)"
-            ));
-        }
-        _ => return Err("base ArchMap missing string field `format`".to_owned()),
+fn validate_jnode_header(
+    node: &JNode,
+    expected_format: &str,
+    label: &str,
+) -> Result<(), (Code, String)> {
+    let JValue::Obj(entries) = &node.value else {
+        return Err((Code::Syntax, format!("{label} root must be a JSON object")));
+    };
+    let format = match entries.iter().find(|(k, _)| k == "format") {
+        Some((_, JNode { value: JValue::Str(s), .. })) => s.as_str(),
+        _ => return Err((Code::Syntax, format!("{label} missing string field `format`"))),
+    };
+    if format != expected_format {
+        return Err((
+            Code::UnsupportedVersion,
+            format!("unsupported {label} format `{format}` (expected `{expected_format}`)"),
+        ));
     }
-    match root_obj.get("semantics") {
-        Some(Json::Str(s)) if s == archsig_input::law::SEMANTICS => {}
-        Some(Json::Str(other)) => {
-            return Err(format!(
-                "unsupported base ArchMap semantics `{other}` (expected `{}`)",
+    match entries.iter().find(|(k, _)| k == "semantics") {
+        Some((_, JNode { value: JValue::Str(s), .. })) if s == archsig_input::law::SEMANTICS => {
+            Ok(())
+        }
+        Some((_, JNode { value: JValue::Str(other), .. })) => Err((
+            Code::UnsupportedVersion,
+            format!(
+                "unsupported {label} semantics `{other}` (expected `{}`)",
                 archsig_input::law::SEMANTICS
-            ));
-        }
-        _ => return Err("base ArchMap missing string field `semantics`".to_owned()),
+            ),
+        )),
+        None => Err((
+            Code::UnsupportedVersion,
+            format!(
+                "unsupported {label} version: missing `semantics` (expected `{}`)",
+                archsig_input::law::SEMANTICS
+            ),
+        )),
+        Some(_) => Err((
+            Code::Syntax,
+            format!("{label} field `semantics` must be a string"),
+        )),
     }
-    Ok(())
 }
 
-fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
+fn parse_mapping(node: &JNode) -> Result<ParsedMapping, (Code, String)> {
+    validate_jnode_header(node, TLA_MAPPING_FORMAT, "tla-mapping")?;
+    parse_mapping_body(node).map_err(|msg| (Code::Syntax, msg))
+}
+
+fn parse_mapping_body(node: &JNode) -> Result<ParsedMapping, String> {
     let entries = match &node.value {
         JValue::Obj(e) => e,
         _ => return Err("tla-mapping root must be a JSON object".to_owned()),
@@ -512,16 +539,6 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
             })
             .ok_or_else(|| format!("tla-mapping missing string field `{key}`"))
     };
-    let fmt = get_str("format")?;
-    if fmt != TLA_MAPPING_FORMAT {
-        return Err(format!(
-            "unsupported tla-mapping format `{fmt}` (expected `{TLA_MAPPING_FORMAT}`)"
-        ));
-    }
-    let sem = get_str("semantics")?;
-    if sem != archsig_input::law::SEMANTICS {
-        return Err(format!("unsupported tla-mapping semantics `{sem}`"));
-    }
     let module = get_str("module")?;
     if !is_valid_tla_module_name(&module) {
         return Err(format!("invalid tla-mapping module name `{module}`"));
@@ -873,7 +890,8 @@ mod tests {
           "assumptions": []
         }"#;
         let node = archsig_common::json::parse_with_max_depth(bad_kind.as_bytes(), 32).unwrap();
-        let err = parse_mapping(&node).err().expect("must reject invalid kind");
+        let (code, err) = parse_mapping(&node).err().expect("must reject invalid kind");
+        assert_eq!(code, Code::Syntax);
         assert!(err.contains("correspondence_kind"));
 
         let bad_exact = bad_kind
@@ -883,9 +901,10 @@ mod tests {
                 "\"bounded_variable_count\": 0, \"variables\": [{\"archsig_field\":\"M.E.x\",\"tla_var\":\"x\",\"type\":\"Z\",\"bound\":{\"min\":\"0\",\"max\":\"2\"}}]",
             );
         let node2 = archsig_common::json::parse_with_max_depth(bad_exact.as_bytes(), 32).unwrap();
-        let err2 = parse_mapping(&node2)
+        let (code2, err2) = parse_mapping(&node2)
             .err()
             .expect("must reject spoofed bounded_variable_count=0 with Z bound");
+        assert_eq!(code2, Code::Syntax);
         assert!(err2.contains("does not match declared bounds"));
 
         let missing_z_bound = bad_kind
@@ -896,19 +915,75 @@ mod tests {
             );
         let node3 =
             archsig_common::json::parse_with_max_depth(missing_z_bound.as_bytes(), 32).unwrap();
-        assert!(parse_mapping(&node3).is_err());
+        assert_eq!(parse_mapping(&node3).err().unwrap().0, Code::Syntax);
+
+        let unsup_map = r#"{"format":"archsig.tla-mapping/2","semantics":"archsig/0.6.0","future":null}"#;
+        let node4 = archsig_common::json::parse_with_max_depth(unsup_map.as_bytes(), 32).unwrap();
+        assert_eq!(
+            parse_mapping(&node4).err().unwrap().0,
+            Code::UnsupportedVersion
+        );
     }
 
     #[test]
-    fn validate_base_archmap_header_checks_format_and_semantics() {
-        let mut ok = JsonObject::new();
-        ok.insert("format".into(), Json::str("archsig.archmap/2"));
-        ok.insert("semantics".into(), Json::str("archsig/0.6.0"));
-        assert!(validate_base_archmap_header(&ok).is_ok());
+    fn validate_jnode_header_checks_version_before_schema_and_nulls() {
+        let ok = archsig_common::json::parse_with_max_depth(
+            br#"{"format":"archsig.archmap/2","semantics":"archsig/0.6.0"}"#,
+            32,
+        )
+        .unwrap();
+        assert!(validate_jnode_header(&ok, "archsig.archmap/2", "base ArchMap").is_ok());
 
-        let mut bad = JsonObject::new();
-        bad.insert("format".into(), Json::str("archsig.archmap/1"));
-        bad.insert("semantics".into(), Json::str("archsig/0.6.0"));
-        assert!(validate_base_archmap_header(&bad).is_err());
+        let future_with_null = archsig_common::json::parse_with_max_depth(
+            br#"{"format":"archsig.archmap/3","semantics":"archsig/0.7.0","future_field":null}"#,
+            32,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_jnode_header(&future_with_null, "archsig.archmap/2", "base ArchMap")
+                .err()
+                .unwrap()
+                .0,
+            Code::UnsupportedVersion
+        );
+
+        let missing_sem = archsig_common::json::parse_with_max_depth(
+            br#"{"format":"archsig.archmap/2"}"#,
+            32,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_jnode_header(&missing_sem, "archsig.archmap/2", "base ArchMap")
+                .err()
+                .unwrap()
+                .0,
+            Code::UnsupportedVersion
+        );
+
+        let bad_sem = archsig_common::json::parse_with_max_depth(
+            br#"{"format":"archsig.archmap/2","semantics":"archsig/0.5.0"}"#,
+            32,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_jnode_header(&bad_sem, "archsig.archmap/2", "base ArchMap")
+                .err()
+                .unwrap()
+                .0,
+            Code::UnsupportedVersion
+        );
+
+        let non_str_fmt = archsig_common::json::parse_with_max_depth(
+            br#"{"format":2,"semantics":"archsig/0.6.0"}"#,
+            32,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_jnode_header(&non_str_fmt, "archsig.archmap/2", "base ArchMap")
+                .err()
+                .unwrap()
+                .0,
+            Code::Syntax
+        );
     }
 }

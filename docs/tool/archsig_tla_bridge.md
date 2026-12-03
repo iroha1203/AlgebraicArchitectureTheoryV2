@@ -78,8 +78,9 @@ archsig tla ingest \
 2. **設計案絞り込み・過大一般化防止用の原始観測記録（`--record-entity` 指定時）**:
    - 結論ラベルや定数フラグは ArchMap の Atom へ注入せず、TLC ログと対応表から直接読んだ原始観測値 7 項目（`states_generated: Z`, `distinct_states: Z`, `depth: Z`, `counterexample_length: Z`, `deadlock_found: Bool`, `type_ok_violated: Bool`, `bounded_variable_count: Z`）のみを記録する。
    - `ClaimSelection` のような Law で `candidateSurvivesBoundedCheck`（`distinct_states > 0 and counterexample_length = 0 and not deadlock_found and not type_ok_violated`）と `unboundedDomainExhausted`（上記に加えて `bounded_variable_count = 0`）を評価することで、有限境界付き通過（`bounded_variable_count > 0`）が自動で無界証明へ昇格しないことを ArchSig 自身が原始値から計算・反証する。
-3. **不完全・不整合ログと不正 ArchMap の fail-closed（exit `65`）**:
-   - モジュール名ヘッダの欠落または不一致（別モデルログのすり替え）、`tla-mapping.json` 未登録の不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`・状態数サマリ欠落・探索深さ行欠落、トレース欠落、`tla-mapping.json` の `bounded_variable_count` 矛盾や不正要素、非 `archsig.archmap/2` 入力、不正な ID / QName、`<subject>_ce` との subject ID 衝突は、いずれも exit `65` で拒否する。
+3. **不完全・不整合ログと不正 ArchMap / 未対応版の fail-closed（exit `65` / `69`）**:
+   - モジュール名ヘッダの欠落または不一致（別モデルログのすり替え）、`tla-mapping.json` 未登録の不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`・状態数サマリ欠落・探索深さ行欠落、トレース欠落や変数割当が空の `State` ブロック、`tla-mapping.json` の `bounded_variable_count` 矛盾や不正要素、不正な ID / QName、`<subject>_ce` との subject ID 衝突は、いずれも exit `65` で拒否する。
+   - `tla-mapping.json` や基準 ArchMap の未対応 `format` / `semantics` は、schema・JSON 値変換より先に判定し、共通規約（`execution.md` §6–§7）に沿って `status: "unsupported"` / exit `69` で拒否する。
 
 ## 4. 関連文書
 

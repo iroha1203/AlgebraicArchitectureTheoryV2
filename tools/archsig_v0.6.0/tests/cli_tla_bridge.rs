@@ -772,8 +772,54 @@ fn tla_param_shadowing_reserved_vars_and_fail_closed_checks() {
     );
     assert_eq!(code, 65, "truncated TLC log must fail closed with exit 65");
 
+    // 8. Unsupported format/semantics -> exit 69 (checked before schema/null conversion), empty State block -> exit 65
+    write_text(
+        &dir.join("future.archmap.json"),
+        r#"{"format":"archsig.archmap/3","semantics":"archsig/0.7.0","future_null":null}"#,
+    );
+    let (code, _, stderr) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "nested/param_out/tla-mapping.json",
+            "--tlc-log", "nested/param_out/ok.log", "--archmap", "future.archmap.json",
+            "--root", ".", "--out", "out_future_archmap.json",
+        ],
+    );
+    assert_eq!(code, 69, "unsupported ArchMap version with null must fail with exit 69: {stderr}");
+    assert!(stderr.contains("unsupported_version"));
+
+    write_text(
+        &dir.join("future.mapping.json"),
+        r#"{"format":"archsig.tla-mapping/2","semantics":"archsig/0.6.0","future_null":null}"#,
+    );
+    let (code, _, stderr) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "future.mapping.json",
+            "--tlc-log", "nested/param_out/ok.log", "--archmap", "claim.archmap.json",
+            "--root", ".", "--out", "out_future_mapping.json",
+        ],
+    );
+    assert_eq!(code, 69, "unsupported tla-mapping version must fail with exit 69: {stderr}");
+    assert!(stderr.contains("unsupported_version"));
+
+    write_text(
+        &dir.join("nested/param_out/empty_state.log"),
+        "Parsing file ParamMod.tla\nError: Invariant Inv_bounded is violated.\nError: The behavior up to this point is:\nState 1: <Initial predicate>\n/\\ val = 0\n/\\ v_vars = 0\n\nState 2: <Action_add>\n\n2 states generated, 2 distinct states found, 0 states left on queue.\n",
+    );
+    let (code, _, _) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "nested/param_out/tla-mapping.json",
+            "--tlc-log", "nested/param_out/empty_state.log", "--archmap", "claim.archmap.json",
+            "--root", ".", "--out", "out_empty_state.json",
+        ],
+    );
+    assert_eq!(code, 65, "empty trailing State block must fail closed with exit 65");
+
     let (code, stdout, _) = run_raw(&dir, &["help", "tla"]);
     assert_eq!(code, 0);
     assert!(stdout.contains("--no-fsync"));
     assert!(stdout.contains("--jobs"));
+    assert!(stdout.contains("69 unsupported format/semantics/construct"));
 }

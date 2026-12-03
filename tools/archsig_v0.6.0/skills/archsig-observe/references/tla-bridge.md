@@ -108,6 +108,6 @@ java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC \
 
 - **未観測フィールド（exit `65`）**: 対象 subject に欠測フィールドがある場合、`tla export` は `0`/`false` で埋めず停止する。
 - **整数境界の未指定・重複矛盾・未使用指定（exit `65`）**: `Z` 型フィールドまたは `Z` 型 `change` パラメータに `--bound` / `--param` がない場合、短名/完全名が矛盾重複した場合、存在しない対象や `Bool` 型へ指定した場合は停止する。
-- **未対応の型・構文（exit `69`）**: 非スカラー型（`Ref`/`List`/`Set`/`Map`/`Option`/`Data`/`Term`/`Q`/`Fp`/`Text`）や量化・`match`・`let`・関数呼出しを含む宣言は近似せず停止する。
-- **不完全・不整合な TLC ログ（exit `65`）**: モジュール名不一致（別モデルログのすり替え）、未登録不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`、状態数サマリ欠落や中断ログを `tla ingest` は拒否する。
+- **未対応の版・型・構文（exit `69`）**: 未対応の `format` / `semantics`、および非スカラー型（`Ref`/`List`/`Set`/`Map`/`Option`/`Data`/`Term`/`Q`/`Fp`/`Text`）や量化・`match`・`let`・関数呼出しを含む宣言は近似せず停止する。
+- **不完全・不整合な TLC ログ（exit `65`）**: モジュール名不一致（別モデルログのすり替え）、未登録不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`、状態数サマリ欠落や変数割当が空の `State` ブロック、中断ログを `tla ingest` は拒否する。
 - **有限モデル通過の過大一般化禁止**: `finite_model_bounded`（`bounded_variable_count > 0`）の TLC 通過は明示した境界・仮定の下での結果であり、`unboundedDomainExhausted` のような Law による原始値評価および対応表・`Origin.note` の記録によって無条件の一般証明と区別する。

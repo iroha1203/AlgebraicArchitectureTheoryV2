@@ -94,12 +94,30 @@ pub fn parse_tlc_log(
         }
 
         if trimmed == "Model checking completed. No error has been found." {
+            close_state_block(
+                &mut current_state_num,
+                current_state_start,
+                current_state_end,
+                &mut current_state_vars,
+                &mut last_state_num,
+                &mut last_state_span,
+                &mut last_state_vars,
+            )?;
             completed_ok_count += 1;
             verdict_span = Some((line_start, line_end));
             continue;
         }
 
         if trimmed.starts_with("Error:") {
+            close_state_block(
+                &mut current_state_num,
+                current_state_start,
+                current_state_end,
+                &mut current_state_vars,
+                &mut last_state_num,
+                &mut last_state_span,
+                &mut last_state_vars,
+            )?;
             if trimmed == "Error: The behavior up to this point is:" {
                 continue;
             }
@@ -119,11 +137,6 @@ pub fn parse_tlc_log(
                     initial_state_violation = true;
                     verdict_span = Some((line_start, line_end));
                     // 初期状態違反では `State 1:` 見出しを伴わず直後に `/\ var = val` が続く
-                    if let Some(prev_num) = current_state_num.take() {
-                        last_state_num = prev_num;
-                        last_state_span = Some((current_state_start, current_state_end));
-                        last_state_vars = std::mem::take(&mut current_state_vars);
-                    }
                     current_state_num = Some(1);
                     current_state_start = line_start;
                     current_state_end = line_end;
@@ -149,11 +162,15 @@ pub fn parse_tlc_log(
         }
 
         if let Some(num) = parse_state_header(trimmed) {
-            if let Some(prev_num) = current_state_num {
-                last_state_num = prev_num;
-                last_state_span = Some((current_state_start, current_state_end));
-                last_state_vars = std::mem::take(&mut current_state_vars);
-            }
+            close_state_block(
+                &mut current_state_num,
+                current_state_start,
+                current_state_end,
+                &mut current_state_vars,
+                &mut last_state_num,
+                &mut last_state_span,
+                &mut last_state_vars,
+            )?;
             current_state_num = Some(num);
             current_state_start = line_start;
             current_state_end = line_end;
@@ -162,33 +179,41 @@ pub fn parse_tlc_log(
 
         if current_state_num.is_some() {
             if trimmed.is_empty() {
-                if !current_state_vars.is_empty()
-                    && let Some(prev_num) = current_state_num.take()
-                {
-                    last_state_num = prev_num;
-                    last_state_span = Some((current_state_start, current_state_end));
-                    last_state_vars = std::mem::take(&mut current_state_vars);
-                }
+                close_state_block(
+                    &mut current_state_num,
+                    current_state_start,
+                    current_state_end,
+                    &mut current_state_vars,
+                    &mut last_state_num,
+                    &mut last_state_span,
+                    &mut last_state_vars,
+                )?;
             } else if let Some((var, val)) = parse_state_assignment(trimmed) {
                 current_state_vars.insert(var, val);
                 current_state_end = line_end;
-            } else if let Some(prev_num) = current_state_num.take()
-                && !current_state_vars.is_empty()
-            {
-                last_state_num = prev_num;
-                last_state_span = Some((current_state_start, current_state_end));
-                last_state_vars = std::mem::take(&mut current_state_vars);
+            } else {
+                close_state_block(
+                    &mut current_state_num,
+                    current_state_start,
+                    current_state_end,
+                    &mut current_state_vars,
+                    &mut last_state_num,
+                    &mut last_state_span,
+                    &mut last_state_vars,
+                )?;
             }
         }
     }
 
-    if let Some(prev_num) = current_state_num
-        && !current_state_vars.is_empty()
-    {
-        last_state_num = prev_num;
-        last_state_span = Some((current_state_start, current_state_end));
-        last_state_vars = current_state_vars;
-    }
+    close_state_block(
+        &mut current_state_num,
+        current_state_start,
+        current_state_end,
+        &mut current_state_vars,
+        &mut last_state_num,
+        &mut last_state_span,
+        &mut last_state_vars,
+    )?;
 
     // 1. モジュール整合検証（ログに必須のモジュール名ヘッダがあり、mapping.module と厳密一致すること）
     if observed_modules.is_empty() {
@@ -337,6 +362,28 @@ pub fn parse_tlc_log(
         "unrecognized or aborted TLC log: neither clean completion nor invariant/deadlock report was found (refusing to treat incomplete run as pass)"
             .to_owned(),
     )
+}
+
+fn close_state_block(
+    current_state_num: &mut Option<u64>,
+    current_state_start: usize,
+    current_state_end: usize,
+    current_state_vars: &mut BTreeMap<String, String>,
+    last_state_num: &mut u64,
+    last_state_span: &mut Option<(usize, usize)>,
+    last_state_vars: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    if let Some(prev_num) = current_state_num.take() {
+        if current_state_vars.is_empty() {
+            return Err(format!(
+                "incomplete TLC log: state trace block `State {prev_num}` has no variable assignments"
+            ));
+        }
+        *last_state_num = prev_num;
+        *last_state_span = Some((current_state_start, current_state_end));
+        *last_state_vars = std::mem::take(current_state_vars);
+    }
+    Ok(())
 }
 
 fn parse_module_header_line(trimmed: &str) -> Option<String> {
@@ -550,5 +597,65 @@ Model checking completed. No error has been found.
         let err_depth = parse_tlc_log(no_depth, "Demo", "finite_model_bounded", &invs(&[]))
             .expect_err("passing TLC log without depth must be rejected");
         assert!(err_depth.contains("search depth"));
+
+        // 末尾の State N: に変数割当が 0 件の場合、State N-1 へ黙ってフォールバックせず拒否
+        let empty_trailing_blank = "\
+Parsing file Demo.tla
+Error: Invariant Inv_ok is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\\ x = 0
+
+State 2: <Action_step>
+
+3 states generated, 2 distinct states found, 0 states left on queue.
+";
+        let err_empty_blank = parse_tlc_log(
+            empty_trailing_blank,
+            "Demo",
+            "finite_model_bounded",
+            &invs(&["Inv_ok"]),
+        )
+        .expect_err("empty trailing State block followed by blank line must be rejected");
+        assert!(err_empty_blank.contains("no variable assignments"));
+
+        let empty_trailing_summary = "\
+Parsing file Demo.tla
+Error: Invariant Inv_ok is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\\ x = 0
+
+State 2: <Action_step>
+3 states generated, 2 distinct states found, 0 states left on queue.
+";
+        assert!(
+            parse_tlc_log(
+                empty_trailing_summary,
+                "Demo",
+                "finite_model_bounded",
+                &invs(&["Inv_ok"])
+            )
+            .is_err()
+        );
+
+        let empty_trailing_eof = "\
+Parsing file Demo.tla
+Error: Invariant Inv_ok is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\\ x = 0
+
+State 2: <Action_step>
+";
+        assert!(
+            parse_tlc_log(
+                empty_trailing_eof,
+                "Demo",
+                "finite_model_bounded",
+                &invs(&["Inv_ok"])
+            )
+            .is_err()
+        );
     }
 }
