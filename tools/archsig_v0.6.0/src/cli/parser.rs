@@ -503,13 +503,13 @@ pub fn parse_cli(args: &[OsString]) -> Result<ParsedCli, CliError> {
     let Some(cmd_raw) = args.first() else {
         return Err(usage(
             "",
-            "specify command check, run, reobserve, evidence, law-fibers, or version",
+            "specify command check, run, reobserve, evidence, law-fibers, tla, or version",
         ));
     };
     let Some(cmd) = cmd_raw.to_str() else {
         return Err(usage(
             "",
-            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, or version",
+            "expected command check, run, reobserve, digest, inspect, evidence, impact, law-fibers, tla, or version",
         ));
     };
 

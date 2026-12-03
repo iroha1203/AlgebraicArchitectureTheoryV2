@@ -604,8 +604,9 @@ run_expect tb_ing_a 0 "$cli" tla ingest \
     --record-subject rec_cand_a \
     --out "$tb_work/after-a.archmap.json" --overwrite
 assert_contains tb_ing_a '"verdict":"counterexample_found"'
+assert_contains tb_ing_a '"correspondence_kind":"counterexample_refutation"'
+assert_contains tb_ing_a '"ingested_origin_mode":"proposed"'
 assert_contains tb_ing_a '"violated_law":"ClaimNonAtomic.withinCapacity"'
-assert_contains tb_ing_a '"universal_proof_claimed":false'
 run_expect tb_ing_b 0 "$cli" tla ingest \
     --mapping "$tb_work/cand-b/tla-mapping.json" \
     --tlc-log "$tb_work/cand-b/tlc.log" \
@@ -616,8 +617,9 @@ run_expect tb_ing_b 0 "$cli" tla ingest \
     --record-subject rec_cand_b \
     --out "$tb_work/after-both.archmap.json" --overwrite
 assert_contains tb_ing_b '"verdict":"bounded_pass"'
-assert_contains tb_ing_b '"is_bounded_scope":true'
-assert_contains tb_ing_b '"universal_proof_claimed":false'
+assert_contains tb_ing_b '"correspondence_kind":"finite_model_bounded"'
+assert_contains tb_ing_b '"ingested_origin_mode":"proposed"'
+assert_contains tb_ing_b '"bounded_variable_count":4'
 run_expect tb_ev 0 "$cli" evidence --archmap "$tb_work/after-both.archmap.json" --root "$tb_work" --all
 assert_contains tb_ev '"format":"archsig.evidence.report/1"'
 assert_contains tb_ev '"all_fresh":true'
@@ -629,15 +631,13 @@ run_expect tb_run 1 "$cli" run \
     --ask 'ce_a=check(ClaimNonAtomic.withinCapacity,bind.s=@tla_cand_a/state_a_ce)' \
     --ask 'sel_a=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_a/rec_cand_a)' \
     --ask 'sel_b=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_b/rec_cand_b)' \
-    --ask 'guard_b=check(ClaimSelection.noOvergeneralization,bind.r=@tla_cand_b/rec_cand_b)' \
-    --ask 'guard_bad=check(ClaimSelection.noOvergeneralization,bind.r=@cand_overgen_negative/rec_overgen)' \
+    --ask 'unbounded_b=check(ClaimSelection.unboundedDomainExhausted,bind.r=@tla_cand_b/rec_cand_b)' \
     --out "$work/out-tla-bridge"
 assert_answer tb_run init_a established
 assert_answer tb_run ce_a refuted
 assert_answer tb_run sel_a refuted
 assert_answer tb_run sel_b established
-assert_answer tb_run guard_b established
-assert_answer tb_run guard_bad refuted
+assert_answer tb_run unbounded_b refuted
 run_expect tb_unsup 69 "$cli" tla export \
     --atom-definition "$tb/claim.atoms.json" \
     --law "$tb/claim.law" \
@@ -651,6 +651,12 @@ run_expect tb_nobound 65 "$cli" tla export \
     --archmap "$tb/claim.archmap.json" \
     --reading ClaimAtomic --snapshot cand_b --subject state_b \
     --out "$tb_work/bad-nobound"
+run_expect tb_swap 65 "$cli" tla ingest \
+    --mapping "$tb_work/cand-a/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-b/tlc.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --out "$tb_work/bad-swap.archmap.json"
 printf 'TLC2 Version 2.18\nStarting...\n' > "$tb_work/truncated.log"
 run_expect tb_trunc 65 "$cli" tla ingest \
     --mapping "$tb_work/cand-b/tla-mapping.json" \

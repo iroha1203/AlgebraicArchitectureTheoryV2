@@ -28,7 +28,7 @@ Cargo workspaceは次の順に依存します。下位から上位への依存�
 | `archsig-input` | スキーマ（Atom 定義）・設計ルール（Law）・観測データ（ArchMap、複数情報源の競合候補 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
 | `archsig-computation` | 基本のモデル構築・値評価・ルール検査・修復探索（`observed`）と owner 補完 | `crates/computation/src/lib.rs` |
 | `archsig-shigure` | SHIGURE エンジンの中間表現・33 項目の計算上限（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/同値性解析/欠測部分評価/SNF/競合トリアージ計算コア・各ソルバ・協調中断・通常ルールからの自動変換（`bridge/`） | `crates/shigure/src/lib.rs` |
-| `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
+| `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact` / `tla`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
 依存の向きは `archsig-common` → `archsig-input` → `archsig-computation` / `archsig-shigure` → `archsig` であり、

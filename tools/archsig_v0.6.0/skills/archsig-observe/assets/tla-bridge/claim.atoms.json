@@ -40,7 +40,7 @@
         {
           "kind": "entity",
           "name": "ClaimModel.TlaCheckRecord",
-          "meaning": "Raw finite model checking observations ingested from a TLC run log.",
+          "meaning": "Raw finite model checking observations ingested from a TLC run log and tla-mapping.",
           "parameters": [],
           "fields": [
             {
@@ -54,24 +54,29 @@
               "meaning": "Distinct reachable states explored by TLC within the declared finite bounds."
             },
             {
+              "name": "depth",
+              "type": "Z",
+              "meaning": "Complete state graph search depth reported by TLC."
+            },
+            {
               "name": "counterexample_length",
               "type": "Z",
-              "meaning": "Length of witnessed TLC counterexample trace (0 if no error found)."
+              "meaning": "Length of witnessed TLC trace (0 if no error found)."
             },
             {
-              "name": "is_bounded_scope",
+              "name": "deadlock_found",
               "type": "Bool",
-              "meaning": "True when integer state or parameter bounds restrict the TLC model."
+              "meaning": "True when TLC reported a deadlock state."
             },
             {
-              "name": "universal_proof_claimed",
+              "name": "type_ok_violated",
               "type": "Bool",
-              "meaning": "Whether an unconditional universal proof is claimed (must remain false for bounded TLC)."
+              "meaning": "True when TLC reported a TypeOK declared-bound overflow."
             },
             {
-              "name": "correspondence_kind",
-              "type": "Text",
-              "meaning": "Explicit correspondence category (finite_model_bounded, counterexample_refutation, exact_finite_domain)."
+              "name": "bounded_variable_count",
+              "type": "Z",
+              "meaning": "Number of integer state variables and action parameters restricted by finite bounds."
             }
           ],
           "alignments": []

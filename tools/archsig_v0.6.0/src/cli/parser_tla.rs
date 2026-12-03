@@ -398,6 +398,12 @@ fn parse_tla_ingest(rest: &[OsString]) -> Result<ParsedCli, CliError> {
     let tlc_log = tlc_log.ok_or_else(|| usage("--tlc-log", "missing required flag"))?;
     let archmap = archmap.ok_or_else(|| usage("--archmap", "missing required flag"))?;
     let out = out.ok_or_else(|| usage("--out", "missing required flag"))?;
+    if record_subject.is_some() && record_entity.is_none() {
+        return Err(usage(
+            "--record-subject",
+            "--record-subject requires --record-entity",
+        ));
+    }
 
     Ok(ParsedCli {
         command: CliCommand::TlaIngest(TlaIngestArgs {
@@ -412,4 +418,120 @@ fn parse_tla_ingest(rest: &[OsString]) -> Result<ParsedCli, CliError> {
         }),
         options,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn os(args: &[&str]) -> Vec<OsString> {
+        args.iter().map(OsString::from).collect()
+    }
+
+    fn usage_arg(err: CliError) -> String {
+        match err {
+            CliError::Usage(u) => u.argument,
+            other => panic!("expected CliError::Usage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ingest_rejects_record_subject_without_record_entity() {
+        let err = parse_tla(&os(&[
+            "ingest",
+            "--mapping",
+            "m.json",
+            "--tlc-log",
+            "t.log",
+            "--archmap",
+            "a.json",
+            "--record-subject",
+            "rec_1",
+            "--out",
+            "out.json",
+        ]))
+        .expect_err("must reject --record-subject without --record-entity");
+        assert_eq!(usage_arg(err), "--record-subject");
+    }
+
+    #[test]
+    fn export_rejects_duplicate_and_inverted_bounds() {
+        let dup = parse_tla(&os(&[
+            "export",
+            "--atom-definition",
+            "d.json",
+            "--law",
+            "l.law",
+            "--archmap",
+            "a.json",
+            "--reading",
+            "R",
+            "--bound",
+            "x=0..2",
+            "--bound",
+            "x=0..3",
+            "--out",
+            "dir",
+        ]))
+        .expect_err("duplicate --bound key must fail");
+        assert_eq!(usage_arg(dup), "--bound");
+
+        let inv = parse_tla(&os(&[
+            "export",
+            "--atom-definition",
+            "d.json",
+            "--law",
+            "l.law",
+            "--archmap",
+            "a.json",
+            "--reading",
+            "R",
+            "--param",
+            "act.p=5..2",
+            "--out",
+            "dir",
+        ]))
+        .expect_err("inverted --param min > max must fail");
+        assert_eq!(usage_arg(inv), "--param");
+    }
+
+    #[test]
+    fn export_parses_negative_bounds_and_common_flags() {
+        let parsed = parse_tla(&os(&[
+            "export",
+            "--atom-definition",
+            "d.json",
+            "--law",
+            "l.law",
+            "--archmap",
+            "a.json",
+            "--reading",
+            "R",
+            "--bound",
+            "delta=-5..5",
+            "--param",
+            "step.k=-2..2",
+            "--no-fsync",
+            "--timeout",
+            "30s",
+            "--out",
+            "dir",
+        ]))
+        .expect("should parse valid export args");
+        assert!(parsed.options.out_options.no_fsync);
+        assert_eq!(
+            parsed.options.timeout,
+            Some(std::time::Duration::from_secs(30))
+        );
+        match parsed.command {
+            CliCommand::TlaExport(a) => {
+                assert_eq!(a.bounds.get("delta"), Some(&IntBound { min: -5, max: 5 }));
+                assert_eq!(
+                    a.param_bounds.get("step.k"),
+                    Some(&IntBound { min: -2, max: 2 })
+                );
+            }
+            _ => panic!("expected TlaExport"),
+        }
+    }
 }

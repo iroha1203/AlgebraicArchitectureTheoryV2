@@ -2,7 +2,7 @@
 
 ## 目次
 
-1. [全 10 サブコマンド一覧](#1-全-10-サブコマンド一覧)
+1. [全 11 サブコマンド一覧](#1-全-11-サブコマンド一覧)
 2. [主要フラグと共通オプション](#2-主要フラグと共通オプション)
 3. [プロジェクトマニフェスト（`archsig.project/1`）](#3-プロジェクトマニフェストarchsigproject1)
 4. [出力形式・詳細度・保存先](#4-出力形式詳細度保存先)
@@ -12,7 +12,7 @@
 
 ---
 
-## 1. 全 10 サブコマンド一覧
+## 1. 全 11 サブコマンド一覧
 
 すべてのオプションは `--flag value` と `--flag=value` の両形式を受け付ける。単数フラグの重複、未知フラグ、位置引数、必須フラグ欠落は `usage`（exit `64`）。
 
@@ -39,19 +39,19 @@
 
 | フラグ | 対象コマンド | 動作 |
 | --- | --- | --- |
-| `--project FILE` | `check` / `run` / `digest` / `inspect` / `evidence` / `impact` | `archsig.project/1` マニフェストを読み込む（CLI 明示フラグが優先。暗黙のファイル探索は行わない） |
+| `--project FILE` | `check` / `run` / `digest` / `inspect` / `evidence` / `impact` / `tla export` | `archsig.project/1` マニフェストを読み込む（CLI 明示フラグが優先。暗黙のファイル探索は行わない） |
 | `--ask 'ID=QUESTION'` | `run` / `reobserve` / `impact` | 問いを 1 件指定する。`$id` 参照を含むため POSIX shell では必ず単一引用符で囲む |
 | `--ask-file PATH` | `run` / `reobserve` / `impact` | 1 行 1 問いのファイルを読む（空行と `#` コメント行を無視。`-` 指定時のみ stdin から読込） |
 | `--before-ask-file PATH` | `reobserve` | 変更前側の問いファイルを読む |
-| `--root REPO_DIR` | `evidence` / `impact` / `run` | `evidence --all` と `impact` では実ファイル鮮度検証の基準ディレクトリ、`run` では `shigure_multisource` の `triage_items[].locations` へ 1-based 行範囲を付与する |
+| `--root REPO_DIR` | `evidence` / `impact` / `run` / `tla ingest` | `evidence --all` と `impact` では実ファイル鮮度検証の基準ディレクトリ、`run` では `shigure_multisource` の `triage_items[].locations` へ 1-based 行範囲を付与し、`tla ingest` では `Location.path` 相対化の基準ディレクトリとして用いる |
 | `--all` | `evidence` | `--root REPO_DIR` と併用し、全 `sources` と全 `observed` Atom を一括検査（`archsig.evidence.report/1`） |
 | `--source ID=FILE` | `evidence` / `impact` | source ID をローカルファイルへ明示対応づける（最初の `=` で分割） |
 | `--format json\|pretty\|human` | 全コマンド（`help` 除く） | 既定は 1 行の `json`。人間確認や調査時は `pretty` または `human`（スニペット・キャレット・`suggestions`・`hint` 付き）を使う |
 | `--detail concise\|full` | `run` / `reobserve` | SHIGURE 回答の stdout 詳細度。既定 `concise` は結論と代表反例へ要約し `omitted_fields`・`detail_hint` を付与する。全量証明を stdout で読む場合は `--detail full`（`--out` の `result.json` は常に全量保存） |
-| `--out NEW_DIRECTORY` | `check` / `run` / `reobserve` | 結果 `result.json` と開始時入力コピー `inputs/` を保存する。既定では既存パス上書きを拒否する |
-| `--create-parents` | `check` / `run` / `reobserve` | `--out` の不足する親ディレクトリを自動作成する |
-| `--overwrite` | `check` / `run` / `reobserve` | 一時ディレクトリでの検証成功後に既存の `--out` ディレクトリを原子的に置換する |
-| `--no-fsync` | `check` / `run` / `reobserve` | 保存時の `fsync`（`sync_all`）を省略する（一時・テスト用途向け） |
+| `--out NEW_DIRECTORY\|FILE` | `check` / `run` / `reobserve` / `tla` | `check`/`run`/`reobserve` は結果 `result.json` と入力コピー `inputs/`、`tla export` は `.tla`/`.cfg`/`tla-mapping.json`、`tla ingest` は還流済み `archsig.archmap/2` を保存する。既定では既存パス上書きおよび symlink 上書きを拒否する |
+| `--create-parents` | `check` / `run` / `reobserve` / `tla` | `--out` の不足する親ディレクトリを自動作成する |
+| `--overwrite` | `check` / `run` / `reobserve` / `tla` | 一時ディレクトリ／一時ファイルでの検証成功後に既存の `--out` を原子的に置換する |
+| `--no-fsync` | `check` / `run` / `reobserve` / `tla` | 保存時の `fsync`（`sync_all`）を省略する（一時・テスト用途向け） |
 | `--reuse OLD_DIRECTORY` | `run` | 保存済み出力を非信頼候補として現在入力から再検査する。SHIGURE 問いには再利用せず `warnings` を出して現在入力から再計算する |
 | `--jobs N` | `version` / `help` 除く全コマンド | 並列ワーカー数（既定 `1`）。SHIGURE 独立 wave 実行および `evidence --all` / `impact` のハッシュ照合を `--jobs 1` とバイト同一で決定論的に並列化する |
 | `--timeout DURATION` | `version` / `help` 除く全コマンド | 協調的打ち切り時間（`ms` / `s` / `m` / `h` の正整数、例 `500ms`, `30s`, `2m`, `1h`）。超過時 exit `124`、`details.reason: "timeout"` |
@@ -61,7 +61,7 @@
 
 ## 3. プロジェクトマニフェスト（`archsig.project/1`）
 
-同じ対象リポジトリに対して `digest`・`check`・`inspect`・`run`・`evidence`・`impact` を繰り返し呼ぶ場合は、明示的なマニフェスト JSON を作成して `--project FILE` で渡す。`null`・未知欄・重複キーは禁止。
+同じ対象リポジトリに対して `digest`・`check`・`inspect`・`run`・`evidence`・`impact`・`tla export` を繰り返し呼ぶ場合は、明示的なマニフェスト JSON を作成して `--project FILE` で渡す。`null`・未知欄・重複キーは禁止。
 
 ```json
 {
@@ -99,6 +99,7 @@
 | `evidence` | 単体: `{atoms, origins, sources, verification}` / `--all`: `archsig.evidence.report/1`（`all_fresh`, `counts`, `sources`, `observed_atoms`, `stale_atoms`） | `archsig.receipt/1` |
 | `impact` | `archsig.impact/1`（`has_impact`, `freshness`, `counts`, `delta`, `invalidation_cone`, `outside_cone_coords`, `affected`, `unaffected`, `provenance`） | `archsig.receipt/1` |
 | `law-fibers` | `{scope, source_count, law_count, adequate_on_table, vacuous, q_partition, joint_law_partition, counterexamples, descent?}` | `archsig.receipt/1` |
+| `tla` | `export`: `archsig.tla-export/1`（`module`, `correspondence_kind`, `bounded_variable_count`, `files`, `counts`） / `ingest`: `archsig.tla-ingest/1`（`verdict`, `correspondence_kind`, `ingested_origin_mode`, `states_generated`, `distinct_states`, `depth`, `counterexample_length`, `deadlock`, `type_ok_violated`, `snapshot_id`） | `archsig.receipt/1` |
 | `version` | `{"product":"archsig","version":"0.6.0","semantics":["archsig/0.6.0"]}` | `archsig.receipt/1` |
 
 - `--out DIR` 保存時の構成:

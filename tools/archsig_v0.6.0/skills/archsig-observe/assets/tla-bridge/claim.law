@@ -2,7 +2,7 @@ law "archsig.law/2" semantics "archsig/0.6.0";
 
 // Fictional minimal concurrent delivery-claim model for ArchSig <-> TLA+ (TLC) round-trip verification (not real OSS)
 reading ClaimNonAtomic {
-  use vocabulary ClaimModel version "1" digest "sha256:225d44f534a0f48e60e3f779bbb8e7a7d6494f88d41029343bb781e07bed3e11";
+  use vocabulary ClaimModel version "1" digest "sha256:ec69efaca7707aa9c53dfed17b74c11753fbe568f902e996273e5e30ab5df0bc";
 
   law required withinCapacity(s: ClaimState): s.claimed <= s.capacity;
   law required nonNegative(s: ClaimState): s.claimed >= 0;
@@ -17,7 +17,7 @@ reading ClaimNonAtomic {
 }
 
 reading ClaimAtomic {
-  use vocabulary ClaimModel version "1" digest "sha256:225d44f534a0f48e60e3f779bbb8e7a7d6494f88d41029343bb781e07bed3e11";
+  use vocabulary ClaimModel version "1" digest "sha256:ec69efaca7707aa9c53dfed17b74c11753fbe568f902e996273e5e30ab5df0bc";
 
   law required withinCapacity(s: ClaimState): s.claimed <= s.capacity;
   law required nonNegative(s: ClaimState): s.claimed >= 0;
@@ -30,14 +30,16 @@ reading ClaimAtomic {
 }
 
 reading ClaimSelection {
-  use vocabulary ClaimModel version "1" digest "sha256:225d44f534a0f48e60e3f779bbb8e7a7d6494f88d41029343bb781e07bed3e11";
+  use vocabulary ClaimModel version "1" digest "sha256:ec69efaca7707aa9c53dfed17b74c11753fbe568f902e996273e5e30ab5df0bc";
 
-  law required candidateSurvivesBoundedCheck(r: TlaCheckRecord): r.distinct_states > 0 and r.counterexample_length = 0;
-  law required noOvergeneralization(r: TlaCheckRecord): r.is_bounded_scope implies not r.universal_proof_claimed;
+  law required candidateSurvivesBoundedCheck(r: TlaCheckRecord):
+    r.distinct_states > 0 and r.counterexample_length = 0 and not r.deadlock_found and not r.type_ok_violated;
+  law required unboundedDomainExhausted(r: TlaCheckRecord):
+    r.distinct_states > 0 and r.counterexample_length = 0 and not r.deadlock_found and not r.type_ok_violated and r.bounded_variable_count = 0;
 }
 
 reading ClaimUnsupported {
-  use vocabulary ClaimModel version "1" digest "sha256:225d44f534a0f48e60e3f779bbb8e7a7d6494f88d41029343bb781e07bed3e11";
+  use vocabulary ClaimModel version "1" digest "sha256:ec69efaca7707aa9c53dfed17b74c11753fbe568f902e996273e5e30ab5df0bc";
 
   law required quantifiedRule(s: ClaimState): forall b: Bool . (b or not b);
   change noop(s: ClaimState) = s with { claimed = s.claimed };

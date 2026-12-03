@@ -1,14 +1,18 @@
 //! `archsig tla export`: 検査済み ArchSig 3 入力から対応表付き TLA+ 仕様（`.tla` / `.cfg` / `tla-mapping.json`）を生成する。
 
 use super::expr::{ExprContext, translate_expr};
+use super::render::{
+    ActionSpec, FieldSpec, LawSpec, ScalarKind, build_mapping_json, render_tla_cfg,
+    render_tla_module,
+};
 use super::{
-    TLA_EXPORT_FORMAT, TLA_MAPPING_FORMAT, invalid_issue, is_valid_tla_module_name,
-    prepare_output_dir, sanitize_tla_var, unsupported_issue, write_output_file,
+    TLA_EXPORT_FORMAT, allocate_tla_ident, check_control, invalid_issue, is_valid_tla_module_name,
+    publish_output_dir, unsupported_issue, validate_output_dir,
 };
 use crate::cli::{IntBound, TlaExportArgs, active_out_options, emit_progress};
 use crate::commands::{CommandOutput, read_bounded};
 use crate::run::{Signals, output};
-use archsig_common::canonical::{Json, JsonObject, sha256_digest};
+use archsig_common::canonical::{Json, sha256_digest};
 use archsig_common::control::Control;
 use archsig_common::issue::Code;
 use archsig_common::types::Type;
@@ -19,53 +23,20 @@ use archsig_input::law::model::Signature;
 use archsig_input::result::Status;
 use std::collections::{BTreeMap, BTreeSet};
 
-struct FieldSpec {
-    short_name: String,
-    full_name: String,
-    tla_var: String,
-    ty: ScalarKind,
-    init_tla: String,
-    bound: Option<IntBound>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ScalarKind {
-    Z,
-    Bool,
-}
-
-impl ScalarKind {
-    fn label(self) -> &'static str {
-        match self {
-            ScalarKind::Z => "Z",
-            ScalarKind::Bool => "Bool",
-        }
-    }
-}
-
-struct ActionSpec {
-    archsig_name: String,
-    short_name: String,
-    tla_action: String,
-    tla_body: String,
-}
-
-struct LawSpec {
-    archsig_name: String,
-    short_name: String,
-    tla_invariant: String,
-    tla_body: String,
-}
-
 pub fn execute(
     args: &TlaExportArgs,
     max_file_bytes: u64,
     signals: &mut dyn Signals,
     control: &Control,
 ) -> Result<CommandOutput, crate::run::Outcome> {
+    let out_opts = active_out_options();
+    validate_output_dir(&args.out, out_opts, signals)?;
+    check_control(control, signals)?;
+
     emit_progress("tla export: reading and checking ArchSig 3-input bundle");
     let mut def_bytes = Vec::with_capacity(args.atom_definitions.len());
     for path in &args.atom_definitions {
+        check_control(control, signals)?;
         def_bytes.push(read_bounded(path, max_file_bytes, signals)?);
     }
     let law_bytes = read_bounded(&args.law, max_file_bytes, signals)?;
@@ -89,6 +60,7 @@ pub fn execute(
         crate::run::diagnostics::decorate_outcome_with_sources(&mut outcome, failure.sources());
         outcome
     })?;
+    check_control(control, signals)?;
 
     let law = checked.law();
     let archmap = checked.archmap();
@@ -107,11 +79,22 @@ pub fn execute(
         ));
     }
 
-    // 2. 対象 entity 型を change / required law の第 1 引数から一意に決定
+    // 2. 対象 entity 型を change / required law の第 1 引数から一意に決定（optional law は除外対象なので含めない）
     let mut entity_candidates: BTreeSet<String> = BTreeSet::new();
     for decl in &reading_decls {
         match &decl.signature {
-            Signature::Change { params, .. } | Signature::Law { params, .. } => {
+            Signature::Change { params, .. } => {
+                if let Some(first) = params.first()
+                    && let Type::Ref(ent) = &first.ty
+                {
+                    entity_candidates.insert(ent.clone());
+                }
+            }
+            Signature::Law {
+                role: Role::Required,
+                params,
+                ..
+            } => {
                 if let Some(first) = params.first()
                     && let Type::Ref(ent) = &first.ty
                 {
@@ -131,9 +114,11 @@ pub fn execute(
             ),
         ));
     }
-    let entity_full = entity_candidates.into_iter().next().unwrap();
+    let Some(entity_full) = entity_candidates.into_iter().next() else {
+        unreachable!("len == 1 checked above");
+    };
 
-    // 3. 対象 snapshot と subject を解決
+    // 3. 対象 snapshot と subject を解決し、元の origin.mode とモジュール名を確定
     let snapshot = if let Some(sid) = &args.snapshot {
         archmap
             .snapshots()
@@ -158,6 +143,13 @@ pub fn execute(
             ),
         ));
     };
+
+    let source_origin_mode = archmap
+        .origins()
+        .iter()
+        .find(|o| o.id == snapshot.origin)
+        .map(|o| o.mode.wire())
+        .unwrap_or("proposed");
 
     let subject = if let Some(sub_id) = &args.subject {
         snapshot
@@ -195,6 +187,20 @@ pub fn execute(
         }
     };
 
+    let module_name = args
+        .module
+        .clone()
+        .unwrap_or_else(|| format!("{}_{}", args.reading, snapshot.id));
+    if !is_valid_tla_module_name(&module_name) {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!(
+                "invalid TLA+ module name `{module_name}`: must match [A-Za-z][A-Za-z0-9_]* and not collide with TLA+ reserved identifiers"
+            ),
+        ));
+    }
+
     // 4. Entity フィールドの型を先に全件検査（宣言順に依らず非対応型を exit 69 で即時拒否）
     for fld in &subject.fields {
         if !matches!(fld.ty, Type::Z | Type::Bool) {
@@ -209,12 +215,15 @@ pub fn execute(
         }
     }
 
-    // 5. Entity フィールドの観測値・有限境界を厳格検査（未観測・境界欠落は fail-closed）
+    // 5. Entity フィールドの観測値・有限境界を厳格検査（未観測・境界欠落・短名/完全名重複は fail-closed）
     let entity_prefix = format!("{entity_full}.");
     let mut fields: Vec<FieldSpec> = Vec::new();
     let mut field_to_var: BTreeMap<String, String> = BTreeMap::new();
-    let mut used_vars: BTreeSet<String> = BTreeSet::new();
-    let mut has_bounded_int = false;
+    let mut used_top_idents: BTreeSet<String> = BTreeSet::new();
+    used_top_idents.insert(module_name.clone());
+
+    let mut used_bound_keys: BTreeSet<String> = BTreeSet::new();
+    let mut bounded_var_count: u64 = 0;
     let mut assumptions: Vec<String> = Vec::new();
 
     for fld in &subject.fields {
@@ -240,20 +249,14 @@ pub fn execute(
         };
         let (init_tla, bound) = match (kind, value) {
             (ScalarKind::Z, Value::Z(n)) => {
-                let bound = args
-                    .bounds
-                    .get(&short_name)
-                    .or_else(|| args.bounds.get(&full_name))
-                    .copied()
-                    .ok_or_else(|| {
-                        invalid_issue(
-                            signals,
-                            Code::Syntax,
-                            format!(
-                                "missing explicit finite bound for Z field `{short_name}`: pass --bound {short_name}=MIN..MAX"
-                            ),
-                        )
-                    })?;
+                let bound = resolve_unique_bound(
+                    &args.bounds,
+                    &short_name,
+                    &full_name,
+                    "--bound",
+                    &mut used_bound_keys,
+                )
+                .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
                 if bound.min > bound.max {
                     return Err(invalid_issue(
                         signals,
@@ -278,7 +281,7 @@ pub fn execute(
                         ),
                     ));
                 }
-                has_bounded_int = true;
+                bounded_var_count += 1;
                 assumptions.push(format!(
                     "state_bound:{short_name} in {}..{}",
                     bound.min, bound.max
@@ -286,6 +289,15 @@ pub fn execute(
                 (n_str, Some(bound))
             }
             (ScalarKind::Bool, Value::Bool(b)) => {
+                if args.bounds.contains_key(&short_name) || args.bounds.contains_key(&full_name) {
+                    return Err(invalid_issue(
+                        signals,
+                        Code::Syntax,
+                        format!(
+                            "--bound cannot be specified for Bool field `{short_name}` (BOOLEAN domain is already exact and finite)"
+                        ),
+                    ));
+                }
                 (if *b { "TRUE" } else { "FALSE" }.to_owned(), None)
             }
             _ => {
@@ -295,10 +307,7 @@ pub fn execute(
                 ));
             }
         };
-        let mut tla_var = sanitize_tla_var(&short_name);
-        while !used_vars.insert(tla_var.clone()) {
-            tla_var.push('_');
-        }
+        let tla_var = allocate_tla_ident(&short_name, "v_", &mut used_top_idents);
         field_to_var.insert(short_name.clone(), tla_var.clone());
         fields.push(FieldSpec {
             short_name,
@@ -310,6 +319,20 @@ pub fn execute(
         });
     }
 
+    if let Some(unused_key) = args
+        .bounds
+        .keys()
+        .find(|k| !used_bound_keys.contains(k.as_str()))
+    {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!(
+                "unused --bound key `{unused_key}` does not match any Z field of `{entity_full}`"
+            ),
+        ));
+    }
+
     if fields.is_empty() {
         return Err(invalid_issue(
             signals,
@@ -318,13 +341,51 @@ pub fn execute(
         ));
     }
 
-    // 5. `change` 宣言 → TLA+ アクション、`law required` → TLA+ 不変条件へ変換
+    check_control(control, signals)?;
+
+    // 6. `change` 宣言 → TLA+ アクション、`law required` → TLA+ 不変条件へ変換
     let mut actions: Vec<ActionSpec> = Vec::new();
     let mut laws: Vec<LawSpec> = Vec::new();
     let mut excluded_optional_laws: Vec<String> = Vec::new();
     let all_vars: Vec<String> = fields.iter().map(|f| f.tla_var.clone()).collect();
+    let mut used_param_keys: BTreeSet<String> = BTreeSet::new();
+
+    // 先にアクション名と不変条件名を `used_top_idents` に確保し、状態変数・モジュール名・パラメータとの衝突を防ぐ
+    let mut action_tla_names: BTreeMap<String, String> = BTreeMap::new();
+    let mut inv_tla_names: BTreeMap<String, String> = BTreeMap::new();
+    for decl in &reading_decls {
+        let short_name = decl
+            .name
+            .rsplit('.')
+            .next()
+            .unwrap_or(&decl.name)
+            .to_owned();
+        match &decl.signature {
+            Signature::Change { .. } => {
+                let name = allocate_tla_ident(
+                    &format!("Action_{short_name}"),
+                    "Action_",
+                    &mut used_top_idents,
+                );
+                action_tla_names.insert(decl.name.clone(), name);
+            }
+            Signature::Law {
+                role: Role::Required,
+                ..
+            } => {
+                let name = allocate_tla_ident(
+                    &format!("Inv_{short_name}"),
+                    "Inv_",
+                    &mut used_top_idents,
+                );
+                inv_tla_names.insert(decl.name.clone(), name);
+            }
+            _ => {}
+        }
+    }
 
     for decl in &reading_decls {
+        check_control(control, signals)?;
         let short_name = decl
             .name
             .rsplit('.')
@@ -349,28 +410,37 @@ pub fn execute(
                         format!("change `{}` targets a different entity", decl.name),
                     ));
                 }
-                let mut extra_params = BTreeSet::new();
+                let mut action_used_idents = used_top_idents.clone();
+                let mut extra_param_to_tla = BTreeMap::new();
                 let mut quant_binders = Vec::new();
                 for p in params.iter().skip(1) {
-                    extra_params.insert(p.name.clone());
+                    let tla_param = allocate_tla_ident(&p.name, "p_", &mut action_used_idents);
+                    extra_param_to_tla.insert(p.name.clone(), tla_param.clone());
+                    let key_full = format!("{short_name}.{}", p.name);
                     match &p.ty {
-                        Type::Bool => quant_binders.push(format!("{} \\in BOOLEAN", p.name)),
+                        Type::Bool => {
+                            if args.param_bounds.contains_key(&key_full)
+                                || args.param_bounds.contains_key(&p.name)
+                            {
+                                return Err(invalid_issue(
+                                    signals,
+                                    Code::Syntax,
+                                    format!(
+                                        "--param cannot be specified for Bool parameter `{key_full}` (BOOLEAN domain is already exact and finite)"
+                                    ),
+                                ));
+                            }
+                            quant_binders.push(format!("{tla_param} \\in BOOLEAN"));
+                        }
                         Type::Z => {
-                            let key_full = format!("{short_name}.{}", p.name);
-                            let bound = args
-                                .param_bounds
-                                .get(&key_full)
-                                .or_else(|| args.param_bounds.get(&p.name))
-                                .copied()
-                                .ok_or_else(|| {
-                                    invalid_issue(
-                                        signals,
-                                        Code::Syntax,
-                                        format!(
-                                            "missing explicit finite domain for Z parameter `{key_full}`: pass --param {key_full}=MIN..MAX"
-                                        ),
-                                    )
-                                })?;
+                            let bound = resolve_unique_bound(
+                                &args.param_bounds,
+                                &key_full,
+                                &p.name,
+                                "--param",
+                                &mut used_param_keys,
+                            )
+                            .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
                             if bound.min > bound.max {
                                 return Err(invalid_issue(
                                     signals,
@@ -381,13 +451,13 @@ pub fn execute(
                                     ),
                                 ));
                             }
-                            has_bounded_int = true;
+                            bounded_var_count += 1;
                             assumptions.push(format!(
                                 "param_domain:{key_full} in {}..{}",
                                 bound.min, bound.max
                             ));
                             quant_binders
-                                .push(format!("{} \\in {}..{}", p.name, bound.min, bound.max));
+                                .push(format!("{tla_param} \\in {}..{}", bound.min, bound.max));
                         }
                         other => {
                             return Err(unsupported_issue(
@@ -406,7 +476,7 @@ pub fn execute(
                     decl_name: &decl.name,
                     entity_param: &first.name,
                     field_to_var: &field_to_var,
-                    extra_params: &extra_params,
+                    extra_param_to_tla: &extra_param_to_tla,
                     exprs: law.exprs(),
                 };
                 let body_expr = law.exprs().get(*body).ok_or_else(|| {
@@ -479,9 +549,13 @@ pub fn execute(
                 } else {
                     format!("  \\E {} :\n{core}", quant_binders.join(", "))
                 };
+                let tla_action = action_tla_names
+                    .get(&decl.name)
+                    .cloned()
+                    .unwrap_or_else(|| format!("Action_{short_name}"));
                 actions.push(ActionSpec {
                     archsig_name: decl.name.clone(),
-                    tla_action: format!("Action_{short_name}"),
+                    tla_action,
                     short_name,
                     tla_body,
                 });
@@ -505,12 +579,12 @@ pub fn execute(
                         ),
                     ));
                 }
-                let empty_extra = BTreeSet::new();
+                let empty_extra = BTreeMap::new();
                 let ctx = ExprContext {
                     decl_name: &decl.name,
                     entity_param: &params[0].name,
                     field_to_var: &field_to_var,
-                    extra_params: &empty_extra,
+                    extra_param_to_tla: &empty_extra,
                     exprs: law.exprs(),
                 };
                 let body_tla =
@@ -522,9 +596,13 @@ pub fn execute(
                 } else {
                     body_tla
                 };
+                let tla_invariant = inv_tla_names
+                    .get(&decl.name)
+                    .cloned()
+                    .unwrap_or_else(|| format!("Inv_{short_name}"));
                 laws.push(LawSpec {
                     archsig_name: decl.name.clone(),
-                    tla_invariant: format!("Inv_{short_name}"),
+                    tla_invariant,
                     short_name,
                     tla_body: inv_body,
                 });
@@ -532,6 +610,21 @@ pub fn execute(
             Signature::View { .. } | Signature::Local { .. } | Signature::Relation { .. } => {}
             _ => {}
         }
+    }
+
+    if let Some(unused_param) = args
+        .param_bounds
+        .keys()
+        .find(|k| !used_param_keys.contains(k.as_str()))
+    {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!(
+                "unused --param key `{unused_param}` does not match any Z parameter of `change` declarations in `{}`",
+                args.reading
+            ),
+        ));
     }
 
     if actions.is_empty() {
@@ -545,19 +638,7 @@ pub fn execute(
         ));
     }
 
-    let module_name = args
-        .module
-        .clone()
-        .unwrap_or_else(|| format!("{}_{}", args.reading, snapshot.id));
-    if !is_valid_tla_module_name(&module_name) {
-        return Err(invalid_issue(
-            signals,
-            Code::Syntax,
-            format!("invalid TLA+ module name `{module_name}`: must match [A-Za-z][A-Za-z0-9_]*"),
-        ));
-    }
-
-    let correspondence_kind = if has_bounded_int {
+    let correspondence_kind = if bounded_var_count > 0 {
         "finite_model_bounded"
     } else {
         "exact_finite_domain"
@@ -565,7 +646,7 @@ pub fn execute(
     assumptions.push("interleaving_semantics:single_action_per_step".to_owned());
     assumptions.push(format!("check_deadlock:{}", args.check_deadlock));
 
-    // 6. `.tla` と `.cfg` テキスト生成
+    // 7. `.tla`, `.cfg`, `tla-mapping.json` 生成と原子的公開
     let tla_text = render_tla_module(
         &module_name,
         &args.reading,
@@ -579,11 +660,10 @@ pub fn execute(
     );
     let cfg_text = render_tla_cfg(&laws, args.check_deadlock);
 
-    // 7. 出力ディレクトリへ `.tla`, `.cfg`, `tla-mapping.json` を書込
-    let out_opts = active_out_options();
-    prepare_output_dir(&args.out, out_opts, signals)?;
-    let tla_path = args.out.join(format!("{module_name}.tla"));
-    let cfg_path = args.out.join(format!("{module_name}.cfg"));
+    let tla_file_name = format!("{module_name}.tla");
+    let cfg_file_name = format!("{module_name}.cfg");
+    let tla_path = args.out.join(&tla_file_name);
+    let cfg_path = args.out.join(&cfg_file_name);
     let mapping_path = args.out.join("tla-mapping.json");
 
     let tla_digest = sha256_digest(tla_text.as_bytes());
@@ -595,7 +675,9 @@ pub fn execute(
         &snapshot.id,
         &subject.id,
         &entity_full,
+        source_origin_mode,
         correspondence_kind,
+        bounded_var_count,
         law.model_digest(),
         archmap.model_digest(),
         &tla_digest,
@@ -612,9 +694,17 @@ pub fn execute(
         crate::cli::format::render_json_value(&mapping_json, crate::cli::OutputFormat::Pretty)
     );
 
-    write_output_file(&tla_path, tla_text.as_bytes(), out_opts, signals)?;
-    write_output_file(&cfg_path, cfg_text.as_bytes(), out_opts, signals)?;
-    write_output_file(&mapping_path, mapping_bytes.as_bytes(), out_opts, signals)?;
+    check_control(control, signals)?;
+    publish_output_dir(
+        &args.out,
+        &[
+            (&tla_file_name, tla_text.as_bytes()),
+            (&cfg_file_name, cfg_text.as_bytes()),
+            ("tla-mapping.json", mapping_bytes.as_bytes()),
+        ],
+        out_opts,
+        signals,
+    )?;
 
     let summary = Json::obj([
         ("format", Json::str(TLA_EXPORT_FORMAT)),
@@ -624,7 +714,9 @@ pub fn execute(
         ("snapshot", Json::str(&snapshot.id)),
         ("subject", Json::str(&subject.id)),
         ("entity", Json::str(&entity_full)),
+        ("source_origin_mode", Json::str(source_origin_mode)),
         ("correspondence_kind", Json::str(correspondence_kind)),
+        ("bounded_variable_count", Json::Nat(bounded_var_count)),
         (
             "assumptions",
             Json::Arr(assumptions.iter().map(Json::str).collect()),
@@ -660,184 +752,60 @@ pub fn execute(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn render_tla_module(
-    module: &str,
-    reading: &str,
-    snapshot: &str,
-    subject: &str,
-    entity: &str,
-    correspondence_kind: &str,
-    fields: &[FieldSpec],
-    actions: &[ActionSpec],
-    laws: &[LawSpec],
-) -> String {
-    let mut out = String::new();
-    out.push_str(&format!("---- MODULE {module} ----\n"));
-    out.push_str("(* Generated by archsig tla export (language-independent). *)\n");
-    out.push_str(&format!(
-        "(* Source: reading={reading}, snapshot={snapshot}, subject={subject}, entity={entity} *)\n"
-    ));
-    out.push_str(&format!(
-        "(* Correspondence: {correspondence_kind} (finite model check != unconditional universal proof) *)\n"
-    ));
-    out.push_str("EXTENDS Integers\n\n");
-
-    let var_names: Vec<&str> = fields.iter().map(|f| f.tla_var.as_str()).collect();
-    out.push_str(&format!("VARIABLES {}\n\n", var_names.join(", ")));
-    out.push_str(&format!("vars == <<{}>>\n\n", var_names.join(", ")));
-
-    out.push_str("TypeOK ==\n");
-    for f in fields {
-        let dom = match (f.ty, f.bound) {
-            (ScalarKind::Z, Some(b)) => format!("{}..{}", b.min, b.max),
-            (ScalarKind::Bool, _) => "BOOLEAN".to_owned(),
-            (ScalarKind::Z, None) => "Int".to_owned(),
-        };
-        out.push_str(&format!("  /\\ {} \\in {dom}\n", f.tla_var));
+/// 2 通りのキー（短名 / 完全名）から一意に境界を解決する。両方が同時指定された場合は矛盾・重複として拒否する。
+fn resolve_unique_bound(
+    map: &BTreeMap<String, IntBound>,
+    primary_key: &str,
+    secondary_key: &str,
+    flag_name: &str,
+    used_keys: &mut BTreeSet<String>,
+) -> Result<IntBound, String> {
+    let first = map.get(primary_key).copied();
+    let second = if secondary_key != primary_key {
+        map.get(secondary_key).copied()
+    } else {
+        None
+    };
+    match (first, second) {
+        (Some(_), Some(_)) => Err(format!(
+            "conflicting/duplicate {flag_name} entries specified for both `{primary_key}` and `{secondary_key}`"
+        )),
+        (Some(b), None) => {
+            used_keys.insert(primary_key.to_owned());
+            Ok(b)
+        }
+        (None, Some(b)) => {
+            used_keys.insert(secondary_key.to_owned());
+            Ok(b)
+        }
+        (None, None) => Err(format!(
+            "missing explicit finite bound for `{primary_key}`: pass {flag_name} {primary_key}=MIN..MAX"
+        )),
     }
-    out.push('\n');
-
-    out.push_str("Init ==\n");
-    for f in fields {
-        out.push_str(&format!("  /\\ {} = {}\n", f.tla_var, f.init_tla));
-    }
-    out.push('\n');
-
-    for act in actions {
-        out.push_str(&format!(
-            "(* ArchSig change: {} *)\n{} ==\n{}\n\n",
-            act.archsig_name, act.tla_action, act.tla_body
-        ));
-    }
-
-    out.push_str("Next ==\n");
-    for act in actions {
-        out.push_str(&format!("  \\/ {}\n", act.tla_action));
-    }
-    out.push('\n');
-
-    out.push_str("Spec == Init /\\ [][Next]_vars\n\n");
-
-    for inv in laws {
-        out.push_str(&format!(
-            "(* ArchSig required law: {} *)\n{} ==\n  {}\n\n",
-            inv.archsig_name, inv.tla_invariant, inv.tla_body
-        ));
-    }
-
-    out.push_str("====\n");
-    out
 }
 
-fn render_tla_cfg(laws: &[LawSpec], check_deadlock: bool) -> String {
-    let mut out = String::new();
-    out.push_str("INIT Init\n");
-    out.push_str("NEXT Next\n");
-    out.push_str(&format!(
-        "CHECK_DEADLOCK {}\n",
-        if check_deadlock { "TRUE" } else { "FALSE" }
-    ));
-    out.push_str("INVARIANT TypeOK\n");
-    for inv in laws {
-        out.push_str(&format!("INVARIANT {}\n", inv.tla_invariant));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_unique_bound_rejects_short_and_full_conflict() {
+        let map = BTreeMap::from([
+            ("claimed".to_owned(), IntBound { min: 0, max: 2 }),
+            (
+                "ClaimModel.ClaimState.claimed".to_owned(),
+                IntBound { min: 0, max: 10 },
+            ),
+        ]);
+        let mut used = BTreeSet::new();
+        let err = resolve_unique_bound(
+            &map,
+            "claimed",
+            "ClaimModel.ClaimState.claimed",
+            "--bound",
+            &mut used,
+        )
+        .expect_err("short + full conflict must be rejected");
+        assert!(err.contains("conflicting/duplicate"));
     }
-    out
-}
-
-#[allow(clippy::too_many_arguments)]
-fn build_mapping_json(
-    module: &str,
-    reading: &str,
-    snapshot: &str,
-    subject: &str,
-    entity: &str,
-    correspondence_kind: &str,
-    law_model_digest: &str,
-    archmap_model_digest: &str,
-    tla_digest: &str,
-    cfg_digest: &str,
-    check_deadlock: bool,
-    fields: &[FieldSpec],
-    actions: &[ActionSpec],
-    laws: &[LawSpec],
-    excluded_optional_laws: &[String],
-    assumptions: &[String],
-) -> Json {
-    let vars_json: Vec<Json> = fields
-        .iter()
-        .map(|f| {
-            let mut obj = JsonObject::from([
-                ("archsig_field".into(), Json::str(&f.full_name)),
-                ("short_field".into(), Json::str(&f.short_name)),
-                ("tla_var".into(), Json::str(&f.tla_var)),
-                ("type".into(), Json::str(f.ty.label())),
-                ("init_tla".into(), Json::str(&f.init_tla)),
-            ]);
-            if let Some(b) = f.bound {
-                obj.insert(
-                    "bound".into(),
-                    Json::obj([
-                        ("min", Json::str(b.min.to_string())),
-                        ("max", Json::str(b.max.to_string())),
-                    ]),
-                );
-            }
-            Json::Obj(obj)
-        })
-        .collect();
-
-    let actions_json: Vec<Json> = actions
-        .iter()
-        .map(|a| {
-            Json::obj([
-                ("archsig_change", Json::str(&a.archsig_name)),
-                ("short_name", Json::str(&a.short_name)),
-                ("tla_action", Json::str(&a.tla_action)),
-            ])
-        })
-        .collect();
-
-    let invs_json: Vec<Json> = laws
-        .iter()
-        .map(|l| {
-            Json::obj([
-                ("archsig_law", Json::str(&l.archsig_name)),
-                ("short_name", Json::str(&l.short_name)),
-                ("tla_invariant", Json::str(&l.tla_invariant)),
-            ])
-        })
-        .collect();
-
-    Json::obj([
-        ("format", Json::str(TLA_MAPPING_FORMAT)),
-        ("semantics", Json::str(archsig_input::law::SEMANTICS)),
-        ("module", Json::str(module)),
-        ("reading", Json::str(reading)),
-        ("snapshot", Json::str(snapshot)),
-        ("subject", Json::str(subject)),
-        ("entity", Json::str(entity)),
-        ("correspondence_kind", Json::str(correspondence_kind)),
-        ("check_deadlock", Json::Bool(check_deadlock)),
-        (
-            "digests",
-            Json::obj([
-                ("law_model_digest", Json::str(law_model_digest)),
-                ("archmap_model_digest", Json::str(archmap_model_digest)),
-                ("tla_bytes_digest", Json::str(tla_digest)),
-                ("cfg_bytes_digest", Json::str(cfg_digest)),
-            ]),
-        ),
-        ("variables", Json::Arr(vars_json)),
-        ("actions", Json::Arr(actions_json)),
-        ("invariants", Json::Arr(invs_json)),
-        (
-            "excluded_optional_laws",
-            Json::Arr(excluded_optional_laws.iter().map(Json::str).collect()),
-        ),
-        (
-            "assumptions",
-            Json::Arr(assumptions.iter().map(Json::str).collect()),
-        ),
-    ])
 }

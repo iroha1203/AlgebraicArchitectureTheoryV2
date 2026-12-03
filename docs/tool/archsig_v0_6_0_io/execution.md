@@ -33,13 +33,22 @@ archsig impact --atom-definition D [--atom-definition D ...] --law L --archmap A
 archsig impact --project FILE --root REPO_DIR [--ask 'ID=QUESTION' ...] [--ask-file PATH ...] [--source ID=FILE ...]
                [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig law-fibers --table TABLE [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig tla export --atom-definition D [--atom-definition D ...] --law L --archmap A [--project FILE]
+                   --reading R [--snapshot ID] [--subject ID] [--module NAME]
+                   [--bound FIELD=MIN..MAX ...] [--param ACT.P=MIN..MAX ...] [--check-deadlock true|false]
+                   --out NEW_DIRECTORY [--create-parents] [--overwrite] [--no-fsync]
+                   [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
+archsig tla ingest --mapping MAP.json --tlc-log TLC.log --archmap A [--root DIR]
+                   [--snapshot-id ID] [--record-entity QNAME [--record-subject ID]]
+                   --out OUT.archmap.json [--create-parents] [--overwrite] [--no-fsync]
+                   [--format json|pretty|human] [--max-file-bytes N] [--timeout DURATION] [--jobs N] [--verbose|--progress]
 archsig version [--format json|pretty|human] | --version
 archsig --help | -h | help
-archsig help run | help reobserve | help check | help digest | help inspect | help evidence | help impact | help law-fibers | help version
-archsig run --help | reobserve --help | check --help | digest --help | inspect --help | evidence --help | impact --help | law-fibers --help | version --help
+archsig help run | help reobserve | help check | help digest | help inspect | help evidence | help impact | help law-fibers | help tla | help version
+archsig run --help | reobserve --help | check --help | digest --help | inspect --help | evidence --help | impact --help | law-fibers --help | tla --help | version --help
 ```
 
-これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、および `--source` を反復でき、問い ID や `--atom` / `--source` ID の重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
+これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、`--source`、`--bound`、および `--param` を反復でき、問い ID や `--atom` / `--source` / `--bound` / `--param` キーの重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
 単数flagの重複、未知flag、位置引数、必須flagの欠落は `usage`（exit `64`）。
 `run`・`reobserve`・`impact` の問いは `--ask-file PATH`（1 行 1 問い、空行と `#` コメント行を無視、`-` 指定時のみ標準入力読込）でも与えられる。
 `--project FILE` は 3 入力パスと既定問い・資源上限を明示的に束ねる `archsig.project/1` マニフェストを読み込む（ディレクトリ走査などの暗黙探索は行わない）。

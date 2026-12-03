@@ -4,13 +4,14 @@
 //! 宣言名と構文種別を添えて明示エラーを返す。
 
 use archsig_input::law::ast::{BinOp, Expr, ExprId, ExprKind, UnOp};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub struct ExprContext<'a> {
     pub decl_name: &'a str,
     pub entity_param: &'a str,
     pub field_to_var: &'a BTreeMap<String, String>,
-    pub extra_params: &'a BTreeSet<String>,
+    /// `change` 追加パラメータ名 → 衝突回避済み TLA+ 束縛変数名。
+    pub extra_param_to_tla: &'a BTreeMap<String, String>,
     pub exprs: &'a [Expr],
 }
 
@@ -101,8 +102,8 @@ fn translate_dotted(
 ) -> Result<String, String> {
     match parts {
         [single] => {
-            if ctx.extra_params.contains(&single.name) {
-                Ok(single.name.clone())
+            if let Some(tla_ident) = ctx.extra_param_to_tla.get(&single.name) {
+                Ok(tla_ident.clone())
             } else {
                 Err(format!(
                     "unsupported bare identifier `{}` in `{}`: expected action parameter or `{}.<field>`",
@@ -152,5 +153,91 @@ fn expr_kind_label(kind: &ExprKind) -> &'static str {
         ExprKind::Fn { .. } => "fn",
         ExprKind::Family { .. } => "family",
         _ => "expression",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_input::law::ast::Ident;
+
+    fn ident(name: &str) -> Ident {
+        Ident {
+            name: name.to_owned(),
+            span: (0, 0),
+            tok: 0,
+        }
+    }
+
+    fn mk(kind: ExprKind) -> Expr {
+        Expr { kind, span: (0, 0) }
+    }
+
+    #[test]
+    fn translates_if_unary_binary_and_renamed_param_without_shadowing() {
+        // if (not (s.flag)) then (-count) else (s.count + count)
+        let exprs = vec![
+            mk(ExprKind::Dotted(vec![ident("s"), ident("flag")])), // 0
+            mk(ExprKind::Unary {
+                op: UnOp::Not,
+                operand: 0,
+            }), // 1
+            mk(ExprKind::Dotted(vec![ident("count")])),            // 2
+            mk(ExprKind::Unary {
+                op: UnOp::Neg,
+                operand: 2,
+            }), // 3
+            mk(ExprKind::Dotted(vec![ident("s"), ident("count")])), // 4
+            mk(ExprKind::Binary {
+                op: BinOp::Add,
+                lhs: 4,
+                rhs: 2,
+            }), // 5
+            mk(ExprKind::If {
+                cond: 1,
+                then_branch: 3,
+                else_branch: 5,
+            }), // 6
+        ];
+        let field_to_var = BTreeMap::from([
+            ("flag".to_owned(), "flag".to_owned()),
+            ("count".to_owned(), "count".to_owned()),
+        ]);
+        let extra_param_to_tla = BTreeMap::from([("count".to_owned(), "count_1".to_owned())]);
+        let ctx = ExprContext {
+            decl_name: "M.add",
+            entity_param: "s",
+            field_to_var: &field_to_var,
+            extra_param_to_tla: &extra_param_to_tla,
+            exprs: &exprs,
+        };
+        let rendered = translate_expr(&ctx, 6).expect("should translate");
+        assert_eq!(rendered, "(IF (~(flag)) THEN (-(count_1)) ELSE (count + count_1))");
+    }
+
+    #[test]
+    fn rejects_set_membership_and_unsupported_ast_nodes() {
+        let exprs = vec![
+            mk(ExprKind::Int("1".to_owned())),
+            mk(ExprKind::Int("2".to_owned())),
+            mk(ExprKind::Binary {
+                op: BinOp::In,
+                lhs: 0,
+                rhs: 1,
+            }),
+            mk(ExprKind::Str("hello".to_owned())),
+        ];
+        let empty = BTreeMap::new();
+        let ctx = ExprContext {
+            decl_name: "M.bad",
+            entity_param: "s",
+            field_to_var: &empty,
+            extra_param_to_tla: &empty,
+            exprs: &exprs,
+        };
+        let err_in = translate_expr(&ctx, 2).expect_err("`in` must fail closed");
+        assert!(err_in.contains("unsupported operator `in`") || err_in.contains("set_literal"));
+        let err_str = translate_expr(&ctx, 3).expect_err("string literal must fail closed");
+        assert!(err_str.contains("string_literal"));
     }
 }

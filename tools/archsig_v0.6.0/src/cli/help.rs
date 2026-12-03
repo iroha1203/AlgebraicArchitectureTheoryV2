@@ -190,5 +190,5 @@ Ingest options (TLA+/TLC -> ArchSig):
   --record-subject ID      Optional subject ID for --record-entity (default: rec_<snapshot>)
   --out FILE               Output enriched archsig.archmap/2 path (required)
 
-Common options: --create-parents, --overwrite, --format json|pretty|human, --max-file-bytes N, --timeout DURATION, --verbose, --progress.
-Exit: 0 complete, 64 usage, 65 invalid/missing prerequisite or incomplete TLC log, 69 unsupported construct, 70 internal, 74 I/O.";
+Common options: --create-parents, --overwrite, --no-fsync, --format json|pretty|human, --max-file-bytes N, --timeout DURATION, --jobs N, --verbose, --progress.
+Exit: 0 complete, 64 usage, 65 invalid/missing prerequisite or incomplete TLC log, 69 unsupported construct, 70 internal, 74 I/O, 124 timeout.";

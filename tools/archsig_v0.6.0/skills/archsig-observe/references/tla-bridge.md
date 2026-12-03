@@ -35,16 +35,16 @@ ArchSig 単体は設計ルール検査・修復案探索・影響範囲分析・
   --bound w2_phase=0..2 \
   --bound claimed=0..2 \
   --bound capacity=1..1 \
-  --check-deadlock false \
+  --check-deadlock true \
   --out "$work/tla-cand-a" \
   --create-parents --overwrite
 ```
 
-出力される 3 ファイル:
+出力される 3 ファイル（一時ディレクトリ経由で原子的に公開）:
 
-- `<Module>.tla`: `VARIABLES`, `TypeOK`, `Init`, 各 `Action_<change>`, `Next`, 各 `Inv_<law>` を含む TLA+ 仕様
+- `<Module>.tla`: `VARIABLES`, `vars`, `TypeOK`, `Init`, 各 `Action_<change>`, `Next`, `Spec`, 各 `Inv_<law>` を含む TLA+ 仕様（予約語・`vars`・`Spec`・モジュール名・状態変数と衝突する識別子は自動退避）
 - `<Module>.cfg`: `INIT`, `NEXT`, `CHECK_DEADLOCK`, `INVARIANT TypeOK`, 各 `INVARIANT Inv_<law>` を含む TLC 設定
-- `tla-mapping.json`（`archsig.tla-mapping/1`）: ArchSig の宣言・フィールド・不変条件と TLA+ 識別子の対応表、`correspondence_kind`（`finite_model_bounded` / `exact_finite_domain`）、および全仮定（`assumptions[]`）
+- `tla-mapping.json`（`archsig.tla-mapping/1`）: ArchSig の宣言・フィールド・不変条件と TLA+ 識別子の対応表、`source_origin_mode`、`correspondence_kind`（`finite_model_bounded` / `exact_finite_domain`）、`bounded_variable_count`、および全仮定（`assumptions[]`）
 
 ## 3. TLC を実行して成立・反例トレースを記録する
 
@@ -52,12 +52,12 @@ Java と `tla2tools.jar` が利用できる環境では、生成した `.tla` / 
 
 ```sh
 java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC \
-  -workers 1 -deadlock \
+  -workers 1 \
   -config "$work/tla-cand-a/ClaimNonAtomic.cfg" \
   "$work/tla-cand-a/ClaimNonAtomic.tla" > "$work/tla-cand-a/tlc.log" 2>&1 || true
 ```
 
-（デッドロック検査を有効にする場合は `-deadlock` を付けず、`--check-deadlock true` で生成した `.cfg` をそのまま使う。）
+（デッドロック検査を無効にする場合は `--check-deadlock false` で `.cfg` を生成し、必要に応じて `-deadlock` を付ける。）
 
 ## 4. TLC 結果と反例を ArchMap へ還流し再検証する（`archsig tla ingest`）
 
@@ -76,34 +76,38 @@ java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC \
   --out "$work/observation-after-tla.json" \
   --create-parents --overwrite
 
-# 2. 還流した TLC ログ・対応表の SHA-256 と UTF-8 byte span の鮮度照合
+# 2. 還流した TLC ログ・対応表の SHA-256 鮮度照合
 "$cli" evidence --archmap "$work/observation-after-tla.json" --root "$work" --all
 
-# 3. 元の設計ルールで反例最終状態を再検証し、設計案絞り込み Law で候補を選別
+# 3. 元の設計ルールで反例最終状態を再検証し、設計案絞り込み・過大一般化防止 Law で評価
 "$cli" run \
   --atom-definition "$work/definitions.json" \
   --law "$work/laws.law" \
   --archmap "$work/observation-after-tla.json" \
   --ask 'ce=check(ClaimNonAtomic.withinCapacity,bind.s=@tla_cand_a/state_a_ce)' \
   --ask 'sel=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_a/rec_cand_a)' \
-  --ask 'guard=check(ClaimSelection.noOvergeneralization,bind.r=@tla_cand_a/rec_cand_a)' \
+  --ask 'unbounded=check(ClaimSelection.unboundedDomainExhausted,bind.r=@tla_cand_a/rec_cand_a)' \
   --out "$work/run-after-tla"
 ```
 
 還流後の確認ポイント:
 
-- **反例検出時（`verdict: "counterexample_found"`）**:
-  - TLC 反例トレース最終状態の生値が元の entity の subject（`<subject>_ce`）へ書き戻されるため、元の Law に対する `check` が ArchSig 自身の計算として `refuted` と型付き反例を返す（結論を直接注入しない）。
-  - `Origin.kind = "runtime_observation"` と `tlc.log` 内の UTF-8 byte span が付与され、`evidence --all` で改ざんや陳腐化を検出できる。
+- **由来区分（`Origin.mode` / `Origin.kind`）**: TLC モデル検査結果は実装コード観測（`observed`）へ付け替えず、元 snapshot が `specification` なら `specification`、それ以外は `proposed` とし、`Origin.kind = "runtime_observation"` と `tlc.log` 内 UTF-8 byte span・SHA-256 を付与する。
+- **不変条件違反時（`verdict: "counterexample_found"`, `correspondence_kind: "counterexample_refutation"`）**:
+  - 反例トレース最終状態（初期状態違反を含む）の生値が元の entity の subject（`<subject>_ce`）へ書き戻され、元の Law に対する `check` が ArchSig 自身の計算として `refuted` と型付き反例を返す（結論を直接注入しない）。
+- **境界超過時（`verdict: "bound_exceeded"`, `correspondence_kind: "bound_exceeded"`）**:
+  - `TypeOK` 違反は設計ルール反証と区別され、`type_ok_violated = true` として記録される。`--bound` を広げて再検証する判断根拠になる。
+- **デッドロック検出時（`verdict: "deadlock_found"`, `correspondence_kind: "deadlock_counterexample"`）**:
+  - 遷移系のデッドロック到達状態を `<subject>_ce` と `deadlock_found = true` として記録し、単一状態の `law required` 違反と区別する。
 - **有限モデル通過時（`verdict: "bounded_pass"` / `"exact_finite_pass"`）**:
-  - `states_generated`・`distinct_states`・`counterexample_length = 0`・`is_bounded_scope`・`universal_proof_claimed = false` が記録され、設計案絞り込み Law が成立する。
+  - `states_generated`・`distinct_states`・`depth`・`counterexample_length = 0`・`deadlock_found = false`・`type_ok_violated = false`・`bounded_variable_count` の原始観測値のみが記録される。`bounded_variable_count > 0` の場合、`unboundedDomainExhausted` は ArchSig 自身が `refuted` と計算し、有限通過の過大一般化を防ぐ。
 
 ## 5. 適用境界・fail-closed 動作と過大一般化の禁止
 
 次の入力・ログは近似や黙認を行わず、明示的なエラーまたは反証として扱う。
 
 - **未観測フィールド（exit `65`）**: 対象 subject に欠測フィールドがある場合、`tla export` は `0`/`false` で埋めず停止する。
-- **整数境界の未指定（exit `65`）**: `Z` 型フィールドまたは `Z` 型 `change` パラメータに `--bound` / `--param` がない場合、`tla export` は停止する。
+- **整数境界の未指定・重複矛盾・未使用指定（exit `65`）**: `Z` 型フィールドまたは `Z` 型 `change` パラメータに `--bound` / `--param` がない場合、短名/完全名が矛盾重複した場合、存在しない対象や `Bool` 型へ指定した場合は停止する。
 - **未対応の型・構文（exit `69`）**: 非スカラー型（`Ref`/`List`/`Set`/`Map`/`Option`/`Data`/`Term`/`Q`/`Fp`/`Text`）や量化・`match`・`let`・関数呼出しを含む宣言は近似せず停止する。
-- **不完全・異常終了した TLC ログ（exit `65`）**: 完了行や状態数サマリが欠けたログ、構文エラーや中断ログを `tla ingest` は通過扱いせず拒否する。
-- **有限モデル通過の過大一般化禁止**: `finite_model_bounded` の TLC 通過は明示した境界・仮定の下での結果であり、`universal_proof_claimed` を `true` にして一般証明と主張してはならない（過大一般化防止 Law により `refuted` として検出する）。
+- **不完全・不整合な TLC ログ（exit `65`）**: モジュール名不一致（別モデルログのすり替え）、未登録不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`、状態数サマリ欠落や中断ログを `tla ingest` は拒否する。
+- **有限モデル通過の過大一般化禁止**: `finite_model_bounded`（`bounded_variable_count > 0`）の TLC 通過は明示した境界・仮定の下での結果であり、`unboundedDomainExhausted` のような Law による原始値評価および対応表・`Origin.note` の記録によって無条件の一般証明と区別する。

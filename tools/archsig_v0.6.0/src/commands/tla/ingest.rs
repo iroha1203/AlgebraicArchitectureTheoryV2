@@ -1,9 +1,13 @@
 //! `archsig tla ingest`: TLC 実行ログと対応表（`archsig.tla-mapping/1`）を解析し、
-//! 有限モデル検査の観測事実と反例トレース最終状態を根拠付きで `archsig.archmap/2` へ還流する。
+//! 有限モデル検査の原始観測事実と反例／境界超過／デッドロック最終状態を
+//! 根拠付き（SHA-256・UTF-8 byte span・`runtime_observation`・対応範囲明示）で
+//! `archsig.archmap/2` へ還流する。
 
+use super::tlc_log::{TlcOutcomeKind, parse_tlc_log};
 use super::{
-    TLA_INGEST_FORMAT, TLA_MAPPING_FORMAT, invalid_issue, jnode_to_json, relative_slash_path,
-    write_output_file,
+    TLA_INGEST_FORMAT, TLA_MAPPING_FORMAT, check_control, invalid_issue, is_valid_archmap_id,
+    is_valid_qname, is_valid_tla_module_name, jnode_to_json, relative_slash_path,
+    validate_output_file, write_output_file_atomic,
 };
 use crate::cli::{TlaIngestArgs, active_out_options, emit_progress};
 use crate::commands::{CommandOutput, read_bounded};
@@ -12,7 +16,7 @@ use archsig_common::canonical::{Json, JsonObject, sha256_digest};
 use archsig_common::control::Control;
 use archsig_common::issue::Code;
 use archsig_common::json::{JNode, JValue};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 struct MappingVar {
     archsig_field: String,
@@ -24,35 +28,31 @@ struct ParsedMapping {
     module: String,
     subject: String,
     entity: String,
+    source_origin_mode: String,
     correspondence_kind: String,
+    bounded_variable_count: u64,
     variables: Vec<MappingVar>,
     inv_to_law: BTreeMap<String, String>,
     assumptions: Vec<String>,
-}
-
-#[derive(Debug)]
-struct ParsedTlcLog {
-    verdict: &'static str, // "bounded_pass" | "exact_finite_pass" | "counterexample_found"
-    violated_invariant: Option<String>,
-    deadlock: bool,
-    states_generated: u64,
-    distinct_states: u64,
-    counterexample_length: u64,
-    final_state: BTreeMap<String, String>,
-    verdict_span: (usize, usize),
-    final_state_span: Option<(usize, usize)>,
 }
 
 pub fn execute(
     args: &TlaIngestArgs,
     max_file_bytes: u64,
     signals: &mut dyn Signals,
-    _control: &Control,
+    control: &Control,
 ) -> Result<CommandOutput, crate::run::Outcome> {
+    let out_opts = active_out_options();
+    validate_output_file(&args.out, out_opts, signals)?;
+    check_control(control, signals)?;
+
     emit_progress("tla ingest: reading mapping, TLC log, and base ArchMap");
     let mapping_bytes = read_bounded(&args.mapping, max_file_bytes, signals)?;
+    check_control(control, signals)?;
     let log_bytes = read_bounded(&args.tlc_log, max_file_bytes, signals)?;
+    check_control(control, signals)?;
     let map_bytes = read_bounded(&args.archmap, max_file_bytes, signals)?;
+    check_control(control, signals)?;
 
     let mapping_jnode = archsig_common::json::parse_with_max_depth(
         &mapping_bytes,
@@ -69,8 +69,16 @@ pub fn execute(
             format!("TLC log must be valid UTF-8: {err}"),
         )
     })?;
-    let parsed_log = parse_tlc_log(log_text, &mapping.correspondence_kind)
-        .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
+    let expected_invariants: BTreeSet<String> = mapping.inv_to_law.keys().cloned().collect();
+    let parsed_log = parse_tlc_log(
+        log_text,
+        &mapping.module,
+        &mapping.correspondence_kind,
+        &expected_invariants,
+    )
+    .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
+
+    check_control(control, signals)?;
 
     let base_map_jnode = archsig_common::json::parse_with_max_depth(
         &map_bytes,
@@ -86,6 +94,8 @@ pub fn execute(
             "base ArchMap root must be a JSON object",
         ));
     };
+    validate_base_archmap_header(root_obj)
+        .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
 
     let root_ref = args.root.as_deref();
     let log_rel_path = relative_slash_path(&args.tlc_log, root_ref)
@@ -100,25 +110,62 @@ pub fn execute(
         .snapshot_id
         .clone()
         .unwrap_or_else(|| format!("tla_{}", sanitize_id(&mapping.module)));
+    if !is_valid_archmap_id(&snap_id) {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!("invalid snapshot id `{snap_id}`: must match [A-Za-z][A-Za-z0-9_.-]*"),
+        ));
+    }
+    if let Some(rec_ent) = &args.record_entity
+        && !is_valid_qname(rec_ent)
+    {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!(
+                "invalid --record-entity QName `{rec_ent}`: expected Module.Entity"
+            ),
+        ));
+    }
+    if let Some(rec_sub) = &args.record_subject
+        && !is_valid_archmap_id(rec_sub)
+    {
+        return Err(invalid_issue(
+            signals,
+            Code::Syntax,
+            format!(
+                "invalid --record-subject id `{rec_sub}`: must match [A-Za-z][A-Za-z0-9_.-]*"
+            ),
+        ));
+    }
+
     let id_tag = sanitize_id(&snap_id);
     let src_log_id = format!("src_tlc_log_{id_tag}");
     let src_map_id = format!("src_tla_map_{id_tag}");
     let orig_verdict_id = format!("o_tlc_verdict_{id_tag}");
-    let orig_ce_id = format!("o_tlc_ce_{id_tag}");
+    let orig_trace_id = format!("o_tlc_trace_{id_tag}");
 
-    let violated_law = parsed_log
-        .violated_invariant
-        .as_deref()
-        .and_then(|inv| mapping.inv_to_law.get(inv).cloned());
-
-    let effective_correspondence = if parsed_log.verdict == "counterexample_found" {
-        "counterexample_refutation"
-    } else {
-        mapping.correspondence_kind.as_str()
+    let violated_law = match &parsed_log.outcome {
+        TlcOutcomeKind::InvariantViolated(inv) => mapping.inv_to_law.get(inv).cloned(),
+        _ => None,
     };
-    let is_bounded_scope = mapping.correspondence_kind != "exact_finite_domain";
-    // 不変条件: 有限モデル範囲の TLC 通過を無条件の全称証明へ絶対に昇格させない
-    let universal_proof_claimed = false;
+
+    let effective_correspondence = match &parsed_log.outcome {
+        TlcOutcomeKind::BoundedPass => "finite_model_bounded",
+        TlcOutcomeKind::ExactFinitePass => "exact_finite_domain",
+        TlcOutcomeKind::InvariantViolated(_) => "counterexample_refutation",
+        TlcOutcomeKind::BoundExceeded => "bound_exceeded",
+        TlcOutcomeKind::Deadlock => "deadlock_counterexample",
+    };
+
+    // TLC モデル検査結果は実装コード観測（observed）へ付け替えない（inputs.md §§2, 6）
+    let ingested_origin_mode = if mapping.source_origin_mode == "specification" {
+        "specification"
+    } else {
+        "proposed"
+    };
+    let verdict_str = parsed_log.outcome.verdict_str();
 
     // sources[] へ tlc.log と tla-mapping.json を追記
     let sources_arr = get_mut_array(root_obj, "sources")
@@ -146,10 +193,10 @@ pub fn execute(
     )
     .map_err(|msg| invalid_issue(signals, Code::DuplicateFact, msg))?;
 
-    // origins[] へ runtime_observation 由来を追記（仮定と対応種別を note へ明記）
+    // origins[] へ runtime_observation 由来を追記（対応種別・有限境界数・仮定を note へ明記）
     let note = format!(
-        "correspondence={effective_correspondence}; verdict={}; bounded={is_bounded_scope}; assumptions=[{}]",
-        parsed_log.verdict,
+        "correspondence={effective_correspondence}; verdict={verdict_str}; bounded_vars={}; assumptions=[{}]",
+        mapping.bounded_variable_count,
         mapping.assumptions.join(", ")
     );
     let origins_arr = get_mut_array(root_obj, "origins")
@@ -159,7 +206,7 @@ pub fn execute(
         &orig_verdict_id,
         Json::obj([
             ("id", Json::str(&orig_verdict_id)),
-            ("mode", Json::str("observed")),
+            ("mode", Json::str(ingested_origin_mode)),
             (
                 "method",
                 Json::str(format!(
@@ -197,21 +244,27 @@ pub fn execute(
     let mut atoms_json: Vec<Json> = Vec::new();
     let mut ce_subject_id: Option<String> = None;
 
-    // 反例トレースが検出された場合、最終状態の生値を元の ArchSig entity へ写して還流する
-    if parsed_log.verdict == "counterexample_found" {
-        let ce_span = parsed_log
+    // 反例・TypeOK 境界超過・デッドロック時は最終状態の生値を元の ArchSig entity へ写して還流する
+    if parsed_log.outcome.has_trace_state() {
+        let trace_span = parsed_log
             .final_state_span
             .unwrap_or(parsed_log.verdict_span);
+        let trace_label = match &parsed_log.outcome {
+            TlcOutcomeKind::InvariantViolated(_) => "counterexample",
+            TlcOutcomeKind::BoundExceeded => "TypeOK bound-exceeded",
+            TlcOutcomeKind::Deadlock => "deadlock",
+            _ => unreachable!(),
+        };
         push_unique_by_id(
             origins_arr,
-            &orig_ce_id,
+            &orig_trace_id,
             Json::obj([
-                ("id", Json::str(&orig_ce_id)),
-                ("mode", Json::str("observed")),
+                ("id", Json::str(&orig_trace_id)),
+                ("mode", Json::str(ingested_origin_mode)),
                 (
                     "method",
                     Json::str(format!(
-                        "TLC counterexample final state #{} ({})",
+                        "TLC {trace_label} final state #{} ({})",
                         parsed_log.counterexample_length, mapping.module
                     )),
                 ),
@@ -224,8 +277,8 @@ pub fn execute(
                         (
                             "span",
                             Json::Arr(vec![
-                                Json::Nat(ce_span.0 as u64),
-                                Json::Nat(ce_span.1 as u64),
+                                Json::Nat(trace_span.0 as u64),
+                                Json::Nat(trace_span.1 as u64),
                             ]),
                         ),
                     ])]),
@@ -236,11 +289,18 @@ pub fn execute(
         .map_err(|msg| invalid_issue(signals, Code::DuplicateFact, msg))?;
 
         let sub_id = format!("{}_ce", mapping.subject);
+        if !is_valid_archmap_id(&sub_id) {
+            return Err(invalid_issue(
+                signals,
+                Code::Syntax,
+                format!("derived trace subject id `{sub_id}` is not a valid ArchMap id"),
+            ));
+        }
         ce_subject_id = Some(sub_id.clone());
         subjects_json.push(Json::obj([
             ("id", Json::str(&sub_id)),
             ("type", Json::str(&mapping.entity)),
-            ("origin", Json::str(&orig_ce_id)),
+            ("origin", Json::str(&orig_trace_id)),
         ]));
 
         for mv in &mapping.variables {
@@ -249,7 +309,7 @@ pub fn execute(
                     signals,
                     Code::Syntax,
                     format!(
-                        "TLC counterexample final state is missing mapped variable `{}` (`{}`)",
+                        "TLC trace final state is missing mapped variable `{}` (`{}`)",
                         mv.tla_var, mv.archsig_field
                     ),
                 )
@@ -272,25 +332,34 @@ pub fn execute(
                 ("subject", Json::str(&sub_id)),
                 ("field", Json::str(&mv.archsig_field)),
                 ("value", atom_val),
-                ("origin", Json::str(&orig_ce_id)),
+                ("origin", Json::str(&orig_trace_id)),
             ]));
         }
     }
 
-    // 任意の有限検証メタデータ entity（設計案絞り込み・過大一般化防止 Law 用）
+    // 任意の有限モデル検査・原始観測統計 entity（結論・人為フラグを注入せず TLC 実行事実のみを記録）
     let mut record_subject_id: Option<String> = None;
     if let Some(rec_ent) = &args.record_entity {
         let rec_sub_id = args
             .record_subject
             .clone()
             .unwrap_or_else(|| format!("rec_{id_tag}"));
+        if ce_subject_id.as_deref() == Some(rec_sub_id.as_str()) {
+            return Err(invalid_issue(
+                signals,
+                Code::DuplicateFact,
+                format!(
+                    "--record-subject `{rec_sub_id}` collides with trace subject id `{rec_sub_id}`"
+                ),
+            ));
+        }
         record_subject_id = Some(rec_sub_id.clone());
         subjects_json.push(Json::obj([
             ("id", Json::str(&rec_sub_id)),
             ("type", Json::str(rec_ent)),
             ("origin", Json::str(&orig_verdict_id)),
         ]));
-        let rec_atoms: [(&str, Json); 6] = [
+        let rec_atoms: [(&str, Json); 7] = [
             (
                 "states_generated",
                 Json::str(parsed_log.states_generated.to_string()),
@@ -299,16 +368,17 @@ pub fn execute(
                 "distinct_states",
                 Json::str(parsed_log.distinct_states.to_string()),
             ),
+            ("depth", Json::str(parsed_log.depth.to_string())),
             (
                 "counterexample_length",
                 Json::str(parsed_log.counterexample_length.to_string()),
             ),
-            ("is_bounded_scope", Json::Bool(is_bounded_scope)),
+            ("deadlock_found", Json::Bool(parsed_log.deadlock)),
+            ("type_ok_violated", Json::Bool(parsed_log.type_ok_violated)),
             (
-                "universal_proof_claimed",
-                Json::Bool(universal_proof_claimed),
+                "bounded_variable_count",
+                Json::str(mapping.bounded_variable_count.to_string()),
             ),
-            ("correspondence_kind", Json::str(effective_correspondence)),
         ];
         for (fname, fval) in rec_atoms {
             atoms_json.push(Json::obj([
@@ -340,26 +410,25 @@ pub fn execute(
         "{}\n",
         crate::cli::format::render_json_value(&base_json, crate::cli::OutputFormat::Pretty)
     );
-    write_output_file(
-        &args.out,
-        out_bytes.as_bytes(),
-        active_out_options(),
-        signals,
-    )?;
+    check_control(control, signals)?;
+    write_output_file_atomic(&args.out, out_bytes.as_bytes(), out_opts, signals)?;
 
     let mut summary_obj = JsonObject::from([
         ("format".into(), Json::str(TLA_INGEST_FORMAT)),
         ("semantics".into(), Json::str(archsig_input::law::SEMANTICS)),
         ("module".into(), Json::str(&mapping.module)),
-        ("verdict".into(), Json::str(parsed_log.verdict)),
+        ("verdict".into(), Json::str(verdict_str)),
         (
             "correspondence_kind".into(),
             Json::str(effective_correspondence),
         ),
-        ("is_bounded_scope".into(), Json::Bool(is_bounded_scope)),
         (
-            "universal_proof_claimed".into(),
-            Json::Bool(universal_proof_claimed),
+            "ingested_origin_mode".into(),
+            Json::str(ingested_origin_mode),
+        ),
+        (
+            "bounded_variable_count".into(),
+            Json::Nat(mapping.bounded_variable_count),
         ),
         (
             "states_generated".into(),
@@ -369,11 +438,16 @@ pub fn execute(
             "distinct_states".into(),
             Json::Nat(parsed_log.distinct_states),
         ),
+        ("depth".into(), Json::Nat(parsed_log.depth)),
         (
             "counterexample_length".into(),
             Json::Nat(parsed_log.counterexample_length),
         ),
         ("deadlock".into(), Json::Bool(parsed_log.deadlock)),
+        (
+            "type_ok_violated".into(),
+            Json::Bool(parsed_log.type_ok_violated),
+        ),
         ("snapshot_id".into(), Json::str(&snap_id)),
         (
             "output_archmap".into(),
@@ -403,6 +477,29 @@ pub fn execute(
     })
 }
 
+fn validate_base_archmap_header(root_obj: &JsonObject) -> Result<(), String> {
+    match root_obj.get("format") {
+        Some(Json::Str(s)) if s == "archsig.archmap/2" => {}
+        Some(Json::Str(other)) => {
+            return Err(format!(
+                "unsupported base ArchMap format `{other}` (expected `archsig.archmap/2`)"
+            ));
+        }
+        _ => return Err("base ArchMap missing string field `format`".to_owned()),
+    }
+    match root_obj.get("semantics") {
+        Some(Json::Str(s)) if s == archsig_input::law::SEMANTICS => {}
+        Some(Json::Str(other)) => {
+            return Err(format!(
+                "unsupported base ArchMap semantics `{other}` (expected `{}`)",
+                archsig_input::law::SEMANTICS
+            ));
+        }
+        _ => return Err("base ArchMap missing string field `semantics`".to_owned()),
+    }
+    Ok(())
+}
+
 fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
     let entries = match &node.value {
         JValue::Obj(e) => e,
@@ -429,15 +526,67 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
         return Err(format!("unsupported tla-mapping semantics `{sem}`"));
     }
     let module = get_str("module")?;
+    if !is_valid_tla_module_name(&module) {
+        return Err(format!("invalid tla-mapping module name `{module}`"));
+    }
     let subject = get_str("subject")?;
+    if !is_valid_archmap_id(&subject) {
+        return Err(format!("invalid tla-mapping subject id `{subject}`"));
+    }
     let entity = get_str("entity")?;
+    if !is_valid_qname(&entity) {
+        return Err(format!("invalid tla-mapping entity QName `{entity}`"));
+    }
     let correspondence_kind = get_str("correspondence_kind")?;
+    if !matches!(
+        correspondence_kind.as_str(),
+        "finite_model_bounded" | "exact_finite_domain"
+    ) {
+        return Err(format!(
+            "invalid tla-mapping correspondence_kind `{correspondence_kind}` (expected `finite_model_bounded` or `exact_finite_domain`)"
+        ));
+    }
+
+    let source_origin_mode = match entries.iter().find(|(k, _)| k == "source_origin_mode") {
+        Some((_, JNode { value: JValue::Str(s), .. }))
+            if matches!(s.as_str(), "observed" | "proposed" | "specification") =>
+        {
+            s.clone()
+        }
+        Some(_) => {
+            return Err(
+                "invalid tla-mapping `source_origin_mode` (expected `observed`, `proposed`, or `specification`)"
+                    .to_owned(),
+            );
+        }
+        None => "proposed".to_owned(),
+    };
+
+    // digests オブジェクトの存在と形式を確認
+    let Some((_, JNode { value: JValue::Obj(digest_entries), .. })) =
+        entries.iter().find(|(k, _)| k == "digests")
+    else {
+        return Err("tla-mapping missing `digests` object".to_owned());
+    };
+    for req_d in ["law_model_digest", "archmap_model_digest", "tla_bytes_digest", "cfg_bytes_digest"] {
+        let ok = digest_entries.iter().any(|(k, v)| {
+            k == req_d
+                && matches!(&v.value, JValue::Str(s) if s.starts_with("sha256:") && s.len() > 7)
+        });
+        if !ok {
+            return Err(format!(
+                "tla-mapping digests missing valid sha256 field `{req_d}`"
+            ));
+        }
+    }
 
     let mut variables = Vec::new();
+    let mut bounded_state_vars: u64 = 0;
     if let Some((
         _,
         JNode {
             value: JValue::Arr(arr),
+            ..
         },
     )) = entries.iter().find(|(k, _)| k == "variables")
     {
@@ -454,6 +603,9 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
                     })
                     .ok_or_else(|| format!("tla-mapping variables[] missing `{k}`"))
             };
+            if flds.iter().any(|(fk, _)| fk == "bound") {
+                bounded_state_vars += 1;
+            }
             variables.push(MappingVar {
                 archsig_field: f("archsig_field")?,
                 tla_var: f("tla_var")?,
@@ -469,6 +621,7 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
         _,
         JNode {
             value: JValue::Arr(arr),
+            ..
         },
     )) = entries.iter().find(|(k, _)| k == "invariants")
     {
@@ -496,196 +649,58 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
     }
 
     let mut assumptions = Vec::new();
+    let mut bounded_param_vars: u64 = 0;
     if let Some((
         _,
         JNode {
             value: JValue::Arr(arr),
+            ..
         },
     )) = entries.iter().find(|(k, _)| k == "assumptions")
     {
         for item in arr {
             if let JValue::Str(s) = &item.value {
+                if s.starts_with("param_domain:") {
+                    bounded_param_vars += 1;
+                }
                 assumptions.push(s.clone());
             }
         }
+    }
+
+    let bounded_variable_count = match entries.iter().find(|(k, _)| k == "bounded_variable_count") {
+        Some((_, JNode { value: JValue::Num(raw), .. })) => raw
+            .parse::<u64>()
+            .map_err(|_| format!("invalid tla-mapping `bounded_variable_count` `{raw}`"))?,
+        Some(_) => {
+            return Err("invalid tla-mapping `bounded_variable_count` (expected integer)".to_owned());
+        }
+        None => bounded_state_vars + bounded_param_vars,
+    };
+
+    if correspondence_kind == "exact_finite_domain" && bounded_variable_count > 0 {
+        return Err(format!(
+            "inconsistent tla-mapping: correspondence_kind is `exact_finite_domain` but bounded_variable_count is {bounded_variable_count}"
+        ));
+    }
+    if correspondence_kind == "finite_model_bounded" && bounded_variable_count == 0 {
+        return Err(
+            "inconsistent tla-mapping: correspondence_kind is `finite_model_bounded` but bounded_variable_count is 0"
+                .to_owned(),
+        );
     }
 
     Ok(ParsedMapping {
         module,
         subject,
         entity,
+        source_origin_mode,
         correspondence_kind,
+        bounded_variable_count,
         variables,
         inv_to_law,
         assumptions,
     })
-}
-
-fn parse_tlc_log(text: &str, correspondence_kind: &str) -> Result<ParsedTlcLog, String> {
-    let mut completed_ok = false;
-    let mut violated_invariant: Option<String> = None;
-    let mut deadlock = false;
-    let mut states_generated: Option<u64> = None;
-    let mut distinct_states: Option<u64> = None;
-    let mut verdict_span: Option<(usize, usize)> = None;
-
-    let mut current_state_num: Option<u64> = None;
-    let mut current_state_start: usize = 0;
-    let mut current_state_end: usize = 0;
-    let mut current_state_vars: BTreeMap<String, String> = BTreeMap::new();
-
-    let mut last_state_num: u64 = 0;
-    let mut last_state_span: Option<(usize, usize)> = None;
-    let mut last_state_vars: BTreeMap<String, String> = BTreeMap::new();
-
-    let mut pos: usize = 0;
-    for raw_line in text.split_inclusive('\n') {
-        let line_start = pos;
-        let line_end = pos + raw_line.len();
-        pos = line_end;
-        let line = raw_line.trim_end_matches(['\r', '\n']);
-        let trimmed = line.trim();
-
-        if trimmed.contains("Model checking completed. No error has been found.") {
-            completed_ok = true;
-            verdict_span = Some((line_start, line_end));
-        }
-        if let Some(rest) = trimmed.strip_prefix("Error: Invariant ")
-            && let Some(inv) = rest.strip_suffix(" is violated.")
-        {
-            violated_invariant = Some(inv.trim().to_owned());
-            verdict_span = Some((line_start, line_end));
-        } else if trimmed == "Error: Deadlock reached." {
-            deadlock = true;
-            verdict_span = Some((line_start, line_end));
-        }
-
-        if let Some((generated, dist)) = parse_states_summary_line(trimmed) {
-            states_generated = Some(generated);
-            distinct_states = Some(dist);
-        }
-
-        if let Some(num) = parse_state_header(trimmed) {
-            if let Some(prev_num) = current_state_num {
-                last_state_num = prev_num;
-                last_state_span = Some((current_state_start, current_state_end));
-                last_state_vars = std::mem::take(&mut current_state_vars);
-            }
-            current_state_num = Some(num);
-            current_state_start = line_start;
-            current_state_end = line_end;
-            continue;
-        }
-
-        if current_state_num.is_some() {
-            if trimmed.is_empty() {
-                if let Some(prev_num) = current_state_num.take() {
-                    last_state_num = prev_num;
-                    last_state_span = Some((current_state_start, current_state_end));
-                    last_state_vars = std::mem::take(&mut current_state_vars);
-                }
-            } else if let Some((var, val)) = parse_state_assignment(trimmed) {
-                current_state_vars.insert(var, val);
-                current_state_end = line_end;
-            } else if let Some(prev_num) = current_state_num.take() {
-                last_state_num = prev_num;
-                last_state_span = Some((current_state_start, current_state_end));
-                last_state_vars = std::mem::take(&mut current_state_vars);
-            }
-        }
-    }
-
-    if let Some(prev_num) = current_state_num {
-        last_state_num = prev_num;
-        last_state_span = Some((current_state_start, current_state_end));
-        last_state_vars = current_state_vars;
-    }
-
-    let has_ce = violated_invariant.is_some() || deadlock;
-    if completed_ok && !has_ce {
-        let (Some(generated), Some(dist)) = (states_generated, distinct_states) else {
-            return Err(
-                "incomplete TLC log: completion line found without states generated/distinct summary"
-                    .to_owned(),
-            );
-        };
-        let verdict = if correspondence_kind == "exact_finite_domain" {
-            "exact_finite_pass"
-        } else {
-            "bounded_pass"
-        };
-        return Ok(ParsedTlcLog {
-            verdict,
-            violated_invariant: None,
-            deadlock: false,
-            states_generated: generated,
-            distinct_states: dist,
-            counterexample_length: 0,
-            final_state: BTreeMap::new(),
-            verdict_span: verdict_span.unwrap_or((0, text.len())),
-            final_state_span: None,
-        });
-    }
-
-    if has_ce {
-        if last_state_num == 0 || last_state_vars.is_empty() {
-            return Err(
-                "incomplete TLC log: error reported without a parseable counterexample state trace"
-                    .to_owned(),
-            );
-        }
-        let (Some(generated), Some(dist)) = (states_generated, distinct_states) else {
-            return Err(
-                "incomplete TLC log: counterexample found without states generated/distinct summary"
-                    .to_owned(),
-            );
-        };
-        return Ok(ParsedTlcLog {
-            verdict: "counterexample_found",
-            violated_invariant,
-            deadlock,
-            states_generated: generated,
-            distinct_states: dist,
-            counterexample_length: last_state_num,
-            final_state: last_state_vars,
-            verdict_span: verdict_span.unwrap_or((0, text.len())),
-            final_state_span: last_state_span,
-        });
-    }
-
-    Err(
-        "unrecognized or aborted TLC log: neither clean completion nor invariant/deadlock counterexample was found (refusing to treat incomplete run as pass)"
-            .to_owned(),
-    )
-}
-
-fn parse_states_summary_line(trimmed: &str) -> Option<(u64, u64)> {
-    // Example: "18 states generated, 12 distinct states found, 0 states left on queue."
-    let (gen_part, rest) = trimmed.split_once(" states generated, ")?;
-    let (dist_part, _) = rest.split_once(" distinct states found")?;
-    let generated = gen_part.trim().replace(',', "").parse::<u64>().ok()?;
-    let dist = dist_part.trim().replace(',', "").parse::<u64>().ok()?;
-    Some((generated, dist))
-}
-
-fn parse_state_header(trimmed: &str) -> Option<u64> {
-    let rest = trimmed.strip_prefix("State ")?;
-    let (num_str, _) = rest.split_once(':')?;
-    num_str.trim().parse::<u64>().ok()
-}
-
-fn parse_state_assignment(trimmed: &str) -> Option<(String, String)> {
-    let body = trimmed.strip_prefix("/\\").unwrap_or(trimmed).trim();
-    let (lhs, rhs) = body.split_once('=')?;
-    let var = lhs.trim();
-    let val = rhs.trim();
-    if var.is_empty()
-        || val.is_empty()
-        || !var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-    {
-        return None;
-    }
-    Some((var.to_owned(), val.to_owned()))
 }
 
 fn parse_tla_value_to_archmap(ty: &str, raw: &str) -> Result<Json, String> {
@@ -741,4 +756,58 @@ fn sanitize_id(raw: &str) -> String {
         out.insert_str(0, "tla_");
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_mapping_rejects_invalid_correspondence_kind_and_inconsistent_bounds() {
+        let bad_kind = r#"{
+          "format": "archsig.tla-mapping/1",
+          "semantics": "archsig/0.6.0",
+          "module": "Demo",
+          "subject": "s1",
+          "entity": "M.E",
+          "correspondence_kind": "universal_proof",
+          "digests": {
+            "law_model_digest": "sha256:aaa",
+            "archmap_model_digest": "sha256:bbb",
+            "tla_bytes_digest": "sha256:ccc",
+            "cfg_bytes_digest": "sha256:ddd"
+          },
+          "variables": [],
+          "invariants": [],
+          "assumptions": []
+        }"#;
+        let node = archsig_common::json::parse_with_max_depth(bad_kind.as_bytes(), 32).unwrap();
+        let err = parse_mapping(&node).err().expect("must reject invalid kind");
+        assert!(err.contains("correspondence_kind"));
+
+        let bad_exact = bad_kind
+            .replace("universal_proof", "exact_finite_domain")
+            .replace(
+                "\"variables\": []",
+                "\"bounded_variable_count\": 2, \"variables\": []",
+            );
+        let node2 = archsig_common::json::parse_with_max_depth(bad_exact.as_bytes(), 32).unwrap();
+        let err2 = parse_mapping(&node2)
+            .err()
+            .expect("must reject exact_finite_domain with bounded vars > 0");
+        assert!(err2.contains("inconsistent"));
+    }
+
+    #[test]
+    fn validate_base_archmap_header_checks_format_and_semantics() {
+        let mut ok = JsonObject::new();
+        ok.insert("format".into(), Json::str("archsig.archmap/2"));
+        ok.insert("semantics".into(), Json::str("archsig/0.6.0"));
+        assert!(validate_base_archmap_header(&ok).is_ok());
+
+        let mut bad = JsonObject::new();
+        bad.insert("format".into(), Json::str("archsig.archmap/1"));
+        bad.insert("semantics".into(), Json::str("archsig/0.6.0"));
+        assert!(validate_base_archmap_header(&bad).is_err());
+    }
 }
