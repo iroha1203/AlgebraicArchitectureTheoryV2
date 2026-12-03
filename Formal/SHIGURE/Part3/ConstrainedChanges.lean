@@ -49,5 +49,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientDiagram
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveModuleCoefficientTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCoefficientNegativeExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 
 /-! # Admissible rules and conditional changes with fixed identification -/

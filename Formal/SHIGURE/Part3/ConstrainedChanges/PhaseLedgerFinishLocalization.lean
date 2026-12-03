@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishFiber
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerOldFixedLawOpen
 
 /-! # Coefficient change and localized points of Example 8.15
 
@@ -21,8 +22,10 @@ open CategoryTheory CategoryTheory.Limits
 variable (R : Type u) [CommRing R]
 variable {S : Type u} [CommRing S]
 
-/-- The primitive rule transport sends each coefficient to its image, then writes the
-finish expression over the new ring. Its write domain is preserved by the derived guard. -/
+/-- Reconstruct the written rules after mapping their named coefficients.
+The record component writes a new finish expression from the parameters.
+The coefficient action with identity and composition is `finishAdmittedBaseChange`,
+on the output groupoid whose records satisfy the written rule. -/
 def finishRuleBaseChange (f : R →+* S) : RuleMap (finishRuleData R) (finishRuleData S) where
   onData
     | .coefficients => Parameters.map R f
@@ -53,16 +56,75 @@ theorem finishExpression_baseChange (f : R →+* S) (p : Parameters R) :
   funext j
   exact j.elim0
 
+variable {T : Type u} [CommRing T]
+
+/-- Coefficient change on the admitted output groupoid of the written finish rules. -/
+def finishAdmittedBaseChange (f : R →+* S) : FinishAdmitted R ⥤ FinishAdmitted S where
+  obj x := FinishAdmitted.ofCandidate S (Candidate.map R f (x.toCandidate R))
+  map g := eqToHom (congrArg
+    (fun x : FinishAdmitted R => FinishAdmitted.ofCandidate S (Candidate.map R f (x.toCandidate R)))
+    (finishAdmitted_eq_of_hom R g))
+  map_id _ := ObjectProperty.hom_ext _ ((inferInstanceAs
+    (Subsingleton (FinishComparison S _ _))).elim _ _)
+  map_comp _ _ := ObjectProperty.hom_ext _ ((inferInstanceAs
+    (Subsingleton (FinishComparison S _ _))).elim _ _)
+
+/-- The coefficient functor realizes reconstruction on each admitted record. -/
+theorem finishAdmittedBaseChange_record (f : R →+* S) (x : FinishAdmitted R) :
+    ((finishAdmittedBaseChange R f).obj x).obj =
+      (finishRuleBaseChange R f).onData .record x.obj := rfl
+
+/-- When the original record is allowed, writing its coefficients over the
+identity retains its originally supplied operation. -/
+theorem finishRuleBaseChange_id_allowed (x : FinishRecord R) (hx : x.Allowed R) :
+    (finishRuleBaseChange R (RingHom.id R)).onData .record x = x := by
+  have h : Parameters.map R (RingHom.id R) x.parameters = x.parameters := by
+    apply Parameters.ext <;> rfl
+  change writeFinish R (Parameters.map R (RingHom.id R) x.parameters) = x
+  rw [h]
+  exact (FinishRecord.eq_written R x hx).symm
+
+/-- Over the identity, reconstruction retains the original admitted record. -/
+theorem finishAdmittedBaseChange_id :
+    finishAdmittedBaseChange R (RingHom.id R) = 𝟭 (FinishAdmitted R) := by
+  refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
+  · apply ObjectProperty.FullSubcategory.ext
+    exact (finishAdmittedBaseChange_record R (RingHom.id R) x).trans
+      (finishRuleBaseChange_id_allowed R x.obj x.property)
+  · intro x y g
+    apply ObjectProperty.hom_ext (finishAdmissible R finishRuleShape.outputType)
+    exact (inferInstanceAs (Subsingleton (FinishComparison R _ _))).elim _ _
+
+/-- Coefficient change composes on admitted records and every comparison. -/
+theorem finishAdmittedBaseChange_comp (f : R →+* S) (g : S →+* T) :
+    finishAdmittedBaseChange R (g.comp f) =
+      finishAdmittedBaseChange R f ⋙ finishAdmittedBaseChange S g := by
+  refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
+  · apply (finishAdmittedEquiv T).injective
+    apply Subtype.ext
+    apply Parameters.ext <;> rfl
+  · intro x y h
+    apply ObjectProperty.hom_ext (finishAdmissible T finishRuleShape.outputType)
+    exact (inferInstanceAs (Subsingleton (FinishComparison T _ _))).elim _ _
+
+/-- Transporting a synthesized closed rule's evaluation gives the evaluation
+of the same written rule over the mapped coefficients. -/
+theorem finishEvaluation_synthesized_baseChange (f : R →+* S) (p : Candidate R) :
+    (finishAdmittedBaseChange R f).obj ((finishEvaluation R).obj (finishSyntaxOfCandidate R p)) =
+      (finishEvaluation S).obj (finishSyntaxOfCandidate S (Candidate.map R f p)) := by
+  apply ObjectProperty.FullSubcategory.ext
+  rw [finishAdmittedBaseChange_record, finishEvaluation_synthesized, finishEvaluation_synthesized]
+  all_goals rfl
+
 /-- Transport the same named coordinates and the two units of an open-fiber point. -/
 def UnitCandidate.map (f : R →+* S) (p : UnitCandidate R) : UnitCandidate S :=
   ⟨Candidate.map R f p.val, IsUnit.map f p.property.1, IsUnit.map f p.property.2⟩
 
 /-- The original fixed-target groupoid transports by writing the mapped coefficients. -/
 def finishEndpointBaseChange (f : R →+* S) : FinishEndpoint R ⥤ FinishEndpoint S where
-  obj x := finishEndpointObj S (FinishAdmitted.ofCandidate S (Candidate.map R f (x.fst.toCandidate R)))
-  map g := finishEndpointHom S (congrArg
-    (fun x : FinishAdmitted R => FinishAdmitted.ofCandidate S (Candidate.map R f (x.toCandidate R)))
-    (finishAdmitted_eq_of_hom R g.fst))
+  obj x := finishEndpointObj S ((finishAdmittedBaseChange R f).obj x.fst)
+  map g := finishEndpointHom S
+    (finishAdmitted_eq_of_hom S ((finishAdmittedBaseChange R f).map g.fst))
   map_id x := by
     apply CategoricalPullback.hom_ext
     · apply ObjectProperty.hom_ext (finishAdmissible S finishRuleShape.outputType)
@@ -77,9 +139,8 @@ def finishEndpointBaseChange (f : R →+* S) : FinishEndpoint R ⥤ FinishEndpoi
 /-- Coefficient transport of the actual conditional fiber carries its unit witness. -/
 def finishUnitBaseChange (f : R →+* S) : FinishUnitFiber R ⥤ FinishUnitFiber S where
   obj x := finishUnitObj S (UnitCandidate.map R f (finishUnitCandidate R x))
-  map g := finishUnitHom S (congrArg
-    (fun x : FinishAdmitted R => FinishAdmitted.ofCandidate S (Candidate.map R f (x.toCandidate R)))
-    (finishAdmitted_eq_of_hom R g.fst.fst))
+  map g := finishUnitHom S
+    (finishAdmitted_eq_of_hom S ((finishAdmittedBaseChange R f).map g.fst.fst))
   map_id x := by
     apply CategoricalPullback.hom_ext
     · apply CategoricalPullback.hom_ext
@@ -94,6 +155,11 @@ def finishUnitBaseChange (f : R →+* S) : FinishUnitFiber R ⥤ FinishUnitFiber
         exact (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
       · exact Subsingleton.elim _ _
     · exact Subsingleton.elim _ _
+
+/-- Forgetting the open condition gives the same transported admitted output. -/
+theorem finishUnitBaseChange_admitted (f : R →+* S) (x : FinishUnitFiber R) :
+    ((finishUnitBaseChange R f).obj x).fst.fst =
+      (finishAdmittedBaseChange R f).obj x.fst.fst := rfl
 
 /-- The written finish primitive of a transported actual solution is the coefficientwise image
 of the original primitive at every old ambient triple. -/
@@ -135,40 +201,43 @@ local instance torusAlgebra : Algebra k (TorusRing k) :=
 variable [Algebra k R]
 
 /-- Read the point furnished by the existing candidate-scheme theorem. -/
-private def affinePoint : (CandidateRing k →ₐ[k] R) ≃ Candidate R :=
+def finishAffinePointEquiv : (CandidateRing k →ₐ[k] R) ≃ Candidate R :=
   Classical.choose (candidate_scheme_points R k)
 
 /-- The readout of the three original named affine coordinates. -/
-private theorem affinePoint_values (q : CandidateRing k →ₐ[k] R) :
-    (affinePoint R k q).val.delta = q (Ideal.Quotient.mk _ (MvPolynomial.X 0)) ∧
-    (affinePoint R k q).val.mu = q (Ideal.Quotient.mk _ (MvPolynomial.X 1)) ∧
-    (affinePoint R k q).val.rho = q (Ideal.Quotient.mk _ (MvPolynomial.X 2)) :=
+theorem finishAffinePoint_coordinates (q : CandidateRing k →ₐ[k] R) :
+    (finishAffinePointEquiv R k q).val.delta = q (Ideal.Quotient.mk _ (MvPolynomial.X 0)) ∧
+    (finishAffinePointEquiv R k q).val.mu = q (Ideal.Quotient.mk _ (MvPolynomial.X 1)) ∧
+    (finishAffinePointEquiv R k q).val.rho = q (Ideal.Quotient.mk _ (MvPolynomial.X 2)) :=
   Classical.choose_spec (candidate_scheme_points R k) q
 
 /-- The affine point and coefficient change agree on each named coordinate. -/
-private theorem affinePoint_baseChange [Algebra k S] (f : R →ₐ[k] S) (q : CandidateRing k →ₐ[k] R) :
-    affinePoint S k (f.comp q) = Candidate.map R f.toRingHom (affinePoint R k q) := by
+theorem finishAffinePoint_natural [Algebra k S] (f : R →ₐ[k] S) (q : CandidateRing k →ₐ[k] R) :
+    finishAffinePointEquiv S k (f.comp q) = Candidate.map R f.toRingHom (finishAffinePointEquiv R k q) := by
   apply Subtype.ext
-  obtain ⟨hd, hm, hr⟩ := affinePoint_values R k q
-  obtain ⟨hd', hm', hr'⟩ := affinePoint_values S k (f.comp q)
+  obtain ⟨hd, hm, hr⟩ := finishAffinePoint_coordinates R k q
+  obtain ⟨hd', hm', hr'⟩ := finishAffinePoint_coordinates S k (f.comp q)
   exact Parameters.ext (hd'.trans (congrArg f hd.symm))
     (hm'.trans (congrArg f hm.symm)) (hr'.trans (congrArg f hr.symm))
+
+/-- The affine point supplies the original written finish endpoint object. -/
+def finishEndpointAffinePoint (q : CandidateRing k →ₐ[k] R) : FinishEndpoint R :=
+  finishEndpointObj R (FinishAdmitted.ofCandidate R (finishAffinePointEquiv R k q))
 
 /-- The affine point realizes the original endpoint object naturally over every coefficient map. -/
 theorem finishEndpoint_affine_point_natural [Algebra k S] (f : R →ₐ[k] S)
     (q : CandidateRing k →ₐ[k] R) :
-    (finishEndpointBaseChange R f.toRingHom).obj
-      (finishEndpointObj R (FinishAdmitted.ofCandidate R (affinePoint R k q))) =
-      finishEndpointObj S (FinishAdmitted.ofCandidate S (affinePoint S k (f.comp q))) :=
+    (finishEndpointBaseChange R f.toRingHom).obj (finishEndpointAffinePoint R k q) =
+      finishEndpointAffinePoint S k (f.comp q) :=
   congrArg (fun p => finishEndpointObj S (FinishAdmitted.ofCandidate S p))
-    (affinePoint_baseChange R k f q).symm
+    (finishAffinePoint_natural R k f q).symm
 
 /-- The localization denominator is the product of the values actually selected in the fiber. -/
 private theorem evalDenominator_eq (q : CandidateRing k →ₐ[k] R) :
-    q (evalDenominator k) = (affinePoint R k q).val.delta * (affinePoint R k q).val.mu := by
+    q (evalDenominator k) = (finishAffinePointEquiv R k q).val.delta * (finishAffinePointEquiv R k q).val.mu := by
   rw [show evalDenominator k = Ideal.Quotient.mk _ (MvPolynomial.X 0) *
     Ideal.Quotient.mk _ (MvPolynomial.X 1) from map_mul (Ideal.Quotient.mk _) _ _]
-  rw [map_mul, (affinePoint_values R k q).1, (affinePoint_values R k q).2.1]
+  rw [map_mul, (finishAffinePoint_coordinates R k q).1, (finishAffinePoint_coordinates R k q).2.1]
 
 section LocalizationPoints
 
@@ -222,22 +291,22 @@ private def localizedPointEquiv : (UnitCandidateRing k →ₐ[k] R) ≃
 /-- The product condition on affine maps is exactly the two units in the conditional fiber. -/
 private def unitAffineEquiv : {q : CandidateRing k →ₐ[k] R // IsUnit (q (evalDenominator k))} ≃
     UnitCandidate R where
-  toFun q := ⟨affinePoint R k q.val,
+  toFun q := ⟨finishAffinePointEquiv R k q.val,
     IsUnit.mul_iff.mp (evalDenominator_eq R k q.val ▸ q.property)⟩
   invFun p := by
-    let a := (affinePoint R k).symm p.val
+    let a := (finishAffinePointEquiv R k).symm p.val
     refine ⟨a, ?_⟩
-    rw [evalDenominator_eq, show affinePoint R k a = p.val from (affinePoint R k).apply_symm_apply _]
+    rw [evalDenominator_eq, show finishAffinePointEquiv R k a = p.val from (finishAffinePointEquiv R k).apply_symm_apply _]
     exact p.property.1.mul p.property.2
-  left_inv q := Subtype.ext ((affinePoint R k).symm_apply_apply q.val)
-  right_inv p := Subtype.ext ((affinePoint R k).apply_symm_apply p.val)
+  left_inv q := Subtype.ext ((finishAffinePointEquiv R k).symm_apply_apply q.val)
+  right_inv p := Subtype.ext ((finishAffinePointEquiv R k).apply_symm_apply p.val)
 
 /-- The localization represents exactly the two-unit coordinate condition of the actual fiber. -/
 def finishUnitPointEquiv : (UnitCandidateRing k →ₐ[k] R) ≃ UnitCandidate R :=
   (localizedPointEquiv R k).trans (unitAffineEquiv R k)
 
 private theorem finishUnitPoint_value (q : UnitCandidateRing k →ₐ[k] R) :
-    (finishUnitPointEquiv R k q).val = affinePoint R k (restrictUnitPoint R k q) :=
+    (finishUnitPointEquiv R k q).val = finishAffinePointEquiv R k (restrictUnitPoint R k q) :=
   rfl
 
 /-- The localized point readout is natural on all test algebras, with the original named inputs. -/
@@ -248,9 +317,9 @@ theorem finishUnitPoint_natural [Algebra k S] (f : R →ₐ[k] S) (q : UnitCandi
   have h : restrictUnitPoint S k (f.comp q) = f.comp (restrictUnitPoint R k q) :=
     AlgHom.ext fun _ => rfl
   calc
-    _ = affinePoint S k (restrictUnitPoint S k (f.comp q)) := finishUnitPoint_value S k _
-    _ = Candidate.map R f.toRingHom (affinePoint R k (restrictUnitPoint R k q)) :=
-      (congrArg (affinePoint S k) h).trans (affinePoint_baseChange R k f (restrictUnitPoint R k q))
+    _ = finishAffinePointEquiv S k (restrictUnitPoint S k (f.comp q)) := finishUnitPoint_value S k _
+    _ = Candidate.map R f.toRingHom (finishAffinePointEquiv R k (restrictUnitPoint R k q)) :=
+      (congrArg (finishAffinePointEquiv S k) h).trans (finishAffinePoint_natural R k f (restrictUnitPoint R k q))
     _ = _ := congrArg (Candidate.map R f.toRingHom) (finishUnitPoint_value R k q).symm
 
 /-- A localized point and the actual conditional object transport to the same solution. -/

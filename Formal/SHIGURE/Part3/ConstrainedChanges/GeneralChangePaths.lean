@@ -237,6 +237,8 @@ private def emptyPathComparison {F : E ⥤ ChangeGroupoid C} (x y : GeneralChang
   source_comm i := i.elim0
   target_comm i := i.elim0
 
+/-- Simplification replaces the sole vertex component of the empty-path
+comparison with its defining arrow. -/
 @[simp] private theorem emptyPathTo_zero (F : E ⥤ ChangeGroupoid C) (x : GeneralChangePath F 0)
     {y : ModelGroupoid C} (f : x.vertex 0 ⟶ y) : (emptyPathTo F x f).vertex 0 = f := rfl
 
@@ -1048,6 +1050,15 @@ def generalFixedEvaluatedPathObj (F : E ⥤ ChangeGroupoid C) (n : ℕ) {I : Typ
     GeneralFixedEvaluatedPath F n position fixed evaluation allowed :=
   ⟨x, ⟨⟨(evaluation.obj x).as, hx⟩⟩, Iso.refl _⟩
 
+/-- A comparison preserves the evaluation value even when there are no fixed
+vertices. -/
+theorem generalFixedEvaluatedPath_value_eq {F : E ⥤ ChangeGroupoid C} {n : ℕ} {I : Type i}
+    {position : I → Fin (n + 1)} {fixed : I → C} {Value : Type v}
+    {evaluation : GeneralFixedPath F n position fixed ⥤ Discrete Value} {allowed : Set Value}
+    {x y : GeneralFixedEvaluatedPath F n position fixed evaluation allowed} (γ : x ⟶ y) :
+    x.snd.as = y.snd.as :=
+  Discrete.eq_of_hom γ.snd
+
 /-- Fixed/evaluated comparisons preserve every external alpha and the chosen
 allowed evaluation value; these are equations in the actual two fibers. -/
 theorem generalFixedEvaluatedPath_comparison {F : E ⥤ ChangeGroupoid C} {n : ℕ} {I : Type i}
@@ -1056,7 +1067,7 @@ theorem generalFixedEvaluatedPath_comparison {F : E ⥤ ChangeGroupoid C} {n : �
     {x y : GeneralFixedEvaluatedPath F n position fixed evaluation allowed} (γ : x ⟶ y) (j : I) :
     (γ.fst.fst.vertex (position j)).iso.hom ≫ (generalFixedIdentification y.fst j).hom =
       (generalFixedIdentification x.fst j).hom ∧ x.snd.as = y.snd.as := by
-  exact ⟨generalFixedPath_comparison γ.fst j, Discrete.eq_of_hom γ.snd⟩
+  exact ⟨generalFixedPath_comparison γ.fst j, generalFixedEvaluatedPath_value_eq γ⟩
 
 /-- Every comparison in the single-vertex fixed empty-path family is unique. -/
 theorem generalFixedPath_zero_unique_comparison (F : E ⥤ ChangeGroupoid C) (a : C)

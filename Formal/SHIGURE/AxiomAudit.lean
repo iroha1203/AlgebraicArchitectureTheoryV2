@@ -616,6 +616,7 @@ import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceImageBaseChang
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceKernelSections
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualTensorRange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 
 /-! # SHIGURE kernel audit entry point -/
 
@@ -13249,6 +13250,82 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.transport_precompose_map,
   SHIGURE.ConstrainedChanges.transport_presentation_equivalence,
   SHIGURE.ConstrainedChanges.transport_restriction_commutes
+]
+
+/- Chapter 8.4: the old fixed Law and Part I comparisons -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishPartIEndpoint,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishPartIUnitFiber,
+  SHIGURE.ConstrainedChanges.PhaseLedger.LedgerExecution,
+  SHIGURE.ConstrainedChanges.PhaseLedger.OldFixedCandidate,
+  SHIGURE.ConstrainedChanges.PhaseLedger.OldFixedLawTotal,
+  SHIGURE.ConstrainedChanges.PhaseLedger.OldFixedRing,
+  SHIGURE.ConstrainedChanges.PhaseLedger.OldFixedUnitCandidate,
+  SHIGURE.ConstrainedChanges.PhaseLedger.OldFixedUnitRing,
+  SHIGURE.ConstrainedChanges.PhaseLedger.PhaseLedgerPartIModels,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAdmittedBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAdmittedBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAdmittedBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAdmittedBaseChange_record,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAffinePointEquiv,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAffinePoint_coordinates,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAffinePoint_natural,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpointAffinePoint,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEvaluation_synthesized_baseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIChangeFunctor,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIChange_obj,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIChange_target,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartICoefficientEvaluation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartICoefficientEvaluation_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointMap,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointMap_isEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointMap_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointMap_surjective,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap_isEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRuleBaseChange_id_allowed,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitBaseChange_admitted,
+  SHIGURE.ConstrainedChanges.PhaseLedger.fixedLedgerPartIModel,
+  SHIGURE.ConstrainedChanges.PhaseLedger.ledgerObservation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.ledgerParameterVertex,
+  SHIGURE.ConstrainedChanges.PhaseLedger.ledgerProtocolEquiv,
+  SHIGURE.ConstrainedChanges.PhaseLedger.namedPhasePartIChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.namedPhasePartIModel,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedAdmissible,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedDenominator,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLawProjection,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLawSystem,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_finish_observation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_forward,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_run_dom,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_total_iff,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_word_observation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedLaw_zero_delta,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedOpenPoints,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedOpenRecordEquiv,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedOpen_zero_test_point,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedPoints,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedRecordEquiv,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedRecordReadout,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedResidual,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedScheme,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedUnitAlgebra,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedUnitCandidate_subsingleton,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedUnitRing_subsingleton,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedUnitScheme_empty,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partIEndpointCandidates,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_change_parameter_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_change_phase_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_comparison_parameter_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_comparison_phase_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_parameter_observation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_parameters_eq,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_phase_observation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_phase_path_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.phaseLedgerPartIEquiv,
+  SHIGURE.ConstrainedChanges.PhaseLedger.rational_repaired_oldFixed_rejected,
+  SHIGURE.ConstrainedChanges.generalFixedEvaluatedPath_value_eq
 ]
 
 end SHIGURE.AxiomAudit

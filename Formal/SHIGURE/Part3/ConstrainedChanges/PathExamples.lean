@@ -20,8 +20,9 @@ operations to close on the state-law solution sets is derived separately.
 The coordinate rings use ordinary polynomial rings and localization away
 from the product of the two invertible parameters; this is the standard
 presentation of the two-variable Laurent polynomial ring and its quotient.
-All rings, including the zero ring, are allowed. A nontriviality assumption
-appears only in the theorem excluding points in a nonzero test algebra.
+Closure and scheme emptiness hold over every ring. Excluding points over a
+nonzero test algebra and distinguishing the named values zero and one
+use nontriviality.
 -/
 
 universe u
@@ -324,12 +325,15 @@ def Candidate := {p : Parameters R // Closed R p ∧ AllWordsPreserved R p}
 private def parameterCoordinates {X : Type u} (a b c : X) : Fin 3 → X :=
   Fin.cases a (Fin.cases b (fun _ => c))
 
+/-- Simplify evaluation of the coordinate at zero to the first supplied value. -/
 @[simp] private theorem parameterCoordinates_zero {X : Type u} (a b c : X) :
     parameterCoordinates a b c 0 = a := rfl
 
+/-- Simplify evaluation of the coordinate at one to the second supplied value. -/
 @[simp] private theorem parameterCoordinates_one {X : Type u} (a b c : X) :
     parameterCoordinates a b c 1 = b := rfl
 
+/-- Simplify evaluation of the coordinate at two to the third supplied value. -/
 @[simp] private theorem parameterCoordinates_two {X : Type u} (a b c : X) :
     parameterCoordinates a b c 2 = c := rfl
 

@@ -128,6 +128,7 @@ instance : Groupoid (FinishRecord R) where
   inv_comp _ := Subsingleton.elim _ _
   comp_inv _ := Subsingleton.elim _ _
 
+omit [CommRing R] in
 /-- Every actual self-comparison is the identity, as required by the fixed coordinates. -/
 theorem finish_comparison_eq_id (x : FinishRecord R) (f : x ⟶ x) : f = 𝟙 x :=
   (inferInstanceAs (Subsingleton (FinishComparison R x x))).elim _ _

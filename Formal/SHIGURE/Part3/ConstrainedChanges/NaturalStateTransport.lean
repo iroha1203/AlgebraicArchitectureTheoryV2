@@ -206,8 +206,10 @@ theorem NaturalTransport.asStateTransport_inclusion (m : NaturalTransport τ A A
     (subdomain : ∀ s, Mono (i s)) (s : V) :
     (m.asStateTransport τ A A₀ D h i subdomain s).of.obj.inclusion = i s := rfl
 
-/-- Existing word/observation naturality and the main moving-domain groupoid
-use the same lifts after every actual coefficient/declaration restriction. -/
+/-- The natural transport and the corresponding moving-domain groupoid object
+agree after precomposition by the coefficient indexing functor. For declaration
+restriction by a word translation, see `PartialSystemFamily.restrict` and
+`PartialSystemFamily.restrict_precompose`. -/
 theorem NaturalTransport.asStateTransport_precompose {B' : Type b'} [Category.{bh'} B']
     (m : NaturalTransport τ A A₀ D h i) (subdomain : ∀ s, Mono (i s)) (F : B' ⥤ B) (s : V) :
     (restrictStateTransportGroupoid F).obj (m.asStateTransport τ A A₀ D h i subdomain s) =

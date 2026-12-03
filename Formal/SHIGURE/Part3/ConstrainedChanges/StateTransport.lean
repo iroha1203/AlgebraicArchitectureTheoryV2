@@ -245,8 +245,10 @@ abbrev AlgebraTransport {k : Type u} [CommRing k] (S : CommAlgCat.{u} k)
     (X₀ X₁ D : CommAlgCat.{u} k ⥤ Type u) (h : X₁ ⟶ X₀) (i : D ⟶ X₀) :=
   Transport (whiskerLeft (Under.forget S) h) (whiskerLeft (Under.forget S) i)
 
-/-- Coefficient restriction and declaration restriction commute componentwise:
-this is whiskering associativity, including the transport map itself. -/
+/-- Successive reindexings of a transport agree with precomposition by the
+composite indexing functor, including on the transport map. For declaration
+restriction by a word translation, see `PartialSystemFamily.restrict_precompose`
+in NaturalStateTransport. -/
 theorem transport_restriction_commutes {B₀ B₁ B₂ : Type u}
     [Category B₀] [Category B₁] [Category B₂]
     {X₀ X₁ D : B₀ ⥤ Type v} {h : X₁ ⟶ X₀} {i : D ⟶ X₀}
@@ -349,7 +351,8 @@ instance transportPrecompositionPreservesMono {B : Type b} [Category.{bh} B]
     ((whiskeringLeft B' B (Type s)).obj F).PreservesMonomorphisms where
   preserves i := mono_transport_precompose i F
 
-/-- Coefficient/declaration restriction of the actual subset-domain groupoid. -/
+/-- Reindex the actual subset-domain groupoid by precomposing its state functors
+and structure maps with the indexing functor. -/
 def restrictStateTransportGroupoid {B : Type b} [Category.{bh} B]
     {B' : Type b'} [Category.{bh'} B'] (F : B' ⥤ B) :
     StateTransportGroupoid (B ⥤ Type s) ⥤ StateTransportGroupoid (B' ⥤ Type s) :=
@@ -428,8 +431,9 @@ theorem algebraTransportRestriction_comp {k : Type u} [CommRing k]
   rw [Under.mapComp_eq f g]
   exact ⟨Iso.refl _⟩
 
-/-- Two-stage transport commutes with coefficient or declaration restriction:
-whiskering acts on the actual composed maps and the intermediate inclusion. -/
+/-- Reindexing a two-stage transport by precomposition preserves its composite:
+the reindexed map composes the whiskered intermediate inclusion with the
+second reindexed transport map. -/
 theorem transport_comp_precompose {B B' : Type u} [Category B] [Category B']
     {D₀ D₁ X₀ X₁ X₂ : B ⥤ Type v}
     {h₀₁ : X₁ ⟶ X₀} {h₁₂ : X₂ ⟶ X₁} {i₀ : D₀ ⟶ X₀} {i₁ : D₁ ⟶ X₁}
