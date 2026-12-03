@@ -26,10 +26,10 @@ archsig tla export \
 
 | ArchSig 要素 | TLA+ 出力（`.tla` / `.cfg`） | 対応関係と条件 |
 | --- | --- | --- |
-| 対象 entity のスカラー field（`Z`, `Bool`） | `VARIABLES` の変数、`TypeOK` の型・有限境界制約 | `Z` は明示 `--bound FIELD=MIN..MAX` が必須（初期値が範囲外・短名/完全名の重複矛盾・未使用または `Bool` への指定は exit `65`）。`Bool` は `BOOLEAN`。その他の型は exit `69` で明示拒否。TLA+ 予約語・`vars`・`Spec`・`TypeOK`・`Init`・`Next`・モジュール名と衝突する識別子は自動退避する |
+| 対象 entity のスカラー field（`Z`, `Bool`） | `VARIABLES` の変数、`TypeOK` の型・有限境界制約 | `Z` は明示 `--bound FIELD=MIN..MAX` が必須（初期値が範囲外・短名/完全名の重複矛盾・未使用または `Bool` への指定は exit `65`）。`Bool` は `BOOLEAN`。その他の型は exit `69` で明示拒否。TLA+ / TLA+2 予約語・`vars`・`Spec`・`TypeOK`・`Init`・`Next`・モジュール名と衝突する識別子は自動退避し、`--module` には標準モジュール名（`Integers`・`Naturals`・`TLC` 等）も禁止する |
 | 対象 snapshot / subject の既知 Atom 値 | `Init` 述語の等式連言 | 全対象 field が観測済み（`Slot::Known`）であること。未観測 field は既定値補完せず exit `65` で拒否 |
-| ルールセット（`reading`）内の `change` 宣言 | `Action_<name>` と `Next == \/ Action_...` | `when` ガードは実行前提条件、`x with { f = e }` は次状態等式 `f' = e`、未更新変数は `UNCHANGED <<...>>`。追加パラメータは状態変数・予約語と非衝突な TLA+ 束縛変数へ写像し、`Z` 型は `--param ACTION.PARAM=MIN..MAX` 必須。`change` が 0 件なら exit `65` |
-| `law required` 宣言 | `Inv_<name>`（`.cfg` の `INVARIANT` へ登録） | `when g: body` は `(g => body)` へ写像。`TypeOK` も `.cfg` へ自動登録し、状態遷移が宣言境界を逸脱した場合も TLC が検出できるようにする（`TypeOK` 違反は設計ルール反証ではなく `bound_exceeded` として分離する） |
+| ルールセット（`reading`）内の `change` 宣言 | `Action_<name>` と `Next == \/ Action_...` | `when` ガードは実行前提条件、`x with { f = e }` は次状態等式 `f' = e`、未更新変数は `UNCHANGED <<...>>`。追加パラメータは状態変数・予約語と非衝突な TLA+ 束縛変数へ写像し、`Z` 型は `--param ACTION.PARAM=MIN..MAX`（`ACTION.PARAM` 形式厳格一致）必須。`change` が 0 件なら exit `65` |
+| `law required` 宣言 | `Inv_<name>`（`.cfg` の `INVARIANT` へ登録） | 対象 entity を単一引数に取る宣言のみ対応（複数引数や別 entity 引数は exit `69` で明示拒否）。`when g: body` は `(g => body)` へ写像。`TypeOK` も `.cfg` へ自動登録し、状態遷移が宣言境界を逸脱した場合も TLC が検出できるようにする（`TypeOK` 違反は設計ルール反証ではなく `bound_exceeded` として分離する） |
 | `law optional` 宣言 | `.cfg` の検査対象外とし、対応表 `excluded_optional_laws` へ明記 | 対象 entity 決定にも混ぜず、検査対象外であることを対応表へ残す |
 
 ### 2.2 対応する式サブセットと fail-closed 境界
@@ -79,7 +79,7 @@ archsig tla ingest \
    - 結論ラベルや定数フラグは ArchMap の Atom へ注入せず、TLC ログと対応表から直接読んだ原始観測値 7 項目（`states_generated: Z`, `distinct_states: Z`, `depth: Z`, `counterexample_length: Z`, `deadlock_found: Bool`, `type_ok_violated: Bool`, `bounded_variable_count: Z`）のみを記録する。
    - `ClaimSelection` のような Law で `candidateSurvivesBoundedCheck`（`distinct_states > 0 and counterexample_length = 0 and not deadlock_found and not type_ok_violated`）と `unboundedDomainExhausted`（上記に加えて `bounded_variable_count = 0`）を評価することで、有限境界付き通過（`bounded_variable_count > 0`）が自動で無界証明へ昇格しないことを ArchSig 自身が原始値から計算・反証する。
 3. **不完全・不整合ログと不正 ArchMap の fail-closed（exit `65`）**:
-   - モジュール名不一致（別モデルログのすり替え）、`tla-mapping.json` 未登録の不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`、状態数サマリ欠落、トレース欠落、非 `archsig.archmap/2` 入力、不正な ID / QName、`<subject>_ce` との subject ID 衝突は、いずれも exit `65` で拒否する。
+   - モジュール名ヘッダの欠落または不一致（別モデルログのすり替え）、`tla-mapping.json` 未登録の不変条件違反、連結ログ・複数エラー・未知 `Error:` 行、通過時の `states left on queue != 0`・状態数サマリ欠落・探索深さ行欠落、トレース欠落、`tla-mapping.json` の `bounded_variable_count` 矛盾や不正要素、非 `archsig.archmap/2` 入力、不正な ID / QName、`<subject>_ce` との subject ID 衝突は、いずれも exit `65` で拒否する。
 
 ## 4. 関連文書
 

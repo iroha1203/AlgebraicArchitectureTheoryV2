@@ -13,14 +13,21 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 pub(super) fn parse_tla(rest: &[OsString]) -> Result<ParsedCli, CliError> {
-    match rest.first().and_then(|s| s.to_str()) {
-        None | Some("--help" | "-h" | "help") => Ok(ParsedCli {
+    match rest {
+        [] => Err(usage("tla", "specify tla subcommand `export` or `ingest`")),
+        [only] if matches!(only.to_str(), Some("--help" | "-h" | "help")) => Ok(ParsedCli {
             command: CliCommand::Help(help::TLA_HELP),
             options: CliOptions::default(),
         }),
-        Some("export") => parse_tla_export(&rest[1..]),
-        Some("ingest") => parse_tla_ingest(&rest[1..]),
-        Some(other) => Err(usage(other, "expected tla subcommand `export` or `ingest`")),
+        [first, tail @ ..] if first.to_str() == Some("export") => parse_tla_export(tail),
+        [first, tail @ ..] if first.to_str() == Some("ingest") => parse_tla_ingest(tail),
+        [first, ..] => {
+            let arg = first.to_string_lossy();
+            Err(usage(
+                arg.as_ref(),
+                "expected tla subcommand `export` or `ingest`",
+            ))
+        }
     }
 }
 
@@ -433,6 +440,23 @@ mod tests {
             CliError::Usage(u) => u.argument,
             other => panic!("expected CliError::Usage, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn tla_rejects_missing_subcommand_and_extra_help_args() {
+        assert_eq!(usage_arg(parse_tla(&os(&[])).unwrap_err()), "tla");
+        assert_eq!(
+            usage_arg(parse_tla(&os(&["--help", "--bogus"])).unwrap_err()),
+            "--help"
+        );
+        assert_eq!(
+            usage_arg(parse_tla(&os(&["help", "extra"])).unwrap_err()),
+            "help"
+        );
+        assert!(matches!(
+            parse_tla(&os(&["--help"])).unwrap().command,
+            CliCommand::Help(_)
+        ));
     }
 
     #[test]

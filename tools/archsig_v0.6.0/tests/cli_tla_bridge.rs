@@ -189,6 +189,10 @@ fn make_base_archmap(dir: &Path, vocab_digest: &str) -> String {
     {{
       "id": "o_spec", "mode": "specification", "method": "Synthetic exact boolean model", "kind": "human_adopted",
       "locations": [], "note": "Synthetic specification example"
+    }},
+    {{
+      "id": "o_obs", "mode": "observed", "method": "Observed snapshot fixture", "kind": "static_analysis",
+      "locations": [{{ "source": "src_proto", "path": "proto.txt", "span": [0, 25] }}]
     }}
   ],
   "snapshots": [
@@ -224,6 +228,16 @@ fn make_base_archmap(dir: &Path, vocab_digest: &str) -> String {
         {{ "id": "p1", "subject": "ps1", "field": "Claim.ParamState.val", "value": "0", "origin": "o_cand" }},
         {{ "id": "p2", "subject": "ps1", "field": "Claim.ParamState.vars", "value": "0", "origin": "o_cand" }},
         {{ "id": "p3", "subject": "ps1", "field": "Claim.ParamState.Spec", "value": true, "origin": "o_cand" }}
+      ]
+    }},
+    {{
+      "id": "obs_snap", "origin": "o_obs",
+      "subjects": [{{ "id": "obs_st", "type": "Claim.State", "origin": "o_obs" }}],
+      "atoms": [
+        {{ "id": "o1", "subject": "obs_st", "field": "Claim.State.w1", "value": "0", "origin": "o_obs" }},
+        {{ "id": "o2", "subject": "obs_st", "field": "Claim.State.w2", "value": "0", "origin": "o_obs" }},
+        {{ "id": "o3", "subject": "obs_st", "field": "Claim.State.claimed", "value": "0", "origin": "o_obs" }},
+        {{ "id": "o4", "subject": "obs_st", "field": "Claim.State.cap", "value": "1", "origin": "o_obs" }}
       ]
     }}
   ]
@@ -495,6 +509,51 @@ fn tla_typeok_bound_exceeded_deadlock_initial_violation_and_exact_finite_domain(
     assert_eq!(s(get(&iv, "verdict")), "counterexample_found");
     assert_eq!(num(get(&iv, "counterexample_length")), 1);
     assert_eq!(s(get(&iv, "violated_law")), "Atomic.withinCap");
+
+    // C2. --record-subject colliding with <subject>_ce must fail closed (exit 65)
+    let (code, _, _) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "out_atomic/tla-mapping.json", "--tlc-log", "out_atomic/init_viol.log",
+            "--archmap", "m3.json", "--root", ".", "--snapshot-id", "tla_ce_collide",
+            "--record-entity", "Claim.TlaRecord", "--record-subject", "st_b_ce", "--out", "m_col.json",
+        ],
+    );
+    assert_eq!(code, 65, "--record-subject colliding with <subject>_ce must fail closed");
+
+    // D. Observed snapshot export -> ingest MUST demote Origin.mode to "proposed" (never "observed")
+    let (code, stdout, stderr) = run_raw(
+        &dir,
+        &[
+            "tla", "export", "--atom-definition", "claim.atoms.json", "--law", "claim.law",
+            "--archmap", "claim.archmap.json", "--reading", "Atomic", "--snapshot", "obs_snap",
+            "--module", "ObsAtomic", "--bound", "w1=0..2", "--bound", "w2=0..2",
+            "--bound", "claimed=0..2", "--bound", "cap=1..1", "--out", "out_obs",
+        ],
+    );
+    assert_eq!(code, 0, "observed export failed: {stderr}");
+    assert_eq!(s(get(&parse(&stdout), "source_origin_mode")), "observed");
+    write_text(
+        &dir.join("out_obs/pass.log"),
+        "Parsing file ObsAtomic.tla\nSemantic processing of module ObsAtomic\nModel checking completed. No error has been found.\n5 states generated, 3 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+    );
+    let (code, stdout, stderr) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "out_obs/tla-mapping.json", "--tlc-log", "out_obs/pass.log",
+            "--archmap", "claim.archmap.json", "--root", ".", "--snapshot-id", "tla_from_obs",
+            "--out", "m_obs.json",
+        ],
+    );
+    assert_eq!(code, 0, "ingest from observed failed: {stderr}");
+    assert_eq!(s(get(&parse(&stdout), "ingested_origin_mode")), "proposed");
+    let m_obs_txt = std::fs::read_to_string(dir.join("m_obs.json")).unwrap();
+    assert!(m_obs_txt.contains("\"id\": \"o_tlc_verdict_tla_from_obs\""));
+    let (code, _, stderr) = run_raw(
+        &dir,
+        &["check", "--atom-definition", "claim.atoms.json", "--law", "claim.law", "--archmap", "m_obs.json"],
+    );
+    assert_eq!(code, 0, "ingested ArchMap from observed snapshot must pass check: {stderr}");
 }
 
 #[test]
@@ -533,7 +592,7 @@ fn tla_param_shadowing_reserved_vars_and_fail_closed_checks() {
     let (code, _, stderr) = run_raw(&dir, &args_over);
     assert_eq!(code, 0, "--overwrite must succeed: {stderr}");
 
-    // 3. Unused --bound key and short+full conflict must fail closed (exit 65)
+    // 3. Unused/conflicting --bound, Bool --bound/--param, unused --param, out-of-range init, stdlib --module
     let mut args_unused = base_param_args.to_vec();
     args_unused.extend(["--bound", "nonexistent=0..1", "--out", "out_unused_bound"]);
     assert_eq!(run_raw(&dir, &args_unused).0, 65);
@@ -542,10 +601,44 @@ fn tla_param_shadowing_reserved_vars_and_fail_closed_checks() {
     args_conflict.extend(["--bound", "Claim.ParamState.val=-1..1", "--out", "out_conflict_bound"]);
     assert_eq!(run_raw(&dir, &args_conflict).0, 65);
 
+    let mut args_bool_bound = base_param_args.to_vec();
+    args_bool_bound.extend(["--bound", "Spec=0..1", "--out", "out_bool_bound"]);
+    assert_eq!(run_raw(&dir, &args_bool_bound).0, 65);
+
+    let mut args_bool_param = base_param_args.to_vec();
+    args_bool_param.extend(["--param", "add.IN=0..1", "--out", "out_bool_param"]);
+    assert_eq!(run_raw(&dir, &args_bool_param).0, 65);
+
+    let mut args_unused_param = base_param_args.to_vec();
+    args_unused_param.extend(["--param", "add.ghost=0..1", "--out", "out_unused_param"]);
+    assert_eq!(run_raw(&dir, &args_unused_param).0, 65);
+
+    let (code, _, _) = run_raw(
+        &dir,
+        &[
+            "tla", "export", "--atom-definition", "claim.atoms.json", "--law", "claim.law",
+            "--archmap", "claim.archmap.json", "--reading", "ParamAndCollision", "--snapshot", "param_snap",
+            "--module", "Integers", "--bound", "val=-5..5", "--bound", "vars=-1..1", "--param", "add.val=-2..2",
+            "--out", "out_stdlib_mod",
+        ],
+    );
+    assert_eq!(code, 65, "--module Integers must be rejected");
+
+    let (code, _, _) = run_raw(
+        &dir,
+        &[
+            "tla", "export", "--atom-definition", "claim.atoms.json", "--law", "claim.law",
+            "--archmap", "claim.archmap.json", "--reading", "ParamAndCollision", "--snapshot", "param_snap",
+            "--bound", "val=1..5", "--bound", "vars=-1..1", "--param", "add.val=-2..2",
+            "--out", "out_init_oor",
+        ],
+    );
+    assert_eq!(code, 65, "initial value 0 outside 1..5 must be rejected");
+
     // 4. Module mismatch log swap must fail closed (exit 65)
     write_text(
         &dir.join("nested/param_out/wrong_mod.log"),
-        "Parsing file DifferentMod.tla\nSemantic processing of module DifferentMod\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\n",
+        "Parsing file DifferentMod.tla\nSemantic processing of module DifferentMod\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
     );
     let (code, _, _) = run_raw(
         &dir,
@@ -557,11 +650,20 @@ fn tla_param_shadowing_reserved_vars_and_fail_closed_checks() {
     );
     assert_eq!(code, 65, "cross-model log swap must fail closed");
 
-    // 5. --root escape and duplicate --snapshot-id must fail closed (exit 65)
+    // 5. --root escape, duplicate --snapshot-id, and trailing slash --out must fail closed
     write_text(
         &dir.join("nested/param_out/ok.log"),
-        "Parsing file ParamMod.tla\nSemantic processing of module ParamMod\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\n",
+        "Parsing file ParamMod.tla\nSemantic processing of module ParamMod\nModel checking completed. No error has been found.\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
     );
+    let (code, _, _) = run_raw(
+        &dir,
+        &[
+            "tla", "ingest", "--mapping", "nested/param_out/tla-mapping.json",
+            "--tlc-log", "nested/param_out/ok.log", "--archmap", "claim.archmap.json",
+            "--root", ".", "--out", "trailing_slash/",
+        ],
+    );
+    assert_eq!(code, 64, "trailing slash on file --out must be usage 64");
     std::fs::create_dir_all(dir.join("subroot")).unwrap();
     let (code, _, _) = run_raw(
         &dir,

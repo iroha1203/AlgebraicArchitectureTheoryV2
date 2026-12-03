@@ -33,7 +33,7 @@
 | `help` | 入力を読まずコマンドヘルプを表示し exit `0`（`--help` / `-h` / `COMMAND --help` 同等） | `archsig help [check\|run\|reobserve\|digest\|inspect\|evidence\|impact\|law-fibers\|tla\|version]` |
 
 - `reobserve` で `--before-atom-definition` または `--before-law` を省略すると現在側のファイルを引き継ぐ。
-- `--atom-definition`・`--before-atom-definition`・`--ask`・`--before-ask`・`--ask-file`・`--before-ask-file`・`--shigure-limit`・`--answer`・`--atom`・`--source` は反復指定できる。重複した問い ID・`--atom`・`--source` ID は拒否される。
+- `--atom-definition`・`--before-atom-definition`・`--ask`・`--before-ask`・`--ask-file`・`--before-ask-file`・`--shigure-limit`・`--answer`・`--atom`・`--source`・`--bound`・`--param` は反復指定できる。重複した問い ID・`--atom`・`--source`・`--bound`・`--param` キーは拒否される。
 
 ## 2. 主要フラグと共通オプション
 
@@ -115,12 +115,12 @@
 
 | exit | `status` | 意味と典型原因 |
 | --- | --- | --- |
-| `0` | `complete` | `check`/`digest`/`inspect`/`impact`/`version`/`help` 成功、`run` 全問い確定かつ反証なし、`reobserve` 現在側（`current`）全問い確定かつ反証なし（`--alignment` 候補照合も確定）、`evidence` 全一致、`law-fibers` 十分（空族含む） |
+| `0` | `complete` | `check`/`digest`/`inspect`/`impact`/`tla export`/`tla ingest`/`version`/`help` 成功、`run` 全問い確定かつ反証なし、`reobserve` 現在側（`current`）全問い確定かつ反証なし（`--alignment` 候補照合も確定）、`evidence` 全一致、`law-fibers` 十分（空族含む） |
 | `1` | `complete` | `run` 全問い確定かつ 1 件以上 `refuted`、`reobserve` 現在側全問い確定かつ 1 件以上 `refuted`、`evidence --all` で 1 件以上不整合（`digest_mismatch`/`missing_file`/`span_out_of_bounds`）、`law-fibers` 反例あり |
 | `2` | `partial` | `run` で 1 件以上の `undetermined` を含む、または `reobserve` で現在側に `undetermined` があるか `--alignment` 候補照合に判定不能がある（欠測・適用条件外・リソース上限超過・依存ブロック）。確定済み反例は同じ出力内に保持される |
-| `64` | `invalid` | CLI 引数不正、未知フラグ、問い構文エラー、問いの依存循環（`cycle`）、`reobserve --alignment` の対応不一致 |
-| `65` | `invalid` | JSON/Law 構文エラー、型/参照エラー、`vocabulary_mismatch`、`duplicate_*`、`inconsistent_observation`、SHIGURE 変換検査エラー（`Origin.kind` 欠落・曖昧な subject 解決・結論注入等）、不正な `law-fibers` 表 |
-| `69` | `unsupported` | 未対応の `format` / `semantics`、または `reobserve --alignment` の未対応組合せ |
+| `64` | `invalid` | CLI 引数不正、未知フラグ、問い構文エラー、問いの依存循環（`cycle`）、`reobserve --alignment` の対応不一致、既存 `--out`（`--overwrite` なし）または symlink 上書き拒否 |
+| `65` | `invalid` | JSON/Law 構文エラー、型/参照エラー、`vocabulary_mismatch`、`duplicate_*`、`inconsistent_observation`、SHIGURE 変換検査エラー（`Origin.kind` 欠落・曖昧な subject 解決・結論注入等）、不正な `law-fibers` 表、`tla export` の前提不足・境界未指定・未使用/矛盾境界、`tla ingest` の不完全・不整合 TLC ログまたは対応表不整合 |
+| `69` | `unsupported` | 未対応の `format` / `semantics`、`reobserve --alignment` の未対応組合せ、`tla export` の非スカラー型・未対応構文（`forall`/`match`/`let`/呼出し等）・複数引数 `law required` |
 | `70` | `error` | 内部障害・再検証不整合・パニック捕捉（`details` に `panic_message` / `panic_location`） |
 | `74` | `error` | ファイル読込/書込・flush・rename などの I/O 失敗、`--max-file-bytes` 超過の I/O エラー |
 | `124` | `interrupted` | `--timeout` 超過（`issues[].code: "cancelled"`, `details.reason: "timeout"`） |

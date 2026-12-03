@@ -6,8 +6,8 @@ use super::render::{
     render_tla_module,
 };
 use super::{
-    TLA_EXPORT_FORMAT, allocate_tla_ident, check_control, invalid_issue, is_valid_tla_module_name,
-    publish_output_dir, unsupported_issue, validate_output_dir,
+    TLA_EXPORT_FORMAT, allocate_tla_ident, check_control, encode_pretty_json, invalid_issue,
+    is_valid_tla_module_name, publish_output_dir, unsupported_issue, validate_output_dir,
 };
 use crate::cli::{IntBound, TlaExportArgs, active_out_options, emit_progress};
 use crate::commands::{CommandOutput, read_bounded};
@@ -44,11 +44,19 @@ pub fn execute(
 
     let sources = InputSources::from_bytes(def_bytes, law_bytes, map_bytes);
     let checked = check_inputs(sources, control).map_err(|failure| {
+        if failure.status() == InputStatus::Interrupted
+            && let Some(sig) = control.stop_reason()
+        {
+            return output::without_result(
+                signals,
+                Status::Interrupted,
+                vec![archsig_input::result::ResultIssue::Cancelled(sig)],
+            );
+        }
         let (status, code) = match failure.status() {
             InputStatus::Invalid => (Status::Invalid, 65),
             InputStatus::Unsupported => (Status::Unsupported, 69),
-            InputStatus::Interrupted => (Status::Interrupted, 75),
-            InputStatus::Error => (Status::Error, 70),
+            InputStatus::Interrupted | InputStatus::Error => (Status::Error, 70),
         };
         let mut outcome = output::notify(
             signals,
@@ -419,9 +427,7 @@ pub fn execute(
                     let key_full = format!("{short_name}.{}", p.name);
                     match &p.ty {
                         Type::Bool => {
-                            if args.param_bounds.contains_key(&key_full)
-                                || args.param_bounds.contains_key(&p.name)
-                            {
+                            if args.param_bounds.contains_key(&key_full) {
                                 return Err(invalid_issue(
                                     signals,
                                     Code::Syntax,
@@ -433,14 +439,16 @@ pub fn execute(
                             quant_binders.push(format!("{tla_param} \\in BOOLEAN"));
                         }
                         Type::Z => {
-                            let bound = resolve_unique_bound(
-                                &args.param_bounds,
-                                &key_full,
-                                &p.name,
-                                "--param",
-                                &mut used_param_keys,
-                            )
-                            .map_err(|msg| invalid_issue(signals, Code::Syntax, msg))?;
+                            let bound = args.param_bounds.get(&key_full).copied().ok_or_else(|| {
+                                invalid_issue(
+                                    signals,
+                                    Code::Syntax,
+                                    format!(
+                                        "missing explicit finite bound for `{key_full}`: pass --param {key_full}=MIN..MAX"
+                                    ),
+                                )
+                            })?;
+                            used_param_keys.insert(key_full.clone());
                             if bound.min > bound.max {
                                 return Err(invalid_issue(
                                     signals,
@@ -689,10 +697,7 @@ pub fn execute(
         &excluded_optional_laws,
         &assumptions,
     );
-    let mapping_bytes = format!(
-        "{}\n",
-        crate::cli::format::render_json_value(&mapping_json, crate::cli::OutputFormat::Pretty)
-    );
+    let mapping_bytes = encode_pretty_json(&mapping_json, &mapping_path, signals)?;
 
     check_control(control, signals)?;
     publish_output_dir(

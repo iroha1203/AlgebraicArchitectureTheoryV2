@@ -4,27 +4,8 @@
 //! - 通過・不変条件違反・初期状態不変条件違反・`TypeOK` 境界超過・デッドロックの厳密分離
 //! - 連結ログ・複数エラー・未知 `Error:` 行・通過時の未完了キュー（`states left on queue != 0`）の拒否
 
+use super::TLA_STDLIB_MODULES;
 use std::collections::{BTreeMap, BTreeSet};
-
-const TLA_STDLIB_MODULES: &[&str] = &[
-    "Naturals",
-    "Integers",
-    "Reals",
-    "Sequences",
-    "FiniteSets",
-    "Bags",
-    "TLC",
-    "TLCExt",
-    "_TLCTrace",
-    "_TETrace",
-    "_JsonTrace",
-    "Peano",
-    "ProtoReals",
-    "Randomization",
-    "Json",
-    "IOUtils",
-    "Toolbox",
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TlcOutcomeKind {
@@ -79,6 +60,8 @@ pub fn parse_tlc_log(
 ) -> Result<ParsedTlcLog, String> {
     let mut completed_ok_count: usize = 0;
     let mut invariant_errors: Vec<String> = Vec::new();
+    let mut initial_state_violation = false;
+    let mut saw_finished = false;
     let mut deadlock_count: usize = 0;
     let mut states_generated: Option<u64> = None;
     let mut distinct_states: Option<u64> = None;
@@ -133,6 +116,7 @@ pub fn parse_tlc_log(
                 }
                 if let Some(inv) = rest.strip_suffix(" is violated by the initial state:") {
                     invariant_errors.push(inv.trim().to_owned());
+                    initial_state_violation = true;
                     verdict_span = Some((line_start, line_end));
                     // 初期状態違反では `State 1:` 見出しを伴わず直後に `/\ var = val` が続く
                     if let Some(prev_num) = current_state_num.take() {
@@ -159,6 +143,9 @@ pub fn parse_tlc_log(
 
         if let Some(d) = parse_depth_line(trimmed) {
             search_depth = Some(d);
+        }
+        if trimmed.starts_with("Finished in ") {
+            saw_finished = true;
         }
 
         if let Some(num) = parse_state_header(trimmed) {
@@ -203,10 +190,13 @@ pub fn parse_tlc_log(
         last_state_vars = current_state_vars;
     }
 
-    // 1. モジュール整合検証（ログにモジュール名があれば mapping.module と厳密一致必須）
-    if !observed_modules.is_empty()
-        && (!observed_modules.contains(expected_module) || observed_modules.len() > 1)
-    {
+    // 1. モジュール整合検証（ログに必須のモジュール名ヘッダがあり、mapping.module と厳密一致すること）
+    if observed_modules.is_empty() {
+        return Err(format!(
+            "incomplete TLC log: no module header found to verify expected module `{expected_module}`"
+        ));
+    }
+    if !observed_modules.contains(expected_module) || observed_modules.len() > 1 {
         let found: Vec<&str> = observed_modules.iter().map(String::as_str).collect();
         return Err(format!(
             "TLC log module mismatch: mapping expects `{expected_module}`, but log processed [{}]",
@@ -248,6 +238,12 @@ pub fn parse_tlc_log(
                 states_left_on_queue
             ));
         }
+        let Some(depth) = search_depth else {
+            return Err(
+                "incomplete TLC log: completion line found without search depth summary"
+                    .to_owned(),
+            );
+        };
         let outcome = if correspondence_kind == "exact_finite_domain" {
             TlcOutcomeKind::ExactFinitePass
         } else {
@@ -260,7 +256,7 @@ pub fn parse_tlc_log(
             type_ok_violated: false,
             states_generated: generated,
             distinct_states: dist,
-            depth: search_depth.unwrap_or(0),
+            depth,
             counterexample_length: 0,
             final_state: BTreeMap::new(),
             verdict_span: verdict_span.unwrap_or((0, text.len())),
@@ -275,11 +271,16 @@ pub fn parse_tlc_log(
                 "incomplete TLC log: error reported without a parseable state trace".to_owned(),
             );
         }
-        let (Some(generated), Some(dist)) = (states_generated, distinct_states) else {
-            return Err(
-                "incomplete TLC log: error reported without states generated/distinct summary"
-                    .to_owned(),
-            );
+        let (generated, dist) = match (states_generated, distinct_states) {
+            (Some(g), Some(d)) => (g, d),
+            // 実 TLC2 は初期状態不変条件違反時に状態数サマリ行を出さず `Finished in ...` で終了する
+            _ if initial_state_violation && saw_finished => (1, 1),
+            _ => {
+                return Err(
+                    "incomplete TLC log: error reported without states generated/distinct summary"
+                        .to_owned(),
+                );
+            }
         };
         if deadlock_count == 1 {
             return Ok(ParsedTlcLog {
@@ -352,7 +353,7 @@ fn parse_module_header_line(trimmed: &str) -> Option<String> {
         }
     }
     if let Some(rest) = trimmed.strip_prefix("Parsing file ") {
-        if rest.contains("StandardModules/") {
+        if rest.contains("StandardModules/") || rest.contains("StandardModules\\") {
             return None;
         }
         let path_part = rest.split(" (").next().unwrap_or(rest).trim();
@@ -450,13 +451,16 @@ The depth of the complete state graph search is 2.
 
     #[test]
     fn parses_initial_state_invariant_violation_format() {
+        // 実 TLC2 は初期状態不変条件違反時に状態数サマリを出さず `Finished in ...` で終了する
         let log = "\
 Parsing file Demo.tla
 Semantic processing of module Demo
+Computing initial states...
 Error: Invariant Inv_ok is violated by the initial state:
 /\\ x = 5
 /\\ cap = 1
-1 states generated, 1 distinct states found, 0 states left on queue.
+
+Finished in 00s at (2026-12-03 11:56:39)
 ";
         let parsed = parse_tlc_log(log, "Demo", "finite_model_bounded", &invs(&["Inv_ok"]))
             .expect("initial state invariant violation must parse");
@@ -465,6 +469,8 @@ Error: Invariant Inv_ok is violated by the initial state:
             TlcOutcomeKind::InvariantViolated("Inv_ok".to_owned())
         );
         assert_eq!(parsed.counterexample_length, 1);
+        assert_eq!(parsed.states_generated, 1);
+        assert_eq!(parsed.distinct_states, 1);
         assert_eq!(parsed.final_state.get("x").map(String::as_str), Some("5"));
         assert_eq!(parsed.final_state.get("cap").map(String::as_str), Some("1"));
         assert!(parsed.final_state_span.is_some());
@@ -523,5 +529,26 @@ State 1: <Init>
         assert!(
             parse_tlc_log(unknown_inv, "Demo", "finite_model_bounded", &invs(&["Inv_ok"])).is_err()
         );
+
+        // モジュールヘッダ欠落ログ（末尾抜粋すり替え）を拒否
+        let headerless = "\
+Model checking completed. No error has been found.
+5 states generated, 3 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+";
+        let err_hdr = parse_tlc_log(headerless, "Demo", "finite_model_bounded", &invs(&[]))
+            .expect_err("headerless TLC log must be rejected");
+        assert!(err_hdr.contains("no module header"));
+
+        // 通過ログの depth 行欠落を拒否（0 補完しない）
+        let no_depth = "\
+Parsing file Demo.tla
+Semantic processing of module Demo
+Model checking completed. No error has been found.
+5 states generated, 3 distinct states found, 0 states left on queue.
+";
+        let err_depth = parse_tlc_log(no_depth, "Demo", "finite_model_bounded", &invs(&[]))
+            .expect_err("passing TLC log without depth must be rejected");
+        assert!(err_depth.contains("search depth"));
     }
 }

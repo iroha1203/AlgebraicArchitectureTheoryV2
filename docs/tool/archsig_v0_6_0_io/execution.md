@@ -48,7 +48,7 @@ archsig help run | help reobserve | help check | help digest | help inspect | he
 archsig run --help | reobserve --help | check --help | digest --help | inspect --help | evidence --help | impact --help | law-fibers --help | tla --help | version --help
 ```
 
-これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、`--source`、`--bound`、および `--param` を反復でき、問い ID や `--atom` / `--source` / `--bound` / `--param` キーの重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。
+これが全コマンドと全flagである。`--atom-definition`、`--before-atom-definition`、`--ask`、`--before-ask`、`--ask-file`、`--before-ask-file`、`--shigure-limit`、`--answer`、`--atom`、`--source`、`--bound`、および `--param` を反復でき、問い ID や `--atom` / `--source` / `--bound` / `--param` キーの重複を拒否する。すべてのオプションは `--flag=value` 形式でも指定できる。`archsig tla export` / `archsig tla ingest` の入出力形式・対応表 `archsig.tla-mapping/1`・fail-closed 境界の詳細は [ArchSig ⇔ TLA+（TLC）双方向連携仕様](../archsig_tla_bridge.md) を参照する。
 単数flagの重複、未知flag、位置引数、必須flagの欠落は `usage`（exit `64`）。
 `run`・`reobserve`・`impact` の問いは `--ask-file PATH`（1 行 1 問い、空行と `#` コメント行を無視、`-` 指定時のみ標準入力読込）でも与えられる。
 `--project FILE` は 3 入力パスと既定問い・資源上限を明示的に束ねる `archsig.project/1` マニフェストを読み込む（ディレクトリ走査などの暗黙探索は行わない）。

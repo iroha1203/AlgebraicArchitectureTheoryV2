@@ -156,9 +156,11 @@ impl Drop for TempPathGuard {
 }
 
 fn sibling_temp_path(target: &Path, tag: &str) -> PathBuf {
+    use std::hash::BuildHasher;
     static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let pid = std::process::id();
+    let salt = std::collections::hash_map::RandomState::new().hash_one((pid, n));
     let base = target
         .file_name()
         .and_then(|s| s.to_str())
@@ -167,7 +169,65 @@ fn sibling_temp_path(target: &Path, tag: &str) -> PathBuf {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    parent.join(format!(".{base}.{tag}.{pid}.{n}.tmp"))
+    parent.join(format!(".{base}.{tag}.{pid}.{salt:016x}.tmp"))
+}
+
+fn sync_dir_if_supported(dir: &Path, no_fsync: bool) -> std::io::Result<()> {
+    if no_fsync {
+        return Ok(());
+    }
+    #[cfg(unix)]
+    {
+        if let Ok(d) = std::fs::File::open(dir) {
+            let _ = d.sync_all();
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+    }
+    Ok(())
+}
+
+fn ensure_creatable_parent(parent: &Path) -> Result<(), String> {
+    let mut cur = Some(parent);
+    while let Some(dir) = cur {
+        if dir.as_os_str().is_empty() {
+            break;
+        }
+        if let Ok(meta) = std::fs::symlink_metadata(dir) {
+            let is_dir = if meta.file_type().is_symlink() {
+                std::fs::metadata(dir).is_ok_and(|m| m.is_dir())
+            } else {
+                meta.is_dir()
+            };
+            if !is_dir {
+                return Err("output parent ancestor is not a directory".to_owned());
+            }
+            break;
+        }
+        cur = dir.parent();
+    }
+    Ok(())
+}
+
+/// 出力ファイル向けの pretty JSON を fail-closed でエンコードする（表示用フォールバックを使わない）。
+pub(crate) fn encode_pretty_json(
+    json: &Json,
+    path: &Path,
+    signals: &mut dyn Signals,
+) -> Result<String, Outcome> {
+    let encode_depth = archsig_common::limits::DEFAULT_MAX_JSON_DEPTH.saturating_mul(2);
+    let mut rendered = json.try_pretty_with_max_depth(encode_depth).map_err(|err| {
+        io_issue(
+            signals,
+            "encode",
+            path,
+            format!("cannot encode JSON for `{}`: {}", path.display(), err.message),
+        )
+    })?;
+    rendered.push('\n');
+    Ok(rendered)
 }
 
 fn write_and_maybe_sync(path: &Path, bytes: &[u8], no_fsync: bool) -> std::io::Result<()> {
@@ -234,62 +294,71 @@ pub(crate) fn publish_output_dir(
             )
         })?;
     }
+    sync_dir_if_supported(&tmp_dir, opts.no_fsync).map_err(|err| {
+        io_issue(
+            signals,
+            "flush",
+            &tmp_dir,
+            format!("cannot flush staging directory `{}`: {err}", tmp_dir.display()),
+        )
+    })?;
 
-    if let Ok(meta) = std::fs::symlink_metadata(dir) {
-        if !opts.overwrite {
-            return Err(usage_issue(
-                signals,
-                "--out",
-                "output path already exists",
-            ));
+    match crate::platform::rename_noreplace(&tmp_dir, dir) {
+        Ok(()) => {
+            guard.disarm();
+            Ok(())
         }
-        if meta.file_type().is_symlink() || !meta.is_dir() {
-            return Err(usage_issue(
-                signals,
-                "--out",
-                "cannot overwrite non-directory or symlink output path",
-            ));
-        }
-        let backup = sibling_temp_path(dir, "tla_backup");
-        std::fs::rename(dir, &backup).map_err(|err| {
-            io_issue(
-                signals,
-                "rename",
-                dir,
-                format!("cannot move existing output directory `{}`: {err}", dir.display()),
-            )
-        })?;
-        match std::fs::rename(&tmp_dir, dir) {
-            Ok(()) => {
-                guard.disarm();
-                let _ = std::fs::remove_dir_all(&backup);
-                Ok(())
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists && opts.overwrite => {
+            if let Ok(meta) = std::fs::symlink_metadata(dir)
+                && (meta.file_type().is_symlink() || !meta.is_dir())
+            {
+                return Err(usage_issue(
+                    signals,
+                    "--out",
+                    "cannot overwrite non-directory or symlink output path",
+                ));
             }
-            Err(err) => {
-                let _ = std::fs::rename(&backup, dir);
-                Err(io_issue(
+            let backup = sibling_temp_path(dir, "tla_backup");
+            crate::platform::rename_noreplace(dir, &backup).map_err(|e| {
+                io_issue(
                     signals,
                     "rename",
                     dir,
-                    format!("cannot publish output directory `{}`: {err}", dir.display()),
-                ))
+                    format!("cannot move existing output directory `{}`: {e}", dir.display()),
+                )
+            })?;
+            match crate::platform::rename_noreplace(&tmp_dir, dir) {
+                Ok(()) => {
+                    guard.disarm();
+                    let _ = std::fs::remove_dir_all(&backup);
+                    Ok(())
+                }
+                Err(e) => {
+                    let _ = crate::platform::rename_noreplace(&backup, dir);
+                    Err(io_issue(
+                        signals,
+                        "rename",
+                        dir,
+                        format!("cannot publish output directory `{}`: {e}", dir.display()),
+                    ))
+                }
             }
         }
-    } else {
-        std::fs::rename(&tmp_dir, dir).map_err(|err| {
-            io_issue(
-                signals,
-                "rename",
-                dir,
-                format!("cannot publish output directory `{}`: {err}", dir.display()),
-            )
-        })?;
-        guard.disarm();
-        Ok(())
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(usage_issue(
+            signals,
+            "--out",
+            "output path already exists",
+        )),
+        Err(err) => Err(io_issue(
+            signals,
+            "rename",
+            dir,
+            format!("cannot publish output directory `{}`: {err}", dir.display()),
+        )),
     }
 }
 
-/// 単一出力ファイルを symlink 保護付きで検査し、一時ファイル + `rename` で原子的に公開する。
+/// 単一出力ファイルを symlink 保護付きで検査し、一時ファイル + `rename_noreplace` で原子的に公開する。
 pub(crate) fn validate_output_file(
     path: &Path,
     opts: OutOptions,
@@ -298,14 +367,16 @@ pub(crate) fn validate_output_file(
     if path.as_os_str().is_empty() {
         return Err(usage_issue(signals, "--out", "output path is empty"));
     }
-    let last = path
-        .as_os_str()
-        .to_string_lossy()
-        .trim_end_matches('/')
-        .rsplit('/')
-        .next()
-        .map(str::to_owned);
-    if matches!(last.as_deref(), Some("." | "..")) {
+    let raw_lossy = path.as_os_str().to_string_lossy();
+    if raw_lossy.ends_with('/') || raw_lossy.ends_with('\\') {
+        return Err(usage_issue(
+            signals,
+            "--out",
+            "output file path must not end with a directory separator",
+        ));
+    }
+    let last = raw_lossy.rsplit(['/', '\\']).next();
+    if matches!(last, Some("" | "." | "..")) {
         return Err(usage_issue(
             signals,
             "--out",
@@ -338,7 +409,9 @@ pub(crate) fn validate_output_file(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    if !opts.create_parents && !std::fs::metadata(parent).is_ok_and(|m| m.is_dir()) {
+    if opts.create_parents {
+        ensure_creatable_parent(parent).map_err(|msg| usage_issue(signals, "--out", msg))?;
+    } else if !std::fs::metadata(parent).is_ok_and(|m| m.is_dir()) {
         return Err(usage_issue(
             signals,
             "--out",
@@ -380,79 +453,152 @@ pub(crate) fn write_output_file_atomic(
             format!("cannot write temporary file `{}`: {err}", tmp_file.display()),
         )
     })?;
-    // 公開直前に symlink / dir でないことを再確認
-    if let Ok(meta) = std::fs::symlink_metadata(path) {
-        if !opts.overwrite {
-            return Err(usage_issue(
-                signals,
-                "--out",
-                format!("output file `{}` already exists", path.display()),
-            ));
+
+    match crate::platform::rename_noreplace(&tmp_file, path) {
+        Ok(()) => {
+            guard.disarm();
+            Ok(())
         }
-        if meta.file_type().is_symlink() || meta.is_dir() {
-            return Err(usage_issue(
-                signals,
-                "--out",
-                format!(
-                    "cannot overwrite directory or symlink output path `{}`",
-                    path.display()
-                ),
-            ));
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists && opts.overwrite => {
+            if let Ok(meta) = std::fs::symlink_metadata(path)
+                && (meta.file_type().is_symlink() || meta.is_dir())
+            {
+                return Err(usage_issue(
+                    signals,
+                    "--out",
+                    format!(
+                        "cannot overwrite directory or symlink output path `{}`",
+                        path.display()
+                    ),
+                ));
+            }
+            let backup = sibling_temp_path(path, "tla_file_backup");
+            crate::platform::rename_noreplace(path, &backup).map_err(|e| {
+                io_issue(
+                    signals,
+                    "rename",
+                    path,
+                    format!("cannot move existing output file `{}`: {e}", path.display()),
+                )
+            })?;
+            match crate::platform::rename_noreplace(&tmp_file, path) {
+                Ok(()) => {
+                    guard.disarm();
+                    let _ = std::fs::remove_file(&backup);
+                    Ok(())
+                }
+                Err(e) => {
+                    let _ = crate::platform::rename_noreplace(&backup, path);
+                    Err(io_issue(
+                        signals,
+                        "rename",
+                        path,
+                        format!("cannot publish `{}`: {e}", path.display()),
+                    ))
+                }
+            }
         }
-    }
-    std::fs::rename(&tmp_file, path).map_err(|err| {
-        io_issue(
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(usage_issue(
+            signals,
+            "--out",
+            format!("output file `{}` already exists", path.display()),
+        )),
+        Err(err) => Err(io_issue(
             signals,
             "rename",
             path,
             format!("cannot publish `{}`: {err}", path.display()),
-        )
-    })?;
-    guard.disarm();
-    Ok(())
+        )),
+    }
 }
 
-/// TLA+ 予約語および `archsig tla export` が生成するトップレベル識別子集合。
+/// TLA+ 標準組み込みモジュール名（モジュール名自己循環や TLC ログ識別衝突を防ぐため共通管理）。
+pub(crate) const TLA_STDLIB_MODULES: &[&str] = &[
+    "Naturals",
+    "Integers",
+    "Reals",
+    "Sequences",
+    "FiniteSets",
+    "Bags",
+    "TLC",
+    "TLCExt",
+    "_TLCTrace",
+    "_TETrace",
+    "_JsonTrace",
+    "Peano",
+    "ProtoReals",
+    "Randomization",
+    "Json",
+    "IOUtils",
+    "Toolbox",
+];
+
+/// TLA+ / TLA+2（SANY）予約語および `archsig tla export` が生成するトップレベル識別子集合。
 pub(crate) const TLA_RESERVED_IDENTS: &[&str] = &[
+    "ACTION",
     "ASSUME",
     "ASSUMPTION",
     "AXIOM",
     "BOOLEAN",
+    "BY",
     "CASE",
     "CHOOSE",
     "CONSTANT",
     "CONSTANTS",
+    "COROLLARY",
+    "DEF",
+    "DEFINE",
+    "DEFS",
     "DOMAIN",
     "ELSE",
     "ENABLED",
     "EXCEPT",
     "EXTENDS",
     "FALSE",
+    "HAVE",
+    "HIDE",
     "IF",
     "IN",
     "INSTANCE",
     "Int",
     "Init",
+    "LAMBDA",
+    "LEMMA",
     "LET",
     "LOCAL",
     "MODULE",
+    "NEW",
     "Nat",
     "Next",
+    "OBVIOUS",
+    "OMITTED",
+    "ONLY",
     "OTHER",
+    "PICK",
+    "PROOF",
+    "PROPOSITION",
+    "QED",
+    "RECURSIVE",
     "SF_",
+    "STATE",
     "STRING",
     "SUBSET",
+    "SUFFICES",
     "Spec",
+    "TAKE",
+    "TEMPORAL",
     "THEN",
     "THEOREM",
     "TRUE",
     "TypeOK",
     "UNCHANGED",
     "UNION",
+    "USE",
     "VARIABLE",
     "VARIABLES",
     "WF_",
     "WITH",
+    "WITNESS",
     "vars",
 ];
 
@@ -495,6 +641,7 @@ pub(crate) fn is_valid_tla_module_name(name: &str) -> bool {
         && name.bytes().next().is_some_and(|b| b.is_ascii_alphabetic())
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
         && !TLA_RESERVED_IDENTS.contains(&name)
+        && !TLA_STDLIB_MODULES.contains(&name)
 }
 
 /// ArchMap `Id` 規則（`[A-Za-z][A-Za-z0-9_.-]*`）を満たすか検査する。
@@ -612,6 +759,9 @@ mod tests {
         assert_eq!(allocate_tla_ident("vars", "v_", &mut used), "v_vars");
         assert_eq!(allocate_tla_ident("Spec", "v_", &mut used), "v_Spec");
         assert_eq!(allocate_tla_ident("IN", "p_", &mut used), "p_IN");
+        assert_eq!(allocate_tla_ident("STATE", "v_", &mut used), "v_STATE");
+        assert_eq!(allocate_tla_ident("ACTION", "p_", &mut used), "p_ACTION");
+        assert_eq!(allocate_tla_ident("LAMBDA", "p_", &mut used), "p_LAMBDA");
         assert_eq!(allocate_tla_ident("MyMod", "v_", &mut used), "MyMod_1");
     }
 
@@ -631,6 +781,9 @@ mod tests {
         assert!(is_valid_tla_module_name("ClaimAtomic"));
         assert!(!is_valid_tla_module_name("Spec"));
         assert!(!is_valid_tla_module_name("vars"));
+        assert!(!is_valid_tla_module_name("Integers"));
+        assert!(!is_valid_tla_module_name("Naturals"));
+        assert!(!is_valid_tla_module_name("TLC"));
         assert!(!is_valid_tla_module_name("123Bad"));
     }
 }

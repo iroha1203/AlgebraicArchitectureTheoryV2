@@ -5,9 +5,9 @@
 
 use super::tlc_log::{TlcOutcomeKind, parse_tlc_log};
 use super::{
-    TLA_INGEST_FORMAT, TLA_MAPPING_FORMAT, check_control, invalid_issue, is_valid_archmap_id,
-    is_valid_qname, is_valid_tla_module_name, jnode_to_json, relative_slash_path,
-    validate_output_file, write_output_file_atomic,
+    TLA_INGEST_FORMAT, TLA_MAPPING_FORMAT, check_control, encode_pretty_json, invalid_issue,
+    is_valid_archmap_id, is_valid_qname, is_valid_tla_module_name, jnode_to_json,
+    relative_slash_path, validate_output_file, write_output_file_atomic,
 };
 use crate::cli::{TlaIngestArgs, active_out_options, emit_progress};
 use crate::commands::{CommandOutput, read_bounded};
@@ -406,10 +406,7 @@ pub fn execute(
     )
     .map_err(|msg| invalid_issue(signals, Code::DuplicateFact, msg))?;
 
-    let out_bytes = format!(
-        "{}\n",
-        crate::cli::format::render_json_value(&base_json, crate::cli::OutputFormat::Pretty)
-    );
+    let out_bytes = encode_pretty_json(&base_json, &args.out, signals)?;
     check_control(control, signals)?;
     write_output_file_atomic(&args.out, out_bytes.as_bytes(), out_opts, signals)?;
 
@@ -581,6 +578,8 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
     }
 
     let mut variables = Vec::new();
+    let mut seen_fields = BTreeSet::new();
+    let mut seen_tla_vars = BTreeSet::new();
     let mut bounded_state_vars: u64 = 0;
     if let Some((
         _,
@@ -590,6 +589,9 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
         },
     )) = entries.iter().find(|(k, _)| k == "variables")
     {
+        if arr.is_empty() {
+            return Err("tla-mapping `variables` array must not be empty".to_owned());
+        }
         for item in arr {
             let JValue::Obj(flds) = &item.value else {
                 return Err("tla-mapping variables[] element must be an object".to_owned());
@@ -598,18 +600,64 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
                 flds.iter()
                     .find(|(fk, _)| fk == k)
                     .and_then(|(_, v)| match &v.value {
-                        JValue::Str(s) => Some(s.clone()),
+                        JValue::Str(s) if !s.is_empty() => Some(s.clone()),
                         _ => None,
                     })
-                    .ok_or_else(|| format!("tla-mapping variables[] missing `{k}`"))
+                    .ok_or_else(|| format!("tla-mapping variables[] missing nonempty string `{k}`"))
             };
-            if flds.iter().any(|(fk, _)| fk == "bound") {
-                bounded_state_vars += 1;
+            let archsig_field = f("archsig_field")?;
+            if !is_valid_qname(&archsig_field) {
+                return Err(format!(
+                    "invalid tla-mapping variables[].archsig_field `{archsig_field}`"
+                ));
+            }
+            if !seen_fields.insert(archsig_field.clone()) {
+                return Err(format!(
+                    "duplicate archsig_field `{archsig_field}` in tla-mapping variables[]"
+                ));
+            }
+            let tla_var = f("tla_var")?;
+            if !tla_var.bytes().next().is_some_and(|b| b.is_ascii_alphabetic())
+                || !tla_var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            {
+                return Err(format!(
+                    "invalid tla-mapping variables[].tla_var `{tla_var}`"
+                ));
+            }
+            if !seen_tla_vars.insert(tla_var.clone()) {
+                return Err(format!(
+                    "duplicate tla_var `{tla_var}` in tla-mapping variables[]"
+                ));
+            }
+            let ty = f("type")?;
+            let bound_node = flds.iter().find(|(fk, _)| fk == "bound").map(|(_, v)| v);
+            match ty.as_str() {
+                "Z" => {
+                    let Some(bn) = bound_node else {
+                        return Err(format!(
+                            "tla-mapping Z variable `{archsig_field}` must include explicit `bound`"
+                        ));
+                    };
+                    validate_mapping_bound(bn, &archsig_field)?;
+                    bounded_state_vars += 1;
+                }
+                "Bool" => {
+                    if bound_node.is_some() {
+                        return Err(format!(
+                            "tla-mapping Bool variable `{archsig_field}` must not specify `bound`"
+                        ));
+                    }
+                }
+                other => {
+                    return Err(format!(
+                        "unsupported tla-mapping variable type `{other}` on `{archsig_field}` (expected `Z` or `Bool`)"
+                    ));
+                }
             }
             variables.push(MappingVar {
-                archsig_field: f("archsig_field")?,
-                tla_var: f("tla_var")?,
-                ty: f("type")?,
+                archsig_field,
+                tla_var,
+                ty,
             });
         }
     } else {
@@ -617,65 +665,82 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
     }
 
     let mut inv_to_law = BTreeMap::new();
-    if let Some((
+    let Some((
         _,
         JNode {
-            value: JValue::Arr(arr),
+            value: JValue::Arr(inv_arr),
             ..
         },
     )) = entries.iter().find(|(k, _)| k == "invariants")
-    {
-        for item in arr {
-            if let JValue::Obj(flds) = &item.value {
-                let inv =
-                    flds.iter()
-                        .find(|(k, _)| k == "tla_invariant")
-                        .and_then(|(_, v)| match &v.value {
-                            JValue::Str(s) => Some(s.clone()),
-                            _ => None,
-                        });
-                let law = flds
-                    .iter()
-                    .find(|(k, _)| k == "archsig_law")
-                    .and_then(|(_, v)| match &v.value {
-                        JValue::Str(s) => Some(s.clone()),
-                        _ => None,
-                    });
-                if let (Some(i), Some(l)) = (inv, law) {
-                    inv_to_law.insert(i, l);
-                }
-            }
+    else {
+        return Err("tla-mapping missing `invariants` array".to_owned());
+    };
+    for item in inv_arr {
+        let JValue::Obj(flds) = &item.value else {
+            return Err("tla-mapping invariants[] element must be an object".to_owned());
+        };
+        let inv = flds
+            .iter()
+            .find(|(k, _)| k == "tla_invariant")
+            .and_then(|(_, v)| match &v.value {
+                JValue::Str(s) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            })
+            .ok_or_else(|| "tla-mapping invariants[] missing nonempty string `tla_invariant`".to_owned())?;
+        let law = flds
+            .iter()
+            .find(|(k, _)| k == "archsig_law")
+            .and_then(|(_, v)| match &v.value {
+                JValue::Str(s) if !s.is_empty() => Some(s.clone()),
+                _ => None,
+            })
+            .ok_or_else(|| "tla-mapping invariants[] missing nonempty string `archsig_law`".to_owned())?;
+        if inv_to_law.insert(inv.clone(), law).is_some() {
+            return Err(format!(
+                "duplicate tla_invariant `{inv}` in tla-mapping invariants[]"
+            ));
         }
     }
 
     let mut assumptions = Vec::new();
     let mut bounded_param_vars: u64 = 0;
-    if let Some((
+    let Some((
         _,
         JNode {
-            value: JValue::Arr(arr),
+            value: JValue::Arr(assump_arr),
             ..
         },
     )) = entries.iter().find(|(k, _)| k == "assumptions")
-    {
-        for item in arr {
-            if let JValue::Str(s) = &item.value {
-                if s.starts_with("param_domain:") {
-                    bounded_param_vars += 1;
-                }
-                assumptions.push(s.clone());
-            }
+    else {
+        return Err("tla-mapping missing `assumptions` array".to_owned());
+    };
+    for item in assump_arr {
+        let JValue::Str(s) = &item.value else {
+            return Err("tla-mapping assumptions[] element must be a string".to_owned());
+        };
+        if s.starts_with("param_domain:") {
+            bounded_param_vars += 1;
         }
+        assumptions.push(s.clone());
     }
 
+    let expected_bounded = bounded_state_vars + bounded_param_vars;
     let bounded_variable_count = match entries.iter().find(|(k, _)| k == "bounded_variable_count") {
-        Some((_, JNode { value: JValue::Num(raw), .. })) => raw
-            .parse::<u64>()
-            .map_err(|_| format!("invalid tla-mapping `bounded_variable_count` `{raw}`"))?,
+        Some((_, JNode { value: JValue::Num(raw), .. })) => {
+            let declared = raw
+                .parse::<u64>()
+                .map_err(|_| format!("invalid tla-mapping `bounded_variable_count` `{raw}`"))?;
+            if declared != expected_bounded {
+                return Err(format!(
+                    "inconsistent tla-mapping: bounded_variable_count ({declared}) does not match declared bounds ({expected_bounded})"
+                ));
+            }
+            declared
+        }
         Some(_) => {
             return Err("invalid tla-mapping `bounded_variable_count` (expected integer)".to_owned());
         }
-        None => bounded_state_vars + bounded_param_vars,
+        None => expected_bounded,
     };
 
     if correspondence_kind == "exact_finite_domain" && bounded_variable_count > 0 {
@@ -701,6 +766,32 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, String> {
         inv_to_law,
         assumptions,
     })
+}
+
+fn validate_mapping_bound(node: &JNode, field: &str) -> Result<(), String> {
+    let JValue::Obj(entries) = &node.value else {
+        return Err(format!("tla-mapping bound on `{field}` must be an object"));
+    };
+    let get_int = |k: &str| -> Result<i128, String> {
+        let raw = entries
+            .iter()
+            .find(|(ek, _)| ek == k)
+            .and_then(|(_, v)| match &v.value {
+                JValue::Str(s) => Some(s.as_str()),
+                _ => None,
+            })
+            .ok_or_else(|| format!("tla-mapping bound on `{field}` missing string `{k}`"))?;
+        raw.parse::<i128>()
+            .map_err(|_| format!("tla-mapping bound `{k}` on `{field}` is not an integer: `{raw}`"))
+    };
+    let min = get_int("min")?;
+    let max = get_int("max")?;
+    if min > max {
+        return Err(format!(
+            "tla-mapping bound on `{field}` has min ({min}) > max ({max})"
+        ));
+    }
+    Ok(())
 }
 
 fn parse_tla_value_to_archmap(ty: &str, raw: &str) -> Result<Json, String> {
@@ -789,13 +880,23 @@ mod tests {
             .replace("universal_proof", "exact_finite_domain")
             .replace(
                 "\"variables\": []",
-                "\"bounded_variable_count\": 2, \"variables\": []",
+                "\"bounded_variable_count\": 0, \"variables\": [{\"archsig_field\":\"M.E.x\",\"tla_var\":\"x\",\"type\":\"Z\",\"bound\":{\"min\":\"0\",\"max\":\"2\"}}]",
             );
         let node2 = archsig_common::json::parse_with_max_depth(bad_exact.as_bytes(), 32).unwrap();
         let err2 = parse_mapping(&node2)
             .err()
-            .expect("must reject exact_finite_domain with bounded vars > 0");
-        assert!(err2.contains("inconsistent"));
+            .expect("must reject spoofed bounded_variable_count=0 with Z bound");
+        assert!(err2.contains("does not match declared bounds"));
+
+        let missing_z_bound = bad_kind
+            .replace("universal_proof", "exact_finite_domain")
+            .replace(
+                "\"variables\": []",
+                "\"variables\": [{\"archsig_field\":\"M.E.x\",\"tla_var\":\"x\",\"type\":\"Z\"}]",
+            );
+        let node3 =
+            archsig_common::json::parse_with_max_depth(missing_z_bound.as_bytes(), 32).unwrap();
+        assert!(parse_mapping(&node3).is_err());
     }
 
     #[test]
