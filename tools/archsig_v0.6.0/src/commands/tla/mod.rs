@@ -580,7 +580,6 @@ pub(crate) const TLA_RESERVED_IDENTS: &[&str] = &[
     "PROVE",
     "QED",
     "RECURSIVE",
-    "SF_",
     "STATE",
     "STRING",
     "SUBSET",
@@ -597,7 +596,6 @@ pub(crate) const TLA_RESERVED_IDENTS: &[&str] = &[
     "USE",
     "VARIABLE",
     "VARIABLES",
-    "WF_",
     "WITH",
     "WITNESS",
     "vars",
@@ -631,9 +629,19 @@ pub(crate) fn allocate_tla_ident(raw: &str, prefix: &str, used: &mut BTreeSet<St
     if !is_tla_reserved_ident(&base) && used.insert(base.clone()) {
         return base;
     }
+    // `WF` / `SF` 等は `_{n}` を付けると `WF_*` / `SF_*` 禁止接頭辞になるため `prefix` を付与してから連番化する
+    let stem = if is_tla_reserved_ident(&format!("{base}_1")) {
+        let prefixed = format!("{prefix}{base}");
+        if !is_tla_reserved_ident(&prefixed) && used.insert(prefixed.clone()) {
+            return prefixed;
+        }
+        prefixed
+    } else {
+        base
+    };
     let mut n: usize = 1;
     loop {
-        let cand = format!("{base}_{n}");
+        let cand = format!("{stem}_{n}");
         if !is_tla_reserved_ident(&cand) && used.insert(cand.clone()) {
             return cand;
         }
@@ -770,6 +778,12 @@ mod tests {
         assert_eq!(allocate_tla_ident("PROVE", "v_", &mut used), "v_PROVE");
         assert_eq!(allocate_tla_ident("WF_flag", "v_", &mut used), "v_WF_flag");
         assert_eq!(allocate_tla_ident("SF_step", "p_", &mut used), "p_SF_step");
+        assert_eq!(allocate_tla_ident("WF", "v_", &mut used), "WF");
+        assert_eq!(allocate_tla_ident("WF", "p_", &mut used), "p_WF");
+        assert_eq!(allocate_tla_ident("WF", "p_", &mut used), "p_WF_1");
+        assert_eq!(allocate_tla_ident("SF", "v_", &mut used), "SF");
+        assert_eq!(allocate_tla_ident("SF", "v_", &mut used), "v_SF");
+        assert_eq!(allocate_tla_ident("SF", "v_", &mut used), "v_SF_1");
         assert_eq!(allocate_tla_ident("MyMod", "v_", &mut used), "MyMod_1");
     }
 
