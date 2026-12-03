@@ -58,5 +58,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialTypedCoreExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialLedgerSchemePoints
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialLedgerWords
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialFixedDiagramExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateGeneratorSquares
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateReferenceVertexExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSharedObservationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTargetQuantityExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialScalarLawExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialVertexPathExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

@@ -79,7 +79,7 @@ theorem FixedArrow.holds_of_comparison (a : FixedArrow D k) (c : k →+* R)
   have cancel := congrArg (fun M => M * f.inverse (D.source a.edge)) square
   simpa only [Matrix.mul_assoc, f.inverse_right, Matrix.mul_one] using cancel
 
-/-- Finite fixed diagrams list each reference generator once. -/
+/-- A finite family of reference-arrow squares with their named source and target frames. -/
 structure FixedDiagram (D : DiagramSignature) (k : Type u) where
   count : ℕ
   arrow : Fin count → FixedArrow D k

@@ -232,7 +232,7 @@ private theorem mapExtended_tensor {A B M N : Type u} [CommRing A] [CommRing B]
   | add x y hx hy => simp only [map_add, TensorProduct.add_tmul, hx, hy]
 
 /-- Module-term semantics commutes with coefficient-algebra maps. -/
-private theorem ModuleInputTerm.eval_map {A B : Type u} [CommRing A] [CommRing B]
+theorem ModuleInputTerm.eval_map {A B : Type u} [CommRing A] [CommRing B]
     [Algebra R A] [Algebra R B] (f : A →ₐ[R] B) {V : LawInputs S J}
     {p : LinearInputType S J} (e : ModuleInputTerm (k := k) (σ := σ) τ V p)
     (v : ActualLawInput C V A) :

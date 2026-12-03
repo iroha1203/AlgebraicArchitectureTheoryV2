@@ -161,8 +161,9 @@ theorem generated_evaluation (L : Display D k) (v : FixedValues D k) (F : FixedD
     (ruleEvaluation (completePresentation L v F) c).IsEquivalence :=
   ⟨complete_semantic_iff L v F c, F.evaluation L v c extra⟩
 
-/-- Every independently given full solution yields its diagram on the original presented category. -/
-def originalDiagram (L : Display D k) (v : FixedValues D k) (F : FixedDiagram D k)
+/-- The expanded sort graph contains the state components, frames and inverse frames.
+The quotient uses the written parallel paths of this graph. -/
+def expandedSortDiagram (L : Display D k) (v : FixedValues D k) (F : FixedDiagram D k)
     (c : k →+* R) (A : SemanticObject (completePresentation L v F) c)
     (T : Type u) [CommRing T] [Algebra R T] : CategoryTheory.Quotient L.Rel ⥤ ModuleCat T := by
   obtain ⟨hd, hL, hT, hp, hf, frame, _, hA, hu⟩ := (complete_semantic_iff L v F c A.val).mp A.property

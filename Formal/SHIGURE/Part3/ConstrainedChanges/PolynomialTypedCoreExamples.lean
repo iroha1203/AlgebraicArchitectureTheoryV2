@@ -210,6 +210,12 @@ private theorem wordLetter_eval (m : SyntaxComparison wordRecord wordRecord) :
   let a := (CategoryTheory.Quotient.functor (MatrixWordRelation ℤ wordPresentation coefficientMap)).obj wordPoint
   exact normalExpressionFunctor_oneLetter ℤ wordPresentation coefficientMap a a m
 
+private theorem identity_sign_comparisons_ne : SyntaxComparison.refl wordRecord ≠ signComparison := by
+  intro h
+  have hentry := congrArg (fun m : SyntaxComparison wordRecord wordRecord => m.matrix 0 0 0) h
+  exact (by decide : (1 : ℤ) ≠ -1) (by
+    simpa only [SyntaxComparison.refl, signComparison, Matrix.one_apply_eq, signMatrix] using hentry)
+
 /-- The identity matrix letter is related to the empty word at its endpoint. -/
 theorem identity_word_related :
     MatrixWordRelation ℤ wordPresentation coefficientMap identityLetter (𝟙 wordPoint) :=
@@ -222,8 +228,19 @@ theorem sign_identity_words_unrelated :
   have he := matrixWordRelation_sound ℤ wordPresentation coefficientMap wordPoint wordPoint
     identityLetter signLetter h
   simp only [wordLetter_eval] at he
-  have hentry := congrArg (fun m : SyntaxComparison wordRecord wordRecord => m.matrix 0 0 0) he
-  exact (by decide : (1 : ℤ) ≠ -1) (by
-    simpa only [SyntaxComparison.refl, signComparison, Matrix.one_apply_eq, signMatrix] using hentry)
+  exact identity_sign_comparisons_ne he
+
+private abbrev wordQuotient :=
+  CategoryTheory.Quotient.functor (MatrixWordRelation ℤ wordPresentation coefficientMap)
+
+/-- The identity and sign letters give distinct endomorphisms in the quotient groupoid. -/
+theorem identity_sign_quotient_ne : wordQuotient.map identityLetter ≠ wordQuotient.map signLetter := by
+  intro h
+  let F := normalExpressionFunctor ℤ wordPresentation coefficientMap
+  have he := congrArg (fun f : wordQuotient.obj wordPoint ⟶ wordQuotient.obj wordPoint => F.map f) h
+  change (matrixWordNormalization ℤ wordPresentation coefficientMap).map identityLetter =
+    (matrixWordNormalization ℤ wordPresentation coefficientMap).map signLetter at he
+  simp only [wordLetter_eval] at he
+  exact identity_sign_comparisons_ne he
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.TypedCoreExamples
