@@ -1,3 +1,8 @@
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehavior
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FinalBehaviorExamples
+import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearObservationLaws
+import Formal.SHIGURE.Part3.QuotientsSymmetry.LinearMinimalRecovery
+import Formal.SHIGURE.Part3.QuotientsSymmetry.NamedBehaviorComparison
 import Formal.SHIGURE.Part3.QuotientsSymmetry.AbelianKernelLifts
 import Formal.SHIGURE.Part3.QuotientsSymmetry.AbelianKernelSections
 import Formal.SHIGURE.Part3.QuotientsSymmetry.AbelianKernelExamples
