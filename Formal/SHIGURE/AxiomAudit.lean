@@ -617,6 +617,7 @@ import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualSourceKernelSections
 import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualTensorRange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
 
 /-! # SHIGURE kernel audit entry point -/
 
@@ -13326,6 +13327,75 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PhaseLedger.phaseLedgerPartIEquiv,
   SHIGURE.ConstrainedChanges.PhaseLedger.rational_repaired_oldFixed_rejected,
   SHIGURE.ConstrainedChanges.generalFixedEvaluatedPath_value_eq
+]
+
+/- Chapter 8.4: raw finish syntax and coherent coefficient transport -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishComparison.finish_comm,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishComparison.ofAllowedCoordinates,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.finishOp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.finishOp_map,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.map,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.map_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.map_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishRecord.polynomials_eq_iff,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishAdmittedBaseChange_eq_restrict,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishBaseChange_relations,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishComparisonBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpointBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpointBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpointCoefficientDiagram,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpoint_identification,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEndpoint_object_ext,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishEvaluationBaseChangeIso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIBusyBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIBusyBaseChange_finish,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartICoefficientEvaluation_baseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange_family,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointBaseChange_natural,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointCoefficientComparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIEndpointCoefficientFamily,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_busy,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_endpoint_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_evaluation_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_family,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_finish,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_natural,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_record,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitBaseChange_value,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitCoefficientComparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitCoefficientFamily,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitPoint,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitPoint_natural,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRawBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRawBaseChange_allowed,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRawBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRawBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSyntaxBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSyntaxBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSyntaxBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitBaseChange_value,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitCoefficientDiagram,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitTorusAlgEquiv_delta,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitTorusAlgEquiv_mu,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitTorusAlgEquiv_rho,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnit_identification_values,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishUnit_object_ext,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishValueBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.oldFixedAdmissible_finishOp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partI_finish_value,
+  SHIGURE.ConstrainedChanges.PhaseLedger.writeFinish_finishOp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.writeFinish_map,
+  SHIGURE.ConstrainedChanges.PhaseLedger.zeroFinish_raw_id_and_rejected
 ]
 
 end SHIGURE.AxiomAudit

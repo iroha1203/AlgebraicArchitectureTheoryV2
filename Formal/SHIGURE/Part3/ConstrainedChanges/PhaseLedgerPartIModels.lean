@@ -9,6 +9,17 @@ The execution category contains the original typed phase paths and a
 separate parameter vertex. The observation protocol uses the original
 translated atomic paths and the parameter space. Theorem 2.12 then
 interprets both families and their comparisons in a single Part I model.
+
+## Implementation notes
+
+Using only the original phase paths would omit the independently named
+parameter triple from the observation protocol. At `mu = 0`, the finish
+formula is independent of `rho` (`mu_zero_finish_independent`), so the
+state operations cannot recover that coordinate. A separate parameter
+vertex with only its identity operation records the original named point
+without adding phase transitions. The joined protocol retains both
+readouts, and its Part I comparisons preserve the named triple
+(`partI_parameters_eq`).
 -/
 
 universe u v w z

@@ -13,7 +13,16 @@ variable (R : Type u) [CommRing R]
 
 /-- A record writes the named finish on the fixed old-law domain and satisfies the evaluation test. -/
 def oldFixedAdmissible (test : Parameters R → Prop) : ObjectProperty (FinishRecord R) :=
-  fun x => x.finishOp = finish R x.parameters ∧ OldFixedLawTotal R x.parameters ∧ test x.parameters
+  fun x => x.finishPolynomial = (writeFinish R x.parameters).finishPolynomial ∧
+    OldFixedLawTotal R x.parameters ∧ test x.parameters
+
+/-- The old-law record executes the original finish on the fixed Busy coordinates. -/
+theorem oldFixedAdmissible_finishOp (test : Parameters R → Prop)
+    (x : (oldFixedAdmissible R test).FullSubcategory) (z : AmbientBusy R) :
+    x.obj.finishOp z = finish R x.obj.parameters z := by
+  have eq : x.obj = writeFinish R x.obj.parameters := FinishRecord.ext rfl x.property.1
+  exact (congrArg (fun y : FinishRecord R => y.finishOp z) eq).trans
+    (writeFinish_finishOp R x.obj.parameters z)
 
 /-- Read the parameters of each record and of each actual fixed-coordinate comparison. -/
 def oldFixedRecordReadout (test : Parameters R → Prop) :
@@ -35,7 +44,8 @@ noncomputable def oldFixedRecordEquiv (test : Parameters R → Prop) :
     have h : x.obj.parameters = y.obj.parameters :=
       congrArg (fun p : {p : OldFixedCandidate R // test p.val} => p.val.val) (Discrete.eq_of_hom g)
     have eq : x.obj = y.obj := FinishRecord.ext h
-      (x.property.1.trans ((congrArg (finish R) h).trans y.property.1.symm))
+      (x.property.1.trans ((congrArg (fun p => (writeFinish R p).finishPolynomial) h).trans
+        y.property.1.symm))
     exact ⟨eqToHom (ObjectProperty.FullSubcategory.ext eq), Subsingleton.elim _ _⟩⟩
   letI : F.EssSurj := Functor.essSurj_of_surj (F := F) (by
     intro p

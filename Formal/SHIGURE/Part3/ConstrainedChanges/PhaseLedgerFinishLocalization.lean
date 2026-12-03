@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishFiber
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerOldFixedLawOpen
+import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransport
 
 /-! # Coefficient change and localized points of Example 8.15
 
@@ -22,14 +23,82 @@ open CategoryTheory CategoryTheory.Limits
 variable (R : Type u) [CommRing R]
 variable {S : Type u} [CommRing S]
 
-/-- Reconstruct the written rules after mapping their named coefficients.
-The record component writes a new finish expression from the parameters.
-The coefficient action with identity and composition is `finishAdmittedBaseChange`,
-on the output groupoid whose records satisfy the written rule. -/
+variable {T : Type u} [CommRing T]
+
+/-- Both coordinate expressions and every named parameter are mapped coefficientwise. -/
+def FinishRecord.map (f : R →+* S) (x : FinishRecord R) : FinishRecord S :=
+  ⟨Parameters.map R f x.parameters, fun j => MvPolynomial.map f (x.finishPolynomial j)⟩
+
+@[simp] theorem FinishRecord.map_id (x : FinishRecord R) : x.map R (RingHom.id R) = x := by
+  apply FinishRecord.ext
+  · exact Parameters.ext rfl rfl rfl
+  · funext j
+    exact MvPolynomial.map_id _
+
+@[simp] theorem FinishRecord.map_comp (f : R →+* S) (g : S →+* T) (x : FinishRecord R) :
+    (x.map R f).map S g = x.map R (g.comp f) := by
+  apply FinishRecord.ext
+  · rfl
+  · funext j
+    exact MvPolynomial.map_map f g _
+
+/-- The coefficient map preserves the evaluation of both raw coordinates. -/
+theorem FinishRecord.finishOp_map (f : R →+* S) (x : FinishRecord R) (z : AmbientBusy R) :
+    (x.map R f).finishOp (f z.1, f z.2.1, f z.2.2) =
+      (f (x.finishOp z).1, f (x.finishOp z).2) := by
+  have inputs : (f ∘ (![z.1, z.2.1, z.2.2] : Fin 3 → R)) =
+      (![f z.1, f z.2.1, f z.2.2] : Fin 3 → S) := by
+    funext i
+    fin_cases i <;> rfl
+  apply Prod.ext
+  all_goals
+    simp only [FinishRecord.finishOp, FinishRecord.map, MvPolynomial.eval₂_map,
+      MvPolynomial.eval₂_comp_left, RingHom.id_comp, RingHom.comp_id, inputs]
+
+/-- The original written rule itself is mapped by the raw coefficient action. -/
+@[simp] theorem writeFinish_map (f : R →+* S) (p : Parameters R) :
+    (writeFinish R p).map R f = writeFinish S (Parameters.map R f p) := by
+  apply FinishRecord.ext
+  · rfl
+  funext j
+  fin_cases j <;> simp [FinishRecord.map, writeFinish, Parameters.map]
+
+/-- The raw output groupoid transports every written coordinate and every comparison. -/
+def finishRawBaseChange (f : R →+* S) : FinishRecord R ⥤ FinishRecord S where
+  obj x := x.map R f
+  map g := FinishComparison.ofEq S (congrArg (FinishRecord.map R f) (g.record_eq R))
+  map_id _ := (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
+  map_comp _ _ := (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
+
+theorem finishRawBaseChange_id : finishRawBaseChange R (RingHom.id R) = 𝟭 (FinishRecord R) :=
+  CategoryTheory.Functor.ext (FinishRecord.map_id R)
+    (h_map := fun _ _ _ => (inferInstanceAs (Subsingleton (FinishComparison R _ _))).elim _ _)
+
+theorem finishRawBaseChange_comp (f : R →+* S) (g : S →+* T) :
+    finishRawBaseChange R (g.comp f) = finishRawBaseChange R f ⋙ finishRawBaseChange S g :=
+  CategoryTheory.Functor.ext (fun x => (FinishRecord.map_comp R f g x).symm)
+    (h_map := fun _ _ _ => (inferInstanceAs (Subsingleton (FinishComparison T _ _))).elim _ _)
+
+/-- Zero finish is an actual raw input even though it fails the written finish test.
+Over the identity it retains the two zero output polynomials. -/
+theorem zeroFinish_raw_id_and_rejected :
+    let x : FinishRecord ℚ := ⟨⟨0, 0, 1⟩, fun _ => 0⟩
+    (finishRawBaseChange ℚ (RingHom.id ℚ)).obj x = x ∧ ¬ x.Allowed ℚ := by
+  dsimp only
+  refine ⟨FinishRecord.map_id ℚ _, fun h => ?_⟩
+  have eq := congrArg (fun y : FinishRecord ℚ => y.finishOp (1, 0, 0))
+    (FinishRecord.eq_written ℚ _ h)
+  change (⟨⟨0, 0, 1⟩, fun _ => 0⟩ : FinishRecord ℚ).finishOp (1, 0, 0) =
+    (writeFinish ℚ ⟨0, 0, 1⟩).finishOp (1, 0, 0) at eq
+  rw [writeFinish_finishOp] at eq
+  norm_num [FinishRecord.finishOp, finish] at eq
+
+/-- The primitive rule transport acts by the same raw coefficient map.
+The domain proof transports the original closure guard. -/
 def finishRuleBaseChange (f : R →+* S) : RuleMap (finishRuleData R) (finishRuleData S) where
   onData
     | .coefficients => Parameters.map R f
-    | .record => fun x => writeFinish S (Parameters.map R f x.parameters)
+    | .record => FinishRecord.map R f
   onParameter
     | .coefficients => Parameters.map R f
     | .write => id
@@ -44,7 +113,10 @@ def finishRuleBaseChange (f : R →+* S) : RuleMap (finishRuleData R) (finishRul
       apply (writeFinish_guard_iff S _).mpr
       simpa only [Parameters.map, map_mul, map_sub, map_zero, map_one] using
         congrArg f ((writeFinish_guard_iff R _).mp h)
-  interpret_comm rule x := by cases rule <;> rfl
+  interpret_comm rule x := by
+    cases rule
+    · rfl
+    · exact writeFinish_map R f _
 
 /-- The original syntax itself transports coefficientwise. -/
 theorem finishExpression_baseChange (f : R →+* S) (p : Parameters R) :
@@ -55,8 +127,6 @@ theorem finishExpression_baseChange (f : R →+* S) (p : Parameters R) :
   apply congrArg (RuleExpr.app (R := finishRuleData S) .coefficients (Parameters.map R f p))
   funext j
   exact j.elim0
-
-variable {T : Type u} [CommRing T]
 
 /-- Coefficient change on the admitted output groupoid of the written finish rules. -/
 def finishAdmittedBaseChange (f : R →+* S) : FinishAdmitted R ⥤ FinishAdmitted S where
@@ -69,20 +139,32 @@ def finishAdmittedBaseChange (f : R →+* S) : FinishAdmitted R ⥤ FinishAdmitt
   map_comp _ _ := ObjectProperty.hom_ext _ ((inferInstanceAs
     (Subsingleton (FinishComparison S _ _))).elim _ _)
 
-/-- The coefficient functor realizes reconstruction on each admitted record. -/
+/-- Restricting the raw transport preserves exactly the existing admitted records. -/
+theorem finishRawBaseChange_allowed (f : R →+* S) (x : FinishRecord R) (hx : x.Allowed R) :
+    ((finishRawBaseChange R f).obj x).Allowed S := by
+  have written := FinishRecord.eq_written R x hx
+  have h : (x.map R f) = writeFinish S (Parameters.map R f x.parameters) := by
+    rw [written, writeFinish_map]
+    rfl
+  have closed : (writeFinish R x.parameters).Closed R := written ▸ hx.2
+  change (x.map R f).Allowed S
+  rw [h]
+  refine ⟨rfl, (writeFinish_guard_iff S _).mpr ?_⟩
+  simpa only [Parameters.map, map_mul, map_sub, map_zero, map_one] using
+    congrArg f ((writeFinish_guard_iff R _).mp closed)
+
+/-- On admitted records the actual candidate action agrees with the raw transport. -/
 theorem finishAdmittedBaseChange_record (f : R →+* S) (x : FinishAdmitted R) :
     ((finishAdmittedBaseChange R f).obj x).obj =
-      (finishRuleBaseChange R f).onData .record x.obj := rfl
+      (finishRuleBaseChange R f).onData .record x.obj := by
+  change writeFinish S (Parameters.map R f x.obj.parameters) = x.obj.map R f
+  rw [FinishRecord.eq_written R x.obj x.property, writeFinish_map]
+  all_goals rfl
 
-/-- When the original record is allowed, writing its coefficients over the
-identity retains its originally supplied operation. -/
-theorem finishRuleBaseChange_id_allowed (x : FinishRecord R) (hx : x.Allowed R) :
-    (finishRuleBaseChange R (RingHom.id R)).onData .record x = x := by
-  have h : Parameters.map R (RingHom.id R) x.parameters = x.parameters := by
-    apply Parameters.ext <;> rfl
-  change writeFinish R (Parameters.map R (RingHom.id R) x.parameters) = x
-  rw [h]
-  exact (FinishRecord.eq_written R x hx).symm
+/-- The identity equation restricts to the same originally supplied allowed record. -/
+theorem finishRuleBaseChange_id_allowed (x : FinishRecord R) (_ : x.Allowed R) :
+    (finishRuleBaseChange R (RingHom.id R)).onData .record x = x :=
+  FinishRecord.map_id R x
 
 /-- Over the identity, reconstruction retains the original admitted record. -/
 theorem finishAdmittedBaseChange_id :
@@ -114,7 +196,119 @@ theorem finishEvaluation_synthesized_baseChange (f : R →+* S) (p : Candidate R
       (finishEvaluation S).obj (finishSyntaxOfCandidate S (Candidate.map R f p)) := by
   apply ObjectProperty.FullSubcategory.ext
   rw [finishAdmittedBaseChange_record, finishEvaluation_synthesized, finishEvaluation_synthesized]
-  all_goals rfl
+  exact writeFinish_map R f p.val
+
+/-- Coefficient change sends each actual generator to its raw comparison,
+with endpoints identified by recursive evaluation of the mapped expressions. -/
+def finishComparisonBaseChange (f : R →+* S) :
+    RuleComparisonMap (finishRuleBaseChange R f) (finishPresentation R).graph
+      (finishPresentation S).graph where
+  onGenerator {x y} e := by
+    let transport := finishRuleBaseChange R f
+    exact eqToHom (transport.eval_candidate x) ≫ (finishRawBaseChange R f).map e ≫
+      eqToHom (transport.eval_candidate y).symm
+
+/-- The original relations identify every pair of parallel comparison words. -/
+theorem finishBaseChange_relations (f : R →+* S) :
+    PreservesRuleRelations (finishPresentation R) (finishPresentation S)
+      (finishComparisonBaseChange R f) := by
+  intro x y a b _
+  exact CategoryTheory.Quotient.sound _ trivial
+
+/-- Transport actual closed syntax and all its comparisons through the original quotient. -/
+def finishSyntaxBaseChange (f : R →+* S) :
+    SyntaxGroupoid (finishPresentation R) ⥤ SyntaxGroupoid (finishPresentation S) :=
+  syntaxTransport (finishPresentation R) (finishPresentation S)
+    (finishComparisonBaseChange R f) (finishBaseChange_relations R f)
+
+private theorem finishBaseChange_generatorSound (f : R →+* S) :
+    GeneratorTransportSound (finishComparisonBaseChange R f) (finishRawBaseChange R f)
+      (fun _ => rfl) := by
+  intro x y a
+  exact (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
+
+/-- Restriction of the raw action is the same coefficient functor used by the fibers. -/
+theorem finishAdmittedBaseChange_eq_restrict (f : R →+* S) :
+    finishAdmittedBaseChange R f =
+      admissibleTransport (finishAdmissible R) (finishAdmissible S)
+        (finishRawBaseChange R f) (finishRawBaseChange_allowed R f) := by
+  refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
+  · apply ObjectProperty.FullSubcategory.ext
+    exact finishAdmittedBaseChange_record R f x
+  · intro x y a
+    apply ObjectProperty.hom_ext (finishAdmissible S finishRuleShape.outputType)
+    exact (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
+
+/-- The original evaluation functor commutes with coefficient change on every comparison word. -/
+def finishEvaluationBaseChangeIso (f : R →+* S) :
+    finishEvaluation R ⋙ finishAdmittedBaseChange R f ≅
+      finishSyntaxBaseChange R f ⋙ finishEvaluation S := by
+  rw [finishAdmittedBaseChange_eq_restrict]
+  exact evaluationTransportIso (finishPresentation R) (finishPresentation S)
+    (finishAdmissible R) (finishAdmissible S)
+    (finish_locallySound R) (finish_locallySound S)
+    (finish_relationsSound R) (finish_relationsSound S)
+    (finishComparisonBaseChange R f) (finishBaseChange_relations R f)
+    (finishRawBaseChange R f) (fun _ => rfl) (finishRawBaseChange_allowed R f)
+    (finishBaseChange_generatorSound R f)
+
+private theorem finishSyntaxHomSubsingleton (x y : SyntaxGroupoid (finishPresentation R)) :
+    Subsingleton (x ⟶ y) := by
+  constructor
+  intro f g
+  refine Quot.inductionOn f (fun p => Quot.inductionOn g (fun q => ?_))
+  exact CategoryTheory.Quotient.sound _ (show True from trivial)
+
+private theorem finishExpr_map_id {i : FinishKind} (x : RuleExpr (finishRuleData R) i) :
+    (finishRuleBaseChange R (RingHom.id R)).expression x = x := by
+  refine @RuleExpr.rec finishRuleShape (finishRuleData R)
+    (fun _ expr => (finishRuleBaseChange R (RingHom.id R)).expression expr = expr) ?_ i x
+  intro rule p args ih
+  cases rule
+  · have param : Parameters.map R (RingHom.id R) p = p :=
+      Parameters.ext rfl rfl rfl
+    change RuleExpr.app (R := finishRuleData R) .coefficients
+      (Parameters.map R (RingHom.id R) p) _ = _
+    rw [param]
+    exact congrArg (RuleExpr.app (R := finishRuleData R) FinishSymbol.coefficients p) (funext ih)
+  · exact congrArg (RuleExpr.app (R := finishRuleData R) FinishSymbol.write p) (funext ih)
+
+private theorem finishExpr_map_comp (f : R →+* S) (g : S →+* T)
+    {i : FinishKind} (x : RuleExpr (finishRuleData R) i) :
+    (finishRuleBaseChange R (g.comp f)).expression x =
+      (finishRuleBaseChange S g).expression ((finishRuleBaseChange R f).expression x) := by
+  refine @RuleExpr.rec finishRuleShape (finishRuleData R)
+    (fun _ expr => (finishRuleBaseChange R (g.comp f)).expression expr =
+      (finishRuleBaseChange S g).expression
+        ((finishRuleBaseChange R f).expression expr)) ?_ i x
+  intro rule p args ih
+  cases rule
+  · exact congrArg (RuleExpr.app (R := finishRuleData T) FinishSymbol.coefficients (Parameters.map R (g.comp f) p)) (funext ih)
+  · exact congrArg (RuleExpr.app (R := finishRuleData T) FinishSymbol.write p) (funext ih)
+
+/-- The syntax quotient action over the identity is the identity, on every comparison. -/
+theorem finishSyntaxBaseChange_id :
+    finishSyntaxBaseChange R (RingHom.id R) = 𝟭 (SyntaxGroupoid (finishPresentation R)) := by
+  refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
+  · let e := x.as.as.candidate
+    have h : (finishRuleBaseChange R (RingHom.id R)).candidate e = e :=
+      Subtype.ext (finishExpr_map_id R e.val)
+    exact congrArg (fun e => (⟨⟨⟨e⟩⟩⟩ : SyntaxGroupoid (finishPresentation R))) h
+  · intro x y a
+    exact (finishSyntaxHomSubsingleton R _ _).elim _ _
+
+/-- Coefficient maps compose on the syntax quotient, including every comparison. -/
+theorem finishSyntaxBaseChange_comp (f : R →+* S) (g : S →+* T) :
+    finishSyntaxBaseChange R (g.comp f) =
+      finishSyntaxBaseChange R f ⋙ finishSyntaxBaseChange S g := by
+  refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
+  · let e := x.as.as.candidate
+    have h : (finishRuleBaseChange R (g.comp f)).candidate e =
+        (finishRuleBaseChange S g).candidate ((finishRuleBaseChange R f).candidate e) :=
+      Subtype.ext (finishExpr_map_comp R f g e.val)
+    exact congrArg (fun e => (⟨⟨⟨e⟩⟩⟩ : SyntaxGroupoid (finishPresentation T))) h
+  · intro x y a
+    exact (finishSyntaxHomSubsingleton T _ _).elim _ _
 
 /-- Transport the same named coordinates and the two units of an open-fiber point. -/
 def UnitCandidate.map (f : R →+* S) (p : UnitCandidate R) : UnitCandidate S :=
@@ -169,6 +363,8 @@ theorem finishUnit_baseChange_finish (f : R →+* S) (x : FinishUnitFiber R) (z 
   let p := (finishUnitCandidate R x).val.val
   have hx : x.fst.fst.obj.finishOp = finish R p := FinishAdmitted.finish_eq R x.fst.fst
   rw [hx]
+  change (writeFinish S (Parameters.map R f p)).finishOp (f z.1, f z.2.1, f z.2.2) = _
+  rw [writeFinish_finishOp]
   exact (coefficient_change_formulas R f p 0 z (0, 0)).2.2.1
 
 /-- The Busy Law of the actual mapped record is carried by the same coefficient map. -/
@@ -335,6 +531,26 @@ def finishUnitTorusAlgEquiv : UnitCandidateRing k ≃ₐ[k] TorusRing k :=
   let e := Classical.choose (unit_candidate_ring_iso k)
   AlgEquiv.ofRingEquiv (f := e) (Classical.choose_spec (unit_candidate_ring_iso k)).1
 
+/-- The torus equivalence sends the localized delta coordinate to the first Laurent coordinate. -/
+theorem finishUnitTorusAlgEquiv_delta :
+    finishUnitTorusAlgEquiv k (algebraMap (CandidateRing k) (UnitCandidateRing k)
+      (Ideal.Quotient.mk _ (MvPolynomial.X 0))) =
+        algebraMap (MvPolynomial (Fin 2) k) (TorusRing k) (MvPolynomial.X 0) :=
+  (Classical.choose_spec (unit_candidate_ring_iso k)).2.1
+
+/-- The torus equivalence sends the localized mu coordinate to the second Laurent coordinate. -/
+theorem finishUnitTorusAlgEquiv_mu :
+    finishUnitTorusAlgEquiv k (algebraMap (CandidateRing k) (UnitCandidateRing k)
+      (Ideal.Quotient.mk _ (MvPolynomial.X 1))) =
+        algebraMap (MvPolynomial (Fin 2) k) (TorusRing k) (MvPolynomial.X 1) :=
+  (Classical.choose_spec (unit_candidate_ring_iso k)).2.2.1
+
+/-- The torus equivalence sends the localized rho coordinate to one. -/
+theorem finishUnitTorusAlgEquiv_rho :
+    finishUnitTorusAlgEquiv k (algebraMap (CandidateRing k) (UnitCandidateRing k)
+      (Ideal.Quotient.mk _ (MvPolynomial.X 2))) = 1 :=
+  (Classical.choose_spec (unit_candidate_ring_iso k)).2.2.2
+
 /-- The actual conditional groupoid is the discrete groupoid of the localized candidate points. -/
 theorem finishUnitFiber_localized_points :
     Nonempty (Discrete (UnitCandidateRing k →ₐ[k] R) ≌ FinishUnitFiber R) := by
@@ -359,8 +575,9 @@ theorem degenerate_finish_named_comparison_empty [Nontrivial R] (delta : R) :
     (∀ z, (writeFinish R ⟨delta, 0, 0⟩).finishOp z =
       (writeFinish R ⟨delta, 0, 1⟩).finishOp z) ∧
     IsEmpty (writeFinish R ⟨delta, 0, 0⟩ ⟶ writeFinish R ⟨delta, 0, 1⟩) := by
-  refine ⟨fun z => mu_zero_finish_independent R delta 0 1 z, ⟨fun f => ?_⟩⟩
-  exact named_parameters_distinct R delta (congrArg FinishRecord.parameters
-    (FinishComparison.record_eq R f))
+  refine ⟨fun z => ?_, ⟨fun f => ?_⟩⟩
+  · simpa only [writeFinish_finishOp] using mu_zero_finish_independent R delta 0 1 z
+  · exact named_parameters_distinct R delta (congrArg FinishRecord.parameters
+      (FinishComparison.record_eq R f))
 
 end SHIGURE.ConstrainedChanges.PhaseLedger

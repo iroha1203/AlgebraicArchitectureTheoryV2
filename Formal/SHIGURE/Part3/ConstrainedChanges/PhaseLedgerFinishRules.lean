@@ -7,10 +7,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRules
 
 The coefficient leaf writes all three named inputs. The unary rule writes the
 finish primitive and checks closure for the Busy state Law read from that very
-primitive. The ambient output type also admits arbitrary finish functions, so
-the semantic test is separate from generation. A comparison retains the actual
-coordinate isomorphisms and their fixed-frame conditions. At fixed coordinates
-these conditions leave a unique comparison between equal records.
+primitive. Raw records store arbitrary coordinate polynomials, so the permitted
+affine formula and closure are independent tests on records. Polynomial equality
+expresses agreement over all coefficient rings and inputs, including over the
+polynomial ring at its variables. A comparison retains the actual coordinate
+isomorphisms and their fixed-frame conditions.
 -/
 
 universe u
@@ -23,10 +24,33 @@ open CategoryTheory
 
 variable (R : Type u) [CommRing R]
 
-/-- Raw records of Example 8.15 retain the named inputs and the written finish primitive. -/
-@[ext] structure FinishRecord (R : Type u) where
+/-- Raw records retain the named inputs and both coordinate polynomials of the
+written finish. They can contain arbitrary polynomials in the three fixed inputs. -/
+@[ext] structure FinishRecord (R : Type u) [CommRing R] where
   parameters : Parameters R
-  finishOp : AmbientBusy R → Idle R
+  finishPolynomial : Fin 2 → MvPolynomial (Fin 3) R
+
+/-- The written coordinate polynomials act on the original Busy carrier. -/
+def FinishRecord.finishOp {R : Type u} [CommRing R]
+    (x : FinishRecord R) (z : AmbientBusy R) : Idle R :=
+  let atInput : Fin 3 → R := ![z.1, z.2.1, z.2.2]
+  (MvPolynomial.eval₂ (RingHom.id R) atInput (x.finishPolynomial 0),
+   MvPolynomial.eval₂ (RingHom.id R) atInput (x.finishPolynomial 1))
+
+/-- Equality of written coordinates is exactly agreement at every input after
+every coefficient map, including the universal input over the polynomial ring. -/
+theorem FinishRecord.polynomials_eq_iff {x y : FinishRecord R} :
+    x.finishPolynomial = y.finishPolynomial ↔
+      ∀ (S : Type u) [CommRing S] (f : R →+* S) (z : Fin 3 → S) (j : Fin 2),
+        MvPolynomial.eval₂ f z (x.finishPolynomial j) =
+          MvPolynomial.eval₂ f z (y.finishPolynomial j) := by
+  constructor
+  · intro h S _ f z j
+    rw [h]
+  · intro h
+    funext j
+    simpa only [MvPolynomial.eval₂_eta] using
+      h (MvPolynomial (Fin 3) R) MvPolynomial.C MvPolynomial.X j
 
 /-- The generated Busy Law is the actual observation difference of the written primitive. -/
 def FinishRecord.residual (x : FinishRecord R) (z : AmbientBusy R) : R :=
@@ -39,11 +63,21 @@ def FinishRecord.Closed (x : FinishRecord R) : Prop :=
     x.residual R (applyBusy R x.parameters a z) = 0
 
 /-- Write the original affine-interpolation finish, retaining `rho` even when `mu = 0`. -/
-def writeFinish (p : Parameters R) : FinishRecord R := ⟨p, finish R p⟩
+def writeFinish (p : Parameters R) : FinishRecord R :=
+  ⟨p, ![MvPolynomial.X 0 + MvPolynomial.C p.mu * MvPolynomial.X 2,
+    MvPolynomial.X 1 - MvPolynomial.C p.mu *
+      ((1 - MvPolynomial.C p.rho) * MvPolynomial.X 1 + MvPolynomial.C p.rho * MvPolynomial.X 2)]⟩
+
+/-- Rewrites evaluation of a written coordinate record to the original finish on the Busy carrier. -/
+@[simp] theorem writeFinish_finishOp (p : Parameters R) (z : AmbientBusy R) :
+    (writeFinish R p).finishOp z = finish R p z := by
+  simp [FinishRecord.finishOp, writeFinish, finish]
 
 /-- The actual observation difference of the generated primitive is the Busy Law. -/
 theorem writeFinish_residual (p : Parameters R) (z : AmbientBusy R) :
-    (writeFinish R p).residual R z = law R p z := read_finish R p z
+    (writeFinish R p).residual R z = law R p z := by
+  rw [FinishRecord.residual, writeFinish_finishOp]
+  exact read_finish R p z
 
 /-- Closure in the real application domain is exactly closure of the actual phase system. -/
 theorem writeFinish_closed_iff (p : Parameters R) :
@@ -69,7 +103,7 @@ theorem writeFinish_observation (p : Parameters R) (z : Busy R p) :
 
 /-- An independent semantic record uses the permitted finish formula and passes closure. -/
 def FinishRecord.Allowed (x : FinishRecord R) : Prop :=
-  x.finishOp = finish R x.parameters ∧ x.Closed R
+  x.finishPolynomial = (writeFinish R x.parameters).finishPolynomial ∧ x.Closed R
 
 /-- A semantic record with the permitted formula is the record written from its inputs. -/
 theorem FinishRecord.eq_written (x : FinishRecord R) (hx : x.Allowed R) :
@@ -77,7 +111,7 @@ theorem FinishRecord.eq_written (x : FinishRecord R) (hx : x.Allowed R) :
 
 /-- Actual comparisons on the three fixed carriers in Example 8.15. The recorded
 coordinates, all input coefficients and the original finish operation are respected. -/
-@[ext] structure FinishComparison (R : Type u) (x y : FinishRecord R) where
+@[ext] structure FinishComparison (R : Type u) [CommRing R] (x y : FinishRecord R) where
   idle : Idle R ≃ Idle R
   busy : AmbientBusy R ≃ AmbientBusy R
   atomic : R ≃ R
@@ -85,7 +119,7 @@ coordinates, all input coefficients and the original finish operation are respec
   busy_fixed : ∀ z, busy z = z
   atomic_fixed : ∀ z, atomic z = z
   parameters : x.parameters = y.parameters
-  finish_comm : ∀ z, idle (x.finishOp z) = y.finishOp (busy z)
+  finishPolynomial : x.finishPolynomial = y.finishPolynomial
 
 /-- The comparison squares for the actual projections to the single ledger. -/
 theorem FinishComparison.projection_comm {x y : FinishRecord R} (f : FinishComparison R x y) :
@@ -94,18 +128,20 @@ theorem FinishComparison.projection_comm {x y : FinishRecord R} (f : FinishCompa
   exact ⟨fun z => by rw [f.atomic_fixed, f.idle_fixed],
     fun z => by rw [f.atomic_fixed, f.busy_fixed]⟩
 
-omit [CommRing R] in
-/-- Since all coordinates and parameters are fixed, any admissible comparison gives equal records. -/
-theorem FinishComparison.record_eq {x y : FinishRecord R} (f : FinishComparison R x y) : x = y := by
-  apply FinishRecord.ext f.parameters
-  funext z
-  simpa only [f.idle_fixed, f.busy_fixed] using f.finish_comm z
+/-- Fixed coordinates and comparison of both written polynomials determine the record. -/
+theorem FinishComparison.record_eq {x y : FinishRecord R} (f : FinishComparison R x y) : x = y :=
+  FinishRecord.ext f.parameters f.finishPolynomial
+
+/-- The written-coordinate comparison commutes with actual finish evaluation. -/
+theorem FinishComparison.finish_comm {x y : FinishRecord R} (f : FinishComparison R x y)
+    (z : AmbientBusy R) : f.idle (x.finishOp z) = y.finishOp (f.busy z) := by
+  rw [f.idle_fixed, f.busy_fixed, f.record_eq R]
 
 /-- The inverse construction uses identity coordinate maps. -/
 def FinishComparison.ofEq {x y : FinishRecord R} (h : x = y) : FinishComparison R x y := by
   subst y
   exact ⟨Equiv.refl _, Equiv.refl _, Equiv.refl _, fun _ => rfl, fun _ => rfl, fun _ => rfl,
-    rfl, fun _ => rfl⟩
+    rfl, rfl⟩
 
 /-- The coordinate requirements determine all comparisons. -/
 instance {x y : FinishRecord R} : Subsingleton (FinishComparison R x y) := by
@@ -115,6 +151,18 @@ instance {x y : FinishRecord R} : Subsingleton (FinishComparison R x y) := by
   · exact Equiv.ext fun z => (f.idle_fixed z).trans (g.idle_fixed z).symm
   · exact Equiv.ext fun z => (f.busy_fixed z).trans (g.busy_fixed z).symm
   · exact Equiv.ext fun z => (f.atomic_fixed z).trans (g.atomic_fixed z).symm
+
+/-- All former fixed-coordinate comparisons between permitted operations lift
+to the polynomial records. Equality of the three parameters forces equality
+of the two independently tested permitted coordinate polynomials. -/
+def FinishComparison.ofAllowedCoordinates {x y : FinishRecord R}
+    (hx : x.Allowed R) (hy : y.Allowed R)
+    (idle : Idle R ≃ Idle R) (busy : AmbientBusy R ≃ AmbientBusy R) (atomic : R ≃ R)
+    (idle_fixed : ∀ z, idle z = z) (busy_fixed : ∀ z, busy z = z)
+    (atomic_fixed : ∀ z, atomic z = z) (parameters : x.parameters = y.parameters) :
+    FinishComparison R x y :=
+  ⟨idle, busy, atomic, idle_fixed, busy_fixed, atomic_fixed, parameters,
+    hx.1.trans ((congrArg (fun p => (writeFinish R p).finishPolynomial) parameters).trans hy.1.symm)⟩
 
 /-- The raw output groupoid composes the actual fixed-coordinate comparisons. -/
 instance : Groupoid (FinishRecord R) where
@@ -128,7 +176,6 @@ instance : Groupoid (FinishRecord R) where
   inv_comp _ := Subsingleton.elim _ _
   comp_inv _ := Subsingleton.elim _ _
 
-omit [CommRing R] in
 /-- Every actual self-comparison is the identity, as required by the fixed coordinates. -/
 theorem finish_comparison_eq_id (x : FinishRecord R) (f : x ⟶ x) : f = 𝟙 x :=
   (inferInstanceAs (Subsingleton (FinishComparison R x x))).elim _ _
@@ -259,7 +306,11 @@ def finishAdmittedEquiv : FinishAdmitted R ≃ Candidate R where
 
 /-- The actually evaluated primitive of an admitted record is the original phase system's finish. -/
 theorem FinishAdmitted.finish_eq (x : FinishAdmitted R) :
-    x.obj.finishOp = finish R (x.toCandidate R).val := x.property.1
+    x.obj.finishOp = finish R (x.toCandidate R).val := by
+  funext z
+  change x.obj.finishOp z = finish R x.obj.parameters z
+  exact (congrArg (fun y : FinishRecord R => y.finishOp z)
+    (FinishRecord.eq_written R x.obj x.property)).trans (writeFinish_finishOp R x.obj.parameters z)
 
 /-- Canonical synthesis uses the actual coefficient leaf and the original write rule. -/
 def finishSyntaxOfCandidate (p : Candidate R) : SyntaxGroupoid (finishPresentation R) :=
