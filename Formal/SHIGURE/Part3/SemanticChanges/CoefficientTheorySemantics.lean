@@ -145,7 +145,7 @@ theorem rectangle_by_tests {C D E H : Cat.{cv,cu}} {p : C ⟶ D} {q : E ⟶ H}
 
 /-- Discharge rowwise unit naturality when each coefficient pseudofunctor's unit
 is induced by equality of functors; no additional compatibility premise is needed for the transports. -/
-private theorem unitOfTransport (R : B)
+theorem unitOfTransport (R : B)
     (h : ∀ X, ∃ e : (D.coeff X).map (𝟙 (.mk R)) = 𝟙 _,
       (D.coeff X).mapId (.mk R) = eqToIso e) : D.UnitNatural R := by
   intro X Y i
@@ -157,7 +157,7 @@ private theorem unitOfTransport (R : B)
 
 /-- Discharge rowwise compositor naturality when coefficient compositors are
 equality transports, using the two endpoints of each theory-pullback square. -/
-private theorem compOfTransport {R S U : B} (f : R ⟶ S) (g : S ⟶ U)
+theorem compOfTransport {R S U : B} (f : R ⟶ S) (g : S ⟶ U)
     (h : ∀ X, ∃ e : (D.coeff X).map (f.toLoc ≫ g.toLoc) =
         (D.coeff X).map f.toLoc ≫ (D.coeff X).map g.toLoc,
       (D.coeff X).mapComp f.toLoc g.toLoc = eqToIso e) : D.CompNatural f g := by
@@ -731,7 +731,7 @@ private theorem tuple_surjective {K L : Type u} (g : K → L) (A : L → Zariski
   exact Assignment.mapSorts_apply (X := fun t => (A t).val.obj U) g pre v
 
 /-- API for positive formulas, including sheaf-local disjunction and existential witnesses. -/
-private theorem pullback_formula_iff (i : Interpretation S T) (A : Models T B)
+theorem pullback_formula_iff (i : Interpretation S T) (A : Models T B)
     {Γ : List S.signature.SortType} (p : Formula S.signature Γ)
     (U : (Over B)ᵒᵖ) (a : (sheafTuple (A.obj.carrier ∘ i.onSort) Γ).val.obj U) :
     a ∈ ((structurePullback i A).interpretFormula p).carrier.obj U ↔
@@ -814,7 +814,7 @@ private theorem predicate_ext {C : Type v} [Category.{w} C]
   rfl
 
 /-- API reconstructing the actual primitive sheaf structure from all formula memberships. -/
-private theorem structure_eq_of_formula_iff
+theorem structure_eq_of_formula_iff
     {C : Type v} [Category.{w} C] {J : GrothendieckTopology C} {sig : Signature.{u}}
     {A D : SheafStructure sig J} (hc : A.carrier = D.carrier)
     (h : ∀ {Γ : List sig.SortType} (p : Formula sig Γ) (U : Cᵒᵖ)
@@ -875,12 +875,12 @@ private theorem structure_eq_of_formula_iff
   rfl
 
 /-- Native models regarded as globally split objects of the actual copying fiber. -/
-private def constantModel (M : Model T) (B : Scheme.{u}) : Models T B :=
+def constantModel (M : Model T) (B : Scheme.{u}) : Models T B :=
   ⟨constantStructure B M.obj, isZariskiSplit_constant T M,
     fun l => constantStructure_holdsLaw M.obj (T.law l) (M.property l)⟩
 
 /-- Formula comparison with the original native reduct on a constant chart. -/
-private theorem pullback_constant (i : Interpretation S T) (M : Model T) (B : Scheme.{u}) :
+theorem pullback_constant (i : Interpretation S T) (M : Model T) (B : Scheme.{u}) :
     structurePullback i (constantModel M B) = constantStructure B (i.pullback.obj M).obj := by
   refine structure_eq_of_formula_iff
     (A := structurePullback i (constantModel M B))
@@ -1246,7 +1246,7 @@ theorem context_square {P Q : PrimitivePresentation.{u}}
 
 /-- Arrange the actual copying coefficient functors and quotient theory pullbacks
 into strict rows for Setting 7.1; the previously proved coefficient square supplies interchange. -/
-private def copyingRows : TheoryRows Scheme.{u}ᵒᵖ Theory.{u}ᵒᵖ where
+def copyingRows : TheoryRows Scheme.{u}ᵒᵖ Theory.{u}ᵒᵖ where
   coeff T := (copyingCoefficients T.unop).toPseudoFunctor'
   pull R {X Y} i := (quotientPullback i.unop R.unop).toCatHom
   pull_id R X := Cat.ext (pullback_identity (S := X.unop) R.unop)
@@ -1261,14 +1261,14 @@ private def copyingRows : TheoryRows Scheme.{u}ᵒᵖ Theory.{u}ᵒᵖ where
 
 /-- Verify the copying coefficient units are natural in theory by using their
 strict functor identity laws, enabling the row construction to assemble into a coherent family. -/
-private theorem copyingUnitNatural (R : Scheme.{u}ᵒᵖ) : copyingRows.UnitNatural R := by
+theorem copyingUnitNatural (R : Scheme.{u}ᵒᵖ) : copyingRows.UnitNatural R := by
   apply copyingRows.unitOfTransport R
   intro X
   exact ⟨(copyingCoefficients X.unop).map_id R, rfl⟩
 
 /-- Verify copying coefficient compositors are natural in theory using the strict
 composition law of coefficient restriction, supplying the second modification needed for assembly. -/
-private theorem copyingCompNatural {R S U : Scheme.{u}ᵒᵖ} (f : R ⟶ S) (g : S ⟶ U) :
+theorem copyingCompNatural {R S U : Scheme.{u}ᵒᵖ} (f : R ⟶ S) (g : S ⟶ U) :
     copyingRows.CompNatural f g := by
   apply copyingRows.compOfTransport f g
   intro X

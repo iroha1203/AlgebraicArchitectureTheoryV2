@@ -47,6 +47,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeStandardCoefficientRestriction
 import Formal.SHIGURE.Part3.SemanticChanges.CanonicalIndexedRestrictionExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingOriginalReadout
 import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorTypedReadout
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalPartIIReferencedReadout
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingReferencedReadout
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorReferencedReadout
 import Formal.SHIGURE.Part3.SemanticChanges.IntrinsicUnaryProgramExamples
 import Formal.SHIGURE.Part3.SemanticChanges.TypedTensorOperandExamples
 import Formal.SHIGURE.Part3.SemanticChanges.OriginalProgramPredicateExamples
@@ -100,5 +103,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeTranslationPrograms
 import Formal.SHIGURE.Part3.SemanticChanges.NativeTranslationPredicateExamples
 import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.ComparisonContextRealizations
+
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingNativeReferencedAction
+import Formal.SHIGURE.Part3.SemanticChanges.NativeDerivedFixedOriginalRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorNativeReferencedAction
+
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingNativeCoefficientFamily
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingNativeContextFamily
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingNativeMixedTransport
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorNativeCoefficientFamily
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorNativeContextFamily
+import Formal.SHIGURE.Part3.SemanticChanges.OriginalTensorNativeMixedTransport
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

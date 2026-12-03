@@ -3149,6 +3149,25 @@ structure ChosenInterpretations.Closed (U : ∀ i, Context (D.presentation i)) :
   composition : ∀ {i j m} (f : i ⟶ j) (g : j ⟶ m),
     ComparisonSupported (D.composition f g) (U i) (U m)
 
+/-- The declared selected presentations with the specified retained representatives
+and comparison witnesses. Each witness is the restriction of the given tree. -/
+def ChosenInterpretations.restrict (U : ∀ i, Context (D.presentation i)) (h : D.Closed U) :
+    ChosenInterpretations k J := by
+  let rep : ∀ {i j : J}, (i ⟶ j) → Interpretation (U i).selected (U j).selected :=
+    fun {_ _} f => restrictedInterpretation (D.rep f) _ _ (h.representative f)
+  let unit (i : J) : ComparisonWitness (rep (𝟙 i)) (Interpretation.identity (U i).selected) :=
+    comparisonBySquares (D.unit i) (U i) (U i) (rep (𝟙 i)) (Interpretation.identity (U i).selected)
+      (restrictedPrograms_square (D.rep (𝟙 i)) _ _ (h.representative (𝟙 i)))
+      (identity_context_square (U i)) (h.unit i)
+  let composition {i j m : J} (f : i ⟶ j) (g : j ⟶ m) :
+      ComparisonWitness (rep (f ≫ g)) ((rep g).comp (rep f)) :=
+    comparisonBySquares (D.composition f g) (U i) (U m) (rep (f ≫ g)) ((rep g).comp (rep f))
+      (restrictedPrograms_square (D.rep (f ≫ g)) _ _ (h.representative (f ≫ g)))
+      (composite_context_square (D.rep f) (D.rep g) (U i) (U j) (U m) (rep f) (rep g)
+        (restrictedPrograms_square (D.rep f) _ _ (h.representative f))
+        (restrictedPrograms_square (D.rep g) _ _ (h.representative g))) (h.composition f g)
+  exact ⟨fun i => (U i).selected, rep, unit, composition⟩
+
 /-- A closed family restricts each arrow index and all the particular comparison trees.
 The identities and composites of the resulting theory functor are witnessed by exactly
 the original trees on each retained declaration. -/

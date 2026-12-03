@@ -788,8 +788,32 @@ private def quotientModelPullback {P Q : Presentation k} (i : P ⟶ Q) (R : Comm
     Models Q R ⥤ Models P R :=
   Quotient.liftOn i (fun j => pullback j R) (fun x y h => pullback_equivalent x y h R)
 
+/-- The actual quotient pullback used by the bundled specified-domain
+coefficient and theory action. -/
+abbrev nativeQuotientPullback {P Q : Presentation k} (f : P ⟶ Q) (R : CommAlgCat.{u} k) :
+    Models Q R ⥤ Models P R :=
+  quotientModelPullback f R
+
+/-- The chosen quotient representative acts by its actual specified-domain pullback. -/
+theorem nativeQuotientPullback_out {P Q : Presentation k} (f : P ⟶ Q) (R : CommAlgCat.{u} k) :
+    pullback f.out R = nativeQuotientPullback f R :=
+  congrArg (fun g : P ⟶ Q => nativeQuotientPullback g R) (Quotient.out_eq f)
+
+/-- The actual quotient pullback is strictly unital. -/
+theorem nativeQuotientPullback_id (P : Presentation k) (R : CommAlgCat.{u} k) :
+    nativeQuotientPullback (𝟙 P) R = 𝟭 _ :=
+  theory_identity P R
+
+/-- The actual quotient pullback reverses compositions of interpretation indices. -/
+theorem nativeQuotientPullback_comp {P Q W : Presentation k} (f : P ⟶ Q) (g : Q ⟶ W)
+    (R : CommAlgCat.{u} k) :
+    nativeQuotientPullback g R ⋙ nativeQuotientPullback f R = nativeQuotientPullback (f ≫ g) R :=
+  Quotient.inductionOn₂ (motive := fun f g =>
+    nativeQuotientPullback g R ⋙ nativeQuotientPullback f R = nativeQuotientPullback (f ≫ g) R)
+    f g (fun i j => theory_composition i j R)
+
 /-- Setting 7.1: assemble the coefficient and interpretation rows for specified-domain tensor models from their concrete pullbacks. -/
-private def tensorRows (k : Type u) [CommRing k] :
+def tensorRows (k : Type u) [CommRing k] :
     TheoryRows (CommAlgCat.{u} k) (Presentation k)ᵒᵖ where
   coeff P := modelCoefficients P.unop
   pull R {X Y} i := (quotientModelPullback i.unop R).toCatHom
@@ -857,7 +881,7 @@ private theorem tensorUnitAtRepresentative {P Q : Presentation k} (i : Interpret
       (unitSortMap Q R M (i.program.onSort s)))).symm
 
 /-- Setting 7.1: obtain naturality of the coefficient unit from its representative-level square. -/
-private theorem tensorUnitNatural (R : CommAlgCat.{u} k) : (tensorRows k).UnitNatural R := by
+theorem tensorUnitNatural (R : CommAlgCat.{u} k) : (tensorRows k).UnitNatural R := by
   intro X Y i
   exact Quotient.inductionOn (motive := fun a : Y.unop ⟶ X.unop => (tensorRows k).UnitAt R a.op)
     i.unop (fun j => tensorUnitAtRepresentative j R)
@@ -877,7 +901,7 @@ private theorem tensorCompAtRepresentative {P Q : Presentation k} (i : Interpret
       (towerInvSortMap Q f g M (i.program.onSort s)))).symm
 
 /-- Setting 7.1: faithful sort evaluation promotes the representative composition square to the natural coefficient comparison. -/
-private theorem tensorCompNatural {R S U : CommAlgCat.{u} k} (f : R ⟶ S) (g : S ⟶ U) :
+theorem tensorCompNatural {R S U : CommAlgCat.{u} k} (f : R ⟶ S) (g : S ⟶ U) :
     (tensorRows k).CompNatural f g := by
   intro X Y i
   exact Quotient.inductionOn (motive := fun a : Y.unop ⟶ X.unop => (tensorRows k).CompAt f g a.op)

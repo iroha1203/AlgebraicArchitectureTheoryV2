@@ -166,7 +166,7 @@ private theorem rebase_readout {P Q : Theory} (S : SharedSignature P.signature Q
     exact eq_of_heq ((cast_heq _ x).trans (xy.trans (cast_heq _ y).symm))
 
 /-- Each component of the actual directly restricted model reads the original state map at that same position. -/
-private theorem component_reduct (h : U ≤ V) {i k : J} (f : i ⟶ k)
+theorem restrictWritten_component (h : U ≤ V) {i k : J} (f : i ⟶ k)
     (A : D.SelectedFixedModels V.val i M) (B : D.SelectedFixedModels V.val k M) (N : D.WrittenRealization W V M f A B)
     (s : (signature (U.val.val i)).SortType)
     (x : ((D.fixedRestriction (U := U.val) (V := V.val) h i M).obj A).model.obj.carrier s)
@@ -222,7 +222,7 @@ theorem restrictWritten_evaluate (h : U ≤ V) {i k : J} (f : i ⟶ k) (A : D.Se
   intro s x
   let y := cast (congrArg (fun t => t.carrier s) (D.endpoint_reduct W M h i A).symm) x
   have pos : HEq x y := (cast_heq _ x).symm
-  have direct := D.component_reduct W M h f A B N s x y pos
+  have direct := D.restrictWritten_component W M h f A B N s x y pos
   have mapped := same_map_component (h i) (D.restriction (U := U.val) (V := V.val) h i)
     (Copying.restrictNativePresentation_eq (h i)).symm (FixedModel.Hom.modelHom g) s x y pos
   have interchange := fixed_transport_heq r
