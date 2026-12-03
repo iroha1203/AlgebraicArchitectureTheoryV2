@@ -525,23 +525,38 @@ fn parse_mapping(node: &JNode) -> Result<ParsedMapping, (Code, String)> {
 }
 
 fn parse_mapping_body(node: &JNode) -> Result<ParsedMapping, String> {
-    let entries = match &node.value {
-        JValue::Obj(e) => e,
-        _ => return Err("tla-mapping root must be a JSON object".to_owned()),
+    let _ = jnode_to_json(node)?;
+    let JValue::Obj(entries) = &node.value else {
+        return Err("tla-mapping root must be a JSON object".to_owned());
     };
+    const ALLOWED_KEYS: &[&str] = &[
+        "format", "semantics", "module", "reading", "snapshot", "subject", "entity",
+        "source_origin_mode", "correspondence_kind", "bounded_variable_count", "check_deadlock",
+        "digests", "variables", "actions", "invariants", "excluded_optional_laws", "assumptions",
+    ];
+    for (k, _) in entries {
+        if !ALLOWED_KEYS.contains(&k.as_str()) {
+            return Err(format!("unknown field `{k}` in tla-mapping"));
+        }
+    }
     let get_str = |key: &str| -> Result<String, String> {
         entries
             .iter()
             .find(|(k, _)| k == key)
             .and_then(|(_, v)| match &v.value {
-                JValue::Str(s) => Some(s.clone()),
+                JValue::Str(s) if !s.is_empty() => Some(s.clone()),
                 _ => None,
             })
-            .ok_or_else(|| format!("tla-mapping missing string field `{key}`"))
+            .ok_or_else(|| format!("tla-mapping missing nonempty string field `{key}`"))
     };
     let module = get_str("module")?;
     if !is_valid_tla_module_name(&module) {
         return Err(format!("invalid tla-mapping module name `{module}`"));
+    }
+    let _reading = get_str("reading")?;
+    let snapshot = get_str("snapshot")?;
+    if !is_valid_archmap_id(&snapshot) {
+        return Err(format!("invalid tla-mapping snapshot id `{snapshot}`"));
     }
     let subject = get_str("subject")?;
     if !is_valid_archmap_id(&subject) {
@@ -560,36 +575,47 @@ fn parse_mapping_body(node: &JNode) -> Result<ParsedMapping, String> {
             "invalid tla-mapping correspondence_kind `{correspondence_kind}` (expected `finite_model_bounded` or `exact_finite_domain`)"
         ));
     }
+    let source_origin_mode = get_str("source_origin_mode")?;
+    if !matches!(
+        source_origin_mode.as_str(),
+        "observed" | "proposed" | "specification"
+    ) {
+        return Err(
+            "invalid tla-mapping `source_origin_mode` (expected `observed`, `proposed`, or `specification`)"
+                .to_owned(),
+        );
+    }
+    if !entries
+        .iter()
+        .any(|(k, v)| k == "check_deadlock" && matches!(v.value, JValue::Bool(_)))
+    {
+        return Err("tla-mapping missing boolean field `check_deadlock`".to_owned());
+    }
 
-    let source_origin_mode = match entries.iter().find(|(k, _)| k == "source_origin_mode") {
-        Some((_, JNode { value: JValue::Str(s), .. }))
-            if matches!(s.as_str(), "observed" | "proposed" | "specification") =>
-        {
-            s.clone()
-        }
-        Some(_) => {
-            return Err(
-                "invalid tla-mapping `source_origin_mode` (expected `observed`, `proposed`, or `specification`)"
-                    .to_owned(),
-            );
-        }
-        None => "proposed".to_owned(),
-    };
-
-    // digests オブジェクトの存在と形式を確認
+    // digests オブジェクトの存在と sha256:<64桁小文字hex> 形式を確認
     let Some((_, JNode { value: JValue::Obj(digest_entries), .. })) =
         entries.iter().find(|(k, _)| k == "digests")
     else {
         return Err("tla-mapping missing `digests` object".to_owned());
     };
-    for req_d in ["law_model_digest", "archmap_model_digest", "tla_bytes_digest", "cfg_bytes_digest"] {
+    const REQ_DIGESTS: &[&str] = &[
+        "law_model_digest", "archmap_model_digest", "tla_bytes_digest", "cfg_bytes_digest",
+    ];
+    for (k, _) in digest_entries {
+        if !REQ_DIGESTS.contains(&k.as_str()) {
+            return Err(format!("unknown field `{k}` in tla-mapping digests"));
+        }
+    }
+    for req_d in REQ_DIGESTS {
         let ok = digest_entries.iter().any(|(k, v)| {
             k == req_d
-                && matches!(&v.value, JValue::Str(s) if s.starts_with("sha256:") && s.len() > 7)
+                && matches!(&v.value, JValue::Str(s) if s.len() == 71
+                    && s.starts_with("sha256:")
+                    && s.as_bytes()[7..].iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
         });
         if !ok {
             return Err(format!(
-                "tla-mapping digests missing valid sha256 field `{req_d}`"
+                "tla-mapping digests missing valid 64-hex sha256 field `{req_d}`"
             ));
         }
     }
@@ -681,6 +707,36 @@ fn parse_mapping_body(node: &JNode) -> Result<ParsedMapping, String> {
         return Err("tla-mapping missing `variables` array".to_owned());
     }
 
+    let Some((_, JNode { value: JValue::Arr(act_arr), .. })) =
+        entries.iter().find(|(k, _)| k == "actions")
+    else {
+        return Err("tla-mapping missing `actions` array".to_owned());
+    };
+    for item in act_arr {
+        let JValue::Obj(flds) = &item.value else {
+            return Err("tla-mapping actions[] element must be an object".to_owned());
+        };
+        for req_k in ["archsig_change", "short_name", "tla_action"] {
+            if !flds
+                .iter()
+                .any(|(k, v)| k == req_k && matches!(&v.value, JValue::Str(s) if !s.is_empty()))
+            {
+                return Err(format!(
+                    "tla-mapping actions[] missing nonempty string `{req_k}`"
+                ));
+            }
+        }
+    }
+
+    let Some((_, JNode { value: JValue::Arr(excl_arr), .. })) =
+        entries.iter().find(|(k, _)| k == "excluded_optional_laws")
+    else {
+        return Err("tla-mapping missing `excluded_optional_laws` array".to_owned());
+    };
+    if excl_arr.iter().any(|item| !matches!(item.value, JValue::Str(_))) {
+        return Err("tla-mapping excluded_optional_laws[] element must be a string".to_owned());
+    }
+
     let mut inv_to_law = BTreeMap::new();
     let Some((
         _,
@@ -757,7 +813,9 @@ fn parse_mapping_body(node: &JNode) -> Result<ParsedMapping, String> {
         Some(_) => {
             return Err("invalid tla-mapping `bounded_variable_count` (expected integer)".to_owned());
         }
-        None => expected_bounded,
+        None => {
+            return Err("tla-mapping missing integer field `bounded_variable_count`".to_owned());
+        }
     };
 
     if correspondence_kind == "exact_finite_domain" && bounded_variable_count > 0 {
@@ -872,118 +930,60 @@ mod tests {
 
     #[test]
     fn parse_mapping_rejects_invalid_correspondence_kind_and_inconsistent_bounds() {
-        let bad_kind = r#"{
-          "format": "archsig.tla-mapping/1",
-          "semantics": "archsig/0.6.0",
-          "module": "Demo",
-          "subject": "s1",
-          "entity": "M.E",
-          "correspondence_kind": "universal_proof",
-          "digests": {
-            "law_model_digest": "sha256:aaa",
-            "archmap_model_digest": "sha256:bbb",
-            "tla_bytes_digest": "sha256:ccc",
-            "cfg_bytes_digest": "sha256:ddd"
-          },
-          "variables": [],
-          "invariants": [],
-          "assumptions": []
-        }"#;
-        let node = archsig_common::json::parse_with_max_depth(bad_kind.as_bytes(), 32).unwrap();
-        let (code, err) = parse_mapping(&node).err().expect("must reject invalid kind");
-        assert_eq!(code, Code::Syntax);
-        assert!(err.contains("correspondence_kind"));
-
-        let bad_exact = bad_kind
-            .replace("universal_proof", "exact_finite_domain")
-            .replace(
-                "\"variables\": []",
-                "\"bounded_variable_count\": 0, \"variables\": [{\"archsig_field\":\"M.E.x\",\"tla_var\":\"x\",\"type\":\"Z\",\"bound\":{\"min\":\"0\",\"max\":\"2\"}}]",
-            );
-        let node2 = archsig_common::json::parse_with_max_depth(bad_exact.as_bytes(), 32).unwrap();
-        let (code2, err2) = parse_mapping(&node2)
-            .err()
-            .expect("must reject spoofed bounded_variable_count=0 with Z bound");
-        assert_eq!(code2, Code::Syntax);
-        assert!(err2.contains("does not match declared bounds"));
-
-        let missing_z_bound = bad_kind
-            .replace("universal_proof", "exact_finite_domain")
-            .replace(
-                "\"variables\": []",
-                "\"variables\": [{\"archsig_field\":\"M.E.x\",\"tla_var\":\"x\",\"type\":\"Z\"}]",
-            );
-        let node3 =
-            archsig_common::json::parse_with_max_depth(missing_z_bound.as_bytes(), 32).unwrap();
-        assert_eq!(parse_mapping(&node3).err().unwrap().0, Code::Syntax);
-
-        let unsup_map = r#"{"format":"archsig.tla-mapping/2","semantics":"archsig/0.6.0","future":null}"#;
-        let node4 = archsig_common::json::parse_with_max_depth(unsup_map.as_bytes(), 32).unwrap();
-        assert_eq!(
-            parse_mapping(&node4).err().unwrap().0,
-            Code::UnsupportedVersion
+        let h64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let base_ok = format!(
+            r#"{{"format":"archsig.tla-mapping/1","semantics":"archsig/0.6.0","module":"Demo","reading":"R","snapshot":"snap1","subject":"s1","entity":"M.E","source_origin_mode":"proposed","correspondence_kind":"exact_finite_domain","bounded_variable_count":0,"check_deadlock":true,"digests":{{"law_model_digest":"sha256:{h64}","archmap_model_digest":"sha256:{h64}","tla_bytes_digest":"sha256:{h64}","cfg_bytes_digest":"sha256:{h64}"}},"variables":[{{"archsig_field":"M.E.b","tla_var":"b","type":"Bool"}}],"actions":[],"invariants":[],"excluded_optional_laws":[],"assumptions":[]}}"#
         );
+        let ok_node = archsig_common::json::parse_with_max_depth(base_ok.as_bytes(), 32).unwrap();
+        assert!(parse_mapping(&ok_node).is_ok());
+
+        for (case, needle) in [
+            (base_ok.replace("exact_finite_domain", "universal_proof"), "correspondence_kind"),
+            (base_ok.replace(r#""source_origin_mode":"proposed","#, ""), "source_origin_mode"),
+            (base_ok.replace(r#""bounded_variable_count":0,"#, ""), "bounded_variable_count"),
+            (base_ok.replace(h64, "aaa"), "64-hex sha256"),
+            (base_ok.replace(r#""assumptions":[]"#, r#""assumptions":[],"extra":1"#), "unknown field"),
+            (base_ok.replace(r#""actions":[]"#, r#""actions":[null]"#), "null"),
+            (
+                base_ok.replace(
+                    r#"{"archsig_field":"M.E.b","tla_var":"b","type":"Bool"}"#,
+                    r#"{"archsig_field":"M.E.x","tla_var":"x","type":"Z","bound":{"min":"0","max":"2"}}"#,
+                ),
+                "does not match declared bounds",
+            ),
+            (
+                base_ok.replace(
+                    r#"{"archsig_field":"M.E.b","tla_var":"b","type":"Bool"}"#,
+                    r#"{"archsig_field":"M.E.x","tla_var":"x","type":"Z"}"#,
+                ),
+                "bound",
+            ),
+        ] {
+            let n = archsig_common::json::parse_with_max_depth(case.as_bytes(), 32).unwrap();
+            let (code, err) = parse_mapping(&n).err().expect("must reject invalid mapping");
+            assert_eq!(code, Code::Syntax, "case `{needle}` got {err}");
+            assert!(err.contains(needle), "expected `{needle}` in `{err}`");
+        }
+
+        let unsup = r#"{"format":"archsig.tla-mapping/2","semantics":"archsig/0.6.0","future":null}"#;
+        let n4 = archsig_common::json::parse_with_max_depth(unsup.as_bytes(), 32).unwrap();
+        assert_eq!(parse_mapping(&n4).err().unwrap().0, Code::UnsupportedVersion);
     }
 
     #[test]
     fn validate_jnode_header_checks_version_before_schema_and_nulls() {
-        let ok = archsig_common::json::parse_with_max_depth(
-            br#"{"format":"archsig.archmap/2","semantics":"archsig/0.6.0"}"#,
-            32,
-        )
-        .unwrap();
-        assert!(validate_jnode_header(&ok, "archsig.archmap/2", "base ArchMap").is_ok());
-
-        let future_with_null = archsig_common::json::parse_with_max_depth(
-            br#"{"format":"archsig.archmap/3","semantics":"archsig/0.7.0","future_field":null}"#,
-            32,
-        )
-        .unwrap();
-        assert_eq!(
-            validate_jnode_header(&future_with_null, "archsig.archmap/2", "base ArchMap")
-                .err()
-                .unwrap()
-                .0,
-            Code::UnsupportedVersion
-        );
-
-        let missing_sem = archsig_common::json::parse_with_max_depth(
-            br#"{"format":"archsig.archmap/2"}"#,
-            32,
-        )
-        .unwrap();
-        assert_eq!(
-            validate_jnode_header(&missing_sem, "archsig.archmap/2", "base ArchMap")
-                .err()
-                .unwrap()
-                .0,
-            Code::UnsupportedVersion
-        );
-
-        let bad_sem = archsig_common::json::parse_with_max_depth(
-            br#"{"format":"archsig.archmap/2","semantics":"archsig/0.5.0"}"#,
-            32,
-        )
-        .unwrap();
-        assert_eq!(
-            validate_jnode_header(&bad_sem, "archsig.archmap/2", "base ArchMap")
-                .err()
-                .unwrap()
-                .0,
-            Code::UnsupportedVersion
-        );
-
-        let non_str_fmt = archsig_common::json::parse_with_max_depth(
-            br#"{"format":2,"semantics":"archsig/0.6.0"}"#,
-            32,
-        )
-        .unwrap();
-        assert_eq!(
-            validate_jnode_header(&non_str_fmt, "archsig.archmap/2", "base ArchMap")
-                .err()
-                .unwrap()
-                .0,
-            Code::Syntax
-        );
+        let parse = |s: &[u8]| archsig_common::json::parse_with_max_depth(s, 32).unwrap();
+        assert!(validate_jnode_header(&parse(br#"{"format":"archsig.archmap/2","semantics":"archsig/0.6.0"}"#), "archsig.archmap/2", "base ArchMap").is_ok());
+        for (raw, expected) in [
+            (&br#"{"format":"archsig.archmap/3","semantics":"archsig/0.7.0","future_field":null}"#[..], Code::UnsupportedVersion),
+            (br#"{"format":"archsig.archmap/2"}"#, Code::UnsupportedVersion),
+            (br#"{"format":"archsig.archmap/2","semantics":"archsig/0.5.0"}"#, Code::UnsupportedVersion),
+            (br#"{"format":2,"semantics":"archsig/0.6.0"}"#, Code::Syntax),
+        ] {
+            assert_eq!(
+                validate_jnode_header(&parse(raw), "archsig.archmap/2", "base ArchMap").err().unwrap().0,
+                expected
+            );
+        }
     }
 }

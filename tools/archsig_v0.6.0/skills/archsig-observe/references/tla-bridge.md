@@ -20,7 +20,7 @@ ArchSig 単体は設計ルール検査・修復案探索・影響範囲分析・
 
 ## 2. ArchSig から TLA+ 仕様と対応表を導出する（`archsig tla export`）
 
-設計案（snapshot / subject）ごとに、`reading` 内の状態変数・許容変更（`change`）・必須保存ルール（`law required`）を `.tla` / `.cfg` / `tla-mapping.json` へ書き出す。`Z` 型の状態フィールドと `change` パラメータには必ず明示的な有限境界（`--bound` / `--param`）を与える。
+設計案（snapshot / subject）ごとに、ルールセット（`reading`）内の状態変数・許容変更（`change`）・必須保存ルール（`law required`）を `.tla` / `.cfg` / `tla-mapping.json` へ書き出す。`Z` 型の状態フィールドと `change` パラメータには必ず明示的な有限境界（`--bound` / `--param`）を与える。
 
 ```sh
 "$cli" tla export \
@@ -92,7 +92,7 @@ java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC \
 
 還流後の確認ポイント:
 
-- **由来区分（`Origin.mode` / `Origin.kind`）**: TLC モデル検査結果は実装コード観測（`observed`）へ付け替えず、元 snapshot が `specification` なら `specification`、それ以外は `proposed` とし、`Origin.kind = "runtime_observation"` と `tlc.log` 内 UTF-8 byte span・SHA-256 を付与する。
+- **事実の区分と取得手段（`Origin.mode` / `Origin.kind`）**: TLC モデル検査結果は実装コード観測（`observed`）へ付け替えず、元 snapshot が `specification` なら `specification`、それ以外は `proposed` とし、`Origin.kind = "runtime_observation"` と `tlc.log` 内 UTF-8 byte span・SHA-256 を付与する。
 - **不変条件違反時（`verdict: "counterexample_found"`, `correspondence_kind: "counterexample_refutation"`）**:
   - 反例トレース最終状態（初期状態違反を含む）の生値が元の entity の subject（`<subject>_ce`）へ書き戻され、元の Law に対する `check` が ArchSig 自身の計算として `refuted` と型付き反例を返す（結論を直接注入しない）。
 - **境界超過時（`verdict: "bound_exceeded"`, `correspondence_kind: "bound_exceeded"`）**:
