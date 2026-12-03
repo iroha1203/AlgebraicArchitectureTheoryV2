@@ -28,7 +28,7 @@ Cargo workspaceは次の順に依存します。下位から上位への依存�
 | `archsig-input` | スキーマ（Atom 定義）・設計ルール（Law）・観測データ（ArchMap、複数情報源の競合候補 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
 | `archsig-computation` | 基本のモデル構築・値評価・ルール検査・修復探索（`observed`）と owner 補完 | `crates/computation/src/lib.rs` |
 | `archsig-shigure` | SHIGURE エンジンの中間表現・33 項目の計算上限（`BigInt`/項数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/同値性解析/欠測部分評価/SNF/競合トリアージ計算コア・各ソルバ・協調中断・通常ルールからの自動変換（`bridge/`） | `crates/shigure/src/lib.rs` |
-| `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
+| `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact` / `tla`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
 依存の向きは `archsig-common` → `archsig-input` → `archsig-computation` / `archsig-shigure` → `archsig` であり、
@@ -250,10 +250,11 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4
 - [I/O 仕様](../../docs/tool/archsig_v0_6_0_io/README.md): Atom 定義・Law・ArchMap と問いの全体像。
 - [実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md): コマンド、問い、出力と終了コード。
 - [型付き結果](../../docs/tool/archsig_v0_6_0_io/results.md): 回答、値、根拠と入力の元位置。
+- [TLA+（TLC）双方向連携仕様](../../docs/tool/archsig_tla_bridge.md): `archsig tla export` / `archsig tla ingest` による状態・操作・保存ルールの TLA+ 導出と TLC 結果・反例トレースの ArchMap 還流規約。
 
 ## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 5 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 10 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）を単一 Rust 実行ファイルのみで駆動します。利用時に Python を要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 7 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 CLI コマンドと全 36 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）および後段 TLA+ 連携（`tla export` / `tla ingest`）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。並行性・状態遷移のモデル検査が必要な場合は `references/tla-bridge.md` に沿って TLA+（TLC）へ仕様を導出し、結果・反例トレースを根拠付きで ArchMap へ還流できます。静的解析ツールや TLA+ が未導入の環境でも単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs

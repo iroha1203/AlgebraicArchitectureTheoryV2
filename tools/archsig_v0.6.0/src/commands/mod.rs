@@ -7,6 +7,7 @@ mod impact_graph;
 mod impact_questions;
 pub mod inspect;
 pub mod inspect_result;
+pub mod tla;
 
 use crate::cli::CliCommand;
 use crate::run::{Outcome, Signals, output};
@@ -37,6 +38,8 @@ pub fn execute_cli_command(
             inspect_result::execute(args, max_file_bytes, signals, control)
         }
         CliCommand::Impact(args) => impact::execute(args, max_file_bytes, signals, control),
+        CliCommand::TlaExport(args) => tla::export::execute(args, max_file_bytes, signals, control),
+        CliCommand::TlaIngest(args) => tla::ingest::execute(args, max_file_bytes, signals, control),
         _ => Err(output::without_result(
             signals,
             Status::Error,
