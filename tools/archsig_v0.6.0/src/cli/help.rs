@@ -1,7 +1,7 @@
 //! サブコマンドのヘルプ文言（AC3 統一 CLI）。
 
 pub const HELP: &str = "ArchSig: check inputs and answer questions from Atom definitions, Law and ArchMap.
-Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|version> [options]
+Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|tla|version> [options]
   check       Validate inputs without computing questions; saving is optional
   run         Compute answers; saving is optional
   reobserve   Evaluate previous and current inputs in one process
@@ -10,6 +10,7 @@ Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|ve
   evidence    Verify selected atoms or whole ArchMap against local source bytes
   impact      Compute AAT Ch.19.2 invalidation cone Cone(Delta) from stale local files
   law-fibers  Check an explicitly enumerated finite evaluation table
+  tla         Export ArchSig models to TLA+ (.tla/.cfg/mapping) or ingest TLC logs into ArchMap
   version     Print product and semantics versions as JSON
 Use archsig help COMMAND (or COMMAND --help) for options.
 Common options: --project FILE, --format json|pretty|human, --max-file-bytes N,
@@ -160,3 +161,34 @@ Exit: 0 complete, 64 usage, 65 invalid input, 70 internal, 74 I/O,
 124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";
 
 pub const VERSION_HELP: &str = "Usage: archsig version (or archsig --version) [--format json|pretty|human]\nPrint product and semantics versions.";
+
+pub const TLA_HELP: &str = "Usage:
+  archsig tla export --atom-definition D --law L --archmap A --reading R --out DIR [options]
+  archsig tla ingest --mapping MAP.json --tlc-log TLC.log --archmap A --out OUT.archmap.json [options]
+
+Export options (ArchSig -> TLA+):
+  --atom-definition D      Atom definition file (required unless --project, repeatable)
+  --law L                  Law file (required unless --project)
+  --archmap A              ArchMap file (required unless --project)
+  --project FILE           Explicit archsig.project/1 manifest JSON
+  --reading R              Target reading name (required)
+  --snapshot ID            Target snapshot ID (optional if ArchMap has 1 snapshot)
+  --subject ID             Target subject ID (optional if snapshot has 1 subject of entity)
+  --module NAME            TLA+ module name (default: <reading>_<snapshot>)
+  --bound FIELD=MIN..MAX   Explicit finite integer bound for Z state field (repeatable)
+  --param ACT.P=MIN..MAX   Explicit finite integer bound for Z change parameter (repeatable)
+  --check-deadlock BOOL    Enable/disable TLC deadlock check (default: true)
+  --out DIR                Output directory for .tla, .cfg, and tla-mapping.json (required)
+
+Ingest options (TLA+/TLC -> ArchSig):
+  --mapping MAP.json       archsig.tla-mapping/1 JSON emitted by tla export (required)
+  --tlc-log TLC.log        Captured TLC model checker stdout/stderr log (required)
+  --archmap A              Base archsig.archmap/2 JSON to extend (required)
+  --root DIR               Base directory for relative Location.path entries (optional)
+  --snapshot-id ID         Snapshot ID for ingested TLC facts (default: tla_<module>)
+  --record-entity QNAME    Optional ArchSig entity QName for raw finite-check metrics
+  --record-subject ID      Optional subject ID for --record-entity (default: rec_<snapshot>)
+  --out FILE               Output enriched archsig.archmap/2 path (required)
+
+Common options: --create-parents, --overwrite, --no-fsync, --format json|pretty|human, --max-file-bytes N, --timeout DURATION, --jobs N, --verbose, --progress.
+Exit: 0 complete, 64 usage, 65 invalid/missing prerequisite or incomplete TLC log, 69 unsupported format/semantics/construct, 70 internal, 74 I/O, 124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";

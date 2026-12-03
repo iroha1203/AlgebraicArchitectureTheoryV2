@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled archsig-observe assets (9 existing + 5 new families) against a real archsig 0.6.0 binary.
+# Verify all bundled archsig-observe assets (9 existing + 6 new families) against a real archsig 0.6.0 binary.
 # Usage: sh scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
 set -eu
@@ -564,5 +564,106 @@ if ! grep -F -- 'conclusion injection is forbidden' "$work/sa_bad.stderr.txt" >/
     exit 1
 fi
 pass_case "new-5: static-analysis-intake (static_analysis + candidates triage + reobserve + conclusion-injection rejection)"
+
+# 15. New family: tla-bridge (ArchSig -> TLA+ export, TLC log ingest, counterexample recheck, candidate narrowing, fail-closed checks; zero Java/TLC runtime dependency)
+tb="$assets/tla-bridge"
+tb_work="$work/tla-bridge-run"
+mkdir -p "$tb_work"
+cp "$tb/sample_claim_protocol.txt" "$tb_work/sample_claim_protocol.txt"
+run_expect tb_check 0 "$cli" check \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json"
+run_expect tb_exp_a 0 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimNonAtomic --snapshot cand_a --subject state_a --module ClaimNonAtomic \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --check-deadlock true --out "$tb_work/cand-a" --create-parents --overwrite
+assert_contains tb_exp_a '"format":"archsig.tla-export/1"'
+assert_contains tb_exp_a '"correspondence_kind":"finite_model_bounded"'
+run_expect tb_exp_b 0 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimAtomic --snapshot cand_b --subject state_b --module ClaimAtomic \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --check-deadlock true --out "$tb_work/cand-b" --create-parents --overwrite
+assert_contains tb_exp_b '"format":"archsig.tla-export/1"'
+assert_contains tb_exp_b '"correspondence_kind":"finite_model_bounded"'
+cp "$tb/tlc-cand-a.log" "$tb_work/cand-a/tlc.log"
+cp "$tb/tlc-cand-b.log" "$tb_work/cand-b/tlc.log"
+run_expect tb_ing_a 0 "$cli" tla ingest \
+    --mapping "$tb_work/cand-a/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-a/tlc.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --snapshot-id tla_cand_a \
+    --record-entity ClaimModel.TlaCheckRecord \
+    --record-subject rec_cand_a \
+    --out "$tb_work/after-a.archmap.json" --overwrite
+assert_contains tb_ing_a '"verdict":"counterexample_found"'
+assert_contains tb_ing_a '"correspondence_kind":"counterexample_refutation"'
+assert_contains tb_ing_a '"ingested_origin_mode":"proposed"'
+assert_contains tb_ing_a '"violated_law":"ClaimNonAtomic.withinCapacity"'
+run_expect tb_ing_b 0 "$cli" tla ingest \
+    --mapping "$tb_work/cand-b/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-b/tlc.log" \
+    --archmap "$tb_work/after-a.archmap.json" \
+    --root "$tb_work" \
+    --snapshot-id tla_cand_b \
+    --record-entity ClaimModel.TlaCheckRecord \
+    --record-subject rec_cand_b \
+    --out "$tb_work/after-both.archmap.json" --overwrite
+assert_contains tb_ing_b '"verdict":"bounded_pass"'
+assert_contains tb_ing_b '"correspondence_kind":"finite_model_bounded"'
+assert_contains tb_ing_b '"ingested_origin_mode":"proposed"'
+assert_contains tb_ing_b '"bounded_variable_count":4'
+run_expect tb_ev 0 "$cli" evidence --archmap "$tb_work/after-both.archmap.json" --root "$tb_work" --all
+assert_contains tb_ev '"format":"archsig.evidence.report/1"'
+assert_contains tb_ev '"all_fresh":true'
+run_expect tb_run 1 "$cli" run \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb_work/after-both.archmap.json" \
+    --ask 'init_a=check(ClaimNonAtomic.withinCapacity,bind.s=@cand_a/state_a)' \
+    --ask 'ce_a=check(ClaimNonAtomic.withinCapacity,bind.s=@tla_cand_a/state_a_ce)' \
+    --ask 'sel_a=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_a/rec_cand_a)' \
+    --ask 'sel_b=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_b/rec_cand_b)' \
+    --ask 'unbounded_b=check(ClaimSelection.unboundedDomainExhausted,bind.r=@tla_cand_b/rec_cand_b)' \
+    --out "$work/out-tla-bridge"
+assert_answer tb_run init_a established
+assert_answer tb_run ce_a refuted
+assert_answer tb_run sel_a refuted
+assert_answer tb_run sel_b established
+assert_answer tb_run unbounded_b refuted
+run_expect tb_unsup 69 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimUnsupported --snapshot cand_a --subject state_a \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --out "$tb_work/bad-unsup"
+run_expect tb_nobound 65 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimAtomic --snapshot cand_b --subject state_b \
+    --out "$tb_work/bad-nobound"
+run_expect tb_swap 65 "$cli" tla ingest \
+    --mapping "$tb_work/cand-a/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-b/tlc.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --out "$tb_work/bad-swap.archmap.json"
+printf 'TLC2 Version 2.18\nStarting...\n' > "$tb_work/truncated.log"
+run_expect tb_trunc 65 "$cli" tla ingest \
+    --mapping "$tb_work/cand-b/tla-mapping.json" \
+    --tlc-log "$tb_work/truncated.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --out "$tb_work/bad-trunc.archmap.json"
+pass_case "new-6: tla-bridge (tla export/ingest + counterexample recheck + candidate narrowing + fail-closed checks)"
 
 echo "ALL $pass_count CHECKS PASSED."

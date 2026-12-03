@@ -1,6 +1,6 @@
 ---
 name: archsig-observe
-description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Atom definitions, Law, and ArchMap with source provenance, then drive all 10 ArchSig CLI commands and 36 Observed/SHIGURE queries for architecture comprehension, change feasibility, freshness verification, invalidation-cone impact analysis, and post-change reobservation. Use when asked to model architecture semantics, verify design laws against code, explore repairs/migrations/multi-PR composition, triage multi-source observations, or reobserve code changes with ArchSig. Do not use for unit test fixes, runtime performance profiling, CI/build debugging, or general coding tasks that do not involve ArchSig modeling or verification.
+description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Atom definitions, Law, and ArchMap with source provenance, then drive all 11 ArchSig CLI commands and 36 Observed/SHIGURE queries for architecture comprehension, change feasibility, freshness verification, invalidation-cone impact analysis, post-change reobservation, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design laws against code, explore repairs/migrations/multi-PR composition, triage multi-source observations, or reobserve code changes with ArchSig. Do not use for unit test fixes, runtime performance profiling, CI/build debugging, or general coding tasks that do not involve ArchSig modeling or verification.
 compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python or external runtime required.
 ---
 
@@ -31,11 +31,12 @@ cli="$bundle/bin/archsig"
 
 | 場面 | 読む文書 |
 | --- | --- |
-| CLI 全 10 コマンド・フラグ・`archsig.project/1`・終了コード・21 種の判定不能理由・33 種の SHIGURE 計算上限を確認するとき | [CLI ワークフロー](references/cli-workflow.md) |
+| CLI 全 11 コマンド・フラグ・`archsig.project/1`・終了コード・21 種の判定不能理由・33 種の SHIGURE 計算上限を確認するとき | [CLI ワークフロー](references/cli-workflow.md) |
 | スキーマ（Atom 定義）・観測データ（ArchMap）・`Origin.kind`・`Snapshot.candidates`・Law DSL・SHIGURE 20 宣言・通常ルールからの自動変換を確認するとき | [入力スキーマと DSL](references/inputs-and-dsl.md) |
 | 依頼を 4 つ組へ整理し、全 36 問い（基本チェック・修復 19＋SHIGURE エンジン 17）の選択・混在実行・探索ドメイン・適用境界を決めるとき | [問いの目的別ルーティングと SHIGURE 運用](references/shigure-routing.md) |
 | コードの使用文脈読解・根拠鮮度照合・同値性/欠測/差分/競合トリアージ規律・`law-fibers`・精度評価を確認するとき | [観測規律と実践手順](references/observation-discipline.md) |
 | 既存静的解析ツールとの分業取り込み（`static_analysis`）・結論注入防止・`Snapshot.candidates` 競合トリアージ手順を確認するとき | [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md) |
+| TLA+（TLC）への仕様導出（`tla export`）とモデル検査結果・反例トレースの ArchMap 還流（`tla ingest`）を行うとき | [TLA+（TLC）との双方向連携手順](references/tla-bridge.md) |
 | 基本の修復計画ループ（`prepare`/`observe`/`scopes`/`solve`/`candidate`/`apply`）や分担モデル統合（`assemble`/`assemble_map`）を回すとき | [基本修復ループと分担モデル統合](references/common-loop.md) |
 
 ## 3. 責務境界と非妥協規律
@@ -165,3 +166,4 @@ sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 - SHIGURE 複数解釈族・高次変形・診断・細分化: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
 - 同値性・欠測部分評価・差分再利用・競合トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)
 - 静的解析取り込み・結論注入拒否・`Snapshot.candidates` 競合トリアージと解消再検証: [static-analysis-intake Law](assets/static-analysis-intake/intake.law) / [ArchMap](assets/static-analysis-intake/intake.archmap.json) / [解消後 ArchMap](assets/static-analysis-intake/intake-resolved.archmap.json) / [結論注入拒否例](assets/static-analysis-intake/intake-conclusion-rejected.law)
+- TLA+（TLC）双方向連携・反例トレース還流・設計案絞り込み・過大一般化防止: [tla-bridge Law](assets/tla-bridge/claim.law) / [ArchMap](assets/tla-bridge/claim.archmap.json) / [反例 TLC ログ](assets/tla-bridge/tlc-cand-a.log) / [通過 TLC ログ](assets/tla-bridge/tlc-cand-b.log)

@@ -64,6 +64,7 @@ mod cli_shigure_phase4;
 mod cli_shigure_phase5;
 mod cli_signals;
 mod cli_summary;
+mod cli_tla_bridge;
 mod cli_validation_english;
 mod cli_vocabulary_repair;
 mod cli_watchdog;
