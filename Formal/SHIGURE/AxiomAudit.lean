@@ -12899,6 +12899,14 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.FinalBehavior.wordModel
 ]
 
+#shigure_assert_standard_axioms_of [
+  SHIGURE.FinalBehavior.total_reachable_quotient_iso_apply,
+  SHIGURE.FinalBehavior.total_reachable_quotient_iso_initial,
+  SHIGURE.FinalBehavior.partial_reachable_quotient_iso_apply,
+  SHIGURE.FinalBehavior.partial_reachable_quotient_iso_initial,
+  SHIGURE.FinalBehavior.Examples.guardedPartial_realizes_and_separates_domains
+]
+
 end SHIGURE.AxiomAudit
 
 #shigure_assert_standard_axioms_only SHIGURE.AxiomAudit

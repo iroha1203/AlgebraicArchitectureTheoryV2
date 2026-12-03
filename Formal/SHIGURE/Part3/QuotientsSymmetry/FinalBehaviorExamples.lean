@@ -8,7 +8,8 @@ In Proposition 9.26 an initial name selects a state, and the prescribed
 behavior assigns observations to paths. The Boolean examples vary the set of
 names and the prescribed observations independently. The actions from
 Construction 9.25 leave each state fixed, so the empty path already distinguishes
-the two states.
+the two states. The guarded example uses the strict arrow of `Fin 2` to
+separate states with equal observations by the domains of their partial actions.
 -/
 
 open CategoryTheory
@@ -98,5 +99,74 @@ theorem boolPartial_not_realizes :
   let s := Discrete.mk PUnit.unit
   exact Bool.false_ne_true
     (congrArg (fun b : PartialOmega (fun _ => Bool) s => b.value (𝟙 s) b.id_mem) (h s ()))
+
+/-- A closed witness for Construction 9.25 and Proposition 9.26: the strict
+arrow is defined at only one Boolean state. All observations on shared
+defined paths agree, and substituting the other state's behavior fails
+the realization test solely at the domain. -/
+theorem guardedPartial_realizes_and_separates_domains :
+    ∃ (A : PartialModel (fun _ : Fin 2 => Bool))
+      (i : ∀ s, Bool → A.State s) (h : ∀ s, Bool → PartialOmega (fun _ : Fin 2 => Bool) s),
+      let step : (0 : Fin 2) ⟶ 1 := homOfLE (by decide)
+      PartialRealizes (fun _ => Bool) A i h ∧
+      ¬ PartialRealizes (fun _ => Unit) A (fun s _ => i s true) (fun s _ => h s false) ∧
+      (∀ (t : Fin 2) (w : (0 : Fin 2) ⟶ t)
+        (hf : (A.act w (i 0 false)).Dom) (ht : (A.act w (i 0 true)).Dom),
+          A.observe t ((A.act w (i 0 false)).get hf) =
+            A.observe t ((A.act w (i 0 true)).get ht)) ∧
+      (A.act step (i 0 false)).Dom ∧ ¬ (A.act step (i 0 true)).Dom ∧
+      (partialBehavior A).map 0 (i 0 false) ≠ (partialBehavior A).map 0 (i 0 true) := by
+  let enabled (s t : Fin 2) (x : Bool) : Prop := s = t ∨ x = false
+  have enabled_comp {s t r : Fin 2} (f : s ⟶ t) (g : t ⟶ r) (x : Bool) :
+      enabled s r x ↔ enabled s t x ∧ enabled t r x := by
+    by_cases hx : x = false
+    · simp [enabled, hx]
+    · have endpoints : s = r ↔ s = t ∧ t = r := by
+        constructor
+        · intro e
+          have hts : t ≤ s := e.symm ▸ leOfHom g
+          have hst := le_antisymm (leOfHom f) hts
+          exact ⟨hst, hst.symm.trans e⟩
+        · rintro ⟨e, h⟩
+          exact e.trans h
+      simpa [enabled, hx] using endpoints
+  let A : PartialModel (fun _ : Fin 2 => Bool) :=
+    { State := fun _ => Bool
+      act := fun {s t} _ x => ⟨enabled s t x, fun _ => x⟩
+      act_id := fun s => by
+        funext x
+        exact Part.ext' ⟨fun _ => trivial, fun _ => Or.inl rfl⟩ (fun _ _ => rfl)
+      act_comp := fun {s t r} f g => by
+        funext x
+        refine Part.ext' ?_ (fun _ _ => rfl)
+        change enabled s r x ↔ ∃ _ : enabled s t x, enabled t r x
+        exact (enabled_comp f g x).trans ⟨fun ⟨hf, hg⟩ => ⟨hf, hg⟩,
+          fun ⟨hf, hg⟩ => ⟨hf, hg⟩⟩
+      observe := fun _ _ => false }
+  let h (s : Fin 2) (x : Bool) : PartialOmega (fun _ : Fin 2 => Bool) s :=
+    { domain := fun {t} _ => enabled s t x
+      id_mem := Or.inl rfl
+      prefix_closed := fun f g he => ((enabled_comp f g x).mp he).1
+      value := fun _ _ => false }
+  have realizes : PartialRealizes (fun _ => Bool) A (fun _ x => x) h := by
+    intro s x
+    apply PartialOmega.ext
+    · intro t w
+      rfl
+    · intro t w _ _
+      rfl
+  let step : (0 : Fin 2) ⟶ 1 := homOfLE (by decide)
+  have hf : (A.act step false).Dom := Or.inr rfl
+  have ht : ¬ (A.act step true).Dom := by
+    change ¬ ((0 : Fin 2) = 1 ∨ true = false)
+    decide
+  have differs : (partialBehavior A).map 0 false ≠ (partialBehavior A).map 0 true := by
+    intro e
+    exact ht (((partial_behavior_eq_iff A false true).mp e).1 1 step |>.mp hf)
+  refine ⟨A, fun _ x => x, h, realizes, ?_, ?_, hf, ht, differs⟩
+  · intro wrong
+    exact differs ((realizes 0 false).trans (wrong 0 ()).symm)
+  · intros
+    rfl
 
 end SHIGURE.FinalBehavior.Examples

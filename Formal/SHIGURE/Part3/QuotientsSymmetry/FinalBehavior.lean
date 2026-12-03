@@ -14,11 +14,19 @@ quotient at the end of §9.8. The only common inputs are a small category of
 paths modulo Laws and a family of observation sets. Observations carry no
 assumed action of the path category.
 
-Implementation notes: an action is recorded by maps with the ordinary identity
-and composition laws; `TotalModel.toFunctor` connects this presentation to
-mathlib. Partial actions use `PFun`, so composition Laws include domains.
-The partial final object records arbitrary identity-containing prefix-closed
-sets, including states at which every nonidentity operation is undefined.
+## Implementation notes
+
+A total model could be recorded as a functor `C ⥤ Type u` equipped with an
+observation map at each sort. Recording states, action and observation maps
+directly gives the same pointwise form for the total and partial quotient
+constructions and their preserving maps. `TotalModel.toFunctor` provides
+the mathlib categorical API for the underlying action.
+
+Partial actions use `PFun`, so composition Laws include domains. The
+partial final object records identity-containing, prefix-closed domains.
+A domain consisting only of the identity is allowed at a source where
+the identity has no nonidentity prefix. For instance, a nonidentity
+involution must be defined at every state since its square is the identity.
 -/
 
 noncomputable section
@@ -1068,6 +1076,28 @@ theorem total_reachable_quotient_iso (I : C → Type u) (A : TotalModel O)
       | _ y => exact fun e => Quotient.sound ((hq s x).symm.trans (e.trans (hq s y)))
   exact ⟨(total_minimal_unique I D k h realizes reaches sep).exists.choose⟩
 
+/-- Proposition 9.26 computes the image of each reachable representative under
+any quotient-to-image isomorphism by evaluating its original total behavior. -/
+theorem total_reachable_quotient_iso_apply (I : C → Type u) (A : TotalModel O)
+    (i : ∀ s, I s → A.State s) (h : ∀ s, I s → Omega O s)
+    (e : totalObservationQuotient (totalReachableModel I A i) ≅ minimalModel I h)
+    (s : C) (x : reachableStates I A i s) :
+    (e.hom.map s (Quotient.mk _ x)).val = (behavior A).map s x.val := by
+  let D := totalObservationQuotient (totalReachableModel I A i)
+  have he := congrArg (fun m : D ⟶ omegaModel => m.map s (Quotient.mk _ x))
+    (total_hom_eq_behavior D (e.hom ≫ behavior (minimalModel I h)))
+  exact (minimal_behavior_val I h s _).symm.trans he
+
+/-- The quotient comparison of Proposition 9.26 preserves the names of the initial states. -/
+theorem total_reachable_quotient_iso_initial (I : C → Type u) (A : TotalModel O)
+    (i : ∀ s, I s → A.State s) (h : ∀ s, I s → Omega O s)
+    (hi : TotalRealizes I A i h)
+    (e : totalObservationQuotient (totalReachableModel I A i) ≅ minimalModel I h)
+    (s : C) (a : I s) :
+    e.hom.map s (Quotient.mk _ ⟨i s a, ⟨⟨s, a, 𝟙 s⟩, A.act_id s _⟩⟩) =
+      minimalInitial I h s a :=
+  Subtype.ext ((total_reachable_quotient_iso_apply I A i h e s _).trans (hi s a))
+
 /-- Partial full-observation equality as a kernel setoid. -/
 def partialBehaviorSetoid (A : PartialModel O) (s : C) : Setoid (A.State s) :=
   Setoid.ker ((partialBehavior A).map s)
@@ -1215,6 +1245,35 @@ theorem partial_reachable_quotient_iso (I : C → Type u) (A : PartialModel O)
       induction y using Quotient.inductionOn with
       | _ y => exact fun e => Quotient.sound ((hq s x).symm.trans (e.trans (hq s y)))
   exact ⟨(partial_minimal_unique I D k h realizes reaches sep).exists.choose⟩
+
+/-- The image of a reachable representative under any partial quotient-to-image
+isomorphism is its original behavior, including all definedness data. -/
+theorem partial_reachable_quotient_iso_apply (I : C → Type u) (A : PartialModel O)
+    (i : ∀ s, I s → A.State s) (h : ∀ s, I s → PartialOmega O s)
+    (e : partialObservationQuotient (partialReachableModel I A i) ≅ partialMinimalModel I h)
+    (s : C) (x : partialReachableStates I A i s) :
+    (e.hom.map s (Quotient.mk _ x)).val = (partialBehavior A).map s x.val := by
+  let B := partialReachableModel I A i
+  let D := partialObservationQuotient B
+  let inc : B ⟶ A := ⟨fun _ y => y.val, fun _ _ => rfl, fun _ _ => rfl⟩
+  let proj : B ⟶ D := ⟨fun _ => Quotient.mk _, fun _ _ => rfl, fun _ _ => rfl⟩
+  have he := congrArg (fun m : D ⟶ partialOmegaModel => m.map s (Quotient.mk _ x))
+    (partial_hom_eq_behavior D (e.hom ≫ partialBehavior (partialMinimalModel I h)))
+  have hq := congrArg (fun m : B ⟶ partialOmegaModel => m.map s x)
+    (partial_hom_eq_behavior B (proj ≫ partialBehavior D))
+  have hb := congrArg (fun m : B ⟶ partialOmegaModel => m.map s x)
+    (partial_hom_eq_behavior B (inc ≫ partialBehavior A))
+  exact (partial_minimal_behavior_val I h s _).symm.trans (he.trans (hq.trans hb.symm))
+
+/-- The partial quotient comparison preserves each named initial behavior of Proposition 9.26. -/
+theorem partial_reachable_quotient_iso_initial (I : C → Type u) (A : PartialModel O)
+    (i : ∀ s, I s → A.State s) (h : ∀ s, I s → PartialOmega O s)
+    (hi : PartialRealizes I A i h)
+    (e : partialObservationQuotient (partialReachableModel I A i) ≅ partialMinimalModel I h)
+    (s : C) (a : I s) :
+    e.hom.map s (Quotient.mk _ ⟨i s a, ⟨s, a, 𝟙 s, by rw [A.act_id]; exact Part.mem_some _⟩⟩) =
+      partialMinimalInitial I h s a :=
+  Subtype.ext ((partial_reachable_quotient_iso_apply I A i h e s _).trans (hi s a))
 
 end ModelQuotients
 
