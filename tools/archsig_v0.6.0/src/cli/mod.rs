@@ -4,6 +4,7 @@ pub mod format;
 pub mod help;
 pub mod parser;
 mod parser_sub;
+mod parser_tla;
 
 use crate::platform;
 use crate::run::{CheckArgs, Checked, Outcome, ReobserveArgs, RunArgs, UsageError};
@@ -134,6 +135,39 @@ pub struct ImpactArgs {
     pub sources: BTreeMap<String, PathBuf>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntBound {
+    pub min: i64,
+    pub max: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TlaExportArgs {
+    pub atom_definitions: Vec<PathBuf>,
+    pub law: PathBuf,
+    pub archmap: PathBuf,
+    pub reading: String,
+    pub snapshot: Option<String>,
+    pub subject: Option<String>,
+    pub module: Option<String>,
+    pub bounds: BTreeMap<String, IntBound>,
+    pub param_bounds: BTreeMap<String, IntBound>,
+    pub check_deadlock: bool,
+    pub out: PathBuf,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TlaIngestArgs {
+    pub mapping: PathBuf,
+    pub tlc_log: PathBuf,
+    pub archmap: PathBuf,
+    pub root: Option<PathBuf>,
+    pub snapshot_id: Option<String>,
+    pub record_entity: Option<String>,
+    pub record_subject: Option<String>,
+    pub out: PathBuf,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 #[allow(clippy::large_enum_variant)]
 pub enum CliCommand {
@@ -146,6 +180,8 @@ pub enum CliCommand {
     Digest(DigestArgs),
     InspectInputs(InspectInputsArgs),
     InspectResult(InspectResultArgs),
+    TlaExport(TlaExportArgs),
+    TlaIngest(TlaIngestArgs),
     Version,
     Help(&'static str),
 }

@@ -1,0 +1,71 @@
+{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "namespace": "ClaimModel",
+      "version": "1",
+      "digest": "sha256:ec69efaca7707aa9c53dfed17b74c11753fbe568f902e996273e5e30ab5df0bc"
+    }
+  ],
+  "sources": [
+    {
+      "id": "proto_src",
+      "uri": "file://sample_claim_protocol.txt",
+      "revision": "fictional-claim-1",
+      "digest": "sha256:fcee94e1330a52ffd64e2fef5b0cc11bab49fef373154cbfeaee858b0417f5e9"
+    }
+  ],
+  "origins": [
+    {
+      "id": "o_init",
+      "mode": "proposed",
+      "method": "Fictional initial state for concurrent delivery-claim design candidates",
+      "kind": "human_adopted",
+      "locations": [
+        {
+          "source": "proto_src",
+          "path": "sample_claim_protocol.txt",
+          "span": [213, 268]
+        }
+      ],
+      "note": "Initial state of two proposed design candidates (ClaimNonAtomic vs ClaimAtomic) before TLC model checking."
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "cand_a",
+      "origin": "o_init",
+      "subjects": [
+        {
+          "id": "state_a",
+          "type": "ClaimModel.ClaimState",
+          "origin": "o_init"
+        }
+      ],
+      "atoms": [
+        {"id": "a_w1", "subject": "state_a", "field": "ClaimModel.ClaimState.w1_phase", "value": "0", "origin": "o_init"},
+        {"id": "a_w2", "subject": "state_a", "field": "ClaimModel.ClaimState.w2_phase", "value": "0", "origin": "o_init"},
+        {"id": "a_cl", "subject": "state_a", "field": "ClaimModel.ClaimState.claimed", "value": "0", "origin": "o_init"},
+        {"id": "a_cap", "subject": "state_a", "field": "ClaimModel.ClaimState.capacity", "value": "1", "origin": "o_init"}
+      ]
+    },
+    {
+      "id": "cand_b",
+      "origin": "o_init",
+      "subjects": [
+        {
+          "id": "state_b",
+          "type": "ClaimModel.ClaimState",
+          "origin": "o_init"
+        }
+      ],
+      "atoms": [
+        {"id": "b_w1", "subject": "state_b", "field": "ClaimModel.ClaimState.w1_phase", "value": "0", "origin": "o_init"},
+        {"id": "b_w2", "subject": "state_b", "field": "ClaimModel.ClaimState.w2_phase", "value": "0", "origin": "o_init"},
+        {"id": "b_cl", "subject": "state_b", "field": "ClaimModel.ClaimState.claimed", "value": "0", "origin": "o_init"},
+        {"id": "b_cap", "subject": "state_b", "field": "ClaimModel.ClaimState.capacity", "value": "1", "origin": "o_init"}
+      ]
+    }
+  ]
+}

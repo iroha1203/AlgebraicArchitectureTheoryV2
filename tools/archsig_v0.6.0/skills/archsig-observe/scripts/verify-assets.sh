@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled archsig-observe assets (9 existing + 4 new families) against a real archsig 0.6.0 binary.
+# Verify all bundled archsig-observe assets (9 existing + 6 new families) against a real archsig 0.6.0 binary.
 # Usage: sh scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
 set -eu
@@ -516,5 +516,154 @@ run_expect oc_ev 0 "$cli" evidence --archmap "$oc/obs-core.archmap.json" --root 
 assert_contains oc_ev '"format":"archsig.evidence.report/1"'
 assert_contains oc_ev '"all_fresh":true'
 pass_case "new-4: shigure-observation-core (occurrence/partial/revision/multisource + candidates + --root)"
+
+# 14. New family: static-analysis-intake
+sa="$assets/static-analysis-intake"
+run_expect sa_check 0 "$cli" check \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake.archmap.json"
+run_expect sa_ev 0 "$cli" evidence --archmap "$sa/intake.archmap.json" --root "$sa" --all
+assert_contains sa_ev '"format":"archsig.evidence.report/1"'
+assert_contains sa_ev '"all_fresh":true'
+run_expect sa_run 1 "$cli" run \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake.archmap.json" \
+    --root "$sa" \
+    --ask 'eff=check(RetryPolicyRule.matchesEffective,bind.p=@v1_static/policy1)' \
+    --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
+    --out "$work/out-static-analysis-intake"
+assert_answer sa_run eff established
+assert_answer sa_run tri refuted
+assert_contains sa_run '"minimal_conflict_sets":[["o_llm_spec"]]'
+assert_contains sa_run '"support":["c_spec_static"]'
+assert_contains sa_run '"priority":"high_llm_candidate"'
+assert_contains sa_run '"origin_kinds":["llm_candidate"]'
+assert_contains sa_run '"origin_kinds":["static_analysis"]'
+assert_contains sa_run '"line_start":3'
+assert_contains sa_run '"line_start":2'
+run_expect sa_reobs 0 "$cli" reobserve \
+    --before-archmap "$sa/intake.archmap.json" \
+    --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake.law" \
+    --archmap "$sa/intake-resolved.archmap.json" \
+    --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2_resolved,bind.RetryPolicy=@v2_resolved/policy1)' \
+    --out "$work/out-static-analysis-reobs"
+assert_contains sa_reobs '"format":"archsig.reobservation.summary/1"'
+assert_contains sa_reobs '"previous_status":"refuted"'
+assert_contains sa_reobs '"current_status":"established"'
+assert_contains sa_reobs '"all_sources_consistent":true'
+run_expect sa_bad 65 "$cli" check \
+    --atom-definition "$sa/intake.atoms.json" \
+    --law "$sa/intake-conclusion-rejected.law"
+if ! grep -F -- 'conclusion injection is forbidden' "$work/sa_bad.stderr.txt" >/dev/null 2>&1; then
+    echo "FAIL [sa_bad]: stderr missing expected conclusion-injection rejection message" >&2
+    cat "$work/sa_bad.stderr.txt" >&2
+    exit 1
+fi
+pass_case "new-5: static-analysis-intake (static_analysis + candidates triage + reobserve + conclusion-injection rejection)"
+
+# 15. New family: tla-bridge (ArchSig -> TLA+ export, TLC log ingest, counterexample recheck, candidate narrowing, fail-closed checks; zero Java/TLC runtime dependency)
+tb="$assets/tla-bridge"
+tb_work="$work/tla-bridge-run"
+mkdir -p "$tb_work"
+cp "$tb/sample_claim_protocol.txt" "$tb_work/sample_claim_protocol.txt"
+run_expect tb_check 0 "$cli" check \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json"
+run_expect tb_exp_a 0 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimNonAtomic --snapshot cand_a --subject state_a --module ClaimNonAtomic \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --check-deadlock true --out "$tb_work/cand-a" --create-parents --overwrite
+assert_contains tb_exp_a '"format":"archsig.tla-export/1"'
+assert_contains tb_exp_a '"correspondence_kind":"finite_model_bounded"'
+run_expect tb_exp_b 0 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimAtomic --snapshot cand_b --subject state_b --module ClaimAtomic \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --check-deadlock true --out "$tb_work/cand-b" --create-parents --overwrite
+assert_contains tb_exp_b '"format":"archsig.tla-export/1"'
+assert_contains tb_exp_b '"correspondence_kind":"finite_model_bounded"'
+cp "$tb/tlc-cand-a.log" "$tb_work/cand-a/tlc.log"
+cp "$tb/tlc-cand-b.log" "$tb_work/cand-b/tlc.log"
+run_expect tb_ing_a 0 "$cli" tla ingest \
+    --mapping "$tb_work/cand-a/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-a/tlc.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --snapshot-id tla_cand_a \
+    --record-entity ClaimModel.TlaCheckRecord \
+    --record-subject rec_cand_a \
+    --out "$tb_work/after-a.archmap.json" --overwrite
+assert_contains tb_ing_a '"verdict":"counterexample_found"'
+assert_contains tb_ing_a '"correspondence_kind":"counterexample_refutation"'
+assert_contains tb_ing_a '"ingested_origin_mode":"proposed"'
+assert_contains tb_ing_a '"violated_law":"ClaimNonAtomic.withinCapacity"'
+run_expect tb_ing_b 0 "$cli" tla ingest \
+    --mapping "$tb_work/cand-b/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-b/tlc.log" \
+    --archmap "$tb_work/after-a.archmap.json" \
+    --root "$tb_work" \
+    --snapshot-id tla_cand_b \
+    --record-entity ClaimModel.TlaCheckRecord \
+    --record-subject rec_cand_b \
+    --out "$tb_work/after-both.archmap.json" --overwrite
+assert_contains tb_ing_b '"verdict":"bounded_pass"'
+assert_contains tb_ing_b '"correspondence_kind":"finite_model_bounded"'
+assert_contains tb_ing_b '"ingested_origin_mode":"proposed"'
+assert_contains tb_ing_b '"bounded_variable_count":4'
+run_expect tb_ev 0 "$cli" evidence --archmap "$tb_work/after-both.archmap.json" --root "$tb_work" --all
+assert_contains tb_ev '"format":"archsig.evidence.report/1"'
+assert_contains tb_ev '"all_fresh":true'
+run_expect tb_run 1 "$cli" run \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb_work/after-both.archmap.json" \
+    --ask 'init_a=check(ClaimNonAtomic.withinCapacity,bind.s=@cand_a/state_a)' \
+    --ask 'ce_a=check(ClaimNonAtomic.withinCapacity,bind.s=@tla_cand_a/state_a_ce)' \
+    --ask 'sel_a=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_a/rec_cand_a)' \
+    --ask 'sel_b=check(ClaimSelection.candidateSurvivesBoundedCheck,bind.r=@tla_cand_b/rec_cand_b)' \
+    --ask 'unbounded_b=check(ClaimSelection.unboundedDomainExhausted,bind.r=@tla_cand_b/rec_cand_b)' \
+    --out "$work/out-tla-bridge"
+assert_answer tb_run init_a established
+assert_answer tb_run ce_a refuted
+assert_answer tb_run sel_a refuted
+assert_answer tb_run sel_b established
+assert_answer tb_run unbounded_b refuted
+run_expect tb_unsup 69 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimUnsupported --snapshot cand_a --subject state_a \
+    --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
+    --out "$tb_work/bad-unsup"
+run_expect tb_nobound 65 "$cli" tla export \
+    --atom-definition "$tb/claim.atoms.json" \
+    --law "$tb/claim.law" \
+    --archmap "$tb/claim.archmap.json" \
+    --reading ClaimAtomic --snapshot cand_b --subject state_b \
+    --out "$tb_work/bad-nobound"
+run_expect tb_swap 65 "$cli" tla ingest \
+    --mapping "$tb_work/cand-a/tla-mapping.json" \
+    --tlc-log "$tb_work/cand-b/tlc.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --out "$tb_work/bad-swap.archmap.json"
+printf 'TLC2 Version 2.18\nStarting...\n' > "$tb_work/truncated.log"
+run_expect tb_trunc 65 "$cli" tla ingest \
+    --mapping "$tb_work/cand-b/tla-mapping.json" \
+    --tlc-log "$tb_work/truncated.log" \
+    --archmap "$tb/claim.archmap.json" \
+    --root "$tb_work" \
+    --out "$tb_work/bad-trunc.archmap.json"
+pass_case "new-6: tla-bridge (tla export/ingest + counterexample recheck + candidate narrowing + fail-closed checks)"
 
 echo "ALL $pass_count CHECKS PASSED."
