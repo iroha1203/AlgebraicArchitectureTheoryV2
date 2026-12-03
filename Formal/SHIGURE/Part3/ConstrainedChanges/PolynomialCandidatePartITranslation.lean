@@ -104,8 +104,9 @@ def partITranslation (charts : L.PartIChartTranslation g) :
   relation r := r.elim
   partialDomain p := p.elim
 
-/-- The derivations required by Definition 1.9, over the computed term
-translation and the actual Laws of the source and target. -/
+/-- Definition 1.9 requires the actual derivation for each Law in the source
+theory. This includes retyped ordinary scalar and native occurrences selected
+from the original assembly data by their vertex support. -/
 structure PartIInterpretationDerivations (charts : L.PartIChartTranslation g) where
   total (p : (L.SourceTheory g).signature.Total) :
     SHIGURE.Derivation (L.TargetTheory g) .truth

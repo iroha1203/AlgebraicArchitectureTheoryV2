@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartIVectorCompatibility
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateVertexScalarLawCompiler
 
 /-! # From the generated local Law rows to actual Part I models
 
@@ -49,6 +49,26 @@ namespace Declarations
 
 variable (L : Declarations V k)
 
+/-- Every original scalar Law at this vertex is indexed by its actual expression support. -/
+abbrev ScalarLawAt (v : Fin V.vertexCount) :=
+  {i : Fin L.scalarLawCount //
+    ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i)}
+
+/-- A native Law keeps its original index and the support of its actual declared normal form.
+The native profile supplies the original names of the primitive and quantity occurrences. -/
+abbrev NativeLawAt (v : Fin V.vertexCount) :=
+  {i : Fin L.native.lawCount // ScalarLawCompiler.OccursAt (V := V) L.native.profile.original v
+    (L.native.law i).declared.compile}
+
+/-- Retype the original scalar Law in the local polynomial language without recompiling its residual. -/
+def scalarLocalLaw (v : Fin V.vertexCount) (i : L.ScalarLawAt v) : LocalScalarLaw V k :=
+  ScalarLawCompiler.localLaw (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i.val) i.property
+
+/-- Retype the same declared normal form used by the original native assembly equation. -/
+def nativeLocalLaw (v : Fin V.vertexCount) (i : L.NativeLawAt v) : LocalScalarLaw V k :=
+  ScalarLawCompiler.localLaw (V := V) L.native.profile.original v
+    (L.native.law i.val).declared.compile i.property
+
 /-- The Part I theory of the original vertex-local polynomial Laws. Its
 names remember the supplied declaration indexes. -/
 def partILocalTheory (v : Fin V.vertexCount) : SHIGURE.Theory.{u} where
@@ -56,17 +76,38 @@ def partILocalTheory (v : Fin V.vertexCount) : SHIGURE.Theory.{u} where
   LawName := ULift.{u}
     ({i : Fin L.vectorLawCount // (L.vectorLaw i).vertex = v} ⊕
       ({i : Fin L.localVectorLawCount // (L.localVectorLaw i).vertex = v} ⊕
-        {i : Fin L.localScalarLawCount // (L.localScalarLaw i).vertex = v}))
+        ({i : Fin L.localScalarLawCount // (L.localScalarLaw i).vertex = v} ⊕
+          (L.ScalarLawAt v ⊕ L.NativeLawAt v))))
   law n := match n.down with
     | .inl ⟨i, same⟩ => same ▸ (L.vectorLaw i).toLocal.partILaw
     | .inr (.inl ⟨i, same⟩) => same ▸ (L.localVectorLaw i).partILaw
-    | .inr (.inr ⟨i, same⟩) => same ▸ (L.localScalarLaw i).partILaw
+    | .inr (.inr (.inl ⟨i, same⟩)) => same ▸ (L.localScalarLaw i).partILaw
+    | .inr (.inr (.inr (.inl i))) => (L.scalarLocalLaw v i).partILaw
+    | .inr (.inr (.inr (.inr i))) => (L.nativeLocalLaw v i).partILaw
+
+/-- Find the actual Part I Law name of an original scalar occurrence. -/
+def scalarPartILawName (v : Fin V.vertexCount) (i : L.ScalarLawAt v) : (L.partILocalTheory v).LawName :=
+  ⟨.inr (.inr (.inr (.inl i)))⟩
+
+/-- Find the actual Part I Law name of an original native occurrence. -/
+def nativePartILawName (v : Fin V.vertexCount) (i : L.NativeLawAt v) : (L.partILocalTheory v).LawName :=
+  ⟨.inr (.inr (.inr (.inr i)))⟩
+
+/-- This Law name carries the exact local expression retyped from the original scalar input. -/
+theorem law_scalarPartILawName (v : Fin V.vertexCount) (i : L.ScalarLawAt v) :
+    (L.partILocalTheory v).law (L.scalarPartILawName v i) = (L.scalarLocalLaw v i).partILaw :=
+  rfl
+
+/-- This Law name uses the normal form of the same original native input. -/
+theorem law_nativePartILawName (v : Fin V.vertexCount) (i : L.NativeLawAt v) :
+    (L.partILocalTheory v).law (L.nativePartILawName v i) = (L.nativeLocalLaw v i).partILaw :=
+  rfl
 
 private theorem partILocalTheory_holds (c : k →+* R) (A : SemanticData V.signature R)
     {T : Type u} [CommRing T] [Algebra R T] (h : L.StructureHolds c A) (v : Fin V.vertexCount) :
     (L.partILocalTheory v).Holds (partIStructure (v := v) (T := T) c A) := by
   rintro ⟨n⟩
-  rcases n with ⟨i, same⟩ | ⟨i, same⟩ | ⟨i, same⟩
+  rcases n with ⟨i, same⟩ | ⟨i, same⟩ | ⟨i, same⟩ | i | i
   · subst v
     exact (L.vectorLaw i).toLocal.partILaw_holds c A
       (((L.vectorLaw i).toLocal_holds_iff c A).mpr (h.equations.vectors i))
@@ -74,6 +115,16 @@ private theorem partILocalTheory_holds (c : k →+* R) (A : SemanticData V.signa
     exact (L.localVectorLaw i).partILaw_holds c A (h.localLaws.1 i)
   · subst v
     exact (L.localScalarLaw i).partILaw_holds c A (h.localLaws.2 i)
+  · exact (L.scalarLocalLaw v i).partILaw_holds c A
+      (ScalarLawCompiler.localLaw_holds (V := V) (fun f : Fin V.primitiveCount => f) v c A
+        (L.scalarLaw i.val) i.property (h.scalar i.val))
+  · letI := c.toAlgebra
+    let S := L.native
+    let e := S.law i.val
+    have compiled := (NativeTyping.raw_iff (S.profile.restrict A) S.profile.quantity_fixed h.native.1 e).mpr
+      (h.native.2 i.val)
+    exact (L.nativeLocalLaw v i).partILaw_holds c A
+      (ScalarLawCompiler.localLaw_holds (V := V) S.profile.original v c A e.declared.compile i.property compiled)
 
 /-- The same generated candidate produces a genuine Part I model of its
 vertex-local Laws. Modelhood comes from the already generated rows. -/

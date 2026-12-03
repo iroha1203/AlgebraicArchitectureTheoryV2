@@ -149,9 +149,11 @@ private def charts : L.PartIChartTranslation g where
 private def target : SHIGURE.Model (L.partILocalTheory (V.target g)) :=
   ⟨partIStructure (T := ℤ) c datum.evaluate, by
     rintro ⟨n⟩
-    rcases n with ⟨i, _⟩ | ⟨i, eq⟩ | ⟨i, _⟩
+    rcases n with ⟨i, _⟩ | ⟨i, eq⟩ | ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩
     · exact i.elim0
     · exact ((by decide : (0 : Fin 2) ≠ 1) eq).elim
+    · exact i.elim0
+    · exact i.elim0
     · exact i.elim0⟩
 
 private abbrev op : {p : V.PrimitiveAt (V.source g) // V.kind p.val = false} := ⟨f,rfl⟩
@@ -358,7 +360,7 @@ private def freeDerivations : Lfree.PartIInterpretationDerivations g freeCharts 
       | there i => nomatch i
   quantity q := Bool.noConfusion q.down.property
   law n := by
-    rcases n.down with ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩ <;> exact i.elim0
+    rcases n.down with ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩ <;> exact i.elim0
 
 private abbrev interpreted : Declarations.InterpretedDiagram (V := V) (k := ℤ) where
   declarations := Lfree
@@ -368,6 +370,7 @@ private abbrev interpreted : Declarations.InterpretedDiagram (V := V) (k := ℤ)
   derivations i := by
     obtain rfl : i = g := Subsingleton.elim _ _
     exact freeDerivations
+  theoryRelations := fun i => i.elim0
 
 private theorem free_degree : datum.DegreeBounded := by
   intro p j ν h

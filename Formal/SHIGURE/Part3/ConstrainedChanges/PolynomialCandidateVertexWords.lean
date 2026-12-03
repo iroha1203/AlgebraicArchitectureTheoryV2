@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateVertexIncidence
+import Mathlib.CategoryTheory.Quotient
 
 /-! # Expand original indexing words at each of their source sorts -/
 
@@ -41,5 +42,33 @@ def Relation.expand (r : Relation V) (s : V.SortAt r.source) : Parallel V.signat
   target := ⟨V.signature.originalSort (r.lhs.onSort s).val⟩
   lhs := r.lhs.sortPath s
   rhs := (r.targetSort s).symm ▸ r.rhs.sortPath s
+
+/-- A vertex of the original indexing category, before any sort or frame expansion. -/
+structure IndexVertex (V : VertexSignatures) where
+  val : Fin V.vertexCount
+
+/-- The original generating arrows have their actual vertex incidence. -/
+inductive IndexEdge (V : VertexSignatures) : IndexVertex V → IndexVertex V → Type
+  | named (g : Fin V.generatorCount) : IndexEdge V ⟨V.source g⟩ ⟨V.target g⟩
+
+instance (V : VertexSignatures) : Quiver (IndexVertex V) where
+  Hom := IndexEdge V
+
+/-- Read a written word in the actual free category of the original vertex graph. -/
+def Word.indexPath {a : Fin V.vertexCount} :
+    ∀ {b}, V.Word a b → Quiver.Path (⟨a⟩ : IndexVertex V) ⟨b⟩
+  | _, .nil => .nil
+  | _, .snoc g p => p.indexPath.cons (.named g)
+
+/-- An original relation is imposed once, at its original vertices. -/
+inductive IndexRel {q : ℕ} (relations : Fin q → Relation V) : HomRel (Paths (IndexVertex V))
+  | written (i : Fin q) : IndexRel relations
+      (X := (Paths.of (IndexVertex V)).obj ⟨(relations i).source⟩)
+      (Y := (Paths.of (IndexVertex V)).obj ⟨(relations i).target⟩)
+      (relations i).lhs.indexPath (relations i).rhs.indexPath
+
+/-- The presented small category of the original diagram. -/
+abbrev IndexCategory {q : ℕ} (relations : Fin q → Relation V) :=
+  CategoryTheory.Quotient (IndexRel relations)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.WrittenDiagram.VertexSignatures

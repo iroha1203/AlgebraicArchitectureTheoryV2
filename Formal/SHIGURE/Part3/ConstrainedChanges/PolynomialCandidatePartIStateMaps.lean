@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartITranslation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTheoryRelations
 
 /-! # Part I structure maps on the original polynomial primitive signature
 
@@ -172,6 +173,10 @@ structure InterpretedDiagram where
   declarations : Declarations V k
   charts : ∀ g, declarations.PartIChartTranslation g
   derivations : ∀ g, declarations.PartIInterpretationDerivations g (charts g)
+  /-- At each defining relation of the fixed indexing category, the two
+  composed translations are mutually derivable in the original vertex theories. -/
+  theoryRelations : RespectsTheoryRelations declarations.partILocalTheory
+    (fun g => declarations.partIInterpretation g (charts g) (derivations g)) declarations.relation
 
 namespace InterpretedDiagram
 
