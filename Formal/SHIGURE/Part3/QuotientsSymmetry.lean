@@ -28,6 +28,9 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.ConditionalQuotientRepairs
 import Formal.SHIGURE.Part3.QuotientsSymmetry.ConditionalQuotientRepairsExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
+import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientCompletionBase
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedQuotientCompletion
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedQuotientCompletionExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplit
 import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplitDiagramApi
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplittings

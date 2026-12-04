@@ -10,6 +10,7 @@ import Formal.SHIGURE.AxiomAudit.Part3ConstrainedChanges
 import Formal.SHIGURE.AxiomAudit.Part3NaturalPolynomialMaps
 import Formal.SHIGURE.AxiomAudit.Part3QuotientsSymmetry
 import Formal.SHIGURE.AxiomAudit.Part3FixedSourceCompletions
+import Formal.SHIGURE.AxiomAudit.Part3FixedQuotientCompletions
 
 /-! # SHIGURE kernel audit entry point
 
