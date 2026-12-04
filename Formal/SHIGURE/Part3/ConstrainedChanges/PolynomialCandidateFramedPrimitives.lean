@@ -23,6 +23,8 @@ def FrameAt.term {s : Fin D.carrierCount} (a : FrameAt D s) {n : ℕ}
     D.CoordinateTerm k n :=
   .frame a.val (fun l => args (Fin.cast (congrArg D.rank a.property) l)) (a.coordinate j)
 
+/-- Evaluate one output coordinate of a written frame application by applying the natural frame to
+the evaluated arguments. -/
 theorem FrameAt.term_eval {s : Fin D.carrierCount} (a : FrameAt D s) (A : SemanticData D R)
     (c : k →+* R) {T : Type u} [CommRing T] [Algebra R T] {n : ℕ} (x : Fin n → T)
     (args : Fin (D.rank s) → D.CoordinateTerm k n) (j : Fin (D.rank s)) :
@@ -30,6 +32,7 @@ theorem FrameAt.term_eval {s : Fin D.carrierCount} (a : FrameAt D s) (A : Semant
   obtain ⟨a,rfl⟩ := a
   rfl
 
+/-- A semantic comparison commutes with the fixed frame on every test algebra. -/
 theorem FrameAt.natural_comm {s : Fin D.carrierCount} (a : FrameAt D s) {A B : SemanticData D R}
     (g : SemanticComparison A B) {T : Type u} [CommRing T] [Algebra R T] (x : Fin (D.rank s) → T) :
     (a.natural B).run (g.onCarrier s x) = (a.natural A).run x := by
@@ -45,6 +48,8 @@ def substituteScalar {I : Type} {n : ℕ} (args : I → D.CoordinateTerm k n) :
   | .add a b => .add (substituteScalar args a) (substituteScalar args b)
   | .mul a b => .mul (substituteScalar args a) (substituteScalar args b)
 
+/-- Evaluate a scalar expression after substituting written coordinate terms by evaluating its
+normalized polynomial on the values of those terms. -/
 theorem substituteScalar_eval {I : Type} {n : ℕ} (args : I → D.CoordinateTerm k n)
     (p : PolynomialExpression I k) (A : SemanticData D R) (c : k →+* R)
     {T : Type u} [CommRing T] [Algebra R T] (x : Fin n → T) :
@@ -67,6 +72,8 @@ structure FramedPrimitive (D : DiagramSignature) (k : Type u) [CommRing k] (p : 
 namespace FramedPrimitive
 variable {p : Fin D.primitiveCount} (f : FramedPrimitive D k p)
 
+/-- Write the output-coordinate equation comparing the framed primitive with the reference
+polynomial in the input frames. -/
 def equation (j : Fin (D.rank (D.output p))) : ScalarEquation D k :=
   let n := Fintype.equivFin (D.InputCoordinate p)
   ⟨_, f.output.term (fun l => .primitive p (fun i => .variable (n i)) l) j,
@@ -81,6 +88,8 @@ def Holds (c : k →+* R) (A : SemanticData D R) : Prop :=
       fun j => aeval (fun i : D.InputCoordinate p => ((f.input i.1).natural A).run
         (fun z => x ⟨i.1,z⟩) i.2) (MvPolynomial.map c (f.reference j))
 
+/-- The output-coordinate equations hold over all test algebras exactly when the framed primitive
+agrees with its reference polynomial. -/
 theorem equations_iff (c : k →+* R) (A : SemanticData D R) :
     (∀ j, (f.equation j).Holds c A) ↔ f.Holds c A := by
   let n := Fintype.equivFin (D.InputCoordinate p)

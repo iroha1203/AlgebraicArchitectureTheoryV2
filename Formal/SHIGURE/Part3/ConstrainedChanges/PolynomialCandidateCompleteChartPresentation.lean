@@ -71,6 +71,8 @@ def AdditionalInvariant (c : k →+* R) : Prop :=
     L.StructureHolds c A.val → L.StructureHolds c B.val → (A ⟶ B) →
       (L.base.Additional c A.val ↔ L.base.Additional c B.val)
 
+/-- Transport admissibility along an ambient semantic comparison. The comparison preserves the
+structural conditions, and `extras` transports the additional equations and unit conditions. -/
 theorem admissible_of_comparison (c : k →+* R) (extras : L.AdditionalInvariant c)
     {A B : SemanticObject (rawPresentation V.signature k) c} (g : A ⟶ B)
     (h : SemanticAdmissible L.presentation c A.val) : SemanticAdmissible L.presentation c B.val := by
@@ -109,8 +111,8 @@ theorem generated_evaluation (c : k →+* R) (extras : L.AdditionalInvariant c) 
   refine ⟨L.semantic_iff_structure c, L.syntax_iff c, locallySound L.presentation c, ?_,
     ruleEvaluation_isEquivalence L.presentation c⟩
   intro A B g
-  exact ⟨L.admissible_of_comparison c extras g,
-    L.admissible_of_comparison c extras (Groupoid.inv g)⟩
+  exact ⟨L.admissible_of_comparison c extras (A := A.raw) (B := B.raw) g,
+    L.admissible_of_comparison c extras (A := B.raw) (B := A.raw) (Groupoid.inv g)⟩
 
 end WithAuthoredCharts
 

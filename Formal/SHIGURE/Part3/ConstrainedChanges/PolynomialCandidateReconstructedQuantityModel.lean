@@ -29,6 +29,8 @@ def tensorOutput (A : SemanticData D R) (f : Fin D.primitiveCount) (j : Fin (D.r
     (domain D (D.input f)).interpret (carriers D R) →ₗ[R] R :=
   ∑ b : Slots D f, (A.primitive f j).run (S := R) (basis (T := R) f b) • tensorCoordinate (D.input f) b
 
+/-- Assemble the reconstructed tensor-coordinate outputs into the vector-valued Part II primitive
+interpretation. -/
 def operators (A : SemanticData D R) : PrimitiveLinearInterpretation (carriers D R) (signature D kind) where
   map o := LinearMap.pi (fun j => tensorOutput A o.down.val j)
 
@@ -43,6 +45,8 @@ def quantitiesAt (A : SemanticData D R) : QuantityCandidate (operators (kind := 
       simp [Q,quantities, LinearExpression.eval])
   exact DFinsupp.lsum R out
 
+/-- The reconstructed quantity candidate evaluates a Part II quantity generator by its original
+tensor-coordinate linear functional. -/
 theorem quantitiesAt_generator (A : SemanticData D R) (q : (quantities D k kind).Quantity)
     (x : (domain D (D.input q.down.val.1)).interpret (carriers D R)) :
     quantitiesAt (k := k) (kind := kind) A (quantityGenerator (operators A) (quantities D k kind) q x) =
@@ -67,12 +71,18 @@ def reconstructed (A : SemanticData D R) (hq : ∀ f, kind f = true → D.fixedS
 
 variable {T : Type u} [CommRing T] [Algebra R T]
 
+/-- Extend a scalar-valued linear functional to the base-changed module using multiplication in the
+test algebra. -/
 def extend {M : Type u} [AddCommGroup M] [Module R M] (φ : M →ₗ[R] R) : T ⊗[R] M →ₗ[R] T :=
   TensorProduct.lift ((LinearMap.mul R T).compl₂ ((Algebra.linearMap R T).comp φ))
 
+/-- On a pure tensor, the extended functional multiplies the test scalar by the image of the
+original functional value. -/
 theorem extend_tmul {M : Type u} [AddCommGroup M] [Module R M] (φ : M →ₗ[R] R) (t : T) (m : M) :
     extend φ (t ⊗ₜ[R] m) = t * algebraMap R T (φ m) := rfl
 
+/-- Under tensor base change, the extension of the product functional evaluates to the product of
+the two extended values. -/
 theorem extend_tensor {M N : Type u} [AddCommGroup M] [Module R M] [AddCommGroup N] [Module R N]
     (φ : M →ₗ[R] R) (ψ : N →ₗ[R] R) (x : T ⊗[R] M) (y : T ⊗[R] N) :
     extend (TensorProduct.lift ((LinearMap.mul R R).compl₁₂ φ ψ))
@@ -91,6 +101,8 @@ theorem extend_tensor {M N : Type u} [AddCommGroup M] [Module R M] [AddCommGroup
     | add y z hy hz => simp only [TensorProduct.tmul_add,map_add,mul_add,hy,hz]
   | add x z hx hz => simp only [TensorProduct.add_tmul,map_add,add_mul,hx,hz]
 
+/-- The extended coordinate projection is the corresponding coordinate in the base-changed standard
+basis. -/
 theorem extend_coordinate {s : Fin D.carrierCount} (j : Fin (D.rank s))
     (x : T ⊗[R] (Fin (D.rank s) → R)) :
     extend (LinearMap.proj j) x = ((Pi.basisFun R _).baseChange T).equivFun x j := by
@@ -102,6 +114,8 @@ theorem extend_coordinate {s : Fin D.carrierCount} (j : Fin (D.rank s))
     exact mul_comm _ _
   | add x y hx hy => simp only [map_add,Pi.add_apply,hx,hy]
 
+/-- Evaluate the extended output functional as a sum of extended tensor coordinates weighted by the
+original basis values mapped to the test algebra. -/
 theorem extend_output (A : SemanticData D R) (f : Fin D.primitiveCount) (j : Fin (D.rank (D.output f)))
     (v : T ⊗[R] (domain D (D.input f)).interpret (carriers D R)) :
     extend (tensorOutput A f j) v = ∑ b : Slots D f,

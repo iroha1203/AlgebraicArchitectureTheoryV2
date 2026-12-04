@@ -22,12 +22,16 @@ abbrev ReferenceValues (k : Type u) [CommRing k] :=
 abbrev ReferenceArrows (k : Type u) :=
   (i : V.FixedStateIndex) → Matrix (Fin (V.rank (V.onSort i.1.val i.2).val)) (Fin (V.rank i.2.val)) k
 
+/-- Attach the declared input and output frames to the reference polynomial of a primitive at a
+vertex. -/
 def referencePrimitive (value : V.ReferenceValues k) (i : V.ReferenceIndex) :
     FramedPrimitive V.signature k i.2.val where
   input a := V.frame i.1 ⟨_, V.inputAt _ _ i.2.property a⟩
   output := V.frame i.1 ⟨_, V.outputAt _ _ i.2.property⟩
   reference := value i
 
+/-- Read a fixed state component as a fixed arrow with its prescribed reference in the source and
+target frames. -/
 def fixedArrow (ref : V.ReferenceArrows k) (i : V.FixedStateIndex) : FixedArrow V.signature k := by
   let g := i.1
   let s := i.2
@@ -41,11 +45,15 @@ def fixedArrow (ref : V.ReferenceArrows k) (i : V.FixedStateIndex) : FixedArrow 
     rw [V.state_source, V.state_target]
     exact ref i
 
+/-- Enumerate the fixed state components and their reference arrows as a fixed diagram. -/
 def fixedDiagram (ref : V.ReferenceArrows k) : FixedDiagram V.signature k :=
   ⟨Nat.card V.FixedStateIndex, fun n => V.fixedArrow ref ((Finite.equivFin V.FixedStateIndex).symm n)⟩
 
+/-- The state indices whose source sort has shared ownership. -/
 abbrev SharedStateIndex := {i : V.StateIndex // (V.sortOwner i.2.val).Shared}
 
+/-- Read the state component of a shared sort, with fixedness and equality of its source and target
+sorts. -/
 def sharedState (i : V.SharedStateIndex) : SharedState V.signature where
   edge := V.state i.val
   fixed := by rw [V.state_source]; exact V.shared_is_fixed _ i.property
@@ -67,6 +75,8 @@ abbrev RowIndex :=
     (Σ i : V.SharedStateIndex, Fin (V.signature.rank (V.signature.target (V.sharedState i).edge))) ⊕
     (Σ i : V.SharedFrameIndex, Fin (V.signature.rank (V.signature.fixedCarrier i.val)))
 
+/-- Select the coordinate equation for a reference primitive, shared state component, or shared
+frame according to the row index. -/
 def row (value : V.ReferenceValues k) : V.RowIndex → ScalarEquation V.signature k
   | .inl ⟨i,j⟩ => (V.referencePrimitive value i).equation j
   | .inr (.inl ⟨i,j⟩) => (V.sharedState i).equation j
@@ -77,6 +87,8 @@ def FrameAndShared (value : V.ReferenceValues k) (c : k →+* R) (A : SemanticDa
   (∀ i, (V.referencePrimitive value i).Holds c A) ∧
     (∀ i, (V.sharedState i).Holds A) ∧ ∀ i : V.SharedFrameIndex, SharedFrame.Holds (V.sharedFrame i) A
 
+/-- The generated rows hold exactly when the framed reference equations and the shared state and
+frame identities hold. -/
 theorem rows_iff (value : V.ReferenceValues k) (c : k →+* R) (A : SemanticData V.signature R) :
     (∀ i, (V.row value i).Holds c A) ↔ V.FrameAndShared value c A := by
   constructor
@@ -89,6 +101,7 @@ theorem rows_iff (value : V.ReferenceValues k) (c : k →+* R) (A : SemanticData
     · exact ((V.sharedState i).equations_iff c A).mpr (hs i) j
     · exact (SharedFrame.equations_iff (V.sharedFrame i) c A).mpr (hf i) j
 
+/-- The framed reference equations and shared identities are transported by a semantic comparison. -/
 theorem frameAndShared_of_comparison (value : V.ReferenceValues k) (c : k →+* R)
     {A B : SemanticData V.signature R} (g : SemanticComparison A B) (h : V.FrameAndShared value c A) :
     V.FrameAndShared value c B :=

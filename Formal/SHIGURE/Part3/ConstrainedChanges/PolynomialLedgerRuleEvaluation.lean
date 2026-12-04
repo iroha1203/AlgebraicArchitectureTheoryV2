@@ -294,25 +294,25 @@ def wordComparisons (c : k →+* R) (A B : LedgerCandidate R) :
     rw [Equiv.apply_symm_apply]
     exact PolynomialRules.oneLetter_evaluation (presentation k) c _ _ f
 
-private theorem equalityComparison_apply (c : k →+* R)
-    {A B : SemanticObject (rawPresentation signature k) c} (h : A = B)
+private theorem equalityComparison_apply (c : k →+* R) {Q : Presentation signature k}
+    {A B : SemanticObject Q c} (h : A = B)
     {T : Type u} [CommRing T] [Algebra R T] (s : Fin signature.carrierCount)
     (x : Fin (signature.rank s) → T) :
     (eqToHom h : A ⟶ B).onCarrier s x = x := by
   cases h
   rfl
 
-private theorem matrixMeaning_apply (c : k →+* R)
-    (A B : SemanticObject (rawPresentation signature k) c)
+private theorem matrixMeaning_apply (c : k →+* R) {Q : Presentation signature k}
+    (A B : SemanticObject Q c)
     (m : PolynomialRules.MatrixLabel c A B) {T : Type u} [CommRing T] [Algebra R T]
     (s : Fin signature.carrierCount) (x : Fin (signature.rank s) → T) :
     (PolynomialRules.matrixMeaning c A B m).onCarrier s x =
       (NaturalLinearMap.ofMatrix (m.matrix s)).run x := by
   change (PolynomialRules.recoveredIso c B).hom.onCarrier s
     (m.evaluate.onCarrier s ((PolynomialRules.recoveredIso c A).inv.onCarrier s x)) = _
-  let hA : (evaluation (rawPresentation signature k) c).obj (extractObject _ c A) = A :=
+  let hA : (evaluation Q c).obj (extractObject _ c A) = A :=
     Subtype.ext (evaluate_coefficients A.val)
-  let hB : (evaluation (rawPresentation signature k) c).obj (extractObject _ c B) = B :=
+  let hB : (evaluation Q c).obj (extractObject _ c B) = B :=
     Subtype.ext (evaluate_coefficients B.val)
   change (eqToHom hB).onCarrier s (m.evaluate.onCarrier s ((eqToHom hA.symm).onCarrier s x)) = _
   rw [equalityComparison_apply, equalityComparison_apply]

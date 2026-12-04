@@ -19,27 +19,36 @@ open PolynomialDiagramSchema WrittenDiagram
 
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
 
+/-- Choose one coordinate in each ordered input slot of the primitive. -/
 abbrev Slots (D : DiagramSignature) (f : Fin D.primitiveCount) :=
   (i : Fin (D.arity f)) → Fin (D.rank (D.input f i))
 
+/-- The chosen coordinates specify a standard basis input in each slot of the primitive. -/
 def basis {T : Type u} [CommRing T] (f : Fin D.primitiveCount) (b : Slots D f) (i : D.InputCoordinate f) : T :=
   if b i.1 = i.2 then 1 else 0
 
+/-- Evaluate the primitive on an ordered tuple of vectors by flattening its input coordinates. -/
 def operation (A : SemanticData D R) (f : Fin D.primitiveCount) {T : Type u} [CommRing T] [Algebra R T]
     (x : ∀ i, Fin (D.rank (D.input f i)) → T) : Fin (D.rank (D.output f)) → T :=
   fun j => (A.primitive f j).run (fun a => x a.1 a.2)
 
+/-- Build the multilinear map on a test algebra determined by the primitive's values on tuples of
+standard basis vectors. -/
 def interpolate (A : SemanticData D R) (f : Fin D.primitiveCount) (T : Type u) [CommRing T] [Algebra R T] :
     MultilinearMap T (fun i => Fin (D.rank (D.input f i)) → T) (Fin (D.rank (D.output f)) → T) :=
   ∑ b : Slots D f, (MultilinearMap.mkPiRing T (Fin (D.arity f)) (fun j => (A.primitive f j).run (basis f b))).compLinearMap
     (fun i => LinearMap.proj (b i))
 
+/-- Each output of the interpolating map is the sum of its basis values weighted by the product of
+the selected input coordinates. -/
 theorem interpolate_apply (A : SemanticData D R) (f : Fin D.primitiveCount) (T : Type u) [CommRing T] [Algebra R T]
     (x : ∀ i, Fin (D.rank (D.input f i)) → T) (j : Fin (D.rank (D.output f))) :
     interpolate A f T x j = ∑ b : Slots D f, (∏ i, x i (b i)) * (A.primitive f j).run (basis f b) := by
   simp only [interpolate, MultilinearMap.sum_apply, MultilinearMap.compLinearMap_apply,
     MultilinearMap.mkPiRing_apply, LinearMap.proj_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
 
+/-- The interpolating map agrees with the primitive at the tuple of standard basis vectors selected
+by `b`. -/
 theorem interpolate_basis (A : SemanticData D R) (f : Fin D.primitiveCount) (T : Type u) [CommRing T] [Algebra R T]
     (b : Slots D f) :
     interpolate A f T (fun i z => basis f b ⟨i,z⟩) = operation A f (fun i z => basis f b ⟨i,z⟩) := by
@@ -65,6 +74,8 @@ def Multilinear (A : SemanticData D R) (f : Fin D.primitiveCount) : Prop :=
     ∃ F : MultilinearMap T (fun i => Fin (D.rank (D.input f i)) → T) (Fin (D.rank (D.output f)) → T),
       ∀ x, F x = operation A f x
 
+/-- The interpolation agrees with the primitive on all inputs and test algebras exactly when the
+primitive is multilinear on each test algebra. -/
 theorem interpolate_eq_iff (A : SemanticData D R) (f : Fin D.primitiveCount) :
     (∀ (T : Type u) [CommRing T] [Algebra R T] x, interpolate A f T x = operation A f x) ↔ Multilinear A f := by
   refine ⟨fun h T _ _ => ⟨_, h T⟩, ?_⟩
@@ -81,6 +92,8 @@ theorem interpolate_eq_iff (A : SemanticData D R) (f : Fin D.primitiveCount) :
     exact interpolate_basis A f T b
   rw [eqn, hF]
 
+/-- Transport multilinearity across a semantic comparison by conjugating the multilinear map with
+the input and output linear equivalences. -/
 theorem multilinear_of_comparison {A B : SemanticData D R} (g : SemanticComparison A B) {f : Fin D.primitiveCount}
     (h : Multilinear A f) : Multilinear B f := by
   intro T _ _
@@ -97,12 +110,16 @@ theorem multilinear_of_comparison {A B : SemanticData D R} (g : SemanticComparis
 private def formal (f : Fin D.primitiveCount) : MvPolynomial (D.InputCoordinate f ⊕ Slots D f) k :=
   ∑ b : Slots D f, (∏ i, X (.inl (⟨i,b i⟩ : D.InputCoordinate f))) * X (.inr b)
 
+/-- Write the coordinate equation asserting that the primitive equals the sum of its basis values
+weighted by the input coordinates. -/
 def row (f : Fin D.primitiveCount) (j : Fin (D.rank (D.output f))) : ScalarEquation D k :=
   let η := Fintype.equivFin (D.InputCoordinate f)
   let arg : D.InputCoordinate f ⊕ Slots D f → D.CoordinateTerm k (Fintype.card (D.InputCoordinate f)) :=
     Sum.elim (fun a => .variable (η a)) (fun b => .primitive f (fun a => .scalar (basis f b a)) j)
   ⟨_, .primitive f (fun a => .variable (η a)) j, substituteScalar arg (PolynomialExpression.encode (formal f))⟩
 
+/-- The right-hand side of the row evaluates to the interpolating multilinear map in the numbered
+input coordinates. -/
 theorem row_value (A : SemanticData D R) (c : k →+* R) (f : Fin D.primitiveCount) (j : Fin (D.rank (D.output f)))
     (T : Type u) [CommRing T] [Algebra R T] (z : Fin (Fintype.card (D.InputCoordinate f)) → T) :
     A.eval c z (row f j).rhs = interpolate A f T (fun i l => z (Fintype.equivFin _ (⟨i,l⟩ : D.InputCoordinate f))) j := by
@@ -112,6 +129,8 @@ theorem row_value (A : SemanticData D R) (c : k →+* R) (f : Fin D.primitiveCou
   simp only [row, substituteScalar_eval, PolynomialExpression.normalize_encode, formal, map_sum, map_mul,
     map_prod, MvPolynomial.map_X, aeval_X, Sum.elim_inl, Sum.elim_inr, SemanticData.eval, basisMap, interpolate_apply]
 
+/-- All coordinate rows hold exactly when the original natural primitive is multilinear on every
+test algebra. -/
 theorem rows_iff (A : SemanticData D R) (c : k →+* R) (f : Fin D.primitiveCount) :
     (∀ j, (row f j).Holds c A) ↔ Multilinear A f := by
   rw [← interpolate_eq_iff]

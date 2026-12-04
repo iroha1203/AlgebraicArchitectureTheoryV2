@@ -15,10 +15,13 @@ inductive Word (a : Fin V.vertexCount) : Fin V.vertexCount → Type
   | snoc (g : Fin V.generatorCount) (p : Word a (V.source g)) : Word a (V.target g)
 
 variable {V}
+/-- Follow the successive generator sort maps to send an original source sort to its sort at the
+word's target vertex. -/
 def Word.onSort {a : Fin V.vertexCount} : ∀ {b}, V.Word a b → V.SortAt a → V.SortAt b
   | _, .nil, s => s
   | _, .snoc g p, s => V.onSort g (p.onSort s)
 
+/-- Read the word as the typed path of its state components along the successive sorts. -/
 def Word.sortPath {a : Fin V.vertexCount} :
     ∀ {b} (p : V.Word a b) (s : V.SortAt a),
       Quiver.Path (⟨V.signature.originalSort s.val⟩ : Vertex V.signature)

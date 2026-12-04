@@ -75,8 +75,26 @@ def parametersSupported {v : Fin V.vertexCount} :
       ∀ {t} (i : Var op.arity.inputs t), parametersSupported (args i)
   | _, _, .letBind init body => parametersSupported init ∧ parametersSupported body
 
-/-- Original replacements for declared nonshared chart operations. The
-conditions on the two families check syntax, independently of any candidate. -/
+/-- Parameter support follows from the vertex types of the original
+parameter operations, including both subterms of strict bindings. -/
+theorem parametersSupported_of_typed {v : Fin V.vertexCount} {Γ s}
+    (t : SHIGURE.Term (V.partISignature v k) Γ s) : parametersSupported t := by
+  induction t with
+  | var i => trivial
+  | app op args ih =>
+    refine ⟨?_, fun i => ih i⟩
+    cases op with
+    | total f =>
+      cases f with
+      | inl b =>
+        cases b <;> simp only [parameterOperationAt]
+        case scalarParameter i declared => exact declared
+      | inr p => trivial
+    | quantity q => trivial
+    | partialOp p => exact p.elim
+  | letBind init body hi hb => exact ⟨hi, hb⟩
+
+/-- Coefficient writing for the declared nonshared chart replacements. -/
 structure AuthoredCharts (V : VertexSignatures) (k : Type u) where
   declared : V.ChartDeclarations
   read (g : Fin V.generatorCount) (s : V.RetainedChart (V.source g)) (j : Fin (V.rank s.val.val))
@@ -87,14 +105,29 @@ structure AuthoredCharts (V : VertexSignatures) (k : Type u) where
     SHIGURE.Term (V.partISignature (V.target g) k)
       (finContext (fun _ : Fin (V.rank s.val.val) => none))
       (V.vectorSort (V.target g) (V.onSort g s.val))
-  read_support g s j a : declared.supports (read g s j a)
-  assemble_support g s a : declared.supports (assemble g s a)
-  read_parameters g s j a : parametersSupported (read g s j a)
-  assemble_parameters g s a : parametersSupported (assemble g s a)
 
 namespace AuthoredCharts
 
 variable (C : V.AuthoredCharts k)
+
+/-- Declaration support for directly interpreting old chart writing in the
+legacy language. Compilation of original named syntax does not need it. -/
+structure Support : Prop where
+  read g s j a : C.declared.supports (C.read g s j a)
+  assemble g s a : C.declared.supports (C.assemble g s a)
+
+/-- An authored readout replacement has the parameter support of its typed
+target syntax. -/
+theorem read_parameters (g : Fin V.generatorCount) (s : V.RetainedChart (V.source g))
+    (j : Fin (V.rank s.val.val)) (a : C.declared.authored (.inl ⟨s, j⟩)) :
+    parametersSupported (C.read g s j a) :=
+  parametersSupported_of_typed _
+
+/-- An authored assembly replacement has the parameter support of its typed
+target syntax. -/
+theorem assemble_parameters (g : Fin V.generatorCount) (s : V.RetainedChart (V.source g))
+    (a : C.declared.authored (.inr s)) : parametersSupported (C.assemble g s a) :=
+  parametersSupported_of_typed _
 
 /-- One operation for each original generator and authored source readout. -/
 abbrev ReadIndex :=

@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateDeclaredQuantityNormalization
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateDeclaredQuantityRawExpressions
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateVertexScalarLawCompiler
 
 /-! # Vertex support of written native scalar Laws
@@ -270,5 +270,44 @@ theorem NativeOccursAt.compile {l : NativeLaw (NativeSignature (V := V) original
     OccursAt original v l.declared.compile :=
   ⟨fun i => ⟨⟨⟨l.ctx i, h.1 i⟩, rfl⟩⟩,
     normalize_support original v l.lhs h.2.1, normalize_support original v l.rhs h.2.2⟩
+
+private theorem writtenQuantity_support
+    (q : Component (NativeSignature (V := V) original) kind)
+    (hq : (V.primitiveOwner (original q.val.1)).At v)
+    (xs : NativeExpansion (k := k) (kind := kind) (ctx := ctx) original
+      (domain (NativeSignature (V := V) original) ((NativeSignature (V := V) original).input q.val.1)))
+    (hxs : expansionSupports original v xs) :
+    formulaSupports original v (writtenQuantity q xs).formula := by
+  cases xs with
+  | nil =>
+    let s : SortOccurrence original v
+        ((NativeSignature (V := V) original).originalSort (V.output (original q.val.1))) :=
+      ⟨⟨_, V.outputAt v _ hq⟩, rfl⟩
+    change formulaSupports original v (quantityAtZero (Γ := ctx) q).formula
+    unfold quantityAtZero
+    split
+    · rename_i h
+      exact ⟨trivial, ⟨s⟩, hq, fun i => (Fin.cast h i).elim0⟩
+    · exact ⟨⟨s⟩, hq, fun _ => trivial⟩
+  | cons a xs => exact quantityExpansion_support original v q hq (a :: xs) hxs
+
+private theorem writtenScalar_support (t : NativeScalar (k := k) (kind := kind) (ctx := ctx) original)
+    (h : scalarSupports original v t) :
+    formulaSupports original v (writtenScalar t).formula := by
+  induction t with
+  | scalar _ => exact trivial
+  | quantity q t =>
+    exact writtenQuantity_support original v q.down h.1 _ (expandInput_support original v t h.2)
+  | add a b iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | mul a b iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | neg a ih => exact ⟨trivial, ih h⟩
+
+/-- Every primitive in the finite written Law, including a quantity applied
+to a zero input, is supported by the original local declarations. -/
+theorem NativeOccursAt.writtenCompile {l : NativeLaw (NativeSignature (V := V) original) k kind}
+    (h : NativeOccursAt original v l) :
+    OccursAt original v l.written.compile :=
+  ⟨fun i => ⟨⟨⟨l.ctx i, h.1 i⟩, rfl⟩⟩,
+    writtenScalar_support original v l.lhs h.2.1, writtenScalar_support original v l.rhs h.2.2⟩
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.WrittenDiagram.VertexSignatures.ScalarLawCompiler

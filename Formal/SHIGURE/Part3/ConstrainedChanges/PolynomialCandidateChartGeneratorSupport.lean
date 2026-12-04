@@ -53,6 +53,7 @@ private theorem binaryVariables_support {Γ : List (V.PartISort (V.target g))} {
     | there q => nomatch q
 
 private theorem builtin_support
+    (chartSupport : L.charts.Support)
     (parameterSupport : ∀ i : V.ParameterIndex, L.charts.declared.supports (L.base.parameterTranslation i))
     (lawCharts : L.base.PartIChartTranslation g)
     (b : V.PartIBuiltin (V.source g) k)
@@ -72,19 +73,20 @@ private theorem builtin_support
     by_cases shared : (V.sortOwner s.val).Shared
     · simpa only [canonicalCharts, dif_pos shared] using L.sharedRead_support g s shared j
     · have authored : L.charts.declared.authored (.inl ⟨⟨s, fixed⟩, j⟩) := h.resolve_left shared
-      simpa only [canonicalCharts, dif_neg shared, dif_pos authored] using L.charts.read_support g ⟨s, fixed⟩ j authored
+      simpa only [canonicalCharts, dif_neg shared, dif_pos authored] using chartSupport.read g ⟨s, fixed⟩ j authored
   | vectorOfCoordinates s fixed =>
     change L.charts.declared.supports ((L.canonicalCharts g lawCharts).vectorOfCoordinates s fixed)
     by_cases shared : (V.sortOwner s.val).Shared
     · simpa only [canonicalCharts, dif_pos shared] using L.sharedAssemble_support g s shared
     · have authored : L.charts.declared.authored (.inr ⟨s, fixed⟩) := h.resolve_left shared
       have preserved := L.charts.declared.supports_castContext (assembleContext_eq g s).symm _
-        (L.charts.assemble_support g ⟨s, fixed⟩ authored)
+        (chartSupport.assemble g ⟨s, fixed⟩ authored)
       simpa only [canonicalCharts, dif_neg shared, dif_pos authored] using preserved
 
 /-- The actual generator interpretation is closed on the original primitive
 and chart operation support. -/
 theorem generatorClosed
+    (chartSupport : L.charts.Support)
     (parameterSupport : ∀ i : V.ParameterIndex, L.charts.declared.supports (L.base.parameterTranslation i))
     (primitiveSupport : ∀ i : V.PreservationIndex, L.charts.declared.supports (L.base.translation i).toPartI)
     (lawCharts : L.base.PartIChartTranslation g)
@@ -99,7 +101,7 @@ theorem generatorClosed
   cases op with
   | total f =>
     cases f with
-    | inl b => exact L.builtin_support g parameterSupport lawCharts b allowed
+    | inl b => exact L.builtin_support g chartSupport parameterSupport lawCharts b allowed
     | inr f => exact primitive f.val
   | quantity f => exact primitive f.down.val
   | partialOp op => exact op.elim

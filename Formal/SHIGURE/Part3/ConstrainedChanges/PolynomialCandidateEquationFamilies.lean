@@ -37,6 +37,14 @@ def appendEquations : Presentation D k where
   additional := P.additional
   unitCount := P.unitCount
   unitPolynomial := P.unitPolynomial
+  ambientRow n := Sum.elim P.ambientRow (fun _ => False) ((Finite.equivFin _).symm n)
+
+/-- Append prescribed coefficient equations to both the ambient and full presentation.
+Additional constraints on the same primitive use the ordinary append operation. -/
+def appendIntrinsicEquations : Presentation D k :=
+  { P.appendEquations E with
+    ambientRow := fun n => Sum.elim P.ambientRow (fun _ => True)
+      ((Finite.equivFin (Fin P.equationCount ⊕ I)).symm n) }
 
 /-- A property of the appended scalar rows is equivalent to its two independent families. -/
 private theorem forall_append (test : ScalarEquation D k → Prop) :
@@ -83,5 +91,99 @@ theorem syntaxAdmissible_append_iff (c : k →+* R) (A : SyntaxData D R) (t : Fi
   · rintro ⟨⟨hd, he, hf, ha, hu⟩, new⟩
     exact ⟨hd, h.mpr ⟨he, new⟩, hf, ha, hu⟩
 
+/-- Marking appended rows for the ambient object space leaves their residuals
+and the assembly test unchanged. -/
+theorem semanticAdmissible_appendIntrinsic_iff (c : k →+* R) (A : SemanticData D R) :
+    SemanticAdmissible (P.appendIntrinsicEquations E) c A ↔
+      SemanticAdmissible P c A ∧ ∀ i, (E i).Holds c A :=
+  P.semanticAdmissible_append_iff E c A
+
+/-- A numbered structural row selected for the ambient presentation. -/
+abbrev AmbientRowIndex := {i : Fin P.equationCount // P.ambientRow i}
+
+/-- The ambient comparison objects satisfy the same marked rows, along with
+the degree and inverse-frame conditions common to all semantic records. -/
+def comparisonAmbient : Presentation D k where
+  equationCount := Nat.card P.AmbientRowIndex
+  variableCount n := P.variableCount ((Finite.equivFin P.AmbientRowIndex).symm n).val
+  left n := P.left ((Finite.equivFin P.AmbientRowIndex).symm n).val
+  right n := P.right ((Finite.equivFin P.AmbientRowIndex).symm n).val
+  additionalCount := 0
+  additional := Fin.elim0
+  unitCount := 0
+  unitPolynomial := Fin.elim0
+
+/-- A comparison-ambient object satisfies every selected original row. -/
+theorem ambientRow_holds (c : k →+* R) {A : SemanticData D R}
+    (h : SemanticAdmissible P.comparisonAmbient c A) (i : P.AmbientRowIndex) :
+    (P.row i.val).Holds c A := by
+  let ρ := Finite.equivFin P.AmbientRowIndex
+  have same : (P.comparisonAmbient).row (ρ i) = P.row i.val := by
+    change P.row (ρ.symm (ρ i)).val = P.row i.val
+    exact congrArg (fun r : P.AmbientRowIndex => P.row r.val) (ρ.symm_apply_apply i)
+  rw [← same]
+  exact fun T _ _ x => h.2.1 T (ρ i) x
+
+/-- Recover an ambient record from the common degree and frame conditions
+and the independent evaluations of its selected rows. -/
+theorem comparisonAmbient_of_rows (c : k →+* R) (A : SemanticData D R)
+    (degree : A.coefficients.DegreeBounded)
+    (frames : ∀ (T : Type u) [CommRing T] [Algebra R T] a
+      (x : Fin (D.rank (D.fixedCarrier a)) → T),
+      (A.frame a).run ((A.frameInverse a).run x) = x ∧
+        (A.frameInverse a).run ((A.frame a).run x) = x)
+    (rows : ∀ i : P.AmbientRowIndex, (P.row i.val).Holds c A) :
+    SemanticAdmissible P.comparisonAmbient c A :=
+  ⟨degree, fun T _ _ i x => rows ((Finite.equivFin P.AmbientRowIndex).symm i) T x,
+    frames, fun i => i.elim0, fun i => i.elim0⟩
+
+/-- Adding ordinary residuals does not restrict the ambient object space. -/
+theorem comparisonAmbient_append_iff (c : k →+* R) (A : SemanticData D R) :
+    SemanticAdmissible (P.appendEquations E).comparisonAmbient c A ↔
+      SemanticAdmissible P.comparisonAmbient c A := by
+  let ρ := Finite.equivFin (Fin P.equationCount ⊕ I)
+  constructor
+  · intro h
+    refine P.comparisonAmbient_of_rows c A h.1 h.2.2.1 (fun i => ?_)
+    let j : (P.appendEquations E).AmbientRowIndex := ⟨ρ (.inl i.val), by
+      change Sum.elim P.ambientRow (fun _ : I => False) (ρ.symm (ρ (.inl i.val)))
+      rw [ρ.symm_apply_apply]
+      exact i.property⟩
+    have same : (P.appendEquations E).row j.val = P.row i.val :=
+      congrArg (Sum.elim P.row E) (ρ.symm_apply_apply (.inl i.val))
+    rw [← same]
+    exact (P.appendEquations E).ambientRow_holds c h j
+  · intro h
+    refine (P.appendEquations E).comparisonAmbient_of_rows c A h.1 h.2.2.1 (fun j => ?_)
+    have hj : Sum.elim P.ambientRow (fun _ : I => False) (ρ.symm j.val) := j.property
+    change (Sum.elim P.row E (ρ.symm j.val)).Holds c A
+    generalize ρ.symm j.val = i at hj ⊢
+    cases i with
+    | inl a => exact P.ambientRow_holds c h ⟨a, hj⟩
+    | inr a => exact hj.elim
+
+/-- Each of the newly marked rows already holds on the ambient endpoint. -/
+theorem intrinsicRows_hold (c : k →+* R) {A : SemanticData D R}
+    (h : SemanticAdmissible (P.appendIntrinsicEquations E).comparisonAmbient c A) (i : I) :
+    (E i).Holds c A := by
+  let ρ := Finite.equivFin (Fin P.equationCount ⊕ I)
+  let a : (P.appendIntrinsicEquations E).AmbientRowIndex := ⟨ρ (.inr i), by
+    change Sum.elim P.ambientRow (fun _ : I => True) (ρ.symm (ρ (.inr i)))
+    rw [ρ.symm_apply_apply]
+    exact trivial⟩
+  have same : (P.appendIntrinsicEquations E).row a.val = E i :=
+    congrArg (Sum.elim P.row E) (ρ.symm_apply_apply (.inr i))
+  rw [← same]
+  exact (P.appendIntrinsicEquations E).ambientRow_holds c h a
+
 end Presentation
+
+/-- Forget the unmarked laws and additional tests, keeping the underlying
+operations and all their ambient coefficient prescriptions. -/
+def SemanticObject.toComparisonAmbient {P : Presentation D k} {c : k →+* R}
+    (A : SemanticObject P c) : SemanticObject P.comparisonAmbient c :=
+  ⟨A.val, A.property.1,
+    fun T _ _ i x => A.property.2.1 T ((Finite.equivFin P.AmbientRowIndex).symm i).val x,
+    A.property.2.2.1, fun i => i.elim0, fun i => i.elim0⟩
+
 end SHIGURE.ConstrainedChanges.PolynomialCandidates

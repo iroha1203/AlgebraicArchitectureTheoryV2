@@ -77,7 +77,8 @@ namespace Declarations
 variable (L : Declarations V k) (g : Fin V.generatorCount) (c : k →+* R)
 variable (A : SemanticObject L.presentation c)
 
-private theorem partIState_value (p : V.PrimitiveAt (V.source g))
+/-- The original preservation row computes the target value on the tuple transported by the candidate state. -/
+theorem partIState_value (p : V.PrimitiveAt (V.source g))
     (x : Assignment (V.partICarrier (V.source g) T) (V.partIPrimitiveArity _ p).inputs) :
     (L.partIPrimitiveReplacement g p).totalValue (partIStructure c A.val)
       ((x.map (partIState g A.val)).mapSorts (partISortMap g)) =

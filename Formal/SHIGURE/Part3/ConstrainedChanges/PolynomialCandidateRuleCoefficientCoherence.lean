@@ -102,7 +102,7 @@ private def evaluatedComp (f : R →+* S) (g : S →+* T) :
 theorem changedEvaluation_eq (f : R →+* S) (x : SyntaxGroupoid (presentation P c)) :
     (actualEvaluation P (f.comp c)).obj ((changeWords P c f).obj x) =
       (semanticBaseChange f P c).obj ((actualEvaluation P c).obj x) :=
-  Subtype.ext (congrArg (fun X : SemanticObject (rawPresentation D k) (f.comp c) => X.val)
+  Subtype.ext (congrArg (fun X : SemanticObject P.comparisonAmbient (f.comp c) => X.val)
     (eval_changedCandidate P c f x.as.as.candidate))
 
 /-- Evaluation of a changed comparison has the original functions at each

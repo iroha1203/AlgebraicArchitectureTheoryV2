@@ -27,10 +27,10 @@ def Entries.map (m : Entries D R) : Entries D T where
   parameter i := f (m.parameter i)
 
 /-- Coefficient change for every independent data type of the rule system. -/
-def mapValue : ∀ i, Value D c i → Value D (f.comp c) i
+def mapValue : ∀ i, Value P c i → Value P (f.comp c) i
   | .polynomial _, x => ⟨MvPolynomial.map f x.down⟩
   | .matrices, x => ⟨x.down.map f⟩
-  | .record, x => (semanticBaseChange f (rawPresentation D k) c).obj x
+  | .record, x => (semanticBaseChange f P.comparisonAmbient c).obj x
 
 /-- Original scalar parameters change by the ring map, while variable labels remain fixed. -/
 def mapParam : ∀ r, Param P R r → Param P T r
@@ -42,27 +42,27 @@ def mapParam : ∀ r, Param P R r → Param P T r
 
 /-- Changing a numbered list of operands agrees with changing the original typed operands. -/
 private theorem unnumber_map (r : Symbol D)
-    (x : ∀ i, Value D c ((shape D).inputType r i)) :
-    (number r (Value D (f.comp c))).symm (fun i => mapValue c f _ (x i)) =
-    fun j => mapValue c f _ ((number r (Value D c)).symm x j) := by
-  obtain ⟨y, rfl⟩ := (number r (Value D c)).surjective x
-  change (number r (Value D (f.comp c))).symm ((number r (Value D (f.comp c)))
-    (fun i => mapValue c f _ (y i))) = _
+    (x : ∀ i, Value P c ((shape D).inputType r i)) :
+    (number r (Value P (f.comp c))).symm (fun i => mapValue P c f _ (x i)) =
+    fun j => mapValue P c f _ ((number r (Value P c)).symm x j) := by
+  obtain ⟨y, rfl⟩ := (number r (Value P c)).surjective x
+  change (number r (Value P (f.comp c))).symm ((number r (Value P (f.comp c)))
+    (fun i => mapValue P c f _ (y i))) = _
   simp only [Equiv.symm_apply_apply]
 
 /-- Every primitive domain is preserved, including the residual equations of the final assembly. -/
 private theorem domain_map (r : Symbol D) (p : Param P R r)
-    (x : ∀ i, Value D c (inputKind r i)) (hx : Domain P c r p x) :
-    Domain P (f.comp c) r (mapParam P f r p) (fun i => mapValue c f _ (x i)) := by
+    (x : ∀ i, Value P c (inputKind r i)) (hx : Domain P c r p x) :
+    Domain P (f.comp c) r (mapParam P f r p) (fun i => mapValue P c f _ (x i)) := by
   cases r with
   | scalar | «variable» | plus | times | entries => trivial
-  | assemble => exact syntaxAdmissible_map f P c (assemble c x) p.down hx
+  | assemble => exact syntaxAdmissible_map f P c (assemble P c x) p.down hx
 
 /-- Compatibility of all six primitive interpretations with arbitrary coefficient maps. -/
 private theorem interpret_map (r : Symbol D) (p : Param P R r)
-    (x : ∀ i, Value D c (inputKind r i)) (hx : Domain P c r p x) :
-    mapValue c f _ (interpret P c r p x hx) =
-    interpret P (f.comp c) r (mapParam P f r p) (fun i => mapValue c f _ (x i))
+    (x : ∀ i, Value P c (inputKind r i)) (hx : Domain P c r p x) :
+    mapValue P c f _ (interpret P c r p x hx) =
+    interpret P (f.comp c) r (mapParam P f r p) (fun i => mapValue P c f _ (x i))
       (domain_map P c f r p x hx) := by
   cases r with
   | scalar => exact congrArg ULift.up (MvPolynomial.map_C f _)
@@ -70,33 +70,33 @@ private theorem interpret_map (r : Symbol D) (p : Param P R r)
   | plus => exact congrArg ULift.up (map_add (MvPolynomial.map f) _ _)
   | times => exact congrArg ULift.up (map_mul (MvPolynomial.map f) _ _)
   | entries => rfl
-  | assemble => exact Subtype.ext (evaluate_map f (assemble c x)).symm
+  | assemble => exact Subtype.ext (evaluate_map f (assemble P c x)).symm
 
 /-- This is a genuine same-symbol map of the original RuleData, hence acts on the original syntax. -/
 def changeRules : RuleMap (data P c) (data P (f.comp c)) where
-  onData := mapValue c f
+  onData := mapValue P c f
   onParameter := mapParam P f
   domain_mem := by
     intro r z
-    change Domain P (f.comp c) r _ ((number r (Value D (f.comp c))).symm _)
-    rw [unnumber_map c f]
+    change Domain P (f.comp c) r _ ((number r (Value P (f.comp c))).symm _)
+    rw [unnumber_map P c f]
     exact domain_map P c f r z.val.1 _ z.property
   interpret_comm := by
     intro r z
-    let x := (number r (Value D c)).symm z.val.2
-    let y := (number r (Value D (f.comp c))).symm
-      (fun i => mapValue c f _ (z.val.2 i))
+    let x := (number r (Value P c)).symm z.val.2
+    let y := (number r (Value P (f.comp c))).symm
+      (fun i => mapValue P c f _ (z.val.2 i))
     let p := mapParam P f r z.val.1
-    have hxy : y = fun i => mapValue c f _ (x i) := unnumber_map c f r z.val.2
+    have hxy : y = fun i => mapValue P c f _ (x i) := unnumber_map P c f r z.val.2
     have hy : Domain P (f.comp c) r p y := by
       rw [hxy]
       exact domain_map P c f r z.val.1 x z.property
-    change mapValue c f _ (interpret P c r z.val.1 x z.property) =
+    change mapValue P c f _ (interpret P c r z.val.1 x z.property) =
       interpret P (f.comp c) r p y hy
-    have commutes (v : ∀ i, Value D (f.comp c) (inputKind r i))
-        (he : v = fun i => mapValue c f _ (x i))
+    have commutes (v : ∀ i, Value P (f.comp c) (inputKind r i))
+        (he : v = fun i => mapValue P c f _ (x i))
         (hv : Domain P (f.comp c) r p v) :
-        mapValue c f _ (interpret P c r z.val.1 x z.property) =
+        mapValue P c f _ (interpret P c r z.val.1 x z.property) =
           interpret P (f.comp c) r p v hv := by
       subst v
       exact interpret_map P c f r z.val.1 x z.property
@@ -104,7 +104,7 @@ def changeRules : RuleMap (data P c) (data P (f.comp c)) where
 
 /-- Transported syntax evaluates to coefficient change of the original natural records. -/
 theorem eval_changedCandidate (e : RuleCandidate (data P c) (shape D).outputType) :
-    ((changeRules P c f).candidate e).eval = (semanticBaseChange f (rawPresentation D k) c).obj e.eval :=
+    ((changeRules P c f).candidate e).eval = (semanticBaseChange f P.comparisonAmbient c).obj e.eval :=
   (changeRules P c f).eval_candidate e
 
 /-- The transported vertex keeps the recursively changed original closed expression. -/
@@ -116,7 +116,7 @@ def changeWordObject (x : SyntaxGroupoid (presentation P c)) :
 def changedObjectIso (x : SyntaxGroupoid (presentation P c)) :
     (actualEvaluation P (f.comp c)).obj (changeWordObject P c f x) ≅
       (semanticBaseChange f P c).obj ((actualEvaluation P c).obj x) :=
-  eqToIso (Subtype.ext (congrArg (fun X : SemanticObject (rawPresentation D k) (f.comp c) => X.val)
+  eqToIso (Subtype.ext (congrArg (fun X : SemanticObject P.comparisonAmbient (f.comp c) => X.val)
     (eval_changedCandidate P c f x.as.as.candidate)))
 
 /-- Coefficient change of the presented groupoid sends each word to the letter of

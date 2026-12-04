@@ -61,10 +61,6 @@ private def authored : V.AuthoredCharts ℤ where
   declared _ _ := False
   read _ _ _ h := h.1.elim
   assemble _ _ h := h.1.elim
-  read_support _ _ _ h := h.1.elim
-  assemble_support _ _ h := h.1.elim
-  read_parameters _ _ _ h := h.1.elim
-  assemble_parameters _ _ h := h.1.elim
 
 private def complete : Declarations.WithAuthoredCharts V ℤ where
   base := base
@@ -166,6 +162,7 @@ private def derivations : complete.GeneratorDerivations g oldCharts where
   law n := (noLaw n).elim
 
 private def diagram : complete.Interpreted where
+  chart_support := ⟨fun _ _ _ h => h.1.elim, fun _ _ h => h.1.elim⟩
   parameter_support i := i.2.val.elim0
   primitive_support i := by
     refine ⟨Or.inl trivial, ?_⟩

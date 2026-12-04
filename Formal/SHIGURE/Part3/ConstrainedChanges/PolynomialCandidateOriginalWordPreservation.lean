@@ -27,6 +27,7 @@ structure Interpreted (L : WithAuthoredCharts V k) where
   /-- Each actual parameter replacement uses its target's original chart language. -/
   parameter_support (i : V.ParameterIndex) : L.charts.declared.supports (L.base.parameterTranslation i) := by
     exact i.2.val.elim0
+  chart_support : L.charts.Support
   primitive_support (i : V.PreservationIndex) : L.charts.declared.supports (L.base.translation i).toPartI
   lawCharts : ∀ g, L.base.PartIChartTranslation g
   derivations : ∀ g, L.GeneratorDerivations g (lawCharts g)
@@ -49,7 +50,7 @@ theorem wordClosed {a b : Fin V.vertexCount} (p : V.Word a b) :
   induction p with
   | nil => exact L.charts.declared.closed_identity
   | snoc g p ih =>
-    exact L.charts.declared.closed_comp _ _ ih (L.generatorClosed g I.parameter_support I.primitive_support (I.lawCharts g) (I.derivations g))
+    exact L.charts.declared.closed_comp _ _ ih (L.generatorClosed g I.chart_support I.parameter_support I.primitive_support (I.lawCharts g) (I.derivations g))
 
 private abbrev vertexModel (v : Fin V.vertexCount) (T : Type u) [CommRing T] [Algebra R T] :
     SHIGURE.Model (L.base.partILocalTheory v) :=

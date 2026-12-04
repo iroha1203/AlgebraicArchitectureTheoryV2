@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAdmissibility
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEquationFamilies
 import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRules
 
 /-! # The polynomial syntax as a typed system of admissible rules
@@ -79,11 +80,11 @@ def shape (D : DiagramSignature) : RuleShape where
   resultType := outputKind
 
 /-- Semantic values of the intermediate types. All proof conditions on records
-are derived from the degree and inverse equations at assembly. -/
-def Value (D : DiagramSignature) (c : k →+* R) : Kind D → Type (u+1)
+are derived from the degree, inverse, and ambient coefficient equations at assembly. -/
+def Value (P : Presentation D k) (c : k →+* R) : Kind D → Type (u+1)
   | .polynomial f => ULift.{u+1} (MvPolynomial (D.InputCoordinate f) R)
   | .matrices => ULift.{u+1} (Entries D R)
-  | .record => SemanticObject (rawPresentation D k) c
+  | .record => SemanticObject P.comparisonAmbient c
 
 /-- Ring coefficients, variable labels, matrix entries and inverse variables. -/
 def Param (P : Presentation D k) (R : Type u) : Symbol D → Type (u+1)
@@ -99,7 +100,7 @@ def number (r : Symbol D) (V : Kind D → Type*)
   Equiv.piCongrLeft' (fun i => V (inputKind r i)) (Finite.equivFin (Operand r))
 
 /-- Assemble the computed polynomial arrays with the specified matrix and parameter entries. -/
-def assemble (c : k →+* R) (args : ∀ i, Value D c (inputKind (.assemble : Symbol D) i)) :
+def assemble (P : Presentation D k) (c : k →+* R) (args : ∀ i, Value P c (inputKind (.assemble : Symbol D) i)) :
     SyntaxData D R where
   primitive f j := (args (some ⟨f, j⟩)).down
   edge := (args none).down.edge
@@ -109,35 +110,35 @@ def assemble (c : k →+* R) (args : ∀ i, Value D c (inputKind (.assemble : Sy
 
 /-- The output rule tests the polynomial coefficient residuals and explicit unit equations. -/
 def Domain (P : Presentation D k) (c : k →+* R) :
-    (r : Symbol D) → Param P R r → (∀ i, Value D c (inputKind r i)) → Prop
-  | .assemble, p, x => SyntaxAdmissible P c (assemble c x) p.down
+    (r : Symbol D) → Param P R r → (∀ i, Value P c (inputKind r i)) → Prop
+  | .assemble, p, x => SyntaxAdmissible P c (assemble P c x) p.down
   | .scalar _, _, _ | .variable _, _, _ | .plus _, _, _ | .times _, _, _ | .entries, _, _ => True
 
 /-- Each operation interprets its actual input values. The assembly result
 contains natural operations on every coefficient algebra. -/
 def interpret (P : Presentation D k) (c : k →+* R) :
-    (r : Symbol D) → (p : Param P R r) → (x : ∀ i, Value D c (inputKind r i)) →
-      Domain P c r p x → Value D c (outputKind r)
+    (r : Symbol D) → (p : Param P R r) → (x : ∀ i, Value P c (inputKind r i)) →
+      Domain P c r p x → Value P c (outputKind r)
   | .scalar _, p, _, _ => ⟨C p.down⟩
   | .variable _, p, _, _ => ⟨X p.down⟩
   | .plus _, _, x, _ => ⟨(x false).down + (x true).down⟩
   | .times _, _, x, _ => ⟨(x false).down * (x true).down⟩
   | .entries, p, _, _ => p
   | .assemble, p, x, h =>
-    SemanticObject.raw (⟨(assemble c x).evaluate,
-      evaluate_admissible P c ⟨assemble c x, p.down, h⟩⟩ : SemanticObject P c)
+    SemanticObject.toComparisonAmbient (⟨(assemble P c x).evaluate,
+      evaluate_admissible P c ⟨assemble P c x, p.down, h⟩⟩ : SemanticObject P c)
 
 /-- Definition 8.1 specialized to the polynomial evaluation and assembly rules. -/
 def data (P : Presentation D k) (c : k →+* R) : RuleData (shape D) where
-  Data := Value D c
+  Data := Value P c
   Parameter := Param P R
-  domain r := {z | Domain P c r z.1 ((number r (Value D c)).symm z.2)}
-  interpret r z := interpret P c r z.val.1 ((number r (Value D c)).symm z.val.2) z.property
+  domain r := {z | Domain P c r z.1 ((number r (Value P c)).symm z.2)}
+  interpret r z := interpret P c r z.val.1 ((number r (Value P c)).symm z.val.2) z.property
 
 /-- Ambient comparisons retain the entire independent natural linear comparison. -/
 instance outputGroupoid (P : Presentation D k) (c : k →+* R) :
     Groupoid ((data P c).Data (shape D).outputType) :=
-  semanticGroupoid (rawPresentation D k) c
+  semanticGroupoid P.comparisonAmbient c
 
 /-- Written independent admissibility predicate on output records. -/
 def predicates (P : Presentation D k) (c : k →+* R) : AdmissibleData (data P c)
@@ -153,14 +154,14 @@ theorem locallySound (P : Presentation D k) (c : k →+* R) :
   | scalar | «variable» | plus | times | entries => trivial
   | assemble =>
     exact evaluate_admissible P c
-      ⟨assemble c ((number .assemble (Value D c)).symm x), p.down, hd⟩
+      ⟨assemble P c ((number .assemble (Value P c)).symm x), p.down, hd⟩
 
 /-- The actual comparison-invariance field of Definition 8.1 for generated presentations. -/
 theorem comparisonInvariant (S : PolynomialDiagramSchema D k) (v : FixedValues D k) (c : k →+* R)
     (extra : AdditionalComparisonInvariant (S.generatedPresentation v) c) :
     ComparisonInvariant (data (S.generatedPresentation v) c) (predicates (S.generatedPresentation v) c) := by
   intro A B g
-  exact ⟨S.admissible_of_comparison v c extra g,
-    S.admissible_of_comparison v c extra (Groupoid.inv g)⟩
+  exact ⟨S.admissible_of_comparison v c extra (A := A.raw) (B := B.raw) g,
+    S.admissible_of_comparison v c extra (A := B.raw) (B := A.raw) (Groupoid.inv g)⟩
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialRules

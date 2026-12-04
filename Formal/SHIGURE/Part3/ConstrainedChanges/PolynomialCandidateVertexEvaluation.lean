@@ -41,6 +41,8 @@ def AdditionalInvariant : Prop :=
     L.StructureHolds c A.val → L.StructureHolds c B.val → (A ⟶ B) →
       (L.Additional c A.val ↔ L.Additional c B.val)
 
+/-- Transport admissibility along an ambient semantic comparison using the structural preservation
+result and invariance of the additional conditions. -/
 theorem admissible_of_comparison (extras : L.AdditionalInvariant c)
     {A B : SemanticObject (rawPresentation V.signature k) c} (g : A ⟶ B)
     (h : SemanticAdmissible L.presentation c A.val) : SemanticAdmissible L.presentation c B.val := by
@@ -61,7 +63,8 @@ theorem generated_evaluation (extras : L.AdditionalInvariant c) :
   refine ⟨L.semantic_iff c, L.syntax_iff c, locallySound L.presentation c, ?_,
     ruleEvaluation_isEquivalence L.presentation c⟩
   intro A B g
-  exact ⟨L.admissible_of_comparison c extras g, L.admissible_of_comparison c extras (Groupoid.inv g)⟩
+  exact ⟨L.admissible_of_comparison c extras (A := A.raw) (B := B.raw) g,
+    L.admissible_of_comparison c extras (A := B.raw) (B := A.raw) (Groupoid.inv g)⟩
 
 /-- Every actual rule candidate realizes each specified fixed generating arrow
 of the original subdiagram, with its own endpoint frames and ambient word. -/

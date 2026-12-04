@@ -57,6 +57,8 @@ private theorem coordinate_bundle_on
         ((domain D aTail).interpret (carriers D R))).symm (head ⊗ₜ[T] tail)) = _
     exact (extend_tensor φ ψ head tail).trans (congrArg₂ (· * ·) hhead htail)
 
+/-- On a bundled tuple of vectors, the extended tensor-coordinate functional returns the product of
+the selected vector coordinates. -/
 theorem coordinate_bundle {n : ℕ} (a : Fin n → Fin D.carrierCount) (b : (i : Fin n) → Fin (D.rank (a i)))
     (x : ∀ i, Fin (D.rank (a i)) → T) :
     let M := reconstructed (k := k) A hq
@@ -141,6 +143,8 @@ def RawHolds (l : NativeLaw D k kind) : Prop :=
     l.lhs.eval M.operators M.setOps (quantities D k kind) T ((Algebra.linearMap R T).comp M.values) v =
     l.rhs.eval M.operators M.setOps (quantities D k kind) T ((Algebra.linearMap R T).comp M.values) v
 
+/-- If the primitives are multilinear, the compiled Law holds at the original natural data exactly
+when the raw native Law holds in the reconstructed quantity model. -/
 theorem raw_iff (typed : ∀ f, Multilinear A f) (l : NativeLaw D k kind) :
     l.declared.compile.Holds (algebraMap k R) A ↔ RawHolds A hq l := by
   have H := l.compile_native_iff (reconstructed (k := k) A hq) A

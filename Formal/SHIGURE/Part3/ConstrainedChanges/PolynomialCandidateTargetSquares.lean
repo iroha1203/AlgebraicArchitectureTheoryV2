@@ -20,18 +20,25 @@ structure ComponentAt (D : DiagramSignature) (s t : Fin D.carrierCount) where
 
 namespace ComponentAt
 variable (e : ComponentAt D s t)
+/-- Apply a named edge to written input coordinates, using the recorded source and target sort
+equalities to reindex the coordinates. -/
 def term {n : ℕ} (y : Fin (D.rank s) → D.CoordinateTerm k n) (j : Fin (D.rank t)) : D.CoordinateTerm k n :=
   .edge e.edge (fun i => y (Fin.cast (congrArg D.rank e.source) i)) (Fin.cast (congrArg D.rank e.target.symm) j)
 
+/-- Read the edge's natural linear map with domain and codomain reindexed to the named source and
+target sorts. -/
 def natural (A : SemanticData D R) : NaturalLinearMap R (D.rank s) (D.rank t) :=
   retypeLinear (congrArg D.rank e.source.symm) (congrArg D.rank e.target.symm) (A.edge e.edge)
 
+/-- Evaluating the edge term gives the selected coordinate of the natural edge map applied to the
+evaluated input vector. -/
 theorem term_eval (c : k →+* R) (A : SemanticData D R) {T : Type u} [CommRing T] [Algebra R T] {n : ℕ}
     (x : Fin n → T) (y : Fin (D.rank s) → D.CoordinateTerm k n) (j : Fin (D.rank t)) :
     A.eval c x (e.term y j) = (e.natural A).run (fun i => A.eval c x (y i)) j := by
   obtain ⟨i,rfl,rfl⟩ := e
   rfl
 
+/-- The reindexed edge map commutes with a semantic comparison on every test algebra. -/
 theorem comm {A B : SemanticData D R} (g : SemanticComparison A B)
     {T : Type u} [CommRing T] [Algebra R T] (x : Fin (D.rank s) → T) :
     g.onCarrier t ((e.natural A).run x) = (e.natural B).run (g.onCarrier s x) := by
@@ -42,10 +49,13 @@ end ComponentAt
 namespace VertexSignatures
 variable (V : VertexSignatures)
 
+/-- Read the typed state component of a generator on a sort at its source vertex. -/
 def component (g : Fin V.generatorCount) (s : V.SortAt (V.source g)) :
     ComponentAt V.signature s.val (V.onSort g s).val :=
   ⟨V.state ⟨g,s⟩, V.state_source _, V.state_target _⟩
 
+/-- The type of written replacement terms in the generator's translated input context and output
+sort. -/
 abbrev Target (k : Type u) (i : V.PreservationIndex) :=
   V.TargetTerm (V.target i.1) k (fun z => V.onSort i.1 (V.sourceInput i z)) (V.onSort i.1 (V.sourceOutput i))
 
@@ -96,6 +106,7 @@ theorem Replacement.toPartI_value {i : V.PreservationIndex} (p : V.Replacement k
 
 variable (V)
 
+/-- Choose a typed original or written replacement for every preservation index of the diagram. -/
 abbrev PolynomialTranslation (k : Type u) := (i : V.PreservationIndex) → V.Replacement k i
 
 variable {V}
@@ -126,6 +137,8 @@ theorem Replacement.value_comm {i : V.PreservationIndex} (p : V.Replacement k i)
 
 variable (V)
 
+/-- Index the generator preservation rows by the original preservation index and a coordinate of
+the translated output. -/
 abbrev PreservationRows := Σ i : V.PreservationIndex, Fin (V.rank (V.onSort i.1 (V.sourceOutput i)).val)
 
 /-- Original state maps compare original primitive outputs with the actual translated target value. -/

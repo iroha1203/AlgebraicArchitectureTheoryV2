@@ -10,10 +10,14 @@ open MvPolynomial
 open SHIGURE.SemanticChanges
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
 
+/-- Read the inverse frame as a natural linear operation on the named carrier, using the recorded
+rank agreement. -/
 def FrameAt.inverseNatural {s : Fin D.carrierCount} (a : FrameAt D s) (A : SemanticData D R) :
     NaturalLinearMap R (D.rank s) (D.rank s) :=
   retypeLinear (congrArg D.rank a.property.symm) (congrArg D.rank a.property.symm) (A.frameInverse a.val)
 
+/-- Admissibility of the raw record gives both inverse identities for the frame and its inverse on
+every test algebra. -/
 theorem FrameAt.inverse_pair {s : Fin D.carrierCount} (a : FrameAt D s)
     (c : k →+* R) (A : SemanticObject (rawPresentation D k) c)
     (T : Type u) [CommRing T] [Algebra R T] (x : Fin (D.rank s) → T) :

@@ -90,7 +90,9 @@ private def charts (enabled : Bool) : V.AuthoredCharts ℤ where
   declared _ _ := enabled = true
   read _ s j _ := readTerm s j
   assemble _ s _ := assembleTerm s
-  read_support := by
+
+private def charts_support (enabled : Bool) : (charts enabled).Support where
+  read := by
     intro a s j authored
     refine ⟨True.intro, ?_⟩
     intro _ i
@@ -105,7 +107,7 @@ private def charts (enabled : Bool) : V.AuthoredCharts ℤ where
         | here => trivial
         | there z => nomatch z
       | there i => nomatch i
-  assemble_support := by
+  assemble := by
     intro a s authored
     refine ⟨True.intro, ?_⟩
     intro _ i
@@ -115,37 +117,6 @@ private def charts (enabled : Bool) : V.AuthoredCharts ℤ where
       cases i with
       | here =>
         refine ⟨Or.inr authored, ?_⟩
-        intro _ z
-        cases z with
-        | here => trivial
-        | there z => nomatch z
-      | there i => nomatch i
-
-  read_parameters := by
-    intro g s j a
-    refine ⟨True.intro, ?_⟩
-    intro _ i
-    cases i with
-    | here => exact ⟨True.intro, fun z => nomatch z⟩
-    | there i =>
-      cases i with
-      | here =>
-        refine ⟨True.intro, ?_⟩
-        intro _ z
-        cases z with
-        | here => trivial
-        | there z => nomatch z
-      | there i => nomatch i
-  assemble_parameters := by
-    intro g s a
-    refine ⟨True.intro, ?_⟩
-    intro _ i
-    cases i with
-    | here => exact ⟨True.intro, fun z => nomatch z⟩
-    | there i =>
-      cases i with
-      | here =>
-        refine ⟨True.intro, ?_⟩
         intro _ z
         cases z with
         | here => trivial

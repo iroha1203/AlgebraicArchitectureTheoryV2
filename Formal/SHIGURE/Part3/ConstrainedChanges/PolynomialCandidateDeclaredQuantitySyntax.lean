@@ -15,9 +15,12 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidates.DeclaredQuantity
 open SHIGURE.StackQuantities SHIGURE.SemanticChanges
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
 
+/-- Lift the finite carrier labels to the universe of the Part II module sorts. -/
 abbrev Sorts (D : DiagramSignature) := ULift.{u} (Fin D.carrierCount)
+/-- The declared quantity signature has an empty type of set-valued sorts. -/
 abbrev Sets := PEmpty.{u+1}
 
+/-- Interpret a carrier label as the corresponding module input type. -/
 def moduleSort (D : DiagramSignature) (s : Fin D.carrierCount) : LinearInputType (Sorts.{u} D) Sets :=
   .module ⟨s⟩
 

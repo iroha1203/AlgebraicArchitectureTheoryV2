@@ -32,17 +32,22 @@ abbrev Expansion (p : LinearInputType (Sorts.{u} D) Sets) :=
 namespace Expansion
 variable {p q : LinearInputType (Sorts.{u} D) Sets}
 
+/-- Form the expansion with one pure term of coefficient one. -/
 def singleton (a : Pure D k kind Γ p) : Expansion (k := k) (kind := kind) (Γ := Γ) p := [(1, a)]
 
+/-- Multiply every coefficient of an expansion by the given scalar, leaving its pure terms intact. -/
 def scale (r : k) (x : Expansion (k := k) (kind := kind) (Γ := Γ) p) :
     Expansion (k := k) (kind := kind) (Γ := Γ) p :=
   x.map fun a => (r * a.1, a.2)
 
+/-- Substitute an expansion for each pure term, scaling its coefficients by the coefficient of that
+term before concatenation. -/
 def linear (x : Expansion (k := k) (kind := kind) (Γ := Γ) p)
     (f : Pure D k kind Γ p → Expansion (k := k) (kind := kind) (Γ := Γ) q) :
     Expansion (k := k) (kind := kind) (Γ := Γ) q :=
   x.flatMap fun a => scale a.1 (f a.2)
 
+/-- Form the tensor expansion by pairing pure terms and multiplying their coefficients. -/
 def tensor (x : Expansion (k := k) (kind := kind) (Γ := Γ) p)
     (y : Expansion (k := k) (kind := kind) (Γ := Γ) q) :
     Expansion (k := k) (kind := kind) (Γ := Γ) (.tensor p q) :=

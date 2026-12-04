@@ -97,7 +97,7 @@ private theorem realize_sign {a : MatrixRuleVertex ℤ (rawPresentation D ℤ) c
   let A := normalExpression ℤ P c a.candidate
   let written := writeRecord P c A
   let b : Vertex P c := ⟨candidateOfWritten P c written⟩
-  have hv : b.candidate.eval = ((evaluation P c).obj A).raw := eval_candidateOfWritten P c written
+  have hv : b.candidate.eval = ((evaluation P c).obj A).toComparisonAmbient := eval_candidateOfWritten P c written
   have hc : b.candidate.eval.val.coefficients = A.data := by
     rw [hv]
     exact coefficients_evaluate A.data

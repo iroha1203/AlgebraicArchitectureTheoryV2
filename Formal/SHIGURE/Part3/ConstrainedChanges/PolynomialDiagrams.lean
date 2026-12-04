@@ -110,6 +110,9 @@ structure Presentation where
   additional : Fin additionalCount → MvPolynomial D.Slot k
   unitCount : ℕ
   unitPolynomial : Fin unitCount → MvPolynomial D.Slot k
+  /-- Rows defining the coefficient-prescribed ambient records.
+  They are indexed as a subfamily of these same structural equations. -/
+  ambientRow : Fin equationCount → Prop := fun _ => False
 
 /-- Independent natural operations, linear edges, fixed trivializations and parameters.
 Only data occur here; the equations are imposed by `SemanticAdmissible`. -/

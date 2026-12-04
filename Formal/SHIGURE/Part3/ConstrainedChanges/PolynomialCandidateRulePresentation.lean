@@ -20,32 +20,33 @@ open PolynomialDiagramSchema
 
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
 variable (P : Presentation D k) (c : k →+* R)
+variable {Q : Presentation D k}
 
 /-- All the true comparison matrices between the coefficients of two evaluated records. -/
-abbrev MatrixLabel (A B : SemanticObject (rawPresentation D k) c) :=
+abbrev MatrixLabel (A B : SemanticObject Q c) :=
   SyntaxComparison A.val.coefficients B.val.coefficients
 
 /-- Evaluation of the recovered array is the original ambient record. -/
-def recoveredIso (A : SemanticObject (rawPresentation D k) c) :
-    (evaluation (rawPresentation D k) c).obj (extractObject _ c A) ≅ A :=
+def recoveredIso (A : SemanticObject Q c) :
+    (evaluation Q c).obj (extractObject _ c A) ≅ A :=
   eqToIso (Subtype.ext (evaluate_coefficients A.val))
 
 /-- Compare actual generator labels to the natural comparisons used as arrows of the ambient groupoid.
 Both inverse matrices and all primitive squares are recovered by the coefficient hom bijection. -/
-def matrixMeaning (A B : SemanticObject (rawPresentation D k) c) :
+def matrixMeaning (A B : SemanticObject Q c) :
     MatrixLabel c A B ≃ (A ⟶ B) :=
   (Equiv.ofBijective _ (evaluation_hom_bijective _ c (extractObject _ c A) (extractObject _ c B))).trans
     ((recoveredIso c A).homCongr (recoveredIso c B))
 
 /-- Identity labels evaluate to actual identity comparisons. -/
-theorem matrixMeaning_id (A : SemanticObject (rawPresentation D k) c) :
+theorem matrixMeaning_id (A : SemanticObject Q c) :
     matrixMeaning c A A (SyntaxComparison.refl A.val.coefficients) = 𝟙 A := by
   change (recoveredIso c A).inv ≫ (evaluation _ c).map (𝟙 (extractObject _ c A)) ≫
     (recoveredIso c A).hom = 𝟙 A
   simp
 
 /-- The matrix product evaluates to composition for every pair of labels. -/
-theorem matrixMeaning_comp (A B C : SemanticObject (rawPresentation D k) c)
+theorem matrixMeaning_comp (A B C : SemanticObject Q c)
     (m : MatrixLabel c A B) (n : MatrixLabel c B C) :
     matrixMeaning c A C (m.trans n) = matrixMeaning c A B m ≫ matrixMeaning c B C n := by
   change (recoveredIso c A).homCongr (recoveredIso c C)
@@ -54,24 +55,24 @@ theorem matrixMeaning_comp (A B C : SemanticObject (rawPresentation D k) c)
   rfl
 
 /-- Inversion of a matrix label evaluates to the inverse record comparison. -/
-theorem matrixMeaning_inverse (A B : SemanticObject (rawPresentation D k) c)
+theorem matrixMeaning_inverse (A B : SemanticObject Q c)
     (m : MatrixLabel c A B) :
     matrixMeaning c B A (SyntaxComparison.symm m) = Groupoid.inv (matrixMeaning c A B m) := by
   apply (cancel_epi (matrixMeaning c A B m)).mp
   rw [← matrixMeaning_comp]
   have h : m.trans m.symm = SyntaxComparison.refl A.val.coefficients :=
-    Groupoid.comp_inv (obj := SyntaxObject (rawPresentation D k) c)
+    Groupoid.comp_inv (obj := SyntaxObject Q c)
       (show extractObject _ c A ⟶ extractObject _ c B from m)
   rw [h, matrixMeaning_id, Groupoid.comp_inv]
 
 /-- The one-letter matrix for an identity comparison is the identity array. -/
-theorem matrixMeaning_symm_id (A : SemanticObject (rawPresentation D k) c) :
+theorem matrixMeaning_symm_id (A : SemanticObject Q c) :
     (matrixMeaning c A A).symm (𝟙 A) = SyntaxComparison.refl A.val.coefficients := by
   apply (matrixMeaning c A A).injective
   rw [Equiv.apply_symm_apply, matrixMeaning_id]
 
 /-- The matrix of a composite is computed by multiplying its two matrix labels. -/
-theorem matrixMeaning_symm_comp (A B C : SemanticObject (rawPresentation D k) c)
+theorem matrixMeaning_symm_comp (A B C : SemanticObject Q c)
     (f : A ⟶ B) (g : B ⟶ C) :
     (matrixMeaning c A C).symm (f ≫ g) =
       SyntaxComparison.trans ((matrixMeaning c A B).symm f) ((matrixMeaning c B C).symm g) := by
@@ -79,7 +80,7 @@ theorem matrixMeaning_symm_comp (A B C : SemanticObject (rawPresentation D k) c)
   simp only [matrixMeaning_comp, Equiv.apply_symm_apply]
 
 /-- The label of an inverse comparison consists of the original inverse matrices. -/
-theorem matrixMeaning_symm_inverse (A B : SemanticObject (rawPresentation D k) c) (f : A ⟶ B) :
+theorem matrixMeaning_symm_inverse (A B : SemanticObject Q c) (f : A ⟶ B) :
     (matrixMeaning c B A).symm (Groupoid.inv f) =
       SyntaxComparison.symm ((matrixMeaning c A B).symm f) := by
   apply (matrixMeaning c B A).injective
@@ -226,7 +227,7 @@ theorem ruleEvaluation_isEquivalence : (ruleEvaluation P c).IsEquivalence where
     let model : SemanticObject P c := ⟨A.obj.val, A.property⟩
     obtain ⟨e, he⟩ := exists_ruleCandidate P c model
     refine ⟨⟨⟨⟨e⟩⟩⟩, ?_⟩
-    have h : e.eval = A.obj := he
+    have h : e.eval = A.obj := Subtype.ext (congrArg Subtype.val he)
     cases A with
     | mk obj property =>
       change CategoryTheory.ObjectProperty.FullSubcategory.mk e.eval _ = _

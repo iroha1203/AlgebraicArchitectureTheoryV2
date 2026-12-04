@@ -35,7 +35,8 @@ private abbrev scalarArgs (v : Fin V.vertexCount) (s : Fin V.carrierCount) :
     Fin (V.rank s) → V.PartISort v :=
   fun _ => none
 
-private theorem readAssignment (s : V.SortAt (V.source g))
+/-- Read the transported singleton vector assignment at the exact original chart argument. -/
+theorem readAssignment (s : V.SortAt (V.source g))
     (x : Assignment (V.partICarrier (V.source g) T) [V.vectorSort (V.source g) s]) :
     (x.map (partIState g A.val)).mapSorts (partISortMap g) =
       Assignment.cons (((V.component g s).natural A.val).run (x .here)) Assignment.empty := by
@@ -45,7 +46,8 @@ private theorem readAssignment (s : V.SortAt (V.source g))
   | here => rfl
   | there i => nomatch i
 
-private theorem assembleAssignment (s : V.SortAt (V.source g))
+/-- Read the transported coefficient tuple in the original chart argument order. -/
+theorem assembleAssignment (s : V.SortAt (V.source g))
     (x : Assignment (V.partICarrier (V.source g) T) (finContext (scalarArgs (V.source g) s.val))) :
     cast (congrArg (Assignment (V.partICarrier (V.target g) T)) (assembleContext_eq g s))
       ((x.map (partIState g A.val)).mapSorts (partISortMap g)) =
@@ -71,7 +73,8 @@ private theorem value_castContext {Γ Δ : List (V.PartISort (V.target g))} {s :
   cases same
   rfl
 
-private theorem sharedRead_value (s : V.SortAt (V.source g)) (h : (V.sortOwner s.val).Shared)
+/-- A shared named readout is preserved by the identity state on its common carrier. -/
+theorem sharedRead_value (s : V.SortAt (V.source g)) (h : (V.sortOwner s.val).Shared)
     (j : Fin (V.rank s.val))
     (x : Assignment (V.partICarrier (V.source g) T) [V.vectorSort (V.source g) s]) :
     x .here j = (sharedRead (k := k) g s h j).totalValue (partIStructure c A.val)
@@ -81,7 +84,8 @@ private theorem sharedRead_value (s : V.SortAt (V.source g)) (h : (V.sortOwner s
   symm
   exact (L.sharedState_apply g c A s h (x .here) _).trans (congrArg (x .here) (Fin.ext rfl))
 
-private theorem sharedAssemble_value (s : V.SortAt (V.source g)) (h : (V.sortOwner s.val).Shared)
+/-- Shared named assembly is preserved by the identity state on its common carrier. -/
+theorem sharedAssemble_value (s : V.SortAt (V.source g)) (h : (V.sortOwner s.val).Shared)
     (x : Assignment (V.partICarrier (V.source g) T) (finContext (scalarArgs (V.source g) s.val))) :
     ((V.component g s).natural A.val).run
       (fun i => (x (finVar (scalarArgs (V.source g) s.val) i) : T)) =

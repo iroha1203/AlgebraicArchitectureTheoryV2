@@ -93,5 +93,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateActualModelCom
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoordinateHelperExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateActualCoefficientPullbackCoherence
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoordinateNotation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSourceEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedSourceExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedNativeNullaryExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedNativeRawExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNamedFixedReferenceExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePrescribedNamedExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

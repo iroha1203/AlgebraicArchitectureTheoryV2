@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSourceRoundTrip
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoordinateNotation
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartExampleDerivations
 
@@ -77,10 +78,6 @@ private def authored : V.AuthoredCharts ℤ where
   declared _ _ := False
   read _ _ _ h := h.1.elim
   assemble _ _ h := h.1.elim
-  read_support _ _ _ h := h.1.elim
-  assemble_support _ _ h := h.1.elim
-  read_parameters _ _ _ h := h.1.elim
-  assemble_parameters _ _ h := h.1.elim
 
 private def complete : Declarations.WithAuthoredCharts V ℤ where
   base := base
@@ -300,6 +297,7 @@ private def derivations (a : Fin V.generatorCount) :
   law n := (noLaw n).elim
 
 private def diagram : complete.Interpreted where
+  chart_support := ⟨fun _ _ _ h => h.1.elim, fun _ _ h => h.1.elim⟩
   parameter_support i := i.2.val.elim0
   primitive_support i := by
     change authored.declared.supports (base.translation i).toPartI
@@ -339,5 +337,216 @@ theorem coordinate_helper_original_word (x : Fin 1 → ℤ) :
   refine value.trans ?_
   rw [expression_value]
   exact coordinate_helper_following_state_zero _
+
+private abbrev evaluated :=
+  (PolynomialRules.actualEvaluation complete.presentation c).obj expression
+
+private abbrev auxiliaryVertex :=
+  base.partILocalModel c (complete.baseCandidate c evaluated) 0 ℤ
+
+private abbrev auxiliaryArrow :=
+  complete.generatorInterpretation g (fallback g) (derivations g)
+
+private instance originalLocalTheory_emptyPartial (v : Fin V.vertexCount) :
+    IsEmpty (base.partILocalTheory v).signature.Partial :=
+  partISignature_isEmptyPartial V v ℤ
+
+/-- At the first edge, the old enriched fallback readout fails to preserve
+the source value one. The negative example uses the same actual candidate
+and its actual state functions, with the additional auxiliary operation. -/
+theorem auxiliary_readout_first_edge_rejected
+    (f : StructureMap auxiliaryVertex.obj (auxiliaryArrow.pullbackModel auxiliaryVertex).obj)
+    (state : f.onSort = partIState g evaluated.val) : False := by
+  letI : IsEmpty (complete.base.partILocalTheory (V.target g)).signature.Partial :=
+    partISignature_isEmptyPartial (V := V) (v := V.target g) ℤ
+  let p : P.signature.Total := .inl (.coordinate s hs (0 : Fin 1))
+  let input : Assignment auxiliaryVertex.obj.carrier (P.signature.totalArity p).inputs :=
+    .cons (fun _ => (1 : ℤ)) .empty
+  have comm := f.total_comm p input
+  rw [state] at comm
+  change (1 : ℤ) = (auxiliaryArrow.pullbackModel auxiliaryVertex).obj.total p
+    (input.map (partIState g evaluated.val)) at comm
+  have graph := ((auxiliaryArrow.pullbackModel auxiliaryVertex).obj.graph_total_iff p _ _).mpr comm.symm
+  have evaluations := (auxiliaryArrow.pullback_graph_iff auxiliaryVertex.obj auxiliaryVertex.property
+    (.total p) _ _).mp graph
+  let t := auxiliaryArrow.translation.operation (.total p)
+  let x := (input.map (partIState g evaluated.val)).mapSorts (partISortMap g)
+  have zero : t.totalValue auxiliaryVertex.obj x = (0 : ℤ) := by
+    change ((complete.canonicalCharts g (fallback g)).coordinate s hs (0 : Fin 1)).totalValue
+      auxiliaryVertex.obj x = _
+    simp only [Declarations.WithAuthoredCharts.canonicalCharts,
+      dif_neg (show ¬ (V.sortOwner s.val).Shared from fun h => h.elim),
+      dif_neg (show ¬ complete.charts.declared.authored (.inl ⟨⟨s,hs⟩, (0 : Fin 1)⟩) from
+        fun h => h.1.elim), fallback]
+    change algebraMap ℤ ℤ (c 0) = 0
+    simp only [map_zero]
+  exact (by decide : (1 : ℤ) ≠ 0) ((t.evaluates_unique auxiliaryVertex.obj _ evaluations
+    (t.evaluates_totalValue auxiliaryVertex.obj x)).trans zero)
+
+private abbrev originalGeometry := base.namedGeometry (fun i => i.1.property.elim)
+
+private abbrev originalCharts : LiteralAuthoredCharts originalGeometry.native :=
+  LiteralAuthoredCharts.ofSupported authored diagram.chart_support
+
+private abbrev originalSource : NamedSource V ℤ where
+  geometry := originalGeometry
+  charts := originalCharts
+  coordinates := base.legacyConditions
+  replacements := LiteralGeneratorTerms.ofSupported base.translation base.parameterTranslation
+    diagram.primitive_support diagram.parameter_support
+  namedLawCount := 0
+  namedLawVertex := Fin.elim0
+  namedLaw i := i.elim0
+
+private abbrev originalGenerator : originalSource.GeneratorTerms where
+  native _ q := Bool.noConfusion q.marked
+
+private abbrev originalTheory := originalSource.namedTheory 0
+
+private def originalProofs (a : Fin V.generatorCount) :
+    originalGenerator.Derivations a where
+  total := by
+    rintro ⟨b | p, named⟩
+    · cases b with
+      | coordinate s h j =>
+        change originalCharts.declared.includes (.inl ⟨⟨s,h⟩,j⟩) at named
+        have impossible : False := named.elim (fun shared => shared.elim) (fun authored => authored.1)
+        exact impossible.elim
+      | vectorOfCoordinates s h =>
+        change originalCharts.declared.includes (.inr ⟨s,h⟩) at named
+        have impossible : False := named.elim (fun shared => shared.elim) (fun authored => authored.1)
+        exact impossible.elim
+      | scalarParameter i _ => exact i.elim0
+      | vectorZero s =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl (.vectorZero s), trivial⟩)
+        intro _ i
+        nomatch i
+      | scalarConstant k =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl (.scalarConstant k), trivial⟩)
+        intro _ i
+        nomatch i
+      | vectorAdd s =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl (.vectorAdd s), trivial⟩)
+        intro _ i
+        rcases i with _ | i
+        · exact variableDefined _
+        · rcases i with _ | i
+          · exact variableDefined _
+          · nomatch i
+      | vectorSmul s =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl (.vectorSmul s), trivial⟩)
+        intro _ i
+        rcases i with _ | i
+        · exact variableDefined _
+        · rcases i with _ | i
+          · exact variableDefined _
+          · nomatch i
+      | scalarAdd =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl .scalarAdd, trivial⟩)
+        intro _ i
+        rcases i with _ | i
+        · exact variableDefined _
+        · rcases i with _ | i
+          · exact variableDefined _
+          · nomatch i
+      | scalarMul =>
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl .scalarMul, trivial⟩)
+        intro _ i
+        rcases i with _ | i
+        · exact variableDefined _
+        · rcases i with _ | i
+          · exact variableDefined _
+          · nomatch i
+    · by_cases h : a = g
+      · simpa only [NamedSource.GeneratorTerms.translation, NamedSource.GeneratorTerms.primitiveReplacement,
+          originalSource, LiteralGeneratorTerms.ofSupported, base, if_pos h, original, Replacement.toPartI,
+          selectNamedTerm] using
+          boundVariableDefined (U := originalTheory) (Var.here : Var [V.vectorSort 0 s] (V.vectorSort 0 s))
+      · simp only [NamedSource.GeneratorTerms.translation, NamedSource.GeneratorTerms.primitiveReplacement,
+          originalSource, LiteralGeneratorTerms.ofSupported, base, if_neg h, Replacement.toPartI,
+          TargetTerm.toPartI]
+        apply totalApplicationDefined (U := originalTheory) (f := ⟨.inl (.vectorZero s), trivial⟩)
+        intro _ i
+        nomatch i
+  quantity := by
+    rintro (p | q)
+    · exact Bool.noConfusion p.down.property
+    · exact Bool.noConfusion q.marked
+  law := by
+    rintro ⟨⟨i, _⟩ | ⟨i, _⟩⟩
+    · exact i.elim0
+    · exact i.elim0
+
+private def originalDiagram : originalSource.Interpreted where
+  generator := originalGenerator
+  derivations := originalProofs
+  theoryRelations i := i.elim0
+
+private theorem originalDisplay_holds :
+    SemanticAdmissible originalSource.coordinateDisplay.presentation c datum.evaluate := by
+  apply (originalSource.coordinateDisplay.semantic_iff c _).mpr
+  have raw := (complete.semantic_iff c _).mp coordinate_helper_zero_edge_admissible
+  refine ⟨⟨?_, fun i => i.elim0, fun i => i.elim0⟩, ?_⟩
+  · refine {
+      degree := raw.1.1.degree
+      equations := ⟨fun i => i.elim0, fun i => i.1.elim0⟩
+      preservation := ?_
+      strict := fun i => i.property.elim
+      frames := fun _ _ _ a => (noFrame a).elim
+      fixedArrows := fun i => i.1.property.elim
+      referenceAndShared :=
+        ⟨fun i => i.1.property.elim, fun i => i.property.elim, fun i => (noFrame i.val).elim⟩
+      scalar := fun i => i.elim0
+      native := NativeTyping.Source.empty_holds c _
+      fixedPathSquares := fun i => i.elim0
+      localLaws := ⟨fun i => i.elim0, fun i => i.elim0⟩
+      parameters := fun i => i.2.val.elim0 }
+    apply (V.preservationRows_iff originalSource.replacements.polynomialTranslation c datum.evaluate).mp
+    rw [show originalSource.replacements = LiteralGeneratorTerms.ofSupported base.translation
+      base.parameterTranslation diagram.primitive_support diagram.parameter_support from rfl,
+      LiteralGeneratorTerms.ofSupported_preservationRow]
+    exact (V.preservationRows_iff base.translation c datum.evaluate).mpr target_square
+  · change originalCharts.coefficientWriting.Holds c datum.evaluate
+    rw [show originalCharts.coefficientWriting = authored from
+      LiteralAuthoredCharts.ofSupported_coefficientWriting _ _]
+    exact raw.2
+
+private theorem originalGenerator_holds :
+    SemanticAdmissible originalGenerator.presentation c datum.evaluate := by
+  apply (originalGenerator.semantic_iff c _).mpr
+  refine ⟨(originalSource.semantic_iff c _).mpr ⟨?_, fun i => i.elim0⟩,
+    fun i => Bool.noConfusion i.2.marked⟩
+  apply (originalSource.realization_semantic_iff c _).mpr
+  exact ⟨originalDisplay_holds,
+    ⟨fun i => i.1.property.elim, fun i => i.1.property.elim,
+      ⟨fun i => i.1.property.elim, fun i => i.1.property.elim⟩,
+      fun i => i.1.property.elim⟩,
+    fun i => i.1.elim0⟩
+
+private abbrev decorated := originalGenerator.roundTripPresentation (fun i => i.1 = g) (fun _ _ => hs)
+
+private def originalRoundTripCandidate : SemanticObject decorated c :=
+  ⟨datum.evaluate, by
+    unfold decorated
+    rw [originalGenerator.roundTripPresentation_eq (fun i => i.1 = g) (fun _ _ => hs)]
+    exact originalGenerator_holds⟩
+
+private def originalRoundTripExpression : SyntaxGroupoid (PolynomialRules.presentation decorated c) :=
+  let written := extractObject decorated c originalRoundTripCandidate
+  ⟨⟨⟨PolynomialRules.candidateOfWritten decorated c (PolynomialRules.writeRecord decorated c written)⟩⟩⟩
+
+/-- The identical coefficient datum of the private, unnamed coordinate
+helper supports the full original word model morphism. -/
+def genuine_coordinate_helper_word :=
+  originalDiagram.actualWordModelHom_fromRoundTrip (fun i => i.1 = g) (fun _ _ => hs)
+    c originalRoundTripExpression ℤ two
+
+/-- The full original word uses the evaluated datum of the same fixture,
+including its first identity and second zero states. -/
+theorem genuine_coordinate_helper_datum :
+    ((PolynomialRules.actualEvaluation decorated c).obj originalRoundTripExpression).val =
+      datum.evaluate :=
+  (congrArg Subtype.val (PolynomialRules.eval_written_normal decorated c
+    (extractObject decorated c originalRoundTripCandidate))).trans (evaluate_coefficients datum.evaluate)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.CoordinateHelperExamples

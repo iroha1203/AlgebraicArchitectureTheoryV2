@@ -26,7 +26,7 @@ def semanticReadout : AdmissibleGroupoid (data P c) (predicates P c) ⥤ Semanti
 def semanticReadoutEquivalence : AdmissibleGroupoid (data P c) (predicates P c) ≌ SemanticObject P c where
   functor := semanticReadout P c
   inverse :=
-    { obj := fun A => ⟨A.raw, A.property⟩
+    { obj := fun A => ⟨A.toComparisonAmbient, A.property⟩
       map := fun f => ObjectProperty.homMk f }
   unitIso := NatIso.ofComponents (fun A => eqToIso (by cases A; rfl))
     (by
@@ -224,7 +224,7 @@ theorem eval_written_normal (A : SyntaxObject P c) :
     (actualEvaluation P c).obj
       ⟨⟨⟨candidateOfWritten P c (writeRecord P c A)⟩⟩⟩ = (evaluation P c).obj A := by
   apply Subtype.ext
-  exact congrArg (fun X : SemanticObject (rawPresentation D k) c => X.val)
+  exact congrArg (fun X : SemanticObject P.comparisonAmbient c => X.val)
     (eval_candidateOfWritten P c (writeRecord P c A))
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.PolynomialRules

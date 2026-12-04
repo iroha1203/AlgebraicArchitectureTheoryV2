@@ -9,6 +9,8 @@ open CategoryTheory
 open SHIGURE.SemanticChanges
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
 
+/-- Evaluation of typed simultaneous substitution agrees with evaluation at the values of the
+substituted arguments. -/
 theorem eval_substitute (A : SemanticData D R) (c : k →+* R)
     {T : Type u} [CommRing T] [Algebra R T]
     {q r : ℕ} {Γ : Fin q → Fin D.typedShape.sortCount} {Δ : Fin r → Fin D.typedShape.sortCount}
@@ -33,6 +35,8 @@ def Preservation.NaturalSquare (p : Preservation D k) (c : k →+* R) (A : Seman
         (fun i => x i.1 ((D.typedInputEquiv p.primitive) i).2)) =
       A.evalTyped c (fun i => (Paths.lift (arrowModel A T)).map (p.inputPath i) (x i)) p.translated
 
+/-- The written preservation equation holds exactly when its natural square commutes on every test
+algebra. -/
 theorem Preservation.equation_iff (p : Preservation D k) (c : k →+* R) (A : SemanticData D R) :
     EquationHolds c A p.equation ↔ p.NaturalSquare c A := by
   unfold EquationHolds Preservation.NaturalSquare

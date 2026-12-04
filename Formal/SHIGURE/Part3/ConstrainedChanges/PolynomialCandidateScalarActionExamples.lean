@@ -173,17 +173,17 @@ theorem accepted_iff (n : ℤ) : SemanticAdmissible L.presentation c (record n).
       exact congrFun (id_run x) j
 
 private def operands (n : ℤ) :
-    ∀ i, Value V.signature c (inputKind (.assemble : Symbol V.signature) i)
+    ∀ i, Value L.presentation c (inputKind (.assemble : Symbol V.signature) i)
   | none => ⟨⟨(record n).edge, (record n).frame, (record n).frameInverse, (record n).parameter⟩⟩
   | some i => ⟨(record n).primitive i.1 i.2⟩
 
 /-- The actual RuleData assembly domain uses the extended translation residual. -/
 theorem actual_assembly_iff (n : ℤ) :
-    (⟨Fin.elim0⟩, number (.assemble : Symbol V.signature) (Value V.signature c) (operands n)) ∈
+    (⟨Fin.elim0⟩, number (.assemble : Symbol V.signature) (Value L.presentation c) (operands n)) ∈
       (data L.presentation c).domain .assemble ↔ n = 1 := by
   change Domain L.presentation c .assemble ⟨Fin.elim0⟩
-    ((number (.assemble : Symbol V.signature) (Value V.signature c)).symm
-      ((number (.assemble : Symbol V.signature) (Value V.signature c)) (operands n))) ↔ _
+    ((number (.assemble : Symbol V.signature) (Value L.presentation c)).symm
+      ((number (.assemble : Symbol V.signature) (Value L.presentation c)) (operands n))) ↔ _
   rw [Equiv.symm_apply_apply]
   change SyntaxAdmissible L.presentation c (record n) Fin.elim0 ↔ _
   constructor

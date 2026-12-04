@@ -88,6 +88,8 @@ theorem holds_of_comparison (c : k →+* R) {A B : SemanticObject (rawPresentati
   exact (S.law i).declared.compile.holds_of_comparison φ
     ((raw_iff a.val S.profile.quantity_fixed h.1 (S.law i)).mpr (h.2 i))
 
+/-- The empty native source imposes no multilinearity conditions on named primitives and no native
+Law equations. -/
 theorem empty_holds (c : k →+* R) (A : SemanticData D R) : (empty D k kind vertexCount).Holds c A := by
   refine ⟨fun f => ?_,fun i => i.elim0⟩
   let n := (Finite.equivFin (empty D k kind vertexCount).profile.Named).symm f

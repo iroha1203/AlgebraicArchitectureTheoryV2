@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartIStateMaps
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSourceModels
 
 /-! # A closed genuine interpretation with a required original scalar Law
 
@@ -333,5 +334,42 @@ theorem actual_required_scalar_state_map :
   change ((V.component g s).natural ((PolynomialRules.actualEvaluation L.presentation c).obj candidate).val).run
     (S := ℤ) (fun _ => 1) (0 : Fin 1) = 1
   rw [evalRecord, state_id]
+
+private abbrev noAuthoredCharts : LiteralAuthoredCharts L.native where
+  declared _ _ := False
+  read _ _ _ h := h.1.elim
+  assemble _ _ h := h.1.elim
+
+private abbrev originalScalarSource : NamedSource V ℤ where
+  geometry := L.namedGeometry (fun i => i.1.property.elim)
+  charts := noAuthoredCharts
+  replacements := LiteralGeneratorTerms.ofSupported L.translation L.parameterTranslation
+    (fun _ => ⟨trivial, fun j => nomatch j⟩)
+    (fun _ => ⟨trivial, fun j => nomatch j⟩)
+  coordinates := CoordinateConditions.empty _ _
+  namedLawCount := 1
+  namedLawVertex _ := 0
+  namedLaw _ :=
+    ⟨0, Fin.elim0, none,
+      selectNamedTerm (C := noAuthoredCharts.declared) lhs ⟨trivial, fun i => nomatch i⟩,
+      selectNamedTerm (C := noAuthoredCharts.declared) rhs ⟨trivial, fun i => nomatch i⟩⟩
+
+private abbrev originalScalarName :=
+  originalScalarSource.originalLawName (V.source g) ⟨0,rfl⟩
+
+/-- The two original required scalar terms are retained as literal named
+syntax; their coefficient writing is exactly the original pair. -/
+theorem original_required_scalar_terms :
+    liftNamedTerm (originalScalarSource.namedLaw (0 : Fin 1)).lhs = lhs ∧
+      liftNamedTerm (originalScalarSource.namedLaw (0 : Fin 1)).rhs = rhs :=
+  ⟨liftNamedTerm_selectNamedTerm _ _, liftNamedTerm_selectNamedTerm _ _⟩
+
+/-- The migrated occurrence supplies its actual original required derivation,
+rather than a coefficient-only side condition. -/
+def original_required_scalar_derivation :
+    Derivation (originalScalarSource.namedTheory (V.source g))
+      ((originalScalarSource.namedTheory (V.source g)).law originalScalarName).input
+      ((originalScalarSource.namedTheory (V.source g)).law originalScalarName).conclusion :=
+  Derivation.required originalScalarName
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.PartIRequiredScalarExamples
