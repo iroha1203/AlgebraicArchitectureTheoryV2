@@ -8,6 +8,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiberBase
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiber
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiberExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalStructures
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalModels
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CoefficientTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureCoefficientReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.DegenerateModelExamples
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
