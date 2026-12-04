@@ -1,0 +1,94 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.TermNaturalMaps
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationBase
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.TermPolynomialSubstitution
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationResiduals
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationCoefficientTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualEquationExamples
+
+/-! # Kernel audit for actual term polynomials and unconditional equation residuals -/
+
+namespace SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
+
+/-- A nonempty audit namespace checked by the standard-axiom command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.StructureMap.totalValue_map,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termMap,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_aeval,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_var,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.toLaw,
+  SHIGURE.PolynomialRealizations.equationTheory,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual_aeval,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.validEquation,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.validEquation_toLaw,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.validEquation_holds,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.validEquation_residual_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.falseEquation,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.falseEquation_residual,
+  SHIGURE.PolynomialRealizations.ActualEquationBasicExamples.falseEquation_not_holds,
+  SHIGURE.Term.totalValue_substitute,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termArgumentsPolynomial,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_total,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_quantity,
+  SHIGURE.PolynomialRealizations.NaturalStructure.typedSubstitution,
+  SHIGURE.PolynomialRealizations.NaturalStructure.typedSubstitution_here,
+  SHIGURE.PolynomialRealizations.NaturalStructure.typedSubstitution_there,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_letBind,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_substitute,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termMap_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.termPolynomial_baseChange,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.toOrderedEquation,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.toOrderedEquation_toLaw,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.holds_iff_totalValue,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.holds_all_iff_polynomial_eq,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual_zero_iff_polynomial_eq,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual_zero_iff_coeff_zero,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.holds_all_iff_residual_zero,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.holds_all_iff_coeff_zero,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.ordered_residual_apply,
+  SHIGURE.PolynomialRealizations.equationTheory_holds_all_iff_coeff_zero,
+  SHIGURE.PolynomialRealizations.naturalModelOfResidualCoefficients,
+  SHIGURE.PolynomialRealizations.equationModelPolynomialEquiv,
+  SHIGURE.PolynomialRealizations.equationModelPolynomialEquiv_val,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual_baseChange,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.residual_coeff_baseChange,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.coefficients_zero_baseChange,
+  SHIGURE.PolynomialRealizations.ActualPolynomialEquation.holds_all_baseChange,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.validEquation_coeff_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_not_coeff_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_residual_ne_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.validEquationModel,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.validEquationModel_eq_model,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.validEquation_polynomial_equiv_val,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.validEquationModel_mix,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedContext,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.stateCoordinate,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.firstParameterCoordinate,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.secondParameterCoordinate,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedInit,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedBody,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedLet,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedLet_bind_polynomial,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedLet_polynomial,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.repeatedLet_totalValue,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryRelIsEmpty,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryPartialIsEmpty,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryTerm,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryTerm_polynomial,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryTerm_totalValue,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.nullaryTerm_one_polynomial_ne_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRank_holds,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRing_coeff_zero,
+  SHIGURE.PolynomialRealizations.ActualEquationExamples.falseEquation_zeroRing_holds
+]
+
+end SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
