@@ -85,5 +85,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAuthoredChartC
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAuthoredChartExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCompleteIndexDiagram
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateSharedChartWordExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
 
 /-! # Admissible rules and conditional changes with fixed identification -/
