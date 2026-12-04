@@ -13,6 +13,13 @@ import Formal.SHIGURE.Part1.LensExamples
 import Formal.SHIGURE.Part1.MarkedCoefficientExamples
 import Formal.SHIGURE.Part1.MarkedCoefficients
 import Formal.SHIGURE.Part1.MarkedRationalExample
+import Formal.SHIGURE.Part1.NameOnlyBasicExamples
+import Formal.SHIGURE.Part1.NameOnlyComposition
+import Formal.SHIGURE.Part1.NameOnlyFullExamples
+import Formal.SHIGURE.Part1.NameOnlyInterpretations
+import Formal.SHIGURE.Part1.NameOnlyModelReadout
+import Formal.SHIGURE.Part1.SignatureNameComposition
+import Formal.SHIGURE.Part1.TheorySortMaps
 import Formal.SHIGURE.Part1.ObservedModels
 import Formal.SHIGURE.Part1.OperationWordExamples
 import Formal.SHIGURE.Part1.PositiveLogic
