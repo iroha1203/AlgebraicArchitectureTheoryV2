@@ -1,0 +1,123 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingEndpointNaturality
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingEndpointSpecialization
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPointBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPointBoundaryExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPointNaturality
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPointReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingQuotientPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSemanticAssembly
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSemanticBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSemanticEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSemanticPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSemanticTransport
+
+/-! # Kernel audit for independent moving semantic points and all quotient points -/
+
+namespace SHIGURE.AxiomAudit.Part3MovingSemanticPoints
+
+/-- A namespace checked by the standard dependency command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.MovingEndpointSlice.mapTestAlgebra,
+  SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_symm_natural,
+  SHIGURE.PolynomialRealizations.linearHomMovingEndpointSliceEquiv_natural,
+  SHIGURE.PolynomialRealizations.MovingEndpointSlice,
+  SHIGURE.PolynomialRealizations.MovingEndpointSlice.toLinearHom,
+  SHIGURE.PolynomialRealizations.MovingEndpointSlice.toLinearHom_val,
+  SHIGURE.PolynomialRealizations.movingEndpointOfLinearHom,
+  SHIGURE.PolynomialRealizations.movingEndpointOfLinearHom_change,
+  SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv,
+  SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_val,
+  SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_toModelHom_apply,
+  SHIGURE.PolynomialRealizations.linearHomMovingEndpointSliceEquiv,
+  SHIGURE.PolynomialRealizations.affineLinearHomMovingEndpointSliceEquiv,
+  SHIGURE.PolynomialRealizations.linearHomMovingEndpointSliceEquiv_change,
+  SHIGURE.PolynomialRealizations.affineLinearHomMovingEndpointSliceEquiv_change,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.fixedData_self,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.identityTestPoint,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.identityQuotientPoint,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.identityQuotientPoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.identityQuotientPoint_source,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.no_doubling_quotient,
+  SHIGURE.PolynomialRealizations.MovingPointBasicExamples.no_shifted_quotient,
+  SHIGURE.PolynomialRealizations.MovingPointBoundaryExamples.zeroRingQuotientPoint,
+  SHIGURE.PolynomialRealizations.MovingPointBoundaryExamples.zeroRingQuotientPoint_source,
+  SHIGURE.PolynomialRealizations.MovingPointBoundaryExamples.rankZeroQuotientPoint,
+  SHIGURE.PolynomialRealizations.MovingPointBoundaryExamples.rankZeroQuotientPoint_source,
+  SHIGURE.PolynomialRealizations.MovingPointBoundaryExamples.modTwo_naturality,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange_algebraMap,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra_source_val,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra_target_val,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra_change_matrices,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra_id,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.mapTestAlgebra_comp,
+  SHIGURE.PolynomialRealizations.movingAmbientSemanticEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_symm_natural,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_source_val,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_target_val,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_change_matrices,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_change_family,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_toModelHom_apply,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_symm_X_source,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_symm_X_target,
+  SHIGURE.PolynomialRealizations.movingPointEquiv_symm_X_matrix,
+  SHIGURE.PolynomialRealizations.quotientAlgebraPointEquiv,
+  SHIGURE.PolynomialRealizations.quotientAlgebraPointEquiv_val,
+  SHIGURE.PolynomialRealizations.quotientAlgebraPointEquiv_symm_mk,
+  SHIGURE.PolynomialRealizations.MovingAmbientSolution,
+  SHIGURE.PolynomialRealizations.movingQuotientPointEquiv,
+  SHIGURE.PolynomialRealizations.MovingAmbientSolution.map,
+  SHIGURE.PolynomialRealizations.movingQuotientPointEquiv_natural,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint,
+  SHIGURE.PolynomialRealizations.movingSemanticOfAmbient,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.rawPoint,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.rawPoint_source,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.rawPoint_target,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.rawPoint_change,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.ambientMap,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.ambientMap_recovers,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.ambientMap_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingTestSemanticPoint.ambientSolution,
+  SHIGURE.PolynomialRealizations.MovingSemanticBasicExamples.identitySemanticPoint,
+  SHIGURE.PolynomialRealizations.MovingSemanticBasicExamples.identitySemanticPoint_models,
+  SHIGURE.PolynomialRealizations.MovingSemanticBasicExamples.identitySemanticPoint_change,
+  SHIGURE.PolynomialRealizations.MovingSemanticBasicExamples.no_shifted_source,
+  SHIGURE.PolynomialRealizations.movingSemanticOfAmbient_rawPoint,
+  SHIGURE.PolynomialRealizations.movingSemanticOfAmbient_ambientSolution,
+  SHIGURE.PolynomialRealizations.movingAmbientSemanticEquiv,
+  SHIGURE.PolynomialRealizations.movingPointEquiv,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.ext,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.source_fixedPolynomialReduct,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.target_fixedPolynomialReduct,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.sourceFixedModel,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.targetFixedModel,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.sourceFixedModel_model,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.targetFixedModel_model,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange_id,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange_comp,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.transport,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.transport_source_val,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.transport_target_val,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.transport_change_matrices,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_source_val,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_target_val,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_change_family,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_change_matrices,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_source_evaluate,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_target_evaluate,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_toModelHom_apply,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_id,
+  SHIGURE.PolynomialRealizations.MovingSemanticPoint.baseChange_comp
+]
+
+end SHIGURE.AxiomAudit.Part3MovingSemanticPoints
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3MovingSemanticPoints
