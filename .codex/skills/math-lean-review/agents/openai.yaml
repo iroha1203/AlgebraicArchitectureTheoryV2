@@ -1,4 +1,4 @@
 interface:
   display_name: "Math Lean Review"
   short_description: "数学命題とLean証明を仮定の解消まで厳格に査読する"
-  default_prompt: "$math-lean-reviewで数学claimとLean実装を4本の独立査読にかけ、仮定の解消まで判定してください。"
+  default_prompt: "$math-lean-reviewで数学claimとLean実装を独立査読（通常は2本、完了・保護対象ゲートは4本）にかけ、仮定の解消まで判定してください。"

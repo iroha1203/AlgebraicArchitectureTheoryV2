@@ -64,6 +64,9 @@
   専用の GitHub Actions ジョブ `SHIGURE build and kernel audit` で
   `lake build +Formal.SHIGURE`、import と全宣言の検査、公理監査を実行する。
   証明で使える公理は `propext`、`Classical.choice`、`Quot.sound` に限る。
+  同一 head（tree hash 一致）における本ジョブの全宣言検査・公理監査の成功結果は、
+  レビュー時の全宣言公理依存の一次証拠として採用し、全宣言に対する手動の個別 `#print axioms`
+  実行を重複して求めない。
 
 ## 「境界」という言葉の使用を禁止する
 

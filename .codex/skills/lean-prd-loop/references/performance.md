@@ -1,12 +1,13 @@
 # Lean ビルド性能と高速化
 
-大規模 Lean 形式化では、elaboration 負荷・カーネルの `isDefEq` 滞留・heartbeat 引き上げ・広すぎる import が積み重なると CI が終わらなくなる。Phase 1 の全体スケルトン設計から Phase 2 の各 PR まで、次を基準に性能を守る。
+大規模 Lean 形式化では、elaboration 負荷・カーネルの `isDefEq` 滞留・heartbeat 引き上げ・広すぎる import が積み重なると CI が終わらなくなる。Phase 1 の設計から Phase 2 の各 PR まで、次を基準に性能を守る。
 
 ## 基準
 
 - **`elaboration` と `type checking`（カーネル）の両方を見る**: `maxHeartbeats` に引っかからなくても、カーネルの `isDefEq` 展開だけで 1 ファイル数分かかることがある。`-Dprofiler=true` で `type checking` 時間も確認する。
-- **`maxHeartbeats` / `maxRecDepth`**: 既定値（`200000`）で通すのを原則とする。引き上げで逃げず、プロファイルで原因を潰す。どうしても残る宣言は最小件数に留め、直前に理由コメントを書き、PR 本文に一覧で載せる。`maxRecDepth` 引き上げや大幅な超過を構造改善で解消できない場合は `性能予算超過` として止めて報告する。
-- **import 最小化とキャッシュ保護**: 広域 import（`import Mathlib` 等）を避け、必要な葉モジュールだけ import する。多くの上流依存が集まる土台ファイルは import を最小にして変更頻度を抑え、CI の差分ビルドキャッシュを壊さない。
+- **単一ファイルの時間ゲート（PR 前必須）**: 非集約の単一ファイルは **目安 15 秒以内・上限 30 秒** とする。30 秒超、または最後の tactic 後に `type checking` が滞留するファイルは PR を出さず、下の「重いときの直し方（抽象コア分離・ファイル分割・`simp only` 固定）」で 30 秒以内へ落としてから PR にする（worker が自力で直せなければ親へ返す）。
+- **`maxHeartbeats` / `maxRecDepth`**: 既定値（`200000`）で通すのを原則とし、`maxRecDepth` の引き上げは使わない。引き上げで逃げずプロファイルで原因を潰す。どうしても残る宣言は最小件数に留め、直前に理由コメントを書き、PR 本文に一覧で載せる。
+- **import 最小化とキャッシュ保護**: 広域 import（`import Mathlib` 等）を避け、必要な葉モジュールだけ import する。多くの上流依存が集まる土台ファイルには重い `Mathlib` 葉（`AlgebraicGeometry` / `MvPolynomial` 等）を不用意に引き込まず、変更頻度を抑えて CI の差分ビルドキャッシュを守る。単一集約ファイル（`AxiomAudit.lean` 等）の肥大化も放置しない。
 
 ## 重いときの直し方
 
@@ -35,6 +36,7 @@ rg -n "set_option\s+(maxHeartbeats|maxRecDepth|synthInstance|profiler|trace\.)" 
 rg -n "^import\s+Mathlib(\s|$)" <changed-files>
 ```
 
-## 節目の振り返り
+## CI 時間の悪化防止と節目の振り返り
 
-章・部の切れ目や直近 CI の所要時間が目立って増えたタイミングで、CI 実行時間の推移・`maxHeartbeats` / `maxRecDepth` 件数・最も重いファイル群・キャッシュの効き方を確認し、CI 完走を脅かす傾向があれば新機能追加より先に性能改善または `性能予算超過` 停止を選ぶ。
+- **PR ごとの CI 増分チェック**: 差分ビルド CI で、10〜20 ファイル規模の PR なのにビルド工程が 5 分超に跳ね上がった、あるいは全体所要時間が直近 `main` より 2 分以上増えた場合は、重いファイルや上流キャッシュ破壊を特定して直す。
+- **節目の点検**: 章・部の切れ目で、CI 実行時間の推移・`maxHeartbeats` 件数・最も重いファイル群・キャッシュの効き方を確認する。CI 完走を脅かす傾向があれば、次の機能追加より先に性能改善（抽象コア分離・import 最小化・単一集約ファイルの分割）を自走で入れてから先へ進む。
