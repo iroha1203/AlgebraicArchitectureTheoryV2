@@ -4,6 +4,7 @@ import Formal.SHIGURE.AxiomAudit.Part1
 import Formal.SHIGURE.AxiomAudit.Part2Foundations
 import Formal.SHIGURE.AxiomAudit.Part2MinimalAndMarked
 import Formal.SHIGURE.AxiomAudit.Part2QuotientAndStack
+import Formal.SHIGURE.AxiomAudit.Part3ConditionalRepairs
 import Formal.SHIGURE.AxiomAudit.Part3SemanticChanges
 import Formal.SHIGURE.AxiomAudit.Part3ConstrainedChanges
 import Formal.SHIGURE.AxiomAudit.Part3QuotientsSymmetry
