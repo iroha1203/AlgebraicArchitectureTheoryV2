@@ -1,0 +1,114 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedMonomialCoefficients
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveCoefficients
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveCoefficientTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedActualModels
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedPrimitiveDegenerateExamples
+
+/-! # Kernel audit for bounded primitive coefficients and actual equation models -/
+
+namespace SHIGURE.AxiomAudit.Part3BoundedPrimitiveCoefficients
+
+/-- A nonempty namespace checked by the standard-axiom command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.BoundedMonomial,
+  SHIGURE.PolynomialRealizations.boundedMonomial_finite,
+  SHIGURE.PolynomialRealizations.boundedPolynomialEquiv,
+  SHIGURE.PolynomialRealizations.boundedPolynomialEquiv_symm_apply,
+  SHIGURE.PolynomialRealizations.boundedPolynomialEquiv_coeff,
+  SHIGURE.PolynomialRealizations.boundedPolynomialEquiv_coeff_outside,
+  SHIGURE.PolynomialRealizations.PrimitiveDegreeBounds,
+  SHIGURE.PolynomialRealizations.inputCoordinate_finite,
+  SHIGURE.PolynomialRealizations.BoundedTotalCoefficientIndex,
+  SHIGURE.PolynomialRealizations.BoundedQuantityCoefficientIndex,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveCoefficientIndex,
+  SHIGURE.PolynomialRealizations.CoefficientStructure.HasDegreeBounds,
+  SHIGURE.PolynomialRealizations.NaturalStructure.HasDegreeBounds,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructure,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructure_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructureEquiv,
+  SHIGURE.PolynomialRealizations.boundedStructurePolynomialEquiv,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_symm_total,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_symm_quantity,
+  SHIGURE.PolynomialRealizations.boundedTotalCoefficientIndex_finite,
+  SHIGURE.PolynomialRealizations.boundedQuantityCoefficientIndex_finite,
+  SHIGURE.PolynomialRealizations.boundedPrimitiveCoefficientIndex_finite,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_coefficients,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_total_coeff,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_quantity_coeff,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_total_coeff_outside,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_quantity_coeff_outside,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_eq_iff_coeff_eq,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_toStructure_total_aeval,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_toStructure_quantity_aeval,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_eq_iff_toStructure_eq,
+  SHIGURE.PolynomialRealizations.map_mem_restrictTotalDegree,
+  SHIGURE.PolynomialRealizations.boundedPolynomialEquiv_map,
+  SHIGURE.PolynomialRealizations.CoefficientStructure.HasDegreeBounds.map,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructure_map,
+  SHIGURE.PolynomialRealizations.NaturalStructure.HasDegreeBounds.baseChange,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_val,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_baseChange,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructureEquiv_symm_map,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_symm_baseChange,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_baseChange_id,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_baseChange_comp,
+  SHIGURE.PolynomialRealizations.BoundedEquationCoefficients,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_naturalStructure,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_eq_equationModelPolynomialEquiv,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_symm_apply_apply,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_apply_symm_apply,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_symm_total,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_symm_quantity,
+  SHIGURE.PolynomialRealizations.boundedEquationModel,
+  SHIGURE.PolynomialRealizations.boundedEquationModel_obj,
+  SHIGURE.PolynomialRealizations.boundedEquationModel_total,
+  SHIGURE.PolynomialRealizations.boundedEquationModel_quantity,
+  SHIGURE.PolynomialRealizations.boundedEquationModel_holds,
+  SHIGURE.PolynomialRealizations.boundedEquationModel_law,
+  SHIGURE.PolynomialRealizations.BoundedEquationCoefficients.map,
+  SHIGURE.PolynomialRealizations.BoundedEquationCoefficients.map_val,
+  SHIGURE.PolynomialRealizations.BoundedEquationCoefficients.map_id,
+  SHIGURE.PolynomialRealizations.BoundedEquationCoefficients.map_comp,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_baseChange,
+  SHIGURE.PolynomialRealizations.boundedEquationModelEquiv_symm_baseChange,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.quadraticBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.natural_hasQuadraticBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.quadraticCoefficients,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.quadraticCoefficients_recovers,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.recoveredModel,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.recoveredModel_eq,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.recoveredModel_mix,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.linearBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.quantity_quadratic_coefficient,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.natural_not_hasLinearBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.no_linear_array_recovers,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.validEquations,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.validSolution,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.validSolution_val,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.validSolution_recovers,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.validSolution_model_mix,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.falseEquations,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveBasicExamples.quadraticCoefficients_not_false_solution,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.constantBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.nullary_hasConstantBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.constantArray,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.constantArray_recovers,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.zeroRingArray,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.zeroRingArray_recovers,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.zeroRankBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.zeroRank_hasBounds,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.infinitePrimitiveArray,
+  SHIGURE.PolynomialRealizations.BoundedPrimitiveDegenerateExamples.infinitePrimitiveArray_recovers
+]
+
+end SHIGURE.AxiomAudit.Part3BoundedPrimitiveCoefficients
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3BoundedPrimitiveCoefficients
