@@ -37,7 +37,7 @@ private abbrev kind : Fin D.primitiveCount → Bool := fun _ => false
 
 private abbrev profile : Profile D kind := fun _ => .native (fun h => Bool.false_ne_true h)
 
-private abbrev source : NativeTyping.Source D ℤ kind := ⟨profile, 0, Fin.elim0⟩
+private abbrev source : NativeTyping.Source D ℤ kind 0 := ⟨profile, 0, Fin.elim0, Fin.elim0⟩
 
 private def nativePrimitive : Fin profile.signature.primitiveCount :=
   Finite.equivFin profile.Named ⟨(0 : Fin 1), rfl⟩

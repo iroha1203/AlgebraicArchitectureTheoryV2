@@ -1,12 +1,11 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartIVectorCompatibility
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalPolynomialLaws
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateDeclaredQuantitySyntax
 
 /-! # Recognize and lower the original scalar Laws of each vertex
 
-Implementation notes. The old scalar language also sees the expanded
-diagram arrows and external frame sorts. Vertex support is read from the
-actual context and term constructors. An arrow in that expanded diagram
-is a constraint on the diagram, including when its carrier is shared,
-so its containing Law continues to be checked by the ambient presentation.
+Implementation notes. Vertex support is read from the actual context and term
+constructors. The ambient scalar language also has diagram arrows and
+external frame sorts, which cannot occur in a vertex-local declaration.
 A supported Law is retyped in the original vertex language with the same
 input variables, primitive names, coefficient operations and output readings.
 
@@ -203,11 +202,48 @@ theorem formulaToLocal_eval (inputs : ∀ i, SortOccurrence (V := V) original v 
   | .mul a b, h =>
     congrArg₂ (· * ·) (formulaToLocal_eval inputs x a h.1) (formulaToLocal_eval inputs x b h.2)
 
-/-- The original scalar Law is available in this vertex theory precisely when its
-whole declared context and both sides of its actual syntax occur here. -/
+/-- Test whether the entire context and both sides of the scalar Law can be
+retyped at the given vertex. Declaration ownership is recorded separately. -/
 def OccursAt (e : ScalarLaw (D (V := V) original) k) : Prop :=
   (∀ i, Nonempty (SortOccurrence (V := V) original v (e.lawContext i))) ∧
     formulaSupports (V := V) original v e.left ∧ formulaSupports (V := V) original v e.right
+
+section NativeSupport
+variable {kind : Fin m → Bool} {n : ℕ} {ctx : Fin n → Fin V.carrierCount}
+omit [CommRing k] in
+private theorem nativeWordSupports (ops : ∀ f, (V.primitiveOwner (original f)).At v) :
+    ∀ {s : Fin (D (V := V) original).carrierCount}
+      (t : DeclaredQuantity.Word (D (V := V) original) k kind ctx s),
+      typedSupports (V := V) original v t.typed
+  | _, .var _ => trivial
+  | _, .app f args => ⟨ops f.val, fun i => nativeWordSupports ops (args i)⟩
+  | _, .zero _ => trivial
+  | _, .plus a b => ⟨nativeWordSupports ops a, nativeWordSupports ops b⟩
+  | _, .scale _ t => nativeWordSupports ops t
+
+private theorem nativeFormulaSupports (ops : ∀ f, (V.primitiveOwner (original f)).At v)
+    (t : DeclaredQuantity.Source (D (V := V) original) k kind ctx) :
+    formulaSupports (V := V) original v t.formula := by
+  induction t with
+  | scalar _ => exact trivial
+  | quantity p args =>
+    let f : V.PrimitiveAt v := ⟨original p.val.1, ops p.val.1⟩
+    exact ⟨⟨outputSort (V := V) original v f⟩,
+      ops p.val.1, fun i => nativeWordSupports original v ops (args i)⟩
+  | add a b ha hb => exact ⟨ha, hb⟩
+  | mul a b ha hb => exact ⟨ha, hb⟩
+  | neg a ha => exact ⟨trivial, ha⟩
+
+/-- A native normal form is supported when the vertex contains its context
+and the entire native primitive subfamily. -/
+theorem native_compile_occursAt (ops : ∀ f, (V.primitiveOwner (original f)).At v)
+    (e : DeclaredQuantity.Law (D (V := V) original) k kind)
+    (ctxAt : ∀ i, (V.sortOwner (e.ctx i)).At v) :
+    OccursAt (V := V) original v e.compile :=
+  ⟨fun i => ⟨⟨⟨e.ctx i, ctxAt i⟩, rfl⟩⟩,
+    nativeFormulaSupports original v ops e.lhs, nativeFormulaSupports original v ops e.rhs⟩
+
+end NativeSupport
 
 /-- Build the Part I input Law from that original occurrence and its location. -/
 def localLaw (e : ScalarLaw (D (V := V) original) k) (h : OccursAt (V := V) original v e) : LocalScalarLaw V k :=

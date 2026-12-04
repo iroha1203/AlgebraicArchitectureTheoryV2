@@ -82,14 +82,16 @@ private theorem builtin_support (lawCharts : L.base.PartIChartTranslation g)
 
 /-- The actual generator interpretation is closed on the original primitive
 and chart operation support. -/
-theorem generatorClosed (lawCharts : L.base.PartIChartTranslation g)
+theorem generatorClosed
+    (primitiveSupport : ∀ i : V.PreservationIndex, L.charts.declared.supports (L.base.translation i).toPartI)
+    (lawCharts : L.base.PartIChartTranslation g)
     (p : L.GeneratorDerivations g lawCharts) :
     L.charts.declared.Closed (L.generatorInterpretation g lawCharts p).translation := by
   have primitive (f : V.PrimitiveAt (V.source g)) :
       L.charts.declared.supports (L.base.partIPrimitiveReplacement g f) :=
     L.charts.declared.supports_castContext
       (finContext_map (partISortMap g) (V.partIPrimitiveInput _ f)).symm
-      (L.base.translation ⟨g, f⟩).toPartI (L.primitive_support ⟨g, f⟩)
+      (L.base.translation ⟨g, f⟩).toPartI (primitiveSupport ⟨g, f⟩)
   intro op allowed
   cases op with
   | total f =>

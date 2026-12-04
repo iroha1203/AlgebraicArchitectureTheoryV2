@@ -174,9 +174,10 @@ private theorem raw_square_eq_native :
   congrArg (fun t => (⟨1, context, .mul t t, .scalar 0⟩ : NativeLaw profile.signature ℤ profile.quantityKind))
     raw_application_eq_native
 
-private abbrev nativeSource : NativeTyping.Source V.signature ℤ V.kind where
+private abbrev nativeSource : NativeTyping.Source V.signature ℤ V.kind V.vertexCount where
   profile := profile
   lawCount := 1
+  lawVertex _ := 0
   law _ := rawSquare
 
 private abbrev declarations : VertexSignatures.Declarations V ℤ where
@@ -187,8 +188,13 @@ private abbrev declarations : VertexSignatures.Declarations V ℤ where
   vectorLawCount := 0
   vectorLaw := Fin.elim0
   scalarLawCount := 1
+  scalarLawVertex _ := 0
   scalarLaw _ := nullaryLaw
+  scalarLawSupported _ :=
+    ⟨fun i => i.elim0, ⟨⟨⟨⟨0, trivial⟩, rfl⟩⟩, rfl, fun i => i.elim0⟩, trivial⟩
   native := nativeSource
+  nativeLawSupported _ := VertexSignatures.ScalarLawCompiler.native_compile_occursAt
+    (V := V) profile.original 0 (fun _ => rfl) rawSquare.declared (fun _ => trivial)
   relationCount := 0
   relation := Fin.elim0
   additionalCount := 0

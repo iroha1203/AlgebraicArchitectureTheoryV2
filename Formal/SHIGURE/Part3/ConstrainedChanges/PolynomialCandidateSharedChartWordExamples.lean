@@ -63,21 +63,12 @@ private def authored : V.AuthoredCharts ℤ where
   assemble _ _ h := h.1.elim
   read_support _ _ _ h := h.1.elim
   assemble_support _ _ h := h.1.elim
+  read_parameters _ _ _ h := h.1.elim
+  assemble_parameters _ _ h := h.1.elim
 
 private def complete : Declarations.WithAuthoredCharts V ℤ where
   base := base
   charts := authored
-  primitive_support i := by
-    refine ⟨Or.inl trivial, ?_⟩
-    intro _ j
-    cases j with
-    | here =>
-      refine ⟨Or.inl trivial, ?_⟩
-      intro _ z
-      cases z with
-      | here => trivial
-      | there z => nomatch z
-    | there j => nomatch j
 
 private abbrev P := base.partILocalTheory 0
 
@@ -175,6 +166,17 @@ private def derivations : complete.GeneratorDerivations g oldCharts where
   law n := (noLaw n).elim
 
 private def diagram : complete.Interpreted where
+  primitive_support i := by
+    refine ⟨Or.inl trivial, ?_⟩
+    intro _ j
+    cases j with
+    | here =>
+      refine ⟨Or.inl trivial, ?_⟩
+      intro _ z
+      cases z with
+      | here => trivial
+      | there z => nomatch z
+    | there j => nomatch j
   lawCharts a := by
     obtain rfl : a = g := Subsingleton.elim _ _
     exact oldCharts
@@ -228,7 +230,7 @@ private theorem base_holds : SemanticAdmissible base.presentation c datum.evalua
       intro h
       subst ν
       change 1 < (Finsupp.single (singleInput f) 1).sum (fun _ n => n) at hν
-      exact (Nat.lt_irrefl 1) (by simpa [Finsupp.sum_single_index] using hν)
+      simp [Finsupp.sum_single_index] at hν
     equations := ⟨fun i => i.elim0, fun i => i.1.elim0⟩
     preservation := target_square
     strict := fun i => i.property.elim

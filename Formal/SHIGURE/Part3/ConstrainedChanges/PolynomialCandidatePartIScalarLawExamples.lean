@@ -67,7 +67,10 @@ private abbrev L : Declarations V ℤ where
   vectorLawCount := 0
   vectorLaw := Fin.elim0
   scalarLawCount := 1
+  scalarLawVertex _ := V.source g
   scalarLaw _ := ordinary
+  scalarLawSupported _ :=
+    ⟨fun i => i.elim0, ⟨⟨⟨src, rfl⟩⟩, rfl, fun i => i.elim0⟩, trivial⟩
   relationCount := 0
   relation := Fin.elim0
   additionalCount := 0
@@ -76,7 +79,7 @@ private abbrev L : Declarations V ℤ where
   units := Fin.elim0
 
 private def occurrence : L.ScalarLawAt (V.source g) :=
-  ⟨0, fun i => i.elim0, ⟨⟨⟨src, rfl⟩⟩, rfl, fun i => i.elim0⟩, trivial⟩
+  ⟨0, rfl⟩
 
 private def name : (L.partILocalTheory (V.source g)).LawName :=
   L.scalarPartILawName _ occurrence
@@ -172,7 +175,7 @@ private def rhs : SHIGURE.Term (V.partISignature (V.source g) ℤ) [] none :=
 
 private theorem writtenLaw :
     (L.partILocalTheory (V.source g)).law name = SHIGURE.Law.equality lhs rhs := by
-  have chosen : Classical.choice occurrence.property.2.1.1 =
+  have chosen : Classical.choice (L.scalarLawAt_support (V.source g) occurrence).2.1.1 =
       (⟨src, rfl⟩ : ScalarLawCompiler.SortOccurrence (V := V) (fun f : Fin V.primitiveCount => f)
         (V.source g) (V.signature.originalSort src.val)) :=
     ScalarLawCompiler.sort_eq (V := V) _ _ _ _
@@ -219,13 +222,10 @@ private theorem translated_eq (b : ℤ) (e : Assignment (target b).obj.carrier [
     · rw [SHIGURE.Term.mem_eval_iff, hb, ← rhs_value b e]
       exact SHIGURE.Term.evaluates_totalValue A (t.term rhs) e
 
-/-- The original scalar Law is present only at its declaring vertex, since
-the target does not carry the source's private primitive. -/
+/-- The original scalar Law is present only at its declaring vertex. -/
 theorem original_scalar_law_has_no_target_occurrence : IsEmpty (L.ScalarLawAt (V.target g)) := by
   refine ⟨fun i => ?_⟩
-  have owner := i.property.2.1.2.1
-  change (1 : Fin 2) = 0 at owner
-  exact (by decide : (1 : Fin 2) ≠ 0) owner
+  exact (by decide : (0 : Fin 2) ≠ 1) i.property
 
 /-- Both test choices come from the actual original rule data, before Part I
 tests the given fixed translation on target models. -/

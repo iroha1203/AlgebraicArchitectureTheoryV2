@@ -1,12 +1,11 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartILaws
 
-/-! # An original raw native quantity Law has exactly its original vertex support
+/-! # Original scalar and native Laws retain their declaring vertex
 
-There are two private rank-one carriers with chosen coordinates. Only
-the nullary operation at vertex one belongs to the native profile.
-The original unnormalized syntax applies that native quantity to the
-scalar unit and requires its value to be one. The Law is evaluated by the
-original assembly and contributes a genuine LawName at its owner vertex.
+Both vertices contain the same shared carrier and native nullary quantity.
+The native raw equality and the ordinary scalar equality are declared only at
+vertex one. The same assembly candidate produces an actual model at that vertex,
+where both original Laws have names.
 -/
 
 noncomputable section
@@ -17,19 +16,19 @@ open MvPolynomial WrittenDiagram VertexSignatures
 private abbrev V : VertexSignatures where
   vertexCount := 2
   carrierCount := 2
-  sortOwner s := .privateAt s
+  sortOwner _ := .shared (fun _ => True)
   rank _ := 1
   primitiveCount := 2
-  primitiveOwner p := .privateAt p
+  primitiveOwner _ := .shared (fun _ => True)
   arity _ := 0
   input _ := Fin.elim0
   output p := p
   degree _ := 0
   kind _ := true
   inputAt _ _ _ i := i.elim0
-  outputAt _ _ h := h
-  sharedInput _ h := h.elim
-  sharedOutput _ h := h.elim
+  outputAt _ _ _ := trivial
+  sharedInput _ _ i := i.elim0
+  sharedOutput _ _ := trivial
   generatorCount := 0
   source := Fin.elim0
   target := Fin.elim0
@@ -44,7 +43,6 @@ private abbrev V : VertexSignatures where
 
 private abbrev c := RingHom.id ℤ
 private abbrev owner : Fin V.vertexCount := 1
-private abbrev ownerSort : V.SortAt owner := ⟨1, rfl⟩
 
 private def profile : NativeTyping.Profile V.signature V.kind :=
   fun p => if p = (1 : Fin 2) then
@@ -56,10 +54,6 @@ private theorem profile_marked : (profile (1 : Fin 2)).nativeFlag = true := rfl
 private def nativeName : Fin profile.signature.primitiveCount :=
   Finite.equivFin profile.Named ⟨(1 : Fin 2), profile_marked⟩
 
-private theorem original_name : profile.original nativeName = (1 : Fin 2) :=
-  congrArg Subtype.val ((Finite.equivFin profile.Named).symm_apply_apply
-    ⟨(1 : Fin 2), profile_marked⟩)
-
 private def component : DeclaredQuantity.Component profile.signature profile.quantityKind :=
   ⟨⟨nativeName, (0 : Fin 1)⟩, rfl, profile.quantity_fixed nativeName rfl⟩
 
@@ -69,21 +63,41 @@ private abbrev raw : DeclaredQuantity.NativeLaw profile.signature ℤ profile.qu
   lhs := .quantity ⟨component⟩ (.scalar 1)
   rhs := .scalar 1
 
-private abbrev native : NativeTyping.Source V.signature ℤ V.kind where
+private def ordinary : ScalarLaw V.signature ℤ where
+  variableCount := 0
+  lawContext := Fin.elim0
+  left := .variable (ScalarProbe.primitive (1 : Fin 2)
+    (V.shared_is_fixed (V.output 1) trivial) (fun i => i.elim0) (0 : Fin 1))
+  right := .scalar 1
+
+private theorem ordinarySupported (v : Fin V.vertexCount) :
+    ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) v ordinary :=
+  ⟨fun i => i.elim0, ⟨⟨⟨⟨1, trivial⟩, rfl⟩⟩, trivial, fun i => i.elim0⟩, trivial⟩
+
+private theorem rawSupported (v : Fin V.vertexCount) :
+    ScalarLawCompiler.OccursAt (V := V) profile.original v raw.declared.compile :=
+  ScalarLawCompiler.native_compile_occursAt (V := V) profile.original v
+    (fun _ => trivial) raw.declared (fun i => i.elim0)
+
+private abbrev native : NativeTyping.Source V.signature ℤ V.kind V.vertexCount where
   profile := profile
   lawCount := 1
+  lawVertex _ := owner
   law _ := raw
 
 private abbrev L : Declarations V ℤ where
   translation i := i.1.elim0
-  strict i := i.property.elim
+  strict _ _ := C 1
   referenceValue a := a.1.property.elim
   referenceArrow a := a.1.property.elim
   vectorLawCount := 0
   vectorLaw := Fin.elim0
-  scalarLawCount := 0
-  scalarLaw := Fin.elim0
+  scalarLawCount := 1
+  scalarLawVertex _ := owner
+  scalarLaw _ := ordinary
+  scalarLawSupported _ := ordinarySupported owner
   native := native
+  nativeLawSupported _ := rawSupported owner
   relationCount := 0
   relation := Fin.elim0
   additionalCount := 0
@@ -91,16 +105,11 @@ private abbrev L : Declarations V ℤ where
   unitCount := 0
   units := Fin.elim0
 
-private def occurrence : L.NativeLawAt owner := by
-  refine ⟨0, fun i => i.elim0, ⟨⟨trivial, ⟨⟨⟨ownerSort, ?_⟩⟩, ?_, fun i => i.elim0⟩⟩, trivial⟩, trivial⟩
-  · change profile.signature.originalSort (1 : Fin 2) =
-      profile.signature.originalSort (profile.original nativeName)
-    rw [original_name]
-  · change (1 : Fin 2) = profile.original nativeName
-    exact original_name.symm
+private def nativeNameAtOwner : (L.partILocalTheory owner).LawName :=
+  L.nativePartILawName owner ⟨0, rfl⟩
 
-private def name : (L.partILocalTheory owner).LawName :=
-  L.nativePartILawName owner occurrence
+private def ordinaryNameAtOwner : (L.partILocalTheory owner).LawName :=
+  L.scalarPartILawName owner ⟨0, rfl⟩
 
 private def datum : SyntaxData V.signature ℤ where
   primitive _ _ := C 1
@@ -138,6 +147,12 @@ private theorem compiled : raw.declared.compile.Holds c (profile.restrict datum.
     algebraMap ℤ T 0 = algebraMap ℤ T 1
   simp only [value_one, map_zero, map_one, one_mul, add_zero]
 
+private theorem ordinary_holds : ordinary.Holds c datum.evaluate := by
+  intro T _ _ x
+  change MvPolynomial.aeval
+    (_ : V.signature.InputCoordinate (1 : Fin 2) → T) (C (1 : ℤ)) = algebraMap ℤ T 1
+  exact MvPolynomial.aeval_C _ _
+
 private theorem native_holds : L.native.Holds c datum.evaluate := by
   letI := c.toAlgebra
   refine ⟨typed, fun _ => ?_⟩
@@ -155,30 +170,53 @@ private theorem admissible : SemanticAdmissible L.presentation c datum.evaluate 
       simp [zero] at hν
     equations := ⟨fun i => i.elim0, fun i => i.1.elim0⟩
     preservation := fun i => i.1.elim0
-    strict := fun i => i.property.elim
+    strict := by
+      rw [coefficients_evaluate]
+      intro i j
+      change C (1 : ℤ) = MvPolynomial.map c (C (1 : ℤ))
+      simp only [map_one]
     frames := fun _ _ _ a => (noFrame a).elim
     fixedArrows := fun i => i.1.property.elim
-    referenceAndShared := ⟨fun i => i.1.property.elim, fun i => i.val.1.elim0, fun i => i.property.elim⟩
-    scalar := fun i => i.elim0
+    referenceAndShared :=
+      ⟨fun i => i.1.property.elim, fun i => i.val.1.elim0, fun i => (noFrame i.val).elim⟩
+    scalar := fun _ => ordinary_holds
     native := native_holds
     fixedPathSquares := fun i => i.elim0
     localLaws := ⟨fun i => i.elim0, fun i => i.elim0⟩ }
 
 private def candidate : SemanticObject L.presentation c := ⟨datum.evaluate, admissible⟩
 
-/-- The raw native Law contributes an actual required Part I Law at its owner,
-and the independent model comes from the original admissible coefficient array. -/
+/-- The native assembly row yields the corresponding required Part I Law at
+the original declaring vertex. -/
 theorem original_native_law_holds :
-    ((L.partILocalTheory owner).law name).Holds (L.partILocalModel c candidate owner ℤ).obj :=
-  (L.partILocalModel c candidate owner ℤ).property name
+    ((L.partILocalTheory owner).law nativeNameAtOwner).Holds (L.partILocalModel c candidate owner ℤ).obj :=
+  (L.partILocalModel c candidate owner ℤ).property nativeNameAtOwner
 
-/-- The same original native Law has no occurrence in the vertex theory that
-does not own the quantity. Its raw assembly equation is still present. -/
-theorem original_native_law_has_no_other_occurrence : IsEmpty (L.NativeLawAt (0 : Fin 2)) := by
-  refine ⟨fun i => ?_⟩
-  have support := i.property.2.1.1.2.2.1
-  change (0 : Fin 2) = profile.original nativeName at support
-  rw [original_name] at support
-  exact (by decide : (0 : Fin 2) ≠ 1) support
+/-- The ordinary scalar assembly row also yields its original required Part I Law. -/
+theorem original_ordinary_scalar_law_holds :
+    ((L.partILocalTheory owner).law ordinaryNameAtOwner).Holds (L.partILocalModel c candidate owner ℤ).obj :=
+  (L.partILocalModel c candidate owner ℤ).property ordinaryNameAtOwner
+
+/-- Both declaration trees can be retyped at the other vertex. -/
+theorem original_laws_supported_at_other_vertex :
+    ScalarLawCompiler.OccursAt (V := V) profile.original (0 : Fin 2) raw.declared.compile ∧
+      ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) (0 : Fin 2) ordinary :=
+  ⟨rawSupported 0, ordinarySupported 0⟩
+
+/-- The shared quantity does not create a second declaration of the raw native Law. -/
+theorem original_native_law_has_no_other_occurrence : IsEmpty (L.NativeLawAt (0 : Fin 2)) :=
+  ⟨fun i => (by decide : (1 : Fin 2) ≠ 0) i.property⟩
+
+/-- The other vertex has no required Law names, though both declaration trees
+can be retyped there. -/
+theorem no_original_law_names_at_other_vertex : IsEmpty (L.partILocalTheory (0 : Fin 2)).LawName := by
+  refine ⟨?_⟩
+  rintro ⟨n⟩
+  rcases n with ⟨i, _⟩ | ⟨i, _⟩ | ⟨i, _⟩ | i | i
+  · exact i.elim0
+  · exact i.elim0
+  · exact i.elim0
+  · exact (by decide : (1 : Fin 2) ≠ 0) i.property
+  · exact original_native_law_has_no_other_occurrence.false i
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.PartINativeLawSupportExamples

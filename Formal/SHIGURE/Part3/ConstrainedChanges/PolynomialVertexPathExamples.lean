@@ -67,7 +67,7 @@ private abbrev declarations : Declarations V ℤ where
   vectorLaw := Fin.elim0
   scalarLawCount := 0
   scalarLaw := Fin.elim0
-  native := NativeTyping.Source.empty V.signature ℤ V.kind
+  native := NativeTyping.Source.empty V.signature ℤ V.kind V.vertexCount
   relationCount := 1
   relation _ := relation
   additionalCount := 0

@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateVertexScalarLawCompiler
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartIVectorCompatibility
 
 /-! # From the generated local Law rows to actual Part I models
 
@@ -49,25 +49,37 @@ namespace Declarations
 
 variable (L : Declarations V k)
 
-/-- Every original scalar Law at this vertex is indexed by its actual expression support. -/
+/-- The original ordinary scalar Laws declared at this vertex. -/
 abbrev ScalarLawAt (v : Fin V.vertexCount) :=
-  {i : Fin L.scalarLawCount //
-    ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i)}
+  {i : Fin L.scalarLawCount // L.scalarLawVertex i = v}
 
-/-- A native Law keeps its original index and the support of its actual declared normal form.
-The native profile supplies the original names of the primitive and quantity occurrences. -/
+/-- The original raw native Laws declared at this vertex. -/
 abbrev NativeLawAt (v : Fin V.vertexCount) :=
-  {i : Fin L.native.lawCount // ScalarLawCompiler.OccursAt (V := V) L.native.profile.original v
-    (L.native.law i).declared.compile}
+  {i : Fin L.native.lawCount // L.native.lawVertex i = v}
 
-/-- Retype the original scalar Law in the local polynomial language without recompiling its residual. -/
+/-- An original scalar Law is supported at the vertex where it is declared. -/
+theorem scalarLawAt_support (v : Fin V.vertexCount) (i : L.ScalarLawAt v) :
+    ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i.val) :=
+  Eq.mp (congrArg (fun w =>
+    ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) w (L.scalarLaw i.val))
+    i.property) (L.scalarLawSupported i.val)
+
+/-- The normal form of a raw native Law is supported at its declaring vertex. -/
+theorem nativeLawAt_support (v : Fin V.vertexCount) (i : L.NativeLawAt v) :
+    ScalarLawCompiler.OccursAt (V := V) L.native.profile.original v (L.native.law i.val).declared.compile :=
+  Eq.mp (congrArg (fun w =>
+    ScalarLawCompiler.OccursAt (V := V) L.native.profile.original w (L.native.law i.val).declared.compile)
+    i.property) (L.nativeLawSupported i.val)
+
+/-- Retype the original scalar Law in the local polynomial language. -/
 def scalarLocalLaw (v : Fin V.vertexCount) (i : L.ScalarLawAt v) : LocalScalarLaw V k :=
-  ScalarLawCompiler.localLaw (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i.val) i.property
+  ScalarLawCompiler.localLaw (V := V) (fun f : Fin V.primitiveCount => f) v (L.scalarLaw i.val)
+    (L.scalarLawAt_support v i)
 
 /-- Retype the same declared normal form used by the original native assembly equation. -/
 def nativeLocalLaw (v : Fin V.vertexCount) (i : L.NativeLawAt v) : LocalScalarLaw V k :=
   ScalarLawCompiler.localLaw (V := V) L.native.profile.original v
-    (L.native.law i.val).declared.compile i.property
+    (L.native.law i.val).declared.compile (L.nativeLawAt_support v i)
 
 /-- The Part I theory of the original vertex-local polynomial Laws. Its
 names remember the supplied declaration indexes. -/
@@ -117,14 +129,15 @@ private theorem partILocalTheory_holds (c : k →+* R) (A : SemanticData V.signa
     exact (L.localScalarLaw i).partILaw_holds c A (h.localLaws.2 i)
   · exact (L.scalarLocalLaw v i).partILaw_holds c A
       (ScalarLawCompiler.localLaw_holds (V := V) (fun f : Fin V.primitiveCount => f) v c A
-        (L.scalarLaw i.val) i.property (h.scalar i.val))
+        (L.scalarLaw i.val) (L.scalarLawAt_support v i) (h.scalar i.val))
   · letI := c.toAlgebra
     let S := L.native
     let e := S.law i.val
     have compiled := (NativeTyping.raw_iff (S.profile.restrict A) S.profile.quantity_fixed h.native.1 e).mpr
       (h.native.2 i.val)
     exact (L.nativeLocalLaw v i).partILaw_holds c A
-      (ScalarLawCompiler.localLaw_holds (V := V) S.profile.original v c A e.declared.compile i.property compiled)
+      (ScalarLawCompiler.localLaw_holds (V := V) S.profile.original v c A
+        e.declared.compile (L.nativeLawAt_support v i) compiled)
 
 /-- The same generated candidate produces a genuine Part I model of its
 vertex-local Laws. Modelhood comes from the already generated rows. -/

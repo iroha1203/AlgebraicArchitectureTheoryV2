@@ -61,7 +61,9 @@ private abbrev L : Declarations V ℤ where
   vectorLawCount := 0
   vectorLaw := Fin.elim0
   scalarLawCount := 1
+  scalarLawVertex _ := V.source g
   scalarLaw _ := ordinary
+  scalarLawSupported _ := ⟨fun i => i.elim0, trivial, trivial⟩
   relationCount := 0
   relation := Fin.elim0
   additionalCount := 0
@@ -72,7 +74,7 @@ private abbrev L : Declarations V ℤ where
 private abbrev P := L.partILocalTheory (V.source g)
 
 private def occurrence : L.ScalarLawAt (V.source g) :=
-  ⟨0, fun i => i.elim0, trivial, trivial⟩
+  ⟨0, rfl⟩
 
 private def name : P.LawName := L.scalarPartILawName _ occurrence
 

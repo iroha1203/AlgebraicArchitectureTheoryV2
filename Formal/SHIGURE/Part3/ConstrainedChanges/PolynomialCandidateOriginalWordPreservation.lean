@@ -24,6 +24,7 @@ variable {L : WithAuthoredCharts V k}
 /-- The genuine interpretation data for the same complete original
 presentation. Diagram relations are actual Part I mutual derivabilities. -/
 structure Interpreted (L : WithAuthoredCharts V k) where
+  primitive_support (i : V.PreservationIndex) : L.charts.declared.supports (L.base.translation i).toPartI
   lawCharts : ∀ g, L.base.PartIChartTranslation g
   derivations : ∀ g, L.GeneratorDerivations g (lawCharts g)
   theoryRelations : RespectsTheoryRelations L.base.partILocalTheory
@@ -45,7 +46,7 @@ theorem wordClosed {a b : Fin V.vertexCount} (p : V.Word a b) :
   induction p with
   | nil => exact L.charts.declared.closed_identity
   | snoc g p ih =>
-    exact L.charts.declared.closed_comp _ _ ih (L.generatorClosed g (I.lawCharts g) (I.derivations g))
+    exact L.charts.declared.closed_comp _ _ ih (L.generatorClosed g I.primitive_support (I.lawCharts g) (I.derivations g))
 
 private abbrev vertexModel (v : Fin V.vertexCount) (T : Type u) [CommRing T] [Algebra R T] :
     SHIGURE.Model (L.base.partILocalTheory v) :=

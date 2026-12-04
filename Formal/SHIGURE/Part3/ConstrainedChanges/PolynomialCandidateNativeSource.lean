@@ -8,20 +8,24 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.PolynomialCandidates.NativeTyping
 open CategoryTheory DeclaredQuantity PolynomialDiagramSchema
 variable {D : DiagramSignature} {k R : Type u} [CommRing k] [CommRing R]
-variable {kind : Fin D.primitiveCount → Bool}
+variable {kind : Fin D.primitiveCount → Bool} {vertexCount : ℕ}
 
 /-- One original typing for all declarations, and Law syntax on the native
 part of that signature. The full list of typing tests is derived from the types. -/
-structure Source (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.primitiveCount → Bool) where
+structure Source (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.primitiveCount → Bool)
+    (vertexCount : ℕ) where
   profile : Profile D kind
   lawCount : ℕ
+  /-- The vertex that originally declares each raw Law. -/
+  lawVertex : Fin lawCount → Fin vertexCount
   law : Fin lawCount → NativeLaw profile.signature k profile.quantityKind
 
 namespace Source
-variable (S : Source D k kind)
+variable (S : Source D k kind vertexCount)
 
-def empty (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.primitiveCount → Bool) : Source D k kind :=
-  ⟨fun _ => .polynomial,0,Fin.elim0⟩
+def empty (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.primitiveCount → Bool)
+    (vertexCount : ℕ) : Source D k kind vertexCount :=
+  ⟨fun _ => .polynomial, 0, Fin.elim0, Fin.elim0⟩
 
 abbrev RowIndex :=
   (Σ f : Fin S.profile.signature.primitiveCount, Fin (S.profile.signature.rank (S.profile.signature.output f))) ⊕ Fin S.lawCount
@@ -65,9 +69,9 @@ theorem holds_of_comparison (c : k →+* R) {A B : SemanticObject (rawPresentati
   exact (S.law i).declared.compile.holds_of_comparison φ
     ((raw_iff a.val S.profile.quantity_fixed h.1 (S.law i)).mpr (h.2 i))
 
-theorem empty_holds (c : k →+* R) (A : SemanticData D R) : (empty D k kind).Holds c A := by
+theorem empty_holds (c : k →+* R) (A : SemanticData D R) : (empty D k kind vertexCount).Holds c A := by
   refine ⟨fun f => ?_,fun i => i.elim0⟩
-  let n := (Finite.equivFin (empty D k kind).profile.Named).symm f
+  let n := (Finite.equivFin (empty D k kind vertexCount).profile.Named).symm f
   have h := n.property
   change false = true at h
   contradiction

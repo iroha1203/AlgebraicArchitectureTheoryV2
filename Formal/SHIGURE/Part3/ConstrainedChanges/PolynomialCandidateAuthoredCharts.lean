@@ -3,10 +3,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTargetSquares
 
 /-! # Chart operations of the original translation language
 
-Shared charts follow their common declaration. Private charts used in
-original operation replacements have authored translations. The terms of
-those translations use only shared charts and the declared private
-operations. A private chart used solely in a local Law does not add a
+Shared charts follow their common declaration. Authored private
+chart operations have their own translations. These translations use
+shared charts, declared private chart operations and parameters declared
+at the target vertex. A private chart used solely in a local Law does not add a
 generator preservation condition.
 -/
 
@@ -60,6 +60,21 @@ def ChartDeclarations.supports (declared : V.ChartDeclarations) {v : Fin V.verte
   | _, _, .app op args => declared.includesOperation op ∧ ∀ {t} (i : Var op.arity.inputs t), declared.supports (args i)
   | _, _, .letBind init body => declared.supports init ∧ declared.supports body
 
+private def parameterOperationAt {v : Fin V.vertexCount}
+    (op : Operation (V.partISignature v k)) : Prop :=
+  match op with
+  | .total (.inl (.scalarParameter i)) => V.parameterAt v i
+  | _ => True
+
+/-- Every parameter read in the original syntax belongs to the vertex.
+This is checked before polynomial compilation can erase any occurrence. -/
+def parametersSupported {v : Fin V.vertexCount} :
+    ∀ {Γ s}, SHIGURE.Term (V.partISignature v k) Γ s → Prop
+  | _, _, .var _ => True
+  | _, _, .app op args => parameterOperationAt op ∧
+      ∀ {t} (i : Var op.arity.inputs t), parametersSupported (args i)
+  | _, _, .letBind init body => parametersSupported init ∧ parametersSupported body
+
 /-- Original replacements for declared nonshared chart operations. The
 conditions on the two families check syntax, independently of any candidate. -/
 structure AuthoredCharts (V : VertexSignatures) (k : Type u) where
@@ -74,6 +89,8 @@ structure AuthoredCharts (V : VertexSignatures) (k : Type u) where
       (V.vectorSort (V.target g) (V.onSort g s.val))
   read_support g s j a : declared.supports (read g s j a)
   assemble_support g s a : declared.supports (assemble g s a)
+  read_parameters g s j a : parametersSupported (read g s j a)
+  assemble_parameters g s a : parametersSupported (assemble g s a)
 
 namespace AuthoredCharts
 

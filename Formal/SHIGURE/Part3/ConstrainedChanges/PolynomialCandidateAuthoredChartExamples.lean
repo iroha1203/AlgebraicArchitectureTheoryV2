@@ -121,10 +121,40 @@ private def charts (enabled : Bool) : V.AuthoredCharts ℤ where
         | there z => nomatch z
       | there i => nomatch i
 
+  read_parameters := by
+    intro g s j a
+    refine ⟨True.intro, ?_⟩
+    intro _ i
+    cases i with
+    | here => exact ⟨True.intro, fun z => nomatch z⟩
+    | there i =>
+      cases i with
+      | here =>
+        refine ⟨True.intro, ?_⟩
+        intro _ z
+        cases z with
+        | here => trivial
+        | there z => nomatch z
+      | there i => nomatch i
+  assemble_parameters := by
+    intro g s a
+    refine ⟨True.intro, ?_⟩
+    intro _ i
+    cases i with
+    | here => exact ⟨True.intro, fun z => nomatch z⟩
+    | there i =>
+      cases i with
+      | here =>
+        refine ⟨True.intro, ?_⟩
+        intro _ z
+        cases z with
+        | here => trivial
+        | there z => nomatch z
+      | there i => nomatch i
+
 private def complete (enabled : Bool) : Declarations.WithAuthoredCharts V ℤ where
   base := base
   charts := charts enabled
-  primitive_support i := i.2.val.elim0
 
 private def datum (b : ℤ) : SyntaxData V.signature ℤ where
   primitive f := f.elim0
@@ -228,5 +258,22 @@ theorem law_only_private_zero_candidate :
     ∃ x : SyntaxGroupoid (PolynomialRules.presentation (complete false).presentation c),
       ((PolynomialRules.actualEvaluation (complete false).presentation c).obj x).val = (datum 0).evaluate :=
   ⟨closed false 0 lawOnly_holds, closed_value false 0 lawOnly_holds⟩
+
+private abbrev parameterVertex (declared : Bool) : VertexSignatures :=
+  { V with parameterCount := 1, parameterAt := fun _ _ => declared = true }
+
+private def parameterRead (declared : Bool) :
+    SHIGURE.Term ((parameterVertex declared).partISignature 0 ℤ)
+      [(parameterVertex declared).vectorSort 0 ⟨0, rfl⟩] none :=
+  partIApplyBuiltin (.scalarParameter 0) .empty
+
+/-- A parameter read is rejected in the original authored translation
+syntax when the target vertex does not declare that parameter. -/
+theorem unretained_parameter_rejected : ¬ parametersSupported (parameterRead false) :=
+  fun h => Bool.noConfusion h.1
+
+/-- The same authored term is accepted when its target declares the parameter. -/
+theorem retained_parameter_supported : parametersSupported (parameterRead true) :=
+  ⟨rfl, fun i => nomatch i⟩
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.AuthoredChartExamples
