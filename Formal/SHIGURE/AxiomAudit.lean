@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3MovingAffineScheme
 import Formal.SHIGURE.AxiomAudit.Part3MovingSemanticPoints
 import Formal.SHIGURE.AxiomAudit.Part3MovingResidualKernel
 import Formal.SHIGURE.AxiomAudit.Part3MovingPrimitiveAmbient

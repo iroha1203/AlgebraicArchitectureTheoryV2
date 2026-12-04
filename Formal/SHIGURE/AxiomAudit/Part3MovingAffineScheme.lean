@@ -1,0 +1,84 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.AffineAlgebraPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingAffineScheme
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingFinitePresentation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingFinitePresentationSupport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSchemeBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSchemeBoundaryExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSchemeGeometry
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSchemePoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingSchemeReadout
+
+/-! # Kernel audit for actual moving affine schemes and finite presentation -/
+
+namespace SHIGURE.AxiomAudit.Part3MovingAffineScheme
+
+/-- A namespace checked by the standard dependency command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.affineAlgebraPointEquiv,
+  SHIGURE.affineAlgebraPointEquiv_specOverMap,
+  SHIGURE.affineAlgebraPointEquiv_symm,
+  SHIGURE.affineAlgebraPointEquiv_precomp,
+  SHIGURE.affineAlgebraPointEquiv_globalSections,
+  SHIGURE.PolynomialRealizations.movingScheme,
+  SHIGURE.PolynomialRealizations.movingScheme_hom,
+  SHIGURE.PolynomialRealizations.movingAffineAlgebraPointEquiv,
+  SHIGURE.PolynomialRealizations.affineMovingPointEquiv,
+  SHIGURE.PolynomialRealizations.affineMovingPointEquiv_specOverMap,
+  SHIGURE.PolynomialRealizations.affineMovingPointEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingPrimitiveVariable_finite,
+  SHIGURE.PolynomialRealizations.movingFiniteGenerators,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal_eq_span_finiteGenerators,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal_fg,
+  SHIGURE.PolynomialRealizations.movingCoordinateRing_finitePresentation,
+  SHIGURE.PolynomialRealizations.finitePolynomialCoefficients,
+  SHIGURE.PolynomialRealizations.mem_finitePolynomialCoefficients,
+  SHIGURE.PolynomialRealizations.coeff_mem_span_finitePolynomialCoefficients,
+  SHIGURE.PolynomialRealizations.finitePolynomialCoefficients_subset,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.identitySchemePoint,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.identitySchemePoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.identitySchemePoint_source,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.identitySchemePoint_source_evaluate,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.no_doubling_schemePoint,
+  SHIGURE.PolynomialRealizations.MovingSchemeBasicExamples.no_shifted_schemePoint,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint_source,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint_target,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint_change_family,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint_fixed_model,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.zeroRingSchemePoint_source_reduct,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint_source,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint_target,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint_change_family,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint_fixed_model,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.rankZeroSchemePoint_source_reduct,
+  SHIGURE.PolynomialRealizations.MovingSchemeBoundaryExamples.modTwo_scheme_naturality,
+  SHIGURE.PolynomialRealizations.movingScheme_isAffine,
+  SHIGURE.PolynomialRealizations.movingScheme_isAffineHom,
+  SHIGURE.PolynomialRealizations.movingScheme_quasiCompact,
+  SHIGURE.PolynomialRealizations.movingScheme_quasiSeparated,
+  SHIGURE.PolynomialRealizations.movingScheme_locallyOfFinitePresentation,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_apply,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm_globalSections,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_natural,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm_natural,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_affine,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm_X_source,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm_X_target,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_symm_X_matrix,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_sourceFixedModel_model,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_targetFixedModel_model,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_source_reduct,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_target_reduct,
+  SHIGURE.PolynomialRealizations.movingSchemePointEquiv_toModelHom_apply
+]
+
+end SHIGURE.AxiomAudit.Part3MovingAffineScheme
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3MovingAffineScheme
