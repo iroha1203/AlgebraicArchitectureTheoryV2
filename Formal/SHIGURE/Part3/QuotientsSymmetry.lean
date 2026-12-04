@@ -23,6 +23,9 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.Congruences
 import Formal.SHIGURE.Part3.QuotientsSymmetry.FiniteTables
 import Formal.SHIGURE.Part3.QuotientsSymmetry.PartialSystems
 import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
+import Formal.SHIGURE.Part3.QuotientsSymmetry.SurjectiveChangeFiber
+import Formal.SHIGURE.Part3.QuotientsSymmetry.ConditionalQuotientRepairs
+import Formal.SHIGURE.Part3.QuotientsSymmetry.ConditionalQuotientRepairsExamples
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
 import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplit
