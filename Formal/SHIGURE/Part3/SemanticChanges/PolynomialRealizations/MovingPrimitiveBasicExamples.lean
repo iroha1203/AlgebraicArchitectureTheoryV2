@@ -30,7 +30,9 @@ def fixedSignature : Signature.{0} where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- Proposition 7.9's closed fixed vocabulary contains no relation primitives. -/
 instance : IsEmpty fixedSignature.Rel := ⟨fun r => nomatch r⟩
+/-- Partial primitives are absent in the fixed polynomial vocabulary of Proposition 7.9. -/
 instance : IsEmpty fixedSignature.Partial := ⟨fun p => nomatch p⟩
 
 /-- Include parameter and observation value once, with the nullary zero's output fixed. -/
