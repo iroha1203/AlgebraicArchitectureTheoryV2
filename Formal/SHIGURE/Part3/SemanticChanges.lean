@@ -21,6 +21,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegal
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSimplicial
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePaths
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory

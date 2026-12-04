@@ -6,6 +6,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegal
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSimplicial
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePaths
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsTransport
 
@@ -147,6 +148,18 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.changeNerveContextRestriction,
   SHIGURE.SemanticChanges.changeNerveContextFamily,
   SHIGURE.SemanticChanges.changeNerveContextRestriction_simplex,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_obj,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_map,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_unit,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_composition,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_unit_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveCoefficientFamily_composition_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveInterchange_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveInterchange_theoryUnit_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveInterchange_theoryComposition_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveInterchange_coefficientUnit_component,
+  SHIGURE.SemanticChanges.CoefficientTheoryFamily.nerveInterchange_coefficientComposition_component,
   SHIGURE.SemanticChanges.changeNervePairMap,
   SHIGURE.SemanticChanges.changeNervePairMap_gluing,
   SHIGURE.SemanticChanges.changeNervePairMapIso,
