@@ -6,6 +6,7 @@ import Formal.SHIGURE.AxiomAudit.Part2MinimalAndMarked
 import Formal.SHIGURE.AxiomAudit.Part2QuotientAndStack
 import Formal.SHIGURE.AxiomAudit.Part3SemanticChanges
 import Formal.SHIGURE.AxiomAudit.Part3ConstrainedChanges
+import Formal.SHIGURE.AxiomAudit.Part3NaturalPolynomialMaps
 import Formal.SHIGURE.AxiomAudit.Part3QuotientsSymmetry
 
 /-! # SHIGURE kernel audit entry point
