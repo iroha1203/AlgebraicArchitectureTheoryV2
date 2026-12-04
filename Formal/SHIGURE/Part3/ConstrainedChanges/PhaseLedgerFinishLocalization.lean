@@ -29,12 +29,16 @@ variable {T : Type u} [CommRing T]
 def FinishRecord.map (f : R →+* S) (x : FinishRecord R) : FinishRecord S :=
   ⟨Parameters.map R f x.parameters, fun j => MvPolynomial.map f (x.finishPolynomial j)⟩
 
+/-- Mapping the raw coordinate polynomials and named parameters along the identity
+simplifies to the original record. -/
 @[simp] theorem FinishRecord.map_id (x : FinishRecord R) : x.map R (RingHom.id R) = x := by
   apply FinishRecord.ext
   · exact Parameters.ext rfl rfl rfl
   · funext j
     exact MvPolynomial.map_id _
 
+/-- Simplify two successive coefficient maps on the coordinate polynomials and
+named parameters to a single map along the composite. -/
 @[simp] theorem FinishRecord.map_comp (f : R →+* S) (g : S →+* T) (x : FinishRecord R) :
     (x.map R f).map S g = x.map R (g.comp f) := by
   apply FinishRecord.ext
@@ -70,10 +74,14 @@ def finishRawBaseChange (f : R →+* S) : FinishRecord R ⥤ FinishRecord S wher
   map_id _ := (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
   map_comp _ _ := (inferInstanceAs (Subsingleton (FinishComparison S _ _))).elim _ _
 
+/-- The identity coefficient map induces the identity functor on all raw records
+and their actual fixed-coordinate comparisons. -/
 theorem finishRawBaseChange_id : finishRawBaseChange R (RingHom.id R) = 𝟭 (FinishRecord R) :=
   CategoryTheory.Functor.ext (FinishRecord.map_id R)
     (h_map := fun _ _ _ => (inferInstanceAs (Subsingleton (FinishComparison R _ _))).elim _ _)
 
+/-- The composite coefficient map induces the composite functor on raw records
+and on every actual fixed-coordinate comparison. -/
 theorem finishRawBaseChange_comp (f : R →+* S) (g : S →+* T) :
     finishRawBaseChange R (g.comp f) = finishRawBaseChange R f ⋙ finishRawBaseChange S g :=
   CategoryTheory.Functor.ext (fun x => (FinishRecord.map_comp R f g x).symm)
@@ -161,8 +169,9 @@ theorem finishAdmittedBaseChange_record (f : R →+* S) (x : FinishAdmitted R) :
   rw [FinishRecord.eq_written R x.obj x.property, writeFinish_map]
   all_goals rfl
 
-/-- The identity equation restricts to the same originally supplied allowed record. -/
-theorem finishRuleBaseChange_id_allowed (x : FinishRecord R) (_ : x.Allowed R) :
+/-- The rule map over the identity retains both output polynomials and all named parameters
+of every raw record. -/
+theorem finishRuleBaseChange_id (x : FinishRecord R) :
     (finishRuleBaseChange R (RingHom.id R)).onData .record x = x :=
   FinishRecord.map_id R x
 
@@ -172,7 +181,7 @@ theorem finishAdmittedBaseChange_id :
   refine CategoryTheory.Functor.ext (fun x => ?_) (h_map := ?_)
   · apply ObjectProperty.FullSubcategory.ext
     exact (finishAdmittedBaseChange_record R (RingHom.id R) x).trans
-      (finishRuleBaseChange_id_allowed R x.obj x.property)
+      (finishRuleBaseChange_id R x.obj)
   · intro x y g
     apply ObjectProperty.hom_ext (finishAdmissible R finishRuleShape.outputType)
     exact (inferInstanceAs (Subsingleton (FinishComparison R _ _))).elim _ _
@@ -385,12 +394,16 @@ variable (k : Type u) [CommRing k]
 private abbrev evalDenominator : CandidateRing k :=
   Ideal.Quotient.mk _ (MvPolynomial.X 0 * MvPolynomial.X 1)
 
-/-- The base ring acts through the candidate ring on the localization. -/
-local instance unitCandidateAlgebra : Algebra k (UnitCandidateRing k) :=
+/-- The base ring acts through the candidate ring on the localization.
+Use `open scoped SHIGURE.ConstrainedChanges.PhaseLedger` outside this namespace
+to form the same algebra-valued point types as the finish readout. -/
+scoped instance unitCandidateAlgebra : Algebra k (UnitCandidateRing k) :=
   ((algebraMap (CandidateRing k) (UnitCandidateRing k)).comp (algebraMap k (CandidateRing k))).toAlgebra
 
-/-- The base ring acts through the polynomial coefficients on the Laurent localization. -/
-local instance torusAlgebra : Algebra k (TorusRing k) :=
+/-- The base ring acts through the polynomial coefficients on the Laurent localization.
+Use `open scoped SHIGURE.ConstrainedChanges.PhaseLedger` outside this namespace
+to form the same algebra-valued point types as the torus readout. -/
+scoped instance torusAlgebra : Algebra k (TorusRing k) :=
   ((algebraMap (MvPolynomial (Fin 2) k) (TorusRing k)).comp
     (algebraMap k (MvPolynomial (Fin 2) k))).toAlgebra
 

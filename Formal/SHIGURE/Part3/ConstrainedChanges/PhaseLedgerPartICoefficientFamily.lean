@@ -189,8 +189,6 @@ theorem finishPartIUnitBaseChange_busy (f : R →+* S) (x : FinishPartIUnitFiber
   rw [hy] at h
   exact h
 
-attribute [local instance] unitCandidateAlgebra
-
 variable (k : Type u) [CommRing k] [Algebra k R] [Algebra k S]
 
 /-- A localized point gives the corresponding actual Part I conditional solution. -/

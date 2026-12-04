@@ -618,6 +618,7 @@ import Formal.SHIGURE.Part2.StackQuantities.RelativeResidualTensorRange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
 
 /-! # SHIGURE kernel audit entry point -/
 
@@ -13285,7 +13286,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap,
   SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap_isEquivalence,
   SHIGURE.ConstrainedChanges.PhaseLedger.finishPartIUnitMap_iso,
-  SHIGURE.ConstrainedChanges.PhaseLedger.finishRuleBaseChange_id_allowed,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishRuleBaseChange_id,
   SHIGURE.ConstrainedChanges.PhaseLedger.finishUnitBaseChange_admitted,
   SHIGURE.ConstrainedChanges.PhaseLedger.fixedLedgerPartIModel,
   SHIGURE.ConstrainedChanges.PhaseLedger.ledgerObservation,
@@ -13396,6 +13397,74 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PhaseLedger.writeFinish_finishOp,
   SHIGURE.ConstrainedChanges.PhaseLedger.writeFinish_map,
   SHIGURE.ConstrainedChanges.PhaseLedger.zeroFinish_raw_id_and_rejected
+]
+
+/- Chapter 8.4: single-ledger model fibers and scoped coefficient readouts -/
+#shigure_assert_standard_axioms_of [
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishSingleLedgerEndpoint,
+  SHIGURE.ConstrainedChanges.PhaseLedger.FinishSingleLedgerUnitFiber,
+  SHIGURE.ConstrainedChanges.PhaseLedger.SingleLedgerPartIModels,
+  SHIGURE.ConstrainedChanges.PhaseLedger.atomicAction_map_translated_run,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerBusyBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerBusyBaseChange_finish,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerChangeFunctor,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerChange_comparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerChange_obj,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointBaseChange_family,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointBaseChange_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointComparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpointFamily,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEndpoint_affine,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEvaluation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerEvaluation_baseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_comp,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_endpoint_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_family,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_id,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_record,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_value,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitBaseChange_value_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitComparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitFamily,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitPoint,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnitPoint_natural,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnit_localized_points,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnit_repaired,
+  SHIGURE.ConstrainedChanges.PhaseLedger.finishSingleLedgerUnit_torus_points,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointIdentification,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters_baseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters_evaluation,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters_isEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIEndpointParameters_surjective,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIUnitParameters,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIUnitParameters_baseChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIUnitParameters_isEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.forgetPartIUnitParameters_value_iso,
+  SHIGURE.ConstrainedChanges.PhaseLedger.namedPhaseToSingleLedger,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partIFinishArrow,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partIForgetParameters,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partIForgetParameters_comparison,
+  SHIGURE.ConstrainedChanges.PhaseLedger.partIForgetParameters_target,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerEndpointEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerFinishArrow,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartIChange,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartIModel,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartI_carrier,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartI_change_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartI_core_hom_eq,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerPartI_path_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerSourceModel,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerSource_finish_value,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerSource_path_apply,
+  SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerUnitEquivalence,
+  SHIGURE.ConstrainedChanges.PhaseLedger.torusAlgebra,
+  SHIGURE.ConstrainedChanges.PhaseLedger.unitCandidateAlgebra
 ]
 
 end SHIGURE.AxiomAudit

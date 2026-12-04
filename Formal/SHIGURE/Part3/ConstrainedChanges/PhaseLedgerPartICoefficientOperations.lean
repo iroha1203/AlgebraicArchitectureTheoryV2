@@ -30,19 +30,21 @@ def finishPartIBusyBaseChange (f : R →+* S) (x : FinishPartIUnitFiber R)
 private def oneFinishPath : Quiver.Path (.busy : Phase R) .idle :=
   .cons .nil Operation.finish
 
-private def partIFinishArrow :
+/-- The original one-step finish path from Busy to Idle, included in the Part I
+execution category. Use `partI_finish_value` to evaluate its protocol step. -/
+def partIFinishArrow :
     (.inl ((Paths.of (Phase R)).obj .busy) : LedgerExecution R) ⟶
       .inl ((Paths.of (Phase R)).obj .idle) :=
   (Sum.inl_ (Paths (Phase R)) (Discrete (PUnit.{u+1}))).map
     (show (Paths.of (Phase R)).obj .busy ⟶ (Paths.of (Phase R)).obj .idle from oneFinishPath R)
 
-/-- The actual named operation of Part I is the written finish operation on Busy states. -/
+/-- The protocol step of `partIFinishArrow` evaluates to the written finish operation on Busy states. -/
 theorem partI_finish_value (p : Candidate R) (z : Busy R p.val) :
     Protocol.symbolValue (namedPhasePartIModel R p).model.obj (.step (partIFinishArrow R)) z =
       finish R p.val z.val :=
   partI_phase_path_apply R p (oneFinishPath R) z ⟨True.intro, True.intro⟩
 
-/-- The actual Part I finish symbol on Busy commutes with coefficient change at every input. -/
+/-- The protocol step of `partIFinishArrow` commutes with coefficient change on every Busy input. -/
 theorem finishPartIBusyBaseChange_finish (f : R →+* S) (x : FinishPartIUnitFiber R)
     (z : Busy R (x.fst.fst.toCandidate R).val) :
     Protocol.symbolValue

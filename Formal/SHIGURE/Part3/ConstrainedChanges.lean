@@ -51,5 +51,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveCoefficientNegativeExamp
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
 
 /-! # Admissible rules and conditional changes with fixed identification -/
