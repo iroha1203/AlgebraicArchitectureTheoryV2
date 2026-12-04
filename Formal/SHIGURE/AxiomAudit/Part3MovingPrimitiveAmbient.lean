@@ -1,0 +1,124 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingFixedData
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPointStructures
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPrimitiveAmbient
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPrimitiveBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPrimitiveDegenerateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPrimitivePoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPrimitiveSpecialization
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureLinearBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureLinearCriterion
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureLinearPreservation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureLinearResiduals
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureLinearTransport
+
+/-! # Kernel audit for moving raw primitives and the full free ambient -/
+
+namespace SHIGURE.AxiomAudit.Part3MovingPrimitiveAmbient
+
+/-- A namespace checked by the standard dependency command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.MovingFixedData,
+  SHIGURE.PolynomialRealizations.MovingFixedData.ext,
+  SHIGURE.PolynomialRealizations.MovingFixedData.relIsEmpty,
+  SHIGURE.PolynomialRealizations.MovingFixedData.partialIsEmpty,
+  SHIGURE.PolynomialRealizations.MovingFixedData.fixedSorts,
+  SHIGURE.PolynomialRealizations.MovingFixedData.fixedRanks,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange_fixedSorts,
+  SHIGURE.PolynomialRealizations.MovingFixedData.baseChange_data,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.sourceStructure,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.targetStructure,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.sourceStructure_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.targetStructure_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.sourceStructure_map,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.targetStructure_map,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize_point,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize_point,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize_inverse,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize_inverse,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveVariable,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveRing,
+  SHIGURE.PolynomialRealizations.movingUniversalSource,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget,
+  SHIGURE.PolynomialRealizations.movingUniversalMatrix,
+  SHIGURE.PolynomialRealizations.CoefficientStructure.toNatural_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.movingUniversalMatrix_fixed,
+  SHIGURE.PolynomialRealizations.MovingRawPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.fixedSignature,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.fixedNames,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.fixedNatural,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.fixedData,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.natural_restrict_fixed,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.source_fixed,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.identity_fixed,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.stateDoubling_fixed,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.identityRawPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.doublingRawPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.identityRawPoint_preserves,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveBasicExamples.doublingRawPoint_not_preserves,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.identity_source,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.zeroRingRawPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.zeroRing_source,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.zeroRing_source_actual,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.zeroRing_doubling_eq_identity,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.zeroRing_inverse_source,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.rankZeroData,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.rankZeroRawPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.rankZero_source,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.rankZeroPoint,
+  SHIGURE.PolynomialRealizations.MovingPrimitiveDegenerateExamples.rankZero_inverse_source_actual,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.map,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.map_id,
+  SHIGURE.PolynomialRealizations.MovingRawPoint.map_comp,
+  SHIGURE.PolynomialRealizations.movingVariableAssignmentEquiv,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_source,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_target,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_symm_X_source,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_symm_X_target,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_symm_X_matrix,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_matrix,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_symm_matrix,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_naturality,
+  SHIGURE.PolynomialRealizations.movingAmbientPointEquiv_symm_naturality,
+  SHIGURE.PolynomialRealizations.boundedCoefficientStructure_toNatural_baseChange,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize_coefficients,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize_coefficients,
+  SHIGURE.PolynomialRealizations.movingUniversalMatrix_specialize,
+  SHIGURE.PolynomialRealizations.movingUniversalMatrix_specialize_assignment,
+  SHIGURE.PolynomialRealizations.movingUniversalMatrix_specialize_toNatural,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize_total_aeval,
+  SHIGURE.PolynomialRealizations.movingUniversalSource_specialize_quantity_aeval,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize_total_aeval,
+  SHIGURE.PolynomialRealizations.movingUniversalTarget_specialize_quantity_aeval,
+  SHIGURE.PolynomialRealizations.StructureLinearBasicExamples.identity_preserves,
+  SHIGURE.PolynomialRealizations.StructureLinearBasicExamples.stateDoubling_not_preserves,
+  SHIGURE.PolynomialRealizations.StructureLinearBasicExamples.total_residual_model,
+  SHIGURE.PolynomialRealizations.StructureLinearBasicExamples.quantity_residual_model,
+  SHIGURE.PolynomialRealizations.totalStructureLinearResidual_aeval,
+  SHIGURE.PolynomialRealizations.quantityStructureLinearResidual_aeval,
+  SHIGURE.PolynomialRealizations.structureLinearPreservesAll_iff_residual_zero,
+  SHIGURE.PolynomialRealizations.structureLinearPreservesAll_iff_coeff_zero,
+  SHIGURE.PolynomialRealizations.StructureLinearPreservesAll,
+  SHIGURE.PolynomialRealizations.structureLinearPreservesAll_models_iff,
+  SHIGURE.PolynomialRealizations.totalStructureLinearResidual,
+  SHIGURE.PolynomialRealizations.quantityStructureLinearResidual,
+  SHIGURE.PolynomialRealizations.totalStructureLinearResidual_models,
+  SHIGURE.PolynomialRealizations.quantityStructureLinearResidual_models,
+  SHIGURE.PolynomialRealizations.totalStructureLinearResidual_baseChange,
+  SHIGURE.PolynomialRealizations.quantityStructureLinearResidual_baseChange,
+  SHIGURE.PolynomialRealizations.totalStructureLinearResidual_coeff_baseChange,
+  SHIGURE.PolynomialRealizations.quantityStructureLinearResidual_coeff_baseChange
+]
+
+end SHIGURE.AxiomAudit.Part3MovingPrimitiveAmbient
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3MovingPrimitiveAmbient
