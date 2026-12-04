@@ -9,12 +9,17 @@ import os
 from pathlib import Path
 import sys
 
-AUDIT_SOURCES = {
-    "Formal/SHIGURE/AxiomAudit.lean",
+TEST_AUDIT_SOURCES = {
     "Formal/SHIGURE/AssertStandardAxiomsTest.lean",
 }
 VALID_STATUSES = {"checked", "frontend"}
 ARTIFACT_EXTS = (".olean.private", ".olean.server", ".olean", ".ilean", ".trace")
+
+
+def is_axiom_audit_source(rel_path: str) -> bool:
+    return rel_path == "Formal/SHIGURE/AxiomAudit.lean" or (
+        rel_path.startswith("Formal/SHIGURE/AxiomAudit/") and rel_path.endswith(".lean")
+    )
 
 
 def sha256_file(path: Path) -> str:
@@ -90,7 +95,7 @@ def cmd_prune(args: argparse.Namespace) -> int:
     kept = 0
     invalidated = 0
     for rel in files:
-        if rel in AUDIT_SOURCES:
+        if rel in TEST_AUDIT_SOURCES:
             continue
         mod = module_of_file(rel)
         tracked_bases.add(artifact_base(build_root, rel).resolve())
@@ -148,7 +153,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     reused_count = 0
 
     for rel in files:
-        if rel in AUDIT_SOURCES:
+        if rel in TEST_AUDIT_SOURCES:
             source_checks.append(rel)
             continue
 
@@ -159,12 +164,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
             return 1
 
         stamp_file = stamps_dir / mod
+        freshly_built = False
         if stamp_file.is_file():
             audit_status = stamp_file.read_text(encoding="utf-8").strip()
             if audit_status not in VALID_STATUSES:
                 print(f"{rel}: invalid source audit result", file=sys.stderr)
                 return 1
             fresh_count += 1
+            freshly_built = True
         else:
             entry = manifest.get(mod)
             if entry is None or entry[1:] != hashes:
@@ -176,7 +183,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             audit_status = entry[0]
             reused_count += 1
 
-        if audit_status == "frontend":
+        if audit_status == "frontend" or (freshly_built and is_axiom_audit_source(rel)):
             source_checks.append(rel)
         new_rows.append((mod, audit_status, *hashes))
 

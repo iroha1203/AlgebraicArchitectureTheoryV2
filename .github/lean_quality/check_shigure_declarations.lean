@@ -30,6 +30,16 @@ private partial def forbiddenSyntax : Syntax → Array (String × String.Pos.Raw
 private def isAuditTest (moduleName : Name) : Bool :=
   moduleName == `Formal.SHIGURE.AssertStandardAxiomsTest
 
+/-- Recognize the top-level SHIGURE axiom audit entry point and all split audit submodules. -/
+private def isAxiomAuditModule (moduleName : Name) : Bool :=
+  moduleName == `Formal.SHIGURE.AxiomAudit || (`Formal.SHIGURE.AxiomAudit).isPrefixOf moduleName
+
+/-- Map `Formal.SHIGURE.AxiomAudit...` to its expected audit namespace `SHIGURE.AxiomAudit...`. -/
+private def expectedAuditNamespace (moduleName : Name) : Name :=
+  match moduleName.components with
+  | `Formal :: rest => rest.foldl (· ++ ·) Name.anonymous
+  | _ => moduleName
+
 /-- Test declarations deliberately responsible for the custom assumption. -/
 private def isRejectionFixture (moduleName name : Name) : Bool :=
   isAuditTest moduleName && isPrivateName name &&
@@ -42,11 +52,12 @@ private def checkTermination (fileName : String) (moduleName : Name) (commands :
   unless commands.back?.any (·.isOfKind `Lean.Parser.Command.eoi) do
     IO.eprintln s!"{fileName}: the Lean frontend did not reach the end of the file"
     return false
-  if moduleName == `Formal.SHIGURE.AxiomAudit then
+  if isAxiomAuditModule moduleName then
+    let expectedNs := expectedAuditNamespace moduleName
     let lastCommand := commands[commands.size - 2]?.getD .missing
     unless lastCommand.isOfKind `SHIGURE.assertStandardAxiomsOnly &&
-        lastCommand[1].getId == `SHIGURE.AxiomAudit do
-      IO.eprintln s!"{fileName}: the final command must run the SHIGURE audit at top level"
+        lastCommand[1].getId == expectedNs do
+      IO.eprintln s!"{fileName}: the final command must run the SHIGURE audit for {expectedNs} at top level"
       return false
   return true
 
@@ -159,7 +170,7 @@ private unsafe def checkFile (file : System.FilePath) : IO Bool := do
 
 /-- These files are read independently, including the deliberately rejected declarations. -/
 private def isAuditSource (name : Name) : Bool :=
-  name == `Formal.SHIGURE.AxiomAudit || isAuditTest name
+  isAxiomAuditModule name || isAuditTest name
 
 /-- Audit all production declarations from the same build in one private import.
 If `separateOut?` is provided, record modules with cross-module name collisions to that NUL-delimited

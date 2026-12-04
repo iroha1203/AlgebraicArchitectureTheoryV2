@@ -275,7 +275,7 @@ jobs:
           targets=(+Formal.SHIGURE)
           while IFS= read -r -d '' file; do
             case "$file" in
-              Formal/SHIGURE.lean|Formal/SHIGURE/AxiomAudit.lean|Formal/SHIGURE/AssertStandardAxiomsTest.lean)
+              Formal/SHIGURE.lean|Formal/SHIGURE/AssertStandardAxiomsTest.lean)
                 continue ;;
             esac
             module="${file%.lean}"
@@ -319,7 +319,12 @@ jobs:
       - name: Audit SHIGURE kernel dependencies
         if: steps.shigure-changes.outputs.run == 'true'
         run: |
-          test "$(grep -v '^[[:space:]]*$' Formal/SHIGURE/AxiomAudit.lean | tail -n 1)" = '#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit'
+          while IFS= read -r -d '' audit_file; do
+            audit_ns="SHIGURE.${audit_file#Formal/SHIGURE/}"
+            audit_ns="${audit_ns%.lean}"
+            audit_ns="${audit_ns//\//.}"
+            test "$(grep -v '^[[:space:]]*$' "$audit_file" | tail -n 1)" = "#shigure_assert_standard_axioms_only $audit_ns"
+          done < <(find Formal/SHIGURE/AxiomAudit -name '*.lean' -print0 2>/dev/null; printf 'Formal/SHIGURE/AxiomAudit.lean\0')
           lake env lean Formal/SHIGURE/AssertStandardAxiomsTest.lean
           lake env lean Formal/SHIGURE/AxiomAudit.lean
 
