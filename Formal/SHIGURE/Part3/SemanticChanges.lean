@@ -14,6 +14,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ActualModelEx
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CoefficientTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.StructureCoefficientReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.DegenerateModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveBase
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveLowDegrees
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegal
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSimplicial
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePaths
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
