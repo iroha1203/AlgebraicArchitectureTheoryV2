@@ -1,23 +1,24 @@
 # Math Lean Review lanes
 
-数学査読 A/B と Lean 査読 A/B の4本を、同じ合格基準を持つ重複独立査読として
-実行する。A/Bを主査と補助に分けない。親の会話履歴、他laneの出力、親の期待を渡さない
-(起動規律は共有review protocolの「Subagent入力」)。
+ゲート種別に応じて独立査読の本数を分ける。いずれのモードでも、親の会話履歴・他 lane の出力・親の期待は渡さない（起動規律は共有 review protocol の「Subagent入力」）。
+
+- **通常ゲート**: **独立 2 本**（数学 1 本 + Lean 1 本）。2 本とも承認で合格。
+- **高重要度ゲート**: **独立 4 本**（数学 A/B + Lean A/B）。4 本とも承認で合格。大定理の完了判定、保護対象・Tier 1 更新、または 4 本の明示指定時に使う（A/B は主査と補助に分けず同じ基準で重複査読する）。
 
 ## Lane定義
 
-### 数学査読 A / B
+### 数学査読（通常は 1 本 / 高重要度は A・B）
 
 - 本文 / GOAL のtheorem claimと必要仮定を全体から読む。
 - 主張の強さ、量化、係数、site / topology、反例方向、欠けた仮定、
-  claim scope外の要求混入を独立に判定する。
+  claim scope 外の要求混入（入力で対象外と明示された事項を含む）を独立に判定する。
 - 指定された一次仕様との弱化、未解消仮定、定義不足を探す。
 
-### Lean査読 A / B
+### Lean査読（通常は 1 本 / 高重要度は A・B）
 
 - Lean declaration、statement、定義、型、universe、instance、仮定、proof term、
-  依存補題、`#print axioms`、placeholder scan、単一fileのfocused `lake env lean`
-  checkを追う。
+  依存補題、公理検査（専用 CI の全宣言検査がある領域は同一 head の CI 結果、それ以外は `#print axioms`）、
+  placeholder scan、単一 file の focused `lake env lean` check を追う。
 - 数学claimの弱化、結論相当のtheorem argument / typeclass / certificate field /
   structure fieldへの移動、未解消obligationを探す。
 - material premiseのcertificate provenance、proof-use、field-contentを追う。

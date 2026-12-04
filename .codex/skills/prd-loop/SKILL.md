@@ -87,8 +87,7 @@ PRD の Acceptance Criteria / 完了条件を満たすまで、実装ループ�
 返した場合は、本体が代替せず該当工程を `Blocked` に落とす(fail-closed)。
 
 - **レビュー(手順4)**: `$review-pr` を実行する。
-  PR のレビュー責務は `$review-pr` 側に閉じる。単一分野はその分野の規定 lane
-  （`tool-review` は独立 1 lane、`math-lean-review` は独立 4 lane 等）、
+  PR のレビュー責務は `$review-pr` 側に閉じる。単一分野はその分野別レビュー SKILL の規定 lane に従い、
   真の分野横断は標準の分野判定に従う。ループ側から同じ目的の lane や別ゲートを追加しない。
 - **再レビュー(手順4)**: Needs changes後の修正と確認は、共有review protocolの
   「レビューバッチと修正後確認」に従う(直接対応の適用条件と確認subagentの検査義務は

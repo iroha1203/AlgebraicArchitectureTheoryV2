@@ -1,6 +1,6 @@
 ---
 name: math-lean-review
-description: PR作成後のレビューゲートと大定理のcompletion candidateで、最終スナップショットのAATの数学本文・GOAL・一次仕様とLean実装を、仮定の解消、certificate provenance、proof-use、依存、台帳まで4本の独立査読で判定する。"$math-lean-review"、review-prの最終ゲートで使う。
+description: PR作成後のレビューゲート(通常PRは独立2本、保護対象・大定理完了判定は独立4本)で、最終スナップショットのAATの数学本文・GOAL・一次仕様とLean実装を、仮定の解消、certificate provenance、proof-use、依存、台帳まで判定する。"$math-lean-review"、review-prの最終ゲートで使う。
 ---
 
 # Math Lean Review
@@ -37,6 +37,7 @@ fail-closed・反証試行・証拠要件・報告形式をそのまま適用す
 - 大定理モードでは、「大定理名の theorem が存在する」「main theorem が build する」「候補カードが proved と言っている」だけでは完了にしない。本文 / GOAL が要求する強さ、主要仮定の解消、依存補題のstatementとproof dependency、台帳の rigor label が揃って初めて証明完了候補とする。
 - `docs/aat/algebraic_geometric_theory/`、`docs/sft/software_field_theory.md`、`docs/sft/aat_interface.md` は保護対象。レビュー目的で読んでよいが、明示的な本文編集依頼なしに変更しない。
 - AAT / GOAL / Lean theorem の claim scope 外にある事項を未達 finding にしない。たとえば ArchMap の抽出完全性、実プロジェクトからの evidence completeness、tooling の observation completeness、runtime measurement exhaustiveness は、対象 claim が明示的に要求していない限りレビュー対象外とする。
+- 入力で「対象外」と明示された後続義務の未実装も未達 finding にしない。ただし、対象内の主張が弱まっていないかと、対象外へ引き渡す接続口が破綻していないかは確認する。
 - coverage を明示する。読んだ本文、読んだ Lean 宣言、依存として追った範囲、未確認範囲、実行した検証を分ける。
 
 ## 入力解釈
@@ -100,10 +101,12 @@ rg -n "<命題名|定理名|主要語>" docs research Formal
 対象に応じて最小限から広げる。
 
 重い Lean 検証には `docs/aat/guideline.md` の「Lean build 運用(hard rule)」を適用する。
-4本の独立査読では CI の `lake build` 結果を共有し、各査読者は `lake build` を実行しない。
+独立査読(通常 PR の 2 本、大定理完了・保護対象ゲートの 4 本)では CI の `lake build` 結果を共有し、各査読者は `lake build` を実行しない。
 追加検証は、親が明示した単一の非aggregate fileへの focused check に限定する。
 
-- theorem dependency audit: 対象 Lean declaration ごとに `#print axioms <DeclarationName>` を一時確認する。複数 declaration が対象なら全件必須とし、未実行の declaration 名は最終報告の coverage に列挙する。確認用 scratch は `.tmp/` に置き、成果物に混ぜない。
+- theorem dependency audit:
+  - **専用 CI の全宣言検査がある領域**（`Formal/SHIGURE/**` 等）: 同一 head（tree hash 一致）の CI 成功結果を公理監査の一次証拠とし、全宣言への手動 `#print axioms` は求めない（疑わしい個別宣言のスポット確認は可）。CI 未完了・tree hash 不一致なら未確認とする。
+  - **それ以外の領域**（`Formal/AG/**`、Research 等）: 対象 declaration ごとに `#print axioms <DeclarationName>` を確認する。複数対象なら全件必須とし、未実行分は coverage に列挙する。確認用 scratch は `.tmp/` に置き、成果物に混ぜない。
 - placeholder scan: `rg -n "\b(axiom|admit|sorry|unsafe)\b|by\\s+trivial|by\\s+simp\\s*$" Formal`
 - hidden / bidi scan when reporting changed artifacts: `rg -nP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]" <changed-or-reviewed-files>`
 
@@ -121,7 +124,7 @@ rg -n "import ResearchLean\.AG" Formal Formal.lean
 
 - ヒットのうち**差分が新規に追加した行**が1件でもあれば、他のすべての
   観点の結果にかかわらず **`Reject / 証明として不十分`** とする。
-  4本全承認ゲートで覆せない(承認の対象外)。
+  全レーン承認ゲートで覆せない(承認の対象外)。
 - 差分と無関係な既存ヒット(main 由来)は、その PR の Reject 理由には
   しないが、**既存のimport方向違反 blocker** としてユーザーへ即時報告する
   (黙認しない)。
@@ -185,23 +188,26 @@ rg -n "import ResearchLean\.AG" Formal Formal.lean
 
 ## Multi-Agent Review
 
-正式レビューとして起動された場合、数学査読 A/B と Lean 査読 A/B の4本を実行し、4本すべての承認を
-合格条件とする。4本は補助関係ではなく、同じ基準を持つ重複独立査読とする。
-lane定義、追加出力、統合schemaは
-[references/reviewer-lanes.md](references/reviewer-lanes.md)を読む。
+正式レビューの本数はゲート種別で分ける（詳細は [references/reviewer-lanes.md](references/reviewer-lanes.md)）。
 
-起動時点は共有review protocolの「レビューバッチと修正後確認」が許可する時点(PR作成後の
-レビューゲート、`target-theorem-loop`の完了判定)に限る。
-実装中はfocused checkまたは必要な単一subagentの確認に限定する。PRレビューゲートの正式査読で
-findingが出た場合は、全laneのfindingをまとめて実装フェーズを再開し、修正後の確認は共有
-review protocolの「レビューバッチと修正後確認」に従う(直接対応の適用条件・確認subagentの
-検査義務・適用対象外時の4本再実行は同節に従う)。完了判定ゲートとして起動された場合のfindingに
-直接対応は適用されず、完了判定は4本の正式再実行だけで更新する。
+- **通常ゲート**: **独立 2 本**（数学 1 本 + Lean 1 本）。2 本とも承認で合格。
+- **高重要度ゲート**: **独立 4 本**（数学 A/B + Lean A/B）。4 本とも承認で合格。次のいずれかで使う：
+  1. 大定理の完了判定（completion candidate）
+  2. 保護対象または Tier 1 文書の更新
+  3. 呼び出し側または人間が 4 本を指定した場合
 
-## 親 Codex の統合判定
+### 起動と修正後の確認
 
-4 laneの結果をそのまま連結せず、重複、矛盾、claim mappingの不一致、
-coverage gapを統合する。出力は共有手順と
-[references/reviewer-lanes.md](references/reviewer-lanes.md)のschemaに従う。
+- 起動は共有 review protocol が許可する時点に限る。実装中は focused check または単一 subagent の確認だけにする。
+- finding が出たら全 lane 分をまとめて修正へ戻し、修正後は共有 review protocol の「レビューバッチと修正後確認」に従う。
+- 通常ゲートでは、査読済み statement と既存 `def` / `instance` の中身を変えない範囲で、finding が名指しした **負例・回帰例・`AxiomAudit` 登録の補完**（付随する `private` 補助宣言を含む）も直接対応の対象とする。専用 CI が全宣言の公理を検査する領域（`Formal/SHIGURE/**` 等）では、同一 head の CI 結果を公理確認の一次証拠にしてよい。
+- 完了判定ゲートには直接対応を使わず、4 本の正式再実行だけで判定を更新する。
+
+## 統合判定
+
+各 lane の結果をそのまま並べず、重複・矛盾・claim mapping のずれ・未確認範囲を整理して統合する（出力形式は [references/reviewer-lanes.md](references/reviewer-lanes.md)）。
+
+- **仕様の解釈がレーン間で割れたとき（通常ゲートのみ）**: 明確な実装欠陥や反例ではなく、一次仕様の読みや対象範囲の解釈だけが割れた場合は、統合側が一次仕様の原文を確認して判断する。引用箇所と判断理由（不採用とした finding を含む）は監査報告に必ず書く。
+- **却下できないもの**: 全レーン一致の中心 finding や、明確な実装欠陥・反例は却下しない。また、完了判定ゲートではこの親判断を使わず、4 本全承認を守る。
 
 重大な穴がある場合は、婉曲にしない。Lean 実装が数学本文の theorem を証明していないなら、そのまま「この Lean theorem は当該命題の形式化・証明としては不足」と書く。ただし、対象 claim が要求していない ArchMap 抽出完全性や tooling completeness を理由に不合格へしない。
