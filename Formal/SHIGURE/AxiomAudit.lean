@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3MovingResidualKernel
 import Formal.SHIGURE.AxiomAudit.Part3MovingPrimitiveAmbient
 import Formal.SHIGURE.AxiomAudit.Part3NaturalFixedReducts
 import Formal.SHIGURE.AxiomAudit.Part3PrimitiveModelMaps

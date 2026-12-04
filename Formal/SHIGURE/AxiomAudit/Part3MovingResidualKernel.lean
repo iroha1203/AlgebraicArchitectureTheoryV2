@@ -1,0 +1,123 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingFixedMismatchExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingIdealBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingIdealBoundaryExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingIdealKernel
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingIdealSemantics
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingKernelModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingKernelModels
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingLawFixedSpecialization
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingPreservationSpecialization
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingResidualIdeal
+
+/-! # Kernel audit for the complete moving ideal and original actual models -/
+
+namespace SHIGURE.AxiomAudit.Part3MovingResidualKernel
+
+/-- A namespace checked by the standard dependency command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedNatural,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedNatural_laws,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedModel,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedNatural_hasQuadraticBounds,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedModel_identity_preserves,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedCoefficients,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedCoefficients_recovers,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedRawPoint,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shiftedRawPoint_preserves,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shifted_fixed_residual,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shifted_fixed_constant_coefficient,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shifted_not_fixed,
+  SHIGURE.PolynomialRealizations.MovingFixedMismatchExamples.shifted_actual_reduct_ne,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.identityPoint,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.identityPoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.doublingPoint,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.doublingPoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.fixedData_baseChange_self,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.identity_target,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.identityPoint_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.doubling_source,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.doubling_target,
+  SHIGURE.PolynomialRealizations.MovingIdealBasicExamples.doublingPoint_not_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shifted_source,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shifted_target,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_source_laws,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_target_laws,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_preservation,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_fixed_generator_one,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.shiftedPoint_not_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.zeroRingPoint,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.zeroRingPoint_recovers,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.zeroRingPoint_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.zeroRingPoint_source_actual,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.rankZeroPoint_kills_ideal,
+  SHIGURE.PolynomialRealizations.MovingIdealBoundaryExamples.rankZeroPoint_source_actual,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal_le_ker_iff_coefficients,
+  SHIGURE.PolynomialRealizations.movingSourceLawGenerator_zero_iff,
+  SHIGURE.PolynomialRealizations.movingTargetLawGenerator_zero_iff,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal_le_ker_iff_semantics,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal_le_ker_iff_actual,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredSource,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredTarget,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredSource_eq,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredTarget_eq,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredChange,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredChange_family,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredChange_actual,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredFixedSource,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.recoveredFixedSource_model,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.zeroRingSource_eq,
+  SHIGURE.PolynomialRealizations.MovingKernelModelExamples.rankZeroSource_eq,
+  SHIGURE.PolynomialRealizations.movingSourceModel,
+  SHIGURE.PolynomialRealizations.movingTargetModel,
+  SHIGURE.PolynomialRealizations.movingSourceModel_val,
+  SHIGURE.PolynomialRealizations.movingTargetModel_val,
+  SHIGURE.PolynomialRealizations.movingSourceModel_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.movingTargetModel_hasDegreeBounds,
+  SHIGURE.PolynomialRealizations.movingSourceModel_total,
+  SHIGURE.PolynomialRealizations.movingSourceModel_quantity,
+  SHIGURE.PolynomialRealizations.movingTargetModel_total,
+  SHIGURE.PolynomialRealizations.movingTargetModel_quantity,
+  SHIGURE.PolynomialRealizations.movingFixedNaturalChange,
+  SHIGURE.PolynomialRealizations.movingFixedNaturalChange_family,
+  SHIGURE.PolynomialRealizations.movingFixedNaturalChange_matrices,
+  SHIGURE.PolynomialRealizations.movingFixedNaturalChange_toModelHom_apply,
+  SHIGURE.PolynomialRealizations.movingSourceModel_fixedPolynomialReduct,
+  SHIGURE.PolynomialRealizations.movingTargetModel_fixedPolynomialReduct,
+  SHIGURE.PolynomialRealizations.movingSourceFixedModel,
+  SHIGURE.PolynomialRealizations.movingTargetFixedModel,
+  SHIGURE.PolynomialRealizations.movingSourceFixedModel_readout,
+  SHIGURE.PolynomialRealizations.movingTargetFixedModel_readout,
+  SHIGURE.PolynomialRealizations.NaturalStructure.baseChange_algebraMap,
+  SHIGURE.PolynomialRealizations.movingSourceLawGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingTargetLawGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingSourceFixedTotalGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingSourceFixedQuantityGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingTargetFixedTotalGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingTargetFixedQuantityGenerator_specialize,
+  SHIGURE.PolynomialRealizations.movingSourceFixedGenerator_zero_iff,
+  SHIGURE.PolynomialRealizations.movingTargetFixedGenerator_zero_iff,
+  SHIGURE.PolynomialRealizations.movingPreservationGenerator_total_specialize,
+  SHIGURE.PolynomialRealizations.movingPreservationGenerator_quantity_specialize,
+  SHIGURE.PolynomialRealizations.movingPreservationGenerator_zero_iff,
+  SHIGURE.PolynomialRealizations.EquationCoefficientIndex,
+  SHIGURE.PolynomialRealizations.UnboundedPrimitiveCoefficientIndex,
+  SHIGURE.PolynomialRealizations.MovingResidualIndex,
+  SHIGURE.PolynomialRealizations.movingSourceLawGenerator,
+  SHIGURE.PolynomialRealizations.movingTargetLawGenerator,
+  SHIGURE.PolynomialRealizations.movingPreservationGenerator,
+  SHIGURE.PolynomialRealizations.movingSourceFixedGenerator,
+  SHIGURE.PolynomialRealizations.movingTargetFixedGenerator,
+  SHIGURE.PolynomialRealizations.movingResidualGenerator,
+  SHIGURE.PolynomialRealizations.movingChangeIdeal,
+  SHIGURE.PolynomialRealizations.MovingCoordinateRing
+]
+
+end SHIGURE.AxiomAudit.Part3MovingResidualKernel
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3MovingResidualKernel
