@@ -1,3 +1,8 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalTransformations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalMaps
+import Formal.SHIGURE.Part3.ConstrainedChanges.NaturalLinearMatrices
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalMapExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalModelExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRules
 import Formal.SHIGURE.Part3.ConstrainedChanges.AdmissibleRuleExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransport
