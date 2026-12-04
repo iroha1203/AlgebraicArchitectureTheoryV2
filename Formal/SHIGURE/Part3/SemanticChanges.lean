@@ -1,3 +1,6 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveModelMaps
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveModelMapExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveCarrierExamples
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
