@@ -1,3 +1,10 @@
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadout
+import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointCartesian
+import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointInverse
+import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointIsomorphisms
+import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointRecoveredInverse
+import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointRecovery
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.AffineAlgebraPoints
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingAffineScheme
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingFinitePresentation
