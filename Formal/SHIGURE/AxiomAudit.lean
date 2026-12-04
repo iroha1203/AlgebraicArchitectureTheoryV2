@@ -4,6 +4,7 @@ import Formal.SHIGURE.AxiomAudit.Part3PrimitiveHorizontalChanges
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialRealizations
 import Formal.SHIGURE.AxiomAudit.Part3ActualPolynomialEquations
 import Formal.SHIGURE.AxiomAudit.Part3NaturalLinearChanges
+import Formal.SHIGURE.AxiomAudit.Part3LinearHomScheme
 import Formal.SHIGURE.AxiomAudit.Part3ChangeNerve
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.AxiomAudit.Part1
