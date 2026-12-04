@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveModelMaps
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveModelMapExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveCarrierExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonGroupoid
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiberBase
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiber
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveEndpointFiberExamples
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics

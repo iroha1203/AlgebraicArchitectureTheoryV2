@@ -1,4 +1,5 @@
 import Formal.SHIGURE.AxiomAudit.Part3PrimitiveModelMaps
+import Formal.SHIGURE.AxiomAudit.Part3PrimitiveComparisons
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.AxiomAudit.Part1
 import Formal.SHIGURE.AxiomAudit.Part2Foundations
