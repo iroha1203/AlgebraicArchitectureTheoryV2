@@ -59,14 +59,24 @@
   [理論本文](algebraic_geometric_theory/README.md)の仮定と結論を保ち、mathlib の圏、環、多項式環、商環、局所化を用いる。
 - `Formal/SHIGURE` とその入口は独立した import 系統とし、`Mathlib`、`Std`、`Lean`、
   `Formal.SHIGURE` の import に限る。
-- 主定理、命題、補題、系、具体例の定理は `Formal/SHIGURE/AxiomAudit.lean` に登録する
+- 主定理、命題、補題、系、具体例の定理は `Formal/SHIGURE/AxiomAudit/` 配下の Part・章別モジュール
+  （`Part1.lean`、`Part2Foundations.lean`、`Part2MinimalAndMarked.lean`、`Part2QuotientAndStack.lean`、
+  `Part3SemanticChanges.lean`、`Part3ConstrainedChanges.lean`、`Part3QuotientsSymmetry.lean` 等）へ登録する
   （`@[simps]` 生成補題や単なる補助射影 API の個別登録は不要で、全宣言の公理依存は専用の全宣言検査で検証する）。
-  専用の GitHub Actions ジョブ `SHIGURE build and kernel audit` で
-  `lake build +Formal.SHIGURE`、import と全宣言の検査、公理監査を実行する。
-  証明で使える公理は `propext`、`Classical.choice`、`Quot.sound` に限る。
-  同一 head（tree hash 一致）における本ジョブの全宣言検査・公理監査の成功結果は、
-  レビュー時の全宣言公理依存の一次証拠として採用し、全宣言に対する手動の個別 `#print axioms`
-  実行を重複して求めない。
+  - Part 3 以降の新規 Part・章・独立トラックでは、既存 Part の監査ファイルを編集せず、
+    `Formal/SHIGURE/AxiomAudit/Part<N><Topic>.lean`（または `Part<N>/<Topic>.lean`）を新設する。
+    各監査モジュールは対応する名前空間 `SHIGURE.AxiomAudit.<ModuleName>` に非空の確認定理と
+    `#shigure_assert_standard_axioms_of [...]` を置き、最終行を
+    `#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.<ModuleName>` とする。
+  - `Formal/SHIGURE/AxiomAudit.lean` は各分割監査モジュールを束ねる薄い集約入口とする。
+    CI ジョブ `SHIGURE build and kernel audit` は `Formal/SHIGURE/AxiomAudit/` 配下の全モジュールと
+    `Formal/SHIGURE/AxiomAudit.lean` を自動検出して差分キャッシュ付きビルド・構文/末尾検査・公理監査を行う。
+  - 専用の GitHub Actions ジョブ `SHIGURE build and kernel audit` で
+    `lake build +Formal.SHIGURE`、import と全宣言の検査、公理監査を実行する。
+    証明で使える公理は `propext`、`Classical.choice`、`Quot.sound` に限る。
+    同一 head（tree hash 一致）における本ジョブの全宣言検査・公理監査の成功結果は、
+    レビュー時の全宣言公理依存の一次証拠として採用し、全宣言に対する手動の個別 `#print axioms`
+    実行を重複して求めない。
 
 ## 「境界」という言葉の使用を禁止する
 
