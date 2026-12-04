@@ -1,7 +1,19 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishCoefficientFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 
-/-! # Coefficient change in the genuine Part I finish fibers -/
+/-! # Coefficient change in the genuine Part I finish fibers
+
+## Implementation notes
+
+The endpoint and unit fiber equivalences transport the coefficient action
+already defined on written records, comparisons, and the chosen fiber
+identifications to their Part I interpretations. They let
+`equivalentFiberFamily` transport the identity and composition comparisons
+along with that action, and `equivalentFiberRestoration` makes the interpreting
+functors coherent with it. Defining the action directly on the Part I fibers
+would require rebuilding the action on model arrows, the fixed-target and
+evaluation identifications, and their coherence from the same record maps.
+-/
 
 universe u
 

@@ -1,7 +1,24 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerFibers
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientFamily
 
-/-! # The single-ledger fibers over all coefficient rings -/
+/-! # The single-ledger fibers over all coefficient rings
+
+## Implementation notes
+
+Transport the Part I coefficient action across the fixed and conditional
+fiber equivalences induced by forgetting the parameter vertex. This reuses
+the action on the admitted record and its comparisons as well as the Part I
+coherence for the target and evaluation identifications. A direct action on
+the single-ledger fibers of Construction 8.8 would repeat the transport of
+those identifications and the identity and composition proofs.
+`equivalentFiberFamily` and `equivalentFiberRestoration` give the transported
+action and its coherent comparison with Part I.
+`finishSingleLedgerUnitBaseChange_record` checks agreement with the original
+coefficient map on records. The lemmas
+`finishSingleLedgerUnitBaseChange_endpoint_iso` and
+`finishSingleLedgerUnitBaseChange_value_iso` identify the two transported
+isomorphisms.
+-/
 
 universe u
 
@@ -195,7 +212,16 @@ def finishSingleLedgerUnitPoint_natural (f : R →ₐ[k] S) (q : UnitCandidateRi
   (forgetPartIUnitParameters S).mapIso (finishPartIUnitPoint_natural R k f q) ≪≫
     (forgetPartIUnitParameters_baseChange R f.toRingHom).app (finishPartIUnitPoint R k q)
 
-/-- The affine scheme classifies all changes and their comparisons over the single ledger. -/
+/-- The affine scheme classifies all changes and their comparisons over the single ledger.
+
+For a point `q`, form `finishEndpointAffinePoint R k q`, apply
+`(finishPartIEndpointMap R).obj`, then apply
+`(forgetPartIEndpointParameters R).obj`. Both functors retain the admitted
+record in `.fst`. The record is written from `finishAffinePointEquiv R k q`,
+and `finishAffinePoint_coordinates` reads its three named coordinates as
+the evaluations of the original quotient variables at `q`. The lemmas
+`finishPartIEndpointMap_iso` and `forgetPartIEndpointParameters_iso`
+describe the two steps of the fixed-target identification. -/
 theorem finishSingleLedgerEndpoint_affine :
     Nonempty (Discrete (CandidateRing k →ₐ[k] R) ≌ FinishSingleLedgerEndpoint R) := by
   obtain ⟨h⟩ := finishEndpoint_affine R k

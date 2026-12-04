@@ -30,7 +30,7 @@ written finish. They can contain arbitrary polynomials in the three fixed inputs
   parameters : Parameters R
   finishPolynomial : Fin 2 → MvPolynomial (Fin 3) R
 
-/-- The written coordinate polynomials act on the original Busy carrier. -/
+/-- Evaluate the written coordinate polynomials on the ambient Busy carrier `R × R × R`. -/
 def FinishRecord.finishOp {R : Type u} [CommRing R]
     (x : FinishRecord R) (z : AmbientBusy R) : Idle R :=
   let atInput : Fin 3 → R := ![z.1, z.2.1, z.2.2]
@@ -68,7 +68,7 @@ def writeFinish (p : Parameters R) : FinishRecord R :=
     MvPolynomial.X 1 - MvPolynomial.C p.mu *
       ((1 - MvPolynomial.C p.rho) * MvPolynomial.X 1 + MvPolynomial.C p.rho * MvPolynomial.X 2)]⟩
 
-/-- Rewrites evaluation of a written coordinate record to the original finish on the Busy carrier. -/
+/-- Identify evaluation of the written record with the original finish at every ambient Busy input. -/
 @[simp] theorem writeFinish_finishOp (p : Parameters R) (z : AmbientBusy R) :
     (writeFinish R p).finishOp z = finish R p z := by
   simp [FinishRecord.finishOp, writeFinish, finish]

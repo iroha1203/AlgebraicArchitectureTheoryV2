@@ -6,6 +6,17 @@ The fixed model is the identity protocol on the atomic ledger action pulled
 back along the phase-word translation. Named coefficients remain in the
 admitted records. Forgetting the parameter vertex of the extended Part I
 presentation gives the same phase comparison.
+
+## Implementation notes
+
+The extended Part I presentation retains the parameter vertex so that the
+model comparison also sees the named coefficients and their maps. The
+specified target uses the phase vocabulary because the fixed observation
+of Example 8.15 is the single ledger. Taking the extended model as the
+target would include the parameter vertex in the fixed observation.
+`partIForgetParameters` reads the phase factor of the extended protocol,
+and `partIForgetParameters_comparison` identifies this with reading that
+phase factor directly on objects and arrows.
 -/
 
 universe u

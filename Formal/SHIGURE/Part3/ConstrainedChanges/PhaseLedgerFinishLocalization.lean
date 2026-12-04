@@ -7,7 +7,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.RuleTransport
 ## Implementation notes
 
 The point comparison uses the existing affine candidate ring and its
-localization. The two field values are read from the actual conditional
+localization. The two evaluated coordinates are read from the actual conditional
 fiber. Inverting their product has exactly the universal property needed
 for the chosen open subset, over all test algebras including the zero ring.
 -/
