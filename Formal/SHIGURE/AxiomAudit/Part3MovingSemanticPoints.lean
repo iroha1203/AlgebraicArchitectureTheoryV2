@@ -21,6 +21,7 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.affineLinearHomMovingEndpointSliceEquiv_natural,
   SHIGURE.PolynomialRealizations.MovingEndpointSlice.mapTestAlgebra,
   SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_natural,
   SHIGURE.PolynomialRealizations.movingEndpointSliceEquiv_symm_natural,

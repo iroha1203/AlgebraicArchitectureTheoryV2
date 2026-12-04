@@ -82,4 +82,18 @@ theorem linearHomMovingEndpointSliceEquiv_natural
   rw [linearHomPointEquiv_natural]
   exact movingEndpointSliceEquiv_symm_natural E₀ E₁ d₀ d₁ D A B boundA boundB fixedA fixedB _ g
 
+open CategoryTheory in
+/-- Affine fixed-Hom spectrum points commute with independent strict-slice coefficient transport. -/
+theorem affineLinearHomMovingEndpointSliceEquiv_natural
+    (q : specOver S ⟶ linearHomScheme i A B D.fixedSorts D.fixedRanks)
+    (g : S →ₐ[R] S') :
+    affineLinearHomMovingEndpointSliceEquiv E₀ E₁ d₀ d₁ D A B boundA boundB fixedA fixedB
+        (specOverMap g ≫ q) =
+      (affineLinearHomMovingEndpointSliceEquiv E₀ E₁ d₀ d₁ D A B boundA boundB fixedA fixedB q
+        ).mapTestAlgebra E₀ E₁ d₀ d₁ D A B g := by
+  change (movingEndpointSliceEquiv E₀ E₁ d₀ d₁ D A B boundA boundB fixedA fixedB).symm
+    (affineLinearHomPointEquiv i A B D.fixedSorts D.fixedRanks S' (specOverMap g ≫ q)) = _
+  rw [affineLinearHomPointEquiv_natural]
+  exact movingEndpointSliceEquiv_symm_natural E₀ E₁ d₀ d₁ D A B boundA boundB fixedA fixedB _ g
+
 end SHIGURE.PolynomialRealizations
