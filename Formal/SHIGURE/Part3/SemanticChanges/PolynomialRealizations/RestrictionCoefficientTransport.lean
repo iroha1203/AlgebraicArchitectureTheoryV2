@@ -25,7 +25,9 @@ variable {R R' : Type u} [CommRing R] [CommRing R'] {S T : Signature.{u}}
   [IsEmpty T.Rel] [IsEmpty T.Partial] {rank : T.SortType → ℕ}
 
 /-- The actual closed-signature reduct along identity names keeps every
-carrier and primitive, by identity transport of the full argument tuple. -/
+carrier and primitive, by identity transport of the full argument tuple.
+The empty-family hypotheses retain the existing API signature; the general
+Part I theorem does not need them. -/
 theorem SignatureNames_restrict_identity {sig : Signature.{u}}
     [IsEmpty sig.Rel] [IsEmpty sig.Partial] (A : Structure sig) :
     (SignatureNames.identity sig).restrict A = A :=
@@ -33,7 +35,9 @@ theorem SignatureNames_restrict_identity {sig : Signature.{u}}
 
 omit [IsEmpty T.Rel] [IsEmpty T.Partial] in
 /-- The actual closed-signature reduct preserves composition of typed names,
-including all arity casts and repeated input positions. -/
+including all arity casts and repeated input positions.
+The source empty-family hypotheses retain the existing API signature; the
+general Part I theorem does not need them. -/
 theorem SignatureNames_restrict_comp {U : Signature.{u}}
     [IsEmpty S.Rel] [IsEmpty S.Partial]
     (f : SignatureNames S T) (g : SignatureNames T U) (A : Structure U) :
