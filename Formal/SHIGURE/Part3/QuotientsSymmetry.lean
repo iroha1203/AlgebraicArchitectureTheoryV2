@@ -26,5 +26,9 @@ import Formal.SHIGURE.Part3.QuotientsSymmetry.QuotientRepairs
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SequentialObservedQuotients
 import Formal.SHIGURE.Part3.QuotientsSymmetry.SplittingIdempotents
 import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplit
+import Formal.SHIGURE.Part3.QuotientsSymmetry.WalkingSplitDiagramApi
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplittings
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletion
+import Formal.SHIGURE.Part3.QuotientsSymmetry.FixedSourceSplitCompletionExamples
 
 /-! # Named operation quotients and partial totalization -/
