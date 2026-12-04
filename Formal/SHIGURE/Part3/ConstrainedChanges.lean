@@ -91,5 +91,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperat
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateActualModelComparisons
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoordinateHelperExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateActualCoefficientPullbackCoherence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCoordinateNotation
 
 /-! # Admissible rules and conditional changes with fixed identification -/

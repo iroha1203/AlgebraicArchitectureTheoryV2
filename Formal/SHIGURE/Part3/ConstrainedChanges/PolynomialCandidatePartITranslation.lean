@@ -53,7 +53,7 @@ def partIBuiltinReplacement (charts : L.PartIChartTranslation g) :
   | .vectorSmul s => partIApplyBuiltin (.vectorSmul (V.onSort g s))
       (.cons (.var .here) (.cons (.var (.there .here)) .empty))
   | .scalarConstant a => partIApplyBuiltin (.scalarConstant a) .empty
-  | .scalarParameter i => partIApplyBuiltin (.scalarParameter i) .empty
+  | .scalarParameter i present => L.parameterTranslation ⟨g, ⟨i, present⟩⟩
   | .scalarAdd => partIApplyBuiltin .scalarAdd (.cons (.var .here) (.cons (.var (.there .here)) .empty))
   | .scalarMul => partIApplyBuiltin .scalarMul (.cons (.var .here) (.cons (.var (.there .here)) .empty))
   | .coordinate s fixed j => charts.coordinate s fixed j
@@ -67,6 +67,23 @@ def partIPrimitiveReplacement (p : V.PrimitiveAt (V.source g)) :
       (partISortMap g (V.partIPrimitiveArity _ p).output) :=
   (L.translation ⟨g,p⟩).toPartI.castContext
     (finContext_map (partISortMap g) (V.partIPrimitiveInput _ p)).symm
+
+private def defined_castContext {P : SHIGURE.Theory.{u}}
+    {Γ Δ : List P.signature.SortType} {s : P.signature.SortType} (same : Γ = Δ)
+    (t : SHIGURE.Term P.signature Γ s) (proof : SHIGURE.Derivation P .truth t.defined) :
+    SHIGURE.Derivation P .truth (t.castContext same).defined := by
+  cases same
+  exact proof
+
+/-- Retype the supplied original totality derivation along exactly the
+context identification used by the interpretation. -/
+def partIPrimitiveReplacement_defined (p : V.PrimitiveAt (V.source g))
+    (proof : SHIGURE.Derivation (L.TargetTheory g) .truth (L.translation ⟨g,p⟩).toPartI.defined) :
+    SHIGURE.Derivation (L.TargetTheory g) .truth (L.partIPrimitiveReplacement g p).defined := by
+  unfold partIPrimitiveReplacement
+  exact defined_castContext (P := L.TargetTheory g)
+    (finContext_map (partISortMap g) (V.partIPrimitiveInput _ p)).symm
+    (L.translation ⟨g,p⟩).toPartI proof
 
 private theorem totalValue_castContext {sig : SHIGURE.Signature.{u}} [IsEmpty sig.Partial]
     {Γ Δ : List sig.SortType} {s : sig.SortType} (same : Γ = Δ)

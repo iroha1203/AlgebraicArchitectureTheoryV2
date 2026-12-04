@@ -12,7 +12,7 @@ open SHIGURE SHIGURE.SemanticChanges MvPolynomial WrittenDiagram VertexSignature
 private abbrev V : VertexSignatures where
   vertexCount := 1
   carrierCount := 1
-  sortOwner _ := .shared (fun _ => True)
+  sortOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   rank _ := 1
   primitiveCount := 1
   primitiveOwner _ := .privateAt 0
@@ -42,7 +42,7 @@ private abbrev hs : V.signature.fixedSort s.val := V.shared_is_fixed _ trivial
 private abbrev c := RingHom.id ℤ
 
 private abbrev base : Declarations V ℤ where
-  translation _ := .fixed s trivial (fun j => .coordinate s trivial (.var (0 : Fin 1)) j)
+  translation _ := .written (.fixed s trivial (fun j => .coordinate s trivial (.var (0 : Fin 1)) j))
   strict i := i.property.elim
   referenceValue i := i.1.property.elim
   referenceArrow i := i.1.property.elim
@@ -114,7 +114,7 @@ private def derivations : complete.GeneratorDerivations g oldCharts where
         apply totalApplicationDefined (U := P) (f := .inl (.scalarConstant a))
         intro _ i
         nomatch i
-      | scalarParameter i => exact i.elim0
+      | scalarParameter i _ => exact i.elim0
       | scalarAdd =>
         apply totalApplicationDefined (U := P) (f := .inl .scalarAdd)
         intro _ i
@@ -166,6 +166,7 @@ private def derivations : complete.GeneratorDerivations g oldCharts where
   law n := (noLaw n).elim
 
 private def diagram : complete.Interpreted where
+  parameter_support i := i.2.val.elim0
   primitive_support i := by
     refine ⟨Or.inl trivial, ?_⟩
     intro _ j

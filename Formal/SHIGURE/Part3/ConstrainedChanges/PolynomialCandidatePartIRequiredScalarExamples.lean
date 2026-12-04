@@ -54,7 +54,8 @@ private abbrev ordinary : ScalarLaw V.signature ℤ where
   right := .scalar 1
 
 private abbrev L : Declarations V ℤ where
-  translation i := .primitive i.2 (fun a => a.elim0)
+  translation i := .written (.primitive i.2 (fun a => a.elim0))
+  parameterTranslation i := partIApplyBuiltin (.scalarParameter i.2.val trivial) .empty
   strict a := a.property.elim
   referenceValue a := a.1.property.elim
   referenceArrow a := a.1.property.elim
@@ -98,7 +99,7 @@ private def charts : L.PartIChartTranslation g where
   vectorOfCoordinates a h := (noFixedSort a.val h).elim
 
 private def lhs : SHIGURE.Term P.signature [] none :=
-  partIApplyBuiltin (.scalarParameter (0 : Fin 1)) .empty
+  partIApplyBuiltin (.scalarParameter (0 : Fin 1) trivial) .empty
 
 private def rhs : SHIGURE.Term P.signature [] none :=
   partIApplyBuiltin (.scalarConstant (1 : ℤ)) .empty
@@ -112,12 +113,12 @@ private theorem written_law : P.law name = SHIGURE.Law.equality lhs rhs := by
         ScalarLawCompiler.formulaToLocal, ScalarLawCompiler.probeToLocal, ordinary, TargetScalar.toPartI]
       all_goals
         change SHIGURE.Law.equality
-          (partIApplyBuiltin (.scalarParameter (0 : Fin 1)) .empty : SHIGURE.Term P.signature [] none)
+          (partIApplyBuiltin (.scalarParameter (0 : Fin 1) trivial) .empty : SHIGURE.Term P.signature [] none)
           (partIApplyBuiltin (.scalarConstant (1 : ℤ)) .empty) = SHIGURE.Law.equality lhs rhs
         rfl
 
 private theorem lhs_translated : (L.partITranslation g charts).term lhs = lhs := by
-  let op : SHIGURE.Operation P.signature := .total (.inl (.scalarParameter 0))
+  let op : SHIGURE.Operation P.signature := .total (.inl (.scalarParameter 0 trivial))
   change SHIGURE.Term.app op _ = SHIGURE.Term.app op _
   congr 1
   all_goals
@@ -206,8 +207,8 @@ private noncomputable def derivations : L.PartIInterpretationDerivations g chart
         apply variablesApplicationDefined (U := P) (f := Sum.inl (.scalarConstant a)) (fun i => i)
         intro _ i
         nomatch i
-      | scalarParameter a =>
-        apply variablesApplicationDefined (U := P) (f := Sum.inl (.scalarParameter a)) (fun i => i)
+      | scalarParameter a present =>
+        apply variablesApplicationDefined (U := P) (f := Sum.inl (.scalarParameter a present)) (fun i => i)
         intro _ i
         nomatch i
       | scalarAdd =>
@@ -304,7 +305,8 @@ private theorem admissible : SemanticAdmissible L.presentation c datum.evaluate 
     scalar := fun _ _ _ _ _ => rfl
     native := NativeTyping.Source.empty_holds c _
     fixedPathSquares := fun i => i.elim0
-    localLaws := ⟨fun i => i.elim0, fun i => i.elim0⟩ }
+    localLaws := ⟨fun i => i.elim0, fun i => i.elim0⟩
+    parameters := fun _ _ _ _ => rfl }
 
 private def array : SyntaxObject L.presentation c :=
   ⟨datum, Fin.elim0, (L.syntax_iff c _ _).mpr

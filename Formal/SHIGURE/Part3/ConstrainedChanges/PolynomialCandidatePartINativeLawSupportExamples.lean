@@ -16,10 +16,10 @@ open MvPolynomial WrittenDiagram VertexSignatures
 private abbrev V : VertexSignatures where
   vertexCount := 2
   carrierCount := 2
-  sortOwner _ := .shared (fun _ => True)
+  sortOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   rank _ := 1
   primitiveCount := 2
-  primitiveOwner _ := .shared (fun _ => True)
+  primitiveOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   arity _ := 0
   input _ := Fin.elim0
   output p := p
@@ -75,9 +75,8 @@ private theorem ordinarySupported (v : Fin V.vertexCount) :
   ⟨fun i => i.elim0, ⟨⟨⟨⟨1, trivial⟩, rfl⟩⟩, trivial, fun i => i.elim0⟩, trivial⟩
 
 private theorem rawSupported (v : Fin V.vertexCount) :
-    ScalarLawCompiler.OccursAt (V := V) profile.original v raw.declared.compile :=
-  ScalarLawCompiler.native_compile_occursAt (V := V) profile.original v
-    (fun _ => trivial) raw.declared (fun i => i.elim0)
+    ScalarLawCompiler.NativeOccursAt (V := V) profile.original v raw :=
+  ⟨fun i => i.elim0, ⟨trivial, trivial⟩, trivial⟩
 
 private abbrev native : NativeTyping.Source V.signature ℤ V.kind V.vertexCount where
   profile := profile
@@ -201,7 +200,8 @@ theorem original_ordinary_scalar_law_holds :
 theorem original_laws_supported_at_other_vertex :
     ScalarLawCompiler.OccursAt (V := V) profile.original (0 : Fin 2) raw.declared.compile ∧
       ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) (0 : Fin 2) ordinary :=
-  ⟨rawSupported 0, ordinarySupported 0⟩
+  ⟨ScalarLawCompiler.NativeOccursAt.compile (V := V) (kind := profile.quantityKind)
+      profile.original 0 (l := raw) (rawSupported 0), ordinarySupported 0⟩
 
 /-- The shared quantity does not create a second declaration of the raw native Law. -/
 theorem original_native_law_has_no_other_occurrence : IsEmpty (L.NativeLawAt (0 : Fin 2)) :=
@@ -218,5 +218,45 @@ theorem no_original_law_names_at_other_vertex : IsEmpty (L.partILocalTheory (0 :
   · exact i.elim0
   · exact (by decide : (1 : Fin 2) ≠ 0) i.property
   · exact original_native_law_has_no_other_occurrence.false i
+
+private abbrev privateQuantitySignature : VertexSignatures :=
+  { V with
+    primitiveOwner := fun _ => .privateAt owner
+    inputAt := fun _ _ _ i => i.elim0
+    outputAt := fun _ _ _ => trivial
+    sharedInput := fun _ h => h.elim
+    sharedOutput := fun _ h => h.elim
+    fixedPrimitives := ⟨fun _ => False, fun _ h => h.elim⟩ }
+
+private abbrev privateProfile : NativeTyping.Profile privateQuantitySignature.signature privateQuantitySignature.kind :=
+  fun p => .native (fun _ => privateQuantitySignature.coordinate_is_fixed (privateQuantitySignature.output p) trivial)
+
+private def privateNativeName : Fin privateProfile.signature.primitiveCount :=
+  Finite.equivFin privateProfile.Named ⟨(1 : Fin 2), rfl⟩
+
+private def privateComponent : DeclaredQuantity.Component privateProfile.signature privateProfile.quantityKind :=
+  ⟨⟨privateNativeName, (0 : Fin 1)⟩, rfl, privateProfile.quantity_fixed privateNativeName rfl⟩
+
+private abbrev zeroApplication : DeclaredQuantity.NativeLaw privateProfile.signature ℤ privateProfile.quantityKind where
+  count := 0
+  ctx := Fin.elim0
+  lhs := .quantity ⟨privateComponent⟩ (.linear (.zero .scalar _) (.scalar 1))
+  rhs := .scalar 0
+
+/-- The written Law `q(0) = 0` is supported at the quantity's declaring vertex. -/
+theorem native_zero_application_supported_at_owner :
+    ScalarLawCompiler.NativeOccursAt (V := privateQuantitySignature) privateProfile.original owner zeroApplication :=
+  ⟨fun i => i.elim0, ⟨rfl, ⟨⟨trivial, trivial⟩, trivial⟩⟩, trivial⟩
+
+/-- Another vertex supports the normalized equality `0 = 0` but cannot
+declare the written Law `q(0) = 0`. -/
+theorem native_zero_application_rejected_without_quantity :
+    ScalarLawCompiler.OccursAt (V := privateQuantitySignature) privateProfile.original (0 : Fin 2)
+        zeroApplication.declared.compile ∧
+      ¬ ScalarLawCompiler.NativeOccursAt (V := privateQuantitySignature) privateProfile.original (0 : Fin 2)
+        zeroApplication := by
+  refine ⟨⟨fun i => i.elim0, trivial, trivial⟩, ?_⟩
+  intro h
+  exact (by decide : (0 : Fin 2) ≠ owner) h.2.1.1
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.PartINativeLawSupportExamples

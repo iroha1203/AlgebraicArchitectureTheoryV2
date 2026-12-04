@@ -25,7 +25,11 @@ The enumeration uses dependent pairs of generators with source sorts and
 fixed vertices with their sorts. An independently supplied table of state
 components or frames would need a separate coverage condition. These index
 types give each original occurrence its own label and let the typing proofs
-determine its endpoints.
+determine its endpoints. Global sort and primitive labels number the images
+of the respective declaration families `Σ v, Name v`: private names retain
+their vertex tag, and occurrences of a declared common name share a label.
+The image contains no labels for the empty family. Fixing coordinates or
+coefficients is a selection among the numbered labels.
 -/
 
 universe u
@@ -35,20 +39,34 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidates.WrittenDiagram
 open CategoryTheory
 
 /-- A private declaration belongs to its unique vertex. A shared declaration
-has a specified support in the fixed partial signature. -/
+occurs at one or more vertices of the original diagram. -/
 inductive Ownership (V : Type)
   | privateAt (v : V)
-  | shared (present : V → Prop)
+  | shared (present : V → Prop) (occurs : ∃ v, present v)
 
 /-- Test whether an original label occurs in the signature of the given vertex. -/
 def Ownership.At {V : Type} : Ownership V → V → Prop
   | .privateAt v, w => w = v
-  | .shared present, w => present w
+  | .shared present _, w => present w
 
 /-- Identify a label declared as common across its specified support. -/
 def Ownership.Shared {V : Type} : Ownership V → Prop
   | .privateAt _ => False
-  | .shared _ => True
+  | .shared _ _ => True
+
+/-- Every original declaration has a vertex occurrence. -/
+theorem Ownership.exists_at {V : Type} (o : Ownership V) : ∃ v, o.At v := by
+  cases o with
+  | privateAt v => exact ⟨v, rfl⟩
+  | shared _ occurs => exact occurs
+
+/-- Read the support of a common declaration from vertex-local names.
+The label map identifies appearances of the same common declaration.
+A label of the resulting signature is supplied by an actual occurrence. -/
+def Ownership.sharedOfOccurrences {V Label : Type} {Name : V → Type}
+    (label : (Σ v, Name v) → Label) (occurrence : Σ v, Name v) : Ownership V :=
+  .shared (fun v => ∃ n : Name v, label ⟨v, n⟩ = label occurrence)
+    ⟨occurrence.1, occurrence.2, rfl⟩
 
 /-- Finite original vertex signatures, the indexing generators and their
 maps on sorts. Coordinate choices of Definition 8.5 and fixed partial
@@ -109,6 +127,21 @@ abbrev SortAt (v : Fin V.vertexCount) := {s // (V.sortOwner s).At v}
 /-- Primitive declarations occurring at a vertex, with input and output
 sorts typed there by the incidence fields. -/
 abbrev PrimitiveAt (v : Fin V.vertexCount) := {p // (V.primitiveOwner p).At v}
+/-- Numbering the sort declarations creates no label without a source vertex.
+The fibers of this projection are the original occurrences of each sort. -/
+theorem sortOccurrences_surjective :
+    Function.Surjective (fun i : Σ v : Fin V.vertexCount, V.SortAt v => i.2.val) := by
+  intro s
+  obtain ⟨v, hs⟩ := (V.sortOwner s).exists_at
+  exact ⟨⟨v, ⟨s, hs⟩⟩, rfl⟩
+
+/-- Numbering the primitive declarations creates no label without a source vertex. -/
+theorem primitiveOccurrences_surjective :
+    Function.Surjective (fun i : Σ v : Fin V.vertexCount, V.PrimitiveAt v => i.2.val) := by
+  intro p
+  obtain ⟨v, hp⟩ := (V.primitiveOwner p).exists_at
+  exact ⟨⟨v, ⟨p, hp⟩⟩, rfl⟩
+
 /-- Vertices carrying a reference realization. -/
 abbrev FixedVertex := {v // V.fixedVertex v}
 /-- Original state components, one for each generator and source sort. -/

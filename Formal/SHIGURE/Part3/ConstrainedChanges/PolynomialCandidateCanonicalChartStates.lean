@@ -196,7 +196,7 @@ def generatorStateMap (lawCharts : L.base.PartIChartTranslation g)
       | vectorAdd s => exact linear (.vectorAdd s) x
       | vectorSmul s => exact linear (.vectorSmul s) x
       | scalarConstant a => exact linear (.scalarConstant a) x
-      | scalarParameter a => exact linear (.scalarParameter a) x
+      | scalarParameter a present => exact linear (.scalarParameter a present) x
       | scalarAdd => exact linear .scalarAdd x
       | scalarMul => exact linear .scalarMul x
       | coordinate s h j =>

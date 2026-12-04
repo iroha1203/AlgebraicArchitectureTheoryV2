@@ -53,7 +53,7 @@ private abbrev sourceLaw : LocalVectorLaw V ℤ where
   rhs := .zero (⟨0, rfl⟩ : V.SortAt (V.source g))
 
 private abbrev L : Declarations V ℤ where
-  translation _ := .primitive f' (fun i => .var i)
+  translation _ := .written (.primitive f' (fun i => .var i))
   strict p := p.property.elim
   referenceValue a := a.1.property.elim
   referenceArrow a := a.1.property.elim
@@ -332,7 +332,7 @@ private def freeDerivations : Lfree.PartIInterpretationDerivations g freeCharts 
         apply variablesApplicationDefined (P := Lfree.partILocalTheory (V.target g)) (f := Sum.inl (.scalarConstant a)) (fun i => i)
         intro _ i
         nomatch i
-      | scalarParameter i => exact i.elim0
+      | scalarParameter i _ => exact i.elim0
       | scalarAdd =>
         apply variablesApplicationDefined (P := Lfree.partILocalTheory (V.target g)) (f := Sum.inl .scalarAdd) (fun i => i)
         intro _ i

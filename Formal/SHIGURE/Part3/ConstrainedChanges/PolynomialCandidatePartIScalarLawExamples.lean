@@ -60,7 +60,7 @@ private abbrev ordinary : ScalarLaw V.signature ℤ where
   right := .scalar 1
 
 private abbrev L : Declarations V ℤ where
-  translation _ := .primitive targetOp (fun i => i.elim0)
+  translation _ := .written (.primitive targetOp (fun i => i.elim0))
   strict i := i.property.elim
   referenceValue i := i.1.property.elim
   referenceArrow i := i.1.property.elim

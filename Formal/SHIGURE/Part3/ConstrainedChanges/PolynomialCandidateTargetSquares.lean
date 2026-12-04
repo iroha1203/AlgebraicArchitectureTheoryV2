@@ -1,4 +1,6 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTargetTerms
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartITerms
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMixedTermRows
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidatePartIComparisons
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateEquationFamilies
 
 /-! # Generate every translated primitive square from its generator's actual state maps -/
@@ -47,12 +49,87 @@ def component (g : Fin V.generatorCount) (s : V.SortAt (V.source g)) :
 abbrev Target (k : Type u) (i : V.PreservationIndex) :=
   V.TargetTerm (V.target i.1) k (fun z => V.onSort i.1 (V.sourceInput i z)) (V.onSort i.1 (V.sourceOutput i))
 
-abbrev PolynomialTranslation (k : Type u) := (i : V.PreservationIndex) → V.Target k i
+/-- The target context has exactly the original translated argument order. -/
+abbrev translatedInput (i : V.PreservationIndex) (a : Fin (V.arity i.2.val)) :=
+  V.vectorSort (V.target i.1) (V.onSort i.1 (V.sourceInput i a))
+
+/-- An actual Part I replacement with the original context and result. -/
+abbrev OriginalTarget (k : Type u) (i : V.PreservationIndex) :=
+  SHIGURE.Term (V.partISignature (V.target i.1) k)
+    (finContext (V.translatedInput i)) (V.vectorSort _ (V.onSort i.1 (V.sourceOutput i)))
+
+/-- A literal original replacement or its written polynomial notation.
+Both routes have a specified actual Part I term. -/
+inductive Replacement (k : Type u) (i : V.PreservationIndex)
+  | original (term : V.OriginalTarget k i)
+  | written (term : V.Target k i)
+
+variable {V}
+
+/-- The actual original term retained by the presentation. -/
+def Replacement.toPartI {i : V.PreservationIndex} : V.Replacement k i → V.OriginalTarget k i
+  | .original t => t
+  | .written t => t.toPartI
+
+/-- Evaluate the fixed replacement at its ordered vector arguments. -/
+def Replacement.value {i : V.PreservationIndex} (p : V.Replacement k i)
+    (c : k →+* R) (A : SemanticData V.signature R) {T : Type u} [CommRing T] [Algebra R T]
+    (x : ∀ a, Fin (V.rank (V.onSort i.1 (V.sourceInput i a)).val) → T) :
+    Fin (V.rank (V.onSort i.1 (V.sourceOutput i)).val) → T :=
+  match p with
+  | .original t => t.totalValue (partIStructure c A) (finAssignment (V.translatedInput i) x)
+  | .written t => t.value c A x
+
+/-- Reading the original term and evaluating the presentation give the same value. -/
+theorem Replacement.toPartI_value {i : V.PreservationIndex} (p : V.Replacement k i)
+    (c : k →+* R) (A : SemanticData V.signature R) {T : Type u} [CommRing T] [Algebra R T]
+    (e : Assignment (V.partICarrier (V.target i.1) T) (finContext (V.translatedInput i))) :
+    (p.toPartI).totalValue (partIStructure c A) e =
+      p.value c A (partIInputs (Γ := fun a => V.onSort i.1 (V.sourceInput i a)) e) := by
+  cases p with
+  | original t =>
+    change t.totalValue (partIStructure c A) e =
+      t.totalValue (partIStructure c A)
+        (finAssignment (V.translatedInput i) (fun a => e (finVar (V.translatedInput i) a)))
+    rw [finAssignment_extract]
+  | written t => exact t.toPartI_value c A e
+
+variable (V)
+
+abbrev PolynomialTranslation (k : Type u) := (i : V.PreservationIndex) → V.Replacement k i
+
+variable {V}
+
+/-- Comparisons carry the value of literal terms as well as written replacements. -/
+theorem Replacement.value_comm {i : V.PreservationIndex} (p : V.Replacement k i)
+    (c : k →+* R) {A B : SemanticData V.signature R} (g : SemanticComparison A B)
+    {T : Type u} [CommRing T] [Algebra R T]
+    (x : ∀ a, Fin (V.rank (V.onSort i.1 (V.sourceInput i a)).val) → T) :
+    g.onCarrier _ (p.value c A x) =
+      p.value c B (fun a => g.onCarrier (V.onSort i.1 (V.sourceInput i a)).val (x a)) := by
+  cases p with
+  | written t => exact t.value_comm c g x
+  | original t =>
+    let Γ := V.translatedInput i
+    let X : Assignment (V.partICarrier (V.target i.1) T) (finContext Γ) := finAssignment Γ x
+    have mapped : X.map (partIComparisonCarrier g) =
+        finAssignment Γ (fun a => g.onCarrier (V.onSort i.1 (V.sourceInput i a)).val (x a)) := by
+      let Y := X.map (partIComparisonCarrier g)
+      refine (finAssignment_extract Γ Y).symm.trans ?_
+      apply congrArg (finAssignment Γ)
+      funext a
+      change g.onCarrier _ (X (finVar Γ a)) = _
+      dsimp only [X]
+      rw [finAssignment_finVar]
+    exact (partIComparison_value_comm c g t X).trans
+      (congrArg (t.totalValue (partIStructure c B)) mapped)
+
+variable (V)
 
 abbrev PreservationRows := Σ i : V.PreservationIndex, Fin (V.rank (V.onSort i.1 (V.sourceOutput i)).val)
 
 /-- Original state maps compare original primitive outputs with the actual translated target value. -/
-def TargetSquare (i : V.PreservationIndex) (p : V.Target k i) (c : k →+* R) (A : SemanticData V.signature R) : Prop :=
+def TargetSquare (i : V.PreservationIndex) (p : V.Replacement k i) (c : k →+* R) (A : SemanticData V.signature R) : Prop :=
   ∀ (T : Type u) [CommRing T] [Algebra R T] (x : V.signature.InputCoordinate i.2.val → T),
     ((V.component i.1 (V.sourceOutput i)).natural A).run (fun j => (A.primitive i.2.val j).run x) =
       p.value c A (fun a => ((V.component i.1 (V.sourceInput i a)).natural A).run (fun z => x ⟨a,z⟩))
@@ -62,7 +139,10 @@ def preservationRow (tr : V.PolynomialTranslation k) (r : V.PreservationRows) : 
   let i := r.1
   let η := Fintype.equivFin (V.signature.InputCoordinate i.2.val)
   ⟨_, (V.component i.1 (V.sourceOutput i)).term (fun l => .primitive i.2.val (fun a => .variable (η a)) l) r.2,
-    (tr i).build (fun a => (V.component i.1 (V.sourceInput i a)).term (fun z => .variable (η ⟨a,z⟩))) r.2⟩
+    buildPartITerm (tr i).toPartI
+      (finAssignment (V.translatedInput i)
+        (fun a => (V.component i.1 (V.sourceInput i a)).term
+          (fun z => .variable (η ⟨a,z⟩)))) r.2⟩
 
 /-- Every generated residual tests the corresponding original square on all algebras and inputs. -/
 theorem preservationRows_iff (tr : V.PolynomialTranslation k) (c : k →+* R) (A : SemanticData V.signature R) :
@@ -75,7 +155,31 @@ theorem preservationRows_iff (tr : V.PolynomialTranslation k) (c : k →+* R) (A
             (fun l => (A.primitive i.2.val l).run (fun a => y (η a))) j =
           (tr i).value c A (fun a => ((V.component i.1 (V.sourceInput i a)).natural A).run
             (fun z => y (η ⟨a,z⟩))) j := by
-    simp only [preservationRow, ComponentAt.term_eval, TargetTerm.build_value, SemanticData.eval]
+    let η := Fintype.equivFin (V.signature.InputCoordinate i.2.val)
+    let Γ := V.translatedInput i
+    let inputs : Assignment (PartICoordinateInput (v := V.target i.1) k _) (finContext Γ) :=
+      finAssignment Γ (fun a => (V.component i.1 (V.sourceInput i a)).term
+        (fun z => .variable (η ⟨a,z⟩)))
+    have compiled := congrFun (eval_buildPartITerm c A y (tr i).toPartI inputs) j
+    have interpreted := congrFun ((tr i).toPartI_value c A
+      (inputs.map (evalPartICoordinateInput c A y))) j
+    have input_value :
+        partIInputs (Γ := fun a => V.onSort i.1 (V.sourceInput i a))
+          (inputs.map (evalPartICoordinateInput c A y)) =
+          fun a => ((V.component i.1 (V.sourceInput i a)).natural A).run
+            (fun z => y (η ⟨a,z⟩)) := by
+      funext a z
+      change A.eval c y (inputs (finVar Γ a) z) = _
+      dsimp only [inputs]
+      rw [finAssignment_finVar, ComponentAt.term_eval]
+      rfl
+    rw [input_value] at interpreted
+    change A.eval c y (buildPartITerm (tr i).toPartI inputs j) = _ at compiled
+    change (A.eval c y ((V.component i.1 (V.sourceOutput i)).term
+      (fun l => .primitive i.2.val (fun a => .variable (η a)) l) j) =
+        A.eval c y (buildPartITerm (tr i).toPartI inputs j)) ↔ _
+    rw [compiled.trans interpreted, ComponentAt.term_eval]
+    rfl
   constructor
   · intro h i T _ _ x
     let η := Fintype.equivFin (V.signature.InputCoordinate i.2.val)
@@ -89,7 +193,7 @@ theorem preservationRows_iff (tr : V.PolynomialTranslation k) (c : k →+* R) (A
     exact (atRow i j T y).mpr (congrFun (h i T _) j)
 
 /-- Any ambient natural linear comparison reflects the translated square of Proposition 7.9. -/
-theorem targetSquare_reflect {i : V.PreservationIndex} (p : V.Target k i) (c : k →+* R)
+theorem targetSquare_reflect {i : V.PreservationIndex} (p : V.Replacement k i) (c : k →+* R)
     {A B : SemanticData V.signature R} (g : SemanticComparison A B) (h : V.TargetSquare i p c B) :
     V.TargetSquare i p c A := by
   intro T _ _ x

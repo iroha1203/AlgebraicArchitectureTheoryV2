@@ -20,6 +20,26 @@ def variableDefined {s} (i : Var Γ s) : Derivation U .truth (Term.var i).define
     exact .eqRefl i
   exact .cut reflexive (.existsIntro body i)
 
+/-- The strict identity binding uses its input for both existential witnesses. -/
+def boundVariableDefined {s} (i : Var Γ s) :
+    Derivation U .truth (Term.letBind (.var i) (.var .here)).defined := by
+  rw [Term.defined_eq_ex_graph, Term.graph_eq_graphAt, Term.graphAt_letBind,
+    Term.graphAt_var, Term.graphAt_var]
+  let inner : Formula U.signature (s :: s :: Γ) :=
+    Formula.conj (.atom (.eq (.there (.there i)) .here))
+      (.atom (.eq .here (.there .here)))
+  let outer : Formula U.signature (s :: Γ) := inner.ex
+  change Derivation U .truth outer.ex
+  have input : Derivation U .truth (outer.rename (Renaming.openHead i)) := by
+    unfold outer
+    rw [Formula.rename_ex]
+    let body := inner.rename (Renaming.lift (Renaming.openHead i))
+    have both : Derivation U .truth (body.rename (Renaming.openHead i)) := by
+      change Derivation U .truth (Formula.conj (.atom (.eq i i)) (.atom (.eq i i)))
+      exact .andIntro (.eqRefl i) (.eqRefl i)
+    exact .cut both (.existsIntro body i)
+  exact .cut input (.existsIntro outer i)
+
 /-- Structural output existence and defined arguments give a derivation
 of definedness for an application in the original syntax. -/
 def applicationDefined (op : Operation U.signature)

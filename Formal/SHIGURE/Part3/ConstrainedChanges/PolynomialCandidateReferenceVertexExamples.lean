@@ -93,7 +93,7 @@ theorem sign_frame_accepted : SemanticAdmissible L.presentation c (record (-1) (
   refine ⟨⟨?_,⟨fun i => i.elim0,fun i => i.1.elim0⟩,fun i => i.1.elim0,
     fun f => f.property.elim,?_,fun i => i.1.val.elim0,
     ⟨fun i => (reference_iff _ _ i).mpr (by decide),fun i => i.val.1.elim0,fun a => a.property.elim⟩,
-    fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩,fun i => i.elim0,fun i => i.elim0⟩
+    fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.2.val.elim0⟩,fun i => i.elim0,fun i => i.elim0⟩
   · rw [coefficients_evaluate]
     intro f j ν hν
     have hempty : IsEmpty (V.signature.InputCoordinate f) := ⟨fun i => i.1.elim0⟩

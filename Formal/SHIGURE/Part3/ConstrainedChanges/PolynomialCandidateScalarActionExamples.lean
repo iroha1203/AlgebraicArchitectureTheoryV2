@@ -15,7 +15,7 @@ open MvPolynomial WrittenDiagram VertexSignatures PolynomialRules
 open SHIGURE.SemanticChanges
 
 private def owner (s : Fin 2) : Ownership (Fin 1) :=
-  if s = 0 then .shared (fun _ => True) else .privateAt 0
+  if s = 0 then .shared (fun _ => True) ⟨0, trivial⟩ else .privateAt 0
 
 private abbrev V : VertexSignatures where
   vertexCount := 1
@@ -58,7 +58,7 @@ private def translation (i : V.PreservationIndex) : V.Target ℤ i :=
     (.var (1 : Fin 2))
 
 private abbrev L : V.Declarations ℤ where
-  translation := translation
+  translation i := .written (translation i)
   strict f := f.property.elim
   referenceValue i := i.1.property.elim
   referenceArrow i := i.1.property.elim
@@ -147,7 +147,8 @@ theorem square_iff (n : ℤ) (i : V.PreservationIndex) :
   · rintro rfl T _ _ x
     funext j
     exact (source_value 1 i x j).trans (by
-      rw [target_value, map_one, one_mul])
+      rw [map_one, one_mul]
+      exact (target_value 1 i x j).symm)
 
 private def noFrame (a : Fin V.signature.fixedCount) : False :=
   ((Finite.equivFin V.FrameIndex).symm a).1.property
@@ -164,7 +165,7 @@ theorem accepted_iff (n : ℤ) : SemanticAdmissible L.presentation c (record n).
       fun i => i.property.elim, fun _ _ _ a => (noFrame a).elim, fun i => i.1.property.elim,
       ⟨fun i => i.1.property.elim, ?_, fun i => (noFrame i.val).elim⟩,
       fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0,
-      ⟨fun i => i.elim0, fun i => i.elim0⟩⟩, fun i => i.elim0, fun i => i.elim0⟩
+      ⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.2.val.elim0⟩, fun i => i.elim0, fun i => i.elim0⟩
     · rw [coefficients_evaluate]
       exact degreeBounded 1
     · intro i T _ _ x j

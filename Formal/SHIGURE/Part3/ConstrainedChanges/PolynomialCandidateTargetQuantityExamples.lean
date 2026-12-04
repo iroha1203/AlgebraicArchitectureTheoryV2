@@ -17,7 +17,7 @@ open VertexSignatures
 private abbrev V : VertexSignatures where
   vertexCount := 2
   carrierCount := 1
-  sortOwner _ := .shared (fun _ => True)
+  sortOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   rank _ := 1
   primitiveCount := 2
   primitiveOwner p := .privateAt p
@@ -46,8 +46,8 @@ private def readTarget (i : V.PreservationIndex) :
   .coordinate ⟨0,trivial⟩ trivial (.primitive (⟨1,rfl⟩ : V.PrimitiveAt (V.target i.1)) (fun j => j.elim0)) 0
 
 private def translation (square : Bool) : V.PolynomialTranslation ℤ :=
-  fun i => .fixed (V.onSort i.1 (V.sourceOutput i)) trivial
-    (fun _ => if square then .mul (readTarget i) (readTarget i) else .scalar 1)
+  fun i => .written (.fixed (V.onSort i.1 (V.sourceOutput i)) trivial
+    (fun _ => if square then .mul (readTarget i) (readTarget i) else .scalar 1))
 
 private abbrev L (square : Bool) : V.Declarations ℤ where
   translation := translation square
@@ -137,7 +137,7 @@ theorem accepted_iff (square : Bool) (a b : ℤ) :
   · intro h
     apply ((L square).semantic_iff c _).mpr
     refine ⟨⟨?_,⟨fun z => z.elim0,fun z => z.1.elim0⟩,fun i => (target_iff square a b i).mpr h,
-      fun z => z.property.elim,?_,fun z => z.1.property.elim,?_,fun z => z.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩,
+      fun z => z.property.elim,?_,fun z => z.1.property.elim,?_,fun z => z.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.2.val.elim0⟩,
       fun z => z.elim0,fun z => z.elim0⟩
     · rw [coefficients_evaluate]
       intro p j ν hν

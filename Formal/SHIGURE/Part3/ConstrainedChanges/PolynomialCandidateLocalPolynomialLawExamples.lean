@@ -16,7 +16,7 @@ open MvPolynomial WrittenDiagram VertexSignatures PolynomialRules
 private abbrev V : VertexSignatures where
   vertexCount := 1
   carrierCount := 1
-  sortOwner _ := .shared (fun _ => True)
+  sortOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   rank _ := 1
   primitiveCount := 1
   primitiveOwner _ := .privateAt 0
@@ -189,7 +189,7 @@ theorem accepted_iff (n : ℤ) : SemanticAdmissible L.presentation c (record n).
       fun i => i.property.elim, fun _ _ _ a => (noFrame a).elim, fun i => i.1.property.elim,
       ⟨fun i => i.1.property.elim, fun i => i.val.1.elim0, fun i => (noFrame i.val).elim⟩,
       fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0,
-      ⟨fun _ => (unit_law_iff 1).mpr rfl, fun _ => product_one⟩⟩, fun i => i.elim0, fun i => i.elim0⟩
+      ⟨fun _ => (unit_law_iff 1).mpr rfl, fun _ => product_one⟩, fun i => i.2.val.elim0⟩, fun i => i.elim0, fun i => i.elim0⟩
     rw [coefficients_evaluate]
     exact degreeBounded 1
 

@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeQuantityRecovery
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeSubsignature
 
-/-! # All native typing and raw Law equations in the ambient candidate presentation -/
+/-! # All native typing and raw Law equations in the ambient candidate presentation
+
+## Implementation notes
+
+The typing profile is global, so the operation and quantity indices of a
+raw Law remain the original ones throughout compilation. Each Law also
+retains its declaration vertex. The enclosing vertex declarations check
+support of the raw syntax there, before using its normal form in the local
+Part I theory. A normalized equation can forget names that still occur in
+the written Law.
+-/
 
 universe u
 noncomputable section
@@ -23,13 +33,18 @@ structure Source (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.
 namespace Source
 variable (S : Source D k kind vertexCount)
 
+/-- The native subsystem with no marked primitives and no original Law declarations. -/
 def empty (D : DiagramSignature) (k : Type u) [CommRing k] (kind : Fin D.primitiveCount → Bool)
     (vertexCount : ℕ) : Source D k kind vertexCount :=
   ⟨fun _ => .polynomial, 0, Fin.elim0, Fin.elim0⟩
 
+/-- Typing rows are indexed by native operations and output coordinates.
+A Law row retains the index of its original raw declaration. -/
 abbrev RowIndex :=
   (Σ f : Fin S.profile.signature.primitiveCount, Fin (S.profile.signature.rank (S.profile.signature.output f))) ⊕ Fin S.lawCount
 
+/-- Include either a multilinearity test or the normal form of the selected
+raw Law in the ambient coordinate presentation, using the original names. -/
 def equation : S.RowIndex → ScalarEquation D k
   | .inl ⟨f,j⟩ => S.profile.includeEquation (row f j)
   | .inr i => S.profile.includeEquation (S.law i).declared.compile.equation
@@ -41,6 +56,8 @@ def Holds (c : k →+* R) (A : SemanticData D R) : Prop :=
   (∀ f, Multilinear (S.profile.restrict A) f) ∧
     ∀ i, RawHolds (S.profile.restrict A) S.profile.quantity_fixed (S.law i)
 
+/-- The generated rows enforce both intrinsic multilinearity and the original
+unnormalized Laws, evaluated on the reconstructed native maps. -/
 theorem equations_iff (c : k →+* R) (A : SemanticData D R) :
     (∀ z, (S.equation z).Holds c A) ↔ S.Holds c A := by
   letI := c.toAlgebra
@@ -57,6 +74,8 @@ theorem equations_iff (c : k →+* R) (A : SemanticData D R) :
       exact ((S.law i).declared.compile.equation_holds_iff c B).mpr
         ((raw_iff B S.profile.quantity_fixed typed (S.law i)).mpr (laws i))
 
+/-- An ambient comparison preserves the multilinearity conditions and each
+original raw native Law, via the same comparison on its normalized equation. -/
 theorem holds_of_comparison (c : k →+* R) {A B : SemanticObject (rawPresentation D k) c} (g : A ⟶ B)
     (h : S.Holds c A.val) : S.Holds c B.val := by
   letI := c.toAlgebra

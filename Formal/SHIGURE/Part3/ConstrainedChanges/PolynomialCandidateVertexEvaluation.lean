@@ -28,7 +28,8 @@ theorem structure_of_comparison {A B : SemanticObject (rawPresentation V.signatu
     fun i => ?_, V.frameAndShared_of_comparison L.referenceValue c g h.referenceAndShared,
     fun i => (L.scalarLaw i).holds_of_comparison g (h.scalar i), L.native.holds_of_comparison c g h.native,
     fun i s => L.fixedPaths.naturalSquare_of_comparison c g i s (h.fixedPathSquares i s),
-    L.localLawsHold_of_comparison c g h.localLaws⟩
+    L.localLawsHold_of_comparison c g h.localLaws,
+    fun i => parameterSquare_of_comparison L.parameterTranslation c g i (h.parameters i)⟩
   let z := V.fixedArrow L.referenceArrow i
   exact (z.naturalSquare_iff c B.val).mpr
     (z.holds_of_comparison c (extractComparison sc) ((z.naturalSquare_iff c A.val).mp (h.fixedArrows i)))

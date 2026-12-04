@@ -63,7 +63,7 @@ def ChartDeclarations.supports (declared : V.ChartDeclarations) {v : Fin V.verte
 private def parameterOperationAt {v : Fin V.vertexCount}
     (op : Operation (V.partISignature v k)) : Prop :=
   match op with
-  | .total (.inl (.scalarParameter i)) => V.parameterAt v i
+  | .total (.inl (.scalarParameter i _)) => V.parameterAt v i
   | _ => True
 
 /-- Every parameter read in the original syntax belongs to the vertex.

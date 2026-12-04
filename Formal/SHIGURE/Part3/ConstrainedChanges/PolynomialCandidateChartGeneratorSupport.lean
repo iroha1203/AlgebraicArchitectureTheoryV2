@@ -52,7 +52,9 @@ private theorem binaryVariables_support {Γ : List (V.PartISort (V.target g))} {
     | here => trivial
     | there q => nomatch q
 
-private theorem builtin_support (lawCharts : L.base.PartIChartTranslation g)
+private theorem builtin_support
+    (parameterSupport : ∀ i : V.ParameterIndex, L.charts.declared.supports (L.base.parameterTranslation i))
+    (lawCharts : L.base.PartIChartTranslation g)
     (b : V.PartIBuiltin (V.source g) k)
     (h : L.charts.declared.includesOperation (.total (.inl b))) :
     L.charts.declared.supports (L.base.partIBuiltinReplacement g (L.canonicalCharts g lawCharts) b) := by
@@ -62,7 +64,7 @@ private theorem builtin_support (lawCharts : L.base.PartIChartTranslation g)
   | vectorAdd _ => exact ⟨True.intro, L.binaryVariables_support g .here (.there .here)⟩
   | vectorSmul _ => exact ⟨True.intro, L.binaryVariables_support g .here (.there .here)⟩
   | scalarConstant _ => exact ⟨True.intro, fun i => nomatch i⟩
-  | scalarParameter _ => exact ⟨True.intro, fun i => nomatch i⟩
+  | scalarParameter i present => exact parameterSupport ⟨g, ⟨i, present⟩⟩
   | scalarAdd => exact ⟨True.intro, L.binaryVariables_support g .here (.there .here)⟩
   | scalarMul => exact ⟨True.intro, L.binaryVariables_support g .here (.there .here)⟩
   | coordinate s fixed j =>
@@ -83,6 +85,7 @@ private theorem builtin_support (lawCharts : L.base.PartIChartTranslation g)
 /-- The actual generator interpretation is closed on the original primitive
 and chart operation support. -/
 theorem generatorClosed
+    (parameterSupport : ∀ i : V.ParameterIndex, L.charts.declared.supports (L.base.parameterTranslation i))
     (primitiveSupport : ∀ i : V.PreservationIndex, L.charts.declared.supports (L.base.translation i).toPartI)
     (lawCharts : L.base.PartIChartTranslation g)
     (p : L.GeneratorDerivations g lawCharts) :
@@ -96,7 +99,7 @@ theorem generatorClosed
   cases op with
   | total f =>
     cases f with
-    | inl b => exact L.builtin_support g lawCharts b allowed
+    | inl b => exact L.builtin_support g parameterSupport lawCharts b allowed
     | inr f => exact primitive f.val
   | quantity f => exact primitive f.down.val
   | partialOp op => exact op.elim

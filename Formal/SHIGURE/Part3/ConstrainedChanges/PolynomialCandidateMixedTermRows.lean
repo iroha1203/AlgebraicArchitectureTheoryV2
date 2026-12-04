@@ -39,7 +39,7 @@ private def buildBuiltin (b : V.PartIBuiltin v k) :
   | .vectorAdd _ => fun e j => .add (e .here j) (e (.there .here) j)
   | .vectorSmul _ => fun e j => .mul (e .here) (e (.there .here) j)
   | .scalarConstant a => fun _ => .scalar a
-  | .scalarParameter p => fun _ => .parameter p
+  | .scalarParameter p _ => fun _ => .parameter p
   | .scalarAdd => fun e => .add (e .here) (e (.there .here))
   | .scalarMul => fun e => .mul (e .here) (e (.there .here))
   | .coordinate _ _ j => fun e => e .here j

@@ -262,18 +262,69 @@ theorem law_only_private_zero_candidate :
 private abbrev parameterVertex (declared : Bool) : VertexSignatures :=
   { V with parameterCount := 1, parameterAt := fun _ _ => declared = true }
 
-private def parameterRead (declared : Bool) :
+private def parameterRead (declared : Bool) (present : declared = true) :
     SHIGURE.Term ((parameterVertex declared).partISignature 0 ℤ)
       [(parameterVertex declared).vectorSort 0 ⟨0, rfl⟩] none :=
-  partIApplyBuiltin (.scalarParameter 0) .empty
+  partIApplyBuiltin (.scalarParameter 0 present) .empty
 
 /-- A parameter read is rejected in the original authored translation
-syntax when the target vertex does not declare that parameter. -/
-theorem unretained_parameter_rejected : ¬ parametersSupported (parameterRead false) :=
-  fun h => Bool.noConfusion h.1
+signature when the target vertex does not declare that parameter. -/
+theorem unretained_parameter_rejected :
+    ¬ (parameterVertex false).parameterAt 0 (0 : Fin 1) :=
+  fun h => Bool.noConfusion h
 
 /-- The same authored term is accepted when its target declares the parameter. -/
-theorem retained_parameter_supported : parametersSupported (parameterRead true) :=
+theorem retained_parameter_supported : parametersSupported (parameterRead true rfl) :=
   ⟨rfl, fun i => nomatch i⟩
+
+private abbrev scopedVertex : VertexSignatures where
+  vertexCount := 2
+  carrierCount := 0
+  sortOwner i := i.elim0
+  rank i := i.elim0
+  primitiveCount := 0
+  primitiveOwner i := i.elim0
+  arity i := i.elim0
+  input i := i.elim0
+  output i := i.elim0
+  degree i := i.elim0
+  kind i := i.elim0
+  inputAt _ i := i.elim0
+  outputAt _ i := i.elim0
+  sharedInput i := i.elim0
+  sharedOutput i := i.elim0
+  generatorCount := 1
+  source _ := 0
+  target _ := 1
+  onSort _ s := s.val.elim0
+  onShared _ s := s.val.elim0
+  fixedVertex _ := False
+  fixedGenerator _ := False
+  fixedSource _ h := h.elim
+  fixedTarget _ h := h.elim
+  parameterCount := 1
+  parameterAt v _ := v = 0
+
+private def replaceWithTwo : scopedVertex.ParameterTranslation ℤ :=
+  fun _ => partIApplyBuiltin (.scalarConstant (2 : ℤ)) .empty
+
+/-- The target really lacks the original source parameter. Its original
+translation may instead use a closed target literal, and the generated
+row tests exactly that literal on the retained source parameter. -/
+theorem source_only_parameter_literal {R : Type} [CommRing R] (c : ℤ →+* R)
+    (A : SemanticData scopedVertex.signature R) :
+    (¬ scopedVertex.parameterAt (scopedVertex.target 0) 0) ∧
+      ((∀ i, (parameterRow replaceWithTwo i).Holds c A) ↔ A.parameter (0 : Fin 1) = c 2) := by
+  refine ⟨by decide, ?_⟩
+  rw [parameterRows_iff]
+  constructor
+  · intro h
+    have atBase := h ⟨0, ⟨0, rfl⟩⟩ R
+    change algebraMap R R (A.parameter (0 : Fin 1)) = algebraMap R R (c 2) at atBase
+    simpa only [Algebra.algebraMap_self_apply] using atBase
+  · intro h i T _ _
+    have same : i.2.val = (0 : Fin 1) := Subsingleton.elim _ _
+    change algebraMap R T (A.parameter i.2.val) = algebraMap R T (c 2)
+    rw [same, h]
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidates.AuthoredChartExamples

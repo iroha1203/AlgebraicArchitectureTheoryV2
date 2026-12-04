@@ -58,7 +58,7 @@ private abbrev relation : Relation V where
   targetSort _ := rfl
 
 private abbrev L : Declarations V ℤ where
-  translation i := .zero (V.onSort i.1 (V.sourceOutput i))
+  translation i := .written (.zero (V.onSort i.1 (V.sourceOutput i)))
   strict i := i.property.elim
   referenceValue i := i.1.property.elim
   referenceArrow i := i.1.property.elim
@@ -151,7 +151,7 @@ private def zeroDerivations : L.PartIInterpretationDerivations g charts where
         apply variablesApplicationDefined (P := L.partILocalTheory (V.target g)) (f := Sum.inl (.scalarConstant a)) (fun i => i)
         intro _ i
         nomatch i
-      | scalarParameter i => exact i.elim0
+      | scalarParameter i _ => exact i.elim0
       | scalarAdd =>
         apply variablesApplicationDefined (P := L.partILocalTheory (V.target g)) (f := Sum.inl .scalarAdd) (fun i => i)
         intro _ i
@@ -238,7 +238,7 @@ private theorem state_admissible : SemanticAdmissible L.presentation c (record f
   refine ⟨⟨?_, state_equations, ?_, fun i => i.property.elim, fun _ _ _ a => (noFrame a).elim,
     fun i => i.1.property.elim, ⟨fun i => i.1.property.elim, fun i => i.property.elim, fun i => (noFrame i.val).elim⟩,
     fun i => i.elim0, NativeTyping.Source.empty_holds c _, fun i => i.elim0,
-    ⟨fun i => i.elim0, fun i => i.elim0⟩⟩, fun i => i.elim0, fun i => i.elim0⟩
+    ⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.2.val.elim0⟩, fun i => i.elim0, fun i => i.elim0⟩
   · rw [coefficients_evaluate]
     intro f j ν h
     change coeff ν (0 : MvPolynomial (V.signature.InputCoordinate f) ℤ) = 0
@@ -317,7 +317,7 @@ theorem state_candidate_fails_theory_relation :
 
 
 private abbrev preservingDeclarations : Declarations V ℤ :=
-  { L with translation := fun i => .primitive ⟨i.2.val, i.2.property⟩ (fun j => .var j) }
+  { L with translation := fun i => .written (.primitive ⟨i.2.val, i.2.property⟩ (fun j => .var j)) }
 
 private def preservingCharts (j : Fin V.generatorCount) :
     preservingDeclarations.PartIChartTranslation j where
@@ -349,7 +349,7 @@ private theorem preservingTerms (op : Operation preservingTheory.signature) :
   case partialOp p => exact p.elim
   case' total p => cases p
   case' total.inl b => cases b
-  case total.inl.scalarParameter i => exact i.elim0
+  case total.inl.scalarParameter i _ => exact i.elim0
   case total.inl.coordinate s h j => exact (noFixedSort s.val h).elim
   case total.inl.vectorOfCoordinates s h => exact (noFixedSort s.val h).elim
   all_goals
@@ -420,13 +420,13 @@ private theorem preservingAdmissible :
   refine (preservingDeclarations.semantic_iff c _).mpr
     ⟨⟨h.degree, ⟨h.equations.vectors, h.equations.paths⟩, ?_, h.strict, h.frames,
       h.fixedArrows, h.referenceAndShared, h.scalar, h.native, h.fixedPathSquares,
-      ⟨fun i => i.elim0, fun i => i.elim0⟩⟩, extra⟩
+      ⟨fun i => i.elim0, fun i => i.elim0⟩, h.parameters⟩, extra⟩
   intro i S _ _ x
   have zero (p : Fin V.primitiveCount) (j : Fin (V.rank (V.output p)))
       (z : V.signature.InputCoordinate p → S) :
       ((record false).evaluate.primitive p j).run z = 0 :=
     show aeval z (0 : MvPolynomial (V.signature.InputCoordinate p) ℤ) = 0 from map_zero (aeval z)
-  simp only [TargetTerm.value, zero]
+  simp only [Replacement.value, TargetTerm.value, zero]
   exact ((V.component i.1 (V.sourceOutput i)).natural (record false).evaluate).run.map_zero
 
 private def preservingCandidate : SyntaxObject preservingDeclarations.presentation c :=

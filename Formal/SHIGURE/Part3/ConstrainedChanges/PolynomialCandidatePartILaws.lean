@@ -64,12 +64,14 @@ theorem scalarLawAt_support (v : Fin V.vertexCount) (i : L.ScalarLawAt v) :
     ScalarLawCompiler.OccursAt (V := V) (fun f : Fin V.primitiveCount => f) w (L.scalarLaw i.val))
     i.property) (L.scalarLawSupported i.val)
 
-/-- The normal form of a raw native Law is supported at its declaring vertex. -/
+/-- Support of the original native Law at its declaring vertex supplies
+support of the normal form consumed by the Part I compiler. -/
 theorem nativeLawAt_support (v : Fin V.vertexCount) (i : L.NativeLawAt v) :
     ScalarLawCompiler.OccursAt (V := V) L.native.profile.original v (L.native.law i.val).declared.compile :=
   Eq.mp (congrArg (fun w =>
     ScalarLawCompiler.OccursAt (V := V) L.native.profile.original w (L.native.law i.val).declared.compile)
-    i.property) (L.nativeLawSupported i.val)
+    i.property) (ScalarLawCompiler.NativeOccursAt.compile L.native.profile.original
+      (L.native.lawVertex i.val) (L.nativeLawSupported i.val))
 
 /-- Retype the original scalar Law in the local polynomial language. -/
 def scalarLocalLaw (v : Fin V.vertexCount) (i : L.ScalarLawAt v) : LocalScalarLaw V k :=

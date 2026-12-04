@@ -103,9 +103,9 @@ theorem vertexModelIso_square {A B : SemanticObject L.presentation c}
   exact I.wordCarrier_comm c m T p s x
 
 /-- A comparison can be read from the original Part I diagram. The linear
-family is indexed by the original global labels. A label with empty vertex
-support still has data in the rule presentation and retains its compatibility
-equation here. The vertex isomorphisms supply every supported primitive square. -/
+family is indexed by the original declaration labels. Every sort and
+primitive has an occurrence, and the vertex isomorphisms supply the
+primitive squares there. -/
 structure ModelComparison (A B : SemanticObject L.presentation c) where
   onCarrier {T : Type u} [CommRing T] [Algebra R T] (s : Fin V.carrierCount) :
     (Fin (V.rank s) → T) ≃ₗ[T] (Fin (V.rank s) → T)
@@ -121,12 +121,6 @@ structure ModelComparison (A B : SemanticObject L.presentation c) where
     (vertex v T).hom.hom.onSort (V.vectorSort v s) x = onCarrier s.val x
   word (T : Type u) [CommRing T] [Algebra R T] {a b : Fin V.vertexCount} (p : V.Word a b) :
     I.WordSquare c T p (vertex a T).hom (vertex b T).hom
-  unplacedPrimitive {T : Type u} [CommRing T] [Algebra R T] (p : Fin V.primitiveCount)
-      (absent : ¬ ∃ v, (V.primitiveOwner p).At v)
-      (x : V.signature.InputCoordinate p → T) :
-    onCarrier (V.output p) (fun j => (A.val.primitive p j).run x) =
-      fun j => (B.val.primitive p j).run
-        (fun i => onCarrier (V.input p i.1) (fun z => x ⟨i.1, z⟩) i.2)
   frame {T : Type u} [CommRing T] [Algebra R T] (f : Fin V.signature.fixedCount)
       (x : Fin (V.rank (V.signature.fixedCarrier f)) → T) :
     (B.val.frame f).run (onCarrier (V.signature.fixedCarrier f) x) = (A.val.frame f).run x
@@ -168,7 +162,6 @@ def ofSemantic (m : SemanticComparison A.val B.val) : I.ModelComparison c A B wh
   word := by
     intro T _ _ a b p
     exact I.vertexModelIso_square c m T p
-  unplacedPrimitive p _ x := m.primitive p x
   frame := m.frame
   fixedSort := m.fixedSort
   parameter := m.parameter
@@ -252,11 +245,8 @@ def toSemantic (m : I.ModelComparison c A B) : SemanticComparison A.val B.val wh
   onCarrier := m.onCarrier
   natural := m.natural
   primitive p x := by
-    classical
-    by_cases h : ∃ v, (V.primitiveOwner p).At v
-    · obtain ⟨v, hp⟩ := h
-      exact m.primitive_at v ⟨p, hp⟩ x
-    · exact m.unplacedPrimitive p h x
+    obtain ⟨v, hp⟩ := (V.primitiveOwner p).exists_at
+    exact m.primitive_at v ⟨p, hp⟩ x
   edge := m.raw_edge
   frame := m.frame
   fixedSort := m.fixedSort

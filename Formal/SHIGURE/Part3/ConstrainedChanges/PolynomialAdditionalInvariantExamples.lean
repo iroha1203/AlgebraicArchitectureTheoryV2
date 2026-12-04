@@ -62,6 +62,7 @@ private theorem degreeBounded (a : ℤ) : (datum a).DegreeBounded := by
 
 private abbrev declarations (extra : MvPolynomial V.signature.Slot ℤ) : V.Declarations ℤ where
   translation i := i.1.elim0
+  parameterTranslation i := i.1.elim0
   strict p := p.property.elim
   referenceValue i := i.1.property.elim
   referenceArrow i := i.1.val.elim0
@@ -93,6 +94,7 @@ private theorem structureHolds (extra : MvPolynomial V.signature.Slot ℤ) (a : 
   case native => exact NativeTyping.Source.empty_holds c _
   case fixedPathSquares => exact fun i => i.elim0
   case localLaws => exact ⟨fun i => i.elim0, fun i => i.elim0⟩
+  case parameters => exact fun i => i.1.elim0
 
 private def rawObject (a : ℤ) : SemanticObject (rawPresentation V.signature ℤ) c :=
   ⟨(datum a).evaluate, by

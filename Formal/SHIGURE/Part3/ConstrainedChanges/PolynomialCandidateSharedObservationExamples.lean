@@ -13,7 +13,38 @@ open MvPolynomial WrittenDiagram
 open SHIGURE.SemanticChanges
 
 private def owner (s : Fin 3) : Ownership (Fin 2) :=
-  if s = 2 then .shared (fun _ => True) else .privateAt (if s = 0 then 0 else 1)
+  if s = 2 then .shared (fun _ => True) ⟨0, trivial⟩ else .privateAt (if s = 0 then 0 else 1)
+
+private abbrev sparseShared : Ownership (Fin 2) :=
+  Ownership.sharedOfOccurrences
+    (fun i : Σ _ : Fin 2, Unit => i.1) ⟨0, ()⟩
+
+/-- A common label read from named occurrences can be present at a single
+vertex without adding the declaration to the other vertex. -/
+theorem shared_support_from_occurrences :
+    sparseShared.At 0 ∧ ¬ sparseShared.At 1 := by
+  constructor
+  · exact ⟨(), rfl⟩
+  · rintro ⟨_, h⟩
+    exact (by decide : (1 : Fin 2) ≠ 0) h
+
+/-- An everywhere-absent declaration cannot be represented, even as shared. -/
+theorem no_unplaced_label (o : Ownership (Fin 1)) : ¬ ∀ v, ¬ o.At v := by
+  intro h
+  obtain ⟨v, hv⟩ := o.exists_at
+  exact h v hv
+
+/-- An empty diagram has no sort or primitive declaration labels. -/
+theorem empty_vertices_have_no_labels (D : VertexSignatures) (empty : D.vertexCount = 0) :
+    D.carrierCount = 0 ∧ D.primitiveCount = 0 := by
+  have noVertex (v : Fin D.vertexCount) : False := (Fin.cast empty v).elim0
+  refine ⟨Nat.eq_zero_of_not_pos ?_, Nat.eq_zero_of_not_pos ?_⟩
+  · intro h
+    obtain ⟨v, _⟩ := (D.sortOwner ⟨0, h⟩).exists_at
+    exact noVertex v
+  · intro h
+    obtain ⟨v, _⟩ := (D.primitiveOwner ⟨0, h⟩).exists_at
+    exact noVertex v
 
 private abbrev V : VertexSignatures where
   vertexCount := 2
@@ -53,7 +84,7 @@ private def translation : V.PolynomialTranslation ℤ := by
   rintro ⟨g,p,hp⟩
   change (0 : Fin 2) = p at hp
   subst p
-  exact .primitive (⟨1,rfl⟩ : V.PrimitiveAt (V.target g)) (fun i => .var i)
+  exact .written (.primitive (⟨1,rfl⟩ : V.PrimitiveAt (V.target g)) (fun i => .var i))
 
 private abbrev L : VertexSignatures.Declarations V ℤ where
   translation := translation

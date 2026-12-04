@@ -29,7 +29,7 @@ inductive PartIBuiltin (k : Type u)
   | vectorAdd (s : V.SortAt v)
   | vectorSmul (s : V.SortAt v)
   | scalarConstant (a : k)
-  | scalarParameter (i : Fin V.parameterCount)
+  | scalarParameter (i : Fin V.parameterCount) (declared : V.parameterAt v i)
   | scalarAdd
   | scalarMul
   | coordinate (s : V.SortAt v) (fixed : V.signature.fixedSort s.val) (j : Fin (V.rank s.val))
@@ -41,7 +41,7 @@ def partIBuiltinArity {k : Type u} : V.PartIBuiltin v k → SHIGURE.Arity (V.Par
   | .vectorAdd s => ⟨[V.vectorSort v s, V.vectorSort v s], V.vectorSort v s⟩
   | .vectorSmul s => ⟨[none, V.vectorSort v s], V.vectorSort v s⟩
   | .scalarConstant _ => ⟨[], none⟩
-  | .scalarParameter _ => ⟨[], none⟩
+  | .scalarParameter _ _ => ⟨[], none⟩
   | .scalarAdd => ⟨[none, none], none⟩
   | .scalarMul => ⟨[none, none], none⟩
   | .coordinate s _ _ => ⟨[V.vectorSort v s], none⟩
@@ -96,7 +96,7 @@ def partIBuiltinValue (c : k →+* R) (A : SemanticData V.signature R) :
     let M := Fin (V.rank s.val) → T
     HSMul.hSMul (α := T) (β := M) (γ := M) (x .here) (x (.there .here))
   | .scalarConstant a, _ => algebraMap R T (c a)
-  | .scalarParameter i, _ => algebraMap R T (A.parameter i)
+  | .scalarParameter i _, _ => algebraMap R T (A.parameter i)
   | .scalarAdd, x => HAdd.hAdd (α := T) (β := T) (γ := T) (x .here) (x (.there .here))
   | .scalarMul, x => HMul.hMul (α := T) (β := T) (γ := T) (x .here) (x (.there .here))
   | .coordinate _ _ j, x => x .here j

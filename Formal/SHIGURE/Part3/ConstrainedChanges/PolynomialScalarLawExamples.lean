@@ -22,7 +22,7 @@ open scoped BigOperators
 private abbrev V : VertexSignatures where
   vertexCount := 1
   carrierCount := 1
-  sortOwner _ := .shared (fun _ => True)
+  sortOwner _ := .shared (fun _ => True) ⟨0, trivial⟩
   rank _ := 1
   primitiveCount := 2
   primitiveOwner _ := .privateAt 0
@@ -193,8 +193,11 @@ private abbrev declarations : VertexSignatures.Declarations V ℤ where
   scalarLawSupported _ :=
     ⟨fun i => i.elim0, ⟨⟨⟨⟨0, trivial⟩, rfl⟩⟩, rfl, fun i => i.elim0⟩, trivial⟩
   native := nativeSource
-  nativeLawSupported _ := VertexSignatures.ScalarLawCompiler.native_compile_occursAt
-    (V := V) profile.original 0 (fun _ => rfl) rawSquare.declared (fun _ => trivial)
+  nativeLawSupported _ := by
+    change VertexSignatures.ScalarLawCompiler.NativeOccursAt (V := V) profile.original 0 rawSquare
+    rw [raw_square_eq_native]
+    exact VertexSignatures.ScalarLawCompiler.native_tuple_occursAt
+      (V := V) profile.original 0 square (fun _ => rfl) (fun _ => trivial)
   relationCount := 0
   relation := Fin.elim0
   additionalCount := 0
@@ -363,7 +366,8 @@ theorem scalar_laws_semantic_admissible :
   refine ⟨⟨?_, ⟨fun i => i.elim0, fun i => i.1.elim0⟩, fun i => i.1.elim0,
     fun f => f.property.elim, fun _ _ _ i => (noFrame i).elim, fun i => i.1.val.elim0,
     ⟨fun i => i.1.property.elim, fun i => i.val.1.elim0, fun i => (noFrame i.val).elim⟩,
-    fun _ => nullary_one_accepted, ⟨typed_quantity 1 epsilon, fun _ => quantity_nilpotent_accepted.2⟩, fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩⟩,
+    fun _ => nullary_one_accepted, ⟨typed_quantity 1 epsilon, fun _ => quantity_nilpotent_accepted.2⟩,
+    fun i => i.elim0, ⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.2.val.elim0⟩,
     fun i => i.elim0, fun i => i.elim0⟩
   rw [coefficients_evaluate]
   exact datum_degree 1 epsilon

@@ -62,7 +62,7 @@ def TargetTerm.toPartI :
 def TargetScalar.toPartI :
     V.TargetScalar v k Γ → PartITerm V v k (partIContext V v Γ) none
   | .scalar a => partIApplyBuiltin (.scalarConstant a) .empty
-  | .parameter i _ => partIApplyBuiltin (.scalarParameter i) .empty
+  | .parameter i present => partIApplyBuiltin (.scalarParameter i present) .empty
   | .coordinate s h t j => partIApplyBuiltin (.coordinate s (V.shared_is_fixed s.val h) j)
       (.cons t.toPartI .empty)
   | .coordinateAt s h t j => partIApplyBuiltin (.coordinate s h j) (.cons t.toPartI .empty)

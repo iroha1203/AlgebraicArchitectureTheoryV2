@@ -22,7 +22,7 @@ inductive PartILinearBuiltin (k : Type u)
   | vectorAdd (s : V.SortAt v)
   | vectorSmul (s : V.SortAt v)
   | scalarConstant (a : k)
-  | scalarParameter (i : Fin V.parameterCount)
+  | scalarParameter (i : Fin V.parameterCount) (declared : V.parameterAt v i)
   | scalarAdd
   | scalarMul
 
@@ -33,7 +33,7 @@ def PartILinearBuiltin.toEnriched {V : VertexSignatures} {v : Fin V.vertexCount}
   | .vectorAdd s => .vectorAdd s
   | .vectorSmul s => .vectorSmul s
   | .scalarConstant a => .scalarConstant a
-  | .scalarParameter i => .scalarParameter i
+  | .scalarParameter i present => .scalarParameter i present
   | .scalarAdd => .scalarAdd
   | .scalarMul => .scalarMul
 
@@ -110,7 +110,13 @@ private theorem partILinearState_value (charts : L.PartIChartTranslation g)
     let H := ((V.component g s).natural A.val).run (S := T)
     exact (H.map_smul (x .here) (x (.there .here))).symm
   | scalarConstant _ => rfl
-  | scalarParameter _ => rfl
+  | scalarParameter i present =>
+    have h := ((L.semantic_iff c A.val).mp A.property).1.parameters ⟨g, ⟨i, present⟩⟩ T
+    let e := (x.map (partIState g A.val)).mapSorts (partISortMap g)
+    change (L.parameterTranslation ⟨g, ⟨i, present⟩⟩).totalValue (partIStructure c A.val) e =
+      algebraMap R T (A.val.parameter i)
+    rw [Assignment.eq_empty e]
+    exact h.symm
   | scalarAdd => rfl
   | scalarMul => rfl
 
