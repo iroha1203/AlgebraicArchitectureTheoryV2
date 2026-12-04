@@ -1,0 +1,127 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BoundedRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedNaturalModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedNaturalModels
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedPolynomialReducts
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FixedReductDegenerateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalRankTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalRestrictionBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalSignatureRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.RestrictionCoefficientReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.RestrictionCoefficientTransport
+
+/-! # Kernel audit for natural fixed reducts and actual fixed models -/
+
+namespace SHIGURE.AxiomAudit.Part3NaturalFixedReducts
+
+/-- A nonempty namespace checked by the standard dependency command. -/
+theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
+  propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.PrimitiveDegreeBounds.restrict,
+  SHIGURE.PolynomialRealizations.rename_mem_restrictTotalDegree,
+  SHIGURE.PolynomialRealizations.NaturalStructure.HasDegreeBounds.restrict,
+  SHIGURE.PolynomialRealizations.boundedCoefficientArrayRestrict,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_restrict,
+  SHIGURE.PolynomialRealizations.boundedPrimitivePolynomialEquiv_symm_restrict,
+  SHIGURE.PolynomialRealizations.boundedCoefficientArrayRestrict_total,
+  SHIGURE.PolynomialRealizations.boundedCoefficientArrayRestrict_quantity,
+  SHIGURE.PolynomialRealizations.boundedCoefficientArrayRestrict_baseChange,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.fixedModel,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.fixedModel_eq_direct,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.identity_fixes,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.identityFixedHom,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.identityFixedHom_apply,
+  SHIGURE.PolynomialRealizations.FixedNaturalModelExamples.zero_not_fixes,
+  SHIGURE.PolynomialRealizations.NaturalModel.toFixedModel,
+  SHIGURE.PolynomialRealizations.NaturalModel.toFixedModel_model,
+  SHIGURE.PolynomialRealizations.NaturalModel.toFixedModel_fixed,
+  SHIGURE.PolynomialRealizations.NaturalModel.toFixedModel_carrier_eq,
+  SHIGURE.PolynomialRealizations.NaturalModel.fixedPolynomialReduct_iff_exists_fixedModels,
+  SHIGURE.PolynomialRealizations.NaturalModel.fixedPolynomialReduct_iff_actual_reduct,
+  SHIGURE.PolynomialRealizations.NaturalLinearPrimitiveChange.realModelHom,
+  SHIGURE.PolynomialRealizations.NaturalLinearPrimitiveChange.realModelHom_apply,
+  SHIGURE.PolynomialRealizations.sharedRankEquality,
+  SHIGURE.PolynomialRealizations.NaturalLinearPrimitiveChange.realModelHom_fixesCarriers,
+  SHIGURE.PolynomialRealizations.NaturalLinearPrimitiveChange.toFixedModelHom,
+  SHIGURE.PolynomialRealizations.NaturalLinearPrimitiveChange.toFixedModelHom_modelHom,
+  SHIGURE.PolynomialRealizations.fixedTotalResidual,
+  SHIGURE.PolynomialRealizations.fixedQuantityResidual,
+  SHIGURE.PolynomialRealizations.FixedPolynomialReduct,
+  SHIGURE.PolynomialRealizations.fixedPolynomialReduct_iff_coefficients,
+  SHIGURE.PolynomialRealizations.fixedPolynomialReduct_iff_natural,
+  SHIGURE.PolynomialRealizations.fixedPolynomialReduct_iff_actual_reduct,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRingSource,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRingFixedData,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRing_fixed_one,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRingFixedModel,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRingFixedModel_model,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZeroNatural,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZeroData,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.zeroRanks,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZero_fixed,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZeroModel,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZeroFixedModel,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.rankZeroFixedModel_model,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.repeatedInputEquiv,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.repeated_first_position,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.repeated_second_position,
+  SHIGURE.PolynomialRealizations.FixedReductDegenerateExamples.repeated_inputs_distinct,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank_rfl,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank_trans,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank_symm,
+  SHIGURE.PolynomialRealizations.NaturalStructure.coefficients_changeRank,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.toStructure_changeRank,
+  SHIGURE.PolynomialRealizations.NaturalStructure.changeRank_restrict,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.parameterSignature,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.parameterNames,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.fixedNatural,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.restrict_natural_eq_zero,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.actual_fixed_reduct,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.actualFixedModel,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.actualFixedModel_model,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.actual_reduct_ne_one,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.not_all_actual_reduct_one,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.fixedRanks,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.fixed_zero,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.not_fixed_one,
+  SHIGURE.PolynomialRealizations.NaturalRestrictionBasicExamples.fixedResidual_constant_coefficient,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict,
+  SHIGURE.PolynomialRealizations.NaturalStructure.toStructure_restrict,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_carrier,
+  SHIGURE.PolynomialRealizations.position_mapSorts,
+  SHIGURE.PolynomialRealizations.restrictionInputEquiv,
+  SHIGURE.PolynomialRealizations.restrictionInputEquiv_apply,
+  SHIGURE.PolynomialRealizations.restrictionInputEquiv_symm_apply,
+  SHIGURE.PolynomialRealizations.restrictionInputEquiv_position,
+  SHIGURE.PolynomialRealizations.assignmentCoordinatesEquiv_mapSorts,
+  SHIGURE.PolynomialRealizations.restrictionArityInputEquiv,
+  SHIGURE.PolynomialRealizations.assignmentCoordinatesEquiv_retype,
+  SHIGURE.PolynomialRealizations.aeval_restriction_rename,
+  SHIGURE.PolynomialRealizations.totalRestrictionInputEquiv,
+  SHIGURE.PolynomialRealizations.quantityRestrictionInputEquiv,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_total_app,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_quantity_app,
+  SHIGURE.PolynomialRealizations.NaturalStructure.coefficients_restrict_total,
+  SHIGURE.PolynomialRealizations.NaturalStructure.coefficients_restrict_quantity,
+  SHIGURE.SignatureNames.comp,
+  SHIGURE.PolynomialRealizations.SignatureNames_restrict_identity,
+  SHIGURE.PolynomialRealizations.SignatureNames_restrict_comp,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_identity,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_comp,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.coefficients_restrict_baseChange,
+  SHIGURE.PolynomialRealizations.NaturalStructure.restrict_changeRank_baseChange,
+  SHIGURE.PolynomialRealizations.fixedTotalResidual_baseChange,
+  SHIGURE.PolynomialRealizations.fixedQuantityResidual_baseChange,
+  SHIGURE.PolynomialRealizations.fixedTotalResidual_coeff_baseChange,
+  SHIGURE.PolynomialRealizations.fixedQuantityResidual_coeff_baseChange,
+  SHIGURE.PolynomialRealizations.FixedPolynomialReduct.baseChange
+]
+
+end SHIGURE.AxiomAudit.Part3NaturalFixedReducts
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3NaturalFixedReducts
