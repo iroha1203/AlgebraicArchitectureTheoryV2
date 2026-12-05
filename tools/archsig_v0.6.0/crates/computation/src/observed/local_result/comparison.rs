@@ -15,14 +15,8 @@ fn local(g: &Graph, r: NodeRef) -> Result<&Data, ValidationFailure> {
 }
 fn field(g: &Graph, r: NodeRef, name: &str) -> Result<NodeRef, ValidationFailure> {
     let d = local(g, r)?;
-    let Some(Json::Obj(w)) = d.part().wire_ref() else {
-        return Err(internal!("有限診断のレコードがない").into());
-    };
     d.part()
-        .arguments
-        .iter()
-        .find(|a| Some(&a.wire()) == w.get(name))
-        .copied()
+        .reference(name)
         .ok_or_else(|| internal!("有限診断の参照fieldがない").into())
 }
 fn elements(g: &Graph, r: NodeRef) -> Result<Vec<NodeRef>, ValidationFailure> {
@@ -226,11 +220,7 @@ pub(super) fn compute(
     } else {
         None
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let answer = if !supported
         && transported.is_none()
         && rational_transported.is_none()

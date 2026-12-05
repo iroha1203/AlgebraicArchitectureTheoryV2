@@ -210,14 +210,7 @@ impl Data {
         if !allowed {
             return None;
         }
-        let Some(Json::Obj(wire)) = self.part().wire_ref() else {
-            return None;
-        };
-        self.part()
-            .arguments
-            .iter()
-            .find(|r| Some(&r.wire()) == wire.get(field))
-            .map(|r| (*r, 1))
+        self.part().reference(field).map(|r| (r, 1))
     }
 }
 fn refs(rs: &[NodeRef]) -> Json {
@@ -470,11 +463,7 @@ fn compute(
                 ));
             }
         }
-        let mut b = Builder {
-            g,
-            base,
-            parts: vec![],
-        };
+        let mut b = Builder::new(g, base);
         let mut scope_domains = vec![];
         let mut parameter_domains = BTreeMap::new();
         let mut laws = vec![];
@@ -1001,11 +990,7 @@ fn diagnose(
         }
     }
     if degree > 1 {
-        let mut b = Builder {
-            g,
-            base,
-            parts: vec![],
-        };
+        let mut b = Builder::new(g, base);
         let (dependencies, scope) = if let Some(expression) = system.expression {
             let original = &data.source.parts[expression.0 - data.source.base];
             let expression = b.push(
@@ -1085,11 +1070,7 @@ fn diagnose(
     } else {
         system.semantic
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let unit = change_result::value(&mut b, &Scalar::Unit)?;
     let tuple = change_result::value(
         &mut b,

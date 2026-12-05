@@ -14,28 +14,24 @@ pub(in crate::observed) fn map(
     cols: usize,
     c: &Control,
 ) -> Result<NodeRef, ValidationFailure> {
-    let mut columns = vec![];
+    let mut map_wire =
+        crate::observed::build_result::module_map_wire::ModuleMapBuilder::new(source, target, cols);
+    let mut seen_args = std::collections::HashSet::from([source.0, target.0]);
     let mut args = vec![source, target];
+    let mut column = Vec::with_capacity(matrix.len());
     for j in 0..cols {
-        let mut column = vec![];
+        column.clear();
         for row in matrix {
             c.checkpoint(Checkpoint::PrimitiveValuation)?;
-            column.push(value(b, &row[j])?);
+            let node = value(b, &row[j])?;
+            if seen_args.insert(node.0) {
+                args.push(node);
+            }
+            column.push(node);
         }
-        args.extend(&column);
-        columns.push(refs(&column));
+        map_wire.push_column(&column)?;
     }
-    b.push(
-        NodeType::ModuleMap(source, target),
-        "module_map",
-        Json::obj([
-            ("source", source.wire()),
-            ("target", target.wire()),
-            ("columns", Json::Arr(columns)),
-        ]),
-        args,
-        None,
-    )
+    b.module_map(map_wire.finish(), args)
 }
 pub(in crate::observed) fn vector(
     b: &mut Builder<'_>,

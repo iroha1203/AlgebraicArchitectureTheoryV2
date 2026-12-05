@@ -302,11 +302,7 @@ fn reject(
     inputs: Vec<NodeRef>,
 ) -> Result<Source, ValidationFailure> {
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let claim = condition(&mut b, r, inputs.clone(), Decision::Refuted)?;
     let mut a = answer(r, claim, Decision::Refuted, BTreeMap::new(), &b);
     fail(&mut a, "observe");
@@ -609,11 +605,7 @@ pub(super) fn compute(
         inputs.extend(public.inputs());
     }
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let range = range_value(&mut b, &shared, &enabled, &inputs)?;
     let input_domain = shared
         .input_domain

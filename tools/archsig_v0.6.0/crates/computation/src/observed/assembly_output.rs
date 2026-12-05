@@ -504,11 +504,7 @@ pub(super) fn failed(
         .failure
         .as_ref()
         .ok_or(internal!("組立ての不成立理由がない"))?;
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let (head, head_value) = input(&mut b, e, field(e, r, "head")?, a, &a.fragments)?;
     let (along, along_value) = input(&mut b, e, field(e, r, "along")?, a, &a.interfaces)?;
     let label = b.scalar(

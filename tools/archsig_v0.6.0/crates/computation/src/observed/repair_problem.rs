@@ -851,11 +851,7 @@ fn pending_application(
         return unsupported(env, g, r);
     }
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let origin = Witness::Architecture(shared.witness.clone());
     let Signature::Change { params, body, .. } =
         &origin.inputs().law().declarations()[&shared.change].signature
@@ -1200,11 +1196,7 @@ fn consume(
         }
     }
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut ranges = BTreeMap::new();
     let mut outputs = BTreeMap::new();
     let mut apply_counterexample = None;
@@ -1408,11 +1400,7 @@ fn unsupported(
         }
     }
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let origin = Witness::Architecture(witness.clone());
     let change = origin
         .request()

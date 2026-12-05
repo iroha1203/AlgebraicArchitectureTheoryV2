@@ -1,3 +1,4 @@
+use super::scalar_index::same_scalar_wire;
 use super::*;
 use std::mem::size_of;
 
@@ -100,11 +101,7 @@ fn scalar_parts_preserve_previous_wire_without_retaining_json() {
     ];
     let control = Control::unlimited();
     let graph = Graph::new(&control);
-    let mut builder = Builder {
-        g: &graph,
-        base: 0,
-        parts: vec![],
-    };
+    let mut builder = Builder::new(&graph, 0);
     for scalar in values {
         // The old push expression was scalar.wire() plus Some(scalar.clone()).
         let expected = scalar.wire().canonical();
@@ -168,11 +165,7 @@ fn legacy(part: &Part) -> LegacyPart {
 fn source_part_equality_keeps_the_previous_wire_order_guard() {
     let control = Control::unlimited();
     let graph = Graph::new(&control);
-    let mut builder = Builder {
-        g: &graph,
-        base: 0,
-        parts: vec![],
-    };
+    let mut builder = Builder::new(&graph, 0);
     let set = || Scalar::Set {
         element: Type::Z,
         items: vec![Scalar::Z(1.into()), Scalar::Z(2.into())],
@@ -297,11 +290,7 @@ fn wire_order_check_does_not_compare_hidden_scalar_metadata_again() {
     ];
     let control = Control::unlimited();
     let graph = Graph::new(&control);
-    let mut builder = Builder {
-        g: &graph,
-        base: 0,
-        parts: vec![],
-    };
+    let mut builder = Builder::new(&graph, 0);
     for (a, b) in pairs {
         // Deliberately exercise the old Eq relation on serialization shapes;
         // these mixed hidden-type sets do not assert input type admissibility.
@@ -366,11 +355,7 @@ fn scalar_wire_order_comparison_keeps_deep_container_stack_growth() {
 fn path_parts_keep_the_original_typed_reference_wire_and_equality() {
     let control = Control::unlimited();
     let graph = Graph::new(&control);
-    let mut builder = Builder {
-        g: &graph,
-        base: 0,
-        parts: vec![],
-    };
+    let mut builder = Builder::new(&graph, 0);
     let source = builder
         .scalar(
             NodeType::Value(Type::Ref("E".into())),

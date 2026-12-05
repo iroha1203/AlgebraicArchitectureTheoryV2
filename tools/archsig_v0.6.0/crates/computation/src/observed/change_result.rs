@@ -199,14 +199,13 @@ fn refs(values: &[NodeRef]) -> Json {
     Json::Arr(values.iter().map(|r| r.wire()).collect())
 }
 pub(super) fn value(b: &mut Builder<'_>, scalar: &Scalar) -> Result<NodeRef, ValidationFailure> {
-    if let Some(reference) = b.g.retained_path_binding(scalar)? {
+    if !super::build_result::scalar_index::is_path_free_primitive(scalar)
+        && let Some(reference) = b.g.retained_path_binding(scalar)?
+    {
         return Ok(reference);
     }
-    for (index, part) in b.parts.iter().enumerate() {
-        b.g.tick()?;
-        if part.scalar.as_ref() == Some(scalar) {
-            return Ok(NodeRef(b.base + index));
-        }
+    if let Some(reference) = b.find_scalar(scalar)? {
+        return Ok(reference);
     }
     b.scalar(
         NodeType::Value(scalar.ty()),
@@ -389,11 +388,7 @@ fn compute_inner(
                 .iter()
                 .all(|reason| matches!(reason.kind, ReasonKind::Missing))
         {
-            let mut b = Builder {
-                g,
-                base,
-                parts: vec![],
-            };
+            let mut b = Builder::new(g, base);
             let reasons = architecture_missing_reasons(
                 &mut b,
                 env,
@@ -435,11 +430,7 @@ fn compute_inner(
         Err(failure) => {
             if let Some(pending) = &failure.partial.pending_integer {
                 if let ValidationFailure::UnsupportedExpression { location, .. } = failure.cause {
-                    let mut b = Builder {
-                        g,
-                        base,
-                        parts: vec![],
-                    };
+                    let mut b = Builder::new(g, base);
                     let mut scope = Scope::default();
                     let mut reasons = vec![];
                     let diagnostics = || {
@@ -733,11 +724,7 @@ pub(super) fn render_search(
     let Signature::Change { params, guard, .. } = &declaration.signature else {
         return Err(internal!("change署名がない").into());
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let subjects = candidates
         .subjects
         .iter()

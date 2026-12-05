@@ -2,11 +2,7 @@
 pub(super) fn compute_model(env: &Environment<'_>, g: &Graph, request: &Request, target: NodeRef,
     base: usize, witness: Arc<ArchitectureWitness>, fixed: Environment<'_>, model: finite_model::Model,
     c: &Control) -> Result<Source,ValidationFailure> {
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut laws = vec![];
     let mut expressions = vec![];
     let mut scope_domains = vec![];
