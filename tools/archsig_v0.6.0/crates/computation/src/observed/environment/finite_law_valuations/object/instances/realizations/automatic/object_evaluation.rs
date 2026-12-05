@@ -1,5 +1,6 @@
 //! 共有有限環の対象評価。特性関数の像でZへの準同型を保持する。
 use super::*;
+#[cfg(test)]
 use crate::construction::ConstructionFailure;
 use num_traits::{One, Zero};
 
@@ -7,6 +8,7 @@ fn step(c: &Control) -> Result<(), ValidationFailure> {
     c.checkpoint(Checkpoint::FiniteLawFunction)?;
     Ok(())
 }
+#[cfg(test)]
 fn ring_failure(failure: ConstructionFailure) -> ValidationFailure {
     match failure {
         ConstructionFailure::Stopped(reason) => reason.into(),
@@ -51,6 +53,7 @@ impl<R: LawRows> AutomaticLawValuations<R> {
     }
 }
 impl<R: LawRows> FiniteLawObjectEvaluation<'_, R> {
+    #[cfg(test)]
     pub(in crate::observed) fn point(&self) -> usize {
         self.point
     }
@@ -87,6 +90,7 @@ impl<R: LawRows> FiniteLawObjectEvaluation<'_, R> {
         // applyはその整数線形拡張であり、点ごとの和・差・積と単位を保存する。
         step(c)
     }
+    #[cfg(test)]
     pub(in crate::observed) fn apply(
         &self,
         function: &FiniteIntegerFunction,
@@ -105,6 +109,7 @@ impl<R: LawRows> FiniteLawObjectEvaluation<'_, R> {
         step(c)?;
         Ok(value)
     }
+    #[cfg(test)]
     pub(in crate::observed) fn constant_image(
         &self,
         function: &FiniteIntegerFunction,
@@ -117,6 +122,7 @@ impl<R: LawRows> FiniteLawObjectEvaluation<'_, R> {
             .map_err(ring_failure)
     }
     /// 消費先の環を外から固定し、同じ長さ・同じ値の別計算を代用しない。
+    #[cfg(test)]
     pub(in crate::observed) fn recheck(
         &self,
         family: &AutomaticLawValuations<R>,

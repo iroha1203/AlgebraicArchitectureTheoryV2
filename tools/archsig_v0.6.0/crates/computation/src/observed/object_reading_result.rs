@@ -363,9 +363,10 @@ pub(super) fn validate(g: &Graph, n: &Node, at: usize) -> Result<(), ValidationF
 }
 #[derive(Debug)]
 pub(super) enum Outcome {
-    Parameters(Vec<(String, Type)>),
+    Parameters(#[allow(dead_code)] Vec<(String, Type)>),
     Evaluation {
         evaluation: NodeRef,
+        #[cfg(test)]
         value: Option<NodeRef>,
     },
 }
@@ -405,7 +406,11 @@ pub(super) fn evaluate(
     env.validate(g, &node)?;
     let evaluation = g.push(node)?;
     tick(c)?;
-    Ok(Outcome::Evaluation { evaluation, value })
+    Ok(Outcome::Evaluation {
+        evaluation,
+        #[cfg(test)]
+        value,
+    })
 }
 #[cfg(test)]
 mod tests;

@@ -593,20 +593,6 @@ fn parameter_coefficient_forms(
     }
     Ok(Some(forms))
 }
-/// 更新値を読む前に、元guardが許す整数parameterの全fiberを構成する。
-pub(in crate::observed) fn guard_domain(
-    env: &Environment<'_>,
-    change: &Declaration,
-    subject: &Scalar,
-    missing: &mut Pending,
-) -> Result<Guard, ValidationFailure> {
-    let Signature::Change { params, guard, .. } = &change.signature else {
-        return Err(internal!("guardの元宣言がchangeでない").into());
-    };
-    let first = params.first().ok_or(internal!("changeの第1引数がない"))?;
-    let (vars, axes) = law_variables(env, params, &[(first.name.clone(), subject.clone())])?;
-    parameter_guard_domain(env, *guard, &vars, &axes, &change.reading, missing)
-}
 /// 既存の整数等式guardを、元parameter座標の全解として読む。
 pub(super) fn parameter_guard_domain(
     env: &Environment<'_>,

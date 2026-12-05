@@ -4,12 +4,11 @@ use crate::construction::{
     maps::ObjectIdentity,
     readings::{InstanceApplication, ObjectInstance},
 };
-use crate::observed::{
-    environment::finite_law_valuations::quotient::{
-        FiniteIdealMembership, FiniteLawGenerator, FiniteLawQuotient,
-    },
-    finite_integer_function::{FiniteIntegerFunction, FiniteIntegerRing},
+#[cfg(test)]
+use crate::observed::environment::finite_law_valuations::quotient::{
+    FiniteIdealMembership, FiniteLawGenerator, FiniteLawQuotient,
 };
+use crate::observed::finite_integer_function::{FiniteIntegerFunction, FiniteIntegerRing};
 
 pub(in crate::observed) struct FiniteAutomaticLawFamily<
     S = DetailedParameters,
@@ -40,6 +39,7 @@ impl<S: ParameterSink, R: LawRows> FiniteAutomaticLawFamily<S, R> {
     pub(in crate::observed) fn into_family(self) -> Option<AutomaticLawValuations<R>> {
         self.family
     }
+    #[cfg(test)]
     pub(in crate::observed) fn is_complete(&self) -> bool {
         self.parameters.is_complete()
             && self
@@ -47,6 +47,7 @@ impl<S: ParameterSink, R: LawRows> FiniteAutomaticLawFamily<S, R> {
                 .as_ref()
                 .is_some_and(|family| family.is_complete())
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck(
         &self,
         inputs: &CheckedInputs,
@@ -131,6 +132,7 @@ fn selected_columns<S: ParameterSink>(
 ) -> Result<Vec<(usize, usize, Vec<(String, Scalar)>)>, ValidationFailure> {
     parameters.storage.columns(parameters.readings(), c)
 }
+#[cfg(test)]
 pub(in crate::observed) fn finite_automatic_law_family(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,
@@ -257,6 +259,7 @@ pub(in crate::observed) struct AutomaticLawValuations<R = Vec<FiniteLawRow>> {
     selected_values: Option<Arc<BTreeMap<Fact, Scalar>>>,
 }
 pub(in crate::observed) type AutomaticLawFunctions = AutomaticLawValuations<IntegerRows>;
+#[cfg(test)]
 pub(in crate::observed) struct AutomaticLawQuotient<'a, R = Vec<FiniteLawRow>> {
     family: &'a AutomaticLawValuations<R>,
     value: FiniteLawQuotient<'a, R>,
@@ -336,6 +339,7 @@ impl<R: LawRows> AutomaticLawValuations<R> {
     pub(in crate::observed) fn is_complete(&self) -> bool {
         self.value.is_complete()
     }
+    #[cfg(test)]
     pub(in crate::observed) fn required_zero(&self) -> Option<&[usize]> {
         self.value.required_zero()
     }
@@ -421,12 +425,14 @@ impl<R: LawRows> AutomaticLawValuations<R> {
     ) -> Result<FiniteIntegerFunction, ValidationFailure> {
         self.value.integer_function(column, component, c)
     }
+    #[cfg(test)]
     pub(in crate::observed) fn required_generators(
         &self,
         c: &Control,
     ) -> Result<Vec<FiniteLawGenerator>, ValidationFailure> {
         self.value.required_generators(c)
     }
+    #[cfg(test)]
     pub(in crate::observed) fn required_quotient(
         &self,
         c: &Control,
@@ -436,6 +442,7 @@ impl<R: LawRows> AutomaticLawValuations<R> {
             value: self.value.required_quotient(c)?,
         })
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck(
         &self,
         inputs: &CheckedInputs,
@@ -454,6 +461,7 @@ impl<R: LawRows> AutomaticLawValuations<R> {
             .map_err(|failure| failure.cause)
     }
 }
+#[cfg(test)]
 impl<R: LawRows> AutomaticLawQuotient<'_, R> {
     pub(in crate::observed) fn points(&self) -> &[usize] {
         self.value.points()

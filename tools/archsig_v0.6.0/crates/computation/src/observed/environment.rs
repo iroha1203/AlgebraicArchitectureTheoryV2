@@ -12535,7 +12535,6 @@ reading CountCheck {{
 mod source_cache_tests;
 
 mod validation_checkpoint;
-pub(in crate::observed) use validation_checkpoint::ValidationCheckpoint;
 
 #[cfg(test)]
 #[path = "environment/name_token_tests.rs"]

@@ -101,7 +101,7 @@ pub(in crate::observed) fn substitute_value(
         }
     })
 }
-pub(in crate::observed) fn tuple_variables(
+pub(super) fn tuple_variables(
     e: &Environment<'_>,
     params: &[Param],
     variables: &mut BTreeMap<String, SourceValue>,
@@ -158,7 +158,7 @@ pub(in crate::observed) fn tuple_variables(
     }
     Ok(())
 }
-pub(in crate::observed) fn law_variables(
+pub(super) fn law_variables(
     e: &Environment<'_>,
     params: &[Param],
     bindings: &[(String, Scalar)],

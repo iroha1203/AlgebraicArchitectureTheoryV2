@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod term_fixture {
     include!("../../../../tests/common/terms.rs");
 }

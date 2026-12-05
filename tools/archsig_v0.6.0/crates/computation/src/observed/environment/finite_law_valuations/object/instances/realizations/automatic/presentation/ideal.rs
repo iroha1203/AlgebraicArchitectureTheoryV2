@@ -8,9 +8,14 @@ pub(in crate::observed) enum FiniteObjectIdealKind {
     Obstruction,
 }
 pub(in crate::observed) struct FiniteObjectLawIdeal<'a, 'b, R = Vec<FiniteLawRow>> {
+    #[cfg(test)]
     base: &'a FiniteObjectLawPresentation<'b, R>,
+    #[cfg(not(test))]
+    _marker: std::marker::PhantomData<&'a FiniteObjectLawPresentation<'b, R>>,
+    #[cfg(test)]
     kind: FiniteObjectIdealKind,
     equations: Vec<usize>,
+    #[cfg(test)]
     zero_points: Vec<usize>,
 }
 fn tick(c: &Control) -> Result<(), ValidationFailure> {
@@ -74,9 +79,14 @@ fn construct<'a, 'b, R: LawRows>(
     }
     tick(c)?;
     Ok(FiniteObjectLawIdeal {
+        #[cfg(test)]
         base,
+        #[cfg(not(test))]
+        _marker: std::marker::PhantomData,
+        #[cfg(test)]
         kind,
         equations,
+        #[cfg(test)]
         zero_points,
     })
 }
@@ -96,9 +106,11 @@ impl<'b, R: LawRows> FiniteObjectLawPresentation<'b, R> {
     }
 }
 impl<R: LawRows> FiniteObjectLawIdeal<'_, '_, R> {
+    #[cfg(test)]
     pub fn kind(&self) -> FiniteObjectIdealKind {
         self.kind
     }
+    #[cfg(test)]
     pub fn base(&self) -> &FiniteObjectLawPresentation<'_, R> {
         self.base
     }
@@ -106,9 +118,11 @@ impl<R: LawRows> FiniteObjectLawIdeal<'_, '_, R> {
     pub fn equations(&self) -> &[usize] {
         &self.equations
     }
+    #[cfg(test)]
     pub fn zero_points(&self) -> &[usize] {
         &self.zero_points
     }
+    #[cfg(test)]
     pub fn generators(
         &self,
         c: &Control,
@@ -122,6 +136,7 @@ impl<R: LawRows> FiniteObjectLawIdeal<'_, '_, R> {
         tick(c)?;
         Ok(values)
     }
+    #[cfg(test)]
     fn check(&self, c: &Control) -> Result<(), ValidationFailure> {
         let expected = construct(self.base, self.kind, c)?;
         if self.equations != expected.equations || self.zero_points != expected.zero_points {
@@ -129,11 +144,13 @@ impl<R: LawRows> FiniteObjectLawIdeal<'_, '_, R> {
         }
         tick(c)
     }
+    #[cfg(test)]
     pub fn is_zero(&self, c: &Control) -> Result<bool, ValidationFailure> {
         self.check(c)?;
         // 全元νが全Dで零であること。対象におけるεの零性とは別。
         Ok(self.zero_points.len() == self.base.family().domain().len())
     }
+    #[cfg(test)]
     pub fn recheck(
         &self,
         base: &FiniteObjectLawPresentation<'_, R>,

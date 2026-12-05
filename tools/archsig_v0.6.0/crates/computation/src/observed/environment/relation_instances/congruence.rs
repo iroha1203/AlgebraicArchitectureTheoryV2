@@ -176,6 +176,7 @@ impl Congruence {
         tick(c)?;
         Ok(Some(proof))
     }
+    #[cfg(test)]
     pub fn recheck(&self, inputs: &CheckedInputs, c: &Control) -> Result<(), CongruenceFailure> {
         self.recheck_queries(inputs, &[], c)
     }
@@ -345,6 +346,7 @@ fn closure(out: &mut Congruence, c: &Control) -> Result<(), ValidationFailure> {
     out.complete = true;
     Ok(())
 }
+#[cfg(test)]
 pub(in crate::observed) fn congruence(
     inputs: &CheckedInputs,
     reading: &str,

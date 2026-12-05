@@ -1,11 +1,12 @@
 // relationの観測・定義・元式。期待値は各試験が独立に記述する。
 
 use archsig_input::input::InputSources;
+#[allow(dead_code)]
 mod base {
 
     include!("public_path_compose.rs");
 }
-pub use base::{C, E, F};
+pub use base::E;
 pub const ALIAS: &str = "alias=evaluate(Walk.step,e=@v/alias)";
 pub const ALIAS_RELATION: &str = "relation aliasing(e:Hop,f:Hop) when source(path(e))=source(path(f)) and target(path(e))=target(path(f)):path(e)=path(f);";
 pub fn input(extra: &str, missing: bool) -> InputSources {

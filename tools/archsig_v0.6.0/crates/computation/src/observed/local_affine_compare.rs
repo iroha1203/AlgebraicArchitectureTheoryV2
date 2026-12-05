@@ -3,7 +3,7 @@ use super::*;
 use num_traits::Zero;
 #[path = "local_integer_transport.rs"]
 mod transport;
-pub(super) use transport::{Renaming, between, dependencies};
+pub(super) use transport::between;
 
 pub(super) fn record(
     g: &Graph,

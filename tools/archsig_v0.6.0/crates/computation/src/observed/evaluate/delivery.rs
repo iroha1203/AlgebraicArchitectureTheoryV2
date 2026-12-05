@@ -12,9 +12,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
-
 pub(in crate::observed) type OwnedReason = ReasonOf<ProducerId>;
-
 #[derive(Clone, Debug)]
 pub(in crate::observed) struct OwnedValue {
     pub producer: ProducerId,
@@ -616,6 +614,7 @@ impl QuantifierFold {
         self.reasons.extend(body.reasons);
         self.counterexamples.extend(body.counterexamples);
     }
+    #[cfg(test)]
     pub fn finish(
         self,
         kind: archsig_input::law::ast::QuantKind,

@@ -484,6 +484,7 @@ impl PartialEq for Scalar {
 impl Eq for Scalar {}
 /// Quantifier references vary by consumer; metadata and merge rules are shared.
 pub(crate) type Scope = ScopeOf<NodeRef, super::call::Context, (NodeRef, usize)>;
+#[cfg(test)]
 pub(crate) type ScopeData = ScopeDataOf<NodeRef, super::call::Context, (NodeRef, usize)>;
 pub(crate) type Quantifier = QuantifierOf<NodeRef, super::call::Context, (NodeRef, usize)>;
 
@@ -1937,6 +1938,7 @@ impl Node {
             _ => refs(&self.arguments),
         }
     }
+    #[cfg(test)]
     pub(super) fn wire(&self, id: usize, prior: &[Node]) -> Json {
         self.wire_with_support(id, prior, true, &Control::unlimited())
             .expect("通常の表示は中断しない")
@@ -2530,12 +2532,6 @@ impl GraphSuffixCheckpoint {
             self.instances.len,
             self.cases.len,
         ]
-    }
-    pub(super) fn contains_context(&self, context: super::call::Context) -> bool {
-        context.frame.is_none_or(|i| i < self.frames.len)
-            && context.iteration.is_none_or(|i| i < self.iterations.len)
-            && context.instance.is_none_or(|i| i < self.instances.len)
-            && context.case.is_none_or(|i| i < self.cases.len)
     }
 }
 impl Graph {

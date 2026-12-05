@@ -51,10 +51,12 @@ pub(in crate::observed) struct ObjectLawInstances {
     entries: Vec<InstanceParameters>,
     complete: bool,
 }
+#[cfg(test)]
 pub(in crate::observed) struct InstanceFamilyFailure {
     pub cause: ValidationFailure,
     pub partial: Option<Box<ObjectLawInstances>>,
 }
+#[cfg(test)]
 impl std::fmt::Debug for InstanceFamilyFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("InstanceFamilyFailure")
@@ -64,6 +66,7 @@ impl std::fmt::Debug for InstanceFamilyFailure {
     }
 }
 impl ObjectLawInstances {
+    #[cfg(test)]
     pub(in crate::observed) fn object_identity(&self) -> &ObjectIdentity {
         self.selection.identity()
     }
@@ -74,6 +77,7 @@ impl ObjectLawInstances {
     pub(in crate::observed) fn is_complete(&self) -> bool {
         self.complete
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck(
         &self,
         inputs: &CheckedInputs,
@@ -102,6 +106,7 @@ impl ObjectLawInstances {
         }
         Ok(())
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck_on_object(
         &self,
         inputs: &CheckedInputs,
@@ -120,6 +125,7 @@ fn tick(c: &Control) -> Result<(), ValidationFailure> {
     c.checkpoint(Checkpoint::FiniteLawSelection)
         .map_err(Into::into)
 }
+#[cfg(test)]
 fn populate(
     inputs: &CheckedInputs,
     result: &mut ObjectLawInstances,
@@ -320,6 +326,7 @@ fn populate_with_environment(
     });
     tick(c)
 }
+#[cfg(test)]
 pub(in crate::observed) fn finite_object_law_instances(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,

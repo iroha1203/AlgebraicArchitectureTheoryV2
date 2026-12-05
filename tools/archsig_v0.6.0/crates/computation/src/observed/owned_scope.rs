@@ -74,6 +74,7 @@ impl Identities {
     }
     /// Recorded ordinary members already own immutable Scalars. Moving those
     /// handles closes a finite domain without cloning any Scalar contents.
+    #[cfg(test)]
     pub fn shared_domain(
         &mut self,
         members: Vec<Arc<Scalar>>,
@@ -125,6 +126,7 @@ impl OwnedDomain {
     pub fn identity(&self) -> DomainId {
         self.0.identity.clone()
     }
+    #[cfg(test)]
     pub fn captured(&self) -> Option<&CapturedDomain> {
         match &self.0.values {
             DomainValues::Captured(captured) => Some(captured),
@@ -159,12 +161,6 @@ impl OwnedMember {
             _ => ProducerId::Member(self.domain.identity(), self.position),
         }
     }
-    pub fn shared_scalar(&self) -> Option<&Arc<Scalar>> {
-        match &self.domain.0.values {
-            DomainValues::Shared(members) => Some(&members[self.position].1),
-            _ => None,
-        }
-    }
     pub fn value(&self) -> &Scalar {
         match &self.domain.0.values {
             DomainValues::Captured(CapturedDomain::Finite(members)) => &members[self.position],
@@ -175,6 +171,7 @@ impl OwnedMember {
 }
 
 pub(super) type OwnedScope = ScopeOf<OwnedDomain, ActivationId, (ProducerId, usize)>;
+#[cfg(test)]
 pub(super) type OwnedQuantifier = QuantifierOf<OwnedDomain, ActivationId, (ProducerId, usize)>;
 
 /// Prepare reference conversion before a commit; merge this prepared value in
@@ -188,6 +185,7 @@ impl BodyScopeRetention {
     pub fn retain(&mut self, prepared: OwnedScope) {
         self.scope.merge(&prepared);
     }
+    #[cfg(test)]
     pub fn scope(&self) -> &OwnedScope {
         &self.scope
     }

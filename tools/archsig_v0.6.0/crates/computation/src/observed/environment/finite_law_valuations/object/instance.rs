@@ -325,6 +325,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         let original = object.readings.instances().get(instance)?;
         Some((original, original.applications().get(object.object)?))
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck_on_instances(
         &self,
         inputs: &CheckedInputs,
@@ -357,6 +358,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
     }
 }
 /// 元instanceの参照束縛を固定し、完全束縛の型条件と適用条件を共有Dで評価する。
+#[cfg(test)]
 pub(in crate::observed) fn finite_instance_law_family_valuations(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,

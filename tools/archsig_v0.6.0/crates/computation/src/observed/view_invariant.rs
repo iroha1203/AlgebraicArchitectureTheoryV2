@@ -326,8 +326,10 @@ pub(super) struct Axis {
 }
 #[derive(Debug)]
 pub(super) struct Pending {
+    #[cfg(test)]
     pub instance: usize,
     pub expressions: Vec<NodeRef>,
+    #[cfg(test)]
     pub parameters: Vec<view_family::Parameter>,
 }
 #[derive(Debug)]
@@ -437,8 +439,10 @@ impl super::result_kind::ResultKind for Data {
                 let parameters = view_family::parameter_readings(env, g, rs[0], c)?;
                 if view_family::pending_parameters(&parameters) {
                     diagram.pending.push(Pending {
+                        #[cfg(test)]
                         instance,
                         expressions: rs,
+                        #[cfg(test)]
                         parameters,
                     });
                     continue;

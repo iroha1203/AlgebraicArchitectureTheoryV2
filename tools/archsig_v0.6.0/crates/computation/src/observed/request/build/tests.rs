@@ -199,6 +199,7 @@ fn build_binding_and_projection_checkpoints_obey_cancellation() {
 
 #[test]
 fn build_rejects_arrow_instances_as_roots() {
+    #[allow(dead_code)]
     mod paths {
 
         include!("../../../../../../tests/common/public_path_compose.rs");

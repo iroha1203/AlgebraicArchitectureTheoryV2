@@ -33,12 +33,14 @@ pub(super) fn paths(ty: &Type, c: &Control) -> Result<Vec<Vec<usize>>, Validatio
     }
     Ok(result)
 }
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub(in crate::observed) struct FiniteLawGenerator {
     column: usize,
     component: Option<Vec<usize>>,
     value: FiniteIntegerFunction,
 }
+#[cfg(test)]
 impl FiniteLawGenerator {
     pub fn column(&self) -> usize {
         self.column
@@ -50,12 +52,14 @@ impl FiniteLawGenerator {
         &self.value
     }
 }
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub(in crate::observed) struct FiniteIdealWitness {
     target: FiniteIntegerFunction,
     generators: Vec<FiniteLawGenerator>,
     coefficients: Vec<FiniteIntegerFunction>,
 }
+#[cfg(test)]
 impl FiniteIdealWitness {
     pub fn generators(&self) -> &[FiniteLawGenerator] {
         &self.generators
@@ -64,11 +68,13 @@ impl FiniteIdealWitness {
         &self.coefficients
     }
 }
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub(in crate::observed) enum FiniteIdealMembership {
     Member(FiniteIdealWitness),
     NonMember { projection: FiniteIntegerFunction },
 }
+#[cfg(test)]
 pub(in crate::observed) struct FiniteLawQuotient<'a, R = Vec<FiniteLawRow>> {
     base: &'a FiniteLawFamilyValuations<R>,
     points: Vec<usize>,
@@ -127,6 +133,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         }
         ring.computed(values, c).map_err(invalid)
     }
+    #[cfg(test)]
     pub fn required_generators(
         &self,
         c: &Control,
@@ -155,6 +162,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         tick(c)?;
         Ok(result)
     }
+    #[cfg(test)]
     pub fn required_quotient(
         &self,
         c: &Control,
@@ -181,6 +189,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         Ok(quotient)
     }
 }
+#[cfg(test)]
 impl<R: LawRows> FiniteLawQuotient<'_, R> {
     pub(super) fn belongs_to(&self, family: &FiniteLawFamilyValuations<R>) -> bool {
         std::ptr::eq(self.base, family)

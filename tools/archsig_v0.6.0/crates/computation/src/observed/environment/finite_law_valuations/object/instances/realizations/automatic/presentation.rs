@@ -1,5 +1,7 @@
 //! 選択対象の元Law全列を、同じ共有Z^Dの表示と対象評価へ接続する。
-use super::observation::{FiniteLawObservation, ObservedInteger};
+#[cfg(test)]
+use super::observation::FiniteLawObservation;
+use super::observation::ObservedInteger;
 use super::*;
 use num_traits::Zero;
 
@@ -8,9 +10,11 @@ pub(in crate::observed) struct FiniteObjectEquation {
     column: usize,
     instance: usize,
     component: Option<Vec<usize>>,
+    #[cfg(test)]
     ty: Type,
     required: bool,
     nu: FiniteIntegerFunction,
+    #[cfg(test)]
     epsilon: Option<BigInt>,
     constant: Option<FiniteIntegerFunction>,
 }
@@ -24,6 +28,7 @@ impl FiniteObjectEquation {
     pub fn component(&self) -> Option<&[usize]> {
         self.component.as_deref()
     }
+    #[cfg(test)]
     pub fn ty(&self) -> &Type {
         &self.ty
     }
@@ -33,6 +38,7 @@ impl FiniteObjectEquation {
     pub fn nu(&self) -> &FiniteIntegerFunction {
         &self.nu
     }
+    #[cfg(test)]
     pub fn epsilon(&self) -> Option<&BigInt> {
         self.epsilon.as_ref()
     }
@@ -42,7 +48,9 @@ impl FiniteObjectEquation {
 }
 pub(in crate::observed) struct FiniteObjectLawPresentation<'a, R = Vec<FiniteLawRow>> {
     family: &'a AutomaticLawValuations<R>,
+    #[cfg(test)]
     observation: FiniteLawObservation<'a, R>,
+    #[cfg(test)]
     object: usize,
     columns: Vec<usize>,
     equations: Vec<FiniteObjectEquation>,
@@ -120,10 +128,10 @@ impl<R: LawRows> AutomaticLawValuations<R> {
             if self.readings.instances().get(instance) != Some(source) {
                 return Err(internal!("有限方程式の元instance位置が違う").into());
             }
-            for (component, ty) in components(column.equation_type.as_ref(), c)? {
+            for (component, _ty) in components(column.equation_type.as_ref(), c)? {
                 checkpoint(c)?;
                 let nu = self.integer_function(index, component.as_deref(), c)?;
-                let (epsilon, constant) = match observation.evaluate(&nu, c)? {
+                let (_epsilon, constant) = match observation.evaluate(&nu, c)? {
                     ObservedInteger::Determined(value) => {
                         let constant = self
                             .integer_ring(c)?
@@ -137,10 +145,12 @@ impl<R: LawRows> AutomaticLawValuations<R> {
                     column: index,
                     instance,
                     component,
-                    ty,
+                    #[cfg(test)]
+                    ty: _ty,
                     required: column.required(),
                     nu,
-                    epsilon,
+                    #[cfg(test)]
+                    epsilon: _epsilon,
                     constant,
                 });
             }
@@ -165,7 +175,9 @@ impl<R: LawRows> AutomaticLawValuations<R> {
         checkpoint(c)?;
         Ok(Some(FiniteObjectLawPresentation {
             family: self,
+            #[cfg(test)]
             observation,
+            #[cfg(test)]
             object,
             columns,
             equations,
@@ -174,6 +186,7 @@ impl<R: LawRows> AutomaticLawValuations<R> {
     }
 }
 impl<R: LawRows> FiniteObjectLawPresentation<'_, R> {
+    #[cfg(test)]
     pub fn object(&self) -> usize {
         self.object
     }
@@ -190,12 +203,15 @@ impl<R: LawRows> FiniteObjectLawPresentation<'_, R> {
     pub fn required_zero(&self) -> &[usize] {
         &self.required_zero
     }
+    #[cfg(test)]
     pub fn observation(&self) -> &FiniteLawObservation<'_, R> {
         &self.observation
     }
+    #[cfg(test)]
     pub fn evaluated(&self) -> bool {
         !self.observation.points().is_empty() && self.equations.iter().all(|q| q.epsilon.is_some())
     }
+    #[cfg(test)]
     pub fn recheck(
         &self,
         expected_family: &AutomaticLawValuations<R>,
