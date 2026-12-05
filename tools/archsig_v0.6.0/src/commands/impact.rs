@@ -71,7 +71,7 @@ pub fn execute(
         "impact: checking repository freshness under {}",
         args.root.display()
     ));
-    let freshness = evidence_all::check_repo_freshness_from_checked(
+    let freshness = evidence_all::check_repo_freshness_from_checked_without_lines(
         checked.archmap(),
         &args.root,
         &args.sources,
@@ -466,9 +466,6 @@ fn trace_cone_reasons(
     let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
     for (edge_idx, edge) in hypergraph.edges.iter().enumerate() {
         if edge.coords.len() < 2 {
-            continue;
-        }
-        if !edge.coords.iter().any(|&cid| in_cone[cid]) {
             continue;
         }
         for &cid in &edge.coords {

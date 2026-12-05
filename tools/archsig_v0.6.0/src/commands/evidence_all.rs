@@ -373,7 +373,9 @@ pub fn check_repo_freshness(
 }
 
 /// 既に検査済みの `CheckedArchMap` を再利用し、二重 JSON パースなしでリポジトリ鮮度を検証する。
-pub fn check_repo_freshness_from_checked(
+/// `archsig impact` 専用であり、`span` の境界検査（`span_out_of_bounds`）は維持する一方、
+/// 未使用の `line_start` / `line_end` 行番号計算は省略して `None` を返す。
+pub(super) fn check_repo_freshness_from_checked_without_lines(
     archmap: &CheckedArchMap,
     root: &Path,
     explicit_sources: &BTreeMap<String, PathBuf>,
@@ -722,9 +724,15 @@ mod tests {
 
         let from_json =
             check_repo_freshness(&jnode, &dir, &explicit, 1 << 20, &control, 1).unwrap();
-        let from_checked =
-            check_repo_freshness_from_checked(&checked_map, &dir, &explicit, 1 << 20, &control, 1)
-                .unwrap();
+        let from_checked = check_repo_freshness_from_checked_without_lines(
+            &checked_map,
+            &dir,
+            &explicit,
+            1 << 20,
+            &control,
+            1,
+        )
+        .unwrap();
 
         assert_eq!(from_checked.all_fresh, from_json.all_fresh);
         assert_eq!(from_checked.sources, from_json.sources);
@@ -739,6 +747,13 @@ mod tests {
                 .collect()
         };
         assert_eq!(statuses(&from_checked), statuses(&from_json));
+        assert!(
+            from_checked
+                .observed_atoms
+                .iter()
+                .flat_map(|a| &a.locations)
+                .all(|l| l.line_start.is_none() && l.line_end.is_none())
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
