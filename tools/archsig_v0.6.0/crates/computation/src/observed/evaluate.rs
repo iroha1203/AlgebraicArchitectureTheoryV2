@@ -3747,19 +3747,7 @@ impl Evaluator<'_, '_> {
             })?;
             evidence.push(e);
             if decision == Decision::Refuted {
-                for index in 0..self.graph.nodes.len() {
-                    self.tick(Checkpoint::FiniteIteration)?;
-                    let reference = NodeRef(index);
-                    if matches!(
-                        &self.graph.nodes[index].payload,
-                        Some(Payload::Counterexample { .. })
-                    ) && self
-                        .graph
-                        .evaluation_evidence_contains(evaluation, reference)?
-                    {
-                        evidence.push(reference);
-                    }
-                }
+                evidence.extend(self.graph.evaluation_counterexamples(evaluation)?);
                 let e = self.push(Node {
                     ty: NodeType::Evidence,
                     payload: Some(Payload::Counterexample {

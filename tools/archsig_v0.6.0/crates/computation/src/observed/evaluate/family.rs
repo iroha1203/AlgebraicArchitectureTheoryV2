@@ -127,7 +127,8 @@ impl Evaluator<'_, '_> {
                 })?;
             let mut scope = raw_scope.clone();
             scope.merge(&enumeration.scope);
-            let mut elements = Vec::new();
+            let domain_support = Support::from(enumeration.support);
+            let mut elements = Vec::with_capacity(enumeration.values.len());
             for value in enumeration.values {
                 self.tick(Checkpoint::FiniteIteration)?;
                 elements.push(self.value(
@@ -137,7 +138,7 @@ impl Evaluator<'_, '_> {
                         location: Location::Law { span: p.span },
                     },
                     vec![source],
-                    enumeration.support.clone(),
+                    domain_support.clone(),
                     scope.clone(),
                 )?);
             }
@@ -155,7 +156,7 @@ impl Evaluator<'_, '_> {
                     location: Location::Law { span: p.span },
                 },
                 arguments,
-                support: enumeration.support.clone().into(),
+                support: domain_support.clone(),
                 evidence: vec![],
                 judgment: None,
                 scope: scope.clone(),
@@ -163,7 +164,7 @@ impl Evaluator<'_, '_> {
             })?;
             domains.push(domain);
             all_scope.merge(&scope);
-            all_support = Support::sum(enumeration.support, [all_support]);
+            all_support = Support::sum(vec![], [domain_support, all_support]);
         }
         self.environment
             .family_merge_scope(&plan, &mut all_scope, &domains, root)?;
@@ -231,6 +232,8 @@ impl Evaluator<'_, '_> {
         let members = elements.clone();
         let domain_scope = all_scope.clone();
         let domain_support = all_support.clone();
+        let mut row_supports = Vec::with_capacity(1 + members.len());
+        row_supports.push(all_support);
         let mut rows = Vec::new();
         let mut row_instances = Vec::new();
         let mut row_evidence = Vec::new();
@@ -320,10 +323,7 @@ impl Evaluator<'_, '_> {
                 value = None;
             }
             all_scope.merge(&row.scope);
-            all_support = Support::sum(
-                vec![],
-                [all_support, self.graph.get(evaluation)?.support.clone()],
-            );
+            row_supports.push(self.graph.get(evaluation)?.support.clone());
             reasons.extend(row.reasons);
             for e in row.evidence {
                 if matches!(
@@ -336,6 +336,7 @@ impl Evaluator<'_, '_> {
             rows.push(evaluation);
             self.tick(Checkpoint::FiniteIteration)?;
         }
+        let all_support = Support::sum(vec![], row_supports);
 
         sort_reasons(&mut reasons);
         self.environment.family_order_scope(&plan, &mut all_scope)?;

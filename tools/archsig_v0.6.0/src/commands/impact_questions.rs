@@ -397,77 +397,91 @@ pub(super) fn classify_questions(
 ) -> (Vec<Json>, Vec<Json>) {
     let has_stale = !delta_coords.is_empty();
     let mut affected_ids: BTreeSet<String> = BTreeSet::new();
-    let mut reasons_by_id: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut reasons_by_id: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let cone_has_prefix = |prefix: &str| {
+        cone_coords
+            .range(prefix.to_owned()..)
+            .next()
+            .is_some_and(|c| c.starts_with(prefix))
+    };
+
+    for q in questions {
+        let mut reasons = BTreeSet::new();
+        let head_resolved_to_decl = q.head.as_deref().is_some_and(|head| {
+            known_decls.contains(head)
+                || known_decls.iter().any(|k| k.ends_with(&format!(".{head}")))
+        });
+        let can_narrow_by_head = q.kind_label == "observed"
+            && matches!(q.verb.as_deref(), Some("evaluate" | "check"))
+            && q.extra_decls.is_empty()
+            && head_resolved_to_decl;
+        if !can_narrow_by_head {
+            for (snap, subj) in &q.bound_subjects {
+                let prefix = format!("{snap}:{subj}:");
+                if cone_has_prefix(&prefix) {
+                    reasons.insert(format!(
+                        "bound subject @{snap}/{subj} intersects Cone(Delta)"
+                    ));
+                }
+            }
+        }
+        if let Some(snap) = &q.snapshot
+            && q.bound_subjects.is_empty()
+        {
+            let prefix = format!("{snap}:");
+            if cone_has_prefix(&prefix) {
+                reasons.insert(format!("snapshot `{snap}` intersects Cone(Delta)"));
+            }
+        }
+        for decl_ref in q.head.iter().chain(q.extra_decls.iter()) {
+            let (is_aff, r_opt) = resolve_decl_match(
+                checked,
+                decl_ref,
+                has_stale,
+                affected_decls,
+                affected_readings,
+                known_decls,
+            );
+            if is_aff {
+                reasons.insert(r_opt.unwrap_or_else(|| {
+                    format!("declaration `{decl_ref}` intersects Cone(Delta)")
+                }));
+            }
+        }
+        if q.head.is_none()
+            && q.extra_decls.is_empty()
+            && has_stale
+            && q.kind_label != "needed"
+            && q.deps.is_empty()
+            && q.bound_subjects.is_empty()
+        {
+            reasons.insert(
+                "question scope could not be bounded disjoint from Cone(Delta)".to_owned(),
+            );
+        }
+        if !reasons.is_empty() {
+            affected_ids.insert(q.id.clone());
+            reasons_by_id.insert(q.id.clone(), reasons);
+        }
+    }
 
     for _ in 0..=questions.len() {
         let mut changed = false;
         for q in questions {
-            let mut reasons = BTreeSet::new();
-            let head_resolved_to_decl = q.head.as_deref().is_some_and(|head| {
-                known_decls.contains(head)
-                    || known_decls.iter().any(|k| k.ends_with(&format!(".{head}")))
-            });
-            let can_narrow_by_head = q.kind_label == "observed"
-                && matches!(q.verb.as_deref(), Some("evaluate" | "check"))
-                && q.extra_decls.is_empty()
-                && head_resolved_to_decl;
-            if !can_narrow_by_head {
-                for (snap, subj) in &q.bound_subjects {
-                    let prefix = format!("{snap}:{subj}:");
-                    if cone_coords.iter().any(|c| c.starts_with(&prefix)) {
-                        reasons.insert(format!(
-                            "bound subject @{snap}/{subj} intersects Cone(Delta)"
-                        ));
-                    }
-                }
-            }
-            if let Some(snap) = &q.snapshot
-                && q.bound_subjects.is_empty()
-            {
-                let prefix = format!("{snap}:");
-                if cone_coords.iter().any(|c| c.starts_with(&prefix)) {
-                    reasons.insert(format!("snapshot `{snap}` intersects Cone(Delta)"));
-                }
-            }
-            for decl_ref in q.head.iter().chain(q.extra_decls.iter()) {
-                let (is_aff, r_opt) = resolve_decl_match(
-                    checked,
-                    decl_ref,
-                    has_stale,
-                    affected_decls,
-                    affected_readings,
-                    known_decls,
-                );
-                if is_aff {
-                    reasons.insert(r_opt.unwrap_or_else(|| {
-                        format!("declaration `{decl_ref}` intersects Cone(Delta)")
-                    }));
-                }
-            }
-            if q.head.is_none()
-                && q.extra_decls.is_empty()
-                && has_stale
-                && q.kind_label != "needed"
-                && q.deps.is_empty()
-                && q.bound_subjects.is_empty()
-            {
-                reasons.insert(
-                    "question scope could not be bounded disjoint from Cone(Delta)".to_owned(),
-                );
-            }
+            let mut dep_reasons = Vec::new();
             for dep in &q.deps {
                 if affected_ids.contains(dep) {
-                    reasons.insert(format!("depends on affected request `${dep}`"));
+                    dep_reasons.push(format!("depends on affected request `${dep}`"));
                 }
             }
-            if !reasons.is_empty() && affected_ids.insert(q.id.clone()) {
-                changed = true;
-            }
-            if !reasons.is_empty() {
+            if !dep_reasons.is_empty() {
+                if affected_ids.insert(q.id.clone()) {
+                    changed = true;
+                }
                 reasons_by_id
                     .entry(q.id.clone())
                     .or_default()
-                    .extend(reasons);
+                    .extend(dep_reasons);
             }
         }
         if !changed {
@@ -482,13 +496,7 @@ pub(super) fn classify_questions(
         let reasons: Vec<String> = if is_aff {
             reasons_by_id
                 .get(&q.id)
-                .map(|v| {
-                    v.iter()
-                        .cloned()
-                        .collect::<BTreeSet<_>>()
-                        .into_iter()
-                        .collect()
-                })
+                .map(|v| v.iter().cloned().collect())
                 .unwrap_or_default()
         } else {
             vec!["disjoint from invalidation cone Cone(Delta)".to_owned()]

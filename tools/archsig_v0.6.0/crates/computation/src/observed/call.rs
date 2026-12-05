@@ -1,7 +1,7 @@
 //! 呼出し出現と実引数 Evaluation の非公開索引。wire の Source 引数も同じ既出辺を持つ。
 use super::result::NodeRef;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Context {
     pub request: usize,
     pub frame: Option<usize>,

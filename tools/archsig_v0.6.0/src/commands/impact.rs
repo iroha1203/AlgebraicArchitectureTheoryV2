@@ -476,7 +476,9 @@ fn trace_cone_reasons(
     }
 
     let mut visited = vec![false; n];
+    let mut visited_edge = vec![false; hypergraph.edges.len()];
     let mut is_delta = vec![false; n];
+    let mut seen_decl: Vec<HashSet<usize>> = vec![HashSet::new(); n];
     let mut coupled_by_coord: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
     let mut queue: VecDeque<usize> = VecDeque::with_capacity(delta_ids.len());
 
@@ -489,12 +491,18 @@ fn trace_cone_reasons(
     }
     while let Some(curr) = queue.pop_front() {
         for &edge_idx in &adj[curr] {
+            if visited_edge[edge_idx] {
+                continue;
+            }
+            visited_edge[edge_idx] = true;
             let edge = &hypergraph.edges[edge_idx];
             for &nbr in &edge.coords {
                 if nbr == curr || !in_cone[nbr] {
                     continue;
                 }
-                coupled_by_coord[nbr].push((edge.decl_idx, curr));
+                if seen_decl[nbr].insert(edge.decl_idx) {
+                    coupled_by_coord[nbr].push((edge.decl_idx, curr));
+                }
                 if !visited[nbr] {
                     visited[nbr] = true;
                     queue.push_back(nbr);
@@ -689,24 +697,57 @@ mod tests {
         };
         let in_cone = vec![true, true, true, false];
         let reasons = trace_cone_reasons(&universe, &[0], &in_cone, &hypergraph);
-        assert_eq!(
-            reasons[0],
-            vec![
-                "coupled via R.law_a (law) with s0:a:f1".to_owned(),
-                "stale observed source".to_owned(),
-            ]
-        );
+        assert_eq!(reasons[0], vec!["stale observed source".to_owned()]);
         assert_eq!(
             reasons[1],
-            vec![
-                "coupled via R.law_a (law) with s0:a:f0".to_owned(),
-                "coupled via R.law_b (law) with s0:a:f2".to_owned(),
-            ]
+            vec!["coupled via R.law_a (law) with s0:a:f0".to_owned()]
         );
         assert_eq!(
             reasons[2],
             vec!["coupled via R.law_b (law) with s0:a:f1".to_owned()]
         );
         assert!(reasons[3].is_empty());
+    }
+
+    #[test]
+    fn trace_cone_reasons_scales_linearly_on_large_hyperedge() {
+        let count = 500;
+        let entries: Vec<_> = (0..count)
+            .map(|i| {
+                let subj = format!("s{i:04}");
+                (
+                    format!("s0:{subj}:f0"),
+                    CoordMeta {
+                        snapshot: "s0".to_owned(),
+                        subject: subj,
+                        subject_ty: "Demo.Item".to_owned(),
+                        field: "f0".to_owned(),
+                        atom_id: None,
+                        origin_id: None,
+                        known: true,
+                        stale_status: "matched",
+                    },
+                )
+            })
+            .collect();
+        let universe = CoordUniverse::from_entries_for_test(entries);
+        let hypergraph = Hypergraph {
+            decls: vec![DeclMeta {
+                name: "R.big".to_owned(),
+                kind: "law",
+                reading: "R".to_owned(),
+                unbounded_fail_closed: true,
+            }],
+            edges: vec![LawEdge {
+                decl_idx: 0,
+                coords: (0..count).collect(),
+            }],
+        };
+        let in_cone = vec![true; count];
+        let reasons = trace_cone_reasons(&universe, &[0], &in_cone, &hypergraph);
+        assert_eq!(reasons[0], vec!["stale observed source".to_owned()]);
+        for r in &reasons[1..] {
+            assert_eq!(r, &vec!["coupled via R.big (law) with s0:s0000:f0".to_owned()]);
+        }
     }
 }
