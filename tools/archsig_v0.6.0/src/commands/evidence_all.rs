@@ -1,14 +1,17 @@
 //! リポジトリ一括鮮度検証（`archsig evidence --root REPO_DIR --all`）および行番号変換ユーティリティ（AC4）。
 
+use super::evidence_parse::{
+    FreshnessInputs, freshness_inputs_from_checked, invalid, parse_freshness_inputs,
+};
 use crate::cli::EvidenceArgs;
 use crate::observe::Response;
 use archsig_common::canonical::{Json, JsonObject, sha256_digest};
 use archsig_common::control::{Checkpoint, Control};
-use archsig_common::issue::{Code, Details, Issue, Location};
-use archsig_common::json::{JNode, JValue};
+use archsig_common::json::JNode;
 use archsig_common::limits::read_regular_file_bounded;
+use archsig_input::archmap::CheckedArchMap;
 use archsig_input::result::ResultIssue;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -357,76 +360,62 @@ pub fn check_repo_freshness(
     control: &Control,
     jobs: usize,
 ) -> Result<FreshnessReport, Box<ResultIssue>> {
-    let sources_arr = arr(field(archmap_node, "sources")?)?;
-    let origins_arr = arr(field(archmap_node, "origins")?)?;
-    let snapshots_arr = arr(field(archmap_node, "snapshots")?)?;
+    let inputs = parse_freshness_inputs(archmap_node)?;
+    evaluate_freshness(
+        inputs,
+        root,
+        explicit_sources,
+        max_file_bytes,
+        control,
+        jobs,
+        true,
+    )
+}
 
-    struct RawSrc<'a> {
-        id: &'a str,
-        uri: &'a str,
-        digest: &'a str,
-    }
-    let mut source_map: BTreeMap<&str, RawSrc<'_>> = BTreeMap::new();
-    for s in sources_arr {
-        let id = req_str(s, "id")?;
-        let uri = req_str(s, "uri")?;
-        let digest = req_str(s, "digest")?;
-        if source_map.insert(id, RawSrc { id, uri, digest }).is_some() {
-            return Err(invalid(format!("duplicate source id: {id}")));
-        }
-    }
+/// 既に検査済みの `CheckedArchMap` を再利用し、二重 JSON パースなしでリポジトリ鮮度を検証する。
+/// `archsig impact` 専用であり、`span` の境界検査（`span_out_of_bounds`）は維持する一方、
+/// 未使用の `line_start` / `line_end` 行番号計算は省略して `None` を返す。
+pub(super) fn check_repo_freshness_from_checked_without_lines(
+    archmap: &CheckedArchMap,
+    root: &Path,
+    explicit_sources: &BTreeMap<String, PathBuf>,
+    max_file_bytes: u64,
+    control: &Control,
+    jobs: usize,
+) -> Result<FreshnessReport, Box<ResultIssue>> {
+    let inputs = freshness_inputs_from_checked(archmap)?;
+    evaluate_freshness(
+        inputs,
+        root,
+        explicit_sources,
+        max_file_bytes,
+        control,
+        jobs,
+        false,
+    )
+}
 
-    struct RawLoc<'a> {
-        source: &'a str,
-        path: &'a str,
-        span: Option<(usize, usize)>,
-    }
-    struct RawOrigin<'a> {
-        mode: &'a str,
-        locations: Vec<RawLoc<'a>>,
-    }
-    let mut origin_map: BTreeMap<&str, RawOrigin<'_>> = BTreeMap::new();
-    let mut paths_by_source: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
-    for o in origins_arr {
-        let id = req_str(o, "id")?;
-        let mode = req_str(o, "mode")?;
-        let mut locs = Vec::new();
-        for l in arr(field(o, "locations")?)? {
-            let src = req_str(l, "source")?;
-            let path = req_str(l, "path")?;
-            validate_relative_path(path, id)?;
-            let span = parse_optional_span(l, id)?;
-            paths_by_source
-                .entry(src)
-                .or_default()
-                .insert(path.to_owned());
-            locs.push(RawLoc {
-                source: src,
-                path,
-                span,
-            });
-        }
-        if origin_map
-            .insert(
-                id,
-                RawOrigin {
-                    mode,
-                    locations: locs,
-                },
-            )
-            .is_some()
-        {
-            return Err(invalid(format!("duplicate origin id: {id}")));
-        }
-    }
+fn evaluate_freshness(
+    inputs: FreshnessInputs<'_>,
+    root: &Path,
+    explicit_sources: &BTreeMap<String, PathBuf>,
+    max_file_bytes: u64,
+    control: &Control,
+    jobs: usize,
+    compute_lines: bool,
+) -> Result<FreshnessReport, Box<ResultIssue>> {
+    let FreshnessInputs {
+        source_map,
+        origin_map,
+        paths_by_source,
+        expanded_snapshots,
+    } = inputs;
 
     let referenced_sources: BTreeSet<&str> = paths_by_source
         .keys()
         .copied()
         .chain(explicit_sources.keys().map(String::as_str))
         .collect();
-
-    let expanded_snapshots = expand_snapshots(snapshots_arr)?;
     let mut unique_paths: BTreeSet<PathBuf> = BTreeSet::new();
     for (src_id, src) in &source_map {
         if let Some(p) = explicit_sources.get(*src_id) {
@@ -550,14 +539,24 @@ pub fn check_repo_freshness(
                                 ("digest_mismatch", Some(digest.clone()), None, None)
                             } else if let Some((start, end)) = loc.span {
                                 if text.get(start..end).is_some() {
-                                    let (ls, le) = byte_span_to_lines(text, start, end);
-                                    ("matched", Some(digest.clone()), Some(ls), Some(le))
+                                    let (ls, le) = if compute_lines {
+                                        let (s, e) = byte_span_to_lines(text, start, end);
+                                        (Some(s), Some(e))
+                                    } else {
+                                        (None, None)
+                                    };
+                                    ("matched", Some(digest.clone()), ls, le)
                                 } else {
                                     ("span_out_of_bounds", Some(digest.clone()), None, None)
                                 }
                             } else {
-                                let (ls, le) = byte_span_to_lines(text, 0, text.len());
-                                ("matched", Some(digest.clone()), Some(ls), Some(le))
+                                let (ls, le) = if compute_lines {
+                                    let (s, e) = byte_span_to_lines(text, 0, text.len());
+                                    (Some(s), Some(e))
+                                } else {
+                                    (None, None)
+                                };
+                                ("matched", Some(digest.clone()), ls, le)
                             }
                         }
                     };
@@ -627,52 +626,6 @@ fn safe_file_uri_rel(uri: &str) -> Option<&str> {
     Some(rel)
 }
 
-fn validate_relative_path(path: &str, context: &str) -> Result<(), Box<ResultIssue>> {
-    if path.is_empty()
-        || path.starts_with('/')
-        || path
-            .split('/')
-            .any(|s| s.is_empty() || s == "." || s == "..")
-    {
-        return Err(invalid(format!(
-            "location path `{path}` in origin `{context}` must be relative"
-        )));
-    }
-    Ok(())
-}
-
-fn parse_optional_span(
-    loc: &JNode,
-    origin_id: &str,
-) -> Result<Option<(usize, usize)>, Box<ResultIssue>> {
-    let Some(span_node) = opt_field(loc, "span")? else {
-        return Ok(None);
-    };
-    let parts = arr(span_node)?;
-    if parts.len() != 2 {
-        return Err(invalid(format!(
-            "invalid byte span in origin `{origin_id}`"
-        )));
-    }
-    let parse_nat = |node: &JNode| -> Result<usize, Box<ResultIssue>> {
-        if let JValue::Num(n) = &node.value
-            && n.bytes().all(|b| b.is_ascii_digit())
-            && let Ok(v) = n.parse()
-        {
-            return Ok(v);
-        }
-        Err(invalid(format!(
-            "invalid byte span in origin `{origin_id}`"
-        )))
-    };
-    let start = parse_nat(&parts[0])?;
-    let end = parse_nat(&parts[1])?;
-    if start > end {
-        return Err(invalid(format!("span start > end in origin `{origin_id}`")));
-    }
-    Ok(Some((start, end)))
-}
-
 fn usage(argument: &str, message: &str) -> Box<ResultIssue> {
     Box::new(ResultIssue::Usage {
         argument: argument.into(),
@@ -680,279 +633,127 @@ fn usage(argument: &str, message: &str) -> Box<ResultIssue> {
     })
 }
 
-fn invalid(message: impl Into<String>) -> Box<ResultIssue> {
-    Box::new(ResultIssue::Input(Issue {
-        code: Code::Type,
-        message: message.into(),
-        location: Location::ArchMap {
-            pointer: String::new(),
-            span: None,
-        },
-        details: Details::Empty,
-    }))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_input::archmap::check_archmap;
+    use archsig_input::definition::check_definitions;
 
-fn obj(node: &JNode) -> Result<&[(String, JNode)], Box<ResultIssue>> {
-    if let JValue::Obj(fields) = &node.value {
-        Ok(fields)
-    } else {
-        Err(invalid("expected an object"))
-    }
-}
+    #[test]
+    fn checked_freshness_matches_json_freshness_across_statuses_and_delta() {
+        let dir = std::env::temp_dir().join(format!(
+            "archsig_evidence_checked_parity_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ok_bytes = b"hello world\n";
+        let ok_digest = sha256_digest(ok_bytes);
+        let changed_bytes = b"changed content\n";
+        let old_digest = sha256_digest(b"old content\n");
+        std::fs::write(dir.join("ok.txt"), ok_bytes).unwrap();
+        std::fs::write(dir.join("changed.txt"), changed_bytes).unwrap();
 
-fn opt_field<'a>(node: &'a JNode, key: &str) -> Result<Option<&'a JNode>, Box<ResultIssue>> {
-    Ok(obj(node)?.iter().find(|(k, _)| k == key).map(|(_, v)| v))
-}
+        let def_json = r#"{
+          "format": "archsig.atom-definition/1",
+          "semantics": "archsig/0.6.0",
+          "vocabularies": [{
+            "semantics": "archsig/0.6.0",
+            "namespace": "EvP",
+            "version": "1",
+            "dependencies": [],
+            "declarations": [{
+              "kind": "entity",
+              "name": "EvP.Item",
+              "meaning": "item",
+              "parameters": [],
+              "fields": [
+                {"name": "a", "type": "Z", "meaning": "a"},
+                {"name": "b", "type": "Z", "meaning": "b"},
+                {"name": "c", "type": "Z", "meaning": "c"},
+                {"name": "d", "type": "Z", "meaning": "d"}
+              ],
+              "alignments": []
+            }]
+          }]
+        }"#;
+        let defs = check_definitions(&[("def0", def_json.as_bytes())]).unwrap();
+        let vocab_digest = defs.vocabularies()["EvP"].digest.clone();
+        let map_json = format!(
+            r#"{{
+              "format": "archsig.archmap/2",
+              "semantics": "archsig/0.6.0",
+              "vocabularies": [{{"namespace": "EvP", "version": "1", "digest": "{vocab_digest}"}}],
+              "sources": [
+                {{"id": "s_ok", "uri": "file://ok.txt", "revision": "r1", "digest": "{ok_digest}"}},
+                {{"id": "s_chg", "uri": "file://changed.txt", "revision": "r1", "digest": "{old_digest}"}},
+                {{"id": "s_miss", "uri": "file://missing.txt", "revision": "r1", "digest": "{ok_digest}"}}
+              ],
+              "origins": [
+                {{"id": "o_ok", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s_ok", "path": "ok.txt", "span": [0, 5]}}]}},
+                {{"id": "o_oob", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s_ok", "path": "ok.txt", "span": [0, 999]}}]}},
+                {{"id": "o_chg", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s_chg", "path": "changed.txt", "span": [0, 4]}}]}},
+                {{"id": "o_miss", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s_miss", "path": "missing.txt", "span": [0, 1]}}]}}
+              ],
+              "snapshots": [
+                {{
+                  "id": "snap0",
+                  "origin": "o_ok",
+                  "subjects": [{{"id": "x", "type": "EvP.Item", "origin": "o_ok"}}],
+                  "atoms": [
+                    {{"id": "a1", "subject": "x", "field": "EvP.Item.a", "value": "1", "origin": "o_ok"}},
+                    {{"id": "a2", "subject": "x", "field": "EvP.Item.b", "value": "2", "origin": "o_oob"}},
+                    {{"id": "a3", "subject": "x", "field": "EvP.Item.c", "value": "3", "origin": "o_chg"}},
+                    {{"id": "a4", "subject": "x", "field": "EvP.Item.d", "value": "4", "origin": "o_miss"}}
+                  ]
+                }},
+                {{
+                  "id": "snap1",
+                  "base": "snap0",
+                  "origin": "o_ok",
+                  "atoms": {{"remove": ["a4"]}}
+                }}
+              ]
+            }}"#
+        );
 
-fn field<'a>(node: &'a JNode, key: &str) -> Result<&'a JNode, Box<ResultIssue>> {
-    opt_field(node, key)?.ok_or_else(|| invalid(format!("missing field: {key}")))
-}
+        let checked_map = check_archmap(map_json.as_bytes(), &defs).unwrap();
+        let jnode = archsig_common::json::parse(map_json.as_bytes()).unwrap();
+        let control = Control::unlimited();
+        let explicit = BTreeMap::new();
 
-fn arr(node: &JNode) -> Result<&[JNode], Box<ResultIssue>> {
-    if let JValue::Arr(items) = &node.value {
-        Ok(items)
-    } else {
-        Err(invalid("expected an array"))
-    }
-}
+        let from_json =
+            check_repo_freshness(&jnode, &dir, &explicit, 1 << 20, &control, 1).unwrap();
+        let from_checked = check_repo_freshness_from_checked_without_lines(
+            &checked_map,
+            &dir,
+            &explicit,
+            1 << 20,
+            &control,
+            1,
+        )
+        .unwrap();
 
-fn req_str<'a>(node: &'a JNode, key: &str) -> Result<&'a str, Box<ResultIssue>> {
-    let val = field(node, key)?;
-    if let JValue::Str(s) = &val.value
-        && !s.is_empty()
-    {
-        return Ok(s);
-    }
-    Err(invalid(format!(
-        "expected nonempty string for field `{key}`"
-    )))
-}
-
-#[derive(Clone)]
-struct RawAtomEntry<'a> {
-    id: &'a str,
-    subject: &'a str,
-    field: &'a str,
-    origin: &'a str,
-}
-
-#[derive(Clone)]
-struct ExpandedSnapshot<'a> {
-    id: &'a str,
-    subjects: BTreeSet<&'a str>,
-    atoms: Vec<RawAtomEntry<'a>>,
-}
-
-struct PatchSpec<'a, T> {
-    put: Vec<T>,
-    remove: Vec<&'a str>,
-}
-
-enum RawSnapInput<'a> {
-    Full {
-        id: &'a str,
-        subjects: Vec<&'a str>,
-        atoms: Vec<RawAtomEntry<'a>>,
-    },
-    Delta {
-        id: &'a str,
-        base: &'a str,
-        subjects: PatchSpec<'a, &'a str>,
-        atoms: PatchSpec<'a, RawAtomEntry<'a>>,
-    },
-}
-
-fn parse_raw_atoms<'a>(nodes: &'a [JNode]) -> Result<Vec<RawAtomEntry<'a>>, Box<ResultIssue>> {
-    let mut out = Vec::with_capacity(nodes.len());
-    let mut seen = BTreeSet::new();
-    for atom in nodes {
-        let id = req_str(atom, "id")?;
-        if !seen.insert(id) {
-            return Err(invalid(format!("duplicate atom id `{id}`")));
-        }
-        out.push(RawAtomEntry {
-            id,
-            subject: req_str(atom, "subject")?,
-            field: req_str(atom, "field")?,
-            origin: req_str(atom, "origin")?,
-        });
-    }
-    Ok(out)
-}
-
-fn parse_raw_subjects(nodes: &[JNode]) -> Result<Vec<&str>, Box<ResultIssue>> {
-    let mut out = Vec::with_capacity(nodes.len());
-    let mut seen = BTreeSet::new();
-    for subj in nodes {
-        let id = req_str(subj, "id")?;
-        if !seen.insert(id) {
-            return Err(invalid(format!("duplicate subject id `{id}`")));
-        }
-        out.push(id);
-    }
-    Ok(out)
-}
-
-fn parse_str_array<'a>(node: &'a JNode, key: &str) -> Result<Vec<&'a str>, Box<ResultIssue>> {
-    let items = arr(node)?;
-    let mut out = Vec::with_capacity(items.len());
-    for item in items {
-        if let JValue::Str(s) = &item.value
-            && !s.is_empty()
-        {
-            out.push(s.as_str());
-        } else {
-            return Err(invalid(format!("expected nonempty string in `{key}`")));
-        }
-    }
-    Ok(out)
-}
-
-fn parse_patch<'a, T>(
-    node_opt: Option<&'a JNode>,
-    read_put: impl FnOnce(&'a [JNode]) -> Result<Vec<T>, Box<ResultIssue>>,
-    id_of: impl Fn(&T) -> &'a str,
-) -> Result<PatchSpec<'a, T>, Box<ResultIssue>> {
-    let Some(node) = node_opt else {
-        return Ok(PatchSpec {
-            put: Vec::new(),
-            remove: Vec::new(),
-        });
-    };
-    let put = if let Some(p) = opt_field(node, "put")? {
-        read_put(arr(p)?)?
-    } else {
-        Vec::new()
-    };
-    let mut seen: BTreeSet<&'a str> = put.iter().map(id_of).collect();
-    let remove = if let Some(r) = opt_field(node, "remove")? {
-        let items = parse_str_array(r, "remove")?;
-        for &target_id in &items {
-            if !seen.insert(target_id) {
-                return Err(invalid(format!(
-                    "cannot modify or delete the same ID `{target_id}` more than once in delta patch"
-                )));
-            }
-        }
-        items
-    } else {
-        Vec::new()
-    };
-    Ok(PatchSpec { put, remove })
-}
-
-fn expand_snapshots<'a>(
-    snapshots_arr: &'a [JNode],
-) -> Result<Vec<ExpandedSnapshot<'a>>, Box<ResultIssue>> {
-    let mut inputs = Vec::with_capacity(snapshots_arr.len());
-    let mut id_to_idx: BTreeMap<&'a str, usize> = BTreeMap::new();
-    for (idx, snap) in snapshots_arr.iter().enumerate() {
-        let id = req_str(snap, "id")?;
-        if id_to_idx.insert(id, idx).is_some() {
-            return Err(invalid(format!("duplicate snapshot id: {id}")));
-        }
-        if let Some(base_node) = opt_field(snap, "base")? {
-            let JValue::Str(base) = &base_node.value else {
-                return Err(invalid(format!("invalid `base` on snapshot `{id}`")));
-            };
-            let subjects = parse_patch(opt_field(snap, "subjects")?, parse_raw_subjects, |s| *s)?;
-            let atoms = parse_patch(opt_field(snap, "atoms")?, parse_raw_atoms, |a| a.id)?;
-            inputs.push(Some(RawSnapInput::Delta {
-                id,
-                base: base.as_str(),
-                subjects,
-                atoms,
-            }));
-        } else {
-            let subjects = parse_raw_subjects(arr(field(snap, "subjects")?)?)?;
-            let atoms = parse_raw_atoms(arr(field(snap, "atoms")?)?)?;
-            inputs.push(Some(RawSnapInput::Full {
-                id,
-                subjects,
-                atoms,
-            }));
-        }
-    }
-
-    let mut children = vec![Vec::new(); inputs.len()];
-    let mut ready = VecDeque::new();
-    for (idx, item) in inputs.iter().enumerate() {
-        match item.as_ref().expect("unexpanded") {
-            RawSnapInput::Full { .. } => ready.push_back(idx),
-            RawSnapInput::Delta { id, base, .. } => {
-                let &parent = id_to_idx.get(base).ok_or_else(|| {
-                    invalid(format!("base snapshot `{base}` on `{id}` does not exist"))
-                })?;
-                children[parent].push(idx);
-            }
-        }
-    }
-
-    let mut expanded: Vec<Option<ExpandedSnapshot<'a>>> = vec![None; inputs.len()];
-    while let Some(idx) = ready.pop_front() {
-        let snap = match inputs[idx].take().expect("expanded once") {
-            RawSnapInput::Full {
-                id,
-                subjects,
-                atoms,
-            } => ExpandedSnapshot {
-                id,
-                subjects: subjects.into_iter().collect(),
-                atoms,
-            },
-            RawSnapInput::Delta {
-                id,
-                base,
-                subjects,
-                atoms,
-            } => {
-                let parent = expanded[id_to_idx[base]]
-                    .as_ref()
-                    .expect("parent expanded before child");
-                let mut subj_set = parent.subjects.clone();
-                let mut removed_subjs = BTreeSet::new();
-                for s in subjects.remove {
-                    if !subj_set.remove(s) {
-                        return Err(invalid(format!(
-                            "subject `{s}` to delete in snapshot `{id}` does not exist"
-                        )));
-                    }
-                    removed_subjs.insert(s);
-                }
-                for s in subjects.put {
-                    subj_set.insert(s);
-                }
-                let mut atom_map: BTreeMap<&'a str, RawAtomEntry<'a>> = BTreeMap::new();
-                for atom in &parent.atoms {
-                    if !removed_subjs.contains(atom.subject) {
-                        atom_map.insert(atom.id, atom.clone());
-                    }
-                }
-                for a_id in atoms.remove {
-                    if atom_map.remove(a_id).is_none() {
-                        return Err(invalid(format!(
-                            "atom `{a_id}` to delete in snapshot `{id}` does not exist"
-                        )));
-                    }
-                }
-                for atom in atoms.put {
-                    atom_map.insert(atom.id, atom);
-                }
-                ExpandedSnapshot {
-                    id,
-                    subjects: subj_set,
-                    atoms: atom_map.into_values().collect(),
-                }
-            }
+        assert_eq!(from_checked.all_fresh, from_json.all_fresh);
+        assert_eq!(from_checked.sources, from_json.sources);
+        assert_eq!(
+            from_checked.stale_coord_keys(),
+            from_json.stale_coord_keys()
+        );
+        let statuses = |r: &FreshnessReport| -> Vec<(String, String, &'static str)> {
+            r.observed_atoms
+                .iter()
+                .map(|a| (a.snapshot.clone(), a.atom.clone(), a.status))
+                .collect()
         };
-        expanded[idx] = Some(snap);
-        for &child in &children[idx] {
-            ready.push_back(child);
-        }
+        assert_eq!(statuses(&from_checked), statuses(&from_json));
+        assert!(
+            from_checked
+                .observed_atoms
+                .iter()
+                .flat_map(|a| &a.locations)
+                .all(|l| l.line_start.is_none() && l.line_end.is_none())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
-
-    expanded
-        .into_iter()
-        .map(|s| s.ok_or_else(|| invalid("delta snapshot inheritance cycle")))
-        .collect()
 }

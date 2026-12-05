@@ -333,25 +333,40 @@ fn solve_revision_inner(
         .chain(&task.before().extra_constraints)
         .chain(&task.after().extra_constraints)
         .collect();
-    loop {
+    if let Some(sig) = crate::control::is_cancelled() {
+        return Err(SilenceReason::ApplicabilityConditionNotMet {
+            condition: format!("cancelled:{}", sig.wire()),
+            detail: "revision cone closure interrupted".to_owned(),
+        });
+    }
+    // 隣接索引と BFS により各制約の support 走査を高々 1 回に抑え、最小不動点 Cone(Δ) を O(|V| + Σ|support|) で計算する。
+    let mut adj: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (idx, con) in all_cons.iter().enumerate() {
+        for s in &con.support {
+            adj.entry(s.as_str()).or_default().push(idx);
+        }
+    }
+    let mut visited_con = vec![false; all_cons.len()];
+    let mut queue: std::collections::VecDeque<String> = cone.iter().cloned().collect();
+    while let Some(curr) = queue.pop_front() {
         if let Some(sig) = crate::control::is_cancelled() {
             return Err(SilenceReason::ApplicabilityConditionNotMet {
                 condition: format!("cancelled:{}", sig.wire()),
                 detail: "revision cone closure interrupted".to_owned(),
             });
         }
-        let mut changed = false;
-        for con in &all_cons {
-            if con.support.iter().any(|s| cone.contains(s)) {
-                for s in &con.support {
+        if let Some(con_indices) = adj.get(curr.as_str()) {
+            for &con_idx in con_indices {
+                if visited_con[con_idx] {
+                    continue;
+                }
+                visited_con[con_idx] = true;
+                for s in &all_cons[con_idx].support {
                     if cone.insert(s.clone()) {
-                        changed = true;
+                        queue.push_back(s.clone());
                     }
                 }
             }
-        }
-        if !changed {
-            break;
         }
     }
 

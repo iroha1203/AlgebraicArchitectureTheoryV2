@@ -1,6 +1,8 @@
 //! 無効化錐による差分影響分析（`archsig impact`・AAT 第19章 19.2 / AC4）。
 
-use super::impact_graph::{CoordMeta, LawEdge, build_coord_universe, collect_law_hyperedges};
+use super::impact_graph::{
+    CoordUniverse, Hypergraph, build_coord_universe, collect_law_hyperedges,
+};
 use super::impact_questions::{classify_questions, parse_impact_questions};
 use super::{CommandOutput, evidence_all, stopped};
 use crate::cli::{ImpactArgs, emit_progress};
@@ -17,7 +19,7 @@ use archsig_shigure::ir::revision::{
 };
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solver::solve_revision_task;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 pub fn execute(
     args: &ImpactArgs,
@@ -45,7 +47,7 @@ pub fn execute(
     let sources = InputSources::from_bytes(
         def_bytes.into_iter().map(|(_, b)| b).collect(),
         law_bytes,
-        map_bytes.clone(),
+        map_bytes,
     );
     let checked = check_inputs(sources, control).map_err(|failure| {
         let (status, code) = match failure.status() {
@@ -69,21 +71,8 @@ pub fn execute(
         "impact: checking repository freshness under {}",
         args.root.display()
     ));
-    let map_jnode = archsig_common::json::parse_with_max_depth(
-        &map_bytes,
-        archsig_common::limits::DEFAULT_MAX_JSON_DEPTH,
-    )
-    .map_err(|iss| {
-        output::notify(
-            signals,
-            Status::Invalid,
-            65,
-            control.stop_reason(),
-            vec![ResultIssue::Input(*iss).wire()],
-        )
-    })?;
-    let freshness = evidence_all::check_repo_freshness(
-        &map_jnode,
+    let freshness = evidence_all::check_repo_freshness_from_checked_without_lines(
+        checked.archmap(),
         &args.root,
         &args.sources,
         max_file_bytes,
@@ -126,26 +115,43 @@ pub fn execute(
 
     let coord_universe = build_coord_universe(checked.archmap(), &atom_status_by_coord);
     let delta_coords = freshness.stale_coord_keys();
-    let hyperedges = collect_law_hyperedges(&checked, &coord_universe);
+    let hypergraph = collect_law_hyperedges(&checked, &coord_universe);
 
     emit_progress(&format!(
         "impact: solving Ch.19.2 Cone(Delta) over {} coord(s) and {} hyperedge(s)",
         coord_universe.len(),
-        hyperedges.len()
+        hypergraph.edges.len()
     ));
     let (cone_coords, outside_coords, outside_proj_eq) = compute_cone_via_revision(
         &coord_universe,
         &delta_coords,
-        &hyperedges,
+        &hypergraph,
         signals,
         control,
     )?;
 
-    let cone_reasons = trace_cone_reasons(&delta_coords, &cone_coords, &hyperedges);
+    let mut in_cone = vec![false; coord_universe.len()];
+    for c in &cone_coords {
+        if let Some(cid) = coord_universe.id_of(c) {
+            in_cone[cid] = true;
+        }
+    }
+    let mut is_delta = vec![false; coord_universe.len()];
+    let mut delta_ids = Vec::with_capacity(delta_coords.len());
+    for c in &delta_coords {
+        if let Some(cid) = coord_universe.id_of(c) {
+            is_delta[cid] = true;
+            delta_ids.push(cid);
+        }
+    }
+
+    let cone_reasons = trace_cone_reasons(&coord_universe, &delta_ids, &in_cone, &hypergraph);
 
     let mut affected_atoms = Vec::new();
     let mut unaffected_atoms = Vec::new();
-    for (coord, meta) in &coord_universe {
+    for (cid, entry) in coord_universe.entries().iter().enumerate() {
+        let coord = &entry.key;
+        let meta = &entry.meta;
         let mut obj = JsonObject::from([
             ("coord".into(), Json::str(coord)),
             ("snapshot".into(), Json::str(&meta.snapshot)),
@@ -161,16 +167,13 @@ pub fn execute(
         if let Some(oid) = &meta.origin_id {
             obj.insert("origin".into(), Json::str(oid));
         }
-        if cone_coords.contains(coord) {
-            let reasons = cone_reasons.get(coord).cloned().unwrap_or_default();
+        if in_cone[cid] {
+            let reasons = &cone_reasons[cid];
             obj.insert("in_cone".into(), Json::Bool(true));
-            obj.insert(
-                "direct_stale".into(),
-                Json::Bool(delta_coords.contains(coord)),
-            );
+            obj.insert("direct_stale".into(), Json::Bool(is_delta[cid]));
             obj.insert(
                 "reasons".into(),
-                Json::Arr(reasons.into_iter().map(Json::str).collect()),
+                Json::Arr(reasons.iter().map(Json::str).collect()),
             );
             affected_atoms.push(Json::Obj(obj));
         } else {
@@ -179,7 +182,13 @@ pub fn execute(
         }
     }
 
-    let decls = classify_declarations(&checked, &delta_coords, &cone_coords, &hyperedges);
+    let decls = classify_declarations(
+        &checked,
+        &coord_universe,
+        &delta_coords,
+        &in_cone,
+        &hypergraph,
+    );
     let affected_laws = decls.affected;
     let unaffected_laws = decls.unaffected;
 
@@ -190,13 +199,13 @@ pub fn execute(
         &cone_coords,
         &decls.affected_names,
         &decls.affected_readings,
-        &decls.decl_coords,
+        &decls.known_decls,
     );
 
     let delta_json: Vec<Json> = delta_coords
         .iter()
         .map(|coord| {
-            let meta = coord_universe.get(coord);
+            let meta = coord_universe.get_meta(coord);
             let mut obj = JsonObject::from([("coord".into(), Json::str(coord))]);
             if let Some(m) = meta {
                 obj.insert("snapshot".into(), Json::str(&m.snapshot));
@@ -311,9 +320,9 @@ pub fn execute(
 type ConeComputation = (BTreeSet<String>, BTreeSet<String>, Option<bool>);
 
 fn compute_cone_via_revision(
-    coord_universe: &BTreeMap<String, CoordMeta>,
+    coord_universe: &CoordUniverse,
     delta_coords: &BTreeSet<String>,
-    hyperedges: &[LawEdge],
+    hypergraph: &Hypergraph,
     signals: &mut dyn Signals,
     control: &Control,
 ) -> Result<ConeComputation, crate::run::Outcome> {
@@ -326,30 +335,38 @@ fn compute_cone_via_revision(
 
     let zero = parse_z_lit("0").expect("zero literal");
     let coords: Vec<RevisionCoordSpec> = coord_universe
-        .keys()
-        .map(|k| RevisionCoordSpec {
-            id: k.clone(),
+        .entries()
+        .iter()
+        .map(|entry| RevisionCoordSpec {
+            id: entry.key.clone(),
             domain_values: vec![zero.clone()],
         })
         .collect();
     let assign_all: BTreeMap<String, ScalarLit> = coord_universe
-        .keys()
-        .map(|k| (k.clone(), zero.clone()))
+        .entries()
+        .iter()
+        .map(|entry| (entry.key.clone(), zero.clone()))
         .collect();
 
-    let mut seen_supports: BTreeSet<Vec<String>> = BTreeSet::new();
+    // 同一の CoordId 列を持つ重複超辺を文字列化前に除外する。
+    let mut seen_supports: HashSet<&[usize]> = HashSet::new();
     let mut shared_constraints = Vec::new();
-    for (idx, edge) in hyperedges.iter().enumerate() {
+    for (idx, edge) in hypergraph.edges.iter().enumerate() {
         if edge.coords.len() < 2 {
             continue;
         }
-        let sup: Vec<String> = edge.coords.iter().cloned().collect();
-        if !seen_supports.insert(sup.clone()) {
+        if !seen_supports.insert(edge.coords.as_slice()) {
             continue;
         }
+        let sup: Vec<String> = edge
+            .coords
+            .iter()
+            .map(|&cid| coord_universe.key(cid).to_owned())
+            .collect();
         let tuple = vec![zero.clone(); sup.len()];
+        let decl_name = &hypergraph.decls[edge.decl_idx].name;
         shared_constraints.push(RevisionConstraintSpec {
-            id: format!("edge_{idx}_{}", edge.name),
+            id: format!("edge_{idx}_{decl_name}"),
             support: sup.clone(),
             predicate: RevisionPredicate::AllowedTuples {
                 coords: sup,
@@ -440,45 +457,76 @@ fn compute_cone_via_revision(
 }
 
 fn trace_cone_reasons(
-    delta_coords: &BTreeSet<String>,
-    cone_coords: &BTreeSet<String>,
-    hyperedges: &[LawEdge],
-) -> BTreeMap<String, Vec<String>> {
-    let mut reasons: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut queue: VecDeque<String> = VecDeque::new();
-    let mut visited: BTreeSet<String> = BTreeSet::new();
+    coord_universe: &CoordUniverse,
+    delta_ids: &[usize],
+    in_cone: &[bool],
+    hypergraph: &Hypergraph,
+) -> Vec<Vec<String>> {
+    let n = coord_universe.len();
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (edge_idx, edge) in hypergraph.edges.iter().enumerate() {
+        if edge.coords.len() < 2 {
+            continue;
+        }
+        for &cid in &edge.coords {
+            if in_cone[cid] {
+                adj[cid].push(edge_idx);
+            }
+        }
+    }
 
-    for c in delta_coords {
-        reasons
-            .entry(c.clone())
-            .or_default()
-            .insert("stale observed source".to_owned());
-        visited.insert(c.clone());
-        queue.push_back(c.clone());
+    let mut visited = vec![false; n];
+    let mut is_delta = vec![false; n];
+    let mut coupled_by_coord: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
+    let mut queue: VecDeque<usize> = VecDeque::with_capacity(delta_ids.len());
+
+    for &cid in delta_ids {
+        is_delta[cid] = true;
+        if !visited[cid] {
+            visited[cid] = true;
+            queue.push_back(cid);
+        }
     }
     while let Some(curr) = queue.pop_front() {
-        for edge in hyperedges {
-            if !edge.coords.contains(&curr) {
-                continue;
-            }
-            for nbr in &edge.coords {
-                if nbr == &curr || !cone_coords.contains(nbr) {
+        for &edge_idx in &adj[curr] {
+            let edge = &hypergraph.edges[edge_idx];
+            for &nbr in &edge.coords {
+                if nbr == curr || !in_cone[nbr] {
                     continue;
                 }
-                reasons.entry(nbr.clone()).or_default().insert(format!(
-                    "coupled via {} ({}) with {}",
-                    edge.name, edge.kind, curr
-                ));
-                if visited.insert(nbr.clone()) {
-                    queue.push_back(nbr.clone());
+                coupled_by_coord[nbr].push((edge.decl_idx, curr));
+                if !visited[nbr] {
+                    visited[nbr] = true;
+                    queue.push_back(nbr);
                 }
             }
         }
     }
-    reasons
-        .into_iter()
-        .map(|(k, s)| (k, s.into_iter().collect()))
-        .collect()
+
+    let mut out = vec![Vec::new(); n];
+    for cid in 0..n {
+        if !in_cone[cid] {
+            continue;
+        }
+        let mut set: BTreeSet<String> = BTreeSet::new();
+        if is_delta[cid] {
+            set.insert("stale observed source".to_owned());
+        }
+        let pairs = &mut coupled_by_coord[cid];
+        pairs.sort_unstable();
+        pairs.dedup();
+        for &(decl_idx, src) in pairs.iter() {
+            let decl = &hypergraph.decls[decl_idx];
+            set.insert(format!(
+                "coupled via {} ({}) with {}",
+                decl.name,
+                decl.kind,
+                coord_universe.key(src)
+            ));
+        }
+        out[cid] = set.into_iter().collect();
+    }
+    out
 }
 
 struct DeclClassification {
@@ -486,32 +534,36 @@ struct DeclClassification {
     unaffected: Vec<Json>,
     affected_names: BTreeSet<String>,
     affected_readings: BTreeSet<String>,
-    decl_coords: BTreeMap<String, BTreeSet<String>>,
+    known_decls: BTreeSet<String>,
 }
 
 fn classify_declarations(
     checked: &CheckedInputs,
+    coord_universe: &CoordUniverse,
     delta_coords: &BTreeSet<String>,
-    cone_coords: &BTreeSet<String>,
-    hyperedges: &[LawEdge],
+    in_cone: &[bool],
+    hypergraph: &Hypergraph,
 ) -> DeclClassification {
     let has_stale = !delta_coords.is_empty();
-    let mut coords_by_decl: BTreeMap<String, (&'static str, String, BTreeSet<String>, bool)> =
+    let mut coords_by_decl: BTreeMap<&str, (&'static str, &str, Vec<usize>, bool)> =
         BTreeMap::new();
-    for edge in hyperedges {
+    for edge in &hypergraph.edges {
+        let decl = &hypergraph.decls[edge.decl_idx];
         let entry = coords_by_decl
-            .entry(edge.name.clone())
-            .or_insert_with(|| (edge.kind, edge.reading.clone(), BTreeSet::new(), false));
-        entry.2.extend(edge.coords.iter().cloned());
-        entry.3 |= edge.unbounded_fail_closed;
+            .entry(decl.name.as_str())
+            .or_insert_with(|| (decl.kind, decl.reading.as_str(), Vec::new(), false));
+        entry.2.extend_from_slice(&edge.coords);
+        entry.3 |= decl.unbounded_fail_closed;
     }
 
     let mut affected_names = BTreeSet::new();
     let mut affected_readings = BTreeSet::new();
-    for (name, (_, reading, coords, fail_closed)) in &coords_by_decl {
-        if coords.iter().any(|c| cone_coords.contains(c)) || (has_stale && *fail_closed) {
-            affected_names.insert(name.clone());
-            affected_readings.insert(reading.clone());
+    for (&name, (_, reading, coords, fail_closed)) in &mut coords_by_decl {
+        coords.sort_unstable();
+        coords.dedup();
+        if coords.iter().any(|&cid| in_cone[cid]) || (has_stale && *fail_closed) {
+            affected_names.insert(name.to_owned());
+            affected_readings.insert((*reading).to_owned());
         }
     }
     // 依存する宣言にも伝播する。
@@ -535,22 +587,32 @@ fn classify_declarations(
 
     let mut affected = Vec::new();
     let mut unaffected = Vec::new();
-    let mut decl_coords_out = BTreeMap::new();
+    let mut known_decls = BTreeSet::new();
     for (name, (kind, reading, coords, fail_closed)) in coords_by_decl {
-        let touching: Vec<String> = coords.intersection(cone_coords).cloned().collect();
-        decl_coords_out.insert(name.clone(), coords.clone());
+        known_decls.insert(name.to_owned());
+        let touching: Vec<Json> = coords
+            .iter()
+            .copied()
+            .filter(|&cid| in_cone[cid])
+            .map(|cid| Json::str(coord_universe.key(cid)))
+            .collect();
         let entry = Json::obj([
-            ("name", Json::str(&name)),
+            ("name", Json::str(name)),
             ("kind", Json::str(kind)),
-            ("reading", Json::str(&reading)),
-            ("coords", Json::Arr(coords.iter().map(Json::str).collect())),
+            ("reading", Json::str(reading)),
             (
-                "touching_cone_coords",
-                Json::Arr(touching.iter().map(Json::str).collect()),
+                "coords",
+                Json::Arr(
+                    coords
+                        .iter()
+                        .map(|&cid| Json::str(coord_universe.key(cid)))
+                        .collect(),
+                ),
             ),
+            ("touching_cone_coords", Json::Arr(touching)),
             ("fail_closed", Json::Bool(has_stale && fail_closed)),
         ]);
-        if affected_names.contains(&name) {
+        if affected_names.contains(name) {
             affected.push(entry);
         } else {
             unaffected.push(entry);
@@ -561,6 +623,90 @@ fn classify_declarations(
         unaffected,
         affected_names,
         affected_readings,
-        decl_coords: decl_coords_out,
+        known_decls,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::impact_graph::{CoordMeta, DeclMeta, LawEdge};
+
+    #[test]
+    fn trace_cone_reasons_indexed_bfs_dedups_and_isolates_outside_coords() {
+        let mk_meta = |f: &str| CoordMeta {
+            snapshot: "s0".to_owned(),
+            subject: "a".to_owned(),
+            subject_ty: "Demo.Item".to_owned(),
+            field: f.to_owned(),
+            atom_id: None,
+            origin_id: None,
+            known: true,
+            stale_status: "matched",
+        };
+        let universe = CoordUniverse::from_entries_for_test(vec![
+            ("s0:a:f0".to_owned(), mk_meta("f0")),
+            ("s0:a:f1".to_owned(), mk_meta("f1")),
+            ("s0:a:f2".to_owned(), mk_meta("f2")),
+            ("s0:b:f3".to_owned(), mk_meta("f3")),
+        ]);
+        let hypergraph = Hypergraph {
+            decls: vec![
+                DeclMeta {
+                    name: "R.law_a".to_owned(),
+                    kind: "law",
+                    reading: "R".to_owned(),
+                    unbounded_fail_closed: false,
+                },
+                DeclMeta {
+                    name: "R.law_b".to_owned(),
+                    kind: "law",
+                    reading: "R".to_owned(),
+                    unbounded_fail_closed: false,
+                },
+            ],
+            edges: vec![
+                // 同一宣言からの重複辺 (0, 1)
+                LawEdge {
+                    decl_idx: 0,
+                    coords: vec![0, 1],
+                },
+                LawEdge {
+                    decl_idx: 0,
+                    coords: vec![0, 1],
+                },
+                // 次ホップ (1, 2)
+                LawEdge {
+                    decl_idx: 1,
+                    coords: vec![1, 2],
+                },
+                // 錐外座標 3 を含む単座標辺
+                LawEdge {
+                    decl_idx: 1,
+                    coords: vec![3],
+                },
+            ],
+        };
+        let in_cone = vec![true, true, true, false];
+        let reasons = trace_cone_reasons(&universe, &[0], &in_cone, &hypergraph);
+        assert_eq!(
+            reasons[0],
+            vec![
+                "coupled via R.law_a (law) with s0:a:f1".to_owned(),
+                "stale observed source".to_owned(),
+            ]
+        );
+        assert_eq!(
+            reasons[1],
+            vec![
+                "coupled via R.law_a (law) with s0:a:f0".to_owned(),
+                "coupled via R.law_b (law) with s0:a:f2".to_owned(),
+            ]
+        );
+        assert_eq!(
+            reasons[2],
+            vec!["coupled via R.law_b (law) with s0:a:f1".to_owned()]
+        );
+        assert!(reasons[3].is_empty());
     }
 }

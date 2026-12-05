@@ -437,3 +437,63 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
         Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
     ));
 }
+
+#[test]
+fn ch19_revision_cone_bfs_handles_multi_hop_chain_and_isolated_component() {
+    let mut coords = Vec::new();
+    let mut assign = BTreeMap::new();
+    for i in 0..23 {
+        let id = format!("c{i:02}");
+        coords.push(RevisionCoordSpec {
+            id: id.clone(),
+            domain_values: vec![ScalarLit::int(0)],
+        });
+        assign.insert(id, ScalarLit::int(0));
+    }
+    let mut shared_constraints = Vec::new();
+    // 20-hop 連鎖 c00-c01-...-c20 + 独立辺 c21-c22
+    for i in 0..20 {
+        let a = format!("c{i:02}");
+        let b = format!("c{:02}", i + 1);
+        shared_constraints.push(RevisionConstraintSpec {
+            id: format!("hop_{i}"),
+            support: vec![a.clone(), b.clone()],
+            predicate: RevisionPredicate::Equality(a, b),
+        });
+    }
+    shared_constraints.push(RevisionConstraintSpec {
+        id: "isolated".into(),
+        support: vec!["c21".into(), "c22".into()],
+        predicate: RevisionPredicate::Equality("c21".into(), "c22".into()),
+    });
+    let spec = RevisionTaskSpec {
+        name: "deep_chain_cone".into(),
+        kind: RevisionKind::Span,
+        coeff_domain: CoeffDomain::Z,
+        coords,
+        shared_constraints,
+        before: RevisionSideSpec {
+            assignments: assign.clone(),
+            extra_constraints: vec![],
+        },
+        after: RevisionSideSpec {
+            assignments: assign,
+            extra_constraints: vec![],
+        },
+        explicit_delta_coords: vec!["c00".into()],
+        probes: vec![],
+        snf_spec: None,
+        max_completions: 8,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let out = solve_revision_task(&validate_revision_task(spec).unwrap());
+    assert_eq!(out.verdict, Verdict::Established);
+    let rev = out.revision.expect("revision detail");
+    let expected_cone: Vec<String> = (0..=20).map(|i| format!("c{i:02}")).collect();
+    assert_eq!(rev.invalidation_cone, expected_cone);
+    assert_eq!(
+        rev.outside_cone_coords,
+        vec!["c21".to_owned(), "c22".to_owned()]
+    );
+}

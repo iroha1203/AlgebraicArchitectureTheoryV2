@@ -1,13 +1,13 @@
 //! `archsig impact` 用の座標空間構築・式フィールド抽出・超辺収集（AC4）。
 
 use archsig_common::types::Type;
-use archsig_input::archmap::{CheckedArchMap, Slot};
+use archsig_input::archmap::{CheckedArchMap, Slot, Subject};
 use archsig_input::input::CheckedInputs;
 use archsig_input::law::CheckedLaw;
 use archsig_input::law::ast::{BinOp, ExprId, ExprKind, QuantDomain, QuantSplit, UnOp};
 use archsig_input::law::model::{Param, Signature};
 use archsig_input::law::shigure::{ShigureCoordBinding, ShigureMemberCoordValue, ShigureOriginRef};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Clone, Debug)]
 pub(super) struct CoordMeta {
@@ -22,19 +22,85 @@ pub(super) struct CoordMeta {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct LawEdge {
+pub(super) struct CoordEntry {
+    pub key: String,
+    pub meta: CoordMeta,
+}
+
+/// 座標文字列を辞書順の連番 `CoordId = usize` へ正規化した座標空間。
+#[derive(Clone, Debug)]
+pub(super) struct CoordUniverse {
+    entries: Vec<CoordEntry>,
+    index_by_key: HashMap<String, usize>,
+}
+
+impl CoordUniverse {
+    pub(super) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub(super) fn entries(&self) -> &[CoordEntry] {
+        &self.entries
+    }
+
+    pub(super) fn key(&self, id: usize) -> &str {
+        &self.entries[id].key
+    }
+
+    pub(super) fn id_of(&self, key: &str) -> Option<usize> {
+        self.index_by_key.get(key).copied()
+    }
+
+    pub(super) fn get_meta(&self, key: &str) -> Option<&CoordMeta> {
+        self.id_of(key).map(|id| &self.entries[id].meta)
+    }
+
+    #[cfg(test)]
+    pub(super) fn from_entries_for_test(items: Vec<(String, CoordMeta)>) -> Self {
+        let mut entries = Vec::with_capacity(items.len());
+        let mut index_by_key = HashMap::with_capacity(items.len());
+        for (key, meta) in items {
+            let idx = entries.len();
+            index_by_key.insert(key.clone(), idx);
+            entries.push(CoordEntry { key, meta });
+        }
+        Self {
+            entries,
+            index_by_key,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct DeclMeta {
     pub name: String,
     pub kind: &'static str,
     pub reading: String,
-    pub coords: BTreeSet<String>,
     pub unbounded_fail_closed: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct LawEdge {
+    pub decl_idx: usize,
+    /// 昇順・重複除去済みの `CoordId` 列。
+    pub coords: Vec<usize>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Hypergraph {
+    pub decls: Vec<DeclMeta>,
+    pub edges: Vec<LawEdge>,
 }
 
 pub(super) fn build_coord_universe(
     archmap: &CheckedArchMap,
     atom_status: &BTreeMap<String, (&'static str, Option<String>)>,
-) -> BTreeMap<String, CoordMeta> {
-    let mut out = BTreeMap::new();
+) -> CoordUniverse {
+    let mut ordered = BTreeMap::new();
     for snap in archmap.snapshots() {
         for subj in &snap.subjects {
             for fld in &subj.fields {
@@ -49,7 +115,7 @@ pub(super) fn build_coord_universe(
                     .get(&coord)
                     .map(|(st, _)| *st)
                     .unwrap_or(if known { "matched" } else { "missing_slot" });
-                out.insert(
+                ordered.insert(
                     coord,
                     CoordMeta {
                         snapshot: snap.id.clone(),
@@ -65,7 +131,17 @@ pub(super) fn build_coord_universe(
             }
         }
     }
-    out
+    let mut entries = Vec::with_capacity(ordered.len());
+    let mut index_by_key = HashMap::with_capacity(ordered.len());
+    for (key, meta) in ordered {
+        let idx = entries.len();
+        index_by_key.insert(key.clone(), idx);
+        entries.push(CoordEntry { key, meta });
+    }
+    CoordUniverse {
+        entries,
+        index_by_key,
+    }
 }
 
 fn push_field_ref(raw: &str, out: &mut BTreeSet<(String, String)>) {
@@ -292,18 +368,18 @@ fn collect_shigure_assignment_coords<'a>(
     origins: &[ShigureOriginRef],
     candidate_coord_names: impl Iterator<Item = &'a str>,
     member_values: impl Iterator<Item = &'a ShigureMemberCoordValue>,
-    coord_universe: &BTreeMap<String, CoordMeta>,
-) -> BTreeSet<String> {
-    let mut coords = BTreeSet::new();
+    coord_universe: &CoordUniverse,
+) -> Vec<usize> {
+    let mut coords = Vec::new();
     for orig in origins {
         let oid = match orig {
             ShigureOriginRef::Explicit { id, .. } | ShigureOriginRef::ArchMap { id, .. } => {
                 id.as_str()
             }
         };
-        for (coord, meta) in coord_universe {
-            if meta.origin_id.as_deref() == Some(oid) {
-                coords.insert(coord.clone());
+        for (cid, entry) in coord_universe.entries().iter().enumerate() {
+            if entry.meta.origin_id.as_deref() == Some(oid) {
+                coords.push(cid);
             }
         }
     }
@@ -311,22 +387,22 @@ fn collect_shigure_assignment_coords<'a>(
         match mval {
             ShigureMemberCoordValue::ObservedField { entity, field, .. } => {
                 let suffix = format!(".{field}");
-                for (coord, meta) in coord_universe {
-                    if meta.subject_ty == *entity
-                        && (meta.field == *field || meta.field.ends_with(&suffix))
+                for (cid, entry) in coord_universe.entries().iter().enumerate() {
+                    if entry.meta.subject_ty == *entity
+                        && (entry.meta.field == *field || entry.meta.field.ends_with(&suffix))
                     {
-                        coords.insert(coord.clone());
+                        coords.push(cid);
                     }
                 }
             }
             ShigureMemberCoordValue::ObservedSubjectField(obs) => {
                 let prefix = format!("{}:{}:", obs.snapshot, obs.subject);
                 let suffix = format!(".{}", obs.field);
-                for (coord, meta) in coord_universe {
-                    if coord.starts_with(&prefix)
-                        && (meta.field == obs.field || meta.field.ends_with(&suffix))
+                for (cid, entry) in coord_universe.entries().iter().enumerate() {
+                    if entry.key.starts_with(&prefix)
+                        && (entry.meta.field == obs.field || entry.meta.field.ends_with(&suffix))
                     {
-                        coords.insert(coord.clone());
+                        coords.push(cid);
                     }
                 }
             }
@@ -335,19 +411,21 @@ fn collect_shigure_assignment_coords<'a>(
     }
     for cname in candidate_coord_names {
         let suffix = format!(".{cname}");
-        for (coord, meta) in coord_universe {
-            if meta.field == cname || meta.field.ends_with(&suffix) {
-                coords.insert(coord.clone());
+        for (cid, entry) in coord_universe.entries().iter().enumerate() {
+            if entry.meta.field == cname || entry.meta.field.ends_with(&suffix) {
+                coords.push(cid);
             }
         }
     }
+    coords.sort_unstable();
+    coords.dedup();
     coords
 }
 
 pub(super) fn collect_law_hyperedges(
     checked: &CheckedInputs,
-    coord_universe: &BTreeMap<String, CoordMeta>,
-) -> Vec<LawEdge> {
+    coord_universe: &CoordUniverse,
+) -> Hypergraph {
     let law = checked.law();
     let archmap = checked.archmap();
 
@@ -429,6 +507,21 @@ pub(super) fn collect_law_hyperedges(
         }
     }
 
+    // snapshot ごとの型別 subject 索引と再利用バッファで超辺収集時の文字列確保を抑える。
+    let subjects_by_snap_ty: Vec<HashMap<&str, Vec<&Subject>>> = archmap
+        .snapshots()
+        .iter()
+        .map(|snap| {
+            let mut by_ty: HashMap<&str, Vec<&Subject>> = HashMap::new();
+            for subj in &snap.subjects {
+                by_ty.entry(subj.ty.as_str()).or_default().push(subj);
+            }
+            by_ty
+        })
+        .collect();
+    let mut key_buf = String::with_capacity(96);
+
+    let mut decls = Vec::new();
     let mut edges = Vec::new();
     for info in law.infos() {
         if !matches!(info.kind, "law" | "view" | "local" | "change" | "relation") {
@@ -438,7 +531,7 @@ pub(super) fn collect_law_hyperedges(
             .name
             .rsplit_once('.')
             .map_or_else(|| info.name.clone(), |(r, _)| r.to_owned());
-        let fields = closure_fields.get(&info.name).cloned().unwrap_or_default();
+        let fields = closure_fields.get(&info.name);
         let is_unbounded = *unbounded_map.get(&info.name).unwrap_or(&false);
         let (entity_param_count, has_compound_entity_param) = law
             .declarations()
@@ -453,17 +546,21 @@ pub(super) fn collect_law_hyperedges(
             })
             .unwrap_or((0, false));
         let fail_closed = is_unbounded || has_compound_entity_param;
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
+            name: info.name.clone(),
+            kind: info.kind,
+            reading,
+            unbounded_fail_closed: fail_closed,
+        });
 
-        if fields.is_empty() {
+        let Some(fields) = fields.filter(|f| !f.is_empty()) else {
             edges.push(LawEdge {
-                name: info.name.clone(),
-                kind: info.kind,
-                reading,
-                coords: BTreeSet::new(),
-                unbounded_fail_closed: fail_closed,
+                decl_idx,
+                coords: Vec::new(),
             });
             continue;
-        }
+        };
 
         let distinct_entities: BTreeSet<&str> =
             fields.iter().map(|(ent, _)| ent.as_str()).collect();
@@ -471,77 +568,81 @@ pub(super) fn collect_law_hyperedges(
             distinct_entities.len() == 1 && entity_param_count <= 1 && !fail_closed;
 
         let mut emitted = false;
-        for snap in archmap.snapshots() {
+        for (snap_idx, snap) in archmap.snapshots().iter().enumerate() {
             if single_subject_scoped {
                 let target_ent = *distinct_entities.iter().next().expect("1 entity");
-                for subj in snap.subjects.iter().filter(|s| s.ty.as_str() == target_ent) {
-                    let mut coords = BTreeSet::new();
-                    for (_, fld_full) in &fields {
-                        let key = format!("{}:{}:{}", snap.id, subj.id, fld_full);
-                        if coord_universe.contains_key(&key) {
-                            coords.insert(key);
+                let Some(subjs) = subjects_by_snap_ty[snap_idx].get(target_ent) else {
+                    continue;
+                };
+                for subj in subjs {
+                    let mut coords = Vec::with_capacity(fields.len());
+                    for (_, fld_full) in fields {
+                        key_buf.clear();
+                        key_buf.push_str(&snap.id);
+                        key_buf.push(':');
+                        key_buf.push_str(&subj.id);
+                        key_buf.push(':');
+                        key_buf.push_str(fld_full);
+                        if let Some(cid) = coord_universe.id_of(&key_buf) {
+                            coords.push(cid);
                         }
                     }
                     if !coords.is_empty() {
+                        coords.sort_unstable();
+                        coords.dedup();
                         emitted = true;
-                        edges.push(LawEdge {
-                            name: info.name.clone(),
-                            kind: info.kind,
-                            reading: reading.clone(),
-                            coords,
-                            unbounded_fail_closed: fail_closed,
-                        });
+                        edges.push(LawEdge { decl_idx, coords });
                     }
                 }
             } else {
-                let mut coords = BTreeSet::new();
-                for subj in &snap.subjects {
-                    for (ent, fld_full) in &fields {
-                        if subj.ty.as_str() == ent {
-                            let key = format!("{}:{}:{}", snap.id, subj.id, fld_full);
-                            if coord_universe.contains_key(&key) {
-                                coords.insert(key);
-                            }
+                let mut coords = Vec::new();
+                for (ent, fld_full) in fields {
+                    let Some(subjs) = subjects_by_snap_ty[snap_idx].get(ent.as_str()) else {
+                        continue;
+                    };
+                    for subj in subjs {
+                        key_buf.clear();
+                        key_buf.push_str(&snap.id);
+                        key_buf.push(':');
+                        key_buf.push_str(&subj.id);
+                        key_buf.push(':');
+                        key_buf.push_str(fld_full);
+                        if let Some(cid) = coord_universe.id_of(&key_buf) {
+                            coords.push(cid);
                         }
                     }
                 }
                 if !coords.is_empty() {
+                    coords.sort_unstable();
+                    coords.dedup();
                     emitted = true;
-                    edges.push(LawEdge {
-                        name: info.name.clone(),
-                        kind: info.kind,
-                        reading: reading.clone(),
-                        coords,
-                        unbounded_fail_closed: fail_closed,
-                    });
+                    edges.push(LawEdge { decl_idx, coords });
                 }
             }
         }
         if !emitted && fail_closed {
             edges.push(LawEdge {
-                name: info.name.clone(),
-                kind: info.kind,
-                reading,
-                coords: BTreeSet::new(),
-                unbounded_fail_closed: true,
+                decl_idx,
+                coords: Vec::new(),
             });
         }
     }
 
-    collect_shigure_edges(law, coord_universe, &mut edges);
-    edges
+    collect_shigure_edges(law, coord_universe, &mut decls, &mut edges);
+    Hypergraph { decls, edges }
 }
 
 fn collect_shigure_edges(
     law: &CheckedLaw,
-    coord_universe: &BTreeMap<String, CoordMeta>,
+    coord_universe: &CoordUniverse,
+    decls: &mut Vec<DeclMeta>,
     edges: &mut Vec<LawEdge>,
 ) {
     let shig = law.shigure();
-    let mut pres_coords: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut pres_coords: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (pname, pres) in &shig.presentations {
         let mut entity_fields: BTreeSet<(String, String)> = BTreeSet::new();
-        let mut exact_coords = BTreeSet::new();
+        let mut all_c = Vec::new();
         for ph in &pres.phases {
             for c in &ph.coords {
                 match &c.binding {
@@ -556,67 +657,80 @@ fn collect_shigure_edges(
                     }
                     ShigureCoordBinding::ObservedSubjectField(obs) => {
                         let prefix = format!("{}:{}:", obs.snapshot, obs.subject);
-                        for (coord, meta) in coord_universe {
-                            if coord.starts_with(&prefix)
-                                && (meta.field == obs.field
-                                    || meta.field.ends_with(&format!(".{}", obs.field)))
+                        let suffix = format!(".{}", obs.field);
+                        for (cid, entry) in coord_universe.entries().iter().enumerate() {
+                            if entry.key.starts_with(&prefix)
+                                && (entry.meta.field == obs.field
+                                    || entry.meta.field.ends_with(&suffix))
                             {
-                                exact_coords.insert(coord.clone());
+                                all_c.push(cid);
                             }
                         }
                     }
                 }
             }
         }
-        let mut all_c = exact_coords;
         for (ent, fld) in entity_fields {
-            for (coord, meta) in coord_universe {
-                if meta.subject_ty == ent
-                    && (meta.field == fld || meta.field.ends_with(&format!(".{fld}")))
+            let suffix = format!(".{fld}");
+            for (cid, entry) in coord_universe.entries().iter().enumerate() {
+                if entry.meta.subject_ty == ent
+                    && (entry.meta.field == fld || entry.meta.field.ends_with(&suffix))
                 {
-                    all_c.insert(coord.clone());
+                    all_c.push(cid);
                 }
             }
         }
+        all_c.sort_unstable();
+        all_c.dedup();
         pres_coords.insert(pname.clone(), all_c.clone());
-        edges.push(LawEdge {
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
             name: pname.clone(),
             kind: "shigure_presentation",
             reading: pres.reading.clone(),
-            coords: all_c,
             unbounded_fail_closed: false,
+        });
+        edges.push(LawEdge {
+            decl_idx,
+            coords: all_c,
         });
     }
     for (cname, cmp) in &shig.comparisons {
         let mut coords = pres_coords.get(&cmp.before).cloned().unwrap_or_default();
         if let Some(ac) = pres_coords.get(&cmp.after) {
-            coords.extend(ac.iter().cloned());
+            coords.extend_from_slice(ac);
         }
-        edges.push(LawEdge {
+        coords.sort_unstable();
+        coords.dedup();
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
             name: cname.clone(),
             kind: "shigure_comparison",
             reading: cmp.reading.clone(),
-            coords,
             unbounded_fail_closed: false,
         });
+        edges.push(LawEdge { decl_idx, coords });
     }
     for (tname, task) in &shig.tasks {
-        let mut coords = BTreeSet::new();
+        let mut coords = Vec::new();
         if let Some(cmp) = shig.comparisons.get(&task.comparison) {
             if let Some(bc) = pres_coords.get(&cmp.before) {
-                coords.extend(bc.iter().cloned());
+                coords.extend_from_slice(bc);
             }
             if let Some(ac) = pres_coords.get(&cmp.after) {
-                coords.extend(ac.iter().cloned());
+                coords.extend_from_slice(ac);
             }
         }
-        edges.push(LawEdge {
+        coords.sort_unstable();
+        coords.dedup();
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
             name: tname.clone(),
             kind: "shigure_task",
             reading: task.reading.clone(),
-            coords,
             unbounded_fail_closed: false,
         });
+        edges.push(LawEdge { decl_idx, coords });
     }
     for (rname, rtask) in &shig.revision_tasks {
         let cand_names = rtask
@@ -633,13 +747,14 @@ fn collect_shigure_edges(
             .map(|(_, v)| v);
         let coords =
             collect_shigure_assignment_coords(&rtask.origins, cand_names, mvals, coord_universe);
-        edges.push(LawEdge {
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
             name: rname.clone(),
             kind: "shigure_revision",
             reading: rtask.reading.clone(),
             unbounded_fail_closed: coords.is_empty(),
-            coords,
         });
+        edges.push(LawEdge { decl_idx, coords });
     }
     for (mname, mtask) in &shig.multisource_tasks {
         let mut origins = mtask.origins.clone();
@@ -662,62 +777,70 @@ fn collect_shigure_edges(
             mvals,
             coord_universe,
         );
-        edges.push(LawEdge {
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
             name: mname.clone(),
             kind: "shigure_multisource",
             reading: mtask.reading.clone(),
             unbounded_fail_closed: coords.is_empty(),
-            coords,
         });
+        edges.push(LawEdge { decl_idx, coords });
     }
 
-    let push_fail_closed =
-        |edges: &mut Vec<LawEdge>, name: &str, kind: &'static str, reading: &str| {
-            edges.push(LawEdge {
-                name: name.to_owned(),
-                kind,
-                reading: reading.to_owned(),
-                coords: BTreeSet::new(),
-                unbounded_fail_closed: true,
-            });
-        };
+    let push_fail_closed = |decls: &mut Vec<DeclMeta>,
+                            edges: &mut Vec<LawEdge>,
+                            name: &str,
+                            kind: &'static str,
+                            reading: &str| {
+        let decl_idx = decls.len();
+        decls.push(DeclMeta {
+            name: name.to_owned(),
+            kind,
+            reading: reading.to_owned(),
+            unbounded_fail_closed: true,
+        });
+        edges.push(LawEdge {
+            decl_idx,
+            coords: Vec::new(),
+        });
+    };
     for (n, d) in &shig.diagrams {
-        push_fail_closed(edges, n, "shigure_diagram", &d.reading);
+        push_fail_closed(decls, edges, n, "shigure_diagram", &d.reading);
     }
     for (n, p) in &shig.paths {
-        push_fail_closed(edges, n, "shigure_path", &p.reading);
+        push_fail_closed(decls, edges, n, "shigure_path", &p.reading);
     }
     for (n, t) in &shig.transfers {
-        push_fail_closed(edges, n, "shigure_transfer", &t.reading);
+        push_fail_closed(decls, edges, n, "shigure_transfer", &t.reading);
     }
     for (n, f) in &shig.families {
-        push_fail_closed(edges, n, "shigure_family", &f.reading);
+        push_fail_closed(decls, edges, n, "shigure_family", &f.reading);
     }
     for (n, r) in &shig.robustness_tasks {
-        push_fail_closed(edges, n, "shigure_robustness", &r.reading);
+        push_fail_closed(decls, edges, n, "shigure_robustness", &r.reading);
     }
     for (n, c) in &shig.chevalley_tasks {
-        push_fail_closed(edges, n, "shigure_chevalley", &c.reading);
+        push_fail_closed(decls, edges, n, "shigure_chevalley", &c.reading);
     }
     for (n, o) in &shig.observation_tasks {
-        push_fail_closed(edges, n, "shigure_observations", &o.reading);
+        push_fail_closed(decls, edges, n, "shigure_observations", &o.reading);
     }
     for (n, l) in &shig.lift_tasks {
-        push_fail_closed(edges, n, "shigure_lift", &l.reading);
+        push_fail_closed(decls, edges, n, "shigure_lift", &l.reading);
     }
     for (n, a) in &shig.artin_tasks {
-        push_fail_closed(edges, n, "shigure_artin", &a.reading);
+        push_fail_closed(decls, edges, n, "shigure_artin", &a.reading);
     }
     for (n, d) in &shig.diagnostics_tasks {
-        push_fail_closed(edges, n, "shigure_diagnostics", &d.reading);
+        push_fail_closed(decls, edges, n, "shigure_diagnostics", &d.reading);
     }
     for (n, a) in &shig.atlas_tasks {
-        push_fail_closed(edges, n, "shigure_atlas", &a.reading);
+        push_fail_closed(decls, edges, n, "shigure_atlas", &a.reading);
     }
     for (n, o) in &shig.occurrence_tasks {
-        push_fail_closed(edges, n, "shigure_occurrence", &o.reading);
+        push_fail_closed(decls, edges, n, "shigure_occurrence", &o.reading);
     }
     for (n, p) in &shig.partial_tasks {
-        push_fail_closed(edges, n, "shigure_partial", &p.reading);
+        push_fail_closed(decls, edges, n, "shigure_partial", &p.reading);
     }
 }
