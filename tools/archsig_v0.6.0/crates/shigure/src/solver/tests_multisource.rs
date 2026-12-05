@@ -504,8 +504,8 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
         vec![vec!["s_eq".to_owned(), "s_neq".to_owned()]]
     );
 
-    // 2. 制約関与座標の UNSAT バックトラックが ShigureLimits.max_support_completions を超える場合、
-    // 黙って継続せず FiniteEnumerationOutOfScope で fail-closed 停止する。
+    // 2. 制約関与座標の真に UNSAT な探索（{1, 2}^4 上で z0 + z1 + z2 + z3 = 0）は、
+    // 既定上限では Refuted となり、max_support_completions = 3 では FiniteEnumerationOutOfScope で fail-closed 停止する。
     let small_limits = crate::limits::ShigureLimits {
         max_support_completions: 3,
         ..crate::limits::ShigureLimits::default()
@@ -513,7 +513,7 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
     let lim_coords: Vec<RevisionCoordSpec> = (0..4)
         .map(|i| RevisionCoordSpec {
             id: format!("z{i}"),
-            domain_values: vec![ScalarLit::int(0), ScalarLit::int(1)],
+            domain_values: vec![ScalarLit::int(1), ScalarLit::int(2)],
         })
         .collect();
     let lim_spec = MultisourceTaskSpec {
@@ -527,7 +527,7 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
             assignments: BTreeMap::new(),
             forbidden_values: vec![],
             extra_constraints: vec![RevisionConstraintSpec {
-                id: "all_one_never".into(),
+                id: "sum_positive_zero".into(),
                 support: vec!["z0".into(), "z1".into(), "z2".into(), "z3".into()],
                 predicate: RevisionPredicate::LinearZero {
                     terms: vec![
@@ -535,7 +535,6 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
                         (ScalarLit::int(1), "z1".into()),
                         (ScalarLit::int(1), "z2".into()),
                         (ScalarLit::int(1), "z3".into()),
-                        (ScalarLit::int(1), "z0".into()),
                     ],
                 },
             }],
@@ -547,10 +546,95 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
         undeclared_unobserved_slots: vec![],
     };
     let checked_lim = validate_multisource_task(lim_spec).unwrap();
+    let default_lim_out = solve_multisource_task(&checked_lim);
+    assert_eq!(default_lim_out.verdict, Verdict::Refuted);
     let lim_out =
         crate::limits::with_active_limits(&small_limits, || solve_multisource_task(&checked_lim));
     assert!(matches!(
         lim_out.verdict,
         Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
     ));
+
+    // 3. 葉・枝刈り基準のステップ計上回帰:
+    // (a) k = 4 >= max_support_completions = 3 でも最初の葉 (0,0,0,0) が解なら Established。
+    // (b) 4 二値座標（全 16 葉）の末尾葉 (1,1,1,1) のみが解のとき max_support_completions = 16 で Established。
+    let sat_coords: Vec<RevisionCoordSpec> = (0..4)
+        .map(|i| RevisionCoordSpec {
+            id: format!("w{i}"),
+            domain_values: vec![ScalarLit::int(0), ScalarLit::int(1)],
+        })
+        .collect();
+    let first_leaf_spec = MultisourceTaskSpec {
+        name: "sat_first_leaf_under_small_limit".into(),
+        coeff_domain: CoeffDomain::Z,
+        coords: sat_coords.clone(),
+        background_constraints: vec![],
+        sources: vec![SourcePresentationSpec {
+            source_id: "s_first".into(),
+            origin: SourceRef::new("o_f", OriginKind::StaticAnalysis),
+            assignments: BTreeMap::new(),
+            forbidden_values: vec![],
+            extra_constraints: vec![RevisionConstraintSpec {
+                id: "zero_sum".into(),
+                support: vec!["w0".into(), "w1".into(), "w2".into(), "w3".into()],
+                predicate: RevisionPredicate::LinearZero {
+                    terms: vec![
+                        (ScalarLit::int(1), "w0".into()),
+                        (ScalarLit::int(1), "w1".into()),
+                        (ScalarLit::int(1), "w2".into()),
+                        (ScalarLit::int(1), "w3".into()),
+                    ],
+                },
+            }],
+        }],
+        support_goal: None,
+        max_sources_subset_steps: 64,
+        max_results: 16,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let checked_first = validate_multisource_task(first_leaf_spec).unwrap();
+    let first_out =
+        crate::limits::with_active_limits(&small_limits, || solve_multisource_task(&checked_first));
+    assert_eq!(first_out.verdict, Verdict::Established);
+
+    let last_leaf_limits = crate::limits::ShigureLimits {
+        max_support_completions: 16,
+        ..crate::limits::ShigureLimits::default()
+    };
+    let last_leaf_spec = MultisourceTaskSpec {
+        name: "sat_last_leaf_exact_budget".into(),
+        coeff_domain: CoeffDomain::Z,
+        coords: sat_coords,
+        background_constraints: vec![],
+        sources: vec![SourcePresentationSpec {
+            source_id: "s_last".into(),
+            origin: SourceRef::new("o_l", OriginKind::StaticAnalysis),
+            assignments: BTreeMap::new(),
+            forbidden_values: vec![],
+            extra_constraints: vec![RevisionConstraintSpec {
+                id: "only_all_ones".into(),
+                support: vec!["w0".into(), "w1".into(), "w2".into(), "w3".into()],
+                predicate: RevisionPredicate::AllowedTuples {
+                    coords: vec!["w0".into(), "w1".into(), "w2".into(), "w3".into()],
+                    tuples: vec![vec![
+                        ScalarLit::int(1),
+                        ScalarLit::int(1),
+                        ScalarLit::int(1),
+                        ScalarLit::int(1),
+                    ]],
+                },
+            }],
+        }],
+        support_goal: None,
+        max_sources_subset_steps: 64,
+        max_results: 16,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let checked_last = validate_multisource_task(last_leaf_spec).unwrap();
+    let last_out = crate::limits::with_active_limits(&last_leaf_limits, || {
+        solve_multisource_task(&checked_last)
+    });
+    assert_eq!(last_out.verdict, Verdict::Established);
 }

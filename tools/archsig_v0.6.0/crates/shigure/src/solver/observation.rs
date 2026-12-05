@@ -222,7 +222,7 @@ pub fn solve_observation_task_with_pair_cap(
     // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
     let mut pair_count: usize = 0;
     let mut pair_records: Vec<(u16, usize, usize, usize)> = match max_pairs {
-        Some(cap) => Vec::with_capacity(cap),
+        Some(cap) => Vec::with_capacity(cap.min(64)),
         None => Vec::new(),
     };
     let mut mask_to_rep: BTreeMap<u16, (usize, usize, usize)> = BTreeMap::new();

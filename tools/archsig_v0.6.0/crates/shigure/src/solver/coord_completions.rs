@@ -302,18 +302,28 @@ fn backtrack_exists(
             detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
         });
     }
-    *steps += 1;
-    if *steps > max_backtrack_steps {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("consistency backtrack exceeded step limit ({max_backtrack_steps})"),
-        });
-    }
     for pred in &by_depth[idx] {
         if !pred.holds(env, domain) {
+            *steps += 1;
+            if *steps > max_backtrack_steps {
+                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                    detail: format!(
+                        "consistency backtrack exceeded step limit ({max_backtrack_steps})"
+                    ),
+                });
+            }
             return Ok(false);
         }
     }
     if idx == allowed_by_coord.len() {
+        *steps += 1;
+        if *steps > max_backtrack_steps {
+            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                detail: format!(
+                    "consistency backtrack exceeded step limit ({max_backtrack_steps})"
+                ),
+            });
+        }
         return Ok(true);
     }
     for val in &allowed_by_coord[idx] {
