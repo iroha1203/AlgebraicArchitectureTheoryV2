@@ -17,6 +17,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBas
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisResiduals
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisSheafAutomorphisms
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisTermValues
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingBasisRankTwoExamples
 
 /-! # Kernel audit for actual polynomial basis actions and all comparisons -/
 
@@ -229,9 +230,27 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.polynomialBasisSheafAutomorphism_extract,
   SHIGURE.PolynomialRealizations.polynomialBasisSheafAutomorphism_pullback,
   SHIGURE.PolynomialRealizations.NaturalLinearStateIso.sheafAutomorphism_globalBasis,
-  SHIGURE.PolynomialRealizations.NaturalStructure.term_totalValue_changeBasis
+  SHIGURE.PolynomialRealizations.NaturalStructure.term_totalValue_changeBasis,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.rankTwoSignature,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.equations,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.model,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.bounds,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.fixedData,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.family,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.point,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.point_matrices,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.bases,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.identity_change_apply,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.actual_right_action_order,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.actual_reverse_order_ne,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.correctComparison,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.correctPrimitiveComparison,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.correct_actual_square,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.correct_change_matrix,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.wrong_actual_square_at_e0,
+  SHIGURE.PolynomialRealizations.MovingBasisRankTwoExamples.no_wrong_primitiveComparison
 ]
 
-#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3PolynomialBasisComparisons
-
 end SHIGURE.AxiomAudit.Part3PolynomialBasisComparisons
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3PolynomialBasisComparisons

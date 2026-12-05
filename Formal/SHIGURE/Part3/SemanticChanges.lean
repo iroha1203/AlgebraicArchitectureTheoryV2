@@ -307,5 +307,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBas
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisResiduals
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisSheafAutomorphisms
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisTermValues
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.MovingBasisRankTwoExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
