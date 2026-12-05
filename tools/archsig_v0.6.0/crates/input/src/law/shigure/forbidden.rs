@@ -263,6 +263,8 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "recovery_morphisms",
     "distance_from_start",
     "distance_to_goal",
+    "distances_from_start",
+    "distances_to_goal",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

@@ -399,9 +399,13 @@ pub(super) fn recover_and_verify_groupoid(
                                 let prev_m = step_mor_map[ch[k - 1].as_str()];
                                 let lam_i = obj_i[&g.conn_vars[k - 1]].as_str();
                                 let lam_j = obj_j[&g.conn_vars[k - 1]].as_str();
-                                if state_comp_map.get(&(lam_j, prev_m.3))
-                                    != state_comp_map.get(&(m.src_iso.as_str(), lam_i))
-                                {
+                                let (Some(lhs), Some(rhs)) = (
+                                    state_comp_map.get(&(lam_j, prev_m.3)),
+                                    state_comp_map.get(&(m.src_iso.as_str(), lam_i)),
+                                ) else {
+                                    continue;
+                                };
+                                if lhs != rhs {
                                     continue;
                                 }
                             }
@@ -571,14 +575,7 @@ pub(super) fn recover_and_verify_groupoid(
                 let cand_cost = eval_assignment_cost(spec, var_idx, &cand);
                 let mut matched_rep = false;
                 for (rep_obj, rep_cost) in &class_reps {
-                    if objects_are_isomorphic(
-                        spec.steps,
-                        g,
-                        rep_obj,
-                        &cand_obj,
-                        &state_comp_map,
-                        &step_mor_map,
-                    ) {
+                    if objects_are_isomorphic(spec.steps, g, rep_obj, &cand_obj, &state_comp_map) {
                         matched_rep = true;
                         if cand_cost != *rep_cost {
                             return Err(SilenceReason::ApplicabilityConditionNotMet {
@@ -643,7 +640,6 @@ fn objects_are_isomorphic(
     a: &BTreeMap<String, String>,
     b: &BTreeMap<String, String>,
     state_comp_map: &HashMap<(&str, &str), &str>,
-    step_mor_map: &HashMap<&str, (&str, &str, &str, &str)>,
 ) -> bool {
     if !g.fixed_vars.iter().all(|fv| a[fv] == b[fv]) {
         return false;
@@ -662,36 +658,38 @@ fn objects_are_isomorphic(
                 && state_comp_map.get(&(bj, iso.id.as_str())) == Some(&bi)
         });
     }
-    let mut frontier: Vec<Vec<String>> = vec![Vec::new()];
+    let mut frontier: HashSet<&str> = HashSet::new();
     for k in 0..steps {
         let sv = &g.step_vars[k];
         let (ef, et) = (a[sv].as_str(), b[sv].as_str());
-        let mut next = Vec::new();
-        for ch in &frontier {
-            for m in &g.step_mors {
-                if m.from != ef || m.to != et {
-                    continue;
-                }
-                if k == 0 && state_comp_map.get(&(aj, m.src_iso.as_str())) != Some(&ai) {
-                    continue;
-                }
-                if k > 0 {
-                    let pm = step_mor_map[ch[k - 1].as_str()];
-                    let li = a[&g.conn_vars[k - 1]].as_str();
-                    let lj = b[&g.conn_vars[k - 1]].as_str();
-                    if state_comp_map.get(&(lj, pm.3))
-                        != state_comp_map.get(&(m.src_iso.as_str(), li))
-                    {
-                        continue;
-                    }
-                }
-                if k + 1 == steps && state_comp_map.get(&(bj, m.dst_iso.as_str())) != Some(&bi) {
-                    continue;
-                }
-                let mut nc = ch.clone();
-                nc.push(m.id.clone());
-                next.push(nc);
+        let mut next: HashSet<&str> = HashSet::new();
+        for m in &g.step_mors {
+            if m.from != ef || m.to != et {
+                continue;
             }
+            if k == 0 && state_comp_map.get(&(aj, m.src_iso.as_str())) != Some(&ai) {
+                continue;
+            }
+            if k > 0 {
+                let li = a[&g.conn_vars[k - 1]].as_str();
+                let lj = b[&g.conn_vars[k - 1]].as_str();
+                let compatible = frontier.iter().any(|&prev_dst| {
+                    matches!(
+                        (
+                            state_comp_map.get(&(lj, prev_dst)),
+                            state_comp_map.get(&(m.src_iso.as_str(), li)),
+                        ),
+                        (Some(lhs), Some(rhs)) if lhs == rhs
+                    )
+                });
+                if !compatible {
+                    continue;
+                }
+            }
+            if k + 1 == steps && state_comp_map.get(&(bj, m.dst_iso.as_str())) != Some(&bi) {
+                continue;
+            }
+            next.insert(m.dst_iso.as_str());
         }
         frontier = next;
         if frontier.is_empty() {

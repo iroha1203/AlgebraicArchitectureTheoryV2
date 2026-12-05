@@ -378,3 +378,250 @@ fn review_regressions_empty_budget_ill_typed_groupoid_and_cost_invariance_scope(
         .unwrap();
     assert_eq!(gr_big.cost_invariance_verified, None);
 }
+
+#[test]
+fn round2_undefined_conn_composition_rejected_and_long_chain_no_blowup() {
+    // 1. P1: steps=2 で lam が別状態 U 上にあり state_comp_map が両方 None でも受容されないこと
+    let tg_bad_lam = TreeGroupoidSpec {
+        steps: 2,
+        vars: vec![
+            TreeVarSpec {
+                id: "a".into(),
+                domain: vec!["idA".into()],
+            },
+            TreeVarSpec {
+                id: "e1".into(),
+                domain: vec!["f0".into()],
+            },
+            TreeVarSpec {
+                id: "lam".into(),
+                domain: vec!["idU".into()],
+            },
+            TreeVarSpec {
+                id: "e2".into(),
+                domain: vec!["g0".into()],
+            },
+            TreeVarSpec {
+                id: "b".into(),
+                domain: vec!["idB".into()],
+            },
+        ],
+        relations: vec![],
+        cost_fns: vec![TreeCostFnSpec {
+            id: "c0".into(),
+            vars: vec!["e1".into()],
+            default_cost: Some(rat(1, 1)),
+            entries: vec![],
+        }],
+        bags: vec![TreeBagSpec {
+            id: "b0".into(),
+            vars: vec![
+                "a".into(),
+                "e1".into(),
+                "lam".into(),
+                "e2".into(),
+                "b".into(),
+            ],
+        }],
+        tree_edges: vec![],
+        groupoid: Some(TreeGroupoidAlgoSpec {
+            state_isos: vec![
+                GroupoidStateIsoSpec {
+                    id: "idA".into(),
+                    from: "A".into(),
+                    to: "A".into(),
+                },
+                GroupoidStateIsoSpec {
+                    id: "idM".into(),
+                    from: "M".into(),
+                    to: "M".into(),
+                },
+                GroupoidStateIsoSpec {
+                    id: "idB".into(),
+                    from: "B".into(),
+                    to: "B".into(),
+                },
+                GroupoidStateIsoSpec {
+                    id: "idU".into(),
+                    from: "U".into(),
+                    to: "U".into(),
+                },
+            ],
+            state_identities: vec![
+                ("A".into(), "idA".into()),
+                ("M".into(), "idM".into()),
+                ("B".into(), "idB".into()),
+                ("U".into(), "idU".into()),
+            ],
+            state_compositions: vec![
+                ("idA".into(), "idA".into(), "idA".into()),
+                ("idM".into(), "idM".into(), "idM".into()),
+                ("idB".into(), "idB".into(), "idB".into()),
+                ("idU".into(), "idU".into(), "idU".into()),
+            ],
+            state_var: None,
+            alpha_var: Some("a".into()),
+            beta_var: Some("b".into()),
+            step_vars: vec!["e1".into(), "e2".into()],
+            conn_vars: vec!["lam".into()],
+            fixed_vars: vec![],
+            step_mors: vec![
+                GroupoidStepMorSpec {
+                    id: "mf".into(),
+                    from: "f0".into(),
+                    to: "f0".into(),
+                    src_iso: "idA".into(),
+                    dst_iso: "idM".into(),
+                },
+                GroupoidStepMorSpec {
+                    id: "mg".into(),
+                    from: "g0".into(),
+                    to: "g0".into(),
+                    src_iso: "idM".into(),
+                    dst_iso: "idB".into(),
+                },
+            ],
+            step_identities: vec![("f0".into(), "mf".into()), ("g0".into(), "mg".into())],
+            step_compositions: vec![
+                ("mf".into(), "mf".into(), "mf".into()),
+                ("mg".into(), "mg".into(), "mg".into()),
+            ],
+        }),
+    };
+    let t_bad = CheckedMigrationPlanTask::validate(MigrationPlanTaskSpec {
+        name: "bad_lam_endpoint".into(),
+        coeff_domain: CoeffDomain::Q,
+        named_bridges: None,
+        state_graph: None,
+        tree_groupoid: Some(tg_bad_lam),
+        unbounded_paths: false,
+        infinite_candidates: false,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    })
+    .unwrap();
+    let o_bad = solve_migration_plan_task(&t_bad);
+    let gr_bad = o_bad
+        .migration_plan
+        .unwrap()
+        .tree_groupoid
+        .unwrap()
+        .groupoid
+        .unwrap();
+    assert_eq!(gr_bad.morphism_count, 0);
+    assert!(!gr_bad.groupoid_verified);
+
+    // 2. P2: steps=25 (total_space=1 <= 256) with 2 automorphisms/step completes cleanly via HashSet frontier
+    let mut long_vars = vec![TreeVarSpec {
+        id: "a".into(),
+        domain: vec!["idS".into()],
+    }];
+    let mut long_steps = Vec::new();
+    let mut long_conns = Vec::new();
+    let mut all_names = vec!["a".to_owned()];
+    for k in 0..25 {
+        let sv = format!("e{k}");
+        long_vars.push(TreeVarSpec {
+            id: sv.clone(),
+            domain: vec!["f".into()],
+        });
+        long_steps.push(sv.clone());
+        all_names.push(sv);
+        if k + 1 < 25 {
+            let cv = format!("c{k}");
+            long_vars.push(TreeVarSpec {
+                id: cv.clone(),
+                domain: vec!["idS".into()],
+            });
+            long_conns.push(cv.clone());
+            all_names.push(cv);
+        }
+    }
+    long_vars.push(TreeVarSpec {
+        id: "b".into(),
+        domain: vec!["idS".into()],
+    });
+    all_names.push("b".into());
+    let t_long = CheckedMigrationPlanTask::validate(MigrationPlanTaskSpec {
+        name: "long_chain_25".into(),
+        coeff_domain: CoeffDomain::Q,
+        named_bridges: None,
+        state_graph: None,
+        tree_groupoid: Some(TreeGroupoidSpec {
+            steps: 25,
+            vars: long_vars,
+            relations: vec![],
+            cost_fns: vec![],
+            bags: vec![TreeBagSpec {
+                id: "b0".into(),
+                vars: all_names,
+            }],
+            tree_edges: vec![],
+            groupoid: Some(TreeGroupoidAlgoSpec {
+                state_isos: vec![
+                    GroupoidStateIsoSpec {
+                        id: "idS".into(),
+                        from: "S".into(),
+                        to: "S".into(),
+                    },
+                    GroupoidStateIsoSpec {
+                        id: "swS".into(),
+                        from: "S".into(),
+                        to: "S".into(),
+                    },
+                ],
+                state_identities: vec![("S".into(), "idS".into())],
+                state_compositions: vec![
+                    ("idS".into(), "idS".into(), "idS".into()),
+                    ("idS".into(), "swS".into(), "swS".into()),
+                    ("swS".into(), "idS".into(), "swS".into()),
+                    ("swS".into(), "swS".into(), "idS".into()),
+                ],
+                state_var: None,
+                alpha_var: Some("a".into()),
+                beta_var: Some("b".into()),
+                step_vars: long_steps,
+                conn_vars: long_conns,
+                fixed_vars: vec![],
+                step_mors: vec![
+                    GroupoidStepMorSpec {
+                        id: "idf".into(),
+                        from: "f".into(),
+                        to: "f".into(),
+                        src_iso: "idS".into(),
+                        dst_iso: "idS".into(),
+                    },
+                    GroupoidStepMorSpec {
+                        id: "swf".into(),
+                        from: "f".into(),
+                        to: "f".into(),
+                        src_iso: "swS".into(),
+                        dst_iso: "swS".into(),
+                    },
+                ],
+                step_identities: vec![("f".into(), "idf".into())],
+                step_compositions: vec![
+                    ("idf".into(), "idf".into(), "idf".into()),
+                    ("idf".into(), "swf".into(), "swf".into()),
+                    ("swf".into(), "idf".into(), "swf".into()),
+                    ("swf".into(), "swf".into(), "idf".into()),
+                ],
+            }),
+        }),
+        unbounded_paths: false,
+        infinite_candidates: false,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    })
+    .unwrap();
+    let out_long = solve_migration_plan_task(&t_long);
+    assert_eq!(out_long.verdict, Verdict::Established);
+    let gr_long = out_long
+        .migration_plan
+        .unwrap()
+        .tree_groupoid
+        .unwrap()
+        .groupoid
+        .unwrap();
+    assert_eq!(gr_long.cost_invariance_verified, Some(true));
+}
