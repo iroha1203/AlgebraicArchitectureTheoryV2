@@ -407,12 +407,17 @@ pub(super) fn execute_stage_captured(
             }
         }
 
+        let obs_pair_cap = (crate::cli::effective_detail_level()
+            == crate::cli::DetailLevel::Concise
+            && args.inputs.out.is_none())
+        .then_some(shigure::concise::MAX_CONCISE_EXAMPLES);
         let (executed, wave_interrupted) = shigure::parallel::execute_shigure_batch(
             wave_reqs,
             checked.archmap(),
             args.root.as_deref(),
             control,
             jobs,
+            obs_pair_cap,
         );
         if wave_interrupted.is_some() {
             interrupted_reason = interrupted_reason.or(wave_interrupted);

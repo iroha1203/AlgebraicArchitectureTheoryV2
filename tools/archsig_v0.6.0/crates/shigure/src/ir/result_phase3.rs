@@ -792,6 +792,16 @@ pub struct ObservationOutcomeDetail {
 
 impl ObservationOutcomeDetail {
     pub fn to_json(&self) -> Json {
+        self.to_json_with_pair_cap(None)
+    }
+
+    /// `max_pairs` 指定時は `distinguishing_pairs` の先頭 `max_pairs` 件だけを JSON 化する
+    /// （`distinguishing_pair_count` は常に全件数を保持し、concise 出力時の大量 JSON 構築を避ける）。
+    pub fn to_json_with_pair_cap(&self, max_pairs: Option<usize>) -> Json {
+        let pair_slice = match max_pairs {
+            Some(cap) if self.distinguishing_pairs.len() > cap => &self.distinguishing_pairs[..cap],
+            _ => &self.distinguishing_pairs[..],
+        };
         let mut obj = JsonObject::from([
             ("sufficient".into(), Json::Bool(self.sufficient)),
             (
@@ -801,7 +811,7 @@ impl ObservationOutcomeDetail {
             (
                 "distinguishing_pairs".into(),
                 Json::Arr(
-                    self.distinguishing_pairs
+                    pair_slice
                         .iter()
                         .map(DistinguishingPairSummary::to_json)
                         .collect(),

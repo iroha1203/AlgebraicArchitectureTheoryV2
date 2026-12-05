@@ -10,7 +10,7 @@
 //! - 実行仕様 §§1・5–7 に従い、`archsig.summary/1`（stdout）と `archsig.result/4`（`--out` 保存時）および終了コードを返す
 //! - `Verdict::Undetermined`（判断不能）をエラーではなく正常な `partial` / exit 2 出力として返す
 
-mod concise;
+pub(in crate::run) mod concise;
 pub(in crate::run) mod deliver;
 pub(crate) mod parallel;
 pub(crate) mod parse;
@@ -47,8 +47,9 @@ use archsig_shigure::ir::validate::CheckedShigureTask;
 use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
     solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
-    solve_multisource_task, solve_observation_task, solve_occurrence_task, solve_partial_task,
-    solve_path_task, solve_revision_task, solve_robustness_task, solve_transfer_task,
+    solve_multisource_task, solve_observation_task_with_pair_cap, solve_occurrence_task,
+    solve_partial_task, solve_path_task, solve_revision_task, solve_robustness_task,
+    solve_transfer_task,
 };
 use std::collections::BTreeMap;
 
@@ -175,7 +176,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
 }
 
 impl ResolvedShigurePayload {
-    pub(in crate::run) fn execute(&self) -> ShigureOutcome {
+    pub(in crate::run) fn execute(&self, obs_pair_cap: Option<usize>) -> ShigureOutcome {
         match self {
             ResolvedShigurePayload::Task(task, kind) => execute_shigure_task(task, *kind),
             ResolvedShigurePayload::Diagram(task) => solve_diagram_task(task),
@@ -183,7 +184,9 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::Transfer(task) => solve_transfer_task(task),
             ResolvedShigurePayload::Robustness(task) => solve_robustness_task(task),
             ResolvedShigurePayload::Chevalley(task) => solve_chevalley_task(task),
-            ResolvedShigurePayload::Observations(task) => solve_observation_task(task),
+            ResolvedShigurePayload::Observations(task) => {
+                solve_observation_task_with_pair_cap(task, obs_pair_cap)
+            }
             ResolvedShigurePayload::Lift(task) => solve_lift_task(task),
             ResolvedShigurePayload::Artin(task) => solve_artin_task(task),
             ResolvedShigurePayload::Diagnostics(task) => solve_diagnostics_task(task),
@@ -200,9 +203,11 @@ impl ResolvedShigurePayload {
     pub(in crate::run) fn execute_controlled(
         &self,
         control: &Control,
+        obs_pair_cap: Option<usize>,
     ) -> Result<ShigureOutcome, archsig_common::control::Signal> {
         control.checkpoint(Checkpoint::Work)?;
-        let outcome = archsig_shigure::control::with_active_control(control, || self.execute());
+        let outcome =
+            archsig_shigure::control::with_active_control(control, || self.execute(obs_pair_cap));
         if let Some(sig) = control.stop_reason() {
             Err(sig)
         } else {
@@ -300,12 +305,16 @@ pub(super) fn run_shigure_validated(
         "run: solving {} shigure question(s)",
         resolved.len()
     ));
+    let obs_pair_cap = (crate::cli::effective_detail_level() == crate::cli::DetailLevel::Concise
+        && args.inputs.out.is_none())
+    .then_some(concise::MAX_CONCISE_EXAMPLES);
     let (executed, interrupted_reason) = parallel::execute_shigure_batch(
         resolved,
         checked.archmap(),
         args.root.as_deref(),
         control,
         crate::cli::active_jobs(),
+        obs_pair_cap,
     );
 
     deliver::deliver_shigure(

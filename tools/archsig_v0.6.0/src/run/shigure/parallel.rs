@@ -22,13 +22,14 @@ pub(in crate::run) fn execute_single_shigure(
     archmap: &CheckedArchMap,
     root: Option<&Path>,
     control: &Control,
+    obs_pair_cap: Option<usize>,
 ) -> Result<ShigureOutcome, Signal> {
     crate::cli::emit_progress(&format!(
         "run: executing question `{}` ({})",
         req.parsed.id,
         req.parsed.query.kind_wire()
     ));
-    let mut outcome = req.payload.execute_controlled(control)?;
+    let mut outcome = req.payload.execute_controlled(control, obs_pair_cap)?;
     let ms_task = match &req.payload {
         ResolvedShigurePayload::Multisource(task) => Some(task.as_ref()),
         _ => None,
@@ -44,6 +45,7 @@ pub(in crate::run) fn execute_shigure_batch(
     root: Option<&Path>,
     control: &Control,
     jobs: usize,
+    obs_pair_cap: Option<usize>,
 ) -> (
     Vec<(ResolvedShigureRequest, Option<ShigureOutcome>)>,
     Option<Signal>,
@@ -56,7 +58,7 @@ pub(in crate::run) fn execute_shigure_batch(
         return (skipped, Some(sig));
     }
     if jobs <= 1 || requests.len() <= 1 {
-        return execute_sequential(requests, archmap, root, control);
+        return execute_sequential(requests, archmap, root, control, obs_pair_cap);
     }
 
     let limits = archsig_shigure::limits::active_limits();
@@ -101,6 +103,7 @@ pub(in crate::run) fn execute_shigure_batch(
                                             archmap,
                                             root,
                                             &local_control,
+                                            obs_pair_cap,
                                         );
                                         *slot_slice[idx]
                                             .lock()
@@ -146,6 +149,7 @@ fn execute_sequential(
     archmap: &CheckedArchMap,
     root: Option<&Path>,
     control: &Control,
+    obs_pair_cap: Option<usize>,
 ) -> (
     Vec<(ResolvedShigureRequest, Option<ShigureOutcome>)>,
     Option<Signal>,
@@ -161,7 +165,7 @@ fn execute_sequential(
         if interrupted_reason.is_some() {
             executed.push((req, None));
         } else {
-            match execute_single_shigure(&req, archmap, root, control) {
+            match execute_single_shigure(&req, archmap, root, control, obs_pair_cap) {
                 Ok(outcome) => executed.push((req, Some(outcome))),
                 Err(sig) => {
                     interrupted_reason = Some(sig);

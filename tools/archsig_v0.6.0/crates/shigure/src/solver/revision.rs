@@ -9,8 +9,8 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, SilenceReason, Verdict};
 use crate::ir::result_phase5_rev::{RevisionOutcomeDetail, RevisionProbeResult, SnfReuseDetail};
 use crate::ir::revision::{
-    CheckedRevisionTask, RevisionConstraintSpec, RevisionCoordSpec, RevisionEvalProbe,
-    RevisionKind, RevisionPredicate, SnfRevisionSpec,
+    CheckedRevisionTask, RevisionConstraintSpec, RevisionEvalProbe, RevisionKind,
+    RevisionPredicate, SnfRevisionSpec,
 };
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::partial_affine::{scalar_to_fp, scalar_to_rat};
@@ -135,113 +135,7 @@ pub(super) fn constraint_holds(
     }
 }
 
-/// 共通座標と制約集合上の有限補完を早期枝刈り付きで列挙する（`assignments` は上書きせず矛盾を即 0 補完へ落とす）。
-pub(super) fn enumerate_coord_completions(
-    coords: &[RevisionCoordSpec],
-    fixed_assignments: &[(String, NormScalar)],
-    forbidden_values: &[(String, NormScalar)],
-    constraints: &[&RevisionConstraintSpec],
-    domain: &CoeffDomain,
-    max_completions: usize,
-) -> Result<Vec<BTreeMap<String, NormScalar>>, SilenceReason> {
-    let mut allowed_by_coord: Vec<(String, Vec<NormScalar>)> = Vec::with_capacity(coords.len());
-    for c in coords {
-        let mut domain_vals = Vec::with_capacity(c.domain_values.len());
-        for v in &c.domain_values {
-            domain_vals.push(NormScalar::from_lit(v, domain)?);
-        }
-        let fixed_for_c: Vec<&NormScalar> = fixed_assignments
-            .iter()
-            .filter(|(k, _)| k == &c.id)
-            .map(|(_, v)| v)
-            .collect();
-        if let Some(&first) = fixed_for_c.first() {
-            if fixed_for_c.iter().any(|&v| v != first) || !domain_vals.contains(first) {
-                return Ok(vec![]);
-            }
-            if forbidden_values
-                .iter()
-                .any(|(k, fv)| k == &c.id && fv == first)
-            {
-                return Ok(vec![]);
-            }
-            allowed_by_coord.push((c.id.clone(), vec![first.clone()]));
-        } else {
-            let filtered: Vec<NormScalar> = domain_vals
-                .into_iter()
-                .filter(|v| !forbidden_values.iter().any(|(k, fv)| k == &c.id && fv == v))
-                .collect();
-            if filtered.is_empty() {
-                return Ok(vec![]);
-            }
-            allowed_by_coord.push((c.id.clone(), filtered));
-        }
-    }
-
-    let mut cur = BTreeMap::new();
-    let mut out = Vec::new();
-    backtrack_coords(
-        0,
-        &allowed_by_coord,
-        constraints,
-        domain,
-        max_completions,
-        &mut cur,
-        &mut out,
-    )?;
-    Ok(out)
-}
-
-fn backtrack_coords(
-    idx: usize,
-    allowed_by_coord: &[(String, Vec<NormScalar>)],
-    constraints: &[&RevisionConstraintSpec],
-    domain: &CoeffDomain,
-    max_completions: usize,
-    cur: &mut BTreeMap<String, NormScalar>,
-    out: &mut Vec<BTreeMap<String, NormScalar>>,
-) -> Result<(), SilenceReason> {
-    if let Some(sig) = crate::control::is_cancelled() {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
-            detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
-        });
-    }
-    if !constraints
-        .iter()
-        .filter(|con| con.support.iter().all(|s| cur.contains_key(s)))
-        .try_fold(true, |acc, con| {
-            Ok::<bool, SilenceReason>(acc && constraint_holds(con, cur, domain)?)
-        })?
-    {
-        return Ok(());
-    }
-
-    if idx == allowed_by_coord.len() {
-        if out.len() >= max_completions {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
-                detail: format!("completion count exceeds max_completions ({max_completions})"),
-            });
-        }
-        out.push(cur.clone());
-        return Ok(());
-    }
-
-    let (coord, candidates) = &allowed_by_coord[idx];
-    for val in candidates {
-        cur.insert(coord.clone(), val.clone());
-        backtrack_coords(
-            idx + 1,
-            allowed_by_coord,
-            constraints,
-            domain,
-            max_completions,
-            cur,
-            out,
-        )?;
-        cur.remove(coord);
-    }
-    Ok(())
-}
+pub(super) use crate::solver::coord_completions::enumerate_coord_completions;
 
 /// `shigure_revision`（第19章前半）の計算核入口。
 pub fn solve_revision_task(task: &CheckedRevisionTask) -> ShigureOutcome {

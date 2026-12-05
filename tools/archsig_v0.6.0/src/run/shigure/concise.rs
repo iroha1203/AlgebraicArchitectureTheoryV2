@@ -2,7 +2,7 @@
 
 use archsig_common::canonical::{Json, JsonObject};
 
-const MAX_CONCISE_EXAMPLES: usize = 3;
+pub(in crate::run) const MAX_CONCISE_EXAMPLES: usize = 3;
 const MAX_CONCISE_ARRAY: usize = 8;
 const MAX_CONCISE_STR_BYTES: usize = 1024;
 
@@ -185,9 +185,20 @@ fn trim_nested(value: &Json, parent_key: Option<&str>, omitted_fields: &mut Vec<
                 if CAP_LIST_KEYS.contains(&k.as_str())
                     && let Json::Arr(items) = v
                 {
-                    if items.len() > MAX_CONCISE_EXAMPLES {
+                    let total = if k == "distinguishing_pairs" {
+                        entries
+                            .get("distinguishing_pair_count")
+                            .and_then(|n| match n {
+                                Json::Nat(cnt) => Some(*cnt as usize),
+                                _ => None,
+                            })
+                            .unwrap_or(items.len())
+                    } else {
+                        items.len()
+                    };
+                    if total > MAX_CONCISE_EXAMPLES {
                         record_omitted(omitted_fields, k);
-                        out.insert(format!("{k}_total"), Json::Nat(items.len() as u64));
+                        out.insert(format!("{k}_total"), Json::Nat(total as u64));
                     }
                     out.insert(
                         k.clone(),

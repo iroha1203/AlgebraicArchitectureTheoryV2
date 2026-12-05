@@ -365,3 +365,82 @@ fn ch19_multisource_hitting_set_error_preserves_resource_limit_exceeded() {
         } if limit_name == "max_poly_terms"
     ));
 }
+
+#[test]
+fn ch19_multisource_consistency_early_stops_beyond_completion_limit() {
+    // 13 二値座標（2^13 = 8192 > 既定 max_support_completions=4096）でも
+    // 整合性判定は最初の 1 解で打ち切るため、整合な部分集合を誤って上限超過にせず
+    // 極小衝突集合を正確に検出する。
+    let coords: Vec<RevisionCoordSpec> = (0..13)
+        .map(|i| RevisionCoordSpec {
+            id: format!("x{i}"),
+            domain_values: vec![ScalarLit::int(0), ScalarLit::int(1)],
+        })
+        .collect();
+    let spec = MultisourceTaskSpec {
+        name: "large_domain_early_stop".into(),
+        coeff_domain: CoeffDomain::Z,
+        coords,
+        background_constraints: vec![],
+        sources: vec![
+            SourcePresentationSpec {
+                source_id: "s_eq".into(),
+                origin: SourceRef::new("o_eq", OriginKind::StaticAnalysis),
+                assignments: BTreeMap::new(),
+                forbidden_values: vec![],
+                extra_constraints: vec![RevisionConstraintSpec {
+                    id: "eq01".into(),
+                    support: vec!["x0".into(), "x1".into()],
+                    predicate: RevisionPredicate::Equality("x0".into(), "x1".into()),
+                }],
+            },
+            SourcePresentationSpec {
+                source_id: "s_neq".into(),
+                origin: SourceRef::new("o_neq", OriginKind::RuntimeObservation),
+                assignments: BTreeMap::new(),
+                forbidden_values: vec![],
+                extra_constraints: vec![RevisionConstraintSpec {
+                    id: "neq01".into(),
+                    support: vec!["x0".into(), "x1".into()],
+                    predicate: RevisionPredicate::AllowedTuples {
+                        coords: vec!["x0".into(), "x1".into()],
+                        tuples: vec![
+                            vec![ScalarLit::int(0), ScalarLit::int(1)],
+                            vec![ScalarLit::int(1), ScalarLit::int(0)],
+                        ],
+                    },
+                }],
+            },
+            SourcePresentationSpec {
+                source_id: "s_lin".into(),
+                origin: SourceRef::new("o_lin", OriginKind::HumanAdopted),
+                assignments: BTreeMap::new(),
+                forbidden_values: vec![],
+                extra_constraints: vec![RevisionConstraintSpec {
+                    id: "lin23".into(),
+                    support: vec!["x2".into(), "x3".into()],
+                    predicate: RevisionPredicate::LinearZero {
+                        terms: vec![
+                            (ScalarLit::int(1), "x2".into()),
+                            (ScalarLit::int(-1), "x3".into()),
+                        ],
+                    },
+                }],
+            },
+        ],
+        support_goal: None,
+        max_sources_subset_steps: 64,
+        max_results: 16,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let outcome = solve_multisource_task(&validate_multisource_task(spec).unwrap());
+    assert_eq!(outcome.verdict, Verdict::Refuted);
+    let ms = outcome.multisource.expect("multisource detail");
+    assert!(!ms.all_sources_consistent);
+    assert!(ms.minimal_conflicts_verified);
+    assert_eq!(
+        ms.minimal_conflict_sets,
+        vec![vec!["s_eq".to_owned(), "s_neq".to_owned()]]
+    );
+}
