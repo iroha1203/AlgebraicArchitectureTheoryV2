@@ -1,3 +1,11 @@
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingLedgerModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingProjectionModelExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedPrimitivePreservation
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMaps
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveComparisonEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveMapExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingPrimitiveModelMaps
 import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheories
 import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryBasicExamples
 import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryCoherence
