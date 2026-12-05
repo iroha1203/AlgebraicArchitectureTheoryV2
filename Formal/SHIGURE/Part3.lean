@@ -24,5 +24,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyin
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingLiteralReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingBaseIso
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingOriginalScheme
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramData
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramResidualChart
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramSemantics
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCandidateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerCoordinateChart
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerFixedProjectionFiber
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerLinearCandidates
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.LedgerWordConnection
 
 /-! # Part III: semantic changes -/
