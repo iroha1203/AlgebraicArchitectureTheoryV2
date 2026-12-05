@@ -139,7 +139,7 @@ cli="$bundle/bin/archsig"
 - `Q_points` / `Z_points` 上の非線形点存在判定
 - 通常ルールセット（`reading`）の SHIGURE 向け自動変換におけるガード付き `change`/`law`・`if`/`match`・量化・非スカラー域・`Q` 域外等の `rat(n,d)` 定数
 - `impact` における非線形・複雑式・未展開 SHIGURE 宣言（見落とし防止のため fail-closed で影響側へ分類）
-- 33 種の SHIGURE 計算上限（`--shigure-limit`）の超過
+- 35 種の SHIGURE 計算上限（`--shigure-limit`）の超過
 
 ### 人間へ返す 4 つの判断関門
 

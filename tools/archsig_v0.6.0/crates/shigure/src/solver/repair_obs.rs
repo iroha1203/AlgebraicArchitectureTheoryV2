@@ -502,9 +502,6 @@ fn solve_adaptive(
     })
 }
 
-#[derive(Clone)]
-struct DpStackFrame;
-
 fn solve_dp(
     subset: &[usize],
     table: &AdaptiveTable,
@@ -531,7 +528,6 @@ fn solve_dp(
         });
     }
 
-    let _ = DpStackFrame;
     if subset.is_empty() {
         let node = AdaptiveTreeNode::Leaf {
             output: String::new(),

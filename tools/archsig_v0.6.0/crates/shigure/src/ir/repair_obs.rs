@@ -633,6 +633,21 @@ fn validate_overwrite_pareto(
             validate_scalar_lit(lit, domain, "overwrite_pareto.v0")?;
         }
     }
+    if let Some(t) = &spec.lattice_generators {
+        if t.len() != n {
+            return Err(ValidationError::ConversionError {
+                detail: format!(
+                    "overwrite_pareto lattice_generators row count mismatch in `{task_name}`"
+                ),
+            });
+        }
+        let k = t.first().map_or(0, Vec::len);
+        if t.iter().any(|r| r.len() != k) {
+            return Err(ValidationError::ConversionError {
+                detail: format!("overwrite_pareto lattice_generators ragged rows in `{task_name}`"),
+            });
+        }
+    }
     for pt in &spec.input_points {
         if pt.values.len() != n {
             return Err(ValidationError::ConversionError {
@@ -669,6 +684,13 @@ fn validate_overwrite_pareto(
                 }
             }
             OverwriteQueryKind::Residue { coeffs, modulus } => {
+                if !matches!(domain, CoeffDomain::Z) {
+                    return Err(ValidationError::DomainMismatch {
+                        expected: CoeffDomain::Z,
+                        actual: domain.clone(),
+                        context: format!("overwrite_pareto residue query `{}`", q.id),
+                    });
+                }
                 if coeffs.len() != n || !modulus.is_positive() {
                     return Err(ValidationError::ConversionError {
                         detail: format!("invalid residue query `{}`", q.id),

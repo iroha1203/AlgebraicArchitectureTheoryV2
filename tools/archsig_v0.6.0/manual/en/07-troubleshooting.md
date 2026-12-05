@@ -1,6 +1,6 @@
 # Chapter 7: Troubleshooting, Boundaries & Glossary
 
-This chapter covers how to diagnose `undetermined` verdicts, known boundaries, all 33 SHIGURE resource limits, common pitfalls, and the English/Japanese terminology mapping.
+This chapter covers how to diagnose `undetermined` verdicts, known boundaries, all 35 SHIGURE resource limits, common pitfalls, and the English/Japanese terminology mapping.
 
 ---
 
@@ -11,7 +11,7 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 ### The Three Most Common Causes
 
 1. **Missing observations (`unobserved_dependency`)**: Required fields are absent from the ArchMap. Run `needed($id)` or `archsig inspect` to list missing slots, observe them from source code, and re-run.
-2. **Resource limit exceeded (`resource_limit_exceeded`)**: Exceeding any of the 33 `--shigure-limit` keys across all 6 categories returns exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"`. Check `limit_name` in `details`/`silence_reason`, then raise it with `--shigure-limit <limit_name>=<value>` or decompose the model into smaller modules.
+2. **Resource limit exceeded (`resource_limit_exceeded`)**: Exceeding any of the 35 `--shigure-limit` keys across all 6 categories returns exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"`. Check `limit_name` in `details`/`silence_reason`, then raise it with `--shigure-limit <limit_name>=<value>` or decompose the model into smaller modules.
 3. **Out of decidable scope (`applicability_condition_not_met`, etc.)**: The expression or domain falls outside the solver's guaranteed scope. ArchSig never approximates silently—simplify/re-encode the expression, switch to basic checks, or use TLA+ where appropriate.
 
 ### All 21 Undetermined Reason Codes
@@ -19,7 +19,7 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 | Reason code | Cause | Recommended action |
 | --- | --- | --- |
 | `unobserved_dependency` | Required `observed` coordinates are missing (`missing_slots`) | Inspect missing slots with `needed($id)` / `inspect` and observe them from source |
-| `resource_limit_exceeded` | Any of the 33 `--shigure-limit` resource caps exceeded (`limit_name` identifies the key) | Raise the cap via `--shigure-limit <limit_name>=<value>` or split into smaller subproblems |
+| `resource_limit_exceeded` | Any of the 35 `--shigure-limit` resource caps exceeded (`limit_name` identifies the key) | Raise the cap via `--shigure-limit <limit_name>=<value>` or split into smaller subproblems |
 | `applicability_condition_not_met` | Unmet precondition, including unsupported syntax in automatic conversion (guards, inequalities, `if`/`match`, quantifiers, or `rat(n,d)` outside `Q` / with non-literal args) | Run `--detail full` or `inspect --result DIR --evidence` to inspect `applicability[]`, then reformulate or use standard queries |
 | `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial point existence over `Q_points` or `Z_points` | Linearize or bound variables, or evaluate separately over `algebraic_closure` / `Fp_points(p)` |
 | `unsupported_coeff_ring` | Coefficient ring unsupported by the selected query (e.g. `Fp(p)` in auto-conversion) | Align `domain` in the Law to a supported ring (`Q`, `Z`, or prime `Fp(p)`) |

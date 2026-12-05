@@ -223,8 +223,9 @@ fn adaptive_indistinguishable_empty_and_state_limit() {
 }
 
 #[test]
-fn conservation_ex_11_14_and_11_15_and_11_16_and_finite_group_hold() {
-    // 例 11.14 / 例 21.18: d^0: Q^3 -> Q^4, d^1: Q^4 -> Q^2
+fn conservation_custom_q_and_composite_finite_groups_hold() {
+    // Q 上の例 11.14 / 例 21.18 構造と合成法 Z/mZ (m=4,6) の検算（F_3 原典例は tests_repair_obs_extra.rs）
+    // d^0: Q^3 -> Q^4, d^1: Q^4 -> Q^2
     // 辺順序: 0=e(u0->u1), 1=a(u0->u1), 2=b(u1->u2), 3=c(u1->u2)
     // 面 F1: e - a, F2: b - c
     let d0_ex14 = &[&[-1, 1, 0][..], &[-1, 1, 0], &[0, -1, 1], &[0, -1, 1]];

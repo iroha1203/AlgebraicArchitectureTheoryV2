@@ -72,20 +72,22 @@ pub(super) fn solve_overwrite_pareto(
         });
     }
 
+    if spec
+        .queries
+        .iter()
+        .any(|q| matches!(q.kind, OverwriteQueryKind::Residue { .. }))
+        && !matches!(domain, CoeffDomain::Z)
+    {
+        return Err(SilenceReason::UnsupportedCoeffRing {
+            domain: domain.clone(),
+            detail: "residue queries require integer domain Z".to_owned(),
+        });
+    }
+
     match domain {
         CoeffDomain::Z => solve_typed::<ZBackend, BigInt>(spec, &BigInt::zero(), checks),
         CoeffDomain::Q => solve_typed::<FieldBackend<Rat>, Rat>(spec, &Rat::zero(), checks),
         CoeffDomain::Fp(p) => {
-            if spec
-                .queries
-                .iter()
-                .any(|q| matches!(q.kind, OverwriteQueryKind::Residue { .. }))
-            {
-                return Err(SilenceReason::UnsupportedCoeffRing {
-                    domain: domain.clone(),
-                    detail: "residue queries require integer domain Z".to_owned(),
-                });
-            }
             let zero =
                 FpElem::zero(p.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
                     domain: domain.clone(),
@@ -616,12 +618,23 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     SilenceReason,
 > {
     let limits = crate::limits::active_limits();
-    if scope_edge_indices.len() > limits.max_obs_indices || scope_edge_indices.len() > 20 {
+    if scope_edge_indices.len() > limits.max_obs_indices {
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_obs_indices".to_owned(),
-            limit: limits.max_obs_indices.min(20) as u64,
+            limit: limits.max_obs_indices as u64,
             observed: scope_edge_indices.len() as u64,
-            detail: "choose_within_scope subset enumeration over edges exceeds limit".to_owned(),
+            detail: format!(
+                "choose_within_scope subset enumeration over edges exceeds max_obs_indices ({})",
+                limits.max_obs_indices
+            ),
+        });
+    }
+    if scope_edge_indices.len() > 20 {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!(
+                "choose_within_scope edge count {} exceeds fixed subset cap (20)",
+                scope_edge_indices.len()
+            ),
         });
     }
 
@@ -762,7 +775,11 @@ where
             optimal_sets: vec![vec![]],
         });
     }
-    let all_mask = if n_q == 0 { 0 } else { (1u64 << n_q) - 1 };
+    let all_mask = if n_q == 0 {
+        0
+    } else {
+        u64::MAX >> (u64::BITS as usize - n_q)
+    };
     if n_q == 0 || !is_suf(all_mask)? {
         return Ok(SubsetCostSummary {
             sufficient: false,
@@ -913,6 +930,7 @@ fn build_effective_system<C: RingCoeff>(
     let mut b_vec = vec![zero.zero_like(); total_rows];
     let mut b_input = vec![vec![zero.zero_like(); n]; total_rows];
 
+    // k_set に含まれない辺ごとに f.h_coeffs[ei] * edge.t0 および f.h_coeffs[ei] * edge.t_input を前計算
     for (fi, f) in faces.iter().enumerate() {
         let row_base = fi * d;
         for (ki, &ei) in k_indices.iter().enumerate() {
@@ -923,29 +941,27 @@ fn build_effective_system<C: RingCoeff>(
                 }
             }
         }
-        for r in 0..d {
-            let mut bk_val = f.c0[r].neg_ref();
-            for (ei, edge) in edges.iter().enumerate() {
-                if k_set.contains(&ei) {
-                    continue;
-                }
-                let ht0 = mat_vec(&f.h_coeffs[ei], &edge.t0, zero);
-                bk_val = bk_val.sub_ref(&ht0[r]);
+        let mut bk_acc: Vec<C> = f.c0.iter().map(RingCoeff::neg_ref).collect();
+        let mut bi_acc: Vec<Vec<C>> = f
+            .c_input
+            .iter()
+            .map(|row| row.iter().map(RingCoeff::neg_ref).collect())
+            .collect();
+        for (ei, edge) in edges.iter().enumerate() {
+            if k_set.contains(&ei) {
+                continue;
             }
-            b_vec[row_base + r] = bk_val;
-
-            for c in 0..n {
-                let mut bi_val = f.c_input[r][c].neg_ref();
-                for (ei, edge) in edges.iter().enumerate() {
-                    if k_set.contains(&ei) {
-                        continue;
-                    }
-                    let ht_in = mat_mul(&f.h_coeffs[ei], &edge.t_input, n, zero);
-                    bi_val = bi_val.sub_ref(&ht_in[r][c]);
+            let ht0 = mat_vec(&f.h_coeffs[ei], &edge.t0, zero);
+            let ht_in = mat_mul(&f.h_coeffs[ei], &edge.t_input, n, zero);
+            for r in 0..d {
+                bk_acc[r] = bk_acc[r].sub_ref(&ht0[r]);
+                for c in 0..n {
+                    bi_acc[r][c] = bi_acc[r][c].sub_ref(&ht_in[r][c]);
                 }
-                b_input[row_base + r][c] = bi_val;
             }
         }
+        b_vec[row_base..(d + row_base)].clone_from_slice(&bk_acc[..d]);
+        b_input[row_base..(d + row_base)].clone_from_slice(&bi_acc[..d]);
     }
 
     EffectiveSystem {

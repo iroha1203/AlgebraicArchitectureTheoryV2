@@ -54,8 +54,8 @@ pub(super) fn solve_conservation(
             let m_int = BigInt::from(p.clone());
             let d0_z = lits_to_bigint_matrix(&spec.d0, domain)?;
             let d1_z = lits_to_bigint_matrix(&spec.d1, domain)?;
-            let group_entries = compute_group_entries(spec, &d0_z, &d1_z, &m_int)?;
-            solve_conservation_field(
+            // まず体上の複体検査 d^1 * d^0 == 0 (mod p) を先に通してから有限群位数計算へ進む。
+            let mut result = solve_conservation_field(
                 spec,
                 &zero,
                 |lit| match lit {
@@ -78,9 +78,21 @@ pub(super) fn solve_conservation(
                         detail: "domain mismatch in Fp conservation".to_owned(),
                     }),
                 },
-                Some(group_entries),
+                None,
                 checks,
-            )
+            )?;
+            let group_entries = compute_group_entries(spec, &d0_z, &d1_z, &m_int)?;
+            for (scope, g) in result.scopes.iter_mut().zip(group_entries) {
+                scope.group_exponent = Some(g.exponent);
+                scope.group_c0_quotient_order = Some(g.c0_quotient_order);
+                scope.group_h1_ambient_order = Some(g.h1_ambient_order);
+                scope.group_h1_scope_order = Some(g.h1_scope_order);
+                scope.group_h1_ratio_order = Some(g.h1_ratio_order);
+                scope.group_dec_obstruction_order = Some(g.dec_obstruction_order);
+                scope.group_frozen_order = Some(g.frozen_order);
+                scope.group_identity_verified = Some(g.identity_verified);
+            }
+            Ok(result)
         }
         CoeffDomain::Z => Err(SilenceReason::UnsupportedCoeffRing {
             domain: domain.clone(),
@@ -430,7 +442,19 @@ fn compute_group_entries_full(
             mat_mul(&p_allowed_d0, &gen_mat, cs0_gens.len(), &BigInt::zero())
         };
         let im_d0_s = mod_m_image_order(&d0_s, dim1_s, cs0_gens.len(), m)?;
+        if im_d0_s.is_zero() || im_d1_s.is_zero() {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "cochain_complex_d1_d0_zero".to_owned(),
+                detail: "scope conservation quotient denominator is zero".to_owned(),
+            });
+        }
         let h1_scope_order = &ker_d1_s / &im_d0_s;
+        if h1_scope_order.is_zero() {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "cochain_complex_d1_d0_zero".to_owned(),
+                detail: "d^1 * d^0 != 0 leads to zero H^1(C_S) order".to_owned(),
+            });
+        }
         let h1_ratio_order = &h1_amb_order / &h1_scope_order;
         let dec_obstruction_order = &im_d1_amb / &im_d1_s;
         let frozen_order = pow_bigint(m, f_cnt);

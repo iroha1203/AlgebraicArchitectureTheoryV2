@@ -318,4 +318,20 @@ fn ch21_rejects_conclusion_injection_and_invalid_constraints() {
   }
 "#;
     assert!(try_check(bad_weight).is_err());
+
+    let bad_q_residue = r#"
+  shigure repair_obs BadQResidue {
+    domain Q;
+    origin static_analysis "base";
+    overwrite_pareto {
+      mode fixed_overwrite;
+      nucleus_dim 1;
+      input_dim 1;
+      edge e1 { linear [[1]]; base_translation [0]; input_matrix [[1]]; }
+      scope s0 edges [] cost 0;
+      query qr residue [1] mod 2 cost 1 origin runtime_observation "obs";
+    }
+  }
+"#;
+    assert!(try_check(bad_q_residue).is_err());
 }

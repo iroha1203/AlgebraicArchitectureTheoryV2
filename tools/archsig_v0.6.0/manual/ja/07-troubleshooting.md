@@ -1,6 +1,6 @@
 # 第 7 章: トラブルシューティング・制約・用語集
 
-この章では、`undetermined`（判定不能）が出たときの原因別対処、既知の適用境界、33 種の SHIGURE 計算上限、よくある落とし穴、および日英用語対応表をまとめます。
+この章では、`undetermined`（判定不能）が出たときの原因別対処、既知の適用境界、35 種の SHIGURE 計算上限、よくある落とし穴、および日英用語対応表をまとめます。
 
 ---
 
@@ -11,7 +11,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 ### よくある 3 大原因
 
 1. **観測不足（`unobserved_dependency`）**: 必要なフィールドが ArchMap に記録されていません。`needed($id)` または `archsig inspect` で欠測スロットを確認し、実コードを読み足して再実行してください。
-2. **計算上限の超過（`resource_limit_exceeded`）**: `--shigure-limit` の全 6 カテゴリ 33 キーのいずれかに達すると、終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"` として `silence_reason.code = "resource_limit_exceeded"` を返します。`details` / `silence_reason` の `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
+2. **計算上限の超過（`resource_limit_exceeded`）**: `--shigure-limit` の全 6 カテゴリ 35 キーのいずれかに達すると、終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"` として `silence_reason.code = "resource_limit_exceeded"` を返します。`details` / `silence_reason` の `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
 3. **適用条件外（`applicability_condition_not_met` 等）**: 現行エンジンの決定可能範囲を外れる構文・条件です。暗黙近似は行われないため、理由コードを確認して表現を整理するか、基本チェックの問いや TLA+ 連携へ切り替えます。
 
 ### 全 21 種の判定不能理由コード一覧
@@ -19,7 +19,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 理由コード | 原因 | 推奨アクション |
 | --- | --- | --- |
 | `unobserved_dependency` | `observed` 座標が未観測（`missing_slots` に列挙） | `needed($id)` / `inspect` で対象スロットを確認し、ソースを読み足す |
-| `resource_limit_exceeded` | `--shigure-limit` 全 33 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
+| `resource_limit_exceeded` | `--shigure-limit` 全 35 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
 | `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`Q` 域外や非リテラル引数の `rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式の点存在判定 | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上で切り分けて評価する |
 | `unsupported_coeff_ring` | 問いが対応しない係数環の指定（例: 自動変換での `Fp(p)`） | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |

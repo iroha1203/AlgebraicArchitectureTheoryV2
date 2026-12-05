@@ -218,7 +218,11 @@ pub(super) fn solve_integer_sufficiency(
         });
     }
 
-    let all_mask = if n_q == 0 { 0 } else { (1u64 << n_q) - 1 };
+    let all_mask = if n_q == 0 {
+        0
+    } else {
+        u64::MAX >> (u64::BITS as usize - n_q)
+    };
     let full_check = evaluate_subset_mask(all_mask, spec, &snf_d, &t_mat, k_cols, &v_star_vec)?;
 
     let (dec_sufficient, dec_opt_cost, dec_min_sets, dec_refutation) = if full_check.decidable {

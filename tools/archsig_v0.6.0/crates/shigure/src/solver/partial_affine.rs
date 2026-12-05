@@ -135,7 +135,9 @@ where
     };
 
     let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
-    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
+    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus
+        || rec_rows.len() >= usize::BITS as usize
+    {
         let mut m = Vec::new();
         let mut b = Vec::new();
         for (r, rhs) in &bg {
@@ -320,36 +322,38 @@ fn solve_affine_z_partial(
     };
 
     let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
-    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
-        let mut m = Vec::new();
-        let mut b = Vec::new();
-        for (r, rhs) in &bg {
-            m.push(r.clone());
-            b.push(rhs.clone());
-        }
-        for (_, r, rhs) in &rec_rows {
-            m.push(r.clone());
-            b.push(rhs.clone());
-        }
-        match solve_affine_z(&m, &b, num_vars) {
-            Ok(AffineSolutionZ::Consistent {
-                particular,
-                kernel_basis,
-                ..
-            }) => Some((particular, kernel_basis)),
-            Ok(AffineSolutionZ::Inconsistent { .. }) => None,
-            Err(e) => {
-                return Err(SilenceReason::from_algebra_with(e, |err| {
-                    SilenceReason::FiniteEnumerationOutOfScope {
-                        detail: format!("{err:?}"),
-                    }
-                }));
+    let Some((part_t, ker_t)) =
+        (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
+            let mut m = Vec::new();
+            let mut b = Vec::new();
+            for (r, rhs) in &bg {
+                m.push(r.clone());
+                b.push(rhs.clone());
             }
-        }
-    } else {
-        let full_mask = (1usize << rec_rows.len()) - 1;
-        check_subset(full_mask)?
-    }) else {
+            for (_, r, rhs) in &rec_rows {
+                m.push(r.clone());
+                b.push(rhs.clone());
+            }
+            match solve_affine_z(&m, &b, num_vars) {
+                Ok(AffineSolutionZ::Consistent {
+                    particular,
+                    kernel_basis,
+                    ..
+                }) => Some((particular, kernel_basis)),
+                Ok(AffineSolutionZ::Inconsistent { .. }) => None,
+                Err(e) => {
+                    return Err(SilenceReason::from_algebra_with(e, |err| {
+                        SilenceReason::FiniteEnumerationOutOfScope {
+                            detail: format!("{err:?}"),
+                        }
+                    }));
+                }
+            }
+        } else {
+            let full_mask = (1usize << rec_rows.len()) - 1;
+            check_subset(full_mask)?
+        })
+    else {
         let (mus, mus_verified) = extract_affine_mus(&rec_rows, &check_subset)?;
         let evals = aff
             .eval_equations

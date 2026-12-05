@@ -1230,7 +1230,7 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | visibility_insufficient | `{locals:QName[],coordinates:Ref[]}`。原始値の欠測と別 |
 | inconsistent_observation | `{}`。型・参照を満たす補完が存在しない提示。SHIGURE 変換検査エラー（`Origin.kind` 省略・曖昧な subject 解決・IR 変換不整合等）では `request` を付し `location` を省略して exit 65 で返す |
 | unsupported_algorithm | 通常問いは `{question:QuestionKind,operand_types:Type[],method:String}`。SHIGURE 問いは [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome) |
-| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 33 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
+| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 35 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |

@@ -273,6 +273,12 @@ pub(super) fn check_overwrite_pareto<E: InputError>(
                 }
             }
             RawOverwriteQueryKind::Residue { coeffs, modulus } => {
+                if !matches!(coeff_domain, ShigureCoeffDomain::Z) {
+                    return p4_type_err(
+                        q.span,
+                        format!("{context} residue query `{}` requires domain Z", q.id.name),
+                    );
+                }
                 if !modulus.is_positive() {
                     return p4_type_err(
                         q.span,

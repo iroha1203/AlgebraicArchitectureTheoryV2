@@ -122,6 +122,8 @@ mod tests_regressions;
 #[cfg(test)]
 mod tests_repair_obs;
 #[cfg(test)]
+mod tests_repair_obs_extra;
+#[cfg(test)]
 mod tests_revision;
 #[cfg(test)]
 mod tests_robustness;

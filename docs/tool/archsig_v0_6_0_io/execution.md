@@ -697,7 +697,7 @@ stderr自体の出力失敗も非成功終了とし、BrokenPipeは141、その�
 最終directoryと有効なresultが存在すれば計算結果は確定済みであり、receiptの欠落だけを出力未完了と読む。
 この場合はプロセスの正常終了を確認したことにはせず、確定済みのstatus/exit_codeを事後に変更しない。
 
-実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 33 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 33 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
+実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 35 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 35 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
 signal および timeout deadline は検査・評価(計画の生成、再利用候補の検索と再検査を含む)の式評価・代数/ソルバ反復および有限反復一回の前後で確かめる。`--timeout` 超過時は `issues[].code = "cancelled"`、`issues[].details = {"reason": "timeout"}`、`exit_code = 124` となる。
 入力読込中に受けたsignalは、その後の最初の検査で扱う。signalを捕捉した後は新しい導出を始めず、検査済みの結果だけをfinalizeする。
 未着手の問いにも停止理由を付け、暫定値を確定値として出さない。
