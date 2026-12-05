@@ -42,6 +42,7 @@ theorem completeHFor_representative (f : P ⟶ Q) (D : Structure K)
     (A : P.fixedModels D) (B : Q.fixedModels D) (H : VariableMaps f D A B) :
     completeHFor f D A B H (representative f) (representative_eq f) = completeH f D A B H := rfl
 
+/-- Tuple API helper: equality of sort maps transports every original input position through the translated context. -/
 private theorem translated_input_pull
     {S T U : Type u} {X : S → Type u} {Y : T → Type u} {Z : U → Type u}
     (g : T → U) (carriers : ∀ t, Z (g t) = Y t)

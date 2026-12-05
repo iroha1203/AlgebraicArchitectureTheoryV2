@@ -16,6 +16,7 @@ namespace SHIGURE.SemanticChanges.LiteralMixed
 
 open CategoryTheory
 
+/-- Translated-term API helper: context equality transports evaluation by pulling every original variable position. -/
 private theorem term_evaluates_castContext
     {S : Signature.{u}} {Γ Δ : List S.SortType} {s : S.SortType}
     (same : Γ = Δ) (t : Term S Γ s) (M : Structure S)
@@ -25,6 +26,7 @@ private theorem term_evaluates_castContext
   cases same
   rfl
 
+/-- Translated-result API helper: the original carrier equality commutes with a result-sort equality. -/
 private theorem result_carrier_cast {T U : Type u} {Y : T → Type u} {Z : U → Type u}
     (g : T → U) (carriers : ∀ t, Z (g t) = Y t)
     {a b : T} (same : a = b) (y : Y b) :

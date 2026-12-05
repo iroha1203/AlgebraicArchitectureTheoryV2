@@ -15,10 +15,15 @@ namespace SHIGURE.SemanticChanges.LiteralMixedComparisonModelExamples
 
 open CategoryTheory LiteralMixed LiteralMixedLawExamples
 
+/-- The existing endpoint theory used for the canonical comparison-model examples. -/
 private abbrev P := LiteralMixedPartialExamples.endpointTheory
+/-- The prescribed fixed Bool structure in the comparison-model examples. -/
 private abbrev D := NameOnlyBasicExamples.fixedData
+/-- The independent source model with a proper partial domain. -/
 private abbrev A := LiteralMixedPartialExamples.source
+/-- The independent target model with full domain and the original observation. -/
 private abbrev B := LiteralMixedPartialExamples.target true false id
+/-- The original noninjective projection used by the canonical model examples. -/
 private abbrev H := LiteralMixedPartialExamples.rawH true false id
 
 /-- All original primitive conditions are generated for the independently specified noninjective raw projection. -/
@@ -83,6 +88,7 @@ theorem model_H_readout (x : Bool × Bool) :
           (cast (left_carrier D A B LiteralMixedPartialExamples.stateSort.val).symm x) Assignment.empty)) = x.1 :=
   LiteralMixedPartialExamples.mixed_projection true false id x
 
+/-- Example helper: canonical theory satisfaction supplies every actual Law of the compatible identity interpretation. -/
 private theorem canonical_implies_law (domain value : Bool) (observe : Bool → Bool)
     (holds : (comparisonTheory P P arrow).Holds (LiteralMixedPartialExamples.mixed domain value observe))
     (j : PrimitiveLawIndex P.theory.signature) :

@@ -15,6 +15,7 @@ namespace SHIGURE.SemanticChanges.LiteralMixed
 
 open CategoryTheory
 
+/-- Endpoint API helper: whole structure equality transports primitive graphs with their original inputs and values. -/
 private theorem graph_cast_iff {S : Signature.{u}} {U V : Structure S} (same : U = V)
     (op : Operation S) (xs : Assignment V.carrier op.arity.inputs) (y : V.carrier op.arity.output) :
     U.Graph op (xs.map (fun s => cast (congrArg (fun C => C.carrier s) same).symm))
@@ -23,6 +24,7 @@ private theorem graph_cast_iff {S : Signature.{u}} {U V : Structure S} (same : U
   change U.Graph op (xs.map (fun _ => id)) y ↔ U.Graph op xs y
   rw [Assignment.map_id]
 
+/-- Endpoint API helper: whole structure equality transports term evaluation without a definedness premise. -/
 private theorem term_cast_iff {S : Signature.{u}} {U V : Structure S} (same : U = V)
     {Γ : List S.SortType} {s : S.SortType} (t : Term S Γ s)
     (xs : Assignment V.carrier Γ) (y : V.carrier s) :
@@ -32,6 +34,7 @@ private theorem term_cast_iff {S : Signature.{u}} {U V : Structure S} (same : U 
   change t.Evaluates U (xs.map (fun _ => id)) y ↔ t.Evaluates U xs y
   rw [Assignment.map_id]
 
+/-- Endpoint API helper: whole structure equality transports positive formula satisfaction. -/
 private theorem formula_cast_iff {S : Signature.{u}} {U V : Structure S} (same : U = V)
     {Γ : List S.SortType} (p : Formula S Γ) (xs : Assignment V.carrier Γ) :
     p.Holds U (xs.map (fun s => cast (congrArg (fun C => C.carrier s) same).symm)) ↔

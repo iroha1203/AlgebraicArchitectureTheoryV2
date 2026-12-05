@@ -16,6 +16,7 @@ namespace SHIGURE.SemanticChanges.LiteralMixed
 
 open CategoryTheory
 
+/-- Law-evaluation helper: a known source value reduces positive term equality using functionality of term evaluation. -/
 private theorem termEq_iff_of_evaluates {S : Signature.{u}} {Γ : List S.SortType} {s : S.SortType}
     (t u : Term S Γ s) (C : Structure S) (xs : Assignment C.carrier Γ) (y : C.carrier s)
     (known : t.Evaluates C xs y) :

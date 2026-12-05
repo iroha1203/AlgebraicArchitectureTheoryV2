@@ -14,8 +14,11 @@ namespace SHIGURE.SemanticChanges.LiteralMixedLawExamples
 
 open CategoryTheory LiteralMixed
 
+/-- The existing endpoint theory for the actual partial-value and observation Law examples. -/
 private abbrev P := LiteralMixedPartialExamples.endpointTheory
+/-- The prescribed fixed Bool structure for the actual Law examples. -/
 private abbrev D := NameOnlyBasicExamples.fixedData
+/-- The independent source model whose proper domain tests forward preservation. -/
 private abbrev A := LiteralMixedPartialExamples.source
 
 /-- The original identity fixed-theory arrow for the independent endpoints. -/

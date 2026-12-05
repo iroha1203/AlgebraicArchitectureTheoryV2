@@ -19,6 +19,7 @@ open CategoryTheory
 
 variable {K : Signature.{u}} {P Q : ClosedFixedTheory K}
 
+/-- API helper for Construction 7.5: existing interpretation transport preserves the same completed raw carrier maps. -/
 private theorem completed_preserves_transport (f : P ⟶ Q) (D : Structure K)
     (A : P.fixedModels D) (B : Q.fixedModels D) (H : VariableMaps f D A B)
     (i j : Interpretation P.theory Q.theory)

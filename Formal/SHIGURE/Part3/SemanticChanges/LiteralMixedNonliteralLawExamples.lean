@@ -15,9 +15,13 @@ namespace SHIGURE.SemanticChanges.LiteralMixedNonliteralLawExamples
 
 open CategoryTheory LiteralMixed
 
+/-- The existing closed fixed theory used to test a nonliteral interpretation. -/
 private abbrev P := ClosedFixedTheoryBasicExamples.fixedTheory
+/-- The prescribed fixed Bool structure retained by the nonliteral examples. -/
 private abbrev D := NameOnlyBasicExamples.fixedData
+/-- The independent source model with the changed nonfixed total value. -/
 private abbrev A := ClosedFixedTheoryBasicExamples.changedModel
+/-- The independent target model with the original total values. -/
 private abbrev B := ClosedFixedTheoryBasicExamples.originalModel
 
 /-- The original quotient arrow has an actual strict-let fixed replacement. -/
