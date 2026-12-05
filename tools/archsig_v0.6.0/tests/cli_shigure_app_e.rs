@@ -376,6 +376,11 @@ fn cli_shigure_migration_plan_needed_limits_scope_flags_and_rejections() {
             "shigure migration_plan min_peak_bridges { origin static_analysis \"o\"; unbounded_paths; }",
         ),
         (
+            "concl_opt_stages",
+            "x=shigure_migration_plan(Bad.optimal_stages)",
+            "shigure migration_plan optimal_stages { origin static_analysis \"o\"; unbounded_paths; }",
+        ),
+        (
             "negcost",
             "x=shigure_migration_plan(Bad.NegCost)",
             "shigure migration_plan NegCost { origin static_analysis \"o\"; state_graph { state s0 resource 0; state s1 resource 0; edge e from s0 to s1 cost -1 width 1; start s0; goal s1; max_width 1; } }",

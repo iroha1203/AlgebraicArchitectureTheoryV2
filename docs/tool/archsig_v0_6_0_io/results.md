@@ -1363,20 +1363,30 @@ ShigureOutcome = {
       reeval_verified: Bool
     },
     state_graph?: {
-      state_count: Nat, edge_count: Nat, max_width?: Nat, reachable: Bool,
-      optimal_distance?: String, has_zero_cost_cycle: Bool,
-      forward_distances: { [StateId]: String }, backward_distances: { [StateId]: String },
-      optimal_states: String[], optimal_transitions: String[],
-      sample_optimal_path?: String[], reeval_verified: Bool
+      state_count: Nat, filtered_edge_count: Nat, reachable: Bool,
+      min_peak_resource?: Nat, min_total_cost?: String,
+      witness_path_states: String[], witness_path_edges: String[],
+      distances_from_start: { [StateId]: String }, distances_to_goal: { [StateId]: String },
+      optimal_word_graph?: {
+        states: String[],
+        edges: { edge_id: String, from: String, to: String, cost: String, width: Nat }[],
+        has_zero_cost_cycles: Bool,
+        zero_cost_cycle_edges: String[]
+      },
+      reeval_verified: Bool
     },
     tree_groupoid?: {
       steps: Nat, bag_count: Nat, empty_family: Bool, min_total_cost?: String,
       optimal_objects: Json[],
       groupoid?: {
-        object_count: Nat, morphism_count: Nat, non_identity_morphisms: Json[],
-        decomposed_step_morphisms: Json[], full_groupoid_verified: Bool,
-        eval_invariant: Bool, conn_invariant: Bool, total_cost_invariant: Bool,
-        cost_non_invariance_examples: Json[]
+        object_count: Nat, morphism_count: Nat,
+        isomorphism_class_count: Nat, automorphism_counts: Nat[],
+        morphisms: {
+          source_object_index: Nat, target_object_index: Nat,
+          components: String[], inverse_components: String[], is_identity: Bool
+        }[],
+        compositions: { left_index: Nat, right_index: Nat, composite_index: Nat }[],
+        cost_invariance_verified?: Bool, groupoid_verified: Bool
       },
       reeval_verified: Bool
     }

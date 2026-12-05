@@ -126,6 +126,10 @@ pub(super) fn solve_named_bridges(
 
     let min_required_width = if let Some(b) = spec.bridge_budget {
         if n == 0 {
+            if min_peak_bridges.is_none() {
+                min_peak_bridges = Some(0);
+                feasible_within_budget = Some(true);
+            }
             Some(0)
         } else {
             let mut lo = 1usize;

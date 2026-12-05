@@ -259,6 +259,8 @@ pub(super) fn solve_state_graph(
     let opt_graph_ok = verify_optimal_graph(
         &filtered_edges,
         &spec.states,
+        start_i,
+        goal_i,
         rho_star,
         &forward.dist,
         &backward.dist,
@@ -493,15 +495,25 @@ fn verify_witness_path(
     sum == *d_star
 }
 
+#[allow(clippy::too_many_arguments)]
 fn verify_optimal_graph(
     filtered_edges: &[(usize, &StateGraphEdgeSpec, usize, usize)],
     states: &[crate::ir::migration_plan::StateGraphStateSpec],
+    start_i: usize,
+    goal_i: usize,
     rho_star: u64,
     da: &[Option<Rat>],
     db: &[Option<Rat>],
     d_star: &Rat,
     opt_edges: &[OptimalWordEdgeEntry],
 ) -> bool {
+    let zero = Rat::from_int(BigInt::from(0));
+    if da[start_i].as_ref() != Some(&zero) || db[goal_i].as_ref() != Some(&zero) {
+        return false;
+    }
+    if da[goal_i].as_ref() != Some(d_star) || db[start_i].as_ref() != Some(d_star) {
+        return false;
+    }
     let opt_ids: HashSet<&str> = opt_edges.iter().map(|e| e.edge_id.as_str()).collect();
     for &(_, e, u, v) in filtered_edges {
         if states[u].resource > rho_star || states[v].resource > rho_star {
@@ -509,6 +521,22 @@ fn verify_optimal_graph(
                 return false;
             }
             continue;
+        }
+        if let Some(du) = &da[u] {
+            let Some(dv) = &da[v] else {
+                return false;
+            };
+            if *dv > du + &e.cost {
+                return false;
+            }
+        }
+        if let Some(rv) = &db[v] {
+            let Some(ru) = &db[u] else {
+                return false;
+            };
+            if *ru > &e.cost + rv {
+                return false;
+            }
         }
         let cond = match (&da[u], &db[v]) {
             (Some(lu), Some(rv)) => &(&(lu + &e.cost) + rv) == d_star,

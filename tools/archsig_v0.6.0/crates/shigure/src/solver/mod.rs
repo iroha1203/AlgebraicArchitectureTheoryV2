@@ -103,6 +103,8 @@ mod tests_lift_r3_r4;
 #[cfg(test)]
 mod tests_migration_plan;
 #[cfg(test)]
+mod tests_migration_plan_regressions;
+#[cfg(test)]
 mod tests_multisource;
 #[cfg(test)]
 mod tests_observation;

@@ -15,7 +15,6 @@ pub(super) fn recover_and_verify_groupoid(
     g: &TreeGroupoidAlgoSpec,
     var_idx: &HashMap<&str, usize>,
     val_idx: &[HashMap<&str, usize>],
-    assignments: &[Vec<usize>],
     objects: &[BTreeMap<String, String>],
     min_cost: &Rat,
     max_completions: usize,
@@ -37,10 +36,41 @@ pub(super) fn recover_and_verify_groupoid(
         .map(|(l, r, out)| ((l.as_str(), r.as_str()), out.as_str()))
         .collect();
 
+    let alpha_v = g.alpha_var.as_deref().unwrap();
+    let beta_v = g.beta_var.as_deref().unwrap();
+
+    for (obj, id_iso) in &g.state_identities {
+        let obj = obj.as_str();
+        let id_iso = id_iso.as_str();
+        if state_iso_map.get(id_iso) != Some(&(obj, obj)) {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "finite_groupoid_axioms".to_owned(),
+                detail: format!("state_identity `{id_iso}` for `{obj}` has wrong endpoints"),
+            });
+        }
+    }
+    for (l, r, out) in &g.state_compositions {
+        let &(lf, lt) = &state_iso_map[l.as_str()];
+        let &(rf, rt) = &state_iso_map[r.as_str()];
+        let &(of, ot) = &state_iso_map[out.as_str()];
+        if rt != lf || of != rf || ot != lt {
+            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "finite_groupoid_axioms".to_owned(),
+                detail: format!("ill-typed state_compose `{l} * {r} = {out}`"),
+            });
+        }
+    }
     let mut state_objs = HashSet::new();
     for iso in &g.state_isos {
         state_objs.insert(iso.from.as_str());
         state_objs.insert(iso.to.as_str());
+    }
+    if spec.steps == 0
+        && let Some(sv) = g.state_var.as_deref()
+    {
+        for obj in objects {
+            state_objs.insert(obj[sv].as_str());
+        }
     }
     for &obj in &state_objs {
         let Some(&id_iso) = state_id_map.get(obj) else {
@@ -158,10 +188,48 @@ pub(super) fn recover_and_verify_groupoid(
     let mut step_inv_map: HashMap<&str, &str> = HashMap::new();
 
     if spec.steps > 0 {
+        for (obj, id_mor) in &g.step_identities {
+            let obj = obj.as_str();
+            let id_mor = id_mor.as_str();
+            let (mf, mt, si, di) = step_mor_map[id_mor];
+            let s_obj = state_iso_map[si].0;
+            let d_obj = state_iso_map[di].0;
+            if mf != obj
+                || mt != obj
+                || state_id_map.get(s_obj) != Some(&si)
+                || state_id_map.get(d_obj) != Some(&di)
+            {
+                return Err(SilenceReason::ApplicabilityConditionNotMet {
+                    condition: "finite_groupoid_axioms".to_owned(),
+                    detail: format!("invalid step_identity `{id_mor}` for `{obj}`"),
+                });
+            }
+        }
+        for (l, r, out) in &g.step_compositions {
+            let &(lf, lt, ls, ld) = &step_mor_map[l.as_str()];
+            let &(rf, rt, rs, rd) = &step_mor_map[r.as_str()];
+            let &(of, ot, os, od) = &step_mor_map[out.as_str()];
+            if rt != lf
+                || of != rf
+                || ot != lt
+                || state_comp_map.get(&(ls, rs)) != Some(&os)
+                || state_comp_map.get(&(ld, rd)) != Some(&od)
+            {
+                return Err(SilenceReason::ApplicabilityConditionNotMet {
+                    condition: "finite_groupoid_axioms".to_owned(),
+                    detail: format!("ill-typed step_compose `{l} * {r} = {out}`"),
+                });
+            }
+        }
         let mut step_objs = HashSet::new();
         for m in &g.step_mors {
             step_objs.insert(m.from.as_str());
             step_objs.insert(m.to.as_str());
+        }
+        for opt_obj in objects {
+            for sv in &g.step_vars {
+                step_objs.insert(opt_obj[sv].as_str());
+            }
         }
         for &obj in &step_objs {
             let Some(&id_mor) = step_id_map.get(obj) else {
@@ -171,10 +239,12 @@ pub(super) fn recover_and_verify_groupoid(
                 });
             };
             let (mf, mt, si, di) = step_mor_map[id_mor];
+            let s_obj = state_iso_map[si].0;
+            let d_obj = state_iso_map[di].0;
             if mf != obj
                 || mt != obj
-                || state_iso_map[si].0 != state_iso_map[si].1
-                || state_iso_map[di].0 != state_iso_map[di].1
+                || state_id_map.get(s_obj) != Some(&si)
+                || state_id_map.get(d_obj) != Some(&di)
             {
                 return Err(SilenceReason::ApplicabilityConditionNotMet {
                     condition: "finite_groupoid_axioms".to_owned(),
@@ -270,8 +340,6 @@ pub(super) fn recover_and_verify_groupoid(
 
     // 2. 全最適対象対間のすべての比較射を列挙（定理 E.6 式）
     let mut morphisms: Vec<GroupoidMorphismEntry> = Vec::new();
-    let alpha_v = g.alpha_var.as_deref().unwrap();
-    let beta_v = g.beta_var.as_deref().unwrap();
 
     for (i, obj_i) in objects.iter().enumerate() {
         for (j, obj_j) in objects.iter().enumerate() {
@@ -473,23 +541,23 @@ pub(super) fn recover_and_verify_groupoid(
         })
         .collect();
 
-    // 4. 小空間での費用比較不変性検査
-    let mut cost_invariance_verified = true;
+    // 4. 小空間での費用比較不変性検査（最適対象のみならず非最適同型対も全検査）
     let total_space = spec
         .vars
         .iter()
         .try_fold(1usize, |acc, v| acc.checked_mul(v.domain.len()));
-    if let Some(tot) = total_space
+    let cost_invariance_verified = if let Some(tot) = total_space
         && tot <= 256
     {
-        let opt_set: HashSet<&[usize]> = assignments.iter().map(Vec::as_slice).collect();
+        let mut class_reps: Vec<(BTreeMap<String, String>, Option<Rat>)> = objects
+            .iter()
+            .map(|o| (o.clone(), Some(min_cost.clone())))
+            .collect();
         let all_vars: Vec<usize> = (0..spec.vars.len()).collect();
         let mut cand = vec![0usize; spec.vars.len()];
         let mut done = false;
         while !done {
-            if !opt_set.contains(cand.as_slice())
-                && verify_global_assignment(spec, var_idx, val_idx, &cand, None)
-            {
+            if verify_global_assignment(spec, var_idx, val_idx, &cand, None) {
                 let cand_obj: BTreeMap<String, String> = cand
                     .iter()
                     .enumerate()
@@ -500,31 +568,37 @@ pub(super) fn recover_and_verify_groupoid(
                         )
                     })
                     .collect();
-                for opt_obj in objects {
+                let cand_cost = eval_assignment_cost(spec, var_idx, &cand);
+                let mut matched_rep = false;
+                for (rep_obj, rep_cost) in &class_reps {
                     if objects_are_isomorphic(
                         spec.steps,
                         g,
-                        opt_obj,
+                        rep_obj,
                         &cand_obj,
                         &state_comp_map,
                         &step_mor_map,
                     ) {
-                        let cand_cost = eval_assignment_cost(spec, var_idx, &cand);
-                        if cand_cost.as_ref() != Some(min_cost) {
-                            cost_invariance_verified = false;
+                        matched_rep = true;
+                        if cand_cost != *rep_cost {
+                            return Err(SilenceReason::ApplicabilityConditionNotMet {
+                                condition: "cost_comparison_invariant".to_owned(),
+                                detail: "isomorphic path assignments have different costs, violating Theorem E.6 cost-invariance".to_owned(),
+                            });
                         }
+                        break;
                     }
+                }
+                if !matched_rep {
+                    class_reps.push((cand_obj, cand_cost));
                 }
             }
             done = !advance_tuple(&mut cand, &all_vars, &spec.vars);
         }
-    }
-    if !cost_invariance_verified {
-        return Err(SilenceReason::ApplicabilityConditionNotMet {
-            condition: "cost_comparison_invariant".to_owned(),
-            detail: "isomorphic path assignments have different costs, violating Theorem E.6 cost-invariance".to_owned(),
-        });
-    }
+        Some(true)
+    } else {
+        None
+    };
 
     let morphism_count = morphisms.len();
     Ok(OptimalGroupoidResult {

@@ -281,21 +281,24 @@ pub struct OptimalGroupoidResult {
     pub automorphism_counts: Vec<usize>,
     pub morphisms: Vec<GroupoidMorphismEntry>,
     pub compositions: Vec<GroupoidCompositionEntry>,
-    pub cost_invariance_verified: bool,
+    pub cost_invariance_verified: Option<bool>,
     pub groupoid_verified: bool,
 }
 
 impl OptimalGroupoidResult {
     pub fn to_json(&self) -> Json {
-        Json::obj([
-            ("object_count", Json::Nat(self.object_count as u64)),
-            ("morphism_count", Json::Nat(self.morphism_count as u64)),
+        let mut obj = JsonObject::from([
+            ("object_count".into(), Json::Nat(self.object_count as u64)),
             (
-                "isomorphism_class_count",
+                "morphism_count".into(),
+                Json::Nat(self.morphism_count as u64),
+            ),
+            (
+                "isomorphism_class_count".into(),
                 Json::Nat(self.isomorphism_class_count as u64),
             ),
             (
-                "automorphism_counts",
+                "automorphism_counts".into(),
                 Json::Arr(
                     self.automorphism_counts
                         .iter()
@@ -304,7 +307,7 @@ impl OptimalGroupoidResult {
                 ),
             ),
             (
-                "morphisms",
+                "morphisms".into(),
                 Json::Arr(
                     self.morphisms
                         .iter()
@@ -313,7 +316,7 @@ impl OptimalGroupoidResult {
                 ),
             ),
             (
-                "compositions",
+                "compositions".into(),
                 Json::Arr(
                     self.compositions
                         .iter()
@@ -322,11 +325,14 @@ impl OptimalGroupoidResult {
                 ),
             ),
             (
-                "cost_invariance_verified",
-                Json::Bool(self.cost_invariance_verified),
+                "groupoid_verified".into(),
+                Json::Bool(self.groupoid_verified),
             ),
-            ("groupoid_verified", Json::Bool(self.groupoid_verified)),
-        ])
+        ]);
+        if let Some(verified) = self.cost_invariance_verified {
+            obj.insert("cost_invariance_verified".into(), Json::Bool(verified));
+        }
+        Json::Obj(obj)
     }
 }
 

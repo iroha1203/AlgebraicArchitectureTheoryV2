@@ -333,12 +333,11 @@ pub(super) fn solve_tree_groupoid(
             g,
             &var_idx,
             &val_idx,
-            &global_assignments,
             &optimal_objects,
             &min_cost,
             limits.max_completions,
         )?;
-        if !g_out.cost_invariance_verified || !g_out.groupoid_verified {
+        if g_out.cost_invariance_verified == Some(false) || !g_out.groupoid_verified {
             reeval_verified = false;
         }
         Some(g_out)

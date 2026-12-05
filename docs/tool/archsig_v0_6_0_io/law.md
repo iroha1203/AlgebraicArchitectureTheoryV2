@@ -983,6 +983,7 @@ ShigureRepairObs ::= "repair_obs" Name "{"
 ShigureMigrationPlan ::= "migration_plan" Name "{"
   ("domain" ("Z" | "Q" | "Fp" "(" Integer ")") ";")?
   ShigureOriginRef+
+  ("coord" Name ShigureMemberValue ";")*
   ("unbounded_paths" ";")?
   ("infinite_candidates" ";")?
   ("named_bridges" "{"
@@ -993,11 +994,11 @@ ShigureMigrationPlan ::= "migration_plan" Name "{"
     ("fixed_stages" "[" ("[" (Name ("," Name)*)? "]" ("," "[" (Name ("," Name)*)? "]")*)? "]" ";")?
   "}")?
   ("state_graph" "{"
-    ("state" Name ("resource" Integer)? ";")+
-    ("edge" Name "from" Name "to" Name "cost" ShigureScalarLit ("width" Integer)? ";")*
+    ("state" Name "resource" Integer ";")+
+    ("edge" Name "from" Name "to" Name "cost" ShigureScalarLit "width" Integer ";")*
     "start" Name ";"
     "goal" Name ";"
-    ("max_width" Integer ";")?
+    "max_width" Integer ";"
   "}")?
   ("tree_groupoid" "{"
     "steps" Integer ";"
@@ -1084,7 +1085,7 @@ ShigureMigrationPlan ::= "migration_plan" Name "{"
   `shigure revision` の `snf` における列数・右辺・作用素次元不一致、`origin_label_only = true` 時の作用素/右辺差分、および未観測 `snf` 成分（`missing` または欠測）の入力、
   `shigure multisource` の未宣言座標・`coord`/`source`/`candidate`/`assign` 重複・`support_goal` 未定義目標、
   `shigure repair_obs` の分析ブロック不在・`adaptive` の `from_observations` と `query`/`candidate` 混在および部分的 `cost` 指定・`conservation` の行列次元不一致／範囲外／未分割座標および `finite_exponent < 2` または非 `Z` 指定・`integer_sufficiency` の非 `Z` 係数域／行列次元不一致／非正の `mod`／部分的 `cost` 指定・`overwrite_pareto` の `nucleus_dim == 0`／非正の重み（`alpha <= 0` または `beta <= 0`）／負費用／存在しない辺または範囲参照、
-  `shigure migration_plan` の分析ブロック不在・`named_bridges` の未定義頂点/自己ループ/負の幅または負の予算・`fixed_stages` の部分移動/重複移動/未網羅・`state_graph` の未定義状態/非負違反/負の費用/未接続 `start`・`goal`・`tree_groupoid` の木分解非連結や running intersection 違反/非負費用違反/非正 `steps`・`groupoid` の恒等射/合成閉じ性違反および `origin`/`coord` 参照不整合、
+  `shigure migration_plan` の分析ブロック不在・`named_bridges` の未定義頂点/自己ループ/負の幅または負の予算・`fixed_stages` の部分移動/重複移動/未網羅・`state_graph` の未定義状態/負の資源または幅/負の費用/未接続 `start`・`goal`・`tree_groupoid` の木分解非連結や running intersection 違反/負の費用違反/負の `steps`・`groupoid` の恒等射/合成閉じ性違反および `origin`/`coord` 参照不整合、
   `observed Entity.field` の型と係数域の不一致、`point_domain` と `domain` の不整合
   （例: `domain Q` と `integer_points`、`domain Z` / `Q` と `finite_field_points(p)`、
   `domain Fp(p)` と `algebraic_closure` / `rational_points` / `integer_points`、

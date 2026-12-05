@@ -629,7 +629,7 @@ fn tree_groupoid_two_point_automorphism_empty_and_invariance_checks() {
     assert_eq!(gr.object_count, 2);
     assert_eq!(gr.morphism_count, 4); // (f0->f0, f0->f1, f1->f0, f1->f1)
     assert!(gr.groupoid_verified);
-    assert!(gr.cost_invariance_verified);
+    assert_eq!(gr.cost_invariance_verified, Some(true));
 
     // 費用比較非不変の検出: f1 側だけ費用を増やすと両者は同型なのに費用が異なる
     let mut bad_cost = tg.clone();

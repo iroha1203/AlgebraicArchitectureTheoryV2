@@ -196,7 +196,7 @@ fn round_trip_all_three_appendix_e_blocks_and_scope_flags() {
     assert_eq!(tg.min_total_cost.as_deref(), Some("1/2"));
     assert_eq!(tg.optimal_objects.len(), 2);
     let gr = tg.groupoid.unwrap();
-    assert!(gr.cost_invariance_verified);
+    assert_eq!(gr.cost_invariance_verified, Some(true));
     assert!(gr.groupoid_verified);
     assert_eq!(gr.isomorphism_class_count, 1);
     assert_eq!(gr.morphism_count, 4);
