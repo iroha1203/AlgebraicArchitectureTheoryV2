@@ -107,7 +107,7 @@ private theorem eqToHom_onSort {T : Theory.{u}} {B : Scheme.{u}}
   rfl
 
 /-- The identity interpretation leaves the entire copying endpoint unchanged. -/
-def identityTarget {T : Theory.{u}} {B : Scheme.{u}} (M : CopyingTheory.Models T B) :
+theorem identityTarget {T : Theory.{u}} {B : Scheme.{u}} (M : CopyingTheory.Models T B) :
     (CopyingTheory.pullback (Interpretation.identity T) B).obj M = M :=
   congrArg (fun F : CopyingTheory.Models T B ⥤ CopyingTheory.Models T B => F.obj M)
     (CopyingTheory.pullback_identity B)

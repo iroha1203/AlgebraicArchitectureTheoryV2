@@ -112,7 +112,7 @@ variable {names : Subsignature K S.signature}
   {data : SheafStructure K (Scheme.zariskiTopology.over X)}
 
 /-- The equality-induced shared identity at an output named by the vocabulary. -/
-def carrierEqAt (A B : FixedCopyingModel names data) {s : S.signature.SortType}
+theorem carrierEqAt (A B : FixedCopyingModel names data) {s : S.signature.SortType}
     (k : K.SortType) (output : s = names.val.onSort k) :
     A.model.obj.carrier s = B.model.obj.carrier s :=
   (congrArg A.model.obj.carrier output).trans

@@ -50,7 +50,7 @@ private theorem eqToHom_onSort {T : Theory} {X : Scheme} {A B : CopyingTheory.Mo
   rfl
 
 /-- The public identity-pullback theorem identifies the entire target model. -/
-def identityTarget (B : CopyingTheory.Models theory base) :
+theorem identityTarget (B : CopyingTheory.Models theory base) :
     (CopyingTheory.pullback (Interpretation.identity theory) base).obj B = B :=
   congrArg (fun F : CopyingTheory.Models theory base ⥤ CopyingTheory.Models theory base =>
     F.obj B) (CopyingTheory.pullback_identity base)
