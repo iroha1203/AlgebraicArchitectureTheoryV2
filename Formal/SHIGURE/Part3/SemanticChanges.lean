@@ -159,4 +159,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareEmptyExamples
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareReadoutExamples
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquares
 
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeArrowObjectExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeArrowObjects
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeQuotientBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeQuotientEmptyExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeQuotientEquality
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeQuotientReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeRepresentatives
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeTotalRecovery
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
