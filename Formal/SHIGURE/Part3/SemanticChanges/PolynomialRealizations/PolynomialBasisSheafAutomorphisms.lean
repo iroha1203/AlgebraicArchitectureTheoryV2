@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FreeSheafLinearMatrices
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisCoefficientTransport
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalLinearBasisIsomorphisms
 import Formal.SHIGURE.Part2.Quotient.FreeFramePullback
@@ -132,5 +133,15 @@ theorem NaturalLinearStateIso.sheafAutomorphism_globalBasis (X : Scheme.{u}) (m 
         ((SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ (m s)).symm (Pi.single j 1))) i =
       a.hom.matrices s i j :=
   polynomialBasisSheafAutomorphism_globalBasis X m a.toBasisFamily s i j
+
+/-- The rectangular classification extends Part II's existing GL equivalence:
+on an actual automorphism it returns precisely its existing invertible matrix. -/
+theorem freeSheafLinearMapMatrix_automorphism (X : Scheme.{u}) (n : ℕ)
+    (a : Aut (Marked.freeModuleSheaf X n)) :
+    freeSheafLinearMapMatrixEquiv X n n a.hom =
+      (RealizationFamilies.Quotient.freeSheafAutomorphismEquiv X n a).val := by
+  ext i j
+  exact (freeSheafLinearMapMatrix_globalBasis X n n a.hom i j).trans
+    (RealizationFamilies.Quotient.freeSheafAutomorphismEquiv_apply X n a i j).symm
 
 end SHIGURE.PolynomialRealizations

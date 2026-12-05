@@ -27,7 +27,7 @@ def zeroNaturalMap (E F : X.Modules) : SheafNaturalMap E F where
       Limits.comp_zero, Limits.zero_comp]
 
 /-- The actual affine point-coordinate equivalence sends the zero point to the zero tuple. -/
-private theorem affinePointEquiv_zero (E : X.Modules) (qc : IsQuasiCoherentModule E)
+theorem affinePointEquiv_zero (E : X.Modules) (qc : IsQuasiCoherentModule E)
     (U : X.affineOpens) {ι : Type u} [Finite ι]
     (b : Module.Basis ι Γ(X, U.1) (E.val.obj (op U.1)))
     (S : Type u) [CommRing S] [Algebra Γ(X, U.1) S] :
