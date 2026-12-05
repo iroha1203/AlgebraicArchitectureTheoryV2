@@ -1,4 +1,5 @@
 import Formal.SHIGURE.AxiomAudit.Part3SheafPolynomialModels
+import Formal.SHIGURE.AxiomAudit.Part3ChosenDeclarationContexts
 import Formal.SHIGURE.AxiomAudit.Part3CopyingMeaningMaps
 import Formal.SHIGURE.AxiomAudit.Part3TotalEndpointIsomorphisms
 import Formal.SHIGURE.AxiomAudit.Part3ClosedFixedTheories

@@ -3,6 +3,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialHomDescent
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPseudofunctor
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.FreeSheafLinearMatrices
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingChosenContextAdapter
+import Formal.SHIGURE.Part3.SemanticChanges.SetContextCoefficientFamily
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedChosenContextAdapter
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedChosenContextExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TensorChosenContextExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingLedgerModelExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingProjectionModelExamples
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedPrimitivePreservation
