@@ -88,10 +88,11 @@ end FiniteDiagramPresentation
 /-- Compose the original fixed theory interpretations along an actual path. -/
 def diagramPathInterpretation (P : FiniteDiagramPresentation.{u})
     (T : P.Vertex → Theory.{u})
-    (edge : (e : P.Edge) → Interpretation (T e.1) (T e.2.1)) :
-    {a b : P.Vertex} → Quiver.Path a b → Interpretation (T a) (T b)
-  | a, _, .nil => Interpretation.identity (T a)
-  | _, _, .cons p e => (edge ⟨_, _, e⟩).comp (diagramPathInterpretation P T edge p)
+    (edge : (e : P.Edge) → Interpretation (T e.1) (T e.2.1))
+    {a b : P.Vertex} (p : Quiver.Path a b) : Interpretation (T a) (T b) :=
+  @Quiver.Path.rec P.Vertex P.quiver a (fun b _ => Interpretation (T a) (T b))
+    (Interpretation.identity (T a))
+    (fun {b c} _p e ih => (edge ⟨b, c, e⟩).comp ih) b p
 
 /-- The actual coordinate slots: one primitive array per vertex, one full
 matrix per generator, and independently retained parameter vectors. -/

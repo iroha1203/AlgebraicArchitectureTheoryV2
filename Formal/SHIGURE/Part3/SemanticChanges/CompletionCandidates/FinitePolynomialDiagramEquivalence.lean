@@ -23,17 +23,18 @@ variable {k R : Type u} [CommRing k] [CommRing R]
 as the independent state families. -/
 def diagramPathMatrix (P : PolynomialDiagramSpec k)
     (M : (e : P.shape.Edge) → StateMatrices R (P.interpretation e).onSort
-      (P.rank e.1) (P.rank e.2.1)) :
-    {a b : P.shape.Vertex} → (p : Quiver.Path a b) →
-      StateMatrices R (P.pathInterpretation p).onSort (P.rank a) (P.rank b)
-  | a, _, .nil =>
-    cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
+      (P.rank e.1) (P.rank e.2.1))
+    {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    StateMatrices R (P.pathInterpretation p).onSort (P.rank a) (P.rank b) :=
+  @Quiver.Path.rec P.shape.Vertex P.shape.quiver a
+    (fun b p => StateMatrices R (P.pathInterpretation p).onSort (P.rank a) (P.rank b))
+    (cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
       StateMatrices R i.onSort (P.rank a) (P.rank a)) (P.pathInterpretation_nil a).symm)
-        (StateMatrices.identity R (P.rank a))
-  | a, c, .cons p e =>
-    cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
-      StateMatrices R i.onSort (P.rank a) (P.rank c)) (P.pathInterpretation_cons p e).symm)
-        ((M ⟨_, _, e⟩).comp (diagramPathMatrix P M p))
+        (StateMatrices.identity R (P.rank a)))
+    (fun {b c} p e ih =>
+      cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+        StateMatrices R i.onSort (P.rank a) (P.rank c)) (P.pathInterpretation_cons p e).symm)
+          ((M ⟨b, c, e⟩).comp ih)) b p
 
 private theorem matrix_cast_toNatural {P : PolynomialDiagramSpec k}
     {a b : P.shape.Vertex} {i j : Interpretation (P.theory a) (P.theory b)}
@@ -56,10 +57,15 @@ theorem diagramPathMatrix_toNatural (P : PolynomialDiagramSpec k)
     simp only [diagramPathMatrix, diagramPathFamily]
     rw [matrix_cast_toNatural (P.pathInterpretation_nil _).symm,
       StateMatrices.toNatural_identity]
-  | cons p e ih =>
+  | @cons b c p e ih =>
     simp only [diagramPathMatrix, diagramPathFamily]
     rw [matrix_cast_toNatural (P.pathInterpretation_cons p e).symm,
-      StateMatrices.toNatural_comp, ih]
+      StateMatrices.toNatural_comp]
+    exact congrArg
+      (fun H : NaturalLinearStateFamily R (P.pathInterpretation p).onSort (P.rank a) (P.rank b) =>
+        cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+          NaturalLinearStateFamily R i.onSort (P.rank a) (P.rank c))
+            (P.pathInterpretation_cons p e).symm) ((M ⟨b, c, e⟩).toNatural.comp H)) ih
 
 /-- Pointwise readout keeps the same original interpretation and rank casts. -/
 theorem diagramPathMatrix_toNatural_apply (P : PolynomialDiagramSpec k)

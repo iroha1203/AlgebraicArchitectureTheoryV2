@@ -149,8 +149,7 @@ def quadraticSpec : PolynomialDiagramSpec ℤ where
   relationTyping r := by
     cases r <;> simp only [inverseShape]
     all_goals
-      rw [diagramPathInterpretation, diagramPathInterpretation,
-        diagramPathInterpretation, diagramPathInterpretation]
+      dsimp only [diagramPathInterpretation]
       exact (Interpretation.id_comp
         ((Interpretation.identity ActualModelExamples.theory).comp
           (Interpretation.identity ActualModelExamples.theory))).trans
@@ -204,7 +203,7 @@ def quadraticSemantic : SemanticDiagram quadraticSpec ℤ where
     cases r <;> simp only [NaturalDiagramData.pathFamily, quadraticNaturalData,
       quadraticSpec, inverseShape]
     all_goals
-      rw [diagramPathFamily, diagramPathFamily, diagramPathFamily, diagramPathFamily]
+      dsimp only [diagramPathFamily]
       simp only [cast_eq, LinearPrimitiveBasicExamples.identityChange,
         Fin.cast_eq_self]
       rfl

@@ -233,9 +233,14 @@ theorem diagramPathMatrix_map {k R S : Type u} [CommRing k] [CommRing R] [CommRi
   | nil =>
     simp only [diagramPathMatrix]
     rw [pathMatrix_cast_map (P.pathInterpretation_nil _).symm, stateMatrix_identity_map]
-  | cons p e ih =>
+  | @cons b c p e ih =>
     simp only [diagramPathMatrix]
-    rw [pathMatrix_cast_map (P.pathInterpretation_cons p e).symm, stateMatrix_comp_map, ih]
+    rw [pathMatrix_cast_map (P.pathInterpretation_cons p e).symm, stateMatrix_comp_map]
+    exact congrArg
+      (fun N : StateMatrices S (P.pathInterpretation p).onSort (P.rank a) (P.rank b) =>
+        cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+          StateMatrices S i.onSort (P.rank a) (P.rank c))
+            (P.pathInterpretation_cons p e).symm) (((M ⟨b, c, e⟩).map f).comp N)) ih
 
 namespace PolynomialDiagramSpec
 

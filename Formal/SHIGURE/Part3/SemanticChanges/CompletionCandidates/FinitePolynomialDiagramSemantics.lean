@@ -42,7 +42,7 @@ theorem pathInterpretation_cons {a b c : P.shape.Vertex}
   simp only [pathInterpretation, diagramPathInterpretation]
 
 /-- A named path equation retains its original equality of target sort names. -/
-def namedSortEquality {a b : P.shape.Vertex} {p q : Quiver.Path a b}
+theorem namedSortEquality {a b : P.shape.Vertex} {p q : Quiver.Path a b}
     (related : P.shape.NamedRelation p q) :
     (P.pathInterpretation p).onSort = (P.pathInterpretation q).onSort := by
   cases related with
@@ -66,18 +66,18 @@ variable {k R : Type u} [CommRing k] [CommRing R]
 path. In particular, long paths do not become additional finite input data. -/
 def diagramPathFamily (P : PolynomialDiagramSpec k)
     (H : (e : P.shape.Edge) → NaturalLinearStateFamily R (P.interpretation e).onSort
-      (P.rank e.1) (P.rank e.2.1)) :
-    {a b : P.shape.Vertex} → (p : Quiver.Path a b) →
-      NaturalLinearStateFamily R (P.pathInterpretation p).onSort (P.rank a) (P.rank b)
-  | a, _, .nil =>
-    cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
+      (P.rank e.1) (P.rank e.2.1))
+    {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    NaturalLinearStateFamily R (P.pathInterpretation p).onSort (P.rank a) (P.rank b) :=
+  @Quiver.Path.rec P.shape.Vertex P.shape.quiver a
+    (fun b p => NaturalLinearStateFamily R (P.pathInterpretation p).onSort (P.rank a) (P.rank b))
+    (cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
       NaturalLinearStateFamily R i.onSort (P.rank a) (P.rank a))
-        (P.pathInterpretation_nil a).symm) (identityLinearStateFamily R (P.rank a))
-  | a, c, .cons p e =>
-    cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
-      NaturalLinearStateFamily R i.onSort (P.rank a) (P.rank c))
-        (P.pathInterpretation_cons p e).symm)
-      ((H ⟨_, _, e⟩).comp (diagramPathFamily P H p))
+        (P.pathInterpretation_nil a).symm) (identityLinearStateFamily R (P.rank a)))
+    (fun {b c} p e ih =>
+      cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+        NaturalLinearStateFamily R i.onSort (P.rank a) (P.rank c))
+          (P.pathInterpretation_cons p e).symm) ((H ⟨b, c, e⟩).comp ih)) b p
 
 /-- The original models, boundedness and natural state maps before imposing
 diagram relations, fixed reducts or the extra equation-and-unit locus. -/
@@ -98,22 +98,23 @@ abbrev pathFamily {a b : P.shape.Vertex} (p : Quiver.Path a b) :=
   diagramPathFamily P (fun e => (D.edge e).val) p
 
 /-- Every path also gives the actual change of the original lawful models. -/
-def pathChange (D : NaturalDiagramData P R) : {a b : P.shape.Vertex} → (p : Quiver.Path a b) →
-    NaturalLinearPrimitiveChange (P.pathInterpretation p) (D.models a) (D.models b)
-  | a, _, .nil =>
-      cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
+def pathChange (D : NaturalDiagramData P R) {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    NaturalLinearPrimitiveChange (P.pathInterpretation p) (D.models a) (D.models b) :=
+  @Quiver.Path.rec P.shape.Vertex P.shape.quiver a
+    (fun b p => NaturalLinearPrimitiveChange (P.pathInterpretation p) (D.models a) (D.models b))
+    (cast (congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
         NaturalLinearPrimitiveChange i (D.models a) (D.models a))
           (P.pathInterpretation_nil a).symm)
         ⟨identityLinearStateFamily R (P.rank a), by
           intro S inst alg
           change PrimitivePreserves (Interpretation.identity (P.theory a))
             ((D.models a).evaluate S) ((D.models a).evaluate S) (fun _ x => x)
-          exact (primitiveIdentity ((D.models a).evaluate S)).property⟩
-  | a, c, .cons p e =>
+          exact (primitiveIdentity ((D.models a).evaluate S)).property⟩)
+    (fun {b c} p e ih =>
       cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
         NaturalLinearPrimitiveChange i (D.models a) (D.models c))
           (P.pathInterpretation_cons p e).symm)
-        ((D.edge ⟨_, _, e⟩).comp (pathChange D p))
+        ((D.edge ⟨b, c, e⟩).comp ih)) b p
 
 /-- Projection to the original natural family commutes with the same
 explicit transport of the fixed interpretation. -/
@@ -134,11 +135,15 @@ theorem pathChange_family {a b : P.shape.Vertex} (p : Quiver.Path a b) :
   | nil =>
     simp only [pathChange, pathFamily, diagramPathFamily]
     rw [pathChange_cast_family (D := D) (P.pathInterpretation_nil _).symm]
-  | cons p e ih =>
+  | @cons b c p e ih =>
     simp only [pathChange, pathFamily, diagramPathFamily]
     rw [pathChange_cast_family (D := D) (P.pathInterpretation_cons p e).symm]
     simp only [NaturalLinearPrimitiveChange.comp]
-    rw [ih]
+    exact congrArg
+      (fun H : NaturalLinearStateFamily R (P.pathInterpretation p).onSort (P.rank a) (P.rank b) =>
+        cast (congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+          NaturalLinearStateFamily R i.onSort (P.rank a) (P.rank c))
+            (P.pathInterpretation_cons p e).symm) ((D.edge ⟨b, c, e⟩).val.comp H)) ih
 
 /-- All coefficient entries are read from the original independently supplied
 models; all matrix entries are read from the original natural state families. -/
