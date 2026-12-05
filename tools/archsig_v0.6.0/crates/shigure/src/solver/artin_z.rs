@@ -282,7 +282,10 @@ fn is_certified_in_z_ideal(
             mp.add_term(m, BigInt::one());
             let prod = match mp.checked_mul(h) {
                 Ok(p) => p,
-                Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+                Err(
+                    e @ (AlgebraError::ResourceLimitExceeded { .. }
+                    | AlgebraError::Cancelled { .. }),
+                ) => {
                     return Err(map_artin_err(e));
                 }
                 Err(_) => return Ok(false),

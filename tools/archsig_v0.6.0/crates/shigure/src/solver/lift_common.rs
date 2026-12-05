@@ -390,6 +390,7 @@ pub(crate) fn lift_undetermined(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -425,6 +426,7 @@ pub(crate) fn lift_outcome(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 

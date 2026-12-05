@@ -843,4 +843,7 @@ fn collect_shigure_edges(
     for (n, p) in &shig.partial_tasks {
         push_fail_closed(decls, edges, n, "shigure_partial", &p.reading);
     }
+    for (n, r) in &shig.repair_obs_tasks {
+        push_fail_closed(decls, edges, n, "shigure_repair_obs", &r.reading);
+    }
 }

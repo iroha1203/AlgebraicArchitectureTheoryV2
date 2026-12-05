@@ -1,10 +1,10 @@
-# 全 36 問いの目的別ルーティングと SHIGURE エンジン運用
+# 全 37 問いの目的別ルーティングと SHIGURE エンジン運用
 
 ## 目次
 
 1. [4 つ組タスク定式化と目的別ルーティング](#1-4-つ組タスク定式化と目的別ルーティング)
 2. [基本チェック・修復の 19 問いの構文と出力](#2-基本チェック修復の-19-問いの構文と出力)
-3. [SHIGURE エンジンの 17 問いの構文と出力](#3-shigure-エンジンの-17-問いの構文と出力)
+3. [SHIGURE エンジンの 18 問いの構文と出力](#3-shigure-エンジンの-18-問いの構文と出力)
 4. [混在実行・ハンドル連携・変更後再検証・競合トリアージ](#4-混在実行ハンドル連携変更後再検証競合トリアージ)
 5. [係数域と解の探索ドメイン（`point_domain`）の整合・複数解釈と診断の解釈規律](#5-係数域と解の探索ドメインpoint_domainの整合複数解釈と診断の解釈規律)
 6. [よくある落とし穴](#6-よくある落とし穴)
@@ -13,7 +13,7 @@
 
 ## 1. 4 つ組タスク定式化と目的別ルーティング
 
-実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 36 問いを毎回実行する必要はない。
+実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 37 問いを毎回実行する必要はない。
 
 | 目的 | 使うコマンド・問い |
 | --- | --- |
@@ -22,6 +22,7 @@
 | 担当別モデルの全体組立て・局所対応からの全体写像 | `assemble`, `assemble_map` |
 | 変更可能性探索・修復・必要情報計画・十分商・欠測確認 | `prepare`, `observe`, `scopes`, `solve`, `repair`, `candidate`, `apply`, `quotient`, `needed` |
 | 多項式・アフィン領域の意味保存・条件付き解空間・変数相互作用（通常ルールからの自動変換可） | `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
+| 適応的観測木・凍結範囲保存則・整数剰余障害・変更範囲×観測費用パレート最適化 | `shigure_repair_obs` |
 | 複数 PR 統合（変更図式補完）・段階移行経路・有効状態の移行 | `shigure_diagram`, `shigure_path`, `shigure_transfer` |
 | 複数解釈下の頑健性・パラメータ領域 4 分類・最小追加観測集合 | `shigure_robustness`, `shigure_chevalley`, `shigure_observations` |
 | 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・細分化（高度解析） | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `law-fibers` |
@@ -54,7 +55,7 @@
 | `apply` | `apply($c.assignment,in=$s.solutions)` | `proposition`, `selection`, `object`（後続 `check`/`localize`/`prepare` へ渡せる） |
 | `observe` | `observe(View\|$obs.plan,on=$p.problem,within=Handle,output=decision\|assignment,B)` | `plan`（RepairObservation）, `proposition`, `solutions`（追加読取り不要で共通解確定時） |
 
-## 3. SHIGURE エンジンの 17 問いの構文と出力
+## 3. SHIGURE エンジンの 18 問いの構文と出力
 
 すべての SHIGURE 問いは `shigure_<種別>(Target[, snapshot=Id][, bind.<Name>=@Snap/Subj][, <Param>=$id[.field]][, architecture=$id])` の形をとり、`outputs.shigure`（`ShigureOutcome`）を返す。
 
@@ -77,6 +78,7 @@
 | `shigure_partial` | `shigure partial` | 欠測を含む部分評価：有限表/アフィン整合性と極小不整合部分集合（MUS）・強 Kleene 三値評価と超評価/アフィン正規化・4 量化 $E/U/G/Q$・開領域局所網羅とアフィン一意修復（`partial`） |
 | `shigure_revision` | `shigure revision` または通常 `Reading` | 変更前後の差分比較：非空追記の単調保存・影響範囲（`invalidation_cone`）と影響外不変性・SNF $UMV=D$ 検算と作用素不変時の再利用復元（`revision`） |
 | `shigure_multisource` | `shigure multisource` または通常 `Reading` | 複数情報源の競合トリアージ：高次矛盾の全包含極小集合列挙・最小の根拠セット・費用最小化・検証後再評価・優先度付きトリアージ（`multisource`） |
+| `shigure_repair_obs` | `shigure repair_obs` | 適応的問い合わせ決定木（`from_observations` 接続含む）・凍結範囲の三項保存則（体／有限アーベル群）・整数アフィン修復の剰余/自由障害分離と反証対・上書き置換と許可範囲×観測費用の非凸含むパレート前線（`repair_obs`） |
 
 ## 4. 混在実行・ハンドル連携・変更後再検証・競合トリアージ
 

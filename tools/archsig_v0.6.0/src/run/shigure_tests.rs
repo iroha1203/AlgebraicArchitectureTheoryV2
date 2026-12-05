@@ -130,6 +130,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "shigure_partial(Base.Part, snapshot=snap1)",
         "shigure_revision(Base.Rev, snapshot=snap1)",
         "shigure_multisource(Base.Ms, snapshot=snap1)",
+        "shigure_repair_obs(Base.Ro, snapshot=snap1)",
     ] {
         let valid_ask = "p=shigure_solve(LedgerMigration.P1AtomicMarked)".to_owned();
         assert_eq!(
@@ -156,6 +157,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "a=shigure_partial([5])",
         "a=shigure_revision(.rev)",
         "a=shigure_multisource([6])",
+        "a=shigure_repair_obs(.ro)",
     ] {
         let msg = parse::parse_single_ask(bad).unwrap_err();
         assert!(
@@ -250,6 +252,12 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
             "R.MsTask",
             None,
         ),
+        (
+            "ro=shigure_repair_obs(R.RepairObsTask, snapshot=snap1)",
+            ShigureCliQuery::RepairObs,
+            "R.RepairObsTask",
+            Some("snap1"),
+        ),
     ] {
         assert_eq!(classify_asks(&[ask.to_owned()]), AskPartition::AllShigure);
         let parsed = parse::parse_single_ask(ask).unwrap();
@@ -270,6 +278,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "x=shigure_partial_extra(Foo)",
         "x=shigure_revision_extra(Foo)",
         "x=shigure_multisource_extra(Foo)",
+        "x=shigure_repair_obs_extra(Foo)",
     ] {
         assert_eq!(classify_asks(&[extra.to_owned()]), AskPartition::None);
     }
@@ -286,6 +295,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "b=shigure_partial(R.Part)",
         "b=shigure_revision(R.Rev)",
         "b=shigure_multisource(R.Ms)",
+        "b=shigure_repair_obs(R.Ro)",
     ] {
         assert_eq!(
             classify_asks(&[
@@ -307,6 +317,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
     assert!(parse::parse_single_ask("p=shigure_partial(R.Part, foo=bar)").is_err());
     assert!(parse::parse_single_ask("r=shigure_revision(R.Rev, foo=bar)").is_err());
     assert!(parse::parse_single_ask("m=shigure_multisource(R.Ms, foo=bar)").is_err());
+    assert!(parse::parse_single_ask("ro=shigure_repair_obs(R.Ro, foo=bar)").is_err());
 }
 
 #[test]

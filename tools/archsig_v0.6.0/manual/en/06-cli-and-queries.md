@@ -1,6 +1,6 @@
 # Chapter 6: CLI & Query Reference
 
-This chapter summarizes all 11 ArchSig subcommands, common control flags, all 36 queries organized by user goal, and how to combine queries in a single `run`.
+This chapter summarizes all 11 ArchSig subcommands, common control flags, all 37 queries organized by user goal, and how to combine queries in a single `run`.
 
 ---
 
@@ -45,13 +45,13 @@ Every option accepts both `--flag value` and `--flag=value` (`inspect` is listed
 | `--reuse OLD_DIR` | `run` | Re-validate a previous result against current inputs (SHIGURE queries are always recomputed) |
 | `--jobs N` | All except `version`, `help` | Parallel worker count (default `1`); deterministic parallel execution matching `--jobs 1` byte-for-byte |
 | `--timeout DURATION` | All except `version`, `help` | Cooperative wall-clock timeout (e.g. `500ms`, `30s`, `2m`, `1h`); exits `124` on timeout |
-| `--shigure-limit KEY=N` | `run`, `reobserve` | Override any of the 33 SHIGURE resource limits with a positive integer (repeatable) |
+| `--shigure-limit KEY=N` | `run`, `reobserve` | Override any of the 35 SHIGURE resource limits with a positive integer (repeatable) |
 | `--max-file-bytes N` | All except `version`, `help` | Maximum file read size in bytes (default `67108864` = 64 MiB) |
 | `--verbose` / `--progress` | All except `version`, `help` | Print phase and per-query progress to stderr without polluting stdout JSON |
 
 ---
 
-## 6.3 All 36 Queries Grouped by User Goal
+## 6.3 All 37 Queries Grouped by User Goal
 
 In the syntax column, `B` denotes parameter bindings (`bind.p=@snap/subj`, or `p=@snap/subj` when not colliding with fixed argument names), and `?` marks optional arguments.
 
@@ -74,7 +74,7 @@ In the syntax column, `B` denotes parameter bindings (`bind.p=@snap/subj`, or `p
 | `observe` | `observe(View\|$obs.plan,on=$p.problem,within=Handle,output=decision\|assignment,B)` | Compute the minimal extra observations needed to decide repair feasibility or fix an assignment |
 | `shigure_partial` | `shigure_partial(Target[, snapshot=Id][, bind...])` | Evaluate partially observed models with strong Kleene three-valued logic, supervaluation, or affine normalization, and extract Minimal Unsatisfiable Subsets (MUS) |
 
-### Goal 3: Change Planning & Repair Exploration (10 queries)
+### Goal 3: Change Planning & Repair Exploration (11 queries)
 
 | Query | Syntax | Description |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ In the syntax column, `B` denotes parameter bindings (`bind.p=@snap/subj`, or `p
 | `shigure_preservation` | `shigure_preservation(Target[, ...])` | Check whether a change preserves Laws and allowed operation words via polynomial residual ideals (supports auto-conversion) |
 | `shigure_solve` | `shigure_solve(Target[, ...])` | Solve parametric repair spaces, restore updated operations/rules, and re-evaluate in the model—or return an `empty_witness` certificate (supports auto-conversion) |
 | `shigure_interaction` | `shigure_interaction(Target[, ...])` | Identify interacting variables and minimal failing subfamilies behind a preservation failure (supports auto-conversion) |
+| `shigure_repair_obs` | `shigure_repair_obs(Target[, ...])` | Compute optimal adaptive observation decision trees, three-term scope conservation identities, integer residue/free obstruction separations with refutation pairs, and Pareto-optimal fronts (including non-convex fronts) over overwrite scopes and observation costs |
 
 ### Goal 4: Multi-Source Conflict Prioritization & Differential Reuse (3 queries)
 

@@ -38,6 +38,7 @@ use archsig_shigure::ir::occurrence::CheckedOccurrenceTask;
 use archsig_shigure::ir::partial::CheckedPartialTask;
 use archsig_shigure::ir::path::CheckedPathTask;
 use archsig_shigure::ir::provenance::Provenance;
+use archsig_shigure::ir::repair_obs::CheckedRepairObsTask;
 use archsig_shigure::ir::result::{ShigureOutcome, SilenceReason, Verdict};
 use archsig_shigure::ir::revision::CheckedRevisionTask;
 use archsig_shigure::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTask};
@@ -48,8 +49,8 @@ use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
     solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
     solve_multisource_task, solve_observation_task_with_pair_cap, solve_occurrence_task,
-    solve_partial_task, solve_path_task, solve_revision_task, solve_robustness_task,
-    solve_transfer_task,
+    solve_partial_task, solve_path_task, solve_repair_obs_task, solve_revision_task,
+    solve_robustness_task, solve_transfer_task,
 };
 use std::collections::BTreeMap;
 
@@ -83,6 +84,7 @@ pub(in crate::run) enum ShigureCliQuery {
     Partial,
     Revision,
     Multisource,
+    RepairObs,
 }
 
 impl ShigureCliQuery {
@@ -105,6 +107,7 @@ impl ShigureCliQuery {
             ShigureCliQuery::Partial => "shigure_partial",
             ShigureCliQuery::Revision => "shigure_revision",
             ShigureCliQuery::Multisource => "shigure_multisource",
+            ShigureCliQuery::RepairObs => "shigure_repair_obs",
         }
     }
 }
@@ -144,6 +147,7 @@ pub(in crate::run) enum ResolvedShigurePayload {
     Partial(Box<CheckedPartialTask>),
     Revision(Box<CheckedRevisionTask>),
     Multisource(Box<CheckedMultisourceTask>),
+    RepairObs(Box<CheckedRepairObsTask>),
     Silenced(SilenceReason),
 }
 
@@ -172,6 +176,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -195,6 +200,7 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::Partial(task) => solve_partial_task(task),
             ResolvedShigurePayload::Revision(task) => solve_revision_task(task),
             ResolvedShigurePayload::Multisource(task) => solve_multisource_task(task),
+            ResolvedShigurePayload::RepairObs(task) => solve_repair_obs_task(task),
             ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
         }
     }

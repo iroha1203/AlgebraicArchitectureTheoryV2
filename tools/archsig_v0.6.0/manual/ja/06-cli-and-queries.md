@@ -1,6 +1,6 @@
 # 第 6 章: CLI コマンド・問いリファレンス
 
-この章では、ArchSig の全 11 サブコマンド、共通オプション、目的別に整理した全 36 問い、および混在実行とハンドル参照の書き方をまとめます。
+この章では、ArchSig の全 11 サブコマンド、共通オプション、目的別に整理した全 37 問い、および混在実行とハンドル参照の書き方をまとめます。
 
 ---
 
@@ -45,15 +45,15 @@
 | `--reuse OLD_DIR` | `run` | 過去の保存結果を非信頼候補として現在入力から再検査する（SHIGURE 問いには再利用せず現在入力から再計算） |
 | `--jobs N` | `version` / `help` 除く全コマンド | 並列ワーカー数（既定 `1`）。SHIGURE の独立計算や `evidence --all` / `impact` のハッシュ照合を決定論的に並列化（出力は `--jobs 1` とバイト同一） |
 | `--timeout DURATION` | `version` / `help` 除く全コマンド | 実行時間の上限（例: `500ms`, `30s`, `2m`, `1h`）。超過時は協調停止し exit `124` |
-| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 33 種リソース上限を正整数で個別に上書きする（反復指定可） |
+| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 35 種リソース上限を正整数で個別に上書きする（反復指定可） |
 | `--max-file-bytes N` | `version` / `help` 除く全コマンド | 入力・結果ファイルの読込上限バイト数（既定 `67108864` = 64 MiB） |
 | `--verbose` / `--progress` | `version` / `help` 除く全コマンド | 実行フェーズと各問いの進捗を stderr へ出力する（stdout の JSON を汚さない） |
 
 ---
 
-## 6.3 目的別の全 36 問い一覧
+## 6.3 目的別の全 37 問い一覧
 
-ArchSig の全 36 問いは、次の 6 つの利用目的から選べます。構文中の `B` はパラメータ束縛（`bind.p=@snap/subj`、固定引数名と衝突しなければ `p=@snap/subj` 可）、`?` は省略可能を意味します。
+ArchSig の全 37 問いは、次の 6 つの利用目的から選べます。構文中の `B` はパラメータ束縛（`bind.p=@snap/subj`、固定引数名と衝突しなければ `p=@snap/subj` 可）、`?` は省略可能を意味します。
 
 ### 目的 1: 値の確認とルール検査（6 問い）
 
@@ -74,7 +74,7 @@ ArchSig の全 36 問いは、次の 6 つの利用目的から選べます。�
 | `observe` | `observe(View\|$obs.plan,on=$p.problem,within=Handle,output=decision\|assignment,B)` | 修復の可否判定または採用解の確定に必要な最小の追加観測セットを求める |
 | `shigure_partial` | `shigure_partial(Target[, snapshot=Id][, bind...])` | 未観測値を含んだまま三値論理（強 Kleene）・超評価・アフィン正規化で部分評価し、矛盾時は極小不整合部分集合（MUS）を抽出する |
 
-### 目的 3: 変更案・修復候補の探索（10 問い）
+### 目的 3: 変更案・修復候補の探索（11 問い）
 
 | 問い | 構文 | 役割 |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ ArchSig の全 36 問いは、次の 6 つの利用目的から選べます。�
 | `shigure_preservation` | `shigure_preservation(Target[, ...])` | 変更操作が保存ルールと全許可操作語を保つ条件を多項式残差（residual ideal）から判定する（通常ルールからの自動変換可） |
 | `shigure_solve` | `shigure_solve(Target[, ...])` | 条件付き解空間から修正パラメータを求解・復元してモデル上で検算する。解なし時は検算証拠（`empty_witness`）を返す（自動変換可） |
 | `shigure_interaction` | `shigure_interaction(Target[, ...])` | 保存条件の破綻に関わる相互作用変数数と極小の不成立部分族を算出する（自動変換可） |
+| `shigure_repair_obs` | `shigure_repair_obs(Target[, ...])` | 適応的問い合わせ決定木、凍結範囲の三項保存則、整数アフィン修復の剰余/自由障害分離と反証対、上書き置換と許可範囲×観測費用のパレート極小前線（非凸含む）を計算する |
 
 ### 目的 4: 複数ソースの競合優先度付けと差分再利用（3 問い）
 

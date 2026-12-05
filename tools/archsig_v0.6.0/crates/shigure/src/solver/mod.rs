@@ -53,6 +53,11 @@ mod path;
 mod path_fixed;
 mod path_protocol;
 pub(crate) mod preservation;
+mod repair_obs;
+mod repair_obs_conservation;
+mod repair_obs_integer;
+mod repair_obs_pareto;
+mod repair_obs_pareto_backend;
 pub(crate) mod restore;
 mod restore_format;
 mod revision;
@@ -115,6 +120,10 @@ mod tests_phase3_rerun4_regressions;
 #[cfg(test)]
 mod tests_regressions;
 #[cfg(test)]
+mod tests_repair_obs;
+#[cfg(test)]
+mod tests_repair_obs_extra;
+#[cfg(test)]
 mod tests_revision;
 #[cfg(test)]
 mod tests_robustness;
@@ -136,6 +145,7 @@ pub use observation::{solve_observation_task, solve_observation_task_with_pair_c
 pub use occurrence::solve_occurrence_task;
 pub use partial_eval::solve_partial_task;
 pub use path::solve_path_task;
+pub use repair_obs::solve_repair_obs_task;
 pub use revision::solve_revision_task;
 pub use robustness::solve_robustness_task;
 pub use transfer::solve_transfer_task;

@@ -6,6 +6,7 @@
 //! - `Origin`（静的解析・実行観測・LLM 読解候補・人間採用）と参照位置・欠測スロットの完全な保持
 
 mod lower;
+mod lower_ch21;
 mod lower_diagram;
 mod lower_expr;
 pub(crate) use lower_expr::resolve_archmap_origin_with_atom;
@@ -25,6 +26,8 @@ mod lower_phase5_rev;
 mod lower_transfer;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ch21;
 #[cfg(test)]
 mod tests_extra;
 #[cfg(test)]
@@ -54,6 +57,7 @@ use crate::ir::observation::CheckedObservationTask;
 use crate::ir::occurrence::CheckedOccurrenceTask;
 use crate::ir::partial::CheckedPartialTask;
 use crate::ir::path::CheckedPathTask;
+use crate::ir::repair_obs::CheckedRepairObsTask;
 use crate::ir::revision::CheckedRevisionTask;
 use crate::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTask};
 use crate::ir::transfer::CheckedTransferTask;
@@ -166,6 +170,15 @@ pub trait ToShigureMultisourceTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedMultisourceTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第21章後半（適応的問い合わせ・三項保存則・整数十分性・上書き置換とパレート最適化）
+/// タスク `CheckedRepairObsTask` への変換境界。
+pub trait ToShigureRepairObsTask {
+    fn convert_repair_obs(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedRepairObsTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -424,6 +437,20 @@ impl ToShigureMultisourceTask for ShigureConverter {
     }
 }
 
+impl ToShigureRepairObsTask for ShigureConverter {
+    fn convert_repair_obs(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedRepairObsTask, ValidationError> {
+        lower_ch21::convert_repair_obs_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -547,6 +574,17 @@ pub fn list_shigure_multisource_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .multisource_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure repair_obs` の完全名一覧を返す。
+pub fn list_shigure_repair_obs_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .repair_obs_tasks
         .keys()
         .cloned()
         .collect()

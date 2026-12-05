@@ -881,7 +881,7 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
 ## 11. SHIGURE の標準構成・適用条件・判断不能の原則
 
 独立クレート `archsig-shigure` は、[Law §7](law.md#7-shigure-宣言原始表示比較変更仕様評価条件タスク図式経路移送複数解釈族変形障害診断層atlas出現同定部分提示改訂多源衝突) の
-原始表示・比較・変更仕様・評価条件・図式・経路・移送・複数解釈族・変形障害・診断層・Atlas・出現同定・部分提示・改訂・多源衝突宣言から、次の 18 構成を有限特殊化として計算する。
+各種 SHIGURE 宣言（`shigure repair_obs` を含む）から、次の 19 構成を有限特殊化として計算する。
 
 | 構成 | 入力と計算内容 | 適用条件（コード上で明示検査） | 条件外時の振る舞い |
 | --- | --- | --- | --- |
@@ -903,6 +903,7 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
 | 部分提示・欠測と開領域（`shigure_partial`） | 明示不在（`absent`）と未観測（`unobserved`）の分離、有限表・アフィン表示の整合性判定と包含極小不整合部分提示（MUS）抽出、強 Kleene 三値評価（正格 `let` 含む）と超評価／アフィン正規化比較、条件付き Law の `antecedent_regime` 分類、解の量化 4 階層 $E/U/G/Q$（$G \iff U \wedge Q$）と極小横断集合・不足 witness、開領域局所網羅検査・正の存在式保存・外部存在量化反例解消・アフィン制限一意修復を計算する | 有限表または有効係数域（`Z` / `Q` / `Fp(p)`）のアフィン表示、列挙/ステップ上限内、未観測依存解決済み | 必須 `eval_law` を補完空間に混入せず、部分構造上の非成立を開領域全体の反証や強 Kleene `unknown` を超評価 `false` へ強めない。非対応補完クラスは `undetermined`（`unsupported_completion_class`）とする |
 | 改訂・無効化錐・SNF 再利用（`shigure_revision`） | 非空追記の確定評価単調保存と空補完不整合時の非適用、構造制約支持からの無効化錐 $\operatorname{Cone}(\Delta)$・両端非空検査・錐外射影像および評価プローブ不変性、$\mathbb{Q}$ / $\mathbb{Z}$ の Smith 標準形 $UMV = D$ 検算と作用素不変時の右辺／由来改訂再利用復元・元方程式再評価を計算する | `before`/`after` 整合および `extension` の単調収録、補完上限内、SNF 作用素の一意決定性・未観測値不在 | 空補完不整合下で単調性を主張せず、作用素改訂時に旧 SNF 分解を流用しない。非包含拡張（`applicability_condition_not_met`）・作用素非一意（`operator_not_uniquely_determined`）・強制再利用拒否（`operator_revision_reuse_rejected`）は `undetermined` とする |
 | 多源衝突と最小由来支持（`shigure_multisource`） | 複数源のペアワイズ整合性と 3 源以上で破綻する高次構造衝突の全包含極小衝突集合列挙、信頼済み提示＋未確認候補に対する全包含極小由来支持・費用最小化、候補族整合性の個別非空検査、最小支持採用後の残余撤回／反転に対する安定性検算、検証不一致時の改訂スパン再評価を計算する | 有限候補/部分集合上限内、非負費用、`support_goal` 整合、未観測値不在 | ペアワイズ整合から全体整合や空補完からの目標成立を推論しない。上限超過・不足は仕様通りの `refuted` / `insufficiency_witness` または `undetermined`（`finite_enumeration_out_of_scope`）で返す |
+| 適応的観測・凍結保存則・整数十分性・上書きパレート最適化（`shigure_repair_obs`） | 適応的問い合わせ決定木の最悪費用最小化（メモ化 DP＋独立全候補シミュレーション検算・`from_observations` 接続）、凍結範囲の三項保存則（体次元および Smith normal form（SNF）による有限アーベル群 $(\mathbb{Z}/m\mathbb{Z})^n$ 位数積恒等式検算）、整数アフィン修復の可否判定十分性と具体解出力十分性および剰余障害／自由障害の分離と 2 点反証対抽出、上書き置換と許可範囲×観測費用の非凸含むパレート極小前線・正重み支持判定・重み付き最小・choose-within-scope 単調性検算を計算する | 状態数 `max_adaptive_states`・範囲数 `max_pareto_scopes`・問い合わせ数上限内、非負費用、$d^1 d^0 = 0$（保存則）、$M_e \in GL_d(R)$ 可逆性および面線形成分一致（上書き）、未観測値不在 | 状態数・範囲数上限超過（`resource_limit_exceeded`）、$d^1 d^0 \ne 0$ や非可逆 $M_e$・面不整合（`applicability_condition_not_met`）、未観測値依存（`unobserved_dependency`）はいずれも近似せず `undetermined`（exit `2`）を返す |
 
 ### 判断不能の原則と射の向き・再評価のスコープ区別
 
@@ -916,5 +917,5 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
    変更の時間順（`time_order`: `before -> after`）を `MorphismDirection` として明示的に区別し、逆転混在を許さない。
 4. **数学モデル再評価と実コード再観測の分離**: 復元した操作式・状態 Law・$h$・$\tau$・経路・移送の元式への検算結果（`reevaluation`）は
    `scope: "mathematical_model_reevaluation"` として記録し、実コードへの変更適用と再観測（ArchMap 再抽出）の確認とは明確に区別する。
-5. **リソース上限の一元化と暴走ガード（`ShigureLimits`）**: `archsig-shigure` の 33 種の探索・代数上限（Buchberger S-pair、syzygy 対、`BigInt` ビット長上限 `16384`、多項式項数上限 `16384` 等）を `ShigureLimits` に一元化し、CLI の `--shigure-limit KEY=N` または `--project` マニフェストの `shigure_limits` で参照・調整できる。計算中に上限へ達した場合は誤った `established` / `refuted` へ倒さず、`AlgebraError::ResourceLimitExceeded` から `SilenceReason::ResourceLimitExceeded`（`code: "resource_limit_exceeded"`、CLI `partial` / exit `2`）を返す。
+5. **リソース上限の一元化と暴走ガード（`ShigureLimits`）**: `archsig-shigure` の 35 種の探索・代数上限（Buchberger S-pair、syzygy 対、適応的 DP 状態数 `max_adaptive_states = 65536`、パレート範囲数 `max_pareto_scopes = 256`、`BigInt` ビット長上限 `16384`、多項式項数上限 `16384` 等）を `ShigureLimits` に一元化し、CLI の `--shigure-limit KEY=N` または `--project` マニフェストの `shigure_limits` で参照・調整できる。計算中に上限へ達した場合は誤った `established` / `refuted` へ倒さず、`AlgebraError::ResourceLimitExceeded` から `SilenceReason::ResourceLimitExceeded`（`code: "resource_limit_exceeded"`、CLI `partial` / exit `2`）を返す。
 6. **通常 `reading` からの自動 lowering と協調中断**: `crates/shigure/src/bridge/` は通常 `reading`（`view` / `law` / `change`）の多項式・アフィン部分言語を SHIGURE IR へ自動変換し、対象外構文は近似せず理由付き `undetermined` へ倒す。SHIGURE の代数核（Gröbner 基底・syzygy・SNF・Chevalley・Artin・hitting set 等）と solver ループは `Control`（SIGINT / SIGTERM / `--timeout`）を内部で検査し、中断時は `AlgebraError::Cancelled` を経由して `interrupted`（exit `130` / `143` / `124`）と確定済み他問いの結果を保持する。

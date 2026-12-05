@@ -262,6 +262,24 @@ pub enum MathClause {
     AatCh19Thm19Dot7,
     AatCh19Thm19Dot9,
     AatCh19Thm19Dot11,
+    /// AAT 第VI部 第21章後半（適応的問い合わせ・三項保存則・整数十分性・上書き置換とパレート最適化）。
+    AatCh21Prop21Dot16,
+    AatCh21Thm21Dot17,
+    AatCh21Ex21Dot18,
+    AatCh21Thm21Dot20,
+    AatCh21Thm21Dot21,
+    AatCh21Thm21Dot23,
+    AatCh21Lem21Dot24,
+    AatCh21Thm21Dot25,
+    AatCh21Ex21Dot26,
+    AatCh21Const21Dot27,
+    AatCh21Thm21Dot28,
+    AatCh21Ex21Dot29,
+    AatCh21Prop21Dot30,
+    AatCh21Def21Dot31,
+    AatCh21Thm21Dot32,
+    AatCh21Ex21Dot33,
+    AatCh21Thm21Dot34,
 }
 
 impl MathClause {
@@ -392,6 +410,23 @@ impl MathClause {
             MathClause::AatCh19Thm19Dot7 => "aat:part6:19.7",
             MathClause::AatCh19Thm19Dot9 => "aat:part6:19.9",
             MathClause::AatCh19Thm19Dot11 => "aat:part6:19.11",
+            MathClause::AatCh21Prop21Dot16 => "aat:part6:21.16",
+            MathClause::AatCh21Thm21Dot17 => "aat:part6:21.17",
+            MathClause::AatCh21Ex21Dot18 => "aat:part6:21.18",
+            MathClause::AatCh21Thm21Dot20 => "aat:part6:21.20",
+            MathClause::AatCh21Thm21Dot21 => "aat:part6:21.21",
+            MathClause::AatCh21Thm21Dot23 => "aat:part6:21.23",
+            MathClause::AatCh21Lem21Dot24 => "aat:part6:21.24",
+            MathClause::AatCh21Thm21Dot25 => "aat:part6:21.25",
+            MathClause::AatCh21Ex21Dot26 => "aat:part6:21.26",
+            MathClause::AatCh21Const21Dot27 => "aat:part6:21.27",
+            MathClause::AatCh21Thm21Dot28 => "aat:part6:21.28",
+            MathClause::AatCh21Ex21Dot29 => "aat:part6:21.29",
+            MathClause::AatCh21Prop21Dot30 => "aat:part6:21.30",
+            MathClause::AatCh21Def21Dot31 => "aat:part6:21.31",
+            MathClause::AatCh21Thm21Dot32 => "aat:part6:21.32",
+            MathClause::AatCh21Ex21Dot33 => "aat:part6:21.33",
+            MathClause::AatCh21Thm21Dot34 => "aat:part6:21.34",
         }
     }
 }

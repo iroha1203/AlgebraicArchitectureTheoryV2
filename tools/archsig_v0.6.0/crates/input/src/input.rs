@@ -4,6 +4,7 @@ mod comparison;
 mod comparison_archmap;
 mod comparison_law_ast;
 mod comparison_shigure;
+mod comparison_shigure_ch21;
 mod comparison_shigure_ext;
 mod comparison_shigure_phase3;
 
