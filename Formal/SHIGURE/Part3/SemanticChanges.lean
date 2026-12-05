@@ -336,4 +336,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricPowe
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricProjectiveBridge
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricScalarExtension
 
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ModuleSheafNaturalMaps
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialCoordinates
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientNaturalEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricFreeNaturalMaps
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricQuadraticExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientAffineEvaluation
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientSplitExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricSheafDegreeExamples
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
