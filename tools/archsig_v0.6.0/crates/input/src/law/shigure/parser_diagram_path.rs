@@ -544,14 +544,8 @@ impl<E: InputError> Parser<E> {
         if self.eat_sym("{") {
             while !self.is_sym("}") {
                 self.checkpoint_here()?;
-                if let Some(t) = self.peek()
-                    && t.kind == TokenKind::Name
-                    && is_forbidden_conclusion_field(&t.text)
-                {
-                    self.reject_conclusion_or_unknown("path endpoint")?;
-                }
                 let p_start = self.here().0;
-                let p_name = self.ident()?;
+                let p_name = self.shigure_ident("path endpoint parameter")?;
                 self.expect_sym("=")?;
                 let lit = self.parse_shigure_scalar_lit()?;
                 self.expect_sym(";")?;

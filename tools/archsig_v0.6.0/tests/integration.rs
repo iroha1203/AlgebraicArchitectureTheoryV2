@@ -56,6 +56,7 @@ mod cli_repair_problem;
 mod cli_request_acceptance;
 mod cli_reuse;
 mod cli_run;
+mod cli_scale_linear;
 mod cli_shell_expansion;
 mod cli_shigure;
 mod cli_shigure_phase2;

@@ -130,6 +130,7 @@ fn solve_multisource_inner(
             &cons,
             domain,
             crate::limits::active_limits().max_support_completions,
+            "max_support_completions",
         )
     };
 

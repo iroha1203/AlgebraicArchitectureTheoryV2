@@ -606,6 +606,18 @@ reading RevLim {
       constraint neq_ac support [a, c] : allowed_tuples([a, c], [[0, 1], [1, 0]]);
     }
   }
+  shigure multisource MultiSupportLim {
+    domain Z;
+    origin static_analysis "ms_sup_root";
+    coord z0 in [1, 2];
+    coord z1 in [1, 2];
+    coord z2 in [1, 2];
+    coord z3 in [1, 2];
+    source s_unsat {
+      origin static_analysis "src_unsat";
+      constraint sum_pos support [z0, z1, z2, z3] : linear_zero [(1, z0), (1, z1), (1, z2), (1, z3)];
+    }
+  }
 }
 "#,
     )
@@ -630,6 +642,17 @@ reading RevLim {
         "max_hitting_set_steps",
         "1",
         "1000",
+        1,
+    );
+    assert_shigure_limit_exit2_and_recover(
+        &dir,
+        &p5_def,
+        &rev_lim_law,
+        &p5_map,
+        "sup_lim=shigure_multisource(RevLim.MultiSupportLim)",
+        "max_support_completions",
+        "3",
+        "64",
         1,
     );
 

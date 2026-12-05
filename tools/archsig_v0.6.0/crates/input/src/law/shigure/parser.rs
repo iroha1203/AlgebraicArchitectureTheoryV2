@@ -396,13 +396,7 @@ impl<E: InputError> Parser<E> {
             if self.eat_kw("law") {
                 domain_laws.push(self.parse_shigure_law_decl_after_kw("`op`")?);
             } else {
-                if let Some(t) = self.peek()
-                    && t.kind == TokenKind::Name
-                    && is_forbidden_conclusion_field(&t.text)
-                {
-                    self.reject_conclusion_or_unknown("`op`")?;
-                }
-                let coord = self.ident()?;
+                let coord = self.shigure_ident("`op` coordinate update")?;
                 self.expect_sym("=")?;
                 let expr = self.parse_shigure_poly_expr()?;
                 self.expect_sym(";")?;

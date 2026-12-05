@@ -40,6 +40,7 @@ mod context_candidates;
 mod correspondence_path;
 pub(super) mod dependent_family;
 pub(super) mod family;
+mod family_cache;
 pub(super) mod field_change;
 pub(super) mod finite_law_valuations;
 mod internal_path;
@@ -409,9 +410,9 @@ struct ValidationCache {
     completion_domains: BTreeMap<completion::DomainKey, Vec<NodeRef>>,
     completion_cases: BTreeMap<completion::MemoKey, CompletionValues>,
     completion_slots: BTreeMap<completion::SlotsKey, completion::SlotCollection>,
-    family_aggregates: BTreeMap<NodeRef, std::rc::Rc<family::Aggregate>>,
+    family_aggregates: BTreeMap<NodeRef, std::rc::Rc<family_cache::Aggregate>>,
     family_domain_elements: BTreeMap<NodeRef, std::rc::Rc<std::collections::HashSet<NodeRef>>>,
-    family_values: BTreeMap<(Option<NodeRef>, String), std::rc::Rc<family::FamilyEnumerationCache>>,
+    family_values: BTreeMap<(Option<NodeRef>, String), std::rc::Rc<family_cache::FamilyEnumerationCache>>,
     family_plans: Vec<(Request, Option<family::Plan>)>,
 }
 #[derive(Default)]

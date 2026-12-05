@@ -506,7 +506,7 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
     );
 
     // 2. 制約関与座標の真に UNSAT な探索（{1, 2}^4 上で z0 + z1 + z2 + z3 = 0）は、
-    // 既定上限では Refuted となり、max_support_completions = 3 では FiniteEnumerationOutOfScope で fail-closed 停止する。
+    // 既定上限では Refuted となり、max_support_completions = 3 では ResourceLimitExceeded (max_support_completions) で停止する。
     let small_limits = crate::limits::ShigureLimits {
         max_support_completions: 3,
         ..crate::limits::ShigureLimits::default()
@@ -551,10 +551,18 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
     assert_eq!(default_lim_out.verdict, Verdict::Refuted);
     let lim_out =
         crate::limits::with_active_limits(&small_limits, || solve_multisource_task(&checked_lim));
-    assert!(matches!(
-        lim_out.verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
-    ));
+    assert!(
+        matches!(
+            &lim_out.verdict,
+            Verdict::Undetermined(SilenceReason::ResourceLimitExceeded {
+                limit_name,
+                limit: 3,
+                ..
+            }) if limit_name == "max_support_completions"
+        ),
+        "unexpected verdict: {:?}",
+        lim_out.verdict
+    );
 
     // 3. 葉・枝刈り基準のステップ計上回帰:
     // (a) k = 4 >= max_support_completions = 3 でも最初の葉 (0,0,0,0) が解なら Established。

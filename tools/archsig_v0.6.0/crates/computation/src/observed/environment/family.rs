@@ -1,12 +1,12 @@
 //! 宣言parameter族の元署名・有限全域と、既出DAGからの実instance照合。
+use super::family_cache::FamilyEnumerationCache;
 use super::*;
-use crate::observed::environment::state::ScopedReplace;
 use archsig_input::law::{
     ast::{QuantKind, Role},
     model::{Param, Signature},
 };
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 #[derive(Clone)]
@@ -50,38 +50,7 @@ impl Environment<'_> {
         }
         Ok(self.native_law_parameter_domain(parameter)?.is_none())
     }
-    pub(in crate::observed) fn family_plan(
-        &self,
-        request: &Request,
-    ) -> Result<Option<Plan>, ValidationFailure> {
-        #[cfg(any(test, feature = "test-support"))]
-        let skip_cache = self.control.has_probe();
-        #[cfg(not(any(test, feature = "test-support")))]
-        let skip_cache = false;
-        let use_cache = self.indexes.object_instance.is_none() && !skip_cache;
-        if use_cache {
-            if let Some((_, cached)) = self
-                .results
-                .cache
-                .borrow()
-                .family_plans
-                .iter()
-                .find(|(cached_request, _)| cached_request == request)
-            {
-                return Ok(cached.clone());
-            }
-        }
-        let plan = self.family_plan_uncached(request)?;
-        if use_cache {
-            self.results
-                .cache
-                .borrow_mut()
-                .family_plans
-                .push((request.clone(), plan.clone()));
-        }
-        Ok(plan)
-    }
-    fn family_plan_uncached(
+    pub(super) fn family_plan_uncached(
         &self,
         request: &Request,
     ) -> Result<Option<Plan>, ValidationFailure> {
@@ -475,117 +444,7 @@ impl Environment<'_> {
         })
     }
 
-    fn family_values_cached(
-        &self,
-        ty: &Type,
-    ) -> Result<Rc<FamilyEnumerationCache>, ValidationFailure> {
-        #[cfg(any(test, feature = "test-support"))]
-        let skip_cache = self.control.has_probe();
-        #[cfg(not(any(test, feature = "test-support")))]
-        let skip_cache = false;
-        let key = (self.state.architecture_ref(), ty.wire().canonical());
-        if !skip_cache
-            && let Some(cached) = self.results.cache.borrow().family_values.get(&key).cloned()
-        {
-            return Ok(cached);
-        }
-        let enumeration = self.family_values(ty, &mut |_, _| {})?;
-        let subject_keys = build_subject_keys(&enumeration.values);
-        let support_facts = FlatFacts::from(enumeration.support);
-        let support = Support::from(support_facts.clone());
-        let cached = Rc::new(FamilyEnumerationCache {
-            values: enumeration.values,
-            scope: enumeration.scope,
-            support_facts,
-            support,
-            subject_keys,
-        });
-        if !skip_cache {
-            self.results
-                .cache
-                .borrow_mut()
-                .family_values
-                .insert(key, Rc::clone(&cached));
-        }
-        Ok(cached)
-    }
-
-    fn cached_contains(
-        cached: &FamilyEnumerationCache,
-        value: &Scalar,
-        control: &Control,
-    ) -> Result<bool, ValidationFailure> {
-        if let (
-            Some(keys),
-            Scalar::Subject {
-                snapshot,
-                subject,
-                entity,
-            },
-        ) = (&cached.subject_keys, value)
-        {
-            return Ok(keys.contains(&(snapshot.clone(), subject.clone(), entity.clone())));
-        }
-        data::contains(&cached.values, value, control)
-    }
-
-    fn finish_family_scalar_check(
-        &self,
-        node: &Node,
-        value: &Scalar,
-        expected_values: &[Scalar],
-        scope: &Scope,
-        expected_support: &Support,
-    ) -> Result<bool, ValidationFailure> {
-        data::check(value, self.indexes.inputs.law(), &self.control)?;
-        let support_ok = node
-            .support
-            .same_recipe_checked(expected_support, &self.control)?
-            || node.support.matches_flat(
-                expected_support.to_flat_facts(&self.control)?.as_slice(),
-                &self.control,
-            )?;
-        if node.ty != NodeType::Value(value.ty())
-            || !data::contains(expected_values, value, &self.control)?
-            || node.scope != *scope
-            || !support_ok
-            || !node.evidence.is_empty()
-            || !node.reasons.is_empty()
-            || node.judgment.is_some()
-        {
-            return Err(internal!("族memberの元型/値/Scope/支持が違う").into());
-        }
-        Ok(true)
-    }
-
-    fn family_domain_element_set(
-        &self,
-        graph: &Graph,
-        domain: NodeRef,
-    ) -> Result<Rc<HashSet<NodeRef>>, ValidationFailure> {
-        if let Some(cached) = self
-            .results
-            .cache
-            .borrow()
-            .family_domain_elements
-            .get(&domain)
-            .cloned()
-        {
-            return Ok(cached);
-        }
-        let Some(Payload::Domain { elements, .. }) = &graph.get(domain)?.payload else {
-            return Err(internal!("instanceの実直積がない").into());
-        };
-        let set: Rc<HashSet<NodeRef>> = Rc::new(elements.iter().copied().collect());
-        self.results
-            .cache
-            .borrow_mut()
-            .family_domain_elements
-            .insert(domain, Rc::clone(&set));
-        Ok(set)
-    }
-
-    fn family_domains(
+    pub(super) fn family_domains(
         &self,
         graph: &Graph,
         source: NodeRef,
@@ -613,7 +472,7 @@ impl Environment<'_> {
         self.family_merge_scope(plan, &mut scope, domains, graph.context_at(source.0))?;
         Ok(scope)
     }
-    fn family_domain_parts(
+    pub(super) fn family_domain_parts(
         &self,
         graph: &Graph,
         domain: NodeRef,
@@ -1056,39 +915,6 @@ pub(in crate::observed) fn family_items(
     }
 }
 
-pub(super) struct FamilyEnumerationCache {
-    pub(super) values: Vec<Scalar>,
-    pub(super) scope: Scope,
-    pub(super) support_facts: FlatFacts,
-    pub(super) support: Support,
-    pub(super) subject_keys: Option<HashSet<(String, String, String)>>,
-}
-
-fn build_subject_keys(values: &[Scalar]) -> Option<HashSet<(String, String, String)>> {
-    let mut keys = HashSet::with_capacity(values.len());
-    for v in values {
-        let Scalar::Subject {
-            snapshot,
-            subject,
-            entity,
-        } = v
-        else {
-            return None;
-        };
-        keys.insert((snapshot.clone(), subject.clone(), entity.clone()));
-    }
-    Some(keys)
-}
-
-#[derive(Clone)]
-pub(super) struct Aggregate {
-    rows: Vec<NodeRef>,
-    domain: NodeRef,
-    scope: Scope,
-    support: Support,
-    reasons: Vec<Reason>,
-    value: Option<bool>,
-}
 impl Environment<'_> {
     pub(super) fn family_template(
         &self,
@@ -1098,234 +924,6 @@ impl Environment<'_> {
         Ok(match &graph.get(r)?.payload {
             Some(Payload::LawInstance { body, .. }) => self.family_source_ref(graph, *body)?,
             _ => false,
-        })
-    }
-    fn family_aggregate_by_ref(
-        &self,
-        graph: &Graph,
-        instance: NodeRef,
-    ) -> Result<Rc<Aggregate>, ValidationFailure> {
-        #[cfg(any(test, feature = "test-support"))]
-        let skip_cache = self.control.has_probe();
-        #[cfg(not(any(test, feature = "test-support")))]
-        let skip_cache = false;
-        if !skip_cache
-            && let Some(cached) = self
-                .results
-                .cache
-                .borrow()
-                .family_aggregates
-                .get(&instance)
-                .cloned()
-        {
-            return Ok(cached);
-        }
-        let agg = Rc::new(self.family_aggregate(graph, graph.get(instance)?)?);
-        if !skip_cache {
-            self.results
-                .cache
-                .borrow_mut()
-                .family_aggregates
-                .insert(instance, Rc::clone(&agg));
-        }
-        Ok(agg)
-    }
-    fn family_aggregate(
-        &self,
-        graph: &Graph,
-        template: &Node,
-    ) -> Result<Aggregate, ValidationFailure> {
-        let Some(Payload::LawInstance {
-            name,
-            role,
-            bindings,
-            guard,
-            body,
-            occurrence,
-        }) = &template.payload
-        else {
-            return Err(internal!("族LawInstanceがない").into());
-        };
-        let (request, plan) = self.family_request(graph, *body)?;
-        let d = &self.indexes.inputs.law().declarations()[request
-            .declaration()
-            .ok_or(internal!("元要求に宣言がない"))?];
-        let Signature::Law {
-            role: expected_role,
-            ..
-        } = &d.signature
-        else {
-            unreachable!()
-        };
-        if name != &d.name
-            || occurrence != &(Location::Law { span: d.span })
-            || *role
-                != match expected_role {
-                    Role::Required => "required",
-                    Role::Optional => "optional",
-                }
-            || bindings != self.expression_bindings(graph, *body)?
-            || template.arguments.first() != Some(body)
-        {
-            return Err(internal!("whole LawInstanceの元宣言/固定bindingが違う").into());
-        }
-        self.validate_at(graph, graph.get(*body)?, body.0)?;
-        let offset = 1 + usize::from(guard.is_some());
-        match (guard, plan.guard) {
-            (Some(g), Some(id)) => {
-                self.source_matches(graph, *g, id)?;
-                self.validate_at(graph, graph.get(*g)?, g.0)?;
-                if template.arguments.get(1) != Some(g)
-                    || self.expression_bindings(graph, *g)? != bindings
-                {
-                    return Err(internal!("whole guardの元自由parameterが違う").into());
-                }
-            }
-            (None, None) => {}
-            _ => return Err(internal!("whole guardが元Lawと違う").into()),
-        }
-        let domain = *template
-            .arguments
-            .get(offset)
-            .ok_or(internal!("wholeに実直積域がない"))?;
-        let (source, domains, actual_plan) = self.family_domain_parts(graph, domain)?;
-        if source != *body || actual_plan.unbound != plan.unbound {
-            return Err(internal!("whole直積が別の族Source").into());
-        }
-        let Some(Payload::Domain { elements, .. }) = &graph.get(domain)?.payload else {
-            return Err(internal!("wholeの有限直積がない").into());
-        };
-        let count = elements.len();
-        let concrete = template
-            .arguments
-            .get(offset + 1..offset + 1 + count)
-            .ok_or(internal!("wholeに実row LawInstanceがない"))?;
-        let rows = template.arguments[offset + 1 + count..].to_vec();
-        let mut concrete_seen = HashSet::with_capacity(concrete.len());
-        let mut concrete_by_context = HashMap::with_capacity(concrete.len());
-        for &r in concrete {
-            if !concrete_seen.insert(r) {
-                return Err(internal!("wholeの実直積coverage件数が違う").into());
-            }
-            concrete_by_context
-                .entry(graph.context_at(r.0))
-                .or_insert_with(Vec::new)
-                .push(r);
-        }
-        if rows.len() != count {
-            return Err(internal!("wholeの実直積coverage件数が違う").into());
-        }
-        let element_set = self.family_domain_element_set(graph, domain)?;
-        let mut scope = self.family_domains(graph, *body, &domains, &plan)?;
-        let mut row_supports = Vec::with_capacity(1 + rows.len());
-        row_supports.push(graph.get(domain)?.support.clone());
-        let mut reasons = Vec::new();
-        let mut seen = HashSet::with_capacity(rows.len());
-        let mut value = Some(true);
-        for (row_index, &row) in rows.iter().enumerate() {
-            self.tick()?;
-            let context = graph.context_at(row.0);
-            let index = context
-                .instance
-                .ok_or(internal!("whole rowにinstanceがない"))?;
-            let record = graph
-                .instances
-                .get(index)
-                .ok_or(internal!("whole rowの実instanceがない"))?;
-            if context.frame.is_some()
-                || context.iteration.is_some()
-                || context.request != graph.context_at(body.0).request
-                || record.source != *body
-                || record.domain != domain
-                || !element_set.contains(&record.member)
-                || !seen.insert(record.member)
-                || (plan.dependent && elements.get(row_index) != Some(&record.member))
-            {
-                return Err(internal!("wholeに別instance/欠落/重複rowがある").into());
-            }
-            #[cfg(test)]
-            data::observe_actual(
-                d.span,
-                self.current_context(graph),
-                "family_recheck",
-                seen.len() - 1,
-            );
-            self.tick()?;
-            self.recheck_evaluation(graph, row)?;
-            let (_, bs, v) = self.evaluation(graph, row)?;
-            let candidates = concrete_by_context
-                .get(&context)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            if candidates.len() != 1 {
-                return Err(internal!("whole実rowとLawInstanceが一対一でない").into());
-            }
-            let concrete_instance = candidates[0];
-            if plan.dependent && concrete.get(row_index) != Some(&concrete_instance) {
-                return Err(internal!("依存wholeの実row LawInstance順が元域と違う").into());
-            }
-            self.validate_at(graph, graph.get(concrete_instance)?, concrete_instance.0)?;
-            let Some(Payload::LawInstance {
-                bindings: actual, ..
-            }) = &graph.get(concrete_instance)?.payload
-            else {
-                return Err(internal!("whole実rowがLawInstanceでない").into());
-            };
-            if actual != bs {
-                return Err(internal!("whole実rowとLawInstanceのbindingsが違う").into());
-            }
-            let previous = self.state.context.scoped(Some(context));
-            let connection = (|| -> Result<(), ValidationFailure> {
-                if !plan.numeric.is_empty() {
-                    // 数値rowのLawInstanceは、専用wholeを先行辺として検査済み。
-                    // 通常のbody Evaluation/guard wrapperへ読み替えない。
-                    if graph.get(concrete_instance)?.arguments.first() != Some(&row)
-                        || !self.universal_owned_evaluation(graph, row)?
-                    {
-                        return Err(internal!("有限族の数値rowが当該全域wholeに接続しない").into());
-                    }
-                } else if self
-                    .family_skipped(graph, graph.get(concrete_instance)?)?
-                    .is_some()
-                {
-                    if graph.get(row)?.arguments.first() != Some(&concrete_instance) {
-                        return Err(internal!("非適用rowが別LawInstanceに属す").into());
-                    }
-                } else {
-                    self.instance_evaluation(graph, concrete_instance, row)?;
-                }
-                Ok(())
-            })();
-            previous.restore();
-            connection?;
-            let previous = self.state.context.scoped(Some(context));
-            let inputs = self.family_instance_inputs(graph, index);
-            previous.restore();
-            if inputs?.0 != *bs {
-                return Err(internal!("whole row bindingsが元実直積と違う").into());
-            }
-            let b = graph.boolean(v)?;
-            if b == Some(false) {
-                value = Some(false);
-            } else if b.is_none() && value != Some(false) {
-                value = None;
-            }
-            let row_node = graph.get(row)?;
-            scope.merge(&row_node.scope);
-            row_supports.push(row_node.support.clone());
-            reasons.extend(row_node.reasons.iter().cloned());
-        }
-        let support = Support::sum(vec![], row_supports);
-
-        sort_reasons(&mut reasons);
-        self.family_order_scope(&plan, &mut scope)?;
-        Ok(Aggregate {
-            rows,
-            domain,
-            scope,
-            support,
-            reasons,
-            value,
         })
     }
     /// 元直積・LawInstanceとの接続を検査済みの数値rowに、実反例を結び付ける。
@@ -1398,7 +996,7 @@ impl Environment<'_> {
             _ => false,
         })
     }
-    fn family_skipped(
+    pub(super) fn family_skipped(
         &self,
         graph: &Graph,
         instance: &Node,

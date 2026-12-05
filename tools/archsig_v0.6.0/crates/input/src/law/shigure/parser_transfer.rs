@@ -5,7 +5,6 @@ use super::parser::PResult;
 use super::parser_diagram_path::MorphismBuilder;
 use super::*;
 use crate::law::ast::{Ident, QName};
-use crate::law::lexer::TokenKind;
 use crate::law::parser::Parser;
 use archsig_common::issue::{Code, Issue};
 use archsig_common::json::InputError;
@@ -129,14 +128,8 @@ impl<E: InputError> Parser<E> {
                 let mut map = Vec::new();
                 while !self.is_sym("}") {
                     self.checkpoint_here()?;
-                    if let Some(t) = self.peek()
-                        && t.kind == TokenKind::Name
-                        && is_forbidden_conclusion_field(&t.text)
-                    {
-                        self.reject_conclusion_or_unknown("transfer `lift`")?;
-                    }
                     let l_start = self.here().0;
-                    let coord = self.ident()?;
+                    let coord = self.shigure_ident("transfer `lift` coordinate")?;
                     self.expect_sym("=")?;
                     let expr = self.parse_shigure_poly_expr()?;
                     self.expect_sym(";")?;
