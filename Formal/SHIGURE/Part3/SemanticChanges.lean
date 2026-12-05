@@ -237,4 +237,21 @@ import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedReadAssembly
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedReadbackExamples
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStructureExtensionality
 
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEmptyFixedHomExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomConstruction
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomReadback
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomRecovery
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomRejections
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedHomRoundtrips
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedTargetHomExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedNonliteralFixedHomExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedQuotientPullback
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedSemanticObjectExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedSemanticObjects
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictEndpointFiber
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictFiberEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictHomFiber
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
