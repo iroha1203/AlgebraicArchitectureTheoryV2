@@ -331,7 +331,10 @@ impl<C: RingCoeff> FiniteAlgebra<C> {
         };
         let max_artin_dim = crate::limits::active_limits().max_artin_dim;
         if dim > max_artin_dim {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_artin_dim".to_owned(),
+                limit: max_artin_dim as u64,
+                observed: dim as u64,
                 detail: format!(
                     "truncated_univariate dimension {dim} exceeds limit {max_artin_dim}"
                 ),

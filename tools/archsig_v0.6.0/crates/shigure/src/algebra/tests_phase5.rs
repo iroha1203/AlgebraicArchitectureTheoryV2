@@ -301,7 +301,10 @@ fn snf_z_and_q_verify_umv_and_solve_multiple_rhs() {
 
     // 上限超過エラーの負系確認
     let err = enumerate_set_partitions(&["a".into(), "b".into(), "c".into()], 2);
-    assert!(matches!(err, Err(AlgebraError::OutOfScope { .. })));
+    assert!(matches!(
+        err,
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_set_partitions"
+    ));
 }
 
 #[test]
@@ -485,7 +488,10 @@ fn algebra_phase5_negative_and_boundary_cases() {
         predicate_records: vec![],
         max_steps: 0,
     });
-    assert!(matches!(err_cong, Err(AlgebraError::OutOfScope { .. })));
+    assert!(matches!(
+        err_cong,
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_congruence_steps"
+    ));
 
     // Hitting set negative weight rejection and step limit
     let err_wt = enumerate_minimal_hitting_sets(&HittingSetInput {

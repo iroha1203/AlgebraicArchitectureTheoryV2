@@ -3,7 +3,7 @@
 use crate::algebra::{
     AffineSolutionQ, AffineSolutionZ, AlgebraError, ExprBindings, FpElem, GroebnerBasis,
     LocallyClosedStratum, MonomialOrder, Poly, Rat, VarOrder, rabinowitsch_solve, solve_affine_q,
-    solve_affine_z, solve_fp_enumeration,
+    solve_affine_z,
 };
 use crate::ir::change::{NamedPoly, PointDomain};
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec, RealizationSpace};
@@ -260,8 +260,15 @@ pub(crate) fn univariate_rational_roots(
     let max_coeff = crate::limits::active_limits().max_rational_root_coeff;
     let limit = BigInt::from(max_coeff);
     if coeffs.iter().any(|c| c.abs() > limit) {
-        return Err(SilenceReason::NonLinearRationalOrIntegerExistence {
-            point_domain: PointDomain::RationalPoints,
+        let observed = coeffs
+            .iter()
+            .filter_map(|c| c.abs().to_u64())
+            .max()
+            .unwrap_or(u64::MAX);
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_rational_root_coeff".to_owned(),
+            limit: max_coeff,
+            observed,
             detail: format!("univariate polynomial coefficient magnitude exceeds {max_coeff}"),
         });
     }
@@ -325,8 +332,10 @@ fn positive_divisors_u64(n: u64) -> Result<Vec<u64>, SilenceReason> {
             }
             let max_divs = crate::limits::active_limits().max_rational_root_divisors;
             if divs.len() > max_divs {
-                return Err(SilenceReason::NonLinearRationalOrIntegerExistence {
-                    point_domain: PointDomain::RationalPoints,
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_rational_root_divisors".to_owned(),
+                    limit: max_divs as u64,
+                    observed: divs.len() as u64,
                     detail: format!("divisor count exceeded {max_divs}"),
                 });
             }
@@ -400,6 +409,22 @@ pub(crate) fn enumerate_realizations_for_base(
     point_domain: &PointDomain,
     max_points: usize,
 ) -> Result<(RealizationFiberEnum, Option<EmptyWitness>), SilenceReason> {
+    enumerate_realizations_for_base_with_limit(
+        family,
+        base_value,
+        point_domain,
+        max_points,
+        "max_enum_points",
+    )
+}
+
+pub(crate) fn enumerate_realizations_for_base_with_limit(
+    family: &CheckedFamilySpec,
+    base_value: &[ScalarLit],
+    point_domain: &PointDomain,
+    max_points: usize,
+    limit_name: &'static str,
+) -> Result<(RealizationFiberEnum, Option<EmptyWitness>), SilenceReason> {
     let inner = family.inner();
     let domain = family.coeff_domain();
     let u_names = family.u_vars();
@@ -412,7 +437,10 @@ pub(crate) fn enumerate_realizations_for_base(
     match &inner.realizations.space {
         RealizationSpace::FiniteMembers(members) => {
             if members.len() > max_points {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: limit_name.to_owned(),
+                    limit: max_points as u64,
+                    observed: members.len() as u64,
                     detail: format!(
                         "realization member count {} exceeds enumeration limit ({max_points})",
                         members.len()
@@ -459,6 +487,7 @@ pub(crate) fn enumerate_realizations_for_base(
             *is_raw_candidate,
             origin,
             max_points,
+            limit_name,
         ),
     }
 }
@@ -476,6 +505,7 @@ fn enumerate_scheme_realizations(
     is_raw_candidate: bool,
     origin: &SourceRef,
     max_points: usize,
+    limit_name: &'static str,
 ) -> Result<(RealizationFiberEnum, Option<EmptyWitness>), SilenceReason> {
     if *point_domain == PointDomain::UniversalRing {
         return Err(SilenceReason::UniversalRingOutOfScope {
@@ -503,16 +533,19 @@ fn enumerate_scheme_realizations(
             .map(|e| Poly::from_expr_fp(e, &bind, p))
             .collect::<Result<_, _>>()
             .map_err(map_algebra_silence)?;
-        let sol =
-            solve_fp_enumeration(&eqs, &invs, u_names.len(), p, max_points).map_err(|_| {
-                SilenceReason::FiniteEnumerationOutOfScope {
-                    detail: format!(
-                        "Fp({p}) realization enumeration exceeded limit ({max_points})"
-                    ),
-                }
-            })?;
+        let sol = crate::algebra::linear::solve_fp_enumeration_with_limit_name(
+            &eqs,
+            &invs,
+            u_names.len(),
+            p,
+            max_points,
+            limit_name,
+        )?;
         if sol.solutions.len() > max_points {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: max_points as u64,
+                observed: sol.solutions.len() as u64,
                 detail: format!(
                     "Fp({p}) realization count {} exceeds limit ({max_points})",
                     sol.solutions.len()
@@ -875,6 +908,22 @@ pub(crate) fn enumerate_candidates_for_base(
     point_domain: &PointDomain,
     max_points: usize,
 ) -> Result<CandidateFiberEnum, SilenceReason> {
+    enumerate_candidates_for_base_with_limit(
+        family,
+        base_value,
+        point_domain,
+        max_points,
+        "max_enum_points",
+    )
+}
+
+pub(crate) fn enumerate_candidates_for_base_with_limit(
+    family: &CheckedFamilySpec,
+    base_value: &[ScalarLit],
+    point_domain: &PointDomain,
+    max_points: usize,
+    limit_name: &'static str,
+) -> Result<CandidateFiberEnum, SilenceReason> {
     let inner = family.inner();
     let domain = family.coeff_domain();
     let c_names = family.c_vars();
@@ -887,7 +936,10 @@ pub(crate) fn enumerate_candidates_for_base(
     match &inner.candidates.space {
         CandidateSpace::FiniteMembers(members) => {
             if members.len() > max_points {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: limit_name.to_owned(),
+                    limit: max_points as u64,
+                    observed: members.len() as u64,
                     detail: format!(
                         "candidate member count {} exceeds enumeration limit ({max_points})",
                         members.len()
@@ -932,6 +984,7 @@ pub(crate) fn enumerate_candidates_for_base(
                 false,
                 origin,
                 max_points,
+                limit_name,
             )? {
                 let out = pts
                     .into_iter()

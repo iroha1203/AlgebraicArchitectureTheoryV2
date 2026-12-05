@@ -275,7 +275,10 @@ fn stratify_over_field<B: StratifyFieldBackend>(
                 for (bi, block) in cur_blocks.iter().enumerate() {
                     visited_candidates += 1;
                     if visited_candidates > input.max_partitions {
-                        return Err(SilenceReason::DiagnosticsStratificationOutOfScope {
+                        return Err(SilenceReason::ResourceLimitExceeded {
+                            limit_name: "max_diagnostic_partitions".to_owned(),
+                            limit: input.max_partitions as u64,
+                            observed: visited_candidates as u64,
                             detail: format!(
                                 "partition stratification exceeded max_partitions ({})",
                                 input.max_partitions
@@ -298,7 +301,10 @@ fn stratify_over_field<B: StratifyFieldBackend>(
                 // 枝 2: 新規 block を生成
                 visited_candidates += 1;
                 if visited_candidates > input.max_partitions {
-                    return Err(SilenceReason::DiagnosticsStratificationOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_diagnostic_partitions".to_owned(),
+                        limit: input.max_partitions as u64,
+                        observed: visited_candidates as u64,
                         detail: format!(
                             "partition stratification exceeded max_partitions ({})",
                             input.max_partitions
@@ -325,7 +331,10 @@ fn stratify_over_field<B: StratifyFieldBackend>(
                 }
             }
             if next_active.len() > input.max_partitions {
-                return Err(SilenceReason::DiagnosticsStratificationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_diagnostic_partitions".to_owned(),
+                    limit: input.max_partitions as u64,
+                    observed: next_active.len() as u64,
                     detail: format!(
                         "nonempty strata count {} exceeded max_partitions ({})",
                         next_active.len(),

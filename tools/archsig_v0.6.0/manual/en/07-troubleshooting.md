@@ -11,7 +11,7 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 ### The Three Most Common Causes
 
 1. **Missing observations (`unobserved_dependency`)**: Required fields are absent from the ArchMap. Run `needed($id)` or `archsig inspect` to list missing slots, observe them from source code, and re-run.
-2. **Resource limit exceeded (`resource_limit_exceeded`)**: A SHIGURE safety cap was reached. Check `limit_name` in `details`, then raise it with `--shigure-limit <limit_name>=<value>` or decompose the model into smaller modules.
+2. **Resource limit exceeded (`resource_limit_exceeded`)**: Exceeding any of the 33 `--shigure-limit` keys across all 6 categories returns exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"`. Check `limit_name` in `details`/`silence_reason`, then raise it with `--shigure-limit <limit_name>=<value>` or decompose the model into smaller modules.
 3. **Out of decidable scope (`applicability_condition_not_met`, etc.)**: The expression or domain falls outside the solver's guaranteed scope. ArchSig never approximates silently—simplify/re-encode the expression, switch to basic checks, or use TLA+ where appropriate.
 
 ### All 21 Undetermined Reason Codes
@@ -19,13 +19,13 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 | Reason code | Cause | Recommended action |
 | --- | --- | --- |
 | `unobserved_dependency` | Required `observed` coordinates are missing (`missing_slots`) | Inspect missing slots with `needed($id)` / `inspect` and observe them from source |
-| `resource_limit_exceeded` | SHIGURE cap, `BigInt` bit-width, or polynomial term limit exceeded | Adjust `--shigure-limit <limit_name>=<value>` or split into smaller subproblems |
+| `resource_limit_exceeded` | Any of the 33 `--shigure-limit` resource caps exceeded (`limit_name` identifies the key) | Raise the cap via `--shigure-limit <limit_name>=<value>` or split into smaller subproblems |
 | `applicability_condition_not_met` | Unmet precondition, including unsupported syntax in automatic conversion (guards, inequalities, `if`/`match`, quantifiers, `rat(n,d)`) | Run `--detail full` or `inspect --result DIR --evidence` to inspect `applicability[]`, then reformulate or use standard queries |
 | `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial point existence over `Q_points` or `Z_points` | Linearize or bound variables, or evaluate separately over `algebraic_closure` / `Fp_points(p)` |
 | `unsupported_coeff_ring` | Coefficient ring unsupported by the selected query (e.g. `Fp(p)` in auto-conversion) | Align `domain` in the Law to a supported ring (`Q`, `Z`, or prime `Fp(p)`) |
 | `quotient_ideal_out_of_scope` | Quotient-ring ideal membership outside scope (e.g. parametric state-law quotients over `domain Z`) | Use `domain Q` where representable, or simplify/split quotient relations |
 | `unbounded_search_out_of_scope` | Unbounded search (e.g. `shigure path` missing `length`, or `old_word_lift` missing `max_length`) | Specify explicit `length` / `max_length` or restrict candidates to a finite domain |
-| `finite_enumeration_out_of_scope` | Finite enumeration, candidate count, or subset search exceeds finite scope or limit | Narrow the finite domain, observe more slots in ArchMap, or tune `--shigure-limit` |
+| `finite_enumeration_out_of_scope` | Finite enumeration or candidate space is theoretically/structurally non-finite | Narrow the candidate space or observe more slots in ArchMap (resource limits use `resource_limit_exceeded`) |
 | `open_condition_in_interaction` | Open conditions (`invertible` or inequalities) enter interaction analysis essentially | Reformulate open conditions into closed equations or finite case checks |
 | `universal_ring_out_of_scope` | All-ring stability check not applicable (existential or unsupported nonlinear case) | Evaluate over explicit coefficient rings (`Q`, `Z`, `Fp(p)`) |
 | `unsupported_completion_class` | Candidate space in `shigure_partial` is neither `finite_table` nor `affine` | Restrict the model to a `finite_table` or `affine` representation |
@@ -35,9 +35,9 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 | `non_noetherian_infinite_presentation` | Non-Noetherian infinite presentation prevents deducing local isomorphism from finite tests | Scope to a finitely generated sub-presentation and keep infinite conclusions reserved |
 | `constructible_stratification_out_of_scope` | Constructible stratification/projection exceeds supported dimension or branching | Lower dimension or fix parameter slices before evaluating |
 | `square_zero_condition_violated` | First-order lift lacks the square-zero condition (`M^2 = 0`) or extension homomorphism | Remove higher-order product terms or fix the `extension` table/order |
-| `syzygy_out_of_scope` | Syzygy generator calculation outside supported ring or generator bounds | Verify commutative-ring assumptions, reduce generators, or tune `max_syzygy_pairs` |
-| `artin_order_out_of_scope` | Artin test order/dimension exceeds bounds or linearity preconditions | Lower `max_order`, verify linearity, or adjust `max_artin_dim` |
-| `diagnostics_stratification_out_of_scope` | Diagnostic partition stratification exceeds bounds or scope | Split into lower-dimensional strata, fix invariant parameters, or tune `max_diagnostic_partitions` |
+| `syzygy_out_of_scope` | Syzygy generator calculation outside theoretical scope (e.g. unverified `Z` family or non-commutative input) | Verify commutative-ring and finite-generation preconditions and isolate unverified `Z` relations |
+| `artin_order_out_of_scope` | Artin test `max_order` insufficient or linearity preconditions unmet | Adjust `max_order` or verify linearity preconditions |
+| `diagnostics_stratification_out_of_scope` | Diagnostic stratification outside theoretical scope (e.g. `base_domain = Z`) | Use a field `base_domain` (`Q` or `Fp(p)`) or fix invariant parameters |
 | `disconnected_graph_out_of_scope` | Graph in `shigure_atlas` is disconnected or violates simple-digraph preconditions | Split and analyze each connected component separately |
 
 ---
@@ -57,7 +57,7 @@ ArchSig returns `undetermined` (exit `2`) or explicit validation/unsupported err
 
 ## 7.3 SHIGURE Resource Limits (All 33 Keys)
 
-Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (positive integers only; `0` is rejected). Defaults are shown in parentheses:
+Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (positive integers only; `0` or non-numeric values fail with exit code `64`). Exceeding any of the 33 keys below uniformly produces exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"` with `limit_name` identifying the exceeded key. Defaults are shown in parentheses:
 
 | Category | Keys (default) |
 | --- | --- |

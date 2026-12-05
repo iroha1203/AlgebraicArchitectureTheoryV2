@@ -389,7 +389,8 @@ fn observation_silences_on_unobserved_slots_and_index_limit() {
     .unwrap();
     assert!(matches!(
         solve_observation_task(&t_many).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_obs_indices"
     ));
 }
 
@@ -545,7 +546,8 @@ fn observation_scheme_zero_root_existential_rank2_and_realization_cap() {
     .unwrap();
     assert!(matches!(
         solve_observation_task(&t_cap).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_obs_realizations"
     ));
 }
 

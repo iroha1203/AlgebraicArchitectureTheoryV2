@@ -835,7 +835,7 @@ fn shigure_phase4_ac7_silence_exit2_mixed_ask_rejection_and_multi_query() {
         ("m2", "square_zero_condition_violated"),
         ("artin_b", "artin_order_out_of_scope"),
         ("h7", "non_noetherian_infinite_presentation"),
-        ("diag_p", "diagnostics_stratification_out_of_scope"),
+        ("diag_p", "resource_limit_exceeded"),
         ("disconn", "disconnected_graph_out_of_scope"),
     ] {
         let out = answer_shigure(&summary, id);

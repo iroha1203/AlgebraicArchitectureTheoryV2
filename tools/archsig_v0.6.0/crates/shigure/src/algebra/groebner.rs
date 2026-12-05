@@ -139,7 +139,10 @@ impl GroebnerBasis {
             crate::control::check_cancelled("groebner")?;
             processed += 1;
             if processed > max_pairs {
-                return Err(AlgebraError::OutOfScope {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_buchberger_pairs".to_owned(),
+                    limit: max_pairs as u64,
+                    observed: processed as u64,
                     detail: format!("Groebner basis computation exceeded pair limit ({max_pairs})"),
                 });
             }

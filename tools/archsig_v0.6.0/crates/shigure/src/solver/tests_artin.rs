@@ -407,7 +407,7 @@ fn artin_h7_non_noetherian_and_bounds_and_unobserved_silence() {
         Verdict::Undetermined(SilenceReason::ArtinOrderOutOfScope { .. })
     ));
 
-    // max_artin_dim 超過 => ArtinOrderOutOfScope
+    // max_artin_dim 超過 => ResourceLimitExceeded
     let task_low_dim = validate_artin_task(ArtinTaskSpec {
         name: "low_artin_dim".into(),
         coeff_domain: CoeffDomain::Q,
@@ -426,7 +426,8 @@ fn artin_h7_non_noetherian_and_bounds_and_unobserved_silence() {
     .unwrap();
     assert!(matches!(
         solve_artin_task(&task_low_dim).verdict,
-        Verdict::Undetermined(SilenceReason::ArtinOrderOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_artin_dim"
     ));
 
     // 未観測依存 => UnobservedDependency

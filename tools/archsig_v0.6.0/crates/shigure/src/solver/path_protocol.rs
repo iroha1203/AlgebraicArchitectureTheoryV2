@@ -425,7 +425,10 @@ fn enumerate_op_sequences<'a>(
             if cur_ph == proto.end_phase {
                 results.push(seq);
                 if results.len() > max_candidates {
-                    return Err(SilenceReason::UnboundedSearchOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_path_candidates".to_owned(),
+                        limit: max_candidates as u64,
+                        observed: results.len() as u64,
                         detail: format!(
                             "protocol execution path enumeration exceeded {max_candidates} candidates"
                         ),
@@ -440,7 +443,10 @@ fn enumerate_op_sequences<'a>(
                 next.push(*op);
                 stack.push((op.target_phase.as_str(), next));
                 if stack.len() + results.len() > max_candidates.saturating_mul(4) {
-                    return Err(SilenceReason::UnboundedSearchOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_path_candidates".to_owned(),
+                        limit: max_candidates as u64,
+                        observed: (stack.len() + results.len()) as u64,
                         detail: format!("protocol path search frontier exceeded {max_candidates}"),
                     });
                 }

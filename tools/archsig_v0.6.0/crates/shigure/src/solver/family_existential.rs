@@ -3,7 +3,7 @@
 use crate::algebra::{
     AffineSolutionQ, AffineSolutionZ, AlgebraError, ExprBindings, FpElem, GroebnerBasis,
     MonomialOrder, Poly, QuotientStratum, Rat, VarOrder, rabinowitsch_solve, solve_affine_q,
-    solve_affine_z, solve_fp_enumeration,
+    solve_affine_z,
 };
 use crate::ir::change::{EvalCondition, NamedPoly, PointDomain};
 use crate::ir::family::PreservationGoodnessSource;
@@ -129,16 +129,14 @@ pub(crate) fn evaluate_existential_point(
                 .map(|e| Poly::from_expr_fp(e, &w_bind, m))
                 .collect::<Result<_, _>>()
                 .map_err(map_algebra_silence)?;
-            let sol = solve_fp_enumeration(
+            let sol = crate::algebra::linear::solve_fp_enumeration_with_limit_name(
                 &eqs,
                 &invs,
                 w_names.len(),
                 m,
                 crate::limits::active_limits().max_enum_points,
-            )
-            .map_err(|_| SilenceReason::FiniteEnumerationOutOfScope {
-                detail: "existential witness search over Fp exceeded limit".to_owned(),
-            })?;
+                "max_enum_points",
+            )?;
             if let Some(pt) = sol.solutions.into_iter().next() {
                 let vals: Vec<ScalarVal> = pt.into_iter().map(ScalarVal::Fp).collect();
                 return Ok(pass_pair(
@@ -482,16 +480,14 @@ fn solve_existential_with_preservation(
                 |e, b| Poly::from_expr_fp(e, b, m),
             )?;
             eqs.extend(ceqs);
-            let sol = solve_fp_enumeration(
+            let sol = crate::algebra::linear::solve_fp_enumeration_with_limit_name(
                 &eqs,
                 &cinvs,
                 w_vars.len(),
                 m,
                 crate::limits::active_limits().max_enum_points,
-            )
-            .map_err(|_| SilenceReason::FiniteEnumerationOutOfScope {
-                detail: "Fp existential preservation witness search exceeded limit".to_owned(),
-            })?;
+                "max_enum_points",
+            )?;
             if let Some(pt) = sol.solutions.into_iter().next() {
                 let art = restore_and_reeval_fp(&pair, cond_ref, w_vars, &pt, m)?;
                 return Ok(pass_pair(

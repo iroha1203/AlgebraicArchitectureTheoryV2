@@ -651,7 +651,10 @@ pub fn intersect_strata_lists(
                     next.push(candidate);
                     let max_combined_strata = crate::limits::active_limits().max_combined_strata;
                     if next.len() > max_combined_strata {
-                        return Err(SilenceReason::QuotientIdealOutOfScope {
+                        return Err(SilenceReason::ResourceLimitExceeded {
+                            limit_name: "max_combined_strata".to_owned(),
+                            limit: max_combined_strata as u64,
+                            observed: next.len() as u64,
                             detail: format!(
                                 "combined quotient strata exceeded limit ({max_combined_strata})"
                             ),
@@ -815,7 +818,10 @@ pub fn is_stratum_covered_by_union(
             }
             let max_combined_strata = crate::limits::active_limits().max_combined_strata;
             if next_rem.len() > max_combined_strata {
-                return Err(SilenceReason::QuotientIdealOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_combined_strata".to_owned(),
+                    limit: max_combined_strata as u64,
+                    observed: next_rem.len() as u64,
                     detail: format!(
                         "Zariski containment verification exceeded piece limit ({max_combined_strata})"
                     ),

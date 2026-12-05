@@ -762,7 +762,10 @@ fn fp_groebner(
         processed += 1;
         let max_pairs = crate::limits::active_limits().max_buchberger_pairs;
         if processed > max_pairs {
-            return Err(SilenceReason::UniversalRingOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_buchberger_pairs".to_owned(),
+                limit: max_pairs as u64,
+                observed: processed as u64,
                 detail: format!("Fp Buchberger ideal membership exceeded limit ({max_pairs})"),
             });
         }

@@ -697,7 +697,7 @@ fn shigure_phase5_ac7_silence_exit2_and_cli_rejections() {
 
     for (id, expected_kind) in [
         ("unobs", "unobserved_dependency"),
-        ("maxp", "finite_enumeration_out_of_scope"),
+        ("maxp", "resource_limit_exceeded"),
         ("unsup", "unsupported_completion_class"),
         ("op_unobs", "operator_not_uniquely_determined"),
         ("force", "operator_revision_reuse_rejected"),

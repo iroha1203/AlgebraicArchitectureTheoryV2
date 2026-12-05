@@ -691,7 +691,10 @@ pub(crate) fn compute_dimension_realization(
     let n = std::cmp::max(3, r + 1);
     let max_vertices = crate::limits::active_limits().max_dim_realization_vertices;
     if n > max_vertices {
-        return Err(SilenceReason::DiagnosticsStratificationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_dim_realization_vertices".to_owned(),
+            limit: max_vertices as u64,
+            observed: n as u64,
             detail: format!(
                 "dimension realization cycle size n={n} exceeds safe limit ({max_vertices})"
             ),

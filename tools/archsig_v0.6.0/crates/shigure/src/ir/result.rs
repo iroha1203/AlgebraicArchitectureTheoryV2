@@ -80,9 +80,9 @@ pub enum SilenceReason {
     OpenConditionInInteraction { detail: String },
     /// 無界の経路長探索や無界の旧語 lift 探索など有限還元不能な無界探索。
     UnboundedSearchOutOfScope { detail: String },
-    /// 構成可能集合・D6 射影層別の分岐／S-pair 上限超過または適用域外。
+    /// 構成可能集合・D6 射影層別の構造的適用域外（次元・変数順序不整合等）。
     ConstructibleStratificationOutOfScope { detail: String },
-    /// 有限列挙・観測候補数・部分集合探索上限超過。
+    /// 有限列挙・候補数の構造的適用域外（無限集合・表現上限超過等）。
     FiniteEnumerationOutOfScope { detail: String },
     /// 全係数移送安定性 $\mathcal{R}(R)$ 検査が適用域外（例: 存在型・未対応非線形）。
     UniversalRingOutOfScope { detail: String },
@@ -90,11 +90,11 @@ pub enum SilenceReason {
     NonNoetherianInfinitePresentation { detail: String },
     /// 平方零条件 `M^2 = 0` または拡大準同型条件の未充足。
     SquareZeroConditionViolated { detail: String },
-    /// syzygy 生成族計算の適用域外・上限超過（未検証 Z 族や S-pair 上限超過）。
+    /// syzygy 生成族計算の適用域外（未検証 Z 族や非可換・係数の範囲外等）。
     SyzygyOutOfScope { detail: String },
-    /// Artin 試験の探索次数・次元上限超過または適用域外。
+    /// Artin 試験の探索次数不足または理論的適用域外。
     ArtinOrderOutOfScope { detail: String },
-    /// 診断層 partition 層別の上限超過または適用域外。
+    /// 診断層 partition 層別の理論的適用域外（例: `base_domain = Z`）。
     DiagnosticsStratificationOutOfScope { detail: String },
     /// 非連結グラフまたは単純グラフ適用条件外。
     DisconnectedGraphOutOfScope { detail: String },
@@ -104,7 +104,7 @@ pub enum SilenceReason {
     OperatorNotUniquelyDetermined { detail: String },
     /// Phase 5: 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
     OperatorRevisionReuseRejected { detail: String },
-    /// BigInt ビット長・多項式項数・計算ステップ等のリソース上限超過。
+    /// `--shigure-limit` 全 33 キーのリソース上限超過。
     ResourceLimitExceeded {
         limit_name: String,
         limit: u64,

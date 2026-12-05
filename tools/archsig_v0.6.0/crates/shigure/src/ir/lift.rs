@@ -665,19 +665,11 @@ fn validate_square_zero_spec(
                     context: "extension_var".to_owned(),
                 });
             }
-            let Some(rp_dim) = base_degree.checked_add(2) else {
+            let Some(_rp_dim) = base_degree.checked_add(2) else {
                 return Err(ValidationError::ConversionError {
                     detail: format!("{context} extension base_degree overflow"),
                 });
             };
-            let max_artin_dim = crate::limits::active_limits().max_artin_dim;
-            if rp_dim > max_artin_dim {
-                return Err(ValidationError::ConversionError {
-                    detail: format!(
-                        "{context} extension dimension {rp_dim} exceeds limit {max_artin_dim}"
-                    ),
-                });
-            }
             Ok(())
         }
         SquareZeroSpec::ExplicitTable {
@@ -694,14 +686,6 @@ fn validate_square_zero_spec(
             if dp == 0 || dr == 0 {
                 return Err(ValidationError::ConversionError {
                     detail: format!("{context} explicit algebras must have positive dimension"),
-                });
-            }
-            let max_artin_dim = crate::limits::active_limits().max_artin_dim;
-            if dp > max_artin_dim || dr > max_artin_dim {
-                return Err(ValidationError::ConversionError {
-                    detail: format!(
-                        "{context} explicit algebra dimension exceeds limit {max_artin_dim}"
-                    ),
                 });
             }
             check_unique_basis(r_prime_basis, "r_prime_basis")?;

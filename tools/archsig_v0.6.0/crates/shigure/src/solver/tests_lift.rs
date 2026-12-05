@@ -830,7 +830,8 @@ fn lift_silences_fail_closed_on_m2_nonzero_unobserved_z_nonlinear_and_pair_limit
     .unwrap();
     assert!(matches!(
         solve_lift_task(&pair_lim).verdict,
-        Verdict::Undetermined(SilenceReason::SyzygyOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_syzygy_pairs"
     ));
 }
 

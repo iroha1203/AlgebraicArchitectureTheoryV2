@@ -340,7 +340,8 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
     };
     assert!(matches!(
         solve_multisource_task(&validate_multisource_task(bounded).unwrap()).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_hitting_set_steps"
     ));
 }
 

@@ -622,14 +622,6 @@ pub fn validate_diagnostics_task(
                 detail: "r_point_probe.ring_max_deg overflow".to_owned(),
             });
         };
-        let max_artin_dim = crate::limits::active_limits().max_artin_dim;
-        if expected_len > max_artin_dim {
-            return Err(ValidationError::ConversionError {
-                detail: format!(
-                    "r_point_probe ring dimension {expected_len} exceeds limit {max_artin_dim}"
-                ),
-            });
-        }
         let empty = BTreeSet::new();
         let mut pt_labels = BTreeSet::new();
         for pt in &rp.points {

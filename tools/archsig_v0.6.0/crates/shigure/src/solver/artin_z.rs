@@ -93,11 +93,7 @@ fn detect_order_z(
 
     let mut prev_dim = 1usize;
     for r in 1..=max_order {
-        let monos = enumerate_monomials_up_to(d, r, max_dim).map_err(|e| {
-            SilenceReason::ArtinOrderOutOfScope {
-                detail: e.to_string(),
-            }
-        })?;
+        let monos = enumerate_monomials_up_to(d, r, max_dim).map_err(map_artin_err)?;
         let mono_idx: BTreeMap<Monomial, usize> = monos
             .iter()
             .enumerate()
@@ -190,12 +186,17 @@ fn detect_order_z(
         }
     }
 
-    if !shifted_rels.is_empty()
-        && shifted_extra
-            .iter()
-            .all(|g| is_certified_in_z_ideal(g, &shifted_rels, max_dim))
-    {
-        return Ok(OrderDetection::Infinite);
+    if !shifted_rels.is_empty() {
+        let mut all_certified = true;
+        for g in &shifted_extra {
+            if !is_certified_in_z_ideal(g, &shifted_rels, max_dim)? {
+                all_certified = false;
+                break;
+            }
+        }
+        if all_certified {
+            return Ok(OrderDetection::Infinite);
+        }
     }
 
     Err(SilenceReason::ArtinOrderOutOfScope {
@@ -248,15 +249,17 @@ fn verify_z_f5_syzygies(
 }
 
 /// 次数有界な Z-線形結合による `g ∈ <rels>` の健全な十分証明（cofactor 再構成による独立再検算付き）。
-fn is_certified_in_z_ideal(g: &Poly<BigInt>, rels: &[Poly<BigInt>], max_dim: usize) -> bool {
+fn is_certified_in_z_ideal(
+    g: &Poly<BigInt>,
+    rels: &[Poly<BigInt>],
+    max_dim: usize,
+) -> Result<bool, SilenceReason> {
     if g.is_zero() {
-        return true;
+        return Ok(true);
     }
     let d = g.num_vars();
     let deg_g = usize::try_from(g.total_degree()).unwrap_or(usize::MAX);
-    let Ok(target_monos) = enumerate_monomials_up_to(d, deg_g, max_dim) else {
-        return false;
-    };
+    let target_monos = enumerate_monomials_up_to(d, deg_g, max_dim).map_err(map_artin_err)?;
     let mono_idx: BTreeMap<Monomial, usize> = target_monos
         .iter()
         .enumerate()
@@ -272,14 +275,17 @@ fn is_certified_in_z_ideal(g: &Poly<BigInt>, rels: &[Poly<BigInt>], max_dim: usi
         if deg_h > deg_g {
             continue;
         }
-        let Ok(mul_monos) = enumerate_monomials_up_to(d, deg_g - deg_h, max_dim) else {
-            return false;
-        };
+        let mul_monos =
+            enumerate_monomials_up_to(d, deg_g - deg_h, max_dim).map_err(map_artin_err)?;
         for m in mul_monos {
             let mut mp = Poly::zero(d, BigInt::zero());
             mp.add_term(m, BigInt::one());
-            let Ok(prod) = mp.checked_mul(h) else {
-                return false;
+            let prod = match mp.checked_mul(h) {
+                Ok(p) => p,
+                Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+                    return Err(map_artin_err(e));
+                }
+                Err(_) => return Ok(false),
             };
             if prod.total_degree() <= g.total_degree() && !prod.is_zero() {
                 cols.push(poly_to_z_vec(&prod, &mono_idx, target_monos.len()));
@@ -288,14 +294,17 @@ fn is_certified_in_z_ideal(g: &Poly<BigInt>, rels: &[Poly<BigInt>], max_dim: usi
         }
     }
     if cols.is_empty() {
-        return false;
+        return Ok(false);
     }
     let mat = cols_to_mat(&cols, target_monos.len());
     let target_vec = poly_to_z_vec(g, &mono_idx, target_monos.len());
-    let Ok(AffineSolutionZ::Consistent { particular, .. }) =
-        solve_affine_z(&mat, &target_vec, cols.len())
-    else {
-        return false;
+    let particular = match solve_affine_z(&mat, &target_vec, cols.len()) {
+        Ok(AffineSolutionZ::Consistent { particular, .. }) => particular,
+        Ok(AffineSolutionZ::Inconsistent { .. }) => return Ok(false),
+        Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+            return Err(map_artin_err(e));
+        }
+        Err(_) => return Ok(false),
     };
     let mut reconstructed = Poly::zero(d, BigInt::zero());
     for (coeff, prod) in particular.iter().zip(&prod_polys) {
@@ -303,7 +312,7 @@ fn is_certified_in_z_ideal(g: &Poly<BigInt>, rels: &[Poly<BigInt>], max_dim: usi
             reconstructed = reconstructed.add(&prod.scale(coeff));
         }
     }
-    reconstructed == *g
+    Ok(reconstructed == *g)
 }
 
 fn compute_base_change_from_z(
@@ -319,11 +328,7 @@ fn compute_base_change_from_z(
     let max_dim = input.max_dim;
     let r = bc.test_order.or(source_nu).unwrap_or(1);
     let d = obs_order.len();
-    let monos = enumerate_monomials_up_to(d, r, max_dim).map_err(|e| {
-        SilenceReason::ArtinOrderOutOfScope {
-            detail: e.to_string(),
-        }
-    })?;
+    let monos = enumerate_monomials_up_to(d, r, max_dim).map_err(map_artin_err)?;
     let mono_idx: BTreeMap<Monomial, usize> = monos
         .iter()
         .enumerate()

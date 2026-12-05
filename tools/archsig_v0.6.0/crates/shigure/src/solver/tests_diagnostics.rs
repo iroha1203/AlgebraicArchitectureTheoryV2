@@ -562,7 +562,7 @@ fn diagnostics_silence_inadequate_reading_max_partitions_unobserved_and_bad_ring
             if condition == "reading_adequacy"
     ));
 
-    // 2. max_partitions 超過 -> DiagnosticsStratificationOutOfScope
+    // 2. max_partitions 超過 -> ResourceLimitExceeded
     let task_cap = validate_diagnostics_task(DiagnosticsTaskSpec {
         name: "cap_exceeded".into(),
         diagnostic_coeff: CoeffDomain::Q,
@@ -593,7 +593,8 @@ fn diagnostics_silence_inadequate_reading_max_partitions_unobserved_and_bad_ring
     let out_cap = solve_diagnostics_task(&task_cap);
     assert!(matches!(
         out_cap.verdict,
-        Verdict::Undetermined(SilenceReason::DiagnosticsStratificationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_diagnostic_partitions"
     ));
 
     // 3. Unobserved 依存 -> UnobservedDependency

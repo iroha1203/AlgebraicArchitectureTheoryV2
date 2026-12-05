@@ -122,20 +122,17 @@ fn solve_lift_with_backend<B: LiftRingBackend>(
             ext
         }
         Err(e) => {
+            let reason = SilenceReason::from_algebra_with(e, |err| {
+                SilenceReason::SquareZeroConditionViolated {
+                    detail: err.to_string(),
+                }
+            });
             checks.push(ApplicabilityCheck::failed(
                 "square_zero_extension_valid",
                 MathClause::G141E1,
-                e.to_string(),
+                reason.code(),
             ));
-            return lift_undetermined(
-                coeff_domain,
-                point_domain,
-                checks,
-                provenance,
-                SilenceReason::SquareZeroConditionViolated {
-                    detail: e.to_string(),
-                },
-            );
+            return lift_undetermined(coeff_domain, point_domain, checks, provenance, reason);
         }
     };
 
@@ -604,6 +601,18 @@ fn build_extension<B: LiftRingBackend>(
             r_base_mul,
             projection,
         } => {
+            let max_artin_dim = crate::limits::active_limits().max_artin_dim;
+            let observed = r_prime_basis.len().max(r_base_basis.len());
+            if observed > max_artin_dim {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_artin_dim".to_owned(),
+                    limit: max_artin_dim as u64,
+                    observed: observed as u64,
+                    detail: format!(
+                        "explicit algebra dimension {observed} exceeds limit {max_artin_dim}"
+                    ),
+                });
+            }
             let rp = FiniteAlgebra {
                 basis_names: r_prime_basis.clone(),
                 zero_coeff: backend.zero(),

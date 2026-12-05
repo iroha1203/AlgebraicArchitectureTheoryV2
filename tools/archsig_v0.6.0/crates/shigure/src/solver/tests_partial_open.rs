@@ -290,7 +290,8 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
     };
     assert!(matches!(
         solve_partial_task(&validate_partial_task(bounded).unwrap()).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_completions"
     ));
 
     // Relation 記録の衝突でも部分集合判定で正しい MUS が抽出・検算されることを確認
