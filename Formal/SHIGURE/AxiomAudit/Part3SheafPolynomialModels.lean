@@ -97,7 +97,9 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.SheafPolynomialQuadraticExamples.quadraticStructure_laws,
   SHIGURE.PolynomialRealizations.SheafPolynomialQuadraticExamples.quadraticModel,
   SHIGURE.PolynomialRealizations.SheafPolynomialQuadraticExamples.collapseChange,
-  SHIGURE.PolynomialRealizations.SheafPolynomialQuadraticExamples.collapseChange_not_injective
+  SHIGURE.PolynomialRealizations.SheafPolynomialQuadraticExamples.collapseChange_not_injective,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.loweredQuantityBounds,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.quadraticStructure_not_loweredQuantityBounds
 ]
 
 end SHIGURE.AxiomAudit.Part3SheafPolynomialModels

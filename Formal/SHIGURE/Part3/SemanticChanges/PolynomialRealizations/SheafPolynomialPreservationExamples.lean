@@ -90,4 +90,52 @@ theorem rectangularRawMaps_not_preserves :
   rw [zeroValue, zeroCoordinate] at scalarSquare
   norm_num at scalarSquare
 
+/-- Retain every original total-operation bound while lowering the quantity bound to one. -/
+def loweredQuantityBounds : SheafPolynomialDegreeBounds signature :=
+  ⟨quadraticBounds.total, fun _ => 1⟩
+
+/-- The single original state argument includes the line in the actual input coproduct. -/
+private def stateInputSection : line ⟶
+    polynomialInputModule (fun _ : signature.SortType => line) [.state] :=
+  Sigma.ι (fun _ : (Σ s, Var ([SortName.state] : List signature.SortType) s) => line)
+    ⟨SortName.state, .here⟩
+
+/-- Projection of the included original state position recovers the whole identity map. -/
+private theorem stateInputSection_projection :
+    stateInputSection ≫ stateProjection [.state] .here = 𝟙 line := by
+  classical
+  let A := fun _ : (Σ s, Var ([SortName.state] : List signature.SortType) s) => line
+  letI : HasBiproduct A := HasBiproduct.of_hasCoproduct _
+  simp [stateInputSection, stateProjection, inputCoproductProjection, biproductIso,
+    Category.assoc]
+
+/-- Restriction along the original single-input section recovers the actual square
+operation on every test scheme and every original line-valued point. -/
+private theorem stateInputSection_square :
+    (SheafNaturalMap.ofModuleHom stateInputSection).comp (squareInput [.state] .here) =
+      square := by
+  apply SheafNaturalMap.ext
+  intro T g x
+  change square.app T g
+    ((x ≫ (Scheme.Modules.pullback g).map stateInputSection) ≫
+      (Scheme.Modules.pullback g).map (stateProjection [.state] .here)) = square.app T g x
+  rw [Category.assoc, ← CategoryTheory.Functor.map_comp, stateInputSection_projection,
+    CategoryTheory.Functor.map_id, Category.comp_id]
+
+/-- The existing lawful quadratic structure fails the structure-wide degree predicate
+when its quantity bound is lowered to one. Its actual coproduct input retains
+its original state position, and linear restriction recovers the degree-two square. -/
+theorem quadraticStructure_not_loweredQuantityBounds :
+    ¬ quadraticStructure.HasDegreeBounds loweredQuantityBounds := by
+  intro bounded
+  have quantity : HasSheafDegreeLE
+      (polynomialInputModule (fun _ : signature.SortType => line) [.state]) line 1
+      (squareInput [.state] .here) := bounded.2 ()
+  have restricted := quantity.precomp stateInputSection
+    (polynomialInputModule_finiteLocallyFree (fun _ : signature.SortType => line)
+      [.state] (fun _ => line_finiteLocallyFree))
+    line_finiteLocallyFree line_finiteLocallyFree 1
+  rw [stateInputSection_square] at restricted
+  exact square_not_hasDegreeLE_one restricted
+
 end SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples
