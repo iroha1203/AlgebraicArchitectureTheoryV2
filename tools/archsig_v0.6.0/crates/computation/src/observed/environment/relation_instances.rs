@@ -373,7 +373,7 @@ fn row_value(
         axes = parameters;
     }
     for value in variables.values() {
-        out.support.extend(value.support.iter().cloned());
+        value.support.extend_into(&mut out.support, &e.control)?;
         out.scope.merge(&value.scope);
     }
     let base = out.scope.clone();
@@ -437,7 +437,7 @@ fn row_value(
         },
     };
     if let Some(g) = &g {
-        out.support.extend(g.support.iter().cloned());
+        g.support.extend_into(&mut out.support, &e.control)?;
         out.scope.merge(&g.scope);
     }
     if g.as_ref().is_some_and(|g| g.condition_failed) {
@@ -455,7 +455,7 @@ fn row_value(
     let a = e.scoped_ast(*left, &variables, &base, &declaration.reading)?;
     let b = e.scoped_ast(*right, &variables, &base, &declaration.reading)?;
     for value in [&a, &b] {
-        out.support.extend(value.support.iter().cloned());
+        value.support.extend_into(&mut out.support, &e.control)?;
         out.scope.merge(&value.scope);
     }
     out.left = a.known_value.clone();

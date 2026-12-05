@@ -161,7 +161,7 @@ fn read(
             }
             Source::Value(value) => value,
         };
-        facts.extend(value.support.iter().cloned());
+        value.support.extend_into(&mut facts, c).map_err(invalid)?;
         if value.condition_failed || value.condition_pending {
             return Ok(unknown(
                 inputs.law().exprs()[*guard].span,
@@ -226,7 +226,7 @@ fn read(
         }
         Source::Value(value) => *value,
     };
-    facts.extend(value.support.into_vec());
+    value.support.extend_into(&mut facts, c).map_err(invalid)?;
     facts.sort();
     facts.dedup();
     let incomplete = |missing| {

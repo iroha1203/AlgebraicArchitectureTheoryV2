@@ -44,18 +44,20 @@ impl Collector<'_, '_> {
         if value.condition_failed
             || value.condition_pending
             || value.known_value.is_none()
-            || value
-                .support
-                .iter()
-                .any(|f| self.outputs.iter().any(|o| same_slot(&o.fact, f)))
+            || value.support.any_fact(&self.env.control, |f| {
+                self.outputs.iter().any(|o| same_slot(&o.fact, f))
+            })?
         {
             return Ok(None);
         }
         Ok(Some(value))
     }
-    fn retain(&mut self, value: &SourceValue) {
-        self.factors.support.extend(value.support.iter().cloned());
+    fn retain(&mut self, value: &SourceValue) -> Result<(), ValidationFailure> {
+        value
+            .support
+            .extend_into(&mut self.factors.support, &self.env.control)?;
         self.factors.scope.merge(&value.scope);
+        Ok(())
     }
     fn emit(&mut self, expression: usize, reading: &str, bindings: &BTreeMap<String, Scalar>) {
         self.factors.items.push(Factor {
@@ -116,11 +118,11 @@ impl Collector<'_, '_> {
                     }
                     result => result?,
                 };
-                for fact in &value.support {
+                value.support.visit_facts(&self.env.control, |fact| {
                     if let Some(output) = self.outputs.iter().find(|o| same_slot(fact, &o.fact)) {
                         discovered.insert(output.column);
                     }
-                }
+                })?;
                 total &= !value.condition_failed
                     && !value.condition_pending
                     && matches!(value.known_value, Some(Scalar::Bool(_)));
@@ -170,7 +172,7 @@ impl Collector<'_, '_> {
                     && let Some(Scalar::Bool(test)) = &value.known_value
                 {
                     let selected = if *test { then_branch } else { else_branch };
-                    self.retain(&value);
+                    self.retain(&value)?;
                     return self.collect(selected, reading, bindings);
                 }
                 if self.total_condition(cond, bindings, reading)? {
@@ -200,7 +202,7 @@ impl Collector<'_, '_> {
                         name.name,
                         value.known_value.as_ref().expect("既知の不変値").clone(),
                     );
-                    self.retain(&value);
+                    self.retain(&value)?;
                     return self.collect(body, reading, &nested);
                 }
             }
@@ -228,7 +230,7 @@ impl Collector<'_, '_> {
                                 }
                                 _ => return Err(internal!("固定量化域がList/Setでない").into()),
                             };
-                            self.retain(&value);
+                            self.retain(&value)?;
                             Some(values)
                         }
                         None => None,
@@ -320,7 +322,7 @@ impl Collector<'_, '_> {
                                     parameter.name.clone(),
                                     value.known_value.as_ref().expect("既知のview引数").clone(),
                                 );
-                                self.retain(value);
+                                self.retain(value)?;
                             }
                             self.factors.support.extend(checks.support);
                             self.factors.scope.merge(&checks.scope);

@@ -506,7 +506,7 @@ impl Evaluator<'_, '_> {
         operands: Vec<NodeRef>,
         parameters: &[(String, Type)],
         scope: &Scope,
-        support: &[Fact],
+        support: &Support,
     ) -> Result<NodeRef, Failure> {
         self.push(Node {
             ty: NodeType::Expression(Type::Bool),
@@ -521,7 +521,7 @@ impl Evaluator<'_, '_> {
                 .into_iter()
                 .chain(self.bindings.iter().map(|binding| binding.value))
                 .collect(),
-            support: support.to_vec().into(),
+            support: support.clone(),
             evidence: vec![],
             judgment: None,
             scope: scope.clone(),
@@ -546,12 +546,10 @@ impl Evaluator<'_, '_> {
         let parameters = parameters.clone();
         let mut scope = self.graph.get(body)?.scope.clone();
         scope.merge(&self.graph.get(guard)?.scope);
-        let mut support = (guard_analysis.support).into_vec();
+        let mut support = guard_analysis.support;
         if guard_analysis.known_value != Some(Scalar::Bool(false)) {
-            support.extend(body_analysis.support.iter().cloned());
+            support = Support::sum(vec![], [support, body_analysis.support.clone()]);
         }
-        support.sort();
-        support.dedup();
         let not_body = self.universal_conditional_transform(
             TransformOp::Not,
             vec![body],
@@ -689,7 +687,7 @@ impl Evaluator<'_, '_> {
             analyzed
         };
         let scope = analyzed.analysis.scope.clone();
-        let support = analyzed.analysis.support.clone();
+        let support = analyzed.analysis.support.to_flat_facts(self.control)?;
         self.retained_scope.merge(&scope);
         let mut steps = analyzed.finite_dependency.into_iter().collect::<Vec<_>>();
         let mut residual = None;
@@ -1193,7 +1191,7 @@ impl Evaluator<'_, '_> {
         self.environment.validate(self.graph, &node)?;
         let mut source = None;
         let request = self.request.id.clone();
-        let support = analysis.support;
+        let support = analysis.support.to_flat_facts(self.control)?;
         let registry = &mut self.reasons;
         let retained = &mut self.retained_scope;
         self.graph.push_with_metadata(node, |expression| {

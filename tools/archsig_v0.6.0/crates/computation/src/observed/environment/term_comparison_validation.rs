@@ -78,9 +78,7 @@ impl Environment<'_> {
         node: &Node,
         analysis: &SourceAnalysis,
     ) -> Result<(), ValidationFailure> {
-        if !node
-            .support
-            .matches_flat(&analysis.support, &self.control)?
+        if !node.support.same_facts(&analysis.support, &self.control)?
             || node.scope != analysis.scope
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()
@@ -254,7 +252,9 @@ impl Environment<'_> {
                 let Scalar::Term(term) = graph.scalar(*l)? else {
                     unreachable!()
                 };
-                if bindings.len() != term.params.len() || facts != &analysis.support {
+                if bindings.len() != term.params.len()
+                    || !analysis.support.matches_flat(facts, &self.control)?
+                {
                     return Err(internal!("Term反例の元parameter・支持が違う").into());
                 }
                 let mut args = node.arguments[..5].to_vec();

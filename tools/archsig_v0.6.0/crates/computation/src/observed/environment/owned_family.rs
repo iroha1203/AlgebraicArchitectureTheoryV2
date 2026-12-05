@@ -424,10 +424,7 @@ impl Environment<'_> {
         let mut scope = owner.scope;
         scope.readings.insert(reading.into());
         scope.merge(&roster.enumeration.scope);
-        let mut support = (owner.support).into_vec();
-        support.extend(roster.enumeration.support);
-        support.sort();
-        support.dedup();
+        let support = Support::sum(roster.enumeration.support, [owner.support]);
         let known_value = if owner.known_value.is_some() && roster.missing.is_empty() {
             Some(data::set(
                 Type::Ref(entity),
@@ -564,9 +561,7 @@ impl Environment<'_> {
                         .ok_or(internal!("元Family型がない"))?
                         .clone(),
                 )
-            || !node
-                .support
-                .matches_flat(&analysis.support, &self.control)?
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || analysis.scalar_scope.as_ref() != Some(&node.scope)
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()
@@ -643,9 +638,7 @@ impl Environment<'_> {
                 .get(*expression)?
                 .scope
                 .source_compatible(&analysis.scope)
-            || !node
-                .support
-                .matches_flat(&analysis.support, &self.control)?
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || !node.evidence.is_empty()
             || node.judgment.is_some()
         {

@@ -5,6 +5,7 @@ use super::Fact;
 pub(crate) struct FlatFacts(std::sync::Arc<Vec<Fact>>);
 impl FlatFacts {
     /// 共有先を変えずに加工するため、この値の Vec を一意所有にする。
+    #[cfg(test)]
     pub(crate) fn make_owned(&mut self) -> &mut Vec<Fact> {
         std::sync::Arc::make_mut(&mut self.0)
     }

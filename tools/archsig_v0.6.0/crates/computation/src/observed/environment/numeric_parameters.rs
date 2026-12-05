@@ -116,17 +116,14 @@ pub(in crate::observed) fn tuple_variables(
         };
         let mut parts = vec![];
         let mut aggregate = variables[&format!("{}.0", p.name)].clone();
-        aggregate.support.make_owned().clear();
+        let mut support_factors = Vec::with_capacity(width);
         for index in 0..width {
             e.tick()?;
             let v = variables
                 .get(&format!("{}.{index}", p.name))
                 .ok_or(internal!("数値Tupleの軸がない"))?;
             aggregate.scope.merge(&v.scope);
-            aggregate
-                .support
-                .make_owned()
-                .extend(v.support.iter().cloned());
+            support_factors.push(v.support.clone());
             aggregate.condition_failed |= v.condition_failed;
             aggregate.condition_pending |= v.condition_pending;
             parts.push(if let Some(form) = &v.affine {
@@ -137,6 +134,7 @@ pub(in crate::observed) fn tuple_variables(
                 return Err(internal!("数値Tupleの成分がない").into());
             });
         }
+        aggregate.support = Support::sum(vec![], support_factors);
         let mut parts = parts.into_iter();
         let symbolic = restore(
             &p.ty,

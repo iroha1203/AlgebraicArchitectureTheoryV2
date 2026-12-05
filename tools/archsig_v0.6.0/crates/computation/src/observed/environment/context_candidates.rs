@@ -90,6 +90,15 @@ impl Environment<'_> {
         graph: &Graph,
         limit: usize,
     ) -> Result<CandidateIndices, ValidationFailure> {
+        self.context_candidates_for(graph, self.current_context(graph), limit)
+    }
+
+    pub(super) fn context_candidates_for(
+        &self,
+        graph: &Graph,
+        context: super::super::call::Context,
+        limit: usize,
+    ) -> Result<CandidateIndices, ValidationFailure> {
         let limit = limit.min(graph.nodes.len());
         // nested sessionだけでは同一Graphとは限らない。context_atのactive fallbackも保つ。
         if self.state.validation_graph.get() != Some(graph as *const Graph)
@@ -105,14 +114,14 @@ impl Environment<'_> {
         }
         for position in covered..graph.nodes.len() {
             self.tick()?;
-            let context = graph.context_at(position);
+            let entry_context = graph.context_at(position);
             let mut cache = self.results.cache.borrow_mut();
-            cache.context_candidates.append(context, position);
+            cache.context_candidates.append(entry_context, position);
         }
         self.tick()?;
         let cache = self.results.cache.borrow();
         let index = &cache.context_candidates;
-        let Some(positions) = index.positions.get(&self.current_context(graph)).cloned() else {
+        let Some(positions) = index.positions.get(&context).cloned() else {
             return Ok(CandidateIndices::All(0..0));
         };
         let end = positions.partition_point(|&position| position < limit);

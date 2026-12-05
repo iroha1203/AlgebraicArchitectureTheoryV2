@@ -351,8 +351,8 @@ fn ordinary_in_binder_field_and_boolean_body_do_not_materialize_common_support()
     );
     assert_eq!(
         quant_support_materializations.get(),
-        quant_support_runs.get(),
-        "各全coverage検査で本文数に関わらず最終Fact列を一度だけ作る"
+        0,
+        "各全coverage検査でも支持DAGのまま照合し最終Fact列へ展開しない"
     );
     let root = result.answers[0].outputs["evaluation"].0;
     let Some(Payload::Evaluation { parts, .. }) = &result.nodes[root].payload else {

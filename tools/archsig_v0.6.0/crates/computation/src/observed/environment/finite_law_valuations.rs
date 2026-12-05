@@ -1381,7 +1381,7 @@ fn probe_body(
             .is_none_or(|g| !g.condition_failed && !g.condition_pending)
     {
         if let Some(g) = g {
-            row.support.extend(g.support.into_vec());
+            g.support.extend_into(&mut row.support, &e.control)?;
             row.scope.merge(&g.scope);
         }
         object::instance::zero_indicator(e, decl, &mut row)?;
@@ -1441,10 +1441,7 @@ fn probe_body(
         }
         value.condition_failed |= test.condition_failed;
         value.condition_pending |= test.condition_pending;
-        value
-            .support
-            .make_owned()
-            .extend(test.support.iter().cloned());
+        value.support = Support::sum(vec![], [value.support, test.support]);
         value.scope.merge(&test.scope);
         Ok(value)
     }
@@ -1468,7 +1465,7 @@ fn probe_body(
         }
     }
     for v in g.iter().chain(std::iter::once(&b)) {
-        row.support.extend(v.support.iter().cloned());
+        v.support.extend_into(&mut row.support, &e.control)?;
         row.scope.merge(&v.scope);
         row.condition_failed |= v.condition_failed;
         row.condition_pending |= v.condition_pending;

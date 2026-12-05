@@ -500,7 +500,7 @@ impl Builder {
                     slot: dependency.slot.clone(),
                     value: self.value(ValueSlot::Dependency(dependency.slot.clone()), value, c)?,
                 });
-                support.extend(read.support.iter().cloned());
+                read.support.extend_into(&mut support, c)?;
                 scope.merge(&read.scope);
             }
             if !valid {

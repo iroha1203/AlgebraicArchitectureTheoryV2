@@ -2327,11 +2327,12 @@ impl Environment<'_> {
             .field_owner_span(*span)?
             .ok_or(internal!("補完field Sourceが元field構文でない"))?;
         let mut owner_evaluation = None;
-        for (index, candidate) in graph.nodes.iter().enumerate().take(limit) {
+        for index in self.context_candidates(graph, limit)? {
             self.tick()?;
             if graph.context_at(index) != self.current_context(graph) {
                 continue;
             }
+            let candidate = graph.get(NodeRef(index))?;
             let Some(Payload::Evaluation {
                 expression,
                 bindings: actual,
@@ -2356,13 +2357,11 @@ impl Environment<'_> {
             else {
                 continue;
             };
-            if *span != owner_span {
-                continue;
-            }
-            if candidate
-                .arguments
-                .first()
-                .is_some_and(|r| graph.get(*r).is_ok_and(|n| n.ty == NodeType::LawInstance))
+            if *span != owner_span
+                || candidate
+                    .arguments
+                    .first()
+                    .is_some_and(|r| graph.get(*r).is_ok_and(|n| n.ty == NodeType::LawInstance))
             {
                 continue;
             }

@@ -147,7 +147,7 @@ pub(in crate::observed) fn guard_value(
         }
     };
     // 評価cacheの有無に依存しない、型付き結果の支持を保持する。
-    let mut support = value.support.clone().into_vec();
+    let mut support = value.support.to_flat_facts(&env.control)?.into_vec();
     support.sort();
     support.dedup();
     Ok((result, support, value.scope, missing))
@@ -238,7 +238,7 @@ pub(in crate::observed) fn read_value(
     if result.as_ref().is_some_and(|value| value.ty() != ty) {
         return Err(internal!("local readの評価値の型が元式と違う").into());
     }
-    let mut support = (value.support).into_vec();
+    let mut support = value.support.to_flat_facts(&env.control)?.into_vec();
     support.sort();
     support.dedup();
     Ok((result, support, value.scope, missing))
@@ -605,7 +605,7 @@ fn state_visibility_inner(
                 let value = env.scoped_ast(id, &variables, &Scope::default(), reading)?;
                 if value.condition_failed
                     || value.condition_pending
-                    || value.support.iter().any(|f| f.field.is_some())
+                    || env.has_field_support(&value.support)?
                 {
                     return Ok(None);
                 }
@@ -623,7 +623,7 @@ fn state_visibility_inner(
                     let owner = env.scoped_ast(*base, &variables, &Scope::default(), reading)?;
                     if owner.condition_failed
                         || owner.condition_pending
-                        || owner.support.iter().any(|f| f.field.is_some())
+                        || env.has_field_support(&owner.support)?
                     {
                         return Ok(None);
                     }
@@ -2080,7 +2080,7 @@ pub(in crate::observed) fn affine_transport(
                         return Err(error);
                     }
                 };
-                pending.support.extend(value.support.iter().cloned());
+                env.push_support(&value.support, &mut pending.support)?;
                 pending.scope.merge(&value.scope);
                 if !value.condition_failed && !value.condition_pending {
                     if let Some(Scalar::Bool(holds)) = value.known_value {
@@ -2148,7 +2148,7 @@ pub(in crate::observed) fn affine_transport(
                     &Scope::default(),
                     &declarations[side].reading,
                 )?;
-                pending.support.extend(v.support.iter().cloned());
+                env.push_support(&v.support, &mut pending.support)?;
                 pending.scope.merge(&v.scope);
                 pending.facts.extend(missing);
                 if v.condition_failed || v.condition_pending {

@@ -954,8 +954,7 @@ fn collect_equations(
                 missing.unsupported = Some("rational_change_quantification");
             })?;
             record_scope(env, rows, &domain_value, domain_start);
-            rows.constraint_support
-                .extend(domain_value.support.iter().cloned());
+            env.push_support(&domain_value.support, &mut rows.constraint_support)?;
             rows.quantifiers
                 .insert(domain_start, (spec.descriptor(None, None), members.clone()));
             let mut local = env.copy_variables(vars)?;
@@ -998,7 +997,7 @@ fn collect_equations(
             {
                 if !holds {
                     rows.contradiction(axes.len(), env)?;
-                    rows.constraint_support.extend(v.support.iter().cloned());
+                    env.push_support(&v.support, &mut rows.constraint_support)?;
                 }
                 return Ok(());
             }
@@ -1107,8 +1106,7 @@ fn collect_equations(
                     .filter(|_| !guard.condition_pending && !guard.condition_failed)
                 {
                     Some(Scalar::Bool(true)) => {
-                        rows.constraint_support
-                            .extend(guard.support.iter().cloned());
+                        env.push_support(&guard.support, &mut rows.constraint_support)?;
                         collect_equations(env, *rhs, vars, lexical, reading, axes, rows, missing)
                     }
                     Some(Scalar::Bool(false)) => Ok(()),
@@ -1122,8 +1120,7 @@ fn collect_equations(
                         {
                             if !holds {
                                 rows.contradiction(axes.len(), env)?;
-                                rows.constraint_support
-                                    .extend(actual.support.iter().cloned());
+                                env.push_support(&actual.support, &mut rows.constraint_support)?;
                             }
                             return Ok(());
                         }
@@ -1218,7 +1215,7 @@ fn collect_equations(
                 };
                 if form.varies_over(&missing.universal, &env.control)? {
                     rows.contradiction(axes.len(), env)?;
-                    rows.constraint_support.extend(v.support.iter().cloned());
+                    env.push_support(&v.support, &mut rows.constraint_support)?;
                     return Ok(());
                 }
                 if diagnose && let Axes::Parameters(parameters) = axes {
@@ -1230,7 +1227,7 @@ fn collect_equations(
                     .as_ref()
                     .map(|c| numeric::unary(archsig_input::law::ast::UnOp::Neg, c, &env.control))
                     .transpose()?;
-                rows.constraint_support.extend(v.support.iter().cloned());
+                env.push_support(&v.support, &mut rows.constraint_support)?;
                 if ordered.is_none() {
                     rows.equalities.push(coefficients);
                     rows.rhs.push(rhs);
@@ -1265,7 +1262,7 @@ pub(super) fn parameter_guard_domain(
     if let Some(id) = guard {
         missing.expression = Some(id);
         let value = env.scoped_ast(id, vars, &Scope::default(), reading)?;
-        missing.support.extend(value.support.into_vec());
+        env.push_support(&value.support, &mut missing.support)?;
         missing.scope.merge(&value.scope);
         equations(
             env,
@@ -1447,7 +1444,7 @@ fn compute_inner(
                         }
                         usable(env, *cond, &v)?;
                         if allow_bounds {
-                            guards.constraint_support.extend(v.support.iter().cloned());
+                            env.push_support(&v.support, &mut guards.constraint_support)?;
                         }
                         current = match v.known_value {
                             Some(Scalar::Bool(true)) => *then_branch,
@@ -1489,9 +1486,7 @@ fn compute_inner(
                         }
                         usable(env, *base, &target)?;
                         if allow_bounds {
-                            guards
-                                .constraint_support
-                                .extend(target.support.iter().cloned());
+                            env.push_support(&target.support, &mut guards.constraint_support)?;
                         }
                         let Some(Scalar::Subject {
                             snapshot,
@@ -1520,7 +1515,7 @@ fn compute_inner(
                             }
                             usable(env, *id, &v)?;
                             if allow_bounds {
-                                guards.constraint_support.extend(v.support.iter().cloned());
+                                env.push_support(&v.support, &mut guards.constraint_support)?;
                             }
                             let form = v.affine.ok_or_else(|| {
                                 if matches!(env.indexes.inputs.law().expr_type(*id), Some(Type::Q))
@@ -1838,7 +1833,8 @@ fn requirement_equations(
                 match v.known_value {
                     Some(Scalar::Bool(false)) => return Ok(()),
                     Some(Scalar::Bool(true)) => {
-                        rows.constraint_support.extend(v.support.iter().cloned());
+                        v.support
+                            .extend_into(&mut rows.constraint_support, &env.control)?;
                     }
                     _ => {
                         if change_affine::numeric_condition(env, *guard, &v)? {

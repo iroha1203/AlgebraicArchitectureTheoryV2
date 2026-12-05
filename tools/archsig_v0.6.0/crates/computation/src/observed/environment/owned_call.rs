@@ -749,7 +749,7 @@ impl Environment<'_> {
         let bindings = self.expression_bindings(graph, source)?;
         let limit = self.state.cutoff.get().min(graph.nodes.len());
         let mut children = None;
-        for (index, node) in graph.nodes.iter().enumerate().take(limit) {
+        for index in self.context_candidates(graph, limit)? {
             self.tick()?;
             if graph.context_at(index) != self.current_context(graph) {
                 continue;
@@ -759,7 +759,7 @@ impl Environment<'_> {
                 bindings: actual,
                 parts,
                 ..
-            }) = &node.payload
+            }) = &graph.get(NodeRef(index))?.payload
             else {
                 continue;
             };
@@ -1091,12 +1091,12 @@ impl Environment<'_> {
         if checks.failure.is_none() {
             return Ok(None);
         }
-        let edges: Vec<_> = std::iter::once(source)
-            .chain(children.iter().copied())
-            .collect();
+        let mut edges = vec![source];
+        edges.extend_from_slice(children);
         let mut found = None;
-        for (i, node) in graph.nodes.iter().enumerate().take(limit) {
+        for i in self.context_candidates(graph, limit)? {
             self.tick()?;
+            let node = graph.get(NodeRef(i))?;
             if graph.context_at(i) == self.current_context(graph)
                 && matches!(node.payload, Some(Payload::OwnedCallCondition { .. }))
                 && node.arguments.get(..edges.len()) == Some(edges.as_slice())

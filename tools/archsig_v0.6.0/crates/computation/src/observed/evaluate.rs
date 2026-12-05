@@ -2060,7 +2060,7 @@ impl Evaluator<'_, '_> {
                 },
             )?;
             owners = enumeration.owners;
-            domain_support = enumeration.support.into();
+            domain_support = Support::sum(enumeration.support, []);
             scope.merge(&enumeration.scope);
             if enumeration.values.is_none() {
                 #[cfg(test)]

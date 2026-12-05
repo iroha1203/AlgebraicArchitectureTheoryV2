@@ -604,7 +604,7 @@ impl Environment<'_> {
                     affine: super::super::affine::constant(&scalar, &self.control)?.map(Box::new),
                     scope: base.clone(),
                     known_value: Some(scalar),
-                    support: graph.get(value)?.support.to_flat_facts(&self.control)?,
+                    support: graph.get(value)?.support.clone(),
                     scalar_scope: Some(graph.get(value)?.scope.clone()),
                 },
             );

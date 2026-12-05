@@ -327,7 +327,7 @@ impl super::conjunction::Interpretation for IntegerEquations<'_> {
         reading: &str,
         v: &SourceValue,
     ) -> Result<Option<()>, ValidationFailure> {
-        self.missing.support.extend(v.support.iter().cloned());
+        env.push_support(&v.support, &mut self.missing.support)?;
         self.missing.scope.merge(&v.scope);
         usable(env, id, v)?;
         if let Some(Scalar::Bool(holds)) = v.known_value {
@@ -668,7 +668,7 @@ fn collect_updates(
             ExprKind::Group(inner) => current = *inner,
             ExprKind::Let { name, value, body } => {
                 let v = env.scoped_ast(*value, vars, &Scope::default(), reading)?;
-                missing.support.extend(v.support.iter().cloned());
+                env.push_support(&v.support, &mut missing.support)?;
                 missing.scope.merge(&v.scope);
                 usable(env, *value, &v)?;
                 vars.insert(name.name.clone(), v);
@@ -680,7 +680,7 @@ fn collect_updates(
                 else_branch,
             } => {
                 let v = env.scoped_ast(*cond, vars, &Scope::default(), reading)?;
-                missing.support.extend(v.support.iter().cloned());
+                env.push_support(&v.support, &mut missing.support)?;
                 missing.scope.merge(&v.scope);
                 usable(env, *cond, &v)?;
                 current = match v.known_value {
@@ -704,7 +704,7 @@ fn collect_updates(
                 updates: fields,
             } => {
                 let target = env.scoped_ast(*base, vars, &Scope::default(), reading)?;
-                missing.support.extend(target.support.iter().cloned());
+                env.push_support(&target.support, &mut missing.support)?;
                 missing.scope.merge(&target.scope);
                 usable(env, *base, &target)?;
                 let Some(Scalar::Subject {
@@ -720,7 +720,7 @@ fn collect_updates(
                         continue;
                     }
                     let v = env.scoped_ast(*id, vars, &Scope::default(), reading)?;
-                    missing.support.extend(v.support.iter().cloned());
+                    env.push_support(&v.support, &mut missing.support)?;
                     missing.scope.merge(&v.scope);
                     usable(env, *id, &v)?;
                     let form = v.affine.ok_or_else(|| {
@@ -795,7 +795,7 @@ fn unchanged_form(
         &change.reading,
         change.span,
     )?;
-    missing.support.extend(source.support.iter().cloned());
+    env.push_support(&source.support, &mut missing.support)?;
     missing.scope.merge(&source.scope);
     usable(env, *body, &source)?;
     Ok(*source

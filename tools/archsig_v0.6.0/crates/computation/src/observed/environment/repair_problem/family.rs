@@ -113,7 +113,7 @@ pub(in crate::observed) fn read_with_value(
     let mut condition_pending = checks.blocked;
     let mut known = None;
     if let Some(value) = value {
-        support.extend(value.support.iter().cloned());
+        value.support.extend_into(&mut support, &env.control)?;
         scope.merge(&value.scope);
         failed |= value.condition_failed;
         condition_pending |= value.condition_pending;
