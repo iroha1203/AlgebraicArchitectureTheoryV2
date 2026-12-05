@@ -36,6 +36,8 @@ import Formal.SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons
 
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedFoundation
 
+import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedLaws
+
 /-! # SHIGURE kernel audit entry point
 
 Aggregates the per-Part / per-chapter SHIGURE axiom audit modules under
