@@ -329,7 +329,7 @@ fn resolve_decl_match(
     has_stale: bool,
     affected_decls: &BTreeSet<String>,
     affected_readings: &BTreeSet<String>,
-    decl_coords: &BTreeMap<String, BTreeSet<String>>,
+    known_decls: &BTreeSet<String>,
 ) -> (bool, Option<String>) {
     let law = checked.law();
     if affected_decls.contains(head) || affected_readings.contains(head) {
@@ -366,8 +366,8 @@ fn resolve_decl_match(
         }
         return (false, None);
     }
-    let known = decl_coords.contains_key(head)
-        || decl_coords.keys().any(|k| k.ends_with(&suffix))
+    let known = known_decls.contains(head)
+        || known_decls.iter().any(|k| k.ends_with(&suffix))
         || law.declarations().contains_key(head)
         || law
             .declarations()
@@ -393,7 +393,7 @@ pub(super) fn classify_questions(
     cone_coords: &BTreeSet<String>,
     affected_decls: &BTreeSet<String>,
     affected_readings: &BTreeSet<String>,
-    decl_coords: &BTreeMap<String, BTreeSet<String>>,
+    known_decls: &BTreeSet<String>,
 ) -> (Vec<Json>, Vec<Json>) {
     let has_stale = !delta_coords.is_empty();
     let mut affected_ids: BTreeSet<String> = BTreeSet::new();
@@ -404,8 +404,8 @@ pub(super) fn classify_questions(
         for q in questions {
             let mut reasons = BTreeSet::new();
             let head_resolved_to_decl = q.head.as_deref().is_some_and(|head| {
-                decl_coords.contains_key(head)
-                    || decl_coords.keys().any(|k| k.ends_with(&format!(".{head}")))
+                known_decls.contains(head)
+                    || known_decls.iter().any(|k| k.ends_with(&format!(".{head}")))
             });
             let can_narrow_by_head = q.kind_label == "observed"
                 && matches!(q.verb.as_deref(), Some("evaluate" | "check"))
@@ -436,7 +436,7 @@ pub(super) fn classify_questions(
                     has_stale,
                     affected_decls,
                     affected_readings,
-                    decl_coords,
+                    known_decls,
                 );
                 if is_aff {
                     reasons.insert(r_opt.unwrap_or_else(|| {
