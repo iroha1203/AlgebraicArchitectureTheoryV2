@@ -143,6 +143,7 @@ impl Environment<'_> {
             }
             stack.push((current.clone(), true));
             for factor in current.factors().iter().rev() {
+                self.tick()?;
                 if !self.verified_supports.borrow().contains(factor) {
                     stack.push((factor.clone(), false));
                 }

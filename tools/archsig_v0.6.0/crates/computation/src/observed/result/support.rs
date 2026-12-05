@@ -92,6 +92,14 @@ impl Support {
         self.compare_recipe(other, None)
             .expect("停止Control無しの表現比較")
     }
+    /// 中断 checkpoint 付きで表現の高速一致を判定する。
+    pub(crate) fn same_recipe_checked(
+        &self,
+        other: &Self,
+        control: &Control,
+    ) -> Result<bool, ValidationFailure> {
+        self.compare_recipe(other, Some(control))
+    }
     fn compare_recipe(
         &self,
         other: &Self,
@@ -168,10 +176,17 @@ impl Support {
         self.0.union == Some(UnionOrder::Fact)
             || (self.0.factors.is_empty() && self.0.own.len() <= 1)
     }
-    /// `superset` が `subset` 自身を直接因子に含み、残りの直接因子もすべて空または
-    /// `subset` の直接因子に含まれる場合、DAG を走査せず O(|factors|) で同値を判定する。
+    /// 小規模な直接因子列（各16件以下）で `superset` が `subset` 自身を直接因子に含み、
+    /// 残りの直接因子もすべて空または `subset` の直接因子に含まれる場合、
+    /// ヒープ確保なしで同値を判定する。大規模な因子列は直後の O(|A|+|B|) かつ
+    /// checkpoint 付きの `same_pruned_direct_roots` へ委ねる。
     fn direct_factor_subset_eq(subset: &Self, superset: &Self) -> bool {
-        if !superset.0.own.is_empty() || superset.0.factors.is_empty() {
+        const DIRECT_SUBSET_FACTOR_LIMIT: usize = 16;
+        if !superset.0.own.is_empty()
+            || superset.0.factors.is_empty()
+            || superset.0.factors.len() > DIRECT_SUBSET_FACTOR_LIMIT
+            || subset.0.factors.len() > DIRECT_SUBSET_FACTOR_LIMIT
+        {
             return false;
         }
         let sub_id = subset.ptr_id();
@@ -767,6 +782,18 @@ mod tests {
         let raw_unsorted = Support::from(vec![fact("b"), fact("a")]);
         let union_sorted = Support::sum(vec![fact("a"), fact("b")], []);
         assert!(!raw_unsorted.same_facts(&union_sorted, &control).unwrap());
+
+        // 16件超の直接因子列でも順序違いの同値・1件違いの不一致を正しく判定する。
+        let many: Vec<Support> = (0..24)
+            .map(|i| Support::sum(vec![fact(&format!("m{i:02}"))], []))
+            .collect();
+        let forward = Support::sum(vec![], many.clone());
+        let reversed = Support::sum(vec![], many.iter().rev().cloned());
+        assert!(forward.same_facts(&reversed, &control).unwrap());
+        let mut altered = many;
+        altered[23] = Support::sum(vec![fact("m99")], []);
+        let different = Support::sum(vec![], altered);
+        assert!(!forward.same_facts(&different, &control).unwrap());
     }
 }
 

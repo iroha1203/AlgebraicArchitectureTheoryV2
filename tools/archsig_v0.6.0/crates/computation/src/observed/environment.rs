@@ -11707,17 +11707,10 @@ impl<'a> Environment<'a> {
                 }
             }
         }
-        // 各bodyの共通支持をN回展開せず、旧sorted/unique契約の列を最後に一度作る。
+        // 各bodyの共通支持をN回展開せず、支持DAGのまま合成・照合する。
         #[cfg(test)]
         data::observe_actual(span, self.current_context(graph), "quant_parts_support", 0);
         let support = Support::sum(vec![], support);
-        #[cfg(test)]
-        data::observe_actual(
-            span,
-            self.current_context(graph),
-            "quant_parts_support_verified",
-            0,
-        );
         let failed = children.iter().any(|r| {
             graph.nodes[r.0]
                 .reasons
@@ -11743,6 +11736,13 @@ impl<'a> Environment<'a> {
                 return Err(internal!("量化の元AST/Bool集約/支持/Scopeが違う").into());
             }
         }
+        #[cfg(test)]
+        data::observe_actual(
+            span,
+            self.current_context(graph),
+            "quant_parts_support_verified",
+            0,
+        );
         Ok((
             SourceAnalysis {
                 condition_failed: failed,
