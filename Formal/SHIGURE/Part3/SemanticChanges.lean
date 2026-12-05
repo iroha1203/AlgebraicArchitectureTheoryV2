@@ -254,4 +254,20 @@ import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictEndpointFiber
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictFiberEquivalence
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStrictHomFiber
 
+import Formal.SHIGURE.Part3.SemanticChanges.FixedModelVariableExtensionality
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedBoolComparisonMaps
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedBoolComparisonReadout
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedComparisonFaithful
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedComparisonFunctor
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedComparisonFunctorExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointFixedMaps
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointFunctorExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointFunctors
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointIsoReadout
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointModelMaps
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedMapExtensionality
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedMapSquare
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedSemanticSquare
+import Formal.SHIGURE.Part3.SemanticChanges.NamedStructureMapRestriction
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
