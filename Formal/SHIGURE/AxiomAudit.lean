@@ -30,6 +30,8 @@ import Formal.SHIGURE.AxiomAudit.Part3FixedQuotientCompletions
 
 import Formal.SHIGURE.AxiomAudit.Part3TotalComparisonSquares
 
+import Formal.SHIGURE.AxiomAudit.Part3PrimitiveChangeQuotients
+
 /-! # SHIGURE kernel audit entry point
 
 Aggregates the per-Part / per-chapter SHIGURE axiom audit modules under
