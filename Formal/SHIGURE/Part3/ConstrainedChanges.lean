@@ -57,5 +57,15 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoconeCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.CoconeCompletionEquivalence
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionPresentation
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionShapeRestriction
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramObjectReplacement
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictification
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictificationExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletion
 
 /-! # Admissible rules and conditional changes with fixed identification -/
