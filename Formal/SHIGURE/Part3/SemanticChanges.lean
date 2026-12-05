@@ -150,4 +150,13 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedVocabulary
 import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorContextExample
 import Formal.SHIGURE.Part3.SemanticChanges.TensorPredicateExamples
 
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalComparisonData
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalComparisonIsomorphisms
+import Formal.SHIGURE.Part3.SemanticChanges.SetTotalComparisonPointwise
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonArrowIsomorphisms
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareEmptyExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquareReadoutExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonSquares
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
