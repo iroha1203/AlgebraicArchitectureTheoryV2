@@ -304,6 +304,8 @@ def badRaw : quadraticSpec.RawData ℤ := by
       else UniversalLinearMatrixBasicExamples.stateDoublingFamily.matrices
     parameters := fun _ _ => 1 }
 
+/-- Bounded coefficient recovery retains the original nonlinear vertex structure in the
+doubling counterexample. -/
 private theorem badRaw_vertex (v : quadraticSpec.shape.Vertex) :
     badRaw.vertex v = ActualModelExamples.natural :=
   BoundedPrimitiveBasicExamples.quadraticCoefficients_recovers

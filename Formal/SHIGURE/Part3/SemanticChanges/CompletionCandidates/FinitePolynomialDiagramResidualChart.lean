@@ -35,9 +35,11 @@ def universalRaw : P.RawData P.Ambient where
   matrices e s i j := X (.inr (.inl ⟨e, s, i, j⟩))
   parameters p i := X (.inr (.inr ⟨p, i⟩))
 
+/-- The closed fixed inclusion injects total symbols into the finite ambient signature. -/
 instance fixedTotalFinite (f : P.FixedBlock) : Finite (P.fixedSignature f).Total :=
   Finite.of_injective (P.fixedNames f).val.onTotal (P.fixedNames f).property.2.1
 
+/-- The closed fixed inclusion injects quantity symbols into the finite ambient signature. -/
 instance fixedQuantityFinite (f : P.FixedBlock) : Finite (P.fixedSignature f).Quantity :=
   Finite.of_injective (P.fixedNames f).val.onQuantity (P.fixedNames f).property.2.2.2.2
 
@@ -54,6 +56,8 @@ abbrev ResidualSlot :=
    (Σ f : P.FixedBlock, Σ q : (P.fixedSignature f).Quantity,
     Fin (P.fixedRank f ((P.fixedSignature f).quantityArity q).output)))))
 
+/-- Finite vertices, Laws, primitives, fixed blocks and output ranks give finite residual
+slots; monomial indices remain unrestricted. -/
 instance residualSlotFinite : Finite P.ResidualSlot := by
   unfold ResidualSlot
   infer_instance
@@ -108,6 +112,8 @@ theorem universal_matrix_specialize (x : P.RawData R) (e : P.shape.Edge) :
   rw [aeval_X]
   rfl
 
+/-- Evaluating the universal base change of fixed data recovers its original coefficient base
+change. -/
 private theorem fixedData_specialize (x : P.RawData R) (f : P.FixedBlock) :
     ((P.fixedData f).baseChange (algebraMap k P.Ambient)).baseChange
       (aeval x.coordinates).toRingHom = (P.fixedData f).baseChange (algebraMap k R) := by
@@ -196,6 +202,7 @@ theorem residual_coeff_specialize (x : P.RawData R) (s : P.ResidualSlot)
 
 end PolynomialDiagramSpec
 
+/-- Entrywise coefficient mapping commutes with the original interpretation transport. -/
 private theorem pathMatrix_cast_map {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
     {P : PolynomialDiagramSpec k} {a b : P.shape.Vertex}
     {i j : Interpretation (P.theory a) (P.theory b)} (same : i = j)
@@ -207,6 +214,8 @@ private theorem pathMatrix_cast_map {k R S : Type u} [CommRing k] [CommRing R] [
   cases same
   rfl
 
+/-- Coefficient mapping preserves the identity matrix at every finite rank, including rank
+zero. -/
 private theorem stateMatrix_identity_map {R S : Type u} [CommRing R] [CommRing S]
     {σ : Type u} (m : σ → ℕ) (f : R →+* S) :
     (StateMatrices.identity R m).map f = StateMatrices.identity S m := by
@@ -214,6 +223,7 @@ private theorem stateMatrix_identity_map {R S : Type u} [CommRing R] [CommRing S
   simp only [StateMatrices.map_apply, StateMatrices.identity, Matrix.one_apply]
   split_ifs <;> simp only [map_one, map_zero]
 
+/-- Entrywise coefficient mapping preserves the original typed matrix product. -/
 private theorem stateMatrix_comp_map {R S : Type u} [CommRing R] [CommRing S]
     {σ τ υ : Type u} {a : σ → τ} {b : τ → υ}
     {m : σ → ℕ} {n : τ → ℕ} {p : υ → ℕ}
@@ -246,6 +256,7 @@ namespace PolynomialDiagramSpec
 
 variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
 
+/-- Evaluating universal generator matrices recovers the original matrix along every path. -/
 private theorem universal_pathMatrix_specialize {R : Type u} [CommRing R] [Algebra k R]
     (x : P.RawData R)
     {a b : P.shape.Vertex} (p : Quiver.Path a b) :
@@ -267,6 +278,8 @@ abbrev ScalarSlot :=
     Fin (P.rank (P.shape.target r) ((P.pathInterpretation (P.shape.left r)).onSort s)) ×
       Fin (P.rank (P.shape.source r) s)) ⊕ P.EquationName)
 
+/-- Finite shared-sort entries, named path entries and extra equations give finite scalar
+slots. -/
 instance scalarSlotFinite : Finite P.ScalarSlot := by
   unfold ScalarSlot
   infer_instance
@@ -382,6 +395,8 @@ namespace CandidateDiagram
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   {P : PolynomialDiagramSpec k} (c : CandidateDiagram P R)
 
+/-- The candidate Law, primitive and fixed-reduct equations annihilate every residual
+coefficient. -/
 private theorem residual_zero (s : P.ResidualSlot) (ν : P.residualVariables s →₀ ℕ) :
     coeff ν (P.residualPolynomial c.data s) = 0 := by
   rcases s with ⟨v, l, j⟩ | (⟨e, f, j⟩ | (⟨e, q, j⟩ | (⟨f, op, j⟩ | ⟨f, q, j⟩)))
@@ -391,6 +406,8 @@ private theorem residual_zero (s : P.ResidualSlot) (ν : P.residualVariables s �
   · exact (c.fixed f).1 op j ν
   · exact (c.fixed f).2 q j ν
 
+/-- Candidate shared matrices, named paths and extra equations annihilate the scalar
+residuals. -/
 private theorem scalar_zero (s : P.ScalarSlot) : P.scalarResidual c.data s = 0 := by
   rcases s with ⟨e, s, i, j⟩ | (⟨r, s, i, j⟩ | i)
   · exact sub_eq_zero.mpr (c.shared e s.val s.property i j)
@@ -417,6 +434,8 @@ open ConstrainedChanges AlgebraicGeometry Opposite
 
 variable {k : Type u} [CommRing k] (P : PolynomialDiagramSpec k)
 
+/-- The finite residual generators and unit conditions reconstruct all original candidate
+fields through the residual ideal. -/
 private def candidateOfVanishing {R : Type u} [CommRing R] [Algebra k R]
     (x : P.RawData R) (vanishes : ∀ g ∈ P.finiteGenerators, aeval x.coordinates g = 0)
     (units : ∀ i, IsUnit (aeval x.coordinates (P.unitValue i))) : CandidateDiagram P R := by
@@ -460,12 +479,15 @@ def unitEnumeration : P.UnitName ≃ Fin P.unitCount := by
   letI := Fintype.ofFinite P.UnitName
   exact Fintype.equivFin P.UnitName
 
+/-- Enumerate the finite residual generator set as the numbered equations of the chart. -/
 private def generatorAt (i : Fin P.finiteGenerators.card) : P.Ambient :=
   (P.finiteGenerators.equivFin.symm i).val
 
+/-- Each numbered chart equation is a member of the original finite residual generator set. -/
 private theorem generatorAt_mem (i : Fin P.finiteGenerators.card) :
     P.generatorAt i ∈ P.finiteGenerators := (P.finiteGenerators.equivFin.symm i).property
 
+/-- Numbering an original finite generator and reading it back returns the same polynomial. -/
 private theorem generatorAt_enumeration (g : P.Ambient) (hg : g ∈ P.finiteGenerators) :
     P.generatorAt (P.finiteGenerators.equivFin ⟨g, hg⟩) = g := by
   change (P.finiteGenerators.equivFin.symm (P.finiteGenerators.equivFin ⟨g, hg⟩)).val = g
@@ -498,12 +520,14 @@ def chartRawEquiv (R : Type u) : (Fin P.coordinateCount → R) ≃ P.RawData R w
       (P.coordinateEnumeration.symm (P.coordinateEnumeration c)) = P.rawCoordinateEquiv R x c
     rw [Equiv.symm_apply_apply]
 
+/-- Numbered chart coordinates recover the full primitive, matrix and parameter readout. -/
 private theorem chartRawEquiv_coordinates (R : Type u) (x : Fin P.coordinateCount → R) :
     P.rawCoordinateEquiv R (P.chartRawEquiv R x) = fun c => x (P.coordinateEnumeration c) := by
   change P.rawCoordinateEquiv R ((P.rawCoordinateEquiv R).symm
     (fun c => x (P.coordinateEnumeration c))) = fun c => x (P.coordinateEnumeration c)
   exact (P.rawCoordinateEquiv R).apply_symm_apply _
 
+/-- Coordinate renaming identifies chart evaluation with evaluation on the full raw data. -/
 private theorem chart_eval_rename {R : Type u} [CommRing R] [Algebra k R]
     (x : Fin P.coordinateCount → R) (q : P.Ambient) :
     aeval x (rename P.coordinateEnumeration q) =
@@ -512,6 +536,8 @@ private theorem chart_eval_rename {R : Type u} [CommRing R] [Algebra k R]
   exact congrArg (fun y : P.Coordinate → R => aeval y q)
     (P.chartRawEquiv_coordinates R x).symm
 
+/-- Generator enumeration turns the chart equations into vanishing of every finite residual
+generator. -/
 private theorem chartPoint_vanishes {R : Type u} [CommRing R] [Algebra k R]
     (x : P.chart.Point (R := R)) :
     ∀ g ∈ P.finiteGenerators, aeval (P.chartRawEquiv R x.val).coordinates g = 0 := by
@@ -524,6 +550,7 @@ private theorem chartPoint_vanishes {R : Type u} [CommRing R] [Algebra k R]
   exact (congrArg (fun q : P.Ambient => aeval (P.chartRawEquiv R x.val).coordinates q)
     generator).symm.trans (evaluate.symm.trans h)
 
+/-- Unit enumeration recovers each original unit polynomial from the chart point conditions. -/
 private theorem chartPoint_units {R : Type u} [CommRing R] [Algebra k R]
     (x : P.chart.Point (R := R)) (i : P.UnitName) :
     IsUnit (aeval (P.chartRawEquiv R x.val).coordinates (P.unitValue i)) := by
@@ -536,10 +563,14 @@ private theorem chartPoint_units {R : Type u} [CommRing R] [Algebra k R]
       (congrArg (fun q : P.Ambient => aeval (P.chartRawEquiv R x.val).coordinates q) values)
   exact Eq.mp (congrArg IsUnit evaluate) h
 
+/-- Recover a full candidate from a chart point using its residual vanishing and unit
+conditions. -/
 private def candidateOfPoint {R : Type u} [CommRing R] [Algebra k R]
     (x : P.chart.Point (R := R)) : CandidateDiagram P R :=
   P.candidateOfVanishing (P.chartRawEquiv R x.val) (P.chartPoint_vanishes x) (P.chartPoint_units x)
 
+/-- Retain all candidate coordinates in a chart point using finite residual vanishing and unit
+equations. -/
 private def pointOfCandidate {R : Type u} [CommRing R] [Algebra k R]
     (c : CandidateDiagram P R) : P.chart.Point (R := R) := by
   let x := (P.chartRawEquiv R).symm c.data

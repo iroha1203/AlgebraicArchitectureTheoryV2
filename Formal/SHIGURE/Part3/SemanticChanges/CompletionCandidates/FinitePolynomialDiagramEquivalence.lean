@@ -36,6 +36,7 @@ def diagramPathMatrix (P : PolynomialDiagramSpec k)
         StateMatrices R i.onSort (P.rank a) (P.rank c)) (P.pathInterpretation_cons p e).symm)
           ((M ⟨b, c, e⟩).comp ih)) b p
 
+/-- Evaluating an interpretation-transported matrix transports the same whole natural family. -/
 private theorem matrix_cast_toNatural {P : PolynomialDiagramSpec k}
     {a b : P.shape.Vertex} {i j : Interpretation (P.theory a) (P.theory b)}
     (same : i = j) (M : StateMatrices R i.onSort (P.rank a) (P.rank b)) :
@@ -178,14 +179,17 @@ namespace NaturalDiagramData
 
 variable {P : PolynomialDiagramSpec k}
 
+/-- Bounded coefficient readout recovers the independently supplied vertex structure. -/
 private theorem readout_vertex (D : NaturalDiagramData P R) (v : P.shape.Vertex) :
     D.readout.vertex v = (D.models v).val := D.readout_recovers_vertex v
 
+/-- The state-matrix equivalence recovers every independently supplied generator family. -/
 private theorem readout_edges (D : NaturalDiagramData P R) :
     D.readout.edge = (fun e => (D.edge e).val) := by
   funext e
   exact D.readout_recovers_edge e
 
+/-- Generator recovery preserves the independent natural family along every original path. -/
 private theorem readout_pathFamily (D : NaturalDiagramData P R)
     {a b : P.shape.Vertex} (p : Quiver.Path a b) :
     diagramPathFamily P D.readout.edge p = D.pathFamily p :=

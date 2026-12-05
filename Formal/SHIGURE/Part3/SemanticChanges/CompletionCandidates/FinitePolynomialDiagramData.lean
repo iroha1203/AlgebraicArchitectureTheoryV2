@@ -178,6 +178,8 @@ abbrev theory (v : P.shape.Vertex) := equationTheory (P.equation v)
 abbrev Coordinate := PolynomialDiagramCoordinate P.shape P.signature P.rank P.degree
   (fun e => (P.interpretation e).onSort) P.Parameter P.parameterVertex P.parameterSort
 
+/-- Coordinate finiteness follows from finite vertices, generators, bounded primitive indices
+and parameters. -/
 instance coordinateFinite : Finite P.Coordinate := by
   unfold Coordinate PolynomialDiagramCoordinate
   infer_instance
@@ -236,6 +238,8 @@ def loopPath : ℕ → @Quiver.Path oneLoop.Vertex oneLoop.quiver PUnit.unit PUn
   | 0 => .nil
   | n + 1 => (loopPath n).cons PUnit.unit
 
+/-- The n-fold loop has length n, retaining arbitrarily long paths in a finite generating
+diagram. -/
 @[simp] theorem loopPath_length (n : ℕ) : (loopPath n).length = n := by
   induction n with
   | zero => rfl

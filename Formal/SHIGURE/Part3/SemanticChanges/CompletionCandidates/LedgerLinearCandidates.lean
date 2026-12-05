@@ -170,12 +170,15 @@ def ledgerRawCoefficients (D : LedgerRawData R) : Fin 6 → R :=
     extractMatrix D.i ⟨0⟩ ⟨0⟩, extractMatrix D.i ⟨1⟩ ⟨0⟩,
     extractMatrix D.j ⟨0⟩ ⟨0⟩, extractMatrix D.j ⟨1⟩ ⟨0⟩]
 
+/-- Extracting coefficients from the evaluated natural maps recovers the original six-entry
+tuple. -/
 @[simp] theorem ledgerRawCoefficients_of (x : Fin 6 → R) :
     ledgerRawCoefficients (ledgerRawOfCoefficients x) = x := by
   funext k
   fin_cases k <;> simp [ledgerRawCoefficients, ledgerRawOfCoefficients,
     extractMatrix_evaluateMatrix]
 
+/-- Evaluating extracted matrices recovers all three independently supplied natural maps. -/
 @[simp] theorem ledgerRawOfCoefficients_extract (D : LedgerRawData R) :
     ledgerRawOfCoefficients (ledgerRawCoefficients D) = D := by
   apply LedgerRawData.ext
@@ -209,6 +212,7 @@ def ledgerRawEquiv : (Fin 6 → R) ≃ LedgerRawData R where
   left_inv := ledgerRawCoefficients_of
   right_inv := ledgerRawOfCoefficients_extract
 
+/-- The actual projection on every coefficient algebra uses the original a and b coefficients. -/
 @[simp] theorem ledger_p_app (x : Fin 6 → R)
     (S : Type u) [CommRing S] [Algebra R S] (v : Fin 2 → S) :
     (ledgerRawOfCoefficients x).read S v =
@@ -219,6 +223,8 @@ def ledgerRawEquiv : (Fin 6 → R) ≃ LedgerRawData R where
     (fun k : Fin 2 => algebraMap R S (![x 0, x 1] k) * v k) (fun _ => rfl)
   exact reindex.trans (by simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one])
 
+/-- The actual splitting map uses the original c and d coefficients on every coefficient
+algebra. -/
 @[simp] theorem ledger_i_app (x : Fin 6 → R)
     (S : Type u) [CommRing S] [Algebra R S] (a : S) :
     (fun k : Fin 2 => (ledgerRawOfCoefficients x).i.app S (fun _ => a) ⟨k⟩) =
@@ -227,6 +233,8 @@ def ledgerRawEquiv : (Fin 6 → R) ≃ LedgerRawData R where
   fin_cases k <;> simp [ledgerRawOfCoefficients, evaluateMatrix,
     Matrix.mulVec, dotProduct]
 
+/-- The actual compaction map uses the original r and s coefficients on every coefficient
+algebra. -/
 @[simp] theorem ledger_j_app (x : Fin 6 → R)
     (S : Type u) [CommRing S] [Algebra R S] (a : S) :
     (fun k : Fin 2 => (ledgerRawOfCoefficients x).j.app S (fun _ => a) ⟨k⟩) =
@@ -285,6 +293,7 @@ def nativeArrow (D : LedgerLinearData R)
       (CopyingLedgerExamples.atomicModel S) :=
   ((D.val.admissible_iff_native_preserves).1 D.property S).toModelHom
 
+/-- Reconstructing the native arrow retains each original carrier map unchanged. -/
 @[simp] theorem nativeArrow_apply (D : LedgerLinearData R)
     (S : Type u) [CommRing S] [Algebra R S] (s)
     (v : (D.val.sourceModel S).obj.carrier s) :
