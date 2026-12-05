@@ -270,4 +270,24 @@ import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedMapSquare
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedSemanticSquare
 import Formal.SHIGURE.Part3.SemanticChanges.NamedStructureMapRestriction
 
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedCategoryEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedCommaHReadout
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedCommaObjectEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedCoreEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedTargetComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedHomEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIdentityPairExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIndependentIsoExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIsoAssembly
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIsoComposition
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedIsoPairEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedOperationCoverage
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPairAssembly
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPairCarriers
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPairMinimalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPairRoundtrips
+import Formal.SHIGURE.Part3.SemanticChanges.NamedMapAssignmentTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NamedMapPrimitiveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.SharedPrimitiveNameCoverage
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
