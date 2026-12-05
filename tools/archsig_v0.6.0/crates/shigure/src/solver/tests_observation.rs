@@ -548,3 +548,130 @@ fn observation_scheme_zero_root_existential_rank2_and_realization_cap() {
         Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
     ));
 }
+
+#[test]
+fn obs_to_json_with_pair_cap_preserves_count_and_prefix() {
+    use archsig_common::canonical::Json;
+
+    let task = CheckedObservationTask::validate(ObservationTaskSpec {
+        name: "obs_pair_cap".to_owned(),
+        family: w4_obs_family(),
+        point_domain: PointDomain::AlgebraicClosure,
+        base_value: vec![],
+        observations: vec![
+            CandidateObservationDecl {
+                id: "e1".to_owned(),
+                components: vec![NamedPoly::new("v", PolyExpr::param("a"))],
+                cost: Some(BigInt::from(10)),
+                origin: src("obs-e1", OriginKind::StaticAnalysis),
+            },
+            CandidateObservationDecl {
+                id: "e2".to_owned(),
+                components: vec![NamedPoly::new("v", PolyExpr::param("b"))],
+                cost: Some(BigInt::from(2)),
+                origin: src("obs-e2", OriginKind::RuntimeObservation),
+            },
+            CandidateObservationDecl {
+                id: "e3".to_owned(),
+                components: vec![NamedPoly::new(
+                    "v",
+                    PolyExpr::sum(PolyExpr::param("a"), PolyExpr::param("b")),
+                )],
+                cost: Some(BigInt::from(3)),
+                origin: src("obs-e3", OriginKind::RuntimeObservation),
+            },
+        ],
+        law_readout: None,
+        provenance: Provenance::default(),
+    })
+    .unwrap();
+    let outcome = solve_observation_task(&task);
+    assert_eq!(outcome.verdict, Verdict::Established);
+    let detail = outcome.observations.as_ref().expect("observations detail");
+    assert!(detail.distinguishing_pair_count >= 4);
+    assert_eq!(
+        detail.distinguishing_pairs.len(),
+        detail.distinguishing_pair_count
+    );
+
+    let full_json = detail.to_json();
+    assert_eq!(full_json, detail.to_json_with_pair_cap(None));
+
+    let capped_json = detail.to_json_with_pair_cap(Some(2));
+    let (Json::Obj(full_obj), Json::Obj(cap_obj)) = (&full_json, &capped_json) else {
+        panic!("expected json objects");
+    };
+    assert_eq!(
+        full_obj.get("distinguishing_pair_count"),
+        cap_obj.get("distinguishing_pair_count")
+    );
+    assert_eq!(
+        full_obj.get("minimal_sufficient_sets"),
+        cap_obj.get("minimal_sufficient_sets")
+    );
+    let (Some(Json::Arr(full_pairs)), Some(Json::Arr(cap_pairs))) = (
+        full_obj.get("distinguishing_pairs"),
+        cap_obj.get("distinguishing_pairs"),
+    ) else {
+        panic!("expected distinguishing_pairs arrays");
+    };
+    assert_eq!(cap_pairs.len(), 2);
+    assert_eq!(&full_pairs[..2], &cap_pairs[..]);
+
+    // solve_observation_task_with_pair_cap も全件数・極小十分集合・先頭2件を完全保存する
+    let capped_outcome = crate::solver::solve_observation_task_with_pair_cap(&task, Some(2));
+    let capped_detail = capped_outcome
+        .observations
+        .as_ref()
+        .expect("capped observations detail");
+    assert_eq!(capped_outcome.verdict, outcome.verdict);
+    assert_eq!(
+        capped_detail.distinguishing_pair_count,
+        detail.distinguishing_pair_count
+    );
+    assert_eq!(
+        capped_detail.minimal_sufficient_sets,
+        detail.minimal_sufficient_sets
+    );
+    assert_eq!(capped_detail.cost_ranked_sets, detail.cost_ranked_sets);
+    assert_eq!(capped_detail.distinguishing_pairs.len(), 2);
+    assert_eq!(
+        capped_detail.distinguishing_pairs,
+        detail.distinguishing_pairs[..2]
+    );
+
+    // 不十分（Verdict::Refuted / first_insuff.is_some()）分岐でも全件数・反例・先頭2件が一致する
+    let insuff_task = CheckedObservationTask::validate(ObservationTaskSpec {
+        name: "obs_pair_cap_insuff".to_owned(),
+        family: w4_obs_family(),
+        point_domain: PointDomain::AlgebraicClosure,
+        base_value: vec![],
+        observations: vec![CandidateObservationDecl {
+            id: "e2_only".to_owned(),
+            components: vec![NamedPoly::new("v", PolyExpr::param("b"))],
+            cost: Some(BigInt::from(2)),
+            origin: src("obs-e2-only", OriginKind::RuntimeObservation),
+        }],
+        law_readout: None,
+        provenance: Provenance::default(),
+    })
+    .unwrap();
+    let insuff_full = solve_observation_task(&insuff_task);
+    let insuff_cap = crate::solver::solve_observation_task_with_pair_cap(&insuff_task, Some(2));
+    assert_eq!(insuff_full.verdict, Verdict::Refuted);
+    assert_eq!(insuff_cap.verdict, Verdict::Refuted);
+    let fd = insuff_full
+        .observations
+        .as_ref()
+        .expect("full insuff detail");
+    let cd = insuff_cap
+        .observations
+        .as_ref()
+        .expect("capped insuff detail");
+    assert!(!cd.sufficient);
+    assert_eq!(cd.distinguishing_pair_count, fd.distinguishing_pair_count);
+    assert!(cd.distinguishing_pair_count >= 4);
+    assert_eq!(cd.insufficiency_witness, fd.insufficiency_witness);
+    assert_eq!(cd.distinguishing_pairs.len(), 2);
+    assert_eq!(cd.distinguishing_pairs, fd.distinguishing_pairs[..2]);
+}

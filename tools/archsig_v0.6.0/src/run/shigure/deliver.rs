@@ -312,7 +312,8 @@ pub(in crate::run) fn build_shigure_entry_wire(
 
     let concise = crate::cli::effective_detail_level() == crate::cli::DetailLevel::Concise;
     if let Some(outcome) = outcome_opt {
-        let mut outcome_json = outcome.to_json();
+        let list_cap = (concise && !need_saved).then_some(super::concise::MAX_CONCISE_EXAMPLES);
+        let mut outcome_json = outcome.to_json_with_list_cap(list_cap);
         if let Verdict::Undetermined(reason) = &outcome.verdict
             && let Json::Obj(ref mut fields) = outcome_json
         {

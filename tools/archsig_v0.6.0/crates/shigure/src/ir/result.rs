@@ -451,6 +451,11 @@ pub struct ShigureOutcome {
 
 impl ShigureOutcome {
     pub fn to_json(&self) -> Json {
+        self.to_json_with_list_cap(None)
+    }
+
+    /// `max_list_items` 指定時は、concise 出力で切り詰められる巨大配列の不要な JSON 化を避ける。
+    pub fn to_json_with_list_cap(&self, max_list_items: Option<usize>) -> Json {
         let mut obj = JsonObject::from([
             ("verdict".into(), Json::str(self.verdict.wire())),
             ("coeff_domain".into(), self.coeff_domain.wire()),
@@ -499,7 +504,10 @@ impl ShigureOutcome {
             obj.insert("chevalley".into(), chevalley.to_json());
         }
         if let Some(observations) = &self.observations {
-            obj.insert("observations".into(), observations.to_json());
+            obj.insert(
+                "observations".into(),
+                observations.to_json_with_pair_cap(max_list_items),
+            );
         }
         if let Some(lift) = &self.lift {
             obj.insert("lift".into(), lift.to_json());

@@ -26,6 +26,16 @@ use std::collections::BTreeMap;
 
 /// `shigure_observations` の計算核入口（G-142 G5–G6）。
 pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
+    solve_observation_task_with_pair_cap(task, None)
+}
+
+/// `shigure_observations` の計算核入口。`max_pairs` 指定時は全異判定対に基づく
+/// `distinguishing_pair_count`・極小十分観測集合・反例を完全計算したうえで、
+/// 出力用の `distinguishing_pairs` 先頭 `max_pairs` 件だけを具現化する。
+pub fn solve_observation_task_with_pair_cap(
+    task: &CheckedObservationTask,
+    max_pairs: Option<usize>,
+) -> ShigureOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
@@ -208,10 +218,16 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         }
     }
 
-    // 異判定対 D_R と各対の分離添字ビットマスク D_d を生成する。
-    let mut pairs: Vec<(u16, DistinguishingPairSummary)> = Vec::new();
-    let mut first_insuff: Option<(usize, usize, DistinguishingPairSummary)> = None;
-    for ci in 0..c_list.len() {
+    // 異判定対 D_R と各対の分離添字ビットマスク D_d を軽量インデックスで収集する。
+    // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
+    let mut pair_count: usize = 0;
+    let mut pair_records: Vec<(u16, usize, usize, usize)> = match max_pairs {
+        Some(cap) => Vec::with_capacity(cap.min(64)),
+        None => Vec::new(),
+    };
+    let mut mask_to_rep: BTreeMap<u16, (usize, usize, usize)> = BTreeMap::new();
+    let mut first_insuff: Option<(usize, usize, usize)> = None;
+    for (ci, _) in c_list.iter().enumerate() {
         for ua in 0..u_list.len() {
             for ub in (ua + 1)..u_list.len() {
                 if chi_table[ua][ci] == chi_table[ub][ci] {
@@ -223,24 +239,25 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
                     (ub, ua)
                 };
                 let mut d_mask: u16 = 0;
-                let mut sep_ids = Vec::new();
-                for (oi, decl) in obs_decls.iter().enumerate() {
-                    if obs_matrix[pass_idx][oi] != obs_matrix[fail_idx][oi] {
+                for (oi, (vp, vf)) in obs_matrix[pass_idx]
+                    .iter()
+                    .zip(&obs_matrix[fail_idx])
+                    .enumerate()
+                {
+                    if vp != vf {
                         d_mask |= 1u16 << oi;
-                        sep_ids.push(decl.id.clone());
                     }
                 }
-                let summary = DistinguishingPairSummary {
-                    u_pass: u_list[pass_idx].to_witness(),
-                    u_fail: u_list[fail_idx].to_witness(),
-                    candidate_id: c_list[ci].candidate_id.clone(),
-                    candidate_assignments: c_list[ci].assignments.clone(),
-                    separating_observations: sep_ids,
-                };
                 if d_mask == 0 && first_insuff.is_none() {
-                    first_insuff = Some((pass_idx, fail_idx, summary.clone()));
+                    first_insuff = Some((ci, pass_idx, fail_idx));
                 }
-                pairs.push((d_mask, summary));
+                mask_to_rep
+                    .entry(d_mask)
+                    .or_insert((ci, pass_idx, fail_idx));
+                pair_count += 1;
+                if max_pairs.is_none_or(|cap| pair_records.len() < cap) {
+                    pair_records.push((d_mask, ci, pass_idx, fail_idx));
+                }
             }
         }
     }
@@ -250,7 +267,7 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         &u_vars,
         &u_list,
         &coeff_domain,
-        pairs.is_empty(),
+        pair_count == 0,
     ) {
         Ok(cmp) => cmp,
         Err(reason) => {
@@ -258,10 +275,35 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         }
     };
 
-    let pair_summaries: Vec<DistinguishingPairSummary> =
-        pairs.iter().map(|(_, s)| s.clone()).collect();
+    let u_witnesses: Vec<_> = u_list.iter().map(EnumRealization::to_witness).collect();
+    let sep_ids_by_mask: BTreeMap<u16, Vec<String>> = mask_to_rep
+        .keys()
+        .map(|&mask| {
+            let ids = obs_decls
+                .iter()
+                .enumerate()
+                .filter(|(oi, _)| (mask & (1u16 << oi)) != 0)
+                .map(|(_, decl)| decl.id.clone())
+                .collect();
+            (mask, ids)
+        })
+        .collect();
+    let build_summary =
+        |d_mask: u16, ci: usize, pass_idx: usize, fail_idx: usize| DistinguishingPairSummary {
+            u_pass: u_witnesses[pass_idx].clone(),
+            u_fail: u_witnesses[fail_idx].clone(),
+            candidate_id: c_list[ci].candidate_id.clone(),
+            candidate_assignments: c_list[ci].assignments.clone(),
+            separating_observations: sep_ids_by_mask.get(&d_mask).cloned().unwrap_or_default(),
+        };
 
-    if let Some((pass_idx, _fail_idx, ins_pair)) = first_insuff {
+    if let Some((ins_ci, pass_idx, fail_idx)) = first_insuff {
+        let ins_pair = build_summary(0, ins_ci, pass_idx, fail_idx);
+        let pair_summaries: Vec<DistinguishingPairSummary> = pair_records
+            .iter()
+            .take(max_pairs.unwrap_or(usize::MAX))
+            .map(|&(dm, ci, p, f)| build_summary(dm, ci, p, f))
+            .collect();
         let identical = obs_decls
             .iter()
             .enumerate()
@@ -290,7 +332,7 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
             chevalley: None,
             observations: Some(ObservationOutcomeDetail {
                 sufficient: false,
-                distinguishing_pair_count: pairs.len(),
+                distinguishing_pair_count: pair_count,
                 distinguishing_pairs: pair_summaries,
                 insufficiency_witness: Some(InsufficiencyWitness {
                     pair: ins_pair,
@@ -312,7 +354,7 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
     }
 
     let has_costs = !obs_decls.is_empty() && obs_decls.iter().all(|o| o.cost.is_some());
-    if pairs.is_empty() {
+    if pair_count == 0 {
         let zero_cost = has_costs.then(|| "0".to_owned());
         let empty_set = MinimalObservationSet {
             observations: vec![],
@@ -363,14 +405,8 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         };
     }
 
-    // 重複分離集合ビットマスクを圧縮し、代表の異判定対を保持する。
-    let mut mask_to_pair: BTreeMap<u16, DistinguishingPairSummary> = BTreeMap::new();
-    for (d_mask, summary) in &pairs {
-        mask_to_pair
-            .entry(*d_mask)
-            .or_insert_with(|| summary.clone());
-    }
-    let unique_masks: Vec<u16> = mask_to_pair.keys().copied().collect();
+    // 重複分離集合ビットマスクを圧縮し、代表の異判定対インデックスから必要時にのみ展開する。
+    let unique_masks: Vec<u16> = mask_to_rep.keys().copied().collect();
 
     let minimal_masks = match enumerate_all_minimal_hitting_sets(m_obs, &unique_masks) {
         Ok(ms) => ms,
@@ -400,12 +436,12 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
                 cost_sum += c;
             }
             let reduced = mask & !bit;
-            let unsep = unique_masks
+            let (&unsep_mask, &(rep_ci, rep_pass, rep_fail)) = unique_masks
                 .iter()
                 .find(|&&dm| (dm & reduced) == 0)
-                .and_then(|dm| mask_to_pair.get(dm))
-                .expect("minimality guarantees at least one unseparated pair upon single removal")
-                .clone();
+                .and_then(|dm| mask_to_rep.get_key_value(dm))
+                .expect("minimality guarantees at least one unseparated pair upon single removal");
+            let unsep = build_summary(unsep_mask, rep_ci, rep_pass, rep_fail);
             removals.push(RemovalCounterexample {
                 removed_observation: decl.id.clone(),
                 unseparated_pair: unsep,
@@ -433,6 +469,12 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         })
         .collect();
 
+    let pair_summaries: Vec<DistinguishingPairSummary> = pair_records
+        .iter()
+        .take(max_pairs.unwrap_or(usize::MAX))
+        .map(|&(dm, ci, p, f)| build_summary(dm, ci, p, f))
+        .collect();
+
     ShigureOutcome {
         verdict: Verdict::Established,
         coeff_domain,
@@ -450,7 +492,7 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
         chevalley: None,
         observations: Some(ObservationOutcomeDetail {
             sufficient: true,
-            distinguishing_pair_count: pairs.len(),
+            distinguishing_pair_count: pair_count,
             distinguishing_pairs: pair_summaries,
             insufficiency_witness: None,
             minimal_sufficient_sets: minimal_sets,

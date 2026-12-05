@@ -14,6 +14,7 @@ use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, Silence
 use crate::ir::result_phase5_rev::{MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec};
 use crate::ir::term::CoeffDomain;
+use crate::solver::coord_completions::{CompiledCoordSpace, has_coord_completion};
 use crate::solver::partial_affine::scalar_to_rat;
 use crate::solver::revision::{NormScalar, enumerate_coord_completions, point_domain_for};
 use std::collections::{BTreeMap, BTreeSet};
@@ -108,6 +109,8 @@ fn solve_multisource_inner(
         });
     }
 
+    let compiled_space = CompiledCoordSpace::compile(task.coords(), domain)?;
+
     let check_subset_consistent = |indices: &[usize]| -> Result<bool, SilenceReason> {
         let mut assigns = Vec::new();
         let mut forbids = Vec::new();
@@ -118,15 +121,14 @@ fn solve_multisource_inner(
             forbids.extend(s.forbidden.iter().cloned());
             cons.extend(s.extra_constraints.iter());
         }
-        let comps = enumerate_coord_completions(
-            task.coords(),
+        has_coord_completion(
+            &compiled_space,
             &assigns,
             &forbids,
             &cons,
             domain,
             crate::limits::active_limits().max_support_completions,
-        )?;
-        Ok(!comps.is_empty())
+        )
     };
 
     // 定理 19.9: サイズ昇順（k = 0..=m）で包含極小衝突集合を有限列挙する

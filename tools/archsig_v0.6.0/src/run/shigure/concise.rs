@@ -2,7 +2,7 @@
 
 use archsig_common::canonical::{Json, JsonObject};
 
-const MAX_CONCISE_EXAMPLES: usize = 3;
+pub(in crate::run) const MAX_CONCISE_EXAMPLES: usize = 3;
 const MAX_CONCISE_ARRAY: usize = 8;
 const MAX_CONCISE_STR_BYTES: usize = 1024;
 
@@ -185,9 +185,20 @@ fn trim_nested(value: &Json, parent_key: Option<&str>, omitted_fields: &mut Vec<
                 if CAP_LIST_KEYS.contains(&k.as_str())
                     && let Json::Arr(items) = v
                 {
-                    if items.len() > MAX_CONCISE_EXAMPLES {
+                    let total = if k == "distinguishing_pairs" {
+                        entries
+                            .get("distinguishing_pair_count")
+                            .and_then(|n| match n {
+                                Json::Nat(cnt) => Some(*cnt as usize),
+                                _ => None,
+                            })
+                            .unwrap_or(items.len())
+                    } else {
+                        items.len()
+                    };
+                    if total > MAX_CONCISE_EXAMPLES {
                         record_omitted(omitted_fields, k);
-                        out.insert(format!("{k}_total"), Json::Nat(items.len() as u64));
+                        out.insert(format!("{k}_total"), Json::Nat(total as u64));
                     }
                     out.insert(
                         k.clone(),
@@ -295,5 +306,37 @@ mod tests {
                 "missing `{expected}` in {omitted:?}"
             );
         }
+    }
+
+    #[test]
+    fn concise_uses_distinguishing_pair_count_for_pre_capped_pairs() {
+        let input = Json::obj([
+            ("verdict", Json::str("established")),
+            (
+                "observations",
+                Json::obj([
+                    ("sufficient", Json::Bool(true)),
+                    ("distinguishing_pair_count", Json::Nat(10)),
+                    (
+                        "distinguishing_pairs",
+                        Json::Arr(vec![Json::str("p0"), Json::str("p1"), Json::str("p2")]),
+                    ),
+                ]),
+            ),
+        ]);
+        let trimmed = trim_shigure_outcome_concise(&input);
+        let Json::Obj(fields) = &trimmed else {
+            panic!("expected Obj");
+        };
+        let Some(Json::Obj(obs)) = fields.get("observations") else {
+            panic!("expected observations");
+        };
+        assert_eq!(obs.get("distinguishing_pair_count"), Some(&Json::Nat(10)));
+        assert_eq!(obs.get("distinguishing_pairs_total"), Some(&Json::Nat(10)));
+        assert!(matches!(obs.get("distinguishing_pairs"), Some(Json::Arr(a)) if a.len() == 3));
+        let Some(Json::Arr(omitted)) = fields.get("omitted_fields") else {
+            panic!("expected omitted_fields");
+        };
+        assert!(omitted.contains(&Json::str("distinguishing_pairs")));
     }
 }
