@@ -265,6 +265,19 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "distance_to_goal",
     "distances_from_start",
     "distances_to_goal",
+    // 第20章後半 結論注入禁止欄（#6837）
+    "locally_visible",
+    "local_visibility",
+    "ambient_z_extension_exists",
+    "image_factorization",
+    "shared_faithful",
+    "shared_matching_faithful",
+    "false_match_counterexample",
+    "visibility_counterexample",
+    "minimal_completions",
+    "min_cost_completions",
+    "completion_exists",
+    "unresolved_counterexample",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

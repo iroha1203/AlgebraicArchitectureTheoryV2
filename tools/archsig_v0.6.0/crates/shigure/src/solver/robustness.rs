@@ -270,6 +270,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 
@@ -352,6 +353,7 @@ fn undetermined_robustness(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 
@@ -623,6 +625,7 @@ fn finish_empty_fiber_outcome(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 

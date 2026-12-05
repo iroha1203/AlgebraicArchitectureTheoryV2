@@ -931,33 +931,13 @@ pub(crate) fn artin_undetermined(
     provenance: Provenance,
     reason: SilenceReason,
 ) -> ShigureOutcome {
-    ShigureOutcome {
-        verdict: Verdict::Undetermined(reason),
+    ShigureOutcome::empty_fields(
+        Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
         applicability,
         provenance,
-        residual_ideal: Vec::new(),
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-    }
+    )
 }
 
 pub(crate) fn artin_outcome(
@@ -968,31 +948,14 @@ pub(crate) fn artin_outcome(
     provenance: Provenance,
     detail: ArtinOutcomeDetail,
 ) -> ShigureOutcome {
-    ShigureOutcome {
+    let mut outcome = ShigureOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
         applicability,
         provenance,
-        residual_ideal: detail.eliminated_residuals.clone(),
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: Some(detail),
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-    }
+    );
+    outcome.residual_ideal = detail.eliminated_residuals.clone();
+    outcome.artin = Some(detail);
+    outcome
 }

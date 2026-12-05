@@ -849,4 +849,7 @@ fn collect_shigure_edges(
     for (n, m) in &shig.migration_plan_tasks {
         push_fail_closed(decls, edges, n, "shigure_migration_plan", &m.reading);
     }
+    for (n, v) in &shig.visibility_tasks {
+        push_fail_closed(decls, edges, n, "shigure_visibility", &v.reading);
+    }
 }

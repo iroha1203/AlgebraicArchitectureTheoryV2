@@ -511,43 +511,24 @@ fn outcome_json_preserves_domains_silence_and_origin_kinds() {
         assert_eq!(OriginKind::from_wire(kind.wire()), Some(kind));
     }
 
-    let outcome = ShigureOutcome {
-        verdict: Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
+    let mut outcome = ShigureOutcome::empty_fields(
+        Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::RationalPoints,
             detail: "x^2 + 1 = 0 is nonempty over algebraic closure, but rational point existence is outside affine scope".into(),
         }),
-        coeff_domain: CoeffDomain::Q,
-        point_domain: PointDomain::RationalPoints,
-        applicability: vec![ApplicabilityCheck::failed(
+        CoeffDomain::Q,
+        PointDomain::RationalPoints,
+        vec![ApplicabilityCheck::failed(
             "rational_point_existence",
             MathClause::G141D5,
             "nonlinear ideal over Q",
         )],
-        provenance: Provenance::new(
+        Provenance::new(
             vec![SourceRef::new("obs-1", OriginKind::StaticAnalysis)],
             vec![MathClause::G141D5],
         ),
-        residual_ideal: vec!["x^2 + 1".into()],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-    };
+    );
+    outcome.residual_ideal = vec!["x^2 + 1".into()];
     let rendered = outcome.to_json().canonical();
     assert!(rendered.contains(r#""verdict":"undetermined""#));
     assert!(rendered.contains(r#""point_domain":"Q_points""#));

@@ -146,6 +146,7 @@ pub(super) enum DeclCategory {
     Multisource,
     RepairObs,
     MigrationPlan,
+    Visibility,
 }
 
 /// 既存の `Checker` 状態（reading・alias・vocabulary import・通常宣言名）を使って
@@ -207,6 +208,7 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 ShigureDeclAst::Multisource(_) => DeclCategory::Multisource,
                 ShigureDeclAst::RepairObs(_) => DeclCategory::RepairObs,
                 ShigureDeclAst::MigrationPlan(_) => DeclCategory::MigrationPlan,
+                ShigureDeclAst::Visibility(_) => DeclCategory::Visibility,
             };
             index.insert(name, (cat, d.span(), r_idx));
         }
@@ -284,7 +286,8 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 | ShigureDeclAst::Revision(_)
                 | ShigureDeclAst::Multisource(_)
                 | ShigureDeclAst::RepairObs(_)
-                | ShigureDeclAst::MigrationPlan(_) => {}
+                | ShigureDeclAst::MigrationPlan(_)
+                | ShigureDeclAst::Visibility(_) => {}
             }
         }
     }
@@ -375,7 +378,8 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 | ShigureDeclAst::Revision(_)
                 | ShigureDeclAst::Multisource(_)
                 | ShigureDeclAst::RepairObs(_)
-                | ShigureDeclAst::MigrationPlan(_) => {}
+                | ShigureDeclAst::MigrationPlan(_)
+                | ShigureDeclAst::Visibility(_) => {}
             }
         }
     }
@@ -396,6 +400,7 @@ pub(crate) fn check_shigure_decls<E: InputError>(
         control,
     )?;
     super::check_app_e::check_all_app_e_tasks(checker, &mut out, control)?;
+    super::check_ch20::check_all_ch20_tasks(checker, &mut out, control)?;
 
     // reading 間の依存グラフ非循環性（通常宣言と SHIGURE 宣言の混合循環も含む）を検査する。
     if !shigure_edges.is_empty() {

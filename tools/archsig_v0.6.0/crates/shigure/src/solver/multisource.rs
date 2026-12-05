@@ -915,5 +915,6 @@ fn build_outcome(
         multisource,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }

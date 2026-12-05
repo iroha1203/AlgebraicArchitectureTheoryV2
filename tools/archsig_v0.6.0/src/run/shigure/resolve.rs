@@ -19,6 +19,7 @@ use archsig_shigure::convert::{
     ToShigureMigrationPlanTask, ToShigureMultisourceTask, ToShigureObservationTask,
     ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask,
     ToShigureRevisionTask, ToShigureRobustnessTask, ToShigureTask, ToShigureTransferTask,
+    ToShigureVisibilityTask,
 };
 use std::collections::BTreeMap;
 
@@ -201,6 +202,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure migration_plan",
             &req.task_name,
         ),
+        ShigureCliQuery::Visibility => resolve_decl_with_suggestions(
+            &shigure_decls.visibility_tasks,
+            "shigure visibility",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -284,6 +290,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::MigrationPlan => converter
             .convert_migration_plan(checked)
             .map(|t| ResolvedShigurePayload::MigrationPlan(Box::new(t))),
+        ShigureCliQuery::Visibility => converter
+            .convert_visibility(checked)
+            .map(|t| ResolvedShigurePayload::Visibility(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

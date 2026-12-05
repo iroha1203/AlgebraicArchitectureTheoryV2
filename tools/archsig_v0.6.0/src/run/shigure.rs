@@ -46,12 +46,13 @@ use archsig_shigure::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTas
 use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::ir::transfer::CheckedTransferTask;
 use archsig_shigure::ir::validate::CheckedShigureTask;
+use archsig_shigure::ir::visibility::CheckedVisibilityTask;
 use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
     solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
     solve_migration_plan_task, solve_multisource_task, solve_observation_task_with_pair_cap,
     solve_occurrence_task, solve_partial_task, solve_path_task, solve_repair_obs_task,
-    solve_revision_task, solve_robustness_task, solve_transfer_task,
+    solve_revision_task, solve_robustness_task, solve_transfer_task, solve_visibility_task,
 };
 use std::collections::BTreeMap;
 
@@ -87,6 +88,7 @@ pub(in crate::run) enum ShigureCliQuery {
     Multisource,
     RepairObs,
     MigrationPlan,
+    Visibility,
 }
 
 impl ShigureCliQuery {
@@ -111,6 +113,7 @@ impl ShigureCliQuery {
             ShigureCliQuery::Multisource => "shigure_multisource",
             ShigureCliQuery::RepairObs => "shigure_repair_obs",
             ShigureCliQuery::MigrationPlan => "shigure_migration_plan",
+            ShigureCliQuery::Visibility => "shigure_visibility",
         }
     }
 }
@@ -152,6 +155,7 @@ pub(in crate::run) enum ResolvedShigurePayload {
     Multisource(Box<CheckedMultisourceTask>),
     RepairObs(Box<CheckedRepairObsTask>),
     MigrationPlan(Box<CheckedMigrationPlanTask>),
+    Visibility(Box<CheckedVisibilityTask>),
     Silenced(SilenceReason),
 }
 
@@ -182,6 +186,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 
@@ -207,6 +212,7 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::Multisource(task) => solve_multisource_task(task),
             ResolvedShigurePayload::RepairObs(task) => solve_repair_obs_task(task),
             ResolvedShigurePayload::MigrationPlan(task) => solve_migration_plan_task(task),
+            ResolvedShigurePayload::Visibility(task) => solve_visibility_task(task),
             ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
         }
     }

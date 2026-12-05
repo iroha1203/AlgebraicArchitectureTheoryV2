@@ -58,7 +58,7 @@ archsig run --help | reobserve --help | check --help | digest --help | inspect -
 `run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
 出力表現は `--format json|pretty|human`（既定 `json`）で切り替えでき、`human` では反例・修復案・欠測・由来・ソース抜粋キャレット・類似識別子候補（`suggestions`）および `SilenceReason` 対処案内（`hint`）を可読形式で表示する。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
-共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`（全 6 カテゴリ 38 キーの上限超過はいずれも終了コード `2`・`status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code: "resource_limit_exceeded"`・`limit_name: "<KEY>"` で打ち切る）、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、ワーカー並列度を指定する `--jobs <N>`（既定値 `1`、`version` を除く各サブコマンドで共通受理し、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合で出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保って並列化する）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
+共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`（全 6 カテゴリ 40 キーの上限超過はいずれも終了コード `2`・`status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code: "resource_limit_exceeded"`・`limit_name: "<KEY>"` で打ち切る）、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、ワーカー並列度を指定する `--jobs <N>`（既定値 `1`、`version` を除く各サブコマンドで共通受理し、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合で出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保って並列化する）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
 help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE`（`0` 以外の非空値）によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
 `archsig` バイナリは OS 依存のシグナル処理・原子的公開を `src/platform/` に分離し、呼び出し終了時は `ExitCode` でクリーンに終了する（`main` でリソースデストラクタを飛ばす即時終了をしない）。
@@ -92,7 +92,7 @@ Kind     ::= build | assemble | assemble_map | evaluate | check | map | compose 
            | shigure_diagram | shigure_path | shigure_transfer
            | shigure_robustness | shigure_chevalley | shigure_observations
            | shigure_lift | shigure_artin | shigure_diagnostics | shigure_atlas
-           | shigure_occurrence | shigure_partial | shigure_revision | shigure_multisource | shigure_repair_obs | shigure_migration_plan
+           | shigure_occurrence | shigure_partial | shigure_revision | shigure_multisource | shigure_visibility | shigure_repair_obs | shigure_migration_plan
 Head     ::= QName | Handle
 Argument ::= QName | Handle | Enum | Degree | Ordinal
 Handle   ::= "@" Id "/" Id | "$" Name ("." Name | "[" Index "]")*
@@ -201,6 +201,7 @@ buildの`on=@root`はownerを持たないentityの原始参照を要求する。
 | `shigure_multisource(Multisource,snapshot=Id?)` | 指定した `shigure multisource` について高次多源衝突（ペアワイズ整合かつ 3 源破綻含む）の全包含極小衝突集合列挙、信頼済み提示＋候補からの全包含極小由来支持・費用最小化・不足 witness・安定性検算・検証不一致再評価を計算する。`shigure:ShigureOutcome` |
 | `shigure_repair_obs(RepairObs,snapshot=Id?)` | 指定した `shigure repair_obs` について適応的問い合わせ決定木（命題 21.16 / 定理 21.20）・凍結範囲の三項保存則（定理 21.17 / 例 21.18）・整数アフィン修復の観測十分性と剰余/自由障害分離および 2 点反証対（定理 21.23 / 補題 21.24 / 定理 21.25 / 例 21.26）・上書き置換と許可範囲×観測費用のパレート極小前線および非凸支持判定・choose-within-scope 単調性（構成 21.27〜定理 21.34）を計算する。`shigure:ShigureOutcome` |
 | `shigure_migration_plan(MigrationPlan,snapshot=Id?)` | 指定した `shigure migration_plan` について段階移行の同時変更幅・最小橋集合と段階配置（定理 E.4 / 命題 E.7）・有限状態有向多重グラフの最短距離と零費用閉路含む最適遷移部分グラフ（定理 E.5）・木分解 min-plus DP と比較 groupoid 復元（定理 E.6）を計算する。`shigure:ShigureOutcome` |
+| `shigure_visibility(Visibility,snapshot=Id?)` | 指定した `shigure visibility` について許容変更下の局所可視性・実像上のアフィン因子化（整数域では実像因子化と周囲格子延長を区別、定理 20.19・例 20.20）・公開共有照合の忠実性と偽一致反例（定理 20.22・例 20.23）・包含極小/費用最小公開補完（定理 20.25・命題 20.26）および補完不存在反例（例 20.27）を計算する。`shigure:ShigureOutcome` |
 
 各行にない固定引数を拒否する。evaluateのBはviewの全parameterを束縛する。
 LawのBは部分束縛を許し、未束縛parameterは[Lawの適用](law.md#5-law-の表示と適用)に従って全称化する。
@@ -214,11 +215,11 @@ checkに対象選択がない場合は現在のArchMap全体、localize/solve/re
 未観測fieldの補完をBで与えることはできない。
 `build/map/compose/compare/diagnose/needed`にはBを指定しない。
 
-SHIGURE の 19 種別の問い（`shigure_preservation`・`shigure_solve`・`shigure_interaction`・
+SHIGURE の 20 種別の問い（`shigure_preservation`・`shigure_solve`・`shigure_interaction`・
 `shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・
 `shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
-`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_repair_obs`・`shigure_migration_plan`）では、
-対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource` / `repair_obs` / `migration_plan`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
+`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`）では、
+対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource` / `visibility` / `repair_obs` / `migration_plan`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
 完全名（`Reading.Decl` または `Reading`）もしくは読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
 通常 `reading` の自動変換で多項式・アフィン領域外の構文（不等式・`if`/`match`・guard など）が含まれる場合は近似せず、`SilenceReason::ApplicabilityConditionNotMet` による `undetermined`（exit 2）を返す。
 引数には任意の `snapshot=Id`（対象 snapshot 限定）、`bind.<Name>=@Snapshot/Subject`（複数 subject の明示指定）、`<Param>=$Id[.field]`（上流 Observed / SHIGURE 結果のスカラー注入）、`architecture=$Id`（Observed 構成済み `Architecture` の ArchMap 上書き注入）を指定できる。
@@ -698,7 +699,7 @@ stderr自体の出力失敗も非成功終了とし、BrokenPipeは141、その�
 最終directoryと有効なresultが存在すれば計算結果は確定済みであり、receiptの欠落だけを出力未完了と読む。
 この場合はプロセスの正常終了を確認したことにはせず、確定済みのstatus/exit_codeを事後に変更しない。
 
-実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 38 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 38 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
+実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 40 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 40 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
 signal および timeout deadline は検査・評価(計画の生成、再利用候補の検索と再検査を含む)の式評価・代数/ソルバ反復および有限反復一回の前後で確かめる。`--timeout` 超過時は `issues[].code = "cancelled"`、`issues[].details = {"reason": "timeout"}`、`exit_code = 124` となる。
 入力読込中に受けたsignalは、その後の最初の検査で扱う。signalを捕捉した後は新しい導出を始めず、検査済みの結果だけをfinalizeする。
 未着手の問いにも停止理由を付け、暫定値を確定値として出さない。
@@ -906,7 +907,7 @@ partitionはsourcesの初出順、反例はq群の初出順・群内のsources�
 ### digest と inspect
 
 - `archsig digest --atom-definition D ...`（または `--project FILE`）は Atom 定義を検証し、語彙 manifest と canonical SHA-256 digest（`archsig.digest/1`）を stdout へ返す。一時 `bootstrap.law` を作らずに `digest` を確認できる。
-- `archsig inspect --atom-definition D [--law L] [--archmap A]`（または `--project FILE`）は原始宣言・通常宣言・22 種 SHIGURE 宣言・出典/由来・snapshot/subject・未観測 `missing_slots` 一覧（`archsig.inspect/1`）を返す。
+- `archsig inspect --atom-definition D [--law L] [--archmap A]`（または `--project FILE`）は原始宣言・通常宣言・23 種 SHIGURE 宣言・出典/由来・snapshot/subject・未観測 `missing_slots` 一覧（`archsig.inspect/1`）を返す。
 - `archsig inspect --result DIR [--answer ID ...] [--evidence]` は保存済み `result.json`（`archsig.result/4`）から指定回答の結論・反例・ソース位置（および Observed の `nodes` 参照展開）を `archsig.inspect-result/1` として抽出し、`--evidence` 指定時のみ証明詳細と `inputs` を含める。
 
 ### 出力・終了コードと旧補助からの移行

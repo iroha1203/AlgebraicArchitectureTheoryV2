@@ -7,6 +7,7 @@
 
 mod lower;
 mod lower_app_e;
+mod lower_ch20;
 mod lower_ch21;
 mod lower_diagram;
 mod lower_expr;
@@ -29,6 +30,8 @@ mod lower_transfer;
 mod tests;
 #[cfg(test)]
 mod tests_app_e;
+#[cfg(test)]
+mod tests_ch20;
 #[cfg(test)]
 mod tests_ch21;
 #[cfg(test)]
@@ -66,6 +69,7 @@ use crate::ir::revision::CheckedRevisionTask;
 use crate::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTask};
 use crate::ir::transfer::CheckedTransferTask;
 use crate::ir::validate::{CheckedShigureTask, ValidationError};
+use crate::ir::visibility::CheckedVisibilityTask;
 use archsig_input::input::CheckedInputs;
 
 /// 変換層の共通トレイト境界。
@@ -192,6 +196,15 @@ pub trait ToShigureMigrationPlanTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedMigrationPlanTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第20章後半（局所可視性・共有照合忠実性・最小公開補完）
+/// タスク `CheckedVisibilityTask` への変換境界。
+pub trait ToShigureVisibilityTask {
+    fn convert_visibility(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedVisibilityTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -478,6 +491,20 @@ impl ToShigureMigrationPlanTask for ShigureConverter {
     }
 }
 
+impl ToShigureVisibilityTask for ShigureConverter {
+    fn convert_visibility(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedVisibilityTask, ValidationError> {
+        lower_ch20::convert_visibility_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -623,6 +650,17 @@ pub fn list_shigure_migration_plan_tasks(inputs: &CheckedInputs) -> Vec<String> 
         .law()
         .shigure()
         .migration_plan_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure visibility` の完全名一覧を返す。
+pub fn list_shigure_visibility_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .visibility_tasks
         .keys()
         .cloned()
         .collect()

@@ -75,6 +75,11 @@ mod transfer;
 mod transfer_compose;
 mod transfer_lift;
 mod transfer_words;
+mod visibility;
+mod visibility_affine;
+mod visibility_affine_field;
+mod visibility_affine_z;
+mod visibility_table;
 
 #[cfg(test)]
 mod tests;
@@ -142,6 +147,8 @@ mod tests_robustness_extra;
 mod tests_transfer;
 #[cfg(test)]
 mod tests_transfer_extra;
+#[cfg(test)]
+mod tests_visibility;
 
 pub use artin::solve_artin_task;
 pub use atlas::solve_atlas_task;
@@ -159,6 +166,7 @@ pub use repair_obs::solve_repair_obs_task;
 pub use revision::solve_revision_task;
 pub use robustness::solve_robustness_task;
 pub use transfer::solve_transfer_task;
+pub use visibility::solve_visibility_task;
 
 use crate::ir::result::ShigureOutcome;
 use crate::ir::validate::CheckedShigureTask;

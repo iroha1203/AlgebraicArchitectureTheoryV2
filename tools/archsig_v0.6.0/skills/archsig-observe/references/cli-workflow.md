@@ -8,7 +8,7 @@
 4. [出力形式・詳細度・保存先](#4-出力形式詳細度保存先)
 5. [終了コード体系](#5-終了コード体系)
 6. [21 種の判定不能理由（`SilenceReason`）の読み分けと対処](#6-21-種の判定不能理由silencereasonの読み分けと対処)
-7. [38 種の SHIGURE 計算上限一覧（`--shigure-limit`）](#7-38-種の-shigure-計算上限一覧--shigure-limit)
+7. [40 種の SHIGURE 計算上限一覧（`--shigure-limit`）](#7-40-種の-shigure-計算上限一覧--shigure-limit)
 
 ---
 
@@ -20,9 +20,9 @@
 | --- | --- | --- |
 | `digest` | スキーマ（Atom 定義）の manifest と canonical SHA-256 digest を直接取得（一時 Law 不要） | `archsig digest --atom-definition D [--atom-definition D ...] [--project FILE] [共通]` |
 | `check` | スキーマ・設計ルール・観測データ（SHIGURE 宣言含む）の静的検査。計算は実行しない | `archsig check --atom-definition D ... --law L [--archmap A] [--project FILE] [--out DIR] [保存/共通]` |
-| `inspect`（入力） | 原始宣言・通常宣言・22 種 SHIGURE 宣言・出典・記録区分・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
+| `inspect`（入力） | 原始宣言・通常宣言・23 種 SHIGURE 宣言・出典・記録区分・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
 | `inspect`（結果） | 保存済み `result.json`（`archsig.result/4` のみ対象、基本チェックの `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
-| `run` | 基本チェック・修復の 19 問い（`needed` を含む）と SHIGURE エンジンの 19 問いの計 38 問いを依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
+| `run` | 基本チェック・修復の 19 問い（`needed` を含む）と SHIGURE エンジンの 20 問いの計 39 問いを依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再検証・比較（基本チェック・SHIGURE 対応。`--alignment` は分担モデル統合専用で SHIGURE 併用不可） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `evidence`（単体） | 指定 `snapshot/atom` の既存参照とローカルファイルの SHA-256・UTF-8 byte span・抜粋を照合 | `archsig evidence --archmap A --atom SNAP/ATOM ... [--source ID=FILE ...] [--project FILE] [共通]` |
 | `evidence`（一括） | `--root` 下の全登録 `sources` と全 `observed` Atom（差分 snapshot 展開後）を一括鮮度検証 | `archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--project FILE] [共通]` |
@@ -55,7 +55,7 @@
 | `--reuse OLD_DIRECTORY` | `run` | 保存済み出力を非信頼候補として現在入力から再検査する。SHIGURE 問いには再利用せず `warnings` を出して現在入力から再計算する |
 | `--jobs N` | `version` / `help` 除く全コマンド | 並列ワーカー数（既定 `1`）。SHIGURE 独立 wave 実行および `evidence --all` / `impact` のハッシュ照合を `--jobs 1` とバイト同一で決定論的に並列化する |
 | `--timeout DURATION` | `version` / `help` 除く全コマンド | 協調的打ち切り時間（`ms` / `s` / `m` / `h` の正整数、例 `500ms`, `30s`, `2m`, `1h`）。超過時 exit `124`、`details.reason: "timeout"` |
-| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 38 種リソース上限を個別に上書きする（正整数、反復可） |
+| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 40 種リソース上限を個別に上書きする（正整数、反復可） |
 | `--max-file-bytes N` | `version` / `help` 除く全コマンド | 入力・保存結果の読込バイト上限（既定 `67108864` = 64 MiB） |
 | `--verbose` / `--progress` | `version` / `help` 除く全コマンド | 実行フェーズと各問いの進捗を stderr へ出力する（stdout の JSON を汚さない） |
 
@@ -163,9 +163,9 @@ SHIGURE エンジンの問いが `verdict: "undetermined"`（exit `2`）を返�
 | `operator_revision_reuse_rejected` | 作用素自体が変わる改訂に対して SNF 再利用（`force_reuse = true`）を指定した | `force_reuse` を外し、通常 `run` または完全 `reobserve` で作用素から再計算する |
 | `applicability_condition_not_met` | その他の適用条件未充足（通常ルールセットからの SHIGURE 向け自動変換での非線形・不等式・`if`/`match`・ガード・`Q` 域外や非リテラル引数の `rat(n,d)` 等を含む） | `--detail full` または `archsig inspect --result DIR --evidence` で `applicability[]` の不成立項目を確認し、適用可能な表現または基本チェックの問いへ切り替える |
 
-## 7. 38 種の SHIGURE 計算上限一覧（`--shigure-limit`）
+## 7. 40 種の SHIGURE 計算上限一覧（`--shigure-limit`）
 
-`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で指定できる全 38 キーと既定値（すべて正整数、`0` は拒否）。
+`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で指定できる全 40 キーと既定値（すべて正整数、`0` は拒否）。
 
 | カテゴリ | キー名（既定値） |
 | --- | --- |
@@ -174,4 +174,4 @@ SHIGURE エンジンの問いが `verdict: "undetermined"`（exit `2`）を返�
 | 点列挙・有理根・経路・語 lift・段階移行計画 | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`), `max_migration_vertices` (`16`), `max_migration_states` (`1024`), `max_treewidth_bag_tuples` (`65536`) |
 | Artin・診断層・次元実現 | `max_artin_dim` (`256`), `max_diagnostic_partitions` (`128`), `max_dim_realization_vertices` (`16`) |
 | 複数解釈族・観測選択・適応的修復観測 | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`), `max_adaptive_states` (`65536`), `max_pareto_scopes` (`256`) |
-| 同値性・部分評価・差分再利用・競合トリアージ | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
+| 同値性・部分評価・差分再利用・競合トリアージ・可視性補完 | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`), `max_visibility_candidates` (`16`), `max_visibility_table_rows` (`1024`) |

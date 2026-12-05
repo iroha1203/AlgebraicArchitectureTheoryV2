@@ -35,6 +35,7 @@ pub mod provenance;
 pub mod repair_obs;
 pub mod result;
 pub mod result_app_e;
+pub mod result_ch20;
 pub mod result_ch21;
 pub mod result_ext;
 pub mod result_phase3;
@@ -48,6 +49,7 @@ pub mod term;
 pub mod transfer;
 pub mod validate;
 mod validate_change;
+pub mod visibility;
 
 #[cfg(test)]
 mod tests;
@@ -150,6 +152,11 @@ pub use result_app_e::{
     NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
     OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
 };
+pub use result_ch20::{
+    FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
+    UnresolvedVisibilityCounterexample, VisibilityCounterexample, VisibilityOutcomeDetail,
+    WeightedCompletionEntry,
+};
 pub use result_ch21::{
     AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
     IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
@@ -207,4 +214,11 @@ pub use validate::{
     CheckedChangeSpec, CheckedComparisonPair, CheckedEvalCondition, CheckedPresentation,
     CheckedShigureTask, ValidationError, validate_change_spec, validate_coeff_domain,
     validate_comparison_pair, validate_eval_condition, validate_presentation,
+};
+pub use visibility::{
+    CheckedVisibilityTask, VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec,
+    VisibilityAffinePatchSpec, VisibilityAffineSharedSpec, VisibilityAffineSpec,
+    VisibilitySupportSpec, VisibilityTableCandidateKind, VisibilityTableCandidateSpec,
+    VisibilityTablePatchSpec, VisibilityTableRowSpec, VisibilityTableSharedSpec,
+    VisibilityTableSpec, VisibilityTaskSpec, validate_visibility_task,
 };
