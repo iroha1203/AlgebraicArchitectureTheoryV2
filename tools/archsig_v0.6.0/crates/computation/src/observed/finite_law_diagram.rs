@@ -1337,6 +1337,7 @@ impl Source {
         tick(c)
     }
 }
+#[cfg(test)]
 pub(super) fn retain(
     graph: &mut Graph,
     inputs: Arc<CheckedInputs>,
@@ -1344,13 +1345,8 @@ pub(super) fn retain(
     object: usize,
     c: &Control,
 ) -> Result<Option<Diagram>, ValidationFailure> {
-    <Data as super::result_kind::ResultKind>::compute_and_retain((
-        graph,
-        inputs,
-        architecture,
-        object,
-        c,
-    ))
+    use super::result_kind::ResultKind;
+    Data::compute_and_retain((graph, inputs, architecture, object, c))
 }
 #[derive(Clone, Debug)]
 pub(super) struct FamilyPlan(Arc<Source>);
@@ -1392,6 +1388,7 @@ pub(super) fn retain_layout_plan(
     Ok(retain_source(graph, inputs, reference, 0, true, c)?.map(FamilyPlan))
 }
 /// 全標準対象を、同じ元D・環・評価から一度に保持する。
+#[cfg(test)]
 pub(super) fn retain_family(
     graph: &mut Graph,
     inputs: Arc<CheckedInputs>,

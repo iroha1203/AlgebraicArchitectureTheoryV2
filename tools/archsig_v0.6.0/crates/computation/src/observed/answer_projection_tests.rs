@@ -1,4 +1,5 @@
 use super::*;
+#[allow(dead_code)]
 mod fixture {
 
     include!("../../../../tests/common/answer_projections.rs");

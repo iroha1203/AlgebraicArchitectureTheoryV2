@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod compound_call_fixture {
 
     include!("../../../../tests/common/owned_compound_calls.rs");

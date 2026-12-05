@@ -1,4 +1,5 @@
 use archsig_input::input::InputSources;
+#[allow(dead_code)]
 mod owner_fixture {
     include!("object_view_compatibility_data.rs");
 }

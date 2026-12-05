@@ -144,6 +144,7 @@ impl<'a> Environment<'a> {
 
     /// 選択済みlocal対象の静的metadataだけを継承し、候補値と評価状態は分離する。
     /// 対象選択が成功した同じ環境を生成元とし、別入力/別対象を受け取らない。
+    #[cfg(test)]
     pub(in crate::observed) fn try_local_primitive_valuation_from(
         &self,
         assignments: &[(Fact, Scalar)],

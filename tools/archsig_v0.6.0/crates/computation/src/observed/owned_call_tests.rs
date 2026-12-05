@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod owned_call_fixture {
 
     include!("../../../../tests/common/owned_calls.rs");

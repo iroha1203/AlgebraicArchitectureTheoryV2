@@ -48,6 +48,7 @@ impl<S: ParameterSink> FiniteParameterRealizations<S> {
     pub(in crate::observed) fn readings(&self) -> &ObjectReadingInstances {
         &self.readings
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck(
         &self,
         inputs: &CheckedInputs,
@@ -262,6 +263,7 @@ fn populate_realizations<S: ParameterSink>(
     };
     Ok(())
 }
+#[cfg(test)]
 pub(in crate::observed) fn finite_parameter_realizations(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,
@@ -269,6 +271,7 @@ pub(in crate::observed) fn finite_parameter_realizations(
 ) -> Result<FiniteParameterRealizations, ParameterRealizationFailure> {
     compute(inputs, readings, false, c)
 }
+#[cfg(test)]
 fn compute(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,

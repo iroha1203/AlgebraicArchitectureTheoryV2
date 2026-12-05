@@ -103,6 +103,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
     }
     /// 単一対象入口の所属未観測位置。複数対象入口では列ごとの条件を読む。
     /// 各列の依存はそのScopeと未決状態で読む。
+    #[cfg(test)]
     pub(in crate::observed) fn reference_domain_conditions(&self) -> &[Fact] {
         match &self.object {
             Some(object) => &object.reference_conditions,
@@ -110,6 +111,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         }
     }
     /// 値が一致する別対象の由来でも、指定した対象の結果として消費しない。
+    #[cfg(test)]
     pub(in crate::observed) fn recheck_on_object(
         &self,
         inputs: &CheckedInputs,
@@ -134,6 +136,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
 }
 /// 同じ元Lawの完全束縛を、指定対象の内部参照量化で読む。
 /// instanceの適用条件を生成する処理とは分け、ここで選んだ束縛を暗黙に変更しない。
+#[cfg(test)]
 pub(in crate::observed) fn finite_object_law_family_valuations(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,
@@ -194,6 +197,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
             None => self.object_identity(),
         }
     }
+    #[cfg(test)]
     pub(in crate::observed) fn column_reference_domain_conditions(
         &self,
         column: usize,
@@ -207,6 +211,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
             None => Some(self.reference_domain_conditions()),
         }
     }
+    #[cfg(test)]
     pub(in crate::observed) fn recheck_on_objects(
         &self,
         inputs: &CheckedInputs,
@@ -244,6 +249,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
 }
 /// 完全束縛した元Law列を、列ごとの対象域と同じ原始代入Dで読む。
 /// 全parameter軸の適用条件付き延長とは別の、型の合う完全束縛の族。
+#[cfg(test)]
 pub(in crate::observed) fn finite_multi_object_law_family_valuations(
     inputs: &CheckedInputs,
     readings: &ObjectReadingInstances,

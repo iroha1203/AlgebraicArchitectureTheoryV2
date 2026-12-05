@@ -595,20 +595,26 @@ pub(super) fn validate_node(
 }
 #[derive(Debug)]
 pub(super) struct Family {
+    #[cfg(test)]
     pub domains: Vec<NodeRef>,
+    #[cfg(test)]
     pub product: NodeRef,
+    #[cfg(test)]
     pub expressions: Vec<NodeRef>,
+    #[cfg(test)]
     pub evaluations: Vec<NodeRef>,
     pub evaluation: NodeRef,
 }
 #[derive(Debug)]
 pub(super) struct Pending {
+    #[cfg(test)]
     pub expression: NodeRef,
+    #[cfg(test)]
     pub parameters: Vec<Parameter>,
 }
 #[derive(Debug)]
 pub(super) enum Outcome {
-    Pending(Pending),
+    Pending(#[allow(dead_code)] Pending),
     Family(Family),
 }
 fn source_at(g: &Graph, r: NodeRef) -> Result<&Data, ValidationFailure> {
@@ -821,7 +827,9 @@ impl super::result_kind::ResultKind for Data {
         let (a, o, ps) = parameters(env, g, expression, c)?;
         if pending_parameters(&ps) {
             return Ok(Outcome::Pending(Pending {
+                #[cfg(test)]
                 expression,
+                #[cfg(test)]
                 parameters: ps,
             }));
         }
@@ -859,9 +867,13 @@ impl super::result_kind::ResultKind for Data {
         let evaluation = g.push(n)?;
         tick(c)?;
         Ok(Outcome::Family(Family {
+            #[cfg(test)]
             domains: source.domains.clone(),
+            #[cfg(test)]
             product: source.product,
+            #[cfg(test)]
             expressions: source.rows.clone(),
+            #[cfg(test)]
             evaluations,
             evaluation,
         }))

@@ -696,7 +696,7 @@ impl Data {
             return false;
         }
         let mut expression = false;
-        for (coefficient, powers) in terms {
+        for (coefficient, _powers) in terms {
             let Some(index) = coefficient.0.checked_sub(self.source.base) else {
                 return false;
             };
@@ -1906,6 +1906,7 @@ impl Source {
         tick(c)
     }
 }
+#[cfg(test)]
 pub(super) fn retain(
     graph: &mut Graph,
     inputs: Arc<CheckedInputs>,
@@ -1913,9 +1914,8 @@ pub(super) fn retain(
     object: usize,
     c: &Control,
 ) -> Result<Diagram, ValidationFailure> {
-    <Data as super::result_kind::ResultKind>::compute_and_retain((
-        graph, inputs, reference, object, c,
-    ))
+    use super::result_kind::ResultKind;
+    Data::compute_and_retain((graph, inputs, reference, object, c))
 }
 #[derive(Clone, Debug)]
 pub(super) struct FamilyPlan(Arc<Source>);
@@ -1971,6 +1971,7 @@ pub(super) fn retain_table_plan(
         graph, inputs, reference, 0, true, c,
     )?))
 }
+#[cfg(test)]
 pub(super) fn retain_family(
     graph: &mut Graph,
     inputs: Arc<CheckedInputs>,
@@ -1978,15 +1979,12 @@ pub(super) fn retain_family(
     c: &Control,
 ) -> Result<Vec<Diagram>, ValidationFailure> {
     let source = retain_source(graph, inputs, reference, 0, true, c)?;
+    let owned = source
+        .owned_outputs
+        .as_ref()
+        .ok_or(internal!("共有多項式族の全対象がない"))?;
     let mut outputs = vec![source.outputs.clone()];
-    outputs.extend(
-        source
-            .owned_outputs
-            .as_ref()
-            .ok_or(internal!("共有多項式族の全対象がない"))?
-            .iter()
-            .cloned(),
-    );
+    outputs.extend(owned.iter().cloned());
     tick(c)?;
     Ok(outputs)
 }

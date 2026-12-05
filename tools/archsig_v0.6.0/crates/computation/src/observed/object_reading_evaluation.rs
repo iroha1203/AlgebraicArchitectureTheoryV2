@@ -339,9 +339,11 @@ pub(super) fn architecture(
 #[derive(Debug)]
 pub(super) enum Outcome {
     NotApplicable,
-    Conditional(Vec<MembershipCondition>),
-    Parameters(Vec<(String, Type)>),
+    // テスト検証用の詳細メタデータ（本番は variant のみ照合）。
+    Conditional(#[allow(dead_code)] Vec<MembershipCondition>),
+    Parameters(#[allow(dead_code)] Vec<(String, Type)>),
     Body {
+        #[cfg(test)]
         instance: usize,
         side: super::evaluate::RelationSide,
     },
@@ -477,6 +479,7 @@ impl super::result_kind::ResultKind for Data {
         }
         tick(c)?;
         Ok(Outcome::Body {
+            #[cfg(test)]
             instance: index,
             side,
         })

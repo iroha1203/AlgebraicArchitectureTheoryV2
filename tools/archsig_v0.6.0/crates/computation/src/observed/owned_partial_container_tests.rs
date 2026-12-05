@@ -1,4 +1,5 @@
 use super::*;
+#[allow(dead_code)]
 mod partial_container_fixture {
 
     include!("../../../../tests/common/owned_partial_containers.rs");

@@ -4,7 +4,7 @@ use super::{
     request::Request,
     result::{
         Binding, Decision, EvidenceKind, Fact, FlatFacts, Graph, Judgment, Node, NodeRef, NodeType,
-        Payload, Reason, ReasonKind, Rule, Scalar, Scope, Support, ValidationFailure,
+        Payload, Reason, ReasonKind, Rule, Scalar, Scope, ValidationFailure,
     },
 };
 use crate::construction::{

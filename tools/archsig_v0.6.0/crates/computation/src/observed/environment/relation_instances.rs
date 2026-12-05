@@ -85,6 +85,7 @@ impl RelationInstances {
     pub fn reading(&self) -> &str {
         &self.reading
     }
+    #[cfg(test)]
     pub fn enumeration_complete(&self) -> bool {
         self.enumeration_complete
     }
@@ -102,6 +103,7 @@ impl RelationInstances {
                 )
             })
     }
+    #[cfg(test)]
     pub fn established(&self) -> impl Iterator<Item = &RelationInstance> {
         self.instances
             .iter()

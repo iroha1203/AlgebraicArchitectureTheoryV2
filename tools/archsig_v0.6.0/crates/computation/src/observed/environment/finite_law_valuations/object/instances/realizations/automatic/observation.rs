@@ -124,9 +124,11 @@ impl<R: LawRows> AutomaticLawValuations<R> {
     }
 }
 impl<R: LawRows> FiniteLawObservation<'_, R> {
+    #[cfg(test)]
     pub fn known(&self) -> &[(usize, Fact, Scalar)] {
         &self.known
     }
+    #[cfg(test)]
     pub fn points(&self) -> &[usize] {
         &self.points
     }
@@ -179,6 +181,7 @@ impl<R: LawRows> FiniteLawObservation<'_, R> {
         step(c)?;
         Ok(ObservedInteger::Determined(value.clone()))
     }
+    #[cfg(test)]
     pub fn constant_image(
         &self,
         function: &FiniteIntegerFunction,
@@ -194,6 +197,7 @@ impl<R: LawRows> FiniteLawObservation<'_, R> {
             ObservedInteger::Varying { .. } | ObservedInteger::Empty => Ok(None),
         }
     }
+    #[cfg(test)]
     pub fn recheck(
         &self,
         family: &AutomaticLawValuations<R>,

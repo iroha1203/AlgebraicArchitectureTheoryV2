@@ -1,8 +1,7 @@
 //! 未実行の原式を同じ型付きASTから多項式へ翻訳する。原式の評価値は生成しない。
 use super::*;
 use crate::construction::readings::ObjectInstance;
-use crate::observed::affine;
-use crate::observed::result::ValidationFailure;
+use crate::observed::{affine, result::ValidationFailure};
 use archsig_input::{archmap::Slot, law::model::Signature};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -1068,6 +1067,7 @@ pub(in crate::observed) struct PolynomialFamily {
     pub parameters: Vec<(affine::Parameter, EquationPolynomial)>,
 }
 impl PolynomialFamily {
+    #[cfg(test)]
     pub(super) fn at(
         &self,
         values: &[(affine::Parameter, Scalar)],

@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod partial_call_fixture {
 
     include!("../../../../tests/common/owned_partial_calls.rs");

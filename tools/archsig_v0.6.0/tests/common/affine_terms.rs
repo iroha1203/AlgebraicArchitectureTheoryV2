@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod terms {
     include!("terms.rs");
 }

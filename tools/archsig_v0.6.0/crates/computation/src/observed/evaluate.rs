@@ -2076,7 +2076,6 @@ impl Evaluator<'_, '_> {
             }
             enumeration.values
         };
-        let mut scratch = None;
         let member_scope = scope.clone();
         if let Some(items) = members {
             let domain = if let Some(domain) = prepared_domain {
@@ -2130,7 +2129,7 @@ impl Evaluator<'_, '_> {
             // Authenticate the inserted fixed Domain before capturing the
             // validation prefix. First-body discoveries must not be replayed
             // after every scratch rollback.
-            scratch = if closed.is_some() {
+            let mut scratch = if closed.is_some() {
                 self.environment.validation_graph_session(self.graph, || {
                     self.environment
                         .validate_at(self.graph, self.graph.get(domain)?, domain.0)
@@ -12425,7 +12424,7 @@ impl Evaluator<'_, '_> {
     fn commit_ordinary_plan(
         &mut self,
         id: Option<ExprId>,
-        span: (usize, usize),
+        _span: (usize, usize),
         expression: NodeRef,
         children: Vec<Evaluated>,
         mut plan: super::environment::OrdinaryPlan,
@@ -12450,7 +12449,7 @@ impl Evaluator<'_, '_> {
             Some(self.graph.push_with_metadata(node, |_| {
                 retained.merge(&scope);
                 #[cfg(test)]
-                data::observe_actual(span, context, "ordinary_scalar", 0);
+                data::observe_actual(_span, context, "ordinary_scalar", 0);
             })?)
         } else {
             None
@@ -12480,7 +12479,7 @@ impl Evaluator<'_, '_> {
                 completed.insert(id, evaluated.clone());
             }
             #[cfg(test)]
-            data::observe_actual(span, context, "ordinary_evaluation", 0);
+            data::observe_actual(_span, context, "ordinary_evaluation", 0);
             *result = Some(evaluated);
         })?;
         self.tick(Checkpoint::Expression)?;

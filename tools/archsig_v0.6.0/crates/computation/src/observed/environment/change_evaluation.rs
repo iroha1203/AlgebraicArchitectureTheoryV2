@@ -984,7 +984,6 @@ mod tests {
                 .collect::<Vec<_>>();
             assert_eq!(rows.iter().map(|r| r.member).collect::<Vec<_>>(), expected);
             assert_ne!(table.rows[0].parameters, table.rows[1].parameters);
-            for row in rows {}
             assert_eq!(inputs.sources(), &before);
         }
     }

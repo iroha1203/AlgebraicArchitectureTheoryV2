@@ -9,3 +9,4 @@ fn diagram(system: &super::super::System) -> Option<&Diagram> {
     system.integer.as_ref()
 }
 include!("../../local_affine_compare.rs");
+pub(super) use transport::{Renaming, dependencies};

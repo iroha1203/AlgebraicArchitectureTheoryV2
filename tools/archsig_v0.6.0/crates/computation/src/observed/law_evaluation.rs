@@ -438,9 +438,13 @@ fn put(
 }
 #[derive(Clone, Debug)]
 pub(super) struct Evaluations {
+    #[cfg(test)]
     pub origin: NodeRef,
+    #[cfg(test)]
     pub guard: Option<NodeRef>,
+    #[cfg(test)]
     pub body: Option<NodeRef>,
+    #[cfg(test)]
     pub instance: Option<usize>,
 }
 pub(super) fn prepare_instance(
@@ -498,6 +502,7 @@ pub(super) fn prepare_instance(
     });
     Ok(Some((row, instance)))
 }
+#[cfg(test)]
 pub(super) fn evaluate(
     env: &Environment<'_>,
     graph: &mut Graph,
@@ -550,9 +555,13 @@ impl super::result_kind::ResultKind for Data {
         let (env, graph, origin, architecture, c) = input;
         let Some((row, instance)) = prepare_instance(env, graph, origin, architecture, c)? else {
             return Ok(Evaluations {
+                #[cfg(test)]
                 origin,
+                #[cfg(test)]
                 guard: None,
+                #[cfg(test)]
                 body: None,
+                #[cfg(test)]
                 instance: None,
             });
         };
@@ -593,7 +602,7 @@ impl super::result_kind::ResultKind for Data {
             })
             .transpose()?
             .unwrap_or(false);
-        let body = if row.body_allowed && !guard_false {
+        let _body = if row.body_allowed && !guard_false {
             Some(
                 super::evaluate::instance_expression(
                     env,
@@ -610,9 +619,13 @@ impl super::result_kind::ResultKind for Data {
             None
         };
         Ok(Evaluations {
+            #[cfg(test)]
             origin,
+            #[cfg(test)]
             guard,
-            body,
+            #[cfg(test)]
+            body: _body,
+            #[cfg(test)]
             instance: Some(instance),
         })
     }

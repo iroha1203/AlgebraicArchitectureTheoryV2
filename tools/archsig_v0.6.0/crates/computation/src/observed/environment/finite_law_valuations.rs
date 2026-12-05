@@ -45,9 +45,11 @@ pub(in crate::observed) struct FiniteLawRow {
 }
 #[derive(Clone)]
 struct Selection {
+    #[cfg(test)]
     law: String,
     bindings: Vec<(String, Scalar)>,
 }
+#[cfg(test)]
 pub(in crate::observed) struct FiniteLawValuations {
     sources: InputSources,
     selection: Arc<Selection>,
@@ -61,10 +63,12 @@ pub(in crate::observed) struct FiniteLawValuations {
     rows: Vec<FiniteLawRow>,
     state: FiniteLawState,
 }
+#[cfg(test)]
 pub(in crate::observed) struct FiniteLawFailure {
     pub cause: ValidationFailure,
     pub partial: Option<Box<FiniteLawValuations>>,
 }
+#[cfg(test)]
 impl std::fmt::Debug for FiniteLawFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FiniteLawFailure")
@@ -90,18 +94,10 @@ fn source(value: Scalar) -> SourceValue {
         scalar_scope: Some(Scope::default()),
     }
 }
+#[cfg(test)]
 impl FiniteLawValuations {
-    pub fn declaration(&self) -> &Declaration {
-        &self.declaration
-    }
-    pub fn bindings(&self) -> &[(String, Scalar)] {
-        &self.bindings
-    }
     pub fn positions(&self) -> &[Fact] {
         &self.positions
-    }
-    pub fn types(&self) -> &[Type] {
-        &self.types
     }
     pub fn domain(&self) -> &[Vec<Scalar>] {
         &self.domain
@@ -183,6 +179,7 @@ impl FiniteLawValuations {
     }
 }
 
+#[cfg(test)]
 pub(in crate::observed) fn finite_law_valuations(
     inputs: &CheckedInputs,
     law: &str,
@@ -198,6 +195,7 @@ pub(in crate::observed) fn finite_law_valuations(
         }),
     }
 }
+#[cfg(test)]
 fn single(mut r: FiniteLawFamilyValuations) -> FiniteLawValuations {
     // 単一Law入口だけが呼ぶため、宣言選択後は必ず一列ある。
     let column = r.columns.remove(0);
@@ -244,6 +242,7 @@ impl<R> FiniteLawColumn<R> {
         )
     }
 }
+#[cfg(test)]
 impl FiniteLawColumn {
     pub fn rows(&self) -> &[FiniteLawRow] {
         &self.rows
@@ -303,9 +302,11 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         self.state == FiniteLawState::Ready
     }
     /// Z^D のrequired指示関数が同時に零である座標。未完成/未決ではNone。
+    #[cfg(test)]
     pub fn required_zero(&self) -> Option<&[usize]> {
         self.required_zero.as_deref()
     }
+    #[cfg(test)]
     pub fn recheck(
         &self,
         inputs: &CheckedInputs,
@@ -360,6 +361,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         )?;
         self.check_expected(expected, c)
     }
+    #[cfg(test)]
     fn check_expected(&self, expected: Self, c: &Control) -> Result<(), FiniteLawFamilyFailure<R>> {
         let result = (|| -> Result<bool, ValidationFailure> {
             tick(c)?;
@@ -432,6 +434,7 @@ impl<R: LawRows> FiniteLawFamilyValuations<R> {
         }
     }
 }
+#[cfg(test)]
 pub(in crate::observed) fn finite_law_family_valuations(
     inputs: &CheckedInputs,
     selected: &[(String, Vec<(String, Scalar)>)],
@@ -439,6 +442,7 @@ pub(in crate::observed) fn finite_law_family_valuations(
 ) -> Result<FiniteLawFamilyValuations, FiniteLawFamilyFailure> {
     family_with_object(inputs, selected, None, c)
 }
+#[cfg(test)]
 fn family_with_object(
     inputs: &CheckedInputs,
     selected: &[(String, Vec<(String, Scalar)>)],
@@ -447,6 +451,7 @@ fn family_with_object(
 ) -> Result<FiniteLawFamilyValuations, FiniteLawFamilyFailure> {
     family_with_column_objects(inputs, selected, object, None, c)
 }
+#[cfg(test)]
 fn family_with_column_objects(
     inputs: &CheckedInputs,
     selected: &[(String, Vec<(String, Scalar)>)],
@@ -456,6 +461,7 @@ fn family_with_column_objects(
 ) -> Result<FiniteLawFamilyValuations, FiniteLawFamilyFailure> {
     family_with_instances(inputs, selected, object, column_objects, None, c)
 }
+#[cfg(test)]
 fn family_with_instances(
     inputs: &CheckedInputs,
     selected: &[(String, Vec<(String, Scalar)>)],
@@ -464,32 +470,13 @@ fn family_with_instances(
     instance_indices: Option<Vec<usize>>,
     c: &Control,
 ) -> Result<FiniteLawFamilyValuations, FiniteLawFamilyFailure> {
-    family_with_instance_domain(
-        inputs,
-        selected,
-        object,
-        column_objects,
-        instance_indices,
-        &[],
-        c,
-    )
-}
-fn family_with_instance_domain(
-    inputs: &CheckedInputs,
-    selected: &[(String, Vec<(String, Scalar)>)],
-    object: Option<Arc<object::Selection>>,
-    column_objects: Option<object::Columns>,
-    instance_indices: Option<Vec<usize>>,
-    positions: &[Fact],
-    c: &Control,
-) -> Result<FiniteLawFamilyValuations, FiniteLawFamilyFailure> {
     family_with_instance_domain_rows::<Vec<FiniteLawRow>>(
         inputs,
         selected,
         object,
         column_objects,
         instance_indices,
-        positions,
+        &[],
         c,
     )
 }
@@ -636,6 +623,7 @@ fn family_with_instance_domain_rows<R: LawRows>(
             rows: R::default(),
         });
         selection.push(Arc::new(Selection {
+            #[cfg(test)]
             law: law.clone(),
             bindings: bindings.clone(),
         }));

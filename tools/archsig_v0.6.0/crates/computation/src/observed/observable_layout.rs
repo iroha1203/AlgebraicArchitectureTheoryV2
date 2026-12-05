@@ -42,12 +42,14 @@ impl Coordinate {
     pub(super) fn value(&self, reading: Reading) -> Option<NodeRef> {
         match &self.source {
             Source::Polynomial(q) => match reading {
+                #[cfg(test)]
                 Reading::Nu => q.nu,
                 Reading::Epsilon => q.epsilon,
                 Reading::Residual => q.residual,
             },
             // Z^Dではν自体がguardを含むindicator。その代入εが条件付きresidualである。
             Source::Finite(q) => match reading {
+                #[cfg(test)]
                 Reading::Nu => Some(q.value.nu),
                 Reading::Epsilon | Reading::Residual => q.epsilon,
             },
@@ -90,11 +92,13 @@ pub(super) struct Layout {
 }
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Reading {
+    #[cfg(test)]
     Nu,
     Epsilon,
     Residual,
 }
 /// 零と、指定座標の値がまだ生成されていないことを区別する。
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Placed {
     Zero { ring: NodeRef },
@@ -102,6 +106,7 @@ pub(super) enum Placed {
     Uncomputed { ring: NodeRef },
 }
 /// 生成元と全表の再検査に成功した配置だけから読取りを作る。
+#[cfg(test)]
 pub(super) struct Checked<'a> {
     data: &'a Data,
     atoms: &'a [Fact],
@@ -373,6 +378,7 @@ impl Layout {
         }
         tick(c)
     }
+    #[cfg(test)]
     pub(super) fn checked<'a>(
         &'a self,
         env: &Environment<'_>,
@@ -392,6 +398,7 @@ impl Layout {
         })
     }
 }
+#[cfg(test)]
 impl Checked<'_> {
     pub(super) fn is_complete(&self) -> bool {
         self.data.complete

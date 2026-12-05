@@ -1084,7 +1084,7 @@ impl Environment<'_> {
         children: &[NodeRef],
         limit: usize,
     ) -> Result<Option<Reason>, ValidationFailure> {
-        let Some((checks, support)) = self.owned_call_inputs(graph, source, children, limit)?
+        let Some((checks, _support)) = self.owned_call_inputs(graph, source, children, limit)?
         else {
             return Ok(None);
         };
