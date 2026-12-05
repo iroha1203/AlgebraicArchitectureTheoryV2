@@ -11,7 +11,7 @@ This chapter explains what ArchSig takes as input and computes, introduces its s
 - **Rule verification**: Check whether code structure and values satisfy declared Laws, returning concrete counterexamples with source locations when violated.
 - **Change planning & repair search**: Find parameter updates, minimal change scopes, and staged migration paths that meet a new goal while preserving existing rules.
 - **Freshness checks & impact analysis**: Detect observations invalidated by source file edits and isolate the exact rules and queries that require re-verification.
-- **Multi-source conflict prioritization**: Keep disagreements across static analysis tools, LLM code reading, and specifications side by side, then compute minimal conflict sets and prioritized review items.
+- **Three-layer hub across existing tools**: Self-contained on its own, yet built to integrate upstream observations (static analyzers and LLM code reading) with prioritized conflict resolution and connect bidirectionally to downstream formal verifiers such as TLA+ (see [Section 1.5](#15-standalone-core--three-layer-hub-architecture)).
 
 ArchSig embeds the algebraic and constraint solver engine **SHIGURE**, powering everything from straightforward rule checks and repairs to parametric solving, multi-PR integration, conflict prioritization, and equivalence analysis. Its computation core is completely independent of programming languages and frameworks.
 
