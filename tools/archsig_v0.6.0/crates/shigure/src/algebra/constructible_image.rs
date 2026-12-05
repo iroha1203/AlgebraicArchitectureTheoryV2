@@ -262,7 +262,10 @@ fn stratify_projection_branch(
     *visited += 1;
     let max_branches = crate::limits::active_limits().max_image_branches;
     if *visited > max_branches {
-        return Err(SilenceReason::ConstructibleStratificationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_image_branches".to_owned(),
+            limit: max_branches as u64,
+            observed: *visited as u64,
             detail: format!(
                 "constructible projection stratification exceeded branch limit ({max_branches})"
             ),
@@ -359,7 +362,10 @@ fn stratify_projection_branch(
         pair_steps += 1;
         let max_y_pairs = crate::limits::active_limits().max_image_y_pairs;
         if pair_steps > max_y_pairs {
-            return Err(SilenceReason::ConstructibleStratificationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_image_y_pairs".to_owned(),
+                limit: max_y_pairs as u64,
+                observed: pair_steps as u64,
                 detail: format!(
                     "constructible projection fiber S-pair computation exceeded limit ({max_y_pairs})"
                 ),

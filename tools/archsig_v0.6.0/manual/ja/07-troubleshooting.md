@@ -11,7 +11,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 ### よくある 3 大原因
 
 1. **観測不足（`unobserved_dependency`）**: 必要なフィールドが ArchMap に記録されていません。`needed($id)` または `archsig inspect` で欠測スロットを確認し、実コードを読み足して再実行してください。
-2. **計算上限の超過（`resource_limit_exceeded`）**: SHIGURE の安全上限を超えました。`details` に含まれる `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
+2. **計算上限の超過（`resource_limit_exceeded`）**: `--shigure-limit` の全 6 カテゴリ 33 キーのいずれかに達すると、終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"` として `silence_reason.code = "resource_limit_exceeded"` を返します。`details` / `silence_reason` の `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
 3. **適用条件外（`applicability_condition_not_met` 等）**: 現行エンジンの決定可能範囲を外れる構文・条件です。暗黙近似は行われないため、理由コードを確認して表現を整理するか、基本チェックの問いや TLA+ 連携へ切り替えます。
 
 ### 全 21 種の判定不能理由コード一覧
@@ -19,13 +19,13 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 理由コード | 原因 | 推奨アクション |
 | --- | --- | --- |
 | `unobserved_dependency` | `observed` 座標が未観測（`missing_slots` に列挙） | `needed($id)` / `inspect` で対象スロットを確認し、ソースを読み足す |
-| `resource_limit_exceeded` | SHIGURE 計算上限・`BigInt` ビット長・多項式項数の超過 | `--shigure-limit <limit_name>=<値>` を調整するか、問題を分割する |
-| `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
+| `resource_limit_exceeded` | `--shigure-limit` 全 33 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
+| `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`Q` 域外や非リテラル引数の `rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式の点存在判定 | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上で切り分けて評価する |
 | `unsupported_coeff_ring` | 問いが対応しない係数環の指定（例: 自動変換での `Fp(p)`） | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |
 | `quotient_ideal_out_of_scope` | 商環上の ideal 所属判定の適用範囲外（`domain Z` の状態ルール商など） | `domain Q` で表現できる場合は `Q` を使うか、商関係を簡約・分割する |
 | `unbounded_search_out_of_scope` | `shigure path` の `length` 省略や `old_word_lift` の `max_length` 省略などの無界探索 | 探索長 `length` / `max_length` を明示するか、変更候補を有限域へ限定する |
-| `finite_enumeration_out_of_scope` | 有限列挙・候補数・部分集合探索が上限または有限域外 | 候補集合を絞る、ArchMap で追加スロットを確定する、または `--shigure-limit` を調整する |
+| `finite_enumeration_out_of_scope` | 有限列挙・候補空間が理論的または表現上の有限域外 | 候補集合を絞るか ArchMap で追加スロットを確定する（上限超過時は `resource_limit_exceeded`） |
 | `open_condition_in_interaction` | 相互作用解析で開条件（`invertible` / 不等条件）が本質的に関与 | 開条件を閉等式または有限ケース検査へ組み替えて再定式化する |
 | `universal_ring_out_of_scope` | 全係数安定性チェックの適用外（存在型・未対応非線形等） | 具体的な係数環（`Q`・`Z`・`Fp(p)`）を明示して評価する |
 | `unsupported_completion_class` | `shigure_partial` で有限表でもアフィン表示でもない候補空間クラス | `finite_table` または `affine` へ定式化できる範囲へ絞る |
@@ -35,9 +35,9 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | `non_noetherian_infinite_presentation` | 非 Noetherian 無限表示により有限次試験から局所同型を導けない | 有限生成仮定で切り出せる範囲に限定し、無限表示側の結論は留保する |
 | `constructible_stratification_out_of_scope` | 構成可能集合の層別・射影の次元または分岐が適用範囲外 | 層別次元を下げるか、パラメータ断面を固定して評価する |
 | `square_zero_condition_violated` | 1 次リフトに必要な平方零条件（`M^2 = 0`）または拡大準同型条件を満たさない | 高次積項を除くか、`extension` の拡大表・次数を見直す |
-| `syzygy_out_of_scope` | syzygy 生成族計算の適用域外または生成元数超過 | 可換環条件を確認し、生成元数を減らすか `max_syzygy_pairs` を調整する |
-| `artin_order_out_of_scope` | Artin 試験の打ち切り次数・次元上限超過または適用域外 | `max_order` を下げるか線形性前提を確認し、必要なら `max_artin_dim` を調整する |
-| `diagnostics_stratification_out_of_scope` | 診断層の層別上限超過または適用域外 | 低次元へ分解するか不変パラメータを固定し、`max_diagnostic_partitions` を調整する |
+| `syzygy_out_of_scope` | syzygy 生成族計算の理論的適用域外（未検証 Z 族・非可換など） | 可換環条件と有限生成条件を確認し、Z 上の未検証関係を切り分ける |
+| `artin_order_out_of_scope` | Artin 試験の打ち切り次数 `max_order` 不足または線形性前提の適用域外 | `max_order` を見直すか線形性前提を確認する |
+| `diagnostics_stratification_out_of_scope` | 診断層構成の理論的適用域外（例: `base_domain = Z`） | `base_domain` に体（`Q` / `Fp(p)`）を使うか不変パラメータを固定する |
 | `disconnected_graph_out_of_scope` | `shigure_atlas` 等のグラフが非連結または単純有向グラフ条件外 | 連結成分ごとに別タスクへ分割して解析する |
 
 ---
@@ -49,7 +49,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 - **整数線形不等式の修復・自動変換**: 整数（`Z`）の `<` / `<=` / `>` / `>=` に対する修復探索や SHIGURE 自動変換。
 - **参照・所有・集合構造の再配線**: `change` による `Ref` / `owner` / `Map` / subject 構成の変更（有限候補の `design.*` と `assemble` の組合せを除く）。
 - **有理数・整数上の非線形点存在判定**: `Q_points` / `Z_points` 上の非線形多項式の解存在判定。
-- **通常ルールからの SHIGURE 自動変換の対象外構文**: ガード付き `change`・`when` ガード付き `required law`・不等式・`if`/`match`・量化・非スカラー域・`rat(n, d)` 定数（自動変換では整数リテラルか明示 `shigure` 宣言を使用）。
+- **通常ルールからの SHIGURE 自動変換の対象外構文**: ガード付き `change`・`when` ガード付き `required law`・不等式・`if`/`match`・量化・非スカラー域。なお `rat(n, d)` 定数は、スカラー域が `Q` で整数リテラル引数（`d > 0`）のときは全 5 自動変換問い・`change` 本体でそのまま計算でき、`Q` 以外の域・非リテラル引数・`d <= 0` の場合のみ適用外となります。
 - **`impact` の安全側分類**: 非線形・複雑式・未展開の SHIGURE 宣言は、見落とし防止のため fail-closed で影響側（`affected`）へ分類されます。
 - **`tla export` の対象型・構文**: 非スカラー型（`Ref`/`List`/`Set`/`Map`/`Option`/`Data`/`Term`/`Q`/`Fp`/`Text`）や量化・`match`・`let`・関数呼出しを含む宣言は未対応（exit `69`）。
 
@@ -57,7 +57,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 
 ## 7.3 SHIGURE 計算上限一覧（全 33 キー）
 
-`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` は拒否されます）。括弧内は既定値です。
+`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` や非数値は終了コード `64` で拒否されます）。以下の全 33 キーのいずれかが超過した場合も、統一して終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code = "resource_limit_exceeded"`（`limit_name` に該当キー名）を返します。括弧内は既定値です。
 
 | カテゴリ | キー名（既定値） |
 | --- | --- |

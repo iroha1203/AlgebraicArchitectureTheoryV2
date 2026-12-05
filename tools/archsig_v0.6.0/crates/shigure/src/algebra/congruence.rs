@@ -237,7 +237,10 @@ pub fn compute_congruence_closure(
             crate::control::check_cancelled("congruence_closure")?;
         }
         if *steps > input.max_steps {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_congruence_steps".to_owned(),
+                limit: input.max_steps as u64,
+                observed: *steps as u64,
                 detail: format!(
                     "congruence closure step bound ({}) exceeded",
                     input.max_steps

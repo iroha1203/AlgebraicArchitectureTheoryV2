@@ -434,7 +434,8 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
     fp_bounded.after.assignments.clear();
     assert!(matches!(
         solve_revision_task(&validate_revision_task(fp_bounded).unwrap()).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_revision_completions"
     ));
 }
 

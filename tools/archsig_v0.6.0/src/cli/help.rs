@@ -8,7 +8,7 @@ Usage: archsig <check|run|reobserve|digest|inspect|evidence|impact|law-fibers|tl
   digest      Print vocabulary manifests and canonical SHA-256 digests
   inspect     Inspect definitions/law/archmap declarations or saved result directories
   evidence    Verify selected atoms or whole ArchMap against local source bytes
-  impact      Compute AAT Ch.19.2 invalidation cone Cone(Delta) from stale local files
+  impact      Compute affected rules and queries from stale local files
   law-fibers  Check an explicitly enumerated finite evaluation table
   tla         Export ArchSig models to TLA+ (.tla/.cfg/mapping) or ingest TLC logs into ArchMap
   version     Print product and semantics versions as JSON
@@ -145,7 +145,7 @@ pub const IMPACT_HELP: &str = "Usage: archsig impact --atom-definition D --law L
   --law L                  Law file (required unless --project)
   --archmap A              ArchMap file (required unless --project)
   --root REPO_DIR          Repository root to check for stale observed facts (required)
-  --ask 'ID=QUESTION'      Question to classify against Cone(Delta) (repeatable)
+  --ask 'ID=QUESTION'      Question to classify against affected scope (repeatable)
   --ask-file PATH          Read one question per line (`-` for stdin)
   --source ID=FILE         Override a source ID path (repeatable, distinct)
   --project FILE           Explicit archsig.project/1 manifest JSON
@@ -155,7 +155,7 @@ pub const IMPACT_HELP: &str = "Usage: archsig impact --atom-definition D --law L
   --jobs N                 Parallel source hashing workers (default: 1)
   --verbose, --progress    Print progress to stderr
   --help, -h               Show this help
-Extract stale observed Atom set Delta against --root, compute the Ch.19.2 invalidation cone Cone(Delta),
+Extract stale observed Atoms against --root, compute the affected scope,
 and classify affected vs unaffected Atoms, Laws, and questions.
 Exit: 0 complete, 64 usage, 65 invalid input, 70 internal, 74 I/O,
 124 timeout, 130 SIGINT, 141 broken pipe, 143 SIGTERM.";

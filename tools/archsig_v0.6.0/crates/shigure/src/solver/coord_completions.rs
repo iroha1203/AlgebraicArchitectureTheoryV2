@@ -204,7 +204,7 @@ fn compile_constraints_by_depth(
 /// 少なくとも 1 件の整合な補完が存在するかを、最初の 1 解で即打ち切り判定する。
 ///
 /// 制約に関与しない座標は `filter_allowed` で非空を確認済みのため分岐から除外し、
-/// 探索ノード数が `max_backtrack_steps` を超えた場合は `FiniteEnumerationOutOfScope` で停止する。
+/// 探索ノード数が `max_backtrack_steps` を超えた場合は `ResourceLimitExceeded`（指定 `limit_name`）で停止する。
 pub(super) fn has_coord_completion(
     space: &CompiledCoordSpace,
     fixed_assignments: &[(String, NormScalar)],
@@ -212,6 +212,7 @@ pub(super) fn has_coord_completion(
     constraints: &[&RevisionConstraintSpec],
     domain: &CoeffDomain,
     max_backtrack_steps: usize,
+    limit_name: &'static str,
 ) -> Result<bool, SilenceReason> {
     let Some(allowed_by_coord) = space.filter_allowed(fixed_assignments, forbidden_values) else {
         return Ok(false);
@@ -283,17 +284,20 @@ pub(super) fn has_coord_completion(
         &by_depth,
         domain,
         max_backtrack_steps,
+        limit_name,
         &mut steps,
         &mut env,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn backtrack_exists(
     idx: usize,
     allowed_by_coord: &[Vec<NormScalar>],
     by_depth: &[Vec<CompiledPredicate>],
     domain: &CoeffDomain,
     max_backtrack_steps: usize,
+    limit_name: &'static str,
     steps: &mut usize,
     env: &mut [Option<NormScalar>],
 ) -> Result<bool, SilenceReason> {
@@ -306,7 +310,10 @@ fn backtrack_exists(
         if !pred.holds(env, domain) {
             *steps += 1;
             if *steps > max_backtrack_steps {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: limit_name.to_owned(),
+                    limit: max_backtrack_steps as u64,
+                    observed: *steps as u64,
                     detail: format!(
                         "consistency backtrack exceeded step limit ({max_backtrack_steps})"
                     ),
@@ -318,7 +325,10 @@ fn backtrack_exists(
     if idx == allowed_by_coord.len() {
         *steps += 1;
         if *steps > max_backtrack_steps {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: max_backtrack_steps as u64,
+                observed: *steps as u64,
                 detail: format!(
                     "consistency backtrack exceeded step limit ({max_backtrack_steps})"
                 ),
@@ -334,6 +344,7 @@ fn backtrack_exists(
             by_depth,
             domain,
             max_backtrack_steps,
+            limit_name,
             steps,
             env,
         )? {
@@ -345,14 +356,15 @@ fn backtrack_exists(
     Ok(false)
 }
 
-/// 共通座標と制約集合上の有限補完を早期枝刈り付きで全列挙する（上限超過時は `FiniteEnumerationOutOfScope`）。
-pub(super) fn enumerate_coord_completions(
+/// 共通座標と制約集合上の有限補完を早期枝刈り付きで全列挙する（上限超過時は `ResourceLimitExceeded`）。
+pub(super) fn enumerate_coord_completions_with_limit(
     coords: &[RevisionCoordSpec],
     fixed_assignments: &[(String, NormScalar)],
     forbidden_values: &[(String, NormScalar)],
     constraints: &[&RevisionConstraintSpec],
     domain: &CoeffDomain,
     max_completions: usize,
+    limit_name: &'static str,
 ) -> Result<Vec<BTreeMap<String, NormScalar>>, SilenceReason> {
     let space = CompiledCoordSpace::compile(coords, domain)?;
     let Some(allowed_by_coord) = space.filter_allowed(fixed_assignments, forbidden_values) else {
@@ -368,6 +380,7 @@ pub(super) fn enumerate_coord_completions(
         &by_depth,
         domain,
         max_completions,
+        limit_name,
         &mut env,
         &mut out,
     )?;
@@ -382,6 +395,7 @@ fn backtrack_all(
     by_depth: &[Vec<CompiledPredicate>],
     domain: &CoeffDomain,
     max_completions: usize,
+    limit_name: &'static str,
     env: &mut [Option<NormScalar>],
     out: &mut Vec<BTreeMap<String, NormScalar>>,
 ) -> Result<(), SilenceReason> {
@@ -397,7 +411,10 @@ fn backtrack_all(
     }
     if idx == allowed_by_coord.len() {
         if out.len() >= max_completions {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: max_completions as u64,
+                observed: (out.len() + 1) as u64,
                 detail: format!("completion count exceeds max_completions ({max_completions})"),
             });
         }
@@ -419,6 +436,7 @@ fn backtrack_all(
             by_depth,
             domain,
             max_completions,
+            limit_name,
             env,
             out,
         )?;

@@ -386,7 +386,7 @@ pub fn silence_reason_hint(reason_key: &str, limit_name: Option<&str>, slots: &[
             "reduce constructible stratification dimension or evaluate a restricted parameter slice".to_owned()
         }
         "finite_enumeration_out_of_scope" => {
-            "reduce the finite domain cardinality, adjust enumeration limits via `--shigure-limit`, or fix additional slots in ArchMap".to_owned()
+            "reduce the finite domain cardinality, simplify the finite candidate space, or fix additional slots in ArchMap".to_owned()
         }
         "universal_ring_out_of_scope" => {
             "specify an explicit concrete base ring (`Q`, `Z`, or `Fp(p)`) instead of a universal ring check".to_owned()

@@ -59,7 +59,7 @@ impl Decision {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct NodeRef(pub(crate) usize);
 impl NodeRef {
     pub(crate) fn wire(self) -> Json {
@@ -3437,6 +3437,39 @@ impl Graph {
             }
         }
         Ok(false)
+    }
+    pub(crate) fn evaluation_counterexamples(
+        &self,
+        root: NodeRef,
+    ) -> Result<Vec<NodeRef>, ValidationFailure> {
+        let mut pending = vec![root];
+        let mut seen = BTreeSet::new();
+        let mut collected = BTreeSet::new();
+        while let Some(reference) = pending.pop() {
+            self.tick()?;
+            if !seen.insert(reference.0) {
+                continue;
+            }
+            let node = self.get(reference)?;
+            for &ev in &node.evidence {
+                self.tick()?;
+                if matches!(self.get(ev)?.payload, Some(Payload::Counterexample { .. })) {
+                    collected.insert(ev);
+                }
+            }
+            if let Some(Payload::Evaluation { parts, .. }) = &node.payload {
+                for part in parts {
+                    for child in &part.children {
+                        self.tick()?;
+                        if child.0 >= reference.0 {
+                            return Err(internal!("証拠への評価依存が既出でない").into());
+                        }
+                        pending.push(*child);
+                    }
+                }
+            }
+        }
+        Ok(collected.into_iter().collect())
     }
     /// Differenceだけの型と実子参照を検査する。元ASTの算術はEnvironmentで再構成する。
     fn difference_shape(&self, node: &Node) -> Result<(NodeRef, [NodeRef; 2]), ValidationFailure> {

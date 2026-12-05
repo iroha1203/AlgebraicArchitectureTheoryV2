@@ -135,7 +135,7 @@ pub(super) fn constraint_holds(
     }
 }
 
-pub(super) use crate::solver::coord_completions::enumerate_coord_completions;
+pub(super) use crate::solver::coord_completions::enumerate_coord_completions_with_limit;
 
 /// `shigure_revision`（第19章前半）の計算核入口。
 pub fn solve_revision_task(task: &CheckedRevisionTask) -> ShigureOutcome {
@@ -252,21 +252,23 @@ fn solve_revision_inner(
         .chain(&task.after().extra_constraints)
         .collect();
 
-    let comp_before = enumerate_coord_completions(
+    let comp_before = enumerate_coord_completions_with_limit(
         task.coords(),
         &before_assign,
         &[],
         &before_cons,
         domain,
         task.max_completions(),
+        "max_revision_completions",
     )?;
-    let comp_after = enumerate_coord_completions(
+    let comp_after = enumerate_coord_completions_with_limit(
         task.coords(),
         &after_assign,
         &[],
         &after_cons,
         domain,
         task.max_completions(),
+        "max_revision_completions",
     )?;
 
     let before_consistent = !comp_before.is_empty();

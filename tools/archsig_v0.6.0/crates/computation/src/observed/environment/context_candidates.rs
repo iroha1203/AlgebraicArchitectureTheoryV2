@@ -6,12 +6,14 @@ use std::{ops::Range, rc::Rc};
 pub(super) struct ContextIndex {
     covered_len: usize,
     positions: BTreeMap<super::super::call::Context, Rc<Vec<usize>>>,
+    by_instance_root: BTreeMap<usize, Rc<Vec<usize>>>,
     scratch: Option<ScratchContexts>,
 }
 
 struct ScratchContexts {
     cutoff: usize,
     changed: BTreeSet<super::super::call::Context>,
+    changed_instance_roots: BTreeSet<usize>,
 }
 
 impl ContextIndex {
@@ -19,6 +21,7 @@ impl ContextIndex {
         self.scratch = Some(ScratchContexts {
             cutoff,
             changed: BTreeSet::new(),
+            changed_instance_roots: BTreeSet::new(),
         });
     }
 
@@ -28,8 +31,20 @@ impl ContextIndex {
             && position >= scratch.cutoff
         {
             scratch.changed.insert(context);
+            if let Some(instance) = context.instance
+                && context.frame.is_none()
+                && context.iteration.is_none()
+            {
+                scratch.changed_instance_roots.insert(instance);
+            }
         }
         Rc::make_mut(self.positions.entry(context).or_default()).push(position);
+        if let Some(instance) = context.instance
+            && context.frame.is_none()
+            && context.iteration.is_none()
+        {
+            Rc::make_mut(self.by_instance_root.entry(instance).or_default()).push(position);
+        }
         // Keep the indexed prefix consistent before the next stop checkpoint.
         self.covered_len = position + 1;
     }
@@ -41,6 +56,20 @@ impl ContextIndex {
             let mut entry = match self.positions.entry(context) {
                 std::collections::btree_map::Entry::Occupied(entry) => entry,
                 _ => unreachable!("indexed scratch context"),
+            };
+            let length = entry
+                .get()
+                .partition_point(|&position| position < scratch.cutoff);
+            if length == 0 {
+                entry.remove();
+            } else {
+                Rc::make_mut(entry.get_mut()).truncate(length);
+            }
+        }
+        for instance in std::mem::take(&mut scratch.changed_instance_roots) {
+            let mut entry = match self.by_instance_root.entry(instance) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry,
+                _ => unreachable!("indexed scratch instance root"),
             };
             let length = entry
                 .get()
@@ -93,24 +122,18 @@ impl Environment<'_> {
         self.context_candidates_for(graph, self.current_context(graph), limit)
     }
 
-    pub(super) fn context_candidates_for(
-        &self,
-        graph: &Graph,
-        context: super::super::call::Context,
-        limit: usize,
-    ) -> Result<CandidateIndices, ValidationFailure> {
-        let limit = limit.min(graph.nodes.len());
+    fn ensure_context_index_synced(&self, graph: &Graph) -> Result<bool, ValidationFailure> {
         // nested sessionだけでは同一Graphとは限らない。context_atのactive fallbackも保つ。
         if self.state.validation_graph.get() != Some(graph as *const Graph)
             || graph.contexts.len() != graph.nodes.len()
         {
-            return Ok(CandidateIndices::All(0..limit));
+            return Ok(false);
         }
         self.tick()?;
         // rootのsnapshot照合が成功したprefixだけを引き継ぎ、clear_validationで同時破棄する。
         let covered = self.results.cache.borrow().context_candidates.covered_len;
         if covered > graph.nodes.len() {
-            return Ok(CandidateIndices::All(0..limit));
+            return Ok(false);
         }
         for position in covered..graph.nodes.len() {
             self.tick()?;
@@ -119,6 +142,19 @@ impl Environment<'_> {
             cache.context_candidates.append(entry_context, position);
         }
         self.tick()?;
+        Ok(true)
+    }
+
+    pub(super) fn context_candidates_for(
+        &self,
+        graph: &Graph,
+        context: super::super::call::Context,
+        limit: usize,
+    ) -> Result<CandidateIndices, ValidationFailure> {
+        let limit = limit.min(graph.nodes.len());
+        if !self.ensure_context_index_synced(graph)? {
+            return Ok(CandidateIndices::All(0..limit));
+        }
         let cache = self.results.cache.borrow();
         let index = &cache.context_candidates;
         let Some(positions) = index.positions.get(&context).cloned() else {
@@ -126,6 +162,29 @@ impl Environment<'_> {
         };
         let end = positions.partition_point(|&position| position < limit);
         // 所有Rcを返してRefCell借用を解放し、候補の再検査からの再入を許す。
+        Ok(CandidateIndices::Context {
+            positions,
+            next: 0,
+            end,
+        })
+    }
+
+    pub(super) fn instance_root_candidates(
+        &self,
+        graph: &Graph,
+        instance: usize,
+        limit: usize,
+    ) -> Result<CandidateIndices, ValidationFailure> {
+        let limit = limit.min(graph.nodes.len());
+        if !self.ensure_context_index_synced(graph)? {
+            return Ok(CandidateIndices::All(0..limit));
+        }
+        let cache = self.results.cache.borrow();
+        let index = &cache.context_candidates;
+        let Some(positions) = index.by_instance_root.get(&instance).cloned() else {
+            return Ok(CandidateIndices::All(0..0));
+        };
+        let end = positions.partition_point(|&position| position < limit);
         Ok(CandidateIndices::Context {
             positions,
             next: 0,

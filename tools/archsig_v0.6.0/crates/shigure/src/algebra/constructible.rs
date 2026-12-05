@@ -317,7 +317,10 @@ fn push_canonical_stratum(
         strata.push(candidate);
         let max_strata = crate::limits::active_limits().max_constructible_strata;
         if strata.len() > max_strata {
-            return Err(SilenceReason::ConstructibleStratificationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_constructible_strata".to_owned(),
+                limit: max_strata as u64,
+                observed: strata.len() as u64,
                 detail: format!("constructible set exceeded stratum limit ({max_strata})"),
             });
         }

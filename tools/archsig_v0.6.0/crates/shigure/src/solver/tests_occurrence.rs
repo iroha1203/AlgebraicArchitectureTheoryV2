@@ -469,7 +469,8 @@ fn ch17_undetermined_on_unobserved_and_partition_bound() {
     let out_bound = solve_occurrence_task(&validate_occurrence_task(bounded).unwrap());
     assert!(matches!(
         out_bound.verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_set_partitions"
     ));
 }
 
@@ -813,7 +814,8 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
     };
     assert!(matches!(
         solve_occurrence_task(&validate_occurrence_task(kerp_bound).unwrap()).verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_set_partitions"
     ));
 
     // 7. 設定 17.5 で Step (a) 衝突が起きても context_equivalence_classes / eval_separation_kappa に操作文脈を反映

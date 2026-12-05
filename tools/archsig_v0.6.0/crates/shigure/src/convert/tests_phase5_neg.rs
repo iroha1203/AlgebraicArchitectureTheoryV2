@@ -476,3 +476,30 @@ fn contextual_phase5_keywords_remain_valid_in_ordinary_laws() {
     let inputs = try_check(law, true).expect("Phase 5 keywords must stay contextual");
     assert!(inputs.law().shigure().is_empty());
 }
+
+#[test]
+fn rejects_conclusion_injection_words_in_presentation_coords_and_other_shigure_idents() {
+    for word in [
+        "minimal_conflict_sets",
+        "residual_ideal",
+        "obstruction",
+        "empty_witness",
+    ] {
+        let pres_law = format!(
+            r#"
+  shigure presentation P {{
+    domain Z;
+    sort D;
+    phase s {{
+      coord {word}: D;
+    }}
+  }}
+"#
+        );
+        let err = try_check(&pres_law, true).expect_err(&format!("{word} coord must be rejected"));
+        assert!(
+            err.contains("conclusion injection is forbidden"),
+            "{word}: unexpected error {err}"
+        );
+    }
+}

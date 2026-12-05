@@ -135,7 +135,7 @@ where
     };
 
     let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
-    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus {
+    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
         let mut m = Vec::new();
         let mut b = Vec::new();
         for (r, rhs) in &bg {
@@ -320,7 +320,7 @@ fn solve_affine_z_partial(
     };
 
     let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
-    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus {
+    let Some((part_t, ker_t)) = (if rec_rows.len() > max_affine_mus || rec_rows.len() >= usize::BITS as usize {
         let mut m = Vec::new();
         let mut b = Vec::new();
         for (r, rhs) in &bg {
@@ -453,8 +453,16 @@ where
     let n = rec_rows.len();
     let max_affine_mus = crate::limits::active_limits().max_affine_mus_records;
     if n > max_affine_mus {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_affine_mus_records".to_owned(),
+            limit: max_affine_mus as u64,
+            observed: n as u64,
             detail: format!("affine record count ({n}) exceeds MUS bound ({max_affine_mus})"),
+        });
+    }
+    if n >= usize::BITS as usize {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("affine record count ({n}) exceeds subset bitmask width"),
         });
     }
     let mut mus_masks: Vec<usize> = Vec::new();

@@ -182,7 +182,10 @@ fn enumerate_matching_skeletons<'a>(
         if matched == target_ops.len() {
             out.push(seq.clone());
             if out.len() > max_skeletons {
-                return Err(SilenceReason::UnboundedSearchOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_word_lift_skeletons".to_owned(),
+                    limit: max_skeletons as u64,
+                    observed: out.len() as u64,
                     detail: format!("old word lift skeleton count exceeded {max_skeletons}"),
                 });
             }
@@ -210,7 +213,10 @@ fn enumerate_matching_skeletons<'a>(
             }
             frontier_count += 1;
             if frontier_count > max_skeletons.saturating_mul(8) {
-                return Err(SilenceReason::UnboundedSearchOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_word_lift_skeletons".to_owned(),
+                    limit: max_skeletons as u64,
+                    observed: frontier_count as u64,
                     detail: format!("old word lift search frontier exceeded {max_skeletons}"),
                 });
             }
@@ -284,9 +290,10 @@ fn collect_monomials(
     depth: usize,
     combo: &mut [usize],
     out: &mut Vec<PolyExpr>,
-) {
-    if out.len() > crate::limits::active_limits().max_lift_basis_terms {
-        return;
+    max_terms: usize,
+) -> Option<usize> {
+    if out.len() > max_terms {
+        return Some(out.len());
     }
     if depth == rem_deg {
         let mut prod = vars[combo[0]].clone();
@@ -294,12 +301,15 @@ fn collect_monomials(
             prod = PolyExpr::prod(prod, vars[idx].clone());
         }
         out.push(prod);
-        return;
+        return None;
     }
     for i in start..vars.len() {
         combo[depth] = i;
-        collect_monomials(vars, i, rem_deg, depth + 1, combo, out);
+        if let Some(obs) = collect_monomials(vars, i, rem_deg, depth + 1, combo, out, max_terms) {
+            return Some(obs);
+        }
     }
+    None
 }
 
 fn build_lift_basis(
@@ -307,7 +317,7 @@ fn build_lift_basis(
     word_args: &[String],
     target_deg: u64,
     one_lit: &PolyExpr,
-) -> (Vec<PolyExpr>, u64, bool) {
+) -> (Vec<PolyExpr>, u64, bool, Option<(usize, usize)>) {
     let mut vars: Vec<PolyExpr> = Vec::with_capacity(d0_sv.len() + word_args.len());
     for s in d0_sv {
         vars.push(PolyExpr::StateVar(s.clone()));
@@ -317,6 +327,8 @@ fn build_lift_basis(
     }
     let mut basis = vec![one_lit.clone()];
     let mut achieved = 0u64;
+    let mut truncated_limit = None;
+    let max_terms = crate::limits::active_limits().max_lift_basis_terms;
     let max_deg = target_deg.clamp(1, 4) as usize;
     for deg in 1..=max_deg {
         if vars.is_empty() {
@@ -324,14 +336,16 @@ fn build_lift_basis(
         }
         let mut deg_terms = Vec::new();
         let mut combo = vec![0usize; deg];
-        collect_monomials(&vars, 0, deg, 0, &mut combo, &mut deg_terms);
-        if basis.len() + deg_terms.len() > crate::limits::active_limits().max_lift_basis_terms {
+        let inner_hit = collect_monomials(&vars, 0, deg, 0, &mut combo, &mut deg_terms, max_terms);
+        let needed = basis.len() + deg_terms.len();
+        if inner_hit.is_some() || needed > max_terms {
+            truncated_limit = Some((max_terms, needed.max(inner_hit.unwrap_or(0))));
             break;
         }
         basis.extend(deg_terms);
         achieved = deg as u64;
     }
-    (basis, achieved, vars.is_empty())
+    (basis, achieved, vars.is_empty(), truncated_limit)
 }
 
 fn grid_candidates(ar: usize) -> Vec<Vec<i64>> {
@@ -408,7 +422,7 @@ fn try_solve_skeleton_lift(
         .max(1);
     let zero_lit = || domain_int_lit(coeff_domain, 0);
     let one_lit = domain_int_lit(coeff_domain, 1);
-    let (basis, achieved_deg, no_state_args) =
+    let (basis, achieved_deg, no_state_args, truncated_limit) =
         build_lift_basis(d0_sv, word_args, max_target_deg, &one_lit);
     let effective_target = if no_state_args { 0 } else { max_target_deg };
 
@@ -519,6 +533,18 @@ fn try_solve_skeleton_lift(
         Verdict::Refuted => {
             if template_is_complete {
                 return Ok(None);
+            }
+            if let Some((limit, observed)) = truncated_limit
+                && achieved_deg < effective_target.min(4)
+            {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_lift_basis_terms".to_owned(),
+                    limit: limit as u64,
+                    observed: observed as u64,
+                    detail: format!(
+                        "old word lift polynomial basis exceeded max_lift_basis_terms ({limit})"
+                    ),
+                });
             }
             return Err(SilenceReason::ApplicabilityConditionNotMet {
                 condition: "nonlinear_word_lift_template_out_of_scope".to_owned(),

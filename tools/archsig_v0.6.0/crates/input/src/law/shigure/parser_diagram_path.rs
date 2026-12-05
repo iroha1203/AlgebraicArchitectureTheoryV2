@@ -112,7 +112,7 @@ impl<E: InputError> Parser<E> {
         if !self.is_sym("]") {
             loop {
                 self.checkpoint_here()?;
-                items.push(self.ident()?);
+                items.push(self.shigure_ident("identifier list")?);
                 if !self.eat_sym(",") {
                     break;
                 }
@@ -224,7 +224,7 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_shigure_diagram(&mut self, start: usize) -> PResult<RawDiagramTask, E> {
         self.expect_kw("diagram")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure diagram`")?;
         self.expect_sym("{")?;
         let mut direction: Option<ShigureDirection> = None;
         let mut vertices = Vec::new();
@@ -252,7 +252,7 @@ impl<E: InputError> Parser<E> {
                 } else {
                     false
                 };
-                let v_name = self.ident()?;
+                let v_name = self.shigure_ident("`shigure diagram` vertex")?;
                 self.expect_sym(":")?;
                 let presentation = self.qname()?;
                 self.expect_sym(";")?;
@@ -272,11 +272,11 @@ impl<E: InputError> Parser<E> {
                 } else {
                     false
                 };
-                let e_name = self.ident()?;
+                let e_name = self.shigure_ident("`shigure diagram` edge")?;
                 self.expect_sym(":")?;
-                let source = self.ident()?;
+                let source = self.shigure_ident("`shigure diagram` edge source")?;
                 self.expect_sym("->")?;
-                let target = self.ident()?;
+                let target = self.shigure_ident("`shigure diagram` edge target")?;
                 let morphism = self.parse_morphism_block("`shigure diagram` edge")?;
                 edges.push(RawDiagramEdge {
                     name: e_name,
@@ -288,7 +288,7 @@ impl<E: InputError> Parser<E> {
                 });
             } else if self.eat_kw("relation") {
                 let r_start = self.prev_span().0;
-                let r_name = self.ident()?;
+                let r_name = self.shigure_ident("`shigure diagram` relation")?;
                 self.expect_sym(":")?;
                 let lhs = self.parse_ident_bracket_list()?;
                 self.expect_sym("=")?;
@@ -314,7 +314,7 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(";")?;
             } else if self.eat_kw("edge_eval_condition") {
                 let ec_start = self.prev_span().0;
-                let edge = self.ident()?;
+                let edge = self.shigure_ident("`shigure diagram` edge_eval_condition")?;
                 self.expect_sym(":")?;
                 let ec = self.qname()?;
                 self.expect_sym(";")?;
@@ -360,7 +360,7 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_shigure_path(&mut self, start: usize) -> PResult<RawPathTask, E> {
         self.expect_kw("path")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure path`")?;
         self.expect_sym("{")?;
         let mut kind: Option<ShigurePathKind> = None;
         let mut direction: Option<ShigureDirection> = None;
@@ -410,7 +410,7 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(";")?;
             } else if self.eat_kw("vertex") {
                 let v_start = self.prev_span().0;
-                let vertex = self.ident()?;
+                let vertex = self.shigure_ident("`shigure path` vertex")?;
                 self.expect_sym(":")?;
                 let presentation = self.qname()?;
                 self.expect_sym(";")?;
@@ -539,19 +539,13 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_model_endpoint(&mut self, start: usize) -> PResult<RawModelEndpoint, E> {
-        let vertex = self.ident()?;
+        let vertex = self.shigure_ident("`shigure path` endpoint")?;
         let mut param_values = Vec::new();
         if self.eat_sym("{") {
             while !self.is_sym("}") {
                 self.checkpoint_here()?;
-                if let Some(t) = self.peek()
-                    && t.kind == TokenKind::Name
-                    && is_forbidden_conclusion_field(&t.text)
-                {
-                    self.reject_conclusion_or_unknown("path endpoint")?;
-                }
                 let p_start = self.here().0;
-                let p_name = self.ident()?;
+                let p_name = self.shigure_ident("path endpoint parameter")?;
                 self.expect_sym("=")?;
                 let lit = self.parse_shigure_scalar_lit()?;
                 self.expect_sym(";")?;
@@ -569,11 +563,11 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_one_step_rule(&mut self, start: usize) -> PResult<RawOneStepRule, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure path` rule")?;
         self.expect_sym(":")?;
-        let from_vertex = self.ident()?;
+        let from_vertex = self.shigure_ident("`shigure path` rule source")?;
         self.expect_sym("->")?;
-        let to_vertex = self.ident()?;
+        let to_vertex = self.shigure_ident("`shigure path` rule target")?;
         self.expect_sym("{")?;
         let mut param_guards = Vec::new();
         let mut param_updates = Vec::new();
@@ -584,14 +578,14 @@ impl<E: InputError> Parser<E> {
             self.checkpoint_here()?;
             if self.eat_kw("guard") {
                 let g_start = self.prev_span().0;
-                let g_name = self.ident()?;
+                let g_name = self.shigure_ident("`rule` guard")?;
                 self.expect_sym(":")?;
                 let expr = self.parse_shigure_equation_poly()?;
                 self.expect_sym(";")?;
                 param_guards.push((g_name, expr, (g_start, self.prev_end())));
             } else if self.eat_kw("update") {
                 let u_start = self.prev_span().0;
-                let p_name = self.ident()?;
+                let p_name = self.shigure_ident("`rule` update")?;
                 self.expect_sym("=")?;
                 let expr = self.parse_shigure_poly_expr()?;
                 self.expect_sym(";")?;
@@ -649,7 +643,7 @@ impl<E: InputError> Parser<E> {
                 if start_phase.is_some() {
                     return self.err("duplicate `start_phase` in `protocol`");
                 }
-                start_phase = Some(self.ident()?);
+                start_phase = Some(self.shigure_ident("`protocol` start_phase")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("start_law") {
                 start_laws.push(self.parse_shigure_law_decl_after_kw("`start_law`")?);
@@ -657,7 +651,7 @@ impl<E: InputError> Parser<E> {
                 if end_phase.is_some() {
                     return self.err("duplicate `end_phase` in `protocol`");
                 }
-                end_phase = Some(self.ident()?);
+                end_phase = Some(self.shigure_ident("`protocol` end_phase")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("end_law") {
                 end_laws.push(self.parse_shigure_law_decl_after_kw("`end_law`")?);

@@ -205,7 +205,7 @@ fn constructible_branch_limit_triggers_silence_not_false_result() {
     let res = project_stratum_image(&stratum, 1, &param);
     assert!(matches!(
         res,
-        Err(SilenceReason::ConstructibleStratificationOutOfScope { .. })
+        Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_image_branches"
     ));
 }
 
@@ -234,7 +234,7 @@ fn constructible_y_pair_limit_error_bounds_empty_whole_and_spoly_vanish_branch()
     let _ = y_vars;
     assert!(matches!(
         ypair_res,
-        Err(SilenceReason::ConstructibleStratificationOutOfScope { .. })
+        Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_image_y_pairs"
     ));
 
     // 2. Variable order mismatch and point dimension mismatch errors.

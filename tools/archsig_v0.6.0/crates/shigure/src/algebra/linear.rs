@@ -484,6 +484,24 @@ pub fn solve_fp_enumeration(
     modulus: &BigUint,
     max_points: usize,
 ) -> Result<FpEnumerationResult, SilenceReason> {
+    solve_fp_enumeration_with_limit_name(
+        equations,
+        invertibles,
+        num_vars,
+        modulus,
+        max_points,
+        "max_fp_points",
+    )
+}
+
+pub(crate) fn solve_fp_enumeration_with_limit_name(
+    equations: &[Poly<FpElem>],
+    invertibles: &[Poly<FpElem>],
+    num_vars: usize,
+    modulus: &BigUint,
+    max_points: usize,
+    limit_name: &'static str,
+) -> Result<FpEnumerationResult, SilenceReason> {
     if !is_prime(modulus) {
         return Err(SilenceReason::UnsupportedCoeffRing {
             domain: crate::ir::term::CoeffDomain::Fp(modulus.clone()),
@@ -513,19 +531,23 @@ pub fn solve_fp_enumeration(
 
     if num_vars == 0 {
         if max_points == 0 {
-            return Err(SilenceReason::ApplicabilityConditionNotMet {
-                condition: "finite_field_enumeration_size".to_owned(),
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: 0,
+                observed: 1,
                 detail: "domain size 1 exceeds bound (0)".to_owned(),
             });
         }
         let mut eq_ok = true;
         for eq in equations {
-            let val = eq
-                .eval_at(&[])
-                .map_err(|e| SilenceReason::ApplicabilityConditionNotMet {
-                    condition: "finite_field_evaluation".to_owned(),
-                    detail: e.to_string(),
-                })?;
+            let val = eq.eval_at(&[]).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::ApplicabilityConditionNotMet {
+                        condition: "finite_field_evaluation".to_owned(),
+                        detail: err.to_string(),
+                    }
+                })
+            })?;
             if !val.is_zero() {
                 eq_ok = false;
                 break;
@@ -534,12 +556,14 @@ pub fn solve_fp_enumeration(
         let mut inv_ok = true;
         if eq_ok {
             for inv in invertibles {
-                let val =
-                    inv.eval_at(&[])
-                        .map_err(|e| SilenceReason::ApplicabilityConditionNotMet {
+                let val = inv.eval_at(&[]).map_err(|e| {
+                    SilenceReason::from_algebra_with(e, |err| {
+                        SilenceReason::ApplicabilityConditionNotMet {
                             condition: "finite_field_evaluation".to_owned(),
-                            detail: e.to_string(),
-                        })?;
+                            detail: err.to_string(),
+                        }
+                    })
+                })?;
                 if val.is_zero() {
                     inv_ok = false;
                     break;
@@ -558,28 +582,36 @@ pub fn solve_fp_enumeration(
     }
 
     let Some(p_usize) = modulus.to_usize() else {
-        return Err(SilenceReason::ApplicabilityConditionNotMet {
-            condition: "finite_field_enumeration_size".to_owned(),
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: limit_name.to_owned(),
+            limit: max_points as u64,
+            observed: u64::MAX,
             detail: format!("prime modulus `{modulus}` exceeds enumeration bound ({max_points})"),
         });
     };
     let mut total = 1usize;
     if total > max_points {
-        return Err(SilenceReason::ApplicabilityConditionNotMet {
-            condition: "finite_field_enumeration_size".to_owned(),
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: limit_name.to_owned(),
+            limit: max_points as u64,
+            observed: total as u64,
             detail: format!("domain size exceeds bound ({max_points})"),
         });
     }
     for _ in 0..num_vars {
         let Some(next) = total.checked_mul(p_usize) else {
-            return Err(SilenceReason::ApplicabilityConditionNotMet {
-                condition: "finite_field_enumeration_size".to_owned(),
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: max_points as u64,
+                observed: u64::MAX,
                 detail: format!("domain size {p_usize}^{num_vars} exceeds bound ({max_points})"),
             });
         };
         if next > max_points {
-            return Err(SilenceReason::ApplicabilityConditionNotMet {
-                condition: "finite_field_enumeration_size".to_owned(),
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: limit_name.to_owned(),
+                limit: max_points as u64,
+                observed: next as u64,
                 detail: format!("domain size {p_usize}^{num_vars} exceeds bound ({max_points})"),
             });
         }
@@ -605,12 +637,14 @@ pub fn solve_fp_enumeration(
         }
         let mut eq_ok = true;
         for eq in equations {
-            let val =
-                eq.eval_at(&current)
-                    .map_err(|e| SilenceReason::ApplicabilityConditionNotMet {
+            let val = eq.eval_at(&current).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::ApplicabilityConditionNotMet {
                         condition: "finite_field_evaluation".to_owned(),
-                        detail: e.to_string(),
-                    })?;
+                        detail: err.to_string(),
+                    }
+                })
+            })?;
             if !val.is_zero() {
                 eq_ok = false;
                 break;
@@ -621,12 +655,14 @@ pub fn solve_fp_enumeration(
         }
         let mut inv_ok = true;
         for inv in invertibles {
-            let val =
-                inv.eval_at(&current)
-                    .map_err(|e| SilenceReason::ApplicabilityConditionNotMet {
+            let val = inv.eval_at(&current).map_err(|e| {
+                SilenceReason::from_algebra_with(e, |err| {
+                    SilenceReason::ApplicabilityConditionNotMet {
                         condition: "finite_field_evaluation".to_owned(),
-                        detail: e.to_string(),
-                    })?;
+                        detail: err.to_string(),
+                    }
+                })
+            })?;
             if val.is_zero() {
                 inv_ok = false;
                 break;

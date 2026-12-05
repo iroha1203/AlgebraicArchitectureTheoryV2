@@ -349,7 +349,10 @@ fn backtrack_completions(
         }
         out.push(cur.clone());
         if enforce_limit && out.len() > max_c {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_completions".to_owned(),
+                limit: max_c as u64,
+                observed: out.len() as u64,
                 detail: format!("finite completions exceed max_completions ({max_c})"),
             });
         }
@@ -632,10 +635,18 @@ fn extract_and_verify_finite_mus(
     let n = fin.records.len();
     let max_mus_records = crate::limits::active_limits().max_mus_records;
     if n > max_mus_records {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_mus_records".to_owned(),
+            limit: max_mus_records as u64,
+            observed: n as u64,
             detail: format!(
                 "record count ({n}) exceeds bounded MUS enumeration limit ({max_mus_records})"
             ),
+        });
+    }
+    if n >= usize::BITS as usize {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("record count ({n}) exceeds subset bitmask width"),
         });
     }
     let is_consistent = |mask: usize| -> Result<bool, SilenceReason> {

@@ -172,6 +172,15 @@ pub(super) fn subject<'a>(
         .and_then(|s| s.subjects.iter().find(|s| s.id == fact.subject))
         .ok_or_else(|| internal!("組立ての型付き参照先がない").into())
 }
+fn subject_from_index<'a>(
+    index: &std::collections::HashMap<(&'a str, &'a str), &'a Subject>,
+    fact: &Fact,
+) -> Result<&'a Subject, ValidationFailure> {
+    index
+        .get(&(fact.snapshot.as_str(), fact.subject.as_str()))
+        .copied()
+        .ok_or_else(|| internal!("組立ての型付き参照先がない").into())
+}
 pub(super) fn field_fact(s: &Subject, field: &archsig_input::archmap::Field) -> Fact {
     Fact::from(archsig_input::archmap::FactData {
         snapshot: s.snapshot.clone(),
@@ -377,13 +386,19 @@ pub(super) fn compile_same_snapshot(
         }
         fragments.push(std::sync::Arc::new(local));
     }
+    let mut subject_index = std::collections::HashMap::new();
+    for snapshot in inputs.archmap().snapshots() {
+        for s in &snapshot.subjects {
+            subject_index.insert((snapshot.id.as_str(), s.id.as_str()), s);
+        }
+    }
     // 原始のscalar欠測も含め、完成した局所記述だけを対象にする。
     for fact in fragments
         .iter()
         .flat_map(|f| f.local_domain().known())
         .chain(std::iter::once(target))
     {
-        let s = subject(inputs, fact)?;
+        let s = subject_from_index(&subject_index, fact)?;
         for field in &s.fields {
             tick(c)?;
             if matches!(field.slot, Slot::Missing) {
@@ -402,7 +417,7 @@ pub(super) fn compile_same_snapshot(
                 vec![a.clone(), b.clone()],
             ));
         };
-        if ia == ib || subject(inputs, a)?.ty != subject(inputs, b)?.ty {
+        if ia == ib || subject_from_index(&subject_index, a)?.ty != subject_from_index(&subject_index, b)?.ty {
             return Ok(rejected_layout(
                 "共有対は異なる担当の同じ型の個体を要求する",
                 vec![a.clone(), b.clone()],
@@ -447,7 +462,7 @@ pub(super) fn compile_same_snapshot(
     let mut overrides = Vec::new();
     for (from, to) in &transport {
         tick(c)?;
-        let a = subject(inputs, from)?;
+        let a = subject_from_index(&subject_index, from)?;
         for af in &a.fields {
             tick(c)?;
             let Some(av) = selected_field(inputs, a, af, selected, c)? else {
@@ -475,7 +490,7 @@ pub(super) fn compile_same_snapshot(
             }
             // 以後は異なる個体間の共有整合だけを調べる。原値はもう保持しない。
             drop(av);
-            let b = subject(inputs, to)?;
+            let b = subject_from_index(&subject_index, to)?;
             let bf = b
                 .fields
                 .iter()

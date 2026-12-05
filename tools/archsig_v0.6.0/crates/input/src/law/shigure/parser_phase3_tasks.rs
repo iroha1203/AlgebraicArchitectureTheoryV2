@@ -51,7 +51,7 @@ impl<E: InputError> Parser<E> {
         start: usize,
     ) -> PResult<RawRobustnessTask, E> {
         self.expect_kw("robustness")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure robustness`")?;
         self.expect_sym("{")?;
         let mut family: Option<QName> = None;
         let mut point_domain: Option<RawPointDomain> = None;
@@ -138,7 +138,7 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_shigure_chevalley(&mut self, start: usize) -> PResult<RawChevalleyTask, E> {
         self.expect_kw("chevalley")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure chevalley`")?;
         self.expect_sym("{")?;
         let mut family: Option<QName> = None;
         let mut point_domain: Option<RawPointDomain> = None;
@@ -263,7 +263,7 @@ impl<E: InputError> Parser<E> {
         start: usize,
     ) -> PResult<RawObservationTask, E> {
         self.expect_kw("observations")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure observations`")?;
         self.expect_sym("{")?;
         let mut family: Option<QName> = None;
         let mut point_domain: Option<RawPointDomain> = None;

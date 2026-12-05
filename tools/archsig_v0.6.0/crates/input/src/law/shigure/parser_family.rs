@@ -112,6 +112,12 @@ impl<E: InputError> Parser<E> {
         Ok(())
     }
 
+    pub(super) fn shigure_ident(&mut self, context: &str) -> PResult<Ident, E> {
+        let id = self.ident()?;
+        self.reject_forbidden_ident(&id, context)?;
+        Ok(id)
+    }
+
     pub(super) fn parse_shigure_named_eq(&mut self, context: &str) -> PResult<RawNamedPoly, E> {
         let start = self.prev_span().0;
         let name = self.ident()?;
@@ -142,7 +148,7 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_shigure_family(&mut self, start: usize) -> PResult<RawFamilySpec, E> {
         self.expect_kw("family")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure family`")?;
         self.expect_sym("{")?;
         let mut domain: Option<RawCoeffDomain> = None;
         let mut realizations: Option<RawRealizationFamily> = None;
@@ -221,7 +227,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_realization_family(&mut self, start: usize) -> PResult<RawRealizationFamily, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`realizations`")?;
         self.expect_sym("{")?;
         let mut u_vars: Option<Vec<Ident>> = None;
         let mut b_vars: Option<Vec<Ident>> = None;
@@ -427,7 +433,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_candidate_family(&mut self, start: usize) -> PResult<RawCandidateFamily, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`candidates`")?;
         self.expect_sym("{")?;
         let mut c_vars: Option<Vec<Ident>> = None;
         let mut pi: Option<Vec<ShigurePolyExpr>> = None;
@@ -703,7 +709,7 @@ impl<E: InputError> Parser<E> {
                 if start_phase.is_some() {
                     return self.err("duplicate `start_phase` in `raw_sequence`");
                 }
-                start_phase = Some(self.ident()?);
+                start_phase = Some(self.shigure_ident("`raw_sequence` start_phase")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("start_state") {
                 let s_start = self.prev_span().0;
@@ -715,7 +721,7 @@ impl<E: InputError> Parser<E> {
                 start_state.push((coord, lit, (s_start, self.prev_end())));
             } else if self.eat_kw("step") {
                 let st_start = self.prev_span().0;
-                let operation = self.ident()?;
+                let operation = self.shigure_ident("`raw_sequence` step")?;
                 let mut args = Vec::new();
                 if self.eat_sym("(") {
                     if !self.is_sym(")") {
@@ -739,7 +745,7 @@ impl<E: InputError> Parser<E> {
                 if observation_name.is_some() {
                     return self.err("duplicate `observation` in `raw_sequence`");
                 }
-                observation_name = Some(self.ident()?);
+                observation_name = Some(self.shigure_ident("`raw_sequence` observation")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("baseline_step_index") {
                 if baseline_step_index.is_some() {
@@ -771,7 +777,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_reading_comparison(&mut self, start: usize) -> PResult<RawReadingComparison, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`reading_comparison`")?;
         self.expect_sym("{")?;
         let mut fine_b_vars: Option<Vec<Ident>> = None;
         let mut fine_q: Option<Vec<ShigurePolyExpr>> = None;

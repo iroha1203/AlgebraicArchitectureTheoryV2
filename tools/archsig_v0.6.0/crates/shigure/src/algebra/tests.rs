@@ -340,11 +340,11 @@ fn affine_q_and_smith_z_and_fp_enumeration_are_exact_and_verified() {
         assert!(sol[2].is_one());
     }
 
-    // Exceeding enumeration bound fails closed with SilenceReason (never partial enumeration).
+    // Exceeding enumeration bound fails closed with ResourceLimitExceeded (never partial enumeration).
     let err = solve_fp_enumeration(&[], &[], 4, &p3, 10).unwrap_err();
     assert!(matches!(
         err,
-        SilenceReason::ApplicabilityConditionNotMet { .. }
+        SilenceReason::ResourceLimitExceeded { ref limit_name, .. } if limit_name == "max_fp_points"
     ));
 }
 
@@ -666,7 +666,7 @@ fn rat_ord_smith_rank2_groebner_limit_fp_and_arity_guards() {
     );
     assert!(matches!(
         GroebnerBasis::compute_with_limit(&[f0, f1], v3.clone(), MonomialOrder::Grevlex, 0),
-        Err(AlgebraError::OutOfScope { .. })
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_buchberger_pairs"
     ));
 
     // FpElem & solve_fp_enumeration edge cases (F2, F7): modulus 0/1/composite, arity/modulus mismatch, num_vars == 0.
@@ -692,7 +692,7 @@ fn rat_ord_smith_rank2_groebner_limit_fp_and_arity_guards() {
     // num_vars == 0 with max_points == 0 fails closed; with huge prime M61 succeeds without OOM.
     assert!(matches!(
         solve_fp_enumeration(&[], &[], 0, &p3, 0),
-        Err(SilenceReason::ApplicabilityConditionNotMet { .. })
+        Err(SilenceReason::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_fp_points"
     ));
     let m61 = (BigUint::from(1u32) << 61u32) - BigUint::from(1u32);
     let zero_var_res = solve_fp_enumeration(&[], &[], 0, &m61, 1).unwrap();

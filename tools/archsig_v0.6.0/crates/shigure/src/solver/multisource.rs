@@ -14,9 +14,11 @@ use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, Silence
 use crate::ir::result_phase5_rev::{MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec};
 use crate::ir::term::CoeffDomain;
-use crate::solver::coord_completions::{CompiledCoordSpace, has_coord_completion};
+use crate::solver::coord_completions::{
+    CompiledCoordSpace, enumerate_coord_completions_with_limit, has_coord_completion,
+};
 use crate::solver::partial_affine::scalar_to_rat;
-use crate::solver::revision::{NormScalar, enumerate_coord_completions, point_domain_for};
+use crate::solver::revision::{NormScalar, point_domain_for};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn map_hitting_set_algebra_error(
@@ -128,6 +130,7 @@ fn solve_multisource_inner(
             &cons,
             domain,
             crate::limits::active_limits().max_support_completions,
+            "max_support_completions",
         )
     };
 
@@ -307,14 +310,20 @@ where
         });
     }
     if *steps > max_steps {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_hitting_set_steps".to_owned(),
+            limit: max_steps as u64,
+            observed: *steps as u64,
             detail: format!("source subset enumeration exceeded max_steps ({max_steps})"),
         });
     }
     if remaining == 0 {
         if !is_consistent(cur)? {
             if discovered.len() + out.len() >= max_results {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_hitting_set_results".to_owned(),
+                    limit: max_results as u64,
+                    observed: (discovered.len() + out.len() + 1) as u64,
                     detail: format!("minimal conflict sets exceeded max_results ({max_results})"),
                 });
             }
@@ -491,23 +500,25 @@ fn solve_support_instance(
         all_assigns.push((c.spec.coord.clone(), c.norm_val.clone()));
     }
     let max_support_completions = crate::limits::active_limits().max_support_completions;
-    let comp_ti = enumerate_coord_completions(
+    let comp_ti = enumerate_coord_completions_with_limit(
         coords,
         &all_assigns,
         &[],
         comp_bg,
         domain,
         max_support_completions,
+        "max_support_completions",
     )?;
     let all_candidates_consistent = !comp_ti.is_empty();
 
-    let comp_t = enumerate_coord_completions(
+    let comp_t = enumerate_coord_completions_with_limit(
         coords,
         trusted,
         &[],
         comp_bg,
         domain,
         max_support_completions,
+        "max_support_completions",
     )?;
     if comp_t.is_empty() {
         return Ok((
@@ -575,13 +586,14 @@ fn solve_support_instance(
             let nc = cand_by_id[sid.as_str()];
             s_assigns.push((nc.spec.coord.clone(), nc.norm_val.clone()));
         }
-        let comps = enumerate_coord_completions(
+        let comps = enumerate_coord_completions_with_limit(
             coords,
             &s_assigns,
             &[],
             comp_bg,
             domain,
             max_support_completions,
+            "max_support_completions",
         )?;
         if comps.is_empty() {
             return Ok((false, false));
@@ -754,20 +766,24 @@ fn check_stability_rec(
 ) -> Result<bool, SilenceReason> {
     *states_checked += 1;
     if *states_checked > max_steps {
-        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_hitting_set_steps".to_owned(),
+            limit: max_steps as u64,
+            observed: *states_checked as u64,
             detail: format!("post-adoption stability checks exceeded max_steps ({max_steps})"),
         });
     }
     if idx == rem.len() {
         let mut assigns = base_assigns.to_vec();
         assigns.extend(extra_pos.iter().cloned());
-        let comps = enumerate_coord_completions(
+        let comps = enumerate_coord_completions_with_limit(
             coords,
             &assigns,
             extra_neg,
             cons_refs,
             domain,
             crate::limits::active_limits().max_support_completions,
+            "max_support_completions",
         )?;
         for a in &comps {
             if eval_goal(goal, a, domain)? != expected_truth {

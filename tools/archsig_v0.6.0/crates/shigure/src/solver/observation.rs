@@ -17,7 +17,8 @@ use crate::solver::family_direct::{
 };
 use crate::solver::family_eval::{
     CandidateFiberEnum, EnumRealization, RealizationFiberEnum, ScalarVal, collect_family_origins,
-    enumerate_candidates_for_base, enumerate_realizations_for_base, eval_expr_at,
+    enumerate_candidates_for_base_with_limit, enumerate_realizations_for_base_with_limit,
+    eval_expr_at,
 };
 use crate::solver::preservation::map_algebra_silence;
 use num_bigint::BigInt;
@@ -64,9 +65,26 @@ pub fn solve_observation_task_with_pair_cap(
 
     let max_obs_indices = crate::limits::active_limits().max_obs_indices;
     if task.observations().len() > max_obs_indices {
-        let reason = SilenceReason::FiniteEnumerationOutOfScope {
+        let reason = SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_obs_indices".to_owned(),
+            limit: max_obs_indices as u64,
+            observed: task.observations().len() as u64,
             detail: format!(
                 "candidate observation count {} exceeds enumeration index limit ({max_obs_indices})",
+                task.observations().len()
+            ),
+        };
+        checks.push(ApplicabilityCheck::failed(
+            "observation_indices_within_limit",
+            MathClause::G142G6,
+            reason.code(),
+        ));
+        return undetermined_obs(coeff_domain, point_domain, checks, provenance, reason);
+    }
+    if task.observations().len() > u64::BITS as usize {
+        let reason = SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!(
+                "candidate observation count {} exceeds 64-bit observation index mask",
                 task.observations().len()
             ),
         };
@@ -99,11 +117,12 @@ pub fn solve_observation_task_with_pair_cap(
     }
 
     let limits = crate::limits::active_limits();
-    let u_list = match enumerate_realizations_for_base(
+    let u_list = match enumerate_realizations_for_base_with_limit(
         family,
         task.base_value(),
         &point_domain,
         limits.max_obs_realizations,
+        "max_obs_realizations",
     ) {
         Ok((RealizationFiberEnum::Finite(us), _)) => us,
         Ok((RealizationFiberEnum::NonFiniteScheme { .. }, _)) => {
@@ -127,11 +146,12 @@ pub fn solve_observation_task_with_pair_cap(
         }
     };
 
-    let c_list = match enumerate_candidates_for_base(
+    let c_list = match enumerate_candidates_for_base_with_limit(
         family,
         task.base_value(),
         &point_domain,
         limits.max_obs_candidates,
+        "max_obs_candidates",
     ) {
         Ok(CandidateFiberEnum::Finite(cs)) => cs,
         Ok(CandidateFiberEnum::NonFiniteScheme) => {
@@ -221,11 +241,11 @@ pub fn solve_observation_task_with_pair_cap(
     // 異判定対 D_R と各対の分離添字ビットマスク D_d を軽量インデックスで収集する。
     // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
     let mut pair_count: usize = 0;
-    let mut pair_records: Vec<(u16, usize, usize, usize)> = match max_pairs {
+    let mut pair_records: Vec<(u64, usize, usize, usize)> = match max_pairs {
         Some(cap) => Vec::with_capacity(cap.min(64)),
         None => Vec::new(),
     };
-    let mut mask_to_rep: BTreeMap<u16, (usize, usize, usize)> = BTreeMap::new();
+    let mut mask_to_rep: BTreeMap<u64, (usize, usize, usize)> = BTreeMap::new();
     let mut first_insuff: Option<(usize, usize, usize)> = None;
     for (ci, _) in c_list.iter().enumerate() {
         for ua in 0..u_list.len() {
@@ -238,14 +258,14 @@ pub fn solve_observation_task_with_pair_cap(
                 } else {
                     (ub, ua)
                 };
-                let mut d_mask: u16 = 0;
+                let mut d_mask: u64 = 0;
                 for (oi, (vp, vf)) in obs_matrix[pass_idx]
                     .iter()
                     .zip(&obs_matrix[fail_idx])
                     .enumerate()
                 {
                     if vp != vf {
-                        d_mask |= 1u16 << oi;
+                        d_mask |= 1u64 << oi;
                     }
                 }
                 if d_mask == 0 && first_insuff.is_none() {
@@ -276,20 +296,20 @@ pub fn solve_observation_task_with_pair_cap(
     };
 
     let u_witnesses: Vec<_> = u_list.iter().map(EnumRealization::to_witness).collect();
-    let sep_ids_by_mask: BTreeMap<u16, Vec<String>> = mask_to_rep
+    let sep_ids_by_mask: BTreeMap<u64, Vec<String>> = mask_to_rep
         .keys()
         .map(|&mask| {
             let ids = obs_decls
                 .iter()
                 .enumerate()
-                .filter(|(oi, _)| (mask & (1u16 << oi)) != 0)
+                .filter(|(oi, _)| (mask & (1u64 << oi)) != 0)
                 .map(|(_, decl)| decl.id.clone())
                 .collect();
             (mask, ids)
         })
         .collect();
     let build_summary =
-        |d_mask: u16, ci: usize, pass_idx: usize, fail_idx: usize| DistinguishingPairSummary {
+        |d_mask: u64, ci: usize, pass_idx: usize, fail_idx: usize| DistinguishingPairSummary {
             u_pass: u_witnesses[pass_idx].clone(),
             u_fail: u_witnesses[fail_idx].clone(),
             candidate_id: c_list[ci].candidate_id.clone(),
@@ -406,7 +426,7 @@ pub fn solve_observation_task_with_pair_cap(
     }
 
     // 重複分離集合ビットマスクを圧縮し、代表の異判定対インデックスから必要時にのみ展開する。
-    let unique_masks: Vec<u16> = mask_to_rep.keys().copied().collect();
+    let unique_masks: Vec<u64> = mask_to_rep.keys().copied().collect();
 
     let minimal_masks = match enumerate_all_minimal_hitting_sets(m_obs, &unique_masks) {
         Ok(ms) => ms,
@@ -427,7 +447,7 @@ pub fn solve_observation_task_with_pair_cap(
         let mut removals = Vec::new();
         let mut cost_sum = BigInt::zero();
         for (oi, decl) in obs_decls.iter().enumerate() {
-            let bit = 1u16 << oi;
+            let bit = 1u64 << oi;
             if (mask & bit) == 0 {
                 continue;
             }
@@ -512,9 +532,9 @@ pub fn solve_observation_task_with_pair_cap(
 
 fn enumerate_all_minimal_hitting_sets(
     m_obs: usize,
-    unique_masks: &[u16],
-) -> Result<Vec<u16>, SilenceReason> {
-    let mut minimal_masks: Vec<u16> = Vec::new();
+    unique_masks: &[u64],
+) -> Result<Vec<u64>, SilenceReason> {
+    let mut minimal_masks: Vec<u64> = Vec::new();
     let mut visited = 0usize;
     for size in 1..=m_obs {
         let mut indices: Vec<usize> = (0..size).collect();
@@ -532,15 +552,18 @@ fn enumerate_all_minimal_hitting_sets(
             }
             let max_subset_steps = crate::limits::active_limits().max_subset_steps;
             if visited > max_subset_steps {
-                return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                return Err(SilenceReason::ResourceLimitExceeded {
+                    limit_name: "max_subset_steps".to_owned(),
+                    limit: max_subset_steps as u64,
+                    observed: visited as u64,
                     detail: format!(
                         "minimal observation subset search exceeded step limit ({max_subset_steps})"
                     ),
                 });
             }
-            let mut mask: u16 = 0;
+            let mut mask: u64 = 0;
             for &idx in &indices {
-                mask |= 1u16 << idx;
+                mask |= 1u64 << idx;
             }
             if minimal_masks.iter().all(|&min| (mask & min) != min)
                 && unique_masks.iter().all(|&dm| (dm & mask) != 0)

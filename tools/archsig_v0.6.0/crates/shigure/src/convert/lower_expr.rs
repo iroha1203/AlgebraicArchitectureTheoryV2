@@ -109,7 +109,7 @@ pub(super) fn lower_shigure_origin_kind(
     }
 }
 
-pub(super) fn origin_to_source_refs(
+pub(crate) fn origin_to_source_refs(
     origin: &Origin,
     atom_ref: Option<String>,
 ) -> Result<Vec<SourceRef>, ValidationError> {
@@ -139,9 +139,10 @@ pub(super) fn origin_to_source_refs(
     Ok(out)
 }
 
-pub(super) fn resolve_archmap_origin(
+pub(crate) fn resolve_archmap_origin_with_atom(
     archmap: &CheckedArchMap,
     origin_id: &str,
+    atom_ref: Option<String>,
     context: &str,
 ) -> Result<Vec<SourceRef>, ValidationError> {
     let origin = archmap
@@ -153,7 +154,15 @@ pub(super) fn resolve_archmap_origin(
             name: origin_id.to_owned(),
             context: context.to_owned(),
         })?;
-    origin_to_source_refs(origin, None)
+    origin_to_source_refs(origin, atom_ref)
+}
+
+pub(super) fn resolve_archmap_origin(
+    archmap: &CheckedArchMap,
+    origin_id: &str,
+    context: &str,
+) -> Result<Vec<SourceRef>, ValidationError> {
+    resolve_archmap_origin_with_atom(archmap, origin_id, None, context)
 }
 
 enum LowerFrame<'a> {

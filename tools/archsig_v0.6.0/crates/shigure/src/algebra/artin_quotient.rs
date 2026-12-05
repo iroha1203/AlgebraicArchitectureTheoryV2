@@ -526,7 +526,10 @@ pub fn enumerate_monomials_up_to(
 ) -> Result<Vec<Monomial>, AlgebraError> {
     if num_vars == 0 {
         if max_dim == 0 {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_artin_dim".to_owned(),
+                limit: 0,
+                observed: 1,
                 detail: "local Artin quotient dimension exceeds safety bound (0)".to_owned(),
             });
         }
@@ -555,7 +558,10 @@ fn enumerate_degree_rec(
     if pos == num_vars {
         if remaining == 0 {
             if out.len() >= max_dim {
-                return Err(AlgebraError::OutOfScope {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_artin_dim".to_owned(),
+                    limit: max_dim as u64,
+                    observed: (out.len() + 1) as u64,
                     detail: format!(
                         "local Artin quotient dimension exceeds safety bound ({max_dim})"
                     ),
@@ -568,7 +574,10 @@ fn enumerate_degree_rec(
     if pos + 1 == num_vars {
         current[pos] = remaining;
         if out.len() >= max_dim {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_artin_dim".to_owned(),
+                limit: max_dim as u64,
+                observed: (out.len() + 1) as u64,
                 detail: format!("local Artin quotient dimension exceeds safety bound ({max_dim})"),
             });
         }

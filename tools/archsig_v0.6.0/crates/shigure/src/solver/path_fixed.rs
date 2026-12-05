@@ -856,7 +856,10 @@ fn enumerate_rule_paths<'a>(
             if cur == end {
                 results.push(seq);
                 if results.len() > max_candidates {
-                    return Err(SilenceReason::UnboundedSearchOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_path_candidates".to_owned(),
+                        limit: max_candidates as u64,
+                        observed: results.len() as u64,
                         detail: format!(
                             "fixed path enumeration exceeded finite budget of {max_candidates} candidates"
                         ),
@@ -871,7 +874,10 @@ fn enumerate_rule_paths<'a>(
                 next.push(r);
                 stack.push((r.to_vertex.clone(), next));
                 if stack.len() + results.len() > max_candidates.saturating_mul(4) {
-                    return Err(SilenceReason::UnboundedSearchOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_path_candidates".to_owned(),
+                        limit: max_candidates as u64,
+                        observed: (stack.len() + results.len()) as u64,
                         detail: format!(
                             "fixed path search frontier exceeded finite budget ({max_candidates})"
                         ),

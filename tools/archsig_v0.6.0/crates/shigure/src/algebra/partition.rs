@@ -427,7 +427,10 @@ pub fn refine_partition(
     loop {
         crate::control::check_cancelled("partition_refinement")?;
         if iterations >= input.max_iterations {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_set_partitions".to_owned(),
+                limit: input.max_iterations as u64,
+                observed: (iterations + 1) as u64,
                 detail: format!(
                     "partition refinement iteration bound ({}) exceeded",
                     input.max_iterations
@@ -666,7 +669,10 @@ pub fn enumerate_set_partitions(
 ) -> Result<Vec<Vec<Vec<String>>>, AlgebraError> {
     if elements.is_empty() {
         return if max_partitions == 0 {
-            Err(AlgebraError::OutOfScope {
+            Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_set_partitions".to_owned(),
+                limit: 0,
+                observed: 1,
                 detail: "partition enumeration bound (0) exceeded".to_owned(),
             })
         } else {
@@ -698,7 +704,10 @@ pub fn enumerate_set_partitions(
                 crate::control::check_cancelled("partition_enumeration")?;
             }
             if result.len() >= max_partitions {
-                return Err(AlgebraError::OutOfScope {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_set_partitions".to_owned(),
+                    limit: max_partitions as u64,
+                    observed: (result.len() + 1) as u64,
                     detail: format!("partition enumeration bound ({max_partitions}) exceeded"),
                 });
             }

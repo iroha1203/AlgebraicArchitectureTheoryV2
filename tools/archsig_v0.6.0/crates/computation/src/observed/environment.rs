@@ -40,6 +40,7 @@ mod context_candidates;
 mod correspondence_path;
 pub(super) mod dependent_family;
 pub(super) mod family;
+mod family_cache;
 pub(super) mod field_change;
 pub(super) mod finite_law_valuations;
 mod internal_path;
@@ -409,6 +410,10 @@ struct ValidationCache {
     completion_domains: BTreeMap<completion::DomainKey, Vec<NodeRef>>,
     completion_cases: BTreeMap<completion::MemoKey, CompletionValues>,
     completion_slots: BTreeMap<completion::SlotsKey, completion::SlotCollection>,
+    family_aggregates: BTreeMap<NodeRef, std::rc::Rc<family_cache::Aggregate>>,
+    family_domain_elements: BTreeMap<NodeRef, std::rc::Rc<std::collections::HashSet<NodeRef>>>,
+    family_values: BTreeMap<(Option<NodeRef>, String), std::rc::Rc<family_cache::FamilyEnumerationCache>>,
+    family_plans: Vec<(Request, Option<family::Plan>)>,
 }
 #[derive(Default)]
 struct SourceCache {
@@ -4839,7 +4844,7 @@ impl<'a> Environment<'a> {
                         return Err(internal!("含意値支持の元 guard/body 不一致").into());
                     }
                     let (body, guard) = self.application_at(graph, instance)?;
-                    Support::sum(self.application_context(graph, body, guard)?.0, [])
+                    self.application_context(graph, body, guard)?.0
                 }
                 Rule::Construction("evaluation") => {
                     self.residual_source_analysis(graph, node, limit)?.support
@@ -10958,7 +10963,7 @@ impl<'a> Environment<'a> {
         }
         let (support, scope) =
             self.application_context(graph, body_evaluation, guard_evaluation)?;
-        if !instance.support.matches_flat(&support, &self.control)? || instance.scope != scope {
+        if !instance.support.same_facts(&support, &self.control)? || instance.scope != scope {
             return Err(internal!("LawInstance の適用支持・範囲不一致").into());
         }
         Ok((body_evaluation, guard_evaluation))
@@ -10968,23 +10973,21 @@ impl<'a> Environment<'a> {
         graph: &Graph,
         body: NodeRef,
         guard: Option<NodeRef>,
-    ) -> Result<(Vec<Fact>, Scope), ValidationFailure> {
-        let mut support = graph.get(body)?.support.materialize(&self.control)?;
-        let mut scope = graph.get(body)?.scope.clone();
-        if let Some(guard) = guard {
+    ) -> Result<(Support, Scope), ValidationFailure> {
+        let body_node = graph.get(body)?;
+        let mut scope = body_node.scope.clone();
+        let support = if let Some(guard) = guard {
             self.tick()?;
-            support.extend(
-                graph
-                    .get(guard)?
-                    .support
-                    .materialize(&self.control)?
-                    .into_iter(),
-            );
-            scope.merge(&graph.get(guard)?.scope);
+            let guard_node = graph.get(guard)?;
+            scope.merge(&guard_node.scope);
             self.tick()?;
-        }
-        support.sort();
-        support.dedup();
+            Support::sum(
+                Vec::new(),
+                [body_node.support.clone(), guard_node.support.clone()],
+            )
+        } else {
+            Support::sum(Vec::new(), [body_node.support.clone()])
+        };
         Ok((support, scope))
     }
     fn application_at(
@@ -11082,7 +11085,7 @@ impl<'a> Environment<'a> {
             self.tick()?;
         }
         let (support, scope) = self.application_context(graph, body, Some(guard))?;
-        if !node.support.matches_flat(&support, &self.control)? || node.scope != scope {
+        if !node.support.same_facts(&support, &self.control)? || node.scope != scope {
             return Err(internal!("適用評価の支持・範囲不一致").into());
         }
         Ok(())

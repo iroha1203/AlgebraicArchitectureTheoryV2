@@ -703,7 +703,10 @@ fn analyze_general_finite(
         for base in &combinations {
             for p in parts {
                 if next.len() >= max_part {
-                    return Err(SilenceReason::FiniteEnumerationOutOfScope {
+                    return Err(SilenceReason::ResourceLimitExceeded {
+                        limit_name: "max_set_partitions".to_owned(),
+                        limit: max_part as u64,
+                        observed: (next.len() + 1) as u64,
                         detail: format!(
                             "product of sound partition candidates exceeds max_partitions ({max_part})"
                         ),

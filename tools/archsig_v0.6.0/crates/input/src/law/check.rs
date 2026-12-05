@@ -11,7 +11,7 @@ use archsig_common::prime::is_prime_controlled;
 use archsig_common::types::Type;
 use num_bigint::BigUint;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub type CResult<T, E = Box<Issue>> = Result<T, E>;
 
@@ -47,7 +47,7 @@ pub struct Checker<'d, E = Box<Issue>> {
     pub imports: Vec<BTreeSet<String>>,
     /// 観測 Term は Law の reading ではなく定義元の scope で読む。
     pub term_namespace: Option<String>,
-    pub ast: Rc<Vec<Reading>>,
+    pub ast: Arc<Vec<Reading>>,
     pub reading_index: HashMap<String, usize>,
     pub aliases: Vec<HashMap<String, String>>,
     pub shorts: Vec<HashSet<String>>,
@@ -156,7 +156,7 @@ impl<'d, E: InputError> Checker<'d, E> {
             definitions,
             imports: Vec::new(),
             term_namespace: None,
-            ast: Rc::new(readings),
+            ast: Arc::new(readings),
             reading_index: HashMap::new(),
             aliases: Vec::new(),
             shorts: Vec::new(),

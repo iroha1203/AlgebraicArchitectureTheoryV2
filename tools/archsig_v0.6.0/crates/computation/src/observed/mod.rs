@@ -114,6 +114,23 @@ impl PreparedObserved {
     pub fn object_instance(&self) -> Option<&crate::construction::readings::ObjectInstance> {
         self.object.as_ref().map(|object| &object.instance)
     }
+
+    pub fn uses_reobservation_cache(&self) -> bool {
+        self.requests.requests().iter().any(|r| {
+            matches!(
+                r.kind,
+                request::QuestionKind::Solve
+                    | request::QuestionKind::Repair
+                    | request::QuestionKind::Localize
+                    | request::QuestionKind::Diagnose
+                    | request::QuestionKind::Prepare
+                    | request::QuestionKind::Scopes
+                    | request::QuestionKind::Candidate
+                    | request::QuestionKind::Apply
+                    | request::QuestionKind::Observe
+            )
+        })
+    }
 }
 
 /// 入力検査と要求解決の失敗を区別し、検査済みの入力情報を保持する。

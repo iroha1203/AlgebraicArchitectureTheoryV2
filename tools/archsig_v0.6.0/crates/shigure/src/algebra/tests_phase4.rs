@@ -102,7 +102,10 @@ fn syzygy_nonlinear_twisted_cubic_unit_ideal_and_limit() {
 
     // max_pairs = 0 でペア超過エラー
     let err = compute_syzygies_field(&[f1, f2, f3], vars, MonomialOrder::Grevlex, 0).unwrap_err();
-    assert!(matches!(err, AlgebraError::OutOfScope { .. }));
+    assert!(matches!(
+        err,
+        AlgebraError::ResourceLimitExceeded { ref limit_name, .. } if limit_name == "max_syzygy_pairs"
+    ));
 }
 
 #[test]
@@ -277,10 +280,10 @@ fn square_zero_extension_field_z_and_rejections() {
         SquareZeroExtension::new_field(rp_2, rb_3, vec![vec![z2.one_like(), z2]]).unwrap_err();
     assert!(matches!(err, AlgebraError::DomainMismatch { .. }));
 
-    // 失敗 4: 次元上限超過・オーバーフローは fail-closed に OutOfScope
+    // 失敗 4: 次元上限超過は ResourceLimitExceeded、オーバーフローは OutOfScope
     assert!(matches!(
         FiniteAlgebra::truncated_univariate("e", DEFAULT_MAX_ARTIN_DIM, Rat::zero()),
-        Err(AlgebraError::OutOfScope { .. })
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_artin_dim"
     ));
     assert!(matches!(
         SquareZeroExtension::truncated_step_field("e", usize::MAX, Rat::zero()),
@@ -288,7 +291,7 @@ fn square_zero_extension_field_z_and_rejections() {
     ));
     assert!(matches!(
         SquareZeroExtension::truncated_step_z("e", DEFAULT_MAX_ARTIN_DIM),
-        Err(AlgebraError::OutOfScope { .. })
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_artin_dim"
     ));
 }
 
@@ -326,17 +329,17 @@ fn local_artin_quotient_nonzero_base_violations_and_bounds() {
         Err(AlgebraError::OutOfScope { .. })
     ));
 
-    // max_dim 上限超過は OutOfScope
+    // max_dim 上限超過は ResourceLimitExceeded
     assert!(matches!(
         LocalArtinQuotient::build(vars, &[rel], &pt, 3, Rat::zero(), 2),
-        Err(AlgebraError::OutOfScope { .. })
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_artin_dim"
     ));
 
-    // num_vars == 0 でも停止し max_dim = 0 のみ OutOfScope
+    // num_vars == 0 でも停止し max_dim = 0 のみ ResourceLimitExceeded
     assert_eq!(enumerate_monomials_up_to(0, 100, 1).unwrap().len(), 1);
     assert!(matches!(
         enumerate_monomials_up_to(0, 1, 0),
-        Err(AlgebraError::OutOfScope { .. })
+        Err(AlgebraError::ResourceLimitExceeded { ref limit_name, .. }) if limit_name == "max_artin_dim"
     ));
 }
 

@@ -1,11 +1,15 @@
 //! 宣言parameter族の元署名・有限全域と、既出DAGからの実instance照合。
+use super::family_cache::FamilyEnumerationCache;
 use super::*;
-use crate::observed::environment::state::ScopedReplace;
 use archsig_input::law::{
     ast::{QuantKind, Role},
     model::{Param, Signature},
 };
 
+use std::collections::HashSet;
+use std::rc::Rc;
+
+#[derive(Clone)]
 pub(in crate::observed) struct Plan {
     pub dependent: bool,
     pub parameters: Vec<Param>,
@@ -46,7 +50,7 @@ impl Environment<'_> {
         }
         Ok(self.native_law_parameter_domain(parameter)?.is_none())
     }
-    pub(in crate::observed) fn family_plan(
+    pub(super) fn family_plan_uncached(
         &self,
         request: &Request,
     ) -> Result<Option<Plan>, ValidationFailure> {
@@ -310,7 +314,7 @@ impl Environment<'_> {
         let mut scope = Scope::default();
         scope.readings.insert(d.reading.clone());
         self.state.merge_architecture_scope(&mut scope);
-        scope.assignments = !plan.numeric.is_empty();
+        scope.assignments |= !plan.numeric.is_empty();
         let fixed: Vec<_> = plan
             .parameters
             .iter()
@@ -440,7 +444,7 @@ impl Environment<'_> {
         })
     }
 
-    fn family_domains(
+    pub(super) fn family_domains(
         &self,
         graph: &Graph,
         source: NodeRef,
@@ -468,7 +472,7 @@ impl Environment<'_> {
         self.family_merge_scope(plan, &mut scope, domains, graph.context_at(source.0))?;
         Ok(scope)
     }
-    fn family_domain_parts(
+    pub(super) fn family_domain_parts(
         &self,
         graph: &Graph,
         domain: NodeRef,
@@ -524,10 +528,7 @@ impl Environment<'_> {
         if source != record.source {
             return Err(internal!("instanceの元族Sourceが違う").into());
         }
-        let Some(Payload::Domain { elements, .. }) = &graph.get(record.domain)?.payload else {
-            return Err(internal!("instanceの実直積がない").into());
-        };
-        if !elements.contains(&record.member) {
+        if !self.family_domain_element_set(graph, record.domain)?.contains(&record.member) {
             return Err(internal!("instance memberが元直積の元でない").into());
         }
         let items = family_items(graph.scalar(record.member)?, plan.unbound.len())?;
@@ -553,13 +554,10 @@ impl Environment<'_> {
             let value = if let Some(i) = plan.unbound.iter().position(|u| u.name == p.name) {
                 let expected = items.get(i).ok_or(internal!("instance tuple位置がない"))?;
                 let mut found = None;
-                for (id, node) in graph
-                    .nodes
-                    .iter()
-                    .enumerate()
-                    .take(self.state.cutoff.get().min(graph.nodes.len()))
-                {
+                let limit = self.state.cutoff.get().min(graph.nodes.len());
+                for id in self.instance_root_candidates(graph, index, limit)? {
                     self.tick()?;
+                    let node = graph.get(NodeRef(id))?;
                     let c = graph.context_at(id);
                     if c.instance == Some(index)
                         && c.frame.is_none()
@@ -653,12 +651,21 @@ impl Environment<'_> {
             }
             if let Some(value) = node.scalar_payload() {
                 let p = plan.unbound.iter().position(|p| Some(p.span) == origin);
-                let (expected_values, scope, support) = if let Some(p) = p {
-                    let enumeration = self.family_values(&plan.unbound[p].ty, &mut |_, _| {})?;
-                    let mut scope = graph.get(source)?.scope.clone();
-                    scope.merge(&enumeration.scope);
+                enum ExpectedMember {
+                    Cached(Rc<FamilyEnumerationCache>),
+                    Single(Scalar),
+                }
+                let (expected_values, scope, support_node, cached_support) = if let Some(p) = p {
                     if node.arguments.len() == 1 {
-                        (enumeration.values, scope, enumeration.support)
+                        let cached = self.family_values_cached(&plan.unbound[p].ty)?;
+                        let mut scope = graph.get(source)?.scope.clone();
+                        scope.merge(&cached.scope);
+                        (
+                            ExpectedMember::Cached(Rc::clone(&cached)),
+                            scope,
+                            None,
+                            Some(cached),
+                        )
                     } else {
                         let index = context
                             .instance
@@ -676,22 +683,19 @@ impl Environment<'_> {
                             return Err(internal!("row値の元直積辺が違う").into());
                         }
                         let (_, domains, _) = self.family_domain_parts(graph, record.domain)?;
-                        let Some(Payload::Domain { elements, .. }) =
-                            &graph.get(record.domain)?.payload
-                        else {
-                            return Err(internal!("row域がない").into());
-                        };
-                        if !elements.contains(&record.member) {
+                        if !self
+                            .family_domain_element_set(graph, record.domain)?
+                            .contains(&record.member)
+                        {
                             return Err(internal!("rowが元直積にない").into());
                         }
-                        let items = family_items(graph.scalar(record.member)?, plan.unbound.len())?;
+                        let mut items =
+                            family_items(graph.scalar(record.member)?, plan.unbound.len())?;
                         (
-                            vec![items[p].clone()],
+                            ExpectedMember::Single(items.swap_remove(p)),
                             self.family_domains(graph, source, &domains, &plan)?,
-                            graph
-                                .get(record.domain)?
-                                .support
-                                .materialize(&self.control)?,
+                            Some(&graph.get(record.domain)?.support),
+                            None,
                         )
                     }
                 } else if origin == Some(d.span) {
@@ -708,15 +712,44 @@ impl Environment<'_> {
                             .collect::<Vec<_>>(),
                         &mut |_, _| {},
                     )?;
-                    (enumeration.values, scope, enumeration.support)
+                    let expected_support = Support::from(enumeration.support);
+                    return self.finish_family_scalar_check(
+                        node,
+                        value,
+                        &enumeration.values,
+                        &scope,
+                        &expected_support,
+                    );
                 } else {
                     return Err(internal!("族値の元parameter出現が違う").into());
                 };
                 data::check(value, self.indexes.inputs.law(), &self.control)?;
+                let value_ok = match &expected_values {
+                    ExpectedMember::Cached(cached) => {
+                        Self::cached_contains(cached, value, &self.control)?
+                    }
+                    ExpectedMember::Single(expected) => data::equal(value, expected, &self.control)?,
+                };
+                let support_ok = if let Some(cached) = cached_support {
+                    node.support
+                        .same_recipe_checked(&cached.support, &self.control)?
+                        || node
+                            .support
+                            .matches_flat(cached.support_facts.as_slice(), &self.control)?
+                } else if let Some(expected_support) = support_node {
+                    node.support
+                        .same_recipe_checked(expected_support, &self.control)?
+                        || node.support.matches_flat(
+                            expected_support.to_flat_facts(&self.control)?.as_slice(),
+                            &self.control,
+                        )?
+                } else {
+                    false
+                };
                 if node.ty != NodeType::Value(value.ty())
-                    || !data::contains(&expected_values, value, &self.control)?
+                    || !value_ok
                     || node.scope != scope
-                    || !node.support.matches_flat(&support, &self.control)?
+                    || !support_ok
                     || !node.evidence.is_empty()
                     || !node.reasons.is_empty()
                     || node.judgment.is_some()
@@ -726,15 +759,33 @@ impl Environment<'_> {
                 return Ok(true);
             }
             if let Some(Payload::Domain { ty, elements }) = &node.payload {
+                enum DomainExpected {
+                    Cached(Rc<FamilyEnumerationCache>),
+                    Fresh(super::super::finite::Enumeration),
+                }
+                impl DomainExpected {
+                    fn values(&self) -> &[Scalar] {
+                        match self {
+                            Self::Cached(c) => &c.values,
+                            Self::Fresh(e) => &e.values,
+                        }
+                    }
+                    fn subject_keys(&self) -> Option<&HashSet<(String, String, String)>> {
+                        match self {
+                            Self::Cached(c) => c.subject_keys.as_ref(),
+                            Self::Fresh(_) => None,
+                        }
+                    }
+                }
                 let (enumeration, scope, offset) =
                     if let Some(p) = plan.unbound.iter().find(|p| Some(p.span) == origin) {
                         if ty != &p.ty {
                             return Err(internal!("parameter Domain型が違う").into());
                         }
-                        let e = self.family_values(&p.ty, &mut |_, _| {})?;
+                        let e = self.family_values_cached(&p.ty)?;
                         let mut scope = graph.get(source)?.scope.clone();
                         scope.merge(&e.scope);
-                        (e, scope, 1)
+                        (DomainExpected::Cached(e), scope, 1)
                     } else if origin == Some(d.span) {
                         let types: Vec<_> = plan.unbound.iter().map(|p| p.ty.clone()).collect();
                         if ty != &family_type(&types) {
@@ -750,27 +801,40 @@ impl Environment<'_> {
                             &plan,
                         )?;
                         (
-                            self.family_product(&types, &mut |_, _| {})?,
+                            DomainExpected::Fresh(self.family_product(&types, &mut |_, _| {})?),
                             scope,
                             1 + count,
                         )
                     } else {
                         return Err(internal!("族Domainの元parameter出現が違う").into());
                     };
+                let support_ok = match &enumeration {
+                    DomainExpected::Cached(c) => {
+                        node.support
+                            .same_recipe_checked(&c.support, &self.control)?
+                            || node
+                                .support
+                                .matches_flat(c.support_facts.as_slice(), &self.control)?
+                    }
+                    DomainExpected::Fresh(e) => {
+                        node.support.matches_flat(&e.support, &self.control)?
+                    }
+                };
                 if node.ty != NodeType::Domain
                     || node.arguments.get(offset..) != Some(elements.as_slice())
                     || node.scope != scope
-                    || !node
-                        .support
-                        .matches_flat(&enumeration.support, &self.control)?
+                    || !support_ok
                     || !node.evidence.is_empty()
                     || !node.reasons.is_empty()
                     || node.judgment.is_some()
-                    || elements.len() != enumeration.values.len()
+                    || elements.len() != enumeration.values().len()
                 {
                     return Err(internal!("族Domainの全域/辺/Scope/支持が違う").into());
                 }
                 let mut seen = Vec::new();
+                let mut seen_subjects = enumeration
+                    .subject_keys()
+                    .map(|_| HashSet::with_capacity(elements.len()));
                 for &r in elements {
                     self.tick()?;
                     if r.0 >= limit {
@@ -786,13 +850,24 @@ impl Environment<'_> {
                     }
                     self.validate_at(graph, member, r.0)?;
                     let v = graph.scalar(r)?;
-                    if v.ty() != *ty
-                        || !data::contains(&enumeration.values, v, &self.control)?
-                        || data::contains(&seen, v, &self.control)?
-                    {
+                    if v.ty() != *ty {
                         return Err(internal!("族Domainに異型/欠落/重複がある").into());
                     }
-                    seen.push(v.clone());
+                    if let (Some(keys), Some(seen_map), Scalar::Subject { snapshot, subject, entity }) =
+                        (enumeration.subject_keys(), seen_subjects.as_mut(), v)
+                    {
+                        let key = (snapshot.clone(), subject.clone(), entity.clone());
+                        if !keys.contains(&key) || !seen_map.insert(key) {
+                            return Err(internal!("族Domainに異型/欠落/重複がある").into());
+                        }
+                    } else {
+                        if !data::contains(enumeration.values(), v, &self.control)?
+                            || data::contains(&seen, v, &self.control)?
+                        {
+                            return Err(internal!("族Domainに異型/欠落/重複がある").into());
+                        }
+                        seen.push(v.clone());
+                    }
                 }
                 return Ok(true);
             }
@@ -840,14 +915,6 @@ pub(in crate::observed) fn family_items(
     }
 }
 
-struct Aggregate {
-    rows: Vec<NodeRef>,
-    domain: NodeRef,
-    scope: Scope,
-    support: Support,
-    reasons: Vec<Reason>,
-    value: Option<bool>,
-}
 impl Environment<'_> {
     pub(super) fn family_template(
         &self,
@@ -857,196 +924,6 @@ impl Environment<'_> {
         Ok(match &graph.get(r)?.payload {
             Some(Payload::LawInstance { body, .. }) => self.family_source_ref(graph, *body)?,
             _ => false,
-        })
-    }
-    fn family_aggregate(
-        &self,
-        graph: &Graph,
-        template: &Node,
-    ) -> Result<Aggregate, ValidationFailure> {
-        let Some(Payload::LawInstance {
-            name,
-            role,
-            bindings,
-            guard,
-            body,
-            occurrence,
-        }) = &template.payload
-        else {
-            return Err(internal!("族LawInstanceがない").into());
-        };
-        let (request, plan) = self.family_request(graph, *body)?;
-        let d = &self.indexes.inputs.law().declarations()[request
-            .declaration()
-            .ok_or(internal!("元要求に宣言がない"))?];
-        let Signature::Law {
-            role: expected_role,
-            ..
-        } = &d.signature
-        else {
-            unreachable!()
-        };
-        if name != &d.name
-            || occurrence != &(Location::Law { span: d.span })
-            || *role
-                != match expected_role {
-                    Role::Required => "required",
-                    Role::Optional => "optional",
-                }
-            || bindings != self.expression_bindings(graph, *body)?
-            || template.arguments.first() != Some(body)
-        {
-            return Err(internal!("whole LawInstanceの元宣言/固定bindingが違う").into());
-        }
-        self.validate_at(graph, graph.get(*body)?, body.0)?;
-        let offset = 1 + usize::from(guard.is_some());
-        match (guard, plan.guard) {
-            (Some(g), Some(id)) => {
-                self.source_matches(graph, *g, id)?;
-                self.validate_at(graph, graph.get(*g)?, g.0)?;
-                if template.arguments.get(1) != Some(g)
-                    || self.expression_bindings(graph, *g)? != bindings
-                {
-                    return Err(internal!("whole guardの元自由parameterが違う").into());
-                }
-            }
-            (None, None) => {}
-            _ => return Err(internal!("whole guardが元Lawと違う").into()),
-        }
-        let domain = *template
-            .arguments
-            .get(offset)
-            .ok_or(internal!("wholeに実直積域がない"))?;
-        let (source, domains, actual_plan) = self.family_domain_parts(graph, domain)?;
-        if source != *body || actual_plan.unbound != plan.unbound {
-            return Err(internal!("whole直積が別の族Source").into());
-        }
-        let Some(Payload::Domain { elements, .. }) = &graph.get(domain)?.payload else {
-            return Err(internal!("wholeの有限直積がない").into());
-        };
-        let count = elements.len();
-        let concrete = template
-            .arguments
-            .get(offset + 1..offset + 1 + count)
-            .ok_or(internal!("wholeに実row LawInstanceがない"))?;
-        let rows = template.arguments[offset + 1 + count..].to_vec();
-        if rows.len() != count
-            || concrete
-                .iter()
-                .enumerate()
-                .any(|(i, r)| concrete[..i].contains(r))
-        {
-            return Err(internal!("wholeの実直積coverage件数が違う").into());
-        }
-        let mut scope = self.family_domains(graph, *body, &domains, &plan)?;
-        let mut support = graph.get(domain)?.support.clone();
-        let mut reasons = Vec::new();
-        let mut seen = Vec::new();
-        let mut value = Some(true);
-        for (row_index, &row) in rows.iter().enumerate() {
-            self.tick()?;
-            let context = graph.context_at(row.0);
-            let index = context
-                .instance
-                .ok_or(internal!("whole rowにinstanceがない"))?;
-            let record = graph
-                .instances
-                .get(index)
-                .ok_or(internal!("whole rowの実instanceがない"))?;
-            if context.frame.is_some()
-                || context.iteration.is_some()
-                || context.request != graph.context_at(body.0).request
-                || record.source != *body
-                || record.domain != domain
-                || !elements.contains(&record.member)
-                || seen.contains(&record.member)
-                || (plan.dependent && elements.get(row_index) != Some(&record.member))
-            {
-                return Err(internal!("wholeに別instance/欠落/重複rowがある").into());
-            }
-            seen.push(record.member);
-            #[cfg(test)]
-            data::observe_actual(
-                d.span,
-                self.current_context(graph),
-                "family_recheck",
-                seen.len() - 1,
-            );
-            self.tick()?;
-            self.recheck_evaluation(graph, row)?;
-            let (_, bs, v) = self.evaluation(graph, row)?;
-            let candidates: Vec<_> = concrete
-                .iter()
-                .copied()
-                .filter(|r| graph.context_at(r.0) == context)
-                .collect();
-            if candidates.len() != 1 {
-                return Err(internal!("whole実rowとLawInstanceが一対一でない").into());
-            }
-            let concrete_instance = candidates[0];
-            if plan.dependent && concrete.get(row_index) != Some(&concrete_instance) {
-                return Err(internal!("依存wholeの実row LawInstance順が元域と違う").into());
-            }
-            self.validate_at(graph, graph.get(concrete_instance)?, concrete_instance.0)?;
-            let Some(Payload::LawInstance {
-                bindings: actual, ..
-            }) = &graph.get(concrete_instance)?.payload
-            else {
-                return Err(internal!("whole実rowがLawInstanceでない").into());
-            };
-            if actual != bs {
-                return Err(internal!("whole実rowとLawInstanceのbindingsが違う").into());
-            }
-            let previous = self.state.context.scoped(Some(context));
-            let connection = (|| -> Result<(), ValidationFailure> {
-                if !plan.numeric.is_empty() {
-                    // 数値rowのLawInstanceは、専用wholeを先行辺として検査済み。
-                    // 通常のbody Evaluation/guard wrapperへ読み替えない。
-                    if graph.get(concrete_instance)?.arguments.first() != Some(&row)
-                        || !self.universal_owned_evaluation(graph, row)?
-                    {
-                        return Err(internal!("有限族の数値rowが当該全域wholeに接続しない").into());
-                    }
-                } else if self
-                    .family_skipped(graph, graph.get(concrete_instance)?)?
-                    .is_some()
-                {
-                    if graph.get(row)?.arguments.first() != Some(&concrete_instance) {
-                        return Err(internal!("非適用rowが別LawInstanceに属す").into());
-                    }
-                } else {
-                    self.instance_evaluation(graph, concrete_instance, row)?;
-                }
-                Ok(())
-            })();
-            previous.restore();
-            connection?;
-            let previous = self.state.context.scoped(Some(context));
-            let inputs = self.family_instance_inputs(graph, index);
-            previous.restore();
-            if inputs?.0 != *bs {
-                return Err(internal!("whole row bindingsが元実直積と違う").into());
-            }
-            let b = graph.boolean(v)?;
-            if b == Some(false) {
-                value = Some(false);
-            } else if b.is_none() && value != Some(false) {
-                value = None;
-            }
-            scope.merge(&graph.get(row)?.scope);
-            support = Support::sum(vec![], [support, graph.get(row)?.support.clone()]);
-            reasons.extend(graph.get(row)?.reasons.iter().cloned());
-        }
-
-        sort_reasons(&mut reasons);
-        self.family_order_scope(&plan, &mut scope)?;
-        Ok(Aggregate {
-            rows,
-            domain,
-            scope,
-            support,
-            reasons,
-            value,
         })
     }
     /// 元直積・LawInstanceとの接続を検査済みの数値rowに、実反例を結び付ける。
@@ -1119,7 +996,7 @@ impl Environment<'_> {
             _ => false,
         })
     }
-    fn family_skipped(
+    pub(super) fn family_skipped(
         &self,
         graph: &Graph,
         instance: &Node,
@@ -1327,7 +1204,7 @@ impl Environment<'_> {
         };
         if self.family_template(graph, instance)? {
             self.validate_at(graph, graph.get(instance)?, instance.0)?;
-            let a = self.family_aggregate(graph, graph.get(instance)?)?;
+            let a = self.family_aggregate_by_ref(graph, instance)?;
             let Some(Payload::LawInstance { body, bindings, .. }) = &graph.get(instance)?.payload
             else {
                 unreachable!()
@@ -1415,12 +1292,7 @@ impl Environment<'_> {
                         || node.arguments != [instance, evaluation]
                         || *domain != a.domain
                         || *checked != a.rows.len()
-                        || instances.len() != a.rows.len()
-                        || instances.iter().any(|r| !a.rows.contains(r))
-                        || instances
-                            .iter()
-                            .enumerate()
-                            .any(|(i, r)| instances[..i].contains(r))
+                        || !family_refs(instances, &a.rows)
                         || a.value != Some(true)
                         || !node.evidence.is_empty()
                         || !node.reasons.is_empty()
@@ -1466,20 +1338,39 @@ impl Environment<'_> {
                     if full != usize::from(a.value == Some(true)) {
                         return Err(internal!("whole全称判断の全検査証拠が違う").into());
                     }
+                    let mut cex_evidence = Vec::new();
+                    let mut cex_set = HashSet::new();
+                    let mut cex_by_arg1 = HashSet::new();
+                    for &e in &node.evidence {
+                        let ev_node = graph.get(e)?;
+                        if matches!(ev_node.payload, Some(Payload::Counterexample { .. })) {
+                            cex_evidence.push(e);
+                            cex_set.insert(e);
+                            if let Some(&arg1) = ev_node.arguments.get(1) {
+                                cex_by_arg1.insert(arg1);
+                            }
+                        }
+                    }
+                    let (_, plan) = self.family_request(graph, *body)?;
                     for &row in &a.rows {
                         self.tick()?;
                         if graph.boolean(self.evaluation(graph, row)?.2)? == Some(false) {
-                            let mut found = false;
-                            for &e in &node.evidence {
-                                self.tick()?;
-                                if matches!(
-                                    graph.get(e)?.payload,
-                                    Some(Payload::Counterexample { .. })
-                                ) && (self.family_numeric_counterexample(graph, e, row)?
-                                    || graph.get(e)?.arguments.get(1) == Some(&row)
-                                    || graph.evaluation_evidence_contains(row, e)?)
-                                {
-                                    found = true;
+                            let mut found = cex_by_arg1.contains(&row);
+                            if !found && !cex_set.is_empty() {
+                                for e in graph.evaluation_counterexamples(row)? {
+                                    if cex_set.contains(&e) {
+                                        found = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if !found && !plan.numeric.is_empty() {
+                                for &e in &cex_evidence {
+                                    self.tick()?;
+                                    if self.family_numeric_counterexample(graph, e, row)? {
+                                        found = true;
+                                        break;
+                                    }
                                 }
                             }
                             if !found {
@@ -1670,10 +1561,19 @@ pub(in crate::observed) fn family_decision(value: Option<bool>) -> Decision {
 }
 
 fn family_refs(a: &[NodeRef], b: &[NodeRef]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .enumerate()
-            .all(|(i, r)| !a[..i].contains(r) && b.contains(r))
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut seen = HashSet::with_capacity(a.len());
+    for &r in a {
+        if !seen.insert(r) {
+            return false;
+        }
+    }
+    if a == b {
+        return true;
+    }
+    b.iter().all(|r| seen.contains(r))
 }
 
 fn family_clean(node: &Node, rule: &str, reasons: &[Reason]) -> bool {
@@ -1744,13 +1644,10 @@ impl Environment<'_> {
             ..record.caller
         };
         let mut found = None;
-        for (at, node) in graph
-            .nodes
-            .iter()
-            .enumerate()
-            .take(self.state.cutoff.get().min(graph.nodes.len()))
-        {
+        let limit = self.state.cutoff.get().min(graph.nodes.len());
+        for at in self.context_candidates_for(graph, producer, limit)? {
             self.tick()?;
+            let node = graph.get(NodeRef(at))?;
             if graph.context_at(at) != producer {
                 continue;
             }

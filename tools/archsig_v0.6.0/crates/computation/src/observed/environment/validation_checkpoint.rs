@@ -56,6 +56,10 @@ pub(in crate::observed) struct ValidationCheckpoint {
     domains: BTreeSet<completion::DomainKey>,
     cases: BTreeSet<completion::MemoKey>,
     slots: BTreeSet<completion::SlotsKey>,
+    family_aggregates: BTreeSet<NodeRef>,
+    family_domain_elements: BTreeSet<NodeRef>,
+    family_values: BTreeSet<(Option<NodeRef>, String)>,
+    family_plans: usize,
     verified: results::VerifiedCheckpoint,
     snapshot: Option<ValidationSnapshot>,
 }
@@ -81,6 +85,10 @@ impl ResultStore {
             domains: c.completion_domains.keys().copied().collect(),
             cases: c.completion_cases.keys().copied().collect(),
             slots: c.completion_slots.keys().cloned().collect(),
+            family_aggregates: c.family_aggregates.keys().copied().collect(),
+            family_domain_elements: c.family_domain_elements.keys().copied().collect(),
+            family_values: c.family_values.keys().cloned().collect(),
+            family_plans: c.family_plans.len(),
             verified: self.checkpoint_verified(),
             snapshot: self.validation_snapshot.borrow().clone(),
         }
@@ -119,6 +127,13 @@ impl ResultStore {
             .retain(|key, _| prefix.cases.contains(key));
         c.completion_slots
             .retain(|key, _| prefix.slots.contains(key));
+        c.family_aggregates
+            .retain(|key, _| prefix.family_aggregates.contains(key));
+        c.family_domain_elements
+            .retain(|key, _| prefix.family_domain_elements.contains(key));
+        c.family_values
+            .retain(|key, _| prefix.family_values.contains(key));
+        c.family_plans.truncate(prefix.family_plans);
         drop(c);
         self.rollback_verified(&prefix.verified);
         self.validation_snapshot.replace(prefix.snapshot.clone());

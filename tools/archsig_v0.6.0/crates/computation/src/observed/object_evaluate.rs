@@ -291,12 +291,13 @@ impl ObjectEvaluation {
 pub(crate) struct LawEvaluationCache {
     inputs: Arc<CheckedInputs>,
     readings: Arc<ObjectReadingInstances>,
-    values: std::cell::RefCell<BTreeMap<(usize, usize), Arc<ObjectEvaluation>>>,
+    values: std::sync::Mutex<BTreeMap<(usize, usize), Arc<ObjectEvaluation>>>,
 }
 impl std::fmt::Debug for LawEvaluationCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let len = self.values.lock().map(|g| g.len()).unwrap_or(0);
         f.debug_struct("LawEvaluationCache")
-            .field("entries", &self.values.borrow().len())
+            .field("entries", &len)
             .finish_non_exhaustive()
     }
 }
@@ -330,7 +331,13 @@ impl LawEvaluationCache {
             )
             .into());
         }
-        if let Some(value) = self.values.borrow().get(&(object, instance)).cloned() {
+        if let Some(value) = self
+            .values
+            .lock()
+            .expect("law evaluation cache lock")
+            .get(&(object, instance))
+            .cloned()
+        {
             return Ok(value);
         }
         let value = Arc::new(evaluate_object_instance_checked(
@@ -344,7 +351,8 @@ impl LawEvaluationCache {
             && !matches!(value.outcome(), ObjectEvaluationOutcome::Evaluated(e) if e.status() == "error")
         {
             self.values
-                .borrow_mut()
+                .lock()
+                .expect("law evaluation cache lock")
                 .insert((object, instance), value.clone());
         }
         Ok(value)

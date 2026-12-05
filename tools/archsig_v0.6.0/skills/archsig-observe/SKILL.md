@@ -1,6 +1,6 @@
 ---
 name: archsig-observe
-description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Atom definitions, Law, and ArchMap with source provenance, then drive all 11 ArchSig CLI commands and 36 Observed/SHIGURE queries for architecture comprehension, change feasibility, freshness verification, invalidation-cone impact analysis, post-change reobservation, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design laws against code, explore repairs/migrations/multi-PR composition, triage multi-source observations, or reobserve code changes with ArchSig. Do not use for unit test fixes, runtime performance profiling, CI/build debugging, or general coding tasks that do not involve ArchSig modeling or verification.
+description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Atom definitions, Law, and ArchMap with source provenance, then drive all 11 ArchSig CLI commands and all 36 architecture queries (standard check/repair and SHIGURE solver analysis) for architecture comprehension, change feasibility, freshness verification, change impact analysis, post-change reobservation, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design laws against code, explore repairs/migrations/multi-PR composition, triage multi-source observations, or reobserve code changes with ArchSig. Do not use for unit test fixes, runtime performance profiling, CI/build debugging, or general coding tasks that do not involve ArchSig modeling or verification.
 compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python or external runtime required.
 ---
 
@@ -54,7 +54,7 @@ cli="$bundle/bin/archsig"
 
 厳守ルール:
 
-- **事実の区分と取得手段の分離**: `Origin.mode`（`observed`/`proposed`/`specification`）と `Origin.kind`（`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`）を混同しない。SHIGURE 参照先では `Origin.kind` を必須とし、`llm_candidate` を検証前に採用事実へ昇格させない。
+- **事実の区分と取得手段の分離**: `Origin.mode`（`observed`/`proposed`/`specification`）と `Origin.kind`（`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`）を混同しない。SHIGURE 参照先では `Origin.kind` を必須とし、ツール未実行でコードを直接読解した値は単純な定数リテラルであっても必ず `Origin.kind = "llm_candidate"` とする。実際に静的解析ツールを実行していない読解へ `"static_analysis"` を付けず、人間の明確な確認・承認なしに `"human_adopted"` を付けない（未検証の競合解釈は `Snapshot.candidates` へ保持し、採用事実へ無断昇格させない）。
 - **欠測と候補空間の保護**: 未観測スロットを `0`/`false`/`[]`/`none` で埋めない。検査対象の要求ルールを未観測値の候補空間へ入れない。
 - **複数解釈・複数解の保持**: 観測と整合する複数解釈や複数極小集合を 1 点へ恣意的に潰さない。空の候補空間（空ファイバー）を成立扱いしない。
 - **結論注入禁止**: `residual_ideal`・`solutions`・`obstruction`・`minimal_supports` 等の計算結論を Law や ArchMap へ入力しない。`editable semantic_law` を指定しない。
@@ -75,7 +75,7 @@ cli="$bundle/bin/archsig"
 
 ### ステップ 2: 使用文脈を読み、3 つの基本入力を作る
 
-- 既存の静的解析ツール（コンパイラ・型チェッカ・Linter・パッケージ検査等）が使える環境では、公開可視性・型・定数・依存関係・未使用シンボル等の機械確定できる事実を優先実行して `Origin.kind = "static_analysis"` で取り込み、仕様意図・使用文脈・設計ルール（Law）を LLM 読解で補う（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。静的解析ツールが使えない環境では、ArchSig 単体＋LLM 読解のみの経路でそのまま完結させる。
+- 既存の静的解析ツール（コンパイラ・型チェッカ・Linter・パッケージ検査等）が利用でき**実際に実行した**環境では、公開可視性・型・定数・依存関係・未使用シンボル等のツール出力に基づく機械確定事実を `Origin.kind = "static_analysis"` で取り込み、仕様意図・使用文脈・設計ルール（Law）を LLM 読解で補う（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。静的解析ツールが使えない環境（またはツールを実行せずにエージェントがソースを直接読解する場合）では、単純な定数リテラルであっても**必ず `Origin.kind = "llm_candidate"`** を設定して ArchSig 単体＋LLM 読解経路で完結させ、ツール未実行の `"static_analysis"` や人間確認前の `"human_adopted"` は絶対に使わない（`observed` スナップショットで検査を回す場合も、直接読解の根拠 `Origin` には `kind: "llm_candidate"` と正確な `locations`・SHA-256・UTF-8 byte span を記し、未確認の対立候補は `mode: "proposed"` で `Snapshot.candidates` に置く）。
 - 操作は「入力・状態の条件／作用と呼出し順／正常・例外・無作用の出口」を一単位として読む。共有文脈は「初期値・束縛／公開値と変更手段／参照元」、ルール根拠は「関係／適用範囲／根拠（仕様・設計規約・実装のふるまい）」を読む。
 - 名前一致だけで出現をまとめず、使用文脈の同値性と別名・変換の区別を確認する。複数情報源で競合する候補事実は上書きせず `Snapshot.candidates` へ保持する。
 - Atom 定義を作成または改訂したら、`archsig digest` でスキーマ manifest と canonical SHA-256 digest を取得し、Law の `use vocabulary` と ArchMap の `vocabularies` へ設定する。
@@ -137,7 +137,7 @@ cli="$bundle/bin/archsig"
 - 整数線形不等式（`Z` の `<`/`<=`/`>`/`>=` の修復・SHIGURE 向け自動変換）
 - `change` による `Ref` / `owner` / `Map` / subject roster の再配線（有限候補の `design.*`＋`assemble` を除く）
 - `Q_points` / `Z_points` 上の非線形点存在判定
-- 通常ルールセット（`reading`）の SHIGURE 向け自動変換におけるガード付き `change`/`law`・`if`/`match`・量化・非スカラー域・`rat(n,d)` 定数
+- 通常ルールセット（`reading`）の SHIGURE 向け自動変換におけるガード付き `change`/`law`・`if`/`match`・量化・非スカラー域・`Q` 域外等の `rat(n,d)` 定数
 - `impact` における非線形・複雑式・未展開 SHIGURE 宣言（見落とし防止のため fail-closed で影響側へ分類）
 - 33 種の SHIGURE 計算上限（`--shigure-limit`）の超過
 

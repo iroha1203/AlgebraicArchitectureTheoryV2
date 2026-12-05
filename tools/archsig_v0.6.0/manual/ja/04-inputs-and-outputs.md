@@ -195,7 +195,7 @@ reading Workflow {
 - `shigure_preservation` / `shigure_solve` / `shigure_interaction`（`Reading.Change` または `change` が 1 件の `Reading` を指定）
 - `shigure_revision` / `shigure_multisource`（`Reading` を指定）
 
-ガード付き `change`/`law`、不等式（`<`/`<=`/`>`/`>=`）、`if`/`match`、量化、`rat(n, d)` 定数など自動変換の適用外構文を含む場合は、暗黙近似せず `undetermined`（`applicability_condition_not_met`）を返します。
+ガード付き `change`/`law`、不等式（`<`/`<=`/`>`/`>=`）、`if`/`match`、量化、非スカラー域（および `Q` 以外の域・非リテラル引数・`d <= 0` での `rat(n, d)`）など自動変換の適用外構文を含む場合は、暗黙近似せず `undetermined`（`applicability_condition_not_met`）を返します（スカラー域が `Q` で整数リテラル引数かつ `d > 0` の `rat(n, d)` は全 5 問いで厳密計算できます）。
 
 ---
 
@@ -232,7 +232,7 @@ reading Workflow {
 
 - **標準出力（stdout）**: 正常結果・数学的反証（`refuted`）・判定不能（`undetermined`）の機械可読 JSON（既定）または整形表示。
 - **標準エラー出力（stderr）**: 入力不正・I/O 障害・タイムアウトなどの実行失敗レシート（`archsig.receipt/1`）、および `--verbose` / `--progress` の進捗ログ。
-- 入力エラーや構文エラーは最大 50 件まで一括収集して返却され、失敗時に中途半端な `--out` ファイルは作られません。
+- 型・参照・意味検査や複数入力（複数 `--atom-definition` / `--ask` 等）の検証エラーは最大 50 件まで一括収集して返却されます（単一ファイルの JSON・Law 構文エラーは先頭 1 件で停止）。失敗時に中途半端な `--out` ファイルは作られません。
 
 ### 表示形式と詳細度
 

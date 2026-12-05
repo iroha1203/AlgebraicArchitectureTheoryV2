@@ -195,7 +195,7 @@ For polynomial and affine rules, you do not need to write explicit `shigure ...`
 - `shigure_preservation`, `shigure_solve`, `shigure_interaction` (target: `Reading.Change`, or `Reading` if it has a single `change`)
 - `shigure_revision`, `shigure_multisource` (target: `Reading`)
 
-If a standard rule set contains unsupported constructs for automatic conversion—such as guarded `change`/`law`, inequalities (`<`, `<=`, `>`, `>=`), `if`/`match`, quantifiers, or `rat(n, d)` constants—ArchSig returns `undetermined` (`applicability_condition_not_met`) instead of approximating.
+If a standard rule set contains unsupported constructs for automatic conversion—such as guarded `change`/`law`, inequalities (`<`, `<=`, `>`, `>=`), `if`/`match`, quantifiers, non-scalar domains, or `rat(n, d)` outside domain `Q` / with non-literal arguments / `d <= 0`—ArchSig returns `undetermined` (`applicability_condition_not_met`) instead of approximating. (`rat(n, d)` with integer literals and `d > 0` in domain `Q` is supported across all five queries.)
 
 ---
 
@@ -232,7 +232,7 @@ When running repeated commands against the same project, define an explicit `arc
 
 - **stdout**: Normal results, mathematical refutations (`refuted`), and undetermined verdicts (`undetermined`) in JSON (default) or formatted output.
 - **stderr**: Execution failure receipts (`archsig.receipt/1`) for invalid inputs, I/O errors, or timeouts, plus `--verbose`/`--progress` logs.
-- Input and syntax validation collects up to 50 errors in one pass and never creates partial `--out` artifacts on failure.
+- Type, reference, and semantic validation (as well as multi-definition / multi-query batch checks) collects up to 50 errors in one pass, while JSON/Law syntax parse errors stop at the first error; partial `--out` artifacts are never created on failure.
 
 ### Output Format & Detail Level
 

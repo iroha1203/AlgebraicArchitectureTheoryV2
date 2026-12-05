@@ -105,8 +105,10 @@ pub(super) fn analyze_quantifier_hierarchy(
         max_steps: q.max_steps,
         max_results: crate::limits::active_limits().max_hitting_set_results,
     })
-    .map_err(|e| SilenceReason::FiniteEnumerationOutOfScope {
-        detail: format!("{e:?}"),
+    .map_err(|e| {
+        SilenceReason::from_algebra_with(e, |err| SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("{err:?}"),
+        })
     })?;
 
     let required_slot_sets = match hs {

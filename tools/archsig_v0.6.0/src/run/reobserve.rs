@@ -205,44 +205,73 @@ pub(super) fn execute(
         .out
         .is_some()
         .then(|| current.shared_inputs());
-    let Some(previous) = result(evaluate_observed(previous, c)) else {
-        return evaluate::run_internal_outcome(signals);
-    };
     let mut continuity = None;
     let mut pending = false;
-    let current = if c.stop_reason().is_some() || previous.has_internal_issue() {
-        None
-    } else if let Some(alignment) = alignment {
-        match reevaluate_assembly_many(&previous, current, &alignment.as_alignment(), c) {
-            Ok(reobserved) => {
-                pending = reobserved
-                    .candidates()
-                    .iter()
-                    .any(|candidate| candidate.continuity() == CandidateContinuity::Undetermined);
-                continuity = Some(reobserved.continuity_wire());
-                Some(reobserved.into_evaluation())
-            }
-            Err(ReobservationFailure::Stopped(_)) => None,
-            Err(ReobservationFailure::InvalidCorrespondence(message)) => {
-                return output::without_result(
-                    signals,
-                    Status::Invalid,
-                    vec![correspondence_issue(&alignment, message)],
-                );
-            }
-            Err(ReobservationFailure::Unsupported(message)) => {
-                return output::notify(
-                    signals,
-                    Status::Unsupported,
-                    69,
-                    c.stop_reason(),
-                    vec![correspondence_issue(&alignment, message).wire()],
-                );
-            }
-            Err(ReobservationFailure::Evaluation(failure)) => result(Err(*failure)),
-        }
+    let (previous, current) = if crate::cli::active_jobs() > 1
+        && alignment.is_none()
+        && !previous.uses_reobservation_cache()
+        && !current.uses_reobservation_cache()
+    {
+        let shared_prev = c.shared();
+        let (prev_res, curr_res) = std::thread::scope(|scope| {
+            let prev_h = scope.spawn(move || {
+                let c_prev = shared_prev.into_control();
+                evaluate_observed(previous, &c_prev)
+            });
+            let curr_res = evaluate_observed(current, c);
+            (prev_h.join(), curr_res)
+        });
+        let Ok(prev_res) = prev_res else {
+            return evaluate::run_internal_outcome(signals);
+        };
+        let Some(previous) = result(prev_res) else {
+            return evaluate::run_internal_outcome(signals);
+        };
+        let current = if c.stop_reason().is_some() || previous.has_internal_issue() {
+            None
+        } else {
+            result(curr_res)
+        };
+        (previous, current)
     } else {
-        result(reevaluate_observed(&previous, current, c))
+        let Some(previous) = result(evaluate_observed(previous, c)) else {
+            return evaluate::run_internal_outcome(signals);
+        };
+        let current = if c.stop_reason().is_some() || previous.has_internal_issue() {
+            None
+        } else if let Some(alignment) = alignment {
+            match reevaluate_assembly_many(&previous, current, &alignment.as_alignment(), c) {
+                Ok(reobserved) => {
+                    pending = reobserved
+                        .candidates()
+                        .iter()
+                        .any(|candidate| candidate.continuity() == CandidateContinuity::Undetermined);
+                    continuity = Some(reobserved.continuity_wire());
+                    Some(reobserved.into_evaluation())
+                }
+                Err(ReobservationFailure::Stopped(_)) => None,
+                Err(ReobservationFailure::InvalidCorrespondence(message)) => {
+                    return output::without_result(
+                        signals,
+                        Status::Invalid,
+                        vec![correspondence_issue(&alignment, message)],
+                    );
+                }
+                Err(ReobservationFailure::Unsupported(message)) => {
+                    return output::notify(
+                        signals,
+                        Status::Unsupported,
+                        69,
+                        c.stop_reason(),
+                        vec![correspondence_issue(&alignment, message).wire()],
+                    );
+                }
+                Err(ReobservationFailure::Evaluation(failure)) => result(Err(*failure)),
+            }
+        } else {
+            result(reevaluate_observed(&previous, current, c))
+        };
+        (previous, current)
     };
     if current.is_none() && !previous.has_internal_issue() && c.stop_reason().is_none() {
         return evaluate::run_internal_outcome(signals);

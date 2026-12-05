@@ -69,7 +69,7 @@ reading ApiConventions {
 ```
 
 ### 結果の読み方と実コードへの戻し方
-- **全件違反なし（`established`, exit `0`）**: 観測した全エンドポイント・全モジュールが規約を満たしています（なお、公開エンドポイントが 0 件などで前提が一度も当てはまらなかった場合は `applicability: "not_applicable"` となるため、本当に検査対象が含まれていたかも確認します）。
+- **全件違反なし（`established`, exit `0`）**: 観測した全エンドポイント・全モジュールが規約を満たしています（なお、パラメータ未束縛の `check` では全体 `applicability` が `"applicable"` となり、前提が一度も当てはまらなかった場合も空族として `established` になります。実際に検査対象が含まれていたかを確認するには、`instances[]` 内の各行の `applicability`（個別対象で前提不成立なら `"not_applicable"`）や `checked` 件数、または `bind.ep=...` の個別指定で確認します）。
 - **違反あり（`refuted`, exit `1`）**: 違反した具体的な対象（例: `ep = @v1/export_csv`）と、その根拠となったソースファイル・UTF-8 バイト範囲が返ります。該当コードを開いて認証チェック漏れや不正な依存を修正し、再観測して `established` になったことを確認します。
 - まずはこの `check`（および値の確認に `evaluate`）だけで始めるのが、ArchSig を現場へ導入する一番手軽な一歩です。
 
@@ -240,17 +240,17 @@ intake="$skill/assets/static-analysis-intake"
   --law "$intake/intake.law" \
   --archmap "$intake/intake.archmap.json" \
   --root "$intake" \
-  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1,bind.RetryPolicy=@v1/policy1)' \
+  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
   --format human
 
 # 2. 実コードを確認して確定値を新 snapshot へ記録したあと、競合解消を reobserve で確認
 "$cli" reobserve \
   --before-archmap "$intake/intake.archmap.json" \
-  --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1,bind.RetryPolicy=@v1/policy1)' \
+  --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
   --atom-definition "$intake/intake.atoms.json" \
   --law "$intake/intake.law" \
   --archmap "$intake/intake-resolved.archmap.json" \
-  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2,bind.RetryPolicy=@v2/policy1)' \
+  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2_resolved,bind.RetryPolicy=@v2_resolved/policy1)' \
   --format human
 ```
 
@@ -338,12 +338,13 @@ tla_sample="$skill/assets/tla-bridge"
 #   -workers 1 -config "$work/tla-cand-a/ClaimNonAtomic.cfg" \
 #   "$work/tla-cand-a/ClaimNonAtomic.tla" > "$work/tla-cand-a/tlc.log" 2>&1 || true
 
-# 3. TLC ログを根拠付きで ArchMap へ還流（サンプルには同梱ログ tlc-cand-a.log を用意）
+# 3. TLC ログを --root 配下へ配置し、根拠付きで ArchMap へ還流（サンプルには同梱ログ tlc-cand-a.log を用意）
+cp "$tla_sample/tlc-cand-a.log" "$work/tla-cand-a/tlc.log"
 "$cli" tla ingest \
   --mapping "$work/tla-cand-a/tla-mapping.json" \
-  --tlc-log "$tla_sample/tlc-cand-a.log" \
+  --tlc-log "$work/tla-cand-a/tlc.log" \
   --archmap "$tla_sample/claim.archmap.json" \
-  --root "$tla_sample" \
+  --root "$work" \
   --snapshot-id tla_cand_a \
   --record-entity ClaimModel.TlaCheckRecord \
   --record-subject rec_cand_a \

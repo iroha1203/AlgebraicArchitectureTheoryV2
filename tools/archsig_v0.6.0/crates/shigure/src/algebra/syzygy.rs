@@ -202,7 +202,10 @@ pub fn compute_syzygies_field_with_limits<C: FieldCoeff>(
         for b in (a + 1)..m {
             checked_pairs += 1;
             if checked_pairs > max_pairs {
-                return Err(AlgebraError::OutOfScope {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_syzygy_pairs".to_owned(),
+                    limit: max_pairs as u64,
+                    observed: checked_pairs as u64,
                     detail: format!("Schreyer syzygy pair generation exceeded limit ({max_pairs})"),
                 });
             }
@@ -590,7 +593,10 @@ fn compute_tracked_gb<C: FieldCoeff>(
         crate::control::check_cancelled("syzygy")?;
         processed += 1;
         if processed > max_pairs {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_syzygy_pairs".to_owned(),
+                limit: max_pairs as u64,
+                observed: processed as u64,
                 detail: format!("Groebner syzygy computation exceeded pair limit ({max_pairs})"),
             });
         }

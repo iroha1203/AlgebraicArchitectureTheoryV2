@@ -13,9 +13,9 @@ impl<E: InputError> Parser<E> {
         let name = self.ident()?;
         self.reject_forbidden_ident(&name, context)?;
         self.expect_sym("(")?;
-        let from = self.ident()?;
+        let from = self.shigure_ident(context)?;
         self.expect_sym("->")?;
-        let to = self.ident()?;
+        let to = self.shigure_ident(context)?;
         self.expect_sym(")")?;
         self.expect_kw("offset")?;
         let offset = self.parse_p4_coord_value()?;

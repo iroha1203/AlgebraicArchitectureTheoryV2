@@ -127,7 +127,10 @@ pub fn enumerate_minimal_hitting_sets(
             crate::control::check_cancelled("hitting_set")?;
         }
         if *steps > max_steps {
-            return Err(AlgebraError::OutOfScope {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_hitting_set_steps".to_owned(),
+                limit: max_steps as u64,
+                observed: *steps as u64,
                 detail: format!("hitting set search step bound ({max_steps}) exceeded"),
             });
         }
@@ -148,7 +151,10 @@ pub fn enumerate_minimal_hitting_sets(
             // 全超辺をカバーした。既存結果のうち `current` が真部分集合になるものを除き追加
             minimal.retain(|m| !current.is_subset(m));
             if minimal.len() >= max_results {
-                return Err(AlgebraError::OutOfScope {
+                return Err(AlgebraError::ResourceLimitExceeded {
+                    limit_name: "max_hitting_set_results".to_owned(),
+                    limit: max_results as u64,
+                    observed: (minimal.len() + 1) as u64,
                     detail: format!("hitting set result bound ({max_results}) exceeded"),
                 });
             }

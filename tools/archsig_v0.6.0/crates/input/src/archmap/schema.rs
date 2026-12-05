@@ -18,7 +18,7 @@ pub struct RawSubject {
 
 /// An uninterrupted inheritance path; each delta shares its predecessor.
 #[derive(Clone, Default)]
-pub struct Rebases(Option<std::rc::Rc<Rebase>>);
+pub struct Rebases(Option<std::sync::Arc<Rebase>>);
 struct Rebase {
     from: String,
     to: String,
@@ -26,7 +26,7 @@ struct Rebase {
 }
 impl Rebases {
     pub(super) fn inherit(&self, from: &str, to: &str) -> Self {
-        Self(Some(std::rc::Rc::new(Rebase {
+        Self(Some(std::sync::Arc::new(Rebase {
             from: from.into(),
             to: to.into(),
             previous: self.clone(),
@@ -53,7 +53,7 @@ impl Drop for Rebases {
         // Deep delta inputs must not turn shared-history cleanup into recursion.
         let mut next = self.0.take();
         while let Some(node) = next {
-            match std::rc::Rc::try_unwrap(node) {
+            match std::sync::Arc::try_unwrap(node) {
                 Ok(mut node) => next = node.previous.0.take(),
                 Err(_) => break,
             }

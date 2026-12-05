@@ -105,7 +105,7 @@ reading R {
 - 主な式: `(a,b)` / `x.0`、`list<T>[...]`、`set<T>{...}`、`list{e | x in xs where p}`、`set{e | x in xs where p}`、`none<T>` / `some(e)`、`D.Ctor(...)`、`match e { P => body; _ => fallback; }`、`forall`/`exists x in xs . p`、`forall`/`exists x: T . p`、`rat(n,d)`、`fn(x: Z) => ...`、`N.E[owner]`（`Set<N.E>` 族）。
 - `change` の第 1 引数は変更対象 entity、残りは参照を含まない値型。`with` で `owner`・参照・`Map`・subject roster は変更しない。
 - `view` の自己再帰は左端の `data` 引数の `match` 直接 subterm に限定。`reading` 間の循環・束縛の shadowing は禁止。
-- `when` 省略は `true`、`local` 省略は支持による reading として解決される。
+- `when` 省略は `true`、`local` 省略は支持集合による局所読取り範囲として解決される。
 
 ## 5. SHIGURE 20 宣言の構文と検査規則
 
@@ -140,6 +140,6 @@ reading R {
 | `shigure_multisource(Reading)` | `Reading` 名 | 単一 entity 上の線形等式 `law` と ArchMap の `atoms`＋`Snapshot.candidates` から複数情報源の競合・最小の根拠セット・優先度付けを構成 |
 
 - **領域外構文・係数域の扱い**: ガード付き `change`・`when` ガード付き `required law`・不等式（`<`/`<=`/`>`/`>=`）・`if`/`match`・量化・再帰 `data`・非スカラー域を含む場合は暗黙近似せず `undetermined`（`applicability_condition_not_met`, exit `2`）を返す。また `shigure_revision` / `shigure_multisource` の自動変換が対応する係数域は `Z`/`Q` のみ（`Fp(p)` は `unsupported_coeff_ring`, exit `2`）。
-- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動変換では ArchMap 上の観測済み座標が現在値に固定されるため、座標を記号変数として動かしながら自由パラメータの保存条件を調べる場合は明示 `shigure presentation` / `task` を使う。また通常ルールセットからの自動変換全般（上記 5 問いすべて）では `rat(n,d)` 定数が対象外（`applicability_condition_not_met`, exit `2`）となるため、分母を払った整数リテラルまたは明示 `shigure` 宣言を使う。
+- **観測座標固定と `rat(n,d)` の扱い**: `shigure_preservation` / `shigure_solve` / `shigure_interaction` の自動変換では ArchMap 上の観測済み座標が現在値に固定されるため、座標を記号変数として動かしながら自由パラメータの保存条件を調べる場合は明示 `shigure presentation` / `task` を使う。また `rat(n,d)` 定数（`-rat(n,d)` 含む）は、スカラー域が `Q` で分子・分母とも整数リテラルかつ分母 `d > 0` であれば上記 5 問いすべてと `change` 本体で厳密有理数としてそのまま変換・計算でき、`Q` 以外の域（`Z` / `Fp(p)`）・非リテラル引数・`d <= 0` の場合のみ `applicability_condition_not_met`（exit `2`）となる。
 - 参照座標に `atoms` も `candidates` もない場合は `undetermined`（`unobserved_dependency`, exit `2`）を返す。
 - 複数 subject が存在する場合は `snapshot=Id` と `bind.<Entity>=@Snapshot/Subject`（entity 完全名 `N.E` または短縮名 `E`。特に `shigure_multisource` では entity 名一致が必須）で対象を固定する。

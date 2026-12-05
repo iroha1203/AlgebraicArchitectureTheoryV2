@@ -278,7 +278,7 @@ fn run_unified_and_multisource_edge_cases_work_end_to_end() {
   "vocabularies": [{{"namespace": "Repo", "version": "1", "digest": "{voc_digest}"}}],
   "sources": [{{"id": "sc", "uri": "file://src/cand.rs", "revision": "r1", "digest": "{src_digest}"}}],
   "origins": [
-    {{"id": "obs", "mode": "observed", "method": "static", "locations": [{{"source": "sc", "path": "src/cand.rs", "span": [{s0}, {s1}]}}]}},
+    {{"id": "obs", "mode": "observed", "kind": "static_analysis", "method": "static", "locations": [{{"source": "sc", "path": "src/cand.rs", "span": [{s0}, {s1}]}}]}},
     {{"id": "llm", "mode": "proposed", "method": "llm", "kind": "llm_candidate",
       "locations": [{{"source": "sc", "path": "src/cand.rs", "span": [{s0}, {s1}]}}], "note": "g"}}
   ],
@@ -670,4 +670,227 @@ reading GraphOps {{
         ],
     );
     assert_eq!(code, 65);
+}
+
+#[test]
+fn shigure_presentation_coord_and_multisource_auto_bridge_fail_closed_exit_65() {
+    let dir = workdir("shigure-fail-closed-65");
+    let def_src = r#"{
+  "format": "archsig.atom-definition/1",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [
+    {
+      "semantics": "archsig/0.6.0",
+      "namespace": "Policy",
+      "version": "1",
+      "dependencies": [],
+      "declarations": [
+        {
+          "kind": "entity",
+          "name": "Policy.Rule",
+          "meaning": "Policy rule",
+          "parameters": [],
+          "fields": [
+            { "name": "a", "type": "Z", "meaning": "a" },
+            { "name": "b", "type": "Z", "meaning": "b" }
+          ],
+          "alignments": []
+        }
+      ]
+    }
+  ]
+}"#;
+    let defs_p = dir.join("defs.json");
+    std::fs::write(&defs_p, def_src).unwrap();
+    let (_, d_out, _) = run_cli(&dir, &["digest", "--atom-definition", defs_p.to_str().unwrap()]);
+    let d_doc = parse(d_out.trim().as_bytes()).unwrap();
+    let voc_digest = jstr(jget(&jarr(jget(&d_doc, "vocabularies"))[0], "digest"));
+
+    let src_file = dir.join("policy.txt");
+    let src_bytes = b"a = 1\nb = 2\n";
+    std::fs::write(&src_file, src_bytes).unwrap();
+    let src_digest = sha256_digest(src_bytes);
+
+    // 1. QA-UC5-04: conclusion-injection words in `shigure presentation` `coord` must exit 65
+    for word in [
+        "minimal_conflict_sets",
+        "residual_ideal",
+        "obstruction",
+        "empty_witness",
+    ] {
+        let bad_pres_law = dir.join(format!("bad_pres_{word}.law"));
+        std::fs::write(
+            &bad_pres_law,
+            format!(
+                r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading P {{
+  use vocabulary Policy version "1" digest "{voc_digest}";
+  shigure presentation BadPres {{
+    domain Z;
+    sort D;
+    phase s {{
+      coord {word}: D;
+    }}
+  }}
+}}
+"#
+            ),
+        )
+        .unwrap();
+        let (code, _, stderr) = run_cli(
+            &dir,
+            &[
+                "check",
+                "--atom-definition",
+                defs_p.to_str().unwrap(),
+                "--law",
+                bad_pres_law.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(code, 65, "word={word}, stderr={stderr}");
+        assert!(stderr.contains("conclusion injection is forbidden"), "{stderr}");
+    }
+
+    let ok_law = dir.join("ok.law");
+    std::fs::write(
+        &ok_law,
+        format!(
+            r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading Triage {{
+  use vocabulary Policy version "1" digest "{voc_digest}";
+  law required eq(p: Rule): p.a = p.b;
+}}
+"#
+        ),
+    )
+    .unwrap();
+
+    // 2. QA-UC5-05: `shigure_multisource` with missing Origin.kind must exit 65 (not infer from mode)
+    let no_kind_map = dir.join("no_kind.archmap.json");
+    std::fs::write(
+        &no_kind_map,
+        format!(
+            r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Policy", "version": "1", "digest": "{voc_digest}"}}],
+  "sources": [{{"id": "s", "uri": "file://policy.txt", "revision": "r1", "digest": "{src_digest}"}}],
+  "origins": [{{"id": "o_nokind", "mode": "observed", "method": "m", "locations": [{{"source": "s", "path": "policy.txt", "span": [0, 5]}}]}}],
+  "snapshots": [{{
+    "id": "v1_triage",
+    "origin": "o_nokind",
+    "subjects": [{{"id": "policy1", "type": "Policy.Rule", "origin": "o_nokind"}}],
+    "atoms": [
+      {{"id": "aa", "subject": "policy1", "field": "Policy.Rule.a", "value": "1", "origin": "o_nokind"}},
+      {{"id": "ab", "subject": "policy1", "field": "Policy.Rule.b", "value": "2", "origin": "o_nokind"}}
+    ]
+  }}]
+}}"#
+        ),
+    )
+    .unwrap();
+    let (code, _, stderr) = run_cli(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            defs_p.to_str().unwrap(),
+            "--law",
+            ok_law.to_str().unwrap(),
+            "--archmap",
+            no_kind_map.to_str().unwrap(),
+            "--ask",
+            "t=shigure_multisource(Triage,snapshot=v1_triage,bind.Policy.Rule=@v1_triage/policy1)",
+        ],
+    );
+    assert_eq!(code, 65, "stderr={stderr}");
+    assert!(stderr.contains("kind"), "stderr={stderr}");
+
+    // 3. QA-UC5-07: `shigure_multisource` with `bind.p=...` (parameter name) must exit 65 for both 1 and 2 subjects
+    let one_subj_map = dir.join("one_subj.archmap.json");
+    std::fs::write(
+        &one_subj_map,
+        format!(
+            r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Policy", "version": "1", "digest": "{voc_digest}"}}],
+  "sources": [{{"id": "s", "uri": "file://policy.txt", "revision": "r1", "digest": "{src_digest}"}}],
+  "origins": [{{"id": "o_ok", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s", "path": "policy.txt", "span": [0, 5]}}]}}],
+  "snapshots": [{{
+    "id": "v1_triage",
+    "origin": "o_ok",
+    "subjects": [{{"id": "policy1", "type": "Policy.Rule", "origin": "o_ok"}}],
+    "atoms": [
+      {{"id": "aa", "subject": "policy1", "field": "Policy.Rule.a", "value": "1", "origin": "o_ok"}},
+      {{"id": "ab", "subject": "policy1", "field": "Policy.Rule.b", "value": "2", "origin": "o_ok"}}
+    ]
+  }}]
+}}"#
+        ),
+    )
+    .unwrap();
+    let two_subj_map = dir.join("two_subj.archmap.json");
+    std::fs::write(
+        &two_subj_map,
+        format!(
+            r#"{{
+  "format": "archsig.archmap/2",
+  "semantics": "archsig/0.6.0",
+  "vocabularies": [{{"namespace": "Policy", "version": "1", "digest": "{voc_digest}"}}],
+  "sources": [{{"id": "s", "uri": "file://policy.txt", "revision": "r1", "digest": "{src_digest}"}}],
+  "origins": [{{"id": "o_ok", "mode": "observed", "kind": "static_analysis", "method": "m", "locations": [{{"source": "s", "path": "policy.txt", "span": [0, 5]}}]}}],
+  "snapshots": [{{
+    "id": "v1_triage",
+    "origin": "o_ok",
+    "subjects": [
+      {{"id": "policy1", "type": "Policy.Rule", "origin": "o_ok"}},
+      {{"id": "policy2", "type": "Policy.Rule", "origin": "o_ok"}}
+    ],
+    "atoms": [
+      {{"id": "aa1", "subject": "policy1", "field": "Policy.Rule.a", "value": "1", "origin": "o_ok"}},
+      {{"id": "ab1", "subject": "policy1", "field": "Policy.Rule.b", "value": "2", "origin": "o_ok"}},
+      {{"id": "aa2", "subject": "policy2", "field": "Policy.Rule.a", "value": "3", "origin": "o_ok"}},
+      {{"id": "ab2", "subject": "policy2", "field": "Policy.Rule.b", "value": "3", "origin": "o_ok"}}
+    ]
+  }}]
+}}"#
+        ),
+    )
+    .unwrap();
+
+    for (label, map_p) in [("one-subject", &one_subj_map), ("two-subject", &two_subj_map)] {
+        let (code, _, stderr) = run_cli(
+            &dir,
+            &[
+                "run",
+                "--atom-definition",
+                defs_p.to_str().unwrap(),
+                "--law",
+                ok_law.to_str().unwrap(),
+                "--archmap",
+                map_p.to_str().unwrap(),
+                "--ask",
+                "t=shigure_multisource(Triage,snapshot=v1_triage,bind.p=@v1_triage/policy1)",
+            ],
+        );
+        assert_eq!(code, 65, "{label}: stderr={stderr}");
+    }
+
+    // Valid entity bind works on 2-subject snapshot (exit 1 for conflict detected)
+    let (code_ok, _, stderr_ok) = run_cli(
+        &dir,
+        &[
+            "run",
+            "--atom-definition",
+            defs_p.to_str().unwrap(),
+            "--law",
+            ok_law.to_str().unwrap(),
+            "--archmap",
+            two_subj_map.to_str().unwrap(),
+            "--ask",
+            "t=shigure_multisource(Triage,snapshot=v1_triage,bind.Rule=@v1_triage/policy1)",
+        ],
+    );
+    assert_eq!(code_ok, 1, "stderr={stderr_ok}");
 }
