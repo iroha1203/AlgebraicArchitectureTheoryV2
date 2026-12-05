@@ -22,20 +22,24 @@ variable {J : Type u} [Category.{v} J] {K : Type u₁} [Category.{v₁} K]
   {A : Type u₂} [Category.{v₂} A]
   {J' : Type u₃} [Category.{v₃} J'] {K' : Type u₄} [Category.{v₄} K']
 
+/-- Generic unit normalization for the fixed-square comparison in shape restriction. -/
 private theorem shape_move_unit {C : Type*} [Category* C] {a b c : C}
     (f : a ⟶ b) (g : b ⟶ c) :
     f ≫ (𝟙 b ≫ g) = 𝟙 a ≫ (f ≫ g) := by
   simp only [CategoryTheory.Category.id_comp]
 
+/-- Generic unit normalization for naturality of the identity shape restriction. -/
 private theorem shape_identity_comparison {C : Type*} [Category* C] {a b : C}
     (f : a ⟶ b) : f ≫ 𝟙 b = 𝟙 a ≫ f := by
   simp only [CategoryTheory.Category.id_comp, CategoryTheory.Category.comp_id]
 
+/-- Generic unit normalization for the fixed identification of a composite shape restriction. -/
 private theorem shape_composite_units {C : Type*} [Category* C] {a b c : C}
     (f : a ⟶ b) (g : b ⟶ c) :
     𝟙 a ≫ (𝟙 a ≫ (f ≫ (𝟙 b ≫ g))) = 𝟙 a ≫ (f ≫ g) := by
   simp only [CategoryTheory.Category.id_comp]
 
+/-- Generic unit normalization for the exchange of shape restriction with meaning transport. -/
 private theorem shape_composite_units_twice {C : Type*} [Category* C] {a b c : C}
     (f : a ⟶ b) (g : b ⟶ c) :
     𝟙 a ≫ (𝟙 a ≫ (f ≫ (𝟙 b ≫ g))) = 𝟙 a ≫ (𝟙 a ≫ (f ≫ g)) := by

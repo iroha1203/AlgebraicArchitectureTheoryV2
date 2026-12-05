@@ -32,9 +32,11 @@ def strictDiagramCompletionObj (ι : K ⥤ J) (fixed : K ⥤ A)
     (D : J ⥤ A) (h : ι ⋙ D = fixed) : StrictDiagramCompletion ι fixed :=
   ⟨diagramCompletionObj ι fixed D (eqToIso h), ⟨h, rfl⟩⟩
 
+/-- Fixed Bool data for the positive and negative strictness examples of Theorem 8.12. -/
 private abbrev boolFixedDiagram : Discrete PUnit ⥤ Type :=
   (Functor.const (Discrete PUnit)).obj Bool
 
+/-- The nonidentity fixed identification used to test strictness in Theorem 8.12. -/
 private def boolTwist : boolFixedDiagram ≅ boolFixedDiagram :=
   NatIso.ofComponents (fun _ => Equiv.toIso ({ toFun := Bool.not, invFun := Bool.not, left_inv := Bool.not_not, right_inv := Bool.not_not } : Bool ≃ Bool)) (by intro i j f; simp)
 

@@ -20,6 +20,7 @@ open CategoryTheory CategoryTheory.Limits CategoryTheory.Functor
 variable {J : Type u} [Category.{v} J] {K : Type u₁} [Category.{v₁} K]
   {A : Type u₂} [Category.{v₂} A] {B : Type u₃} [Category.{v₃} B]
 
+/-- Generic cancellation API used in the unit/counit compatibility of presentation transport. -/
 private theorem iso_pair_with_units {C : Type*} [Category* C] {a b c : C}
     (e : a ≅ b) (f : a ⟶ c) :
     e.hom ≫ (𝟙 b ≫ (𝟙 b ≫ (e.inv ≫ f))) = f := by

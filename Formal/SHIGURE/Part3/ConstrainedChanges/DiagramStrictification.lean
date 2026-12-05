@@ -30,6 +30,7 @@ theorem completionReplacedObject_fixed (ι : K ⥤ J) (fixed : K ⥤ A)
   · exact congrArg fixed.obj (hinj h.choose_spec)
   · exact (h ⟨k, rfl⟩).elim
 
+/-- API for the object-replacement proof: transport the original fixed identification along equal fixed objects. -/
 private theorem fixedIdentification_transport (ι : K ⥤ J) (fixed : K ⥤ A)
     (D : DiagramCompletion ι fixed) (k' k : K) (hk : k' = k)
     (hj : ι.obj k' = ι.obj k) :
@@ -40,6 +41,7 @@ private theorem fixedIdentification_transport (ι : K ⥤ J) (fixed : K ⥤ A)
   cases hk
   simp
 
+/-- API for the replacement identification: read an inverse after transporting the target of an isomorphism. -/
 private theorem castIso_inv {X Y Z : A} (h : Y = Z) (e : X ≅ Y)
     (p : (X ≅ Y) = (X ≅ Z)) :
     (cast p e).inv = eqToHom h.symm ≫ e.inv := by
