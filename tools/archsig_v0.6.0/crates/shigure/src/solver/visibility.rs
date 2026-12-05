@@ -79,6 +79,7 @@ pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> ShigureOutcome {
 
     match res {
         Ok((detail, established)) => {
+            let origins = collect_visibility_origins(task, &detail);
             let verdict = if established && detail.completion_exists && detail.reevaluation.matched
             {
                 Verdict::Established
@@ -90,7 +91,7 @@ pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> ShigureOutcome {
                 domain,
                 point_domain,
                 checks,
-                Provenance::new(task.provenance().origins.clone(), clauses),
+                Provenance::new(origins, clauses),
                 Some(detail),
             )
         }
@@ -103,6 +104,48 @@ pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> ShigureOutcome {
             None,
         ),
     }
+}
+
+fn collect_visibility_origins(
+    task: &CheckedVisibilityTask,
+    detail: &VisibilityOutcomeDetail,
+) -> Vec<crate::ir::provenance::SourceRef> {
+    let mut origins = task.provenance().origins.clone();
+    if detail.initial_locally_visible && detail.initial_shared_faithful {
+        return origins;
+    }
+    let selected: std::collections::HashSet<&str> = if detail.completion_exists {
+        detail
+            .minimal_completions
+            .iter()
+            .flat_map(|subset| subset.iter().map(String::as_str))
+            .collect()
+    } else {
+        std::collections::HashSet::new()
+    };
+    let push_if_used =
+        |id: &str, origin: &Provenance, origins: &mut Vec<crate::ir::provenance::SourceRef>| {
+            let used = !detail.completion_exists || selected.contains(id);
+            if used {
+                for src in &origin.origins {
+                    if !origins.contains(src) {
+                        origins.push(src.clone());
+                    }
+                }
+            }
+        };
+    let spec = task.spec();
+    if let Some(ft) = &spec.finite_table {
+        for cand in &ft.candidates {
+            push_if_used(&cand.id, &cand.origin, &mut origins);
+        }
+    }
+    if let Some(af) = &spec.affine {
+        for cand in &af.candidates {
+            push_if_used(&cand.id, &cand.origin, &mut origins);
+        }
+    }
+    origins
 }
 
 fn build_outcome(

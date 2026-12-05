@@ -3,7 +3,6 @@
 use crate::algebra::hitting_set::{
     HittingSetInput, HittingSetOutcome, enumerate_minimal_hitting_sets,
 };
-use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
@@ -40,7 +39,12 @@ pub(super) fn solve_finite_table(
             MathClause::AatCh20Set20Dot18,
             &detail,
         ));
-        return Err(SilenceReason::FiniteEnumerationOutOfScope { detail });
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_visibility_table_rows".to_owned(),
+            limit: limits.max_visibility_table_rows as u64,
+            observed: total_rows as u64,
+            detail,
+        });
     }
     if ft.candidates.len() > limits.max_visibility_candidates {
         let detail = format!(
@@ -53,7 +57,12 @@ pub(super) fn solve_finite_table(
             MathClause::AatCh20Set20Dot24,
             &detail,
         ));
-        return Err(SilenceReason::FiniteEnumerationOutOfScope { detail });
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_visibility_candidates".to_owned(),
+            limit: limits.max_visibility_candidates as u64,
+            observed: ft.candidates.len() as u64,
+            detail,
+        });
     }
     checks.push(ApplicabilityCheck::passed(
         "visibility_table_bounds",
@@ -163,15 +172,7 @@ pub(super) fn solve_finite_table(
         max_steps: limits.max_hitting_set_steps,
         max_results: limits.max_hitting_set_results,
     })
-    .map_err(|e| match e {
-        AlgebraError::ResourceLimitExceeded { detail, .. }
-        | AlgebraError::OutOfScope { detail } => {
-            SilenceReason::FiniteEnumerationOutOfScope { detail }
-        }
-        other => SilenceReason::FiniteEnumerationOutOfScope {
-            detail: other.to_string(),
-        },
-    })?;
+    .map_err(super::visibility_affine::map_algebra_err)?;
 
     let (minimal_sets, min_cost_sets) = match hs {
         HittingSetOutcome::EmptyHyperedge { edge_index } => {
@@ -209,7 +210,8 @@ pub(super) fn solve_finite_table(
         unresolved_counterexample: None,
         reevaluation: reeval,
     };
-    Ok((detail, true))
+    let matched = detail.reevaluation.matched;
+    Ok((detail, matched))
 }
 
 fn row_local_readout(
@@ -406,12 +408,18 @@ fn eval_table_shared_matching(
     let mut prod: usize = 1;
     for oks in &local_sols {
         let Some(next) = prod.checked_mul(oks.len()) else {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: limits.max_enum_points as u64,
+                observed: u64::MAX,
                 detail: "finite_table local solution product overflows usize".to_owned(),
             });
         };
         if next > limits.max_enum_points {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: limits.max_enum_points as u64,
+                observed: next as u64,
                 detail: format!(
                     "finite_table local solution product {next} exceeds max_enum_points ({})",
                     limits.max_enum_points

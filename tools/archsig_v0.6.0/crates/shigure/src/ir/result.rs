@@ -107,7 +107,7 @@ pub enum SilenceReason {
     OperatorNotUniquelyDetermined { detail: String },
     /// Phase 5: 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
     OperatorRevisionReuseRejected { detail: String },
-    /// `--shigure-limit` 全 33 キーのリソース上限超過。
+    /// `--shigure-limit` 全 40 キーのリソース上限超過。
     ResourceLimitExceeded {
         limit_name: String,
         limit: u64,

@@ -427,7 +427,7 @@ fn finite_table_three_way_collision_shared_completion_and_example_20_27() {
     assert!(!d_imp.completion_exists);
     assert!(d_imp.unresolved_counterexample.is_some());
 
-    // 上限超過で Undetermined (FiniteEnumerationOutOfScope)
+    // 上限超過で Undetermined (ResourceLimitExceeded)
     let row_cap = ShigureLimits {
         max_visibility_table_rows: 1,
         ..ShigureLimits::default()
@@ -435,6 +435,59 @@ fn finite_table_three_way_collision_shared_completion_and_example_20_27() {
     let over = with_active_limits(&row_cap, || solve_visibility_task(&impossible));
     assert!(matches!(
         over.verdict,
-        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
+            if limit_name == "max_visibility_table_rows"
     ));
+
+    // P1-2: 採用された補完候補の Origin が Provenance.origins へ統合される
+    let cand_origin = SourceRef::new("ai_prop", OriginKind::LlmCandidate);
+    let cand_task = validate_visibility_task(VisibilityTaskSpec {
+        name: "CandOrigin".into(),
+        coeff_domain: CoeffDomain::Q,
+        provenance: sample_prov(),
+        unobserved_slots: vec![],
+        nonlinear_out_of_scope: false,
+        finite_table: Some(VisibilityTableSpec {
+            coords: vec!["x".into()],
+            patches: vec![VisibilityTablePatchSpec {
+                id: "P1".into(),
+                coords: vec!["x".into()],
+                rows: vec![
+                    VisibilityTableRowSpec {
+                        id: "r1".into(),
+                        values: vec!["1".into()],
+                        eval: vec!["A".into()],
+                        ok: true,
+                        pub_vals: vec!["0".into()],
+                    },
+                    VisibilityTableRowSpec {
+                        id: "r2".into(),
+                        values: vec!["2".into()],
+                        eval: vec!["B".into()],
+                        ok: true,
+                        pub_vals: vec!["0".into()],
+                    },
+                ],
+            }],
+            supports: vec![],
+            shared_readouts: vec![],
+            candidates: vec![VisibilityTableCandidateSpec {
+                id: "c_ai".into(),
+                cost: Some(Rat::from_int(1)),
+                origin: Provenance::new(vec![cand_origin.clone()], vec![]),
+                kind: VisibilityTableCandidateKind::Local {
+                    patch: "P1".into(),
+                    map: BTreeMap::from([
+                        ("r1".into(), vec!["1".into()]),
+                        ("r2".into(), vec!["2".into()]),
+                    ]),
+                },
+            }],
+        }),
+        affine: None,
+    })
+    .unwrap();
+    let cand_out = solve_visibility_task(&cand_task);
+    assert_eq!(cand_out.verdict, Verdict::Established);
+    assert!(cand_out.provenance.origins.contains(&cand_origin));
 }

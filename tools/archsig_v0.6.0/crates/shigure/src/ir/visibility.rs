@@ -643,13 +643,13 @@ fn validate_affine(
         for v in &p.base_point {
             validate_scalar_domain(v, domain, &p_ctx)?;
         }
-        if !p.direction_matrix.is_empty() {
-            if p.direction_matrix.len() != n_i {
-                return Err(conv_err(format!(
-                    "{p_ctx}: direction_matrix rows {} != {n_i}",
-                    p.direction_matrix.len()
-                )));
-            }
+        if p.direction_matrix.len() != n_i {
+            return Err(conv_err(format!(
+                "{p_ctx}: direction_matrix rows {} != {n_i}",
+                p.direction_matrix.len()
+            )));
+        }
+        if n_i > 0 {
             let m_i = p.direction_matrix[0].len();
             validate_matrix_cols(
                 &p.direction_matrix,

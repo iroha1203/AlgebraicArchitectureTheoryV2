@@ -214,6 +214,14 @@ fn cli_shigure_visibility_e2e_examples_and_jobs_determinism() {
 
     let sh_q = answer_shigure(&json1, "q");
     assert_eq!(s(get(sh_q, "verdict")), "established");
+    let origins_q = arr(get(get(sh_q, "provenance"), "origins"));
+    assert!(
+        origins_q
+            .iter()
+            .any(|o| s(get(o, "origin_id")) == "src/rt.rs"
+                && s(get(o, "kind")) == "runtime_observation"),
+        "adopted candidate origin must appear in provenance.origins"
+    );
     let vis_q = get(sh_q, "visibility");
     assert!(bool_val(get(vis_q, "initial_locally_visible")));
     assert!(!bool_val(get(vis_q, "initial_shared_faithful")));
@@ -227,6 +235,14 @@ fn cli_shigure_visibility_e2e_examples_and_jobs_determinism() {
 
     let sh_t = answer_shigure(&json1, "t");
     assert_eq!(s(get(sh_t, "verdict")), "established");
+    let origins_t = arr(get(get(sh_t, "provenance"), "origins"));
+    assert!(
+        origins_t
+            .iter()
+            .any(|o| s(get(o, "origin_id")) == "src/rt.rs"
+                && s(get(o, "kind")) == "runtime_observation"),
+        "adopted TableCase candidate origin must appear in provenance.origins"
+    );
 
     let (run4, _) = run_cli(&dir, &def, &law, &map, asks, &["--jobs", "4"]);
     assert_eq!(run4.code, 0);
@@ -400,9 +416,15 @@ fn cli_shigure_visibility_refuted_needed_limits_and_rejections() {
         &["--shigure-limit", "max_visibility_candidates=1"],
     );
     assert_eq!(r_lim.code, 2, "stderr: {}", r_lim.stderr);
+    let sh_lim = answer_shigure(&j_lim, "lim");
+    assert_eq!(s(get(sh_lim, "verdict")), "undetermined");
     assert_eq!(
-        s(get(answer_shigure(&j_lim, "lim"), "verdict")),
-        "undetermined"
+        s(get(get(sh_lim, "silence_reason"), "code")),
+        "resource_limit_exceeded"
+    );
+    assert_eq!(
+        s(get(get(sh_lim, "silence_reason"), "limit_name")),
+        "max_visibility_candidates"
     );
 
     let (r_tlim, j_tlim) = run_cli(
@@ -414,9 +436,15 @@ fn cli_shigure_visibility_refuted_needed_limits_and_rejections() {
         &["--shigure-limit", "max_visibility_table_rows=1"],
     );
     assert_eq!(r_tlim.code, 2, "stderr: {}", r_tlim.stderr);
+    let sh_tlim = answer_shigure(&j_tlim, "tlim");
+    assert_eq!(s(get(sh_tlim, "verdict")), "undetermined");
     assert_eq!(
-        s(get(answer_shigure(&j_tlim, "tlim"), "verdict")),
-        "undetermined"
+        s(get(get(sh_tlim, "silence_reason"), "code")),
+        "resource_limit_exceeded"
+    );
+    assert_eq!(
+        s(get(get(sh_tlim, "silence_reason"), "limit_name")),
+        "max_visibility_table_rows"
     );
 
     let (r_nl, _) = run_cli(
@@ -486,4 +514,30 @@ fn cli_shigure_visibility_refuted_needed_limits_and_rejections() {
         );
         assert_eq!(res.code, 65, "{tag} must exit 65, got {}", res.code);
     }
+
+    // archsig check も finite_table の空行パッチを exit 65 で拒否（check/run 一致）
+    let (ed, edef, elaw, emap) = setup_workspace(
+        "ch20_empty_rows",
+        r#"shigure visibility EmptyRows {
+          domain Q;
+          origin static_analysis "src/mod.rs";
+          finite_table {
+            coords [x];
+            patch P1 { coords [x]; }
+          }
+        }"#,
+    );
+    let check_empty = run_binary(
+        &ed,
+        &[
+            "check",
+            "--atom-definition",
+            edef.to_str().unwrap(),
+            "--law",
+            elaw.to_str().unwrap(),
+            "--archmap",
+            emap.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(check_empty.code, 65, "archsig check must reject empty rows");
 }

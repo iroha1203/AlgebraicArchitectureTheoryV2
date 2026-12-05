@@ -470,6 +470,15 @@ fn check_finite_table<E: InputError>(
             );
         }
         let n_coords = p.coords.len();
+        if p.rows.is_empty() {
+            return p4_type_err(
+                p.span,
+                format!(
+                    "patch `{}` must contain at least one row in {ft_ctx}",
+                    p.id.name
+                ),
+            );
+        }
         let mut seen_rows = HashSet::new();
         let mut eval_arity: Option<usize> = None;
         let mut pub_arity: Option<usize> = None;

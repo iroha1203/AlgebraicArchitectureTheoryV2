@@ -304,15 +304,9 @@ fn build_s_matrix<C: AffineScalar>(
 }
 
 pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
-    match err {
-        AlgebraError::ResourceLimitExceeded { detail, .. }
-        | AlgebraError::OutOfScope { detail } => {
-            SilenceReason::FiniteEnumerationOutOfScope { detail }
-        }
-        other => SilenceReason::FiniteEnumerationOutOfScope {
-            detail: other.to_string(),
-        },
-    }
+    SilenceReason::from_algebra_with(err, |other| SilenceReason::FiniteEnumerationOutOfScope {
+        detail: other.to_string(),
+    })
 }
 
 pub(super) trait AffineBackend<C: AffineScalar> {
@@ -530,7 +524,12 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
             MathClause::AatCh20Set20Dot24,
             &detail,
         ));
-        return Err(SilenceReason::FiniteEnumerationOutOfScope { detail });
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_visibility_candidates".to_owned(),
+            limit: limits.max_visibility_candidates as u64,
+            observed: af.candidates.len() as u64,
+            detail,
+        });
     }
     checks.push(ApplicabilityCheck::passed(
         "visibility_candidate_cap",
@@ -690,7 +689,10 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
     let (minimal_sets, min_cost_sets) = loop {
         steps += 1;
         if steps > limits.max_subset_steps {
-            return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            return Err(SilenceReason::ResourceLimitExceeded {
+                limit_name: "max_subset_steps".to_owned(),
+                limit: limits.max_subset_steps as u64,
+                observed: steps as u64,
                 detail: format!(
                     "visibility completion loop exceeded max_subset_steps ({})",
                     limits.max_subset_steps

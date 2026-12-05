@@ -131,6 +131,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "shigure_revision(Base.Rev, snapshot=snap1)",
         "shigure_multisource(Base.Ms, snapshot=snap1)",
         "shigure_repair_obs(Base.Ro, snapshot=snap1)",
+        "shigure_visibility(Base.Vis, snapshot=snap1)",
     ] {
         let valid_ask = "p=shigure_solve(LedgerMigration.P1AtomicMarked)".to_owned();
         assert_eq!(
@@ -158,6 +159,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "a=shigure_revision(.rev)",
         "a=shigure_multisource([6])",
         "a=shigure_repair_obs(.ro)",
+        "a=shigure_visibility([7])",
     ] {
         let msg = parse::parse_single_ask(bad).unwrap_err();
         assert!(

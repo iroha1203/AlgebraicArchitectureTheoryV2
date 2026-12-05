@@ -1,11 +1,10 @@
 //! AAT 第20章後半（§20.9–20.11）整数係数 $\mathbb{Z}$ アフィン変更族の厳密判定（SNF 使用）。
 
 use super::visibility_affine::{
-    AffineLayout, LocalAffineSolution, mat_from_lit, mat_mul, mat_vec, vec_from_lit,
-    verify_local_laws_on_x,
+    AffineLayout, LocalAffineSolution, map_algebra_err, mat_from_lit, mat_mul, mat_vec,
+    vec_from_lit, verify_local_laws_on_x,
 };
-use crate::algebra::poly::AlgebraError;
-use crate::algebra::snf::SnfFactorizationZ;
+use crate::algebra::snf::{SnfFactorizationZ, SnfRhsSolutionZ};
 use crate::ir::result::SilenceReason;
 use crate::ir::result_ch20::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
@@ -16,15 +15,27 @@ use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::BTreeMap;
 
-fn map_snf_err(err: AlgebraError) -> SilenceReason {
-    match err {
-        AlgebraError::ResourceLimitExceeded { detail, .. } => {
-            SilenceReason::FiniteEnumerationOutOfScope { detail }
-        }
-        other => SilenceReason::FiniteEnumerationOutOfScope {
-            detail: other.to_string(),
-        },
+fn verified_snf_solve_z(
+    mat: &[Vec<BigInt>],
+    num_cols: usize,
+    rhs: &[BigInt],
+    ctx: &str,
+) -> Result<SnfRhsSolutionZ, SilenceReason> {
+    let limits = crate::limits::active_limits();
+    let snf =
+        SnfFactorizationZ::compute_with_limits(mat, num_cols, &limits).map_err(map_algebra_err)?;
+    if !snf.umv_verified || !snf.unimodular_verified || !snf.divisibility_verified {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("SNF verification failed on {ctx}"),
+        });
     }
+    let sol = snf.solve_rhs(mat, rhs).map_err(map_algebra_err)?;
+    if !sol.reeval_verified {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("SNF RHS reevaluation failed on {ctx}"),
+        });
+    }
+    Ok(sol)
 }
 
 /// 整数上パッチ単体の局所可視性を判定し、実像上の因子化と周囲格子延長可否（例 20.20）を区別する。
@@ -80,8 +91,8 @@ pub(super) fn eval_patch_visibility_z(
     let snf = if p_mat.is_empty() {
         None
     } else {
-        let f =
-            SnfFactorizationZ::compute_with_limits(&p_mat, m_i, &limits).map_err(map_snf_err)?;
+        let f = SnfFactorizationZ::compute_with_limits(&p_mat, m_i, &limits)
+            .map_err(map_algebra_err)?;
         if !f.umv_verified || !f.unimodular_verified || !f.divisibility_verified {
             return Err(SilenceReason::FiniteEnumerationOutOfScope {
                 detail: format!("SNF verification failed on patch `{}`", patch.id),
@@ -280,9 +291,12 @@ pub(super) fn solve_patch_local_z(
         .zip(mat_vec(&l_mat, &x0, &zero))
         .map(|(c, lx)| c - lx)
         .collect();
-    let limits = crate::limits::active_limits();
-    let snf = SnfFactorizationZ::compute_with_limits(&e_mat, m_i, &limits).map_err(map_snf_err)?;
-    let sol = snf.solve_rhs(&e_mat, &rhs).map_err(map_snf_err)?;
+    let sol = verified_snf_solve_z(
+        &e_mat,
+        m_i,
+        &rhs,
+        &format!("patch `{}` local solve", patch.id),
+    )?;
     if !sol.solvable {
         return Ok(None);
     }
@@ -362,10 +376,7 @@ pub(super) fn eval_shared_matching_z(
             .into_iter()
             .map(|v| -v)
             .collect();
-        let limits = crate::limits::active_limits();
-        let snf = SnfFactorizationZ::compute_with_limits(&st, total_free, &limits)
-            .map_err(map_snf_err)?;
-        let sol = snf.solve_rhs(&st, &neg_sa).map_err(map_snf_err)?;
+        let sol = verified_snf_solve_z(&st, total_free, &neg_sa, "shared matching")?;
         if !sol.solvable {
             None
         } else {
