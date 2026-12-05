@@ -71,14 +71,17 @@ theorem model_restriction_square {U V : D.ClosedContextFamily} (inside : U ≤ V
 noncomputable def contextRestriction {U V : D.ClosedContextFamily} (inside : U ≤ V) :
     D.models V ⟶ D.models U where
   app i := (Selected.modelRestriction (inside i.unop)).toCatHom
-  naturality f := congrArg Functor.toCatHom (D.model_restriction_square inside f.unop)
+  naturality {X Y} f := by
+    apply Cat.ext
+    exact D.model_restriction_square inside f.unop
 
 /-- Identity context restriction is the identity transformation on the actual model row. -/
 theorem contextRestriction_id (U : D.ClosedContextFamily) :
     D.contextRestriction (le_refl U) = 𝟙 (D.models U) := by
   apply NatTrans.ext
   funext i
-  exact congrArg Functor.toCatHom (Selected.modelRestriction_id (U.val i.unop))
+  apply Cat.ext
+  exact Selected.modelRestriction_id (U.val i.unop)
 
 /-- Successive context restrictions are the same actual native reduct along the composite inclusion. -/
 theorem contextRestriction_comp {U V W : D.ClosedContextFamily}
@@ -87,8 +90,8 @@ theorem contextRestriction_comp {U V W : D.ClosedContextFamily}
       D.contextRestriction (smaller.trans inside) := by
   apply NatTrans.ext
   funext i
-  exact congrArg Functor.toCatHom
-    (Selected.modelRestriction_comp (inside i.unop) (smaller i.unop))
+  apply Cat.ext
+  exact Selected.modelRestriction_comp (inside i.unop) (smaller i.unop)
 
 /-- The ordered admissible contexts act contravariantly on the complete native model row. -/
 noncomputable def contextModelRows : D.ClosedContextFamilyᵒᵖ ⥤ (Jᵒᵖ ⥤ Cat.{u,u+1}) where

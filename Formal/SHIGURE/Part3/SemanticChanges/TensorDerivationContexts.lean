@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
+import Formal.SHIGURE.Part3.SemanticChanges.TensorTheorySemantics
+import Formal.SHIGURE.Part1.FixedModels
 
 /-!
 # Written tensor derivations in declaration contexts

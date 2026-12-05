@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.CoefficientTheorySemantics
+import Formal.SHIGURE.Part3.SemanticChanges.TheorySemanticsAssembly
 
 /-! # Reusing native coefficient rows along a theory functor
 
@@ -58,3 +58,38 @@ def reindexFamily (unit : ∀ R, D.UnitNatural R)
   (D.reindex G).assemble (D.reindex_unitNatural G unit) (D.reindex_compNatural G comp)
 
 end SHIGURE.SemanticChanges.TheoryRows
+
+universe fu fv gu gv
+
+namespace SHIGURE.SemanticChanges
+
+/-- The existing copy-object functor reads an explicitly supplied arrow representative. -/
+private theorem pointwiseCopy_map {C : Type fu} [Category.{fv} C]
+    {E : Type gu} [Category.{gv} E] (F : C ⥤ E) (obj : C → E)
+    (map : ∀ {X Y : C}, (X ⟶ Y) → (obj X ⟶ obj Y))
+    (objects : ∀ X, F.obj X = obj X)
+    (arrows : ∀ {X Y : C} (f : X ⟶ Y), HEq (F.map f) (map f)) {X Y : C} (f : X ⟶ Y) :
+    (F.copyObj obj (fun X => eqToIso (objects X))).map f = map f := by
+  change eqToHom (objects X).symm ≫ F.map f ≫ eqToHom (objects Y) = map f
+  exact ((conj_eqToHom_iff_heq (map f) (F.map f)
+    (objects X).symm (objects Y).symm).2 (arrows f).symm).symm
+
+/-- Keep specified object and arrow representatives while transporting an existing functor's laws.
+The data constructor is immediate: the original functor occurs only in proofs of the two laws. -/
+def functorOfPointwiseHEq {C : Type fu} [Category.{fv} C]
+    {E : Type gu} [Category.{gv} E] (F : C ⥤ E) (obj : C → E)
+    (map : ∀ {X Y : C}, (X ⟶ Y) → (obj X ⟶ obj Y))
+    (objects : ∀ X, F.obj X = obj X)
+    (arrows : ∀ {X Y : C} (f : X ⟶ Y), HEq (F.map f) (map f)) : C ⥤ E where
+  obj := obj
+  map := map
+  map_id X := by
+    rw [← pointwiseCopy_map F obj map objects arrows (𝟙 X)]
+    exact (F.copyObj obj (fun X => eqToIso (objects X))).map_id X
+  map_comp f g := by
+    rw [← pointwiseCopy_map F obj map objects arrows (f ≫ g),
+      ← pointwiseCopy_map F obj map objects arrows f,
+      ← pointwiseCopy_map F obj map objects arrows g]
+    exact (F.copyObj obj (fun X => eqToIso (objects X))).map_comp f g
+
+end SHIGURE.SemanticChanges
