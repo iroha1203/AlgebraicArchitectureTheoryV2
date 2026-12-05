@@ -42,6 +42,7 @@ import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedFixedHoms
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedComparisonReadback
 
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedComparisonEquivalence
+import Formal.SHIGURE.AxiomAudit.Part3PolynomialBasisComparisons
 
 /-! # SHIGURE kernel audit entry point
 
