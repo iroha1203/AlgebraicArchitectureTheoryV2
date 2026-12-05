@@ -2,4 +2,17 @@ import Formal.SHIGURE.Part3.ConstrainedChanges
 import Formal.SHIGURE.Part3.SemanticChanges
 import Formal.SHIGURE.Part3.QuotientsSymmetry
 
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolVocabulary
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.IntegerMapClasses
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.PrimeFieldNaturalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.ProductLensFixedMaps
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolModels
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.ProductLensComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolMaps
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolHomEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolFiniteFragmentModels
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolTransport
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolFiniteFragmentSolutions
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolNaturalMaps
+
 /-! # Part III: semantic changes -/

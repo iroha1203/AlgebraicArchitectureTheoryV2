@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3CompletionExamples
 import Formal.SHIGURE.AxiomAudit.Part3SheafPolynomialModels
 import Formal.SHIGURE.AxiomAudit.Part3ChosenDeclarationContexts
 import Formal.SHIGURE.AxiomAudit.Part3CopyingMeaningMaps
