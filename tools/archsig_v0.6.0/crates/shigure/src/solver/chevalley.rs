@@ -312,6 +312,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -346,6 +347,7 @@ fn undetermined_chevalley(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 

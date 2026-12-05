@@ -59,6 +59,7 @@ impl SolveCtx {
             partial: None,
             revision: None,
             multisource: None,
+            repair_obs: None,
         }
     }
 
@@ -91,6 +92,7 @@ impl SolveCtx {
             partial: None,
             revision: None,
             multisource: None,
+            repair_obs: None,
         }
     }
 
@@ -123,6 +125,7 @@ impl SolveCtx {
             partial: None,
             revision: None,
             multisource: None,
+            repair_obs: None,
         }
     }
 }

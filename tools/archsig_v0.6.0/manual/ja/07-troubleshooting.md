@@ -55,9 +55,9 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 
 ---
 
-## 7.3 SHIGURE 計算上限一覧（全 33 キー）
+## 7.3 SHIGURE 計算上限一覧（全 35 キー）
 
-`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` や非数値は終了コード `64` で拒否されます）。以下の全 33 キーのいずれかが超過した場合も、統一して終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code = "resource_limit_exceeded"`（`limit_name` に該当キー名）を返します。括弧内は既定値です。
+`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` や非数値は終了コード `64` で拒否されます）。以下の全 35 キーのいずれかが超過した場合も、統一して終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code = "resource_limit_exceeded"`（`limit_name` に該当キー名）を返します。括弧内は既定値です。
 
 | カテゴリ | キー名（既定値） |
 | --- | --- |
@@ -65,7 +65,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 構成可能集合・射影・商 | `max_constructible_strata` (`128`), `max_combined_strata` (`128`), `max_image_branches` (`64`), `max_image_y_pairs` (`256`), `max_quotient_branches` (`64`), `max_quotient_y_pairs` (`256`) |
 | 点列挙・有理根・経路・語リフト | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`) |
 | Artin・診断層・次元実現 | `max_artin_dim` (`256`), `max_diagnostic_partitions` (`128`), `max_dim_realization_vertices` (`16`) |
-| 複数解釈族・観測選択 | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`) |
+| 複数解釈族・観測選択・適応的修復観測 | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`), `max_adaptive_states` (`65536`), `max_pareto_scopes` (`256`) |
 | 同値性・部分評価・差分再利用・競合優先度付け | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
 
 ---
@@ -110,7 +110,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 解の探索ドメイン | Solution search domain | `point_domain` | 解を探す数の範囲（`Q_points`, `Z_points`, `Fp_points(p)`, `algebraic_closure`, `universal_ring`） |
 | 解なしの検算証拠 | Unsatisfiability certificate | `empty_witness` | 条件を満たす解が存在しないことを機械検証した証拠 |
 | モデル上の検算 | Mathematical model re-evaluation | `mathematical_model_reevaluation` | 数学モデル上での再計算（実コード動作確認とは区別） |
-| SHIGURE 計算上限 | SHIGURE resource limits | `--shigure-limit`, `shigure_limits` | 33 種の計算予算・打ち切り上限 |
+| SHIGURE 計算上限 | SHIGURE resource limits | `--shigure-limit`, `shigure_limits` | 35 種の計算予算・打ち切り上限 |
 
 ---
 

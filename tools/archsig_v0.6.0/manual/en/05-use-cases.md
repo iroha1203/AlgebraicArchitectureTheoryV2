@@ -162,6 +162,7 @@ For polynomial and affine preservation rules, run `shigure_preservation`, `shigu
 - **Solution found (`established`)**: Review restored parameters and `reevaluation.scope: "mathematical_model_reevaluation"`. When multiple valid solutions or scopes exist, a human selects the preferred option based on maintainability and cost (Decision Point 4).
 - **No solution (`refuted`)**: Inspect `empty_witness` (machine-checked unsatisfiability certificate) or `shigure_interaction` to see which constraint subset collides, then ask a human which requirement or allowed-change boundary to revise (Decision Point 3).
 - **Watch for non-unique `repair`**: If `repair` returns `refuted` with `existence == established`, multiple valid solutions exist rather than none—switch to Pattern A (`prepare` -> `solve` -> `candidate` -> `apply`).
+  - To balance allowed repair scopes (freezing changes on selected edges) against extra observation cost, run `shigure_repair_obs` to jointly compute the three-term conservation law, integer residue/free obstruction separation, and the Pareto front (including non-convex fronts) of overwrite scopes vs. observation costs.
 - **Back to real code**: After applying the chosen change to source code, run your build/tests and re-verify on the new revision (Use Case 4).
 
 ---
@@ -378,7 +379,7 @@ When modifying a long-lived legacy module, the code often admits multiple plausi
 ### How to Apply ArchSig
 1. **Keep all consistent interpretations**: Rather than forcing a single guess, model the competing interpretations as a `shigure family`.
 2. **Check whether a robust solution exists (`shigure_robustness`)**: If a candidate change preserves the Laws under *every* consistent interpretation, you can proceed safely without further archaeology.
-3. **Compute the minimal extra checks (`shigure_observations`)**: When interpretations disagree on the verdict, ArchSig calculates the **inclusion-minimal, minimum-cost set of code observations** needed to decide the outcome—letting engineers inspect just a handful of lines to settle the ambiguity (Decision Point 2).
+3. **Compute the minimal extra checks (`shigure_observations` / `shigure_repair_obs`)**: When interpretations disagree on the verdict, ArchSig calculates the **inclusion-minimal, minimum-cost set of code observations** needed to decide the outcome—letting engineers inspect just a handful of lines to settle the ambiguity (Decision Point 2). When branching follow-up checks based on prior answers reduces worst-case cost compared to static monitoring sets, `shigure_repair_obs` (`adaptive` / `from_observations`) builds an optimal adaptive decision tree.
 4. **Sanity-check observation granularity (`law-fibers`)**: For a finite enumerated table of cases, run `archsig law-fibers --table table.json` to verify whether your chosen observation attributes cleanly separate passing vs. failing cases (no two cases with identical observations and opposite rule verdicts).
 
 ---

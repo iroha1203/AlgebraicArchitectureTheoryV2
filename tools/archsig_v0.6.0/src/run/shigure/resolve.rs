@@ -17,8 +17,8 @@ use archsig_shigure::convert::{
     ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
     ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
     ToShigureMultisourceTask, ToShigureObservationTask, ToShigureOccurrenceTask,
-    ToShigurePartialTask, ToShigurePathTask, ToShigureRevisionTask, ToShigureRobustnessTask,
-    ToShigureTask, ToShigureTransferTask,
+    ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask, ToShigureRevisionTask,
+    ToShigureRobustnessTask, ToShigureTask, ToShigureTransferTask,
 };
 use std::collections::BTreeMap;
 
@@ -191,6 +191,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure multisource",
             &req.task_name,
         ),
+        ShigureCliQuery::RepairObs => resolve_decl_with_suggestions(
+            &shigure_decls.repair_obs_tasks,
+            "shigure repair_obs",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -268,6 +273,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::Multisource => converter
             .convert_multisource(checked)
             .map(|t| ResolvedShigurePayload::Multisource(Box::new(t))),
+        ShigureCliQuery::RepairObs => converter
+            .convert_repair_obs(checked)
+            .map(|t| ResolvedShigurePayload::RepairObs(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

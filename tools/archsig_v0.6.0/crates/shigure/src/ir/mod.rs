@@ -31,7 +31,9 @@ mod partial_validate;
 pub mod path;
 pub mod presentation;
 pub mod provenance;
+pub mod repair_obs;
 pub mod result;
+pub mod result_ch21;
 pub mod result_ext;
 pub mod result_phase3;
 pub mod result_phase4;
@@ -123,9 +125,22 @@ pub use presentation::{
     WordTranslation,
 };
 pub use provenance::{MathClause, OriginKind, Provenance, SourceRef};
+pub use repair_obs::{
+    AdaptiveCandidateSpec, AdaptiveQuerySpec, AdaptiveSpec, CheckedRepairObsTask,
+    ConservationEdgeSpec, ConservationScopeSpec, ConservationSpec, IntegerQueryKind,
+    IntegerQuerySpec, IntegerSufficiencySpec, OverwriteEdgeSpec, OverwriteFaceSpec,
+    OverwriteInputPointSpec, OverwriteMode, OverwriteParetoSpec, OverwriteQueryKind,
+    OverwriteQuerySpec, OverwriteScopeSpec, ParetoWeightQuerySpec, RepairObsTaskSpec,
+    validate_repair_obs_task,
+};
 pub use result::{
     ApplicabilityCheck, EmptyWitness, InteractionSummary, ReevalCheck, RestoredArtifact,
     ShigureOutcome, SilenceReason, Verdict,
+};
+pub use result_ch21::{
+    AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
+    IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
+    RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
 };
 pub use result_ext::{
     DiagramOutcomeDetail, DomainRelation, OldWordLiftResult, PathOutcomeDetail, PathOutcomeKind,

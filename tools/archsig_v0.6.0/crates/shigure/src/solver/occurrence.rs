@@ -280,6 +280,7 @@ fn build_outcome(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 

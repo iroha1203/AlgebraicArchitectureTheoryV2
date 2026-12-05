@@ -9,7 +9,7 @@ use archsig_shigure::convert::SubjectTarget;
 use archsig_shigure::solver::ShigureQueryKind;
 use std::collections::{BTreeMap, BTreeSet};
 
-const SHIGURE_QUERY_PREFIXES: [&str; 17] = [
+const SHIGURE_QUERY_PREFIXES: [&str; 18] = [
     "shigure_preservation",
     "shigure_solve",
     "shigure_interaction",
@@ -27,6 +27,7 @@ const SHIGURE_QUERY_PREFIXES: [&str; 17] = [
     "shigure_partial",
     "shigure_revision",
     "shigure_multisource",
+    "shigure_repair_obs",
 ];
 
 /// `--ask` 文字列列に SHIGURE 問いが含まれるかを判定する。
@@ -263,9 +264,10 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
         "shigure_partial" => ShigureCliQuery::Partial,
         "shigure_revision" => ShigureCliQuery::Revision,
         "shigure_multisource" => ShigureCliQuery::Multisource,
+        "shigure_repair_obs" => ShigureCliQuery::RepairObs,
         other => {
             return Err(format!(
-                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, or `shigure_multisource`"
+                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`, or `shigure_repair_obs`"
             ));
         }
     };

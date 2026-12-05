@@ -39,6 +39,8 @@ pub const MAX_AFFINE_MUS_RECORDS: usize = 16;
 pub const MAX_MUS_RECORDS: usize = 14;
 pub const DEFAULT_MAX_BIGINT_BITS: u64 = 16_384;
 pub const DEFAULT_MAX_POLY_TERMS: usize = 16_384;
+pub const DEFAULT_MAX_ADAPTIVE_STATES: usize = 65_536;
+pub const DEFAULT_MAX_PARETO_SCOPES: usize = 256;
 
 /// `crates/shigure/src/` 全体の計算資源上限を一元管理する構造体。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,6 +78,8 @@ pub struct ShigureLimits {
     pub max_mus_records: usize,
     pub max_bigint_bits: u64,
     pub max_poly_terms: usize,
+    pub max_adaptive_states: usize,
+    pub max_pareto_scopes: usize,
 }
 
 impl Default for ShigureLimits {
@@ -114,6 +118,8 @@ impl Default for ShigureLimits {
             max_mus_records: MAX_MUS_RECORDS,
             max_bigint_bits: DEFAULT_MAX_BIGINT_BITS,
             max_poly_terms: DEFAULT_MAX_POLY_TERMS,
+            max_adaptive_states: DEFAULT_MAX_ADAPTIVE_STATES,
+            max_pareto_scopes: DEFAULT_MAX_PARETO_SCOPES,
         }
     }
 }
@@ -152,6 +158,8 @@ const FIELD_NAMES: &[&str] = &[
     "max_mus_records",
     "max_bigint_bits",
     "max_poly_terms",
+    "max_adaptive_states",
+    "max_pareto_scopes",
 ];
 
 impl ShigureLimits {
@@ -196,6 +204,8 @@ impl ShigureLimits {
             "max_mus_records" => self.max_mus_records as u64,
             "max_bigint_bits" => self.max_bigint_bits,
             "max_poly_terms" => self.max_poly_terms as u64,
+            "max_adaptive_states" => self.max_adaptive_states as u64,
+            "max_pareto_scopes" => self.max_pareto_scopes as u64,
             _ => return None,
         })
     }
@@ -242,6 +252,8 @@ impl ShigureLimits {
             "max_mus_records" => self.max_mus_records = to_usize(value)?,
             "max_bigint_bits" => self.max_bigint_bits = value,
             "max_poly_terms" => self.max_poly_terms = to_usize(value)?,
+            "max_adaptive_states" => self.max_adaptive_states = to_usize(value)?,
+            "max_pareto_scopes" => self.max_pareto_scopes = to_usize(value)?,
             _ => {
                 return Err(format!(
                     "unknown shigure limit `{name}`; expected one of: {}",
@@ -366,14 +378,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shigure_limits_default_and_roundtrip_all_33_fields() {
+    fn shigure_limits_default_and_roundtrip_all_35_fields() {
         let mut limits = ShigureLimits::default();
-        assert_eq!(ShigureLimits::field_names().len(), 33);
+        assert_eq!(ShigureLimits::field_names().len(), 35);
         let json = limits.to_json();
         let Json::Obj(ref map) = json else {
             panic!("limits json must be object");
         };
-        assert_eq!(map.len(), 33);
+        assert_eq!(map.len(), 35);
         for &name in ShigureLimits::field_names() {
             let v = limits.get(name).unwrap();
             assert!(v > 0);

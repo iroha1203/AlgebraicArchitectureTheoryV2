@@ -708,6 +708,7 @@ fn atlas_outcome(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -742,5 +743,6 @@ fn atlas_undetermined(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }

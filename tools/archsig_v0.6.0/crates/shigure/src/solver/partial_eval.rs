@@ -222,5 +222,6 @@ fn build_outcome(
         partial,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }

@@ -4,6 +4,7 @@
 //! 予約語を追加せず文脈キーワード `shigure` で導入する。
 //! 残差 ideal・空性 witness・解・相互作用要約などの結論注入は構文・検査段階で明示拒否する。
 
+pub mod ast_ch21;
 pub mod ast_ext;
 pub mod ast_phase3;
 pub mod ast_phase4_diag_atlas;
@@ -13,6 +14,8 @@ mod ast_phase5_obs_drop;
 pub mod ast_phase5_rev;
 pub(crate) mod batch;
 pub mod check;
+mod check_ch21;
+mod check_ch21_pareto;
 mod check_comparison;
 mod check_diagram;
 mod check_ext_common;
@@ -34,6 +37,7 @@ mod check_relations;
 mod check_transfer;
 pub mod forbidden;
 pub mod parser;
+mod parser_ch21;
 mod parser_core_tasks;
 mod parser_diagram_path;
 mod parser_expr;
@@ -49,6 +53,7 @@ mod parser_phase5_partial_ext;
 mod parser_phase5_rev;
 mod parser_transfer;
 
+pub use ast_ch21::*;
 pub use ast_ext::*;
 pub use ast_phase3::*;
 pub use ast_phase4_diag_atlas::*;
@@ -431,6 +436,7 @@ pub enum ShigureDeclAst {
     Partial(Box<RawPartialTask>),
     Revision(Box<RawRevisionTask>),
     Multisource(Box<RawMultisourceTask>),
+    RepairObs(Box<RawRepairObsTask>),
 }
 
 impl ShigureDeclAst {
@@ -456,6 +462,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::Partial(p) => &p.name,
             ShigureDeclAst::Revision(r) => &r.name,
             ShigureDeclAst::Multisource(m) => &m.name,
+            ShigureDeclAst::RepairObs(r) => &r.name,
         }
     }
 
@@ -481,6 +488,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::Partial(p) => p.span,
             ShigureDeclAst::Revision(r) => r.span,
             ShigureDeclAst::Multisource(m) => m.span,
+            ShigureDeclAst::RepairObs(r) => r.span,
         }
     }
 }
@@ -709,6 +717,7 @@ pub struct CheckedShigureDecls {
     pub partial_tasks: BTreeMap<String, ShigurePartialTask>,
     pub revision_tasks: BTreeMap<String, ShigureRevisionTask>,
     pub multisource_tasks: BTreeMap<String, ShigureMultisourceTask>,
+    pub repair_obs_tasks: BTreeMap<String, ShigureRepairObsTask>,
 }
 
 impl CheckedShigureDecls {
@@ -733,5 +742,6 @@ impl CheckedShigureDecls {
             && self.partial_tasks.is_empty()
             && self.revision_tasks.is_empty()
             && self.multisource_tasks.is_empty()
+            && self.repair_obs_tasks.is_empty()
     }
 }

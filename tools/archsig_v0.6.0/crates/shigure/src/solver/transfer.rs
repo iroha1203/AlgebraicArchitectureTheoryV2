@@ -515,6 +515,7 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> ShigureOutcome {
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -641,6 +642,7 @@ fn undetermined_transfer(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }
 
@@ -687,5 +689,6 @@ fn refuted_transfer(
         partial: None,
         revision: None,
         multisource: None,
+        repair_obs: None,
     }
 }

@@ -55,9 +55,9 @@ ArchSig returns `undetermined` (exit `2`) or explicit validation/unsupported err
 
 ---
 
-## 7.3 SHIGURE Resource Limits (All 33 Keys)
+## 7.3 SHIGURE Resource Limits (All 35 Keys)
 
-Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (positive integers only; `0` or non-numeric values fail with exit code `64`). Exceeding any of the 33 keys below uniformly produces exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"` with `limit_name` identifying the exceeded key. Defaults are shown in parentheses:
+Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (positive integers only; `0` or non-numeric values fail with exit code `64`). Exceeding any of the 35 keys below uniformly produces exit code `2`, top-level `status: "partial"`, answer `status: "undetermined"`, and `silence_reason.code = "resource_limit_exceeded"` with `limit_name` identifying the exceeded key. Defaults are shown in parentheses:
 
 | Category | Keys (default) |
 | --- | --- |
@@ -65,7 +65,7 @@ Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (posi
 | Constructible Sets, Projection & Quotients | `max_constructible_strata` (`128`), `max_combined_strata` (`128`), `max_image_branches` (`64`), `max_image_y_pairs` (`256`), `max_quotient_branches` (`64`), `max_quotient_y_pairs` (`256`) |
 | Point Enumeration, Rational Roots, Paths & Word Lifts | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`) |
 | Artin, Diagnostic Strata & Dimension Realization | `max_artin_dim` (`256`), `max_diagnostic_partitions` (`128`), `max_dim_realization_vertices` (`16`) |
-| Multi-Interpretation Families & Observation Selection | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`) |
+| Multi-Interpretation Families, Observation Selection & Adaptive Repair-Obs | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`), `max_adaptive_states` (`65536`), `max_pareto_scopes` (`256`) |
 | Equivalence, Partial Evaluation, Revision Reuse & Conflict Prioritization | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
 
 ---
@@ -110,7 +110,7 @@ Set via `--shigure-limit KEY=N` or `shigure_limits` in `archsig.project/1` (posi
 | Solution search domain | 解の探索ドメイン | `point_domain` | Number domain for solution search (`Q_points`, `Z_points`, `Fp_points(p)`, `algebraic_closure`, `universal_ring`) |
 | Unsatisfiability certificate | 解なしの検算証拠 | `empty_witness` | Machine-checked proof that no valid solution exists |
 | Mathematical model re-evaluation | モデル上の検算 | `mathematical_model_reevaluation` | Re-checking restored solutions inside the mathematical model (distinct from real-code verification) |
-| SHIGURE resource limits | SHIGURE 計算上限 | `--shigure-limit`, `shigure_limits` | The 33 solver budget caps |
+| SHIGURE resource limits | SHIGURE 計算上限 | `--shigure-limit`, `shigure_limits` | The 35 solver budget caps |
 
 ---
 
