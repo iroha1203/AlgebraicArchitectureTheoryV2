@@ -399,11 +399,7 @@ pub(super) fn compute(
         &mut pending,
         &mut missing_domain,
     );
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut model = match result {
         Ok(model) => model,
         Err(ValidationFailure::UnsupportedExpression { location, .. })

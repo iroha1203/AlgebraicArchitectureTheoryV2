@@ -33,11 +33,7 @@ pub(super) fn compute(
         let Signature::Change { params, body, .. } = &declaration.signature else {
             return Err(internal!("局所changeの署名がない").into());
         };
-        let mut b = Builder {
-            g,
-            base,
-            parts: vec![],
-        };
+        let mut b = Builder::new(g, base);
         let expression = change_result::source_expression(
             &mut b,
             env,
@@ -122,11 +118,7 @@ pub(super) fn diagnose(
     } else {
         &finite.semantic
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut matching_values = vec![];
     for value in &selected.matching {
         c.checkpoint(archsig_common::control::Checkpoint::Localize)?;

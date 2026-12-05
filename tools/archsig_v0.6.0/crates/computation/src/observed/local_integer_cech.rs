@@ -136,11 +136,7 @@ pub(in crate::observed::local_result) fn diagnose(
         levels[degree_index].rank,
         c,
     )?;
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let saved_witness = witness.clone();
     let result = (|| -> Result<Source, ValidationFailure> {
         let ring = b.push(

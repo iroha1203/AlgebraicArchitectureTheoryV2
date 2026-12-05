@@ -202,11 +202,7 @@ fn compute(
         let Signature::View { body, .. } = &declaration.signature else {
             return Err(internal!("商のviewが違う").into());
         };
-        let mut b = Builder {
-            g,
-            base,
-            parts: vec![],
-        };
+        let mut b = Builder::new(g, base);
         let bindings = table
             .bindings
             .iter()

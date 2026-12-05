@@ -64,11 +64,7 @@ pub(super) fn compute(
     if enumeration.values.is_empty() {
         return Err(internal!("検査済み入力のowner補完が空").into());
     }
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let expression = source_expression(
         &mut b,
         env,

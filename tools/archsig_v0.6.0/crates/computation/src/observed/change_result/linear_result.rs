@@ -1,8 +1,12 @@
 //! 整数全解の型付き表示。表示の特解を唯一のAssignmentとして選ばない。
 use super::*;
-use crate::observed::{environment::change_affine::Linear, integer_fiber::Matrix};
+use crate::observed::{
+    build_result::module_map_wire::ModuleMapBuilder, environment::change_affine::Linear,
+    integer_fiber::Matrix,
+};
 use num_bigint::BigInt as Z;
 use num_traits::Zero;
+use std::collections::HashSet;
 
 pub(super) struct Parts {
     pub parameters: NodeRef,
@@ -51,6 +55,17 @@ pub(in crate::observed) fn module(
         None,
     )
 }
+fn z_value(b: &mut Builder<'_>, integer: &Z) -> Result<NodeRef, ValidationFailure> {
+    if let Some(reference) = b.find_z(integer)? {
+        return Ok(reference);
+    }
+    b.scalar(
+        NodeType::Value(Type::Z),
+        "binding",
+        Scalar::Z(integer.clone()),
+        vec![],
+    )
+}
 pub(in crate::observed) fn map(
     b: &mut Builder<'_>,
     source: NodeRef,
@@ -59,9 +74,23 @@ pub(in crate::observed) fn map(
     cols: usize,
     c: &Control,
 ) -> Result<NodeRef, ValidationFailure> {
-    map_generated(b, source, target, cols, c, |j| {
-        Ok(matrix.iter().map(|row| row[j].clone()).collect())
-    })
+    let mut map_wire = ModuleMapBuilder::new(source, target, cols);
+    let mut seen_args: HashSet<usize> = HashSet::from([source.0, target.0]);
+    let mut args = vec![source, target];
+    let mut values = Vec::with_capacity(matrix.len());
+    for j in 0..cols {
+        values.clear();
+        for row in matrix {
+            c.checkpoint(Checkpoint::PrimitiveValuation)?;
+            let node = z_value(b, &row[j])?;
+            if seen_args.insert(node.0) {
+                args.push(node);
+            }
+            values.push(node);
+        }
+        map_wire.push_column(&values)?;
+    }
+    b.module_map(map_wire.finish(), args)
 }
 /// 元座標の列を順に公開し、中間の密な数値行列を保持しない。
 pub(in crate::observed) fn map_generated(
@@ -72,30 +101,23 @@ pub(in crate::observed) fn map_generated(
     c: &Control,
     mut column: impl FnMut(usize) -> Result<Vec<Z>, ValidationFailure>,
 ) -> Result<NodeRef, ValidationFailure> {
-    let mut columns = vec![];
+    let mut map_wire = ModuleMapBuilder::new(source, target, cols);
+    let mut seen_args: HashSet<usize> = HashSet::from([source.0, target.0]);
     let mut args = vec![source, target];
+    let mut values = Vec::new();
     for j in 0..cols {
-        let mut values = vec![];
+        values.clear();
         for entry in column(j)? {
             c.checkpoint(Checkpoint::PrimitiveValuation)?;
-            values.push(value(b, &Scalar::Z(entry))?);
+            let node = z_value(b, &entry)?;
+            if seen_args.insert(node.0) {
+                args.push(node);
+            }
+            values.push(node);
         }
-        args.extend(&values);
-        args.sort_by_key(|r| r.0);
-        args.dedup();
-        columns.push(refs(&values));
+        map_wire.push_column(&values)?;
     }
-    b.push(
-        NodeType::ModuleMap(source, target),
-        "module_map",
-        Json::obj([
-            ("source", source.wire()),
-            ("target", target.wire()),
-            ("columns", Json::Arr(columns)),
-        ]),
-        args,
-        None,
-    )
+    b.module_map(map_wire.finish(), args)
 }
 pub(in crate::observed) fn vector(
     b: &mut Builder<'_>,
@@ -103,10 +125,10 @@ pub(in crate::observed) fn vector(
     items: &[Z],
     c: &Control,
 ) -> Result<NodeRef, ValidationFailure> {
-    let mut coordinates = vec![];
+    let mut coordinates = Vec::with_capacity(items.len());
     for x in items {
         c.checkpoint(Checkpoint::PrimitiveValuation)?;
-        coordinates.push(value(b, &Scalar::Z(x.clone()))?);
+        coordinates.push(z_value(b, x)?);
     }
     let mut args = vec![module];
     args.extend(&coordinates);

@@ -14,6 +14,12 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_common::issue::Location;
 use archsig_common::{canonical::Json, types::Type};
 use std::{collections::BTreeMap, sync::Arc};
+pub(in crate::observed) mod module_map_wire;
+mod part;
+pub(in crate::observed) mod scalar_index;
+use module_map_wire::ModuleMapWire;
+pub(super) use part::Part;
+use scalar_index::ScalarIndex;
 
 fn tick(c: &Control) -> Result<(), ValidationFailure> {
     c.checkpoint(Checkpoint::NativeResultNode)?;
@@ -40,164 +46,6 @@ fn parameters(v: &[(String, Type)]) -> Json {
     )
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct Part {
-    pub(super) ty: NodeType,
-    pub(super) construction: &'static str,
-    // Canonical Scalar is the typed source of truth. Path additionally retains
-    // its existing typed-Ref display; JSON-only parts retain their record.
-    // The private field prevents callers from changing the representation's presence.
-    wire: Option<Json>,
-    pub(super) arguments: Vec<NodeRef>,
-    pub(super) support: Support,
-    pub(super) scope: Scope,
-    pub(super) reasons: Vec<Reason>,
-    pub(super) judgment: Option<Judgment>,
-    pub(super) evidence: Vec<NodeRef>,
-    pub(super) scalar: Option<Scalar>,
-    pub(super) domain_type: Option<Type>,
-}
-impl PartialEq for Part {
-    fn eq(&self, other: &Self) -> bool {
-        self.ty == other.ty
-            && self.construction == other.construction
-            && self.wire == other.wire
-            && self.arguments == other.arguments
-            && self.support == other.support
-            && self.scope == other.scope
-            && self.reasons == other.reasons
-            && self.judgment == other.judgment
-            && self.evidence == other.evidence
-            && self.scalar == other.scalar
-            && self.domain_type == other.domain_type
-            && match (&self.scalar, &other.scalar, &self.wire, &other.wire) {
-                (Some(a), Some(b), None, None) => same_scalar_wire(a, b),
-                _ => true,
-            }
-    }
-}
-impl Eq for Part {}
-
-// Source reconstruction previously compared both Scalar's semantic Eq and its
-// saved JSON. Set/Map Eq ignores order, but their public arrays preserve it.
-// Compare the wire information directly, including nested arrays, without
-// retaining or rebuilding JSON for the ordinary same-variant case.
-fn same_scalar_wire(a: &Scalar, b: &Scalar) -> bool {
-    fn items(a: &[Scalar], b: &[Scalar]) -> bool {
-        a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_scalar_wire(a, b))
-    }
-    use Scalar as S;
-    stacker::maybe_grow(64 * 1024, 1024 * 1024, || match (a, b) {
-        (S::Map { pairs: a, .. }, S::Map { pairs: b, .. }) => {
-            a.len() == b.len()
-                && a.iter().zip(b).all(|((ak, av), (bk, bv))| {
-                    same_scalar_wire(ak, bk) && same_scalar_wire(av, bv)
-                })
-        }
-        (S::List { items: a, .. }, S::List { items: b, .. })
-        | (S::Set { items: a, .. }, S::Set { items: b, .. })
-        | (S::Tuple(a), S::Tuple(b)) => items(a, b),
-        (S::Option { value: a, .. }, S::Option { value: b, .. }) => match (a, b) {
-            (None, None) => true,
-            (Some(a), Some(b)) => same_scalar_wire(a, b),
-            _ => false,
-        },
-        (
-            S::Data {
-                constructor: ac,
-                args: a,
-                ..
-            },
-            S::Data {
-                constructor: bc,
-                args: b,
-                ..
-            },
-        ) => ac.short() == bc.short() && items(a, b),
-        (S::Term(a), S::Term(b)) => {
-            a.body == b.body
-                && a.params.len() == b.params.len()
-                && a.params
-                    .iter()
-                    .zip(&b.params)
-                    .all(|((a, _), (b, _))| a == b)
-        }
-        (
-            S::Subject {
-                snapshot: a,
-                subject: b,
-                ..
-            },
-            S::Subject {
-                snapshot: c,
-                subject: d,
-                ..
-            },
-        ) => a == c && b == d,
-        (S::Fp { value: a, .. }, S::Fp { value: b, .. }) => a == b,
-        (S::Unit, S::Unit) => true,
-        (S::Text(a), S::Text(b)) => a == b,
-        (S::Z(a), S::Z(b)) => a == b,
-        (S::Q(a, b), S::Q(c, d)) => a == c && b == d,
-        (S::Bool(a), S::Bool(b)) => a == b,
-        // Path-containing bindings reuse an existing typed node before Part creation.
-        (S::Path(a), S::Path(b)) => a == b,
-        // Distinct Scalar variants can share JSON shapes. Preserve the old exact
-        // predicate even for malformed mixed children, rather than tightening it.
-        _ => a.wire() == b.wire(),
-    })
-}
-impl Part {
-    pub(super) fn project(
-        &self,
-        path: &[super::projection::ProjectionStep],
-    ) -> Option<(NodeRef, usize)> {
-        use super::projection::ProjectionStep as P;
-        let mut value = self.wire_ref()?;
-        for (index, step) in path.iter().enumerate() {
-            value = match (value, step) {
-                (Json::Obj(fields), P::Field(field)) => fields.get(field)?,
-                (Json::Arr(items), P::Index(at)) => items.get(usize::try_from(*at).ok()?)?,
-                _ => return None,
-            };
-            if let Some(at) = value.exact_node_reference() {
-                let reference = NodeRef(at);
-                return self
-                    .arguments
-                    .contains(&reference)
-                    .then_some((reference, index + 1));
-            }
-        }
-        None
-    }
-    /// native recordが既出辺として保持する参照。入力や検査器をJSON化して復元しない。
-    pub(super) fn reference(&self, field: &str) -> Option<NodeRef> {
-        let Json::Obj(fields) = self.wire_ref()? else {
-            return None;
-        };
-        let reference = NodeRef(fields.get(field)?.exact_node_reference()?);
-        self.arguments.contains(&reference).then_some(reference)
-    }
-
-    pub(super) fn wire(&self) -> Json {
-        match (&self.scalar, &self.wire) {
-            (Some(scalar), None) => scalar.wire(),
-            (_, Some(wire)) => wire.clone(),
-            _ => unreachable!(
-                "Builder が作る Part は canonical Scalar / JSON / typed Path 表示のいずれかを保持する"
-            ),
-        }
-    }
-    pub(super) fn wire_ref(&self) -> Option<&Json> {
-        self.wire.as_ref()
-    }
-    pub(super) fn wire_mut(&mut self) -> Option<&mut Json> {
-        self.wire.as_mut()
-    }
-    pub(super) fn evidence_kind(&self) -> Option<EvidenceKind> {
-        self.wire_ref().and_then(EvidenceKind::from_wire)
-    }
-}
 // Only assembly requests retain deferred actions; ordinary Part keeps its size.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Parts {
@@ -393,8 +241,45 @@ pub(super) struct Builder<'a> {
     pub(super) g: &'a Graph,
     pub(super) base: usize,
     pub(super) parts: Vec<Part>,
+    scalar_index: ScalarIndex,
 }
-impl Builder<'_> {
+impl<'a> Builder<'a> {
+    pub(super) fn new(g: &'a Graph, base: usize) -> Self {
+        Self {
+            g,
+            base,
+            parts: vec![],
+            scalar_index: ScalarIndex::default(),
+        }
+    }
+    pub(super) fn find_z(
+        &self,
+        value: &num_bigint::BigInt,
+    ) -> Result<Option<NodeRef>, ValidationFailure> {
+        self.scalar_index.lookup_z(self.g, value)
+    }
+    pub(super) fn find_scalar(
+        &self,
+        scalar: &Scalar,
+    ) -> Result<Option<NodeRef>, ValidationFailure> {
+        self.scalar_index
+            .lookup(&self.parts, self.base, self.g, scalar)
+    }
+    pub(super) fn module_map(
+        &mut self,
+        map: ModuleMapWire,
+        arguments: Vec<NodeRef>,
+    ) -> Result<NodeRef, ValidationFailure> {
+        self.push_part_with_module_map(
+            NodeType::ModuleMap(map.source, map.target),
+            "module_map",
+            None,
+            Some(Box::new(map)),
+            arguments,
+            None,
+            None,
+        )
+    }
     pub(super) fn push(
         &mut self,
         ty: NodeType,
@@ -470,13 +355,27 @@ impl Builder<'_> {
         ty: NodeType,
         construction: &'static str,
         wire: Option<Json>,
+        arguments: Vec<NodeRef>,
+        scalar: Option<Scalar>,
+        decision: Option<Decision>,
+    ) -> Result<NodeRef, ValidationFailure> {
+        self.push_part_with_module_map(ty, construction, wire, None, arguments, scalar, decision)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn push_part_with_module_map(
+        &mut self,
+        ty: NodeType,
+        construction: &'static str,
+        wire: Option<Json>,
+        module_map: Option<Box<ModuleMapWire>>,
         mut arguments: Vec<NodeRef>,
         scalar: Option<Scalar>,
         decision: Option<Decision>,
     ) -> Result<NodeRef, ValidationFailure> {
         arguments.sort_by_key(|r| r.0);
         arguments.dedup();
-        let r = NodeRef(self.base + self.parts.len());
+        let part_index = self.parts.len();
+        let r = NodeRef(self.base + part_index);
         let mut support = vec![];
         let mut scope = Scope::default();
         let mut reasons = vec![];
@@ -503,10 +402,14 @@ impl Builder<'_> {
             evidence: vec![],
             reasons: reasons.clone(),
         });
+        if let Some(ref value) = scalar {
+            self.scalar_index.record(part_index, r, value);
+        }
         self.parts.push(Part {
             ty,
             construction,
             wire,
+            module_map,
             arguments,
             support,
             scope,
@@ -656,11 +559,7 @@ fn compute_inner(
     if plan.assembly.as_ref().is_some_and(|a| a.failure.is_some()) {
         return super::assembly_output::failed(env, plan, request, base, g);
     }
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut deferred_actions = Vec::new();
     let mut dependencies = plan.boundary.inputs().to_vec();
     let mut status = Decision::Established;

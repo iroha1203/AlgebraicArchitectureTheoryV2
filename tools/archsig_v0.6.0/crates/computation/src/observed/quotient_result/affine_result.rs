@@ -29,11 +29,7 @@ pub(super) fn unsupported(
     else {
         return Err(internal!("有理半空間の商のView署名が違う").into());
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let parameters = params
         .iter()
         .map(|p| (p.name.clone(), p.ty.clone()))
@@ -149,11 +145,7 @@ pub(super) fn compute(
     let Signature::View { body, .. } = &declaration.signature else {
         return Err(internal!("アフィン商のView署名が違う").into());
     };
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let bindings = image
         .bindings
         .iter()

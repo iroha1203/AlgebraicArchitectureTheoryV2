@@ -257,11 +257,7 @@ fn compute_inner(
         .ok_or(internal!("移送元ConfigurationMapがない"))?;
     let declarations =
         construction::declaration_correspondence(&inputs, map, c).map_err(failure)?;
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let candidate = configuration.outputs["candidate"];
     let mut dependencies = configuration.outputs.values().copied().collect::<Vec<_>>();
     let mut outputs = configuration.outputs.clone();

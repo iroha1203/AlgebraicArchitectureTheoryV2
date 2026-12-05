@@ -78,11 +78,7 @@ pub(super) fn pending(
     unsupported: bool,
 ) -> Result<Source, ValidationFailure> {
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let (expression, ty, location) = diagnostic(&mut b, env, r, &inputs, &details)?;
     let claim = condition(&mut b, r, inputs.clone(), Decision::Undetermined)?;
     let mut a = answer(r, claim, Decision::Undetermined, BTreeMap::new(), &b);
@@ -196,11 +192,7 @@ pub(in crate::observed::repair_problem) fn prepare(
             Preparation::Ready(compiled) => compiled,
             Preparation::Rejected => {
                 let base = g.nodes.len();
-                let mut b = Builder {
-                    g,
-                    base,
-                    parts: vec![],
-                };
+                let mut b = Builder::new(g, base);
                 let claim = condition(&mut b, r, inputs.clone(), Decision::Refuted)?;
                 let mut a = answer(r, claim, Decision::Refuted, BTreeMap::new(), &b);
                 fail(&mut a, "prepare");
@@ -223,11 +215,7 @@ pub(in crate::observed::repair_problem) fn prepare(
         }
     };
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let subjects = compiled
         .subjects
         .iter()

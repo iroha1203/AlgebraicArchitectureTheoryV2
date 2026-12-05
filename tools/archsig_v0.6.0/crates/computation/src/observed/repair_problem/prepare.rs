@@ -141,11 +141,7 @@ pub(super) fn prepare(
         )
     };
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let compiled = match compilation {
         Compilation::Pending(missing) => {
             let status = if rejected {

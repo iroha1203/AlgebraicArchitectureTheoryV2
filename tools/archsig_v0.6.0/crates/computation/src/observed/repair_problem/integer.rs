@@ -792,11 +792,7 @@ fn consume(
     }
     if r.kind == QuestionKind::Observe {
         let base = g.nodes.len();
-        let mut b = Builder {
-            g,
-            base,
-            parts: vec![],
-        };
+        let mut b = Builder::new(g, base);
         let (expression, ty, location) =
             prepare::diagnostic(&mut b, env, r, &inputs, &Default::default())?;
         let claim = condition(&mut b, r, inputs.clone(), Decision::Undetermined)?;
@@ -1009,11 +1005,7 @@ fn consume(
         }
     }
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut outputs = BTreeMap::new();
     let mut ranges = BTreeMap::new();
     let (claim, status) = if invalid {

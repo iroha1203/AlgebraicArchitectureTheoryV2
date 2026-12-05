@@ -1857,11 +1857,7 @@ mod tests {
         .unwrap();
         let env = Environment::with_requests(&inputs, requests.requests(), &quiet()).unwrap();
         let graph = Graph::new(&quiet());
-        let mut b = Builder {
-            g: &graph,
-            base: 0,
-            parts: vec![],
-        };
+        let mut b = Builder::new(&graph, 0);
         let bindings = vec![(
             "e".into(),
             Scalar::Subject {
@@ -1957,11 +1953,7 @@ mod tests {
         ];
         let state = Environment::with_requests(&inputs, requests.requests(), &quiet()).unwrap();
         let graph = Graph::new(&quiet());
-        let mut b = Builder {
-            g: &graph,
-            base: 0,
-            parts: vec![],
-        };
+        let mut b = Builder::new(&graph, 0);
         let c = Control::new(|point| {
             (point == Checkpoint::Localize).then_some(archsig_input::result::Signal::Term)
         });

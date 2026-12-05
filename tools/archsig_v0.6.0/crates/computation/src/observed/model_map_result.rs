@@ -499,11 +499,7 @@ fn compute(
     };
     let reader = selected_reading.as_ref().unwrap_or(e);
     let read = assembly_plan::read(reader, head, &values, fixed_design, fixed_design)?;
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut selected_scope = Scope::default();
     if fixed_design {
         for (origin, reference) in [(source_plan, refs[0]), (target_plan, refs[1])] {

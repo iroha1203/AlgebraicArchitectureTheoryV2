@@ -43,6 +43,24 @@ fn integer(g: &Graph, owner: NodeRef, value: &Json) -> Result<Z, ValidationFailu
     read_coefficient(g.scalar(reference_value(g, owner, value)?)?)
 }
 fn rows(g: &Graph, r: NodeRef, name: &str) -> Result<Vec<Vec<Z>>, ValidationFailure> {
+    if name == "columns"
+        && let Some(mm) = local(g, r)?.part().module_map()
+    {
+        let args = &local(g, r)?.part().arguments;
+        let mut columns = Vec::with_capacity(mm.cols());
+        for col in 0..mm.cols() {
+            let mut items = Vec::with_capacity(mm.rows());
+            for row in 0..mm.rows() {
+                let node_ref = mm.get(col, row);
+                if args.binary_search_by_key(&node_ref.0, |a| a.0).is_err() {
+                    return Err(internal!("整数診断の参照が依存にない").into());
+                }
+                items.push(read_coefficient(g.scalar(node_ref)?)?);
+            }
+            columns.push(items);
+        }
+        return Ok(columns);
+    }
     let Some(Json::Arr(values)) = record(g, r)?.get(name) else {
         return Err(internal!("整数表示の係数列がない").into());
     };

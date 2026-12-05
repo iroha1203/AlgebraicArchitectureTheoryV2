@@ -365,11 +365,7 @@ fn rejected(
     inputs: Vec<NodeRef>,
 ) -> Result<Source, ValidationFailure> {
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let claim = condition(&mut b, r, inputs.clone(), Decision::Refuted)?;
     let mut a = answer(r, claim, Decision::Refuted, BTreeMap::new(), &b);
     fail(&mut a, "observe");
@@ -556,11 +552,7 @@ fn compute_inner(
     let reduced = reduce(&shared, &allowed, &enabled, goal, c)?;
     let sufficient = reduced.analysis.sufficient();
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let range = range(&mut b, &shared, &enabled)?;
     let mut arguments = vec![problem, range, input_domain];
     let reading = if let Some(old) = reading {
@@ -766,11 +758,7 @@ fn unready(
         unreachable!()
     };
     let base = g.nodes.len();
-    let mut b = Builder {
-        g,
-        base,
-        parts: vec![],
-    };
+    let mut b = Builder::new(g, base);
     let mut values = vec![];
     for (name, value) in &bindings {
         values.push((name.clone(), change_result::value(&mut b, value)?));
