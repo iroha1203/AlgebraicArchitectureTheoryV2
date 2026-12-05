@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingAuxiliaryPartialContextExamples
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingChosenContextAdapter
 import Formal.SHIGURE.Part3.SemanticChanges.SetContextCoefficientFamily
@@ -85,7 +86,33 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.ChosenContextExamples.totalState_designates_one,
   SHIGURE.SemanticChanges.TensorTheory.Specified.ChosenContextExamples.identification_detects_partial_name,
   SHIGURE.SemanticChanges.TensorTheory.Specified.ChosenContextExamples.retainedModel,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.ChosenContextExamples.original_partial_values
+  SHIGURE.SemanticChanges.TensorTheory.Specified.ChosenContextExamples.original_partial_values,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.contexts_proper,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.primitive_membership_unchanged,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.valueGraph_supported,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.domain_supported,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.supported,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.unsupported_without_backward,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.integerModel,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.selectedIntegerModel_obj,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted_operation,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted_domain_formula,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted_forward_tree,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted_backward_tree,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.integerInput_in_domain,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.restricted_evaluates,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.pulled_partialValue,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.pulled_partialValue_three,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopyingPullback,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_obj,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_map_onSort,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_domain,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_partial_graph,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_partial_value_graph,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopying_coefficient,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopyingIntegerModel,
+  SHIGURE.SemanticChanges.SetTheory.AuxiliaryPartialExamples.nativeCopyingIntegerPullback
 ]
 
 end SHIGURE.AxiomAudit.Part3ChosenDeclarationContexts

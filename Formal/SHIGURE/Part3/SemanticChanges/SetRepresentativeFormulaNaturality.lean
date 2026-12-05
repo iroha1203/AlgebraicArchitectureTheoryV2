@@ -19,11 +19,13 @@ variable {P Q : PrimitivePresentation.{u}}
 
 namespace RepresentativeSupported
 
+/-- Transporting a context equality retains the newest variable position. -/
 private theorem castVar_here {S : Type u} {Γ Δ : List S} {s : S} (same : Γ = Δ) :
     cast (congrArg (fun ctx => Var ctx s) (congrArg (List.cons s) same)) Var.here = Var.here := by
   cases same
   rfl
 
+/-- Transporting an older variable commutes with extending its context. -/
 private theorem castVar_there {S : Type u} {Γ Δ : List S} {s t : S}
     (same : Γ = Δ) (i : Var Γ s) :
     cast (congrArg (fun ctx => Var ctx s) (congrArg (List.cons t) same)) (.there i) =
@@ -62,6 +64,7 @@ private theorem cast_rename {sig : Signature.{u}} {Γ Γ' Δ Δ' : List sig.Sort
   cases target
   rfl
 
+/-- Pointwise equality after sort retyping identifies the entire transported renaming. -/
 private theorem cast_map_renaming {S T : Type u} (f : S → T) {Γ : List S}
     {Γ' Δ Δ' : List T} (source : Γ.map f = Γ') (target : Δ = Δ')
     (ρ : Renaming (Γ.map f) Δ) (τ : Renaming Γ' Δ')
@@ -129,6 +132,7 @@ theorem operation_graphAt_select (h : RepresentativeSupported I U V)
     (h.mapSortsSupported (operationInputs op keepOp)) (h.mapSortsSupported keepΓ)
     (h.operationReferences op keepOp) hq).symm)
 
+/-- Context transport retains the original equality atom and its typed terms. -/
 private theorem cast_eq_atom {sig : Signature.{u}} {Γ Δ : List sig.SortType} {s : sig.SortType}
     (same : Γ = Δ) (x y : Var Γ s) :
     (Formula.atom (.eq x y)).castContext same =
@@ -137,6 +141,7 @@ private theorem cast_eq_atom {sig : Signature.{u}} {Γ Δ : List sig.SortType} {
   cases same
   rfl
 
+/-- Equal supported original formulas have identical selected formulas after context transport. -/
 private theorem selectFormula_congr {Γ : List Q.signature.SortType}
     {p q : Formula Q.signature Γ} (same : p = q)
     (hp : Declaration.formulaSupport p ⊆ V.declarations)
@@ -197,28 +202,33 @@ theorem translation_selectAtomic (h : RepresentativeSupported I U V)
         Translation.atomic_graphAt, translation_total, translation_partial,
         translation_quantity] using joined
 
+/-- Context transport retains the truth formula. -/
 private theorem cast_truth {sig : Signature.{u}} {Γ Δ : List sig.SortType} (same : Γ = Δ) :
     (Formula.truth (sig := sig) (Γ := Γ)).castContext same = .truth := by
   cases same
   rfl
 
+/-- Context transport retains the falsehood formula. -/
 private theorem cast_falsehood {sig : Signature.{u}} {Γ Δ : List sig.SortType} (same : Γ = Δ) :
     (Formula.falsehood (sig := sig) (Γ := Γ)).castContext same = .falsehood := by
   cases same
   rfl
 
+/-- Context transport commutes with conjunction of the two original formulas. -/
 private theorem cast_conj {sig : Signature.{u}} {Γ Δ : List sig.SortType}
     (same : Γ = Δ) (p q : Formula sig Γ) :
     (p.conj q).castContext same = (p.castContext same).conj (q.castContext same) := by
   cases same
   rfl
 
+/-- Context transport commutes with disjunction of the two original formulas. -/
 private theorem cast_disj {sig : Signature.{u}} {Γ Δ : List sig.SortType}
     (same : Γ = Δ) (p q : Formula sig Γ) :
     (p.disj q).castContext same = (p.castContext same).disj (q.castContext same) := by
   cases same
   rfl
 
+/-- Context transport commutes with the original existential binder. -/
 private theorem cast_ex {sig : Signature.{u}} {Γ Δ : List sig.SortType} {s : sig.SortType}
     (same : Γ = Δ) (p : Formula sig (s :: Γ)) :
     p.ex.castContext same = (p.castContext (congrArg (List.cons s) same)).ex := by
