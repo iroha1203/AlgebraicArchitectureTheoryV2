@@ -105,7 +105,7 @@ reading R {
 - 主な式: `(a,b)` / `x.0`、`list<T>[...]`、`set<T>{...}`、`list{e | x in xs where p}`、`set{e | x in xs where p}`、`none<T>` / `some(e)`、`D.Ctor(...)`、`match e { P => body; _ => fallback; }`、`forall`/`exists x in xs . p`、`forall`/`exists x: T . p`、`rat(n,d)`、`fn(x: Z) => ...`、`N.E[owner]`（`Set<N.E>` 族）。
 - `change` の第 1 引数は変更対象 entity、残りは参照を含まない値型。`with` で `owner`・参照・`Map`・subject roster は変更しない。
 - `view` の自己再帰は左端の `data` 引数の `match` 直接 subterm に限定。`reading` 間の循環・束縛の shadowing は禁止。
-- `when` 省略は `true`、`local` 省略は支持による reading として解決される。
+- `when` 省略は `true`、`local` 省略は支持集合による局所読取り範囲として解決される。
 
 ## 5. SHIGURE 20 宣言の構文と検査規則
 

@@ -22,7 +22,7 @@
 | `check` | スキーマ・設計ルール・観測データ（SHIGURE 宣言含む）の静的検査。計算は実行しない | `archsig check --atom-definition D ... --law L [--archmap A] [--project FILE] [--out DIR] [保存/共通]` |
 | `inspect`（入力） | 原始宣言・通常宣言・20 種 SHIGURE 宣言・出典・記録区分・snapshot・未観測スロットを一覧 | `archsig inspect --atom-definition D ... [--law L] [--archmap A] [--project FILE] [共通]` |
 | `inspect`（結果） | 保存済み `result.json`（`archsig.result/4` のみ対象、基本チェックの `nodes` 参照展開含む）から指定回答を抽出 | `archsig inspect --result DIR [--answer ID ...] [--evidence] [共通]` |
-| `run` | 基本チェック・修復の 19 問い、SHIGURE エンジンの 17 問い、`needed` を依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
+| `run` | 基本チェック・修復の 19 問い（`needed` を含む）と SHIGURE エンジンの 17 問いの計 36 問いを依存順に実行 | `archsig run --atom-definition D ... --law L --archmap A (--ask 'ID=Q' ... \| --ask-file PATH) [--project FILE] [--out DIR] [--reuse OLD_DIR] [--root REPO_DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `reobserve` | 変更前後（`--before-*` と現在側）を一プロセスで再検証・比較（基本チェック・SHIGURE 対応。`--alignment` は分担モデル統合専用で SHIGURE 併用不可） | `archsig reobserve [--before-atom-definition D ...] [--before-law L] --before-archmap A (--before-ask 'ID=Q' \| --before-ask-file PATH) --atom-definition D ... --law L --archmap A (--ask 'ID=Q' \| --ask-file PATH) [--alignment JSON] [--out DIR] [--detail concise\|full] [--shigure-limit KEY=N ...] [保存/共通]` |
 | `evidence`（単体） | 指定 `snapshot/atom` の既存参照とローカルファイルの SHA-256・UTF-8 byte span・抜粋を照合 | `archsig evidence --archmap A --atom SNAP/ATOM ... [--source ID=FILE ...] [--project FILE] [共通]` |
 | `evidence`（一括） | `--root` 下の全登録 `sources` と全 `observed` Atom（差分 snapshot 展開後）を一括鮮度検証 | `archsig evidence --archmap A --root REPO_DIR --all [--source ID=FILE ...] [--project FILE] [共通]` |
@@ -144,19 +144,19 @@ SHIGURE エンジンの問いが `verdict: "undetermined"`（exit `2`）を返�
 | `unobserved_dependency` | `observed` 座標が欠測（`missing_slots` に列挙） | `needed($id)` / `archsig inspect` で対象スロットの型・owner を確認し、実コードを読み足して ArchMap へ記録する |
 | `resource_limit_exceeded` | SHIGURE 計算上限 / `BigInt` ビット長 / 多項式項数上限超過（`limit_name`, `limit`, `observed`） | `--shigure-limit <limit_name>=<値>` を引き上げるか、表示を小さいモジュールへ分割する |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式点存在（代数閉包では非空でも有理・整数点は決定範囲外） | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上の問いへ切り分けて評価する |
-| `infinite_presentation_not_finitely_reducible` | 無限表示で Gröbner 簡約が有限還元できない | 次数・有限商への仮定を追加するか、有限表示に落ちる部分問題へ分解する |
+| `infinite_presentation_not_finitely_reducible` | 多数の連立関係式（無限表示）で記号簡約（Gröbner 基底計算）が有限回で停止・還元できない | 次数・有限商への仮定を追加するか、有限表示に落ちる部分問題へ分解する |
 | `unsupported_coeff_ring` | 問いが要求する係数環の適用外 | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |
-| `quotient_ideal_out_of_scope` | 商環上の ideal 所属判定の適用範囲外（ambient 零へ暗黙強化しない） | 商 ideal 関係を簡約・有界化するか、入れ子の商を別タスクへ分割する |
+| `quotient_ideal_out_of_scope` | 既存の制約を入れた関係式集合（商環上の ideal）で帰属判定できる範囲外（ambient 零へ暗黙強化しない） | 商 ideal 関係を簡約・有界化するか、入れ子の商を別タスクへ分割する |
 | `open_condition_in_interaction` | 相互作用解析で開条件（`invertible` / 不等条件）が本質的に関与する | 開条件を閉等式または有限ケース検査へ組み替えて再定式化する |
 | `unbounded_search_out_of_scope` | `shigure path` の `length` 省略（`find`/`subdivide`）や `old_word_lift` の `max_length` 省略などの無界探索 | 探索長 `length` / `max_length` を明示するか、変更候補を有限域へ限定する |
 | `constructible_stratification_out_of_scope` | 構成可能集合の層別・射影の次元または分岐が適用範囲外 | 層別次元を下げるか、パラメータ断面を固定して評価する |
-| `finite_enumeration_out_of_scope` | 有限列挙・観測候補数・部分集合探索が上限または有限域外 | 有限域の濃度を絞る、ArchMap で追加スロットを確定する、または `--shigure-limit` を調整する |
+| `finite_enumeration_out_of_scope` | 有限列挙・観測候補数・部分集合探索が有限列挙域外（上限超過時は `resource_limit_exceeded`） | 有限域の濃度を絞るか、ArchMap で追加スロットを確定する |
 | `universal_ring_out_of_scope` | 全係数安定性の検査が適用外（存在型・未対応非線形等） | 具体的な係数環（`Q`・`Z`・`Fp(p)`）を明示して評価する |
-| `non_noetherian_infinite_presentation` | 非 Noetherian 無限表示（例: 無限生成鎖）により全 Artin 試験から局所同型を導けない | 有限生成 ideal 仮定で切り出せる範囲へ限定し、無限表示側の結論は留保する |
+| `non_noetherian_infinite_presentation` | 有限個の制約式では閉じない関係式（非 Noetherian 無限表示、例: 無限生成鎖）により有限次近似（全 Artin 試験）から局所同型を導けない | 有限生成 ideal 仮定で切り出せる範囲へ限定し、無限表示側の結論は留保する |
 | `square_zero_condition_violated` | 1 次 lift に必要な平方零条件 $M^2 = 0$ または拡大準同型条件を満たさない | 高次積項を除くか、`extension` の拡大表・次数を見直す |
-| `syzygy_out_of_scope` | syzygy 生成族計算の適用域外・生成元数超過 | 対応する可換環であることを確認し、加群の生成元数を減らすか `--shigure-limit max_syzygy_pairs` を調整する |
-| `artin_order_out_of_scope` | Artin 試験の打ち切り次数・次元上限超過または適用域外 | `max_order` を下げるか線形性前提を確認し、必要なら `--shigure-limit max_artin_dim` を調整する |
-| `diagnostics_stratification_out_of_scope` | 診断層の partition 層別上限超過または適用域外 | 低次元の stratum へ分解するか不変パラメータを固定し、必要なら `--shigure-limit max_diagnostic_partitions` を調整する |
+| `syzygy_out_of_scope` | 制約同士の依存関係族（syzygy 生成族）を線形・多項式制約から構成できる適用域外 | 対応する可換環であることを確認し、加群と生成系の定式化を見直す |
+| `artin_order_out_of_scope` | Artin 試験の構成条件・適用域外（上限超過時は `resource_limit_exceeded`） | 有限次展開の前提と線形性を確認し、別ドメインへ分割する |
+| `diagnostics_stratification_out_of_scope` | 診断層の構成条件・partition 適用域外（上限超過時は `resource_limit_exceeded`） | 低次元の stratum へ分解するか、不変パラメータを固定して評価する |
 | `disconnected_graph_out_of_scope` | `shigure atlas` 等のグラフが非連結または単純有向グラフ条件外 | 連結成分ごとに別タスクへ分割して解析する |
 | `unsupported_completion_class` | `shigure partial` で有限表でもアフィン表示でもない候補空間クラス | 有限表（`finite_table`）またはアフィン表示（`affine`）へ定式化できる範囲に絞る |
 | `operator_not_uniquely_determined` | `shigure revision` の共通部分から修復作用素が一意に定まらない | 作用素を決定する原始記録を共通部分へ明示的に確定させる |

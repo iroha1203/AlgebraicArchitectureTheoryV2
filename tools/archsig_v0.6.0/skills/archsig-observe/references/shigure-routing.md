@@ -69,7 +69,7 @@
 | `shigure_robustness` | `shigure robustness` | 複数解釈と候補群の候補空間非空性・3 量化・存在型具体例・全係数安定性・粗/細比較（`robustness`） |
 | `shigure_chevalley` | `shigure chevalley` | 代数閉包上の構成可能像とパラメータ領域 4 分類（`robust_all_pass`/`all_fail`/`mixed`/`empty_realizations`）・有理点探索・大域切断（`chevalley`） |
 | `shigure_observations` | `shigure observations` | 異判定対に対する観測十分性・不足具体例・全包含極小十分観測集合（1 要素削除反例対付き）・費用順位（`observations`） |
-| `shigure_lift` | `shigure lift` | 全 syzygy 平方零リフト複体・障害類・リフト復元・相対 cone・宣言被覆・affine 修復・冗長生成族比較・étale descent（`lift`） |
+| `shigure_lift` | `shigure lift` | 制約同士の関係式（syzygy）全体に基づく 1 次近似の拡張可能性（平方零リフト複体・障害類・リフト復元）・相対評価範囲・宣言被覆・アフィン修復・冗長生成族比較・細分化しても大域整合が保てるか（étale descent）（`lift`） |
 | `shigure_artin` | `shigure artin` | 原始消去・構文次数上界・全 Artin 試験の初回検出次数・普遍初回障害・合成則・base change（`artin`） |
 | `shigure_diagnostics` | `shigure diagnostics` | 固定ラベル整数診断複体・係数変更 vs 値域再生成・多項式 readout 層別・合流 Mayer–Vietoris・$R$-点 vs 幾何点 stalk・次元実現（`diagnostics`） |
 | `shigure_atlas` | `shigure atlas` | 有限グラフ実アダプタ・指定障害類・頂点/辺制約修復・細分化条件と修復ファイバー同型・忘却/拡張言語反例（`atlas`） |
