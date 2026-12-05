@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3CopyingMeaningMaps
 import Formal.SHIGURE.AxiomAudit.Part3TotalEndpointIsomorphisms
 import Formal.SHIGURE.AxiomAudit.Part3ClosedFixedTheories
 import Formal.SHIGURE.AxiomAudit.Part1NameInterpretations
