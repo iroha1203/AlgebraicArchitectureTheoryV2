@@ -1,3 +1,11 @@
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheories
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryEmptyExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryFullExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryNonliteralExamples
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheoryPullback
+import Formal.SHIGURE.Part3.SemanticChanges.ClosedFixedTheorySemantics
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoExamples
 import Formal.SHIGURE.Part3.SemanticChanges.SetTotalIsoReadout
 import Formal.SHIGURE.Part3.SemanticChanges.TotalEndpointCartesian
