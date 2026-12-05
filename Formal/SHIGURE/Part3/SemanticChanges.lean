@@ -168,4 +168,18 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeQuotientReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeRepresentatives
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveChangeTotalRecovery
 
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonBasicExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonEndpoints
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonGroupoid
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonOperations
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalComparisonReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedCarrierReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedInterpretation
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedInterpretationReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedSquareReadout
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonOperations
+import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonReversal
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
