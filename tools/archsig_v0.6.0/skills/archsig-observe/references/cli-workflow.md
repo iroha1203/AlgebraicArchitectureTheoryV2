@@ -105,7 +105,7 @@
 - `--out DIR` 保存時の構成:
   - `check` / `run`: `DIR/inputs/definitions/0.json`（連番）、`DIR/inputs/law.law`、`DIR/inputs/archmap.json`、`DIR/result.json`（`archsig.result/4`、`inspect --result DIR` の対象）。
   - `reobserve`: `DIR/inputs/definitions/{previous,current}-0.json`（連番）、`DIR/inputs/{previous,current}.law`、`DIR/inputs/{previous,current}.archmap.json`、`DIR/inputs/alignment.json`（`--alignment` 指定時）、`DIR/result.json`（`archsig.reobservation/1`。`inspect --result` は `archsig.result/4` 専用のため `reobserve` 保存先は `result.json` を直接参照する）。
-- 入力不正・構文エラー・問い循環時はエラーを最大 50 件まで一括収集して stderr へ返し、失敗記録用の `--out` ファイルは生成しない。
+- 型・参照・意味検査や複数入力・問い循環の検証ではエラーを最大 50 件まで一括収集して stderr へ返し（単一ファイルの JSON / Law 構文エラーは最初の 1 件で停止）、失敗記録用の `--out` ファイルは生成しない。
 - `run` の保存（write/flush/rename）だけ失敗した場合は、計算済み `archsig.summary/1` が stdout へ出たうえで stderr に `error/74` receipt が出て exit `74` となる。必ず stdout と stderr と終了コードの 3 つを確認する。
 - `evidence --root --all` では、どの `origin.locations` からも `--source` からも参照されない非 `file://` URI の source は `status: "unreferenced"` となり、ローカル欠落エラーにはしない。
 
@@ -161,7 +161,7 @@ SHIGURE エンジンの問いが `verdict: "undetermined"`（exit `2`）を返�
 | `unsupported_completion_class` | `shigure partial` で有限表でもアフィン表示でもない候補空間クラス | 有限表（`finite_table`）またはアフィン表示（`affine`）へ定式化できる範囲に絞る |
 | `operator_not_uniquely_determined` | `shigure revision` の共通部分から修復作用素が一意に定まらない | 作用素を決定する原始記録を共通部分へ明示的に確定させる |
 | `operator_revision_reuse_rejected` | 作用素自体が変わる改訂に対して SNF 再利用（`force_reuse = true`）を指定した | `force_reuse` を外し、通常 `run` または完全 `reobserve` で作用素から再計算する |
-| `applicability_condition_not_met` | その他の適用条件未充足（通常ルールセットからの SHIGURE 向け自動変換での非線形・不等式・`if`/`match`・ガード・`rat(n,d)` 等を含む） | `--detail full` または `archsig inspect --result DIR --evidence` で `applicability[]` の不成立項目を確認し、適用可能な表現または基本チェックの問いへ切り替える |
+| `applicability_condition_not_met` | その他の適用条件未充足（通常ルールセットからの SHIGURE 向け自動変換での非線形・不等式・`if`/`match`・ガード・`Q` 域外や非リテラル引数の `rat(n,d)` 等を含む） | `--detail full` または `archsig inspect --result DIR --evidence` で `applicability[]` の不成立項目を確認し、適用可能な表現または基本チェックの問いへ切り替える |
 
 ## 7. 33 種の SHIGURE 計算上限一覧（`--shigure-limit`）
 

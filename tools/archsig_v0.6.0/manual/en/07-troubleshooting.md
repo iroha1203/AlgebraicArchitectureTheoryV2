@@ -20,7 +20,7 @@ When a SHIGURE query returns `undetermined` (exit code `2`), inspect `answers[].
 | --- | --- | --- |
 | `unobserved_dependency` | Required `observed` coordinates are missing (`missing_slots`) | Inspect missing slots with `needed($id)` / `inspect` and observe them from source |
 | `resource_limit_exceeded` | Any of the 33 `--shigure-limit` resource caps exceeded (`limit_name` identifies the key) | Raise the cap via `--shigure-limit <limit_name>=<value>` or split into smaller subproblems |
-| `applicability_condition_not_met` | Unmet precondition, including unsupported syntax in automatic conversion (guards, inequalities, `if`/`match`, quantifiers, `rat(n,d)`) | Run `--detail full` or `inspect --result DIR --evidence` to inspect `applicability[]`, then reformulate or use standard queries |
+| `applicability_condition_not_met` | Unmet precondition, including unsupported syntax in automatic conversion (guards, inequalities, `if`/`match`, quantifiers, or `rat(n,d)` outside `Q` / with non-literal args) | Run `--detail full` or `inspect --result DIR --evidence` to inspect `applicability[]`, then reformulate or use standard queries |
 | `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial point existence over `Q_points` or `Z_points` | Linearize or bound variables, or evaluate separately over `algebraic_closure` / `Fp_points(p)` |
 | `unsupported_coeff_ring` | Coefficient ring unsupported by the selected query (e.g. `Fp(p)` in auto-conversion) | Align `domain` in the Law to a supported ring (`Q`, `Z`, or prime `Fp(p)`) |
 | `quotient_ideal_out_of_scope` | Quotient-ring ideal membership outside scope (e.g. parametric state-law quotients over `domain Z`) | Use `domain Q` where representable, or simplify/split quotient relations |
@@ -49,7 +49,7 @@ ArchSig returns `undetermined` (exit `2`) or explicit validation/unsupported err
 - **Integer linear inequalities**: Repair search and SHIGURE auto-conversion over `<`, `<=`, `>`, `>=` on `Z`.
 - **Rewiring references, owners, or collections**: Mutating `Ref`, `owner`, `Map`, or subject rosters via `change` (except finite `design.*` choices combined with `assemble`).
 - **Nonlinear rational/integer point existence**: Nonlinear solving over `Q_points` / `Z_points`.
-- **Unsupported syntax in SHIGURE auto-conversion**: Guarded `change` or `when`-guarded `law required`, inequalities, `if`/`match`, quantifiers, non-scalar domains, and `rat(n, d)` constants (use integer literals with cleared denominators or explicit `shigure` declarations).
+- **Unsupported syntax in SHIGURE auto-conversion**: Guarded `change` or `when`-guarded `law required`, inequalities, `if`/`match`, quantifiers, and non-scalar domains. (`rat(n, d)` constants with integer literals and `d > 0` are supported across all five auto-converted queries and `change` bodies in domain `Q`; only non-`Q` domains, non-literal arguments, or `d <= 0` fall outside scope.)
 - **Fail-closed `impact` classification**: Nonlinear, complex, or unexpanded SHIGURE expressions are conservatively classified as `affected` to prevent missed invalidations.
 - **Unsupported `tla export` types/constructs**: Non-scalar types (`Ref`, `List`, `Set`, `Map`, `Option`, `Data`, `Term`, `Q`, `Fp`, `Text`) and quantifiers, `match`, `let`, or function calls exit with `69`.
 

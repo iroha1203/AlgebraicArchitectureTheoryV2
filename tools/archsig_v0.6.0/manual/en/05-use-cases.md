@@ -69,7 +69,7 @@ Running `check` without binding a single subject checks every `Endpoint` and `Mo
 ```
 
 ### Reading the Result & Acting on It
-- **All checks pass (`established`, exit `0`)**: Every observed endpoint and module satisfies the conventions. (Always check `applicability` too—if zero endpoints matched `isPublic`, `not_applicable` warns you that nothing fell inside the guard.)
+- **All checks pass (`established`, exit `0`)**: Every observed endpoint and module satisfies the conventions. (On an unbound universal `check`, the top-level `applicability` is `"applicable"` and vacuously passes as `established` even when zero subjects match `when`; inspect per-row `applicability` in `instances[]`—`"not_applicable"` for unmatched rows—and checked counts, or bind an individual subject with `bind.ep=...`, to verify that targets actually fell inside the guard.)
 - **Violation found (`refuted`, exit `1`)**: ArchSig pinpoints the exact offending subject (such as `ep = @v1/export_csv`) with its source file and UTF-8 byte span so you can fix the missing auth guard or forbidden import and re-verify.
 - Starting with straightforward `check` (and `evaluate`) queries like this is the easiest way to adopt ArchSig on any repository.
 
@@ -240,17 +240,17 @@ intake="$skill/assets/static-analysis-intake"
   --law "$intake/intake.law" \
   --archmap "$intake/intake.archmap.json" \
   --root "$intake" \
-  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1,bind.RetryPolicy=@v1/policy1)' \
+  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
   --format human
 
 # 2. After checking real code and recording the confirmed snapshot, verify resolution
 "$cli" reobserve \
   --before-archmap "$intake/intake.archmap.json" \
-  --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1,bind.RetryPolicy=@v1/policy1)' \
+  --before-ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v1_static,bind.RetryPolicy=@v1_static/policy1)' \
   --atom-definition "$intake/intake.atoms.json" \
   --law "$intake/intake.law" \
   --archmap "$intake/intake-resolved.archmap.json" \
-  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2,bind.RetryPolicy=@v2/policy1)' \
+  --ask 'tri=shigure_multisource(RetryPolicyRule,snapshot=v2_resolved,bind.RetryPolicy=@v2_resolved/policy1)' \
   --format human
 ```
 
@@ -338,13 +338,14 @@ tla_sample="$skill/assets/tla-bridge"
 #   -workers 1 -config "$work/tla-cand-a/ClaimNonAtomic.cfg" \
 #   "$work/tla-cand-a/ClaimNonAtomic.tla" > "$work/tla-cand-a/tlc.log" 2>&1 || true
 
-# 3. Ingest the TLC log back into ArchMap with SHA-256 and byte-span provenance
+# 3. Stage the TLC log under --root and ingest it back into ArchMap with SHA-256 and byte-span provenance
 #    (The bundled asset includes tlc-cand-a.log so you can test ingest immediately)
+cp "$tla_sample/tlc-cand-a.log" "$work/tla-cand-a/tlc.log"
 "$cli" tla ingest \
   --mapping "$work/tla-cand-a/tla-mapping.json" \
-  --tlc-log "$tla_sample/tlc-cand-a.log" \
+  --tlc-log "$work/tla-cand-a/tlc.log" \
   --archmap "$tla_sample/claim.archmap.json" \
-  --root "$tla_sample" \
+  --root "$work" \
   --snapshot-id tla_cand_a \
   --record-entity ClaimModel.TlaCheckRecord \
   --record-subject rec_cand_a \

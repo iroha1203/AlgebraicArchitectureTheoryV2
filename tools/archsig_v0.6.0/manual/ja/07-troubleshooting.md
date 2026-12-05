@@ -20,7 +20,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | --- | --- | --- |
 | `unobserved_dependency` | `observed` 座標が未観測（`missing_slots` に列挙） | `needed($id)` / `inspect` で対象スロットを確認し、ソースを読み足す |
 | `resource_limit_exceeded` | `--shigure-limit` 全 33 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
-| `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
+| `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`Q` 域外や非リテラル引数の `rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式の点存在判定 | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上で切り分けて評価する |
 | `unsupported_coeff_ring` | 問いが対応しない係数環の指定（例: 自動変換での `Fp(p)`） | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |
 | `quotient_ideal_out_of_scope` | 商環上の ideal 所属判定の適用範囲外（`domain Z` の状態ルール商など） | `domain Q` で表現できる場合は `Q` を使うか、商関係を簡約・分割する |
@@ -49,7 +49,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 - **整数線形不等式の修復・自動変換**: 整数（`Z`）の `<` / `<=` / `>` / `>=` に対する修復探索や SHIGURE 自動変換。
 - **参照・所有・集合構造の再配線**: `change` による `Ref` / `owner` / `Map` / subject 構成の変更（有限候補の `design.*` と `assemble` の組合せを除く）。
 - **有理数・整数上の非線形点存在判定**: `Q_points` / `Z_points` 上の非線形多項式の解存在判定。
-- **通常ルールからの SHIGURE 自動変換の対象外構文**: ガード付き `change`・`when` ガード付き `required law`・不等式・`if`/`match`・量化・非スカラー域・`rat(n, d)` 定数（自動変換では整数リテラルか明示 `shigure` 宣言を使用）。
+- **通常ルールからの SHIGURE 自動変換の対象外構文**: ガード付き `change`・`when` ガード付き `required law`・不等式・`if`/`match`・量化・非スカラー域。なお `rat(n, d)` 定数は、スカラー域が `Q` で整数リテラル引数（`d > 0`）のときは全 5 自動変換問い・`change` 本体でそのまま計算でき、`Q` 以外の域・非リテラル引数・`d <= 0` の場合のみ適用外となります。
 - **`impact` の安全側分類**: 非線形・複雑式・未展開の SHIGURE 宣言は、見落とし防止のため fail-closed で影響側（`affected`）へ分類されます。
 - **`tla export` の対象型・構文**: 非スカラー型（`Ref`/`List`/`Set`/`Map`/`Option`/`Data`/`Term`/`Q`/`Fp`/`Text`）や量化・`match`・`let`・関数呼出しを含む宣言は未対応（exit `69`）。
 
