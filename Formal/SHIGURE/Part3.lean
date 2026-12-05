@@ -15,4 +15,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolTra
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolFiniteFragmentSolutions
 import Formal.SHIGURE.Part3.SemanticChanges.CompletionExamples.AffineProtocolNaturalMaps
 
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanProductPoints
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ConstantCopyingFibers
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingTriple
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.CopyingTripleFiberImages
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingFiberImages
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingNonconstantTriple
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingLiteralReadout
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingBaseIso
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.BooleanCopyingOriginalScheme
+
 /-! # Part III: semantic changes -/
