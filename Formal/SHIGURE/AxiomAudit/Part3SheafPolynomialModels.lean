@@ -1,3 +1,5 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPreservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.PolynomialBasisSheafAutomorphisms
 import Formal.SHIGURE.AssertStandardAxioms
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialQuadraticExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialHomDescent
@@ -13,6 +15,12 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   propext ⟨And.left, fun h => ⟨h, True.intro⟩⟩
 
 #shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.firstInclusion,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.firstProjection,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.firstInclusion_firstProjection,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.rectangularRawMaps,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.rectangularRawMaps_fixed,
+  SHIGURE.PolynomialRealizations.SheafPolynomialPreservationExamples.rectangularRawMaps_not_preserves,
   SHIGURE.PolynomialRealizations.polynomialInputModule,
   SHIGURE.PolynomialRealizations.polynomialInputPointEquiv,
   SHIGURE.PolynomialRealizations.polynomialInputPointEquiv_apply,
