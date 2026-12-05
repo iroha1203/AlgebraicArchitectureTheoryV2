@@ -182,4 +182,23 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedSquareReadout
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonOperations
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonReversal
 
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedArityLemmas
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedAssignments
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedCarriers
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEmptyExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointModels
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEndpointReducts
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedTargetExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedNameProperties
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedNames
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPartialExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPartialReadoutExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedPrimitiveReadout
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedReducts
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedSignature
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStructure
+import Formal.SHIGURE.Part3.SemanticChanges.SharedPrimitiveNameExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SharedPrimitiveNameIntersections
+import Formal.SHIGURE.Part3.SemanticChanges.SharedPrimitiveNames
+
 /-! # Meaning-preserving changes and concrete coefficient families -/
