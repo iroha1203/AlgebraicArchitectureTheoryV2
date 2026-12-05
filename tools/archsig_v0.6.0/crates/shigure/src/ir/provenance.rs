@@ -280,6 +280,13 @@ pub enum MathClause {
     AatCh21Thm21Dot32,
     AatCh21Ex21Dot33,
     AatCh21Thm21Dot34,
+    /// AAT 付録 E（§E.1–E.5: 段階移行幅・接続資源・状態グラフ・木分解最適経路 groupoid）。
+    AatAppEProbEDot1,
+    AatAppESetEDot3,
+    AatAppEThmEDot4,
+    AatAppEThmEDot5,
+    AatAppEThmEDot6,
+    AatAppEPropEDot7,
 }
 
 impl MathClause {
@@ -427,6 +434,12 @@ impl MathClause {
             MathClause::AatCh21Thm21Dot32 => "aat:part6:21.32",
             MathClause::AatCh21Ex21Dot33 => "aat:part6:21.33",
             MathClause::AatCh21Thm21Dot34 => "aat:part6:21.34",
+            MathClause::AatAppEProbEDot1 => "aat:appendix_e:E.1",
+            MathClause::AatAppESetEDot3 => "aat:appendix_e:E.3",
+            MathClause::AatAppEThmEDot4 => "aat:appendix_e:E.4",
+            MathClause::AatAppEThmEDot5 => "aat:appendix_e:E.5",
+            MathClause::AatAppEThmEDot6 => "aat:appendix_e:E.6",
+            MathClause::AatAppEPropEDot7 => "aat:appendix_e:E.7",
         }
     }
 }

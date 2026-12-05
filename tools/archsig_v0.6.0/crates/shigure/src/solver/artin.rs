@@ -956,6 +956,7 @@ pub(crate) fn artin_undetermined(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -992,5 +993,6 @@ pub(crate) fn artin_outcome(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }

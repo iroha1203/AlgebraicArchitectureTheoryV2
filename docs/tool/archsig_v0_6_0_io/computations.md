@@ -881,7 +881,7 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
 ## 11. SHIGURE の標準構成・適用条件・判断不能の原則
 
 独立クレート `archsig-shigure` は、[Law §7](law.md#7-shigure-宣言原始表示比較変更仕様評価条件タスク図式経路移送複数解釈族変形障害診断層atlas出現同定部分提示改訂多源衝突) の
-各種 SHIGURE 宣言（`shigure repair_obs` を含む）から、次の 19 構成を有限特殊化として計算する。
+各種 SHIGURE 宣言（`shigure repair_obs`・`shigure migration_plan` を含む）から、次の 20 構成を有限特殊化として計算する。
 
 | 構成 | 入力と計算内容 | 適用条件（コード上で明示検査） | 条件外時の振る舞い |
 | --- | --- | --- | --- |
@@ -904,6 +904,7 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
 | 改訂・無効化錐・SNF 再利用（`shigure_revision`） | 非空追記の確定評価単調保存と空補完不整合時の非適用、構造制約支持からの無効化錐 $\operatorname{Cone}(\Delta)$・両端非空検査・錐外射影像および評価プローブ不変性、$\mathbb{Q}$ / $\mathbb{Z}$ の Smith 標準形 $UMV = D$ 検算と作用素不変時の右辺／由来改訂再利用復元・元方程式再評価を計算する | `before`/`after` 整合および `extension` の単調収録、補完上限内、SNF 作用素の一意決定性・未観測値不在 | 空補完不整合下で単調性を主張せず、作用素改訂時に旧 SNF 分解を流用しない。非包含拡張（`applicability_condition_not_met`）・作用素非一意（`operator_not_uniquely_determined`）・強制再利用拒否（`operator_revision_reuse_rejected`）は `undetermined` とする |
 | 多源衝突と最小由来支持（`shigure_multisource`） | 複数源のペアワイズ整合性と 3 源以上で破綻する高次構造衝突の全包含極小衝突集合列挙、信頼済み提示＋未確認候補に対する全包含極小由来支持・費用最小化、候補族整合性の個別非空検査、最小支持採用後の残余撤回／反転に対する安定性検算、検証不一致時の改訂スパン再評価を計算する | 有限候補/部分集合上限内、非負費用、`support_goal` 整合、未観測値不在 | ペアワイズ整合から全体整合や空補完からの目標成立を推論しない。上限超過・不足は仕様通りの `refuted` / `insufficiency_witness` または `undetermined`（`finite_enumeration_out_of_scope`）で返す |
 | 適応的観測・凍結保存則・整数十分性・上書きパレート最適化（`shigure_repair_obs`） | 適応的問い合わせ決定木の最悪費用最小化（メモ化 DP＋独立全候補シミュレーション検算・`from_observations` 接続）、凍結範囲の三項保存則（体次元および Smith normal form（SNF）による有限アーベル群 $(\mathbb{Z}/m\mathbb{Z})^n$ 位数積恒等式検算）、整数アフィン修復の可否判定十分性と具体解出力十分性および剰余障害／自由障害の分離と 2 点反証対抽出、上書き置換と許可範囲×観測費用の非凸含むパレート極小前線・正重み支持判定・重み付き最小・choose-within-scope 単調性検算を計算する | 状態数 `max_adaptive_states`・範囲数 `max_pareto_scopes`・問い合わせ数上限内、非負費用、$d^1 d^0 = 0$（保存則）、$M_e \in GL_d(R)$ 可逆性および面線形成分一致（上書き）、未観測値不在 | 状態数・範囲数上限超過（`resource_limit_exceeded`）、$d^1 d^0 \ne 0$ や非可逆 $M_e$・面不整合（`applicability_condition_not_met`）、未観測値依存（`unobserved_dependency`）はいずれも近似せず `undetermined`（exit `2`）を返す |
+| 段階移行の同時変更幅・一時接続資源・費用・最適経路 groupoid（`shigure_migration_plan`） | `named_bridges`（頂点段階配置と最小橋集合 $\partial_G M_i$ の最適化・固定段階計画評価）、`state_graph`（有向多重グラフ上の最短距離関数 $d_a, d_b$ と零費用閉路を含む最適遷移部分グラフ $(\rho_*, d_*, G_{\mathrm{opt}})$）、`tree_groupoid`（木分解上の min-plus DP と対象・比較射 groupoid 復元、評価条件・一時接続資源・総費用の比較射不変性の検査）を計算し再評価検算を行う | 有限頂点/状態/bag 上限内（`max_migration_vertices`・`max_migration_states`・`max_treewidth_bag_tuples`）、有界経路（`unbounded_paths` / `infinite_candidates` 非指定）、running intersection 成立、非負幅/費用、groupoid 合成閉性・費用不変性、未観測値不在 | 無界経路（`unbounded_search_out_of_scope`）・無限候補（`finite_enumeration_out_of_scope`）・総費用非不変や groupoid 公理違反（`applicability_condition_not_met`）・3 種移行上限超過（`resource_limit_exceeded`）・未観測値依存（`unobserved_dependency`）は近似せず `undetermined`（exit `2`）を返し、予算超過・連結グラフで $b=0$・到達不能・空族は検算証拠付き `refuted`（exit `1`）とする |
 
 ### 判断不能の原則と射の向き・再評価のスコープ区別
 
@@ -917,5 +918,5 @@ CLI で読める成分は[意味上の射影](results.md#2-回答条件導出)�
    変更の時間順（`time_order`: `before -> after`）を `MorphismDirection` として明示的に区別し、逆転混在を許さない。
 4. **数学モデル再評価と実コード再観測の分離**: 復元した操作式・状態 Law・$h$・$\tau$・経路・移送の元式への検算結果（`reevaluation`）は
    `scope: "mathematical_model_reevaluation"` として記録し、実コードへの変更適用と再観測（ArchMap 再抽出）の確認とは明確に区別する。
-5. **リソース上限の一元化と暴走ガード（`ShigureLimits`）**: `archsig-shigure` の 35 種の探索・代数上限（Buchberger S-pair、syzygy 対、適応的 DP 状態数 `max_adaptive_states = 65536`、パレート範囲数 `max_pareto_scopes = 256`、`BigInt` ビット長上限 `16384`、多項式項数上限 `16384` 等）を `ShigureLimits` に一元化し、CLI の `--shigure-limit KEY=N` または `--project` マニフェストの `shigure_limits` で参照・調整できる。計算中に上限へ達した場合は誤った `established` / `refuted` へ倒さず、`AlgebraError::ResourceLimitExceeded` から `SilenceReason::ResourceLimitExceeded`（`code: "resource_limit_exceeded"`、CLI `partial` / exit `2`）を返す。
+5. **リソース上限の一元化と暴走ガード（`ShigureLimits`）**: `archsig-shigure` の 38 種の探索・代数上限（Buchberger S-pair、syzygy 対、適応的 DP 状態数 `max_adaptive_states = 65536`、パレート範囲数 `max_pareto_scopes = 256`、移行頂点数 `max_migration_vertices = 16`、状態グラフ状態数 `max_migration_states = 1024`、木分解 bag 組数 `max_treewidth_bag_tuples = 65536`、`BigInt` ビット長上限 `16384`、多項式項数上限 `16384` 等）を `ShigureLimits` に一元化し、CLI の `--shigure-limit KEY=N` または `--project` マニフェストの `shigure_limits` で参照・調整できる。計算中に上限へ達した場合は誤った `established` / `refuted` へ倒さず、`AlgebraError::ResourceLimitExceeded` から `SilenceReason::ResourceLimitExceeded`（`code: "resource_limit_exceeded"`、CLI `partial` / exit `2`）を返す。
 6. **通常 `reading` からの自動 lowering と協調中断**: `crates/shigure/src/bridge/` は通常 `reading`（`view` / `law` / `change`）の多項式・アフィン部分言語を SHIGURE IR へ自動変換し、対象外構文は近似せず理由付き `undetermined` へ倒す。SHIGURE の代数核（Gröbner 基底・syzygy・SNF・Chevalley・Artin・hitting set 等）と solver ループは `Control`（SIGINT / SIGTERM / `--timeout`）を内部で検査し、中断時は `AlgebraError::Cancelled` を経由して `interrupted`（exit `130` / `143` / `124`）と確定済み他問いの結果を保持する。

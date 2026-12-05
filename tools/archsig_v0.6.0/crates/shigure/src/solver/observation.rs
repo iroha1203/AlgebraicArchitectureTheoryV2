@@ -371,6 +371,7 @@ pub fn solve_observation_task_with_pair_cap(
             revision: None,
             multisource: None,
             repair_obs: None,
+            migration_plan: None,
         };
     }
 
@@ -424,6 +425,7 @@ pub fn solve_observation_task_with_pair_cap(
             revision: None,
             multisource: None,
             repair_obs: None,
+            migration_plan: None,
         };
     }
 
@@ -530,6 +532,7 @@ pub fn solve_observation_task_with_pair_cap(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -693,5 +696,6 @@ fn undetermined_obs(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }

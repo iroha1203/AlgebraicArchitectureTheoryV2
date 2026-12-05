@@ -1,6 +1,6 @@
 # 第 6 章: CLI コマンド・問いリファレンス
 
-この章では、ArchSig の全 11 サブコマンド、共通オプション、目的別に整理した全 37 問い、および混在実行とハンドル参照の書き方をまとめます。
+この章では、ArchSig の全 11 サブコマンド、共通オプション、目的別に整理した全 38 問い、および混在実行とハンドル参照の書き方をまとめます。
 
 ---
 
@@ -45,15 +45,15 @@
 | `--reuse OLD_DIR` | `run` | 過去の保存結果を非信頼候補として現在入力から再検査する（SHIGURE 問いには再利用せず現在入力から再計算） |
 | `--jobs N` | `version` / `help` 除く全コマンド | 並列ワーカー数（既定 `1`）。SHIGURE の独立計算や `evidence --all` / `impact` のハッシュ照合を決定論的に並列化（出力は `--jobs 1` とバイト同一） |
 | `--timeout DURATION` | `version` / `help` 除く全コマンド | 実行時間の上限（例: `500ms`, `30s`, `2m`, `1h`）。超過時は協調停止し exit `124` |
-| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 35 種リソース上限を正整数で個別に上書きする（反復指定可） |
+| `--shigure-limit KEY=N` | `run` / `reobserve` | SHIGURE の 38 種リソース上限を正整数で個別に上書きする（反復指定可） |
 | `--max-file-bytes N` | `version` / `help` 除く全コマンド | 入力・結果ファイルの読込上限バイト数（既定 `67108864` = 64 MiB） |
 | `--verbose` / `--progress` | `version` / `help` 除く全コマンド | 実行フェーズと各問いの進捗を stderr へ出力する（stdout の JSON を汚さない） |
 
 ---
 
-## 6.3 目的別の全 37 問い一覧
+## 6.3 目的別の全 38 問い一覧
 
-ArchSig の全 37 問いは、次の 6 つの利用目的から選べます。構文中の `B` はパラメータ束縛（`bind.p=@snap/subj`、固定引数名と衝突しなければ `p=@snap/subj` 可）、`?` は省略可能を意味します。
+ArchSig の全 38 問いは、次の 6 つの利用目的から選べます。構文中の `B` はパラメータ束縛（`bind.p=@snap/subj`、固定引数名と衝突しなければ `p=@snap/subj` 可）、`?` は省略可能を意味します。
 
 ### 目的 1: 値の確認とルール検査（6 問い）
 
@@ -98,7 +98,7 @@ ArchSig の全 37 問いは、次の 6 つの利用目的から選べます。�
 | `shigure_revision` | `shigure_revision(Target[, ...])` | 変更前後の影響範囲（`invalidation_cone`）と影響外不変性を計算し、作用素不変な更新では Smith normal form（SNF）の計算結果を再利用して解を復元する（自動変換可） |
 | `shigure_occurrence` | `shigure_occurrence(Target[, ...])` | 使用文脈に基づく同値性・別名解析を行い、文脈同値分類や分離に必要な最小属性数を計算する |
 
-### 目的 5: チーム分担統合・複数 PR 統合・段階移行（5 問い）
+### 目的 5: チーム分担統合・複数 PR 統合・段階移行（6 問い）
 
 | 問い | 構文 | 役割 |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ ArchSig の全 37 問いは、次の 6 つの利用目的から選べます。�
 | `shigure_diagram` | `shigure_diagram(Target[, ...])` | 分岐した複数変更（複数 PR 等）の合流・図式補完と可換残差を計算し、全頂点・全辺を復元検算する |
 | `shigure_path` | `shigure_path(Target[, ...])` | 固定・拡大プロトコル間の段階移行経路を探索・連結・細分し、拒否ステップを診断する |
 | `shigure_transfer` | `shigure_transfer(Target[, ...])` | 状態移行リフト・共通操作語の保存・旧操作語の持ち上げ・多段合成の定義域関係を検証する |
+| `shigure_migration_plan` | `shigure_migration_plan(Target[, ...])` | 段階移行の同時変更幅・最小橋集合と段階配置・有限状態グラフ最短遷移部分グラフ・木分解 min-plus DP と比較 groupoid 復元を計算する |
 
 ### 目的 6: 高度な代数・幾何解析（9 問い）
 

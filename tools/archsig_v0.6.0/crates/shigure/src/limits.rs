@@ -41,6 +41,9 @@ pub const DEFAULT_MAX_BIGINT_BITS: u64 = 16_384;
 pub const DEFAULT_MAX_POLY_TERMS: usize = 16_384;
 pub const DEFAULT_MAX_ADAPTIVE_STATES: usize = 65_536;
 pub const DEFAULT_MAX_PARETO_SCOPES: usize = 256;
+pub const DEFAULT_MAX_MIGRATION_VERTICES: usize = 16;
+pub const DEFAULT_MAX_MIGRATION_STATES: usize = 1_024;
+pub const DEFAULT_MAX_TREEWIDTH_BAG_TUPLES: usize = 65_536;
 
 /// `crates/shigure/src/` 全体の計算資源上限を一元管理する構造体。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +83,9 @@ pub struct ShigureLimits {
     pub max_poly_terms: usize,
     pub max_adaptive_states: usize,
     pub max_pareto_scopes: usize,
+    pub max_migration_vertices: usize,
+    pub max_migration_states: usize,
+    pub max_treewidth_bag_tuples: usize,
 }
 
 impl Default for ShigureLimits {
@@ -120,6 +126,9 @@ impl Default for ShigureLimits {
             max_poly_terms: DEFAULT_MAX_POLY_TERMS,
             max_adaptive_states: DEFAULT_MAX_ADAPTIVE_STATES,
             max_pareto_scopes: DEFAULT_MAX_PARETO_SCOPES,
+            max_migration_vertices: DEFAULT_MAX_MIGRATION_VERTICES,
+            max_migration_states: DEFAULT_MAX_MIGRATION_STATES,
+            max_treewidth_bag_tuples: DEFAULT_MAX_TREEWIDTH_BAG_TUPLES,
         }
     }
 }
@@ -160,6 +169,9 @@ const FIELD_NAMES: &[&str] = &[
     "max_poly_terms",
     "max_adaptive_states",
     "max_pareto_scopes",
+    "max_migration_vertices",
+    "max_migration_states",
+    "max_treewidth_bag_tuples",
 ];
 
 impl ShigureLimits {
@@ -206,6 +218,9 @@ impl ShigureLimits {
             "max_poly_terms" => self.max_poly_terms as u64,
             "max_adaptive_states" => self.max_adaptive_states as u64,
             "max_pareto_scopes" => self.max_pareto_scopes as u64,
+            "max_migration_vertices" => self.max_migration_vertices as u64,
+            "max_migration_states" => self.max_migration_states as u64,
+            "max_treewidth_bag_tuples" => self.max_treewidth_bag_tuples as u64,
             _ => return None,
         })
     }
@@ -254,6 +269,9 @@ impl ShigureLimits {
             "max_poly_terms" => self.max_poly_terms = to_usize(value)?,
             "max_adaptive_states" => self.max_adaptive_states = to_usize(value)?,
             "max_pareto_scopes" => self.max_pareto_scopes = to_usize(value)?,
+            "max_migration_vertices" => self.max_migration_vertices = to_usize(value)?,
+            "max_migration_states" => self.max_migration_states = to_usize(value)?,
+            "max_treewidth_bag_tuples" => self.max_treewidth_bag_tuples = to_usize(value)?,
             _ => {
                 return Err(format!(
                     "unknown shigure limit `{name}`; expected one of: {}",
@@ -378,14 +396,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shigure_limits_default_and_roundtrip_all_35_fields() {
+    fn shigure_limits_default_and_roundtrip_all_38_fields() {
         let mut limits = ShigureLimits::default();
-        assert_eq!(ShigureLimits::field_names().len(), 35);
+        assert_eq!(ShigureLimits::field_names().len(), 38);
         let json = limits.to_json();
         let Json::Obj(ref map) = json else {
             panic!("limits json must be object");
         };
-        assert_eq!(map.len(), 35);
+        assert_eq!(map.len(), 38);
         for &name in ShigureLimits::field_names() {
             let v = limits.get(name).unwrap();
             assert!(v > 0);

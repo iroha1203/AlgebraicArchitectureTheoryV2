@@ -227,6 +227,7 @@ fn build_outcome(
         revision: None,
         multisource: None,
         repair_obs,
+        migration_plan: None,
     }
 }
 

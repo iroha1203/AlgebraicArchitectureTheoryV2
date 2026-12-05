@@ -60,6 +60,7 @@ impl SolveCtx {
             revision: None,
             multisource: None,
             repair_obs: None,
+            migration_plan: None,
         }
     }
 
@@ -93,6 +94,7 @@ impl SolveCtx {
             revision: None,
             multisource: None,
             repair_obs: None,
+            migration_plan: None,
         }
     }
 
@@ -126,6 +128,7 @@ impl SolveCtx {
             revision: None,
             multisource: None,
             repair_obs: None,
+            migration_plan: None,
         }
     }
 }

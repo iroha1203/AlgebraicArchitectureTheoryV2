@@ -21,6 +21,7 @@ pub mod diagnostics;
 pub mod diagram;
 pub mod family;
 pub mod lift;
+pub mod migration_plan;
 pub mod morphism;
 pub mod multisource;
 pub mod observation;
@@ -33,6 +34,7 @@ pub mod presentation;
 pub mod provenance;
 pub mod repair_obs;
 pub mod result;
+pub mod result_app_e;
 pub mod result_ch21;
 pub mod result_ext;
 pub mod result_phase3;
@@ -92,6 +94,12 @@ pub use lift::{
     FiniteEtaleDescentSpec, LiftTaskSpec, RawReadComparisonSpec, RedundantLawComparisonSpec,
     RelativeReadingSpec, RingParamSpec, SquareZeroSpec, TwoContextCechSpec, validate_lift_task,
 };
+pub use migration_plan::{
+    CheckedMigrationPlanTask, GroupoidStateIsoSpec, GroupoidStepMorSpec, MigrationPlanTaskSpec,
+    NamedBridgeEdgeSpec, NamedBridgesSpec, StateGraphEdgeSpec, StateGraphSpec, StateGraphStateSpec,
+    TreeBagSpec, TreeCostEntrySpec, TreeCostFnSpec, TreeEdgeSpec, TreeGroupoidAlgoSpec,
+    TreeGroupoidSpec, TreeRelationSpec, TreeVarSpec, validate_migration_plan_task,
+};
 pub use morphism::{
     MorphismDirection, StateMorphism, TimeStepMorphism, compose_state_order, compose_time_order,
     identity_state_morphism,
@@ -136,6 +144,11 @@ pub use repair_obs::{
 pub use result::{
     ApplicabilityCheck, EmptyWitness, InteractionSummary, ReevalCheck, RestoredArtifact,
     ShigureOutcome, SilenceReason, Verdict,
+};
+pub use result_app_e::{
+    GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,
+    NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
+    OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
 };
 pub use result_ch21::{
     AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,

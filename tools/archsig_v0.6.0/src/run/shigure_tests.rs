@@ -258,6 +258,12 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
             "R.RepairObsTask",
             Some("snap1"),
         ),
+        (
+            "mp=shigure_migration_plan(R.MigPlanTask, snapshot=snap1)",
+            ShigureCliQuery::MigrationPlan,
+            "R.MigPlanTask",
+            Some("snap1"),
+        ),
     ] {
         assert_eq!(classify_asks(&[ask.to_owned()]), AskPartition::AllShigure);
         let parsed = parse::parse_single_ask(ask).unwrap();
@@ -279,6 +285,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "x=shigure_revision_extra(Foo)",
         "x=shigure_multisource_extra(Foo)",
         "x=shigure_repair_obs_extra(Foo)",
+        "x=shigure_migration_plan_extra(Foo)",
     ] {
         assert_eq!(classify_asks(&[extra.to_owned()]), AskPartition::None);
     }
@@ -296,6 +303,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "b=shigure_revision(R.Rev)",
         "b=shigure_multisource(R.Ms)",
         "b=shigure_repair_obs(R.Ro)",
+        "b=shigure_migration_plan(R.Mp)",
     ] {
         assert_eq!(
             classify_asks(&[
@@ -318,6 +326,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
     assert!(parse::parse_single_ask("r=shigure_revision(R.Rev, foo=bar)").is_err());
     assert!(parse::parse_single_ask("m=shigure_multisource(R.Ms, foo=bar)").is_err());
     assert!(parse::parse_single_ask("ro=shigure_repair_obs(R.Ro, foo=bar)").is_err());
+    assert!(parse::parse_single_ask("mp=shigure_migration_plan(R.Mp, foo=bar)").is_err());
 }
 
 #[test]

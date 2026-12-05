@@ -1,6 +1,6 @@
 # 第 7 章: トラブルシューティング・制約・用語集
 
-この章では、`undetermined`（判定不能）が出たときの原因別対処、既知の適用境界、35 種の SHIGURE 計算上限、よくある落とし穴、および日英用語対応表をまとめます。
+この章では、`undetermined`（判定不能）が出たときの原因別対処、既知の適用境界、38 種の SHIGURE 計算上限、よくある落とし穴、および日英用語対応表をまとめます。
 
 ---
 
@@ -11,7 +11,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 ### よくある 3 大原因
 
 1. **観測不足（`unobserved_dependency`）**: 必要なフィールドが ArchMap に記録されていません。`needed($id)` または `archsig inspect` で欠測スロットを確認し、実コードを読み足して再実行してください。
-2. **計算上限の超過（`resource_limit_exceeded`）**: `--shigure-limit` の全 6 カテゴリ 35 キーのいずれかに達すると、終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"` として `silence_reason.code = "resource_limit_exceeded"` を返します。`details` / `silence_reason` の `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
+2. **計算上限の超過（`resource_limit_exceeded`）**: `--shigure-limit` の全 6 カテゴリ 38 キーのいずれかに達すると、終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"` として `silence_reason.code = "resource_limit_exceeded"` を返します。`details` / `silence_reason` の `limit_name` を確認し、`--shigure-limit <limit_name>=<新しい上限>` で引き上げるか、対象を小さいモジュールへ分割してください。
 3. **適用条件外（`applicability_condition_not_met` 等）**: 現行エンジンの決定可能範囲を外れる構文・条件です。暗黙近似は行われないため、理由コードを確認して表現を整理するか、基本チェックの問いや TLA+ 連携へ切り替えます。
 
 ### 全 21 種の判定不能理由コード一覧
@@ -19,7 +19,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 理由コード | 原因 | 推奨アクション |
 | --- | --- | --- |
 | `unobserved_dependency` | `observed` 座標が未観測（`missing_slots` に列挙） | `needed($id)` / `inspect` で対象スロットを確認し、ソースを読み足す |
-| `resource_limit_exceeded` | `--shigure-limit` 全 35 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
+| `resource_limit_exceeded` | `--shigure-limit` 全 38 キーのいずれかの計算上限超過（`limit_name` で超過キーを特定） | `--shigure-limit <limit_name>=<値>` で上限を引き上げるか、問題を分割する |
 | `applicability_condition_not_met` | 通常ルールからの自動変換の適用外（ガード・不等式・`if`/`match`・量化・`Q` 域外や非リテラル引数の `rat(n,d)` 等）を含む前提未充足 | `--detail full` や `inspect --result DIR --evidence` で `applicability[]` を確認し、表現を見直すか基本チェックへ切り替える |
 | `nonlinear_point_existence_out_of_scope` | `Q_points` / `Z_points` 上の非線形多項式の点存在判定 | 制約を線形化・有限境界化するか、`algebraic_closure` または有限体 `Fp_points(p)` 上で切り分けて評価する |
 | `unsupported_coeff_ring` | 問いが対応しない係数環の指定（例: 自動変換での `Fp(p)`） | Law の `domain` を対応する係数域（`Q`・`Z`・素数 `Fp(p)`）へ合わせる |
@@ -55,15 +55,15 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 
 ---
 
-## 7.3 SHIGURE 計算上限一覧（全 35 キー）
+## 7.3 SHIGURE 計算上限一覧（全 38 キー）
 
-`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` や非数値は終了コード `64` で拒否されます）。以下の全 35 キーのいずれかが超過した場合も、統一して終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code = "resource_limit_exceeded"`（`limit_name` に該当キー名）を返します。括弧内は既定値です。
+`--shigure-limit KEY=N` または `archsig.project/1` の `shigure_limits` で正整数を指定できます（`0` や非数値は終了コード `64` で拒否されます）。以下の全 38 キーのいずれかが超過した場合も、統一して終了コード `2`・トップレベル `status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code = "resource_limit_exceeded"`（`limit_name` に該当キー名）を返します。括弧内は既定値です。
 
 | カテゴリ | キー名（既定値） |
 | --- | --- |
 | 多項式・係数・Gröbner / Syzygy | `max_bigint_bits` (`16384`), `max_poly_terms` (`16384`), `max_buchberger_pairs` (`4096`), `max_syzygy_pairs` (`4096`), `max_lift_basis_terms` (`28`) |
 | 構成可能集合・射影・商 | `max_constructible_strata` (`128`), `max_combined_strata` (`128`), `max_image_branches` (`64`), `max_image_y_pairs` (`256`), `max_quotient_branches` (`64`), `max_quotient_y_pairs` (`256`) |
-| 点列挙・有理根・経路・語リフト | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`) |
+| 点列挙・有理根・経路・語リフト・段階移行計画 | `max_fp_points` (`65536`), `max_enum_points` (`256`), `max_rational_root_coeff` (`1000000000`), `max_rational_root_divisors` (`4096`), `max_path_candidates` (`512`), `max_word_lift_skeletons` (`256`), `max_migration_vertices` (`16`), `max_migration_states` (`1024`), `max_treewidth_bag_tuples` (`65536`) |
 | Artin・診断層・次元実現 | `max_artin_dim` (`256`), `max_diagnostic_partitions` (`128`), `max_dim_realization_vertices` (`16`) |
 | 複数解釈族・観測選択・適応的修復観測 | `max_obs_realizations` (`256`), `max_obs_candidates` (`256`), `max_obs_indices` (`16`), `max_subset_steps` (`65536`), `max_adaptive_states` (`65536`), `max_pareto_scopes` (`256`) |
 | 同値性・部分評価・差分再利用・競合優先度付け | `max_congruence_steps` (`10000`), `max_set_partitions` (`4096`), `max_completions` (`4096`), `max_revision_completions` (`4096`), `max_support_completions` (`4096`), `max_hitting_set_steps` (`50000`), `max_hitting_set_results` (`4096`), `max_mus_records` (`14`), `max_affine_mus_records` (`16`) |
@@ -110,7 +110,7 @@ SHIGURE エンジンの問いが `undetermined`（終了コード `2`）を返�
 | 解の探索ドメイン | Solution search domain | `point_domain` | 解を探す数の範囲（`Q_points`, `Z_points`, `Fp_points(p)`, `algebraic_closure`, `universal_ring`） |
 | 解なしの検算証拠 | Unsatisfiability certificate | `empty_witness` | 条件を満たす解が存在しないことを機械検証した証拠 |
 | モデル上の検算 | Mathematical model re-evaluation | `mathematical_model_reevaluation` | 数学モデル上での再計算（実コード動作確認とは区別） |
-| SHIGURE 計算上限 | SHIGURE resource limits | `--shigure-limit`, `shigure_limits` | 35 種の計算予算・打ち切り上限 |
+| SHIGURE 計算上限 | SHIGURE resource limits | `--shigure-limit`, `shigure_limits` | 38 種の計算予算・打ち切り上限 |
 
 ---
 

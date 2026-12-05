@@ -771,5 +771,6 @@ fn build_outcome(
         revision,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }

@@ -242,6 +242,7 @@ fn revision_and_multisource_ir_validate_constraints_and_mixed_costs() {
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     };
     let json = silence_outcome.to_json().canonical();
     assert!(json.contains("unsupported_completion_class"));

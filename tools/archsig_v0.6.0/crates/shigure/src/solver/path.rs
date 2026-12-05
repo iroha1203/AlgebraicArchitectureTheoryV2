@@ -298,6 +298,7 @@ pub(crate) fn undetermined_path(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -349,6 +350,7 @@ pub(crate) fn refuted_path(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -400,5 +402,6 @@ pub(crate) fn established_path(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }

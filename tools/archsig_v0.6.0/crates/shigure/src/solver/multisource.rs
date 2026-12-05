@@ -914,5 +914,6 @@ fn build_outcome(
         revision: None,
         multisource,
         repair_obs: None,
+        migration_plan: None,
     }
 }

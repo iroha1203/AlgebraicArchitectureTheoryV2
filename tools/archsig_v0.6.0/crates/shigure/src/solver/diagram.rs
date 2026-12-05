@@ -467,6 +467,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
                 revision: None,
                 multisource: None,
                 repair_obs: None,
+                migration_plan: None,
             }
         }
     }
@@ -514,6 +515,7 @@ fn undetermined_diagram(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -559,6 +561,7 @@ fn refuted_diagram(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 

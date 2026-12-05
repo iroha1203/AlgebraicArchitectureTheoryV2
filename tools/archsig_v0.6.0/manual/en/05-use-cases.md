@@ -11,8 +11,8 @@ This chapter walks through nine concrete software engineering scenarios, progres
 | 3 | [Verify change feasibility & compute repairs before editing](#use-case-3-verify-change-feasibility--compute-repairs-before-editing) | Ledger balance transfer & guard adjustments | `prepare`..`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
 | 4 | [Check freshness, narrow impact & re-verify after edits](#use-case-4-check-freshness-narrow-impact--re-verify-after-edits) | Ongoing refactoring of shared pricing/auth logic | `evidence --all`, `impact`, `reobserve` |
 | 5 | [Prioritize conflicts across static analyzers, LLMs & specs](#use-case-5-prioritize-conflicts-across-static-analyzers-llms--specs) | Mismatched retry limits & public API contracts | `static_analysis` + `Snapshot.candidates`, `shigure_multisource`, `reobserve` |
-| 6 | [Assemble team work, merge parallel PRs & stage migrations](#use-case-6-assemble-team-work-merge-parallel-prs--stage-migrations) | Order/inventory/billing edits & protocol v1 -> v2 migration | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_path`, `shigure_transfer` |
-| 7 | [Check cross-language, cross-service rules](#use-case-7-check-cross-language-cross-service-rules) | Go API x TypeScript UI x Rust worker alignment | Shared Atom definition, `check`, `shigure_occurrence` |
+| 6 | [Assemble team work, merge parallel PRs & stage migrations](#use-case-6-assemble-team-work-merge-parallel-prs--stage-migrations) | Order/inventory/billing edits & protocol v1 -> v2 migration | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
+| 7 | [Check cross-language, cross-service rules](#use-case-7-check-cross-language-cross-service-rules) | Go API x TypeScript UI x Rust worker alignment | Shared Atom definition, `check`, `shigure_occurrence`, `shigure_migration_plan` |
 | 8 | [Filter concurrent designs with TLA+ (TLC)](#use-case-8-filter-concurrent-designs-with-tla-tlc) | Multi-worker inventory/slot claim protocols | `tla export`, TLC, `tla ingest`, `run` |
 | 9 | [Pinpoint the minimal code to inspect in ambiguous legacy systems](#use-case-9-pinpoint-the-minimal-code-to-inspect-in-ambiguous-legacy-systems) | Cutting investigation cost on undocumented modules | `shigure_robustness`, `shigure_observations`, `law-fibers` |
 
@@ -277,6 +277,7 @@ Large changes frequently fail at integration boundaries even when every local mo
 | **Reconcile parallel PRs** | `shigure_diagram` | Compute integration parameters and commutativity residuals across branching change diagrams (PR-A / PR-B), restoring and verifying all vertices and edges. |
 | **Find staged migration paths** | `shigure_path` | Search for valid intermediate step sequences between fixed or enlarged protocols and pinpoint rejected steps. |
 | **Verify state & operation transfer** | `shigure_transfer` | Verify valid-state transfer lifts, preservation of shared operation words, lifting of legacy operations, and multi-step composition domains. |
+| **Plan simultaneous width, bridges & cost** | `shigure_migration_plan` | Optimize vertex stage placement and minimal temporary bridge sets (`named_bridges`), compute optimal transition subgraphs with zero-cost cycles (`state_graph`), and recover comparison groupoids via tree-decomposition min-plus DP (`tree_groupoid`). |
 
 - Try the bundled assembly demo with `sh "$skill/scripts/run-common-loop.sh" "$cli" "$work/assembled" assembly observed`.
 
@@ -293,7 +294,7 @@ Because ArchSig's computation core is language-agnostic, you define one shared *
 1. **Define a shared vocabulary (Atom definition)**: Model domain concepts like `OrderStatus`, `MoneyUnit`, and `RetryBudget` independently of any programming language.
 2. **Collect raw facts per service**: Use each ecosystem's native static analyzer (`go vet`, `tsc`, `cargo clippy`) with `Origin.kind = "static_analysis"` alongside LLM context reading (`llm_candidate`), pinning each fact with its file SHA-256 and UTF-8 byte span.
 3. **Check cross-service Laws**: Verify constraints such as "gateway retry cap <= worker retry budget" or "UI and API status/currency mappings preserve a `correspondence`" using `check` and `map`.
-4. **Distinguish aliases from value conversions**: Where services rename fields vs. apply unit or encoding transformations, run `shigure_occurrence` to check usage-context equivalence and required separating attributes.
+4. **Distinguish aliases from value conversions**: Where services rename fields vs. apply unit or encoding transformations, run `shigure_occurrence` to check usage-context equivalence and required separating attributes, and use `shigure_migration_plan` when cutting over service boundaries step by step within simultaneous change-width and temporary-bridge budgets.
 
 ```text
 Go API (go vet + LLM)      ──┐
