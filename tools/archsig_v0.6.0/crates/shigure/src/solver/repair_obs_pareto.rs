@@ -672,8 +672,8 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
     }
 
     let solv_count = solv_mask.iter().filter(|&&b| b).count();
-    let all_unsolvable = solv_count == 0;
-    if all_unsolvable {
+    let all_unsolvable = !spec.empty_family && solv_count == 0;
+    if spec.empty_family || all_unsolvable {
         return Ok((
             solv_mask,
             Some(0),
@@ -681,7 +681,7 @@ fn evaluate_choose_within_scope<B: ParetoBackend<C>, C: RingCoeff>(
             true,
             Some(Rat::zero()),
             vec![vec![]],
-            true,
+            all_unsolvable,
         ));
     }
 
