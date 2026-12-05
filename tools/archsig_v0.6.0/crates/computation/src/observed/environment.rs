@@ -64,6 +64,7 @@ pub(super) mod repair_problem;
 mod term_comparison_validation;
 pub(super) mod universal;
 mod validation_identity;
+mod verified_support;
 
 use std::{
     cell::{Cell, RefCell},
@@ -85,7 +86,7 @@ pub(crate) struct SourceAnalysis {
     pub known_value: Option<Scalar>,
     pub affine: Option<Box<super::affine::Form>>,
     pub missing: Option<PendingMissing>,
-    pub support: FlatFacts,
+    pub support: Support,
     pub scalar_scope: Option<Scope>,
 }
 
@@ -100,7 +101,7 @@ struct SourceValue {
     scope: Scope,
     known_value: Option<Scalar>,
     affine: Option<Box<super::affine::Form>>,
-    support: FlatFacts,
+    support: Support,
     scalar_scope: Option<Scope>,
 }
 
@@ -439,7 +440,7 @@ impl SourceCache {
             self.entries[index].1,
             context,
             "source_cache_insert",
-            self.entries[index].3.support.len(),
+            self.entries[index].3.support.direct_facts().len(),
         );
     }
 }
@@ -548,6 +549,7 @@ pub(crate) struct Environment<'a> {
     pub(super) results: ResultStore,
     pub(super) state: EvaluationState,
     pub(super) control: Control,
+    verified_supports: RefCell<verified_support::VerifiedSupportCache>,
 }
 
 impl<'a> Environment<'a> {
@@ -800,7 +802,9 @@ impl<'a> Environment<'a> {
             && let Some(value) = value
         {
             trace.scope.merge_metadata(&value.scope);
-            trace.support.extend(value.support.iter().cloned());
+            trace
+                .support
+                .extend(value.support.to_flat_facts(&self.control)?.iter().cloned());
         }
         let key = (
             self.state.assembly_occurrence.get(),
@@ -1069,6 +1073,7 @@ impl<'a> Environment<'a> {
             results: ResultStore::default(),
             state: EvaluationState::default(),
             control: control.clone(),
+            verified_supports: RefCell::new(verified_support::VerifiedSupportCache::default()),
         })
     }
 
@@ -1831,42 +1836,7 @@ impl<'a> Environment<'a> {
         {
             return Err(internal!("nodeの補完がinstance元と違う").into());
         }
-        let composed_local = matches!(
-            node.rule,
-            Rule::OrdinarySource(_)
-                | Rule::OrdinaryValue(_)
-                | Rule::OperandValue(_)
-                | Rule::BinderValue(_)
-                | Rule::FieldSource(_)
-                | Rule::FieldValue { .. }
-                | Rule::InSet
-                | Rule::InMember { .. }
-                | Rule::InDomain
-                | Rule::Construction(
-                    "ordinary_evaluation" | "field_evaluation" | "alias_evaluation"
-                )
-        );
-        let legacy_facts;
-        // 継承した支持handleの直葉は、このnodeが導入したFactとは限らない。
-        // binder/alias/In memberのcollection葉をここで再走査しない。
-        // 局所規則は実依存を独立認証する。terminal FactはFieldValueが導入し、
-        // FieldEvalはその実valueRefを認証する（Missing時の継承葉も再走査しない）。
-        let facts: &[Fact] = if matches!(node.rule, Rule::FieldValue { .. }) {
-            node.support.direct_facts()
-        } else if composed_local {
-            &[]
-        } else {
-            legacy_facts = node.support.materialize(&self.control)?;
-            &legacy_facts
-        };
-        for fact in facts {
-            self.tick()?;
-            self.fact(fact)?;
-            if fact.field.is_some() && fact.atom.is_none() {
-                return Err(internal!("未観測 slot を support Atom にしている").into());
-            }
-            self.tick()?;
-        }
+        self.validate_node_support(node)?;
         for reason in &node.reasons {
             self.tick()?;
             for f in &reason.missing {
@@ -2181,7 +2151,7 @@ impl<'a> Environment<'a> {
                 _ => return Err(internal!("値 leaf の導出規則がない").into()),
             }
             let support = self.scalar_support(graph, node, limit, domain)?;
-            if !node.support.matches_flat(&support, &self.control)? {
+            if !node.support.same_facts(&support, &self.control)? {
                 return Err(internal!("値の支持が元入力・実引数の完全な集合と違う").into());
             }
         }
@@ -2412,7 +2382,7 @@ impl<'a> Environment<'a> {
                 {
                     return Err(internal!("Evaluation と元式の範囲が元入力と違う").into());
                 }
-                if node.support.to_flat_facts(&self.control)? != analysis.support {
+                if !node.support.same_facts(&analysis.support, &self.control)? {
                     return Err(
                         internal!("Evaluation の支持が元 AST・原始事実の完全な集合と違う").into(),
                     );
@@ -3451,7 +3421,7 @@ impl<'a> Environment<'a> {
                         || !matches!(node.scalar_payload(),Some(value) if value==&expected)
                         || node.ty != NodeType::Value(expected.ty())
                         || node.scope != analysis.scope
-                        || node.support.to_flat_facts(&self.control)? != analysis.support
+                        || !node.support.same_facts(&analysis.support, &self.control)?
                         || !node.evidence.is_empty()
                         || !node.reasons.is_empty()
                     {
@@ -3594,8 +3564,9 @@ impl<'a> Environment<'a> {
             }
             let bindings = bindings.ok_or(internal!("let/if の子束縛がない"))?;
             let mut source_found = false;
-            for (index, source) in graph.nodes.iter().enumerate().take(limit) {
+            for index in self.context_candidates(graph, limit)? {
                 self.tick()?;
+                let source = graph.get(NodeRef(index))?;
                 if graph.context_at(index) == self.current_context(graph)
                     && source.ty == NodeType::Expression(scalar.ty())
                     && matches!(&source.payload, Some(Payload::Expression {location: Location::Law {span: actual}, bindings: b, parameters}) if actual == span && b == bindings && parameters.is_empty())
@@ -3641,7 +3612,7 @@ impl<'a> Environment<'a> {
                 &node.arguments,
             )?;
             if analysis.known_value.as_ref() != Some(scalar)
-                || analysis.support != node.support.to_flat_facts(&self.control)?
+                || !node.support.same_facts(&analysis.support, &self.control)?
                 || analysis.scalar_scope.as_ref() != Some(&node.scope)
             {
                 return Err(internal!("let/if 値・支持・Scope が元式・実入力と違う").into());
@@ -3795,7 +3766,7 @@ impl<'a> Environment<'a> {
                         &node.arguments,
                     )?;
                     if analysis.known_value.as_ref() != Some(scalar)
-                        || analysis.support != node.support.to_flat_facts(&self.control)?
+                        || !node.support.same_facts(&analysis.support, &self.control)?
                         || analysis.scalar_scope.as_ref() != Some(&node.scope)
                     {
                         return Err(internal!(
@@ -4061,7 +4032,9 @@ impl<'a> Environment<'a> {
             || node.ty != NodeType::Expression(parts.residual.ty())
             || !matches!(&node.rule, Rule::Construction("expression"))
             || node.scope != parts.analysis.scope
-            || node.support.to_flat_facts(&self.control)? != parts.analysis.support
+            || !node
+                .support
+                .same_facts(&parts.analysis.support, &self.control)?
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()
             || node.judgment.is_some()
@@ -4094,7 +4067,9 @@ impl<'a> Environment<'a> {
             || !matches!(node.scalar_payload(), Some(value) if value==&parts.residual)
             || !matches!(&node.rule, Rule::Construction("evaluation"))
             || node.scope != parts.analysis.scope
-            || node.support.to_flat_facts(&self.control)? != parts.analysis.support
+            || !node
+                .support
+                .same_facts(&parts.analysis.support, &self.control)?
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()
             || node.judgment.is_some()
@@ -4138,7 +4113,9 @@ impl<'a> Environment<'a> {
             || node.ty != NodeType::Evidence
             || !matches!(&node.rule, Rule::Construction("evidence"))
             || node.scope != parts.analysis.scope
-            || node.support.to_flat_facts(&self.control)? != parts.analysis.support
+            || !node
+                .support
+                .same_facts(&parts.analysis.support, &self.control)?
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()
             || node.judgment.is_some()
@@ -4174,7 +4151,9 @@ impl<'a> Environment<'a> {
             || !matches!(&node.rule, Rule::Input {kind:"law",location:Location::Law{span:actual}} if *actual==span)
             || node.evidence != [*normalization]
             || node.scope != parts.analysis.scope
-            || node.support.to_flat_facts(&self.control)? != parts.analysis.support
+            || !node
+                .support
+                .same_facts(&parts.analysis.support, &self.control)?
             || !node.reasons.is_empty()
             || node.judgment.is_some()
         {
@@ -4347,7 +4326,7 @@ impl<'a> Environment<'a> {
         };
         if recomputed.as_ref() != Some(scalar)
             || analysis.known_value.as_ref() != Some(scalar)
-            || analysis.support != node.support.to_flat_facts(&self.control)?
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || analysis.scalar_scope.as_ref() != Some(&node.scope)
         {
             return Err(internal!("アフィン定数値・係数相殺・支持・Scope が元入力と違う").into());
@@ -4461,7 +4440,7 @@ impl<'a> Environment<'a> {
                         &node.arguments,
                     )?;
                     if analysis.known_value != Some(Scalar::Bool(left == right))
-                        || analysis.support != node.support.to_flat_facts(&self.control)?
+                        || !node.support.same_facts(&analysis.support, &self.control)?
                         || analysis.scope != node.scope
                         || analysis.scalar_scope.as_ref() != Some(&node.scope)
                     {
@@ -4639,7 +4618,7 @@ impl<'a> Environment<'a> {
             };
             if analysis.known_value.as_ref() != Some(&Scalar::Bool(*value))
                 || analysis.scalar_scope.as_ref() != Some(&node.scope)
-                || analysis.support != node.support.to_flat_facts(&self.control)?
+                || !node.support.same_facts(&analysis.support, &self.control)?
             {
                 return Err(internal!("Bool 論理値・支持・Scope が元 AST・実入力と違う").into());
             }
@@ -4683,7 +4662,7 @@ impl<'a> Environment<'a> {
         node: &Node,
         limit: usize,
         domain: Option<DomainEnumeration<'_>>,
-    ) -> Result<Vec<Fact>, ValidationFailure> {
+    ) -> Result<Support, ValidationFailure> {
         stacker::maybe_grow(64 * 1024, 1024 * 1024, || {
             self.tick()?;
             let Some(value) = node.scalar_payload() else {
@@ -4691,10 +4670,10 @@ impl<'a> Environment<'a> {
             };
             if matches!(node.rule, Rule::FieldValue { .. }) {
                 self.validate_field_read(graph, node, limit)?;
-                return node.support.materialize(&self.control);
+                return Ok(Support::sum(vec![], [node.support.clone()]));
             }
             if self.finite_view_input(graph, node)? {
-                return node.support.materialize(&self.control);
+                return Ok(Support::sum(vec![], [node.support.clone()]));
             }
             for reference in &node.arguments {
                 self.tick()?;
@@ -4703,7 +4682,7 @@ impl<'a> Environment<'a> {
                 }
                 self.tick()?;
             }
-            let mut support = match &node.rule {
+            let support = match &node.rule {
                 Rule::Input {
                     kind: "subject",
                     location: Location::ArchMap { pointer, .. },
@@ -4723,7 +4702,7 @@ impl<'a> Environment<'a> {
                     {
                         return Err(internal!("subject支持の元入力不一致").into());
                     }
-                    self.subject_support(value)?
+                    Support::sum(self.subject_support(value)?, [])
                 }
                 Rule::Input {
                     kind: "atom",
@@ -4755,29 +4734,32 @@ impl<'a> Environment<'a> {
                     if subject != &fact.subject {
                         return Err(internal!("Atom支持のowner identity不一致").into());
                     }
-                    vec![fact.clone()]
+                    Support::sum(vec![fact.clone()], [])
                 }
                 Rule::Input {
                     kind: "law",
                     location: Location::Law { span },
                 } => {
                     if self.chain_field_occurrence(*span)?.is_some() {
-                        vec![self.chain_field_source_analysis(graph, node, limit)?.1]
+                        Support::sum(
+                            vec![self.chain_field_source_analysis(graph, node, limit)?.1],
+                            [],
+                        )
                     } else if let Some(&id) =
                         self.indexes.inputs.law().program().expressions.get(span)
                     {
                         match self.indexes.inputs.law().exprs()[id].kind {
-                            ExprKind::Family { .. } => self
-                                .owned_family_scalar_analysis(graph, node, limit)?
-                                .support
-                                .into_vec(),
-                            ExprKind::Quant { .. } => {
-                                self.quant_scalar(graph, node, limit)?.support.into_vec()
+                            ExprKind::Family { .. } => {
+                                self.owned_family_scalar_analysis(graph, node, limit)?
+                                    .support
                             }
-                            ExprKind::Comprehension { .. } => self
-                                .comprehension_source_analysis(graph, node, limit)?
-                                .support
-                                .into_vec(),
+                            ExprKind::Quant { .. } => {
+                                self.quant_scalar(graph, node, limit)?.support
+                            }
+                            ExprKind::Comprehension { .. } => {
+                                self.comprehension_source_analysis(graph, node, limit)?
+                                    .support
+                            }
                             ExprKind::Call { .. }
                                 if self
                                     .named_view(
@@ -4792,23 +4774,17 @@ impl<'a> Environment<'a> {
                                     )?
                                     .is_some() =>
                             {
-                                self.call_source_analysis(graph, node, limit)?
-                                    .support
-                                    .into_vec()
+                                self.call_source_analysis(graph, node, limit)?.support
                             }
                             ExprKind::Let { .. } | ExprKind::If { .. } | ExprKind::Match { .. } => {
-                                self.lexical_source_analysis(graph, node, limit)?
-                                    .support
-                                    .into_vec()
+                                self.lexical_source_analysis(graph, node, limit)?.support
                             }
-                            ExprKind::Binary { op, .. } if is_boolean_binary(op) => self
-                                .logic_source_analysis(graph, node, limit)?
-                                .support
-                                .into_vec(),
-                            ExprKind::Unary { op: UnOp::Not, .. } => self
-                                .logic_source_analysis(graph, node, limit)?
-                                .support
-                                .into_vec(),
+                            ExprKind::Binary { op, .. } if is_boolean_binary(op) => {
+                                self.logic_source_analysis(graph, node, limit)?.support
+                            }
+                            ExprKind::Unary { op: UnOp::Not, .. } => {
+                                self.logic_source_analysis(graph, node, limit)?.support
+                            }
                             ExprKind::Dotted(_)
                                 if data::expression(
                                     self.indexes.inputs.law(),
@@ -4824,9 +4800,7 @@ impl<'a> Environment<'a> {
                                 )?
                                 .is_none() =>
                             {
-                                self.lexical_source_analysis(graph, node, limit)?
-                                    .support
-                                    .into_vec()
+                                self.lexical_source_analysis(graph, node, limit)?.support
                             }
                             ExprKind::Dotted(_)
                             | ExprKind::Int(_)
@@ -4842,16 +4816,13 @@ impl<'a> Environment<'a> {
                             | ExprKind::Str(_)
                             | ExprKind::Index { .. }
                             | ExprKind::Call { .. }
-                            | ExprKind::Unary { .. } => self
-                                .scalar_source_analysis(graph, node, limit)?
-                                .support
-                                .into_vec(),
+                            | ExprKind::Unary { .. } => {
+                                self.scalar_source_analysis(graph, node, limit)?.support
+                            }
                             _ => return Err(internal!("値支持の未実装元式").into()),
                         }
                     } else {
-                        self.lexical_source_analysis(graph, node, limit)?
-                            .support
-                            .into_vec()
+                        self.lexical_source_analysis(graph, node, limit)?.support
                     }
                 }
                 Rule::Construction("evaluation") if matches!(value, Scalar::Bool(_)) => {
@@ -4868,30 +4839,27 @@ impl<'a> Environment<'a> {
                         return Err(internal!("含意値支持の元 guard/body 不一致").into());
                     }
                     let (body, guard) = self.application_at(graph, instance)?;
-                    self.application_context(graph, body, guard)?.0
+                    Support::sum(self.application_context(graph, body, guard)?.0, [])
                 }
-                Rule::Construction("evaluation") => self
-                    .residual_source_analysis(graph, node, limit)?
-                    .support
-                    .into_vec(),
+                Rule::Construction("evaluation") => {
+                    self.residual_source_analysis(graph, node, limit)?.support
+                }
                 Rule::Construction("object_field") => {
-                    self.object_field_support(graph, node, limit)?
+                    Support::sum(self.object_field_support(graph, node, limit)?, [])
                 }
                 Rule::Construction("domain") => {
                     self.domain_member(graph, node, limit, domain)?;
-                    node.support.materialize(&self.control)?
+                    Support::sum(vec![], [node.support.clone()])
                 }
                 Rule::Construction("evidence") => {
                     self.quant_counter_parts(graph, node, limit)?;
-                    vec![]
+                    Support::default()
                 }
-                Rule::Construction("proposition") => vec![],
+                Rule::Construction("proposition") => Support::default(),
                 _ => return Err(internal!("値支持の導出規則がない").into()),
             };
-            support.sort();
-            support.dedup();
             self.tick()?;
-            Ok(support)
+            Ok(Support::sum(vec![], [support]))
         })
     }
     /// 完成 Answer の必須検査。構造検査と、元 Request への意味上の帰属を一緒に確かめる。
@@ -5764,17 +5732,14 @@ impl<'a> Environment<'a> {
         bindings: &[Binding],
     ) -> Result<NodeRef, ValidationFailure> {
         let context = self.lexical_evaluation_context(graph, id)?;
+        let limit = self.state.cutoff.get().min(graph.nodes.len());
         let mut found = None;
-        for (index, node) in graph
-            .nodes
-            .iter()
-            .enumerate()
-            .take(self.state.cutoff.get().min(graph.nodes.len()))
-        {
+        for index in self.context_candidates_for(graph, context, limit)? {
             self.tick()?;
             if graph.context_at(index) != context {
                 continue;
             }
+            let node = graph.get(NodeRef(index))?;
             let Some(Payload::Evaluation {
                 expression,
                 bindings: actual,
@@ -6605,7 +6570,7 @@ impl<'a> Environment<'a> {
         };
         let (_, analysis, _) = self.call_parts(graph, *span, &node.arguments, limit)?;
         if !matches!(node.scalar_payload(), Some(value) if analysis.known_value.as_ref() == Some(value))
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || analysis.scalar_scope.as_ref() != Some(&node.scope)
         {
             return Err(internal!("call Scalarが元call値・支持・Scopeと違う").into());
@@ -6676,7 +6641,7 @@ impl<'a> Environment<'a> {
             analysis.missing.as_ref(),
         )?;
         if source != *expression
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || node.scope != analysis.scope
             || !graph.get(source)?.scope.source_compatible(&analysis.scope)
         {
@@ -7017,7 +6982,7 @@ impl<'a> Environment<'a> {
         let input_value = value.map(|r| graph.scalar(r)).transpose()?;
         let mut cursor = 1;
         let mut seen = Vec::new();
-        let mut used_support = graph.get(input)?.support.materialize(&self.control)?;
+        let mut used_support = vec![graph.get(input)?.support.clone()];
         let mut scope = graph.get(input)?.scope.clone();
         let mut collected = Vec::new();
         let mut known = input_value.is_some();
@@ -7081,13 +7046,7 @@ impl<'a> Environment<'a> {
                     if actual != bindings {
                         return Err(internal!("内包子の宣言束縛が違う").into());
                     }
-                    used_support.extend(
-                        graph
-                            .get(reference)?
-                            .support
-                            .materialize(&self.control)?
-                            .into_iter(),
-                    );
+                    used_support.push(graph.get(reference)?.support.clone());
                     scope.merge(&graph.get(reference)?.scope);
                     Ok(value)
                 };
@@ -7116,8 +7075,7 @@ impl<'a> Environment<'a> {
         if cursor != children.len() {
             return Err(internal!("内包に余分な反復/除外elemがある").into());
         }
-        used_support.sort();
-        used_support.dedup();
+        let used_support = Support::sum(vec![], used_support);
         let computed = if known {
             Some(data::comprehension_value(output, collected, &self.control)?)
         } else {
@@ -7125,7 +7083,7 @@ impl<'a> Environment<'a> {
         };
         if computed != analysis.known_value
             || scope != analysis.scope
-            || used_support != analysis.support
+            || !used_support.same_facts(&analysis.support, &self.control)?
         {
             return Err(internal!("内包の元domain/filter/採用値・支持・範囲が違う").into());
         }
@@ -7146,7 +7104,7 @@ impl<'a> Environment<'a> {
         };
         let (_, analysis) = self.comprehension_parts(graph, *span, &node.arguments, limit)?;
         if !matches!(node.scalar_payload(),Some(value) if analysis.known_value.as_ref()==Some(value))
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || analysis.scalar_scope.as_ref() != Some(&node.scope)
         {
             return Err(internal!("内包Scalarが元入力/値/支持/Scopeと違う").into());
@@ -7193,7 +7151,7 @@ impl<'a> Environment<'a> {
         if own != *expression
             || self.expression_bindings(graph, own)? != bindings
             || node.scope != analysis.scope
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
         {
             return Err(internal!("内包Evaluationが元Source/支持/Scopeと違う").into());
         }
@@ -7498,7 +7456,7 @@ impl<'a> Environment<'a> {
                 member,
                 IterationAnalysis {
                     scope: analysis.scope,
-                    support: analysis.support.into(),
+                    support: analysis.support,
                 },
             ))
         })();
@@ -8013,7 +7971,7 @@ impl<'a> Environment<'a> {
                                 affine: None,
                                 scope: base.clone(),
                                 known_value: Some(value.clone()),
-                                support: original.support.to_flat_facts(&self.control)?,
+                                support: original.support.clone(),
                                 scalar_scope: Some(original.scope.clone()),
                             },
                         );
@@ -8036,7 +7994,7 @@ impl<'a> Environment<'a> {
                                 affine: None,
                                 scope: base.clone(),
                                 known_value: Some(value.clone()),
-                                support: original.support.to_flat_facts(&self.control)?,
+                                support: original.support.clone(),
                                 scalar_scope: Some(original.scope.clone()),
                             },
                         );
@@ -8072,7 +8030,7 @@ impl<'a> Environment<'a> {
                             affine: None,
                             scope: base.clone(),
                             known_value: Some(value.clone()),
-                            support: self.subject_support(value)?.into(),
+                            support: Support::sum(self.subject_support(value)?, []),
                             scalar_scope: Some(subject_scope),
                         },
                     );
@@ -8151,7 +8109,7 @@ impl<'a> Environment<'a> {
                 scope: base,
                 known_value: None,
                 missing: None,
-                support: FlatFacts::default(),
+                support: Support::default(),
                 scalar_scope: None,
             });
         }
@@ -8200,7 +8158,7 @@ impl<'a> Environment<'a> {
                         affine: super::affine::constant(&member, &self.control)?.map(Box::new),
                         scope: base.clone(),
                         known_value: Some(member),
-                        support: analysis.support.to_flat_facts(&self.control)?,
+                        support: analysis.support.clone(),
                         scalar_scope: Some(base.clone()),
                     }
                 }
@@ -9003,7 +8961,7 @@ impl<'a> Environment<'a> {
                     let mut condition_failed = input.condition_failed;
                     let mut condition_pending = input.condition_pending;
                     let mut scope = input.scope.clone();
-                    let mut support = input.support.clone();
+                    let mut support_factors = vec![input.support.clone()];
                     let mut values = Vec::new();
                     let mut known = true;
                     for position in data::comprehension_positions(container, output, &self.control)?
@@ -9040,7 +8998,7 @@ impl<'a> Environment<'a> {
                             condition_failed |= value.condition_failed;
                             condition_pending |= value.condition_pending;
                             scope.merge(&value.scope);
-                            support.make_owned().extend(value.support.into_vec());
+                            support_factors.push(value.support);
                             match value.known_value.as_ref() {
                                 Some(Scalar::Bool(b)) => Some(*b),
                                 None => None,
@@ -9064,7 +9022,7 @@ impl<'a> Environment<'a> {
                                 condition_failed |= value.condition_failed;
                                 condition_pending |= value.condition_pending;
                                 scope.merge(&value.scope);
-                                support.make_owned().extend(value.support.into_vec());
+                                support_factors.push(value.support);
                                 if let Some(value) = value.known_value {
                                     values.push(value);
                                 } else {
@@ -9079,8 +9037,7 @@ impl<'a> Environment<'a> {
                         }
                         self.tick()?;
                     }
-                    support.make_owned().sort();
-                    support.make_owned().dedup();
+                    let support = Support::sum(vec![], support_factors);
                     let known_value = if known {
                         Some(data::comprehension_value(output, values, &self.control)?)
                     } else {
@@ -9115,10 +9072,7 @@ impl<'a> Environment<'a> {
                     let body = self.scoped_ast(arms[arm].body, &local, base, reading)?;
                     let mut scope = input.scope;
                     scope.merge(&body.scope);
-                    let mut support = input.support;
-                    support.make_owned().extend(body.support.into_vec());
-                    support.make_owned().sort();
-                    support.make_owned().dedup();
+                    let support = Support::sum(vec![], [input.support, body.support]);
                     SourceValue {
                         condition_failed: input.condition_failed || body.condition_failed,
                         condition_pending: input.condition_pending || body.condition_pending,
@@ -9153,10 +9107,7 @@ impl<'a> Environment<'a> {
                     let condition_pending = rhs.condition_pending || body.condition_pending;
                     let mut scope = rhs.scope;
                     scope.merge(&body.scope);
-                    let mut support = rhs.support;
-                    support.make_owned().extend(body.support.into_vec());
-                    support.make_owned().sort();
-                    support.make_owned().dedup();
+                    let support = Support::sum(vec![], [rhs.support, body.support]);
                     let symbolic = body.symbolic;
                     let affine = body.affine;
                     let comparison = body.comparison;
@@ -9214,12 +9165,7 @@ impl<'a> Environment<'a> {
                         value.scope = scope;
                         value.scalar_scope =
                             value.known_value.as_ref().map(|_| value.scope.clone());
-                        value
-                            .support
-                            .make_owned()
-                            .extend(condition.support.into_vec());
-                        value.support.make_owned().sort();
-                        value.support.make_owned().dedup();
+                        value.support = Support::sum(vec![], [value.support, condition.support]);
                         return Ok(value);
                     }
                     // localの必要欠測だけを選択枝へ制限する。両枝の評価・出現記録は保つ。
@@ -9302,11 +9248,8 @@ impl<'a> Environment<'a> {
                     let mut scope = condition.scope;
                     scope.merge(&left.scope);
                     scope.merge(&right.scope);
-                    let mut support = condition.support;
-                    support.make_owned().extend(left.support.into_vec());
-                    support.make_owned().extend(right.support.into_vec());
-                    support.make_owned().sort();
-                    support.make_owned().dedup();
+                    let support =
+                        Support::sum(vec![], [condition.support, left.support, right.support]);
                     let scalar_scope = known_value.as_ref().map(|_| scope.clone());
                     SourceValue {
                         condition_failed,
@@ -9333,14 +9276,15 @@ impl<'a> Environment<'a> {
                     let mut local = BTreeMap::new();
                     let mut call_base = base.clone();
                     call_base.readings.insert(declaration.reading.clone());
-                    let mut support = Vec::new();
+                    let mut support_own = Vec::new();
+                    let mut support_factors = Vec::new();
                     let mut arguments = Vec::new();
                     let owned = self.owns_call(id)?;
                     for (parameter, &arg) in params.iter().zip(args) {
                         self.tick()?;
                         let value = self.scoped_ast(arg, variables, base, reading)?;
                         call_base.merge(&value.scope);
-                        support.extend(value.support.iter().cloned());
+                        support_factors.push(value.support.clone());
                         if owned {
                             arguments.push(Self::owned_source_argument(
                                 &value.known_value,
@@ -9362,20 +9306,20 @@ impl<'a> Environment<'a> {
                     };
                     checks.blocked |= inherited_pending;
                     call_base.merge(&checks.scope);
-                    support.extend(checks.support);
-                    if let Some(failure) = &checks.failure {
-                        self.capture_assembly_condition(
-                            expression.span,
-                            "View実引数のownerが一致しない",
-                            failure,
-                            &support,
-                        );
-                    }
+                    support_own.extend(checks.support);
                     if checks.failure.is_some() || checks.blocked {
                         let condition_failed = inherited_failure || checks.failure.is_some();
                         let condition_pending = inherited_pending || checks.blocked;
-                        support.sort();
-                        support.dedup();
+                        let support = Support::sum(support_own, support_factors);
+                        if let Some(failure) = &checks.failure {
+                            let flat = support.to_flat_facts(&self.control)?;
+                            self.capture_assembly_condition(
+                                expression.span,
+                                "View実引数のownerが一致しない",
+                                failure,
+                                &flat,
+                            );
+                        }
                         return Ok(SourceValue {
                             condition_failed,
                             condition_pending,
@@ -9385,7 +9329,7 @@ impl<'a> Environment<'a> {
                             scalar_scope: None,
                             scope: call_base,
                             known_value: None,
-                            support: support.into(),
+                            support,
                         });
                     }
                     for value in local.values_mut() {
@@ -9401,7 +9345,7 @@ impl<'a> Environment<'a> {
                         )
                     })?;
                     call_base.merge(&body.scope);
-                    support.extend(body.support.into_vec());
+                    support_factors.push(body.support);
                     let returned = Self::owned_source_argument(
                         &body.known_value,
                         body.symbolic.as_deref(),
@@ -9414,15 +9358,15 @@ impl<'a> Environment<'a> {
                         expression.span,
                     )?;
                     call_base.merge(&checks.scope);
-                    support.extend(checks.support);
-                    support.sort();
-                    support.dedup();
+                    support_own.extend(checks.support);
+                    let support = Support::sum(support_own, support_factors);
                     if let Some(failure) = &checks.failure {
+                        let flat = support.to_flat_facts(&self.control)?;
                         self.capture_assembly_condition(
                             expression.span,
                             "View戻り値のownerが一致しない",
                             failure,
-                            &support,
+                            &flat,
                         );
                     }
                     let failed = checks.failure.is_some() || checks.blocked;
@@ -9439,7 +9383,7 @@ impl<'a> Environment<'a> {
                         },
                         scope: call_base,
                         known_value: if failed { None } else { body.known_value },
-                        support: support.into(),
+                        support,
                     }
                 }
                 ExprKind::Fn { .. }
@@ -9470,7 +9414,7 @@ impl<'a> Environment<'a> {
                     };
                     let mut symbolic_arguments: Option<Vec<SymbolicValue>> = None;
                     let mut scope = base.clone();
-                    let mut support = Vec::new();
+                    let mut support_factors = Vec::new();
                     let mut values = Vec::new();
                     let mut known = true;
                     let mut condition_failed = false;
@@ -9482,7 +9426,7 @@ impl<'a> Environment<'a> {
                         condition_failed |= child.condition_failed;
                         condition_pending |= child.condition_pending;
                         scope.merge(&child.scope);
-                        support.extend(child.support.into_vec());
+                        support_factors.push(child.support);
                         if let Some(value) = child.known_value {
                             match &mut symbolic_arguments {
                                 Some(args) => args.push(SymbolicValue::Known(value)),
@@ -9515,24 +9459,25 @@ impl<'a> Environment<'a> {
                         }
                         self.tick()?;
                     }
-                    support.sort();
-                    support.dedup();
                     let path = if known && self.is_path(id)? {
                         Some(self.path_operation(id, &values)?)
                     } else {
                         None
                     };
+                    let mut support_own = Vec::new();
                     if let Some(path) = &path {
                         scope.merge(&path.scope);
-                        support.extend(path.support.iter().cloned());
-                        support.sort();
-                        support.dedup();
+                        support_own.extend(path.support.iter().cloned());
+                    }
+                    let support = Support::sum(support_own, support_factors);
+                    if let Some(path) = &path {
                         if let Some(failure) = &path.failure {
+                            let flat = support.to_flat_facts(&self.control)?;
                             self.capture_assembly_condition(
                                 expression.span,
                                 "Pathの端点または実引数が一致しない",
                                 failure,
-                                &support,
+                                &flat,
                             );
                         }
                         condition_failed |= path.failure.is_some();
@@ -9589,11 +9534,12 @@ impl<'a> Environment<'a> {
                             let [table, argument] = values.as_slice() else {
                                 return Err(internal!("Map適用の実引数数が違う").into());
                             };
+                            let flat = support.to_flat_facts(&self.control)?;
                             self.capture_assembly_condition(
                                 expression.span,
                                 "Mapの実引数が定義域にない",
                                 &(table.clone(), argument.clone()),
-                                &support,
+                                &flat,
                             );
                         }
                         condition_failed = true;
@@ -9612,7 +9558,7 @@ impl<'a> Environment<'a> {
                         comparison: None,
                         affine,
                         scope,
-                        support: support.into(),
+                        support,
                         known_value,
                         scalar_scope,
                     }
@@ -9815,10 +9761,7 @@ impl<'a> Environment<'a> {
                             if value.is_some() {
                                 let actual = self.retain_assembly_probe(*rhs, probe)?;
                                 scope.merge(&actual.scope);
-                                let support = support.make_owned();
-                                support.extend(actual.support.into_vec());
-                                support.sort();
-                                support.dedup();
+                                support = Support::sum(vec![], [support, actual.support]);
                                 known_value = value;
                             }
                         } else {
@@ -9840,9 +9783,7 @@ impl<'a> Environment<'a> {
             }
             let right = self.scoped_ast(*rhs, variables, base, reading)?;
             scope.merge(&right.scope);
-            support.make_owned().extend(right.support.into_vec());
-            support.make_owned().sort();
-            support.make_owned().dedup();
+            let support = Support::sum(vec![], [support, right.support]);
             let affine = super::affine::binary(
                 *op,
                 left_affine.as_deref(),
@@ -9998,7 +9939,7 @@ impl<'a> Environment<'a> {
                     affine: None,
                     scope,
                     known_value: None,
-                    support: enumeration.support.into(),
+                    support: Support::sum(enumeration.support, []),
                     scalar_scope: None,
                 },
                 enumeration.values,
@@ -10106,7 +10047,7 @@ impl<'a> Environment<'a> {
             }
             let mut condition_failed = input.condition_failed;
             let mut condition_pending = input.condition_pending;
-            let mut support = input.support.clone().into_vec();
+            let mut support_factors = vec![input.support.clone()];
             let mut values = Vec::new();
             for (index, item) in items.into_iter().enumerate() {
                 self.tick()?;
@@ -10139,7 +10080,7 @@ impl<'a> Environment<'a> {
                 condition_failed |= body.condition_failed;
                 condition_pending |= body.condition_pending;
                 scope.merge(&body.scope);
-                support.extend(body.support.into_vec());
+                support_factors.push(body.support);
                 values.push(match body.known_value {
                     Some(Scalar::Bool(value)) => Some(value),
                     None => None,
@@ -10147,8 +10088,7 @@ impl<'a> Environment<'a> {
                 });
                 self.tick()?;
             }
-            support.sort();
-            support.dedup();
+            let support = Support::sum(vec![], support_factors);
             let known_value =
                 quantifier::reduce(spec.kind, &values, &self.control)?.map(Scalar::Bool);
             SourceValue {
@@ -10160,7 +10100,7 @@ impl<'a> Environment<'a> {
                 scalar_scope: known_value.as_ref().map(|_| scope.clone()),
                 scope,
                 known_value,
-                support: support.into(),
+                support,
             }
         };
         if result.condition_failed || result.condition_pending {
@@ -10259,14 +10199,7 @@ impl<'a> Environment<'a> {
         let (known_value, scalar_scope) = if assigned.is_none() && repaired.is_some() {
             let (_, value) = repaired.ok_or(internal!("修復slot値がない"))?;
             if let Some(source_support) = self.state.architecture_support(&position) {
-                let source_support = source_support.to_flat_facts(&self.control)?;
-                if support.iter().all(|f| source_support.contains(f)) {
-                    support = source_support;
-                } else {
-                    support.make_owned().extend(source_support.iter().cloned());
-                    support.make_owned().sort();
-                    support.make_owned().dedup();
-                }
+                support = Support::sum(vec![], [support, source_support.clone()]);
             }
             self.state.merge_architecture_scope(&mut scope);
             (Some(value), self.state.architecture_scalar_scope(&position))
@@ -10284,7 +10217,7 @@ impl<'a> Environment<'a> {
             } else {
                 value.clone()
             };
-            support.make_owned().push(position);
+            support = Support::sum(vec![position], [support]);
             (Some(value), Some(scalar_scope))
         } else if let Some((value, fact)) = transported {
             let Slot::Known { origin, .. } = &field.slot else {
@@ -10294,7 +10227,7 @@ impl<'a> Environment<'a> {
             scope.merge(&owner_scope);
             let mut scalar_scope = request_base.clone();
             scalar_scope.merge(&owner_scope);
-            support.make_owned().push(fact);
+            support = Support::sum(vec![fact], [support]);
             (Some(value), Some(scalar_scope))
         } else {
             match &field.slot {
@@ -10303,14 +10236,13 @@ impl<'a> Environment<'a> {
                     scope.merge(&owner_scope);
                     let mut scalar_scope = request_base.clone();
                     scalar_scope.merge(&owner_scope);
-                    support
-                        .make_owned()
-                        .push(Fact::from(archsig_input::archmap::FactData {
-                            snapshot: snapshot.clone(),
-                            subject: subject.clone(),
-                            field: Some(field.name.clone()),
-                            atom: Some(atom.clone()),
-                        }));
+                    let atom_fact = Fact::from(archsig_input::archmap::FactData {
+                        snapshot: snapshot.clone(),
+                        subject: subject.clone(),
+                        field: Some(field.name.clone()),
+                        atom: Some(atom.clone()),
+                    });
+                    support = Support::sum(vec![atom_fact], [support]);
                     (
                         Some(
                             self.indexes
@@ -10391,8 +10323,6 @@ impl<'a> Environment<'a> {
         } else {
             None
         };
-        support.make_owned().sort();
-        support.make_owned().dedup();
         Ok(SourceValue {
             condition_failed: false,
             condition_pending: false,
@@ -11308,7 +11238,7 @@ impl<'a> Environment<'a> {
         self.validate_at(graph, graph.get(value)?, value.0)?;
         let analysis = self.analyze_source(graph, span, bindings)?;
         if node.scope != analysis.scope
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || analysis.known_value.as_ref() != Some(&expected)
         {
             return Err(internal!("型binder Evaluationの元Scope/支持が違う").into());
@@ -11777,17 +11707,10 @@ impl<'a> Environment<'a> {
                 }
             }
         }
-        // 各bodyの共通支持をN回展開せず、旧sorted/unique契約の列を最後に一度作る。
+        // 各bodyの共通支持をN回展開せず、支持DAGのまま合成・照合する。
         #[cfg(test)]
         data::observe_actual(span, self.current_context(graph), "quant_parts_support", 0);
-        let support = Support::sum(vec![], support).to_flat_facts(&self.control)?;
-        #[cfg(test)]
-        data::observe_actual(
-            span,
-            self.current_context(graph),
-            "quant_parts_support_verified",
-            0,
-        );
+        let support = Support::sum(vec![], support);
         let failed = children.iter().any(|r| {
             graph.nodes[r.0]
                 .reasons
@@ -11806,13 +11729,20 @@ impl<'a> Environment<'a> {
         if !matches!(graph.get(source)?.rule, Rule::OrdinarySource(_)) {
             let analysis = self.analyze_source(graph, span, bindings)?;
             if analysis.known_value != computed
-                || analysis.support != support
+                || !analysis.support.same_facts(&support, &self.control)?
                 || !analysis.scope.source_compatible(&scope)
                 || !graph.get(source)?.scope.source_compatible(&scope)
             {
                 return Err(internal!("量化の元AST/Bool集約/支持/Scopeが違う").into());
             }
         }
+        #[cfg(test)]
+        data::observe_actual(
+            span,
+            self.current_context(graph),
+            "quant_parts_support_verified",
+            0,
+        );
         Ok((
             SourceAnalysis {
                 condition_failed: failed,
@@ -11823,7 +11753,7 @@ impl<'a> Environment<'a> {
                 scalar_scope: computed.as_ref().map(|_| scope.clone()),
                 scope,
                 known_value: computed,
-                support: support.into(),
+                support,
                 missing: None,
             },
             finite,
@@ -11890,7 +11820,7 @@ impl<'a> Environment<'a> {
             self.quant_parts(graph, source, &node.arguments, &node.scope, limit)?;
         if !matches!(node.scalar_payload(),Some(value) if analysis.known_value.as_ref()==Some(value))
             || node.scope != analysis.scope
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
         {
             return Err(internal!("量化Scalarの値/元Scope/支持が違う").into());
         }
@@ -11961,7 +11891,7 @@ impl<'a> Environment<'a> {
         let (analysis, domain) =
             self.quant_parts(graph, *expression, &children, &node.scope, limit)?;
         if node.scope != analysis.scope
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || value.map(|r| graph.scalar(r)).transpose() != Ok(analysis.known_value.as_ref())
         {
             return Err(internal!("量化Evaluationの値/Scope/支持が違う").into());
@@ -12318,7 +12248,7 @@ impl<'a> Environment<'a> {
                     .chain([*domain])
                     .chain(instances.iter().copied())
                     .collect::<Vec<_>>()
-            || node.support.to_flat_facts(&self.control)? != analysis.support
+            || !node.support.same_facts(&analysis.support, &self.control)?
             || node.scope != analysis.scope
             || !node.evidence.is_empty()
             || !node.reasons.is_empty()

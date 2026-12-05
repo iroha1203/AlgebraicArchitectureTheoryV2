@@ -497,7 +497,7 @@ pub(in crate::observed) fn compile_inputs(
                 change.span,
             )?;
             scope.merge(&base.scope);
-            support.extend(base.support.iter().cloned());
+            base.support.extend_into(&mut support, &fixed.control)?;
             let base_value = base.known_value;
             let input_domain = inputs.and_then(|inputs| {
                 inputs

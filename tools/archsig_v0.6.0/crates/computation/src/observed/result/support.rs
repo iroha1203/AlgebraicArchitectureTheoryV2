@@ -2,7 +2,8 @@
 use super::{Fact, FlatFacts, ValidationFailure};
 use archsig_common::control::{Checkpoint, Control};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap, HashSet},
+    hash::{BuildHasherDefault, Hasher},
     sync::{Arc, OnceLock},
 };
 
@@ -91,6 +92,14 @@ impl Support {
         self.compare_recipe(other, None)
             .expect("停止Control無しの表現比較")
     }
+    /// 中断 checkpoint 付きで表現の高速一致を判定する。
+    pub(crate) fn same_recipe_checked(
+        &self,
+        other: &Self,
+        control: &Control,
+    ) -> Result<bool, ValidationFailure> {
+        self.compare_recipe(other, Some(control))
+    }
     fn compare_recipe(
         &self,
         other: &Self,
@@ -139,6 +148,12 @@ impl Support {
     pub(crate) fn is_empty(&self, control: &Control) -> Result<bool, ValidationFailure> {
         Ok(!self.any_fact(control, |_| true)?)
     }
+    pub(crate) fn ptr_id(&self) -> usize {
+        Arc::as_ptr(&self.0) as usize
+    }
+    pub(crate) fn factors(&self) -> &[Support] {
+        &self.0.factors
+    }
     pub(crate) fn direct_facts(&self) -> &[Fact] {
         &self.0.own
     }
@@ -152,7 +167,178 @@ impl Support {
         if self.compare_recipe(other, Some(control))? {
             return Ok(true);
         }
-        Ok(self.materialize(control)? == other.materialize(control)?)
+        if let Some(equal) = self.same_union_facts(other, control)? {
+            return Ok(equal);
+        }
+        Ok(self.to_flat_facts(control)? == other.to_flat_facts(control)?)
+    }
+    fn is_fact_union_normalized(&self) -> bool {
+        self.0.union == Some(UnionOrder::Fact)
+            || (self.0.factors.is_empty() && self.0.own.len() <= 1)
+    }
+    /// 小規模な直接因子列（各16件以下）で `superset` が `subset` 自身を直接因子に含み、
+    /// 残りの直接因子もすべて空または `subset` の直接因子に含まれる場合、
+    /// ヒープ確保なしで同値を判定する。大規模な因子列は直後の O(|A|+|B|) かつ
+    /// checkpoint 付きの `same_pruned_direct_roots` へ委ねる。
+    fn direct_factor_subset_eq(subset: &Self, superset: &Self) -> bool {
+        const DIRECT_SUBSET_FACTOR_LIMIT: usize = 16;
+        if !superset.0.own.is_empty()
+            || superset.0.factors.is_empty()
+            || superset.0.factors.len() > DIRECT_SUBSET_FACTOR_LIMIT
+            || subset.0.factors.len() > DIRECT_SUBSET_FACTOR_LIMIT
+        {
+            return false;
+        }
+        let sub_id = subset.ptr_id();
+        let mut saw_sub = false;
+        for factor in &superset.0.factors {
+            let id = factor.ptr_id();
+            if id == sub_id {
+                saw_sub = true;
+                continue;
+            }
+            if factor.0.own.is_empty() && factor.0.factors.is_empty() {
+                continue;
+            }
+            if !subset.0.factors.iter().any(|f| f.ptr_id() == id) {
+                return false;
+            }
+        }
+        saw_sub
+    }
+    /// 両側が UnionOrder::Fact で正規化される場合、共通の因子・own バッファを相殺して
+    /// 巨大な共有因子を展開せずに集合同値を判定する。
+    fn same_union_facts(
+        &self,
+        other: &Self,
+        control: &Control,
+    ) -> Result<Option<bool>, ValidationFailure> {
+        if !self.is_fact_union_normalized() || !other.is_fact_union_normalized() {
+            return Ok(None);
+        }
+        if Self::direct_factor_subset_eq(self, other) || Self::direct_factor_subset_eq(other, self)
+        {
+            return Ok(Some(true));
+        }
+        if self.same_pruned_direct_roots(other, control)? {
+            return Ok(Some(true));
+        }
+        let own_a = collect_reachable_own_slices(self, None, control)?;
+        let own_b = collect_reachable_own_slices(other, None, control)?;
+        let mut only_a: Vec<&[Fact]> = Vec::new();
+        let mut shared: Vec<(&[Fact], bool)> = Vec::new();
+        for (&key, &(slice, sorted)) in &own_a {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            if let Some(&(_, sorted_b)) = own_b.get(&key) {
+                shared.push((slice, sorted || sorted_b));
+            } else {
+                only_a.push(slice);
+            }
+        }
+        let mut only_b: Vec<&[Fact]> = Vec::new();
+        for (&key, &(slice, _)) in &own_b {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            if !own_a.contains_key(&key) {
+                only_b.push(slice);
+            }
+        }
+        if only_a.is_empty() && only_b.is_empty() {
+            return Ok(Some(true));
+        }
+        let mut facts_a: BTreeSet<&Fact> = BTreeSet::new();
+        for slice in only_a {
+            for fact in slice {
+                control
+                    .checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(ValidationFailure::Stop)?;
+                facts_a.insert(fact);
+            }
+        }
+        let mut facts_b: BTreeSet<&Fact> = BTreeSet::new();
+        for slice in only_b {
+            for fact in slice {
+                control
+                    .checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(ValidationFailure::Stop)?;
+                facts_b.insert(fact);
+            }
+        }
+        if facts_a == facts_b {
+            return Ok(Some(true));
+        }
+        // 対称差のすべての Fact が shared に含まれるときに限り両集合は一致する。
+        // 大きな未整列 slice が shared にある場合は呼び出し元の展開比較へフォールバックする。
+        const LINEAR_SCAN_LIMIT: usize = 32;
+        if shared
+            .iter()
+            .any(|(slice, sorted)| !*sorted && slice.len() > LINEAR_SCAN_LIMIT)
+        {
+            return Ok(None);
+        }
+        for fact in facts_a
+            .difference(&facts_b)
+            .chain(facts_b.difference(&facts_a))
+        {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            let found = shared.iter().any(|(slice, sorted)| {
+                if *sorted {
+                    slice.binary_search(fact).is_ok()
+                } else {
+                    slice.contains(fact)
+                }
+            });
+            if !found {
+                return Ok(Some(false));
+            }
+        }
+        Ok(Some(true))
+    }
+    /// 直接因子に共通の root がある場合、その共有部分 DAG を展開せずに差分側だけで
+    /// 一致を検証する（不一致時は false を返し完全走査へフォールバックする）。
+    fn same_pruned_direct_roots(
+        &self,
+        other: &Self,
+        control: &Control,
+    ) -> Result<bool, ValidationFailure> {
+        if self.0.factors.is_empty() && other.0.factors.is_empty() {
+            return Ok(false);
+        }
+        let mut roots_a: PtrSet<usize> =
+            HashSet::with_capacity_and_hasher(self.0.factors.len() + 1, Default::default());
+        roots_a.insert(self.ptr_id());
+        for factor in &self.0.factors {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            roots_a.insert(factor.ptr_id());
+        }
+        let mut shared_roots: PtrSet<usize> = HashSet::default();
+        if roots_a.contains(&other.ptr_id()) {
+            shared_roots.insert(other.ptr_id());
+        }
+        for factor in &other.0.factors {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            if roots_a.contains(&factor.ptr_id()) {
+                shared_roots.insert(factor.ptr_id());
+            }
+        }
+        if shared_roots.is_empty() {
+            return Ok(false);
+        }
+        let own_a = collect_reachable_own_slices(self, Some(&shared_roots), control)?;
+        let own_b = collect_reachable_own_slices(other, Some(&shared_roots), control)?;
+        if own_a.len() != own_b.len() {
+            return Ok(false);
+        }
+        Ok(own_a.keys().all(|k| own_b.contains_key(k)))
     }
     /// 順序非依存のquery専用。同じ共有因子は一度だけ訪問する。
     /// 元配列の順序・重複を配送するAPIとしては使用しない。
@@ -258,6 +444,77 @@ impl Support {
         }
         Ok(None)
     }
+    fn cached_sorted_facts(&self) -> Option<&FlatFacts> {
+        if self.0.factors.is_empty()
+            && (self.0.own.len() <= 1 || self.0.union == Some(UnionOrder::Fact))
+        {
+            return Some(&self.0.own);
+        }
+        if self.0.union == Some(UnionOrder::Fact) {
+            return self.0.materialized.get();
+        }
+        None
+    }
+    fn try_merge_sorted_union(
+        &self,
+        control: &Control,
+    ) -> Result<Option<FlatFacts>, ValidationFailure> {
+        if self.0.union != Some(UnionOrder::Fact)
+            || self.0.factors.is_empty()
+            || self.0.factors.len() > 4
+        {
+            return Ok(None);
+        }
+        let mut factor_slices: Vec<&FlatFacts> = Vec::with_capacity(self.0.factors.len());
+        for factor in &self.0.factors {
+            let Some(cached) = factor.cached_sorted_facts() else {
+                return Ok(None);
+            };
+            factor_slices.push(cached);
+        }
+        // 単一因子で own がすべて既含なら Arc 共有で O(|own| log N) 短絡する。
+        if factor_slices.len() == 1 {
+            let base = factor_slices[0];
+            let mut all_present = true;
+            for fact in &self.0.own {
+                control
+                    .checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(ValidationFailure::Stop)?;
+                if base.binary_search(fact).is_err() {
+                    all_present = false;
+                    break;
+                }
+            }
+            if all_present {
+                return Ok(Some(base.clone()));
+            }
+        }
+        // 整列済み因子同士を線形マージ（Fact::cmp の Arc::ptr_eq 短絡を活かし BTreeSet を回避）。
+        let mut merged: Vec<Fact> = if self.0.own.is_empty() {
+            Vec::new()
+        } else {
+            self.0.own.as_slice().to_vec()
+        };
+        for slice in factor_slices {
+            if merged.is_empty() {
+                merged = slice.as_slice().to_vec();
+                continue;
+            }
+            if slice.is_empty() {
+                continue;
+            }
+            merged = merge_sorted_fact_slices(&merged, slice.as_slice(), control)?;
+        }
+        Ok(Some(FlatFacts::from(merged)))
+    }
+    pub(crate) fn extend_into<C: Extend<Fact>>(
+        &self,
+        out: &mut C,
+        control: &Control,
+    ) -> Result<(), ValidationFailure> {
+        out.extend(self.to_flat_facts(control)?.iter().cloned());
+        Ok(())
+    }
     pub(crate) fn to_flat_facts(&self, control: &Control) -> Result<FlatFacts, ValidationFailure> {
         control
             .checkpoint(Checkpoint::FiniteIteration)
@@ -272,7 +529,11 @@ impl Support {
         if !skip_cache && let Some(cached) = self.0.materialized.get() {
             return Ok(cached.clone());
         }
-        let flat = FlatFacts::from(self.materialize(control)?);
+        let flat = if !skip_cache && let Some(merged) = self.try_merge_sorted_union(control)? {
+            merged
+        } else {
+            FlatFacts::from(self.materialize(control)?)
+        };
         if !skip_cache {
             let _ = self.0.materialized.set(flat.clone());
         }
@@ -459,6 +720,177 @@ mod tests {
         assert_eq!(depth, DEPTH);
         drop(root);
     }
+    #[test]
+    fn sorted_union_merge_matches_materialize_and_reuses_arc_on_subset() {
+        let control = Control::unlimited();
+        let base = Support::sum(vec![fact("a"), fact("c"), fact("e")], []);
+        let base_flat = base.to_flat_facts(&control).unwrap();
+        // 既存要素の重複加算は Arc 共有で短絡される。
+        let subset = Support::sum(vec![fact("c")], [base.clone()]);
+        let subset_flat = subset.to_flat_facts(&control).unwrap();
+        assert_eq!(subset_flat.as_slice(), base_flat.as_slice());
+        assert_eq!(subset_flat.as_ptr(), base_flat.as_ptr());
+
+        // 2 つの整列済み union 因子のマージ結果が materialize と完全一致する。
+        let left = Support::sum(vec![fact("b")], [base.clone()]);
+        let right = Support::sum(vec![fact("d")], [base]);
+        let _ = left.to_flat_facts(&control).unwrap();
+        let _ = right.to_flat_facts(&control).unwrap();
+        let combined = Support::sum(vec![fact("f")], [left, right]);
+        let merged = combined.to_flat_facts(&control).unwrap();
+        assert_eq!(
+            merged.as_slice(),
+            combined.materialize(&control).unwrap().as_slice()
+        );
+        assert_eq!(
+            merged.as_slice(),
+            &[
+                fact("a"),
+                fact("b"),
+                fact("c"),
+                fact("d"),
+                fact("e"),
+                fact("f")
+            ]
+        );
+    }
+
+    #[test]
+    fn same_facts_cancels_shared_union_leaves_and_preserves_raw_order() {
+        let control = Control::unlimited();
+        let large_shared = Support::sum((0..64).map(|i| fact(&format!("s{i:03}"))).collect(), []);
+        let left = Support::sum(vec![fact("x")], [large_shared.clone()]);
+        let right = Support::sum(
+            vec![],
+            [
+                left.clone(),
+                Support::sum(vec![fact("x")], []),
+                large_shared.clone(),
+            ],
+        );
+        assert!(left.same_facts(&right, &control).unwrap());
+
+        // 共有葉に既含の要素を追加しただけの union も一致する。
+        let redundant = Support::sum(vec![fact("s010"), fact("x")], [large_shared.clone()]);
+        assert!(left.same_facts(&redundant, &control).unwrap());
+
+        // 共有葉にない要素が含まれると不一致になる。
+        let extra = Support::sum(vec![fact("x"), fact("y")], [large_shared]);
+        assert!(!left.same_facts(&extra, &control).unwrap());
+
+        // 未整列の raw Support::from は順序差を保つ。
+        let raw_unsorted = Support::from(vec![fact("b"), fact("a")]);
+        let union_sorted = Support::sum(vec![fact("a"), fact("b")], []);
+        assert!(!raw_unsorted.same_facts(&union_sorted, &control).unwrap());
+
+        // 16件超の直接因子列でも順序違いの同値・1件違いの不一致を正しく判定する。
+        let many: Vec<Support> = (0..24)
+            .map(|i| Support::sum(vec![fact(&format!("m{i:02}"))], []))
+            .collect();
+        let forward = Support::sum(vec![], many.clone());
+        let reversed = Support::sum(vec![], many.iter().rev().cloned());
+        assert!(forward.same_facts(&reversed, &control).unwrap());
+        let mut altered = many;
+        altered[23] = Support::sum(vec![fact("m99")], []);
+        let different = Support::sum(vec![], altered);
+        assert!(!forward.same_facts(&different, &control).unwrap());
+    }
+}
+
+#[derive(Default)]
+struct PtrHasher(u64);
+
+impl Hasher for PtrHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = self.0.rotate_left(5) ^ u64::from(b);
+            self.0 = self.0.wrapping_mul(0x517cc1b727220a95);
+        }
+    }
+    fn write_usize(&mut self, i: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (i as u64)).wrapping_mul(0x517cc1b727220a95);
+    }
+}
+
+type PtrMap<K, V> = HashMap<K, V, BuildHasherDefault<PtrHasher>>;
+type PtrSet<K> = HashSet<K, BuildHasherDefault<PtrHasher>>;
+
+fn collect_reachable_own_slices<'a>(
+    root: &'a Support,
+    pruned_roots: Option<&PtrSet<usize>>,
+    control: &Control,
+) -> Result<PtrMap<(usize, usize), (&'a [Fact], bool)>, ValidationFailure> {
+    let mut pending = vec![root];
+    let mut visited: PtrSet<usize> = HashSet::default();
+    let mut own_slices: PtrMap<(usize, usize), (&'a [Fact], bool)> = HashMap::default();
+    while let Some(support) = pending.pop() {
+        control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(ValidationFailure::Stop)?;
+        let id = support.ptr_id();
+        if pruned_roots.is_some_and(|pruned| pruned.contains(&id)) {
+            continue;
+        }
+        if !visited.insert(id) {
+            continue;
+        }
+        if !support.0.own.is_empty() {
+            let slice = support.0.own.as_slice();
+            let sorted = support.0.union == Some(UnionOrder::Fact) || slice.len() <= 1;
+            let key = (slice.as_ptr() as usize, slice.len());
+            own_slices
+                .entry(key)
+                .and_modify(|entry| entry.1 |= sorted)
+                .or_insert((slice, sorted));
+        }
+        pending.extend(support.0.factors.iter());
+    }
+    Ok(own_slices)
+}
+
+fn merge_sorted_fact_slices(
+    left: &[Fact],
+    right: &[Fact],
+    control: &Control,
+) -> Result<Vec<Fact>, ValidationFailure> {
+    let mut out = Vec::with_capacity(left.len().max(right.len()));
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < left.len() && j < right.len() {
+        control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(ValidationFailure::Stop)?;
+        match left[i].cmp(&right[j]) {
+            std::cmp::Ordering::Less => {
+                out.push(left[i].clone());
+                i += 1;
+            }
+            std::cmp::Ordering::Greater => {
+                out.push(right[j].clone());
+                j += 1;
+            }
+            std::cmp::Ordering::Equal => {
+                out.push(left[i].clone());
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    for fact in &left[i..] {
+        control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(ValidationFailure::Stop)?;
+        out.push(fact.clone());
+    }
+    for fact in &right[j..] {
+        control
+            .checkpoint(Checkpoint::FiniteIteration)
+            .map_err(ValidationFailure::Stop)?;
+        out.push(fact.clone());
+    }
+    Ok(out)
 }
 
 // 診断表示で支持DAG全体を再帰的に展開しない。完全Fact列はwireの明示射影で得る。

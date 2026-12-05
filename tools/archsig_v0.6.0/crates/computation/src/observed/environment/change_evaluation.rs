@@ -35,8 +35,8 @@ pub(super) fn known(value: Scalar) -> SourceValue {
 }
 
 impl Update {
-    fn retain(&mut self, value: &SourceValue) {
-        self.support.extend(value.support.iter().cloned());
+    fn retain(&mut self, value: &SourceValue, control: &Control) -> Result<(), ValidationFailure> {
+        value.support.extend_into(&mut self.support, control)?;
         self.scope.merge(&value.scope);
         if value.condition_failed {
             self.state = State::ConditionFailed;
@@ -45,6 +45,7 @@ impl Update {
         {
             self.state = State::Undetermined;
         }
+        Ok(())
     }
 }
 
@@ -224,7 +225,7 @@ fn evaluate_inner(
     }
     if !skip_guard && let Some(guard) = guard {
         let value = environment.scoped_ast(*guard, &vars, &base, &declaration.reading)?;
-        result.retain(&value);
+        result.retain(&value, &environment.control)?;
         if result.state != State::Ready {
             return Ok(result);
         }
@@ -251,7 +252,7 @@ fn evaluate_inner(
                 let value = environment.scoped_ast(*value, &vars, &base, &declaration.reading)?;
                 // 未使用の値そのものは強制しないが、式の適合条件は通常letと同じく残す。
                 if value.condition_failed || value.condition_pending {
-                    result.retain(&value);
+                    result.retain(&value, &environment.control)?;
                     break;
                 }
                 vars.insert(name.name.clone(), value);
@@ -264,7 +265,7 @@ fn evaluate_inner(
             } => {
                 let condition =
                     environment.scoped_ast(*cond, &vars, &base, &declaration.reading)?;
-                result.retain(&condition);
+                result.retain(&condition, &environment.control)?;
                 if result.state != State::Ready {
                     break;
                 }
@@ -279,7 +280,7 @@ fn evaluate_inner(
                 updates,
             } => {
                 let target = environment.scoped_ast(*target, &vars, &base, &declaration.reading)?;
-                result.retain(&target);
+                result.retain(&target, &environment.control)?;
                 let Some(Scalar::Subject {
                     snapshot,
                     subject,
@@ -298,7 +299,7 @@ fn evaluate_inner(
                     }
                     let value =
                         environment.scoped_ast(*expression, &vars, &base, &declaration.reading)?;
-                    result.retain(&value);
+                    result.retain(&value, &environment.control)?;
                     if let Some(value) = value.known_value {
                         result.values.push((
                             Fact::from(archsig_input::archmap::FactData {
@@ -325,7 +326,7 @@ fn evaluate_inner(
                         &declaration.reading,
                         declaration.span,
                     )?;
-                    result.retain(&value);
+                    result.retain(&value, &environment.control)?;
                     if let Some(value) = value.known_value {
                         result.values.push((
                             Fact::from(archsig_input::archmap::FactData {
@@ -578,7 +579,7 @@ pub(in crate::observed) fn candidate(
                     &declaration.reading,
                     declaration.span,
                 )?;
-                update.retain(&old);
+                update.retain(&old, &environment.control)?;
                 if let Some(value) = old.known_value {
                     values.insert(fact, value);
                 } else {

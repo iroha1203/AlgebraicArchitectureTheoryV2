@@ -6,6 +6,9 @@ mod fixture {
     include!("../../../../../../tests/common/primitive_valuation_data.rs");
 }
 use archsig_common::control::quiet;
+fn facts(support: &Support) -> Vec<Fact> {
+    support.materialize_for_test()
+}
 fn fp(p: &str, n: i32) -> Scalar {
     Scalar::Fp {
         modulus: p.into(),
@@ -79,13 +82,13 @@ fn known_candidates_share_positions_and_reuse_original_helpers_without_changing_
         let v = expression(&e, "value", false);
         assert_eq!(v.known_value, Some(fp("2", 1)));
         assert!(v.scope.assignments);
-        assert_eq!(v.support, vec![slot("p", "quantity")]);
+        assert_eq!(facts(&v.support), vec![slot("p", "quantity")]);
     }
     let normal = Environment::new(&i, &quiet()).unwrap();
     let v = expression(&normal, "selected", false);
     assert_eq!(v.known_value, Some(fp("2", 0)));
     assert!(!v.scope.assignments);
-    assert!(v.support.iter().any(|f| f.atom.as_deref() == Some("xp")));
+    assert!(facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("xp")));
     assert_eq!(i.sources(), &bytes);
 }
 #[test]
@@ -101,8 +104,8 @@ fn distinct_candidate_caches_and_repeated_reads_keep_their_own_values() {
         for _ in 0..3 {
             let v = expression(&e, "selected", false);
             assert_eq!(v.known_value, Some(fp("2", n)));
-            assert!(v.support.contains(&slot("p", "quantity")));
-            assert!(!v.support.iter().any(|f| f.atom.as_deref() == Some("xp")));
+            assert!(facts(&v.support).contains(&slot("p", "quantity")));
+            assert!(!facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("xp")));
         }
     }
 }
@@ -129,8 +132,7 @@ fn candidate_boolean_changes_original_if_and_guard_without_becoming_law_evidence
             Some(Scalar::Bool(true))
         );
         assert!(
-            expression(&e, "selected", false)
-                .support
+            facts(&expression(&e, "selected", false).support)
                 .iter()
                 .any(|f| f.atom.as_deref() == Some("yp"))
         );
@@ -148,10 +150,10 @@ fn candidate_reference_selects_the_original_target_field_and_its_own_candidate()
         .unwrap();
     let v = expression(&e, "through", false);
     assert_eq!(v.known_value, Some(fp("2", 1)));
-    assert!(v.support.contains(&slot("p", "link")));
-    assert!(v.support.iter().any(|f| f.atom.as_deref() == Some("xq")));
+    assert!(facts(&v.support).contains(&slot("p", "link")));
+    assert!(facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("xq")));
     assert!(
-        !v.support
+        !facts(&v.support)
             .iter()
             .any(|f| f.atom.as_deref() == Some("lp") || f.atom.as_deref() == Some("xp"))
     );
@@ -163,7 +165,7 @@ fn candidate_reference_selects_the_original_target_field_and_its_own_candidate()
     .unwrap();
     let v = expression(&e, "through", false);
     assert_eq!(v.known_value, Some(fp("2", 0)));
-    assert_eq!(v.support, vec![slot("p", "link"), slot("q", "quantity")]);
+    assert_eq!(facts(&v.support), vec![slot("p", "link"), slot("q", "quantity")]);
 }
 #[test]
 fn missing_candidate_is_explicit_and_an_unassigned_missing_field_stays_unknown() {
@@ -175,7 +177,7 @@ fn missing_candidate_is_explicit_and_an_unassigned_missing_field_stays_unknown()
             .unwrap();
     let v = expression(&e, "missing", false);
     assert_eq!(v.known_value, Some(fp("3", 2)));
-    assert_eq!(v.support, vec![slot("p", "third")]);
+    assert_eq!(facts(&v.support), vec![slot("p", "third")]);
     assert!(v.scope.assignments);
     assert!(!v.scope.completions);
     let e =
@@ -215,7 +217,7 @@ fn tuple_and_data_candidates_use_original_projection_and_match() {
         Some(fp("2", 1))
     );
     assert_eq!(
-        expression(&e, "choice", false).support,
+        facts(&expression(&e, "choice", false).support),
         vec![slot("p", "choice")]
     );
 }
@@ -496,9 +498,9 @@ fn owner_candidates_move_known_members_and_replace_observation_support_in_family
         assert_eq!(members(&v), expected);
         assert!(v.scope.assignments);
         assert!(!v.scope.completions);
-        assert!(v.support.contains(&slot("p", "owner")));
-        assert!(!v.support.iter().any(|f| f.atom.as_deref() == Some("op")));
-        assert!(v.support.iter().any(|f| f.atom.as_deref() == Some("oq")));
+        assert!(facts(&v.support).contains(&slot("p", "owner")));
+        assert!(!facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("op")));
+        assert!(facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("oq")));
     }
     let original = Environment::new(&i, &quiet()).unwrap();
     assert_eq!(members(&family(&original, "root").unwrap()), ["p", "q"]);
@@ -520,8 +522,8 @@ fn owner_candidate_resolves_a_missing_family_member_without_creating_an_observat
     let v = family(&e, "r2").unwrap();
     assert_eq!(members(&v), ["p"]);
     assert!(v.scope.assignments && !v.scope.completions);
-    assert!(v.support.contains(&slot("p", "owner")));
-    assert!(!v.support.iter().any(|f| f.atom.as_deref() == Some("op")));
+    assert!(facts(&v.support).contains(&slot("p", "owner")));
+    assert!(!facts(&v.support).iter().any(|f| f.atom.as_deref() == Some("op")));
     assert!(family(&original, "root").unwrap().known_value.is_none());
 }
 fn table(domain: &str, pairs: &[(&str, &str)]) -> Scalar {
@@ -735,13 +737,8 @@ fn candidate_owner_controls_owned_helper_arguments_and_returns_for_known_and_mis
                 })
             );
             assert!(current.scope.assignments && !current.scope.completions);
-            assert!(current.support.contains(&slot("p", "owner")));
-            assert!(
-                !current
-                    .support
-                    .iter()
-                    .any(|f| f.atom.as_deref() == Some("op"))
-            );
+            assert!(facts(&current.support).contains(&slot("p", "owner")));
+            assert!(!facts(&current.support).iter().any(|f| f.atom.as_deref() == Some("op")));
         }
         let original = Environment::new(&i, &quiet()).unwrap();
         let old = owned_helper(&original, "argument", "root").unwrap();
@@ -826,17 +823,12 @@ fn finite_empty_list_candidates_from_the_existing_domain_reach_original_fields()
         let v = expression(&e, "empty", false);
         assert_eq!(v.known_value, Some(domain.values[0].clone()));
         assert!(v.scope.assignments);
-        assert_eq!(v.support, vec![slot("p", "empty")]);
+        assert_eq!(facts(&v.support), vec![slot("p", "empty")]);
         assert_eq!(i.sources(), &original);
         let normal = expression(&Environment::new(&i, &quiet()).unwrap(), "empty", false);
         if known {
             assert_eq!(normal.known_value, Some(domain.values[0].clone()));
-            assert!(
-                normal
-                    .support
-                    .iter()
-                    .any(|f| f.atom.as_deref() == Some("empty-p"))
-            );
+            assert!(facts(&normal.support).iter().any(|f| f.atom.as_deref() == Some("empty-p")));
         } else {
             assert_eq!(normal.known_value, None);
         }
@@ -885,7 +877,7 @@ fn text_lists_and_nested_candidates_preserve_contents_order_and_observation_sepa
             let v = expression(&e, name, false);
             assert_eq!(v.known_value.as_ref(), Some(expected));
             assert!(v.scope.assignments);
-            assert_eq!(v.support, vec![slot("p", name)]);
+            assert_eq!(facts(&v.support), vec![slot("p", name)]);
         }
     }
     let normal = Environment::new(&i, &quiet()).unwrap();
@@ -942,7 +934,7 @@ fn checked_term_candidates_reapply_the_original_body_and_reject_forged_metadata(
         let v = expression(&e, "applied", false);
         assert_eq!(v.known_value, Some(fp("2", 1)));
         assert!(v.scope.assignments);
-        assert_eq!(v.support, vec![slot("p", "program")]);
+        assert_eq!(facts(&v.support), vec![slot("p", "program")]);
         let Scalar::Term(t) = &candidate else {
             panic!()
         };
@@ -1048,7 +1040,7 @@ fn original_law_term_candidates_ignore_source_positions_and_keep_program_identit
     );
     let value = expression(&e, "program", false);
     assert!(value.scope.assignments);
-    assert_eq!(value.support, vec![slot("p", "program")]);
+    assert_eq!(facts(&value.support), vec![slot("p", "program")]);
     let Scalar::Term(t) = &candidate else {
         panic!()
     };
@@ -1093,7 +1085,7 @@ fn original_complex_and_nested_term_candidates_recheck_resolved_constructors_and
     );
     let actual = expression(&e, "programs", false);
     assert!(actual.scope.assignments);
-    assert_eq!(actual.support, vec![slot("p", "programs")]);
+    assert_eq!(facts(&actual.support), vec![slot("p", "programs")]);
     assert!(
         !validation_identity::scalar(&list, actual.known_value.as_ref().unwrap(), &quiet())
             .unwrap(),
@@ -1224,7 +1216,7 @@ fn scoped_memo_retains_only_latest_inputs_per_expression_without_crossing_contex
             if name == "Selected.value" {
                 assert_eq!(actual.known_value, Some(fp("2", (index % 2) as i32)));
                 assert!(missing.is_empty());
-                assert!(actual.support.iter().any(|fact| fact.subject == subject
+                assert!(facts(&actual.support).iter().any(|fact| fact.subject == subject
                     && fact.field.as_deref() == Some("Pattern.Part.quantity")));
             } else {
                 assert_eq!(actual.known_value, None);
@@ -1279,11 +1271,7 @@ fn assert_scoped_raw_reads_survive_memo(warm_with_collector: bool) {
         assert!(first_reads.is_none());
     }
     assert_eq!(first.known_value, Some(fp("2", 0)));
-    assert!(
-        first
-            .support
-            .iter()
-            .any(|fact| fact.subject == "p"
+    assert!(facts(&first.support).iter().any(|fact| fact.subject == "p"
                 && fact.field.as_deref() == Some("Pattern.Part.quantity"))
     );
     for _ in 0..2 {
@@ -1412,7 +1400,7 @@ fn scoped_memo_collected_empty_reads_are_not_inferred_from_source_support() {
             .scoped_ast(*body, &variables, &Scope::default(), "Selected")
             .unwrap();
         assert_eq!(result.known_value, Some(root()));
-        assert!(result.support.contains(&slot("p", "quantity")));
+        assert!(facts(&result.support).contains(&slot("p", "quantity")));
         assert!(
             raw.restore().unwrap().is_empty(),
             "source support is not a raw field read"
@@ -1825,13 +1813,8 @@ fn completed_leaf_omits_decoded_payload_but_probe_retains_it() {
     let result = expression(&completed, "selected", false);
     assert_eq!(result.known_value, Some(fp("2", 1)));
     assert!(result.scope.assignments);
-    assert!(result.support.contains(&values[0].0));
-    assert!(
-        !result
-            .support
-            .iter()
-            .any(|f| f.field == values[0].0.field && f.atom.is_some())
-    );
+    assert!(facts(&result.support).contains(&values[0].0));
+    assert!(!facts(&result.support).iter().any(|f| f.field == values[0].0.field && f.atom.is_some()));
     let probe = Environment::new(&inputs, &quiet())
         .unwrap()
         .primitive_dependency_probe_from(&values, &quiet())

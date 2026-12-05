@@ -53,7 +53,7 @@ impl Environment<'_> {
                 scope.completions = true;
             }
             scope.merge(&value.scope);
-            support.extend(value.support.iter().cloned());
+            support.extend(value.support.to_flat_facts(&self.control)?.iter().cloned());
         }
         let observer = RefCell::new(observer);
         let missing = RefCell::new(Vec::new());
@@ -374,7 +374,7 @@ impl Environment<'_> {
                     affine: None,
                     scope,
                     known_value: known,
-                    support: support.to_flat_facts(&self.control)?,
+                    support,
                     scalar_scope: None,
                 },
             );
@@ -567,7 +567,9 @@ impl Environment<'_> {
             || node.scope != scope
             || !scope.completions
             || !node.support.matches_flat(&domain.support, &self.control)?
-            || original.support != domain.support
+            || !original
+                .support
+                .matches_flat(&domain.support, &self.control)?
             || original.known_value.is_some()
             || !node.evidence.is_empty()
             || node.judgment.is_some()

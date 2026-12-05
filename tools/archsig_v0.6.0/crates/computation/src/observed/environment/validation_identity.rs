@@ -159,7 +159,7 @@ fn value(a: &SourceValue, b: &SourceValue, c: &Control) -> Result<bool, Validati
             (Some(a), Some(b)) => a.identical(b, c)?,
             _ => false,
         }
-        && a.support == b.support
+        && a.support.same_recipe_checked(&b.support, c)?
         && scope(&a.scope, &b.scope)
         && option_scope(&a.scalar_scope, &b.scalar_scope)
         && match (&a.known_value, &b.known_value) {

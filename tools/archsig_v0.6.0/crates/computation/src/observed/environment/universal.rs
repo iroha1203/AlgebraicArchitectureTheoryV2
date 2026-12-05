@@ -1975,12 +1975,8 @@ impl Environment<'_> {
                     });
                     if let Some(guard) = &guard_analysis {
                         analysis.scope.merge(&guard.scope);
-                        analysis
-                            .support
-                            .make_owned()
-                            .extend(guard.support.iter().cloned());
-                        analysis.support.make_owned().sort();
-                        analysis.support.make_owned().dedup();
+                        analysis.support =
+                            Support::sum(vec![], [analysis.support, guard.support.clone()]);
                     }
                     analysis.known_value = value.map(Scalar::Bool);
                     analysis.scalar_scope = value.map(|_| analysis.scope.clone());

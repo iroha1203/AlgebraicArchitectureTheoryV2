@@ -252,7 +252,7 @@ fn compile_inner(
             &change.reading,
             change.span,
         )?;
-        support.extend(read.support.iter().cloned());
+        read.support.extend_into(&mut support, &env.control)?;
         scope.merge(&read.scope);
         baselines.push(match read.known_value.as_ref() {
             Some(Scalar::Z(z)) => Some(z.clone()),

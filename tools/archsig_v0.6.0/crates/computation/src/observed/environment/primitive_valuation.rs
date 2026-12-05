@@ -264,6 +264,7 @@ impl<'a> Environment<'a> {
             results: self.results.fresh_candidate(),
             state: EvaluationState::default(),
             control: control.clone(),
+            verified_supports: RefCell::new(verified_support::VerifiedSupportCache::default()),
         }
     }
 

@@ -310,12 +310,17 @@ fn ordinary_in_binder_field_and_boolean_body_do_not_materialize_common_support()
     );
     let quant_support_runs = Rc::new(Cell::new(0));
     let quant_support_materializations = Rc::new(Cell::new(0));
-    let (quant_runs, quant_materializations) = (
+    let total_cold_materializations = Rc::new(Cell::new(0));
+    let (quant_runs, quant_materializations, all_cold_materializations) = (
         quant_support_runs.clone(),
         quant_support_materializations.clone(),
+        total_cold_materializations.clone(),
     );
     let quant_active = Cell::new(false);
     data::observe_iterations(move |at, context, phase, _| {
+        if phase == "support_materialize" {
+            all_cold_materializations.set(all_cold_materializations.get() + 1);
+        }
         if phase == "quant_parts_support" {
             assert!(!quant_active.replace(true));
             quant_runs.set(quant_runs.get() + 1);
@@ -351,8 +356,13 @@ fn ordinary_in_binder_field_and_boolean_body_do_not_materialize_common_support()
     );
     assert_eq!(
         quant_support_materializations.get(),
-        quant_support_runs.get(),
-        "各全coverage検査で本文数に関わらず最終Fact列を一度だけ作る"
+        0,
+        "各全coverage検査でも支持DAGのまま照合し最終Fact列へ展開しない"
+    );
+    assert_eq!(
+        total_cold_materializations.get(),
+        0,
+        "量化評価・Scalar・全coverageのcold再検査全体で支持をFact列へ展開しない"
     );
     let root = result.answers[0].outputs["evaluation"].0;
     let Some(Payload::Evaluation { parts, .. }) = &result.nodes[root].payload else {

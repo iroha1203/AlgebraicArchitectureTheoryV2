@@ -424,7 +424,7 @@ impl Environment<'_> {
                         node,
                         NodeType::Value(scalar.ty()),
                         &analysis.analysis.scope,
-                        &[],
+                        &Support::default(),
                         &[],
                         "evaluation",
                     )?;
@@ -1026,7 +1026,7 @@ impl Environment<'_> {
                 local.parameter.binder,
                 NodeType::Domain,
                 &graph.get(template)?.scope,
-                &[],
+                &Support::default(),
             );
         }
         let (_, bindings) = self.universal_source_fields(graph, template)?;
@@ -1055,7 +1055,7 @@ impl Environment<'_> {
             parameter.binder,
             NodeType::Domain,
             &graph.get(template)?.scope,
-            &[],
+            &Support::default(),
         )
     }
 
@@ -1161,16 +1161,10 @@ impl Environment<'_> {
         let support = if guard_source.is_none() {
             // 内側のnot(body)は、元bodyの観測支持を保持する。
             body_analysis.support
+        } else if guard_analysis.known_value != Some(Scalar::Bool(false)) {
+            Support::sum(vec![], [guard_analysis.support, body_analysis.support])
         } else {
-            let mut support = guard_analysis.support;
-            if guard_analysis.known_value != Some(Scalar::Bool(false)) {
-                support
-                    .make_owned()
-                    .extend(body_analysis.support.into_vec());
-            }
-            support.make_owned().sort();
-            support.make_owned().dedup();
-            support
+            guard_analysis.support
         };
         if node.arguments
             != operands
@@ -2219,7 +2213,7 @@ impl Environment<'_> {
                 node,
                 NodeType::Value(Type::Bool),
                 &analysis.analysis.scope,
-                &[],
+                &Support::default(),
                 &[],
                 "proposition",
             )?;
@@ -2308,7 +2302,10 @@ impl Environment<'_> {
         {
             if node.arguments.len() != 5
                 || analysis.value != Some(false)
-                || facts != *analysis.analysis.support
+                || !analysis
+                    .analysis
+                    .support
+                    .matches_flat(facts, &self.control)?
                 || !node.evidence.is_empty()
             {
                 return Err(internal!("全域具体反例の元導出・全域判断が違う").into());
@@ -2407,7 +2404,10 @@ impl Environment<'_> {
         if node.arguments.len() != 3
             || bindings != self.universal_source_fields(graph, template)?.1
             || analysis.value != Some(false)
-            || facts != *analysis.analysis.support
+            || !analysis
+                .analysis
+                .support
+                .matches_flat(facts, &self.control)?
             || !node.evidence.is_empty()
         {
             return Err(internal!("全域反例の元束縛・全域反証・事実が違う").into());
@@ -2528,7 +2528,7 @@ impl Environment<'_> {
             node,
             NodeType::LawInstance,
             &whole.scope,
-            &whole.support.materialize(&self.control)?,
+            &whole.support,
             &[],
             "law_instance",
         )?;
@@ -3405,14 +3405,14 @@ impl Environment<'_> {
         node: &Node,
         ty: NodeType,
         scope: &Scope,
-        support: &[Fact],
+        support: &Support,
         reasons: &[Reason],
         rule: &str,
     ) -> Result<(), ValidationFailure> {
         self.tick()?;
         if node.ty != ty
             || node.scope != *scope
-            || !node.support.matches_flat(support, &self.control)?
+            || !node.support.same_facts(support, &self.control)?
             || !reasons_equal(&node.reasons, reasons)
             || !matches!(node.rule,Rule::Construction(actual) if actual==rule)
             || node.judgment.is_some()
@@ -3428,12 +3428,12 @@ impl Environment<'_> {
         span: (usize, usize),
         ty: NodeType,
         scope: &Scope,
-        support: &[Fact],
+        support: &Support,
     ) -> Result<(), ValidationFailure> {
         self.tick()?;
         if node.ty != ty
             || node.scope != *scope
-            || !node.support.matches_flat(support, &self.control)?
+            || !node.support.same_facts(support, &self.control)?
             || !node.reasons.is_empty()
             || !node.evidence.is_empty()
             || node.judgment.is_some()
@@ -3529,7 +3529,7 @@ impl Environment<'_> {
             *span,
             NodeType::Expression(ty),
             &analyzed.analysis.scope,
-            &[],
+            &Support::default(),
         )?;
         for reference in &expected {
             self.tick()?;
