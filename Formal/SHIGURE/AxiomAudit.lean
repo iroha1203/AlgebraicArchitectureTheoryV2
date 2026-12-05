@@ -37,6 +37,7 @@ import Formal.SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedFoundation
 
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedLaws
+import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedRoundtrips
 
 /-! # SHIGURE kernel audit entry point
 
