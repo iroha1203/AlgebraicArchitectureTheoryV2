@@ -863,6 +863,7 @@ fn diag_outcome(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -898,5 +899,6 @@ fn diag_undetermined(
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }

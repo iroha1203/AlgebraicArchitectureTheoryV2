@@ -39,6 +39,11 @@ mod lift_affine;
 mod lift_backend;
 mod lift_common;
 mod lift_extensions;
+mod migration_bridges;
+mod migration_groupoid_recovery;
+mod migration_plan;
+mod migration_state_graph;
+mod migration_tree_groupoid;
 mod multisource;
 mod multisource_triage;
 mod observation;
@@ -96,6 +101,8 @@ mod tests_lift_extra;
 #[cfg(test)]
 mod tests_lift_r3_r4;
 #[cfg(test)]
+mod tests_migration_plan;
+#[cfg(test)]
 mod tests_multisource;
 #[cfg(test)]
 mod tests_observation;
@@ -140,6 +147,7 @@ pub use chevalley::solve_chevalley_task;
 pub use diagnostics::solve_diagnostics_task;
 pub use diagram::solve_diagram_task;
 pub use lift::solve_lift_task;
+pub use migration_plan::solve_migration_plan_task;
 pub use multisource::solve_multisource_task;
 pub use observation::{solve_observation_task, solve_observation_task_with_pair_cap};
 pub use occurrence::solve_occurrence_task;

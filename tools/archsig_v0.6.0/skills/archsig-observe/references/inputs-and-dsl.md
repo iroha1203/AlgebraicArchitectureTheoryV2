@@ -6,7 +6,7 @@
 2. [スキーマ / Atom 定義（`archsig.atom-definition/1`）と型・値](#2-スキーマ--atom-定義archsigatom-definition1と型値)
 3. [観測データ / ArchMap（`archsig.archmap/2`）・`Origin.kind`・`Snapshot.candidates`](#3-観測データ--archmaparchsigarchmap2originkindsnapshotcandidates)
 4. [設計ルール / 通常 Law DSL（`archsig.law/2`）](#4-設計ルール--通常-law-dslarchsiglaw2)
-5. [SHIGURE 21 宣言の構文と検査規則](#5-shigure-21-宣言の構文と検査規則)
+5. [SHIGURE 22 宣言の構文と検査規則](#5-shigure-22-宣言の構文と検査規則)
 6. [通常ルールセット（`reading`）からの SHIGURE 向け自動変換](#6-通常ルールセットreadingからの-shigure-向け自動変換)
 
 ---
@@ -107,14 +107,14 @@ reading R {
 - `view` の自己再帰は左端の `data` 引数の `match` 直接 subterm に限定。`reading` 間の循環・束縛の shadowing は禁止。
 - `when` 省略は `true`、`local` 省略は支持集合による局所読取り範囲として解決される。
 
-## 5. SHIGURE 21 宣言の構文と検査規則
+## 5. SHIGURE 22 宣言の構文と検査規則
 
-`reading { ... }` 内に `shigure <種別> Name { ... }` として 21 種類の宣言を通常宣言と共存させられる。
+`reading { ... }` 内に `shigure <種別> Name { ... }` として 22 種類の宣言を通常宣言と共存させられる。
 
-| 群 | 宣言種別（全 21 種） | 主な構成句と用途 |
+| 群 | 宣言種別（全 22 種） | 主な構成句と用途 |
 | --- | --- | --- |
 | 基本・タスク | `presentation`, `comparison`, `change_spec`, `eval_condition`, `task` | `presentation`: `domain`（`Z`/`Q`/`Fp(p)`）、`sort`、`phase { coord ... observed (@snap/subj.N.E.f \| N.E.f); law semantic\|required\|representation ... }`、`op`/`operation`、`obs`/`observation`。`comparison`: `before`/`after`/`state_map`/`translate`。`change_spec`: `domain`/`param`/`fixed`/`editable`。`eval_condition`: `point_domain`/`eval`/`equation`/`invertible`。`task`: `comparison`＋`change_spec`＋任意 `eval_condition` |
-| 複数変更統合・段階移行・状態移行 | `diagram`, `path`, `transfer` | `diagram`: `direction`（`state_map`\|`time_order`）、`vertex [fixed]`、`edge [fixed]`、`relation`、`change_spec`、`eval_condition`、`edge_eval_condition`。`path`: `kind`（`fixed_protocol_change_path`\|`enlarged_protocol_execution_path`）、`direction`、`mode`（`find`\|`concatenate`\|`subdivide`）、`length`、`vertex`/`start`/`end`/`rule`/`protocol`。`transfer`: 1 個以上の `step`（`source_phase`/`target_phase`/`domain_law`/`lift`＋射）、`word_check`、`old_word_lift`、`require_full_domain` |
+| 複数変更統合・段階移行・状態移行 | `diagram`, `path`, `transfer`, `migration_plan` | `diagram`: `direction`（`state_map`\|`time_order`）、`vertex [fixed]`、`edge [fixed]`、`relation`、`change_spec`、`eval_condition`、`edge_eval_condition`。`path`: `kind`（`fixed_protocol_change_path`\|`enlarged_protocol_execution_path`）、`direction`、`mode`（`find`\|`concatenate`\|`subdivide`）、`length`、`vertex`/`start`/`end`/`rule`/`protocol`。`transfer`: 1 個以上の `step`（`source_phase`/`target_phase`/`domain_law`/`lift`＋射）、`word_check`、`old_word_lift`、`require_full_domain`。`migration_plan`: `domain`/`origin`/`unbounded_paths`/`infinite_candidates`＋`named_bridges`（`vertices`/`edge between`/`max_width`/`bridge_budget`/`fixed_stages`）・`state_graph`（`state [resource]`/`edge from..to..cost [width]`/`start`/`goal`/`max_width`）・`tree_groupoid`（`steps`/`var`/`relation`/`cost_fn`/`bag`/`tree_edge`/`groupoid`） |
 | 複数解釈族・観測選択 | `family`, `robustness`, `chevalley`, `observations` | `family`: `domain`、`realizations`（`u_vars`/`b_vars`/`reading_q`/`member` or `scheme`）、`candidates`（`c_vars`/`pi`/`member` or `scheme`）、`goodness`（`direct`\|`existential`＋任意 `preservation`/`raw_sequence`）、任意 `reading_comparison`。`robustness`/`chevalley`/`observations`: `family`、`point_domain`、`base_value`、`designated_candidate`、`probe`/`observe`/`law_readout` |
 | 高度な代数・幾何解析 | `lift`, `artin`, `diagnostics`, `atlas` | `lift`: `domain`/`origin`/`vars`/`law`/`extension`（`truncated`\|`explicit_table`）/`base_point`＋任意 `relative_reading`/`declaration_cover`/`affine_allowed`/`redundant_comparison`/`etale_descent`。`artin`: `obs_vars`/`obs_relation`/`aux_def`（依存順）/`extra_law`/`base_point`/`max_order`＋任意 `composite_stage`/`base_change`。`diagnostics`: `diagnostic_coeff`/`nerve`/(`static_readout`\|`poly_readout`)+任意 `coeff_change`/`collision`/`r_point_probe`/`dimension_realization`。`atlas`: `vertices`/`edge`/`mu`/`base_lambdas`＋任意 `allowed_vertices`/`allowed_edges`/`refinement`/`extended_language_check` |
 | 同値性・欠測・差分・競合トリアージ | `occurrence`, `partial`, `revision`, `multisource` | `occurrence`: `origin`/`[fixed_value] sort`/`[partial_]operation`/`relation`/`identify`/`op_record`/`domain_record`/`rel_record`/`base_reading`/`explicit_context`/`initial_readout`。`partial`: `origin`/(`finite_table`\|`affine`\|`unsupported`)+`eval_law`（`finite_table`/`background` 内へ入れない）/`quantifier`/`open_domain`。`revision`: `kind`（`extension`\|`span`）/`domain`/`origin`/`coord`/`shared_constraint`/`before`/`after`/`explicit_delta`/`probe`/`snf`。`multisource`: `domain`/`origin`/`coord`/`background_constraint`/`source`（`assign`/`forbidden`/`constraint`）/`support_goal`（`trusted`/`candidate`/`goal`/`expected_truth`） |

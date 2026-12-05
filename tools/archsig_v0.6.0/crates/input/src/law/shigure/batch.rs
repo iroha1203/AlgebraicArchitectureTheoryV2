@@ -135,6 +135,7 @@ pub(crate) fn check_shigure_decls_batch(
                 ShigureDeclAst::Revision(_) => DeclCategory::Revision,
                 ShigureDeclAst::Multisource(_) => DeclCategory::Multisource,
                 ShigureDeclAst::RepairObs(_) => DeclCategory::RepairObs,
+                ShigureDeclAst::MigrationPlan(_) => DeclCategory::MigrationPlan,
             };
             index.insert(name, (cat, d.span(), r_idx));
         }
@@ -350,6 +351,7 @@ pub(crate) fn check_shigure_decls_batch(
             &mut shigure_edges,
             control,
         ),
+        super::check_app_e::check_all_app_e_tasks(checker, &mut out, control),
     ] {
         if let Err(err) = sub_res {
             return match err {

@@ -546,6 +546,7 @@ fn outcome_json_preserves_domains_silence_and_origin_kinds() {
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     };
     let rendered = outcome.to_json().canonical();
     assert!(rendered.contains(r#""verdict":"undetermined""#));

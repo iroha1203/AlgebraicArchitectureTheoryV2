@@ -6,6 +6,7 @@
 //! - `Origin`（静的解析・実行観測・LLM 読解候補・人間採用）と参照位置・欠測スロットの完全な保持
 
 mod lower;
+mod lower_app_e;
 mod lower_ch21;
 mod lower_diagram;
 mod lower_expr;
@@ -26,6 +27,8 @@ mod lower_phase5_rev;
 mod lower_transfer;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_app_e;
 #[cfg(test)]
 mod tests_ch21;
 #[cfg(test)]
@@ -52,6 +55,7 @@ use crate::ir::atlas::CheckedAtlasTask;
 use crate::ir::diagnostics::CheckedDiagnosticsTask;
 use crate::ir::diagram::CheckedDiagramTask;
 use crate::ir::lift::CheckedLiftTask;
+use crate::ir::migration_plan::CheckedMigrationPlanTask;
 use crate::ir::multisource::CheckedMultisourceTask;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::occurrence::CheckedOccurrenceTask;
@@ -179,6 +183,15 @@ pub trait ToShigureRepairObsTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedRepairObsTask, ValidationError>;
+}
+
+/// `CheckedInputs` から付録 E（段階移行の同時変更幅・一時接続資源・費用最適化・最適経路 groupoid）
+/// タスク `CheckedMigrationPlanTask` への変換境界。
+pub trait ToShigureMigrationPlanTask {
+    fn convert_migration_plan(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedMigrationPlanTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -451,6 +464,20 @@ impl ToShigureRepairObsTask for ShigureConverter {
     }
 }
 
+impl ToShigureMigrationPlanTask for ShigureConverter {
+    fn convert_migration_plan(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedMigrationPlanTask, ValidationError> {
+        lower_app_e::convert_migration_plan_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -585,6 +612,17 @@ pub fn list_shigure_repair_obs_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .repair_obs_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure migration_plan` の完全名一覧を返す。
+pub fn list_shigure_migration_plan_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .migration_plan_tasks
         .keys()
         .cloned()
         .collect()

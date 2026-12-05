@@ -404,7 +404,8 @@ impl ControlledEq for CheckedShigureDecls {
         c.eq(&self.robustness_tasks, &other.robustness_tasks)?;
         c.eq(&self.chevalley_tasks, &other.chevalley_tasks)?;
         c.eq(&self.observation_tasks, &other.observation_tasks)?;
-        c.eq(&self.repair_obs_tasks, &other.repair_obs_tasks)
+        c.eq(&self.repair_obs_tasks, &other.repair_obs_tasks)?;
+        c.eq(&self.migration_plan_tasks, &other.migration_plan_tasks)
     }
 }
 

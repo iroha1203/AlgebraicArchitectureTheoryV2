@@ -963,6 +963,7 @@ fn outcome_wire_format_includes_phase2_fields_and_unbounded_silence() {
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     };
 
     let json = outcome.to_json();

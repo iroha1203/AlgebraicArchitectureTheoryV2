@@ -676,7 +676,8 @@ fn collect_decl_readings(
         | ShigureCliQuery::Partial
         | ShigureCliQuery::Revision
         | ShigureCliQuery::Multisource
-        | ShigureCliQuery::RepairObs => {}
+        | ShigureCliQuery::RepairObs
+        | ShigureCliQuery::MigrationPlan => {}
     }
 }
 

@@ -32,6 +32,7 @@ use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::diagnostics::CheckedDiagnosticsTask;
 use archsig_shigure::ir::diagram::CheckedDiagramTask;
 use archsig_shigure::ir::lift::CheckedLiftTask;
+use archsig_shigure::ir::migration_plan::CheckedMigrationPlanTask;
 use archsig_shigure::ir::multisource::CheckedMultisourceTask;
 use archsig_shigure::ir::observation::CheckedObservationTask;
 use archsig_shigure::ir::occurrence::CheckedOccurrenceTask;
@@ -48,9 +49,9 @@ use archsig_shigure::ir::validate::CheckedShigureTask;
 use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
     solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
-    solve_multisource_task, solve_observation_task_with_pair_cap, solve_occurrence_task,
-    solve_partial_task, solve_path_task, solve_repair_obs_task, solve_revision_task,
-    solve_robustness_task, solve_transfer_task,
+    solve_migration_plan_task, solve_multisource_task, solve_observation_task_with_pair_cap,
+    solve_occurrence_task, solve_partial_task, solve_path_task, solve_repair_obs_task,
+    solve_revision_task, solve_robustness_task, solve_transfer_task,
 };
 use std::collections::BTreeMap;
 
@@ -85,6 +86,7 @@ pub(in crate::run) enum ShigureCliQuery {
     Revision,
     Multisource,
     RepairObs,
+    MigrationPlan,
 }
 
 impl ShigureCliQuery {
@@ -108,6 +110,7 @@ impl ShigureCliQuery {
             ShigureCliQuery::Revision => "shigure_revision",
             ShigureCliQuery::Multisource => "shigure_multisource",
             ShigureCliQuery::RepairObs => "shigure_repair_obs",
+            ShigureCliQuery::MigrationPlan => "shigure_migration_plan",
         }
     }
 }
@@ -148,6 +151,7 @@ pub(in crate::run) enum ResolvedShigurePayload {
     Revision(Box<CheckedRevisionTask>),
     Multisource(Box<CheckedMultisourceTask>),
     RepairObs(Box<CheckedRepairObsTask>),
+    MigrationPlan(Box<CheckedMigrationPlanTask>),
     Silenced(SilenceReason),
 }
 
@@ -177,6 +181,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
         revision: None,
         multisource: None,
         repair_obs: None,
+        migration_plan: None,
     }
 }
 
@@ -201,6 +206,7 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::Revision(task) => solve_revision_task(task),
             ResolvedShigurePayload::Multisource(task) => solve_multisource_task(task),
             ResolvedShigurePayload::RepairObs(task) => solve_repair_obs_task(task),
+            ResolvedShigurePayload::MigrationPlan(task) => solve_migration_plan_task(task),
             ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
         }
     }

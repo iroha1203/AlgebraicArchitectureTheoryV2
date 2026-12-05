@@ -2,6 +2,7 @@
 
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
+use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
 use crate::ir::result_ext::{DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail};
 use crate::ir::result_phase3::{
@@ -449,6 +450,7 @@ pub struct ShigureOutcome {
     pub revision: Option<RevisionOutcomeDetail>,
     pub multisource: Option<MultisourceOutcomeDetail>,
     pub repair_obs: Option<RepairObsOutcomeDetail>,
+    pub migration_plan: Option<MigrationPlanOutcomeDetail>,
 }
 
 impl ShigureOutcome {
@@ -537,6 +539,9 @@ impl ShigureOutcome {
         }
         if let Some(repair_obs) = &self.repair_obs {
             obj.insert("repair_obs".into(), repair_obs.to_json());
+        }
+        if let Some(migration_plan) = &self.migration_plan {
+            obj.insert("migration_plan".into(), migration_plan.to_json());
         }
         Json::Obj(obj)
     }

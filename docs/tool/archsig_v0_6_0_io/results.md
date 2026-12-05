@@ -1230,7 +1230,7 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | visibility_insufficient | `{locals:QName[],coordinates:Ref[]}`。原始値の欠測と別 |
 | inconsistent_observation | `{}`。型・参照を満たす補完が存在しない提示。SHIGURE 変換検査エラー（`Origin.kind` 省略・曖昧な subject 解決・IR 変換不整合等）では `request` を付し `location` を省略して exit 65 で返す |
 | unsupported_algorithm | 通常問いは `{question:QuestionKind,operand_types:Type[],method:String}`。SHIGURE 問いは [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome) |
-| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 35 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
+| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 38 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |
@@ -1278,7 +1278,7 @@ established・undetermined回答の表示と、`--out` 指定時のresult.json�
 
 ## 8. SHIGURE の型付き結果（`ShigureOutcome`）
 
-`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_repair_obs` の回答は、
+`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_repair_obs`・`shigure_migration_plan` の回答は、
 標準出力の `archsig.summary/1` では `answers[].outputs.shigure` に直接保持し、
 `--out` 保存時の `archsig.result/4` では `type: "ShigureOutcome"` の `SavedNode`（`answers[].outputs.shigure = {"node": ...}`、
 `scope.domain = "shigure_presentation"`）として保存する。ここでも `null` は出力せず、省略可能な欄は値があるときだけ出力する。
@@ -1352,6 +1352,33 @@ ShigureOutcome = {
       monotonicity_verified: Bool, scope_evaluations: Json[],
       pareto_front: { scope_id: String, scope_cost: String, min_observation_cost: String, optimal_query_set: String[], supported_by_positive_weights: Bool }[],
       has_sufficient_pair: Bool, weighted_minima: Json[], comparisons: Json[]
+    }
+  },
+  migration_plan?: {
+    task_name: String,
+    named_bridges?: {
+      vertex_count: Nat, edge_count: Nat, max_width?: Nat, bridge_budget?: Nat,
+      min_peak_bridges?: Nat, optimal_stages: Json[], feasible_within_budget?: Bool,
+      min_required_width?: Nat, fixed_stages_peak?: Nat, fixed_stage_entries: Json[],
+      reeval_verified: Bool
+    },
+    state_graph?: {
+      state_count: Nat, edge_count: Nat, max_width?: Nat, reachable: Bool,
+      optimal_distance?: String, has_zero_cost_cycle: Bool,
+      forward_distances: { [StateId]: String }, backward_distances: { [StateId]: String },
+      optimal_states: String[], optimal_transitions: String[],
+      sample_optimal_path?: String[], reeval_verified: Bool
+    },
+    tree_groupoid?: {
+      steps: Nat, bag_count: Nat, empty_family: Bool, min_total_cost?: String,
+      optimal_objects: Json[],
+      groupoid?: {
+        object_count: Nat, morphism_count: Nat, non_identity_morphisms: Json[],
+        decomposed_step_morphisms: Json[], full_groupoid_verified: Bool,
+        eval_invariant: Bool, conn_invariant: Bool, total_cost_invariant: Bool,
+        cost_non_invariance_examples: Json[]
+      },
+      reeval_verified: Bool
     }
   }
 }
@@ -2022,7 +2049,7 @@ SilenceReason = {
 ```
 
 `verdict: "undetermined"` のときは、対応する `SavedAnswer.reasons` と `SummaryAnswer.reasons` に
-`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 35 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
+`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 38 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
 または `code: "unsupported_algorithm"`（真の理論的・構造的な適用範囲外 `*_out_of_scope` 等の場合）の
 Issue を付与し、`details` へ推奨対処案内 `hint` を補った `silence_reason` の構造体をそのまま保持する。
 `provenance.origins` には、当該タスクが参照した Law 宣言と、実際に参照された `observed` 座標の ArchMap `Origin`（全 `SourceLocation`）だけを収集し、未参照の `Origin` は混入させない。

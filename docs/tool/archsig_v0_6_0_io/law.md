@@ -309,9 +309,9 @@ Bool の false and x、true or x、同じ未知整数 h の h−h は補完に�
 未観測値の全補完が空になる提示は `inconsistent_observation` として拒否し、空虚な成立を返さない。
 change の自由 parameter と未観測 slot は異なる。修復・探索で後者を決定変数にしない。
 
-## 7. SHIGURE 宣言（原始表示・比較・変更仕様・評価条件・タスク・図式・経路・移送・複数解釈族・変形障害・診断層・Atlas・出現同定・部分提示・改訂・多源衝突・修復観測）
+## 7. SHIGURE 宣言（原始表示・比較・変更仕様・評価条件・タスク・図式・経路・移送・複数解釈族・変形障害・診断層・Atlas・出現同定・部分提示・改訂・多源衝突・修復観測・段階移行計画）
 
-`reading` 本体の中に、文脈キーワード `shigure` で始まる 21 種類の宣言を置ける。
+`reading` 本体の中に、文脈キーワード `shigure` で始まる 22 種類の宣言を置ける。
 `shigure` は予約語一覧へ追加しないため、既存の宣言名・view 名・変数名と衝突しない。
 通常の `view` / `law` / `local` / `change` / `relation` 宣言と同一 `reading` 内で共存できる。
 
@@ -323,7 +323,7 @@ ShigureDecl ::=
            | ShigureFamily | ShigureRobustness | ShigureChevalley | ShigureObservations
            | ShigureLift | ShigureArtin | ShigureDiagnostics | ShigureAtlas
            | ShigureOccurrence | ShigurePartial | ShigureRevision | ShigureMultisource
-           | ShigureRepairObs)
+           | ShigureRepairObs | ShigureMigrationPlan)
 
 ShigureDirection ::= "state_map" | "time_order"
 
@@ -979,6 +979,50 @@ ShigureRepairObs ::= "repair_obs" Name "{"
     ("weight_query" Name "alpha" ShigureScalarLit "beta" ShigureScalarLit ";")*
   "}")?
 "}"
+
+ShigureMigrationPlan ::= "migration_plan" Name "{"
+  ("domain" ("Z" | "Q" | "Fp" "(" Integer ")") ";")?
+  ShigureOriginRef+
+  ("unbounded_paths" ";")?
+  ("infinite_candidates" ";")?
+  ("named_bridges" "{"
+    "vertices" "[" Name ("," Name)* "]" ";"
+    ("edge" Name "between" Name "," Name ";")*
+    ("max_width" Integer ";")?
+    ("bridge_budget" Integer ";")?
+    ("fixed_stages" "[" ("[" (Name ("," Name)*)? "]" ("," "[" (Name ("," Name)*)? "]")*)? "]" ";")?
+  "}")?
+  ("state_graph" "{"
+    ("state" Name ("resource" Integer)? ";")+
+    ("edge" Name "from" Name "to" Name "cost" ShigureScalarLit ("width" Integer)? ";")*
+    "start" Name ";"
+    "goal" Name ";"
+    ("max_width" Integer ";")?
+  "}")?
+  ("tree_groupoid" "{"
+    "steps" Integer ";"
+    ("var" Name "domain" "[" (Name ("," Name)*)? "]" ";")+
+    ("relation" Name "on" "[" Name ("," Name)* "]" "tuples" "[" ... "]" ";")*
+    ("cost_fn" Name "on" "[" Name ("," Name)* "]" ("default" ShigureScalarLit ";")?
+      "{" ("entry" "[" (Name ("," Name)*)? "]" "cost" ShigureScalarLit ";")* "}")*
+    ("bag" Name "vars" "[" (Name ("," Name)*)? "]" ";")+
+    ("tree_edge" Name "--" Name ";")*
+    ("groupoid" "{"
+      ("state_iso" Name "from" Name "to" Name ";")*
+      ("state_identity" Name "=" Name ";")*
+      ("state_compose" Name "*" Name "=" Name ";")*
+      ("state_var" Name ";")?
+      ("alpha_var" Name ";")?
+      ("beta_var" Name ";")?
+      ("step_vars" "[" (Name ("," Name)*)? "]" ";")?
+      ("conn_vars" "[" (Name ("," Name)*)? "]" ";")?
+      ("fixed_vars" "[" (Name ("," Name)*)? "]" ";")?
+      ("step_mor" Name "from" Name "to" Name "src_iso" Name "dst_iso" Name ";")*
+      ("step_identity" Name "=" Name ";")*
+      ("step_compose" Name "*" Name "=" Name ";")*
+    "}")?
+  "}")?
+"}"
 ```
 
 `PolyExpr` は係数定数（整数、`rat(n,d)`、`fp(v,p)`）、座標・引数・探索パラメータ変数、
@@ -986,7 +1030,7 @@ ShigureRepairObs ::= "repair_obs" Name "{"
 `shigure path` の `mode` 省略時は `find`、`shigure transfer` の `require_full_domain` 省略時は `false` を既定とする。
 また、`shigure lift` の `etale_descent.base_invertible` 省略時は `true` を、`affine_allowed.finite_displacement`・`shigure artin` の `non_noetherian_infinite`・`shigure diagnostics` の `compare_codomain_regeneration`・`shigure atlas` の `compare_to_q`・`shigure occurrence` の `context_closed`・`shigure partial` の `eval_law.required`・`shigure revision` の `snf.force_reuse` / `snf.origin_label_only`・`shigure multisource` の `support_goal.check_stability` 省略時はそれぞれ既定値（`context_closed = true`、`eval_law.required = true`、その他 `false`）を採用する。
 各 `rule`・`edge`・`subdivide`・移送 `step` における射本体 `ShigureMorphismClause` では、`comparison`・`identity`・インライン（`state_map` / `translate`）の混在を禁止する（`step` では `comparison` と `before`/`after` の混在も禁止する）。
-`shigure diagram` / `shigure path` / `shigure transfer` / `shigure family` / `shigure robustness` / `shigure chevalley` / `shigure observations` / `shigure lift` / `shigure artin` / `shigure diagnostics` / `shigure atlas` / `shigure occurrence` / `shigure partial` / `shigure revision` / `shigure multisource` / `shigure repair_obs` の各ブロックおよび `phase` ブロック内では、異なる句の配置順は上記の多重度制約のもと任意であるが、`shigure transfer` の `step`、`shigure artin`（および `composite_stage`）の `aux_def`（先行定義のみ参照する依存順）、`shigure atlas` `protocol_sequence` の `before_step` / `after_step` は記述順が意味を持つ。
+`shigure diagram` / `shigure path` / `shigure transfer` / `shigure family` / `shigure robustness` / `shigure chevalley` / `shigure observations` / `shigure lift` / `shigure artin` / `shigure diagnostics` / `shigure atlas` / `shigure occurrence` / `shigure partial` / `shigure revision` / `shigure multisource` / `shigure repair_obs` / `shigure migration_plan` の各ブロックおよび `phase` ブロック内では、異なる句の配置順は上記の多重度制約のもと任意であるが、`shigure transfer` の `step`、`shigure artin`（および `composite_stage`）の `aux_def`（先行定義のみ参照する依存順）、`shigure atlas` `protocol_sequence` の `before_step` / `after_step` は記述順が意味を持つ。
 なお `shigure occurrence` の `op_record` は DSL 上では正の出力記録を記述し、非定義記録には `domain_record ... = false` を用いる（出力負例と固定値衝突の別対比は内部 IR 単体検証でも扱う）。
 
 静的検査と変換検査では次を強制する。
@@ -1016,7 +1060,8 @@ ShigureRepairObs ::= "repair_obs" Name "{"
   `monotonicity_preserved`、`invalidation_cone`、`outside_cone_coords`、`outside_projection_equal`、
   `umv_verified`、`reused_snf`、`after_solvable`、`after_particular`、`kernel_basis`、
   `pairwise_consistent`、`all_sources_consistent`、`minimal_conflict_sets`、`minimal_conflicts_verified`、`minimal_supports`、`min_cost_supports`、
-  および修復・観測統合（`shigure repair_obs`）の `decision_tree`、`adaptive_tree`、`adaptive_optimal_cost`、`static_optimal_cost`、`tree_verified`、`conservation_verified`、`reidentification_reduction`、`isomorphism_class_diff`、`m_dec`、`residue_obstruction`、`free_obstruction`、`refutation_pair`、`decidability_sufficient`、`concrete_output_sufficient`、`pareto_front`、`pareto_minimal_pairs`、`pareto_optimal`、`weighted_minimum`、`effective_d_k`、`effective_b_k`、`solvable_set`、`monotonicity_verified`、`non_convex_pareto`、`optimal_observation_cost`
+  および修復・観測統合（`shigure repair_obs`）の `decision_tree`、`adaptive_tree`、`adaptive_optimal_cost`、`static_optimal_cost`、`tree_verified`、`conservation_verified`、`reidentification_reduction`、`isomorphism_class_diff`、`m_dec`、`residue_obstruction`、`free_obstruction`、`refutation_pair`、`decidability_sufficient`、`concrete_output_sufficient`、`pareto_front`、`pareto_minimal_pairs`、`pareto_optimal`、`weighted_minimum`、`effective_d_k`、`effective_b_k`、`solvable_set`、`monotonicity_verified`、`non_convex_pareto`、`optimal_observation_cost`、
+  さらに段階移行計画（`shigure migration_plan`）の `min_peak_bridges`、`optimal_stages`、`feasible_within_budget`、`min_required_width`、`fixed_stages_peak`、`min_total_cost`、`optimal_distance`、`optimal_transitions`、`optimal_states`、`optimal_groupoid`、`recovery_objects`、`recovery_morphisms`
   などの計算結論相当の語を、`shigure <種別>` の宣言種別位置、各宣言本体・下位ブロックの句（フィールド）位置、および内部識別子・変数位置に含めた場合、構文検査で拒否する。
 - **守る意味 Law と固定部分圏・初段基準・背景制約分離の保護**: `editable semantic_law` は構文・型検査で拒否する。
   `editable representation_law` で `semantic` 宣言を指す不適合な指定、`fixed` と `editable` の重複、
@@ -1039,6 +1084,7 @@ ShigureRepairObs ::= "repair_obs" Name "{"
   `shigure revision` の `snf` における列数・右辺・作用素次元不一致、`origin_label_only = true` 時の作用素/右辺差分、および未観測 `snf` 成分（`missing` または欠測）の入力、
   `shigure multisource` の未宣言座標・`coord`/`source`/`candidate`/`assign` 重複・`support_goal` 未定義目標、
   `shigure repair_obs` の分析ブロック不在・`adaptive` の `from_observations` と `query`/`candidate` 混在および部分的 `cost` 指定・`conservation` の行列次元不一致／範囲外／未分割座標および `finite_exponent < 2` または非 `Z` 指定・`integer_sufficiency` の非 `Z` 係数域／行列次元不一致／非正の `mod`／部分的 `cost` 指定・`overwrite_pareto` の `nucleus_dim == 0`／非正の重み（`alpha <= 0` または `beta <= 0`）／負費用／存在しない辺または範囲参照、
+  `shigure migration_plan` の分析ブロック不在・`named_bridges` の未定義頂点/自己ループ/負の幅または負の予算・`fixed_stages` の部分移動/重複移動/未網羅・`state_graph` の未定義状態/非負違反/負の費用/未接続 `start`・`goal`・`tree_groupoid` の木分解非連結や running intersection 違反/非負費用違反/非正 `steps`・`groupoid` の恒等射/合成閉じ性違反および `origin`/`coord` 参照不整合、
   `observed Entity.field` の型と係数域の不一致、`point_domain` と `domain` の不整合
   （例: `domain Q` と `integer_points`、`domain Z` / `Q` と `finite_field_points(p)`、
   `domain Fp(p)` と `algebraic_closure` / `rational_points` / `integer_points`、
