@@ -41,6 +41,8 @@ import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedRoundtrips
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedFixedHoms
 import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedComparisonReadback
 
+import Formal.SHIGURE.AxiomAudit.Part3LiteralMixedComparisonEquivalence
+
 /-! # SHIGURE kernel audit entry point
 
 Aggregates the per-Part / per-chapter SHIGURE axiom audit modules under
