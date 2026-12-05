@@ -202,19 +202,90 @@ fn compile_constraints_by_depth(
 }
 
 /// 少なくとも 1 件の整合な補完が存在するかを、最初の 1 解で即打ち切り判定する。
+///
+/// 制約に関与しない座標は `filter_allowed` で非空を確認済みのため分岐から除外し、
+/// 探索ノード数が `max_backtrack_steps` を超えた場合は `FiniteEnumerationOutOfScope` で停止する。
 pub(super) fn has_coord_completion(
     space: &CompiledCoordSpace,
     fixed_assignments: &[(String, NormScalar)],
     forbidden_values: &[(String, NormScalar)],
     constraints: &[&RevisionConstraintSpec],
     domain: &CoeffDomain,
+    max_backtrack_steps: usize,
 ) -> Result<bool, SilenceReason> {
     let Some(allowed_by_coord) = space.filter_allowed(fixed_assignments, forbidden_values) else {
         return Ok(false);
     };
-    let by_depth = compile_constraints_by_depth(space, constraints, domain)?;
-    let mut env: Vec<Option<NormScalar>> = vec![None; space.names.len()];
-    backtrack_exists(0, &allowed_by_coord, &by_depth, domain, &mut env)
+    let mut active_flags = vec![false; space.names.len()];
+    for con in constraints {
+        if !con
+            .support
+            .iter()
+            .all(|s| space.index_by_name.contains_key(s))
+        {
+            continue;
+        }
+        for s in &con.support {
+            if let Some(&idx) = space.index_by_name.get(s) {
+                active_flags[idx] = true;
+            }
+        }
+        match &con.predicate {
+            RevisionPredicate::Equality(a, b) => {
+                if let Some(&idx) = space.index_by_name.get(a) {
+                    active_flags[idx] = true;
+                }
+                if let Some(&idx) = space.index_by_name.get(b) {
+                    active_flags[idx] = true;
+                }
+            }
+            RevisionPredicate::LinearZero { terms } => {
+                for (_, var) in terms {
+                    if let Some(&idx) = space.index_by_name.get(var) {
+                        active_flags[idx] = true;
+                    }
+                }
+            }
+            RevisionPredicate::AllowedTuples { coords, .. } => {
+                for c in coords {
+                    if let Some(&idx) = space.index_by_name.get(c) {
+                        active_flags[idx] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    let mut active_names = Vec::new();
+    let mut active_domains = Vec::new();
+    let mut active_allowed = Vec::new();
+    let mut active_index = BTreeMap::new();
+    for (old_idx, allowed) in allowed_by_coord.into_iter().enumerate() {
+        if active_flags[old_idx] {
+            let new_idx = active_names.len();
+            active_index.insert(space.names[old_idx].clone(), new_idx);
+            active_names.push(space.names[old_idx].clone());
+            active_domains.push(space.domains[old_idx].clone());
+            active_allowed.push(allowed);
+        }
+    }
+    let reduced_space = CompiledCoordSpace {
+        names: active_names,
+        domains: active_domains,
+        index_by_name: active_index,
+    };
+    let by_depth = compile_constraints_by_depth(&reduced_space, constraints, domain)?;
+    let mut env: Vec<Option<NormScalar>> = vec![None; reduced_space.names.len()];
+    let mut steps = 0usize;
+    backtrack_exists(
+        0,
+        &active_allowed,
+        &by_depth,
+        domain,
+        max_backtrack_steps,
+        &mut steps,
+        &mut env,
+    )
 }
 
 fn backtrack_exists(
@@ -222,11 +293,19 @@ fn backtrack_exists(
     allowed_by_coord: &[Vec<NormScalar>],
     by_depth: &[Vec<CompiledPredicate>],
     domain: &CoeffDomain,
+    max_backtrack_steps: usize,
+    steps: &mut usize,
     env: &mut [Option<NormScalar>],
 ) -> Result<bool, SilenceReason> {
     if let Some(sig) = crate::control::is_cancelled() {
         return Err(SilenceReason::FiniteEnumerationOutOfScope {
             detail: format!("revision completion backtrack interrupted ({})", sig.wire()),
+        });
+    }
+    *steps += 1;
+    if *steps > max_backtrack_steps {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: format!("consistency backtrack exceeded step limit ({max_backtrack_steps})"),
         });
     }
     for pred in &by_depth[idx] {
@@ -239,7 +318,15 @@ fn backtrack_exists(
     }
     for val in &allowed_by_coord[idx] {
         env[idx] = Some(val.clone());
-        if backtrack_exists(idx + 1, allowed_by_coord, by_depth, domain, env)? {
+        if backtrack_exists(
+            idx + 1,
+            allowed_by_coord,
+            by_depth,
+            domain,
+            max_backtrack_steps,
+            steps,
+            env,
+        )? {
             env[idx] = None;
             return Ok(true);
         }

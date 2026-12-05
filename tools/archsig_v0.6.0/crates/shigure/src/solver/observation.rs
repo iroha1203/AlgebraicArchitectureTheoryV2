@@ -219,7 +219,12 @@ pub fn solve_observation_task_with_pair_cap(
     }
 
     // 異判定対 D_R と各対の分離添字ビットマスク D_d を軽量インデックスで収集する。
-    let mut pair_records: Vec<(u16, usize, usize, usize)> = Vec::new();
+    // `max_pairs` 指定時は先頭 `max_pairs` 件のインデックスのみ保持し、総件数は `pair_count` で集計する。
+    let mut pair_count: usize = 0;
+    let mut pair_records: Vec<(u16, usize, usize, usize)> = match max_pairs {
+        Some(cap) => Vec::with_capacity(cap),
+        None => Vec::new(),
+    };
     let mut mask_to_rep: BTreeMap<u16, (usize, usize, usize)> = BTreeMap::new();
     let mut first_insuff: Option<(usize, usize, usize)> = None;
     for (ci, _) in c_list.iter().enumerate() {
@@ -249,7 +254,10 @@ pub fn solve_observation_task_with_pair_cap(
                 mask_to_rep
                     .entry(d_mask)
                     .or_insert((ci, pass_idx, fail_idx));
-                pair_records.push((d_mask, ci, pass_idx, fail_idx));
+                pair_count += 1;
+                if max_pairs.is_none_or(|cap| pair_records.len() < cap) {
+                    pair_records.push((d_mask, ci, pass_idx, fail_idx));
+                }
             }
         }
     }
@@ -259,7 +267,7 @@ pub fn solve_observation_task_with_pair_cap(
         &u_vars,
         &u_list,
         &coeff_domain,
-        pair_records.is_empty(),
+        pair_count == 0,
     ) {
         Ok(cmp) => cmp,
         Err(reason) => {
@@ -324,7 +332,7 @@ pub fn solve_observation_task_with_pair_cap(
             chevalley: None,
             observations: Some(ObservationOutcomeDetail {
                 sufficient: false,
-                distinguishing_pair_count: pair_records.len(),
+                distinguishing_pair_count: pair_count,
                 distinguishing_pairs: pair_summaries,
                 insufficiency_witness: Some(InsufficiencyWitness {
                     pair: ins_pair,
@@ -346,7 +354,7 @@ pub fn solve_observation_task_with_pair_cap(
     }
 
     let has_costs = !obs_decls.is_empty() && obs_decls.iter().all(|o| o.cost.is_some());
-    if pair_records.is_empty() {
+    if pair_count == 0 {
         let zero_cost = has_costs.then(|| "0".to_owned());
         let empty_set = MinimalObservationSet {
             observations: vec![],
@@ -484,7 +492,7 @@ pub fn solve_observation_task_with_pair_cap(
         chevalley: None,
         observations: Some(ObservationOutcomeDetail {
             sufficient: true,
-            distinguishing_pair_count: pair_records.len(),
+            distinguishing_pair_count: pair_count,
             distinguishing_pairs: pair_summaries,
             insufficiency_witness: None,
             minimal_sufficient_sets: minimal_sets,

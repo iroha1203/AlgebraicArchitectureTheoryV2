@@ -639,4 +639,39 @@ fn obs_to_json_with_pair_cap_preserves_count_and_prefix() {
         capped_detail.distinguishing_pairs,
         detail.distinguishing_pairs[..2]
     );
+
+    // 不十分（Verdict::Refuted / first_insuff.is_some()）分岐でも全件数・反例・先頭2件が一致する
+    let insuff_task = CheckedObservationTask::validate(ObservationTaskSpec {
+        name: "obs_pair_cap_insuff".to_owned(),
+        family: w4_obs_family(),
+        point_domain: PointDomain::AlgebraicClosure,
+        base_value: vec![],
+        observations: vec![CandidateObservationDecl {
+            id: "e2_only".to_owned(),
+            components: vec![NamedPoly::new("v", PolyExpr::param("b"))],
+            cost: Some(BigInt::from(2)),
+            origin: src("obs-e2-only", OriginKind::RuntimeObservation),
+        }],
+        law_readout: None,
+        provenance: Provenance::default(),
+    })
+    .unwrap();
+    let insuff_full = solve_observation_task(&insuff_task);
+    let insuff_cap = crate::solver::solve_observation_task_with_pair_cap(&insuff_task, Some(2));
+    assert_eq!(insuff_full.verdict, Verdict::Refuted);
+    assert_eq!(insuff_cap.verdict, Verdict::Refuted);
+    let fd = insuff_full
+        .observations
+        .as_ref()
+        .expect("full insuff detail");
+    let cd = insuff_cap
+        .observations
+        .as_ref()
+        .expect("capped insuff detail");
+    assert!(!cd.sufficient);
+    assert_eq!(cd.distinguishing_pair_count, fd.distinguishing_pair_count);
+    assert!(cd.distinguishing_pair_count >= 4);
+    assert_eq!(cd.insufficiency_witness, fd.insufficiency_witness);
+    assert_eq!(cd.distinguishing_pairs.len(), 2);
+    assert_eq!(cd.distinguishing_pairs, fd.distinguishing_pairs[..2]);
 }

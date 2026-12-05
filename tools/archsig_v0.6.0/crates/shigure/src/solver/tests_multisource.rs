@@ -444,3 +444,113 @@ fn ch19_multisource_consistency_early_stops_beyond_completion_limit() {
         vec![vec!["s_eq".to_owned(), "s_neq".to_owned()]]
     );
 }
+
+#[test]
+fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() {
+    // 1. 25 二値座標のうち末尾 x23, x24 のみに衝突制約がある場合、無制約の前置 23 座標は
+    // 非空確認のみで分岐から除外され、指数爆発せずに即座に極小衝突を検出する。
+    let coords: Vec<RevisionCoordSpec> = (0..25)
+        .map(|i| RevisionCoordSpec {
+            id: format!("x{i}"),
+            domain_values: vec![ScalarLit::int(0), ScalarLit::int(1)],
+        })
+        .collect();
+    let tail_spec = MultisourceTaskSpec {
+        name: "tail_conflict_25".into(),
+        coeff_domain: CoeffDomain::Z,
+        coords,
+        background_constraints: vec![],
+        sources: vec![
+            SourcePresentationSpec {
+                source_id: "s_eq".into(),
+                origin: SourceRef::new("o_eq", OriginKind::StaticAnalysis),
+                assignments: BTreeMap::new(),
+                forbidden_values: vec![],
+                extra_constraints: vec![RevisionConstraintSpec {
+                    id: "eq2324".into(),
+                    support: vec!["x23".into(), "x24".into()],
+                    predicate: RevisionPredicate::Equality("x23".into(), "x24".into()),
+                }],
+            },
+            SourcePresentationSpec {
+                source_id: "s_neq".into(),
+                origin: SourceRef::new("o_neq", OriginKind::RuntimeObservation),
+                assignments: BTreeMap::new(),
+                forbidden_values: vec![],
+                extra_constraints: vec![RevisionConstraintSpec {
+                    id: "neq2324".into(),
+                    support: vec!["x23".into(), "x24".into()],
+                    predicate: RevisionPredicate::AllowedTuples {
+                        coords: vec!["x23".into(), "x24".into()],
+                        tuples: vec![
+                            vec![ScalarLit::int(0), ScalarLit::int(1)],
+                            vec![ScalarLit::int(1), ScalarLit::int(0)],
+                        ],
+                    },
+                }],
+            },
+        ],
+        support_goal: None,
+        max_sources_subset_steps: 64,
+        max_results: 16,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let tail_out = solve_multisource_task(&validate_multisource_task(tail_spec).unwrap());
+    assert_eq!(tail_out.verdict, Verdict::Refuted);
+    let tail_ms = tail_out.multisource.expect("tail multisource detail");
+    assert_eq!(
+        tail_ms.minimal_conflict_sets,
+        vec![vec!["s_eq".to_owned(), "s_neq".to_owned()]]
+    );
+
+    // 2. 制約関与座標の UNSAT バックトラックが ShigureLimits.max_support_completions を超える場合、
+    // 黙って継続せず FiniteEnumerationOutOfScope で fail-closed 停止する。
+    let small_limits = crate::limits::ShigureLimits {
+        max_support_completions: 3,
+        ..crate::limits::ShigureLimits::default()
+    };
+    let lim_coords: Vec<RevisionCoordSpec> = (0..4)
+        .map(|i| RevisionCoordSpec {
+            id: format!("z{i}"),
+            domain_values: vec![ScalarLit::int(0), ScalarLit::int(1)],
+        })
+        .collect();
+    let lim_spec = MultisourceTaskSpec {
+        name: "unsat_step_limit".into(),
+        coeff_domain: CoeffDomain::Z,
+        coords: lim_coords,
+        background_constraints: vec![],
+        sources: vec![SourcePresentationSpec {
+            source_id: "s_unsat".into(),
+            origin: SourceRef::new("o_u", OriginKind::StaticAnalysis),
+            assignments: BTreeMap::new(),
+            forbidden_values: vec![],
+            extra_constraints: vec![RevisionConstraintSpec {
+                id: "all_one_never".into(),
+                support: vec!["z0".into(), "z1".into(), "z2".into(), "z3".into()],
+                predicate: RevisionPredicate::LinearZero {
+                    terms: vec![
+                        (ScalarLit::int(1), "z0".into()),
+                        (ScalarLit::int(1), "z1".into()),
+                        (ScalarLit::int(1), "z2".into()),
+                        (ScalarLit::int(1), "z3".into()),
+                        (ScalarLit::int(1), "z0".into()),
+                    ],
+                },
+            }],
+        }],
+        support_goal: None,
+        max_sources_subset_steps: 64,
+        max_results: 16,
+        provenance: prov(),
+        undeclared_unobserved_slots: vec![],
+    };
+    let checked_lim = validate_multisource_task(lim_spec).unwrap();
+    let lim_out =
+        crate::limits::with_active_limits(&small_limits, || solve_multisource_task(&checked_lim));
+    assert!(matches!(
+        lim_out.verdict,
+        Verdict::Undetermined(SilenceReason::FiniteEnumerationOutOfScope { .. })
+    ));
+}

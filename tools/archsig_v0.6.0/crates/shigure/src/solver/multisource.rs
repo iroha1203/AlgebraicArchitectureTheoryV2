@@ -121,7 +121,14 @@ fn solve_multisource_inner(
             forbids.extend(s.forbidden.iter().cloned());
             cons.extend(s.extra_constraints.iter());
         }
-        has_coord_completion(&compiled_space, &assigns, &forbids, &cons, domain)
+        has_coord_completion(
+            &compiled_space,
+            &assigns,
+            &forbids,
+            &cons,
+            domain,
+            crate::limits::active_limits().max_support_completions,
+        )
     };
 
     // 定理 19.9: サイズ昇順（k = 0..=m）で包含極小衝突集合を有限列挙する

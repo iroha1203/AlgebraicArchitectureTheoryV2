@@ -285,6 +285,59 @@ reading CapReading {
             "matched"
         )));
     }
+
+    // F1 回帰: `reobserve --out`（既定 concise）で異判定対 4 件以上の `shigure_observations` を実行したとき、
+    // stdout は 3 件へ切り詰めつつ、`result.json` の previous / current 双方には全 4 件が保存されること。
+    let p3_def = fixture("shigure-phase3", "phase3.atoms.json");
+    let p3_law = fixture("shigure-phase3", "observations.law");
+    let p3_map = fixture("shigure-phase3", "phase3.archmap.json");
+    let r_reobs_obs = run_binary(
+        &dir,
+        &[
+            "reobserve",
+            "--before-atom-definition",
+            p3_def.to_str().unwrap(),
+            "--before-law",
+            p3_law.to_str().unwrap(),
+            "--before-archmap",
+            p3_map.to_str().unwrap(),
+            "--before-ask",
+            "obs=shigure_observations(ObsSuite.W4Obs)",
+            "--atom-definition",
+            p3_def.to_str().unwrap(),
+            "--law",
+            p3_law.to_str().unwrap(),
+            "--archmap",
+            p3_map.to_str().unwrap(),
+            "--ask",
+            "obs=shigure_observations(ObsSuite.W4Obs)",
+            "--out",
+            "reobs_obs_saved",
+        ],
+    );
+    assert_eq!(r_reobs_obs.code, 0, "stderr={}", r_reobs_obs.stderr);
+    let reobs_obs_stdout = parse(r_reobs_obs.stdout.as_bytes()).unwrap();
+    for stage_key in ["previous", "current"] {
+        let stage = get(&reobs_obs_stdout, stage_key);
+        let sh = get(get(&arr(get(stage, "answers"))[0], "outputs"), "shigure");
+        let obs = get(sh, "observations");
+        assert_eq!(num(get(obs, "distinguishing_pair_count")), 4);
+        assert_eq!(num(get(obs, "distinguishing_pairs_total")), 4);
+        assert_eq!(arr(get(obs, "distinguishing_pairs")).len(), 3);
+    }
+    let reobs_obs_doc =
+        parse(&std::fs::read(dir.join("reobs_obs_saved/result.json")).unwrap()).unwrap();
+    for stage_key in ["previous", "current"] {
+        let stage = get(&reobs_obs_doc, stage_key);
+        let node_val = get(&arr(get(stage, "nodes"))[0], "value");
+        let obs = get(node_val, "observations");
+        assert_eq!(num(get(obs, "distinguishing_pair_count")), 4);
+        assert_eq!(
+            arr(get(obs, "distinguishing_pairs")).len(),
+            4,
+            "{stage_key} saved result.json must keep all distinguishing_pairs"
+        );
+    }
 }
 
 #[test]
