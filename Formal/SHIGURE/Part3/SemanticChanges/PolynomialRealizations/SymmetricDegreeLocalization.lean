@@ -31,6 +31,9 @@ def symDegreeLocalizedModuleMap (f : M →ₗ[R] N) (n : ℕ) :
     (fun _ : ULift.{u} (Fin n) => f))
     (fun e x => SymmetricPower.tprod_equiv e (fun i => f (x i)))
 
+/-- B.4 localization API on the original quotient tensors. The normalization sends a pure
+tensor to the tuple of its localized generators.
+-/
 @[simp] theorem symDegreeLocalizedModuleMap_tprod (f : M →ₗ[R] N) (n : ℕ)
     (x : ULift.{u} (Fin n) → M) :
     symDegreeLocalizedModuleMap (A := A) f n (SymmetricPower.tprod R x) =
@@ -68,6 +71,9 @@ def degreePieceLocalizedModuleMap (f : M →ₗ[R] N) (n : ℕ) :
       (intrinsicDegreePiece R M n).subtype)
     (fun x => symmetricLocalizedModuleMap_mem_degreePiece f n x.property)
 
+/-- B.4 comparison with the actual symmetric algebra after localization. Its underlying
+value is the canonical semilinear algebra map.
+-/
 @[simp] theorem degreePieceLocalizedModuleMap_coe (f : M →ₗ[R] N) (n : ℕ)
     (x : intrinsicDegreePiece R M n) :
     (degreePieceLocalizedModuleMap (A := A) f n x : SymmetricAlgebra A N) =
@@ -113,6 +119,9 @@ def degreePieceCongr (e : U ≃ₗ[K] V) (n : ℕ) :
         exact e.symm_apply_apply x
       rw [he, degreePieceMap_id])
 
+/-- The homogeneous inclusion respects an actual module isomorphism. This readout connects
+the intrinsic degree to the symmetric-algebra functor.
+-/
 @[simp] theorem degreePieceCongr_coe (e : U ≃ₗ[K] V) (n : ℕ)
     (x : intrinsicDegreePiece K U n) :
     (degreePieceCongr e n x : SymmetricAlgebra K V) =

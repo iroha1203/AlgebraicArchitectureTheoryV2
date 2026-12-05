@@ -237,7 +237,10 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.symDegreeBaseChangeForward_backward,
   SHIGURE.PolynomialRealizations.symDegreeBaseChangeEquiv,
   SHIGURE.PolynomialRealizations.symDegreeBaseChangeEquiv_tmul_tprod,
-  SHIGURE.PolynomialRealizations.symDegreeBaseChangeEquiv_symm_tprod_tmul
+  SHIGURE.PolynomialRealizations.symDegreeBaseChangeEquiv_symm_tprod_tmul,
+  SHIGURE.PolynomialRealizations.symPowerLinearMap_ext,
+  SHIGURE.PolynomialRealizations.symPowerDegreeEquiv_symm_natural,
+  SHIGURE.PolynomialRealizations.symmetricDegreeAlgebraPullbackDirect_ι
 ]
 
 end SHIGURE.AxiomAudit.Part3SymmetricCoefficientSheaves

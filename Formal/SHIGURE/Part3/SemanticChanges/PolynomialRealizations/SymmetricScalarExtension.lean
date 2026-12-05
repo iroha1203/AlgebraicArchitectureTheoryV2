@@ -47,6 +47,9 @@ def symDegreeScalarMap (n : ℕ) :
       (fun _ : ULift.{u} (Fin n) => TensorProduct.mk R S M 1))
     (fun e x => SymmetricPower.tprod_equiv e (fun i => (1 : S) ⊗ₜ[R] x i))
 
+/-- B.4 scalar extension on the original symmetric quotient. This normal form maps a pure
+tensor to its scalar-extended generators.
+-/
 @[simp] theorem symDegreeScalarMap_tprod (n : ℕ) (x : ULift.{u} (Fin n) → M) :
     symDegreeScalarMap (S := S) n (SymmetricPower.tprod R x) =
       SymmetricPower.tprod S (fun i => (1 : S) ⊗ₜ[R] x i) :=
@@ -57,6 +60,9 @@ def symDegreeBaseChangeForward (n : ℕ) :
     S ⊗[R] SymmetricDegree R M n →ₗ[S] SymmetricDegree S (S ⊗[R] M) n :=
   (symDegreeScalarMap n).liftBaseChange S
 
+/-- The forward B.4 comparison on tensor generators. This normal form keeps the external
+scalar as a scalar multiple of the extended pure tensor.
+-/
 @[simp] theorem symDegreeBaseChangeForward_tmul_tprod (n : ℕ) (s : S)
     (x : ULift.{u} (Fin n) → M) :
     symDegreeBaseChangeForward n (s ⊗ₜ[R] SymmetricPower.tprod R x) =
@@ -71,12 +77,18 @@ def symDegreeBaseChangeReturnMultilinear (n : ℕ) :
     ((TensorProduct.mk R S (SymmetricDegree R M n) 1).compMultilinearMap
       (SymmetricPower.tprod R))
 
+/-- The inverse construction on generators with unit scalars. It identifies the original
+tensor inside scalar extension and supports the first round trip.
+-/
 @[simp] theorem symDegreeBaseChangeReturnMultilinear_one (n : ℕ)
     (x : ULift.{u} (Fin n) → M) :
     symDegreeBaseChangeReturnMultilinear n (fun i => (1 : S) ⊗ₜ[R] x i) =
       (1 : S) ⊗ₜ[R] SymmetricPower.tprod R x :=
   scalarExtendMultilinear_one _ _ x
 
+/-- Permutation invariance of the inverse multilinear construction. It supplies descent to
+the actual symmetric quotient over an arbitrary commutative base.
+-/
 theorem symDegreeBaseChangeReturnMultilinear_perm (n : ℕ)
     (e : Equiv.Perm (ULift.{u} (Fin n))) (x : ULift.{u} (Fin n) → S ⊗[R] M) :
     symDegreeBaseChangeReturnMultilinear n (x ∘ e) =
@@ -96,6 +108,9 @@ def symDegreeBaseChangeBackward (n : ℕ) :
   symPowerLift (symDegreeBaseChangeReturnMultilinear n)
     (symDegreeBaseChangeReturnMultilinear_perm n)
 
+/-- The inverse B.4 comparison on unit-scaled pure generators. This computation is the
+generating case of the base-change round trip.
+-/
 @[simp] theorem symDegreeBaseChangeBackward_tprod_one (n : ℕ)
     (x : ULift.{u} (Fin n) → M) :
     symDegreeBaseChangeBackward n (SymmetricPower.tprod S (fun i => (1 : S) ⊗ₜ[R] x i)) =
@@ -114,6 +129,9 @@ theorem symDegreeBaseChangeBackward_tprod_tmul (n : ℕ)
   simp only [LinearMap.compMultilinearMap_apply, TensorProduct.mk_apply,
     TensorProduct.smul_tmul', smul_eq_mul, mul_one]
 
+/-- The inverse after the forward B.4 comparison fixes every scalar tensor. The proof uses
+tensor and symmetric generation for arbitrary modules.
+-/
 theorem symDegreeBaseChangeBackward_forward (n : ℕ) :
     (symDegreeBaseChangeBackward (R := R) (S := S) (M := M) n).comp
       (symDegreeBaseChangeForward n) = LinearMap.id := by
@@ -131,6 +149,9 @@ theorem symDegreeBaseChangeBackward_forward (n : ℕ) :
       symDegreeBaseChangeBackward_tprod_one, TensorProduct.smul_tmul', smul_eq_mul, mul_one]
   exact LinearMap.congr_fun h q
 
+/-- The forward after the inverse B.4 comparison fixes every extended symmetric tensor.
+This is the second round trip for arbitrary scalar extension.
+-/
 theorem symDegreeBaseChangeForward_backward (n : ℕ) :
     (symDegreeBaseChangeForward (R := R) (S := S) (M := M) n).comp
       (symDegreeBaseChangeBackward n) = LinearMap.id := by
@@ -153,12 +174,18 @@ def symDegreeBaseChangeEquiv (n : ℕ) :
   LinearEquiv.ofLinear (symDegreeBaseChangeForward n) (symDegreeBaseChangeBackward n)
     (symDegreeBaseChangeForward_backward n) (symDegreeBaseChangeBackward_forward n)
 
+/-- The canonical B.4 equivalence retains the forward generator formula. Its normal form
+is the externally scaled tuple of extended original generators.
+-/
 @[simp] theorem symDegreeBaseChangeEquiv_tmul_tprod (n : ℕ) (s : S)
     (x : ULift.{u} (Fin n) → M) :
     symDegreeBaseChangeEquiv n (s ⊗ₜ[R] SymmetricPower.tprod R x) =
       s • SymmetricPower.tprod S (fun i => (1 : S) ⊗ₜ[R] x i) :=
   symDegreeBaseChangeForward_tmul_tprod n s x
 
+/-- The inverse canonical B.4 equivalence collects the scalars of all pure factors. This
+normal form computes scalar descent on symmetric generators.
+-/
 @[simp] theorem symDegreeBaseChangeEquiv_symm_tprod_tmul (n : ℕ)
     (s : ULift.{u} (Fin n) → S) (x : ULift.{u} (Fin n) → M) :
     (symDegreeBaseChangeEquiv n).symm (SymmetricPower.tprod S (fun i => s i ⊗ₜ[R] x i)) =

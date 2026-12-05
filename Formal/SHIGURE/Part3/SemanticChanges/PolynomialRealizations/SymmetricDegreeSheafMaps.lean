@@ -51,11 +51,17 @@ def symmetricDegreePresheafMap (f : M ⟶ N) (n : ℕ) :
           (PresheafOfModules.naturality_apply f.val i m)
     exact congrArg (fun g => g x.val) h
 
+/-- The sectionwise degree construction preserves the identity on arbitrary modules; the
+normal form is the presheaf identity.
+-/
 @[simp] theorem symmetricDegreePresheafMap_id (M : X.Modules) (n : ℕ) :
     symmetricDegreePresheafMap (𝟙 M) n = 𝟙 _ := by
   ext U x
   exact LinearMap.congr_fun (degreePieceMap_id (R := X.presheaf.obj U) (M := M.val.obj U) n) x
 
+/-- The sectionwise degree construction preserves composition. This normal form supplies
+the actual presheaf functor law before sheafification.
+-/
 theorem symmetricDegreePresheafMap_comp (f : M ⟶ N) (g : N ⟶ P) (n : ℕ) :
     symmetricDegreePresheafMap (f ≫ g) n =
       symmetricDegreePresheafMap f n ≫ symmetricDegreePresheafMap g n := by
@@ -84,6 +90,9 @@ theorem symmetricDegreeSheafMap_unit (f : M ⟶ N) (n : ℕ) (U : X.Opensᵒᵖ)
   exact (degreeSheafHomEquiv_apply M n _ (symmetricDegreeSheafMap f n) U x).symm.trans
     (congrArg (fun g => g.app U x) h)
 
+/-- The sheafified degree construction preserves identity by its universal property. The
+normal form is the actual module-sheaf identity.
+-/
 @[simp] theorem symmetricDegreeSheafMap_id (M : X.Modules) (n : ℕ) :
     symmetricDegreeSheafMap (𝟙 M) n = 𝟙 _ := by
   apply (symmetricDegreeSheafHomEquiv M n _).injective
@@ -93,6 +102,9 @@ theorem symmetricDegreeSheafMap_unit (f : M ⟶ N) (n : ℕ) (U : X.Opensᵒᵖ)
   rw [symmetricDegreeSheafMap_unit, symmetricDegreePresheafMap_id]
   rfl
 
+/-- The sheafified degree construction preserves composition on all modules. This normal
+form supports basis-independent degree functoriality.
+-/
 theorem symmetricDegreeSheafMap_comp (f : M ⟶ N) (g : N ⟶ P) (n : ℕ) :
     symmetricDegreeSheafMap (f ≫ g) n = symmetricDegreeSheafMap f n ≫ symmetricDegreeSheafMap g n := by
   apply (symmetricDegreeSheafHomEquiv M n _).injective
