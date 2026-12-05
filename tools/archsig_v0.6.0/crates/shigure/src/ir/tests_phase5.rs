@@ -215,35 +215,15 @@ fn revision_and_multisource_ir_validate_constraints_and_mixed_costs() {
         Err(ValidationError::ConversionError { .. })
     ));
 
-    let silence_outcome = ShigureOutcome {
-        verdict: Verdict::Undetermined(SilenceReason::UnsupportedCompletionClass {
+    let silence_outcome = ShigureOutcome::empty_fields(
+        Verdict::Undetermined(SilenceReason::UnsupportedCompletionClass {
             detail: "nonlinear".into(),
         }),
-        coeff_domain: CoeffDomain::Q,
-        point_domain: PointDomain::RationalPoints,
-        applicability: vec![],
-        provenance: sample_prov(),
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-    };
+        CoeffDomain::Q,
+        PointDomain::RationalPoints,
+        vec![],
+        sample_prov(),
+    );
     let json = silence_outcome.to_json().canonical();
     assert!(json.contains("unsupported_completion_class"));
 }

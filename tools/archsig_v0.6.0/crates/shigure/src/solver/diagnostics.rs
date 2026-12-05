@@ -864,6 +864,7 @@ fn diag_outcome(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 
@@ -900,5 +901,6 @@ fn diag_undetermined(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }

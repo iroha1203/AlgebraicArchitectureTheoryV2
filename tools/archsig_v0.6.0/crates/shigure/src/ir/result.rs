@@ -3,6 +3,7 @@
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
+use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
 use crate::ir::result_ext::{DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail};
 use crate::ir::result_phase3::{
@@ -106,7 +107,7 @@ pub enum SilenceReason {
     OperatorNotUniquelyDetermined { detail: String },
     /// Phase 5: 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
     OperatorRevisionReuseRejected { detail: String },
-    /// `--shigure-limit` 全 33 キーのリソース上限超過。
+    /// `--shigure-limit` 全 40 キーのリソース上限超過。
     ResourceLimitExceeded {
         limit_name: String,
         limit: u64,
@@ -451,9 +452,48 @@ pub struct ShigureOutcome {
     pub multisource: Option<MultisourceOutcomeDetail>,
     pub repair_obs: Option<RepairObsOutcomeDetail>,
     pub migration_plan: Option<MigrationPlanOutcomeDetail>,
+    pub visibility: Option<VisibilityOutcomeDetail>,
 }
 
 impl ShigureOutcome {
+    /// 全オプション詳細フィールドを `None`、残差 ideal を空で初期化する。
+    pub fn empty_fields(
+        verdict: Verdict,
+        coeff_domain: CoeffDomain,
+        point_domain: PointDomain,
+        applicability: Vec<ApplicabilityCheck>,
+        provenance: Provenance,
+    ) -> Self {
+        Self {
+            verdict,
+            coeff_domain,
+            point_domain,
+            applicability,
+            provenance,
+            residual_ideal: Vec::new(),
+            empty_witness: None,
+            restored: None,
+            interaction: None,
+            diagram: None,
+            path: None,
+            transfer: None,
+            robustness: None,
+            chevalley: None,
+            observations: None,
+            lift: None,
+            artin: None,
+            diagnostics: None,
+            atlas: None,
+            occurrence: None,
+            partial: None,
+            revision: None,
+            multisource: None,
+            repair_obs: None,
+            migration_plan: None,
+            visibility: None,
+        }
+    }
+
     pub fn to_json(&self) -> Json {
         self.to_json_with_list_cap(None)
     }
@@ -542,6 +582,9 @@ impl ShigureOutcome {
         }
         if let Some(migration_plan) = &self.migration_plan {
             obj.insert("migration_plan".into(), migration_plan.to_json());
+        }
+        if let Some(visibility) = &self.visibility {
+            obj.insert("visibility".into(), visibility.to_json());
         }
         Json::Obj(obj)
     }

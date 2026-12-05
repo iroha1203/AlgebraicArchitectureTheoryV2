@@ -11,8 +11,8 @@
 | 3 | [仕様変更の前に「壊さず直せるか」と修正案を計算する](#ケース-3-仕様変更の前に壊さず直せるかと修正案を計算する) | 残高移動・割引率・状態遷移ガードの改修 | `prepare`〜`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
 | 4 | [継続改修での鮮度チェック・影響範囲絞り込み・変更後再検証](#ケース-4-継続改修での鮮度チェック影響範囲絞り込み変更後再検証) | 共通ロジック改修後の差分確認 | `evidence --all`, `impact`, `reobserve` |
 | 5 | [静的解析ツール＋LLM 読解＋仕様書の食い違いを優先順位付けする](#ケース-5-静的解析ツールllm-読解仕様書の食い違いを優先順位付けする) | リトライ上限・公開 API 制約の不一致調査 | `static_analysis` + `Snapshot.candidates`, `shigure_multisource`, `reobserve` |
-| 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
-| 7 | [多言語・マイクロサービス横断のルール整合性を検証する](#ケース-7-多言語マイクロサービス横断のルール整合性を検証する) | Go API × TypeScript UI × Rust ワーカーの制約一致 | 共通 Atom 定義, `check`, `shigure_occurrence`, `shigure_migration_plan` |
+| 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、最小公開補完、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
+| 7 | [多言語・マイクロサービス横断のルール整合性を検証する](#ケース-7-多言語マイクロサービス横断のルール整合性を検証する) | Go API × TypeScript UI × Rust ワーカーの制約一致 | 共通 Atom 定義, `check`, `shigure_occurrence`, `shigure_visibility`, `shigure_migration_plan` |
 | 8 | [並行処理・デッドロックを TLA+（TLC）と連携して設計案を絞る](#ケース-8-並行処理デッドロックを-tlatlcと連携して設計案を絞る) | 複数ワーカーによる在庫・枠の確保プロトコル比較 | `tla export`, TLC, `tla ingest`, `run` |
 | 9 | [仕様が曖昧なレガシーコードで「次に確認すべき最小箇所」を絞る](#ケース-9-仕様が曖昧なレガシーコードで次に確認すべき最小箇所を絞る) | 解釈が割れる既存モジュールの調査コスト削減 | `shigure_robustness`, `shigure_observations`, `law-fibers` |
 
@@ -277,6 +277,7 @@ intake="$skill/assets/static-analysis-intake"
 | **並行 PR・分岐変更の合流検証** | `shigure_diagram` | 分岐した 2 つ以上の変更（PR-A / PR-B）が合流できる統合パラメータと可換残差を計算し、合流後の全頂点・全辺を復元・検算します。 |
 | **段階移行の経路探索** | `shigure_path` | 許可された変更ステップの組合せで、旧プロトコルから新プロトコルへ到達できる移行経路（中間ステップ列）を探索し、違反するステップを診断します。 |
 | **状態移行と旧操作の保存** | `shigure_transfer` | 旧版の有効状態を新版へ移行する写像（リフト）が存在するか、共通操作や旧版の操作語が多段移行を経ても保存されるかを検証します。 |
+| **最小公開インターフェース補完** | `shigure_visibility` | 各担当の変更範囲全体で局所判定が可能か、また公開項目（例: 合計値 `x + y`）だけを突き合わせる照合で見かけ上通る偽一致（`(0, 0)` と `(1, -1)` 等）が起きないかを検査し、不足時に過不足ない包含極小・費用最小の追加公開セットを算出します。 |
 | **同時変更幅・一時接続・費用最適化** | `shigure_migration_plan` | 依存頂点を段階的に移行する際の最小橋集合（一時接続資源）と段階配置の最適化、状態グラフ上の零費用閉路を含む最短遷移部分グラフ、木分解 min-plus DP による比較 groupoid 復元を行います。 |
 
 - 分担モデルの組立て例は、同梱スクリプト `sh "$skill/scripts/run-common-loop.sh" "$cli" "$work/assembled" assembly observed` で動作を確認できます。
@@ -294,7 +295,7 @@ ArchSig の計算核はプログラミング言語に依存しないため、サ
 1. **共通スキーマ（Atom 定義）を定義する**: たとえば `OrderStatus`、`MoneyUnit`、`RetryBudget` といった業務概念を言語非依存のフィールドとして定義します。
 2. **各サービスから原始事実を集める**: Go 側は `go list` / `go vet`、TypeScript 側は `tsc`、Rust 側は `cargo clippy` など各言語の静的解析ツール（`static_analysis`）と LLM 読解（`llm_candidate`）を使い、ソースの SHA-256 と UTF-8 バイト範囲付きで ArchMap へ記録します。
 3. **横断ルールを Law で検証する**: 「ゲートウェイの許可上限 ≦ ワーカーの処理上限」「UI と API の通貨単位・状態コードが対応写像（`correspondence`）を保つ」などを `check` / `map` で検証します。
-4. **別名と値変換の違いを切り分ける**: サービス間で名前だけ異なる同一概念（別名）と、単位変換やエンコードを挟む別概念が混ざりやすい箇所では、`shigure_occurrence` を使って使用文脈に基づく同値性・分離条件を確認し、サービス境界を一括切替せず同時変更幅や一時アダプタ（橋接続）の上限内で移行する場合は `shigure_migration_plan` で段階配置と最小一時接続数を計画します。
+4. **別名・値変換・公開インターフェースの不足を切り分ける**: サービス間で名前だけ異なる同一概念（別名）と、単位変換やエンコードを挟む別概念が混ざりやすい箇所では、`shigure_occurrence` を使って使用文脈に基づく同値性・分離条件を確認し、複数サービスが共有フィールドの一部や集約値だけを公開していて局所的には成立するのに統合時に破綻する偽一致の危険がある箇所では `shigure_visibility` で過不足ない最小追加公開セットを求め、サービス境界を一括切替せず同時変更幅や一時アダプタ（橋接続）の上限内で移行する場合は `shigure_migration_plan` で段階配置と最小一時接続数を計画します。
 
 ```text
 Go API (go vet + LLM)      ──┐

@@ -710,6 +710,7 @@ fn atlas_outcome(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }
 
@@ -746,5 +747,6 @@ fn atlas_undetermined(
         multisource: None,
         repair_obs: None,
         migration_plan: None,
+        visibility: None,
     }
 }

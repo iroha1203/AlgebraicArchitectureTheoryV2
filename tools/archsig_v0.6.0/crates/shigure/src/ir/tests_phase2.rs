@@ -912,59 +912,42 @@ fn checked_transfer_task_validation_chain_words_and_errors() {
 
 #[test]
 fn outcome_wire_format_includes_phase2_fields_and_unbounded_silence() {
-    let outcome = ShigureOutcome {
-        verdict: Verdict::Undetermined(SilenceReason::UnboundedSearchOutOfScope {
+    let mut outcome = ShigureOutcome::empty_fields(
+        Verdict::Undetermined(SilenceReason::UnboundedSearchOutOfScope {
             detail: "path length omitted".into(),
         }),
-        coeff_domain: CoeffDomain::Z,
-        point_domain: PointDomain::AlgebraicClosure,
-        applicability: vec![ApplicabilityCheck::failed(
+        CoeffDomain::Z,
+        PointDomain::AlgebraicClosure,
+        vec![ApplicabilityCheck::failed(
             "bounded_path_length",
             MathClause::G140F2,
             "requires explicit length",
         )],
-        provenance: Provenance::new(vec![origin()], vec![MathClause::G140F2]),
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: Some(DiagramOutcomeDetail {
-            direction: MorphismDirection::TimeOrder,
-            commutativity_residuals: BTreeMap::new(),
-            structural_mismatches: BTreeMap::new(),
-            restored_diagram: None,
-        }),
-        path: Some(PathOutcomeDetail {
-            path_kind: PathOutcomeKind::FixedProtocolChangePath,
-            direction: MorphismDirection::TimeOrder,
-            query_mode: "find".into(),
-            length: None,
-            protocol_preservation_verified: None,
-            valid_paths: vec![],
-            rejected_candidates: vec![],
-        }),
-        transfer: Some(TransferOutcomeDetail {
-            domain_relation: DomainRelation::ProperSubdomain,
-            composed_domain_equations: vec!["x".into()],
-            step_diagnostics: vec![],
-            restored_transfer: None,
-            word_checks: vec![],
-            old_word_lifts: vec![],
-        }),
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-    };
+        Provenance::new(vec![origin()], vec![MathClause::G140F2]),
+    );
+    outcome.diagram = Some(DiagramOutcomeDetail {
+        direction: MorphismDirection::TimeOrder,
+        commutativity_residuals: BTreeMap::new(),
+        structural_mismatches: BTreeMap::new(),
+        restored_diagram: None,
+    });
+    outcome.path = Some(PathOutcomeDetail {
+        path_kind: PathOutcomeKind::FixedProtocolChangePath,
+        direction: MorphismDirection::TimeOrder,
+        query_mode: "find".into(),
+        length: None,
+        protocol_preservation_verified: None,
+        valid_paths: vec![],
+        rejected_candidates: vec![],
+    });
+    outcome.transfer = Some(TransferOutcomeDetail {
+        domain_relation: DomainRelation::ProperSubdomain,
+        composed_domain_equations: vec!["x".into()],
+        step_diagnostics: vec![],
+        restored_transfer: None,
+        word_checks: vec![],
+        old_word_lifts: vec![],
+    });
 
     let json = outcome.to_json();
     let Json::Obj(map) = &json else {
