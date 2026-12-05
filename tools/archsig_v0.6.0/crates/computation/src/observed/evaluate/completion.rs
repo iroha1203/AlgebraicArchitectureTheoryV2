@@ -18,7 +18,8 @@ impl Evaluator<'_, '_> {
         self.answer_evaluation = None;
         self.base = Scope::default();
         self.base.readings.insert(self.declaration.reading.clone());
-        self.base.completions = context.case.is_some();
+        self.environment.state.merge_architecture_scope(&mut self.base);
+        self.base.completions |= context.case.is_some();
     }
     pub(super) fn complete_answer(
         &mut self,

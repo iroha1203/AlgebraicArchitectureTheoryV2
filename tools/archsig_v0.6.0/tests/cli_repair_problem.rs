@@ -457,3 +457,146 @@ fn saved_integer_observation_uses_current_raw_values_before_candidate_and_apply(
         .unwrap();
     assert!(arr(get(get(plan, "value"), "requirements")).is_empty());
 }
+
+#[test]
+fn integer_affine_apply_unbound_recheck_handles_established_refuted_undetermined_and_guard_false() {
+    let defs = r#"{"format":"archsig.atom-definition/1","semantics":"archsig/0.6.0","vocabularies":[{"semantics":"archsig/0.6.0","namespace":"M","version":"1","dependencies":[],"declarations":[{"kind":"entity","name":"M.Root","meaning":"Root","parameters":[],"fields":[{"name":"enabled","type":"Bool","meaning":"Enabled"}],"alignments":[]},{"kind":"entity","name":"M.Item","meaning":"Item","parameters":[{"name":"owner","type":["Ref","M.Root"],"meaning":"Owner"}],"fields":[{"name":"x","type":"Z","meaning":"X"},{"name":"y","type":"Z","meaning":"Y"},{"name":"active","type":"Bool","meaning":"Active"}],"alignments":[]}]}]}"#;
+    let checked =
+        archsig_input::definition::check_definitions(&[("definition0", defs.as_bytes())]).unwrap();
+    let digest = &checked.vocabularies()["M"].digest;
+    let law = format!(
+        r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading Rule {{
+  use vocabulary M version "1" digest "{digest}";
+  law required Target(it: Item): it.x = 0;
+  law required TargetAndY(it: Item): it.x = 0 and it.y = 0;
+  law required Guarded(it: Item) when it.active: it.x = 0;
+  law required ActiveTrue(it: Item): it.active;
+  change Adjust(it: Item, d: Z) = it with {{ x = it.x + d }};
+}}
+"#
+    );
+    let make_archmap = |atoms_extra: &str| {
+        format!(
+            r#"{{"format":"archsig.archmap/2","semantics":"archsig/0.6.0","vocabularies":[{{"namespace":"M","version":"1","digest":"{digest}"}}],"sources":[{{"id":"src","uri":"file://src.txt","revision":"r1","digest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}],"origins":[{{"id":"obs","mode":"observed","kind":"static_analysis","method":"fixture","locations":[{{"source":"src","path":"src.txt","span":[0,0]}}],"note":"fixture"}}],"snapshots":[{{"id":"v1","origin":"obs","subjects":[{{"id":"root","type":"M.Root","origin":"obs"}},{{"id":"it1","type":"M.Item","origin":"obs"}}],"atoms":[{{"id":"root.enabled","subject":"root","field":"M.Root.enabled","value":true,"origin":"obs"}},{{"id":"it1.owner","subject":"it1","field":"M.Item.owner","value":["v1","root"],"origin":"obs"}},{{"id":"it1.x","subject":"it1","field":"M.Item.x","value":"3","origin":"obs"}}{atoms_extra}]}}]}}"#
+        )
+    };
+    let archmap_ok = make_archmap(
+        r#",{"id":"it1.y","subject":"it1","field":"M.Item.y","value":"0","origin":"obs"},{"id":"it1.active","subject":"it1","field":"M.Item.active","value":false,"origin":"obs"}"#,
+    );
+
+    let run_case = |label: &str, archmap: &str, asks: &[&str]| -> BinaryRun {
+        let dir = workdir(label);
+        std::fs::write(dir.join("defs.json"), defs).unwrap();
+        std::fs::write(dir.join("laws.law"), &law).unwrap();
+        std::fs::write(dir.join("obs.json"), archmap).unwrap();
+        let mut args = vec![
+            "run",
+            "--atom-definition",
+            "defs.json",
+            "--law",
+            "laws.law",
+            "--archmap",
+            "obs.json",
+        ];
+        for ask in asks {
+            args.extend(["--ask", ask]);
+        }
+        run_binary(&dir, &args)
+    };
+
+    // 1. Case 3 Pattern A: unbound check & explicit bind & all-when-false after integer affine apply
+    let ok = run_case(
+        "int-apply-unbound-ok",
+        &archmap_ok,
+        &[
+            "p=prepare(Rule.Target,using=Rule.Adjust,on=@v1/root)",
+            "r=scopes($p.problem)",
+            "s=solve($p.problem,within=$r.ranges[0],mode=solutions)",
+            "c=candidate($s.solutions,index=0)",
+            "a=apply($c.assignment,in=$s.solutions)",
+            "recheck=check(Rule.Target,on=$a.object)",
+            "recheck_bound=check(Rule.Target,on=$a.object,bind.it=@v1/it1)",
+            "recheck_guard_false=check(Rule.Guarded,on=$a.object)",
+        ],
+    );
+    assert_eq!(ok.code, 0, "stderr: {}\nstdout: {}", ok.stderr, ok.stdout);
+    let ok_json = archsig_common::json::parse(ok.stdout.as_bytes()).unwrap();
+    let ok_answers = arr(get(&ok_json, "answers"));
+    assert_eq!(ok_answers.len(), 8);
+    for (idx, expected_app) in [(5, "applicable"), (6, "applicable"), (7, "applicable")] {
+        assert_eq!(s(get(&ok_answers[idx], "status")), "established");
+        assert_eq!(s(get(&ok_answers[idx], "applicability")), expected_app);
+    }
+
+    // 2. Refuted after apply when another rule remains violated on $a.object
+    let refuted = run_case(
+        "int-apply-unbound-refuted",
+        &archmap_ok,
+        &[
+            "p=prepare(Rule.Target,using=Rule.Adjust,on=@v1/root)",
+            "r=scopes($p.problem)",
+            "s=solve($p.problem,within=$r.ranges[0],mode=solutions)",
+            "c=candidate($s.solutions,index=0)",
+            "a=apply($c.assignment,in=$s.solutions)",
+            "recheck_refuted=check(Rule.ActiveTrue,on=$a.object)",
+        ],
+    );
+    assert_eq!(
+        refuted.code, 1,
+        "stderr: {}\nstdout: {}",
+        refuted.stderr, refuted.stdout
+    );
+    let refuted_json = archsig_common::json::parse(refuted.stdout.as_bytes()).unwrap();
+    let refuted_answers = arr(get(&refuted_json, "answers"));
+    assert_eq!(s(get(&refuted_answers[5], "status")), "refuted");
+
+    // 3. Undetermined after apply when a completable Bool field or un-repaired Z field is missing
+    let archmap_missing_bool = make_archmap(
+        r#",{"id":"it1.y","subject":"it1","field":"M.Item.y","value":"0","origin":"obs"}"#,
+    );
+    let undet_bool = run_case(
+        "int-apply-unbound-undet-bool",
+        &archmap_missing_bool,
+        &[
+            "p=prepare(Rule.Target,using=Rule.Adjust,on=@v1/root)",
+            "r=scopes($p.problem)",
+            "s=solve($p.problem,within=$r.ranges[0],mode=solutions)",
+            "c=candidate($s.solutions,index=0)",
+            "a=apply($c.assignment,in=$s.solutions)",
+            "recheck_undet=check(Rule.ActiveTrue,on=$a.object)",
+        ],
+    );
+    assert_eq!(
+        undet_bool.code, 2,
+        "stderr: {}\nstdout: {}",
+        undet_bool.stderr, undet_bool.stdout
+    );
+    let undet_bool_json = archsig_common::json::parse(undet_bool.stdout.as_bytes()).unwrap();
+    let undet_bool_answers = arr(get(&undet_bool_json, "answers"));
+    assert_eq!(s(get(&undet_bool_answers[5], "status")), "undetermined");
+
+    let archmap_missing_z = make_archmap(
+        r#",{"id":"it1.active","subject":"it1","field":"M.Item.active","value":true,"origin":"obs"}"#,
+    );
+    let undet_z = run_case(
+        "int-apply-unbound-undet-z",
+        &archmap_missing_z,
+        &[
+            "p=prepare(Rule.Target,using=Rule.Adjust,on=@v1/root)",
+            "r=scopes($p.problem)",
+            "s=solve($p.problem,within=$r.ranges[0],mode=solutions)",
+            "c=candidate($s.solutions,index=0)",
+            "a=apply($c.assignment,in=$s.solutions)",
+            "recheck_undet_z=check(Rule.TargetAndY,on=$a.object)",
+        ],
+    );
+    assert_eq!(
+        undet_z.code, 2,
+        "stderr: {}\nstdout: {}",
+        undet_z.stderr, undet_z.stdout
+    );
+    let undet_z_json = archsig_common::json::parse(undet_z.stdout.as_bytes()).unwrap();
+    let undet_z_answers = arr(get(&undet_z_json, "answers"));
+    assert_eq!(s(get(&undet_z_answers[5], "status")), "undetermined");
+}
