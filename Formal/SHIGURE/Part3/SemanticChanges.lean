@@ -223,4 +223,18 @@ import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedRepresentatives
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedTranslatedEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedTranslatedSyntax
 
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedComparisonData
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedDistinctMapExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedEmptyReadbackExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedReadback
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedFixedTargetReadbackExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedModelReadback
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedModelRoundtrip
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedNonliteralReadbackExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedObjectEquivalence
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedObjectEquivalenceExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedReadAssembly
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedReadbackExamples
+import Formal.SHIGURE.Part3.SemanticChanges.LiteralMixedStructureExtensionality
+
 /-! # Meaning-preserving changes and concrete coefficient families -/

@@ -57,7 +57,7 @@ private theorem graph_heq_of_eq {S : Signature.{u}} {U V : Structure S}
 
 /-- With a common carrier family, equality of reducts identifies every fixed
 relation on its entire original input space. -/
-private theorem relation_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
+theorem relation_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
     (C : S.SortType → Type u) (U V : Structure S)
     (u : U.carrier = C) (v : V.carrier = C)
     (same : n.restrict U = n.restrict V) (k : K.Rel) :
@@ -83,7 +83,7 @@ private theorem relation_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K
 
 /-- With a common carrier family, equality of reducts identifies every fixed
 partial domain without an inhabitation or finiteness assumption. -/
-private theorem domain_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
+theorem domain_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
     (C : S.SortType → Type u) (U V : Structure S)
     (u : U.carrier = C) (v : V.carrier = C)
     (same : n.restrict U = n.restrict V) (k : K.Partial) :
@@ -111,7 +111,7 @@ private theorem domain_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S
 
 /-- With a common carrier family, equality of reducts identifies every fixed
 primitive graph, retaining the whole graph of each partial operation. -/
-private theorem graph_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
+theorem graph_eq_of_fixed {K S : Signature.{u}} (n : SignatureNames K S)
     (C : S.SortType → Type u) (U V : Structure S)
     (u : U.carrier = C) (v : V.carrier = C)
     (same : n.restrict U = n.restrict V) (op : Operation K) :
