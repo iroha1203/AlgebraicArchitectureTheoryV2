@@ -662,7 +662,7 @@ theorem recoverSymmetricCoefficientSection_affine (E F : X.Modules)
   exact (recoverSymmetricCoefficientAffine_restrict E F hE hF d η hη U W hW bE bF bE' bF').symm
 
 /-- On every coefficient algebra, the actual global coefficient operation has its original free-chart readout. -/
-private theorem symmetricCoefficientSectionApp_affine (E F : X.Modules)
+theorem symmetricCoefficientSectionApp_affine (E F : X.Modules)
     (hE : IsFiniteLocallyFreeModule E) (hF : IsFiniteLocallyFreeModule F) (d : ℕ)
     (c : (symmetricCoefficientSheaf E F d).val.obj (op ⊤))
     (U : X.affineOpens) {ι κ : Type u} [Finite ι] [Finite κ]

@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.ModuleSheafTopSections
 import Formal.SHIGURE.Part2.Families.SchemeTensorPullback
 
 /-! # Independent natural maps on all test schemes
@@ -89,6 +90,40 @@ theorem ofModuleHom_comp {E F G : X.Modules} (h : E ⟶ F) (k : F ⟶ G) :
     (Category.assoc x _ _).symm
 
 end SheafNaturalMap
+/-- Pull an actual point along a slice morphism, retaining its actual
+base-map triangle through the canonical pullback equality comparison. -/
+def modulePointPullbackOver {T T' : Scheme.{u}} {g : T ⟶ X} {g' : T' ⟶ X}
+    (t : Over.mk g' ⟶ Over.mk g) (E : X.Modules) (x : ModulePoint E g) : ModulePoint E g' :=
+  modulePointPullback g t.left E x ≫ (Scheme.Modules.pullbackCongr (Over.w t)).hom.app E
+
+/-- Independent natural maps commute with actual slice test morphisms,
+including the equality comparison for their base triangles. -/
+theorem SheafNaturalMap.naturality_over {E F : X.Modules} (η : SheafNaturalMap E F)
+    {T T' : Scheme.{u}} {g : T ⟶ X} {g' : T' ⟶ X}
+    (t : Over.mk g' ⟶ Over.mk g) (x : ModulePoint E g) :
+    modulePointPullbackOver t F (η.app T g x) =
+      η.app T' g' (modulePointPullbackOver t E x) := by
+  obtain ⟨f, hf, rfl⟩ := Over.homMk_surjective t
+  change T' ⟶ T at f
+  change f ≫ g = g' at hf
+  subst g'
+  simpa only [modulePointPullbackOver, Scheme.Modules.pullbackCongr, eqToIso_refl,
+    Iso.refl_hom, NatTrans.id_app, Category.comp_id] using η.naturality g f x
+
+/-- A genuine module-valued point is read as the actual top-open section
+of the pulled-back sheaf, using the existing unit-Hom equivalence. -/
+def modulePointTopEquiv (E : X.Modules) {T : Scheme.{u}} (g : T ⟶ X) :
+    ModulePoint E g ≃ ((Scheme.Modules.pullback g).obj E).val.obj (op ⊤) :=
+  ((Scheme.Modules.pullback g).obj E).unitHomEquiv.trans
+    (moduleSectionsTopEquiv ((Scheme.Modules.pullback g).obj E))
+
+/-- Reading a point evaluates its original structure-module morphism on one. -/
+@[simp] theorem modulePointTopEquiv_apply (E : X.Modules) {T : Scheme.{u}} (g : T ⟶ X)
+    (x : ModulePoint E g) :
+    modulePointTopEquiv E g x = x.val.app (op ⊤) (1 : Γ(T, ⊤)) := by
+  change (((Scheme.Modules.pullback g).obj E).unitHomEquiv x).val (op ⊤) = _
+  exact SheafOfModules.unitHomEquiv_apply_coe _ x (op ⊤)
+
 /-- Pulling back an actual unit-valued point evaluates on the top open by the original adjunction unit.
 This normalization needs no affine, free or quasi-coherent hypothesis. -/
 theorem unitPointPullback_top {Y : Scheme.{u}} (f : Y ⟶ X)

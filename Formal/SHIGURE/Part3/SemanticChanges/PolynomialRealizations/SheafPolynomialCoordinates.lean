@@ -73,61 +73,6 @@ theorem SheafNaturalMap.ext_affine_tests {E F : X.Modules} {a b : SheafNaturalMa
   exact h (Spec Γ(T, U.1)) (U.property.fromSpec ≫ g)
     (modulePointPullback g U.property.fromSpec E x)
 
-/-- Pull an actual point along a slice morphism, retaining its actual
-base-map triangle through the canonical pullback equality comparison. -/
-def modulePointPullbackOver {T T' : Scheme.{u}} {g : T ⟶ X} {g' : T' ⟶ X}
-    (t : Over.mk g' ⟶ Over.mk g) (E : X.Modules) (x : ModulePoint E g) : ModulePoint E g' :=
-  modulePointPullback g t.left E x ≫ (Scheme.Modules.pullbackCongr (Over.w t)).hom.app E
-
-/-- Independent natural maps commute with actual slice test morphisms,
-including the equality comparison for their base triangles. -/
-theorem SheafNaturalMap.naturality_over {E F : X.Modules} (η : SheafNaturalMap E F)
-    {T T' : Scheme.{u}} {g : T ⟶ X} {g' : T' ⟶ X}
-    (t : Over.mk g' ⟶ Over.mk g) (x : ModulePoint E g) :
-    modulePointPullbackOver t F (η.app T g x) =
-      η.app T' g' (modulePointPullbackOver t E x) := by
-  obtain ⟨f, hf, rfl⟩ := Over.homMk_surjective t
-  change T' ⟶ T at f
-  change f ≫ g = g' at hf
-  subst g'
-  simpa only [modulePointPullbackOver, Scheme.Modules.pullbackCongr, eqToIso_refl,
-    Iso.refl_hom, NatTrans.id_app, Category.comp_id] using η.naturality g f x
-
-/-- Compatible sections of an actual module sheaf are exactly its section
-on the top open; the inverse uses the original restriction maps. -/
-def moduleSectionsTopEquiv (M : X.Modules) : M.sections ≃ M.val.obj (op ⊤) where
-  toFun s := s.val (op ⊤)
-  invFun x := PresheafOfModules.sectionsMk
-    (fun U => M.val.map (homOfLE (show U.unop ≤ ⊤ from le_top)).op x)
-    (fun {U V} i => by
-      change M.val.map i (M.val.map (homOfLE (show U.unop ≤ ⊤ from le_top)).op x) =
-        M.val.map (homOfLE (show V.unop ≤ ⊤ from le_top)).op x
-      rw [← M.val.map_comp_apply]
-      exact congrArg (fun j : op (⊤ : X.Opens) ⟶ V => M.val.map j x)
-        (Subsingleton.elim _ _))
-  left_inv s := PresheafOfModules.sections_ext _ _ (fun U =>
-    s.property (homOfLE (show U.unop ≤ ⊤ from le_top)).op)
-  right_inv x := by
-    change M.val.map (homOfLE (show (⊤ : X.Opens) ≤ ⊤ from le_rfl)).op x = x
-    have hi : (homOfLE (show (⊤ : X.Opens) ≤ ⊤ from le_rfl)).op = 𝟙 (op ⊤) :=
-      Subsingleton.elim _ _
-    rw [hi, M.val.map_id]
-    rfl
-
-/-- A genuine module-valued point is read as the actual top-open section
-of the pulled-back sheaf, using the existing unit-Hom equivalence. -/
-def modulePointTopEquiv (E : X.Modules) {T : Scheme.{u}} (g : T ⟶ X) :
-    ModulePoint E g ≃ ((Scheme.Modules.pullback g).obj E).val.obj (op ⊤) :=
-  ((Scheme.Modules.pullback g).obj E).unitHomEquiv.trans
-    (moduleSectionsTopEquiv ((Scheme.Modules.pullback g).obj E))
-
-/-- Reading a point evaluates its original structure-module morphism on one. -/
-@[simp] theorem modulePointTopEquiv_apply (E : X.Modules) {T : Scheme.{u}} (g : T ⟶ X)
-    (x : ModulePoint E g) :
-    modulePointTopEquiv E g x = x.val.app (op ⊤) (1 : Γ(T, ⊤)) := by
-  change (((Scheme.Modules.pullback g).obj E).unitHomEquiv x).val (op ⊤) = _
-  exact SheafOfModules.unitHomEquiv_apply_coe _ x (op ⊤)
-
 /-- The top section of a pulled-back actual point is the original
 pullback adjunction unit, followed by the canonical composition constraint. -/
 theorem modulePointPullback_top {T T' : Scheme.{u}} (g : T ⟶ X) (f : T' ⟶ T)
