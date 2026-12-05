@@ -351,8 +351,8 @@ assert_answer cl_asm owner established
 assert_answer cl_asm m established
 pass_case "existing-9: common-loop (finite/integer/assembly)"
 
-# 10. New family: phase6-workflow
-p6="$assets/phase6-workflow"
+# 10. New family: cli-workflow
+p6="$assets/cli-workflow"
 run_expect p6_digest 0 "$cli" digest --project "$p6/project.json"
 assert_contains p6_digest '"format":"archsig.digest/1"'
 assert_contains p6_digest '"namespace":"WorkflowModel"'
@@ -418,7 +418,7 @@ assert_contains p6_reobs_sh '"format":"archsig.reobservation.summary/1"'
 assert_contains p6_reobs_sh '"current_status":"established"'
 assert_contains p6_reobs_sh '"previous_status":"established"'
 assert_contains p6_reobs_sh '"snf_reuse":'
-pass_case "new-1: phase6-workflow (digest/check/inspect/project/mixed/needed/evidence/impact/reobserve)"
+pass_case "new-1: cli-workflow (digest/check/inspect/project/mixed/needed/evidence/impact/reobserve)"
 
 # 11. New family: shigure-design-paths
 dp="$assets/shigure-design-paths"

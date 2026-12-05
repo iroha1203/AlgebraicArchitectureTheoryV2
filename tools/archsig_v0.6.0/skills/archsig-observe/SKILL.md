@@ -161,7 +161,7 @@ sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 - 局所公開（合計 vs 成分）・`solve`/`repair`/`quotient`/`diagnose`: [local 定義](assets/local.atoms.json) / [Law](assets/local.law) / [ArchMap](assets/local.archmap.json)
 - 変更 root（`on`）と量化束縛（`bind`）の分離: [plan 定義](assets/plan.atoms.json) / [Law](assets/plan.law) / [ArchMap](assets/plan.archmap.json)
 - 読解落とし穴の対照例: [cache 分岐と callback 後の読取り](assets/callback-read.md)、[パスの由来と解釈](assets/path-interpretation.md)、[未決の map と確認済み Operation](assets/partial-operation.md)、[描画条件と表示の検証](assets/rendering-reading.md)
-- 統一 CLI・マニフェスト・混在実行・鮮度/影響・変更後再検証: [project マニフェスト](assets/phase6-workflow/project.json) / [Law](assets/phase6-workflow/workflow.law) / [混在問い](assets/phase6-workflow/queries.asks)
+- 統一 CLI・マニフェスト・混在実行・鮮度/影響・変更後再検証: [project マニフェスト](assets/cli-workflow/project.json) / [Law](assets/cli-workflow/workflow.law) / [混在問い](assets/cli-workflow/queries.asks)
 - SHIGURE 複数変更統合・段階移行・状態移行: [design-paths Law](assets/shigure-design-paths/design-paths.law) / [ArchMap](assets/shigure-design-paths/design-paths.archmap.json)
 - SHIGURE 複数解釈族・高次変形・診断・細分化: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
 - 同値性・欠測部分評価・差分再利用・競合トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)
