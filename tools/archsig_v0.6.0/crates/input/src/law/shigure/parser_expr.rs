@@ -162,7 +162,7 @@ impl<E: InputError> Parser<E> {
                 })?;
                 return Ok(ShigurePolyExpr::Pow(Box::new(base), exp));
             }
-            let id = self.ident()?;
+            let id = self.shigure_ident("polynomial expression")?;
             Ok(ShigurePolyExpr::Var(id.name))
         })
     }

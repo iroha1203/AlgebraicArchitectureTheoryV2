@@ -13,7 +13,7 @@ use archsig_common::json::InputError;
 impl<E: InputError> Parser<E> {
     pub(super) fn parse_shigure_transfer(&mut self, start: usize) -> PResult<RawTransferTask, E> {
         self.expect_kw("transfer")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure transfer`")?;
         self.expect_sym("{")?;
         let mut steps = Vec::new();
         let mut word_checks = Vec::new();
@@ -83,7 +83,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_transfer_step(&mut self, start: usize) -> PResult<RawTransferStep, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure transfer` step")?;
         self.expect_sym("{")?;
         let mut before: Option<QName> = None;
         let mut after: Option<QName> = None;
@@ -111,13 +111,13 @@ impl<E: InputError> Parser<E> {
                 if source_phase.is_some() {
                     return self.err("duplicate `source_phase` clause in transfer `step`");
                 }
-                source_phase = Some(self.ident()?);
+                source_phase = Some(self.shigure_ident("transfer `step` source_phase")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("target_phase") {
                 if target_phase.is_some() {
                     return self.err("duplicate `target_phase` clause in transfer `step`");
                 }
-                target_phase = Some(self.ident()?);
+                target_phase = Some(self.shigure_ident("transfer `step` target_phase")?);
                 self.expect_sym(";")?;
             } else if self.eat_kw("domain_law") {
                 domain_laws.push(self.parse_shigure_law_decl_after_kw("`domain_law`")?);
@@ -237,7 +237,7 @@ impl<E: InputError> Parser<E> {
             if !self.is_sym(")") {
                 loop {
                     self.checkpoint_here()?;
-                    args.push(self.ident()?);
+                    args.push(self.shigure_ident("word argument")?);
                     if !self.eat_sym(",") {
                         break;
                     }
@@ -261,7 +261,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_word_check(&mut self, start: usize) -> PResult<RawWordCheck, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`word_check`")?;
         let args = self.parse_optional_word_args()?;
         self.expect_sym("=")?;
         let steps = self.parse_word_steps()?;
@@ -275,7 +275,7 @@ impl<E: InputError> Parser<E> {
     }
 
     fn parse_old_word_lift(&mut self, start: usize) -> PResult<RawOldWordLift, E> {
-        let name = self.ident()?;
+        let name = self.shigure_ident("`old_word_lift`")?;
         let args = self.parse_optional_word_args()?;
         self.expect_sym("{")?;
         let mut target_steps: Option<Vec<RawWordStep>> = None;

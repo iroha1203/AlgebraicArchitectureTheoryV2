@@ -8,6 +8,7 @@
 mod lower;
 mod lower_diagram;
 mod lower_expr;
+pub(crate) use lower_expr::resolve_archmap_origin_with_atom;
 mod lower_family;
 mod lower_morphism;
 mod lower_observed;

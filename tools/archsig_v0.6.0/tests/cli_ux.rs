@@ -45,6 +45,8 @@ fn help_and_version_are_discoverable_without_inputs() {
         vec!["help", "check"],
         vec!["version", "--help"],
         vec!["help", "version"],
+        vec!["impact", "--help"],
+        vec!["help", "impact"],
     ] {
         let out = watchdog::output(bin().args(&args), Duration::from_secs(10)).unwrap();
         assert!(!out.timed_out);
@@ -52,6 +54,10 @@ fn help_and_version_are_discoverable_without_inputs() {
         assert!(out.output.stderr.is_empty());
         let help = String::from_utf8(out.output.stdout).unwrap();
         assert!(help.contains("Usage: archsig"));
+        assert!(!help.contains("AAT Ch.19.2"), "{args:?}: {help}");
+        assert!(!help.contains("Ch.19.2"), "{args:?}: {help}");
+        assert!(!help.contains("Cone(Delta)"), "{args:?}: {help}");
+        assert!(!help.contains("invalidation cone"), "{args:?}: {help}");
     }
     let out = run_binary(&setup(), &["--version"]);
     assert_eq!(out.code, 0);

@@ -11,7 +11,7 @@ use archsig_common::json::InputError;
 impl<E: InputError> Parser<E> {
     pub(super) fn parse_shigure_change_spec(&mut self, start: usize) -> PResult<RawChangeSpec, E> {
         self.expect_kw("change_spec")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure change_spec`")?;
         self.expect_sym("{")?;
         let mut domain: Option<RawCoeffDomain> = None;
         let mut parameters = Vec::new();
@@ -28,7 +28,7 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(";")?;
             } else if self.eat_kw("param") {
                 let p_start = self.prev_span().0;
-                let p_name = self.ident()?;
+                let p_name = self.shigure_ident("`shigure change_spec` param")?;
                 self.expect_sym(":")?;
                 let p_domain = self.parse_shigure_coeff_domain()?;
                 self.expect_sym(";")?;
@@ -48,9 +48,13 @@ impl<E: InputError> Parser<E> {
                 } else if self.eat_kw("observation") || self.eat_kw("obs") {
                     RawFixedTarget::ObservationExpr(self.qname()?)
                 } else if self.eat_kw("state_comparison") {
-                    RawFixedTarget::StateComparisonExpr(self.ident()?)
+                    RawFixedTarget::StateComparisonExpr(
+                        self.shigure_ident("`shigure change_spec` fixed state_comparison")?,
+                    )
                 } else if self.eat_kw("word_translation") {
-                    RawFixedTarget::WordTranslationOp(self.ident()?)
+                    RawFixedTarget::WordTranslationOp(
+                        self.shigure_ident("`shigure change_spec` fixed word_translation")?,
+                    )
                 } else {
                     return self.err(
                         "expected `semantic_law`, `representation_law`, `operation`, `observation`, `state_comparison`, or `word_translation` after `fixed`",
@@ -73,7 +77,9 @@ impl<E: InputError> Parser<E> {
                 } else if self.eat_kw("operation") || self.eat_kw("op") {
                     RawEditableTarget::OperationExpr(self.qname()?)
                 } else if self.eat_kw("state_comparison") {
-                    RawEditableTarget::StateComparisonExpr(self.ident()?)
+                    RawEditableTarget::StateComparisonExpr(
+                        self.shigure_ident("`shigure change_spec` editable state_comparison")?,
+                    )
                 } else {
                     return self.err(
                         "expected `representation_law`, `operation`, or `state_comparison` after `editable`",
@@ -109,7 +115,7 @@ impl<E: InputError> Parser<E> {
         start: usize,
     ) -> PResult<RawEvalCondition, E> {
         self.expect_kw("eval_condition")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure eval_condition`")?;
         self.expect_sym("{")?;
         let mut point_domain: Option<RawPointDomain> = None;
         let mut evaluations = Vec::new();
@@ -126,7 +132,7 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(";")?;
             } else if self.eat_kw("eval") {
                 let e_start = self.prev_span().0;
-                let e_name = self.ident()?;
+                let e_name = self.shigure_ident("`shigure eval_condition` eval")?;
                 self.expect_sym("=")?;
                 let expr = self.parse_shigure_poly_expr()?;
                 self.expect_sym(";")?;
@@ -137,7 +143,7 @@ impl<E: InputError> Parser<E> {
                 });
             } else if self.eat_kw("equation") {
                 let e_start = self.prev_span().0;
-                let e_name = self.ident()?;
+                let e_name = self.shigure_ident("`shigure eval_condition` equation")?;
                 self.expect_sym(":")?;
                 let expr = self.parse_shigure_equation_poly()?;
                 self.expect_sym(";")?;
@@ -148,7 +154,7 @@ impl<E: InputError> Parser<E> {
                 });
             } else if self.eat_kw("invertible") {
                 let e_start = self.prev_span().0;
-                let e_name = self.ident()?;
+                let e_name = self.shigure_ident("`shigure eval_condition` invertible")?;
                 self.expect_sym(":")?;
                 let expr = self.parse_shigure_poly_expr()?;
                 self.expect_sym(";")?;
@@ -182,7 +188,7 @@ impl<E: InputError> Parser<E> {
 
     pub(super) fn parse_shigure_task(&mut self, start: usize) -> PResult<RawTask, E> {
         self.expect_kw("task")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure task`")?;
         self.expect_sym("{")?;
         let mut comparison: Option<QName> = None;
         let mut change_spec: Option<QName> = None;

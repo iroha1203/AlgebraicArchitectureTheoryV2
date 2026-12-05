@@ -17,9 +17,7 @@ use crate::ir::result::SilenceReason;
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec, RevisionPredicate};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::validate::ValidationError;
-use archsig_input::archmap::{
-    CheckedArchMap, Mode, OriginKind as InputOriginKind, Slot, Snapshot, Subject,
-};
+use archsig_input::archmap::{CheckedArchMap, Slot, Snapshot, Subject};
 use archsig_input::input::CheckedInputs;
 use num_bigint::BigInt;
 use num_traits::Zero;
@@ -131,16 +129,56 @@ fn resolve_target_subject<'a>(
     bindings: &ShigureBindings,
 ) -> Result<&'a Subject, BridgeOutcome<CheckedMultisourceTask>> {
     let short_ent = entity_full.rsplit('.').next().unwrap_or(entity_full);
-    for (key, target) in &bindings.subject_bindings {
-        if target.snapshot == snap.id
-            && (key == entity_full || key == short_ent)
-            && let Some(subj) = snap
+    if !bindings.subject_bindings.is_empty() {
+        let mut selected: Option<&'a Subject> = None;
+        for (key, target) in &bindings.subject_bindings {
+            if key != entity_full && key != short_ent {
+                return Err(BridgeOutcome::Error(ValidationError::ConversionError {
+                    detail: format!(
+                        "shigure_multisource bind key `{key}` must name target entity `{entity_full}` or `{short_ent}` (not a law parameter)"
+                    ),
+                }));
+            }
+            if target.snapshot != snap.id {
+                return Err(BridgeOutcome::Error(ValidationError::ConversionError {
+                    detail: format!(
+                        "shigure_multisource bind.{key} targets snapshot `{}` instead of `{}`",
+                        target.snapshot, snap.id
+                    ),
+                }));
+            }
+            let subj = snap
                 .subjects
                 .iter()
-                .find(|s| s.id == target.subject && s.ty.as_str() == entity_full)
-        {
-            return Ok(subj);
+                .find(|s| s.id == target.subject)
+                .ok_or_else(|| {
+                    BridgeOutcome::Error(ValidationError::UnknownRef {
+                        kind: "subject",
+                        name: format!("@{}/{}", target.snapshot, target.subject),
+                        context: "shigure_multisource".to_owned(),
+                    })
+                })?;
+            if subj.ty.as_str() != entity_full {
+                return Err(BridgeOutcome::Error(ValidationError::ConversionError {
+                    detail: format!(
+                        "shigure_multisource bind.{key} subject `{}` has entity `{}` instead of `{entity_full}`",
+                        subj.id, subj.ty
+                    ),
+                }));
+            }
+            if let Some(prev) = selected
+                && prev.id != subj.id
+            {
+                return Err(BridgeOutcome::Error(ValidationError::ConversionError {
+                    detail: format!(
+                        "conflicting shigure_multisource bindings for `{entity_full}`: `{}` vs `{}`",
+                        prev.id, subj.id
+                    ),
+                }));
+            }
+            selected = Some(subj);
         }
+        return Ok(selected.expect("non-empty subject_bindings"));
     }
     let matching: Vec<&Subject> = snap
         .subjects
@@ -163,26 +201,17 @@ fn resolve_target_subject<'a>(
     }
 }
 
-fn map_origin(archmap: &CheckedArchMap, origin_id: &str, atom_id: &str) -> SourceRef {
-    let Some(origin) = archmap.origins().iter().find(|o| o.id == origin_id) else {
-        return SourceRef::new(origin_id, OriginKind::RuntimeObservation).with_atom_ref(atom_id);
-    };
-    let kind = match origin.kind {
-        Some(InputOriginKind::StaticAnalysis) => OriginKind::StaticAnalysis,
-        Some(InputOriginKind::RuntimeObservation) => OriginKind::RuntimeObservation,
-        Some(InputOriginKind::LlmCandidate) => OriginKind::LlmCandidate,
-        Some(InputOriginKind::HumanAdopted) => OriginKind::HumanAdopted,
-        None => match origin.mode {
-            Mode::Observed => OriginKind::RuntimeObservation,
-            Mode::Specification => OriginKind::HumanAdopted,
-            Mode::Proposed => OriginKind::LlmCandidate,
-        },
-    };
-    let mut sref = SourceRef::new(origin_id, kind).with_atom_ref(atom_id);
-    if let Some(loc) = origin.locations.first() {
-        sref = sref.with_location(&loc.source, &loc.path, loc.span);
-    }
-    sref
+fn map_origin(
+    archmap: &CheckedArchMap,
+    origin_id: &str,
+    atom_id: &str,
+) -> Result<Vec<SourceRef>, ValidationError> {
+    crate::convert::resolve_archmap_origin_with_atom(
+        archmap,
+        origin_id,
+        Some(atom_id.to_owned()),
+        "shigure_multisource",
+    )
 }
 
 /// 通常 `reading` と ArchMap (`atoms` + `candidates`) から `CheckedMultisourceTask` を構築する。
@@ -277,8 +306,14 @@ pub fn lower_reading_multisource(
             if !vals.contains(&lit) {
                 vals.push(lit.clone());
             }
-            let sref = map_origin(inputs.archmap(), origin, atom);
-            prov_origins.insert(sref.clone());
+            let srefs = match map_origin(inputs.archmap(), origin, atom) {
+                Ok(v) => v,
+                Err(e) => return BridgeOutcome::Error(e),
+            };
+            for r in &srefs {
+                prov_origins.insert(r.clone());
+            }
+            let sref = srefs.into_iter().next().expect("non-empty source refs");
             if sref.kind != OriginKind::LlmCandidate {
                 trusted_assignments.insert(short.to_owned(), lit.clone());
             }
@@ -317,8 +352,14 @@ pub fn lower_reading_multisource(
             },
             None => None,
         };
-        let sref = map_origin(inputs.archmap(), &cand.origin, &cand.id);
-        prov_origins.insert(sref.clone());
+        let srefs = match map_origin(inputs.archmap(), &cand.origin, &cand.id) {
+            Ok(v) => v,
+            Err(e) => return BridgeOutcome::Error(e),
+        };
+        for r in &srefs {
+            prov_origins.insert(r.clone());
+        }
+        let sref = srefs.into_iter().next().expect("non-empty source refs");
         insert_source_assignment(
             &mut grouped_sources,
             &cand.origin,
@@ -587,6 +628,166 @@ reading R {{
         );
         assert!(matches!(
             lower_reading_multisource(&inputs, "R", Some("s0"), &ShigureBindings::default()),
+            BridgeOutcome::Error(ValidationError::ConversionError { .. })
+        ));
+    }
+
+    #[test]
+    fn missing_origin_kind_returns_conversion_error() {
+        let def_src = r#"{
+            "format": "archsig.atom-definition/1",
+            "semantics": "archsig/0.6.0",
+            "vocabularies": [{
+                "semantics": "archsig/0.6.0",
+                "namespace": "M",
+                "version": "1",
+                "dependencies": [],
+                "declarations": [{
+                    "kind": "entity",
+                    "name": "M.Sys",
+                    "meaning": "sys",
+                    "parameters": [],
+                    "fields": [
+                        {"name": "a", "type": "Z", "meaning": "a"},
+                        {"name": "b", "type": "Z", "meaning": "b"}
+                    ],
+                    "alignments": []
+                }]
+            }]
+        }"#;
+        let defs = check_definitions(&[("def.json", def_src.as_bytes())]).unwrap();
+        let digest = defs.vocabularies()["M"].digest.clone();
+        let law_src = format!(
+            r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {{
+    use vocabulary M version "1" digest "{digest}";
+    law required eq(s: Sys): s.a = s.b;
+}}
+"#
+        );
+        let map_src = format!(
+            r#"{{
+                "format": "archsig.archmap/2",
+                "semantics": "archsig/0.6.0",
+                "vocabularies": [{{"namespace": "M", "version": "1", "digest": "{digest}"}}],
+                "sources": [
+                    {{"id": "src_a", "uri": "file://a.rs", "revision": "r1", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+                ],
+                "origins": [
+                    {{"id": "obs_no_kind", "mode": "observed", "method": "static", "locations": [{{"source": "src_a", "path": "a.rs", "span": [0, 5]}}]}}
+                ],
+                "snapshots": [{{
+                    "id": "s0",
+                    "origin": "obs_no_kind",
+                    "subjects": [{{"id": "sys0", "type": "M.Sys", "origin": "obs_no_kind"}}],
+                    "atoms": [
+                        {{"id": "atom_a", "subject": "sys0", "field": "M.Sys.a", "value": "2", "origin": "obs_no_kind"}},
+                        {{"id": "atom_b", "subject": "sys0", "field": "M.Sys.b", "value": "3", "origin": "obs_no_kind"}}
+                    ]
+                }}]
+            }}"#
+        );
+        let sources = archsig_input::input::InputSources::from_bytes(
+            vec![def_src.as_bytes().to_vec()],
+            law_src.into_bytes(),
+            map_src.into_bytes(),
+        );
+        let inputs =
+            archsig_input::input::check_inputs(sources, &archsig_common::control::Control::unlimited())
+                .unwrap();
+        let err = match lower_reading_multisource(&inputs, "R", Some("s0"), &ShigureBindings::default()) {
+            BridgeOutcome::Error(e) => e,
+            other => panic!("expected ConversionError, got {other:?}"),
+        };
+        assert!(format!("{err:?}").contains("kind"), "err: {err:?}");
+    }
+
+    #[test]
+    fn param_name_bind_key_returns_conversion_error_for_one_and_two_subjects() {
+        let mut bindings = ShigureBindings::default();
+        bindings.subject_bindings.insert(
+            "s".to_owned(),
+            crate::convert::SubjectTarget {
+                snapshot: "s0".to_owned(),
+                subject: "sys0".to_owned(),
+            },
+        );
+        // 1-subject snapshot must still reject `bind.s` (parameter name instead of entity `M.Sys`/`Sys`).
+        let inputs_one = make_inputs("", "");
+        assert!(matches!(
+            lower_reading_multisource(&inputs_one, "R", Some("s0"), &bindings),
+            BridgeOutcome::Error(ValidationError::ConversionError { .. })
+        ));
+
+        // 2-subject snapshot must also return Error (exit 65), not Unsupported (exit 2).
+        let def_src = r#"{
+            "format": "archsig.atom-definition/1",
+            "semantics": "archsig/0.6.0",
+            "vocabularies": [{
+                "semantics": "archsig/0.6.0",
+                "namespace": "M",
+                "version": "1",
+                "dependencies": [],
+                "declarations": [{
+                    "kind": "entity",
+                    "name": "M.Sys",
+                    "meaning": "sys",
+                    "parameters": [],
+                    "fields": [
+                        {"name": "a", "type": "Z", "meaning": "a"},
+                        {"name": "b", "type": "Z", "meaning": "b"}
+                    ],
+                    "alignments": []
+                }]
+            }]
+        }"#;
+        let defs = check_definitions(&[("def.json", def_src.as_bytes())]).unwrap();
+        let digest = defs.vocabularies()["M"].digest.clone();
+        let law_src = format!(
+            r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {{
+    use vocabulary M version "1" digest "{digest}";
+    law required eq(s: Sys): s.a = s.b;
+}}
+"#
+        );
+        let map_src = format!(
+            r#"{{
+                "format": "archsig.archmap/2",
+                "semantics": "archsig/0.6.0",
+                "vocabularies": [{{"namespace": "M", "version": "1", "digest": "{digest}"}}],
+                "sources": [
+                    {{"id": "src_a", "uri": "file://a.rs", "revision": "r1", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+                ],
+                "origins": [
+                    {{"id": "obs_static", "mode": "observed", "method": "static", "kind": "static_analysis", "locations": [{{"source": "src_a", "path": "a.rs", "span": [0, 5]}}]}}
+                ],
+                "snapshots": [{{
+                    "id": "s0",
+                    "origin": "obs_static",
+                    "subjects": [
+                        {{"id": "sys0", "type": "M.Sys", "origin": "obs_static"}},
+                        {{"id": "sys1", "type": "M.Sys", "origin": "obs_static"}}
+                    ],
+                    "atoms": [
+                        {{"id": "atom_a0", "subject": "sys0", "field": "M.Sys.a", "value": "2", "origin": "obs_static"}},
+                        {{"id": "atom_b0", "subject": "sys0", "field": "M.Sys.b", "value": "3", "origin": "obs_static"}},
+                        {{"id": "atom_a1", "subject": "sys1", "field": "M.Sys.a", "value": "4", "origin": "obs_static"}},
+                        {{"id": "atom_b1", "subject": "sys1", "field": "M.Sys.b", "value": "4", "origin": "obs_static"}}
+                    ]
+                }}]
+            }}"#
+        );
+        let sources = archsig_input::input::InputSources::from_bytes(
+            vec![def_src.as_bytes().to_vec()],
+            law_src.into_bytes(),
+            map_src.into_bytes(),
+        );
+        let inputs_two =
+            archsig_input::input::check_inputs(sources, &archsig_common::control::Control::unlimited())
+                .unwrap();
+        assert!(matches!(
+            lower_reading_multisource(&inputs_two, "R", Some("s0"), &bindings),
             BridgeOutcome::Error(ValidationError::ConversionError { .. })
         ));
     }

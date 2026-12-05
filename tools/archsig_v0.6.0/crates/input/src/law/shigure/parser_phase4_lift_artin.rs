@@ -393,13 +393,13 @@ impl<E: InputError> Parser<E> {
                         if left_context.is_some() {
                             return self.err("duplicate `left` in `two_context_cech`");
                         }
-                        left_context = Some(self.ident()?);
+                        left_context = Some(self.shigure_ident("`two_context_cech` left")?);
                         self.expect_sym(";")?;
                     } else if self.eat_kw("right") {
                         if right_context.is_some() {
                             return self.err("duplicate `right` in `two_context_cech`");
                         }
-                        right_context = Some(self.ident()?);
+                        right_context = Some(self.shigure_ident("`two_context_cech` right")?);
                         self.expect_sym(";")?;
                     } else if self.eat_kw("shared_vars") {
                         if shared_vars.is_some() {

@@ -33,9 +33,9 @@ impl<E: InputError> Parser<E> {
                 let name = self.ident()?;
                 self.reject_forbidden_ident(&name, "`nerve` edge")?;
                 self.expect_sym("(")?;
-                let left = self.ident()?;
+                let left = self.shigure_ident("`nerve` edge")?;
                 self.expect_sym(",")?;
-                let right = self.ident()?;
+                let right = self.shigure_ident("`nerve` edge")?;
                 self.expect_sym(")")?;
                 self.expect_sym(";")?;
                 edges.push(RawNerveEdge {
@@ -49,11 +49,11 @@ impl<E: InputError> Parser<E> {
                 let name = self.ident()?;
                 self.reject_forbidden_ident(&name, "`nerve` face")?;
                 self.expect_sym("(")?;
-                let e0 = self.ident()?;
+                let e0 = self.shigure_ident("`nerve` face")?;
                 self.expect_sym(",")?;
-                let e1 = self.ident()?;
+                let e1 = self.shigure_ident("`nerve` face")?;
                 self.expect_sym(",")?;
-                let e2 = self.ident()?;
+                let e2 = self.shigure_ident("`nerve` face")?;
                 self.expect_sym(")")?;
                 self.expect_sym(";")?;
                 faces.push(RawNerveFace {

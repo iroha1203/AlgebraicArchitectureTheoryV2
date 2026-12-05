@@ -218,7 +218,7 @@ impl<E: InputError> Parser<E> {
 
     fn parse_shigure_presentation(&mut self, start: usize) -> PResult<RawPresentation, E> {
         self.expect_kw("presentation")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure presentation`")?;
         self.expect_sym("{")?;
         let mut domain: Option<RawCoeffDomain> = None;
         let mut sorts = Vec::new();
@@ -236,7 +236,7 @@ impl<E: InputError> Parser<E> {
                 self.expect_sym(";")?;
             } else if self.eat_kw("sort") {
                 let s_start = self.prev_span().0;
-                let s_name = self.ident()?;
+                let s_name = self.shigure_ident("`shigure presentation` sort")?;
                 let rank = if self.eat_kw("rank") {
                     let raw = self.expect_int_token()?;
                     raw.parse::<usize>().map_err(|_| {
@@ -287,7 +287,7 @@ impl<E: InputError> Parser<E> {
 
     fn parse_shigure_phase(&mut self) -> PResult<RawPhaseDecl, E> {
         let start = self.prev_span().0;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`phase`")?;
         self.expect_sym("{")?;
         let mut coords = Vec::new();
         let mut state_laws = Vec::new();
@@ -295,9 +295,9 @@ impl<E: InputError> Parser<E> {
             self.checkpoint_here()?;
             if self.eat_kw("coord") {
                 let c_start = self.prev_span().0;
-                let c_name = self.ident()?;
+                let c_name = self.shigure_ident("`phase` coord")?;
                 self.expect_sym(":")?;
-                let sort = self.ident()?;
+                let sort = self.shigure_ident("`phase` coord sort")?;
                 let binding = if self.eat_kw("observed") {
                     match self.parse_observed_ref()? {
                         RawObservedRef::EntityField { field, span } => {
@@ -354,7 +354,7 @@ impl<E: InputError> Parser<E> {
                 "expected `semantic` (or `required`) or `representation` in {context} law declaration"
             ));
         };
-        let l_name = self.ident()?;
+        let l_name = self.shigure_ident(context)?;
         self.expect_sym(":")?;
         let expr = self.parse_shigure_equation_poly()?;
         self.expect_sym(";")?;
@@ -368,15 +368,15 @@ impl<E: InputError> Parser<E> {
 
     fn parse_shigure_operation(&mut self) -> PResult<RawOperationDecl, E> {
         let start = self.prev_span().0;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`op`")?;
         self.expect_sym("(")?;
         let mut args = Vec::new();
         if !self.is_sym(")") {
             loop {
                 self.checkpoint_here()?;
-                let arg_name = self.ident()?;
+                let arg_name = self.shigure_ident("`op` arg")?;
                 self.expect_sym(":")?;
-                let arg_sort = self.ident()?;
+                let arg_sort = self.shigure_ident("`op` arg sort")?;
                 args.push((arg_name, arg_sort));
                 if !self.eat_sym(",") {
                     break;
@@ -385,9 +385,9 @@ impl<E: InputError> Parser<E> {
         }
         self.expect_sym(")")?;
         self.expect_sym(":")?;
-        let source_phase = self.ident()?;
+        let source_phase = self.shigure_ident("`op` source phase")?;
         self.expect_sym("->")?;
-        let target_phase = self.ident()?;
+        let target_phase = self.shigure_ident("`op` target phase")?;
         self.expect_sym("{")?;
         let mut domain_laws = Vec::new();
         let mut updates = Vec::new();
@@ -423,9 +423,9 @@ impl<E: InputError> Parser<E> {
 
     fn parse_shigure_observation(&mut self) -> PResult<RawObservationDecl, E> {
         let start = self.prev_span().0;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`obs`")?;
         self.expect_kw("on")?;
-        let phase = self.ident()?;
+        let phase = self.shigure_ident("`obs` phase")?;
         self.expect_sym("=")?;
         self.expect_sym("(")?;
         let mut components = Vec::new();
@@ -450,7 +450,7 @@ impl<E: InputError> Parser<E> {
 
     fn parse_shigure_comparison(&mut self, start: usize) -> PResult<RawComparison, E> {
         self.expect_kw("comparison")?;
-        let name = self.ident()?;
+        let name = self.shigure_ident("`shigure comparison`")?;
         self.expect_sym("{")?;
         let mut before: Option<QName> = None;
         let mut after: Option<QName> = None;
@@ -510,14 +510,14 @@ impl<E: InputError> Parser<E> {
         &mut self,
     ) -> PResult<RawStateComparison, E> {
         let s_start = self.prev_span().0;
-        let after_phase = self.ident()?;
+        let after_phase = self.shigure_ident("`state_map` after phase")?;
         self.expect_sym("->")?;
-        let before_phase = self.ident()?;
+        let before_phase = self.shigure_ident("`state_map` before phase")?;
         self.expect_sym("{")?;
         let mut map = Vec::new();
         while !self.is_sym("}") {
             self.checkpoint_here()?;
-            let target_coord = self.ident()?;
+            let target_coord = self.shigure_ident("`state_map` target coord")?;
             self.expect_sym("=")?;
             let expr = self.parse_shigure_poly_expr()?;
             self.expect_sym(";")?;
@@ -539,7 +539,7 @@ impl<E: InputError> Parser<E> {
             loop {
                 self.checkpoint_here()?;
                 let st_start = self.here().0;
-                let before_operation = self.ident()?;
+                let before_operation = self.shigure_ident("`translate` step operation")?;
                 self.expect_sym("(")?;
                 let mut arg_exprs = Vec::new();
                 if !self.is_sym(")") {
@@ -570,7 +570,7 @@ impl<E: InputError> Parser<E> {
         &mut self,
     ) -> PResult<RawTranslatedWord, E> {
         let t_start = self.prev_span().0;
-        let after_operation = self.ident()?;
+        let after_operation = self.shigure_ident("`translate` operation")?;
         self.expect_sym("->")?;
         let steps = self.parse_shigure_word_step_list()?;
         self.expect_sym(";")?;
