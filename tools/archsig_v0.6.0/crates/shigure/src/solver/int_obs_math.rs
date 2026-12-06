@@ -309,11 +309,25 @@ fn eval_mat_poly_vec(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct LemmaC4Projection {
     pub faddeev: FaddeevResult,
+    pub a_t: Vec<Vec<BigInt>>,
+    pub p_mat: Vec<Vec<BigInt>>,
     pub u_vec: Vec<BigInt>,
     pub harmonic: Vec<Rat>,
     pub harmonic_norm_sq: Rat,
     pub rational_repair: Option<Vec<Rat>>,
     pub projection_verified: bool,
+}
+
+/// 既に計算済みの $P = A A^\top$ と $Q(P)$ を使って $u = A^\top Q(P) y$ を評価する。
+pub(super) fn eval_q_lift_vec(
+    a_t: &[Vec<BigInt>],
+    p_mat: &[Vec<BigInt>],
+    q_poly: &[BigInt],
+    y: &[BigInt],
+    limits: &ShigureLimits,
+) -> Result<Vec<BigInt>, SilenceReason> {
+    let q_y = eval_mat_poly_vec(q_poly, p_mat, y, limits)?;
+    mat_vec_z(a_t, &q_y, limits, "lemma_c4 u=A^T Q(P) y")
 }
 
 /// 補題 C.4 による $g_n = \det'(A^\top A)$・$u = A^\top Q(P) z$・調和射影 $h_n(z)$ を計算・検算する。
@@ -395,6 +409,8 @@ pub(super) fn lemma_c4_eliminate_and_project(
     Ok(LemmaC4Projection {
         projection_verified: faddeev.cayley_hamilton_verified && at_h_zero && repair_ok,
         faddeev,
+        a_t,
+        p_mat,
         u_vec,
         harmonic,
         harmonic_norm_sq,

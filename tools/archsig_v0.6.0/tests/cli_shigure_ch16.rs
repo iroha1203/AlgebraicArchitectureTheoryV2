@@ -443,7 +443,11 @@ fn cli_ch16_fail_closed_exit_2_and_rejections_exit_65() {
         "satisfied"
     )));
     assert_eq!(
-        arr(path(&jm, &["answers", "1", "outputs", "plan", "requirements"])).len(),
+        arr(path(
+            &jm,
+            &["answers", "1", "outputs", "plan", "requirements"]
+        ))
+        .len(),
         1
     );
 
@@ -457,8 +461,25 @@ fn cli_ch16_fail_closed_exit_2_and_rejections_exit_65() {
             "non_cochain",
             r#"  shigure integer_obstruction B1 { domain Z; origin static_analysis "a.rs"; complex C { dims [1, 1, 1]; diff 0 = [[1]]; diff 1 = [[1]]; } repair_check { degree 1; cocycle [1]; } }"#,
         ),
+        (
+            "target_len",
+            r#"  shigure integer_obstruction B1 { domain Z; origin static_analysis "a.rs"; complex C { dims [1, 1]; diff 0 = [[2]]; } target_complex D { dims [1, 1, 1]; diff 0 = [[2]]; diff 1 = [[0]]; } zero_reflection { degree 1; map 0 = [[1]]; map 1 = [[1]]; } }"#,
+        ),
     ] {
         let (dir_b, def_b, law_b, map_b) = setup_workspace(&format!("ch16_rej_{tag}"), bad_body);
+        let chk = run_binary(
+            &dir_b,
+            &[
+                "check",
+                "--atom-definition",
+                def_b.to_str().unwrap(),
+                "--law",
+                law_b.to_str().unwrap(),
+                "--archmap",
+                map_b.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(chk.code, 65, "check tag={tag}, stdout={}", chk.stdout);
         let rej = run_binary(
             &dir_b,
             &[

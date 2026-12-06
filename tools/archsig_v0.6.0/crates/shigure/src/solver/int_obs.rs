@@ -2,8 +2,8 @@
 
 use super::int_obs_invariants::compute_period_bound_and_invariants;
 use super::int_obs_math::{
-    check_z, crt_combine_vectors, factor_prime_powers, lemma_c4_eliminate_and_project, mat_vec_z,
-    solve_mod_prime_power, zero_mat_z,
+    check_z, crt_combine_vectors, eval_q_lift_vec, factor_prime_powers,
+    lemma_c4_eliminate_and_project, mat_vec_z, solve_mod_prime_power, zero_mat_z,
 };
 use super::open_repair::{map_algebra_err, push_clause_unique};
 use crate::ShigureLimits;
@@ -182,8 +182,8 @@ fn run_repair_check(
                 }
                 y.push(q);
             }
-            let v_lift = lemma_c4_eliminate_and_project(&a, prev_dim, &y, limits)?;
-            let repair: Vec<BigInt> = a0.iter().zip(&v_lift.u_vec).map(|(x, v)| x + v).collect();
+            let v_lift = eval_q_lift_vec(&proj.a_t, &proj.p_mat, &proj.faddeev.q_poly, &y, limits)?;
+            let repair: Vec<BigInt> = a0.iter().zip(&v_lift).map(|(x, v)| x + v).collect();
             crt_solution = Some(a0.into_iter().map(|x| x.to_string()).collect());
             integer_repair = Some(repair);
         }
@@ -340,7 +340,10 @@ fn run_zero_reflection(
     let snf_c_prev = SnfFactorizationZ::compute_with_limits(&d_c_prev, dim_c_prev, limits)
         .map_err(map_algebra_err)?;
 
-    let mut all_basis_verified = snf_cone.umv_verified && snf_c_prev.umv_verified;
+    let mut all_basis_verified = snf_cone.umv_verified
+        && snf_cone.unimodular_verified
+        && snf_c_prev.umv_verified
+        && snf_c_prev.unimodular_verified;
     let mut witness = None;
     for kb in &snf_cone.kernel_basis {
         let z_part = kb[..dim_cn].to_vec();

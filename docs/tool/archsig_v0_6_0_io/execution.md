@@ -58,7 +58,7 @@ archsig run --help | reobserve --help | check --help | digest --help | inspect -
 `run` / `reobserve` の SHIGURE 回答を標準出力へ返す場合、詳細度 `--detail` は既定で `concise` とし、通過済み検査・詳細証明配列・全 `provenance` を要約して `omitted_fields` と `detail_hint` を付与する（標準出力に全証明を出力するには `--detail full` を指定し、`--out` の `result.json` には `--detail` 指定によらず全量を保存する）。
 出力表現は `--format json|pretty|human`（既定 `json`）で切り替えでき、`human` では反例・修復案・欠測・由来・ソース抜粋キャレット・類似識別子候補（`suggestions`）および `SilenceReason` 対処案内（`hint`）を可読形式で表示する。
 `check`も`--out`は任意で、省略時は検査状態を一行の`archsig.receipt/1`として返す。
-共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`（全 6 カテゴリ 48 キーの上限超過はいずれも終了コード `2`・`status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code: "resource_limit_exceeded"`・`limit_name: "<KEY>"` で打ち切る）、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、ワーカー並列度を指定する `--jobs <N>`（既定値 `1`、`version` を除く各サブコマンドで共通受理し、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合で出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保って並列化する）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
+共通実行オプションとして、入力・保存結果の読込上限を指定する `--max-file-bytes N`（既定 `67108864` = 64 MiB）、SHIGURE 計算上限を調整する `--shigure-limit KEY=N`（全 6 カテゴリ 50 キーの上限超過はいずれも終了コード `2`・`status: "partial"`・回答 `status: "undetermined"`・`silence_reason.code: "resource_limit_exceeded"`・`limit_name: "<KEY>"` で打ち切る）、処理の打ち切り時間を指定する `--timeout <DURATION>`（`ms` / `s` / `m` / `h` 単位の正の整数。超過時は `interrupted` / 終了コード `124`）、ワーカー並列度を指定する `--jobs <N>`（既定値 `1`、`version` を除く各サブコマンドで共通受理し、独立した SHIGURE 問いの dependency wave 実行および `evidence --all` / `impact` のローカルハッシュ照合で出力順・内容とも `--jobs 1` とバイト単位で同一の決定論的結果を保って並列化する）、フェーズと問いの進捗を stderr へ出力する `--verbose` / `--progress` を指定できる。
 helpは入力を読まず使い方と例を表示し0で終了する。各サブコマンドの`-h`も`--help`と同じ。
 help以外の短縮flag、`--ask-file -` 以外の stdin 入力、暗黙のファイル探索、環境変数（`RUST_BACKTRACE`（`0` 以外の非空値）によるパニック診断バックトレース要約を除く）による意味の変更を設けない。
 `archsig` バイナリは OS 依存のシグナル処理・原子的公開を `src/platform/` に分離し、呼び出し終了時は `ExitCode` でクリーンに終了する（`main` でリソースデストラクタを飛ばす即時終了をしない）。
@@ -704,7 +704,7 @@ stderr自体の出力失敗も非成功終了とし、BrokenPipeは141、その�
 最終directoryと有効なresultが存在すれば計算結果は確定済みであり、receiptの欠落だけを出力未完了と読む。
 この場合はプロセスの正常終了を確認したことにはせず、確定済みのstatus/exit_codeを事後に変更しない。
 
-実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 48 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 48 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
+実行時間の協調的上限は `--timeout <DURATION>` で、SHIGURE の記号計算資源上限（全 50 キー）は `--shigure-limit KEY=N` でそれぞれCLIから指定でき、入力ファイル読込長は `--max-file-bytes` で制限できる（プロセス全体の物理メモリ上限等は呼び出し側・OSの責務とする）。`--shigure-limit` で制御可能な全 50 キーの上限超過はいずれも exit `2`・`status: "partial"`・`silence_reason.code: "resource_limit_exceeded"`（`limit_name` に超過キー名）を返し、`*_out_of_scope` は理論的・構造的な適用範囲外専用とする。
 signal および timeout deadline は検査・評価(計画の生成、再利用候補の検索と再検査を含む)の式評価・代数/ソルバ反復および有限反復一回の前後で確かめる。`--timeout` 超過時は `issues[].code = "cancelled"`、`issues[].details = {"reason": "timeout"}`、`exit_code = 124` となる。
 入力読込中に受けたsignalは、その後の最初の検査で扱う。signalを捕捉した後は新しい導出を始めず、検査済みの結果だけをfinalizeする。
 未着手の問いにも停止理由を付け、暫定値を確定値として出さない。
@@ -912,7 +912,7 @@ partitionはsourcesの初出順、反例はq群の初出順・群内のsources�
 ### digest と inspect
 
 - `archsig digest --atom-definition D ...`（または `--project FILE`）は Atom 定義を検証し、語彙 manifest と canonical SHA-256 digest（`archsig.digest/1`）を stdout へ返す。一時 `bootstrap.law` を作らずに `digest` を確認できる。
-- `archsig inspect --atom-definition D [--law L] [--archmap A]`（または `--project FILE`）は原始宣言・通常宣言・27 種 SHIGURE 宣言・出典/由来・snapshot/subject・未観測 `missing_slots` 一覧（`archsig.inspect/1`）を返す。
+- `archsig inspect --atom-definition D [--law L] [--archmap A]`（または `--project FILE`）は原始宣言・通常宣言・28 種 SHIGURE 宣言・出典/由来・snapshot/subject・未観測 `missing_slots` 一覧（`archsig.inspect/1`）を返す。
 - `archsig inspect --result DIR [--answer ID ...] [--evidence]` は保存済み `result.json`（`archsig.result/4`）から指定回答の結論・反例・ソース位置（および Observed の `nodes` 参照展開）を `archsig.inspect-result/1` として抽出し、`--evidence` 指定時のみ証明詳細と `inputs` を含める。
 
 ### 出力・終了コードと旧補助からの移行

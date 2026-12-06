@@ -475,7 +475,7 @@ ShigureOriginRef ::=
 
 ShigureMemberValue ::=
     ShigureScalarLit
-  | "observed" QName
+  | "observed" ("@" Seg "/" Seg "." QName | QName)
   | "missing"
 
 ShigureNamedPoly ::= Name ":" PolyExpr ";"

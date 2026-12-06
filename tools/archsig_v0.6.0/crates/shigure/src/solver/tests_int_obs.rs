@@ -59,7 +59,7 @@ fn run_law(law_src: &str) -> crate::ir::result::ShigureOutcome {
         InputSources::from_bytes(
             vec![DEFS_JSON.as_bytes().to_vec()],
             full_law.into_bytes(),
-            archmap.into_bytes(),
+            archmap.as_bytes().to_vec(),
         ),
         &Control::unlimited(),
     )
@@ -357,7 +357,7 @@ reading R {
         InputSources::from_bytes(
             vec![DEFS_JSON.as_bytes().to_vec()],
             full_law.into_bytes(),
-            archmap.into_bytes(),
+            archmap.as_bytes().to_vec(),
         ),
         &Control::unlimited(),
     )
@@ -371,4 +371,159 @@ reading R {
     };
     let out_lim = with_active_limits(&lim, || solve_integer_obstruction_task(&task));
     assert!(matches!(out_lim.verdict, Verdict::Undetermined(_)));
+
+    // max_prime_factor_steps limit exceedance
+    let law_psteps = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  USE_VOCAB;
+  shigure integer_obstruction PrimeStepsLim {
+    domain Z;
+    origin static_analysis "src/mod.rs";
+    complex C {
+      dims [1, 1];
+      diff 0 = [[323]];
+    }
+    repair_check {
+      degree 1;
+      cocycle [1];
+    }
+  }
+}
+"#;
+    let full_ps = law_psteps.replace(
+        "USE_VOCAB;",
+        &format!("use vocabulary Ch16T version \"1\" digest \"{digest}\";"),
+    );
+    let inp_ps = check_inputs(
+        InputSources::from_bytes(
+            vec![DEFS_JSON.as_bytes().to_vec()],
+            full_ps.into_bytes(),
+            archmap.into_bytes(),
+        ),
+        &Control::unlimited(),
+    )
+    .unwrap();
+    let task_ps = ShigureConverter::default()
+        .convert_integer_obstruction(&inp_ps)
+        .unwrap();
+    let lim_ps = ShigureLimits {
+        max_prime_factor_steps: 2,
+        ..ShigureLimits::default()
+    };
+    let out_ps = with_active_limits(&lim_ps, || solve_integer_obstruction_task(&task_ps));
+    assert!(matches!(
+        out_ps.verdict,
+        Verdict::Undetermined(crate::ir::result::SilenceReason::ResourceLimitExceeded {
+            ref limit_name,
+            ..
+        }) if limit_name == "max_prime_factor_steps"
+    ));
+}
+
+#[test]
+fn explicit_cycle_basis_nonzero_harmonic_and_degree_zero_edge_cases() {
+    // 1. Valid explicit Z-basis [1, 1, 1] vs non-primitive [2, 2, 2] vs wrong count vs non-cycle
+    let law_cb_ok = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  USE_VOCAB;
+  shigure integer_obstruction CycleBasisOk {
+    domain Z;
+    origin static_analysis "src/mod.rs";
+    complex Tri {
+      dims [3, 3];
+      diff 0 = [[-1, 1, 0], [0, -1, 1], [1, 0, -1]];
+    }
+    period_bound {
+      degree 1;
+      cocycle [1, 0, 0];
+      cycle_basis [[1, 1, 1]];
+    }
+  }
+}
+"#;
+    let out_cb_ok = run_law(law_cb_ok);
+    assert_eq!(out_cb_ok.verdict, Verdict::Established);
+    let pb_ok = out_cb_ok
+        .integer_obstruction
+        .as_ref()
+        .unwrap()
+        .period_bound
+        .as_ref()
+        .unwrap();
+    assert_eq!(pb_ok.cycle_basis, vec![vec!["1", "1", "1"]]);
+    assert_eq!(pb_ok.period_lower_bound_sq.as_deref(), Some("1/3"));
+
+    let law_non_prim = law_cb_ok.replace("[[1, 1, 1]]", "[[2, 2, 2]]");
+    let out_np = run_law(&law_non_prim);
+    assert!(matches!(out_np.verdict, Verdict::Undetermined(_)));
+
+    let law_wrong_cnt = law_cb_ok.replace("[[1, 1, 1]]", "[]");
+    let out_wc = run_law(&law_wrong_cnt);
+    assert!(matches!(out_wc.verdict, Verdict::Undetermined(_)));
+
+    // 2. Nonzero harmonic projection h_1(z) != 0 in repair_check
+    let law_harm = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  USE_VOCAB;
+  shigure integer_obstruction NonzeroHarmonic {
+    domain Z;
+    origin static_analysis "src/mod.rs";
+    complex C {
+      dims [1, 2];
+      diff 0 = [[1], [1]];
+    }
+    repair_check {
+      degree 1;
+      cocycle [1, 0];
+    }
+  }
+}
+"#;
+    let out_h = run_law(law_harm);
+    assert_eq!(out_h.verdict, Verdict::Refuted);
+    let rc_h = out_h
+        .integer_obstruction
+        .as_ref()
+        .unwrap()
+        .repair_check
+        .as_ref()
+        .unwrap();
+    assert_eq!(rc_h.harmonic_projection, vec!["1/2", "-1/2"]);
+    assert_eq!(rc_h.harmonic_norm_sq, "1/2");
+    assert!(rc_h.rational_repair.is_none());
+    assert!(!rc_h.snf_solvable);
+    assert!(rc_h.crt_agrees_with_snf);
+
+    // 3. Degree 0 edge cases in repair_check and zero_reflection
+    let law_deg0 = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  USE_VOCAB;
+  shigure integer_obstruction DegZero {
+    domain Z;
+    origin static_analysis "src/mod.rs";
+    complex C {
+      dims [1, 1];
+      diff 0 = [[0]];
+    }
+    target_complex D {
+      dims [1, 1];
+      diff 0 = [[0]];
+    }
+    repair_check {
+      degree 0;
+      cocycle [0];
+    }
+    zero_reflection {
+      degree 0;
+      map 0 = [[2]];
+      map 1 = [[1]];
+    }
+  }
+}
+"#;
+    let out_d0 = run_law(law_deg0);
+    assert_eq!(out_d0.verdict, Verdict::Established);
+    let det_d0 = out_d0.integer_obstruction.as_ref().unwrap();
+    assert!(det_d0.all_reeval_verified);
+    assert!(det_d0.zero_reflection.as_ref().unwrap().zero_reflecting);
 }

@@ -334,6 +334,16 @@ fn check_integer_obstruction<E: InputError>(
                     "`zero_reflection` requires `target_complex` declaration",
                 );
             };
+            if complex.dims.len() != tc.dims.len() {
+                return p4_type_err(
+                    zr.span,
+                    format!(
+                        "`zero_reflection` requires `complex` and `target_complex` of equal length ({} != {})",
+                        complex.dims.len(),
+                        tc.dims.len()
+                    ),
+                );
+            }
             if zr.degree >= complex.dims.len() || zr.degree >= tc.dims.len() {
                 return p4_type_err(
                     zr.span,
@@ -618,6 +628,15 @@ mod tests {
                     period_bound { degree 0; }
                 }"#,
                 "conclusion injection",
+            ),
+            (
+                r#"shigure integer_obstruction BadTargetLen {
+                    origin static_analysis "a.rs";
+                    complex C { dims [1, 1]; diff 0 = [[2]]; }
+                    target_complex D { dims [1, 1, 1]; diff 0 = [[2]]; diff 1 = [[0]]; }
+                    zero_reflection { degree 1; map 0 = [[1]]; map 1 = [[1]]; }
+                }"#,
+                "equal length",
             ),
         ] {
             let err = check_law(wrap(&digest, bad).as_bytes(), &defs)
