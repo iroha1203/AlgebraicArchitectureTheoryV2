@@ -2,8 +2,8 @@
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, InterpretationDecl, OriginDecl,
-    OriginKind, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl,
-    TraceDecl, TraceEntry, UpdateDecl,
+    OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl,
+    TraceEntry, UpdateDecl,
 };
 use crate::ast::types::TypeRef;
 use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
@@ -356,12 +356,6 @@ fn validate_origin_anchor(
                 out_anchors.push(anc.clone());
             }
         }
-    }
-    if orig.kind == OriginKind::StaticAnalysis
-        && orig.mode == OriginMode::Proposed
-        && orig.note.is_none()
-    {
-        // OK when anchor is present
     }
     Ok(())
 }

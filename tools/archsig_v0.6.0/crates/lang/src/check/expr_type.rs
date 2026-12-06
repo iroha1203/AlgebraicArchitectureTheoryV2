@@ -17,6 +17,7 @@ use std::collections::HashMap;
 #[derive(Clone, Debug)]
 pub struct ViewSig {
     pub qname: String,
+    pub param_names: Vec<String>,
     pub params: Vec<ResolvedType>,
     pub ret: ResolvedType,
 }
@@ -326,7 +327,18 @@ pub fn check_expr(
                 ));
             }
             let target_ty = check_expr(target, None, env, files)?;
-            resolve_field_access(&target_ty, field, expr.span, env.catalog, files)
+            let target_var = match &target.kind {
+                ExprKind::Var(v) => Some(v.as_str()),
+                _ => None,
+            };
+            resolve_field_access_with_var(
+                &target_ty,
+                target_var,
+                field,
+                expr.span,
+                env.catalog,
+                files,
+            )
         }
         ExprKind::TupleIndex { target, index } => {
             let ty = check_expr(target, None, env, files)?;
@@ -665,8 +677,19 @@ pub fn resolve_field_access(
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
+    resolve_field_access_with_var(target_ty, None, field, span, catalog, files)
+}
+
+pub fn resolve_field_access_with_var(
+    target_ty: &ResolvedType,
+    target_var: Option<&str>,
+    field: &str,
+    span: Span,
+    catalog: &CheckedSchemaCatalog,
+    files: &[SourceFile],
+) -> LangResult<ResolvedType> {
     let (type_q, owner_name_opt) = match target_ty {
-        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), None),
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), target_var),
         ResolvedType::Owned { target, owner } => (target.as_str(), Some(owner.as_str())),
         ResolvedType::Arrow(q) => (q.as_str(), None),
         _ => {
@@ -697,7 +720,11 @@ pub fn resolve_field_access(
                 format!("entity `{type_q}` has no field `{field}`"),
             ));
         };
-        return Ok(rebind_self_owner(&f.ty, owner_name_opt));
+        let mut from_names = vec!["self"];
+        if let Some((param_name, _)) = &ent.owned_by {
+            from_names.push(param_name.as_str());
+        }
+        return Ok(rebind_owner_vars(&f.ty, &from_names, owner_name_opt));
     }
     if let Some(arr) = catalog.arrows.get(type_q) {
         if field == "from" || field == "to" {
@@ -723,7 +750,8 @@ pub fn resolve_field_access(
                 format!("arrow `{type_q}` has no field `{field}`"),
             ));
         };
-        return Ok(rebind_self_owner(&f.ty, owner_name_opt));
+        let from_names = ["self", arr.owned_by.0.as_str()];
+        return Ok(rebind_owner_vars(&f.ty, &from_names, owner_name_opt));
     }
     Err(span_err(
         files,
@@ -733,20 +761,45 @@ pub fn resolve_field_access(
     ))
 }
 
-fn rebind_self_owner(ty: &ResolvedType, owner_opt: Option<&str>) -> ResolvedType {
+fn rebind_owner_vars(
+    ty: &ResolvedType,
+    from_names: &[&str],
+    owner_opt: Option<&str>,
+) -> ResolvedType {
     match (ty, owner_opt) {
-        (ResolvedType::Owned { target, owner }, Some(new_owner)) if owner == "self" => {
+        (ResolvedType::Owned { target, owner }, Some(new_owner))
+            if from_names.contains(&owner.as_str()) =>
+        {
             ResolvedType::Owned {
                 target: target.clone(),
                 owner: new_owner.to_owned(),
             }
         }
-        (ResolvedType::List(t), o) => ResolvedType::List(Box::new(rebind_self_owner(t, o))),
-        (ResolvedType::Set(t), o) => ResolvedType::Set(Box::new(rebind_self_owner(t, o))),
-        (ResolvedType::Option(t), o) => ResolvedType::Option(Box::new(rebind_self_owner(t, o))),
-        (ResolvedType::Tuple(ts), o) => {
-            ResolvedType::Tuple(ts.iter().map(|t| rebind_self_owner(t, o)).collect())
+        (ResolvedType::List(t), o) => {
+            ResolvedType::List(Box::new(rebind_owner_vars(t, from_names, o)))
         }
+        (ResolvedType::Set(t), o) => {
+            ResolvedType::Set(Box::new(rebind_owner_vars(t, from_names, o)))
+        }
+        (ResolvedType::Option(t), o) => {
+            ResolvedType::Option(Box::new(rebind_owner_vars(t, from_names, o)))
+        }
+        (ResolvedType::Map(k, v), o) => ResolvedType::Map(
+            Box::new(rebind_owner_vars(k, from_names, o)),
+            Box::new(rebind_owner_vars(v, from_names, o)),
+        ),
+        (ResolvedType::Tuple(ts), o) => ResolvedType::Tuple(
+            ts.iter()
+                .map(|t| rebind_owner_vars(t, from_names, o))
+                .collect(),
+        ),
+        (ResolvedType::Fn { params, ret }, o) => ResolvedType::Fn {
+            params: params
+                .iter()
+                .map(|p| rebind_owner_vars(p, from_names, o))
+                .collect(),
+            ret: Box::new(rebind_owner_vars(ret, from_names, o)),
+        },
         _ => ty.clone(),
     }
 }

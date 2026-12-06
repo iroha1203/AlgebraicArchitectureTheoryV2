@@ -346,7 +346,18 @@ pub(crate) fn check_change_decl(
         match clause {
             ChangeClause::Fix { target, span } => match target {
                 FixTarget::Decl(dref) => {
-                    let _ = resolve_decl_ref(dref, scope, *span, files)?;
+                    let kind = resolve_decl_ref(dref, scope, *span, files)?;
+                    if !matches!(kind, LawDeclKind::Invariant | LawDeclKind::View) {
+                        return Err(span_err(
+                            files,
+                            *span,
+                            "invalid_fix_target",
+                            format!(
+                                "`fix {}` must target an `invariant` or `view`",
+                                dref.joined()
+                            ),
+                        ));
+                    }
                 }
                 FixTarget::Field { target, field } => {
                     let _ = check_param_field(target, field, *span, &base_env, schemas, files)?;
@@ -482,7 +493,18 @@ pub(crate) fn check_correspondence_decl(
                 check_bool_expr(expr, &mut env, "`correspondence` `domain`", files)?;
             }
             CorrClause::Preserve { target, span } => {
-                let _ = resolve_decl_ref(target, scope, *span, files)?;
+                let kind = resolve_decl_ref(target, scope, *span, files)?;
+                if !matches!(kind, LawDeclKind::Invariant | LawDeclKind::View) {
+                    return Err(span_err(
+                        files,
+                        *span,
+                        "invalid_preserve_target",
+                        format!(
+                            "`preserve {}` must target an `invariant` or `view`",
+                            target.joined()
+                        ),
+                    ));
+                }
             }
             CorrClause::Translate {
                 from_op,

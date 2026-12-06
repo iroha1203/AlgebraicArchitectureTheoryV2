@@ -291,10 +291,19 @@ fn contains_bare_in(expr: &Expr) -> bool {
             op: BinaryOp::In, ..
         } => true,
         ExprKind::Binary { lhs, rhs, .. } => contains_bare_in(lhs) || contains_bare_in(rhs),
-        ExprKind::Unary { expr: inner, .. } => contains_bare_in(inner),
         ExprKind::Let { body, .. } => contains_bare_in(body),
-        ExprKind::If { else_branch, .. } => contains_bare_in(else_branch),
-        ExprKind::Quant { body, .. } => contains_bare_in(body),
+        ExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            contains_bare_in(cond) || contains_bare_in(then_branch) || contains_bare_in(else_branch)
+        }
+        ExprKind::Match { scrutinee, .. } => contains_bare_in(scrutinee),
+        ExprKind::Quant { domain, body, .. } => {
+            matches!(domain, QuantDomain::Collection(col) if contains_bare_in(col))
+                || contains_bare_in(body)
+        }
         _ => false,
     }
 }

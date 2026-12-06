@@ -148,8 +148,16 @@ pub(crate) fn check_call(
                 ));
             }
             let sig = resolve_view_sig(&dref.module, &dref.name, env, span, files)?;
-            check_call_args(&sig.qname, &sig.params, args, span, env, files)?;
-            Ok(sig.ret)
+            let subst = check_call_args(
+                &sig.qname,
+                Some(&sig.param_names),
+                &sig.params,
+                args,
+                span,
+                env,
+                files,
+            )?;
+            Ok(substitute_owner_map(&sig.ret, &subst))
         }
         ExprKind::Var(name) => {
             if let Some(ty) = env.vars.get(name).cloned() {
@@ -161,13 +169,21 @@ pub(crate) fn check_call(
                         format!("variable `{name}` has type `{ty:?}`, which is not callable"),
                     ));
                 };
-                check_call_args(name, &params, args, span, env, files)?;
+                let _ = check_call_args(name, None, &params, args, span, env, files)?;
                 return Ok(*ret);
             }
             if env.allow_views {
                 let sig = resolve_view_sig(&None, name, env, span, files)?;
-                check_call_args(&sig.qname, &sig.params, args, span, env, files)?;
-                return Ok(sig.ret);
+                let subst = check_call_args(
+                    &sig.qname,
+                    Some(&sig.param_names),
+                    &sig.params,
+                    args,
+                    span,
+                    env,
+                    files,
+                )?;
+                return Ok(substitute_owner_map(&sig.ret, &subst));
             }
             Err(span_err(
                 files,
@@ -186,7 +202,7 @@ pub(crate) fn check_call(
                     format!("expression of type `{cty:?}` is not callable"),
                 ));
             };
-            check_call_args("fn", &params, args, span, env, files)?;
+            let _ = check_call_args("fn", None, &params, args, span, env, files)?;
             Ok(*ret)
         }
     }
@@ -194,12 +210,13 @@ pub(crate) fn check_call(
 
 fn check_call_args(
     fn_name: &str,
+    param_names: Option<&[String]>,
     params: &[ResolvedType],
     args: &[Expr],
     span: Span,
     env: &mut ExprCheckEnv<'_>,
     files: &[SourceFile],
-) -> LangResult<()> {
+) -> LangResult<std::collections::HashMap<String, String>> {
     if params.len() != args.len() {
         return Err(span_err(
             files,
@@ -212,18 +229,63 @@ fn check_call_args(
             ),
         ));
     }
-    for (arg_e, p_ty) in args.iter().zip(params.iter()) {
-        let a_ty = check_expr(arg_e, Some(p_ty), env, files)?;
-        if &a_ty != p_ty {
+    let mut owner_subst = std::collections::HashMap::new();
+    for (idx, (arg_e, p_ty)) in args.iter().zip(params.iter()).enumerate() {
+        let eff_p_ty = substitute_owner_map(p_ty, &owner_subst);
+        let a_ty = check_expr(arg_e, Some(&eff_p_ty), env, files)?;
+        if a_ty != eff_p_ty {
             return Err(span_err(
                 files,
                 arg_e.span,
                 "type_mismatch",
-                format!("argument to `{fn_name}` expects `{p_ty:?}`, got `{a_ty:?}`"),
+                format!("argument to `{fn_name}` expects `{eff_p_ty:?}`, got `{a_ty:?}`"),
             ));
         }
+        if let Some(pnames) = param_names
+            && let Some(pname) = pnames.get(idx)
+            && matches!(
+                eff_p_ty,
+                ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. }
+            )
+            && let ExprKind::Var(actual_var) = &arg_e.kind
+        {
+            owner_subst.insert(pname.clone(), actual_var.clone());
+        }
     }
-    Ok(())
+    Ok(owner_subst)
+}
+
+fn substitute_owner_map(
+    ty: &ResolvedType,
+    subst: &std::collections::HashMap<String, String>,
+) -> ResolvedType {
+    if subst.is_empty() {
+        return ty.clone();
+    }
+    match ty {
+        ResolvedType::Owned { target, owner } => ResolvedType::Owned {
+            target: target.clone(),
+            owner: subst.get(owner).cloned().unwrap_or_else(|| owner.clone()),
+        },
+        ResolvedType::List(t) => ResolvedType::List(Box::new(substitute_owner_map(t, subst))),
+        ResolvedType::Set(t) => ResolvedType::Set(Box::new(substitute_owner_map(t, subst))),
+        ResolvedType::Option(t) => ResolvedType::Option(Box::new(substitute_owner_map(t, subst))),
+        ResolvedType::Map(k, v) => ResolvedType::Map(
+            Box::new(substitute_owner_map(k, subst)),
+            Box::new(substitute_owner_map(v, subst)),
+        ),
+        ResolvedType::Tuple(ts) => {
+            ResolvedType::Tuple(ts.iter().map(|t| substitute_owner_map(t, subst)).collect())
+        }
+        ResolvedType::Fn { params, ret } => ResolvedType::Fn {
+            params: params
+                .iter()
+                .map(|p| substitute_owner_map(p, subst))
+                .collect(),
+            ret: Box::new(substitute_owner_map(ret, subst)),
+        },
+        _ => ty.clone(),
+    }
 }
 
 pub(crate) fn resolve_view_sig(

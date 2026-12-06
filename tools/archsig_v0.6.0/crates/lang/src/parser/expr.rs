@@ -30,6 +30,14 @@ pub fn parse_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     parse_implies_expr(p)
 }
 
+fn parse_expr_reset_in(p: &mut Parser<'_>) -> LangResult<Expr> {
+    let prev = p.suppress_in_op;
+    p.suppress_in_op = false;
+    let res = parse_expr(p);
+    p.suppress_in_op = prev;
+    res
+}
+
 fn parse_let_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     p.expect_kw("let")?;
@@ -80,7 +88,7 @@ fn parse_match_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         let arm_start = p.peek().span.start;
         let pattern = parse_pattern(p)?;
         p.expect(&TokenKind::FatArrow)?;
-        let body = parse_expr(p)?;
+        let body = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::Semi)?;
         arms.push(MatchArm {
             pattern,
@@ -351,9 +359,9 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         } else if p.eat(&TokenKind::LParen) {
             let mut args = Vec::new();
             if *p.peek_kind() != TokenKind::RParen {
-                args.push(parse_expr(p)?);
+                args.push(parse_expr_reset_in(p)?);
                 while p.eat(&TokenKind::Comma) {
-                    args.push(parse_expr(p)?);
+                    args.push(parse_expr_reset_in(p)?);
                 }
             }
             p.expect(&TokenKind::RParen)?;
@@ -365,7 +373,7 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
                 span: p.span_from(start),
             };
         } else if p.eat(&TokenKind::LBracket) {
-            let index = parse_expr(p)?;
+            let index = parse_expr_reset_in(p)?;
             p.expect(&TokenKind::RBracket)?;
             expr = Expr {
                 kind: ExprKind::Index {
@@ -409,7 +417,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     }
     if p.eat_kw("some") {
         p.expect(&TokenKind::LParen)?;
-        let inner = parse_expr(p)?;
+        let inner = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::RParen)?;
         return Ok(Expr {
             kind: ExprKind::Some(Box::new(inner)),
@@ -421,7 +429,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         let target = parse_type_ref(p)?;
         p.expect(&TokenKind::Gt)?;
         p.expect(&TokenKind::LParen)?;
-        let owner = parse_expr(p)?;
+        let owner = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::RParen)?;
         return Ok(Expr {
             kind: ExprKind::OwnedAll {
@@ -433,7 +441,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     }
     if p.eat_kw("count") {
         p.expect(&TokenKind::LParen)?;
-        let inner = parse_expr(p)?;
+        let inner = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::RParen)?;
         return Ok(Expr {
             kind: ExprKind::Count(Box::new(inner)),
@@ -442,7 +450,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     }
     if p.eat_kw("sum") {
         p.expect(&TokenKind::LParen)?;
-        let inner = parse_expr(p)?;
+        let inner = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::RParen)?;
         return Ok(Expr {
             kind: ExprKind::Sum(Box::new(inner)),
@@ -451,7 +459,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     }
     if p.eat_kw("rem") {
         p.expect(&TokenKind::LParen)?;
-        let inner = parse_expr(p)?;
+        let inner = parse_expr_reset_in(p)?;
         p.expect(&TokenKind::Comma)?;
         let (modulus, _) = parse_pos_int_bigint(p)?;
         p.expect(&TokenKind::RParen)?;

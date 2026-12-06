@@ -238,3 +238,159 @@ law C using F4 {
         "syntax_error"
     );
 }
+
+#[test]
+fn round3_f1_owned_owner_rebind_and_alpha_subst_in_law() {
+    let schema = r#"schema OwnLaw version 1 {
+  entity Account "acc" {
+    entries: Set<Owned<Entry, self>> "entries";
+    weights: Map<Owned<Entry, self>, Z> "weights";
+  }
+  entity Entry owned by acc: Account "entry" {
+    prev: Option<Owned<Entry, acc>> "prev";
+    v: Z "v";
+  }
+}
+"#;
+    let law_ok = r#"law L using OwnLaw {
+  view same_owner_entries(a: Account): Set<Owned<Entry, a>> = a.entries;
+  view helper(acc: Account, e: Owned<Entry, acc>): Option<Owned<Entry, acc>> = e.prev;
+  invariant required owner_access(my_acc: Account, my_e: Owned<Entry, my_acc>) {
+    (my_e in same_owner_entries(my_acc)) and
+    (helper(my_acc, my_e) == my_e.prev) and
+    (my_acc.weights[my_e] >= 0)
+  }
+  operation bump(a: Account, e: Owned<Entry, a>) {
+    a.weights' = a.weights;
+  }
+}
+"#;
+    check_inline(schema, law_ok, "archmap M using OwnLaw {}").unwrap();
+
+    // Mismatched owner across alpha-substituted view params must fail typecheck
+    let law_bad = r#"law LBad using OwnLaw {
+  view helper(acc: Account, e: Owned<Entry, acc>): Z = e.v;
+  invariant required mismatch(a1: Account, a2: Account, e2: Owned<Entry, a2>) {
+    helper(a1, e2) == 0
+  }
+}
+"#;
+    assert_eq!(
+        check_inline(schema, law_bad, "archmap M using OwnLaw {}")
+            .unwrap_err()
+            .code,
+        "type_mismatch"
+    );
+}
+
+#[test]
+fn round3_f2_let_in_roundtrip_idempotence() {
+    let f = |src: &str| {
+        let ast1 = parse_law_file(&SourceFile::new(0, "t.law", src.into())).unwrap();
+        let out1 = format_law_file(&ast1);
+        let ast2 = parse_law_file(&SourceFile::new(0, "t2.law", out1.clone())).unwrap();
+        let out2 = format_law_file(&ast2);
+        assert_eq!(out1, out2, "non-idempotent fmt for:\n{src}\nout1:\n{out1}");
+        out1
+    };
+    let s1 = f(
+        "law L using S {\n  invariant required p(s: Set<Z>, x: Z) { let flag = (if 1 in s then true else false) in flag }\n}\n",
+    );
+    assert!(s1.contains("let flag = (if 1 in s then true else false) in flag"));
+    let s2 = f(
+        "law L using S {\n  view f(b: Bool): Z = 0;\n  invariant required p(s: Set<Z>) { let x = f(1 in s) in x == 0 }\n}\n",
+    );
+    assert!(s2.contains("let x = f(1 in s) in x == 0"));
+    let s3 = f(
+        "law L using S {\n  invariant required p(s: Set<Z>) { let y = some(1 in s) in y == some(true) }\n}\n",
+    );
+    assert!(s3.contains("let y = some(1 in s) in y == some(true)"));
+}
+
+#[test]
+fn round3_f3_candidate_transport_remove_order_and_fix_preserve_targets() {
+    let schema = r#"schema F3 version 1 {
+  entity Node "n" {
+    next: Option<Ref<Node>> "next";
+  }
+}
+"#;
+    // Inherited candidate `@v1/b` must transport to `@v2/b`, and same-snapshot subject->candidate->remove must pass
+    let map_ok = r#"archmap M using F3 {
+  origin o specification via human_adopted note "spec";
+  origin p proposed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by o {
+    subject a: Node {}
+    subject b: Node {}
+    candidate a.next = some(@v1/b) by p;
+  }
+  snapshot v2 extends v1 by o {
+    subject s1: Node {}
+    candidate s1.next = some(s1) by p;
+    remove subject s1;
+  }
+}
+"#;
+    let checked = check_inline(schema, "law L using F3 {}", map_ok).unwrap();
+    let v2 = &checked.archmap.snapshots["v2"];
+    assert!(!v2.subjects.contains_key("s1"));
+    assert_eq!(v2.candidates.len(), 1);
+    let archsig_lang::ast::archmap::ValueExprKind::Some(inner) = &v2.candidates[0].value.kind
+    else {
+        panic!("expected candidate Option::Some");
+    };
+    assert!(matches!(
+        &inner.kind,
+        archsig_lang::ast::archmap::ValueExprKind::SnapRef { snapshot, subject }
+            if snapshot == "v2" && subject == "b"
+    ));
+
+    // `remove subject` BEFORE `candidate` must fail
+    let map_bad = r#"archmap M using F3 {
+  origin o specification via human_adopted note "spec";
+  origin p proposed via static_analysis @ "src/a.rs:1-1";
+  snapshot v1 by o {
+    subject s1: Node {}
+  }
+  snapshot v2 extends v1 by o {
+    remove subject s1;
+    candidate s1.next = some(s1) by p;
+  }
+}
+"#;
+    assert_eq!(
+        check_inline(schema, "law L using F3 {}", map_bad)
+            .unwrap_err()
+            .code,
+        "unknown_subject"
+    );
+
+    // `fix` and `preserve` must reject operation/change/migration
+    for (clause, expected) in [
+        ("change bad(n: Node) { fix op; }", "invalid_fix_target"),
+        (
+            "correspondence bad(l: Node -> r: Node) { preserve ch; }",
+            "invalid_preserve_target",
+        ),
+        (
+            "correspondence bad(l: Node -> r: Node) { preserve mig; }",
+            "invalid_preserve_target",
+        ),
+    ] {
+        let bad_law = format!(
+            r#"law L using F3 {{
+  operation op(n: Node) {{ n.next' = none; }}
+  change ch(n: Node) {{ allow n.next = none; }}
+  migration mig() {{ max_steps 2; }}
+  {clause}
+}}
+"#
+        );
+        assert_eq!(
+            check_inline(schema, &bad_law, "archmap M using F3 {}")
+                .unwrap_err()
+                .code,
+            expected
+        );
+    }
+}

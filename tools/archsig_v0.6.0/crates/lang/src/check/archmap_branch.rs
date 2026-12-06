@@ -1,11 +1,13 @@
 //! Observation DSL の `interpretation` / `trace` 検証補助。
 
 use crate::ast::archmap::{
-    BranchVal, InterpretationDecl, SnapshotDecl, TraceDecl, ValueExpr, ValueExprKind,
+    BranchVal, FieldAssign, InterpretationDecl, OriginMode, SnapshotDecl, TraceDecl, ValueExpr,
+    ValueExprKind,
 };
 use crate::check::archmap::{
     CheckedBranch, CheckedInterpretation, CheckedOrigin, CheckedTrace, DefaultSnapshotResolution,
-    MaterializedSnapshot, MaterializedSubject, require_origin,
+    MaterializedCandidateField, MaterializedField, MaterializedSnapshot, MaterializedSubject,
+    check_observed_snapshot_origin, require_origin,
 };
 use crate::check::expr_type::{ExprCheckEnv, check_expr};
 use crate::check::schema::{
@@ -437,4 +439,69 @@ pub(crate) fn check_trace(
         entries: tr.entries.clone(),
         span: tr.span,
     })
+}
+
+pub(super) struct AssignApplyCtx<'a> {
+    pub subj_id: &'a str,
+    pub def_orig: &'a str,
+    pub snap_mode: OriginMode,
+    pub snap_id: &'a str,
+    pub origins: &'a BTreeMap<String, CheckedOrigin>,
+    pub subjects: &'a mut BTreeMap<String, MaterializedSubject>,
+    pub candidates: &'a mut Vec<MaterializedCandidateField>,
+    pub updated_map_fields: &'a mut HashSet<(String, String)>,
+    pub vctx: &'a ValueTypeCtx<'a>,
+    pub catalog: &'a CheckedSchemaCatalog,
+    pub files: &'a [SourceFile],
+}
+
+pub(super) fn apply_assigns(
+    assigns: &[FieldAssign],
+    ctx: &mut AssignApplyCtx<'_>,
+) -> LangResult<()> {
+    for a in assigns {
+        let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
+        let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
+        check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
+        let Some(subj_ref) = ctx.subjects.get(ctx.subj_id) else {
+            return Err(span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            ));
+        };
+        let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
+        check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
+
+        let Some(subj) = ctx.subjects.get_mut(ctx.subj_id) else {
+            return Err(span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            ));
+        };
+        if matches!(a.value.kind, ValueExprKind::Missing) {
+            subj.fields.remove(&a.field);
+        } else {
+            subj.fields.insert(
+                a.field.clone(),
+                MaterializedField {
+                    value: a.value.clone(),
+                    origin_id: orig_id.to_owned(),
+                    ty: fty,
+                    span: a.span,
+                },
+            );
+            subj.missing_map_keys.remove(&a.field);
+            ctx.updated_map_fields
+                .insert((ctx.subj_id.to_owned(), a.field.clone()));
+            // 確定更新により親スナップショットから継承された同一 (subject, field) の候補を自動解消
+            ctx.candidates.retain(|c| {
+                !(c.subject == ctx.subj_id && c.field == a.field && c.from_snapshot != ctx.snap_id)
+            });
+        }
+    }
+    Ok(())
 }

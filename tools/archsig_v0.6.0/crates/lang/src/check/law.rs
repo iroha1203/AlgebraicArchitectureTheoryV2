@@ -7,7 +7,7 @@ use crate::ast::law::{
 };
 use crate::ast::types::{DeclRef, Param, RatOrIntLit};
 use crate::check::conclusion_injection::reject_conclusion_injection;
-use crate::check::expr_type::{ExprCheckEnv, ViewSig, check_expr, resolve_field_access};
+use crate::check::expr_type::{ExprCheckEnv, ViewSig, check_expr, resolve_field_access_with_var};
 use crate::check::law_extra::{
     check_change_decl, check_correspondence_decl, check_migration_decl,
     check_structural_self_recursion, check_view_recursion_graph,
@@ -251,6 +251,7 @@ fn check_single_law_module(
                 )?;
                 let sig = ViewSig {
                     qname: fq.clone(),
+                    param_names: params.iter().map(|p| p.name.clone()).collect(),
                     params: params.iter().map(|p| p.ty.clone()).collect(),
                     ret: ret_ty.clone(),
                 };
@@ -338,6 +339,7 @@ fn build_initial_scope(m: &LawModule, prior: &BTreeMap<String, CheckedLawModule>
                     fq.clone(),
                     ViewSig {
                         qname: cv.qname.clone(),
+                        param_names: cv.params.iter().map(|p| p.name.clone()).collect(),
                         params: cv.params.iter().map(|p| p.ty.clone()).collect(),
                         ret: cv.ret_ty.clone(),
                     },
@@ -622,7 +624,14 @@ fn check_operation_decl(
                 format!("unknown parameter `{}` in operation post-state", pa.target),
             )
         })?;
-        let field_ty = resolve_field_access(&target_ty, &pa.field, pa.span, schemas, files)?;
+        let field_ty = resolve_field_access_with_var(
+            &target_ty,
+            Some(pa.target.as_str()),
+            &pa.field,
+            pa.span,
+            schemas,
+            files,
+        )?;
         let rhs_ty = check_expr(&pa.value, Some(&field_ty), &mut env, files)?;
         if rhs_ty != field_ty {
             return Err(span_err(
@@ -694,5 +703,5 @@ pub(crate) fn check_param_field(
             format!("unknown parameter `{target}`"),
         )
     })?;
-    resolve_field_access(target_ty, field, span, schemas, files)
+    resolve_field_access_with_var(target_ty, Some(target), field, span, schemas, files)
 }

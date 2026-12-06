@@ -2,11 +2,12 @@
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchVal, CandidateDecl, OriginKind, OriginMode, RemoveDecl,
-    SnapshotDecl, SnapshotItem, SourceAnchor, ValueExpr, ValueExprKind,
+    SnapshotDecl, SnapshotItem, SourceAnchor, ValueExpr,
 };
 use crate::check::archmap_branch::{
-    ArchMapSharedCtx, check_interpretation, check_trace, compute_default_snapshot,
-    resolve_subject_field_type, subject_expected_owner, transport_self_snap_ref,
+    ArchMapSharedCtx, AssignApplyCtx, apply_assigns, check_interpretation, check_trace,
+    compute_default_snapshot, resolve_subject_field_type, subject_expected_owner,
+    transport_self_snap_ref,
 };
 use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::schema::{
@@ -409,7 +410,7 @@ pub(crate) fn require_origin<'a>(
     })
 }
 
-fn check_observed_snapshot_origin(
+pub(super) fn check_observed_snapshot_origin(
     snap_mode: OriginMode,
     origin: &CheckedOrigin,
     span: Span,
@@ -473,7 +474,11 @@ fn materialize_snapshot(
                 fld.value = transport_self_snap_ref(&fld.value, parent_id, &decl.id);
             }
         }
-        (s, parent.candidates.clone(), parent.aliases.clone())
+        let mut cands = parent.candidates.clone();
+        for cand in &mut cands {
+            cand.value = transport_self_snap_ref(&cand.value, parent_id, &decl.id);
+        }
+        (s, cands, parent.aliases.clone())
     } else {
         (BTreeMap::new(), Vec::new(), Vec::new())
     };
@@ -621,16 +626,28 @@ fn materialize_snapshot(
     }
 
     let empty_branch_params = HashMap::new();
-    let base_vctx = ValueTypeCtx {
+    let vbase = VctxBase {
         using_schemas,
         catalog,
-        snapshot_subjects: &staged_types,
-        all_snapshot_subjects: cross_refs.subjects,
+        cross_refs,
         branch_params: &empty_branch_params,
-        subject_owners: &staged_owners,
-        all_snapshot_owners: cross_refs.owners,
-        expected_owner_subject: None,
     };
+    let mut live_types: BTreeMap<String, String> = subjects
+        .iter()
+        .map(|(id, s)| (id.clone(), s.type_qname.clone()))
+        .collect();
+    let mut live_owners: BTreeMap<String, Option<String>> = subjects
+        .iter()
+        .map(|(id, s)| (id.clone(), s.owned_by.clone()))
+        .collect();
+    for (id, ty) in &staged_types {
+        live_types.entry(id.clone()).or_insert_with(|| ty.clone());
+    }
+    for (id, owner) in &staged_owners {
+        live_owners
+            .entry(id.clone())
+            .or_insert_with(|| owner.clone());
+    }
 
     // パス 2: 宣言順で subject / update / remove / candidate を適用・検証する
     for item in &decl.items {
@@ -651,11 +668,10 @@ fn materialize_snapshot(
                 };
                 let exp_owner = subject_expected_owner(&mat_s, catalog);
                 subjects.insert(subj.id.clone(), mat_s);
+                live_types.insert(subj.id.clone(), type_q.clone());
+                live_owners.insert(subj.id.clone(), subj.owned_by.clone());
                 newly_added_subjects.push((subj.id.clone(), type_q, subj.owned_by.clone()));
-                let vctx = ValueTypeCtx {
-                    expected_owner_subject: exp_owner.as_deref(),
-                    ..base_vctx
-                };
+                let vctx = vbase.at(&live_types, &live_owners, exp_owner.as_deref());
                 let mut actx = AssignApplyCtx {
                     subj_id: &subj.id,
                     def_orig,
@@ -684,10 +700,7 @@ fn materialize_snapshot(
                 let def_orig = upd.by_origin.as_deref().unwrap_or(&decl.by_origin);
                 let orig = require_origin(def_orig, origins, upd.span, files)?;
                 check_observed_snapshot_origin(snap_mode, orig, upd.span, files)?;
-                let vctx = ValueTypeCtx {
-                    expected_owner_subject: exp_owner.as_deref(),
-                    ..base_vctx
-                };
+                let vctx = vbase.at(&live_types, &live_owners, exp_owner.as_deref());
                 let mut actx = AssignApplyCtx {
                     subj_id: &upd.subject,
                     def_orig,
@@ -713,6 +726,8 @@ fn materialize_snapshot(
                             format!("cannot remove unknown subject `{subject}`"),
                         ));
                     }
+                    live_types.remove(subject);
+                    live_owners.remove(subject);
                     newly_added_subjects.retain(|(id, _, _)| id != subject);
                     for s in subjects.values_mut() {
                         for missing in s.missing_map_keys.values_mut() {
@@ -782,10 +797,7 @@ fn materialize_snapshot(
                     };
                     let fty = resolve_subject_field_type(s, field, *span, catalog, files)?;
                     let exp_owner = subject_expected_owner(s, catalog);
-                    let cand_vctx = ValueTypeCtx {
-                        expected_owner_subject: exp_owner.as_deref(),
-                        ..base_vctx
-                    };
+                    let cand_vctx = vbase.at(&live_types, &live_owners, exp_owner.as_deref());
                     check_value_expr(value, &fty, &cand_vctx, files)?;
                     let key = (subject.clone(), field.clone(), by_origin.clone());
                     if !local_cand_keys.insert(key) {
@@ -899,67 +911,29 @@ fn materialize_snapshot(
     })
 }
 
-struct AssignApplyCtx<'a> {
-    subj_id: &'a str,
-    def_orig: &'a str,
-    snap_mode: OriginMode,
-    snap_id: &'a str,
-    origins: &'a BTreeMap<String, CheckedOrigin>,
-    subjects: &'a mut BTreeMap<String, MaterializedSubject>,
-    candidates: &'a mut Vec<MaterializedCandidateField>,
-    updated_map_fields: &'a mut HashSet<(String, String)>,
-    vctx: &'a ValueTypeCtx<'a>,
+struct VctxBase<'a> {
+    using_schemas: &'a [String],
     catalog: &'a CheckedSchemaCatalog,
-    files: &'a [SourceFile],
+    cross_refs: &'a SnapshotCrossRefs<'a>,
+    branch_params: &'a HashMap<String, ResolvedType>,
 }
 
-fn apply_assigns(
-    assigns: &[crate::ast::archmap::FieldAssign],
-    ctx: &mut AssignApplyCtx<'_>,
-) -> LangResult<()> {
-    for a in assigns {
-        let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
-        let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
-        check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
-        let subj_ref = ctx.subjects.get(ctx.subj_id).ok_or_else(|| {
-            span_err(
-                ctx.files,
-                a.span,
-                "unknown_subject",
-                format!("unknown subject `{}`", ctx.subj_id),
-            )
-        })?;
-        let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
-        check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
-
-        let subj = ctx.subjects.get_mut(ctx.subj_id).ok_or_else(|| {
-            span_err(
-                ctx.files,
-                a.span,
-                "unknown_subject",
-                format!("unknown subject `{}`", ctx.subj_id),
-            )
-        })?;
-        if matches!(a.value.kind, ValueExprKind::Missing) {
-            subj.fields.remove(&a.field);
-        } else {
-            subj.fields.insert(
-                a.field.clone(),
-                MaterializedField {
-                    value: a.value.clone(),
-                    origin_id: orig_id.to_owned(),
-                    ty: fty,
-                    span: a.span,
-                },
-            );
-            subj.missing_map_keys.remove(&a.field);
-            ctx.updated_map_fields
-                .insert((ctx.subj_id.to_owned(), a.field.clone()));
-            // 確定更新により親スナップショットから継承された同一 (subject, field) の候補を自動解消
-            ctx.candidates.retain(|c| {
-                !(c.subject == ctx.subj_id && c.field == a.field && c.from_snapshot != ctx.snap_id)
-            });
+impl<'a> VctxBase<'a> {
+    fn at<'b>(
+        &'b self,
+        snapshot_subjects: &'b BTreeMap<String, String>,
+        subject_owners: &'b BTreeMap<String, Option<String>>,
+        expected_owner_subject: Option<&'b str>,
+    ) -> ValueTypeCtx<'b> {
+        ValueTypeCtx {
+            using_schemas: self.using_schemas,
+            catalog: self.catalog,
+            snapshot_subjects,
+            all_snapshot_subjects: self.cross_refs.subjects,
+            branch_params: self.branch_params,
+            subject_owners,
+            all_snapshot_owners: self.cross_refs.owners,
+            expected_owner_subject,
         }
     }
-    Ok(())
 }
