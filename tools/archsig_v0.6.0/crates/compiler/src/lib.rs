@@ -1,5 +1,15 @@
-//! Stage B-1 & B-2 統一コンパイラ：verify（4 経路）＋ solve（7 経路）。
+//! Stage B-1..B-3 統一コンパイラ：verify（4 経路）＋ solve（7 経路）＋ compose（6 モード）。
 
+pub mod compose;
+pub mod compose_assemble;
+pub mod compose_compare_reading;
+pub mod compose_internal_replace;
+pub mod compose_merge;
+pub mod compose_merge_multi;
+pub mod compose_migrate;
+pub mod compose_migrate_transfer;
+pub mod compose_migrate_tree;
+pub mod compose_visibility;
 pub mod poly_lower;
 pub mod shigure_bridge;
 pub mod solve;
@@ -24,5 +34,6 @@ pub mod verify_partial;
 pub mod verify_partial_lower;
 pub mod verify_safe_scheme;
 
+pub use compose::{ComposeMode, ComposeRequest, compile_and_run_compose};
 pub use solve::{SolveRequest, compile_and_run_solve};
 pub use verify::{VerifyRequest, compile_and_run_verify};
