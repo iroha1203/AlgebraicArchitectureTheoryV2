@@ -505,4 +505,54 @@ fn regression_finding7_and_notes_1_2_validation() {
         ps.vacuously_true_empty_fiber = true;
     }
     assert!(env.validate(true).is_ok());
+
+    let mut non_compute_empty = env;
+    non_compute_empty.command = "fmt".to_owned();
+    non_compute_empty.handle = None;
+    non_compute_empty.evidence_ref = None;
+    non_compute_empty.proof_scope = None;
+    assert_eq!(
+        non_compute_empty.validate(false).unwrap_err().code,
+        "invalid_envelope"
+    );
+}
+
+#[test]
+fn regression_rerun1_default_snapshot_digest_and_rem_via_view_match() {
+    let schema = "schema DS version 1 { entity E \"e\" { x: Z \"x\"; } }\n";
+    let law = r#"law DSL using DS {
+  view r_view(e: E): Z = rem(e.x, 2);
+  change c_via(e: E) { observe_cost r_view(e) = 1; }
+  change c_match(e: E) {
+    observe_cost (match e.x == 0 { true => rem(e.x, 3); _ => 1; }) = 1;
+  }
+}
+"#;
+    let map = r#"archmap DSM using DS {
+  origin o specification via human_adopted note "s";
+  snapshot v1 by o { subject e1: E { x = 1; } }
+  snapshot v2 extends v1 by o { update e1 { x = 2; } }
+}
+"#;
+    let run_with_default = |def_snap: &str| {
+        let ws = format!(
+            "workspace T {{\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n  default_snapshot {def_snap};\n}}\n"
+        );
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
+        let w = parse_workspace_file(&f0).unwrap();
+        let s = parse_schema_file(&f1).unwrap();
+        let l = parse_law_file(&f2).unwrap();
+        let m = parse_archmap_file(&f3).unwrap();
+        let b = check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap();
+        lower_bundle(&b, None).unwrap()
+    };
+
+    let ir1 = run_with_default("v1");
+    let ir2 = run_with_default("v2");
+    assert_ne!(ir1.ir_digest, ir2.ir_digest);
+    assert!(ir1.change_model.changes["DSL.c_via"].has_rem_observation);
+    assert!(ir1.change_model.changes["DSL.c_match"].has_rem_observation);
 }

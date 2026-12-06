@@ -10,7 +10,7 @@ use crate::model::{
     IrInvariant, IrMigration, IrOperation, IrOptionalRead, IrRat, IrTrace, IrView, OperationSystem,
 };
 use crate::provenance::ProvenanceRef;
-use archsig_lang::ast::expr::{Expr, ExprKind};
+use archsig_lang::ast::expr::{Expr, ExprKind, QuantDomain};
 use archsig_lang::ast::law::{
     ChangeClause, CorrClause, ExposeClause, FixTarget, LawDecl, MigrationClause, WordStep,
 };
@@ -18,7 +18,7 @@ use archsig_lang::ast::types::{DeclRef, RatOrIntLit};
 use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::law::{CheckedLawCatalog, LawDeclKind};
 use archsig_lang::check::schema::{CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub(crate) fn lower_views(
     laws: &CheckedLawCatalog,
@@ -180,7 +180,7 @@ fn resolve_op_qname(
 }
 
 struct WordStepCtx<'a> {
-    outer_params: &'a [(String, ResolvedType)],
+    outer_raw_params: &'a [archsig_lang::ast::types::Param],
     module_name: &'a str,
     using_schemas: &'a [String],
     laws: &'a CheckedLawCatalog,
@@ -202,12 +202,9 @@ fn collect_word_steps(
     ctx: &WordStepCtx<'_>,
     acc: &mut CorrAcc,
 ) {
-    let mut combined = ctx.outer_params.to_vec();
-    combined.extend(resolve_module_params(
-        wparams,
-        ctx.using_schemas,
-        ctx.catalog,
-    ));
+    let mut all_raw = ctx.outer_raw_params.to_vec();
+    all_raw.extend_from_slice(wparams);
+    let combined = resolve_module_params(&all_raw, ctx.using_schemas, ctx.catalog);
     for step in steps {
         if let Some(oq) = resolve_op_qname(&step.op, ctx.module_name, ctx.laws, step.span) {
             acc.referenced_ops.insert(oq);
@@ -512,9 +509,6 @@ pub(crate) fn lower_change_model(
                             referenced_views.extend(vs);
                         }
                         ChangeClause::ObserveCost { expr, .. } => {
-                            if expr_has_rem(expr) {
-                                has_rem_observation = true;
-                            }
                             let (fs, vs) = expand_refs_with_views(
                                 &[expr],
                                 &params,
@@ -524,6 +518,13 @@ pub(crate) fn lower_change_model(
                                 catalog,
                                 views,
                             );
+                            if expr_has_rem(expr)
+                                || vs.iter().any(|vq| {
+                                    view_has_rem(vq, views, laws, catalog, &mut HashSet::new())
+                                })
+                            {
+                                has_rem_observation = true;
+                            }
                             observe_cost_fields.extend(fs.iter().cloned());
                             target_fields.extend(fs);
                             referenced_views.extend(vs);
@@ -632,7 +633,7 @@ pub(crate) fn lower_correspondence_model(
                         has_symmetry: false,
                     };
                     let wctx = WordStepCtx {
-                        outer_params: &params,
+                        outer_raw_params: &all_raw_params,
                         module_name: mn,
                         using_schemas: &lm.using_schemas,
                         laws,
@@ -826,26 +827,86 @@ fn type_qname_of(ty: &ResolvedType) -> Option<String> {
     }
 }
 
+fn view_has_rem(
+    vq: &str,
+    views: &BTreeMap<String, IrView>,
+    laws: &CheckedLawCatalog,
+    catalog: &CheckedSchemaCatalog,
+    visited: &mut HashSet<String>,
+) -> bool {
+    if !visited.insert(vq.to_owned()) {
+        return false;
+    }
+    let Some(v) = views.get(vq) else {
+        return false;
+    };
+    if expr_has_rem(&v.raw_ast.body) {
+        return true;
+    }
+    let Some(lm) = laws.modules.get(&v.module) else {
+        return false;
+    };
+    let refs = collect_view_refs(
+        &v.raw_ast,
+        &v.params,
+        &v.module,
+        &lm.using_schemas,
+        laws,
+        catalog,
+    );
+    refs.view_qnames
+        .iter()
+        .any(|sub_vq| view_has_rem(sub_vq, views, laws, catalog, visited))
+}
+
 fn expr_has_rem(expr: &Expr) -> bool {
     match &expr.kind {
         ExprKind::Rem { .. } => true,
-        ExprKind::Binary { lhs, rhs, .. } => expr_has_rem(lhs) || expr_has_rem(rhs),
-        ExprKind::Unary { expr: inner, .. }
-        | ExprKind::Some(inner)
+        ExprKind::Unit
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Int(_)
+        | ExprKind::Rat { .. }
+        | ExprKind::Fp(_)
+        | ExprKind::None
+        | ExprKind::Var(_)
+        | ExprKind::Ctor(_)
+        | ExprKind::QualDecl(_) => false,
+        ExprKind::Some(inner)
         | ExprKind::Annotated { expr: inner, .. }
+        | ExprKind::OwnedAll { owner: inner, .. }
         | ExprKind::Count(inner)
         | ExprKind::Sum(inner)
-        | ExprKind::Pow { base: inner, .. } => expr_has_rem(inner),
+        | ExprKind::FieldAccess { target: inner, .. }
+        | ExprKind::TupleIndex { target: inner, .. }
+        | ExprKind::Pow { base: inner, .. }
+        | ExprKind::Unary { expr: inner, .. } => expr_has_rem(inner),
         ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
             xs.iter().any(expr_has_rem)
         }
+        ExprKind::Call { callee, args } => expr_has_rem(callee) || args.iter().any(expr_has_rem),
+        ExprKind::Index { target, index } => expr_has_rem(target) || expr_has_rem(index),
+        ExprKind::Binary { lhs, rhs, .. } => expr_has_rem(lhs) || expr_has_rem(rhs),
         ExprKind::Let { value, body, .. } => expr_has_rem(value) || expr_has_rem(body),
         ExprKind::If {
             cond,
             then_branch,
             else_branch,
         } => expr_has_rem(cond) || expr_has_rem(then_branch) || expr_has_rem(else_branch),
-        _ => false,
+        ExprKind::ListComp {
+            elem, iter, filter, ..
+        }
+        | ExprKind::SetComp {
+            elem, iter, filter, ..
+        } => {
+            expr_has_rem(elem) || expr_has_rem(iter) || filter.as_deref().is_some_and(expr_has_rem)
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            expr_has_rem(scrutinee) || arms.iter().any(|arm| expr_has_rem(&arm.body))
+        }
+        ExprKind::Quant { domain, body, .. } => {
+            matches!(domain, QuantDomain::Collection(e) if expr_has_rem(e)) || expr_has_rem(body)
+        }
     }
 }
 

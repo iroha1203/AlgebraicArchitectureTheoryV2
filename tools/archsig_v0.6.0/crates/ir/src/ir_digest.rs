@@ -8,6 +8,7 @@ use archsig_lang::ast::law::{ChangeClause, CorrClause, FixTarget, MigrationClaus
 use archsig_lang::ast::types::{
     OwnerVar, Param, PrimitiveType, RatOrIntLit, TypeExpr, TypeExprKind,
 };
+use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::fmt::expr::format_expr;
 use archsig_lang::lock::digest_bytes;
@@ -28,6 +29,10 @@ pub(crate) fn compute_ir_digest(
         ("limits", WireJson::Str(ir.limits.to_json().canonical())),
         ("schemas", WireJson::Arr(schema_items)),
         ("origins", WireJson::Arr(digest_origins(ir))),
+        (
+            "default_snapshot",
+            digest_default_snapshot(&ir.object_model.default_snapshot),
+        ),
         ("snapshots", WireJson::Arr(digest_snapshots(ir))),
         ("candidates", digest_candidates(ir)),
         ("views", digest_views(ir)),
@@ -39,6 +44,16 @@ pub(crate) fn compute_ir_digest(
         ("corrs_and_migs", digest_corr_and_mig(ir)),
     ]);
     digest_bytes(wire.to_canonical_json_line().as_bytes())
+}
+
+fn digest_default_snapshot(res: &DefaultSnapshotResolution) -> WireJson {
+    match res {
+        DefaultSnapshotResolution::Unique(id) => WireJson::Str(format!("unique:{id}")),
+        DefaultSnapshotResolution::Ambiguous(ids) => {
+            WireJson::Str(format!("ambiguous:{}", ids.join(",")))
+        }
+        DefaultSnapshotResolution::None => WireJson::Str("none".to_owned()),
+    }
 }
 
 fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {

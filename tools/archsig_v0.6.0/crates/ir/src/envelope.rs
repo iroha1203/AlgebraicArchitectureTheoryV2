@@ -569,6 +569,10 @@ impl ResponseEnvelope {
                     "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
                 ));
             }
+        } else if has_empty_finding {
+            return Err(IrError::invalid_envelope(
+                "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
+            ));
         }
         Ok(())
     }
