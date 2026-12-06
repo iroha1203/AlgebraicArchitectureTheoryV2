@@ -233,6 +233,7 @@ pub fn check_value_expr(
                 view_aliases: &empty_aliases,
                 allow_prime: false,
                 allow_views: false,
+                next_anon_owner: 0,
             };
             let body_ty = check_expr(body, Some(ret), &mut env, files)?;
             if &body_ty != ret.as_ref() {

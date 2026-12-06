@@ -603,6 +603,7 @@ pub(crate) fn check_migration_decl(
     let params = resolve_params(&mig.params, using_schemas, schemas, files)?;
     let mut env = make_expr_env(&params, using_schemas, schemas, scope, false);
 
+    let mut bridge_ids = HashSet::new();
     let mut phases = HashSet::new();
     let mut step_ids = HashSet::new();
     let mut step_edges: HashMap<String, (Span, Vec<String>)> = HashMap::new();
@@ -611,6 +612,14 @@ pub(crate) fn check_migration_decl(
         match clause {
             MigrationClause::Bridge { id, span, .. } => {
                 reject_conclusion_injection(id, "bridge", *span, files)?;
+                if !bridge_ids.insert(id.clone()) {
+                    return Err(span_err(
+                        files,
+                        *span,
+                        "duplicate_bridge",
+                        format!("duplicate bridge `{id}` in migration `{}`", mig.name),
+                    ));
+                }
             }
             MigrationClause::Phase {
                 id,

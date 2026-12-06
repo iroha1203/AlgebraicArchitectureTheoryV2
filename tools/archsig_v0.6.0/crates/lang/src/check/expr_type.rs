@@ -31,9 +31,16 @@ pub struct ExprCheckEnv<'a> {
     pub view_aliases: &'a HashMap<String, String>,
     pub allow_prime: bool,
     pub allow_views: bool,
+    pub next_anon_owner: usize,
 }
 
 impl<'a> ExprCheckEnv<'a> {
+    pub fn fresh_anon_owner(&mut self) -> String {
+        let id = self.next_anon_owner;
+        self.next_anon_owner += 1;
+        format!("#anon_{id}")
+    }
+
     pub fn bind_var(
         &mut self,
         name: &str,
@@ -327,9 +334,13 @@ pub fn check_expr(
                 ));
             }
             let target_ty = check_expr(target, None, env, files)?;
+            let owned_anon;
             let target_var = match &target.kind {
                 ExprKind::Var(v) => Some(v.as_str()),
-                _ => None,
+                _ => {
+                    owned_anon = env.fresh_anon_owner();
+                    Some(owned_anon.as_str())
+                }
             };
             resolve_field_access_with_var(
                 &target_ty,
@@ -688,10 +699,16 @@ pub fn resolve_field_access_with_var(
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
-    let (type_q, owner_name_opt) = match target_ty {
-        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), target_var),
-        ResolvedType::Owned { target, owner } => (target.as_str(), Some(owner.as_str())),
-        ResolvedType::Arrow(q) => (q.as_str(), None),
+    let self_subst = target_var.unwrap_or("#unknown_owner").to_owned();
+    let isolated_parent = || match target_var {
+        Some(v) if v.starts_with('#') => v.to_owned(),
+        Some(v) => format!("#owner_of_{v}"),
+        None => "#unknown_owner".to_owned(),
+    };
+    let (type_q, parent_owner_subst) = match target_ty {
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), isolated_parent()),
+        ResolvedType::Owned { target, owner } => (target.as_str(), owner.clone()),
+        ResolvedType::Arrow(q) => (q.as_str(), isolated_parent()),
         _ => {
             return Err(span_err(
                 files,
@@ -720,11 +737,11 @@ pub fn resolve_field_access_with_var(
                 format!("entity `{type_q}` has no field `{field}`"),
             ));
         };
-        let mut from_names = vec!["self"];
+        let mut subst = vec![("self", self_subst.as_str())];
         if let Some((param_name, _)) = &ent.owned_by {
-            from_names.push(param_name.as_str());
+            subst.push((param_name.as_str(), parent_owner_subst.as_str()));
         }
-        return Ok(rebind_owner_vars(&f.ty, &from_names, owner_name_opt));
+        return Ok(rebind_owner_pairs(&f.ty, &subst));
     }
     if let Some(arr) = catalog.arrows.get(type_q) {
         if field == "from" || field == "to" {
@@ -736,10 +753,9 @@ pub fn resolve_field_access_with_var(
             if ep_q == &arr.owned_by.1 {
                 return Ok(ResolvedType::Ref(ep_q.clone()));
             }
-            let owner = owner_name_opt.unwrap_or(&arr.owned_by.0);
             return Ok(ResolvedType::Owned {
                 target: ep_q.clone(),
-                owner: owner.to_owned(),
+                owner: parent_owner_subst,
             });
         }
         let Some(f) = arr.fields.iter().find(|f| f.name == field) else {
@@ -750,8 +766,11 @@ pub fn resolve_field_access_with_var(
                 format!("arrow `{type_q}` has no field `{field}`"),
             ));
         };
-        let from_names = ["self", arr.owned_by.0.as_str()];
-        return Ok(rebind_owner_vars(&f.ty, &from_names, owner_name_opt));
+        let subst = [
+            ("self", self_subst.as_str()),
+            (arr.owned_by.0.as_str(), parent_owner_subst.as_str()),
+        ];
+        return Ok(rebind_owner_pairs(&f.ty, &subst));
     }
     Err(span_err(
         files,
@@ -761,44 +780,34 @@ pub fn resolve_field_access_with_var(
     ))
 }
 
-fn rebind_owner_vars(
-    ty: &ResolvedType,
-    from_names: &[&str],
-    owner_opt: Option<&str>,
-) -> ResolvedType {
-    match (ty, owner_opt) {
-        (ResolvedType::Owned { target, owner }, Some(new_owner))
-            if from_names.contains(&owner.as_str()) =>
-        {
-            ResolvedType::Owned {
-                target: target.clone(),
-                owner: new_owner.to_owned(),
+fn rebind_owner_pairs(ty: &ResolvedType, pairs: &[(&str, &str)]) -> ResolvedType {
+    match ty {
+        ResolvedType::Owned { target, owner } => {
+            if let Some((_, new_owner)) = pairs.iter().find(|(from, _)| *from == owner.as_str()) {
+                ResolvedType::Owned {
+                    target: target.clone(),
+                    owner: (*new_owner).to_owned(),
+                }
+            } else {
+                ty.clone()
             }
         }
-        (ResolvedType::List(t), o) => {
-            ResolvedType::List(Box::new(rebind_owner_vars(t, from_names, o)))
-        }
-        (ResolvedType::Set(t), o) => {
-            ResolvedType::Set(Box::new(rebind_owner_vars(t, from_names, o)))
-        }
-        (ResolvedType::Option(t), o) => {
-            ResolvedType::Option(Box::new(rebind_owner_vars(t, from_names, o)))
-        }
-        (ResolvedType::Map(k, v), o) => ResolvedType::Map(
-            Box::new(rebind_owner_vars(k, from_names, o)),
-            Box::new(rebind_owner_vars(v, from_names, o)),
+        ResolvedType::List(t) => ResolvedType::List(Box::new(rebind_owner_pairs(t, pairs))),
+        ResolvedType::Set(t) => ResolvedType::Set(Box::new(rebind_owner_pairs(t, pairs))),
+        ResolvedType::Option(t) => ResolvedType::Option(Box::new(rebind_owner_pairs(t, pairs))),
+        ResolvedType::Map(k, v) => ResolvedType::Map(
+            Box::new(rebind_owner_pairs(k, pairs)),
+            Box::new(rebind_owner_pairs(v, pairs)),
         ),
-        (ResolvedType::Tuple(ts), o) => ResolvedType::Tuple(
-            ts.iter()
-                .map(|t| rebind_owner_vars(t, from_names, o))
-                .collect(),
-        ),
-        (ResolvedType::Fn { params, ret }, o) => ResolvedType::Fn {
+        ResolvedType::Tuple(ts) => {
+            ResolvedType::Tuple(ts.iter().map(|t| rebind_owner_pairs(t, pairs)).collect())
+        }
+        ResolvedType::Fn { params, ret } => ResolvedType::Fn {
             params: params
                 .iter()
-                .map(|p| rebind_owner_vars(p, from_names, o))
+                .map(|p| rebind_owner_pairs(p, pairs))
                 .collect(),
-            ret: Box::new(rebind_owner_vars(ret, from_names, o)),
+            ret: Box::new(rebind_owner_pairs(ret, pairs)),
         },
         _ => ty.clone(),
     }

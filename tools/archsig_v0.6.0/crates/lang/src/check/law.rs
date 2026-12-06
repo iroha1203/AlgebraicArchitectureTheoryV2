@@ -449,6 +449,7 @@ pub(crate) fn make_expr_env<'a>(
         view_aliases: &scope.view_aliases,
         allow_prime,
         allow_views: true,
+        next_anon_owner: 0,
     }
 }
 

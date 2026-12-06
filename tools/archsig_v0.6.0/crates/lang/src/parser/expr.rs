@@ -30,12 +30,25 @@ pub fn parse_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     parse_implies_expr(p)
 }
 
-fn parse_expr_reset_in(p: &mut Parser<'_>) -> LangResult<Expr> {
-    let prev = p.suppress_in_op;
+fn with_reset_expr_flags<T>(
+    p: &mut Parser<'_>,
+    f: impl FnOnce(&mut Parser<'_>) -> LangResult<T>,
+) -> LangResult<T> {
+    let prev_in = p.suppress_in_op;
+    let prev_qd = p.in_quant_domain;
+    let prev_stop = p.quant_stop_dot_pos;
     p.suppress_in_op = false;
-    let res = parse_expr(p);
-    p.suppress_in_op = prev;
+    p.in_quant_domain = false;
+    p.quant_stop_dot_pos = None;
+    let res = f(p);
+    p.suppress_in_op = prev_in;
+    p.in_quant_domain = prev_qd;
+    p.quant_stop_dot_pos = prev_stop;
     res
+}
+
+fn parse_expr_reset_in(p: &mut Parser<'_>) -> LangResult<Expr> {
+    with_reset_expr_flags(p, parse_expr)
 }
 
 fn parse_let_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
@@ -109,6 +122,28 @@ fn parse_match_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     })
 }
 
+fn collect_quant_dot_candidates(p: &Parser<'_>, start_pos: usize) -> Vec<usize> {
+    let mut dots = Vec::new();
+    let mut idx = start_pos;
+    let mut depth = 0usize;
+    while let Some(tok) = p.token_at(idx) {
+        match &tok.kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+            TokenKind::Eof | TokenKind::Semi | TokenKind::Comma if depth == 0 => break,
+            TokenKind::Dot if depth == 0 => dots.push(idx),
+            _ => {}
+        }
+        idx += 1;
+    }
+    dots
+}
+
 fn parse_quant_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let kind = if p.eat_kw("forall") {
@@ -118,12 +153,76 @@ fn parse_quant_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         QuantKind::Exists
     };
     let (var, _) = p.expect_lower()?;
-    let domain = if p.eat_kw("in") {
-        QuantDomain::Collection(Box::new(parse_expr(p)?))
-    } else {
-        p.expect(&TokenKind::Colon)?;
-        QuantDomain::Type(parse_type_expr(p)?)
-    };
+    if p.eat_kw("in") {
+        let saved_pos = p.pos();
+        let prev_qd = p.in_quant_domain;
+        let prev_stop = p.quant_stop_dot_pos;
+        p.in_quant_domain = true;
+        p.quant_stop_dot_pos = None;
+        let fast_col = parse_expr(p);
+        p.in_quant_domain = prev_qd;
+        p.quant_stop_dot_pos = prev_stop;
+        if let Ok(col) = fast_col
+            && *p.peek_kind() == TokenKind::Dot
+        {
+            p.bump();
+            let body = parse_expr(p)?;
+            return Ok(Expr {
+                kind: ExprKind::Quant {
+                    kind,
+                    var,
+                    domain: QuantDomain::Collection(Box::new(col)),
+                    body: Box::new(body),
+                },
+                span: p.span_from(start),
+            });
+        }
+        for dot_pos in collect_quant_dot_candidates(p, saved_pos).into_iter().rev() {
+            p.set_pos(saved_pos);
+            p.in_quant_domain = false;
+            p.quant_stop_dot_pos = Some(dot_pos);
+            let try_col = parse_expr(p);
+            p.in_quant_domain = prev_qd;
+            p.quant_stop_dot_pos = prev_stop;
+            if let Ok(col) = try_col
+                && p.pos() == dot_pos
+                && *p.peek_kind() == TokenKind::Dot
+            {
+                p.bump();
+                if let Ok(body) = parse_expr(p) {
+                    return Ok(Expr {
+                        kind: ExprKind::Quant {
+                            kind,
+                            var,
+                            domain: QuantDomain::Collection(Box::new(col)),
+                            body: Box::new(body),
+                        },
+                        span: p.span_from(start),
+                    });
+                }
+            }
+        }
+        p.set_pos(saved_pos);
+        p.in_quant_domain = true;
+        p.quant_stop_dot_pos = None;
+        let col_res = parse_expr(p);
+        p.in_quant_domain = prev_qd;
+        p.quant_stop_dot_pos = prev_stop;
+        let col = col_res?;
+        p.expect(&TokenKind::Dot)?;
+        let body = parse_expr(p)?;
+        return Ok(Expr {
+            kind: ExprKind::Quant {
+                kind,
+                var,
+                domain: QuantDomain::Collection(Box::new(col)),
+                body: Box::new(body),
+            },
+            span: p.span_from(start),
+        });
+    }
+    p.expect(&TokenKind::Colon)?;
+    let domain = QuantDomain::Type(parse_type_expr(p)?);
     p.expect(&TokenKind::Dot)?;
     let body = parse_expr(p)?;
     Ok(Expr {
@@ -330,7 +429,18 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let mut expr = parse_atom_expr(p)?;
     loop {
-        if p.eat(&TokenKind::Dot) {
+        if *p.peek_kind() == TokenKind::Dot {
+            if p.quant_stop_dot_pos == Some(p.pos()) {
+                break;
+            }
+            let next = p.peek_n(1);
+            let next_is_member =
+                matches!(next.kind, TokenKind::IntLit(_) | TokenKind::LowerIdent(_))
+                    || matches!(&next.kind, TokenKind::Keyword(k) if k == "from" || k == "to");
+            if p.in_quant_domain && (!next_is_member || p.peek().span.end < next.span.start) {
+                break;
+            }
+            p.bump();
             if let TokenKind::IntLit(idx_big) = p.peek_kind().clone() {
                 let tok_span = p.peek().span;
                 p.bump();
@@ -534,9 +644,7 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         }
         TokenKind::LParen => {
             p.bump();
-            let prev_suppress = p.suppress_in_op;
-            p.suppress_in_op = false;
-            let res = (|| -> LangResult<Expr> {
+            with_reset_expr_flags(p, |p| {
                 let first = parse_expr(p)?;
                 if p.eat(&TokenKind::Colon) {
                     let ty = parse_type_expr(p)?;
@@ -563,24 +671,12 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
                     p.expect(&TokenKind::RParen)?;
                     Ok(first)
                 }
-            })();
-            p.suppress_in_op = prev_suppress;
-            res
+            })
         }
         TokenKind::LBracket => {
-            let prev_suppress = p.suppress_in_op;
-            p.suppress_in_op = false;
-            let res = parse_collection_or_comp(p, start, false);
-            p.suppress_in_op = prev_suppress;
-            res
+            with_reset_expr_flags(p, |p| parse_collection_or_comp(p, start, false))
         }
-        TokenKind::LBrace => {
-            let prev_suppress = p.suppress_in_op;
-            p.suppress_in_op = false;
-            let res = parse_collection_or_comp(p, start, true);
-            p.suppress_in_op = prev_suppress;
-            res
-        }
+        TokenKind::LBrace => with_reset_expr_flags(p, |p| parse_collection_or_comp(p, start, true)),
         _ => Err(p.err_here(
             "syntax_error",
             format!("expected expression, found {}", p.peek_kind().describe()),

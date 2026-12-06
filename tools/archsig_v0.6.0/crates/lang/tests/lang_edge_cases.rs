@@ -394,3 +394,110 @@ fn round3_f3_candidate_transport_remove_order_and_fix_preserve_targets() {
         );
     }
 }
+
+#[test]
+fn b1_quant_expr_dot_boundary_and_fmt_roundtrip() {
+    let schema = r#"schema QuantS version 1 {
+  entity Account "acc" {
+    entries: Set<Owned<Entry, self>> "entries";
+  }
+  entity Entry owned by acc: Account "entry" {
+    v: Z "v";
+  }
+}
+"#;
+    let roundtrip = |body: &str| -> String {
+        let src = format!(
+            "law L using QuantS {{\n  invariant required q(acc: Account, s: Set<Z>, s1: Set<Z>, s2: Set<Z>, t: Set<Z>, c: Bool) {{\n    {body}\n  }}\n}}\n"
+        );
+        let ast1 = parse_law_file(&SourceFile::new(0, "q.law", src.clone())).unwrap();
+        let fmt1 = format_law_file(&ast1);
+        let ast2 = parse_law_file(&SourceFile::new(0, "q2.law", fmt1.clone())).unwrap();
+        let fmt2 = format_law_file(&ast2);
+        assert_eq!(fmt1, fmt2, "non-idempotent fmt for:\n{src}\nfmt1:\n{fmt1}");
+        check_inline(schema, &fmt1, "archmap M using QuantS {}").unwrap();
+        fmt1
+    };
+
+    assert!(roundtrip("forall x in s. x > 0").contains("forall x in s. x > 0"));
+    assert!(
+        roundtrip("forall e in acc.entries. e.v > 0").contains("forall e in acc.entries. e.v > 0")
+    );
+    assert!(roundtrip("exists x in s. (x > 0)").contains("exists x in s. x > 0"));
+    assert!(roundtrip("forall x in s. not (x == 0)").contains("forall x in s. not (x == 0)"));
+    assert!(roundtrip("forall x in s.x > 0").contains("forall x in s. x > 0"));
+    roundtrip("forall x in (if c then s1 else s2). x > 0");
+    roundtrip("forall x in s. forall y in t. x == y");
+}
+
+#[test]
+fn b2_owned_non_var_anon_and_bare_arrow_isolation() {
+    let schema = r#"schema OwnIso version 1 {
+  entity Account "acc" {
+    entries: Set<Owned<Entry, self>> "entries";
+  }
+  entity Entry owned by acc: Account "entry" {
+    v: Z "v";
+  }
+  arrow Transfer owned by acc: Account "tr" {
+    from: Entry;
+    to: Entry;
+    amount: Z "amt";
+  }
+}
+"#;
+    let assert_rejected = |inv_body: &str| {
+        let law = format!(
+            r#"law L using OwnIso {{
+  view same(acc: Account): Set<Owned<Entry, acc>> = acc.entries;
+  view helper(acc: Account, e: Owned<Entry, acc>): Z = e.v;
+  invariant required p(
+    c: Bool, c1: Bool, c2: Bool,
+    acc: Account, a1: Account, a2: Account, a3: Account, a4: Account,
+    e_of_acc: Owned<Entry, acc>,
+    tr: Transfer, tr1: Transfer, tr2: Transfer
+  ) {{
+    {inv_body}
+  }}
+}}
+"#
+        );
+        let err = check_inline(schema, &law, "archmap M using OwnIso {}").unwrap_err();
+        assert!(
+            matches!(err.code.as_str(), "type_mismatch" | "coeff_domain_mismatch"),
+            "expected type/domain mismatch for `{inv_body}`, got {err:?}"
+        );
+    };
+
+    assert_rejected("same(if c then a1 else a2) == acc.entries");
+    assert_rejected("same(if c1 then a1 else a2) == same(if c2 then a3 else a4)");
+    assert_rejected("helper(if c then a1 else a2, e_of_acc) == 0");
+    assert_rejected("(if c1 then a1 else a2).entries == (if c2 then a3 else a4).entries");
+    assert_rejected("tr.from in acc.entries");
+    assert_rejected("tr1.from == tr2.from");
+
+    let law_ok = r#"law LOk using OwnIso {
+  invariant required ok(my_acc: Account, tr: Transfer, owned_tr: Owned<Transfer, my_acc>) {
+    (tr.from != tr.to) and (owned_tr.from in my_acc.entries) and (owned_tr.to in my_acc.entries)
+  }
+}
+"#;
+    check_inline(schema, law_ok, "archmap M using OwnIso {}").unwrap();
+
+    // Note 3: duplicate bridge IDs rejected
+    let dup_bridge = r#"law LDupBridge using OwnIso {
+  migration m() {
+    phase p1;
+    phase p2;
+    bridge b between p1 and p2;
+    bridge b between p2 and p1;
+  }
+}
+"#;
+    assert_eq!(
+        check_inline(schema, dup_bridge, "archmap M using OwnIso {}")
+            .unwrap_err()
+            .code,
+        "duplicate_bridge"
+    );
+}

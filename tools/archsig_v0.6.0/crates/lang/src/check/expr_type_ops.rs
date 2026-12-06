@@ -247,9 +247,12 @@ fn check_call_args(
                 eff_p_ty,
                 ResolvedType::Entity(_) | ResolvedType::Ref(_) | ResolvedType::Owned { .. }
             )
-            && let ExprKind::Var(actual_var) = &arg_e.kind
         {
-            owner_subst.insert(pname.clone(), actual_var.clone());
+            let actual_owner = match &arg_e.kind {
+                ExprKind::Var(actual_var) => actual_var.clone(),
+                _ => env.fresh_anon_owner(),
+            };
+            owner_subst.insert(pname.clone(), actual_owner);
         }
     }
     Ok(owner_subst)

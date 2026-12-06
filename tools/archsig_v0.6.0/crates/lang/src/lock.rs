@@ -550,8 +550,10 @@ fn classify_anchor(
     locked: Option<&LockAnchorEntry>,
 ) -> LangResult<AnchorStatus> {
     let _ = resolve_rel_path(root_dir, &anc.path)?;
-    let Ok(text) = read_rel_no_symlink(root_dir, &anc.path) else {
-        return Ok(AnchorStatus::MissingFile);
+    let text = match read_rel_no_symlink(root_dir, &anc.path) {
+        Ok(t) => t,
+        Err(e) if e.code == "symlink_forbidden" => return Err(e),
+        Err(_) => return Ok(AnchorStatus::MissingFile),
     };
     let Some(locked) = locked else {
         return Ok(AnchorStatus::Unlocked);

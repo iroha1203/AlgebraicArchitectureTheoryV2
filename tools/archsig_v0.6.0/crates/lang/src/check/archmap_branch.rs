@@ -281,6 +281,7 @@ pub(crate) fn check_interpretation(
                 view_aliases: &empty_aliases,
                 allow_prime: false,
                 allow_views: false,
+                next_anon_owner: 0,
             };
             let wty = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
             if wty != ResolvedType::Bool {
@@ -333,6 +334,7 @@ pub(crate) fn check_interpretation(
                         view_aliases: &empty_aliases,
                         allow_prime: false,
                         allow_views: false,
+                        next_anon_owner: 0,
                     };
                     let ety = check_expr(e, Some(&fty), &mut env, files)?;
                     bound_owners = env.bound_owners;

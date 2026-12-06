@@ -19,6 +19,8 @@ pub struct Parser<'a> {
     pos: usize,
     next_doc_idx: usize,
     pub(crate) suppress_in_op: bool,
+    pub(crate) in_quant_domain: bool,
+    pub(crate) quant_stop_dot_pos: Option<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -30,7 +32,21 @@ impl<'a> Parser<'a> {
             pos: 0,
             next_doc_idx: 0,
             suppress_in_op: false,
+            in_quant_domain: false,
+            quant_stop_dot_pos: None,
         }
+    }
+
+    pub(crate) fn pos(&self) -> usize {
+        self.pos
+    }
+
+    pub(crate) fn set_pos(&mut self, pos: usize) {
+        self.pos = pos;
+    }
+
+    pub(crate) fn token_at(&self, idx: usize) -> Option<&'a Token> {
+        self.tokens.get(idx)
     }
 
     pub fn peek(&self) -> &'a Token {
