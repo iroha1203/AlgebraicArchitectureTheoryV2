@@ -294,8 +294,20 @@ fn check_laws<E: InputError>(
                 format!("duplicate law `{}` in {context}", l.name.name),
             );
         }
-        let mut terms = Vec::with_capacity(l.terms.len());
         let label = format!("law `{}`", l.name.name);
+        if !sort_map.contains_key(l.src.name.as_str()) {
+            return reference(
+                l.src.span,
+                format!("unknown source sort `{}` in {label}", l.src.name),
+            );
+        }
+        if !sort_map.contains_key(l.dst.name.as_str()) {
+            return reference(
+                l.dst.span,
+                format!("unknown target sort `{}` in {label}", l.dst.name),
+            );
+        }
+        let mut terms = Vec::with_capacity(l.terms.len());
         for t in &l.terms {
             let path = check_typed_path(&t.path, &l.src, &l.dst, sort_map, op_map, t.span, &label)?;
             let val = check_member_coord_value(
@@ -670,6 +682,15 @@ mod tests {
                     hankel_table {}
                 }"#,
                 "conclusion injection",
+            ),
+            (
+                r#"shigure hankel_realization BadZeroLawSort {
+                    origin static_analysis "a.rs";
+                    sort S { state_dim 1; input_dim 1; output_dim 1; }
+                    law z0 : state MissingA -> MissingB : 0;
+                    hankel_table { entry [] : S -> S = [[1]]; }
+                }"#,
+                "unknown source sort `MissingA`",
             ),
         ] {
             let err = check_law(wrap(&digest, bad).as_bytes(), &defs)

@@ -76,18 +76,34 @@ pub(super) fn check_minimality_field<C: OpenRepairField>(
     domain: &CoeffDomain,
     zero: &C,
     limits: &ShigureLimits,
+    checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<(HankelMinimalityDetail, bool), SilenceReason> {
     let real = lower_body(body, domain, limits)?;
-    let (per_sort, all_minimal) = check_realization_minimality(spec, &real, atlas, zero, limits)?;
     let law_fails = eval_laws_field(&spec.laws, &real, atlas, domain, zero, limits)?;
-    let ok = all_minimal && law_fails.is_empty();
+    if !law_fails.is_empty() {
+        let msg = law_fails.join("; ");
+        checks.push(ApplicabilityCheck::failed(
+            "realization_laws_satisfied",
+            MathClause::AatCh23Setting23Dot7,
+            &msg,
+        ));
+        return Err(SilenceReason::ApplicabilityConditionNotMet {
+            condition: "realization_laws_satisfied".to_owned(),
+            detail: msg,
+        });
+    }
+    checks.push(ApplicabilityCheck::passed(
+        "realization_laws_satisfied",
+        MathClause::AatCh23Setting23Dot7,
+    ));
+    let (per_sort, all_minimal) = check_realization_minimality(spec, &real, atlas, zero, limits)?;
     Ok((
         HankelMinimalityDetail {
             all_minimal,
             word_bound_d: atlas.d_bound,
             per_sort,
         },
-        ok,
+        all_minimal,
     ))
 }
 

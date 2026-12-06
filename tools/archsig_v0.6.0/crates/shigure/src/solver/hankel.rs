@@ -420,7 +420,7 @@ fn run_field<C: OpenRepairField>(
 
     if let Some(body) = &spec.minimality_check {
         push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        match check_minimality_field(spec, body, atlas, domain, zero, limits) {
+        match check_minimality_field(spec, body, atlas, domain, zero, limits, &mut checks) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;
@@ -539,7 +539,7 @@ fn run_z(
 
     if let Some(body) = &spec.minimality_check {
         push_clause_unique(&mut clauses, MathClause::AatCh23Lem23Dot8);
-        match check_minimality_z(spec, body, atlas, limits) {
+        match check_minimality_z(spec, body, atlas, limits, &mut checks) {
             Ok((detail, ok)) => {
                 if !ok {
                     all_ok = false;

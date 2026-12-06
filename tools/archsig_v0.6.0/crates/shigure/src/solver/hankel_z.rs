@@ -348,18 +348,34 @@ pub(super) fn check_minimality_z(
     body: &HankelRealizationBodySpec,
     atlas: &HankelWordAtlas,
     limits: &ShigureLimits,
+    checks: &mut Vec<crate::ir::result::ApplicabilityCheck>,
 ) -> Result<(HankelMinimalityDetail, bool), SilenceReason> {
     let real = lower_body_z(body, limits)?;
-    let (per_sort, all_minimal, _) = check_realization_minimality_z(spec, &real, atlas, limits)?;
     let law_fails = eval_laws_z(&spec.laws, &real, atlas, limits)?;
-    let ok = all_minimal && law_fails.is_empty();
+    if !law_fails.is_empty() {
+        let msg = law_fails.join("; ");
+        checks.push(crate::ir::result::ApplicabilityCheck::failed(
+            "realization_laws_satisfied",
+            MathClause::AatCh23Setting23Dot7,
+            &msg,
+        ));
+        return Err(SilenceReason::ApplicabilityConditionNotMet {
+            condition: "realization_laws_satisfied".to_owned(),
+            detail: msg,
+        });
+    }
+    checks.push(crate::ir::result::ApplicabilityCheck::passed(
+        "realization_laws_satisfied",
+        MathClause::AatCh23Setting23Dot7,
+    ));
+    let (per_sort, all_minimal, _) = check_realization_minimality_z(spec, &real, atlas, limits)?;
     Ok((
         HankelMinimalityDetail {
             all_minimal,
             word_bound_d: atlas.d_bound,
             per_sort,
         },
-        ok,
+        all_minimal,
     ))
 }
 
@@ -476,7 +492,7 @@ pub(super) fn synthesize_hankel_z(
                 Vec::new(),
                 true,
                 mat_zero(0, total_r),
-                mat_zero(total_r, total_r),
+                mat_id(total_r),
                 mat_zero(total_c, 0),
                 mat_id(total_c),
             ),

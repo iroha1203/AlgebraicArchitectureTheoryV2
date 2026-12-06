@@ -248,6 +248,9 @@ pub fn validate_hankel_task(
         }
     }
     for law in &spec.laws {
+        if !sort_names.contains(law.src.as_str()) || !sort_names.contains(law.dst.as_str()) {
+            return Err(err(format!("law `{}` references unknown sort", law.name)));
+        }
         for term in &law.terms {
             validate_path(
                 &term.path,

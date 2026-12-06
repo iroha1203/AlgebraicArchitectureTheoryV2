@@ -404,4 +404,54 @@ reading R {
         Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { ref limit_name, .. })
             if limit_name == "max_hankel_words"
     ));
+
+    // Zero-state Z sort with positive output_dim must still reject nonzero op into it (u2 = I)
+    let law_z_zero_out = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  USE_VOCAB;
+  shigure hankel_realization ZZeroOut {
+    domain Z;
+    origin static_analysis "src/h.rs";
+    sort A { state_dim 1; input_dim 1; output_dim 1; }
+    sort Z0 { state_dim 0; input_dim 0; output_dim 1; }
+    op e : A -> Z0;
+    hankel_table {
+      entry [] : A -> A = [[1]];
+      entry [e] : A -> Z0 = [[5]];
+    }
+  }
+}"#;
+    let out_z0 = run_law(law_z_zero_out);
+    assert_eq!(out_z0.verdict, Verdict::Refuted);
+    let syn_z0 = out_z0.hankel_realization.unwrap().synthesis.unwrap();
+    assert!(syn_z0.condition1_satisfied);
+    assert!(!syn_z0.condition2_satisfied);
+
+    // minimality_check violating declared laws -> applicability_condition_not_met ("realization_laws_satisfied")
+    for dom in ["Q", "Z"] {
+        let law_bad_min = format!(
+            r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {{
+  USE_VOCAB;
+  shigure hankel_realization BadMin_{dom} {{
+    domain {dom};
+    origin static_analysis "src/h.rs";
+    sort S {{ state_dim 1; input_dim 1; output_dim 1; }}
+    op e : S -> S;
+    law te_zero : state S -> S : [e] = 0;
+    minimality_check {{
+      input S = [[1]];
+      output S = [[1]];
+      op_matrix e = [[1]];
+    }}
+  }}
+}}"#
+        );
+        let out_bm = run_law(&law_bad_min);
+        assert!(matches!(
+            out_bm.verdict,
+            Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+                if condition == "realization_laws_satisfied"
+        ));
+    }
 }
