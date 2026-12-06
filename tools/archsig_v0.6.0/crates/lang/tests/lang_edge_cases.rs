@@ -473,6 +473,7 @@ fn b2_owned_non_var_anon_and_bare_arrow_isolation() {
     assert_rejected("same(if c1 then a1 else a2) == same(if c2 then a3 else a4)");
     assert_rejected("helper(if c then a1 else a2, e_of_acc) == 0");
     assert_rejected("(if c1 then a1 else a2).entries == (if c2 then a3 else a4).entries");
+    assert_rejected("owned<Entry>(if c1 then a1 else a2) == owned<Entry>(if c2 then a3 else a4)");
     assert_rejected("tr.from in acc.entries");
     assert_rejected("tr1.from == tr2.from");
 

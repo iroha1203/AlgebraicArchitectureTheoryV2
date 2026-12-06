@@ -244,7 +244,7 @@ pub fn check_expr(
             }
             let owner_var = match &owner.kind {
                 ExprKind::Var(v) => v.clone(),
-                _ => "_owner".to_owned(),
+                _ => env.fresh_anon_owner(),
             };
             Ok(ResolvedType::Set(Box::new(ResolvedType::Owned {
                 target: target_q,
