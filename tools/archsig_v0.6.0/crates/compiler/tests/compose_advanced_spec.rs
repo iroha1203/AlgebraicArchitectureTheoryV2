@@ -239,7 +239,7 @@ law MigLaw using MigSch {
   operation inc(s: Svc) {
     s.x' = s.x + 1;
     s.y' = s.y + 1;
-    s.z' = s.z;
+    s.z' = s.z + 1;
   }
   correspondence v1_to_v2(a: Svc -> b: Svc) {
     map a.x -> b.x;

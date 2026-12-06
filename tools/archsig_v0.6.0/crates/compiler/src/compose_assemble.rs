@@ -4,6 +4,9 @@ use crate::compose::{
     ComposeRequest, ComposeUndetArgs, eval_err_to_compose_interrupted_or_ir,
     finalize_compose_undet, resolve_correspondence_ir,
 };
+use crate::compose_assemble_nat::{
+    NaturalityOutcome, build_assembled_ir, check_translate_naturality,
+};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
     slot_keys_to_missing_slots,
@@ -15,11 +18,10 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind,
-    IrError, IrResult, IrSnapshot, IrSubject, NextAction, ProofScopeKind, ProvenanceRef,
-    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
+    UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::archmap::{OriginKind, OriginMode};
-use archsig_lang::ast::law::{CorrClause, InvariantRole};
+use archsig_lang::ast::law::InvariantRole;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_assemble(
@@ -203,42 +205,67 @@ pub fn run_assemble(
             assembled_subjects,
             cech_overlap_count,
         } => {
-            // 操作自然性チェック: correspondence の translate が参照する操作・写像の整合を確認
-            if let Some(op_conflict) = check_translate_naturality(ctx.ir, &corrs) {
-                return finalize_compute_outcome(
-                    ctx,
-                    cache_key,
-                    ComputeOutcomeArgs {
-                        command: "compose",
-                        canonical_args: canon,
-                        verdict: Verdict::Refuted,
-                        interrupt_kind: None,
-                        summary: op_conflict.clone(),
-                        findings: vec![Finding {
-                            id: "f_asm_nat".to_owned(),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: "operation_naturality_conflict".to_owned(),
-                            title: op_conflict,
-                            detail: WireJson::Obj(BTreeMap::new()),
+            // 操作自然性チェック: correspondence の translate が map 等式に対して実評価可換か検証
+            match check_translate_naturality(ctx.ir, &assembled_subjects, &corrs, ctx.control) {
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return finalize_interrupted(
+                        ctx, "compose", canon, signal, detail, backends, inputs_doc,
+                    );
+                }
+                Err(e) => return Err(eval_err_to_ir(e)),
+                Ok(Some(NaturalityOutcome::Undetermined(code, detail))) => {
+                    return finalize_compose_undet(
+                        ctx,
+                        ComposeUndetArgs {
+                            canon,
+                            cache_key,
+                            backends,
+                            scope_kind: ProofScopeKind::PartialEvaluation,
+                            code,
+                            detail,
                             locations: Vec::new(),
-                        }],
-                        candidates: Vec::new(),
-                        missing_slots: Vec::new(),
-                        next_actions: Vec::new(),
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        backends_used: backends,
-                        applicability_satisfied: true,
-                        bounded: true,
-                        vacuously_true_empty_fiber: false,
-                        reevaluation_verified: true,
-                        caveat: "translated operation naturality failed".to_owned(),
-                        applicability_checks: Vec::new(),
-                        certificates: BTreeMap::new(),
-                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                        inputs_doc,
-                    },
-                );
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                    );
+                }
+                Ok(Some(NaturalityOutcome::Refuted(op_conflict))) => {
+                    return finalize_compute_outcome(
+                        ctx,
+                        cache_key,
+                        ComputeOutcomeArgs {
+                            command: "compose",
+                            canonical_args: canon,
+                            verdict: Verdict::Refuted,
+                            interrupt_kind: None,
+                            summary: op_conflict.clone(),
+                            findings: vec![Finding {
+                                id: "f_asm_nat".to_owned(),
+                                kind: FindingKind::Obstruction,
+                                severity: Severity::Blocking,
+                                code: "operation_naturality_conflict".to_owned(),
+                                title: op_conflict,
+                                detail: WireJson::Obj(BTreeMap::new()),
+                                locations: Vec::new(),
+                            }],
+                            candidates: Vec::new(),
+                            missing_slots: Vec::new(),
+                            next_actions: Vec::new(),
+                            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                            backends_used: backends,
+                            applicability_satisfied: true,
+                            bounded: true,
+                            vacuously_true_empty_fiber: false,
+                            reevaluation_verified: true,
+                            caveat: "translated operation naturality failed".to_owned(),
+                            applicability_checks: Vec::new(),
+                            certificates: BTreeMap::new(),
+                            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                            inputs_doc,
+                        },
+                    );
+                }
+                Ok(None) => {}
             }
 
             let (synth_ir, synth_snap) =
@@ -518,159 +545,6 @@ pub fn run_assemble(
     }
 }
 
-fn check_translate_naturality(
-    ir: &UnifiedIr,
-    corrs: &[&archsig_ir::model::IrCorrespondence],
-) -> Option<String> {
-    let all_ops: BTreeSet<&str> = ir
-        .operation_system
-        .operations
-        .values()
-        .map(|o| o.name.as_str())
-        .collect();
-    for c in corrs {
-        for cl in &c.raw_ast.clauses {
-            if let CorrClause::Translate {
-                from_op, to_ops, ..
-            } = cl
-            {
-                if !all_ops.contains(from_op.as_str()) {
-                    return Some(format!(
-                        "correspondence `{}` translate references unknown operation `{from_op}`",
-                        c.qname
-                    ));
-                }
-                for target in to_ops {
-                    if !all_ops.contains(target.as_str()) {
-                        return Some(format!(
-                            "correspondence `{}` translate targets unknown operation `{target}`",
-                            c.qname
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
-fn build_assembled_ir(
-    ir: &UnifiedIr,
-    snap_ids: &[String],
-    assembled_subjects: &BTreeMap<String, AssembledSubject>,
-) -> (UnifiedIr, String) {
-    let mut out = ir.clone();
-    let synth_id = "__assembled".to_owned();
-    let mut using_schemas = Vec::new();
-    for sid in snap_ids {
-        if let Some(snap) = ir.object_model.snapshots.get(sid) {
-            for s in &snap.using_schemas {
-                if !using_schemas.contains(s) {
-                    using_schemas.push(s.clone());
-                }
-            }
-        }
-    }
-
-    let mut subjects = BTreeMap::new();
-    for (rep, asub) in assembled_subjects {
-        let mut type_qname = String::new();
-        let mut provenance = ProvenanceRef {
-            origin_id: "assembled".to_owned(),
-            origin_mode: OriginMode::Observed,
-            origin_kind: OriginKind::StaticAnalysis,
-            anchor_path: None,
-            byte_span: None,
-            line_start: None,
-            line_end: None,
-        };
-        let mut fields = BTreeMap::new();
-
-        for (sid, oid) in &asub.members {
-            let Some(orig_subj) = ir
-                .object_model
-                .snapshots
-                .get(sid)
-                .and_then(|s| s.subjects.get(oid))
-            else {
-                continue;
-            };
-            if type_qname.is_empty() {
-                type_qname = orig_subj.type_qname.clone();
-                provenance = orig_subj.provenance.clone();
-            }
-            for (fname, fstate) in &orig_subj.fields {
-                if !fields.contains_key(fname) {
-                    let eff = if let Some(val) = asub.fields.get(fname) {
-                        FieldState::Known {
-                            ty: match fstate {
-                                FieldState::Known { ty, .. } | FieldState::Missing { ty } => {
-                                    ty.clone()
-                                }
-                            },
-                            value: val.clone(),
-                            provenance: match fstate {
-                                FieldState::Known { provenance, .. } => provenance.clone(),
-                                FieldState::Missing { .. } => orig_subj.provenance.clone(),
-                            },
-                        }
-                    } else {
-                        fstate.clone()
-                    };
-                    fields.insert(fname.clone(), eff);
-                }
-            }
-        }
-
-        // Entity schema の他フィールドも欠測として補完し評価時の未観測追跡を維持する
-        if let Some(ent) = ir.object_model.entities.get(&type_qname) {
-            for fdecl in &ent.fields {
-                fields
-                    .entry(fdecl.name.clone())
-                    .or_insert_with(|| FieldState::Missing {
-                        ty: fdecl.ty.clone(),
-                    });
-            }
-        }
-
-        subjects.insert(
-            rep.clone(),
-            IrSubject {
-                id: rep.clone(),
-                type_qname,
-                is_arrow: false,
-                owned_by: None,
-                children: BTreeSet::new(),
-                arrow_endpoints: None,
-                provenance,
-                fields,
-                missing_map_keys: BTreeMap::new(),
-            },
-        );
-    }
-
-    out.object_model.snapshots.insert(
-        synth_id.clone(),
-        IrSnapshot {
-            id: synth_id.clone(),
-            mode: OriginMode::Observed,
-            extends: None,
-            provenance: ProvenanceRef {
-                origin_id: "assembled".to_owned(),
-                origin_mode: OriginMode::Observed,
-                origin_kind: OriginKind::StaticAnalysis,
-                anchor_path: None,
-                byte_span: None,
-                line_start: None,
-                line_end: None,
-            },
-            using_schemas,
-            subjects,
-        },
-    );
-    (out, synth_id)
-}
-
 fn map_assembled_missing(
     ir: &UnifiedIr,
     assembled_subjects: &BTreeMap<String, AssembledSubject>,
@@ -678,7 +552,8 @@ fn map_assembled_missing(
 ) -> BTreeSet<SlotKey> {
     let mut out = BTreeSet::new();
     for (_, sub, fld) in missing_keys {
-        if let Some(asub) = assembled_subjects.get(sub) {
+        let base_sub = sub.split("#t").next().unwrap_or(sub);
+        if let Some(asub) = assembled_subjects.get(base_sub) {
             for (sid, oid) in &asub.members {
                 if let Some(s) = ir.object_model.snapshots.get(sid)
                     && let Some(subj) = s.subjects.get(oid)

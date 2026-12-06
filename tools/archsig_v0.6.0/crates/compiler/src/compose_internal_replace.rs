@@ -3,29 +3,33 @@
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, collect_module_required_invs,
     eval_err_to_compose_interrupted_or_ir, extend_inv_params, finalize_compose_undet,
-    handle_compose_shigure_outcome, resolve_change_ir, resolve_correspondence_ir, resolve_expose,
+    handle_compose_shigure_outcome, polyexpr_to_affine_row, resolve_change_ir,
+    resolve_correspondence_ir, resolve_expose,
 };
 use crate::poly_lower::{
-    PolyLowerEnv, detect_coeff_domain, formula_to_poly_equations, scalar_from_typed_ir_value,
+    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
+    formula_to_poly_equations,
 };
 use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded, shigure_json_to_wire,
 };
-use crate::solve_lower_expr::entity_or_arrow_qname;
-use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, IrError, IrInvariant, IrResult,
-    IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, IrError, IrInvariant, IrResult, IrSnapshot,
+    ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
 };
 use archsig_lang::ast::law::CorrClause;
+use archsig_shigure::algebra::ExprBindings;
+use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::open_repair::{
     InternalReplaceSpec, InternalSideSpec, OpenRepairLawSpec, OpenRepairScopeSpec,
     OpenRepairTaskSpec, StrictIsoWitnessSpec, validate_open_repair_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_shigure::solve_open_repair_task;
+use num_bigint::BigInt;
+use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_internal_replace(
@@ -104,7 +108,8 @@ pub fn run_internal_replace(
     }
 
     let snap_opt = if let Some(explicit) = req.snapshots.first() {
-        let sid = resolve_target_snapshot(ctx.ir, Some(explicit)).map_err(eval_err_to_ir)?;
+        let sid = archsig_eval::verify_eval::resolve_target_snapshot(ctx.ir, Some(explicit))
+            .map_err(eval_err_to_ir)?;
         ctx.ir.object_model.snapshots.get(&sid)
     } else if ctx.ir.object_model.snapshots.len() == 1 {
         ctx.ir.object_model.snapshots.values().next()
@@ -122,7 +127,22 @@ pub fn run_internal_replace(
     extend_inv_params(&after_invs, &mut dom_params);
     let domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir, before_mod) {
         Ok(d) => d,
-        Err(_) => CoeffDomain::Q,
+        Err(e) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail: e.message(),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
     };
     if matches!(domain, CoeffDomain::Z) {
         return finalize_compose_undet(
@@ -143,21 +163,55 @@ pub fn run_internal_replace(
         );
     }
 
-    // 変数割り当て: (subject_or_param, field) -> variable name
+    let before_fields: BTreeSet<(String, String)> = before_invs
+        .iter()
+        .flat_map(|i| i.support_fields.iter().cloned())
+        .collect();
+    let after_fields: BTreeSet<(String, String)> = after_invs
+        .iter()
+        .flat_map(|i| i.support_fields.iter().cloned())
+        .collect();
+    // 境界外漏れ変数: expose 共有境界になく、かつ before と after の両方が直接参照する非共有スロット
+    let leaked_type_fields: BTreeSet<(String, String)> = before_fields
+        .intersection(&after_fields)
+        .filter(|tf| !shared_type_fields.contains(*tf))
+        .cloned()
+        .collect();
+
     let mut shared_vars = Vec::new();
     let mut before_internal = Vec::new();
     let mut after_internal = Vec::new();
     let mut external_vars = Vec::new();
+    for tf in &leaked_type_fields {
+        let ev = ir_slot_var("ext", &tf.0, &tf.1);
+        if !external_vars.contains(&ev) {
+            external_vars.push(ev);
+        }
+    }
     let mut unobserved_slots = Vec::new();
     let mut slot_var_map: BTreeMap<(String, String), String> = BTreeMap::new();
 
-    if let Some(snap) = snap_opt {
+    let snaps_to_scan: Vec<&IrSnapshot> = if let Some(s) = snap_opt {
+        vec![s]
+    } else {
+        ctx.ir.object_model.snapshots.values().collect()
+    };
+    for snap in snaps_to_scan {
         for (sid, subj) in &snap.subjects {
             for (fld, fs) in &subj.fields {
-                if fs.is_missing()
-                    && (shared_type_fields.contains(&(subj.type_qname.clone(), fld.clone()))
-                        || invs_use_field(&before_invs, &subj.type_qname, fld)
-                        || invs_use_field(&after_invs, &subj.type_qname, fld))
+                let tf = (subj.type_qname.clone(), fld.clone());
+                let is_missing = fs.is_missing()
+                    || matches!(
+                        fs,
+                        archsig_ir::FieldState::Known {
+                            value: archsig_ir::IrValue::Missing,
+                            ..
+                        }
+                    );
+                if is_missing
+                    && (shared_type_fields.contains(&tf)
+                        || before_fields.contains(&tf)
+                        || after_fields.contains(&tf))
                 {
                     unobserved_slots.push(format!("{}.{sid}.{fld}", snap.id));
                 }
@@ -172,6 +226,7 @@ pub fn run_internal_replace(
         invs: &before_invs,
         domain: &domain,
         shared_type_fields: &shared_type_fields,
+        leaked_type_fields: &leaked_type_fields,
         side_prefix: "b",
         shared_vars: &mut shared_vars,
         internal_vars: &mut before_internal,
@@ -184,6 +239,7 @@ pub fn run_internal_replace(
         invs: &after_invs,
         domain: &domain,
         shared_type_fields: &shared_type_fields,
+        leaked_type_fields: &leaked_type_fields,
         side_prefix: "a",
         shared_vars: &mut shared_vars,
         internal_vars: &mut after_internal,
@@ -191,7 +247,7 @@ pub fn run_internal_replace(
         nonlinear: &mut nonlinear,
     });
 
-    if shared_vars.is_empty() {
+    if shared_vars.is_empty() && external_vars.is_empty() {
         return finalize_compose_undet(
             ctx,
             ComposeUndetArgs {
@@ -209,27 +265,6 @@ pub fn run_internal_replace(
         );
     }
 
-    // 境界外変数の漏れ検出: 参照が expose 外であり内部変数セットにも閉じていない場合
-    // （before と after が異なるモジュール間の共有境界外を直接参照しているか検査）
-    let expose_modules: BTreeSet<&str> = exposes.iter().map(|e| e.module.as_str()).collect();
-    for tf in before_invs
-        .iter()
-        .chain(after_invs.iter())
-        .flat_map(|i| i.support_fields.iter())
-    {
-        if !shared_type_fields.contains(tf) && !expose_modules.is_empty() {
-            // 非共有フィールドが別モジュール由来の公開境界外変数である場合、漏れ候補を確認
-            if before_invs.iter().any(|i| i.support_fields.contains(tf))
-                && after_invs.iter().any(|i| i.support_fields.contains(tf))
-            {
-                let vname = format!("ext_{}", tf.1);
-                if !shared_vars.contains(&vname) && !external_vars.contains(&vname) {
-                    external_vars.push(vname);
-                }
-            }
-        }
-    }
-
     let scopes = if let Some(ch_name) = &req.change {
         let ch = resolve_change_ir(ctx.ir, ch_name)?;
         let mut allowed_b = Vec::new();
@@ -237,7 +272,7 @@ pub fn run_internal_replace(
         let mut allowed_s = Vec::new();
         for al in &ch.allows {
             for (k, vname) in &slot_var_map {
-                if k.1 == al.type_field.1 {
+                if k == &al.type_field {
                     if shared_vars.contains(vname) && !allowed_s.contains(vname) {
                         allowed_s.push(vname.clone());
                     }
@@ -265,7 +300,33 @@ pub fn run_internal_replace(
         }]
     };
 
-    let strict_iso = build_strict_iso_from_corrs(ctx.ir, req, &before_internal, &after_internal)?;
+    let strict_iso = match build_strict_iso_from_corrs(
+        ctx.ir,
+        req,
+        &domain,
+        &shared_type_fields,
+        &leaked_type_fields,
+        &before_internal,
+        &after_internal,
+    )? {
+        Ok(s) => s,
+        Err(detail) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
 
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh11Cor11Dot25]);
     if prov.origins.is_empty() {
@@ -375,11 +436,9 @@ fn resolve_law_side<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<Vec<&'a IrI
     Ok(mod_invs)
 }
 
-fn invs_use_field(invs: &[&IrInvariant], type_qname: &str, field: &str) -> bool {
-    invs.iter().any(|i| {
-        i.support_fields
-            .contains(&(type_qname.to_owned(), field.to_owned()))
-    })
+fn ir_slot_var(prefix: &str, tq: &str, fname: &str) -> String {
+    let safe_tq = tq.replace(['.', '-', ':', ' '], "_");
+    format!("{prefix}_{safe_tq}_{fname}")
 }
 
 struct LowerSideArgs<'a> {
@@ -388,6 +447,7 @@ struct LowerSideArgs<'a> {
     invs: &'a [&'a IrInvariant],
     domain: &'a CoeffDomain,
     shared_type_fields: &'a BTreeSet<(String, String)>,
+    leaked_type_fields: &'a BTreeSet<(String, String)>,
     side_prefix: &'a str,
     shared_vars: &'a mut Vec<String>,
     internal_vars: &'a mut Vec<String>,
@@ -402,6 +462,7 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
         invs,
         domain,
         shared_type_fields,
+        leaked_type_fields,
         side_prefix,
         shared_vars,
         internal_vars,
@@ -422,17 +483,20 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
                 let fname = &fdecl.name;
                 let tf = (tq.to_owned(), fname.clone());
                 let is_shared = shared_type_fields.contains(&tf);
+                let is_leaked = leaked_type_fields.contains(&tf);
                 if !is_shared && !inv.support_fields.contains(&tf) {
                     continue;
                 }
                 let vname = if is_shared {
-                    let sv = format!("s_{fname}");
+                    let sv = ir_slot_var("s", tq, fname);
                     if !shared_vars.contains(&sv) {
                         shared_vars.push(sv.clone());
                     }
                     sv
+                } else if is_leaked {
+                    ir_slot_var("ext", tq, fname)
                 } else {
-                    let iv = format!("{side_prefix}_{fname}");
+                    let iv = ir_slot_var(side_prefix, tq, fname);
                     if !internal_vars.contains(&iv) {
                         internal_vars.push(iv.clone());
                     }
@@ -440,23 +504,6 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
                 };
                 slot_var_map.insert(tf, vname.clone());
                 field_vars.insert((pname.clone(), fname.clone()), PolyExpr::state(&vname));
-            }
-        }
-        // スナップショット側の定数固定がある場合でも外部/共有・内部の代数関係比較を主とするが、
-        // 明示的な未知定数があれば保持
-        if let Some(snap) = snap_opt {
-            for (sid, subj) in &snap.subjects {
-                for (fname, fs) in &subj.fields {
-                    if let FieldState::Known { value, ty, .. } = fs
-                        && *value != IrValue::Missing
-                        && !inv
-                            .support_fields
-                            .contains(&(subj.type_qname.clone(), fname.clone()))
-                    {
-                        let _ = scalar_from_typed_ir_value(value, ty, domain);
-                    }
-                    let _ = sid;
-                }
             }
         }
         let env = PolyLowerEnv {
@@ -507,36 +554,167 @@ fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
 fn build_strict_iso_from_corrs(
     ir: &UnifiedIr,
     req: &ComposeRequest,
+    domain: &CoeffDomain,
+    shared_type_fields: &BTreeSet<(String, String)>,
+    leaked_type_fields: &BTreeSet<(String, String)>,
     before_internal: &[String],
     after_internal: &[String],
-) -> IrResult<Option<StrictIsoWitnessSpec>> {
+) -> IrResult<Result<Option<StrictIsoWitnessSpec>, String>> {
     if req.correspondences.is_empty() {
-        return Ok(None);
+        return Ok(Ok(None));
     }
     let corr = resolve_correspondence_ir(ir, &req.correspondences[0])?;
+    let Some(lp) = corr.raw_ast.left_params.first() else {
+        return Ok(Ok(None));
+    };
+    let Some(ltq) = corr
+        .params
+        .first()
+        .and_then(|(_, t)| entity_or_arrow_qname(t))
+    else {
+        return Ok(Ok(None));
+    };
+    let Some(rtq) = corr
+        .params
+        .get(1)
+        .and_then(|(_, t)| entity_or_arrow_qname(t))
+    else {
+        return Ok(Ok(None));
+    };
+
+    let mut fvars = BTreeMap::new();
+    if let Some(ent) = ir.object_model.entities.get(ltq) {
+        for fdecl in &ent.fields {
+            let tf = (ltq.to_owned(), fdecl.name.clone());
+            let vn = if shared_type_fields.contains(&tf) {
+                ir_slot_var("s", ltq, &fdecl.name)
+            } else if leaked_type_fields.contains(&tf) {
+                ir_slot_var("ext", ltq, &fdecl.name)
+            } else {
+                ir_slot_var("b", ltq, &fdecl.name)
+            };
+            fvars.insert((lp.name.clone(), fdecl.name.clone()), PolyExpr::state(&vn));
+        }
+    }
+    let penv = PolyLowerEnv {
+        ir,
+        snapshot_id: None,
+        module_name: &corr.module,
+        domain: domain.clone(),
+        var_polys: BTreeMap::new(),
+        entity_params: BTreeSet::from([lp.name.clone()]),
+        field_vars: fvars,
+        post_field_vars: BTreeMap::new(),
+        arg_vars: BTreeMap::new(),
+    };
+
     let mut forward = BTreeMap::new();
     let mut backward = BTreeMap::new();
     for cl in &corr.raw_ast.clauses {
         if let CorrClause::Lift { field, expr, .. } = cl {
-            let av = format!("a_{field}");
-            if after_internal.contains(&av) {
-                let mut pe = PolyExpr::state(format!("b_{field}"));
-                let _ = expr;
-                if !before_internal.contains(&format!("b_{field}"))
-                    && let Some(first_b) = before_internal.first()
-                {
-                    pe = PolyExpr::state(first_b);
+            let av = ir_slot_var("a", rtq, field);
+            if !after_internal.contains(&av) {
+                continue;
+            }
+            let pe = match expr_to_poly(expr, &penv, 0) {
+                Ok(p) => p,
+                Err(e) => {
+                    return Ok(Err(format!(
+                        "correspondence `{}` lift `{field}` lowering failed: {}",
+                        corr.qname,
+                        e.message()
+                    )));
                 }
-                forward.insert(av.clone(), pe);
-                if let Some(first_b) = before_internal.first() {
-                    backward.insert(first_b.clone(), PolyExpr::state(&av));
+            };
+            forward.insert(av.clone(), pe.clone());
+
+            // 1 変数アフィン逆変換: av = alpha * bv + beta => bv = alpha^-1 * (av - beta)
+            let mut dep_vars = BTreeSet::new();
+            crate::poly_lower::collect_poly_state_vars(&pe, &mut dep_vars);
+            let b_deps: Vec<String> = dep_vars
+                .into_iter()
+                .filter(|v| before_internal.contains(v))
+                .collect();
+            if b_deps.len() == 1 {
+                let bv = &b_deps[0];
+                if let Ok((vo, eb)) = ExprBindings::from_slices(std::slice::from_ref(bv), &[], &[])
+                    && let Some((coeffs, neg_beta)) = polyexpr_to_affine_row(&pe, &eb, &vo, domain)
+                    && let Some(inv_pe) = invert_1d_affine(domain, &coeffs[0], &neg_beta, &av)
+                {
+                    backward.insert(bv.clone(), inv_pe);
                 }
             }
         }
     }
-    if forward.is_empty() || backward.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(StrictIsoWitnessSpec { forward, backward }))
+    if forward.is_empty() {
+        return Ok(Ok(None));
     }
+    if backward.is_empty() {
+        return Ok(Err(format!(
+            "correspondence `{}` lift mapping cannot be inverted onto before internal variables",
+            corr.qname
+        )));
+    }
+    Ok(Ok(Some(StrictIsoWitnessSpec { forward, backward })))
+}
+
+fn invert_1d_affine(
+    domain: &CoeffDomain,
+    alpha: &ScalarLit,
+    neg_beta: &ScalarLit,
+    av: &str,
+) -> Option<PolyExpr> {
+    match (domain, alpha, neg_beta) {
+        (CoeffDomain::Q, ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }) => {
+            let a = Rat::new(an.clone(), ad.clone())?;
+            if a.num().clone() == BigInt::from(0) {
+                return None;
+            }
+            // neg_beta = -beta => beta = -neg_beta
+            let neg_b = Rat::new(bn.clone(), bd.clone())?;
+            let beta = -neg_b;
+            let inv_a = a.inv()?;
+            let c0 = -(&beta * &inv_a);
+            let a_lit = ScalarLit::rat(inv_a.num().clone(), inv_a.den().clone())?;
+            let c0_lit = ScalarLit::rat(c0.num().clone(), c0.den().clone())?;
+            Some(PolyExpr::Const(a_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+        }
+        (
+            CoeffDomain::Fp(m),
+            ScalarLit::Fp { value: av_n, .. },
+            ScalarLit::Fp { value: nb_n, .. },
+        ) => {
+            let p_i = BigInt::from(m.clone());
+            let a_i = BigInt::from(av_n.clone());
+            if a_i == BigInt::from(0) {
+                return None;
+            }
+            let inv_a = mod_inv(&a_i, &p_i)?;
+            let c0 = (BigInt::from(nb_n.clone()) * &inv_a).mod_floor(&p_i);
+            let inv_lit = ScalarLit::fp(inv_a, m.clone())?;
+            let c0_lit = ScalarLit::fp(c0, m.clone())?;
+            Some(PolyExpr::Const(inv_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+        }
+        _ => None,
+    }
+}
+
+fn mod_inv(a: &BigInt, m: &BigInt) -> Option<BigInt> {
+    let mut t = BigInt::from(0);
+    let mut newt = BigInt::from(1);
+    let mut r = m.clone();
+    let mut newr = a.mod_floor(m);
+    while newr != BigInt::from(0) {
+        let q = &r / &newr;
+        let next_t = &t - &q * &newt;
+        t = newt;
+        newt = next_t;
+        let next_r = &r - &q * &newr;
+        r = newr;
+        newr = next_r;
+    }
+    if r != BigInt::from(1) {
+        return None;
+    }
+    Some(t.mod_floor(m))
 }

@@ -1,0 +1,741 @@
+//! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
+
+use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
+use archsig_eval::expr::{EvalCtx, eval_expr};
+use archsig_eval::value_ops::{EvalTrace, EvalVal};
+use archsig_ir::{IrCorrespondence, IrInvariant, IrSnapshot, IrValue, UnifiedIr};
+use archsig_lang::ast::expr::ExprKind;
+use archsig_lang::ast::law::CorrClause;
+use archsig_shigure::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
+use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::{ExprBindings, RingCoeff};
+use archsig_shigure::ir::atlas::GraphEdgeSpec;
+use archsig_shigure::ir::diagnostics::{
+    ChartSupportSpec, NerveEdgeSpec, NerveFaceSpec, SupportedNerveSpec,
+};
+use archsig_shigure::ir::int_obs::IntObsComplexSpec;
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use num_bigint::BigInt;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+pub(crate) struct ReadingGraphs {
+    pub(crate) fine_verts: Vec<String>,
+    pub(crate) fine_edges: Vec<GraphEdgeSpec>,
+    pub(crate) coarse_verts: Vec<String>,
+    pub(crate) coarse_sources: Vec<String>,
+    pub(crate) reading_pairs: Vec<(String, String)>,
+    pub(crate) chart_map: BTreeMap<String, String>,
+    pub(crate) nerve_edge_map: Vec<(String, Option<String>)>,
+    pub(crate) nerve_face_map: Vec<(String, Option<String>)>,
+}
+
+pub(crate) enum LawComparisonOutcome {
+    Compatible {
+        law_names: Vec<String>,
+        per_law_values: Vec<(String, Vec<(String, ScalarLit)>)>,
+    },
+    Incompatible {
+        detail: String,
+        witness: BTreeMap<String, String>,
+    },
+    Unsupported(String),
+}
+
+pub(crate) fn build_module_nerve(
+    ir: &UnifiedIr,
+    module_name: &str,
+    invs: &[&IrInvariant],
+    prefix: &str,
+) -> SupportedNerveSpec {
+    let mut charts = Vec::new();
+    let mod_exposes: Vec<_> = ir
+        .visibility_cover
+        .exposes
+        .values()
+        .filter(|e| e.module == module_name || e.qname == module_name)
+        .collect();
+    for (ei, ex) in mod_exposes.iter().enumerate() {
+        let mut sup: Vec<String> = ex
+            .reads_fields
+            .iter()
+            .map(|(t, f)| format!("{t}.{f}"))
+            .collect();
+        if sup.is_empty() {
+            sup.push(format!("{prefix}_slot_{ei}"));
+        }
+        charts.push(ChartSupportSpec {
+            name: ex.name.clone(),
+            support: sup,
+        });
+    }
+    if charts.is_empty() {
+        for (ii, inv) in invs.iter().enumerate() {
+            let mut sup: Vec<String> = inv
+                .support_fields
+                .iter()
+                .map(|(t, f)| format!("{t}.{f}"))
+                .collect();
+            if sup.is_empty() {
+                sup.push(format!("{prefix}_inv_{ii}"));
+            }
+            charts.push(ChartSupportSpec {
+                name: inv.name.clone(),
+                support: sup,
+            });
+        }
+    }
+    if charts.is_empty() {
+        charts.push(ChartSupportSpec {
+            name: format!("{prefix}_chart_0"),
+            support: vec![format!("{prefix}_slot_0")],
+        });
+    }
+
+    let chart_sets: Vec<BTreeSet<&str>> = charts
+        .iter()
+        .map(|c| c.support.iter().map(String::as_str).collect())
+        .collect();
+    let mut edges = Vec::new();
+    let mut edge_lookup: BTreeMap<(usize, usize), String> = BTreeMap::new();
+    for i in 0..charts.len() {
+        for j in (i + 1)..charts.len() {
+            if !chart_sets[i].is_disjoint(&chart_sets[j]) {
+                let ename = format!("e_{i}_{j}");
+                edge_lookup.insert((i, j), ename.clone());
+                edges.push(NerveEdgeSpec {
+                    name: ename,
+                    left: charts[i].name.clone(),
+                    right: charts[j].name.clone(),
+                });
+            }
+        }
+    }
+
+    let mut faces = Vec::new();
+    for i in 0..charts.len() {
+        for j in (i + 1)..charts.len() {
+            for k in (j + 1)..charts.len() {
+                if let (Some(e0), Some(e1), Some(e2)) = (
+                    edge_lookup.get(&(i, j)),
+                    edge_lookup.get(&(i, k)),
+                    edge_lookup.get(&(j, k)),
+                ) {
+                    let common_ij: BTreeSet<&str> = chart_sets[i]
+                        .intersection(&chart_sets[j])
+                        .copied()
+                        .collect();
+                    if !common_ij.is_disjoint(&chart_sets[k]) {
+                        faces.push(NerveFaceSpec {
+                            name: format!("f_{i}_{j}_{k}"),
+                            e0: e0.clone(),
+                            e1: e1.clone(),
+                            e2: e2.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    SupportedNerveSpec {
+        charts,
+        edges,
+        faces,
+    }
+}
+
+pub(crate) fn build_nerve_graph_edges(nerve: &SupportedNerveSpec) -> Vec<GraphEdgeSpec> {
+    let mut edges = Vec::new();
+    let mut seen_pairs = BTreeSet::new();
+    for ne in &nerve.edges {
+        if ne.left != ne.right && seen_pairs.insert((ne.left.clone(), ne.right.clone())) {
+            edges.push(GraphEdgeSpec {
+                name: ne.name.clone(),
+                from: ne.left.clone(),
+                to: ne.right.clone(),
+                offset: PolyExpr::Const(ScalarLit::int(0)),
+            });
+        }
+    }
+    edges
+}
+
+pub(crate) fn is_graph_connected(verts: &[String], edges: &[GraphEdgeSpec]) -> bool {
+    if verts.len() <= 1 {
+        return true;
+    }
+    let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for e in edges {
+        adj.entry(e.from.as_str()).or_default().push(e.to.as_str());
+        adj.entry(e.to.as_str()).or_default().push(e.from.as_str());
+    }
+    let mut visited: BTreeSet<&str> = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    visited.insert(verts[0].as_str());
+    queue.push_back(verts[0].as_str());
+    while let Some(u) = queue.pop_front() {
+        if let Some(neighbors) = adj.get(u) {
+            for &v in neighbors {
+                if visited.insert(v) {
+                    queue.push_back(v);
+                }
+            }
+        }
+    }
+    visited.len() == verts.len()
+}
+
+pub(crate) fn build_reading_graphs_and_maps(
+    fine_nerve: &SupportedNerveSpec,
+    coarse_nerve: &SupportedNerveSpec,
+    corrs: &[&IrCorrespondence],
+) -> Result<ReadingGraphs, String> {
+    let fine_verts: Vec<String> = fine_nerve.charts.iter().map(|c| c.name.clone()).collect();
+    let coarse_verts: Vec<String> = coarse_nerve.charts.iter().map(|c| c.name.clone()).collect();
+    let fine_edges = build_nerve_graph_edges(fine_nerve);
+
+    let fine_sources: BTreeSet<String> = fine_nerve
+        .charts
+        .iter()
+        .flat_map(|c| c.support.iter().cloned())
+        .collect();
+    let coarse_sources: BTreeSet<String> = coarse_nerve
+        .charts
+        .iter()
+        .flat_map(|c| c.support.iter().cloned())
+        .collect();
+
+    // 明示的 correspondence map から細スロット -> 粗スロット写像を構成（余り算フォールバックなし）
+    let mut field_map: BTreeMap<String, String> = BTreeMap::new();
+    for c in corrs {
+        let lp_tq = c
+            .params
+            .first()
+            .and_then(|(_, t)| entity_or_arrow_qname(t))
+            .map(ToOwned::to_owned);
+        let rp_tq = c
+            .params
+            .get(1)
+            .and_then(|(_, t)| entity_or_arrow_qname(t))
+            .map(ToOwned::to_owned);
+        let lp_name = c.raw_ast.left_params.first().map(|p| p.name.as_str());
+        let rp_name = c.raw_ast.right_params.first().map(|p| p.name.as_str());
+        for cl in &c.raw_ast.clauses {
+            if let CorrClause::Map { left, right, .. } = cl
+                && let (
+                    ExprKind::FieldAccess {
+                        target: lt,
+                        field: lf,
+                        ..
+                    },
+                    ExprKind::FieldAccess {
+                        target: rt,
+                        field: rf,
+                        ..
+                    },
+                ) = (&left.kind, &right.kind)
+                && let (ExprKind::Var(ln), ExprKind::Var(rn)) = (&lt.kind, &rt.kind)
+                && Some(ln.as_str()) == lp_name
+                && Some(rn.as_str()) == rp_name
+                && let (Some(ltq), Some(rtq)) = (&lp_tq, &rp_tq)
+            {
+                field_map.insert(format!("{ltq}.{lf}"), format!("{rtq}.{rf}"));
+            }
+        }
+    }
+
+    let all_sources: BTreeSet<String> = fine_sources.union(&coarse_sources).cloned().collect();
+    let mut reading_pairs = Vec::with_capacity(all_sources.len());
+    let mut reading_map: BTreeMap<String, String> = BTreeMap::new();
+    for s in &all_sources {
+        let tgt = if let Some(explicit) = field_map.get(s) {
+            if !coarse_sources.contains(explicit) {
+                return Err(format!(
+                    "correspondence maps `{s}` -> `{explicit}`, which is absent from coarse nerve"
+                ));
+            }
+            explicit.clone()
+        } else if coarse_sources.contains(s) {
+            s.clone()
+        } else {
+            return Err(format!(
+                "fine source `{s}` has no correspondence or identity map into coarse nerve"
+            ));
+        };
+        reading_map.insert(s.clone(), tgt.clone());
+        reading_pairs.push((s.clone(), tgt));
+    }
+
+    let mapped_targets: BTreeSet<&str> = reading_map.values().map(String::as_str).collect();
+    if mapped_targets.len() != coarse_sources.len() {
+        return Err("reading map is not surjective onto all coarse nerve supports".to_owned());
+    }
+
+    // Fine chart -> Coarse chart（支持集合の像を被覆する粗チャートを一意に選択）
+    let mut chart_map = BTreeMap::new();
+    for fc in &fine_nerve.charts {
+        let mapped_sup: BTreeSet<&str> = fc
+            .support
+            .iter()
+            .filter_map(|s| reading_map.get(s).map(String::as_str))
+            .collect();
+        let matching: Vec<&ChartSupportSpec> = coarse_nerve
+            .charts
+            .iter()
+            .filter(|cc| {
+                let cs: BTreeSet<&str> = cc.support.iter().map(String::as_str).collect();
+                mapped_sup.iter().all(|x| cs.contains(x))
+            })
+            .collect();
+        let chosen = matching
+            .iter()
+            .find(|cc| cc.name == fc.name)
+            .or_else(|| matching.iter().min_by_key(|cc| cc.support.len()))
+            .ok_or_else(|| {
+                format!(
+                    "fine chart `{}` support {:?} has no covering coarse chart",
+                    fc.name, mapped_sup
+                )
+            })?;
+        chart_map.insert(fc.name.clone(), chosen.name.clone());
+    }
+
+    let coarse_edge_lookup: BTreeMap<(String, String), String> = coarse_nerve
+        .edges
+        .iter()
+        .flat_map(|ce| {
+            [
+                ((ce.left.clone(), ce.right.clone()), ce.name.clone()),
+                ((ce.right.clone(), ce.left.clone()), ce.name.clone()),
+            ]
+        })
+        .collect();
+    let mut nerve_edge_map = Vec::with_capacity(fine_nerve.edges.len());
+    for fe in &fine_nerve.edges {
+        let cl = &chart_map[&fe.left];
+        let cr = &chart_map[&fe.right];
+        if cl == cr {
+            nerve_edge_map.push((fe.name.clone(), None));
+        } else if let Some(ce) = coarse_edge_lookup.get(&(cl.clone(), cr.clone())) {
+            nerve_edge_map.push((fe.name.clone(), Some(ce.clone())));
+        } else {
+            return Err(format!(
+                "fine nerve edge `{}` ({cl} - {cr}) has no corresponding coarse edge",
+                fe.name
+            ));
+        }
+    }
+
+    let edge_map_lookup: BTreeMap<&str, Option<&str>> = nerve_edge_map
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_deref()))
+        .collect();
+    let mut nerve_face_map = Vec::with_capacity(fine_nerve.faces.len());
+    for ff in &fine_nerve.faces {
+        let mapped = match (
+            edge_map_lookup.get(ff.e0.as_str()).copied().flatten(),
+            edge_map_lookup.get(ff.e1.as_str()).copied().flatten(),
+            edge_map_lookup.get(ff.e2.as_str()).copied().flatten(),
+        ) {
+            (Some(c0), Some(c1), Some(c2)) => coarse_nerve
+                .faces
+                .iter()
+                .find(|cf| {
+                    let fs = BTreeSet::from([cf.e0.as_str(), cf.e1.as_str(), cf.e2.as_str()]);
+                    fs == BTreeSet::from([c0, c1, c2])
+                })
+                .map(|cf| cf.name.clone()),
+            _ => None,
+        };
+        nerve_face_map.push((ff.name.clone(), mapped));
+    }
+
+    Ok(ReadingGraphs {
+        fine_verts,
+        fine_edges,
+        coarse_verts,
+        coarse_sources: coarse_sources.into_iter().collect(),
+        reading_pairs,
+        chart_map,
+        nerve_edge_map,
+        nerve_face_map,
+    })
+}
+
+pub(crate) fn build_complex_spec(name: &str, nerve: &SupportedNerveSpec) -> IntObsComplexSpec {
+    let dim0 = nerve.charts.len().max(1);
+    if nerve.edges.is_empty() {
+        return IntObsComplexSpec {
+            name: name.to_owned(),
+            dims: vec![dim0],
+            diffs: BTreeMap::new(),
+        };
+    }
+    let chart_idx: BTreeMap<&str, usize> = nerve
+        .charts
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (c.name.as_str(), i))
+        .collect();
+    let mut d0 = Vec::with_capacity(nerve.edges.len());
+    for e in &nerve.edges {
+        let mut row = vec![ScalarLit::int(0); dim0];
+        if let Some(&il) = chart_idx.get(e.left.as_str()) {
+            row[il] = ScalarLit::int(-1);
+        }
+        if let Some(&ir_i) = chart_idx.get(e.right.as_str()) {
+            row[ir_i] = ScalarLit::int(1);
+        }
+        d0.push(row);
+    }
+    IntObsComplexSpec {
+        name: name.to_owned(),
+        dims: vec![dim0, nerve.edges.len()],
+        diffs: BTreeMap::from([(0usize, d0)]),
+    }
+}
+
+pub(crate) fn check_law_compatibility_and_readouts(
+    ir: &UnifiedIr,
+    coarse_invs: &[&IrInvariant],
+    fine_invs: &[&IrInvariant],
+    reading_pairs: &[(String, String)],
+    base_domain: &CoeffDomain,
+    control: &archsig_common::control::Control,
+) -> LawComparisonOutcome {
+    let reading_map: BTreeMap<&str, &str> = reading_pairs
+        .iter()
+        .map(|(s, t)| (s.as_str(), t.as_str()))
+        .collect();
+    let all_sources: Vec<String> = reading_pairs.iter().map(|(s, _)| s.clone()).collect();
+
+    // 粗/細それぞれの必須不変条件を統一座標（粗スロット名）に多項式低下し整合性を検証
+    let mut var_order_vec = Vec::new();
+    let lower_group = |invs: &[&IrInvariant],
+                       vars_out: &mut Vec<String>|
+     -> Result<Vec<(String, PolyExpr)>, String> {
+        let mut out = Vec::new();
+        for inv in invs {
+            if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
+                return Err(format!(
+                    "compare-reading invariant `{}` must bind 1 entity param and 0 scalar params",
+                    inv.qname
+                ));
+            }
+            let (ep, ety) = &inv.entity_params[0];
+            let tq = entity_or_arrow_qname(ety)
+                .ok_or_else(|| format!("invariant `{}` has non-entity param `{ep}`", inv.qname))?;
+            let ent = ir
+                .object_model
+                .entities
+                .get(tq)
+                .ok_or_else(|| format!("unknown entity `{tq}` in invariant `{}`", inv.qname))?;
+            let mut fvars = BTreeMap::new();
+            for f in &ent.fields {
+                let full = format!("{tq}.{}", f.name);
+                let canon_slot = reading_map.get(full.as_str()).copied().unwrap_or(&full);
+                let vname = format!("v_{}", canon_slot.replace(['.', '-', ':', ' '], "_"));
+                if !vars_out.contains(&vname) {
+                    vars_out.push(vname.clone());
+                }
+                fvars.insert((ep.clone(), f.name.clone()), PolyExpr::state(&vname));
+            }
+            let penv = PolyLowerEnv {
+                ir,
+                snapshot_id: None,
+                module_name: &inv.module,
+                domain: base_domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: BTreeSet::from([ep.clone()]),
+                field_vars: fvars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+            let polys = formula_to_poly_equations(&inv.raw_ast.body, &penv).map_err(|e| {
+                format!("invariant `{}` lowering failed: {}", inv.qname, e.message())
+            })?;
+            for pe in polys {
+                out.push((inv.name.clone(), pe));
+            }
+        }
+        Ok(out)
+    };
+
+    let coarse_polys = match lower_group(coarse_invs, &mut var_order_vec) {
+        Ok(v) => v,
+        Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+    };
+    let fine_polys = match lower_group(fine_invs, &mut var_order_vec) {
+        Ok(v) => v,
+        Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+    };
+
+    if var_order_vec.is_empty() {
+        var_order_vec.push("_c0".to_owned());
+    }
+    let (_var_order, bindings) = match ExprBindings::from_slices(&var_order_vec, &[], &[]) {
+        Ok(b) => b,
+        Err(e) => return LawComparisonOutcome::Unsupported(e.to_string()),
+    };
+    let n = var_order_vec.len();
+
+    // 全不変条件を Q 上のアフィン行へ変換できる場合は厳密 RREF 等価判定を実行
+    let to_q_rows = |polys: &[(String, PolyExpr)]| -> Option<(Vec<Vec<Rat>>, Vec<Rat>)> {
+        let mut mat = Vec::with_capacity(polys.len());
+        let mut rhs = Vec::with_capacity(polys.len());
+        for (_, pe) in polys {
+            let poly = Poly::from_expr_q(pe, &bindings).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let (row, c) = crate::solve_algebraic_finalize::affine_row_from_poly_q(&poly, n);
+            mat.push(row);
+            rhs.push(-c);
+        }
+        Some((mat, rhs))
+    };
+
+    if let (Some((cm, cr)), Some((fm, fr))) = (to_q_rows(&coarse_polys), to_q_rows(&fine_polys)) {
+        let zero = Rat::from_int(BigInt::from(0));
+        let aug_rref = |m: &[Vec<Rat>], r: &[Rat]| -> Result<Vec<Vec<Rat>>, String> {
+            let aug: Vec<Vec<Rat>> = m
+                .iter()
+                .zip(r)
+                .map(|(row, b)| {
+                    let mut x = row.clone();
+                    x.push(b.clone());
+                    x
+                })
+                .collect();
+            let res = rref_field(&aug, n + 1, &zero).map_err(|e| e.to_string())?;
+            Ok(res
+                .matrix
+                .into_iter()
+                .filter(|row| row.iter().any(|c| !c.coeff_is_zero()))
+                .collect())
+        };
+        let (crref, frref) = match (aug_rref(&cm, &cr), aug_rref(&fm, &fr)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
+        };
+        let c_sol = solve_affine_field(&cm, &cr, n, &zero).map_err(|e| e.to_string());
+        let f_sol = solve_affine_field(&fm, &fr, n, &zero).map_err(|e| e.to_string());
+        match (c_sol, f_sol) {
+            (
+                Ok(AffineSolutionField::Consistent {
+                    particular: cp,
+                    kernel_basis: ck,
+                    ..
+                }),
+                Ok(AffineSolutionField::Consistent {
+                    particular: fp,
+                    kernel_basis: fk,
+                    ..
+                }),
+            ) => {
+                if crref != frref {
+                    let witness_pt = find_diff_pt(&cp, &ck, &frref, n)
+                        .or_else(|| find_diff_pt(&fp, &fk, &crref, n));
+                    let mut wit_map = BTreeMap::new();
+                    if let Some(pt) = witness_pt {
+                        for (vn, val) in var_order_vec.iter().zip(pt) {
+                            wit_map.insert(vn.clone(), val.to_string());
+                        }
+                    }
+                    return LawComparisonOutcome::Incompatible {
+                        detail: "coarse and fine required invariant solution spaces differ under correspondence reading".to_owned(),
+                        witness: wit_map,
+                    };
+                }
+            }
+            (
+                Ok(AffineSolutionField::Inconsistent { .. }),
+                Ok(AffineSolutionField::Consistent { particular, .. }),
+            ) => {
+                let wit_map = var_order_vec
+                    .iter()
+                    .zip(particular)
+                    .map(|(vn, val)| (vn.clone(), val.to_string()))
+                    .collect();
+                return LawComparisonOutcome::Incompatible {
+                    detail: "coarse required invariants are unsatisfiable while fine invariants are satisfiable".to_owned(),
+                    witness: wit_map,
+                };
+            }
+            (
+                Ok(AffineSolutionField::Consistent { particular, .. }),
+                Ok(AffineSolutionField::Inconsistent { .. }),
+            ) => {
+                let wit_map = var_order_vec
+                    .iter()
+                    .zip(particular)
+                    .map(|(vn, val)| (vn.clone(), val.to_string()))
+                    .collect();
+                return LawComparisonOutcome::Incompatible {
+                    detail: "fine required invariants are unsatisfiable while coarse invariants are satisfiable".to_owned(),
+                    witness: wit_map,
+                };
+            }
+            (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
+            _ => {}
+        }
+    } else {
+        let c_set: BTreeSet<String> = coarse_polys.iter().map(|(_, p)| format!("{p:?}")).collect();
+        let f_set: BTreeSet<String> = fine_polys.iter().map(|(_, p)| format!("{p:?}")).collect();
+        if c_set != f_set {
+            return LawComparisonOutcome::Incompatible {
+                detail: "nonlinear coarse and fine polynomial invariants differ".to_owned(),
+                witness: BTreeMap::new(),
+            };
+        }
+    }
+
+    // スナップショットが存在する場合は各 source 上の実際評価値（未違反=0 / 違反=1）を readout に設定
+    let snap_opt: Option<&IrSnapshot> = if ir.object_model.snapshots.len() == 1 {
+        ir.object_model.snapshots.values().next()
+    } else {
+        None
+    };
+
+    let mut per_law_values = Vec::new();
+    let mut law_names = Vec::new();
+    for inv in fine_invs {
+        if law_names.contains(&inv.name) {
+            continue;
+        }
+        law_names.push(inv.name.clone());
+        let eval_violation = if let Some(snap) = snap_opt {
+            eval_inv_violation_on_snap(ir, snap, inv, control)
+        } else {
+            Ok(0)
+        };
+        let v_int = match eval_violation {
+            Ok(v) => v,
+            Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+        };
+        let vals = all_sources
+            .iter()
+            .map(|src| (src.clone(), scalar_for_domain(base_domain, v_int)))
+            .collect();
+        per_law_values.push((inv.name.clone(), vals));
+    }
+
+    if per_law_values.is_empty() {
+        return LawComparisonOutcome::Unsupported(
+            "no fine laws available for compare-reading readout".to_owned(),
+        );
+    }
+
+    LawComparisonOutcome::Compatible {
+        law_names,
+        per_law_values,
+    }
+}
+
+fn find_diff_pt(
+    part: &[Rat],
+    ker: &[Vec<Rat>],
+    other_rref: &[Vec<Rat>],
+    n: usize,
+) -> Option<Vec<Rat>> {
+    let satisfies = |pt: &[Rat]| -> bool {
+        other_rref.iter().all(|row| {
+            let lhs = row[..n]
+                .iter()
+                .zip(pt)
+                .fold(Rat::from_int(BigInt::from(0)), |acc, (a, x)| {
+                    acc + (a.clone() * x.clone())
+                });
+            lhs == row[n]
+        })
+    };
+    if !satisfies(part) {
+        return Some(part.to_vec());
+    }
+    for v in ker {
+        let cand: Vec<Rat> = part
+            .iter()
+            .zip(v)
+            .map(|(a, b)| a.clone() + b.clone())
+            .collect();
+        if !satisfies(&cand) {
+            return Some(cand);
+        }
+    }
+    None
+}
+
+fn eval_inv_violation_on_snap(
+    ir: &UnifiedIr,
+    snap: &IrSnapshot,
+    inv: &IrInvariant,
+    control: &archsig_common::control::Control,
+) -> Result<i64, String> {
+    let (ep, ety) = &inv.entity_params[0];
+    let Some(tq) = entity_or_arrow_qname(ety) else {
+        return Err(format!("non-entity param `{ep}` in `{}`", inv.qname));
+    };
+    let ectx = EvalCtx {
+        ir,
+        snapshot_id: &snap.id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &inv.module,
+        using_schemas: &snap.using_schemas,
+        control: Some(control),
+    };
+    for (sid, subj) in &snap.subjects {
+        if subj.type_qname != tq {
+            continue;
+        }
+        let env = BTreeMap::from([(
+            ep.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap.id.clone(),
+                subject: sid.clone(),
+            }),
+        )]);
+        let mut tr = EvalTrace::default();
+        match eval_expr(&ectx, &inv.raw_ast.body, &env, &mut tr, 0) {
+            Ok(EvalVal::Known(IrValue::Bool(true))) => {}
+            Ok(EvalVal::Known(IrValue::Bool(false))) => return Ok(1),
+            Ok(EvalVal::Unknown { .. }) | Ok(EvalVal::Known(IrValue::Missing)) => {
+                return Err(format!(
+                    "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
+                    inv.qname, snap.id
+                ));
+            }
+            Ok(other) => {
+                return Err(format!(
+                    "unexpected evaluation value `{other:?}` in `{}`",
+                    inv.qname
+                ));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok(0)
+}
+
+pub(crate) fn scalar_for_domain(domain: &CoeffDomain, n: i64) -> ScalarLit {
+    match domain {
+        CoeffDomain::Z => ScalarLit::int(n),
+        CoeffDomain::Q => ScalarLit::rat(n, 1).unwrap_or_else(|| ScalarLit::int(n)),
+        CoeffDomain::Fp(m) => {
+            ScalarLit::fp(BigInt::from(n), m.clone()).unwrap_or_else(|| ScalarLit::int(0))
+        }
+    }
+}
+
+pub(crate) fn const_expr(domain: &CoeffDomain, n: i64) -> PolyExpr {
+    PolyExpr::Const(scalar_for_domain(domain, n))
+}
+
+pub(crate) fn lit_to_i64(s: &ScalarLit) -> i64 {
+    match s {
+        ScalarLit::Z(n) => i64::try_from(n).unwrap_or(0),
+        ScalarLit::Q { num, .. } => i64::try_from(num).unwrap_or(0),
+        ScalarLit::Fp { value, .. } => i64::try_from(value).unwrap_or(0),
+    }
+}

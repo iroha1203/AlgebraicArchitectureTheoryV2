@@ -15,7 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) fn build_auto_tree_groupoid(
     mig: &IrMigration,
     steps: usize,
-) -> IrResult<Option<TreeGroupoidSpec>> {
+    max_enum_points: usize,
+) -> IrResult<Result<Option<TreeGroupoidSpec>, String>> {
     let mut phase_names: Vec<String> = Vec::new();
     let mut step_items: Vec<(String, Vec<String>, Option<Rat>)> = Vec::new();
     let mut bridge_pairs: Vec<(String, String, String)> = Vec::new();
@@ -54,7 +55,7 @@ pub(crate) fn build_auto_tree_groupoid(
     }
 
     if step_items.is_empty() && bridge_pairs.is_empty() {
-        return Ok(None);
+        return Ok(Ok(None));
     }
 
     // 変数集合を構築（ステップ変数またはフェーズ/ブリッジ単位）
@@ -71,10 +72,15 @@ pub(crate) fn build_auto_tree_groupoid(
         var_names = phase_names;
     }
     if var_names.is_empty() {
-        return Ok(None);
+        return Ok(Ok(None));
     }
 
-    let eff_steps = steps.clamp(1, 4);
+    let eff_steps = steps.max(1);
+    if eff_steps > max_enum_points.max(1) {
+        return Ok(Err(format!(
+            "tree_groupoid stage steps {eff_steps} exceeds max_enum_points={max_enum_points}"
+        )));
+    }
     let stage_dom: Vec<String> = (0..eff_steps).map(|s| format!("t{s}")).collect();
     let vars: Vec<TreeVarSpec> = var_names
         .iter()
@@ -120,7 +126,7 @@ pub(crate) fn build_auto_tree_groupoid(
                 hyperedges.push(vec![di, si]);
                 let mut tuples = Vec::new();
                 for ti in 0..eff_steps {
-                    for tj in ti..eff_steps {
+                    for tj in (ti + 1)..eff_steps {
                         tuples.push(vec![stage_dom[ti].clone(), stage_dom[tj].clone()]);
                     }
                 }
@@ -157,7 +163,7 @@ pub(crate) fn build_auto_tree_groupoid(
     // 最小次数貪欲消去法による木分解 (bags, tree_edges)
     let (bags, tree_edges) = compute_greedy_tree_decomposition(&var_names, &hyperedges);
 
-    Ok(Some(TreeGroupoidSpec {
+    Ok(Ok(Some(TreeGroupoidSpec {
         steps: eff_steps,
         vars,
         relations,
@@ -165,7 +171,7 @@ pub(crate) fn build_auto_tree_groupoid(
         bags,
         tree_edges,
         groupoid: None,
-    }))
+    })))
 }
 
 fn compute_greedy_tree_decomposition(

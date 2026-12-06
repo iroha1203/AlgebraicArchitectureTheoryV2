@@ -33,7 +33,7 @@ use archsig_shigure::ir::presentation::{
     CoordDecl, ObservationDecl, OperationDecl, PhaseDecl, Presentation, SortDecl, StateComparison,
     TranslatedStep, TranslatedWord, WordTranslation,
 };
-use archsig_shigure::ir::provenance::{MathClause, Provenance};
+use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_diagram_task;
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,7 +103,7 @@ fn run_merge_two_diagram(
     cache_key: Option<&CommandCacheKey>,
     req: &ComposeRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let backends = vec![BackendKind::Diagram];
+    let mut backends = vec![BackendKind::Localize];
     let inputs_doc = WireJson::obj([
         ("mode", WireJson::Str("merge_diagram".to_owned())),
         (
@@ -244,9 +244,29 @@ fn run_merge_two_diagram(
     let mut inv_params = Vec::new();
     extend_inv_params(&req_invs, &mut inv_params);
     let mod_name = req_invs.first().map_or("", |i| i.module.as_str());
-    let inferred_dom = detect_coeff_domain(&inv_exprs, &inv_params, ctx.ir, mod_name)
-        .ok()
-        .unwrap_or(CoeffDomain::Q);
+    let inferred_dom = if inv_exprs.is_empty() {
+        CoeffDomain::Q
+    } else {
+        match detect_coeff_domain(&inv_exprs, &inv_params, ctx.ir, mod_name) {
+            Ok(d) => d,
+            Err(e) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnsupportedCoeffRing,
+                        detail: e.message(),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+        }
+    };
 
     if let Some(diag_spec) = try_build_merge_diagram_spec(
         ctx.ir,
@@ -257,6 +277,7 @@ fn run_merge_two_diagram(
         &ov_b,
         &merged_overrides,
     ) {
+        backends.push(BackendKind::Diagram);
         match CheckedDiagramTask::validate(diag_spec) {
             Ok(checked) => {
                 let sh_out =
@@ -336,8 +357,21 @@ fn run_merge_two_diagram(
                     }
                 }
             }
-            Err(_) => {
-                // 図式表現への低下範囲外の場合は独立再評価検算で確認する
+            Err(ve) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: format!("diagram validation failed: {ve}"),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
             }
         }
     }
@@ -469,10 +503,17 @@ fn run_merge_two_diagram(
     ]);
 
     let mut certs = BTreeMap::new();
+    let has_diagram = diagram_cert.is_some();
     if let Some(dc) = diagram_cert {
         certs.insert("diagram".to_owned(), dc);
     }
     certs.insert("merged_overlay".to_owned(), payload.clone());
+
+    let caveat = if has_diagram {
+        "commuting diagram and independent merged invariant re-evaluation verified".to_owned()
+    } else {
+        "independent merged invariant re-evaluation verified".to_owned()
+    };
 
     finalize_compute_outcome(
         ctx,
@@ -502,8 +543,7 @@ fn run_merge_two_diagram(
             bounded: true,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
-            caveat: "commuting diagram and independent merged invariant re-evaluation verified"
-                .to_owned(),
+            caveat,
             applicability_checks: Vec::new(),
             certificates: certs,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
@@ -601,11 +641,9 @@ fn try_build_merge_diagram_spec(
         return None;
     }
     let prov = build_shigure_provenance(ir, vec![MathClause::G140F1]);
-    let prov = if prov.origins.is_empty() {
-        Provenance::default()
-    } else {
-        prov
-    };
+    if prov.origins.is_empty() {
+        return None;
+    }
     let sref = prov.origins.first().cloned();
 
     let mut coords = Vec::new();

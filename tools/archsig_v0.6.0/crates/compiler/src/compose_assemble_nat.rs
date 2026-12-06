@@ -1,0 +1,431 @@
+//! `compose --assemble` 用操作自然性実評価検査・跨エンティティ統合 IR 構成。
+
+use archsig_eval::EvalError;
+use archsig_eval::SnapshotOverlay;
+use archsig_eval::assemble::AssembledSubject;
+use archsig_eval::expr::{EvalCtx, eval_expr};
+use archsig_eval::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
+use archsig_ir::{
+    FieldState, IrCorrespondence, IrOperation, IrSnapshot, IrSubject, IrValue, UndeterminedCode,
+    UnifiedIr,
+};
+use archsig_lang::ast::law::CorrClause;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) enum NaturalityOutcome {
+    Refuted(String),
+    Undetermined(UndeterminedCode, String),
+}
+
+fn resolve_ir_op<'a>(ir: &'a UnifiedIr, module: &str, op_name: &str) -> Option<&'a IrOperation> {
+    if let Some(op) = ir.operation_system.operations.get(op_name) {
+        return Some(op);
+    }
+    let qn = format!("{module}.{op_name}");
+    if let Some(op) = ir.operation_system.operations.get(&qn) {
+        return Some(op);
+    }
+    let matches: Vec<&IrOperation> = ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|o| o.name == op_name)
+        .collect();
+    (matches.len() == 1).then(|| matches[0])
+}
+
+fn eval_op_sequence(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    oid: &str,
+    ops: &[&IrOperation],
+    control: &archsig_common::control::Control,
+) -> Result<Result<SnapshotOverlay, (UndeterminedCode, String)>, EvalError> {
+    let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
+        return Ok(Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("unknown snapshot `{snap_id}`"),
+        )));
+    };
+    let mut cur_ov = SnapshotOverlay {
+        snapshot_id: Some(snap_id.to_owned()),
+        ..Default::default()
+    };
+    for op in ops {
+        if op.params.len() != 1
+            || crate::poly_lower::entity_or_arrow_qname(&op.params[0].1).is_none()
+        {
+            return Ok(Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "operation `{}` has scalar parameters requiring symbolic naturality verification",
+                    op.qname
+                ),
+            )));
+        }
+        let ep = &op.params[0].0;
+        let ectx = EvalCtx {
+            ir,
+            snapshot_id: snap_id,
+            overlay: Some(&cur_ov),
+            post_overlay: None,
+            module_name: &op.module,
+            using_schemas: &snap.using_schemas,
+            control: Some(control),
+        };
+        let env = BTreeMap::from([(
+            ep.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: oid.to_owned(),
+            }),
+        )]);
+        let mut tr = EvalTrace::default();
+        if let Some(w) = &op.raw_ast.when_expr {
+            match eval_expr(&ectx, w, &env, &mut tr, 0)? {
+                EvalVal::Known(IrValue::Bool(true)) => {}
+                EvalVal::Known(IrValue::Bool(false)) => continue,
+                EvalVal::Known(IrValue::Missing) | EvalVal::Unknown { .. } => {
+                    return Ok(Err((
+                        UndeterminedCode::UnobservedDependency,
+                        format!("guard on `{}` observed missing slot", op.qname),
+                    )));
+                }
+                _ => {}
+            }
+        }
+        let mut next_ov = cur_ov.clone();
+        for pa in &op.raw_ast.post_assigns {
+            let val = eval_expr(&ectx, &pa.value, &env, &mut tr, 0)?;
+            match val.into_ir_value() {
+                Some(v) if v != IrValue::Missing => {
+                    next_ov
+                        .overrides
+                        .insert((oid.to_owned(), pa.field.clone()), v);
+                }
+                _ => {
+                    return Ok(Err((
+                        UndeterminedCode::UnobservedDependency,
+                        format!(
+                            "post_assign on `{}.{}` observed missing slot",
+                            op.qname, pa.field
+                        ),
+                    )));
+                }
+            }
+        }
+        cur_ov = next_ov;
+    }
+    Ok(Ok(cur_ov))
+}
+
+pub(crate) fn check_translate_naturality(
+    ir: &UnifiedIr,
+    assembled_subjects: &BTreeMap<String, AssembledSubject>,
+    corrs: &[&IrCorrespondence],
+    control: &archsig_common::control::Control,
+) -> Result<Option<NaturalityOutcome>, EvalError> {
+    for c in corrs {
+        let mut map_clauses = Vec::new();
+        let mut translates = Vec::new();
+        for cl in &c.raw_ast.clauses {
+            match cl {
+                CorrClause::Map { left, right, .. } => map_clauses.push((left, right)),
+                CorrClause::Translate {
+                    from_op, to_ops, ..
+                } => translates.push((from_op, to_ops)),
+                _ => {}
+            }
+        }
+        if translates.is_empty() {
+            continue;
+        }
+        let lp_name = c.raw_ast.left_params.first().map(|p| p.name.as_str());
+        let rp_name = c.raw_ast.right_params.first().map(|p| p.name.as_str());
+        let ltq = c
+            .params
+            .first()
+            .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
+        let rtq = c
+            .params
+            .get(1)
+            .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
+
+        for (from_op, to_ops) in translates {
+            let Some(f_ir) = resolve_ir_op(ir, &c.module, from_op) else {
+                return Ok(Some(NaturalityOutcome::Undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "correspondence `{}` translate references unknown operation `{from_op}`",
+                        c.qname
+                    ),
+                )));
+            };
+            let mut t_irs = Vec::with_capacity(to_ops.len());
+            for target in to_ops {
+                let Some(t_ir) = resolve_ir_op(ir, &c.module, target) else {
+                    return Ok(Some(NaturalityOutcome::Undetermined(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        format!(
+                            "correspondence `{}` translate targets unknown operation `{target}`",
+                            c.qname
+                        ),
+                    )));
+                };
+                t_irs.push(t_ir);
+            }
+
+            if map_clauses.is_empty() {
+                continue;
+            }
+            let (Some(ln), Some(rn)) = (lp_name, rp_name) else {
+                continue;
+            };
+            for asub in assembled_subjects.values() {
+                for (sl, ol) in &asub.members {
+                    let Some(subj_l) = ir
+                        .object_model
+                        .snapshots
+                        .get(sl)
+                        .and_then(|s| s.subjects.get(ol))
+                    else {
+                        continue;
+                    };
+                    if ltq.is_some_and(|t| subj_l.type_qname != t) {
+                        continue;
+                    }
+                    for (sr, or_id) in &asub.members {
+                        if (sl, ol) == (sr, or_id) {
+                            continue;
+                        }
+                        let Some(subj_r) = ir
+                            .object_model
+                            .snapshots
+                            .get(sr)
+                            .and_then(|s| s.subjects.get(or_id))
+                        else {
+                            continue;
+                        };
+                        if rtq.is_some_and(|t| subj_r.type_qname != t) {
+                            continue;
+                        }
+                        let ov_l = match eval_op_sequence(ir, sl, ol, &[f_ir], control)? {
+                            Ok(o) => o,
+                            Err((code, msg)) => {
+                                return Ok(Some(NaturalityOutcome::Undetermined(code, msg)));
+                            }
+                        };
+                        let ov_r = match eval_op_sequence(ir, sr, or_id, &t_irs, control)? {
+                            Ok(o) => o,
+                            Err((code, msg)) => {
+                                return Ok(Some(NaturalityOutcome::Undetermined(code, msg)));
+                            }
+                        };
+                        let sl_snap = &ir.object_model.snapshots[sl];
+                        let sr_snap = &ir.object_model.snapshots[sr];
+                        let ectx_l = EvalCtx {
+                            ir,
+                            snapshot_id: sl,
+                            overlay: Some(&ov_l),
+                            post_overlay: None,
+                            module_name: &c.module,
+                            using_schemas: &sl_snap.using_schemas,
+                            control: Some(control),
+                        };
+                        let ectx_r = EvalCtx {
+                            ir,
+                            snapshot_id: sr,
+                            overlay: Some(&ov_r),
+                            post_overlay: None,
+                            module_name: &c.module,
+                            using_schemas: &sr_snap.using_schemas,
+                            control: Some(control),
+                        };
+                        let env_l = BTreeMap::from([(
+                            ln.to_owned(),
+                            EvalVal::Known(IrValue::SubjectRef {
+                                snapshot: sl.clone(),
+                                subject: ol.clone(),
+                            }),
+                        )]);
+                        let env_r = BTreeMap::from([(
+                            rn.to_owned(),
+                            EvalVal::Known(IrValue::SubjectRef {
+                                snapshot: sr.clone(),
+                                subject: or_id.clone(),
+                            }),
+                        )]);
+                        let mut tr_l = EvalTrace::default();
+                        let mut tr_r = EvalTrace::default();
+                        for (lexpr, rexpr) in &map_clauses {
+                            let vl =
+                                eval_expr(&ectx_l, lexpr, &env_l, &mut tr_l, 0)?.into_ir_value();
+                            let vr =
+                                eval_expr(&ectx_r, rexpr, &env_r, &mut tr_r, 0)?.into_ir_value();
+                            match (vl, vr) {
+                                (Some(a), Some(b))
+                                    if a != IrValue::Missing && b != IrValue::Missing =>
+                                {
+                                    if !values_equal(&a, &b) {
+                                        return Ok(Some(NaturalityOutcome::Refuted(format!(
+                                            "operation `{}` naturality mismatch against `[{}]` between `{sl}.{ol}` ({}) and `{sr}.{or_id}` ({})",
+                                            from_op,
+                                            to_ops.join(", "),
+                                            format_ir_value(&a),
+                                            format_ir_value(&b)
+                                        ))));
+                                    }
+                                }
+                                _ => {
+                                    return Ok(Some(NaturalityOutcome::Undetermined(
+                                        UndeterminedCode::UnobservedDependency,
+                                        format!(
+                                            "naturality check for `{}` observed missing slot",
+                                            c.qname
+                                        ),
+                                    )));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn build_assembled_ir(
+    ir: &UnifiedIr,
+    snap_ids: &[String],
+    assembled_subjects: &BTreeMap<String, AssembledSubject>,
+) -> (UnifiedIr, String) {
+    let mut out = ir.clone();
+    let synth_id = "__assembled".to_owned();
+    let mut using_schemas = Vec::new();
+    for sid in snap_ids {
+        if let Some(snap) = ir.object_model.snapshots.get(sid) {
+            for s in &snap.using_schemas {
+                if !using_schemas.contains(s) {
+                    using_schemas.push(s.clone());
+                }
+            }
+        }
+    }
+
+    let mut subjects = BTreeMap::new();
+    for (rep, asub) in assembled_subjects {
+        let mut by_type: BTreeMap<String, Vec<(&String, &String)>> = BTreeMap::new();
+        for (sid, oid) in &asub.members {
+            if let Some(orig) = ir
+                .object_model
+                .snapshots
+                .get(sid)
+                .and_then(|s| s.subjects.get(oid))
+            {
+                by_type
+                    .entry(orig.type_qname.clone())
+                    .or_default()
+                    .push((sid, oid));
+            }
+        }
+        let multi_type = by_type.len() > 1;
+        for (tidx, (type_qname, members_of_type)) in by_type.into_iter().enumerate() {
+            let subj_key = if multi_type {
+                format!("{rep}#t{tidx}")
+            } else {
+                rep.clone()
+            };
+            let mut provenance = archsig_ir::ProvenanceRef {
+                origin_id: "assembled".to_owned(),
+                origin_mode: archsig_lang::ast::archmap::OriginMode::Observed,
+                origin_kind: archsig_lang::ast::archmap::OriginKind::StaticAnalysis,
+                anchor_path: None,
+                byte_span: None,
+                line_start: None,
+                line_end: None,
+            };
+            let mut first_prov = true;
+            let mut fields = BTreeMap::new();
+            for (sid, oid) in members_of_type {
+                let Some(orig_subj) = ir
+                    .object_model
+                    .snapshots
+                    .get(sid)
+                    .and_then(|s| s.subjects.get(oid))
+                else {
+                    continue;
+                };
+                if first_prov {
+                    provenance = orig_subj.provenance.clone();
+                    first_prov = false;
+                }
+                for (fname, fstate) in &orig_subj.fields {
+                    if !fields.contains_key(fname) {
+                        let eff = if !multi_type && let Some(val) = asub.fields.get(fname) {
+                            FieldState::Known {
+                                ty: match fstate {
+                                    FieldState::Known { ty, .. } | FieldState::Missing { ty } => {
+                                        ty.clone()
+                                    }
+                                },
+                                value: val.clone(),
+                                provenance: match fstate {
+                                    FieldState::Known { provenance, .. } => provenance.clone(),
+                                    FieldState::Missing { .. } => orig_subj.provenance.clone(),
+                                },
+                            }
+                        } else {
+                            fstate.clone()
+                        };
+                        fields.insert(fname.clone(), eff);
+                    }
+                }
+            }
+            if let Some(ent) = ir.object_model.entities.get(&type_qname) {
+                for fdecl in &ent.fields {
+                    fields
+                        .entry(fdecl.name.clone())
+                        .or_insert_with(|| FieldState::Missing {
+                            ty: fdecl.ty.clone(),
+                        });
+                }
+            }
+            subjects.insert(
+                subj_key.clone(),
+                IrSubject {
+                    id: subj_key,
+                    type_qname,
+                    is_arrow: false,
+                    owned_by: None,
+                    children: BTreeSet::new(),
+                    arrow_endpoints: None,
+                    provenance,
+                    fields,
+                    missing_map_keys: BTreeMap::new(),
+                },
+            );
+        }
+    }
+
+    out.object_model.snapshots.insert(
+        synth_id.clone(),
+        IrSnapshot {
+            id: synth_id.clone(),
+            mode: archsig_lang::ast::archmap::OriginMode::Observed,
+            extends: None,
+            provenance: archsig_ir::ProvenanceRef {
+                origin_id: "assembled".to_owned(),
+                origin_mode: archsig_lang::ast::archmap::OriginMode::Observed,
+                origin_kind: archsig_lang::ast::archmap::OriginKind::StaticAnalysis,
+                anchor_path: None,
+                byte_span: None,
+                line_start: None,
+                line_end: None,
+            },
+            using_schemas,
+            subjects,
+        },
+    );
+    (out, synth_id)
+}

@@ -2,14 +2,18 @@
 
 pub mod compose;
 pub mod compose_assemble;
+pub mod compose_assemble_nat;
 pub mod compose_compare_reading;
+pub mod compose_compare_reading_nerve;
 pub mod compose_internal_replace;
 pub mod compose_merge;
 pub mod compose_merge_multi;
+pub mod compose_merge_overlap;
 pub mod compose_migrate;
 pub mod compose_migrate_transfer;
 pub mod compose_migrate_tree;
 pub mod compose_visibility;
+pub mod compose_visibility_affine;
 pub mod poly_lower;
 pub mod shigure_bridge;
 pub mod solve;

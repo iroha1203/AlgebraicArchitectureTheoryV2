@@ -5,7 +5,10 @@ use crate::compose::{
     extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir,
     resolve_expose,
 };
-use crate::poly_lower::{PolyLowerEnv, detect_coeff_domain, scalar_from_typed_ir_value};
+use crate::compose_visibility_affine::{
+    AffineVisArgs, AffineVisBuild, build_affine_visibility_task,
+};
+use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
     run_shigure_guarded, shigure_json_to_wire,
@@ -21,21 +24,16 @@ use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, IrError, IrInvariant, IrResult,
     IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
 };
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{ChangeClause, InvariantRole};
-use archsig_shigure::algebra::poly::VarOrder;
-use archsig_shigure::algebra::scalar::Rat;
-use archsig_shigure::algebra::{ExprBindings, Poly};
+use archsig_lang::ast::law::{ChangeClause, ExposeClause, InvariantRole};
+use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::ir::visibility::{
-    VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec, VisibilityAffinePatchSpec,
-    VisibilityAffineSharedSpec, VisibilityAffineSpec, VisibilityTableCandidateKind,
-    VisibilityTableCandidateSpec, VisibilityTablePatchSpec, VisibilityTableRowSpec,
-    VisibilityTableSharedSpec, VisibilityTableSpec, VisibilityTaskSpec, validate_visibility_task,
+    VisibilityTableCandidateKind, VisibilityTableCandidateSpec, VisibilityTablePatchSpec,
+    VisibilityTableRowSpec, VisibilityTableSharedSpec, VisibilityTableSpec, VisibilityTaskSpec,
+    validate_visibility_task,
 };
 use archsig_shigure::solve_visibility_task;
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_visibility(
@@ -87,49 +85,40 @@ pub fn run_visibility(
         .values()
         .filter(|i| i.role == InvariantRole::Required)
         .collect();
-    let inv_bodies: Vec<&Expr> = req_invs.iter().map(|i| &i.raw_ast.body).collect();
-    let mut read_exprs: Vec<&Expr> = inv_bodies.clone();
+    let inv_bodies: Vec<&archsig_lang::ast::expr::Expr> =
+        req_invs.iter().map(|i| &i.raw_ast.body).collect();
+    let mut read_exprs = inv_bodies;
     for ex in &exposes {
         for cl in &ex.raw_ast.clauses {
             match cl {
-                archsig_lang::ast::law::ExposeClause::Reads { exprs, .. } => {
-                    read_exprs.extend(exprs.iter());
-                }
-                archsig_lang::ast::law::ExposeClause::OptionalReads { expr, .. } => {
-                    read_exprs.push(expr);
-                }
-                archsig_lang::ast::law::ExposeClause::ObserveCost { .. } => {}
+                ExposeClause::Reads { exprs, .. } => read_exprs.extend(exprs.iter()),
+                ExposeClause::OptionalReads { expr, .. } => read_exprs.push(expr),
+                ExposeClause::ObserveCost { .. } => {}
             }
         }
     }
 
-    // 変数スロット・未観測スロット・型を特定
     let mut slot_coords: Vec<(String, String, String)> = Vec::new();
     let mut unobserved_slots: Vec<String> = Vec::new();
     let mut is_numeric_only = true;
     for (sid, subj) in &snap.subjects {
         for (fname, fstate) in &subj.fields {
+            let in_scope = exposes.iter().any(|e| {
+                e.reads_fields
+                    .contains(&(subj.type_qname.clone(), fname.clone()))
+            }) || ch
+                .target_fields
+                .contains(&(subj.type_qname.clone(), fname.clone()));
             if fstate.is_missing() {
-                let in_scope = exposes.iter().any(|e| {
-                    e.reads_fields
-                        .contains(&(subj.type_qname.clone(), fname.clone()))
-                }) || ch
-                    .target_fields
-                    .contains(&(subj.type_qname.clone(), fname.clone()));
                 if in_scope {
                     unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
                 }
-            }
-            if let FieldState::Known { ty, value, .. } = fstate {
+            } else if let FieldState::Known { ty, value, .. } = fstate {
                 if *value == IrValue::Missing {
-                    let in_scope = ch
-                        .target_fields
-                        .contains(&(subj.type_qname.clone(), fname.clone()));
                     if in_scope {
                         unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
                     }
-                }
-                if matches!(
+                } else if matches!(
                     value,
                     IrValue::Bool(_) | IrValue::Ctor { .. } | IrValue::Unit
                 ) {
@@ -154,16 +143,31 @@ pub fn run_visibility(
             }
         }
     }
-    let domain = detect_coeff_domain(&read_exprs, &dom_params, ctx.ir, &ch.module)
-        .ok()
-        .unwrap_or(CoeffDomain::Q);
+    let domain = match detect_coeff_domain(&read_exprs, &dom_params, ctx.ir, &ch.module) {
+        Ok(d) => d,
+        Err(e) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail: e.message(),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh20Set20Dot18]);
     if prov.origins.is_empty() {
         prov = archsig_shigure::ir::provenance::Provenance::default();
     }
 
     let task_spec = if !unobserved_slots.is_empty() {
-        // 未観測依存はそのまま SHIGURE タスクへ渡して UnobservedDependency 規律を貫徹
         VisibilityTaskSpec {
             name: format!("vis:{}", ch.qname),
             coeff_domain: domain,
@@ -190,19 +194,39 @@ pub fn run_visibility(
             affine: None,
         }
     } else if !is_numeric_only {
-        match build_finite_visibility_task(
+        // 混合有限・無限パラメータは有限列挙不可の非対応補完クラス (exit 2) として報告
+        for (pname, pty) in &ch.params {
+            if entity_or_arrow_qname(pty).is_none()
+                && matches!(pty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Text)
+            {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code: UndeterminedCode::UnsupportedCompletionClass,
+                        detail: format!(
+                            "change parameter `{pname}` has infinite domain in mixed finite-boolean visibility task"
+                        ),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+        }
+        match build_finite_visibility_task(FiniteVisArgs {
             ctx,
-            BuildVisTaskArgs {
-                snap,
-                ch,
-                exposes: &exposes,
-                req_invs: &req_invs,
-                slot_coords: &slot_coords,
-                global_coords: &global_coords,
-                domain: &domain,
-                prov,
-            },
-        )? {
+            snap,
+            ch,
+            exposes: &exposes,
+            slot_coords: &slot_coords,
+            global_coords: &global_coords,
+            domain: &domain,
+            prov,
+        })? {
             FiniteVisBuild::Ready(spec) => *spec,
             FiniteVisBuild::Interrupted(sig, detail) => {
                 return finalize_interrupted(
@@ -225,21 +249,53 @@ pub fn run_visibility(
                     },
                 );
             }
+            FiniteVisBuild::Undetermined(code, detail) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
         }
     } else {
-        build_affine_visibility_task(
-            ctx.ir,
-            BuildVisTaskArgs {
-                snap,
-                ch,
-                exposes: &exposes,
-                req_invs: &req_invs,
-                slot_coords: &slot_coords,
-                global_coords: &global_coords,
-                domain: &domain,
-                prov,
-            },
-        )?
+        match build_affine_visibility_task(AffineVisArgs {
+            ir: ctx.ir,
+            snap,
+            ch,
+            exposes: &exposes,
+            req_invs: &req_invs,
+            slot_coords: &slot_coords,
+            global_coords: &global_coords,
+            domain: &domain,
+            prov,
+        })? {
+            AffineVisBuild::Ready(spec) => *spec,
+            AffineVisBuild::Undetermined(code, detail) => {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        code,
+                        detail,
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
+        }
     };
 
     let checked = validate_visibility_task(task_spec)
@@ -310,47 +366,40 @@ pub fn run_visibility(
     )
 }
 
-struct BuildVisTaskArgs<'a> {
+enum FiniteVisBuild {
+    Ready(Box<VisibilityTaskSpec>),
+    Interrupted(Signal, String),
+    LimitExceeded(String),
+    Undetermined(UndeterminedCode, String),
+}
+
+struct FiniteVisArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
     snap: &'a IrSnapshot,
     ch: &'a archsig_ir::IrChange,
     exposes: &'a [&'a IrExpose],
-    req_invs: &'a [&'a IrInvariant],
     slot_coords: &'a [(String, String, String)],
     global_coords: &'a [String],
     domain: &'a CoeffDomain,
     prov: archsig_shigure::ir::provenance::Provenance,
 }
 
-enum FiniteVisBuild {
-    Ready(Box<VisibilityTaskSpec>),
-    Interrupted(Signal, String),
-    LimitExceeded(String),
-}
-
-fn build_finite_visibility_task(
-    ctx: &CompileCtx<'_>,
-    args: BuildVisTaskArgs<'_>,
-) -> IrResult<FiniteVisBuild> {
-    let BuildVisTaskArgs {
+fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBuild> {
+    let FiniteVisArgs {
+        ctx,
         snap,
         ch,
         exposes,
-        req_invs,
         slot_coords,
         global_coords,
         domain,
         prov,
     } = args;
     let ir = ctx.ir;
-    // 有限変更候補の直積を列挙
     let mut param_domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points.max(1);
     for (pname, pty) in &ch.params {
-        if matches!(
-            pty,
-            archsig_lang::check::schema::ResolvedType::Entity(_)
-                | archsig_lang::check::schema::ResolvedType::Arrow(_)
-        ) {
+        if entity_or_arrow_qname(pty).is_some() {
             continue;
         }
         let vals = match enumerate_domain_values(ir, &snap.id, pty, Some(ctx.control)) {
@@ -393,8 +442,16 @@ fn build_finite_visibility_task(
         param_tuples = next;
     }
 
-    // 実変更行を生成
-    let mut rows = Vec::new();
+    let param_type_map: BTreeMap<&str, &str> = ch
+        .params
+        .iter()
+        .filter_map(|(p, ty)| entity_or_arrow_qname(ty).map(|tq| (p.as_str(), tq)))
+        .collect();
+
+    let mut per_patch_rows: Vec<Vec<VisibilityTableRowSpec>> =
+        vec![Vec::with_capacity(param_tuples.len()); exposes.len()];
+    let mut overlays = Vec::with_capacity(param_tuples.len());
+
     for (ri, ptup) in param_tuples.iter().enumerate() {
         let mut ov = archsig_eval::SnapshotOverlay {
             snapshot_id: Some(snap.id.clone()),
@@ -417,27 +474,42 @@ fn build_finite_visibility_task(
                 ..
             } = cl
             {
+                let Some(&expected_tq) = param_type_map.get(target.as_str()) else {
+                    continue;
+                };
                 for (sid, subj) in &snap.subjects {
-                    if subj.type_qname.ends_with(target)
-                        || ch.params.iter().any(|(p, _)| p == target)
-                    {
-                        let mut env = BTreeMap::new();
-                        env.insert(
-                            target.clone(),
-                            EvalVal::Known(IrValue::SubjectRef {
-                                snapshot: snap.id.clone(),
-                                subject: sid.clone(),
-                            }),
-                        );
-                        for (pn, pv) in ptup {
-                            env.insert(pn.clone(), EvalVal::Known(pv.clone()));
+                    if subj.type_qname != expected_tq {
+                        continue;
+                    }
+                    let mut env = BTreeMap::new();
+                    env.insert(
+                        target.clone(),
+                        EvalVal::Known(IrValue::SubjectRef {
+                            snapshot: snap.id.clone(),
+                            subject: sid.clone(),
+                        }),
+                    );
+                    for (pn, pv) in ptup {
+                        env.insert(pn.clone(), EvalVal::Known(pv.clone()));
+                    }
+                    let mut trace = EvalTrace::default();
+                    let val = eval_expr(&ectx_base, value, &env, &mut trace, 0);
+                    match val {
+                        Ok(v) => match v.into_ir_value() {
+                            Some(new_v) if new_v != IrValue::Missing => {
+                                ov.overrides.insert((sid.clone(), field.clone()), new_v);
+                            }
+                            _ => {
+                                return Ok(FiniteVisBuild::Undetermined(
+                                    UndeterminedCode::UnobservedDependency,
+                                    format!("allow rhs for `{sid}.{field}` observed missing slot"),
+                                ));
+                            }
+                        },
+                        Err(EvalError::Interrupted { signal, detail }) => {
+                            return Ok(FiniteVisBuild::Interrupted(signal, detail));
                         }
-                        let mut trace = EvalTrace::default();
-                        if let Ok(EvalVal::Known(new_v)) =
-                            eval_expr(&ectx_base, value, &env, &mut trace, 0)
-                        {
-                            ov.overrides.insert((sid.clone(), field.clone()), new_v);
-                        }
+                        Err(e) => return Err(eval_err_to_ir(e)),
                     }
                 }
             }
@@ -451,7 +523,6 @@ fn build_finite_visibility_task(
             })
             .collect();
 
-        // 評価ベクトル（全 required invariant）
         let mut eval_vec = Vec::new();
         let mut all_ok = true;
         let eval_res = match archsig_eval::evaluate_invariants(
@@ -488,42 +559,41 @@ fn build_finite_visibility_task(
             eval_vec.push(if all_ok { "true" } else { "false" }.to_owned());
         }
 
-        let _ = req_invs;
-        let pub_vals = eval_expose_reads(ir, snap, &ov, exposes[0], ctx.control);
-        rows.push(VisibilityTableRowSpec {
-            id: format!("row_{ri}"),
-            values: coord_vals,
-            eval: eval_vec,
-            ok: all_ok,
-            pub_vals,
-        });
+        for (ei, ex) in exposes.iter().enumerate() {
+            let pub_vals = match eval_expose_reads(ir, snap, &ov, ex, ctx.control) {
+                Ok(v) => v,
+                Err(FiniteEvalErr::Interrupted(sig, d)) => {
+                    return Ok(FiniteVisBuild::Interrupted(sig, d));
+                }
+                Err(FiniteEvalErr::Undet(c, d)) => return Ok(FiniteVisBuild::Undetermined(c, d)),
+                Err(FiniteEvalErr::Fatal(e)) => return Err(e),
+            };
+            per_patch_rows[ei].push(VisibilityTableRowSpec {
+                id: format!("row_{ri}"),
+                values: coord_vals.clone(),
+                eval: eval_vec.clone(),
+                ok: all_ok,
+                pub_vals,
+            });
+        }
+        overlays.push(ov);
     }
 
-    let mut patches = Vec::new();
-    for (ei, ex) in exposes.iter().enumerate() {
-        let p_rows = if ei == 0 {
-            rows.clone()
-        } else {
-            rows.iter()
-                .map(|r| {
-                    let mut c = r.clone();
-                    c.pub_vals = eval_expose_reads_from_row(slot_coords, &r.values, ex);
-                    c
-                })
-                .collect()
-        };
-        patches.push(VisibilityTablePatchSpec {
+    let patches: Vec<VisibilityTablePatchSpec> = exposes
+        .iter()
+        .enumerate()
+        .map(|(ei, ex)| VisibilityTablePatchSpec {
             id: ex.qname.clone(),
             coords: global_coords.to_vec(),
-            rows: p_rows,
-        });
-    }
+            rows: per_patch_rows[ei].clone(),
+        })
+        .collect();
 
     let mut candidates = Vec::new();
     for ex in exposes {
         for (oi, opt) in ex.optional_reads.iter().enumerate() {
             let mut cand_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-            for r in &rows {
+            for (ri, r) in per_patch_rows[0].iter().enumerate() {
                 let extra: Vec<String> = slot_coords
                     .iter()
                     .enumerate()
@@ -534,6 +604,7 @@ fn build_finite_visibility_task(
                     })
                     .map(|(ci, _)| r.values[ci].clone())
                     .collect();
+                let _ = &overlays[ri];
                 cand_map.insert(r.id.clone(), extra);
             }
             let cost = opt.cost.as_ref().and_then(|c| {
@@ -563,7 +634,7 @@ fn build_finite_visibility_task(
                 if !common.is_empty() {
                     let mut lm = BTreeMap::new();
                     let mut rm = BTreeMap::new();
-                    for r in &rows {
+                    for r in &per_patch_rows[0] {
                         let vals: Vec<String> = slot_coords
                             .iter()
                             .enumerate()
@@ -606,201 +677,10 @@ fn build_finite_visibility_task(
     })))
 }
 
-fn build_affine_visibility_task(
-    ir: &UnifiedIr,
-    args: BuildVisTaskArgs<'_>,
-) -> IrResult<VisibilityTaskSpec> {
-    let BuildVisTaskArgs {
-        snap,
-        ch,
-        exposes,
-        req_invs,
-        slot_coords,
-        global_coords,
-        domain,
-        prov,
-    } = args;
-    let n = global_coords.len();
-    let (var_order, bindings) = ExprBindings::from_slices(global_coords, &[], &[])
-        .map_err(|e| IrError::invalid("visibility_bindings", e.to_string()))?;
-
-    let slot_map: BTreeMap<(String, String), PolyExpr> = slot_coords
-        .iter()
-        .map(|(s, f, c)| ((s.clone(), f.clone()), PolyExpr::state(c)))
-        .collect();
-
-    let base_point: Vec<ScalarLit> = slot_coords
-        .iter()
-        .map(|(sid, fld, _)| {
-            snap.subjects
-                .get(sid)
-                .and_then(|s| s.fields.get(fld))
-                .and_then(|fs| match fs {
-                    FieldState::Known { value, ty, .. } => {
-                        scalar_from_typed_ir_value(value, ty, domain)
-                    }
-                    FieldState::Missing { .. } => None,
-                })
-                .unwrap_or_else(|| zero_lit(domain))
-        })
-        .collect();
-
-    // 許容変更方向行列 D (n × d)
-    let mut dir_cols: Vec<Vec<ScalarLit>> = Vec::new();
-    for (ci, (sid, fld, _)) in slot_coords.iter().enumerate() {
-        let subj_ty = snap.subjects.get(sid).map(|s| s.type_qname.as_str());
-        let allowed = subj_ty.is_some_and(|tq| {
-            ch.allows
-                .iter()
-                .any(|a| a.type_field == (tq.to_owned(), fld.clone()))
-        });
-        if allowed {
-            let mut col = vec![zero_lit(domain); n];
-            col[ci] = one_lit(domain);
-            dir_cols.push(col);
-        }
-    }
-    if dir_cols.is_empty() {
-        dir_cols.push(vec![zero_lit(domain); n]);
-    }
-    let d_cols = dir_cols.len();
-    let mut direction_matrix = vec![vec![zero_lit(domain); d_cols]; n];
-    for (c_idx, col) in dir_cols.iter().enumerate() {
-        for r_idx in 0..n {
-            direction_matrix[r_idx][c_idx] = col[r_idx].clone();
-        }
-    }
-
-    // 評価行列 E と定数 e0（非線形検知付き）
-    let mut eval_matrix = Vec::new();
-    let mut eval_offset = Vec::new();
-    let mut nonlinear = false;
-
-    for inv in req_invs {
-        if inv.entity_params.len() != 1 {
-            continue;
-        }
-        let (ep, _) = &inv.entity_params[0];
-        for sid in snap.subjects.keys() {
-            let mut fvars = BTreeMap::new();
-            for ((s, f), pe) in &slot_map {
-                if s == sid {
-                    fvars.insert((ep.clone(), f.clone()), pe.clone());
-                }
-            }
-            let penv = PolyLowerEnv {
-                ir,
-                snapshot_id: Some(&snap.id),
-                module_name: &inv.module,
-                domain: domain.clone(),
-                var_polys: BTreeMap::new(),
-                entity_params: BTreeSet::from([ep.clone()]),
-                field_vars: fvars,
-                post_field_vars: BTreeMap::new(),
-                arg_vars: BTreeMap::new(),
-            };
-            let Ok(polys) = crate::poly_lower::formula_to_poly_equations(&inv.raw_ast.body, &penv)
-            else {
-                continue;
-            };
-            for pe in polys {
-                let Some(row) = polyexpr_to_affine_row(&pe, &bindings, &var_order, domain) else {
-                    nonlinear = true;
-                    break;
-                };
-                eval_matrix.push(row.0);
-                eval_offset.push(row.1);
-            }
-        }
-    }
-    if eval_matrix.is_empty() {
-        eval_matrix.push(vec![zero_lit(domain); n]);
-        eval_offset.push(zero_lit(domain));
-    }
-
-    let make_pub_mat = |fields: &BTreeSet<(String, String)>| -> Vec<Vec<ScalarLit>> {
-        let mut rows = Vec::new();
-        for (ci, (sid, fld, _)) in slot_coords.iter().enumerate() {
-            if snap
-                .subjects
-                .get(sid)
-                .is_some_and(|s| fields.contains(&(s.type_qname.clone(), fld.clone())))
-            {
-                let mut r = vec![zero_lit(domain); n];
-                r[ci] = one_lit(domain);
-                rows.push(r);
-            }
-        }
-        if rows.is_empty() {
-            rows.push(vec![zero_lit(domain); n]);
-        }
-        rows
-    };
-
-    let mut patches = Vec::new();
-    let mut candidates = Vec::new();
-    for ex in exposes {
-        patches.push(VisibilityAffinePatchSpec {
-            id: ex.qname.clone(),
-            coords: global_coords.to_vec(),
-            base_point: base_point.clone(),
-            direction_matrix: direction_matrix.clone(),
-            eval_matrix: eval_matrix.clone(),
-            eval_offset: eval_offset.clone(),
-            pub_matrix: make_pub_mat(&ex.reads_fields),
-        });
-        for (oi, opt) in ex.optional_reads.iter().enumerate() {
-            let cost = opt
-                .cost
-                .as_ref()
-                .and_then(|c| Rat::new(c.num.clone(), c.den.clone()));
-            candidates.push(VisibilityAffineCandidateSpec {
-                id: format!("{}::opt_{oi}", ex.qname),
-                cost,
-                origin: prov.clone(),
-                kind: VisibilityAffineCandidateKind::Local {
-                    patch: ex.qname.clone(),
-                    matrix: make_pub_mat(&opt.fields),
-                },
-            });
-        }
-    }
-
-    let mut shared_readouts = Vec::new();
-    for i in 0..exposes.len() {
-        for j in (i + 1)..exposes.len() {
-            let common: BTreeSet<_> = exposes[i]
-                .reads_fields
-                .intersection(&exposes[j].reads_fields)
-                .cloned()
-                .collect();
-            if !common.is_empty() {
-                shared_readouts.push(VisibilityAffineSharedSpec {
-                    id: format!("shared_{i}_{j}"),
-                    p1: exposes[i].qname.clone(),
-                    p2: exposes[j].qname.clone(),
-                    on_coords: global_coords.to_vec(),
-                    matrix: make_pub_mat(&common),
-                });
-            }
-        }
-    }
-
-    Ok(VisibilityTaskSpec {
-        name: format!("vis:{}", ch.qname),
-        coeff_domain: domain.clone(),
-        provenance: prov,
-        nonlinear_out_of_scope: nonlinear,
-        unobserved_slots: Vec::new(),
-        finite_table: None,
-        affine: Some(VisibilityAffineSpec {
-            coords: global_coords.to_vec(),
-            patches,
-            supports: Vec::new(),
-            shared_readouts,
-            candidates,
-        }),
-    })
+enum FiniteEvalErr {
+    Interrupted(Signal, String),
+    Undet(UndeterminedCode, String),
+    Fatal(IrError),
 }
 
 fn eval_expose_reads(
@@ -809,7 +689,7 @@ fn eval_expose_reads(
     ov: &archsig_eval::SnapshotOverlay,
     ex: &IrExpose,
     control: &archsig_common::control::Control,
-) -> Vec<String> {
+) -> Result<Vec<String>, FiniteEvalErr> {
     let ectx = EvalCtx {
         ir,
         snapshot_id: &snap.id,
@@ -819,24 +699,51 @@ fn eval_expose_reads(
         using_schemas: &snap.using_schemas,
         control: Some(control),
     };
+    let (pname, pty) = ex.params.first().ok_or_else(|| {
+        FiniteEvalErr::Undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("expose `{}` has no entity parameter", ex.qname),
+        )
+    })?;
+    let expected_tq = entity_or_arrow_qname(pty).ok_or_else(|| {
+        FiniteEvalErr::Undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("expose `{}` param `{pname}` is not an entity", ex.qname),
+        )
+    })?;
     let mut vals = Vec::new();
-    if let Some((pname, _)) = ex.params.first() {
-        for sid in snap.subjects.keys() {
-            let mut env = BTreeMap::new();
-            env.insert(
-                pname.clone(),
-                EvalVal::Known(IrValue::SubjectRef {
-                    snapshot: snap.id.clone(),
-                    subject: sid.clone(),
-                }),
-            );
-            let mut tr = EvalTrace::default();
-            for cl in &ex.raw_ast.clauses {
-                if let archsig_lang::ast::law::ExposeClause::Reads { exprs, .. } = cl {
-                    for expr in exprs {
-                        if let Ok(EvalVal::Known(v)) = eval_expr(&ectx, expr, &env, &mut tr, 0) {
-                            vals.push(format_ir_value(&v));
+    for (sid, subj) in &snap.subjects {
+        if subj.type_qname != expected_tq {
+            continue;
+        }
+        let mut env = BTreeMap::new();
+        env.insert(
+            pname.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap.id.clone(),
+                subject: sid.clone(),
+            }),
+        );
+        let mut tr = EvalTrace::default();
+        for cl in &ex.raw_ast.clauses {
+            if let ExposeClause::Reads { exprs, .. } = cl {
+                for expr in exprs {
+                    match eval_expr(&ectx, expr, &env, &mut tr, 0) {
+                        Ok(v) => match v.into_ir_value() {
+                            Some(ir_v) if ir_v != IrValue::Missing => {
+                                vals.push(format_ir_value(&ir_v));
+                            }
+                            _ => {
+                                return Err(FiniteEvalErr::Undet(
+                                    UndeterminedCode::UnobservedDependency,
+                                    format!("expose `{}` read observed missing slot", ex.qname),
+                                ));
+                            }
+                        },
+                        Err(EvalError::Interrupted { signal, detail }) => {
+                            return Err(FiniteEvalErr::Interrupted(signal, detail));
                         }
+                        Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
                     }
                 }
             }
@@ -845,111 +752,5 @@ fn eval_expose_reads(
     if vals.is_empty() {
         vals.push("0".to_owned());
     }
-    vals
-}
-
-fn eval_expose_reads_from_row(
-    slot_coords: &[(String, String, String)],
-    values: &[String],
-    ex: &IrExpose,
-) -> Vec<String> {
-    let mut out: Vec<String> = slot_coords
-        .iter()
-        .enumerate()
-        .filter(|(_, (_, fld, _))| ex.reads_fields.iter().any(|(_, f)| f == fld))
-        .map(|(i, _)| values[i].clone())
-        .collect();
-    if out.is_empty() {
-        out.push("0".to_owned());
-    }
-    out
-}
-
-fn polyexpr_to_affine_row(
-    pe: &PolyExpr,
-    bindings: &ExprBindings,
-    var_order: &VarOrder,
-    domain: &CoeffDomain,
-) -> Option<(Vec<ScalarLit>, ScalarLit)> {
-    let n = var_order.len();
-    match domain {
-        CoeffDomain::Q => {
-            let poly = Poly::from_expr_q(pe, bindings).ok()?;
-            if !poly.is_affine() {
-                return None;
-            }
-            let (row, c) = crate::solve_algebraic_finalize::affine_row_from_poly_q(&poly, n);
-            let row_lits = row
-                .into_iter()
-                .map(|r| ScalarLit::rat(r.num().clone(), r.den().clone()))
-                .collect::<Option<Vec<_>>>()?;
-            let c_lit = ScalarLit::rat((-c.clone()).num().clone(), (-c).den().clone())?;
-            Some((row_lits, c_lit))
-        }
-        CoeffDomain::Z => {
-            let poly = Poly::from_expr_z(pe, bindings).ok()?;
-            if !poly.is_affine() {
-                return None;
-            }
-            let mut row = vec![zero_lit(domain); n];
-            let mut constant = BigInt::from(0);
-            for (mono, coeff) in poly.terms() {
-                if mono.is_one() {
-                    constant = coeff.clone();
-                } else if let Some((idx, _)) =
-                    mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
-                {
-                    row[idx] = ScalarLit::Z(coeff.clone());
-                }
-            }
-            Some((row, ScalarLit::Z(constant)))
-        }
-        CoeffDomain::Fp(m) => {
-            let poly = Poly::from_expr_fp(pe, bindings, m).ok()?;
-            if !poly.is_affine() {
-                return None;
-            }
-            let mut row = vec![zero_lit(domain); n];
-            let mut c_lit = zero_lit(domain);
-            for (mono, coeff) in poly.terms() {
-                let lit = ScalarLit::fp(BigInt::from(coeff.value().clone()), m.clone())?;
-                if mono.is_one() {
-                    c_lit = lit;
-                } else if let Some((idx, _)) =
-                    mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
-                {
-                    row[idx] = lit;
-                }
-            }
-            Some((row, c_lit))
-        }
-    }
-}
-
-fn zero_lit(domain: &CoeffDomain) -> ScalarLit {
-    match domain {
-        CoeffDomain::Z => ScalarLit::Z(BigInt::from(0)),
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::from(0),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => ScalarLit::Fp {
-            value: num_bigint::BigUint::from(0u8),
-            modulus: m.clone(),
-        },
-    }
-}
-
-fn one_lit(domain: &CoeffDomain) -> ScalarLit {
-    match domain {
-        CoeffDomain::Z => ScalarLit::Z(BigInt::from(1)),
-        CoeffDomain::Q => ScalarLit::Q {
-            num: BigInt::from(1),
-            den: BigInt::from(1),
-        },
-        CoeffDomain::Fp(m) => ScalarLit::Fp {
-            value: num_bigint::BigUint::from(1u8),
-            modulus: m.clone(),
-        },
-    }
+    Ok(vals)
 }

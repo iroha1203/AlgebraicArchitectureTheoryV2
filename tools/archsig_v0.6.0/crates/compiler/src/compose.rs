@@ -15,10 +15,13 @@ use archsig_ir::{
     UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
 use archsig_lang::ast::law::InvariantRole;
+use archsig_shigure::algebra::ExprBindings;
+use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::ir::result::SilenceReason;
 use archsig_shigure::ir::result::{ShigureOutcome, Verdict as ShVerdict};
-use archsig_shigure::ir::term::CoeffDomain;
-use num_bigint::BigUint;
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use num_bigint::{BigInt, BigUint};
+use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `archsig compose` の実行モード（6 モード）。
@@ -517,6 +520,96 @@ pub(crate) fn extend_inv_params(
                 out.push(p.clone());
             }
         }
+    }
+}
+
+pub(crate) fn polyexpr_to_affine_row(
+    pe: &PolyExpr,
+    bindings: &ExprBindings,
+    var_order: &VarOrder,
+    domain: &CoeffDomain,
+) -> Option<(Vec<ScalarLit>, ScalarLit)> {
+    let n = var_order.len();
+    match domain {
+        CoeffDomain::Q => {
+            let poly = Poly::from_expr_q(pe, bindings).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let (row, c) = crate::solve_algebraic_finalize::affine_row_from_poly_q(&poly, n);
+            let row_lits = row
+                .into_iter()
+                .map(|r| ScalarLit::rat(r.num().clone(), r.den().clone()))
+                .collect::<Option<Vec<_>>>()?;
+            let c_lit = ScalarLit::rat((-c.clone()).num().clone(), (-c).den().clone())?;
+            Some((row_lits, c_lit))
+        }
+        CoeffDomain::Z => {
+            let poly = Poly::from_expr_z(pe, bindings).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let mut row = vec![zero_lit_domain(domain); n];
+            let mut constant = BigInt::from(0);
+            for (mono, coeff) in poly.terms() {
+                if mono.is_one() {
+                    constant = coeff.clone();
+                } else if let Some((idx, _)) =
+                    mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
+                {
+                    row[idx] = ScalarLit::Z(coeff.clone());
+                }
+            }
+            Some((row, ScalarLit::Z(-constant)))
+        }
+        CoeffDomain::Fp(m) => {
+            let poly = Poly::from_expr_fp(pe, bindings, m).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let mut row = vec![zero_lit_domain(domain); n];
+            let mut c_lit = zero_lit_domain(domain);
+            for (mono, coeff) in poly.terms() {
+                if mono.is_one() {
+                    let v = coeff.value();
+                    let neg_v = if v.is_zero() { BigUint::zero() } else { m - v };
+                    c_lit = ScalarLit::fp(BigInt::from(neg_v), m.clone())?;
+                } else if let Some((idx, _)) =
+                    mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
+                {
+                    row[idx] = ScalarLit::fp(BigInt::from(coeff.value().clone()), m.clone())?;
+                }
+            }
+            Some((row, c_lit))
+        }
+    }
+}
+
+pub(crate) fn zero_lit_domain(domain: &CoeffDomain) -> ScalarLit {
+    match domain {
+        CoeffDomain::Z => ScalarLit::Z(BigInt::from(0)),
+        CoeffDomain::Q => ScalarLit::Q {
+            num: BigInt::from(0),
+            den: BigInt::from(1),
+        },
+        CoeffDomain::Fp(m) => ScalarLit::Fp {
+            value: BigUint::from(0u8),
+            modulus: m.clone(),
+        },
+    }
+}
+
+pub(crate) fn one_lit_domain(domain: &CoeffDomain) -> ScalarLit {
+    match domain {
+        CoeffDomain::Z => ScalarLit::Z(BigInt::from(1)),
+        CoeffDomain::Q => ScalarLit::Q {
+            num: BigInt::from(1),
+            den: BigInt::from(1),
+        },
+        CoeffDomain::Fp(m) => ScalarLit::Fp {
+            value: BigUint::from(1u8),
+            modulus: m.clone(),
+        },
     }
 }
 

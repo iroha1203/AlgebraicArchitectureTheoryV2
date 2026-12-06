@@ -213,7 +213,29 @@ pub fn run_migrate(
     };
 
     // 3. 自動木分解 TreeGroupoidSpec 構成
-    let tree_groupoid = build_auto_tree_groupoid(mig, eff_max_steps.unwrap_or(2) as usize)?;
+    let tree_groupoid = match build_auto_tree_groupoid(
+        mig,
+        eff_max_steps.unwrap_or(2) as usize,
+        ctx.ir.limits.max_enum_points,
+    )? {
+        Ok(tg) => tg,
+        Err(detail) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
 
     if named_bridges.is_none() && state_graph.is_none() && tree_groupoid.is_none() {
         return finalize_compose_undet(
@@ -282,6 +304,22 @@ pub fn run_migrate(
                         command: format!("archsig compose --migrate {} --max-steps 4", mig.qname),
                         reason: "provide finite bound for old word lift search".to_owned(),
                     }],
+                    inputs_doc,
+                },
+            );
+        }
+        Some(MigrateCorrOutcome::Undetermined(code, detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
                     inputs_doc,
                 },
             );

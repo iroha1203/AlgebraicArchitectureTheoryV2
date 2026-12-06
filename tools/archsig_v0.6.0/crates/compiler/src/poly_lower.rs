@@ -127,7 +127,7 @@ struct DomainScanAcc<'a> {
     fp_mods: &'a mut BTreeSet<num_bigint::BigUint>,
 }
 
-fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
+pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
     match ty {
         ResolvedType::Entity(q)
         | ResolvedType::Ref(q)
