@@ -361,7 +361,10 @@ pub(crate) fn build_assembled_ir(
                     first_prov = false;
                 }
                 for (fname, fstate) in &orig_subj.fields {
-                    if !fields.contains_key(fname) {
+                    let should_insert = !fields.contains_key(fname)
+                        || (fields.get(fname).is_some_and(FieldState::is_missing)
+                            && !fstate.is_missing());
+                    if should_insert {
                         let eff = if !multi_type && let Some(val) = asub.fields.get(fname) {
                             FieldState::Known {
                                 ty: match fstate {

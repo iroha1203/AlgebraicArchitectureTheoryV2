@@ -352,7 +352,7 @@ pub fn run_merge_nonabelian_overlap(
             let mut xs = Vec::with_capacity(raw_al.len());
             for an in raw_al {
                 match lookup_elem(an) {
-                    Ok(idx) => xs.push(idx),
+                    Ok(idx) => xs.push(if *inverted { inv_idx[idx] } else { idx }),
                     Err(detail) => {
                         return finalize_compose_undet(
                             ctx,

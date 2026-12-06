@@ -8,8 +8,8 @@ use archsig_lang::ast::expr::ExprKind;
 use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use archsig_shigure::algebra::poly::Poly;
-use archsig_shigure::algebra::scalar::Rat;
-use archsig_shigure::algebra::{ExprBindings, RingCoeff};
+use archsig_shigure::algebra::scalar::{FpElem, Rat};
+use archsig_shigure::algebra::{ExprBindings, FieldCoeff, RingCoeff};
 use archsig_shigure::ir::atlas::GraphEdgeSpec;
 use archsig_shigure::ir::diagnostics::{
     ChartSupportSpec, NerveEdgeSpec, NerveFaceSpec, SupportedNerveSpec,
@@ -17,7 +17,9 @@ use archsig_shigure::ir::diagnostics::{
 use archsig_shigure::ir::int_obs::IntObsComplexSpec;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
+use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt::{Display, Write as _};
 
 pub(crate) struct ReadingGraphs {
     pub(crate) fine_verts: Vec<String>,
@@ -402,6 +404,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
     fine_invs: &[&IrInvariant],
     reading_pairs: &[(String, String)],
     base_domain: &CoeffDomain,
+    snapshots: &[String],
     control: &archsig_common::control::Control,
 ) -> LawComparisonOutcome {
     let reading_map: BTreeMap<&str, &str> = reading_pairs
@@ -480,119 +483,98 @@ pub(crate) fn check_law_compatibility_and_readouts(
     };
     let n = var_order_vec.len();
 
-    // 全不変条件を Q 上のアフィン行へ変換できる場合は厳密 RREF 等価判定を実行
-    let to_q_rows = |polys: &[(String, PolyExpr)]| -> Option<(Vec<Vec<Rat>>, Vec<Rat>)> {
-        let mut mat = Vec::with_capacity(polys.len());
-        let mut rhs = Vec::with_capacity(polys.len());
-        for (_, pe) in polys {
-            let poly = Poly::from_expr_q(pe, &bindings).ok()?;
-            if !poly.is_affine() {
-                return None;
+    let compat_err = match base_domain {
+        CoeffDomain::Fp(p) => {
+            let Some(zero_fp) = FpElem::zero(p.clone()) else {
+                return LawComparisonOutcome::Unsupported(format!(
+                    "compare-reading Fp modulus `{p}` is invalid"
+                ));
+            };
+            let lower_fp = |polys: &[(String, PolyExpr)]| -> Result<Vec<Poly<FpElem>>, String> {
+                polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_fp(pe, &bindings, p).map_err(|e| e.to_string()))
+                    .collect()
+            };
+            let (cp, fp) = match (lower_fp(&coarse_polys), lower_fp(&fine_polys)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
+            };
+            if cp.iter().all(Poly::is_affine) && fp.iter().all(Poly::is_affine) {
+                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_fp);
+                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_fp);
+                check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_fp, &var_order_vec)
+            } else {
+                compare_canonical_poly_sets(&cp, &fp, canonical_poly_key_field)
             }
-            let (row, c) = crate::solve_algebraic_finalize::affine_row_from_poly_q(&poly, n);
-            mat.push(row);
-            rhs.push(-c);
         }
-        Some((mat, rhs))
-    };
-
-    if let (Some((cm, cr)), Some((fm, fr))) = (to_q_rows(&coarse_polys), to_q_rows(&fine_polys)) {
-        let zero = Rat::from_int(BigInt::from(0));
-        let aug_rref = |m: &[Vec<Rat>], r: &[Rat]| -> Result<Vec<Vec<Rat>>, String> {
-            let aug: Vec<Vec<Rat>> = m
-                .iter()
-                .zip(r)
-                .map(|(row, b)| {
-                    let mut x = row.clone();
-                    x.push(b.clone());
-                    x
-                })
-                .collect();
-            let res = rref_field(&aug, n + 1, &zero).map_err(|e| e.to_string())?;
-            Ok(res
-                .matrix
-                .into_iter()
-                .filter(|row| row.iter().any(|c| !c.coeff_is_zero()))
-                .collect())
-        };
-        let (crref, frref) = match (aug_rref(&cm, &cr), aug_rref(&fm, &fr)) {
-            (Ok(a), Ok(b)) => (a, b),
-            (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
-        };
-        let c_sol = solve_affine_field(&cm, &cr, n, &zero).map_err(|e| e.to_string());
-        let f_sol = solve_affine_field(&fm, &fr, n, &zero).map_err(|e| e.to_string());
-        match (c_sol, f_sol) {
-            (
-                Ok(AffineSolutionField::Consistent {
-                    particular: cp,
-                    kernel_basis: ck,
-                    ..
-                }),
-                Ok(AffineSolutionField::Consistent {
-                    particular: fp,
-                    kernel_basis: fk,
-                    ..
-                }),
-            ) => {
-                if crref != frref {
-                    let witness_pt = find_diff_pt(&cp, &ck, &frref, n)
-                        .or_else(|| find_diff_pt(&fp, &fk, &crref, n));
-                    let mut wit_map = BTreeMap::new();
-                    if let Some(pt) = witness_pt {
-                        for (vn, val) in var_order_vec.iter().zip(pt) {
-                            wit_map.insert(vn.clone(), val.to_string());
-                        }
-                    }
-                    return LawComparisonOutcome::Incompatible {
-                        detail: "coarse and fine required invariant solution spaces differ under correspondence reading".to_owned(),
-                        witness: wit_map,
-                    };
+        CoeffDomain::Q => {
+            let zero_q = Rat::from_int(BigInt::from(0));
+            let lower_q = |polys: &[(String, PolyExpr)]| -> Result<Vec<Poly<Rat>>, String> {
+                polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_q(pe, &bindings).map_err(|e| e.to_string()))
+                    .collect()
+            };
+            let (cp, fp) = match (lower_q(&coarse_polys), lower_q(&fine_polys)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
+            };
+            if cp.iter().all(Poly::is_affine) && fp.iter().all(Poly::is_affine) {
+                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_q);
+                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_q);
+                check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_q, &var_order_vec)
+            } else {
+                compare_canonical_poly_sets(&cp, &fp, canonical_poly_key_field)
+            }
+        }
+        CoeffDomain::Z => {
+            let zero_q = Rat::from_int(BigInt::from(0));
+            let lower_q = |polys: &[(String, PolyExpr)]| -> Option<Vec<Poly<Rat>>> {
+                polys
+                    .iter()
+                    .map(|(_, pe)| Poly::from_expr_q(pe, &bindings).ok())
+                    .collect()
+            };
+            if let (Some(cp), Some(fp)) = (lower_q(&coarse_polys), lower_q(&fine_polys))
+                && cp.iter().all(Poly::is_affine)
+                && fp.iter().all(Poly::is_affine)
+            {
+                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_q);
+                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_q);
+                check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_q, &var_order_vec)
+            } else {
+                let lower_z = |polys: &[(String, PolyExpr)]| -> Result<Vec<Poly<BigInt>>, String> {
+                    polys
+                        .iter()
+                        .map(|(_, pe)| Poly::from_expr_z(pe, &bindings).map_err(|e| e.to_string()))
+                        .collect()
+                };
+                match (lower_z(&coarse_polys), lower_z(&fine_polys)) {
+                    (Ok(cz), Ok(fz)) => compare_canonical_poly_sets(&cz, &fz, canonical_poly_key_z),
+                    (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
                 }
             }
-            (
-                Ok(AffineSolutionField::Inconsistent { .. }),
-                Ok(AffineSolutionField::Consistent { particular, .. }),
-            ) => {
-                let wit_map = var_order_vec
-                    .iter()
-                    .zip(particular)
-                    .map(|(vn, val)| (vn.clone(), val.to_string()))
-                    .collect();
-                return LawComparisonOutcome::Incompatible {
-                    detail: "coarse required invariants are unsatisfiable while fine invariants are satisfiable".to_owned(),
-                    witness: wit_map,
-                };
-            }
-            (
-                Ok(AffineSolutionField::Consistent { particular, .. }),
-                Ok(AffineSolutionField::Inconsistent { .. }),
-            ) => {
-                let wit_map = var_order_vec
-                    .iter()
-                    .zip(particular)
-                    .map(|(vn, val)| (vn.clone(), val.to_string()))
-                    .collect();
-                return LawComparisonOutcome::Incompatible {
-                    detail: "fine required invariants are unsatisfiable while coarse invariants are satisfiable".to_owned(),
-                    witness: wit_map,
-                };
-            }
-            (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
-            _ => {}
         }
-    } else {
-        let c_set: BTreeSet<String> = coarse_polys.iter().map(|(_, p)| format!("{p:?}")).collect();
-        let f_set: BTreeSet<String> = fine_polys.iter().map(|(_, p)| format!("{p:?}")).collect();
-        if c_set != f_set {
-            return LawComparisonOutcome::Incompatible {
-                detail: "nonlinear coarse and fine polynomial invariants differ".to_owned(),
-                witness: BTreeMap::new(),
-            };
-        }
+    };
+    if let Some(outcome) = compat_err {
+        return outcome;
     }
 
-    // スナップショットが存在する場合は各 source 上の実際評価値（未違反=0 / 違反=1）を readout に設定
-    let snap_opt: Option<&IrSnapshot> = if ir.object_model.snapshots.len() == 1 {
+    // --snapshot 指定優先、未指定時はワークスペース単一スナップショットを使用して実評価
+    let snap_opt: Option<&IrSnapshot> = if snapshots.len() > 1 {
+        return LawComparisonOutcome::Unsupported(
+            "compare-reading supports at most one --snapshot".to_owned(),
+        );
+    } else if snapshots.len() == 1 {
+        let sname = &snapshots[0];
+        let Some(s) = ir.object_model.snapshots.get(sname) else {
+            return LawComparisonOutcome::Unsupported(format!(
+                "unknown snapshot `{sname}` in compare-reading"
+            ));
+        };
+        Some(s)
+    } else if ir.object_model.snapshots.len() == 1 {
         ir.object_model.snapshots.values().next()
     } else {
         None
@@ -633,20 +615,136 @@ pub(crate) fn check_law_compatibility_and_readouts(
     }
 }
 
-fn find_diff_pt(
-    part: &[Rat],
-    ker: &[Vec<Rat>],
-    other_rref: &[Vec<Rat>],
+fn polys_to_affine_rows<C: RingCoeff>(
+    polys: &[Poly<C>],
     n: usize,
-) -> Option<Vec<Rat>> {
-    let satisfies = |pt: &[Rat]| -> bool {
+    zero: &C,
+) -> (Vec<Vec<C>>, Vec<C>) {
+    let mut mat = Vec::with_capacity(polys.len());
+    let mut rhs = Vec::with_capacity(polys.len());
+    for poly in polys {
+        let mut row = vec![zero.zero_like(); n];
+        let mut const_term = zero.zero_like();
+        for (mono, coeff) in poly.terms() {
+            if mono.is_one() {
+                const_term = coeff.clone();
+            } else if let Some(idx) = mono.exps().iter().position(|&e| e > 0) {
+                row[idx] = coeff.clone();
+            }
+        }
+        mat.push(row);
+        rhs.push(const_term.neg_ref());
+    }
+    (mat, rhs)
+}
+
+fn check_affine_field_compat<C: FieldCoeff + Display>(
+    cm: &[Vec<C>],
+    cr: &[C],
+    fm: &[Vec<C>],
+    fr: &[C],
+    n: usize,
+    zero: &C,
+    var_order_vec: &[String],
+) -> Option<LawComparisonOutcome> {
+    let aug_rref = |m: &[Vec<C>], r: &[C]| -> Result<Vec<Vec<C>>, String> {
+        let aug: Vec<Vec<C>> = m
+            .iter()
+            .zip(r)
+            .map(|(row, b)| {
+                let mut x = row.clone();
+                x.push(b.clone());
+                x
+            })
+            .collect();
+        let res = rref_field(&aug, n + 1, zero).map_err(|e| e.to_string())?;
+        Ok(res
+            .matrix
+            .into_iter()
+            .filter(|row| row.iter().any(|c| !c.coeff_is_zero()))
+            .collect())
+    };
+    let (crref, frref) = match (aug_rref(cm, cr), aug_rref(fm, fr)) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(e), _) | (_, Err(e)) => return Some(LawComparisonOutcome::Unsupported(e)),
+    };
+    let c_sol = solve_affine_field(cm, cr, n, zero).map_err(|e| e.to_string());
+    let f_sol = solve_affine_field(fm, fr, n, zero).map_err(|e| e.to_string());
+    match (c_sol, f_sol) {
+        (
+            Ok(AffineSolutionField::Consistent {
+                particular: cp,
+                kernel_basis: ck,
+                ..
+            }),
+            Ok(AffineSolutionField::Consistent {
+                particular: fp,
+                kernel_basis: fk,
+                ..
+            }),
+        ) => {
+            if crref != frref {
+                let witness_pt = find_diff_pt_field(&cp, &ck, &frref, n, zero)
+                    .or_else(|| find_diff_pt_field(&fp, &fk, &crref, n, zero));
+                let mut wit_map = BTreeMap::new();
+                if let Some(pt) = witness_pt {
+                    for (vn, val) in var_order_vec.iter().zip(pt) {
+                        wit_map.insert(vn.clone(), val.to_string());
+                    }
+                }
+                return Some(LawComparisonOutcome::Incompatible {
+                    detail: "coarse and fine required invariant solution spaces differ under correspondence reading".to_owned(),
+                    witness: wit_map,
+                });
+            }
+            None
+        }
+        (
+            Ok(AffineSolutionField::Inconsistent { .. }),
+            Ok(AffineSolutionField::Consistent { particular, .. }),
+        ) => {
+            let wit_map = var_order_vec
+                .iter()
+                .zip(particular)
+                .map(|(vn, val)| (vn.clone(), val.to_string()))
+                .collect();
+            Some(LawComparisonOutcome::Incompatible {
+                detail: "coarse required invariants are unsatisfiable while fine invariants are satisfiable".to_owned(),
+                witness: wit_map,
+            })
+        }
+        (
+            Ok(AffineSolutionField::Consistent { particular, .. }),
+            Ok(AffineSolutionField::Inconsistent { .. }),
+        ) => {
+            let wit_map = var_order_vec
+                .iter()
+                .zip(particular)
+                .map(|(vn, val)| (vn.clone(), val.to_string()))
+                .collect();
+            Some(LawComparisonOutcome::Incompatible {
+                detail: "fine required invariants are unsatisfiable while coarse invariants are satisfiable".to_owned(),
+                witness: wit_map,
+            })
+        }
+        (Err(e), _) | (_, Err(e)) => Some(LawComparisonOutcome::Unsupported(e)),
+        _ => None,
+    }
+}
+
+fn find_diff_pt_field<C: FieldCoeff>(
+    part: &[C],
+    ker: &[Vec<C>],
+    other_rref: &[Vec<C>],
+    n: usize,
+    zero: &C,
+) -> Option<Vec<C>> {
+    let satisfies = |pt: &[C]| -> bool {
         other_rref.iter().all(|row| {
             let lhs = row[..n]
                 .iter()
                 .zip(pt)
-                .fold(Rat::from_int(BigInt::from(0)), |acc, (a, x)| {
-                    acc + (a.clone() * x.clone())
-                });
+                .fold(zero.zero_like(), |acc, (a, x)| acc.add_ref(&a.mul_ref(x)));
             lhs == row[n]
         })
     };
@@ -654,16 +752,61 @@ fn find_diff_pt(
         return Some(part.to_vec());
     }
     for v in ker {
-        let cand: Vec<Rat> = part
-            .iter()
-            .zip(v)
-            .map(|(a, b)| a.clone() + b.clone())
-            .collect();
+        let cand: Vec<C> = part.iter().zip(v).map(|(a, b)| a.add_ref(b)).collect();
         if !satisfies(&cand) {
             return Some(cand);
         }
     }
     None
+}
+
+fn format_canonical_poly_terms<C: RingCoeff + Display>(
+    terms: impl Iterator<Item = (Vec<u32>, C)>,
+) -> String {
+    let mut s = String::new();
+    for (exps, coeff) in terms {
+        let _ = write!(&mut s, "{exps:?}:{coeff};");
+    }
+    s
+}
+
+fn canonical_poly_key_field<C: FieldCoeff + Display>(poly: &Poly<C>) -> String {
+    let Some((_, lead)) = poly.terms().iter().next_back() else {
+        return String::new();
+    };
+    let inv = lead.coeff_inv();
+    format_canonical_poly_terms(poly.terms().iter().map(|(m, c)| {
+        let norm = if let Some(ref inv_c) = inv {
+            c.mul_ref(inv_c)
+        } else {
+            c.clone()
+        };
+        (m.exps().to_vec(), norm)
+    }))
+}
+
+fn canonical_poly_key_z(poly: &Poly<BigInt>) -> String {
+    let Some((_, lead)) = poly.terms().iter().next_back() else {
+        return String::new();
+    };
+    let flip = *lead < BigInt::zero();
+    format_canonical_poly_terms(poly.terms().iter().map(|(m, c)| {
+        let norm = if flip { -c } else { c.clone() };
+        (m.exps().to_vec(), norm)
+    }))
+}
+
+fn compare_canonical_poly_sets<C: RingCoeff>(
+    cp: &[Poly<C>],
+    fp: &[Poly<C>],
+    key_fn: fn(&Poly<C>) -> String,
+) -> Option<LawComparisonOutcome> {
+    let c_set: BTreeSet<String> = cp.iter().map(key_fn).collect();
+    let f_set: BTreeSet<String> = fp.iter().map(key_fn).collect();
+    (c_set != f_set).then(|| LawComparisonOutcome::Incompatible {
+        detail: "nonlinear coarse and fine polynomial invariants differ".to_owned(),
+        witness: BTreeMap::new(),
+    })
 }
 
 fn eval_inv_violation_on_snap(

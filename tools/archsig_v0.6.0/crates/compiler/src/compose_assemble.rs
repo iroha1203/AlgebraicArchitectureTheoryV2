@@ -380,8 +380,9 @@ pub fn run_assemble(
 
             if !missing_keys.is_empty() {
                 let has_explicit_missing = missing_keys.iter().any(|(_, sub, fld)| {
+                    let orig_sub = sub.split("#t").next().unwrap_or(sub);
                     assembled_subjects
-                        .get(sub)
+                        .get(orig_sub)
                         .and_then(|asub| {
                             asub.members.iter().find_map(|(sid, oid)| {
                                 ctx.ir

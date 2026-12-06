@@ -220,6 +220,15 @@ pub(crate) fn run_transfer_and_path(
                     from_op, to_ops, ..
                 } => {
                     right_ops_seen.insert(from_op.clone());
+                    let from_scalar: Vec<String> = resolve_operation_ir(ctx.ir, &c.module, from_op)
+                        .map(|op| {
+                            op.params
+                                .iter()
+                                .filter(|(_, ty)| entity_or_arrow_qname(ty).is_none())
+                                .map(|(pn, _)| pn.clone())
+                                .collect()
+                        })
+                        .unwrap_or_default();
                     for t in to_ops {
                         left_ops_seen.insert(t.clone());
                     }
@@ -227,9 +236,32 @@ pub(crate) fn run_transfer_and_path(
                         after_operation: from_op.clone(),
                         steps: to_ops
                             .iter()
-                            .map(|op| TranslatedStep {
-                                before_operation: op.clone(),
-                                arg_exprs: Vec::new(),
+                            .map(|op_name| {
+                                let arg_exprs = resolve_operation_ir(ctx.ir, &c.module, op_name)
+                                    .map(|bop| {
+                                        let b_scalar: Vec<&str> = bop
+                                            .params
+                                            .iter()
+                                            .filter(|(_, ty)| entity_or_arrow_qname(ty).is_none())
+                                            .map(|(pn, _)| pn.as_str())
+                                            .collect();
+                                        b_scalar
+                                            .iter()
+                                            .enumerate()
+                                            .filter_map(|(ti, bp)| {
+                                                if from_scalar.iter().any(|fp| fp == bp) {
+                                                    Some(PolyExpr::arg(*bp))
+                                                } else {
+                                                    from_scalar.get(ti).map(PolyExpr::arg)
+                                                }
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                                TranslatedStep {
+                                    before_operation: op_name.clone(),
+                                    arg_exprs,
+                                }
                             })
                             .collect(),
                         provenance: sref.clone(),
@@ -241,11 +273,12 @@ pub(crate) fn run_transfer_and_path(
                     steps: ws,
                     ..
                 } if idx + 1 == corrs.len() => {
+                    let scalar_args = word_scalar_args(c, wparams);
                     let mut w_env = make_corr_env(ctx.ir, &c.module, &domain, rp, &after_coords);
-                    for p in wparams {
+                    for a_name in &scalar_args {
                         w_env
                             .var_polys
-                            .insert(p.name.clone(), PolyExpr::arg(&p.name));
+                            .insert(a_name.clone(), PolyExpr::arg(a_name));
                     }
                     let mut step_specs = Vec::with_capacity(ws.len());
                     for s in ws {
@@ -274,7 +307,7 @@ pub(crate) fn run_transfer_and_path(
                     }
                     word_checks.push(WordCheckSpec {
                         name: name.clone(),
-                        args: Vec::new(),
+                        args: scalar_args,
                         steps: step_specs,
                         provenance: sref.clone(),
                     });
@@ -286,11 +319,12 @@ pub(crate) fn run_transfer_and_path(
                     max_length,
                     ..
                 } if idx == 0 => {
-                    let mut w_env = make_corr_env(ctx.ir, &c.module, &domain, rp, &after_coords);
-                    for p in wparams {
+                    let scalar_args = word_scalar_args(c, wparams);
+                    let mut w_env = make_corr_env(ctx.ir, &c.module, &domain, lp, &before_coords);
+                    for a_name in &scalar_args {
                         w_env
                             .var_polys
-                            .insert(p.name.clone(), PolyExpr::arg(&p.name));
+                            .insert(a_name.clone(), PolyExpr::arg(a_name));
                     }
                     let mut step_specs = Vec::with_capacity(ws.len());
                     for s in ws {
@@ -319,7 +353,7 @@ pub(crate) fn run_transfer_and_path(
                     }
                     old_word_lifts.push(OldWordLiftSpec {
                         name: name.clone(),
-                        args: Vec::new(),
+                        args: scalar_args,
                         target_steps: step_specs,
                         max_length: max_length.or(max_steps_eff).map(|v| v as usize),
                         provenance: sref.clone(),
@@ -829,6 +863,21 @@ fn collect_expr_fields(e: &Expr, param_name: &str, out: &mut BTreeSet<String>) {
         }
         _ => {}
     }
+}
+
+fn word_scalar_args(
+    corr: &IrCorrespondence,
+    wparams: &[archsig_lang::ast::types::Param],
+) -> Vec<String> {
+    wparams
+        .iter()
+        .filter(|p| {
+            !corr.raw_ast.left_params.iter().any(|lp| lp.name == p.name)
+                && !corr.raw_ast.right_params.iter().any(|rp| rp.name == p.name)
+                && !matches!(p.ty.kind, archsig_lang::ast::types::TypeExprKind::Named(_))
+        })
+        .map(|p| p.name.clone())
+        .collect()
 }
 
 fn is_entity_arg_expr(

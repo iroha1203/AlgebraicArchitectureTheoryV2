@@ -5,6 +5,9 @@ use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, entity_or_arrow_qname, expr_to_poly, formula_to_poly_equations,
     scalar_from_typed_ir_value,
 };
+use crate::solve_lower_expr::{WhenEvalResult, eval_fixed_when};
+use crate::solve_lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
+use archsig_common::control::{Control, Signal};
 use archsig_ir::model::IrExpose;
 use archsig_ir::{
     FieldState, IrChange, IrInvariant, IrResult, IrSnapshot, UndeterminedCode, UnifiedIr,
@@ -31,10 +34,12 @@ pub(crate) struct AffineVisArgs<'a> {
     pub(crate) global_coords: &'a [String],
     pub(crate) domain: &'a CoeffDomain,
     pub(crate) prov: Provenance,
+    pub(crate) control: &'a Control,
 }
 
 pub(crate) enum AffineVisBuild {
     Ready(Box<VisibilityTaskSpec>),
+    Interrupted(Signal, String),
     Undetermined(UndeterminedCode, String),
 }
 
@@ -49,6 +54,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
         global_coords,
         domain,
         prov,
+        control,
     } = args;
     let n = global_coords.len();
     let (var_order, bindings) = ExprBindings::from_slices(global_coords, &[], &[])
@@ -93,6 +99,8 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
     let mut eval_matrix = Vec::new();
     let mut eval_offset = Vec::new();
 
+    let mutable_tf: BTreeSet<(String, String)> =
+        ch.allows.iter().map(|a| a.type_field.clone()).collect();
     for inv in req_invs {
         if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
             return Ok(AffineVisBuild::Undetermined(
@@ -113,9 +121,56 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 ),
             ));
         };
+        if let Some(wexpr) = &inv.raw_ast.when_expr
+            && expr_touches_mutable_or_search(
+                wexpr,
+                &MutableScanCtx {
+                    ir,
+                    module_name: &inv.module,
+                    using_schemas: &snap.using_schemas,
+                    entity_params: &inv.entity_params,
+                    search_vars: &[],
+                    mutable_type_fields: &mutable_tf,
+                },
+            )
+        {
+            return Ok(AffineVisBuild::Undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "visibility invariant `{}` `when` guard references mutable slot(s)",
+                    inv.qname
+                ),
+            ));
+        }
         for (sid, subj) in &snap.subjects {
             if subj.type_qname != ep_tq {
                 continue;
+            }
+            if let Some(wexpr) = &inv.raw_ast.when_expr {
+                let tup = BTreeMap::from([(ep.clone(), sid.clone())]);
+                match eval_fixed_when(ir, &snap.id, &inv.module, snap, wexpr, &tup, control) {
+                    WhenEvalResult::True => {}
+                    WhenEvalResult::False => continue,
+                    WhenEvalResult::Missing { slots, .. } => {
+                        return Ok(AffineVisBuild::Undetermined(
+                            UndeterminedCode::UnobservedDependency,
+                            format!(
+                                "visibility invariant `{}` `when` guard depends on {} unobserved slot(s)",
+                                inv.qname,
+                                slots.len()
+                            ),
+                        ));
+                    }
+                    WhenEvalResult::Invalid(msg) => {
+                        return Ok(AffineVisBuild::Undetermined(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            msg,
+                        ));
+                    }
+                    WhenEvalResult::Interrupted(sig, detail) => {
+                        return Ok(AffineVisBuild::Interrupted(sig, detail));
+                    }
+                }
             }
             let mut fvars = BTreeMap::new();
             for ((s, f), pe) in &slot_map {

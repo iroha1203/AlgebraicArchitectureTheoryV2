@@ -220,7 +220,7 @@ pub fn run_internal_replace(
     }
 
     let mut nonlinear = false;
-    let before_laws = lower_side_laws(LowerSideArgs {
+    let before_laws = match lower_side_laws(LowerSideArgs {
         ir: ctx.ir,
         snap_opt,
         invs: &before_invs,
@@ -232,8 +232,26 @@ pub fn run_internal_replace(
         internal_vars: &mut before_internal,
         slot_var_map: &mut slot_var_map,
         nonlinear: &mut nonlinear,
-    });
-    let after_laws = lower_side_laws(LowerSideArgs {
+    }) {
+        Ok(v) => v,
+        Err((code, detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+    let after_laws = match lower_side_laws(LowerSideArgs {
         ir: ctx.ir,
         snap_opt,
         invs: &after_invs,
@@ -245,7 +263,25 @@ pub fn run_internal_replace(
         internal_vars: &mut after_internal,
         slot_var_map: &mut slot_var_map,
         nonlinear: &mut nonlinear,
-    });
+    }) {
+        Ok(v) => v,
+        Err((code, detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
 
     if shared_vars.is_empty() && external_vars.is_empty() {
         return finalize_compose_undet(
@@ -455,7 +491,9 @@ struct LowerSideArgs<'a> {
     nonlinear: &'a mut bool,
 }
 
-fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
+fn lower_side_laws(
+    args: LowerSideArgs<'_>,
+) -> Result<Vec<OpenRepairLawSpec>, (UndeterminedCode, String)> {
     let LowerSideArgs {
         ir,
         snap_opt,
@@ -471,6 +509,15 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
     } = args;
     let mut out = Vec::new();
     for inv in invs {
+        if inv.raw_ast.when_expr.is_some() {
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "internal-replace does not support conditional `when` guard on invariant `{}`",
+                    inv.qname
+                ),
+            ));
+        }
         let mut field_vars = BTreeMap::new();
         for (pname, pty) in &inv.entity_params {
             let Some(tq) = entity_or_arrow_qname(pty) else {
@@ -534,7 +581,7 @@ fn lower_side_laws(args: LowerSideArgs<'_>) -> Vec<OpenRepairLawSpec> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {

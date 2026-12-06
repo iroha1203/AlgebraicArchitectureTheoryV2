@@ -28,8 +28,8 @@ use archsig_shigure::ir::diagnostics::{
     DiagnosticsTaskSpec, ExplicitZComplexSpec, StaticLawReadoutSpec, validate_diagnostics_task,
 };
 use archsig_shigure::ir::int_obs::{
-    IntObsPeriodBoundSpec, IntObsRepairCheckSpec, IntObsTaskSpec, IntObsZeroReflectionSpec,
-    validate_int_obs_task,
+    IntObsComplexSpec, IntObsPeriodBoundSpec, IntObsRepairCheckSpec, IntObsTaskSpec,
+    IntObsZeroReflectionSpec, validate_int_obs_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::result::{ShigureOutcome, Verdict as ShVerdict};
@@ -220,6 +220,7 @@ pub fn run_compare_reading(
         &fine_invs,
         &reading_pairs,
         &base_domain,
+        &req.snapshots,
         ctx.control,
     );
     let (law_names, static_laws) = match law_cmp {
@@ -519,13 +520,16 @@ pub fn run_compare_reading(
     } else {
         vec![ScalarLit::int(0); dim0_f]
     };
-    let zero_reflection = if fine_complex.dims.len() == coarse_complex.dims.len() {
-        if fine_complex.dims.len() == 1 {
-            Some(IntObsZeroReflectionSpec {
-                degree: 0,
-                maps: BTreeMap::from([(0usize, refl_mat0)]),
-            })
-        } else if fine_complex.dims.len() == 2 {
+    let (target_complex_zr, zero_reflection) =
+        if fine_complex.dims.len() == 1 && coarse_complex.dims.len() == 1 {
+            (
+                Some(coarse_complex.clone()),
+                Some(IntObsZeroReflectionSpec {
+                    degree: 0,
+                    maps: BTreeMap::from([(0usize, refl_mat0)]),
+                }),
+            )
+        } else if fine_complex.dims.len() == 2 && coarse_complex.dims.len() == 2 {
             let dim1_f = fine_complex.dims[1];
             let dim1_c = coarse_complex.dims[1];
             let coarse_edge_idx: BTreeMap<&str, (usize, &str, &str)> = coarse_nerve
@@ -558,22 +562,31 @@ pub fn run_compare_reading(
                 (Some(df), Some(dc)) => chain_map_commutes_0(&refl_mat0, &refl_mat1, df, dc),
                 _ => false,
             };
-            commutes.then(|| IntObsZeroReflectionSpec {
-                degree: 0,
+            let zr = commutes.then(|| IntObsZeroReflectionSpec {
+                degree: 1,
                 maps: BTreeMap::from([(0usize, refl_mat0), (1usize, refl_mat1)]),
-            })
+            });
+            (zr.as_ref().map(|_| coarse_complex.clone()), zr)
+        } else if fine_complex.dims.len() == 2 && coarse_complex.dims.len() == 1 {
+            let padded_coarse = IntObsComplexSpec {
+                name: coarse_complex.name.clone(),
+                dims: vec![dim0_c, 0],
+                diffs: BTreeMap::from([(0usize, Vec::new())]),
+            };
+            let zr = Some(IntObsZeroReflectionSpec {
+                degree: 1,
+                maps: BTreeMap::from([(0usize, refl_mat0), (1usize, Vec::new())]),
+            });
+            (Some(padded_coarse), zr)
         } else {
-            None
-        }
-    } else {
-        None
-    };
+            (None, None)
+        };
     let mut int_obs_spec = IntObsTaskSpec {
         name: format!("int_obs:{coarse_mod}_vs_{fine_mod}"),
         coeff_domain: CoeffDomain::Z,
         unobserved_slots: Vec::new(),
         complex: fine_complex.clone(),
-        target_complex: zero_reflection.as_ref().map(|_| coarse_complex.clone()),
+        target_complex: target_complex_zr,
         repair_check: Some(IntObsRepairCheckSpec {
             degree: 0,
             cocycle: vec![ScalarLit::int(0); dim0_f],

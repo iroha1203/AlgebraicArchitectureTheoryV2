@@ -103,12 +103,12 @@ pub fn run_visibility(
     let mut is_numeric_only = true;
     for (sid, subj) in &snap.subjects {
         for (fname, fstate) in &subj.fields {
+            let tf = (subj.type_qname.clone(), fname.clone());
             let in_scope = exposes.iter().any(|e| {
-                e.reads_fields
-                    .contains(&(subj.type_qname.clone(), fname.clone()))
-            }) || ch
-                .target_fields
-                .contains(&(subj.type_qname.clone(), fname.clone()));
+                e.reads_fields.contains(&tf)
+                    || e.optional_reads.iter().any(|o| o.fields.contains(&tf))
+            }) || ch.target_fields.contains(&tf)
+                || req_invs.iter().any(|inv| inv.support_fields.contains(&tf));
             if fstate.is_missing() {
                 if in_scope {
                     unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
@@ -127,6 +127,16 @@ pub fn run_visibility(
                 let _ = ty;
                 slot_coords.push((sid.clone(), fname.clone(), format!("{sid}_{fname}")));
             }
+        }
+    }
+    for (_, pty) in &ch.params {
+        if entity_or_arrow_qname(pty).is_none()
+            && matches!(
+                pty,
+                ResolvedType::Bool | ResolvedType::Data(_) | ResolvedType::Unit
+            )
+        {
+            is_numeric_only = false;
         }
     }
     if slot_coords.is_empty() {
@@ -277,8 +287,14 @@ pub fn run_visibility(
             global_coords: &global_coords,
             domain: &domain,
             prov,
+            control: ctx.control,
         })? {
             AffineVisBuild::Ready(spec) => *spec,
+            AffineVisBuild::Interrupted(sig, detail) => {
+                return finalize_interrupted(
+                    ctx, "compose", canon, sig, detail, backends, inputs_doc,
+                );
+            }
             AffineVisBuild::Undetermined(code, detail) => {
                 return finalize_compose_undet(
                     ctx,
@@ -407,6 +423,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(FiniteVisBuild::Interrupted(signal, detail));
             }
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                return Ok(FiniteVisBuild::Undetermined(code, detail));
+            }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
         if vals.len() > max_pts {
@@ -509,6 +528,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         Err(EvalError::Interrupted { signal, detail }) => {
                             return Ok(FiniteVisBuild::Interrupted(signal, detail));
                         }
+                        Err(EvalError::Undetermined { code, detail, .. }) => {
+                            return Ok(FiniteVisBuild::Undetermined(code, detail));
+                        }
                         Err(e) => return Err(eval_err_to_ir(e)),
                     }
                 }
@@ -537,6 +559,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             Ok(r) => r,
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(FiniteVisBuild::Interrupted(signal, detail));
+            }
+            Err(EvalError::Undetermined { code, detail, .. }) => {
+                return Ok(FiniteVisBuild::Undetermined(code, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
@@ -591,60 +616,90 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
 
     let mut candidates = Vec::new();
     for ex in exposes {
-        for (oi, opt) in ex.optional_reads.iter().enumerate() {
-            let mut cand_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-            for (ri, r) in per_patch_rows[0].iter().enumerate() {
-                let extra: Vec<String> = slot_coords
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, (sid, fld, _))| {
-                        snap.subjects.get(sid).is_some_and(|s| {
-                            opt.fields.contains(&(s.type_qname.clone(), fld.clone()))
-                        })
-                    })
-                    .map(|(ci, _)| r.values[ci].clone())
-                    .collect();
-                let _ = &overlays[ri];
-                cand_map.insert(r.id.clone(), extra);
+        let mut opt_idx = 0usize;
+        for cl in &ex.raw_ast.clauses {
+            if let ExposeClause::OptionalReads { expr, cost, .. } = cl {
+                let mut cand_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+                for (ri, r) in per_patch_rows[0].iter().enumerate() {
+                    let extra = match eval_expose_exprs(
+                        ir,
+                        snap,
+                        &overlays[ri],
+                        ex,
+                        &[expr],
+                        ctx.control,
+                    ) {
+                        Ok(v) => v,
+                        Err(FiniteEvalErr::Interrupted(sig, d)) => {
+                            return Ok(FiniteVisBuild::Interrupted(sig, d));
+                        }
+                        Err(FiniteEvalErr::Undet(c, d)) => {
+                            return Ok(FiniteVisBuild::Undetermined(c, d));
+                        }
+                        Err(FiniteEvalErr::Fatal(e)) => return Err(e),
+                    };
+                    cand_map.insert(r.id.clone(), extra);
+                }
+                let cost_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
+                candidates.push(VisibilityTableCandidateSpec {
+                    id: format!("{}::opt_{opt_idx}", ex.qname),
+                    cost: cost_rat,
+                    origin: prov.clone(),
+                    kind: VisibilityTableCandidateKind::Local {
+                        patch: ex.qname.clone(),
+                        map: cand_map,
+                    },
+                });
+                opt_idx += 1;
             }
-            let cost = opt.cost.as_ref().and_then(|c| {
-                archsig_shigure::algebra::scalar::Rat::new(c.num.clone(), c.den.clone())
-            });
-            candidates.push(VisibilityTableCandidateSpec {
-                id: format!("{}::opt_{oi}", ex.qname),
-                cost,
-                origin: prov.clone(),
-                kind: VisibilityTableCandidateKind::Local {
-                    patch: ex.qname.clone(),
-                    map: cand_map,
-                },
-            });
         }
     }
 
     let mut shared_readouts = Vec::new();
     if exposes.len() >= 2 {
+        let patch_exprs: Vec<Vec<(String, &archsig_lang::ast::expr::Expr)>> = exposes
+            .iter()
+            .map(|ex| {
+                let mut items = Vec::new();
+                for cl in &ex.raw_ast.clauses {
+                    if let ExposeClause::Reads { exprs, .. } = cl {
+                        for e in exprs {
+                            items.push((archsig_lang::fmt::expr::format_expr(e), e));
+                        }
+                    }
+                }
+                items
+            })
+            .collect();
         for i in 0..exposes.len() {
+            let keys_i: BTreeSet<&str> = patch_exprs[i].iter().map(|(k, _)| k.as_str()).collect();
             for j in (i + 1)..exposes.len() {
-                let common: BTreeSet<_> = exposes[i]
-                    .reads_fields
-                    .intersection(&exposes[j].reads_fields)
-                    .cloned()
+                let common_exprs: Vec<&archsig_lang::ast::expr::Expr> = patch_exprs[j]
+                    .iter()
+                    .filter(|(k, _)| keys_i.contains(k.as_str()))
+                    .map(|(_, e)| *e)
                     .collect();
-                if !common.is_empty() {
+                if !common_exprs.is_empty() {
                     let mut lm = BTreeMap::new();
                     let mut rm = BTreeMap::new();
-                    for r in &per_patch_rows[0] {
-                        let vals: Vec<String> = slot_coords
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, (sid, fld, _))| {
-                                snap.subjects.get(sid).is_some_and(|s| {
-                                    common.contains(&(s.type_qname.clone(), fld.clone()))
-                                })
-                            })
-                            .map(|(ci, _)| r.values[ci].clone())
-                            .collect();
+                    for (ri, r) in per_patch_rows[0].iter().enumerate() {
+                        let vals = match eval_expose_exprs(
+                            ir,
+                            snap,
+                            &overlays[ri],
+                            exposes[i],
+                            &common_exprs,
+                            ctx.control,
+                        ) {
+                            Ok(v) => v,
+                            Err(FiniteEvalErr::Interrupted(sig, d)) => {
+                                return Ok(FiniteVisBuild::Interrupted(sig, d));
+                            }
+                            Err(FiniteEvalErr::Undet(c, d)) => {
+                                return Ok(FiniteVisBuild::Undetermined(c, d));
+                            }
+                            Err(FiniteEvalErr::Fatal(e)) => return Err(e),
+                        };
                         lm.insert(r.id.clone(), vals.clone());
                         rm.insert(r.id.clone(), vals);
                     }
@@ -690,6 +745,23 @@ fn eval_expose_reads(
     ex: &IrExpose,
     control: &archsig_common::control::Control,
 ) -> Result<Vec<String>, FiniteEvalErr> {
+    let mut exprs = Vec::new();
+    for cl in &ex.raw_ast.clauses {
+        if let ExposeClause::Reads { exprs: es, .. } = cl {
+            exprs.extend(es.iter());
+        }
+    }
+    eval_expose_exprs(ir, snap, ov, ex, &exprs, control)
+}
+
+fn eval_expose_exprs(
+    ir: &UnifiedIr,
+    snap: &IrSnapshot,
+    ov: &archsig_eval::SnapshotOverlay,
+    ex: &IrExpose,
+    exprs: &[&archsig_lang::ast::expr::Expr],
+    control: &archsig_common::control::Control,
+) -> Result<Vec<String>, FiniteEvalErr> {
     let ectx = EvalCtx {
         ir,
         snapshot_id: &snap.id,
@@ -725,27 +797,26 @@ fn eval_expose_reads(
             }),
         );
         let mut tr = EvalTrace::default();
-        for cl in &ex.raw_ast.clauses {
-            if let ExposeClause::Reads { exprs, .. } = cl {
-                for expr in exprs {
-                    match eval_expr(&ectx, expr, &env, &mut tr, 0) {
-                        Ok(v) => match v.into_ir_value() {
-                            Some(ir_v) if ir_v != IrValue::Missing => {
-                                vals.push(format_ir_value(&ir_v));
-                            }
-                            _ => {
-                                return Err(FiniteEvalErr::Undet(
-                                    UndeterminedCode::UnobservedDependency,
-                                    format!("expose `{}` read observed missing slot", ex.qname),
-                                ));
-                            }
-                        },
-                        Err(EvalError::Interrupted { signal, detail }) => {
-                            return Err(FiniteEvalErr::Interrupted(signal, detail));
-                        }
-                        Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
+        for expr in exprs {
+            match eval_expr(&ectx, expr, &env, &mut tr, 0) {
+                Ok(v) => match v.into_ir_value() {
+                    Some(ir_v) if ir_v != IrValue::Missing => {
+                        vals.push(format_ir_value(&ir_v));
                     }
+                    _ => {
+                        return Err(FiniteEvalErr::Undet(
+                            UndeterminedCode::UnobservedDependency,
+                            format!("expose `{}` read observed missing slot", ex.qname),
+                        ));
+                    }
+                },
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Err(FiniteEvalErr::Interrupted(signal, detail));
                 }
+                Err(EvalError::Undetermined { code, detail, .. }) => {
+                    return Err(FiniteEvalErr::Undet(code, detail));
+                }
+                Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
             }
         }
     }

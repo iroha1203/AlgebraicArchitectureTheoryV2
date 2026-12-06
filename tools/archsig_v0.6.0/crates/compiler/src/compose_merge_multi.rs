@@ -211,6 +211,76 @@ pub fn run_merge_triple_lift(
         }
     }
 
+    if vars.is_empty() {
+        if !unobserved.is_empty() {
+            let mut key_set = BTreeSet::new();
+            for raw in &unobserved {
+                let mut parts = raw.split('.');
+                if let (Some(s), Some(sub), Some(fld)) = (parts.next(), parts.next(), parts.next())
+                {
+                    key_set.insert((s.to_owned(), sub.to_owned(), fld.to_owned()));
+                }
+            }
+            let missing_slots =
+                crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap_id, &key_set);
+            let detail = format!(
+                "unobserved slot(s) in triple_lift: {}",
+                unobserved.join(", ")
+            );
+            return crate::shigure_bridge::finalize_compute_outcome(
+                ctx,
+                cache_key,
+                crate::shigure_bridge::ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: archsig_ir::Verdict::Undetermined,
+                    interrupt_kind: None,
+                    summary: detail.clone(),
+                    findings: vec![archsig_ir::Finding {
+                        id: "f_triple_lift_unobserved".to_owned(),
+                        kind: archsig_ir::FindingKind::UndeterminedReason,
+                        severity: archsig_ir::Severity::Blocking,
+                        code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                        title: detail.clone(),
+                        detail: archsig_ir::WireJson::Null,
+                        locations: Vec::new(),
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: backends,
+                    applicability_satisfied: false,
+                    bounded: true,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat: detail,
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: archsig_ir::WireJson::obj([(
+                        "checked",
+                        archsig_ir::WireJson::Bool(false),
+                    )]),
+                    inputs_doc,
+                },
+            );
+        }
+        return finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: "no observed numeric slots available for triple_lift merge".to_owned(),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
     let mut laws = Vec::new();
     for inv in &req_invs {
         let (ep_name, ep_ty) = &inv.entity_params[0];
