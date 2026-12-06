@@ -134,6 +134,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "shigure_visibility(Base.Vis, snapshot=snap1)",
         "shigure_safe_scheme(Base.Ss, snapshot=snap1)",
         "shigure_multi_lift(Base.Ml, snapshot=snap1)",
+        "shigure_open_repair(Base.Or, snapshot=snap1)",
     ] {
         let valid_ask = "p=shigure_solve(LedgerMigration.P1AtomicMarked)".to_owned();
         assert_eq!(
@@ -164,6 +165,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "a=shigure_visibility([7])",
         "a=shigure_safe_scheme(.ss)",
         "a=shigure_multi_lift([8])",
+        "a=shigure_open_repair([9])",
     ] {
         let msg = parse::parse_single_ask(bad).unwrap_err();
         assert!(
@@ -288,6 +290,12 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
             "R.MlTask",
             Some("snap1"),
         ),
+        (
+            "or1=shigure_open_repair(R.OrTask, snapshot=snap1)",
+            ShigureCliQuery::OpenRepair,
+            "R.OrTask",
+            Some("snap1"),
+        ),
     ] {
         assert_eq!(classify_asks(&[ask.to_owned()]), AskPartition::AllShigure);
         let parsed = parse::parse_single_ask(ask).unwrap();
@@ -313,6 +321,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "x=shigure_visibility_extra(Foo)",
         "x=shigure_safe_scheme_extra(Foo)",
         "x=shigure_multi_lift_extra(Foo)",
+        "x=shigure_open_repair_extra(Foo)",
     ] {
         assert_eq!(classify_asks(&[extra.to_owned()]), AskPartition::None);
     }
@@ -334,6 +343,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "b=shigure_visibility(R.Vis)",
         "b=shigure_safe_scheme(R.Ss)",
         "b=shigure_multi_lift(R.Ml)",
+        "b=shigure_open_repair(R.Or)",
     ] {
         assert_eq!(
             classify_asks(&[
@@ -360,6 +370,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
     assert!(parse::parse_single_ask("vis=shigure_visibility(R.Vis, foo=bar)").is_err());
     assert!(parse::parse_single_ask("ss=shigure_safe_scheme(R.Ss, foo=bar)").is_err());
     assert!(parse::parse_single_ask("ml=shigure_multi_lift(R.Ml, foo=bar)").is_err());
+    assert!(parse::parse_single_ask("or1=shigure_open_repair(R.Or, foo=bar)").is_err());
 }
 
 #[test]

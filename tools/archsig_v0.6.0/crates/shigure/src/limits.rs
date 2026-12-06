@@ -50,6 +50,8 @@ pub const DEFAULT_MAX_SAFE_SCHEME_WORD_LENGTH: usize = 16;
 pub const DEFAULT_MAX_SAFE_SCHEME_GENERATORS: usize = 128;
 pub const DEFAULT_MAX_FITTING_MINORS: usize = 1_024;
 pub const DEFAULT_MAX_NONABELIAN_GROUP_SEARCH: usize = 65_536;
+pub const DEFAULT_MAX_OPEN_REPAIR_CELLS: usize = 256;
+pub const DEFAULT_MAX_OPEN_REPAIR_SCOPES: usize = 64;
 
 /// `crates/shigure/src/` 全体の計算資源上限を一元管理する構造体。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,6 +100,8 @@ pub struct ShigureLimits {
     pub max_safe_scheme_generators: usize,
     pub max_fitting_minors: usize,
     pub max_nonabelian_group_search: usize,
+    pub max_open_repair_cells: usize,
+    pub max_open_repair_scopes: usize,
 }
 
 impl Default for ShigureLimits {
@@ -147,6 +151,8 @@ impl Default for ShigureLimits {
             max_safe_scheme_generators: DEFAULT_MAX_SAFE_SCHEME_GENERATORS,
             max_fitting_minors: DEFAULT_MAX_FITTING_MINORS,
             max_nonabelian_group_search: DEFAULT_MAX_NONABELIAN_GROUP_SEARCH,
+            max_open_repair_cells: DEFAULT_MAX_OPEN_REPAIR_CELLS,
+            max_open_repair_scopes: DEFAULT_MAX_OPEN_REPAIR_SCOPES,
         }
     }
 }
@@ -196,6 +202,8 @@ const FIELD_NAMES: &[&str] = &[
     "max_safe_scheme_generators",
     "max_fitting_minors",
     "max_nonabelian_group_search",
+    "max_open_repair_cells",
+    "max_open_repair_scopes",
 ];
 
 impl ShigureLimits {
@@ -251,6 +259,8 @@ impl ShigureLimits {
             "max_safe_scheme_generators" => self.max_safe_scheme_generators as u64,
             "max_fitting_minors" => self.max_fitting_minors as u64,
             "max_nonabelian_group_search" => self.max_nonabelian_group_search as u64,
+            "max_open_repair_cells" => self.max_open_repair_cells as u64,
+            "max_open_repair_scopes" => self.max_open_repair_scopes as u64,
             _ => return None,
         })
     }
@@ -308,6 +318,8 @@ impl ShigureLimits {
             "max_safe_scheme_generators" => self.max_safe_scheme_generators = to_usize(value)?,
             "max_fitting_minors" => self.max_fitting_minors = to_usize(value)?,
             "max_nonabelian_group_search" => self.max_nonabelian_group_search = to_usize(value)?,
+            "max_open_repair_cells" => self.max_open_repair_cells = to_usize(value)?,
+            "max_open_repair_scopes" => self.max_open_repair_scopes = to_usize(value)?,
             _ => {
                 return Err(format!(
                     "unknown shigure limit `{name}`; expected one of: {}",
@@ -432,14 +444,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shigure_limits_default_and_roundtrip_all_44_fields() {
+    fn shigure_limits_default_and_roundtrip_all_46_fields() {
         let mut limits = ShigureLimits::default();
-        assert_eq!(ShigureLimits::field_names().len(), 44);
+        assert_eq!(ShigureLimits::field_names().len(), 46);
         let json = limits.to_json();
         let Json::Obj(ref map) = json else {
             panic!("limits json must be object");
         };
-        assert_eq!(map.len(), 44);
+        assert_eq!(map.len(), 46);
         for &name in ShigureLimits::field_names() {
             let v = limits.get(name).unwrap();
             assert!(v > 0);

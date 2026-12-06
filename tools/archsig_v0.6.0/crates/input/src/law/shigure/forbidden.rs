@@ -310,6 +310,21 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "smooth_chart_exists",
     "presentation_equivalent",
     "lost_tangent_directions",
+    // 第11章 §11.12 結論注入禁止欄（#6840）
+    "impossibility_confirmed",
+    "dual_functional",
+    "dual_pairing",
+    "ambient_pullback_verified",
+    "local_repair",
+    "shared_relation_equal",
+    "pinning_counterexample",
+    "boundary_counterexample",
+    "groupoid_equivalent",
+    "subdivision_verified",
+    "strict_iso_verified",
+    "before_shared_dim",
+    "after_shared_dim",
+    "closed_cover_valid",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

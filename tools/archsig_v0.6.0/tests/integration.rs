@@ -60,6 +60,7 @@ mod cli_scale_linear;
 mod cli_shell_expansion;
 mod cli_shigure;
 mod cli_shigure_app_e;
+mod cli_shigure_ch11;
 mod cli_shigure_ch12;
 mod cli_shigure_ch20;
 mod cli_shigure_ch21;

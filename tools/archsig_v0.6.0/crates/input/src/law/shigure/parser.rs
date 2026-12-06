@@ -19,7 +19,7 @@ impl<E: InputError> Parser<E> {
         self.expect_kw("shigure")?;
         let Some(tok) = self.peek().cloned() else {
             return self.err(
-                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, or `multi_lift`) after `shigure`",
+                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, or `open_repair`) after `shigure`",
             );
         };
         if tok.kind != TokenKind::Name {
@@ -105,8 +105,11 @@ impl<E: InputError> Parser<E> {
             "multi_lift" => self
                 .parse_shigure_multi_lift(start)
                 .map(|m| ShigureDeclAst::MultiLift(Box::new(m))),
+            "open_repair" => self
+                .parse_shigure_open_repair(start)
+                .map(|o| ShigureDeclAst::OpenRepair(Box::new(o))),
             other => self.err(format!(
-                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, or `multi_lift`"
+                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, or `open_repair`"
             )),
         }
     }

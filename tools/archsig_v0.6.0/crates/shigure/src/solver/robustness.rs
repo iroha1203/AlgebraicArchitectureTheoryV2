@@ -273,6 +273,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -358,6 +359,7 @@ fn undetermined_robustness(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -632,6 +634,7 @@ fn finish_empty_fiber_outcome(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 

@@ -315,6 +315,12 @@ pub enum MathClause {
     AatCh12Thm12Dot21,
     AatCh12Prop12Dot23,
     AatAppCLemCDot11,
+    /// AAT 第IV部 第11章 §11.6–11.8, §11.12（閉部分観測からの双対不能証拠と共有境界固定の内部置換）。
+    AatCh11Thm11Dot9,
+    AatCh11Prop11Dot10,
+    AatCh11Thm11Dot12,
+    AatCh11Thm11Dot24,
+    AatCh11Cor11Dot25,
 }
 
 impl MathClause {
@@ -493,6 +499,11 @@ impl MathClause {
             MathClause::AatCh12Thm12Dot21 => "aat:part4:12.21",
             MathClause::AatCh12Prop12Dot23 => "aat:part4:12.23",
             MathClause::AatAppCLemCDot11 => "aat:appendix_c:C.11",
+            MathClause::AatCh11Thm11Dot9 => "aat:part4:11.9",
+            MathClause::AatCh11Prop11Dot10 => "aat:part4:11.10",
+            MathClause::AatCh11Thm11Dot12 => "aat:part4:11.12",
+            MathClause::AatCh11Thm11Dot24 => "aat:part4:11.24",
+            MathClause::AatCh11Cor11Dot25 => "aat:part4:11.25",
         }
     }
 }

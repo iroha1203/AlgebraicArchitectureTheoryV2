@@ -867,6 +867,7 @@ fn diag_outcome(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -906,5 +907,6 @@ fn diag_undetermined(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }

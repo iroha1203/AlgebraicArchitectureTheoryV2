@@ -713,6 +713,7 @@ fn atlas_outcome(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -752,5 +753,6 @@ fn atlas_undetermined(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }

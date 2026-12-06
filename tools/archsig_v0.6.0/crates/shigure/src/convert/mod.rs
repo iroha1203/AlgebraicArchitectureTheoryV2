@@ -7,6 +7,7 @@
 
 mod lower;
 mod lower_app_e;
+mod lower_ch11;
 mod lower_ch12;
 mod lower_ch20;
 mod lower_ch21;
@@ -32,6 +33,8 @@ mod lower_transfer;
 mod tests;
 #[cfg(test)]
 mod tests_app_e;
+#[cfg(test)]
+mod tests_ch11;
 #[cfg(test)]
 mod tests_ch12;
 #[cfg(test)]
@@ -69,6 +72,7 @@ use crate::ir::multi_lift::CheckedMultiLiftTask;
 use crate::ir::multisource::CheckedMultisourceTask;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::occurrence::CheckedOccurrenceTask;
+use crate::ir::open_repair::CheckedOpenRepairTask;
 use crate::ir::partial::CheckedPartialTask;
 use crate::ir::path::CheckedPathTask;
 use crate::ir::repair_obs::CheckedRepairObsTask;
@@ -231,6 +235,15 @@ pub trait ToShigureMultiLiftTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedMultiLiftTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第11章 §11.12（閉部分観測からの不能証拠・境界固定内部置換）
+/// タスク `CheckedOpenRepairTask` への変換境界。
+pub trait ToShigureOpenRepairTask {
+    fn convert_open_repair(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedOpenRepairTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -559,6 +572,20 @@ impl ToShigureMultiLiftTask for ShigureConverter {
     }
 }
 
+impl ToShigureOpenRepairTask for ShigureConverter {
+    fn convert_open_repair(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedOpenRepairTask, ValidationError> {
+        lower_ch11::convert_open_repair_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -737,6 +764,17 @@ pub fn list_shigure_multi_lift_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .multi_lift_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure open_repair` の完全名一覧を返す。
+pub fn list_shigure_open_repair_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .open_repair_tasks
         .keys()
         .cloned()
         .collect()

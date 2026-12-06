@@ -27,6 +27,7 @@ pub mod multi_lift;
 pub mod multisource;
 pub mod observation;
 pub mod occurrence;
+pub mod open_repair;
 pub mod partial;
 mod partial_open_validate;
 mod partial_validate;
@@ -36,6 +37,7 @@ pub mod provenance;
 pub mod repair_obs;
 pub mod result;
 pub mod result_app_e;
+pub mod result_ch11;
 pub mod result_ch12;
 pub mod result_ch20;
 pub mod result_ch21;
@@ -126,6 +128,12 @@ pub use occurrence::{
     CheckedOccurrenceTask, OccurrenceInitialReadoutSpec, OccurrenceOpSpec, OccurrenceReadingSpec,
     OccurrenceRelSpec, OccurrenceSortSpec, OccurrenceTaskSpec, validate_occurrence_task,
 };
+pub use open_repair::{
+    AmbientExtensionSpec, CheckedOpenRepairTask, ClosedImpossibilitySpec, InternalReplaceSpec,
+    InternalSideSpec, OpenRepairEdgeRole, OpenRepairEdgeSpec, OpenRepairFaceSpec,
+    OpenRepairLawSpec, OpenRepairScopeSpec, OpenRepairTaskSpec, StrictIsoWitnessSpec,
+    SubdivisionWitnessSpec, validate_open_repair_task,
+};
 pub use partial::{
     AffinePartialPresentation, AffineRestrictionSpec, BackgroundConstraint, CheckedPartialTask,
     FiberCoverageCheckSpec, FinitePartialPresentation, OpenDomainSpec, OpenOpTable, OpenRelTable,
@@ -160,6 +168,10 @@ pub use result_app_e::{
     GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,
     NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
     OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
+};
+pub use result_ch11::{
+    BoundaryCounterexample, ClosedImpossibilityDetail, InternalReplaceDetail,
+    OpenRepairOutcomeDetail, PinningCounterexample, ScopeSharedRelationEntry,
 };
 pub use result_ch12::{
     FittingMinorEntry, FutureReqCandidateEntry, FutureReqDetail, MultiLiftOutcomeDetail,

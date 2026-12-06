@@ -858,4 +858,7 @@ fn collect_shigure_edges(
     for (n, m) in &shig.multi_lift_tasks {
         push_fail_closed(decls, edges, n, "shigure_multi_lift", &m.reading);
     }
+    for (n, o) in &shig.open_repair_tasks {
+        push_fail_closed(decls, edges, n, "shigure_open_repair", &o.reading);
+    }
 }

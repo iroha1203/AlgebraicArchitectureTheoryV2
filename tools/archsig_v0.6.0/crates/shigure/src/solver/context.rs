@@ -64,6 +64,7 @@ impl SolveCtx {
             visibility: None,
             safe_scheme: None,
             multi_lift: None,
+            open_repair: None,
         }
     }
 
@@ -101,6 +102,7 @@ impl SolveCtx {
             visibility: None,
             safe_scheme: None,
             multi_lift: None,
+            open_repair: None,
         }
     }
 
@@ -138,6 +140,7 @@ impl SolveCtx {
             visibility: None,
             safe_scheme: None,
             multi_lift: None,
+            open_repair: None,
         }
     }
 }

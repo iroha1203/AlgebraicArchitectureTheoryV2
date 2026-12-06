@@ -186,7 +186,7 @@ reading Workflow {
 | `local ... reads ...` | 局所的に公開・観測できる情報の範囲を宣言します。 |
 | `change` | 許容される変更操作。第 1 引数が変更対象の entity、残りが変更パラメータです。`with` で `owner`・参照・`Map`・subject 構成は変更できません。 |
 | `relation` | 操作や経路の間の関係（可換性など）を宣言します。 |
-| `shigure <種別> <Name>` | SHIGURE エンジン専用の高度な宣言（全 25 種: `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `occurrence`, `partial`, `revision`, `multisource`, `visibility`, `lift`, `artin`, `diagnostics`, `atlas`, `repair_obs`, `migration_plan`, `safe_scheme`, `multi_lift`）。通常の宣言と同じ `reading` 内に共存できます。 |
+| `shigure <種別> <Name>` | SHIGURE エンジン専用の高度な宣言（全 26 種: `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `occurrence`, `partial`, `revision`, `multisource`, `visibility`, `lift`, `artin`, `diagnostics`, `atlas`, `repair_obs`, `migration_plan`, `safe_scheme`, `multi_lift`, `open_repair`）。通常の宣言と同じ `reading` 内に共存できます。 |
 
 ### 通常ルールセットからの SHIGURE 向け自動変換
 

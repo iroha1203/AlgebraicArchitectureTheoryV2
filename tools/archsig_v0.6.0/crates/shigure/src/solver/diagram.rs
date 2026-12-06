@@ -471,6 +471,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
                 visibility: None,
                 safe_scheme: None,
                 multi_lift: None,
+                open_repair: None,
             }
         }
     }
@@ -522,6 +523,7 @@ fn undetermined_diagram(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -571,6 +573,7 @@ fn refuted_diagram(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
