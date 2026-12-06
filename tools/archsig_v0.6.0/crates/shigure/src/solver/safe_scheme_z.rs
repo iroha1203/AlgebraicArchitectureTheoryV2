@@ -3,7 +3,7 @@
 //! 定数整数補因子は `SnfFactorizationZ`（3 検算フラグ確認）、
 //! 多項式補因子は $\mathbb{Q}$-Gröbner 埋込みと全分母 $1$ 検査＋厳密 $\mathbb{Z}[x]$ 再展開で判定し、
 //! 分母が $1$ でない多生成元（非単項）$\mathbb{Z}$ イデアルは誤確定せず
-//! `SilenceReason::UnsupportedCoeffRing` で沈黙する。
+//! `SilenceReason::UnsupportedCoeffRing` による undetermined（判断不能）を返す。
 
 use super::safe_scheme::map_algebra_err;
 use super::safe_scheme_eval::{

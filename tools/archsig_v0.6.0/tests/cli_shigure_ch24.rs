@@ -1,6 +1,6 @@
 //! SHIGURE 第24章（`shigure safe_scheme` / `shigure_safe_scheme`）実バイナリ CLI E2E 統合テスト。
 
-use crate::common::cli::{BinaryRun, arr, get, run_binary, s, workdir};
+use crate::common::cli::{BinaryRun, arr, bin, get, run_binary, s, workdir};
 use archsig_common::json::{JNode, JValue, parse};
 use archsig_input::definition::check_definitions;
 use std::path::{Path, PathBuf};
@@ -183,6 +183,53 @@ fn cli_shigure_safe_scheme_e2e_examples_and_jobs_determinism() {
     let (run4, _) = run_cli(&dir, &def, &law, &map, asks, &["--jobs", "4"]);
     assert_eq!(run4.code, 0);
     assert_eq!(run1.stdout, run4.stdout);
+
+    // 既定（concise）モードでは残差件数と省略フィールド一覧が付与されること
+    let concise_args = vec![
+        "run",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--archmap",
+        map.to_str().unwrap(),
+        "--ask",
+        "ex=shigure_safe_scheme(Ch24R.Ex245Q)",
+    ];
+    let concise_run = run_binary(&dir, &concise_args);
+    assert_eq!(concise_run.code, 0, "stderr: {}", concise_run.stderr);
+    let concise_json = parse(concise_run.stdout.as_bytes()).expect("concise json");
+    let sh_c = answer_shigure(&concise_json, "ex");
+    assert!(get(sh_c, "omitted_fields").value != JValue::Null);
+    assert!(get(sh_c, "safe_scheme").value != JValue::Null);
+
+    // --format human でも安全スキーム概要が出力されること
+    let human_args = vec![
+        "run",
+        "--atom-definition",
+        def.to_str().unwrap(),
+        "--law",
+        law.to_str().unwrap(),
+        "--archmap",
+        map.to_str().unwrap(),
+        "--ask",
+        "ex=shigure_safe_scheme(Ch24R.Ex245Q)",
+        "--format",
+        "human",
+    ];
+    let human_raw = bin()
+        .current_dir(&dir)
+        .args(&human_args)
+        .output()
+        .expect("run archsig --format human");
+    assert_eq!(human_raw.status.code(), Some(0));
+    let human_stdout = String::from_utf8(human_raw.stdout).expect("utf8 stdout");
+    assert!(
+        human_stdout.contains("safe_scheme")
+            && human_stdout.contains("stabilizing_word_length")
+            && human_stdout.contains("established"),
+        "unexpected human output: {human_stdout}"
+    );
 }
 
 #[test]
@@ -397,6 +444,25 @@ fn cli_shigure_safe_scheme_refuted_dual_state_limits_needed_and_rejections() {
             }"#,
             "b=shigure_safe_scheme(Ch24R.B4)",
         ),
+        (
+            "forbidden_var_pulled_back_poly",
+            r#"shigure safe_scheme B5 {
+              domain Q;
+              origin static_analysis "src/mod.rs";
+              vars [pulled_back_poly];
+            }"#,
+            "b=shigure_safe_scheme(Ch24R.B5)",
+        ),
+        (
+            "forbidden_clause_initial_state_results",
+            r#"shigure safe_scheme B6 {
+              domain Q;
+              origin static_analysis "src/mod.rs";
+              vars [x];
+              initial_state_results;
+            }"#,
+            "b=shigure_safe_scheme(Ch24R.B6)",
+        ),
     ] {
         let (bd, bdef, blaw, bmap) = setup_workspace(&format!("ch24_rej_{tag}"), bad_body);
         let res = run_binary(
@@ -414,5 +480,12 @@ fn cli_shigure_safe_scheme_refuted_dual_state_limits_needed_and_rejections() {
             ],
         );
         assert_eq!(res.code, 65, "{tag} must exit 65, got {}", res.code);
+        if tag.starts_with("forbidden") {
+            assert!(
+                res.stderr.contains("conclusion") || res.stderr.contains("forbidden"),
+                "{tag} expected conclusion-injection rejection message, got: {}",
+                res.stderr
+            );
+        }
     }
 }

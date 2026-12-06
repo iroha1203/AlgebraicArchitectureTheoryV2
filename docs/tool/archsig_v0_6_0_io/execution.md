@@ -202,7 +202,7 @@ buildの`on=@root`はownerを持たないentityの原始参照を要求する。
 | `shigure_repair_obs(RepairObs,snapshot=Id?)` | 指定した `shigure repair_obs` について適応的問い合わせ決定木（命題 21.16 / 定理 21.20）・凍結範囲の三項保存則（定理 21.17 / 例 21.18）・整数アフィン修復の観測十分性と剰余/自由障害分離および 2 点反証対（定理 21.23 / 補題 21.24 / 定理 21.25 / 例 21.26）・上書き置換と許可範囲×観測費用のパレート極小前線および非凸支持判定・choose-within-scope 単調性（構成 21.27〜定理 21.34）を計算する。`shigure:ShigureOutcome` |
 | `shigure_migration_plan(MigrationPlan,snapshot=Id?)` | 指定した `shigure migration_plan` について段階移行の同時変更幅・最小橋集合と段階配置（定理 E.4 / 命題 E.7）・有限状態有向多重グラフの最短距離と零費用閉路含む最適遷移部分グラフ（定理 E.5）・木分解 min-plus DP と比較 groupoid 復元（定理 E.6）を計算する。`shigure:ShigureOutcome` |
 | `shigure_visibility(Visibility,snapshot=Id?)` | 指定した `shigure visibility` について許容変更下の局所可視性・実像上のアフィン因子化（整数域では実像因子化と周囲格子延長を区別、定理 20.19・例 20.20）・公開共有照合の忠実性と偽一致反例（定理 20.22・例 20.23）・包含極小/費用最小公開補完（定理 20.25・命題 20.26）および補完不存在反例（例 20.27）を計算する。`shigure:ShigureOutcome` |
-| `shigure_safe_scheme(SafeScheme,snapshot=Id?)` | 指定した `shigure safe_scheme` について、無ガード全域多項式操作族の下での引き戻し理想列安定化（集合 24.1・補題 24.2・定理 24.3）・安定語長 $m_0$（定理 24.4）・全語閉包恒等式・非被約スキーム保存と双対数プローブ（例 24.6）・初期状態ごとの全語安全性と反例語を計算する（ガード付き操作は命題 24.7 により適用外）。`shigure:ShigureOutcome` |
+| `shigure_safe_scheme(SafeScheme,snapshot=Id?)` | 指定した `shigure safe_scheme` について、無ガード全域多項式操作族の下での引き戻し理想列安定化（設定 24.1・補題 24.2・定理 24.3）・安定語長 $m_0$（定理 24.4）・全語閉包恒等式・非被約スキーム保存と双対数プローブ（例 24.6）・初期状態ごとの全語安全性と反例語を計算する（ガード付き操作は命題 24.7 により適用外）。`shigure:ShigureOutcome` |
 
 各行にない固定引数を拒否する。evaluateのBはviewの全parameterを束縛する。
 LawのBは部分束縛を許し、未束縛parameterは[Lawの適用](law.md#5-law-の表示と適用)に従って全称化する。

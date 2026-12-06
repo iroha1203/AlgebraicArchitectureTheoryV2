@@ -297,3 +297,4 @@ sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh tools/ar
 | SHIGURE `lift` 120 問（stdout `--detail concise` 既定化・RSS） | `--detail full`（`e5f6257e6`）vs 既定 `concise`（`47586144d`） | stdout `253,167 B → 145,927 B`（**-42.4%**）、最大 RSS `14.33 MB → 11.81 MB`（**-17.6%**） |
 | SHIGURE `chevalley` 180 問（`--jobs` 並列化） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.14s → 0.06s`（**2.33x 高速化**、stdout SHA-256 一致） |
 | `evidence --root --all` 200 ファイル × 512 KiB（約 100 MiB） | `--jobs 1` vs `--jobs 4`（`47586144d`） | `0.32s → 0.08s`（**4.00x 高速化**、stdout SHA-256 一致） |
+| SHIGURE `safe_scheme` 4 題材（$\mathbb{Q}$ 多変数非可換・$\mathbb{Z}$ 非被約 `x^2=0`＋双対数・$\mathbb{Z}$ 非単項・$\mathbb{F}_7$ 3 変数多項式） | Apple Silicon Mac `--release --detail full` `/usr/bin/time -l` | `0.00s–0.01s real`、最大 RSS `7.16–7.48 MiB`（`7,503,872–7,847,936 B`） |

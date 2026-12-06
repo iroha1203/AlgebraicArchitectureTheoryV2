@@ -194,7 +194,10 @@ fn check_operations<E: InputError>(
             );
         }
         let op_ctx = format!("`shigure safe_scheme` operation `{}`", op.name.name);
-        if let Some((_, g_span)) = &op.guard {
+        if let Some((guard_str, g_span)) = &op.guard {
+            if guard_str.trim().is_empty() {
+                return p4_type_err(*g_span, format!("{op_ctx} guard cannot be empty"));
+            }
             let mut updates = BTreeMap::new();
             for (v, expr, uspan) in &op.updates {
                 if !var_set.contains(v.name.as_str()) {
@@ -218,12 +221,9 @@ fn check_operations<E: InputError>(
                 )?;
                 updates.insert(v.name.clone(), expr.clone());
             }
-            if updates.is_empty() && op.guard.as_ref().is_none_or(|(s, _)| s.trim().is_empty()) {
-                return p4_type_err(*g_span, format!("{op_ctx} guard cannot be empty"));
-            }
             out.push(ShigureSafeSchemeOpDecl {
                 name: op.name.name.clone(),
-                guard: op.guard.as_ref().map(|(s, _)| s.clone()),
+                guard: Some(guard_str.clone()),
                 updates,
                 span: op.span,
             });
@@ -498,6 +498,35 @@ mod tests {
                 origin static_analysis "src/mod.rs";
                 vars [x];
                 operation f { x = x; x = x + 1; }
+            }"#,
+            r#"shigure safe_scheme Bad7 {
+                domain Q;
+                origin static_analysis "src/mod.rs";
+                vars [pulled_back_poly];
+            }"#,
+            r#"shigure safe_scheme Bad8 {
+                domain Q;
+                origin static_analysis "src/mod.rs";
+                vars [x];
+                law non_reduced_preserved: x = 0;
+            }"#,
+            r#"shigure safe_scheme Bad9 {
+                domain Q;
+                origin static_analysis "src/mod.rs";
+                vars [x];
+                initial_state_results;
+            }"#,
+            r#"shigure safe_scheme Bad10 {
+                domain Q;
+                origin static_analysis "src/mod.rs";
+                vars [x];
+                dual_state_results;
+            }"#,
+            r#"shigure safe_scheme Bad11 {
+                domain Q;
+                origin static_analysis "src/mod.rs";
+                vars [x];
+                operation f { guard "   "; x = x; }
             }"#,
         ] {
             let src = wrap(&digest, bad);
