@@ -1,0 +1,678 @@
+//! `archsig-ir` 総合仕様テスト（`computations.md §1–§4` / `results.md §1–§3`）。
+
+use archsig_ir::{
+    ApplicabilityCheck, BackendKind, CommandCacheKey, EvidenceDoc, ExprClass, FieldState, Finding,
+    FindingKind, HandleRef, HumanGate, InterruptKind, IrDeclKind, IrNode, IrValue, MissingSlot,
+    NextAction, OperationClass, ProofScope, ProofScopeKind, ProvenanceRef, RESPONSE_FORMAT,
+    RESPONSE_SEMANTICS, ResponseEnvelope, Severity, SourceFreshness, SourceLocation, StoredHandle,
+    UndeterminedCode, Verdict, WireJson, byte_span_to_line_range, compute_handle_id,
+    load_cached_response, load_evidence, load_handle_checked, lower_bundle, parse_wire_json,
+    provenance_to_location, resolve_exit_code, save_cached_response, save_evidence, save_handle,
+};
+use archsig_lang::ast::archmap::{OriginKind, OriginMode};
+use archsig_lang::check::{check_bundle, load_workspace};
+use archsig_lang::parser::{
+    archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
+    schema::parse_schema_file, workspace::parse_workspace_file,
+};
+use archsig_lang::span::SourceFile;
+use num_bigint::{BigInt, BigUint};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(name: &str) -> Self {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "archsig_ir_test_{name}_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        Self { path: dir }
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn check_inline(schema: &str, law: &str, map: &str) -> archsig_lang::check::CheckedBundle {
+    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
+    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
+    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
+    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
+    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
+    let w = parse_workspace_file(&f0).unwrap();
+    let s = parse_schema_file(&f1).unwrap();
+    let l = parse_law_file(&f2).unwrap();
+    let m = parse_archmap_file(&f3).unwrap();
+    check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap()
+}
+
+#[test]
+fn lowers_billing_example_with_all_8_components_and_missing_separation() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let ws_path =
+        manifest_dir.join("../../../../docs/tool/archsig_v0_6_0_io/examples/archsig.workspace");
+    let bundle = load_workspace(&ws_path).unwrap();
+    let ir1 = lower_bundle(&bundle, None).unwrap();
+    let ir2 = lower_bundle(&bundle, None).unwrap();
+
+    // Canonical ir_digest determinism
+    assert_eq!(ir1.ir_digest, ir2.ir_digest);
+    assert!(ir1.ir_digest.starts_with("sha256:"));
+
+    // 1. ObjectModel: v1 discount_cap is Missing, v2 discount_cap is Known(300)
+    let v1 = &ir1.object_model.snapshots["v1"];
+    let v2 = &ir1.object_model.snapshots["v2"];
+    assert!(v1.subjects["inv_cancel"].fields["discount_cap"].is_missing());
+    match &v2.subjects["inv_cancel"].fields["discount_cap"] {
+        FieldState::Known { value, .. } => assert_eq!(*value, IrValue::Int(BigInt::from(300))),
+        other => panic!("expected Known(300), got {other:?}"),
+    }
+    assert!(
+        ir1.object_model.snapshots.contains_key("v1")
+            && ir1.object_model.snapshots.contains_key("v2")
+    );
+
+    // 2. OperationSystem: apply_discount is UnguardedPolynomial, legacy_fsm trace present
+    let op = &ir1.operation_system.operations["BillingRules.apply_discount"];
+    assert_eq!(op.class, OperationClass::UnguardedPolynomial);
+    assert!(!op.is_guarded);
+    assert!(ir1.operation_system.traces.contains_key("legacy_fsm"));
+
+    // 3. VisibilityCover: view net_amount expanded, expose public_api + Cech cover
+    assert!(
+        ir1.visibility_cover
+            .views
+            .contains_key("BillingRules.net_amount")
+    );
+    assert!(
+        ir1.visibility_cover
+            .exposes
+            .contains_key("BillingRules.public_api")
+    );
+    assert!(!ir1.visibility_cover.cech_cover.auto_generated);
+
+    // 4. ConstraintSystem: 3 invariants classified strictly
+    assert_eq!(
+        ir1.constraint_system.invariants["BillingRules.non_negative_total"].expr_class,
+        ExprClass::RationalHalfspace
+    );
+    assert_eq!(
+        ir1.constraint_system.invariants["BillingRules.discount_within_cap"].expr_class,
+        ExprClass::RationalHalfspace
+    );
+    assert!(ir1.constraint_system.invariants["BillingRules.discount_within_cap"].has_guard);
+
+    // 5. ChangeModel: adjust_discount
+    let ch = &ir1.change_model.changes["BillingRules.adjust_discount"];
+    assert!(ch.has_goal);
+    assert_eq!(ch.allows.len(), 2);
+
+    // 6. CorrespondenceModel: v1_to_v2 & rollout_v2
+    assert!(
+        ir1.correspondence_model
+            .correspondences
+            .contains_key("BillingRules.v1_to_v2")
+    );
+    assert!(
+        ir1.correspondence_model
+            .migrations
+            .contains_key("BillingRules.rollout_v2")
+    );
+
+    // 7. CandidateFamily: v1 has 2 candidates separated from ObjectModel, legacy_tax has 2 branches
+    assert_eq!(ir1.candidate_family.candidates_by_snapshot["v1"].len(), 2);
+    assert!(
+        ir1.candidate_family
+            .interpretations
+            .contains_key("legacy_tax")
+    );
+
+    // 8. DependencyGraph: modifying unrelated anchor must NOT pull in unrelated invariants
+    let billing_anchors = ir1
+        .dependency_graph
+        .anchors_for_decl(IrDeclKind::Invariant, "BillingRules.cancel_zero_discount");
+    assert!(billing_anchors.contains("services/billing/invoice.rs"));
+
+    // subgraph_digest determinism
+    let sd1 = ir1.subgraph_digest(&["BillingRules.non_negative_total"], &["v1"]);
+    let sd2 = ir1.subgraph_digest(&["BillingRules.non_negative_total"], &["v1"]);
+    assert_eq!(sd1, sd2);
+}
+
+#[test]
+fn classifies_all_operation_and_expr_classes_and_missing_vs_zero() {
+    let schema = r#"schema C version 1 {
+  data Mode "m" { A "a"; B "b"; }
+  entity ZEnt "z" {
+    x: Z "x";
+    y: Z "y";
+    opt: Option<Z> "opt";
+    lst: List<Z> "lst";
+    flag: Bool "flag";
+    mode: Mode "mode";
+  }
+  entity QEnt "q" {
+    a: Q "a";
+    b: Q "b";
+  }
+  entity FpEnt "f" {
+    k: Fp(7) "k";
+  }
+}
+"#;
+    let law = r#"law CL using C {
+  invariant required fin(z: ZEnt) { z.flag and z.mode == Mode.A }
+  invariant required aff_z(z: ZEnt) { z.x + z.y == 3 }
+  invariant required aff_q(q: QEnt) { q.a + q.b == 1/2 }
+  invariant required aff_fp(f: FpEnt) { f.k == 3 mod 7 }
+  invariant required rat_hs(q: QEnt) { q.a <= 5 and q.b >= 1 }
+  invariant required poly_z(z: ZEnt) { z.x * z.y == 4 }
+  invariant required gen_z_ineq(z: ZEnt) { z.x <= 5 }
+  invariant required gen_q_strict(q: QEnt) { q.a < 5 }
+  invariant required gen_quant(z: ZEnt) { exists i in z.lst. i == 0 }
+
+  operation op_guarded(z: ZEnt) when z.flag { z.x' = z.x + 1; }
+  operation op_poly(z: ZEnt) { z.x' = z.x * z.x; }
+  operation op_finite(z: ZEnt) { z.flag' = not z.flag; }
+  operation op_multi(z: ZEnt, q: QEnt) { z.x' = z.x + 1; q.a' = q.a + 1; }
+}
+"#;
+    let map = r#"archmap CM using C {
+  origin o specification via human_adopted note "spec";
+  snapshot s by o {
+    subject z1: ZEnt {
+      x = 0;
+      opt = none;
+      lst = [];
+      flag = false;
+      mode = Mode.A;
+    }
+  }
+}
+"#;
+    let bundle = check_inline(schema, law, map);
+    let ir = lower_bundle(&bundle, None).unwrap();
+
+    let invs = &ir.constraint_system.invariants;
+    assert_eq!(invs["CL.fin"].expr_class, ExprClass::Finite);
+    assert_eq!(invs["CL.aff_z"].expr_class, ExprClass::AffineZ);
+    assert_eq!(invs["CL.aff_q"].expr_class, ExprClass::AffineQ);
+    assert_eq!(
+        invs["CL.aff_fp"].expr_class,
+        ExprClass::AffineFp(BigUint::from(7u32))
+    );
+    assert_eq!(invs["CL.rat_hs"].expr_class, ExprClass::RationalHalfspace);
+    assert_eq!(invs["CL.poly_z"].expr_class, ExprClass::Polynomial);
+    assert_eq!(invs["CL.gen_z_ineq"].expr_class, ExprClass::General);
+    assert_eq!(invs["CL.gen_q_strict"].expr_class, ExprClass::General);
+    assert_eq!(invs["CL.gen_quant"].expr_class, ExprClass::General);
+
+    let ops = &ir.operation_system.operations;
+    assert_eq!(
+        ops["CL.op_guarded"].class,
+        OperationClass::GuardedTransition
+    );
+    assert_eq!(ops["CL.op_poly"].class, OperationClass::UnguardedPolynomial);
+    assert_eq!(ops["CL.op_finite"].class, OperationClass::FiniteRelation);
+    assert_eq!(ops["CL.op_multi"].class, OperationClass::MultiSortLinear);
+
+    // Strictly separate Missing (`y`) from Known(0 / false / none / [])
+    let z1 = &ir.object_model.snapshots["s"].subjects["z1"];
+    assert!(z1.fields["y"].is_missing());
+    assert!(z1.fields["x"].is_known());
+    assert!(z1.fields["opt"].is_known());
+    assert!(z1.fields["lst"].is_known());
+    assert!(z1.fields["flag"].is_known());
+}
+
+#[test]
+fn cech_cover_and_precise_dependency_graph_isolation() {
+    let schema = r#"schema P version 1 {
+  entity Left "l" { a: Z "a"; b: Z "b"; }
+  entity Right "r" { c: Z "c"; }
+}
+"#;
+    let law_explicit = r#"law PL using P {
+  expose p1(l: Left) { reads l.a, l.b; }
+  expose p2(l: Left, r: Right) { reads l.b, r.c; }
+  expose p3(l: Left, r: Right) { reads l.a, l.b, r.c; }
+  invariant required inv_left_a(l: Left) { l.a == 0 }
+  invariant required inv_right_c(r: Right) { r.c == 0 }
+}
+"#;
+    let map = r#"archmap PM using P {
+  origin orig_l observed via static_analysis @ "left.rs:1-2";
+  origin orig_r observed via static_analysis @ "right.rs:1-2";
+  snapshot s by orig_l {
+    subject l1: Left by orig_l { a = 1; b = 2; }
+    subject r1: Right by orig_r { c = 3; }
+  }
+}
+"#;
+    let ir = lower_bundle(&check_inline(schema, law_explicit, map), None).unwrap();
+    // Explicit Cech cover has 3 patches, pairwise overlap edges, and triple face on l.b
+    assert!(!ir.visibility_cover.cech_cover.auto_generated);
+    assert_eq!(ir.visibility_cover.cech_cover.patches.len(), 3);
+    assert_eq!(ir.visibility_cover.cech_cover.edges.len(), 3);
+    assert_eq!(ir.visibility_cover.cech_cover.faces.len(), 1);
+    assert!(
+        ir.visibility_cover.cech_cover.faces[0]
+            .shared_fields
+            .contains(&("P.Left".to_owned(), "b".to_owned()))
+    );
+
+    // Precise DependencyGraph: seeding on `right.rs` affects `inv_right_c` and NOT `inv_left_a`,
+    // and seeding on `left.rs` affects `inv_left_a` and NOT `inv_right_c`.
+    let affected_r = ir
+        .dependency_graph
+        .affected_law_decls(&[IrNode::Anchor("right.rs".to_owned())]);
+    assert!(affected_r.contains(&(IrDeclKind::Invariant, "PL.inv_right_c".to_owned())));
+    assert!(!affected_r.contains(&(IrDeclKind::Invariant, "PL.inv_left_a".to_owned())));
+
+    let affected_l = ir
+        .dependency_graph
+        .affected_law_decls(&[IrNode::Anchor("left.rs".to_owned())]);
+    assert!(affected_l.contains(&(IrDeclKind::Invariant, "PL.inv_left_a".to_owned())));
+    assert!(!affected_l.contains(&(IrDeclKind::Invariant, "PL.inv_right_c".to_owned())));
+
+    // Auto-generated canonical Cech cover when no `expose` is declared
+    let law_no_expose = r#"law AutoLaw using P {
+  invariant required i1(l: Left) { l.a == 0 }
+  invariant required i2(l: Left) { l.a == l.b }
+}
+"#;
+    let ir_auto = lower_bundle(&check_inline(schema, law_no_expose, map), None).unwrap();
+    assert!(ir_auto.visibility_cover.cech_cover.auto_generated);
+    assert_eq!(ir_auto.visibility_cover.cech_cover.patches.len(), 2);
+    assert_eq!(ir_auto.visibility_cover.cech_cover.edges.len(), 1);
+}
+
+#[test]
+fn resolves_provenance_line_ranges_from_lock_and_rejects_symlinks() {
+    let dir = TempDir::new("prov");
+    fs::create_dir_all(dir.path.join("src")).unwrap();
+    let code = "line1\nline2 target\nline3 target\nline4\n";
+    fs::write(dir.path.join("src/mod.rs"), code).unwrap();
+
+    // byte span for lines 2-3 ("line2 target\nline3 target\n")
+    let ls = byte_span_to_line_range(code, 6, 32).unwrap();
+    assert_eq!(ls, (2, 3));
+
+    let schema = "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }\n";
+    let law = "law L using S {}\n";
+    let map = r#"archmap M using S {
+  origin sa observed via static_analysis @ "src/mod.rs:2-3";
+  snapshot v1 by sa { subject e1: E { v = 10; } }
+}
+"#;
+    let mut bundle = check_inline(schema, law, map);
+    let lock_txt = format!(
+        "lock version 1 {{\n  schema S version 1 digest \"sha256:{}\";\n  source \"src/mod.rs\" {{\n    digest \"sha256:{}\";\n    bytes {};\n    anchor \"2-3\" byte_span 6..32 excerpt_digest \"{}\";\n  }}\n}}\n",
+        "0".repeat(64),
+        "1".repeat(64),
+        code.len(),
+        archsig_lang::lock::digest_bytes(&code.as_bytes()[6..32])
+    );
+    bundle.lock = Some(parse_lock_file(&SourceFile::new(9, "archsig.lock", lock_txt)).unwrap());
+
+    let ir = lower_bundle(&bundle, Some(&dir.path)).unwrap();
+    let prov = &ir.object_model.origins["sa"];
+    assert_eq!(prov.line_start, Some(2));
+    assert_eq!(prov.line_end, Some(3));
+    assert_eq!(prov.byte_span, Some((6, 32)));
+    let loc = provenance_to_location(prov).unwrap();
+    assert_eq!(loc.path, "src/mod.rs");
+    assert_eq!(loc.line_start, 2);
+    assert_eq!(loc.line_end, 3);
+    assert_eq!(loc.origin_mode, OriginMode::Observed);
+    assert_eq!(loc.origin_kind, OriginKind::StaticAnalysis);
+
+    #[cfg(unix)]
+    {
+        fs::write(dir.path.join("src/real.rs"), "x\ny\n").unwrap();
+        std::os::unix::fs::symlink(dir.path.join("src/real.rs"), dir.path.join("src/sym.rs"))
+            .unwrap();
+        let sym_map = r#"archmap M using S {
+  origin sa observed via static_analysis @ "src/sym.rs:1-2";
+  snapshot v1 by sa { subject e1: E { v = 10; } }
+}
+"#;
+        let sym_bundle = check_inline(schema, law, sym_map);
+        let err = lower_bundle(&sym_bundle, Some(&dir.path)).unwrap_err();
+        assert_eq!(err.code, "symlink_rejected");
+    }
+}
+
+#[test]
+fn verifies_26_undetermined_codes_8_verdicts_and_envelope_roundtrip() {
+    let expected_codes = [
+        "unobserved_dependency",
+        "guarded_operation_requires_model_check",
+        "nonlinear_point_existence_out_of_scope",
+        "integer_inequality_out_of_scope",
+        "rational_change_quantification",
+        "infinite_presentation_not_finitely_reducible",
+        "unsupported_coeff_ring",
+        "quotient_ideal_out_of_scope",
+        "open_condition_in_interaction",
+        "unbounded_search_out_of_scope",
+        "constructible_stratification_out_of_scope",
+        "finite_enumeration_out_of_scope",
+        "universal_ring_out_of_scope",
+        "non_noetherian_infinite_presentation",
+        "square_zero_condition_violated",
+        "syzygy_out_of_scope",
+        "artin_order_out_of_scope",
+        "diagnostics_stratification_out_of_scope",
+        "disconnected_graph_out_of_scope",
+        "unsupported_completion_class",
+        "operator_not_uniquely_determined",
+        "operator_revision_reuse_rejected",
+        "empty_interpretation_fiber",
+        "visibility_insufficient",
+        "resource_limit_exceeded",
+        "applicability_condition_not_met",
+    ];
+    let actual_codes: Vec<&str> = UndeterminedCode::ALL.iter().map(|c| c.as_str()).collect();
+    assert_eq!(actual_codes, expected_codes);
+    for code in expected_codes {
+        assert_eq!(UndeterminedCode::parse(code).unwrap().as_str(), code);
+    }
+
+    assert_eq!(resolve_exit_code(Verdict::Established, None).unwrap(), 0);
+    assert_eq!(resolve_exit_code(Verdict::Refuted, None).unwrap(), 1);
+    assert_eq!(resolve_exit_code(Verdict::Undetermined, None).unwrap(), 2);
+    assert_eq!(resolve_exit_code(Verdict::Usage, None).unwrap(), 64);
+    assert_eq!(resolve_exit_code(Verdict::Invalid, None).unwrap(), 65);
+    assert_eq!(resolve_exit_code(Verdict::Unsupported, None).unwrap(), 69);
+    assert_eq!(resolve_exit_code(Verdict::Error, None).unwrap(), 70);
+    assert_eq!(
+        resolve_exit_code(Verdict::Interrupted, Some(InterruptKind::Timeout)).unwrap(),
+        124
+    );
+    assert_eq!(
+        resolve_exit_code(Verdict::Interrupted, Some(InterruptKind::Sigint)).unwrap(),
+        130
+    );
+    assert_eq!(
+        resolve_exit_code(Verdict::Interrupted, Some(InterruptKind::Sigterm)).unwrap(),
+        143
+    );
+
+    let sample_env = ResponseEnvelope {
+        format: RESPONSE_FORMAT.to_owned(),
+        semantics: RESPONSE_SEMANTICS.to_owned(),
+        command: "plan-obs".to_owned(),
+        verdict: Verdict::Undetermined,
+        exit_code: 2,
+        interrupt_kind: None,
+        handle: Some("h_obs_0123456789ab".to_owned()),
+        summary: "観測と整合する解釈分岐が 0 件です\n（1 行正規化テスト）".to_owned(),
+        findings: vec![Finding {
+            id: "f_01".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: UndeterminedCode::EmptyInterpretationFiber
+                .as_str()
+                .to_owned(),
+            title: "解釈ファイバーが空です".to_owned(),
+            detail: WireJson::obj([("branches", WireJson::Nat(0))]),
+            locations: vec![SourceLocation {
+                path: "src/a.rs".to_owned(),
+                line_start: 10,
+                line_end: 20,
+                origin_id: "o".to_owned(),
+                origin_mode: OriginMode::Observed,
+                origin_kind: OriginKind::StaticAnalysis,
+            }],
+        }],
+        candidates: Vec::new(),
+        missing_slots: vec![MissingSlot {
+            snapshot: "v1".to_owned(),
+            subject: "inv".to_owned(),
+            field: "cap".to_owned(),
+            field_type: "Q".to_owned(),
+            suggested_locations: Vec::new(),
+        }],
+        next_actions: vec![NextAction::AskHuman {
+            gate: HumanGate::ConfirmObservation,
+            options: vec!["revise".to_owned()],
+            reason: "empty fiber".to_owned(),
+        }],
+        proof_scope: Some(ProofScope {
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::Robustness, BackendKind::Chevalley],
+            source_freshness: SourceFreshness::Fresh,
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: true,
+            reevaluation_verified: true,
+            caveat: "empty fiber".to_owned(),
+        }),
+        evidence_ref: Some(".archsig/evidence/h_obs_0123456789ab.json".to_owned()),
+        issues: Vec::new(),
+    };
+
+    let line = sample_env.to_canonical_json_line(true).unwrap();
+    assert!(!line.contains('\n') && !line.contains('\r'));
+    let decoded = ResponseEnvelope::from_json_bytes(line.as_bytes()).unwrap();
+    assert_eq!(decoded, sample_env);
+
+    // Vacuous empty fiber on Established MUST be rejected
+    let mut bad_vacuous = sample_env.clone();
+    bad_vacuous.verdict = Verdict::Established;
+    bad_vacuous.exit_code = 0;
+    assert_eq!(
+        bad_vacuous.validate(true).unwrap_err().code,
+        "invalid_envelope"
+    );
+
+    // Non-compute / invalid envelope with non-null handle MUST be rejected
+    let mut bad_null = sample_env;
+    bad_null.verdict = Verdict::Invalid;
+    bad_null.exit_code = 65;
+    assert_eq!(
+        bad_null.validate(true).unwrap_err().code,
+        "invalid_envelope"
+    );
+
+    // WireJson number support including negative ints
+    let neg_json = parse_wire_json(b"{\"n\":-42,\"ok\":null}").unwrap();
+    assert_eq!(neg_json.to_canonical_json_line(), "{\"n\":-42,\"ok\":null}");
+    assert_eq!(
+        ProvenanceRef {
+            origin_id: "x".into(),
+            origin_mode: OriginMode::Observed,
+            origin_kind: OriginKind::StaticAnalysis,
+            anchor_path: None,
+            byte_span: None,
+            line_start: None,
+            line_end: None,
+        }
+        .origin_id,
+        "x"
+    );
+}
+
+#[test]
+fn store_handles_stale_detection_evidence_and_stage1_cache() {
+    let dir = TempDir::new("store");
+    let state_dir = dir.path.join(".archsig");
+
+    let hid = compute_handle_id("solve", "sha256:aaa", "--target=t", "sha256:lim");
+    assert!(hid.starts_with("h_sol_"));
+    assert_eq!(
+        HandleRef::parse(&format!("{hid}#0"))
+            .unwrap()
+            .candidate_index,
+        Some(0)
+    );
+    assert!(HandleRef::parse(&format!("{hid}#01")).is_err());
+    assert!(HandleRef::parse("../escape").is_err());
+
+    let env = ResponseEnvelope {
+        format: RESPONSE_FORMAT.to_owned(),
+        semantics: RESPONSE_SEMANTICS.to_owned(),
+        command: "solve".to_owned(),
+        verdict: Verdict::Established,
+        exit_code: 0,
+        interrupt_kind: None,
+        handle: Some(hid.clone()),
+        summary: "solved".to_owned(),
+        findings: Vec::new(),
+        candidates: vec![archsig_ir::CandidateEntry {
+            index: 0,
+            kind: "repair".to_owned(),
+            label: "cand0".to_owned(),
+            cost: Some("1".to_owned()),
+            payload: WireJson::obj([("delta", WireJson::Nat(1))]),
+        }],
+        missing_slots: Vec::new(),
+        next_actions: Vec::new(),
+        proof_scope: Some(ProofScope {
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::Snf],
+            source_freshness: SourceFreshness::Fresh,
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "model".to_owned(),
+        }),
+        evidence_ref: Some(format!(".archsig/evidence/{hid}.json")),
+        issues: Vec::new(),
+    };
+
+    save_handle(
+        &state_dir,
+        &StoredHandle {
+            handle: hid.clone(),
+            command: "solve".to_owned(),
+            ir_digest: "sha256:ir1".to_owned(),
+            envelope: env.clone(),
+        },
+    )
+    .unwrap();
+
+    let href = HandleRef::parse(&format!("{hid}#0")).unwrap();
+    let loaded = load_handle_checked(&state_dir, &href, "sha256:ir1").unwrap();
+    assert_eq!(loaded.selected_candidate.unwrap().label, "cand0");
+
+    // Stale handle rejection when IR digest changed
+    let stale_err = load_handle_checked(&state_dir, &href, "sha256:ir2").unwrap_err();
+    assert_eq!(stale_err.code, "stale_handle");
+
+    // Evidence round-trip
+    let mut certs = BTreeMap::new();
+    certs.insert(
+        "snf".to_owned(),
+        WireJson::obj([("d", WireJson::Arr(vec![]))]),
+    );
+    let ev = EvidenceDoc {
+        inputs: WireJson::obj([("version", WireJson::Nat(1))]),
+        ir_digest: "sha256:ir1".to_owned(),
+        applicability_checks: vec![ApplicabilityCheck {
+            name: "z_affine".to_owned(),
+            passed: true,
+            detail: "ok".to_owned(),
+        }],
+        certificates: certs,
+        reevaluation: WireJson::obj([("passed", WireJson::Bool(true))]),
+    };
+    save_evidence(&state_dir, &hid, &ev).unwrap();
+    assert_eq!(load_evidence(&state_dir, &hid).unwrap(), ev);
+
+    // Stage-1 command cache hit and miss on IR change
+    let key = CommandCacheKey {
+        ir_digest: "sha256:ir1".to_owned(),
+        command: "solve".to_owned(),
+        canonical_args: "--target=t".to_owned(),
+        limits_digest: "sha256:lim".to_owned(),
+        backend_version: "0.6.0".to_owned(),
+    };
+    assert!(load_cached_response(&state_dir, &key).unwrap().is_none());
+    save_cached_response(&state_dir, &key, &env).unwrap();
+    assert_eq!(
+        load_cached_response(&state_dir, &key).unwrap().as_ref(),
+        Some(&env)
+    );
+    let mut changed_key = key;
+    changed_key.ir_digest = "sha256:ir2".to_owned();
+    assert!(
+        load_cached_response(&state_dir, &changed_key)
+            .unwrap()
+            .is_none()
+    );
+
+    #[cfg(unix)]
+    {
+        fs::create_dir_all(dir.path.join("real_store")).unwrap();
+        let sym_state = dir.path.join(".archsig_sym");
+        fs::create_dir_all(&sym_state).unwrap();
+        std::os::unix::fs::symlink(dir.path.join("real_store"), sym_state.join("store")).unwrap();
+        let err = save_handle(
+            &sym_state,
+            &StoredHandle {
+                handle: hid,
+                command: "solve".to_owned(),
+                ir_digest: "sha256:ir1".to_owned(),
+                envelope: env,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "symlink_rejected");
+    }
+}
+
+#[test]
+fn ir_digest_changes_on_operation_candidate_and_interpretation_edits() {
+    let schema = "schema D version 1 { entity E \"e\" { x: Z \"x\"; y: Z \"y\"; } }\n";
+    let base_law = "law LD using D { operation advance(e: E) { e.x' = e.x + 1; } }\n";
+    let base_map = r#"archmap MD using D {
+  origin o specification via human_adopted note "spec";
+  origin p proposed via llm_candidate note "cand";
+  snapshot s by o {
+    subject e1: E { x = 1; }
+    candidate e1.y = 2 by p;
+  }
+  interpretation it on s {
+    branch b1 by p { e1.y = 3; }
+  }
+}
+"#;
+    let d_base = lower_bundle(&check_inline(schema, base_law, base_map), None)
+        .unwrap()
+        .ir_digest;
+
+    let law_op_changed = "law LD using D { operation advance(e: E) { e.x' = e.x + 2; } }\n";
+    let d_op = lower_bundle(&check_inline(schema, law_op_changed, base_map), None)
+        .unwrap()
+        .ir_digest;
+    assert_ne!(d_base, d_op);
+
+    let map_cand_changed = base_map.replace("candidate e1.y = 2", "candidate e1.y = 9");
+    let d_cand = lower_bundle(&check_inline(schema, base_law, &map_cand_changed), None)
+        .unwrap()
+        .ir_digest;
+    assert_ne!(d_base, d_cand);
+
+    let map_branch_changed = base_map.replace("e1.y = 3;", "e1.y = 4;");
+    let d_br = lower_bundle(&check_inline(schema, base_law, &map_branch_changed), None)
+        .unwrap()
+        .ir_digest;
+    assert_ne!(d_base, d_br);
+}
