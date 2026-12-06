@@ -26,7 +26,13 @@ pub fn parse_workspace_file(file: &SourceFile) -> LangResult<WorkspaceFile> {
 
     while *p.peek_kind() != TokenKind::RBrace {
         if p.eat_kw("root") {
-            if seen_limit || root.is_some() {
+            if seen_limit
+                || root.is_some()
+                || schemas.is_some()
+                || laws.is_some()
+                || maps.is_some()
+                || default_snapshot.is_some()
+            {
                 return Err(p.err_here(
                     "syntax_error",
                     "duplicate or out-of-order `root` in workspace",

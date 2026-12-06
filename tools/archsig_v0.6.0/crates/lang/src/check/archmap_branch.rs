@@ -262,6 +262,9 @@ pub(crate) fn check_interpretation(
                     format!("duplicate branch parameter `{}`", p.name),
                 ));
             }
+            if let ResolvedType::Entity(eq) = &rty {
+                bound_owners.insert(p.name.clone(), eq.clone());
+            }
             params.push((p.name.clone(), rty));
         }
         let empty_views = HashMap::new();

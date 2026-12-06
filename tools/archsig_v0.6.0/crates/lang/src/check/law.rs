@@ -130,6 +130,7 @@ fn check_law_use_dag(
         let m = &raw_modules[name];
         let mut seen_targets = HashSet::new();
         let mut seen_aliases = HashSet::new();
+        let use_targets: HashSet<&str> = m.uses.iter().map(|u| u.target.as_str()).collect();
         for u in &m.uses {
             if u.target == m.name {
                 return Err(span_err(
@@ -156,7 +157,9 @@ fn check_law_use_dag(
                 ));
             }
             if let Some(alias) = &u.alias
-                && (alias == &m.name || !seen_aliases.insert(alias.clone()))
+                && (alias == &m.name
+                    || use_targets.contains(alias.as_str())
+                    || !seen_aliases.insert(alias.clone()))
             {
                 return Err(span_err(
                     files,

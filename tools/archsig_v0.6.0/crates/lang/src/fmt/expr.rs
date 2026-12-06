@@ -39,8 +39,8 @@ fn prec_of(expr: &Expr) -> u8 {
             BinaryOp::Add | BinaryOp::Sub => 5,
             BinaryOp::Mul => 6,
         },
-        ExprKind::Unary { .. } => 7,
-        ExprKind::Pow { .. } => 8,
+        ExprKind::Pow { .. } => 7,
+        ExprKind::Unary { .. } => 8,
         ExprKind::FieldAccess { .. }
         | ExprKind::TupleIndex { .. }
         | ExprKind::Call { .. }
@@ -158,7 +158,13 @@ fn fmt_expr_prec(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
             }
         }
         ExprKind::TupleIndex { target, index } => {
-            fmt_expr_prec(target, 9, out, indent);
+            if matches!(target.kind, ExprKind::TupleIndex { .. }) {
+                out.push('(');
+                fmt_expr_prec(target, 0, out, indent);
+                out.push(')');
+            } else {
+                fmt_expr_prec(target, 9, out, indent);
+            }
             let _ = write!(out, ".{index}");
         }
         ExprKind::Call { callee, args } => {
@@ -179,17 +185,17 @@ fn fmt_expr_prec(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
             out.push(']');
         }
         ExprKind::Pow { base, exp } => {
-            fmt_expr_prec(base, 9, out, indent);
+            fmt_expr_prec(base, 8, out, indent);
             let _ = write!(out, "^{exp}");
         }
         ExprKind::Unary { op, expr: inner } => match op {
             UnaryOp::Not => {
                 out.push_str("not ");
-                fmt_expr_prec(inner, 7, out, indent);
+                fmt_expr_prec(inner, 8, out, indent);
             }
             UnaryOp::Neg => {
                 out.push('-');
-                fmt_expr_prec(inner, 8, out, indent);
+                fmt_expr_prec(inner, 9, out, indent);
             }
         },
         ExprKind::Binary { op, lhs, rhs } => {
@@ -214,7 +220,13 @@ fn fmt_expr_prec(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
         }
         ExprKind::Let { name, value, body } => {
             let _ = write!(out, "let {name} = ");
-            fmt_expr_prec(value, 0, out, indent);
+            if contains_bare_in(value) {
+                out.push('(');
+                fmt_expr_prec(value, 0, out, indent);
+                out.push(')');
+            } else {
+                fmt_expr_prec(value, 0, out, indent);
+            }
             out.push_str(" in ");
             fmt_expr_prec(body, 0, out, indent);
         }
@@ -270,6 +282,20 @@ fn fmt_expr_prec(expr: &Expr, min_prec: u8, out: &mut String, indent: usize) {
     }
     if need_parens {
         out.push(')');
+    }
+}
+
+fn contains_bare_in(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Binary {
+            op: BinaryOp::In, ..
+        } => true,
+        ExprKind::Binary { lhs, rhs, .. } => contains_bare_in(lhs) || contains_bare_in(rhs),
+        ExprKind::Unary { expr: inner, .. } => contains_bare_in(inner),
+        ExprKind::Let { body, .. } => contains_bare_in(body),
+        ExprKind::If { else_branch, .. } => contains_bare_in(else_branch),
+        ExprKind::Quant { body, .. } => contains_bare_in(body),
+        _ => false,
     }
 }
 

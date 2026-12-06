@@ -121,6 +121,11 @@ pub(crate) fn check_lock_with_root(
                 _ => schema_mismatches.push(name.clone()),
             }
         }
+        for s in &lock.schemas {
+            if !digests.contains_key(&s.name) {
+                schema_mismatches.push(s.name.clone());
+            }
+        }
     }
 
     let lock_map = index_lock_anchors(lock_opt.as_ref());
@@ -233,6 +238,13 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
     let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
     let report = check_lock_with_root(&root_dir, &bundle)?;
 
+    if !report.lock_present || !report.schema_mismatches.is_empty() {
+        return Err(LangError::refuted(
+            "lock_schema_mismatch",
+            "cannot run `--relocate` when `archsig.lock` is missing or has schema digest drift",
+        ));
+    }
+
     struct RelocTarget {
         new_l1: usize,
         new_l2: usize,
@@ -308,13 +320,7 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
         }
     }
 
-    let mut next_lock = bundle.lock.clone().unwrap_or_else(|| LockFile {
-        version: 1,
-        schemas: Vec::new(),
-        sources: Vec::new(),
-        span: crate::span::Span::new(0, 0, 0),
-    });
-    next_lock.schemas = compute_schema_lock_entries(&bundle.schemas);
+    let mut next_lock = bundle.lock.clone().expect("lock_present verified above");
 
     for ((path, old_label), detail) in &reloc_details {
         let new_label = format!("{}-{}", detail.new_l1, detail.new_l2);

@@ -99,6 +99,11 @@ pub fn parse_source_anchor_str(p: &Parser<'_>, raw: &str, span: Span) -> LangRes
     if path_part.is_empty()
         || path_part.starts_with('/')
         || path_part.ends_with('/')
+        || (path_part
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphabetic)
+            && path_part.as_bytes().get(1) == Some(&b':'))
         || path_part
             .split('/')
             .any(|seg| seg.is_empty() || seg == "..")

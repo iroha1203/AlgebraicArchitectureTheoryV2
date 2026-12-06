@@ -478,7 +478,7 @@ fn materialize_snapshot(
         (BTreeMap::new(), Vec::new(), Vec::new())
     };
 
-    let mut newly_added_subjects: Vec<(String, String)> = Vec::new();
+    let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
     let mut updated_map_fields: HashSet<(String, String)> = HashSet::new();
     let mut local_cand_keys: HashSet<(String, String, String)> = HashSet::new();
     let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
@@ -651,7 +651,7 @@ fn materialize_snapshot(
                 };
                 let exp_owner = subject_expected_owner(&mat_s, catalog);
                 subjects.insert(subj.id.clone(), mat_s);
-                newly_added_subjects.push((subj.id.clone(), type_q));
+                newly_added_subjects.push((subj.id.clone(), type_q, subj.owned_by.clone()));
                 let vctx = ValueTypeCtx {
                     expected_owner_subject: exp_owner.as_deref(),
                     ..base_vctx
@@ -713,7 +713,7 @@ fn materialize_snapshot(
                             format!("cannot remove unknown subject `{subject}`"),
                         ));
                     }
-                    newly_added_subjects.retain(|(id, _)| id != subject);
+                    newly_added_subjects.retain(|(id, _, _)| id != subject);
                     for s in subjects.values_mut() {
                         for missing in s.missing_map_keys.values_mut() {
                             missing.remove(subject);
@@ -848,27 +848,38 @@ fn materialize_snapshot(
         }
     }
 
-    // `extends` で新規 subject が追加された場合、継承された Map<Ref<E>, V> の未更新キーを missing 追跡
+    // `extends` で新規 subject が追加された場合、継承された Map<Ref<E>/Owned<E, owner>, V> の未更新キーを missing 追跡
     if decl.extends.is_some() && !newly_added_subjects.is_empty() {
         for (subj_id, subj) in &mut subjects {
+            let subj_exp_owner = subject_expected_owner(subj, catalog);
             for (fname, mf) in &mut subj.fields {
                 if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
                     continue;
                 }
                 if let ResolvedType::Map(k, _) = &mf.ty {
-                    let key_entity = match k.as_ref() {
-                        ResolvedType::Ref(q) | ResolvedType::Owned { target: q, .. } => Some(q),
-                        _ => None,
-                    };
-                    if let Some(kq) = key_entity {
-                        for (new_id, new_ty) in &newly_added_subjects {
-                            if new_ty == kq {
-                                subj.missing_map_keys
-                                    .entry(fname.clone())
-                                    .or_default()
-                                    .insert(new_id.clone());
+                    match k.as_ref() {
+                        ResolvedType::Ref(kq) => {
+                            for (new_id, new_ty, _) in &newly_added_subjects {
+                                if new_ty == kq {
+                                    subj.missing_map_keys
+                                        .entry(fname.clone())
+                                        .or_default()
+                                        .insert(new_id.clone());
+                                }
                             }
                         }
+                        ResolvedType::Owned { target: kq, .. } => {
+                            for (new_id, new_ty, new_owner) in &newly_added_subjects {
+                                if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref()
+                                {
+                                    subj.missing_map_keys
+                                        .entry(fname.clone())
+                                        .or_default()
+                                        .insert(new_id.clone());
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
