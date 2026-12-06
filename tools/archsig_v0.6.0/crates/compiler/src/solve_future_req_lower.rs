@@ -4,7 +4,7 @@ use crate::poly_lower::{
     PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
     scalar_from_typed_ir_value,
 };
-use crate::shigure_bridge::{CompileCtx, build_shigure_provenance};
+use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
 use crate::solve::SolveRequest;
 use crate::solve_lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve_lower_expr::{
@@ -12,7 +12,7 @@ use crate::solve_lower_expr::{
     entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
 };
 use archsig_common::control::Signal;
-use archsig_eval::{SlotKey, resolve_view_decl};
+use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
 use archsig_ir::{
     FieldState, IrChange, IrError, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode,
     UnifiedIr,
@@ -21,7 +21,7 @@ use archsig_lang::ast::law::ChangeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
-use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::poly::{AlgebraError, Poly};
 use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
 use archsig_shigure::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec,
@@ -183,7 +183,7 @@ pub(crate) fn build_future_req_spec(
         });
     }
 
-    let candidates = solve_base_point_candidates(req_vars, internal_vars, &laws, domain);
+    let candidates = solve_base_point_candidates(ctx, req_vars, internal_vars, &laws, domain)?;
 
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh12Prop12Dot20]);
     if prov.origins.is_empty() {
@@ -212,12 +212,32 @@ pub(crate) fn build_future_req_spec(
     })
 }
 
+fn map_base_point_err<T>(
+    res: Result<Result<Option<T>, AlgebraError>, EvalError>,
+) -> Result<Option<T>, FreqErrKind> {
+    match res {
+        Ok(Ok(vals)) => Ok(vals),
+        Ok(Err(AlgebraError::Cancelled { signal, detail }))
+        | Err(EvalError::Interrupted { signal, detail }) => {
+            Err(FreqErrKind::Interrupted(signal, detail))
+        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name, detail, ..
+        })) => Err(freq_undet(
+            UndeterminedCode::ResourceLimitExceeded,
+            format!("[{limit_name}] {detail}"),
+        )),
+        Ok(Err(_)) | Err(_) => Ok(None),
+    }
+}
+
 fn solve_base_point_candidates(
+    ctx: &CompileCtx<'_>,
     req_vars: &[String],
     internal_vars: &[String],
     laws: &[MultiLiftLawSpec],
     domain: &CoeffDomain,
-) -> Vec<MultiLiftNamedVecSpec> {
+) -> Result<Vec<MultiLiftNamedVecSpec>, FreqErrKind> {
     let zero_lit = match domain {
         CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())
             .unwrap_or_else(|| ScalarLit::int(BigInt::from(0))),
@@ -239,57 +259,75 @@ fn solve_base_point_candidates(
             .iter()
             .map(|l| subst_zero_req_vars(&l.poly, req_vars, &zero_lit))
             .collect();
-        match domain {
-            CoeffDomain::Q => {
-                let polys: Vec<Poly<Rat>> = t_zero_laws
-                    .iter()
-                    .filter_map(|p| Poly::from_expr_q(p, &bind).ok())
-                    .collect();
-                if polys.len() == laws.len() && polys.iter().all(Poly::is_affine) {
+        let solved: Option<Vec<Option<ScalarLit>>> = match domain {
+            CoeffDomain::Q => map_base_point_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                let mut polys = Vec::with_capacity(t_zero_laws.len());
+                for p in &t_zero_laws {
+                    polys.push(Poly::from_expr_q(p, &bind)?);
+                }
+                if polys.iter().all(Poly::is_affine) {
                     let (mat, rhs) = polys_to_affine_field(&polys, vord.len(), &Rat::zero());
-                    if let Ok(AffineSolutionField::Consistent { particular, .. }) =
-                        solve_affine_field(&mat, &rhs, vord.len(), &Rat::zero())
+                    if let AffineSolutionField::Consistent { particular, .. } =
+                        solve_affine_field(&mat, &rhs, vord.len(), &Rat::zero())?
                     {
-                        for (iv, val) in internal_vars.iter().zip(particular) {
-                            if let Some(lit) = ScalarLit::rat(val.num().clone(), val.den().clone())
-                            {
-                                values.insert(iv.clone(), lit);
-                            }
-                        }
+                        return Ok(Some(
+                            particular
+                                .into_iter()
+                                .map(|val| ScalarLit::rat(val.num().clone(), val.den().clone()))
+                                .collect(),
+                        ));
                     }
                 }
-            }
+                Ok(None)
+            }))?,
             CoeffDomain::Fp(p) => {
                 if let Some(z) = FpElem::zero(p.clone()) {
-                    let polys: Vec<Poly<FpElem>> = t_zero_laws
-                        .iter()
-                        .filter_map(|pe| Poly::from_expr_fp(pe, &bind, p).ok())
-                        .collect();
-                    if polys.len() == laws.len() && polys.iter().all(Poly::is_affine) {
-                        let (mat, rhs) = polys_to_affine_field(&polys, vord.len(), &z);
-                        if let Ok(AffineSolutionField::Consistent { particular, .. }) =
-                            solve_affine_field(&mat, &rhs, vord.len(), &z)
-                        {
-                            for (iv, val) in internal_vars.iter().zip(particular) {
-                                if let Some(lit) = ScalarLit::fp(
-                                    BigInt::from(val.value().clone()),
-                                    val.modulus().clone(),
-                                ) {
-                                    values.insert(iv.clone(), lit);
-                                }
+                    map_base_point_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                        let mut polys = Vec::with_capacity(t_zero_laws.len());
+                        for pe in &t_zero_laws {
+                            polys.push(Poly::from_expr_fp(pe, &bind, p)?);
+                        }
+                        if polys.iter().all(Poly::is_affine) {
+                            let (mat, rhs) = polys_to_affine_field(&polys, vord.len(), &z);
+                            if let AffineSolutionField::Consistent { particular, .. } =
+                                solve_affine_field(&mat, &rhs, vord.len(), &z)?
+                            {
+                                return Ok(Some(
+                                    particular
+                                        .into_iter()
+                                        .map(|val| {
+                                            ScalarLit::fp(
+                                                BigInt::from(val.value().clone()),
+                                                val.modulus().clone(),
+                                            )
+                                        })
+                                        .collect(),
+                                ));
                             }
                         }
-                    }
+                        Ok(None)
+                    }))?
+                } else {
+                    None
                 }
             }
-            CoeffDomain::Z => {}
+            CoeffDomain::Z => None,
+        };
+        if let Some(lits) = solved {
+            for (iv, lit) in internal_vars
+                .iter()
+                .zip(lits)
+                .filter_map(|(k, v)| v.map(|l| (k, l)))
+            {
+                values.insert(iv.clone(), lit);
+            }
         }
     }
 
-    vec![MultiLiftNamedVecSpec {
+    Ok(vec![MultiLiftNamedVecSpec {
         id: "base".to_owned(),
         values,
-    }]
+    }])
 }
 
 fn subst_zero_req_vars(p: &PolyExpr, req_vars: &[String], zero: &ScalarLit) -> PolyExpr {

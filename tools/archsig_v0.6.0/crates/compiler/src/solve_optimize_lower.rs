@@ -662,7 +662,7 @@ where
     };
 
     let conservation = if matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) && k >= 1 {
-        let (dim0, d0) = compute_kernel_d0(&c_slot_mat, k, domain)?;
+        let (dim0, d0) = compute_kernel_d0(ctx, &c_slot_mat, k, domain)?;
         let c_edges: Vec<ConservationEdgeSpec> = (0..k)
             .map(|j| ConservationEdgeSpec {
                 id: edge_ids[j].clone(),

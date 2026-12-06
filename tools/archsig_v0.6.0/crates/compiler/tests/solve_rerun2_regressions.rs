@@ -687,3 +687,180 @@ archmap R3F4Map using R3F4 {
             .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
     );
 }
+
+#[test]
+fn rerun4_f1_allow_rhs_unobserved_without_constraint_ref_returns_unobserved() {
+    let tmp = TempDir::new("r4f1");
+    let schema = r#"
+schema R4F1 version 1 {
+  entity Box "b" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law = r#"
+law R4F1Law using R4F1 {
+  invariant required ok_y(b: Box) { b.y == 0 }
+  change adj(b: Box, dx: Q, dy: Q) {
+    allow b.x = b.x + dx cost 1;
+    allow b.y = dy cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap R4F1Map using R4F1 {
+  origin o observed via static_analysis @ "r4f1.rs:1";
+  snapshot s1 by o {
+    subject b1: Box { y = 1; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let (env, _) = run_solve(
+        &ir,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R4F1Law.adj".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(resolve_exit_code(env.verdict, env.interrupt_kind), Ok(2));
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str())
+    );
+    assert!(
+        env.missing_slots
+            .iter()
+            .any(|m| m.snapshot == "s1" && m.subject == "b1" && m.field == "x")
+    );
+    assert!(env.next_actions.iter().any(|a| match a {
+        NextAction::RunCommand { command, .. } => command.contains("plan-obs"),
+        _ => false,
+    }));
+}
+
+#[test]
+fn rerun4_f2_optimize_kernel_and_future_req_base_point_respect_guarded_limits_and_cancel() {
+    let tmp = TempDir::new("r4f2");
+    let schema_opt = r#"
+schema R4F2Opt version 1 {
+  entity Acct "a" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law_opt = r#"
+law R4F2OptLaw using R4F2Opt {
+  invariant required bal(a: Acct) { 9 * a.x + a.y == 0 }
+  change adj(a: Acct, dx: Q, dy: Q) {
+    allow a.x = a.x + dx cost 1;
+    allow a.y = a.y + dy cost 1;
+  }
+}
+"#;
+    let map_opt = r#"
+archmap R4F2OptMap using R4F2Opt {
+  origin o observed via static_analysis @ "r4f2o.rs:1";
+  snapshot s1 by o {
+    subject a1: Acct { x = 1; y = 0; }
+  }
+}
+"#;
+    let mut ir_opt = compile_inline(schema_opt, law_opt, map_opt);
+    ir_opt.limits.max_bigint_bits = 2;
+    let (env_opt, _) = run_solve(
+        &ir_opt,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R4F2OptLaw.adj".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            optimize: vec!["scope".to_owned()],
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_opt.verdict, Verdict::Undetermined);
+    assert_eq!(
+        resolve_exit_code(env_opt.verdict, env_opt.interrupt_kind),
+        Ok(2)
+    );
+    assert!(
+        env_opt
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+    );
+
+    let schema_fr = r#"
+schema R4F2Fr version 1 {
+  entity P "p" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law_fr = r#"
+law R4F2FrLaw using R4F2Fr {
+  invariant optional fut(p: P, t: Q) { 9 * p.x + p.y - t == 0 }
+  change adj(p: P, dx: Q, dy: Q) {
+    allow p.x = p.x + dx cost 1;
+    allow p.y = p.y + dy cost 1;
+  }
+}
+"#;
+    let map_fr = r#"
+archmap R4F2FrMap using R4F2Fr {
+  origin o observed via static_analysis @ "r4f2f.rs:1";
+  snapshot s1 by o {
+    subject p1: P { x = 1; y = 1; }
+  }
+}
+"#;
+    let mut ir_fr = compile_inline(schema_fr, law_fr, map_fr);
+    ir_fr.limits.max_bigint_bits = 2;
+    let (env_fr, _) = run_solve(
+        &ir_fr,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R4F2FrLaw.adj".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            future_req: Some("R4F2FrLaw.fut".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_fr.verdict, Verdict::Undetermined);
+    assert_eq!(
+        resolve_exit_code(env_fr.verdict, env_fr.interrupt_kind),
+        Ok(2)
+    );
+    assert!(
+        env_fr
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+    );
+
+    let empty_fr = TempDir::new("r4f2_fr_int");
+    let ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
+    let (env_fr_int, _) = run_solve_ctl(
+        &compile_inline(schema_fr, law_fr, map_fr),
+        Some(&empty_fr.path),
+        &SolveRequest {
+            change: "R4F2FrLaw.adj".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            future_req: Some("R4F2FrLaw.fut".to_owned()),
+            ..SolveRequest::default()
+        },
+        &ctl,
+    );
+    assert_eq!(env_fr_int.verdict, Verdict::Interrupted);
+    assert_eq!(
+        resolve_exit_code(env_fr_int.verdict, env_fr_int.interrupt_kind),
+        Ok(124)
+    );
+}

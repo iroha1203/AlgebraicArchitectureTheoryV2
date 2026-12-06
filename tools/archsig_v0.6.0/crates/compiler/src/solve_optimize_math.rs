@@ -1,23 +1,66 @@
 //! 経路 6 (`solve --optimize`) 用の行列・スカラー演算・カーネル計算ヘルパ。
 
+use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
+use crate::solve_optimize_lower::OptimizeLowerErr;
+use archsig_eval::EvalError;
 use archsig_ir::UndeterminedCode;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
+use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::Zero;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const MAX_ENCODE_COEFF_ABS: i64 = 16;
 
-pub(crate) type KernelD0Result = Result<(usize, Vec<Vec<ScalarLit>>), (UndeterminedCode, String)>;
+fn map_guarded_kernel_err<T>(
+    res: Result<Result<T, AlgebraError>, EvalError>,
+) -> Result<T, OptimizeLowerErr> {
+    match res {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(AlgebraError::Cancelled { signal, detail }))
+        | Err(EvalError::Interrupted { signal, detail }) => {
+            Err(OptimizeLowerErr::Interrupted { signal, detail })
+        }
+        Ok(Err(AlgebraError::ResourceLimitExceeded {
+            limit_name, detail, ..
+        })) => Err(OptimizeLowerErr::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail: format!("[{limit_name}] {detail}"),
+            missing_slots: BTreeSet::new(),
+            limit_hint: None,
+        }),
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => Err(OptimizeLowerErr::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_hint: None,
+        }),
+        Ok(Err(e)) => Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            e.to_string(),
+        )
+            .into()),
+        Err(e) => Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            e.to_string(),
+        )
+            .into()),
+    }
+}
 
 pub(crate) fn compute_kernel_d0(
+    ctx: &CompileCtx<'_>,
     d1_lits: &[Vec<ScalarLit>],
     k: usize,
     domain: &CoeffDomain,
-) -> KernelD0Result {
+) -> Result<(usize, Vec<Vec<ScalarLit>>), OptimizeLowerErr> {
     let m = d1_lits.len();
     match domain {
         CoeffDomain::Q => {
@@ -26,17 +69,15 @@ pub(crate) fn compute_kernel_d0(
                 .map(|r| r.iter().map(lit_to_rat_lossless).collect())
                 .collect();
             let rhs = vec![Rat::zero(); m];
-            let sol = solve_affine_field(&mat, &rhs, k, &Rat::zero()).map_err(|e| {
-                (
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    e.to_string(),
-                )
-            })?;
+            let sol = map_guarded_kernel_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_affine_field(&mat, &rhs, k, &Rat::zero())
+            }))?;
             let AffineSolutionField::Consistent { kernel_basis, .. } = sol else {
                 return Err((
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     "unexpected inconsistent homogeneous conservation kernel".to_owned(),
-                ));
+                )
+                    .into());
             };
             let dim0 = kernel_basis.len();
             let mut d0 = vec![vec![]; k];
@@ -70,17 +111,15 @@ pub(crate) fn compute_kernel_d0(
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| (UndeterminedCode::UnsupportedCoeffRing, e))?;
             let rhs = vec![zero.clone(); m];
-            let sol = solve_affine_field(&mat, &rhs, k, &zero).map_err(|e| {
-                (
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    e.to_string(),
-                )
-            })?;
+            let sol = map_guarded_kernel_err(run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_affine_field(&mat, &rhs, k, &zero)
+            }))?;
             let AffineSolutionField::Consistent { kernel_basis, .. } = sol else {
                 return Err((
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     "unexpected inconsistent Fp conservation kernel".to_owned(),
-                ));
+                )
+                    .into());
             };
             let dim0 = kernel_basis.len();
             let mut d0 = vec![vec![]; k];
@@ -100,7 +139,8 @@ pub(crate) fn compute_kernel_d0(
         CoeffDomain::Z => Err((
             UndeterminedCode::UnsupportedCoeffRing,
             "field conservation requires Q or Fp".to_owned(),
-        )),
+        )
+            .into()),
     }
 }
 

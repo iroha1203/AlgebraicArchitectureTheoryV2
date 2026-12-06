@@ -360,6 +360,7 @@ pub fn lower_solve_problem(
                     });
                 }
             };
+            collect_poly_missing(snap_id, &post_poly, &mut missing_acc);
             let key = (sid.clone(), field.clone());
             if let Some(prev) = slot_post_map.get(&key) {
                 if prev != &post_poly {
