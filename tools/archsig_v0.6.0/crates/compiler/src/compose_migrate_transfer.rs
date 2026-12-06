@@ -624,6 +624,12 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
     let mut state_laws = Vec::new();
     for inv in preserved_invs {
         if inv.role == InvariantRole::Required && inv.scalar_params.is_empty() {
+            if inv.raw_ast.when_expr.is_some() {
+                return Err(format!(
+                    "migrate does not support conditional `when` guard on preserved invariant `{}`",
+                    inv.qname
+                ));
+            }
             if inv.entity_params.len() != 1 {
                 return Err(format!(
                     "preserve invariant `{}` must have 1 entity parameter",

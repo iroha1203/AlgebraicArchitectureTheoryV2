@@ -1,12 +1,14 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
 use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
-use archsig_eval::expr::{EvalCtx, eval_expr};
-use archsig_eval::value_ops::{EvalTrace, EvalVal};
+use archsig_eval::expr::EvalCtx;
+use archsig_eval::expr::eval_guarded_formula;
+use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
 use archsig_ir::{IrCorrespondence, IrInvariant, IrSnapshot, IrValue, UnifiedIr};
 use archsig_lang::ast::expr::ExprKind;
 use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
+use archsig_shigure::algebra::linear::{AffineSolutionZ, solve_affine_z};
 use archsig_shigure::algebra::poly::Poly;
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::algebra::{ExprBindings, FieldCoeff, RingCoeff};
@@ -40,6 +42,10 @@ pub(crate) enum LawComparisonOutcome {
     Incompatible {
         detail: String,
         witness: BTreeMap<String, String>,
+    },
+    Unobserved {
+        detail: String,
+        slots: BTreeSet<SlotKey>,
     },
     Unsupported(String),
 }
@@ -404,7 +410,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
     fine_invs: &[&IrInvariant],
     reading_pairs: &[(String, String)],
     base_domain: &CoeffDomain,
-    snapshots: &[String],
+    snap_opt: Option<&IrSnapshot>,
     control: &archsig_common::control::Control,
 ) -> LawComparisonOutcome {
     let reading_map: BTreeMap<&str, &str> = reading_pairs
@@ -420,6 +426,12 @@ pub(crate) fn check_law_compatibility_and_readouts(
      -> Result<Vec<(String, PolyExpr)>, String> {
         let mut out = Vec::new();
         for inv in invs {
+            if inv.raw_ast.when_expr.is_some() {
+                return Err(format!(
+                    "compare-reading does not support conditional `when` guard on invariant `{}`",
+                    inv.qname
+                ));
+            }
             if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
                 return Err(format!(
                     "compare-reading invariant `{}` must bind 1 entity param and 0 scalar params",
@@ -529,56 +541,29 @@ pub(crate) fn check_law_compatibility_and_readouts(
             }
         }
         CoeffDomain::Z => {
-            let zero_q = Rat::from_int(BigInt::from(0));
-            let lower_q = |polys: &[(String, PolyExpr)]| -> Option<Vec<Poly<Rat>>> {
+            let zero_z = BigInt::zero();
+            let lower_z = |polys: &[(String, PolyExpr)]| -> Result<Vec<Poly<BigInt>>, String> {
                 polys
                     .iter()
-                    .map(|(_, pe)| Poly::from_expr_q(pe, &bindings).ok())
+                    .map(|(_, pe)| Poly::from_expr_z(pe, &bindings).map_err(|e| e.to_string()))
                     .collect()
             };
-            if let (Some(cp), Some(fp)) = (lower_q(&coarse_polys), lower_q(&fine_polys))
-                && cp.iter().all(Poly::is_affine)
-                && fp.iter().all(Poly::is_affine)
-            {
-                let (cm, cr) = polys_to_affine_rows(&cp, n, &zero_q);
-                let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_q);
-                check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_q, &var_order_vec)
+            let (cz, fz) = match (lower_z(&coarse_polys), lower_z(&fine_polys)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
+            };
+            if cz.iter().all(Poly::is_affine) && fz.iter().all(Poly::is_affine) {
+                let (cm, cr) = polys_to_affine_rows(&cz, n, &zero_z);
+                let (fm, fr) = polys_to_affine_rows(&fz, n, &zero_z);
+                check_affine_z_compat(&cm, &cr, &fm, &fr, n, &var_order_vec)
             } else {
-                let lower_z = |polys: &[(String, PolyExpr)]| -> Result<Vec<Poly<BigInt>>, String> {
-                    polys
-                        .iter()
-                        .map(|(_, pe)| Poly::from_expr_z(pe, &bindings).map_err(|e| e.to_string()))
-                        .collect()
-                };
-                match (lower_z(&coarse_polys), lower_z(&fine_polys)) {
-                    (Ok(cz), Ok(fz)) => compare_canonical_poly_sets(&cz, &fz, canonical_poly_key_z),
-                    (Err(e), _) | (_, Err(e)) => return LawComparisonOutcome::Unsupported(e),
-                }
+                compare_canonical_poly_sets(&cz, &fz, canonical_poly_key_z)
             }
         }
     };
     if let Some(outcome) = compat_err {
         return outcome;
     }
-
-    // --snapshot 指定優先、未指定時はワークスペース単一スナップショットを使用して実評価
-    let snap_opt: Option<&IrSnapshot> = if snapshots.len() > 1 {
-        return LawComparisonOutcome::Unsupported(
-            "compare-reading supports at most one --snapshot".to_owned(),
-        );
-    } else if snapshots.len() == 1 {
-        let sname = &snapshots[0];
-        let Some(s) = ir.object_model.snapshots.get(sname) else {
-            return LawComparisonOutcome::Unsupported(format!(
-                "unknown snapshot `{sname}` in compare-reading"
-            ));
-        };
-        Some(s)
-    } else if ir.object_model.snapshots.len() == 1 {
-        ir.object_model.snapshots.values().next()
-    } else {
-        None
-    };
 
     let mut per_law_values = Vec::new();
     let mut law_names = Vec::new();
@@ -587,14 +572,16 @@ pub(crate) fn check_law_compatibility_and_readouts(
             continue;
         }
         law_names.push(inv.name.clone());
-        let eval_violation = if let Some(snap) = snap_opt {
-            eval_inv_violation_on_snap(ir, snap, inv, control)
+        let v_int = if let Some(snap) = snap_opt {
+            match eval_inv_violation_on_snap(ir, snap, inv, control) {
+                SnapViolation::Count(v) => v,
+                SnapViolation::Unobserved(detail, slots) => {
+                    return LawComparisonOutcome::Unobserved { detail, slots };
+                }
+                SnapViolation::Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+            }
         } else {
-            Ok(0)
-        };
-        let v_int = match eval_violation {
-            Ok(v) => v,
-            Err(msg) => return LawComparisonOutcome::Unsupported(msg),
+            0
         };
         let vals = all_sources
             .iter()
@@ -809,15 +796,104 @@ fn compare_canonical_poly_sets<C: RingCoeff>(
     })
 }
 
+fn check_affine_z_compat(
+    cm: &[Vec<BigInt>],
+    cr: &[BigInt],
+    fm: &[Vec<BigInt>],
+    fr: &[BigInt],
+    n: usize,
+    var_order_vec: &[String],
+) -> Option<LawComparisonOutcome> {
+    let c_sol = solve_affine_z(cm, cr, n).map_err(|e| e.to_string());
+    let f_sol = solve_affine_z(fm, fr, n).map_err(|e| e.to_string());
+    let z_witness = |pt: &[BigInt]| -> BTreeMap<String, String> {
+        var_order_vec
+            .iter()
+            .zip(pt)
+            .map(|(vn, val)| (vn.clone(), val.to_string()))
+            .collect()
+    };
+    let find_diff_z = |part: &[BigInt],
+                       ker: &[Vec<BigInt>],
+                       other_m: &[Vec<BigInt>],
+                       other_r: &[BigInt]|
+     -> Option<Vec<BigInt>> {
+        let satisfies = |pt: &[BigInt]| -> bool {
+            other_m.iter().zip(other_r).all(|(row, b)| {
+                let lhs = row
+                    .iter()
+                    .zip(pt)
+                    .fold(BigInt::zero(), |acc, (a, x)| acc + a * x);
+                lhs == *b
+            })
+        };
+        if !satisfies(part) {
+            return Some(part.to_vec());
+        }
+        for v in ker {
+            let cand: Vec<BigInt> = part.iter().zip(v).map(|(a, b)| a + b).collect();
+            if !satisfies(&cand) {
+                return Some(cand);
+            }
+        }
+        None
+    };
+    match (c_sol, f_sol) {
+        (
+            Ok(AffineSolutionZ::Consistent {
+                particular: cp,
+                kernel_basis: ck,
+                ..
+            }),
+            Ok(AffineSolutionZ::Consistent {
+                particular: fp,
+                kernel_basis: fk,
+                ..
+            }),
+        ) => {
+            if let Some(pt) = find_diff_z(&cp, &ck, fm, fr).or_else(|| find_diff_z(&fp, &fk, cm, cr))
+            {
+                return Some(LawComparisonOutcome::Incompatible {
+                    detail: "coarse and fine Z-affine required invariant solution sets differ under correspondence reading".to_owned(),
+                    witness: z_witness(&pt),
+                });
+            }
+            None
+        }
+        (
+            Ok(AffineSolutionZ::Inconsistent { .. }),
+            Ok(AffineSolutionZ::Consistent { particular, .. }),
+        ) => Some(LawComparisonOutcome::Incompatible {
+            detail: "coarse required invariants are unsatisfiable over Z while fine invariants are satisfiable".to_owned(),
+            witness: z_witness(&particular),
+        }),
+        (
+            Ok(AffineSolutionZ::Consistent { particular, .. }),
+            Ok(AffineSolutionZ::Inconsistent { .. }),
+        ) => Some(LawComparisonOutcome::Incompatible {
+            detail: "fine required invariants are unsatisfiable over Z while coarse invariants are satisfiable".to_owned(),
+            witness: z_witness(&particular),
+        }),
+        (Err(e), _) | (_, Err(e)) => Some(LawComparisonOutcome::Unsupported(e)),
+        _ => None,
+    }
+}
+
+enum SnapViolation {
+    Count(i64),
+    Unobserved(String, BTreeSet<SlotKey>),
+    Err(String),
+}
+
 fn eval_inv_violation_on_snap(
     ir: &UnifiedIr,
     snap: &IrSnapshot,
     inv: &IrInvariant,
     control: &archsig_common::control::Control,
-) -> Result<i64, String> {
+) -> SnapViolation {
     let (ep, ety) = &inv.entity_params[0];
     let Some(tq) = entity_or_arrow_qname(ety) else {
-        return Err(format!("non-entity param `{ep}` in `{}`", inv.qname));
+        return SnapViolation::Err(format!("non-entity param `{ep}` in `{}`", inv.qname));
     };
     let ectx = EvalCtx {
         ir,
@@ -840,25 +916,43 @@ fn eval_inv_violation_on_snap(
             }),
         )]);
         let mut tr = EvalTrace::default();
-        match eval_expr(&ectx, &inv.raw_ast.body, &env, &mut tr, 0) {
+        match eval_guarded_formula(
+            &ectx,
+            inv.raw_ast.when_expr.as_ref(),
+            &inv.raw_ast.body,
+            &env,
+            &mut tr,
+        ) {
             Ok(EvalVal::Known(IrValue::Bool(true))) => {}
-            Ok(EvalVal::Known(IrValue::Bool(false))) => return Ok(1),
-            Ok(EvalVal::Unknown { .. }) | Ok(EvalVal::Known(IrValue::Missing)) => {
-                return Err(format!(
-                    "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
-                    inv.qname, snap.id
-                ));
+            Ok(EvalVal::Known(IrValue::Bool(false))) => return SnapViolation::Count(1),
+            Ok(EvalVal::Unknown { missing_slots }) => {
+                return SnapViolation::Unobserved(
+                    format!(
+                        "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
+                        inv.qname, snap.id
+                    ),
+                    missing_slots,
+                );
+            }
+            Ok(EvalVal::Known(IrValue::Missing)) => {
+                return SnapViolation::Unobserved(
+                    format!(
+                        "missing value encountered evaluating `{}` on `{}.{sid}`",
+                        inv.qname, snap.id
+                    ),
+                    BTreeSet::new(),
+                );
             }
             Ok(other) => {
-                return Err(format!(
+                return SnapViolation::Err(format!(
                     "unexpected evaluation value `{other:?}` in `{}`",
                     inv.qname
                 ));
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return SnapViolation::Err(e.to_string()),
         }
     }
-    Ok(0)
+    SnapViolation::Count(0)
 }
 
 pub(crate) fn scalar_for_domain(domain: &CoeffDomain, n: i64) -> ScalarLit {

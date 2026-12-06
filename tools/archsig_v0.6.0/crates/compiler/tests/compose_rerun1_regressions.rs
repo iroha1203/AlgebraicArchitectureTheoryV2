@@ -702,3 +702,236 @@ archmap F9Map using F9Sch {
     );
     assert_eq!(env9.verdict, Verdict::Established);
 }
+
+#[test]
+fn fr2_cycle_finite_undet_when_guard_z_exact_unobserved_and_usage() {
+    let tmp = TempDir::new("fr2cycle");
+
+    // F-R2-1: 有限 visibility で別 invariant が InvariantStatus::Undetermined（スカラー引数など）
+    // -> all_ok = false で Established 誤転落せず即 Undetermined(FiniteEnumerationOutOfScope)
+    let sch_v = r#"
+schema F21Sch version 1 {
+  entity E "e" { a: Bool "a"; b: Bool "b"; }
+}
+"#;
+    let law_v = r#"
+law F21Law using F21Sch {
+  expose api(e: E) { reads e.a; }
+  invariant required check_a(e: E) { e.a == true }
+  invariant required extra_param(e: E, k: Z) { k == k }
+  change ch(e: E, na: Bool) { allow e.a = na cost 1; }
+}
+"#;
+    let map_v = r#"
+archmap F21Map using F21Sch {
+  origin o observed via static_analysis @ "f21.rs:1";
+  snapshot s1 by o { subject e1: E { a = true; b = true; } }
+}
+"#;
+    let ir_v = compile_multi(sch_v, &[("f21.law", law_v)], map_v);
+    let (env_v, _) = run_compose(
+        &ir_v,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            exposes: vec!["F21Law.api".to_owned()],
+            change: Some("F21Law.ch".to_owned()),
+            snapshots: vec!["s1".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_v.verdict, Verdict::Undetermined);
+    assert!(
+        env_v
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::FiniteEnumerationOutOfScope.as_str())
+    );
+
+    // F-R2-2 + F-R2-3 + F-R2-4 + F-R2-5: compare-reading の when_expr 拒否、Z 厳密不整合、欠測 missing_slots、未知 snapshot usage exit 64
+    let sch_z = r#"
+schema CRZSch version 1 {
+  entity E "e" { a: Z "a"; b: Z "b"; }
+}
+"#;
+    let c_z_unsat = r#"
+law CZUnsat using CRZSch {
+  expose f0(e: E) { reads e.a; }
+  invariant required no_z(e: E) { 2 * e.a == 1 }
+}
+"#;
+    let f_z_unsat = r#"
+law FZUnsat using CRZSch {
+  expose f0(e: E) { reads e.a; }
+  invariant required no_z2(e: E) { e.a == 0 and e.a == 1 }
+}
+"#;
+    let f_z_sat = r#"
+law FZSat using CRZSch {
+  expose f0(e: E) { reads e.a; }
+  invariant required zero_ok(e: E) { e.a == 0 }
+}
+"#;
+    let c_when = r#"
+law CWhen using CRZSch {
+  expose f0(e: E) { reads e.a, e.b; }
+  invariant required gw(e: E) when (e.a == 1) { e.b == 0 }
+}
+"#;
+    let f_when = r#"
+law FWhen using CRZSch {
+  expose f0(e: E) { reads e.a, e.b; }
+  invariant required gw2(e: E) when (e.a == 2) { e.b == 0 }
+}
+"#;
+    let map_z = r#"
+archmap CRZMap using CRZSch {
+  origin o observed via static_analysis @ "crz.rs:1";
+  snapshot s_miss by o { subject e1: E { a = missing; b = 0; } }
+  snapshot s_ok by o { subject e1: E { a = 0; b = 0; } }
+}
+"#;
+    let ir_z = compile_multi(
+        sch_z,
+        &[
+            ("czu.law", c_z_unsat),
+            ("fzu.law", f_z_unsat),
+            ("fzs.law", f_z_sat),
+            ("cw.law", c_when),
+            ("fw.law", f_when),
+        ],
+        map_z,
+    );
+
+    // F-R2-3: Z 上で双方とも整数解なし（2a == 1 と a == 0 ∧ a == 1）-> Q 近似 Refuted ではなく Established
+    let (env_zu, _) = run_compose(
+        &ir_z,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("CZUnsat".to_owned()),
+            fine: Some("FZUnsat".to_owned()),
+            coeff_target: Some("Z".to_owned()),
+            snapshots: vec!["s_ok".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_zu.verdict, Verdict::Established);
+
+    // F-R2-3: 2a == 1（Z 解なし）vs a == 0（Z 解あり）-> Refuted
+    let (env_zs, _) = run_compose(
+        &ir_z,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("CZUnsat".to_owned()),
+            fine: Some("FZSat".to_owned()),
+            coeff_target: Some("Z".to_owned()),
+            snapshots: vec!["s_ok".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_zs.verdict, Verdict::Refuted);
+
+    // F-R2-2: when_expr が異なる compare-reading -> Undetermined(ApplicabilityConditionNotMet)
+    let (env_w, _) = run_compose(
+        &ir_z,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("CWhen".to_owned()),
+            fine: Some("FWhen".to_owned()),
+            coeff_target: Some("Z".to_owned()),
+            snapshots: vec!["s_ok".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_w.verdict, Verdict::Undetermined);
+    assert!(
+        env_w
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
+    );
+
+    // F-R2-4: --snapshot s_miss で欠測スロット遭遇 -> UnobservedDependency + non-empty missing_slots
+    let (env_miss, _) = run_compose(
+        &ir_z,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("FZSat".to_owned()),
+            fine: Some("FZSat".to_owned()),
+            coeff_target: Some("Z".to_owned()),
+            snapshots: vec!["s_miss".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_miss.verdict, Verdict::Undetermined);
+    assert!(!env_miss.missing_slots.is_empty());
+    assert!(
+        env_miss
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str())
+    );
+
+    // F-R2-5: 未知 snapshot 指定 -> ExitCode::Usage (64)
+    let ctx_unk = CompileCtx {
+        ir: &ir_z,
+        state_dir: Some(&tmp.path),
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let err_unk = compile_and_run_compose(
+        &ctx_unk,
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("FZSat".to_owned()),
+            fine: Some("FZSat".to_owned()),
+            snapshots: vec!["no_such_snap".to_owned()],
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err_unk.exit, archsig_lang::error::LangExitKind::Usage);
+
+    // F-R2-2 (migrate preserve when_expr): preserve 対象が when_expr 付き -> ApplicabilityConditionNotMet
+    let law_mw = r#"
+law MWhen using CRZSch {
+  invariant required g_keep(e: E) when (e.a == 0) { e.b == 0 }
+  operation step_ok(e: E) { e.b' = e.b; }
+  correspondence c(a: E -> b: E) {
+    map a.a -> b.a;
+    map a.b -> b.b;
+    preserve g_keep;
+    translate step_ok -> [step_ok];
+  }
+  migration mig(e: E) {
+    max_steps 1;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step s01 from p0 to p1 changes [e.b] cost 1 width 1;
+  }
+}
+"#;
+    let ir_mw = compile_multi(sch_z, &[("mw.law", law_mw)], map_z);
+    let (env_mw, _) = run_compose(
+        &ir_mw,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("MWhen.mig".to_owned()),
+            correspondences: vec!["MWhen.c".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env_mw.verdict, Verdict::Undetermined);
+    assert!(
+        env_mw
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
+    );
+}

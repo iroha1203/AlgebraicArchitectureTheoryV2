@@ -13,13 +13,14 @@ use crate::compose_compare_reading_nerve::{
 };
 use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, finalize_compute_outcome,
-    finalize_interrupted, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    shigure_json_to_wire,
+    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, map_silence_reason, run_shigure_guarded,
+    shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
+use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, IrSnapshot,
     ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_shigure::ir::atlas::{AtlasRefinementSpec, AtlasTaskSpec, validate_atlas_task};
@@ -87,6 +88,21 @@ pub fn run_compare_reading(
             "`compose --compare-reading` requires `--fine <LawModule>`",
         )
     })?;
+
+    let snap_opt: Option<&IrSnapshot> = if req.snapshots.len() > 1 {
+        return Err(IrError::usage(
+            "invalid_flag",
+            "`compose --compare-reading` accepts at most one `--snapshot`",
+        ));
+    } else if req.snapshots.len() == 1 {
+        let sid =
+            resolve_target_snapshot(ctx.ir, Some(&req.snapshots[0])).map_err(eval_err_to_ir)?;
+        ctx.ir.object_model.snapshots.get(&sid)
+    } else if ctx.ir.object_model.snapshots.len() == 1 {
+        ctx.ir.object_model.snapshots.values().next()
+    } else {
+        None
+    };
 
     let coarse_invs = collect_module_required_invs(ctx.ir, coarse_mod);
     let fine_invs = collect_module_required_invs(ctx.ir, fine_mod);
@@ -220,7 +236,7 @@ pub fn run_compare_reading(
         &fine_invs,
         &reading_pairs,
         &base_domain,
-        &req.snapshots,
+        snap_opt,
         ctx.control,
     );
     let (law_names, static_laws) = match law_cmp {
@@ -236,6 +252,44 @@ pub fn run_compare_reading(
                     detail,
                     locations: Vec::new(),
                     next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        LawComparisonOutcome::Unobserved { detail, slots } => {
+            let sid_default = snap_opt.map_or("", |s| s.id.as_str());
+            let missing_slots = slot_keys_to_missing_slots(ctx.ir, sid_default, &slots);
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: Verdict::Undetermined,
+                    interrupt_kind: None,
+                    summary: detail.clone(),
+                    findings: vec![Finding {
+                        id: "f_cmp_unobserved".to_owned(),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Blocking,
+                        code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                        title: detail.clone(),
+                        detail: WireJson::Null,
+                        locations: Vec::new(),
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::Diagnostics],
+                    applicability_satisfied: false,
+                    bounded: true,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat: detail,
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                     inputs_doc,
                 },
             );

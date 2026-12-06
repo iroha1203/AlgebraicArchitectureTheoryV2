@@ -275,6 +275,47 @@ pub fn run_visibility(
                     },
                 );
             }
+            FiniteVisBuild::Unobserved(missing_keys, detail) => {
+                let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                    ctx.ir,
+                    &snap.id,
+                    &missing_keys,
+                );
+                return crate::shigure_bridge::finalize_compute_outcome(
+                    ctx,
+                    cache_key,
+                    crate::shigure_bridge::ComputeOutcomeArgs {
+                        command: "compose",
+                        canonical_args: canon,
+                        verdict: archsig_ir::Verdict::Undetermined,
+                        interrupt_kind: None,
+                        summary: detail.clone(),
+                        findings: vec![archsig_ir::Finding {
+                            id: "f_vis_unobserved".to_owned(),
+                            kind: archsig_ir::FindingKind::UndeterminedReason,
+                            severity: archsig_ir::Severity::Blocking,
+                            code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                            title: detail.clone(),
+                            detail: WireJson::Null,
+                            locations: Vec::new(),
+                        }],
+                        candidates: Vec::new(),
+                        missing_slots,
+                        next_actions: Vec::new(),
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        backends_used: backends,
+                        applicability_satisfied: false,
+                        bounded: true,
+                        vacuously_true_empty_fiber: false,
+                        reevaluation_verified: false,
+                        caveat: detail,
+                        applicability_checks: Vec::new(),
+                        certificates: BTreeMap::new(),
+                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                        inputs_doc,
+                    },
+                );
+            }
         }
     } else {
         match build_affine_visibility_task(AffineVisArgs {
@@ -387,6 +428,7 @@ enum FiniteVisBuild {
     Interrupted(Signal, String),
     LimitExceeded(String),
     Undetermined(UndeterminedCode, String),
+    Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
 }
 
 struct FiniteVisArgs<'a> {
@@ -574,9 +616,20 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                     eval_vec.push("false".to_owned());
                     all_ok = false;
                 }
-                archsig_eval::InvariantStatus::Undetermined { .. } => {
-                    eval_vec.push("unknown".to_owned());
-                    all_ok = false;
+                archsig_eval::InvariantStatus::Undetermined {
+                    code,
+                    missing_slots,
+                    detail,
+                    ..
+                } => {
+                    if *code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty()
+                    {
+                        return Ok(FiniteVisBuild::Unobserved(
+                            missing_slots.clone(),
+                            detail.clone(),
+                        ));
+                    }
+                    return Ok(FiniteVisBuild::Undetermined(*code, detail.clone()));
                 }
             }
         }
