@@ -5,8 +5,7 @@ use super::{
     ClosedAnswer, ClosedBody, FieldReads, RegionOwnership, RootProgress, field_receiver,
     parameter_subject,
 };
-use crate::observed::call;
-use crate::observed::environment::family::{family_decision, family_items, family_type};
+use crate::observed::environment::family::family_decision;
 use crate::observed::environment::numeric_parameters;
 use archsig_input::law::{
     ast::QuantKind,
@@ -274,159 +273,22 @@ impl Evaluator<'_, '_> {
             .environment
             .family_plan(self.request)?
             .ok_or_else(|| Failure::Internal(internal!("有限Law族の計画がない")))?;
-        let fixed: Vec<_> = plan
-            .parameters
-            .iter()
-            .filter(|p| {
-                self.request
-                    .arguments
-                    .iter()
-                    .any(|argument| argument.name == format!("bind.{}", p.name))
-            })
-            .cloned()
-            .collect();
-        self.bind(&fixed)?;
-        let root = self.graph.active;
-        let fixed_bindings = self.bindings.clone();
-        let mut raw_scope = self.base.clone();
-        self.environment
-            .family_merge_scope(&plan, &mut raw_scope, &[], root)?;
-        raw_scope.assignments |= !plan.numeric.is_empty();
-        let source = self.family_source(body, &plan.free, &raw_scope)?;
-        let guard_source = guard
-            .map(|g| self.family_source(g, &plan.free, &raw_scope))
-            .transpose()?;
-        let mut domains = Vec::new();
-        let mut all_scope = raw_scope.clone();
-        let mut all_support = Support::default();
-        for (parameter_index, p) in plan.unbound.iter().enumerate() {
-            self.family_observe("family_domain", parameter_index);
-            self.tick(Checkpoint::FiniteIteration)?;
-            #[cfg(test)]
-            let (span, context) = (self.declaration.span, root);
-            let enumeration = self
-                .environment
-                .family_values(&p.ty, &mut |_phase, _index| {
-                    #[cfg(test)]
-                    data::observe_actual(span, context, "family_enum", _index);
-                })?;
-            let mut scope = raw_scope.clone();
-            scope.merge(&enumeration.scope);
-            let domain_support = Support::from(enumeration.support);
-            let mut elements = Vec::with_capacity(enumeration.values.len());
-            for value in enumeration.values {
-                self.tick(Checkpoint::FiniteIteration)?;
-                elements.push(self.value(
-                    value,
-                    Rule::Input {
-                        kind: "law",
-                        location: Location::Law { span: p.span },
-                    },
-                    vec![source],
-                    domain_support.clone(),
-                    scope.clone(),
-                )?);
-            }
-            let arguments = std::iter::once(source)
-                .chain(elements.iter().copied())
-                .collect();
-            let domain = self.push(Node {
-                ty: NodeType::Domain,
-                payload: Some(Payload::Domain {
-                    ty: p.ty.clone(),
-                    elements,
-                }),
-                rule: Rule::Input {
-                    kind: "law",
-                    location: Location::Law { span: p.span },
-                },
-                arguments,
-                support: domain_support.clone(),
-                evidence: vec![],
-                judgment: None,
-                scope: scope.clone(),
-                reasons: vec![],
-            })?;
-            domains.push(domain);
-            all_scope.merge(&scope);
-            all_support = Support::sum(vec![], [domain_support, all_support]);
-        }
-        self.environment
-            .family_merge_scope(&plan, &mut all_scope, &domains, root)?;
-        self.retained_scope.merge(&all_scope);
-        let types: Vec<_> = plan.unbound.iter().map(|p| p.ty.clone()).collect();
-        let product = if domains.len() == 1 {
-            domains[0]
-        } else {
-            #[cfg(test)]
-            let (span, context) = (self.declaration.span, root);
-            let enumeration = self
-                .environment
-                .family_product(&types, &mut |_phase, _index| {
-                    #[cfg(test)]
-                    data::observe_actual(span, context, "family_product", _index);
-                })?;
-            let mut elements = Vec::new();
-            for value in enumeration.values {
-                self.family_observe("family_product_member", elements.len());
-                self.tick(Checkpoint::FiniteIteration)?;
-                elements.push(
-                    self.value(
-                        value,
-                        Rule::Input {
-                            kind: "law",
-                            location: Location::Law {
-                                span: self.declaration.span,
-                            },
-                        },
-                        std::iter::once(source)
-                            .chain(domains.iter().copied())
-                            .collect(),
-                        all_support.clone(),
-                        all_scope.clone(),
-                    )?,
-                );
-            }
-            self.push(Node {
-                ty: NodeType::Domain,
-                payload: Some(Payload::Domain {
-                    ty: family_type(&types),
-                    elements: elements.clone(),
-                }),
-                rule: Rule::Input {
-                    kind: "law",
-                    location: Location::Law {
-                        span: self.declaration.span,
-                    },
-                },
-                arguments: std::iter::once(source)
-                    .chain(domains.iter().copied())
-                    .chain(elements)
-                    .collect(),
-                support: all_support.clone(),
-                evidence: vec![],
-                judgment: None,
-                scope: all_scope.clone(),
-                reasons: vec![],
-            })?
-        };
-        let Some(Payload::Domain { elements, .. }) = &self.graph.get(product)?.payload else {
-            return Err(Failure::Internal(internal!("実直積Domainがない")));
-        };
-        let members = elements.clone();
-        let domain_scope = all_scope.clone();
-        let domain_support = all_support.clone();
+        let mut prepared = self.prepare_finite_family(plan, guard, body)?;
+        let members = std::mem::take(&mut prepared.members);
 
         self.environment.validation_graph_session(self.graph, || {
-            if let Some(guard_source) = guard_source {
+            if let Some(guard_source) = prepared.guard_source {
                 self.environment.validate_at(
                     self.graph,
                     self.graph.get(guard_source)?,
                     guard_source.0,
                 )?;
             }
-            self.environment
-                .validate_at(self.graph, self.graph.get(product)?, product.0)
+            self.environment.validate_at(
+                self.graph,
+                self.graph.get(prepared.product)?,
+                prepared.product.0,
+            )
         })?;
         let row_prefix = self.graph.suffix_checkpoint();
         let mut val_checkpoint = self
@@ -434,12 +296,12 @@ impl Evaluator<'_, '_> {
             .validation_checkpoint(row_prefix.node_len())?;
         let mut ownership = RegionOwnership::new(&row_prefix);
         ownership.scope(self.graph, &self.retained_scope)?;
-        let owned_domain_scope = ownership.scope(self.graph, &domain_scope)?;
-        ownership.scope(self.graph, &raw_scope)?;
+        let owned_domain_scope = ownership.scope(self.graph, &prepared.domain_scope)?;
+        ownership.scope(self.graph, &prepared.raw_scope)?;
         progress.ownership = Some(ownership);
         progress
             .fold
-            .retain_root(owned_domain_scope, domain_support.clone(), vec![]);
+            .retain_root(owned_domain_scope, prepared.domain_support.clone(), vec![]);
         let prefix_scope = self.retained_scope.clone();
         let prefix_reasons = self.reasons.clone();
 
@@ -452,68 +314,7 @@ impl Evaluator<'_, '_> {
                 .begin_body();
             self.family_observe("family_row", row_index);
             self.tick(Checkpoint::FiniteIteration)?;
-            let items = family_items(self.graph.scalar(member)?, types.len())?;
-            let index = self.graph.instances.len();
-            self.graph.append_instance(call::Instance {
-                caller: root,
-                source,
-                domain: product,
-                member,
-            });
-            self.graph.active = call::Context {
-                instance: Some(index),
-                ..root
-            };
-            self.bindings.clear();
-            self.base = domain_scope.clone();
-            self.lexical.clear();
-            self.formal.clear();
-            self.sources.clear();
-            self.completed.clear();
-            self.answer_evaluation = None;
-            let row_result = (|| -> Result<Answer, Failure> {
-                for p in &plan.parameters {
-                    self.tick(Checkpoint::FiniteIteration)?;
-                    if plan.numeric.iter().any(|numeric| numeric.name == p.name) {
-                        continue;
-                    }
-                    let value = if let Some(i) = plan.unbound.iter().position(|u| u.name == p.name)
-                    {
-                        self.value(
-                            items[i].clone(),
-                            Rule::Input {
-                                kind: "law",
-                                location: Location::Law { span: p.span },
-                            },
-                            vec![source, product, member],
-                            domain_support.clone(),
-                            domain_scope.clone(),
-                        )?
-                    } else {
-                        fixed_bindings
-                            .iter()
-                            .find(|b| b.name == p.name)
-                            .ok_or_else(|| Failure::Internal(internal!("固定bindingがない")))?
-                            .value
-                    };
-                    self.bindings.push(Binding {
-                        name: p.name.clone(),
-                        ty: p.ty.erase(),
-                        value,
-                    });
-                }
-                self.answer(&plan.parameters, guard, body, role)
-            })();
-            // 未完成 whole の Answer へ最終 row を昇格させない。停止も元 Context へ戻してから伝播する。
-            self.graph.active = root;
-            self.bindings = fixed_bindings.clone();
-            self.base = raw_scope.clone();
-            self.sources.clear();
-            self.completed.clear();
-            self.answer_evaluation = None;
-            self.lexical.clear();
-            self.formal.clear();
-            let row = row_result?;
+            let row = self.eval_finite_family_row(&prepared, member, guard, body, role)?;
             let evaluation = row.outputs["evaluation"];
             let Some(Payload::Evaluation { value: v, .. }) = &self.graph.get(evaluation)?.payload
             else {
@@ -567,15 +368,18 @@ impl Evaluator<'_, '_> {
             });
             if !self.environment.rollback_validation(&val_checkpoint)? {
                 self.environment.validation_graph_session(self.graph, || {
-                    if let Some(guard_source) = guard_source {
+                    if let Some(guard_source) = prepared.guard_source {
                         self.environment.validate_at(
                             self.graph,
                             self.graph.get(guard_source)?,
                             guard_source.0,
                         )?;
                     }
-                    self.environment
-                        .validate_at(self.graph, self.graph.get(product)?, product.0)
+                    self.environment.validate_at(
+                        self.graph,
+                        self.graph.get(prepared.product)?,
+                        prepared.product.0,
+                    )
                 })?;
                 val_checkpoint = self
                     .environment
@@ -589,10 +393,12 @@ impl Evaluator<'_, '_> {
         let truth = progress.fold.truth(QuantKind::Forall, true, self.control)?;
         let mut closed = std::mem::take(&mut progress.fold).seal(truth);
         closed.scope.quantifiers.sort_by_key(|q| {
-            plan.parameters
+            prepared
+                .plan
+                .parameters
                 .iter()
                 .position(|p| p.span == q.occurrence && p.name == q.name && p.ty.erase() == q.ty)
-                .unwrap_or(plan.parameters.len())
+                .unwrap_or(prepared.plan.parameters.len())
         });
         closed.reasons.sort_by_key(|r| r.sort_key());
         progress.closed_body = Some(closed);

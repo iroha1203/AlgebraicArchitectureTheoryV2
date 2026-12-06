@@ -1,6 +1,24 @@
 //! 元Law parameterの有限直積を実instanceへ適用し、全称要求を集約する。
 use super::*;
-use crate::observed::environment::family::{family_decision, family_items, family_type};
+use crate::observed::{
+    call,
+    environment::family::{Plan, family_decision, family_items, family_type},
+};
+use std::rc::Rc;
+
+pub(super) struct PreparedFiniteFamily {
+    pub(super) plan: Rc<Plan>,
+    pub(super) root: call::Context,
+    pub(super) fixed_bindings: Vec<Binding>,
+    pub(super) raw_scope: Scope,
+    pub(super) source: NodeRef,
+    pub(super) guard_source: Option<NodeRef>,
+    pub(super) types: Vec<Type>,
+    pub(super) product: NodeRef,
+    pub(super) members: Vec<NodeRef>,
+    pub(super) domain_scope: Scope,
+    pub(super) domain_support: Support,
+}
 
 impl Evaluator<'_, '_> {
     pub(super) fn is_family(&self, params: &[Param]) -> bool {
@@ -75,20 +93,12 @@ impl Evaluator<'_, '_> {
         self.finite_family_answer(guard, body, role)
     }
 
-    #[inline(never)]
-    fn finite_family_answer(
+    pub(super) fn prepare_finite_family(
         &mut self,
+        plan: Rc<Plan>,
         guard: Option<usize>,
         body: usize,
-        role: Option<Role>,
-    ) -> Result<Answer, Failure> {
-        let plan = self
-            .environment
-            .family_plan(self.request)?
-            .ok_or_else(|| Failure::Internal(internal!("有限Law族の計画がない")))?;
-        if plan.dependent {
-            return self.dependent_family_answer((*plan).clone(), guard, body, role);
-        }
+    ) -> Result<PreparedFiniteFamily, Failure> {
         let fixed: Vec<_> = plan
             .parameters
             .iter()
@@ -229,11 +239,118 @@ impl Evaluator<'_, '_> {
         let Some(Payload::Domain { elements, .. }) = &self.graph.get(product)?.payload else {
             return Err(Failure::Internal(internal!("実直積Domainがない")));
         };
-        let members = elements.clone();
-        let domain_scope = all_scope.clone();
-        let domain_support = all_support.clone();
+        Ok(PreparedFiniteFamily {
+            plan,
+            root,
+            fixed_bindings,
+            raw_scope,
+            source,
+            guard_source,
+            types,
+            product,
+            members: elements.clone(),
+            domain_scope: all_scope,
+            domain_support: all_support,
+        })
+    }
+
+    pub(super) fn eval_finite_family_row(
+        &mut self,
+        prepared: &PreparedFiniteFamily,
+        member: NodeRef,
+        guard: Option<usize>,
+        body: usize,
+        role: Option<Role>,
+    ) -> Result<Answer, Failure> {
+        let items = family_items(self.graph.scalar(member)?, prepared.types.len())?;
+        let index = self.graph.instances.len();
+        self.graph.append_instance(call::Instance {
+            caller: prepared.root,
+            source: prepared.source,
+            domain: prepared.product,
+            member,
+        });
+        self.graph.active = call::Context {
+            instance: Some(index),
+            ..prepared.root
+        };
+        self.bindings.clear();
+        self.base = prepared.domain_scope.clone();
+        self.lexical.clear();
+        self.formal.clear();
+        self.sources.clear();
+        self.completed.clear();
+        self.answer_evaluation = None;
+        let row_result = (|| -> Result<Answer, Failure> {
+            for p in &prepared.plan.parameters {
+                self.tick(Checkpoint::FiniteIteration)?;
+                if prepared
+                    .plan
+                    .numeric
+                    .iter()
+                    .any(|numeric| numeric.name == p.name)
+                {
+                    continue;
+                }
+                let value =
+                    if let Some(i) = prepared.plan.unbound.iter().position(|u| u.name == p.name) {
+                        self.value(
+                            items[i].clone(),
+                            Rule::Input {
+                                kind: "law",
+                                location: Location::Law { span: p.span },
+                            },
+                            vec![prepared.source, prepared.product, member],
+                            prepared.domain_support.clone(),
+                            prepared.domain_scope.clone(),
+                        )?
+                    } else {
+                        prepared
+                            .fixed_bindings
+                            .iter()
+                            .find(|b| b.name == p.name)
+                            .ok_or_else(|| Failure::Internal(internal!("固定bindingがない")))?
+                            .value
+                    };
+                self.bindings.push(Binding {
+                    name: p.name.clone(),
+                    ty: p.ty.erase(),
+                    value,
+                });
+            }
+            self.answer(&prepared.plan.parameters, guard, body, role)
+        })();
+        // 未完成wholeのAnswerへ最終rowを昇格させない。停止も元Contextへ戻してから伝播。
+        self.graph.active = prepared.root;
+        self.bindings = prepared.fixed_bindings.clone();
+        self.base = prepared.raw_scope.clone();
+        self.sources.clear();
+        self.completed.clear();
+        self.answer_evaluation = None;
+        self.lexical.clear();
+        self.formal.clear();
+        row_result
+    }
+
+    #[inline(never)]
+    fn finite_family_answer(
+        &mut self,
+        guard: Option<usize>,
+        body: usize,
+        role: Option<Role>,
+    ) -> Result<Answer, Failure> {
+        let plan = self
+            .environment
+            .family_plan(self.request)?
+            .ok_or_else(|| Failure::Internal(internal!("有限Law族の計画がない")))?;
+        if plan.dependent {
+            return self.dependent_family_answer((*plan).clone(), guard, body, role);
+        }
+        let mut prepared = self.prepare_finite_family(plan, guard, body)?;
+        let members = std::mem::take(&mut prepared.members);
+        let mut all_scope = prepared.domain_scope.clone();
         let mut row_supports = Vec::with_capacity(1 + members.len());
-        row_supports.push(all_support);
+        row_supports.push(prepared.domain_support.clone());
         let mut rows = Vec::new();
         let mut row_instances = Vec::new();
         let mut row_evidence = Vec::new();
@@ -242,68 +359,7 @@ impl Evaluator<'_, '_> {
         for member in members {
             self.family_observe("family_row", rows.len());
             self.tick(Checkpoint::FiniteIteration)?;
-            let items = family_items(self.graph.scalar(member)?, types.len())?;
-            let index = self.graph.instances.len();
-            self.graph.append_instance(super::super::call::Instance {
-                caller: root,
-                source,
-                domain: product,
-                member,
-            });
-            self.graph.active = super::super::call::Context {
-                instance: Some(index),
-                ..root
-            };
-            self.bindings.clear();
-            self.base = domain_scope.clone();
-            self.lexical.clear();
-            self.formal.clear();
-            self.sources.clear();
-            self.completed.clear();
-            self.answer_evaluation = None;
-            let row_result = (|| -> Result<Answer, Failure> {
-                for p in &plan.parameters {
-                    self.tick(Checkpoint::FiniteIteration)?;
-                    if plan.numeric.iter().any(|numeric| numeric.name == p.name) {
-                        continue;
-                    }
-                    let value = if let Some(i) = plan.unbound.iter().position(|u| u.name == p.name)
-                    {
-                        self.value(
-                            items[i].clone(),
-                            Rule::Input {
-                                kind: "law",
-                                location: Location::Law { span: p.span },
-                            },
-                            vec![source, product, member],
-                            domain_support.clone(),
-                            domain_scope.clone(),
-                        )?
-                    } else {
-                        fixed_bindings
-                            .iter()
-                            .find(|b| b.name == p.name)
-                            .ok_or_else(|| Failure::Internal(internal!("固定bindingがない")))?
-                            .value
-                    };
-                    self.bindings.push(Binding {
-                        name: p.name.clone(),
-                        ty: p.ty.erase(),
-                        value,
-                    });
-                }
-                self.answer(&plan.parameters, guard, body, role)
-            })();
-            // 未完成wholeのAnswerへ最終rowを昇格させない。停止も元Contextへ戻してから伝播。
-            self.graph.active = root;
-            self.bindings = fixed_bindings.clone();
-            self.base = raw_scope.clone();
-            self.sources.clear();
-            self.completed.clear();
-            self.answer_evaluation = None;
-            self.lexical.clear();
-            self.formal.clear();
-            let row = row_result?;
+            let row = self.eval_finite_family_row(&prepared, member, guard, body, role)?;
             let evaluation = row.outputs["evaluation"];
             let proposition = row.outputs["proposition"];
             let Some(Payload::Proposition { instance }) = &self.graph.get(proposition)?.payload
@@ -339,7 +395,8 @@ impl Evaluator<'_, '_> {
         let all_support = Support::sum(vec![], row_supports);
 
         sort_reasons(&mut reasons);
-        self.environment.family_order_scope(&plan, &mut all_scope)?;
+        self.environment
+            .family_order_scope(&prepared.plan, &mut all_scope)?;
         let template = self.push(Node {
             ty: NodeType::LawInstance,
             payload: Some(Payload::LawInstance {
@@ -349,17 +406,17 @@ impl Evaluator<'_, '_> {
                     Role::Required => "required",
                     Role::Optional => "optional",
                 },
-                bindings: fixed_bindings.clone(),
-                guard: guard_source,
-                body: source,
+                bindings: prepared.fixed_bindings.clone(),
+                guard: prepared.guard_source,
+                body: prepared.source,
                 occurrence: Location::Law {
                     span: self.declaration.span,
                 },
             }),
             rule: Rule::Construction("law_instance"),
-            arguments: std::iter::once(source)
-                .chain(guard_source)
-                .chain(std::iter::once(product))
+            arguments: std::iter::once(prepared.source)
+                .chain(prepared.guard_source)
+                .chain(std::iter::once(prepared.product))
                 .chain(row_instances.iter().copied())
                 .chain(rows.iter().copied())
                 .collect(),
@@ -388,8 +445,8 @@ impl Evaluator<'_, '_> {
             ty: NodeType::Evaluation(Type::Bool),
             payload: Some(Payload::Evaluation {
                 environment: self.environment.state.architecture_ref(),
-                expression: source,
-                bindings: fixed_bindings,
+                expression: prepared.source,
+                bindings: prepared.fixed_bindings,
                 parts: vec![Part {
                     location: Location::Law {
                         span: self.environment.indexes.inputs.law().exprs()[body].span,
@@ -403,7 +460,7 @@ impl Evaluator<'_, '_> {
             }),
             rule: Rule::Construction("evaluation"),
             arguments: std::iter::once(template)
-                .chain(std::iter::once(product))
+                .chain(std::iter::once(prepared.product))
                 .chain(rows.iter().copied())
                 .collect(),
             support: all_support.clone().into(),
@@ -419,7 +476,7 @@ impl Evaluator<'_, '_> {
             let proof = self.push(Node {
                 ty: NodeType::Evidence,
                 payload: Some(Payload::FiniteExhaustion {
-                    domain: product,
+                    domain: prepared.product,
                     checked: rows.len(),
                     instances: rows,
                 }),

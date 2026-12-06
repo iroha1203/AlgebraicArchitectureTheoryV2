@@ -513,61 +513,12 @@ impl Environment<'_> {
         graph: &Graph,
         index: usize,
     ) -> Result<Rc<FrameInputs>, ValidationFailure> {
-        #[cfg(any(test, feature = "test-support"))]
-        let skip_cache = self.control.has_probe();
-        #[cfg(not(any(test, feature = "test-support")))]
-        let skip_cache = false;
-        let use_cache = !skip_cache
-            && self.state.validation_graph.get() == Some(graph as *const Graph)
-            && self.indexes.object_instance.is_none()
-            && self.state.completion_values.borrow().is_empty()
-            && self.state.universal_context.borrow().is_none()
-            && self.state.primitive_reads.borrow().is_none()
-            && self.state.missing_slot_reads.borrow().is_none();
+        let use_cache = self.family_instance_cache_enabled(graph);
         let limit = self.state.cutoff.get().min(graph.nodes.len());
-        let cached = if use_cache {
-            self.results
-                .cache
-                .borrow()
-                .family_instances
-                .get(&index)
-                .filter(|c| limit >= c.max_node)
-                .cloned()
-        } else {
-            None
-        };
-        if let Some(cached) = cached {
-            self.tick()?;
-            if limit > cached.max_node {
-                let candidates = self.instance_root_candidates(graph, index, limit)?;
-                let mut seen_count = 0usize;
-                for id in candidates {
-                    if seen_count >= cached.checked_root_count {
-                        self.tick()?;
-                        let node = graph.get(NodeRef(id))?;
-                        let c = graph.context_at(id);
-                        if c.instance == Some(index)
-                            && c.frame.is_none()
-                            && c.iteration.is_none()
-                            && node.arguments == [cached.source, cached.domain, cached.member]
-                            && matches!(
-                                &node.rule,
-                                Rule::Input { kind: "law", location: Location::Law { span } }
-                                    if cached.unbound_spans.contains(span)
-                            )
-                            && node.scalar_payload().is_some()
-                        {
-                            return Err(internal!("同じinstanceの元parameter値が重複").into());
-                        }
-                    }
-                    seen_count += 1;
-                }
-                if let Some(entry) = self.results.cache.borrow_mut().family_instances.get_mut(&index) {
-                    entry.max_node = limit;
-                    entry.checked_root_count = seen_count;
-                }
-            }
-            return Ok(cached.inputs);
+        if use_cache
+            && let Some(inputs) = self.lookup_cached_family_instance(graph, index, limit)?
+        {
+            return Ok(inputs);
         }
         if let Some(inputs) = self.native_view_source_inputs(graph, index)? {
             return Ok(Rc::new(inputs));
@@ -678,18 +629,16 @@ impl Environment<'_> {
             bindings.push(b);
         }
         let inputs = Rc::new((bindings, variables, base));
-        if use_cache && !plan.dependent && plan.numeric.is_empty() {
-            self.results.cache.borrow_mut().family_instances.insert(
+        if use_cache {
+            self.store_cached_family_instance(
                 index,
-                super::family_cache::CachedFamilyInstance {
-                    inputs: Rc::clone(&inputs),
-                    source,
-                    domain: record.domain,
-                    member: record.member,
-                    unbound_spans: plan.unbound.iter().map(|p| p.span).collect(),
-                    max_node: limit,
-                    checked_root_count,
-                },
+                &inputs,
+                source,
+                record.domain,
+                record.member,
+                &plan,
+                limit,
+                checked_root_count,
             );
         }
         Ok(inputs)

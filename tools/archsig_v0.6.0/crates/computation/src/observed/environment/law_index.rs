@@ -194,3 +194,105 @@ impl LawIndex {
         &self.binders
     }
 }
+
+impl Environment<'_> {
+    pub(super) fn lexical_context_indexed(
+        &self,
+        span: (usize, usize),
+    ) -> Result<Vec<(String, LexicalOrigin)>, ValidationFailure> {
+        self.tick()?;
+        if self.indexes.law_index.is_lexical_empty() {
+            return Ok(Vec::new());
+        }
+        let law = self.indexes.inputs.law();
+        let mut enclosing = Vec::new();
+        for entry in self.indexes.law_index.binders() {
+            match &entry.kind {
+                BinderKind::Quant {
+                    id,
+                    body_span,
+                    type_domain,
+                } => {
+                    if body_span.0 <= span.0 && span.1 <= body_span.1 {
+                        let symbolic = if let Some(ty) = type_domain {
+                            self.universal_symbolic_type(ty)?
+                        } else if matches!(
+                            &law.exprs()[*id].kind,
+                            ExprKind::Quant {
+                                split: QuantSplit::Fixed {
+                                    domain: QuantDomain::Type(_),
+                                    ..
+                                },
+                                ..
+                            }
+                        ) {
+                            return Err(internal!("元量化binder型がない").into());
+                        } else {
+                            false
+                        };
+                        enclosing.push((
+                            entry.span_start,
+                            entry.name.clone(),
+                            if symbolic {
+                                LexicalOrigin::Universal(*id)
+                            } else {
+                                LexicalOrigin::Iteration(*id)
+                            },
+                        ));
+                    }
+                }
+                BinderKind::Comprehension { id, spans } => {
+                    if spans.iter().any(|b| b.0 <= span.0 && span.1 <= b.1) {
+                        enclosing.push((
+                            entry.span_start,
+                            entry.name.clone(),
+                            LexicalOrigin::Iteration(*id),
+                        ));
+                    }
+                }
+                BinderKind::Let {
+                    value_id,
+                    body_span,
+                } => {
+                    if body_span.0 <= span.0 && span.1 <= body_span.1 {
+                        enclosing.push((
+                            entry.span_start,
+                            entry.name.clone(),
+                            LexicalOrigin::Let(*value_id),
+                        ));
+                    }
+                }
+            }
+        }
+        for (matching, arm) in self.indexes.law_index.enclosing_matches(span) {
+            let ExprKind::Match { scrutinee, arms } = &law.exprs()[matching].kind else {
+                unreachable!()
+            };
+            for binder in data::binders(
+                &arms[arm].pattern,
+                law.expr_type(*scrutinee)
+                    .ok_or(internal!("pattern元型がない"))?,
+                law,
+                &self.control,
+            )? {
+                enclosing.push((
+                    law.exprs()[matching].span.0,
+                    binder.name.clone(),
+                    LexicalOrigin::Pattern {
+                        matching,
+                        arm,
+                        binder,
+                    },
+                ));
+            }
+        }
+        if enclosing.is_empty() {
+            return Ok(Vec::new());
+        }
+        enclosing.sort_by_key(|(start, _, _)| *start);
+        Ok(enclosing
+            .into_iter()
+            .map(|(_, name, rhs)| (name, rhs))
+            .collect())
+    }
+}

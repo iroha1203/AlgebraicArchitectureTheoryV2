@@ -54,6 +54,104 @@ pub(super) struct CachedFamilyInstance {
 }
 
 impl Environment<'_> {
+    pub(super) fn family_instance_cache_enabled(&self, graph: &Graph) -> bool {
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_cache = self.control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_cache = false;
+        !skip_cache
+            && self.state.validation_graph.get() == Some(graph as *const Graph)
+            && self.indexes.object_instance.is_none()
+            && self.state.completion_values.borrow().is_empty()
+            && self.state.universal_context.borrow().is_none()
+            && self.state.primitive_reads.borrow().is_none()
+            && self.state.missing_slot_reads.borrow().is_none()
+    }
+
+    pub(super) fn lookup_cached_family_instance(
+        &self,
+        graph: &Graph,
+        index: usize,
+        limit: usize,
+    ) -> Result<Option<Rc<FrameInputs>>, ValidationFailure> {
+        let cached = self
+            .results
+            .cache
+            .borrow()
+            .family_instances
+            .get(&index)
+            .filter(|c| limit >= c.max_node)
+            .cloned();
+        let Some(cached) = cached else {
+            return Ok(None);
+        };
+        self.tick()?;
+        if limit > cached.max_node {
+            let candidates = self.instance_root_candidates(graph, index, limit)?;
+            let mut seen_count = 0usize;
+            for id in candidates {
+                if seen_count >= cached.checked_root_count {
+                    self.tick()?;
+                    let node = graph.get(NodeRef(id))?;
+                    let c = graph.context_at(id);
+                    if c.instance == Some(index)
+                        && c.frame.is_none()
+                        && c.iteration.is_none()
+                        && node.arguments == [cached.source, cached.domain, cached.member]
+                        && matches!(
+                            &node.rule,
+                            Rule::Input { kind: "law", location: Location::Law { span } }
+                                if cached.unbound_spans.contains(span)
+                        )
+                        && node.scalar_payload().is_some()
+                    {
+                        return Err(internal!("同じinstanceの元parameter値が重複").into());
+                    }
+                }
+                seen_count += 1;
+            }
+            if let Some(entry) = self
+                .results
+                .cache
+                .borrow_mut()
+                .family_instances
+                .get_mut(&index)
+            {
+                entry.max_node = limit;
+                entry.checked_root_count = seen_count;
+            }
+        }
+        Ok(Some(cached.inputs))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn store_cached_family_instance(
+        &self,
+        index: usize,
+        inputs: &Rc<FrameInputs>,
+        source: NodeRef,
+        domain: NodeRef,
+        member: NodeRef,
+        plan: &Plan,
+        limit: usize,
+        checked_root_count: usize,
+    ) {
+        if !plan.dependent && plan.numeric.is_empty() {
+            self.results.cache.borrow_mut().family_instances.insert(
+                index,
+                CachedFamilyInstance {
+                    inputs: Rc::clone(inputs),
+                    source,
+                    domain,
+                    member,
+                    unbound_spans: plan.unbound.iter().map(|p| p.span).collect(),
+                    max_node: limit,
+                    checked_root_count,
+                },
+            );
+        }
+    }
+
     pub(in crate::observed) fn family_plan(
         &self,
         request: &Request,
