@@ -430,7 +430,12 @@ pub fn check_expr(
             env.bind_var(name, val_ty, expr.span, files)?;
             let res = check_expr(body, expected, env, files);
             env.unbind_var(name);
-            res
+            let body_ty = res?;
+            let anon = env.fresh_anon_owner();
+            Ok(rebind_owner_pairs(
+                &body_ty,
+                &[(name.as_str(), anon.as_str())],
+            ))
         }
         ExprKind::If {
             cond,
@@ -488,10 +493,19 @@ pub fn check_expr(
                     env.bind_var(&k, v, arm.pattern.span, files)?;
                 }
                 let body_ty = check_expr(&arm.body, result_ty.as_ref(), env, files);
-                for k in bound_names {
-                    env.unbind_var(&k);
+                for k in &bound_names {
+                    env.unbind_var(k);
                 }
-                let bty = body_ty?;
+                let mut bty = body_ty?;
+                if !bound_names.is_empty() {
+                    let anon_pairs: Vec<(&str, String)> = bound_names
+                        .iter()
+                        .map(|k| (k.as_str(), env.fresh_anon_owner()))
+                        .collect();
+                    let pair_refs: Vec<(&str, &str)> =
+                        anon_pairs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+                    bty = rebind_owner_pairs(&bty, &pair_refs);
+                }
                 if let Some(prev) = &result_ty {
                     if *prev != bty {
                         return Err(span_err(
@@ -665,7 +679,8 @@ fn check_comp(
     };
     let elem_res = filter_res.and_then(|()| check_expr(elem, None, env, files));
     env.unbind_var(var);
-    let elem_ty = elem_res?;
+    let anon = env.fresh_anon_owner();
+    let elem_ty = rebind_owner_pairs(&elem_res?, &[(var, anon.as_str())]);
     if is_set && elem_ty.contains_fn() {
         return Err(span_err(
             files,
@@ -780,7 +795,7 @@ pub fn resolve_field_access_with_var(
     ))
 }
 
-fn rebind_owner_pairs(ty: &ResolvedType, pairs: &[(&str, &str)]) -> ResolvedType {
+pub(crate) fn rebind_owner_pairs(ty: &ResolvedType, pairs: &[(&str, &str)]) -> ResolvedType {
     match ty {
         ResolvedType::Owned { target, owner } => {
             if let Some((_, new_owner)) = pairs.iter().find(|(from, _)| *from == owner.as_str()) {

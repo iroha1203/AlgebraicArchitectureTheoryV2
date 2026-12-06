@@ -9,7 +9,7 @@ use crate::check::archmap::{
     MaterializedCandidateField, MaterializedField, MaterializedSnapshot, MaterializedSubject,
     check_observed_snapshot_origin, require_origin,
 };
-use crate::check::expr_type::{ExprCheckEnv, check_expr};
+use crate::check::expr_type::{ExprCheckEnv, check_expr, rebind_owner_pairs};
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
     span_err,
@@ -37,6 +37,11 @@ pub(crate) fn resolve_subject_field_type(
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
+    let self_owner = format!("#subj_self_{}", subj.id);
+    let parent_owner = match &subj.owned_by {
+        Some(o) => format!("#subj_owner_{o}"),
+        None => format!("#subj_owner_of_{}", subj.id),
+    };
     if subj.is_arrow {
         let arr = &catalog.arrows[&subj.type_qname];
         if field == "from" || field == "to" {
@@ -50,13 +55,21 @@ pub(crate) fn resolve_subject_field_type(
             }
             return Ok(ResolvedType::Owned {
                 target: ep.clone(),
-                owner: arr.owned_by.0.clone(),
+                owner: parent_owner,
             });
         }
         arr.fields
             .iter()
             .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
+            .map(|f| {
+                rebind_owner_pairs(
+                    &f.ty,
+                    &[
+                        ("self", self_owner.as_str()),
+                        (arr.owned_by.0.as_str(), parent_owner.as_str()),
+                    ],
+                )
+            })
             .ok_or_else(|| {
                 span_err(
                     files,
@@ -77,11 +90,17 @@ pub(crate) fn resolve_subject_field_type(
                 ),
             ));
         }
-        catalog.entities[&subj.type_qname]
-            .fields
+        let ent = &catalog.entities[&subj.type_qname];
+        ent.fields
             .iter()
             .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
+            .map(|f| {
+                let mut pairs = vec![("self", self_owner.as_str())];
+                if let Some((p, _)) = &ent.owned_by {
+                    pairs.push((p.as_str(), parent_owner.as_str()));
+                }
+                rebind_owner_pairs(&f.ty, &pairs)
+            })
             .ok_or_else(|| {
                 span_err(
                     files,
@@ -329,7 +348,7 @@ pub(crate) fn check_interpretation(
                         using_schemas,
                         catalog,
                         vars: param_map.clone(),
-                        bound_owners: std::mem::take(&mut bound_owners),
+                        bound_owners: bound_owners.clone(),
                         views: &empty_views,
                         view_aliases: &empty_aliases,
                         allow_prime: false,
@@ -337,7 +356,6 @@ pub(crate) fn check_interpretation(
                         next_anon_owner: 0,
                     };
                     let ety = check_expr(e, Some(&fty), &mut env, files)?;
-                    bound_owners = env.bound_owners;
                     if ety != fty {
                         return Err(span_err(
                             files,

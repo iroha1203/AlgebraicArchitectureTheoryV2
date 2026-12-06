@@ -502,3 +502,75 @@ fn b2_owned_non_var_anon_and_bare_arrow_isolation() {
         "duplicate_bridge"
     );
 }
+
+#[test]
+fn round5_owned_binder_escape_and_branch_isolation() {
+    let schema = r#"schema BindIso version 1 {
+  entity Account "acc" {
+    entries: Set<Owned<Entry, self>> "entries";
+  }
+  entity Entry owned by acc: Account "entry" {
+    prev: Option<Owned<Entry, acc>> "prev";
+    v: Z "v";
+  }
+  arrow Transfer owned by acc: Account "tr" {
+    from: Entry;
+    to: Entry;
+    amount: Z "amt";
+  }
+}
+"#;
+    // B-NEW-1: local binders in let / list comp / set comp / match must not escape with raw binder name
+    for bad_expr in [
+        "(let a = a1 in a.entries) == (let a = a2 in a.entries)",
+        "[a.entries | a in [a1]] == [a.entries | a in [a2]]",
+        "{a.entries | a in {a1}} == {a.entries | a in {a2}}",
+        "(match opt1 { some(a) => a.entries; none => {}; }) == (match opt2 { some(a) => a.entries; none => {}; })",
+    ] {
+        let bad_law = format!(
+            r#"law L using BindIso {{
+  invariant required p(a1: Account, a2: Account, opt1: Option<Account>, opt2: Option<Account>) {{
+    {bad_expr}
+  }}
+}}
+"#
+        );
+        let err = check_inline(schema, &bad_law, "archmap M using BindIso {}").unwrap_err();
+        assert!(
+            matches!(err.code.as_str(), "type_mismatch" | "coeff_domain_mismatch"),
+            "expected type/domain mismatch for `{bad_expr}`, got {err:?}"
+        );
+    }
+
+    // B-NEW-2: schema `owned by acc: Account` and `self` must not be captured by branch params
+    for (param_acc, assign) in [
+        ("acc", "e1.prev = some(e);"),
+        ("a", "e1.prev = some(e);"),
+        ("acc", "tr1.from = e;"),
+        ("a", "tr1.from = e;"),
+    ] {
+        let bad_map = format!(
+            r#"archmap M using BindIso {{
+  origin o specification via human_adopted note "spec";
+  snapshot v1 by o {{
+    subject acc1: Account {{ entries = {{ e1 }}; }}
+    subject e1: Entry owned by acc1 {{ prev = none; v = 1; }}
+    subject tr1: Transfer owned by acc1 {{ from = e1; to = e1; amount = 1; }}
+  }}
+  interpretation it on v1 {{
+    branch b({param_acc}: Account, e: Owned<Entry, {param_acc}>) by o {{
+      {assign}
+    }}
+  }}
+}}
+"#
+        );
+        assert_eq!(
+            check_inline(schema, "law L using BindIso {}", &bad_map)
+                .unwrap_err()
+                .code,
+            "type_mismatch",
+            "expected type_mismatch for param `{param_acc}` and `{assign}`"
+        );
+    }
+}
