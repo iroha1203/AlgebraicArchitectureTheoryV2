@@ -2,15 +2,13 @@
 
 use crate::poly_lower::{PolyLowerError, detect_coeff_domain};
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire,
+    CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
+    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, map_silence_reason,
+    run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
-use crate::solve_future_req_lower::{
-    FreqErrKind, FutureReqSpecArgs, build_future_req_spec, collect_compare_invs,
-    parse_req_directions,
-};
-use archsig_eval::{EvalError, resolve_invariant};
+use crate::solve_future_req_lower::{FreqErrKind, FutureReqSpecArgs, build_future_req_spec};
+use archsig_eval::{EvalError, SlotKey, resolve_invariant};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrChange, IrError,
@@ -20,10 +18,11 @@ use archsig_ir::{
 use archsig_lang::ast::expr::Expr;
 use archsig_lang::ast::law::{ChangeClause, InvariantRole};
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::ir::multi_lift::validate_multi_lift_task;
+use archsig_shigure::ir::multi_lift::{MultiLiftNamedVecSpec, validate_multi_lift_task};
 use archsig_shigure::ir::result::Verdict as ShVerdict;
-use archsig_shigure::ir::term::CoeffDomain;
+use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_multi_lift_task;
+use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_solve_future_req(
@@ -48,6 +47,7 @@ pub fn run_solve_future_req(
     if freq_inv.scalar_params.is_empty() {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             inv_qname: &freq_inv.qname,
@@ -56,6 +56,7 @@ pub fn run_solve_future_req(
                 "invariant `{}` has no future requirement scalar parameter(s)",
                 freq_inv.qname
             ),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -88,6 +89,7 @@ pub fn run_solve_future_req(
     if internal_vars.is_empty() {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             inv_qname: &freq_inv.qname,
@@ -96,6 +98,7 @@ pub fn run_solve_future_req(
                 "change `{}` has no scalar internal adjustment variables for `--future-req`",
                 ch.qname
             ),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -104,6 +107,7 @@ pub fn run_solve_future_req(
     if !ch.invertible_exprs.is_empty() {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             inv_qname: &freq_inv.qname,
@@ -112,6 +116,7 @@ pub fn run_solve_future_req(
                 "change `{}` has `invertible` open conditions not supported by `--future-req`",
                 ch.qname
             ),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -130,27 +135,31 @@ pub fn run_solve_future_req(
     // 対象モジュール群（ch モジュール + future_req モジュール + --compare-law モジュール）から係数環を判定
     let comp_invs = collect_compare_invs(ctx, &req.compare_laws)?;
     let comp_mods: BTreeSet<&str> = req.compare_laws.iter().map(String::as_str).collect();
-    let mut base_invs: Vec<&IrInvariant> = ctx
-        .ir
-        .constraint_system
-        .invariants
-        .values()
-        .filter(|i| {
-            i.role == InvariantRole::Required
-                && i.scalar_params.is_empty()
-                && !comp_mods.contains(i.module.as_str())
-        })
-        .collect();
+    let mut base_invs: Vec<&IrInvariant> = if req.targets.is_empty() {
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| {
+                i.role == InvariantRole::Required
+                    && i.scalar_params.is_empty()
+                    && !comp_mods.contains(i.module.as_str())
+            })
+            .collect()
+    } else {
+        let mut out = Vec::new();
+        for t in &req.targets {
+            let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
+            if !out.iter().any(|b: &&IrInvariant| b.qname == inv.qname) {
+                out.push(inv);
+            }
+        }
+        out
+    };
     for decl in &ch.fixed_decls {
         if let Ok(inv) = resolve_invariant(ctx.ir, decl)
             && !base_invs.iter().any(|b| b.qname == inv.qname)
         {
-            base_invs.push(inv);
-        }
-    }
-    for t in &req.targets {
-        let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
-        if !base_invs.iter().any(|b| b.qname == inv.qname) {
             base_invs.push(inv);
         }
     }
@@ -183,11 +192,13 @@ pub fn run_solve_future_req(
         Err(PolyLowerError::UnsupportedCoeffDomain(msg)) => {
             return finalize_freq_undet(FreqUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code: UndeterminedCode::UnsupportedCoeffRing,
                 detail: msg,
+                missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -195,11 +206,13 @@ pub fn run_solve_future_req(
         Err(e) => {
             return finalize_freq_undet(FreqUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 detail: e.message(),
+                missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -210,6 +223,7 @@ pub fn run_solve_future_req(
     if !matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) {
         return finalize_freq_undet(FreqUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             inv_qname: &freq_inv.qname,
@@ -217,6 +231,7 @@ pub fn run_solve_future_req(
             detail: format!(
                 "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}`"
             ),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -239,15 +254,43 @@ pub fn run_solve_future_req(
     }) {
         Ok(s) => s,
         Err(FreqErrKind::Error(e)) => return Err(e),
-        Err(FreqErrKind::Undetermined(code, detail)) => {
+        Err(FreqErrKind::Interrupted(signal, detail)) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::MultiLift],
+                inputs_doc,
+            );
+        }
+        Err(FreqErrKind::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_hint,
+        }) => {
+            let acts = if code == UndeterminedCode::UnobservedDependency {
+                vec![NextAction::RunCommand {
+                    command: format!("archsig plan-obs --snapshot {snap_id}"),
+                    reason: "unobserved slots block future-req lift analysis".to_owned(),
+                }]
+            } else if let Some((name, cur, obs)) = limit_hint {
+                vec![build_adjust_limit_action(name, cur, obs)]
+            } else {
+                build_limit_actions_from_code(ctx.ir, code, &detail)
+            };
             return finalize_freq_undet(FreqUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code,
                 detail,
-                acts: Vec::new(),
+                missing_slots,
+                acts,
                 inputs_doc,
             });
         }
@@ -424,11 +467,13 @@ pub fn run_solve_future_req(
             let (code, detail, acts) = map_silence_reason(reason);
             finalize_freq_undet(FreqUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 inv_qname: &freq_inv.qname,
                 code,
                 detail,
+                missing_slots: BTreeSet::new(),
                 acts,
                 inputs_doc,
             })
@@ -438,11 +483,13 @@ pub fn run_solve_future_req(
 
 struct FreqUndetArgs<'a> {
     ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
     canon: &'a str,
     cache_key: Option<&'a CommandCacheKey>,
     inv_qname: &'a str,
     code: UndeterminedCode,
     detail: String,
+    missing_slots: BTreeSet<SlotKey>,
     acts: Vec<NextAction>,
     inputs_doc: WireJson,
 }
@@ -450,14 +497,17 @@ struct FreqUndetArgs<'a> {
 fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let FreqUndetArgs {
         ctx,
+        snap_id,
         canon,
         cache_key,
         inv_qname,
         code,
         detail,
+        missing_slots,
         acts,
         inputs_doc,
     } = args;
+    let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -477,7 +527,7 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
-            missing_slots: Vec::new(),
+            missing_slots: mslots,
             next_actions: acts,
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             backends_used: vec![BackendKind::MultiLift],
@@ -492,4 +542,144 @@ fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, E
             inputs_doc,
         },
     )
+}
+
+fn collect_compare_invs<'a>(
+    ctx: &'a CompileCtx<'_>,
+    compare_laws: &[String],
+) -> IrResult<Vec<(String, Vec<&'a IrInvariant>)>> {
+    let mut out = Vec::with_capacity(compare_laws.len());
+    for mod_name in compare_laws {
+        let mut found: Vec<&IrInvariant> = ctx
+            .ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.module == *mod_name && i.role == InvariantRole::Required)
+            .collect();
+        if found.is_empty() {
+            let has_module = ctx
+                .ir
+                .constraint_system
+                .invariants
+                .values()
+                .any(|i| i.module == *mod_name)
+                || ctx
+                    .ir
+                    .visibility_cover
+                    .views
+                    .values()
+                    .any(|v| v.module == *mod_name)
+                || ctx
+                    .ir
+                    .change_model
+                    .changes
+                    .values()
+                    .any(|c| c.module == *mod_name);
+            if !has_module {
+                return Err(IrError::usage(
+                    "unknown_compare_law",
+                    format!("unknown law module `{mod_name}` in `--compare-law`"),
+                ));
+            }
+        }
+        found.sort_by(|a, b| a.qname.cmp(&b.qname));
+        out.push((mod_name.clone(), found));
+    }
+    Ok(out)
+}
+
+fn parse_req_directions(
+    req_vars: &[String],
+    req_dirs: &BTreeMap<String, String>,
+    domain: &CoeffDomain,
+) -> IrResult<Vec<MultiLiftNamedVecSpec>> {
+    let zero = match domain {
+        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())
+            .ok_or_else(|| IrError::usage("invalid_modulus", "invalid prime modulus"))?,
+        _ => ScalarLit::rat(BigInt::from(0), BigInt::from(1))
+            .ok_or_else(|| IrError::usage("invalid_rat", "bad 0/1"))?,
+    };
+    let one = match domain {
+        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(1), p.clone())
+            .ok_or_else(|| IrError::usage("invalid_modulus", "invalid prime modulus"))?,
+        _ => ScalarLit::rat(BigInt::from(1), BigInt::from(1))
+            .ok_or_else(|| IrError::usage("invalid_rat", "bad 1/1"))?,
+    };
+
+    if req_dirs.is_empty() {
+        return Ok(req_vars
+            .iter()
+            .map(|rv| {
+                let mut vals = BTreeMap::new();
+                for v in req_vars {
+                    vals.insert(v.clone(), if v == rv { one.clone() } else { zero.clone() });
+                }
+                MultiLiftNamedVecSpec {
+                    id: format!("dir_{rv}"),
+                    values: vals,
+                }
+            })
+            .collect());
+    }
+
+    let mut vals = BTreeMap::new();
+    for rv in req_vars {
+        if let Some(raw) = req_dirs.get(rv) {
+            vals.insert(rv.clone(), parse_field_scalar_str(raw, domain)?);
+        } else {
+            vals.insert(rv.clone(), zero.clone());
+        }
+    }
+    Ok(vec![MultiLiftNamedVecSpec {
+        id: "dir_custom".to_owned(),
+        values: vals,
+    }])
+}
+
+fn parse_field_scalar_str(raw: &str, domain: &CoeffDomain) -> IrResult<ScalarLit> {
+    let s = raw.trim();
+    match domain {
+        CoeffDomain::Q => {
+            if let Some((a, b)) = s.split_once('/') {
+                let num: BigInt = a.trim().parse().map_err(|_| {
+                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
+                })?;
+                let den: BigInt = b.trim().parse().map_err(|_| {
+                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
+                })?;
+                ScalarLit::rat(num, den).ok_or_else(|| {
+                    IrError::usage(
+                        "invalid_req_dir_value",
+                        format!("zero denominator in `{raw}`"),
+                    )
+                })
+            } else {
+                let n: BigInt = s.parse().map_err(|_| {
+                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
+                })?;
+                ScalarLit::rat(n, BigInt::from(1)).ok_or_else(|| {
+                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
+                })
+            }
+        }
+        CoeffDomain::Fp(p) => {
+            let n: BigInt = s.parse().map_err(|_| {
+                IrError::usage(
+                    "invalid_req_dir_value",
+                    format!("invalid Fp scalar `{raw}`"),
+                )
+            })?;
+            ScalarLit::fp(n, p.clone()).ok_or_else(|| {
+                IrError::usage(
+                    "invalid_req_dir_value",
+                    format!("invalid Fp scalar `{raw}`"),
+                )
+            })
+        }
+        CoeffDomain::Z => Err(IrError::usage(
+            "invalid_domain",
+            "expected field scalar for `--req-dir`",
+        )),
+    }
 }

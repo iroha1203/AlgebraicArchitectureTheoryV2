@@ -15,7 +15,7 @@ use archsig_ir::{
     UnifiedIr,
 };
 use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, QuantDomain, QuantKind};
-use archsig_lang::ast::types::{PrimitiveType, RatOrIntLit, TypeExprKind};
+use archsig_lang::ast::types::{PrimitiveType, RatOrIntLit, TypeExpr, TypeExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
@@ -672,14 +672,18 @@ fn scan_expr_mutable(
             false
         }
         ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(pname) = &target.kind
+            let mut cur = target.as_ref();
+            while let ExprKind::Annotated { expr: inner, .. } = &cur.kind {
+                cur = inner;
+            }
+            if let ExprKind::Var(pname) = &cur.kind
                 && let Some(tq) = param_types.get(pname.as_str())
                 && mutable_type_fields.contains(&((*tq).to_owned(), field.clone()))
             {
                 return true;
             }
             scan_expr_mutable(
-                target,
+                cur,
                 ir,
                 module_name,
                 param_types,
@@ -876,7 +880,9 @@ fn scan_expr_mutable(
                 )
             })
         }
-        ExprKind::Quant { domain, body, .. } => {
+        ExprKind::Quant {
+            var, domain, body, ..
+        } => {
             let d_hit = match domain {
                 QuantDomain::Collection(e) => scan_expr_mutable(
                     e,
@@ -889,19 +895,47 @@ fn scan_expr_mutable(
                 ),
                 QuantDomain::Type(_) => false,
             };
-            d_hit
-                || scan_expr_mutable(
-                    body,
-                    ir,
-                    module_name,
-                    param_types,
-                    search_set,
-                    mutable_type_fields,
-                    depth,
-                )
+            if d_hit {
+                return true;
+            }
+            let mut next_pt = param_types.clone();
+            let mut next_sv = search_set.clone();
+            next_sv.remove(var.as_str());
+            if let QuantDomain::Type(ty_expr) = domain
+                && let Some(tq) = quant_domain_entity_qname(ir, ty_expr)
+            {
+                next_pt.insert(var.as_str(), tq);
+            } else {
+                next_pt.remove(var.as_str());
+            }
+            scan_expr_mutable(
+                body,
+                ir,
+                module_name,
+                &next_pt,
+                &next_sv,
+                mutable_type_fields,
+                depth,
+            )
         }
         _ => false,
     }
+}
+
+fn quant_domain_entity_qname<'a>(ir: &'a UnifiedIr, ty_expr: &TypeExpr) -> Option<&'a str> {
+    let raw = match &ty_expr.kind {
+        TypeExprKind::Named(tr)
+        | TypeExprKind::Ref(tr)
+        | TypeExprKind::Owned { target: tr, .. } => tr.joined(),
+        _ => return None,
+    };
+    let suffix = format!(".{raw}");
+    ir.object_model
+        .entities
+        .keys()
+        .chain(ir.object_model.arrows.keys())
+        .find(|q| q.as_str() == raw || q.ends_with(&suffix))
+        .map(String::as_str)
 }
 
 pub(crate) fn collect_poly_missing(snap_id: &str, poly: &PolyExpr, out: &mut BTreeSet<SlotKey>) {

@@ -6,16 +6,18 @@ use crate::poly_lower::{
 };
 use crate::shigure_bridge::{CompileCtx, build_shigure_provenance};
 use crate::solve::SolveRequest;
-use crate::solve_lower::resolve_entity_tuples;
+use crate::solve_lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve_lower_expr::{
-    MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env, eval_fixed_when,
-    expr_touches_mutable_or_search,
+    MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env, collect_poly_missing,
+    entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
 };
+use archsig_common::control::Signal;
+use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrError, IrInvariant, IrResult, IrSnapshot, IrValue, UndeterminedCode,
+    FieldState, IrChange, IrError, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode,
     UnifiedIr,
 };
-use archsig_lang::ast::law::{ChangeClause, InvariantRole};
+use archsig_lang::ast::law::ChangeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
@@ -32,7 +34,42 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum FreqErrKind {
     Error(IrError),
-    Undetermined(UndeterminedCode, String),
+    Interrupted(Signal, String),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+        limit_hint: Option<(&'static str, u64, u64)>,
+    },
+}
+
+fn freq_undet(code: UndeterminedCode, detail: String) -> FreqErrKind {
+    FreqErrKind::Undetermined {
+        code,
+        detail,
+        missing_slots: BTreeSet::new(),
+        limit_hint: None,
+    }
+}
+
+fn map_freq_tuples(
+    res: Result<Vec<BTreeMap<String, String>>, EntityTupleError>,
+    owner: &str,
+) -> Result<Vec<BTreeMap<String, String>>, FreqErrKind> {
+    match res {
+        Ok(t) => Ok(t),
+        Err(EntityTupleError::Usage(e)) => Err(FreqErrKind::Error(e)),
+        Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+            Err(FreqErrKind::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!(
+                    "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                ),
+                missing_slots: BTreeSet::new(),
+                limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+            })
+        }
+    }
 }
 
 pub(crate) struct FutureReqSpecArgs<'a> {
@@ -124,6 +161,7 @@ pub(crate) fn build_future_req_spec(
     let mut laws = Vec::new();
     let mut seen_law_names = BTreeSet::new();
     lower_change_goals_into_laws(&inv_ctx, ch, &active_tuples, &mut laws, &mut seen_law_names)?;
+    lower_fixed_views_into_laws(&inv_ctx, ch, &mut laws, &mut seen_law_names)?;
     lower_inv_into_laws(&inv_ctx, freq_inv, &mut laws, &mut seen_law_names)?;
     for binv in base_invs {
         if binv.qname == freq_inv.qname {
@@ -330,14 +368,16 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         .filter(|(_, t)| crate::solve_lower_expr::entity_or_arrow_qname(t).is_some())
         .cloned()
         .collect();
-    let tuples = resolve_entity_tuples(
-        ac.snap_id,
-        ac.snap,
-        &ent_params,
-        ac.explicit_bindings,
-        ac.ctx.ir.limits.max_enum_points,
-    )
-    .map_err(FreqErrKind::Error)?;
+    let tuples = map_freq_tuples(
+        resolve_entity_tuples(
+            ac.snap_id,
+            ac.snap,
+            &ent_params,
+            ac.explicit_bindings,
+            ac.ctx.ir.limits.max_enum_points,
+        ),
+        &ac.ch.qname,
+    )?;
 
     let mut active_tuples = Vec::new();
     if let Some(wexpr) = &ac.ch.raw_ast.when_expr {
@@ -351,7 +391,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                 mutable_type_fields: ac.mutable_type_fields,
             },
         ) {
-            return Err(FreqErrKind::Undetermined(
+            return Err(freq_undet(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!(
                     "change `{}` `when` guard references mutable or search variable",
@@ -373,8 +413,11 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                 WhenEvalResult::True => active_tuples.push(tup),
                 WhenEvalResult::False => {}
                 WhenEvalResult::Missing { slots, .. } => w_missing.extend(slots),
-                WhenEvalResult::Invalid(msg) | WhenEvalResult::Interrupted(_, msg) => {
-                    return Err(FreqErrKind::Undetermined(
+                WhenEvalResult::Interrupted(sig, msg) => {
+                    return Err(FreqErrKind::Interrupted(sig, msg));
+                }
+                WhenEvalResult::Invalid(msg) => {
+                    return Err(freq_undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
                         msg,
                     ));
@@ -382,17 +425,19 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
             }
         }
         if !w_missing.is_empty() {
-            return Err(FreqErrKind::Undetermined(
-                UndeterminedCode::UnobservedDependency,
-                format!(
+            return Err(FreqErrKind::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
                     "change `{}` `when` guard depends on {} missing slot(s)",
                     ac.ch.qname,
                     w_missing.len()
                 ),
-            ));
+                missing_slots: w_missing,
+                limit_hint: None,
+            });
         }
         if active_tuples.is_empty() {
-            return Err(FreqErrKind::Undetermined(
+            return Err(freq_undet(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!(
                     "change `{}` `when` guard false on all subjects",
@@ -407,18 +452,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
     let mut slot_post_map = BTreeMap::new();
     for tup in &active_tuples {
         let mut field_vars = BTreeMap::new();
-        for (pname, sid) in tup {
-            let Some(subj) = ac.snap.subjects.get(sid) else {
-                continue;
-            };
-            for (fname, fstate) in &subj.fields {
-                if let FieldState::Known { value, ty, .. } = fstate
-                    && let Some(lit) = scalar_from_typed_ir_value(value, ty, ac.domain)
-                {
-                    field_vars.insert((pname.clone(), fname.clone()), PolyExpr::constant(lit));
-                }
-            }
-        }
+        insert_tuple_field_polys(ac.snap, tup, ac.domain, None, &mut field_vars);
         let pre_env = PolyLowerEnv {
             ir: ac.ctx.ir,
             snapshot_id: Some(ac.snap_id),
@@ -445,14 +479,27 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
                     .contains(&(subj.type_qname.clone(), field.clone()))
             {
                 let p = expr_to_poly(value, &pre_env, 0).map_err(|e| {
-                    FreqErrKind::Undetermined(
+                    freq_undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
                         format!("allow `{target}.{field}`: {}", e.message()),
                     )
                 })?;
+                let mut missing = BTreeSet::new();
+                collect_poly_missing(ac.snap_id, &p, &mut missing);
+                if !missing.is_empty() {
+                    return Err(FreqErrKind::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
+                            "allow `{target}.{field}` depends on {} unobserved slot(s)",
+                            missing.len()
+                        ),
+                        missing_slots: missing,
+                        limit_hint: None,
+                    });
+                }
                 if let Some(prev) = slot_post_map.get(&(sid.clone(), field.clone())) {
                     if prev != &p {
-                        return Err(FreqErrKind::Undetermined(
+                        return Err(freq_undet(
                             UndeterminedCode::ApplicabilityConditionNotMet,
                             format!("conflicting `allow` updates for `{sid}.{field}`"),
                         ));
@@ -490,22 +537,21 @@ fn lower_change_goals_into_laws(
         });
         for (gi, gexpr) in ch.goal_exprs.iter().enumerate() {
             let polys = formula_to_poly_equations(gexpr, &env).map_err(|e| {
-                FreqErrKind::Undetermined(
+                freq_undet(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!("goal lowering: {}", e.message()),
                 )
             })?;
             for (ei, p) in polys.into_iter().enumerate() {
-                let mut raw = BTreeSet::new();
-                p.collect_unobserved(&mut raw);
-                if !raw.is_empty() {
-                    return Err(FreqErrKind::Undetermined(
-                        UndeterminedCode::UnobservedDependency,
-                        format!(
-                            "goal depends on missing slot(s): {}",
-                            raw.into_iter().collect::<Vec<_>>().join(", ")
-                        ),
-                    ));
+                let mut missing = BTreeSet::new();
+                collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);
+                if !missing.is_empty() {
+                    return Err(FreqErrKind::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!("goal depends on {} unobserved slot(s)", missing.len()),
+                        missing_slots: missing,
+                        limit_hint: None,
+                    });
                 }
                 let lname = format!("{}__goal_{gi}_t{ti}_e{ei}", ch.qname);
                 if seen.insert(lname.clone()) {
@@ -520,20 +566,129 @@ fn lower_change_goals_into_laws(
     Ok(())
 }
 
+fn lower_fixed_views_into_laws(
+    inv_ctx: &LowerInvCtx<'_>,
+    ch: &IrChange,
+    out_laws: &mut Vec<MultiLiftLawSpec>,
+    seen: &mut BTreeSet<String>,
+) -> Result<(), FreqErrKind> {
+    for decl in &ch.fixed_decls {
+        let Ok(vw) = resolve_view_decl(inv_ctx.ir, decl) else {
+            continue;
+        };
+        if vw
+            .params
+            .iter()
+            .any(|(_, t)| entity_or_arrow_qname(t).is_none())
+        {
+            return Err(freq_undet(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "fixed view `{}` takes non-entity scalar parameter(s)",
+                    vw.qname
+                ),
+            ));
+        }
+        let tuples = map_freq_tuples(
+            resolve_entity_tuples(
+                inv_ctx.snap_id,
+                inv_ctx.snap,
+                &vw.params,
+                &BTreeMap::new(),
+                inv_ctx.ir.limits.max_enum_points,
+            ),
+            &vw.qname,
+        )?;
+        lower_one_fixed_view(inv_ctx, vw, &tuples, out_laws, seen)?;
+    }
+    Ok(())
+}
+
+fn lower_one_fixed_view(
+    inv_ctx: &LowerInvCtx<'_>,
+    vw: &IrView,
+    tuples: &[BTreeMap<String, String>],
+    out_laws: &mut Vec<MultiLiftLawSpec>,
+    seen: &mut BTreeSet<String>,
+) -> Result<(), FreqErrKind> {
+    let empty_post = BTreeMap::new();
+    for (ti, tup) in tuples.iter().enumerate() {
+        let pre_env = build_tuple_poly_env(TupleEnvArgs {
+            ir: inv_ctx.ir,
+            snap_id: inv_ctx.snap_id,
+            module_name: &vw.module,
+            snap: inv_ctx.snap,
+            domain: inv_ctx.domain,
+            tup,
+            arg_vars: inv_ctx.arg_vars,
+            post_overrides: &empty_post,
+            separate_pre_post: false,
+        });
+        let post_env = build_tuple_poly_env(TupleEnvArgs {
+            ir: inv_ctx.ir,
+            snap_id: inv_ctx.snap_id,
+            module_name: &vw.module,
+            snap: inv_ctx.snap,
+            domain: inv_ctx.domain,
+            tup,
+            arg_vars: inv_ctx.arg_vars,
+            post_overrides: inv_ctx.slot_post_map,
+            separate_pre_post: false,
+        });
+        let p_post = expr_to_poly(&vw.raw_ast.body, &post_env, 0).map_err(|e| {
+            freq_undet(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("fixed view `{}`: {}", vw.qname, e.message()),
+            )
+        })?;
+        let p_pre = expr_to_poly(&vw.raw_ast.body, &pre_env, 0).map_err(|e| {
+            freq_undet(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("fixed view `{}`: {}", vw.qname, e.message()),
+            )
+        })?;
+        let diff = PolyExpr::diff(p_post, p_pre);
+        let mut missing = BTreeSet::new();
+        collect_poly_missing(inv_ctx.snap_id, &diff, &mut missing);
+        if !missing.is_empty() {
+            return Err(FreqErrKind::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "fixed view `{}` depends on {} unobserved slot(s)",
+                    vw.qname,
+                    missing.len()
+                ),
+                missing_slots: missing,
+                limit_hint: None,
+            });
+        }
+        let lname = format!("fix_view_{}_t{ti}", vw.qname);
+        if seen.insert(lname.clone()) {
+            out_laws.push(MultiLiftLawSpec {
+                name: lname,
+                poly: normalize_poly_arg_to_state(&diff),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn lower_inv_into_laws(
     inv_ctx: &LowerInvCtx<'_>,
     inv: &IrInvariant,
     out_laws: &mut Vec<MultiLiftLawSpec>,
     seen: &mut BTreeSet<String>,
 ) -> Result<(), FreqErrKind> {
-    let tuples = resolve_entity_tuples(
-        inv_ctx.snap_id,
-        inv_ctx.snap,
-        &inv.entity_params,
-        inv_ctx.explicit_bindings,
-        inv_ctx.ir.limits.max_enum_points,
-    )
-    .map_err(FreqErrKind::Error)?;
+    let tuples = map_freq_tuples(
+        resolve_entity_tuples(
+            inv_ctx.snap_id,
+            inv_ctx.snap,
+            &inv.entity_params,
+            inv_ctx.explicit_bindings,
+            inv_ctx.ir.limits.max_enum_points,
+        ),
+        &inv.qname,
+    )?;
     for (ti, tup) in tuples.iter().enumerate() {
         if let Some(wexpr) = &inv.raw_ast.when_expr {
             if expr_touches_mutable_or_search(
@@ -546,7 +701,7 @@ fn lower_inv_into_laws(
                     mutable_type_fields: inv_ctx.mutable_type_fields,
                 },
             ) {
-                return Err(FreqErrKind::Undetermined(
+                return Err(freq_undet(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!(
                         "invariant `{}` `when` guard references mutable or search variable",
@@ -566,17 +721,22 @@ fn lower_inv_into_laws(
                 WhenEvalResult::True => {}
                 WhenEvalResult::False => continue,
                 WhenEvalResult::Missing { slots, .. } => {
-                    return Err(FreqErrKind::Undetermined(
-                        UndeterminedCode::UnobservedDependency,
-                        format!(
+                    return Err(FreqErrKind::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
                             "invariant `{}` `when` guard depends on {} unobserved slot(s)",
                             inv.qname,
                             slots.len()
                         ),
-                    ));
+                        missing_slots: slots,
+                        limit_hint: None,
+                    });
                 }
-                WhenEvalResult::Invalid(msg) | WhenEvalResult::Interrupted(_, msg) => {
-                    return Err(FreqErrKind::Undetermined(
+                WhenEvalResult::Interrupted(sig, msg) => {
+                    return Err(FreqErrKind::Interrupted(sig, msg));
+                }
+                WhenEvalResult::Invalid(msg) => {
+                    return Err(freq_undet(
                         UndeterminedCode::ApplicabilityConditionNotMet,
                         msg,
                     ));
@@ -584,34 +744,13 @@ fn lower_inv_into_laws(
             }
         }
         let mut field_vars = BTreeMap::new();
-        for (pname, sid) in tup {
-            let Some(subj) = inv_ctx.snap.subjects.get(sid) else {
-                continue;
-            };
-            for (fname, fstate) in &subj.fields {
-                if let Some(ov) = inv_ctx.slot_post_map.get(&(sid.clone(), fname.clone())) {
-                    field_vars.insert((pname.clone(), fname.clone()), ov.clone());
-                } else if let FieldState::Known {
-                    value,
-                    ty,
-                    provenance,
-                } = fstate
-                {
-                    if matches!(value, IrValue::Missing) {
-                        field_vars.insert(
-                            (pname.clone(), fname.clone()),
-                            PolyExpr::unobserved(
-                                format!("{sid}.{fname}"),
-                                Some(provenance_to_source_ref(provenance)),
-                            ),
-                        );
-                    } else if let Some(lit) = scalar_from_typed_ir_value(value, ty, inv_ctx.domain)
-                    {
-                        field_vars.insert((pname.clone(), fname.clone()), PolyExpr::constant(lit));
-                    }
-                }
-            }
-        }
+        insert_tuple_field_polys(
+            inv_ctx.snap,
+            tup,
+            inv_ctx.domain,
+            Some(inv_ctx.slot_post_map),
+            &mut field_vars,
+        );
         let env = PolyLowerEnv {
             ir: inv_ctx.ir,
             snapshot_id: Some(inv_ctx.snap_id),
@@ -623,21 +762,22 @@ fn lower_inv_into_laws(
             post_field_vars: BTreeMap::new(),
             arg_vars: inv_ctx.arg_vars.clone(),
         };
-        let polys = formula_to_poly_equations(&inv.raw_ast.body, &env).map_err(|e| {
-            FreqErrKind::Undetermined(UndeterminedCode::ApplicabilityConditionNotMet, e.message())
-        })?;
+        let polys = formula_to_poly_equations(&inv.raw_ast.body, &env)
+            .map_err(|e| freq_undet(UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
         for (ei, p) in polys.into_iter().enumerate() {
-            let mut raw = BTreeSet::new();
-            p.collect_unobserved(&mut raw);
-            if !raw.is_empty() {
-                return Err(FreqErrKind::Undetermined(
-                    UndeterminedCode::UnobservedDependency,
-                    format!(
-                        "future_req invariant `{}` depends on missing slot(s): {}",
+            let mut missing = BTreeSet::new();
+            collect_poly_missing(inv_ctx.snap_id, &p, &mut missing);
+            if !missing.is_empty() {
+                return Err(FreqErrKind::Undetermined {
+                    code: UndeterminedCode::UnobservedDependency,
+                    detail: format!(
+                        "future_req invariant `{}` depends on {} missing slot(s)",
                         inv.qname,
-                        raw.into_iter().collect::<Vec<_>>().join(", ")
+                        missing.len()
                     ),
-                ));
+                    missing_slots: missing,
+                    limit_hint: None,
+                });
             }
             let lname = format!("{}_t{ti}_e{ei}", inv.qname);
             if seen.insert(lname.clone()) {
@@ -649,6 +789,56 @@ fn lower_inv_into_laws(
         }
     }
     Ok(())
+}
+
+fn insert_tuple_field_polys(
+    snap: &IrSnapshot,
+    tup: &BTreeMap<String, String>,
+    domain: &CoeffDomain,
+    slot_post_map: Option<&BTreeMap<(String, String), PolyExpr>>,
+    field_vars: &mut BTreeMap<(String, String), PolyExpr>,
+) {
+    for (pname, sid) in tup {
+        let Some(subj) = snap.subjects.get(sid) else {
+            continue;
+        };
+        for (fname, fstate) in &subj.fields {
+            if let Some(pm) = slot_post_map
+                && let Some(ov) = pm.get(&(sid.clone(), fname.clone()))
+            {
+                field_vars.insert((pname.clone(), fname.clone()), ov.clone());
+                continue;
+            }
+            match fstate {
+                FieldState::Known {
+                    value,
+                    ty,
+                    provenance,
+                } => {
+                    if matches!(value, IrValue::Missing) {
+                        field_vars.insert(
+                            (pname.clone(), fname.clone()),
+                            PolyExpr::unobserved(
+                                format!("{sid}.{fname}"),
+                                Some(provenance_to_source_ref(provenance)),
+                            ),
+                        );
+                    } else if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
+                        field_vars.insert((pname.clone(), fname.clone()), PolyExpr::constant(lit));
+                    }
+                }
+                FieldState::Missing { .. } => {
+                    field_vars.insert(
+                        (pname.clone(), fname.clone()),
+                        PolyExpr::unobserved(
+                            format!("{sid}.{fname}"),
+                            Some(provenance_to_source_ref(&subj.provenance)),
+                        ),
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn normalize_poly_arg_to_state(p: &PolyExpr) -> PolyExpr {
@@ -671,145 +861,5 @@ fn normalize_poly_arg_to_state(p: &PolyExpr) -> PolyExpr {
         ),
         PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(normalize_poly_arg_to_state(a)), *e),
         other => other.clone(),
-    }
-}
-
-pub(crate) fn collect_compare_invs<'a>(
-    ctx: &'a CompileCtx<'_>,
-    compare_laws: &[String],
-) -> IrResult<Vec<(String, Vec<&'a IrInvariant>)>> {
-    let mut out = Vec::with_capacity(compare_laws.len());
-    for mod_name in compare_laws {
-        let mut found: Vec<&IrInvariant> = ctx
-            .ir
-            .constraint_system
-            .invariants
-            .values()
-            .filter(|i| i.module == *mod_name && i.role == InvariantRole::Required)
-            .collect();
-        if found.is_empty() {
-            let has_module = ctx
-                .ir
-                .constraint_system
-                .invariants
-                .values()
-                .any(|i| i.module == *mod_name)
-                || ctx
-                    .ir
-                    .visibility_cover
-                    .views
-                    .values()
-                    .any(|v| v.module == *mod_name)
-                || ctx
-                    .ir
-                    .change_model
-                    .changes
-                    .values()
-                    .any(|c| c.module == *mod_name);
-            if !has_module {
-                return Err(IrError::usage(
-                    "unknown_compare_law",
-                    format!("unknown law module `{mod_name}` in `--compare-law`"),
-                ));
-            }
-        }
-        found.sort_by(|a, b| a.qname.cmp(&b.qname));
-        out.push((mod_name.clone(), found));
-    }
-    Ok(out)
-}
-
-pub(crate) fn parse_req_directions(
-    req_vars: &[String],
-    req_dirs: &BTreeMap<String, String>,
-    domain: &CoeffDomain,
-) -> IrResult<Vec<MultiLiftNamedVecSpec>> {
-    let zero = match domain {
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(0), p.clone())
-            .ok_or_else(|| IrError::usage("invalid_modulus", "invalid prime modulus"))?,
-        _ => ScalarLit::rat(BigInt::from(0), BigInt::from(1))
-            .ok_or_else(|| IrError::usage("invalid_rat", "bad 0/1"))?,
-    };
-    let one = match domain {
-        CoeffDomain::Fp(p) => ScalarLit::fp(BigInt::from(1), p.clone())
-            .ok_or_else(|| IrError::usage("invalid_modulus", "invalid prime modulus"))?,
-        _ => ScalarLit::rat(BigInt::from(1), BigInt::from(1))
-            .ok_or_else(|| IrError::usage("invalid_rat", "bad 1/1"))?,
-    };
-
-    if req_dirs.is_empty() {
-        return Ok(req_vars
-            .iter()
-            .map(|rv| {
-                let mut vals = BTreeMap::new();
-                for v in req_vars {
-                    vals.insert(v.clone(), if v == rv { one.clone() } else { zero.clone() });
-                }
-                MultiLiftNamedVecSpec {
-                    id: format!("dir_{rv}"),
-                    values: vals,
-                }
-            })
-            .collect());
-    }
-
-    let mut vals = BTreeMap::new();
-    for rv in req_vars {
-        if let Some(raw) = req_dirs.get(rv) {
-            vals.insert(rv.clone(), parse_field_scalar_str(raw, domain)?);
-        } else {
-            vals.insert(rv.clone(), zero.clone());
-        }
-    }
-    Ok(vec![MultiLiftNamedVecSpec {
-        id: "dir_custom".to_owned(),
-        values: vals,
-    }])
-}
-
-fn parse_field_scalar_str(raw: &str, domain: &CoeffDomain) -> IrResult<ScalarLit> {
-    let s = raw.trim();
-    match domain {
-        CoeffDomain::Q => {
-            if let Some((a, b)) = s.split_once('/') {
-                let num: BigInt = a.trim().parse().map_err(|_| {
-                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
-                })?;
-                let den: BigInt = b.trim().parse().map_err(|_| {
-                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
-                })?;
-                ScalarLit::rat(num, den).ok_or_else(|| {
-                    IrError::usage(
-                        "invalid_req_dir_value",
-                        format!("zero denominator in `{raw}`"),
-                    )
-                })
-            } else {
-                let n: BigInt = s.parse().map_err(|_| {
-                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
-                })?;
-                ScalarLit::rat(n, BigInt::from(1)).ok_or_else(|| {
-                    IrError::usage("invalid_req_dir_value", format!("invalid Q scalar `{raw}`"))
-                })
-            }
-        }
-        CoeffDomain::Fp(p) => {
-            let n: BigInt = s.parse().map_err(|_| {
-                IrError::usage(
-                    "invalid_req_dir_value",
-                    format!("invalid Fp scalar `{raw}`"),
-                )
-            })?;
-            ScalarLit::fp(n, p.clone()).ok_or_else(|| {
-                IrError::usage(
-                    "invalid_req_dir_value",
-                    format!("invalid Fp scalar `{raw}`"),
-                )
-            })
-        }
-        CoeffDomain::Z => Err(IrError::usage(
-            "invalid_domain",
-            "expected field scalar for `--req-dir`",
-        )),
     }
 }

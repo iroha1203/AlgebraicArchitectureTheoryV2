@@ -3,6 +3,8 @@
 use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded, shigure_json_to_wire};
 use crate::solve_algebraic_finalize::affine_row_from_poly_q;
 use crate::solve_lower::LoweredSolveProblem;
+use archsig_common::control::Signal;
+use archsig_eval::EvalError;
 use archsig_ir::{BackendKind, Finding, FindingKind, IrResult, Severity, WireJson};
 use archsig_shigure::algebra::interaction::{
     analyze_coordinate_interaction, require_closed_for_interaction,
@@ -42,10 +44,15 @@ pub(crate) struct DiagnoseOutput {
     pub(crate) certificates: BTreeMap<String, WireJson>,
 }
 
+pub(crate) enum DiagnoseOutcome {
+    Done(DiagnoseOutput),
+    Interrupted { signal: Signal, detail: String },
+}
+
 pub(crate) fn diagnose_refuted(
     ctx: &crate::shigure_bridge::CompileCtx<'_>,
     input: DiagnoseInput<'_>,
-) -> IrResult<DiagnoseOutput> {
+) -> IrResult<DiagnoseOutcome> {
     let mut out = DiagnoseOutput::default();
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::G141F10F12]);
     if prov.origins.is_empty() {
@@ -56,26 +63,34 @@ pub(crate) fn diagnose_refuted(
     }
 
     // 1. `interaction`（開条件や不等式を含む場合は閉条件へ丸めず非混同記録）
-    run_interaction_diagnosis(
+    if let Err(EvalError::Interrupted { signal, detail }) = run_interaction_diagnosis(
         ctx,
         input.prob,
         input.var_order,
         input.eqs_q,
         &input,
         &mut out,
-    );
+    ) {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+    }
 
     // 2. `integer_obstruction`（Z 上で有理可解・整数不可解な場合）
-    if let Some((mat, rhs)) = &input.z_affine {
-        run_integer_obstruction_diagnosis(ctx, input.prob, mat, rhs, &prov, &mut out);
+    if let Some((mat, rhs)) = &input.z_affine
+        && let Err(EvalError::Interrupted { signal, detail }) =
+            run_integer_obstruction_diagnosis(ctx, input.prob, mat, rhs, &prov, &mut out)
+    {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
     }
 
     // 3. `--diagnose` 指定時は `lift` と `artin` による高次/接障害診断も実行
-    if input.explicit_diagnose {
-        run_lift_and_artin_diagnosis(ctx, &input, &prov, &mut out);
+    if input.explicit_diagnose
+        && let Err(EvalError::Interrupted { signal, detail }) =
+            run_lift_and_artin_diagnosis(ctx, &input, &prov, &mut out)
+    {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
     }
 
-    Ok(out)
+    Ok(DiagnoseOutcome::Done(out))
 }
 
 fn run_interaction_diagnosis(
@@ -85,7 +100,7 @@ fn run_interaction_diagnosis(
     eqs_q: &[Poly<Rat>],
     input: &DiagnoseInput<'_>,
     out: &mut DiagnoseOutput,
-) {
+) -> Result<(), EvalError> {
     if input.has_open_conditions {
         if let Err(reason) = require_closed_for_interaction(true) {
             out.certificates.insert(
@@ -105,7 +120,7 @@ fn run_interaction_diagnosis(
                 });
             }
         }
-        return;
+        return Ok(());
     }
 
     if !eqs_q.is_empty()
@@ -143,7 +158,7 @@ fn run_interaction_diagnosis(
 
     // 等式制約ラベル単位の極小不整合部分族（線形矛盾時）
     if !input.has_ineq && eqs_q.len() > 1 && eqs_q.iter().all(Poly::is_affine) {
-        let mus_labels = compute_affine_mus_labels(ctx, prob, eqs_q, var_order.len());
+        let mus_labels = compute_affine_mus_labels(ctx, prob, eqs_q, var_order.len())?;
         if !mus_labels.is_empty() {
             out.certificates.insert(
                 "minimal_unsatisfiable_constraints".to_owned(),
@@ -154,6 +169,7 @@ fn run_interaction_diagnosis(
             }
         }
     }
+    Ok(())
 }
 
 fn run_integer_obstruction_diagnosis(
@@ -163,11 +179,11 @@ fn run_integer_obstruction_diagnosis(
     rhs: &[BigInt],
     prov: &Provenance,
     out: &mut DiagnoseOutput,
-) {
+) -> Result<(), EvalError> {
     let m = mat.len();
     let n = mat.first().map_or(0, Vec::len);
     if m == 0 || n == 0 || m > ctx.ir.limits.max_int_obs_dim || n > ctx.ir.limits.max_int_obs_dim {
-        return;
+        return Ok(());
     }
 
     // 有理可解かつ整数不可解の判定
@@ -176,11 +192,11 @@ fn run_integer_obstruction_diagnosis(
         .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
         .collect();
     let rhs_q: Vec<Rat> = rhs.iter().map(|v| Rat::from_int(v.clone())).collect();
-    let Ok(Ok(AffineSolutionQ::Consistent { .. })) =
-        run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat_q, &rhs_q, n))
-    else {
-        return;
-    };
+    match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat_q, &rhs_q, n)) {
+        Ok(Ok(AffineSolutionQ::Consistent { .. })) => {}
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        _ => return Ok(()),
+    }
 
     let mut dims = vec![n, m];
     let mut diffs = BTreeMap::from([(
@@ -198,18 +214,23 @@ fn run_integer_obstruction_diagnosis(
                 mat_t[j][i] = val.clone();
             }
         }
-        if let Ok(Ok(snf_t)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
             SnfFactorizationZ::compute(&mat_t, m)
-        }) && !snf_t.kernel_basis.is_empty()
-            && snf_t.kernel_basis.len() <= ctx.ir.limits.max_int_obs_dim
-        {
-            let d1: Vec<Vec<ScalarLit>> = snf_t
-                .kernel_basis
-                .iter()
-                .map(|row| row.iter().map(|v| ScalarLit::int(v.clone())).collect())
-                .collect();
-            dims.push(d1.len());
-            diffs.insert(1usize, d1);
+        }) {
+            Ok(Ok(snf_t))
+                if !snf_t.kernel_basis.is_empty()
+                    && snf_t.kernel_basis.len() <= ctx.ir.limits.max_int_obs_dim =>
+            {
+                let d1: Vec<Vec<ScalarLit>> = snf_t
+                    .kernel_basis
+                    .iter()
+                    .map(|row| row.iter().map(|v| ScalarLit::int(v.clone())).collect())
+                    .collect();
+                dims.push(d1.len());
+                diffs.insert(1usize, d1);
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
         }
     }
 
@@ -243,12 +264,14 @@ fn run_integer_obstruction_diagnosis(
         }),
     };
     let Ok(checked) = validate_int_obs_task(spec, prov.clone()) else {
-        return;
+        return Ok(());
     };
-    let Ok(sh_out) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
         solve_integer_obstruction_task(&checked)
-    }) else {
-        return;
+    }) {
+        Ok(o) => o,
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        Err(_) => return Ok(()),
     };
 
     if let Some(detail) = &sh_out.integer_obstruction {
@@ -282,6 +305,7 @@ fn run_integer_obstruction_diagnosis(
             locations: Vec::new(),
         });
     }
+    Ok(())
 }
 
 fn run_lift_and_artin_diagnosis(
@@ -289,10 +313,10 @@ fn run_lift_and_artin_diagnosis(
     input: &DiagnoseInput<'_>,
     prov: &Provenance,
     out: &mut DiagnoseOutput,
-) {
+) -> Result<(), EvalError> {
     let prob = input.prob;
     if prob.search_vars.is_empty() || prob.equalities.is_empty() {
-        return;
+        return Ok(());
     }
     let lift_dom = match &prob.domain {
         CoeffDomain::Z => CoeffDomain::Q,
@@ -312,11 +336,11 @@ fn run_lift_and_artin_diagnosis(
     let zero_lit = match &lift_dom {
         CoeffDomain::Fp(p) => match ScalarLit::fp(BigInt::from(0), p.clone()) {
             Some(s) => s,
-            None => return,
+            None => return Ok(()),
         },
         _ => match ScalarLit::rat(BigInt::from(0), BigInt::from(1)) {
             Some(s) => s,
-            None => return,
+            None => return Ok(()),
         },
     };
     let zero_poly = PolyExpr::constant(zero_lit.clone());
@@ -334,7 +358,7 @@ fn run_lift_and_artin_diagnosis(
         })
         .collect();
     if vanishing_laws.is_empty() {
-        return;
+        return Ok(());
     }
     let subset_note = if vanishing_laws.len() < total_laws {
         format!(
@@ -370,35 +394,39 @@ fn run_lift_and_artin_diagnosis(
         max_syzygy_pairs: None,
         provenance: prov.clone(),
     };
-    if let Ok(checked) = validate_lift_task(lift_spec)
-        && let Ok(sh_out) = run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked))
-        && !matches!(sh_out.verdict, ShVerdict::Undetermined(_))
-        && let Some(ld) = &sh_out.lift
-    {
-        out.backends.push(BackendKind::Lift);
-        let wire = shigure_json_to_wire(&ld.to_json());
-        out.certificates.insert("lift".to_owned(), wire.clone());
-        let detail = if vanishing_laws.len() < total_laws {
-            WireJson::obj([
-                (
-                    "diagnosed_subset_len",
-                    WireJson::Nat(vanishing_laws.len() as u64),
-                ),
-                ("total_laws_len", WireJson::Nat(total_laws as u64)),
-                ("certificate", wire),
-            ])
-        } else {
-            wire
-        };
-        out.findings.push(Finding {
-            id: "f_diag_lift".to_owned(),
-            kind: FindingKind::Obstruction,
-            severity: Severity::Info,
-            code: "syzygy_lift_diagnosis".to_owned(),
-            title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
-            detail,
-            locations: Vec::new(),
-        });
+    if let Ok(checked) = validate_lift_task(lift_spec) {
+        match run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked)) {
+            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+                if let Some(ld) = &sh_out.lift {
+                    out.backends.push(BackendKind::Lift);
+                    let wire = shigure_json_to_wire(&ld.to_json());
+                    out.certificates.insert("lift".to_owned(), wire.clone());
+                    let detail = if vanishing_laws.len() < total_laws {
+                        WireJson::obj([
+                            (
+                                "diagnosed_subset_len",
+                                WireJson::Nat(vanishing_laws.len() as u64),
+                            ),
+                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
+                            ("certificate", wire),
+                        ])
+                    } else {
+                        wire
+                    };
+                    out.findings.push(Finding {
+                        id: "f_diag_lift".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Info,
+                        code: "syzygy_lift_diagnosis".to_owned(),
+                        title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
+                        detail,
+                        locations: Vec::new(),
+                    });
+                }
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
     }
 
     let artin_spec = ArtinTaskSpec {
@@ -420,39 +448,44 @@ fn run_lift_and_artin_diagnosis(
         non_noetherian_infinite: false,
         provenance: prov.clone(),
     };
-    if let Ok(checked) = validate_artin_task(artin_spec)
-        && let Ok(sh_out) = run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked))
-        && !matches!(sh_out.verdict, ShVerdict::Undetermined(_))
-        && let Some(ad) = &sh_out.artin
-    {
-        out.backends.push(BackendKind::Artin);
-        let wire = shigure_json_to_wire(&ad.to_json());
-        out.certificates.insert("artin".to_owned(), wire.clone());
-        let detail = if vanishing_laws.len() < total_laws {
-            WireJson::obj([
-                (
-                    "diagnosed_subset_len",
-                    WireJson::Nat(vanishing_laws.len() as u64),
-                ),
-                ("total_laws_len", WireJson::Nat(total_laws as u64)),
-                ("certificate", wire),
-            ])
-        } else {
-            wire
-        };
-        out.findings.push(Finding {
-            id: "f_diag_artin".to_owned(),
-            kind: FindingKind::Obstruction,
-            severity: Severity::Info,
-            code: "artin_detection_order".to_owned(),
-            title: format!(
-                "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
-                ad.detection_order_nu
-            ),
-            detail,
-            locations: Vec::new(),
-        });
+    if let Ok(checked) = validate_artin_task(artin_spec) {
+        match run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked)) {
+            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+                if let Some(ad) = &sh_out.artin {
+                    out.backends.push(BackendKind::Artin);
+                    let wire = shigure_json_to_wire(&ad.to_json());
+                    out.certificates.insert("artin".to_owned(), wire.clone());
+                    let detail = if vanishing_laws.len() < total_laws {
+                        WireJson::obj([
+                            (
+                                "diagnosed_subset_len",
+                                WireJson::Nat(vanishing_laws.len() as u64),
+                            ),
+                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
+                            ("certificate", wire),
+                        ])
+                    } else {
+                        wire
+                    };
+                    out.findings.push(Finding {
+                        id: "f_diag_artin".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Info,
+                        code: "artin_detection_order".to_owned(),
+                        title: format!(
+                            "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
+                            ad.detection_order_nu
+                        ),
+                        detail,
+                        locations: Vec::new(),
+                    });
+                }
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
@@ -486,7 +519,7 @@ fn compute_affine_mus_labels(
     prob: &LoweredSolveProblem,
     eqs_q: &[Poly<Rat>],
     num_vars: usize,
-) -> Vec<String> {
+) -> Result<Vec<String>, EvalError> {
     let rows: Vec<(Vec<Rat>, Rat)> = eqs_q
         .iter()
         .map(|poly| affine_row_from_poly_q(poly, num_vars))
@@ -507,17 +540,20 @@ fn compute_affine_mus_labels(
             .filter(|(j, _)| keep[*j])
             .map(|(_, (_, b))| b.clone())
             .collect();
-        if let Ok(Ok(AffineSolutionQ::Consistent { .. })) =
-            run_shigure_guarded(ctx.ir, ctx.control, || {
-                solve_affine_q(&sub_m, &sub_b, num_vars)
-            })
-        {
-            keep[i] = true;
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_affine_q(&sub_m, &sub_b, num_vars)
+        }) {
+            Ok(Ok(AffineSolutionQ::Consistent { .. })) => {
+                keep[i] = true;
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
         }
     }
-    keep.iter()
+    Ok(keep
+        .iter()
         .enumerate()
         .filter(|(_, k)| **k)
         .filter_map(|(i, _)| prob.equalities.get(i).map(|c| c.label.clone()))
-        .collect()
+        .collect())
 }

@@ -202,11 +202,6 @@ pub(crate) fn subst_map_lits(p: &PolyExpr, map: &BTreeMap<String, ScalarLit>) ->
     }
 }
 
-pub(crate) fn subst_vars_zero(p: &PolyExpr, vars: &[String], zero: &ScalarLit) -> PolyExpr {
-    let map: BTreeMap<String, ScalarLit> = vars.iter().map(|v| (v.clone(), zero.clone())).collect();
-    subst_map_lits(p, &map)
-}
-
 pub(crate) fn row_denom_lcm(
     c_row: &[ScalarLit],
     r_row: &[ScalarLit],
@@ -387,6 +382,75 @@ pub(crate) fn mul_lits(
         _ => Err((
             UndeterminedCode::UnsupportedCoeffRing,
             "domain mismatch".into(),
+        )),
+    }
+}
+
+pub(crate) fn is_unit_lit(l: &ScalarLit, dom: &CoeffDomain) -> bool {
+    match (l, dom) {
+        (ScalarLit::Z(n), CoeffDomain::Z) => *n == BigInt::from(1) || *n == BigInt::from(-1),
+        (ScalarLit::Q { num, .. }, CoeffDomain::Q) => *num != BigInt::from(0),
+        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) if modulus == p => {
+            *value != num_bigint::BigUint::from(0u8)
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn div_lit(
+    a: &ScalarLit,
+    b: &ScalarLit,
+    dom: &CoeffDomain,
+) -> Result<ScalarLit, (UndeterminedCode, String)> {
+    match (a, b, dom) {
+        (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z)
+            if *y == BigInt::from(1) || *y == BigInt::from(-1) =>
+        {
+            Ok(ScalarLit::int(x * y))
+        }
+        (ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }, CoeffDomain::Q)
+            if *bn != BigInt::from(0) =>
+        {
+            ScalarLit::rat(an * bd, ad * bn).ok_or_else(|| {
+                (
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "bad q div".into(),
+                )
+            })
+        }
+        (
+            ScalarLit::Fp {
+                value: x,
+                modulus: xm,
+            },
+            ScalarLit::Fp {
+                value: y,
+                modulus: ym,
+            },
+            CoeffDomain::Fp(p),
+        ) if xm == p && ym == p => {
+            let bx = FpElem::new(BigInt::from(x.clone()), p.clone())
+                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp a".into()))?;
+            let by = FpElem::new(BigInt::from(y.clone()), p.clone())
+                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp b".into()))?;
+            let inv = by.inv().ok_or_else(|| {
+                (
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "non-invertible Fp scale".into(),
+                )
+            })?;
+            let q = bx.mul_checked(&inv).ok_or_else(|| {
+                (
+                    UndeterminedCode::UnsupportedCoeffRing,
+                    "Fp modulus mismatch".into(),
+                )
+            })?;
+            ScalarLit::fp(BigInt::from(q.value().clone()), p.clone())
+                .ok_or_else(|| (UndeterminedCode::UnsupportedCoeffRing, "bad fp q".into()))
+        }
+        _ => Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            "division requires domain unit".into(),
         )),
     }
 }

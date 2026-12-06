@@ -5,15 +5,14 @@ use crate::expr::{EvalCtx, eval_expr};
 use crate::overlay::SnapshotOverlay;
 use crate::repair_helpers::{
     FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
-    collect_finite_scalar_envs, collect_fixed_views, evaluate_change_when, lower_ast_rat,
-    type_qname,
+    collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
+    evaluate_change_when, lower_ast_rat, type_qname,
 };
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
 };
 use crate::verify_eval::{
-    InvariantStatus, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
-    resolve_target_snapshot,
+    InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_target_snapshot,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{FieldState, IrChange, IrRat, IrValue, UndeterminedCode, UnifiedIr};
@@ -205,7 +204,7 @@ pub fn solve_finite_repair_with_bindings(
         .clone()
         .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
 
-    let slots = collect_finite_allow_slots(AllowSlotsArgs {
+    let slots = match collect_finite_allow_slots(AllowSlotsArgs {
         ir,
         snap_id: &snap_id,
         ch,
@@ -214,7 +213,24 @@ pub fn solve_finite_repair_with_bindings(
         bindings,
         default_cost: &default_cost,
         control,
-    })?;
+    })? {
+        AllowSlotsResult::Ready(s) => s,
+        AllowSlotsResult::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            return Ok(FiniteRepairOutcome {
+                change_qname: ch.qname.clone(),
+                snapshot_id: snap_id,
+                status: FiniteRepairStatus::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                },
+            });
+        }
+    };
     if slots.is_empty() {
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
@@ -307,7 +323,16 @@ struct AllowSlotsArgs<'a> {
     control: Option<&'a Control>,
 }
 
-fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<AllowedSlotChoice>> {
+enum AllowSlotsResult {
+    Ready(Vec<AllowedSlotChoice>),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
+}
+
+fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlotsResult> {
     let AllowSlotsArgs {
         ir,
         snap_id,
@@ -321,6 +346,24 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
     let snap = &ir.object_model.snapshots[snap_id];
     let mut slot_map: BTreeMap<(String, String), AllowedSlotChoice> = BTreeMap::new();
     let scalar_envs = collect_finite_scalar_envs(ir, snap_id, ch, control)?;
+    let owned_tuples;
+    let entity_tuples: &[BTreeMap<String, IrValue>] = match active_when_tuples {
+        Some(t) => t,
+        None => {
+            owned_tuples = collect_finite_entity_tuples(ir, snap_id, ch, bindings, control)?;
+            &owned_tuples
+        }
+    };
+
+    let ctx = EvalCtx {
+        ir,
+        snapshot_id: snap_id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &ch.module,
+        using_schemas: &snap.using_schemas,
+        control,
+    };
 
     for cl in &ch.raw_ast.clauses {
         let ChangeClause::Allow {
@@ -344,23 +387,14 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
             .map(lower_ast_rat)
             .unwrap_or_else(|| default_cost.clone());
 
-        for (sid, subj) in &snap.subjects {
-            if let Some((bsnap, bsubj)) = bindings.get(target)
-                && (bsnap != snap_id || bsubj != sid)
-            {
+        for etup in entity_tuples {
+            let Some(IrValue::SubjectRef { subject: sid, .. }) = etup.get(target) else {
                 continue;
-            }
+            };
+            let Some(subj) = snap.subjects.get(sid) else {
+                continue;
+            };
             if subj.type_qname != type_q || fixed_slots.contains(&(sid.clone(), field.clone())) {
-                continue;
-            }
-            if let Some(tuples) = active_when_tuples
-                && !tuples.iter().any(|t| {
-                    matches!(
-                        t.get(target),
-                        Some(IrValue::SubjectRef { subject, .. }) if subject == sid
-                    )
-                })
-            {
                 continue;
             }
             let baseline = match subj.fields.get(field) {
@@ -371,30 +405,17 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
             };
             let key = (sid.clone(), field.clone());
             let mut choices = Vec::new();
-            let ctx = EvalCtx {
-                ir,
-                snapshot_id: snap_id,
-                overlay: None,
-                post_overlay: None,
-                module_name: &ch.module,
-                using_schemas: &snap.using_schemas,
-                control,
-            };
             for senv in &scalar_envs {
                 let mut env = BTreeMap::new();
                 for (k, v) in senv {
                     env.insert(k.clone(), EvalVal::Known(v.clone()));
                 }
-                env.insert(
-                    target.clone(),
-                    EvalVal::Known(IrValue::SubjectRef {
-                        snapshot: snap_id.to_owned(),
-                        subject: sid.clone(),
-                    }),
-                );
+                for (k, v) in etup {
+                    env.insert(k.clone(), EvalVal::Known(v.clone()));
+                }
                 let mut trace = EvalTrace::default();
-                match eval_expr(&ctx, value, &env, &mut trace, 0) {
-                    Ok(EvalVal::Known(v)) => {
+                match eval_expr(&ctx, value, &env, &mut trace, 0)? {
+                    EvalVal::Known(v) => {
                         let norm = match subj.fields.get(field) {
                             Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
                                 normalize_value_for_type(&v, ty)
@@ -403,7 +424,7 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
                         };
                         choices.push((norm, allow_cost.clone()));
                     }
-                    Ok(EvalVal::LitInt(n)) => {
+                    EvalVal::LitInt(n) => {
                         let norm = match subj.fields.get(field) {
                             Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
                                 normalize_value_for_type(&IrValue::Int(n), ty)
@@ -412,14 +433,15 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
                         };
                         choices.push((norm, allow_cost.clone()));
                     }
-                    _ => {
-                        if let Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) =
-                            subj.fields.get(field)
-                        {
-                            for dv in enumerate_domain_values(ir, snap_id, ty, control)? {
-                                choices.push((dv, allow_cost.clone()));
-                            }
-                        }
+                    EvalVal::Unknown { missing_slots } => {
+                        return Ok(AllowSlotsResult::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            detail: format!(
+                                "change `{}` allow `{target}.{field}` depends on unobserved slot(s)",
+                                ch.qname
+                            ),
+                            missing_slots,
+                        });
                     }
                 }
             }
@@ -445,7 +467,7 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<Allowe
             }
         }
     }
-    Ok(slot_map.into_values().collect())
+    Ok(AllowSlotsResult::Ready(slot_map.into_values().collect()))
 }
 
 struct RepairSearchCtx<'a> {

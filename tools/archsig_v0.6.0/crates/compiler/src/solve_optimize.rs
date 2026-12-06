@@ -2,16 +2,20 @@
 
 use crate::poly_lower::{PolyLowerEnv, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, shigure_json_to_wire,
+    CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
+    build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire,
+    slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
-use crate::solve_lower::{LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem};
+use crate::solve_lower::{
+    EntityTupleError, LoweredSolveProblem, SolveLowerOutcome, lower_solve_problem,
+};
 use crate::solve_lower_expr::lower_rat_or_int;
 use crate::solve_optimize_lower::{
-    SymbolicOptimizeModel, build_symbolic_optimize_model, is_zero_lit, lit_to_fp_lossless,
-    lit_to_rat_lossless, lit_to_z_lossless, sanitize_ident, subst_map_lits, zero_lit,
+    OptimizeLowerErr, SymbolicOptimizeModel, add_lits, build_symbolic_optimize_model, div_lit,
+    is_zero_lit, lit_to_fp_lossless, lit_to_rat_lossless, lit_to_z_lossless, mul_lits_pub,
+    sanitize_ident, sub_lit, subst_map_lits, zero_lit,
 };
 use crate::solve_restore::restore_and_reeval_candidate;
 use archsig_eval::EvalError;
@@ -76,15 +80,23 @@ pub fn run_solve_optimize(
                 inputs_doc,
             );
         }
-        SolveLowerOutcome::Undetermined { code, detail, .. } => {
+        SolveLowerOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        } => {
+            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, None);
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 ch,
                 code,
                 detail,
-                acts: Vec::new(),
+                missing_slots,
+                acts,
                 inputs_doc,
             });
         }
@@ -93,6 +105,7 @@ pub fn run_solve_optimize(
     if prob.allow_slots.is_empty() {
         return finalize_opt_undet(OptUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             ch,
@@ -101,6 +114,7 @@ pub fn run_solve_optimize(
                 "change `{}` has no mutable `allow` slots for `--optimize`",
                 ch.qname
             ),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -109,12 +123,14 @@ pub fn run_solve_optimize(
     if !prob.inequalities_le_zero.is_empty() || !prob.invertibles.is_empty() {
         return finalize_opt_undet(OptUndetArgs {
             ctx,
+            snap_id,
             canon,
             cache_key,
             ch,
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             detail: "`--optimize` requires closed affine equalities without inequalities or `invertible`"
                 .to_owned(),
+            missing_slots: BTreeSet::new(),
             acts: Vec::new(),
             inputs_doc,
         });
@@ -153,15 +169,23 @@ pub fn run_solve_optimize(
         },
     ) {
         Ok(m) => m,
-        Err((code, detail)) => {
+        Err(OptimizeLowerErr {
+            code,
+            detail,
+            missing_slots,
+            limit_hint,
+        }) => {
+            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, limit_hint);
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 ch,
                 code,
                 detail,
-                acts: Vec::new(),
+                missing_slots,
+                acts,
                 inputs_doc,
             });
         }
@@ -183,11 +207,13 @@ pub fn run_solve_optimize(
         Err(e) => {
             return finalize_opt_undet(OptUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 ch,
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 detail: format!("repair_obs spec validation failed: {e:?}"),
+                missing_slots: BTreeSet::new(),
                 acts: Vec::new(),
                 inputs_doc,
             });
@@ -372,11 +398,13 @@ pub fn run_solve_optimize(
             let (code, detail, acts) = map_silence_reason(reason);
             finalize_opt_undet(OptUndetArgs {
                 ctx,
+                snap_id,
                 canon,
                 cache_key,
                 ch,
                 code,
                 detail,
+                missing_slots: BTreeSet::new(),
                 acts,
                 inputs_doc,
             })
@@ -398,7 +426,7 @@ struct QueryCollectCtx<'a> {
 
 fn collect_optimize_queries(
     qc: &QueryCollectCtx<'_>,
-) -> Result<Vec<OverwriteQuerySpec>, (UndeterminedCode, String)> {
+) -> Result<Vec<OverwriteQuerySpec>, OptimizeLowerErr> {
     let snap = &qc.ctx.ir.object_model.snapshots[&qc.prob.snapshot_id];
     let n = qc.input_slots.len();
     let mut queries = Vec::new();
@@ -456,14 +484,25 @@ fn collect_optimize_queries(
             .into_iter()
             .filter(|(_, ty)| crate::solve_lower_expr::entity_or_arrow_qname(ty).is_some())
             .collect();
-        let Ok(tuples) = crate::solve_lower::resolve_entity_tuples(
+        let tuples = match crate::solve_lower::resolve_entity_tuples(
             &qc.prob.snapshot_id,
             snap,
             &ent_params,
             &qc.prob.explicit_bindings,
             qc.ctx.ir.limits.max_enum_points,
-        ) else {
-            continue;
+        ) {
+            Ok(t) => t,
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return Err(OptimizeLowerErr {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "observation query entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                    ),
+                    missing_slots: BTreeSet::new(),
+                    limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+                });
+            }
+            Err(EntityTupleError::Usage(_)) => continue,
         };
 
         for (ti, tup) in tuples.iter().enumerate() {
@@ -501,7 +540,8 @@ fn collect_optimize_queries(
                     return Err((
                         UndeterminedCode::UnsupportedCoeffRing,
                         "`rem(...)` observation query requires integer domain Z".to_owned(),
-                    ));
+                    )
+                        .into());
                 }
                 if let Ok(poly) = expr_to_poly(inner, &env, 0)
                     && let Ok((row_lits, _)) =
@@ -623,18 +663,22 @@ fn verify_pareto_front_at_v0(
             &fixed_map,
         ) {
             Ok(Some(full_w)) => {
-                let mut reeval_prob = prob.clone();
-                reeval_prob.allow_slots = prob
-                    .allow_slots
-                    .iter()
-                    .enumerate()
-                    .map(|(j, s)| {
-                        let mut c = s.clone();
-                        c.post_poly = PolyExpr::constant(full_w[j].clone());
-                        c
-                    })
-                    .collect();
-                match restore_and_reeval_candidate(ctx, &reeval_prob, 0, &BTreeMap::new()) {
+                let Some(param_lits) = recover_search_params_from_w(prob, model, &full_w) else {
+                    all_ok = false;
+                    checked_scopes.push(WireJson::obj([
+                        ("scope_id", WireJson::Str(scope_id.clone())),
+                        ("v0_solvable", WireJson::Bool(true)),
+                        ("reevaluation_verified", WireJson::Bool(false)),
+                        (
+                            "detail",
+                            WireJson::Str(
+                                "failed to invert slot point back to search parameters".to_owned(),
+                            ),
+                        ),
+                    ]));
+                    continue;
+                };
+                match restore_and_reeval_candidate(ctx, prob, 0, &param_lits) {
                     Ok(cand) if cand.reeval_ok => {
                         checked_scopes.push(WireJson::obj([
                             ("scope_id", WireJson::Str(scope_id.clone())),
@@ -795,26 +839,73 @@ fn solve_concrete_slot_point(
 
 struct OptUndetArgs<'a> {
     ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
     canon: &'a str,
     cache_key: Option<&'a CommandCacheKey>,
     ch: &'a IrChange,
     code: UndeterminedCode,
     detail: String,
+    missing_slots: BTreeSet<archsig_eval::SlotKey>,
     acts: Vec<NextAction>,
     inputs_doc: WireJson,
+}
+
+fn recover_search_params_from_w(
+    prob: &LoweredSolveProblem,
+    model: &SymbolicOptimizeModel,
+    full_w: &[ScalarLit],
+) -> Option<BTreeMap<String, ScalarLit>> {
+    let domain = &prob.domain;
+    let k = prob.allow_slots.len();
+    let n = model.v0_lits.len();
+    let mut param_lits = BTreeMap::new();
+    for (j, fw) in full_w.iter().enumerate().take(k) {
+        let mut u_val = model.u0_vec[j].clone();
+        for c in 0..n {
+            let prod = mul_lits_pub(&model.u_in_mat[j][c], &model.v0_lits[c], domain).ok()?;
+            u_val = add_lits(&u_val, &prod, domain).ok()?;
+        }
+        let delta = sub_lit(fw, &u_val, domain).ok()?;
+        let (pname, coeff_c) = &model.slot_param_scales[j];
+        let z_val = div_lit(&delta, coeff_c, domain).ok()?;
+        param_lits.insert(pname.clone(), z_val);
+    }
+    Some(param_lits)
+}
+
+fn undet_actions_for_opt(
+    ir: &archsig_ir::UnifiedIr,
+    snap_id: &str,
+    code: UndeterminedCode,
+    detail: &str,
+    limit_hint: Option<(&'static str, u64, u64)>,
+) -> Vec<NextAction> {
+    if code == UndeterminedCode::UnobservedDependency {
+        return vec![NextAction::RunCommand {
+            command: format!("archsig plan-obs --snapshot {snap_id}"),
+            reason: "unobserved slots block optimization".to_owned(),
+        }];
+    }
+    if let Some((name, cur, obs)) = limit_hint {
+        return vec![build_adjust_limit_action(name, cur, obs)];
+    }
+    build_limit_actions_from_code(ir, code, detail)
 }
 
 fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let OptUndetArgs {
         ctx,
+        snap_id,
         canon,
         cache_key,
         ch,
         code,
         detail,
+        missing_slots,
         acts,
         inputs_doc,
     } = args;
+    let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -834,7 +925,7 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
-            missing_slots: Vec::new(),
+            missing_slots: mslots,
             next_actions: acts,
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             backends_used: vec![BackendKind::RepairObs],

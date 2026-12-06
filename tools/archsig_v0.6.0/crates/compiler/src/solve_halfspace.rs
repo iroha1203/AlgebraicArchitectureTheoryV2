@@ -132,7 +132,7 @@ pub fn solve_rational_halfspace(
     }
 
     let mut stage_rows: Vec<Vec<FmRow>> = vec![Vec::new(); num_vars];
-    let max_fm_rows = limits.max_enum_points.max(4096);
+    let max_fm_rows = limits.max_enum_points;
 
     for var_idx in (0..num_vars).rev() {
         if let Err(sig) = control.checkpoint(Checkpoint::Work) {

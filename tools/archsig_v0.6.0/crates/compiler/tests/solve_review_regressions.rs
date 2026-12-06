@@ -212,13 +212,17 @@ law OptNlLaw using OptAbsQ {
             .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
     );
 
-    // 3. 複数 subject でも edge ID が衝突せず成功し、4. view.observe_cost が採用される
+    // 3. 複数 subject で独立探索変数の場合は edge ID が衝突せず成功し、4. view.observe_cost が採用される
     let law_view = r#"
 law OptViewLaw using OptAbsQ {
   view obs_sum(a: Acct): Q observe_cost 1 = a.x + a.y;
   invariant required bal(a: Acct) { a.x + a.y == 0 }
-  change reb(a: Acct, dx: Q) {
+  change reb_shared(a: Acct, dx: Q) {
     allow a.x = a.x + dx cost 2;
+  }
+  change reb_indep(a: Acct, b: Acct, dx1: Q, dx2: Q) {
+    allow a.x = a.x + dx1 cost 2;
+    allow b.x = b.x + dx2 cost 2;
   }
 }
 "#;
@@ -232,12 +236,35 @@ archmap OptMultiMap using OptAbsQ {
 }
 "#;
     let ir_view = compile_inline_laws(schema_q, &[("a.law", law_view)], map_multi);
+    // 単一変数 `dx` を 2 subject に結合展開（`--bind` 無し）すると独立パラメータ違反で Undetermined
+    let (env_shared, _) = run_solve(
+        &ir_view,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "OptViewLaw.reb_shared".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            optimize: vec!["scope".to_owned(), "cost".to_owned()],
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_shared.verdict, Verdict::Undetermined);
+    assert!(
+        env_shared
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
+    );
+
+    let mut bind_multi = BTreeMap::new();
+    bind_multi.insert("a".to_owned(), ("s1".to_owned(), "a1".to_owned()));
+    bind_multi.insert("b".to_owned(), ("s1".to_owned(), "a2".to_owned()));
     let (env_view, _) = run_solve(
         &ir_view,
         Some(&tmp.path),
         &SolveRequest {
-            change: "OptViewLaw.reb".to_owned(),
+            change: "OptViewLaw.reb_indep".to_owned(),
             snapshot: Some("s1".to_owned()),
+            bindings: bind_multi,
             optimize: vec!["scope".to_owned(), "cost".to_owned()],
             ..SolveRequest::default()
         },

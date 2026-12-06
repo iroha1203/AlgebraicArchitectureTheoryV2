@@ -1,8 +1,8 @@
 //! 経路 2（`Z` SNF）・経路 3（`Q` 半空間 dispatch）・経路 4（多項式 / `Fp` / `Rabinowitsch`）。
 
 use crate::shigure_bridge::{
-    CompileCtx, eval_err_to_ir, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-    shigure_json_to_wire,
+    CompileCtx, build_limit_actions_from_code, eval_err_to_ir, finalize_interrupted,
+    map_silence_reason, run_shigure_guarded, shigure_json_to_wire,
 };
 use crate::solve::SolveRequest;
 use crate::solve_algebraic_finalize::{
@@ -130,6 +130,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             );
         }
         Err(EvalError::Undetermined { code, detail, .. }) => {
+            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
             return finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &prob.change_qname,
@@ -138,7 +139,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 backends: vec![BackendKind::Snf],
                 code,
                 detail,
-                acts: Vec::new(),
+                acts,
                 inputs_doc: dctx.inputs_doc.clone(),
             });
         }
@@ -473,6 +474,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
             );
         }
         Err(EvalError::Undetermined { code, detail, .. }) => {
+            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
             return finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &prob.change_qname,
@@ -481,7 +483,7 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                 backends: vec![BackendKind::ShigureSolve],
                 code,
                 detail,
-                acts: Vec::new(),
+                acts,
                 inputs_doc: dctx.inputs_doc.clone(),
             });
         }
@@ -759,6 +761,7 @@ fn dispatch_fp_domain(
             );
         }
         Err(EvalError::Undetermined { code, detail, .. }) => {
+            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
             return finalize_silence(SilenceArgs {
                 ctx,
                 change_qname: &prob.change_qname,
@@ -767,7 +770,7 @@ fn dispatch_fp_domain(
                 backends: vec![BackendKind::ShigureSolve],
                 code,
                 detail,
-                acts: Vec::new(),
+                acts,
                 inputs_doc: dctx.inputs_doc.clone(),
             });
         }

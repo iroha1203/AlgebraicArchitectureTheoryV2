@@ -5,12 +5,14 @@ use crate::poly_lower::{
     scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::CompileCtx;
-use crate::solve_lower::{LoweredSolveProblem, resolve_entity_tuples};
+use crate::solve_lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use crate::solve_lower_expr::{
-    MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
+    MutableScanCtx, WhenEvalResult, collect_poly_missing, entity_or_arrow_qname, eval_fixed_when,
+    expr_touches_mutable_or_search,
 };
+use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr,
+    FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::law::ChangeClause;
 use archsig_lang::check::schema::ResolvedType;
@@ -26,17 +28,38 @@ use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::solve_optimize_math::{
-    add_lits, compute_kernel_d0, mul_lit_int, mul_lits, neg_lit, one_lit, row_denom_lcm,
-    scalar_to_signed_small_int, sub_lit, subst_vars_zero,
-};
 pub(crate) use crate::solve_optimize_math::{
-    is_zero_lit, lit_to_fp_lossless, lit_to_rat_lossless, lit_to_z_lossless, sanitize_ident,
-    subst_map_lits, zero_lit,
+    add_lits, div_lit, is_zero_lit, lit_to_fp_lossless, lit_to_rat_lossless, lit_to_z_lossless,
+    mul_lits as mul_lits_pub, neg_lit, sanitize_ident, sub_lit, subst_map_lits, zero_lit,
 };
+use crate::solve_optimize_math::{
+    compute_kernel_d0, is_unit_lit, mul_lit_int, mul_lits, one_lit, row_denom_lcm,
+    scalar_to_signed_small_int,
+};
+
+pub(crate) struct OptimizeLowerErr {
+    pub(crate) code: UndeterminedCode,
+    pub(crate) detail: String,
+    pub(crate) missing_slots: BTreeSet<SlotKey>,
+    pub(crate) limit_hint: Option<(&'static str, u64, u64)>,
+}
+
+impl From<(UndeterminedCode, String)> for OptimizeLowerErr {
+    fn from((code, detail): (UndeterminedCode, String)) -> Self {
+        Self {
+            code,
+            detail,
+            missing_slots: BTreeSet::new(),
+            limit_hint: None,
+        }
+    }
+}
 
 pub(crate) struct SymbolicOptimizeModel {
     pub(crate) edge_ids: Vec<String>,
+    pub(crate) slot_param_scales: Vec<(String, ScalarLit)>,
+    pub(crate) u0_vec: Vec<ScalarLit>,
+    pub(crate) u_in_mat: Vec<Vec<ScalarLit>>,
     pub(crate) pareto: OverwriteParetoSpec,
     pub(crate) conservation: Option<ConservationSpec>,
     pub(crate) integer_sufficiency: Option<IntegerSufficiencySpec>,
@@ -52,7 +75,7 @@ pub(crate) fn build_symbolic_optimize_model<F>(
     prob: &LoweredSolveProblem,
     default_origin: &SourceRef,
     build_queries: F,
-) -> Result<SymbolicOptimizeModel, (UndeterminedCode, String)>
+) -> Result<SymbolicOptimizeModel, OptimizeLowerErr>
 where
     F: FnOnce(
         &[(String, String)],
@@ -61,7 +84,7 @@ where
         &SourceRef,
         &ScalarLit,
         &ScalarLit,
-    ) -> Result<Vec<OverwriteQuerySpec>, (UndeterminedCode, String)>,
+    ) -> Result<Vec<OverwriteQuerySpec>, OptimizeLowerErr>,
 {
     let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
     let domain = &prob.domain;
@@ -109,14 +132,16 @@ where
         .collect();
     let mut inv_tuples_list: Vec<(&IrInvariant, Vec<BTreeMap<String, String>>)> = Vec::new();
     for inv in &active_invs {
-        let raw_tuples = resolve_entity_tuples(
-            &prob.snapshot_id,
-            snap,
-            &inv.entity_params,
-            &prob.explicit_bindings,
-            ctx.ir.limits.max_enum_points,
-        )
-        .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message))?;
+        let raw_tuples = map_opt_tuples(
+            resolve_entity_tuples(
+                &prob.snapshot_id,
+                snap,
+                &inv.entity_params,
+                &prob.explicit_bindings,
+                ctx.ir.limits.max_enum_points,
+            ),
+            &inv.qname,
+        )?;
         let mut kept = Vec::new();
         for tup in raw_tuples {
             if let Some(wexpr) = &inv.raw_ast.when_expr {
@@ -136,7 +161,8 @@ where
                             "invariant `{}` `when` guard references mutable variable",
                             inv.qname
                         ),
-                    ));
+                    )
+                        .into());
                 }
                 match eval_fixed_when(
                     ctx.ir,
@@ -149,14 +175,19 @@ where
                 ) {
                     WhenEvalResult::True => {}
                     WhenEvalResult::False => continue,
-                    WhenEvalResult::Missing { .. } => {
-                        return Err((
-                            UndeterminedCode::UnobservedDependency,
-                            format!("invariant `{}` `when` guard has missing slot", inv.qname),
-                        ));
+                    WhenEvalResult::Missing { slots, .. } => {
+                        return Err(OptimizeLowerErr {
+                            code: UndeterminedCode::UnobservedDependency,
+                            detail: format!(
+                                "invariant `{}` `when` guard has missing slot",
+                                inv.qname
+                            ),
+                            missing_slots: slots,
+                            limit_hint: None,
+                        });
                     }
                     WhenEvalResult::Invalid(m) | WhenEvalResult::Interrupted(_, m) => {
-                        return Err((UndeterminedCode::ApplicabilityConditionNotMet, m));
+                        return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
                     }
                 }
             }
@@ -172,20 +203,64 @@ where
         inv_tuples_list.push((inv, kept));
     }
 
+    let mut fixed_view_tuples_list: Vec<(&IrView, Vec<BTreeMap<String, String>>)> = Vec::new();
+    for decl in &ch.fixed_decls {
+        if resolve_view_decl(ctx.ir, decl).is_ok()
+            && let Ok(vw) = resolve_view_decl(ctx.ir, decl)
+        {
+            if vw
+                .params
+                .iter()
+                .any(|(_, t)| entity_or_arrow_qname(t).is_none())
+            {
+                return Err((
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "fixed view `{}` takes non-entity scalar parameter(s)",
+                        vw.qname
+                    ),
+                )
+                    .into());
+            }
+            let vtuples = map_opt_tuples(
+                resolve_entity_tuples(
+                    &prob.snapshot_id,
+                    snap,
+                    &vw.params,
+                    &BTreeMap::new(),
+                    ctx.ir.limits.max_enum_points,
+                ),
+                &vw.qname,
+            )?;
+            for tup in &vtuples {
+                collect_tuple_numeric_slots(
+                    snap,
+                    tup,
+                    domain,
+                    &mut input_slots_set,
+                    &mut input_v0_map,
+                );
+            }
+            fixed_view_tuples_list.push((vw, vtuples));
+        }
+    }
+
     let ent_params: Vec<(String, ResolvedType)> = ch
         .params
         .iter()
-        .filter(|(_, t)| crate::solve_lower_expr::entity_or_arrow_qname(t).is_some())
+        .filter(|(_, t)| entity_or_arrow_qname(t).is_some())
         .cloned()
         .collect();
-    let ch_raw_tuples = resolve_entity_tuples(
-        &prob.snapshot_id,
-        snap,
-        &ent_params,
-        &prob.explicit_bindings,
-        ctx.ir.limits.max_enum_points,
-    )
-    .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message))?;
+    let ch_raw_tuples = map_opt_tuples(
+        resolve_entity_tuples(
+            &prob.snapshot_id,
+            snap,
+            &ent_params,
+            &prob.explicit_bindings,
+            ctx.ir.limits.max_enum_points,
+        ),
+        &ch.qname,
+    )?;
     let mut ch_tuples = Vec::new();
     for tup in ch_raw_tuples {
         if let Some(wexpr) = &ch.raw_ast.when_expr {
@@ -200,14 +275,16 @@ where
             ) {
                 WhenEvalResult::True => {}
                 WhenEvalResult::False => continue,
-                WhenEvalResult::Missing { .. } => {
-                    return Err((
-                        UndeterminedCode::UnobservedDependency,
-                        format!("change `{}` `when` guard has missing slot", ch.qname),
-                    ));
+                WhenEvalResult::Missing { slots, .. } => {
+                    return Err(OptimizeLowerErr {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!("change `{}` `when` guard has missing slot", ch.qname),
+                        missing_slots: slots,
+                        limit_hint: None,
+                    });
                 }
                 WhenEvalResult::Invalid(m) | WhenEvalResult::Interrupted(_, m) => {
-                    return Err((UndeterminedCode::ApplicabilityConditionNotMet, m));
+                    return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
                 }
             }
         }
@@ -235,24 +312,12 @@ where
         ch,
         ch_tuples: &ch_tuples,
         inv_tuples_list: &inv_tuples_list,
+        fixed_view_tuples_list: &fixed_view_tuples_list,
         input_idx_map: &input_idx_map,
         input_vars: &input_vars,
     };
 
     let sym_allow_posts = lower_sym_allow_posts(&sym_ctx)?;
-    let mut u0_vec = vec![zero.clone(); k];
-    let mut u_in_mat = vec![vec![zero.clone(); n]; k];
-    for (j, slot) in prob.allow_slots.iter().enumerate() {
-        let key = (slot.subject_id.clone(), slot.field_name.clone());
-        let allow_p = sym_allow_posts.get(&key).unwrap_or(&slot.post_poly);
-        let at_zero = subst_vars_zero(allow_p, &prob.search_vars, &zero);
-        let (u_row, neg_u0) = poly_to_affine_row(&at_zero, &input_vars, domain)
-            .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-        u0_vec[j] = neg_lit(&neg_u0, domain)?;
-        u_in_mat[j] = u_row;
-    }
-
-    let zv_eqs = lower_constraints_symbolic(&sym_ctx, &sym_allow_posts, true)?;
     let zv_vars: Vec<String> = prob
         .search_vars
         .iter()
@@ -260,6 +325,66 @@ where
         .chain(input_vars.iter().cloned())
         .collect();
     let p_vars = prob.search_vars.len();
+
+    let mut u0_vec = vec![zero.clone(); k];
+    let mut u_in_mat = vec![vec![zero.clone(); n]; k];
+    let mut slot_param_scales: Vec<(String, ScalarLit)> = Vec::with_capacity(k);
+    let mut claimed_search_vars: BTreeSet<usize> = BTreeSet::new();
+    for (j, slot) in prob.allow_slots.iter().enumerate() {
+        let key = (slot.subject_id.clone(), slot.field_name.clone());
+        let allow_p = sym_allow_posts.get(&key).unwrap_or(&slot.post_poly);
+        let (a_row, neg_u0) = poly_to_affine_row(allow_p, &zv_vars, domain).map_err(|e| {
+            (
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "allow `{}.{}`: {}",
+                    slot.subject_id,
+                    slot.field_name,
+                    e.message()
+                ),
+            )
+        })?;
+        let s_coeffs = &a_row[..p_vars];
+        let nz: Vec<usize> = (0..p_vars)
+            .filter(|&r| !is_zero_lit(&s_coeffs[r]))
+            .collect();
+        let [only_r] = nz.as_slice() else {
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "`--optimize` requires each `allow` slot (`{}.{}`) to depend on exactly one dedicated search variable",
+                    slot.subject_id, slot.field_name
+                ),
+            )
+            .into());
+        };
+        if !claimed_search_vars.insert(*only_r) {
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "`--optimize` requires independent `allow` parameters, but search variable `{}` is shared across slots",
+                    prob.search_vars[*only_r]
+                ),
+            )
+            .into());
+        }
+        let c_j = s_coeffs[*only_r].clone();
+        if !is_unit_lit(&c_j, domain) {
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "`--optimize` requires unit search-variable scale for `{}.{}`",
+                    slot.subject_id, slot.field_name
+                ),
+            )
+                .into());
+        }
+        slot_param_scales.push((prob.search_vars[*only_r].clone(), c_j));
+        u0_vec[j] = neg_lit(&neg_u0, domain)?;
+        u_in_mat[j] = a_row[p_vars..].to_vec();
+    }
+
+    let zv_eqs = lower_constraints_symbolic(&sym_ctx, &sym_allow_posts, true)?;
     let mut d_search = Vec::with_capacity(zv_eqs.len());
     let mut b_search = Vec::with_capacity(zv_eqs.len());
     let mut b0_search = Vec::with_capacity(zv_eqs.len());
@@ -305,7 +430,8 @@ where
         return Err((
             UndeterminedCode::ApplicabilityConditionNotMet,
             "`--optimize` requires at least one linear equality constraint".to_owned(),
-        ));
+        )
+            .into());
     }
 
     let mut c_slot_mat = Vec::with_capacity(m);
@@ -395,22 +521,25 @@ where
     )?;
 
     let scope_limit = ctx.ir.limits.max_pareto_scopes;
-    let mut scopes = Vec::new();
-    let max_mask = if k <= 6 { 1usize << k } else { k + 1 };
-    for mask in 0..max_mask {
-        if scopes.len() >= scope_limit {
-            break;
-        }
+    let total_scopes = 1usize.checked_shl(k as u32);
+    if k >= 31 || total_scopes.is_none_or(|t| t > scope_limit) {
+        let observed = total_scopes.map_or(u64::MAX, |t| t as u64);
+        return Err(OptimizeLowerErr {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail: format!(
+                "Pareto scope enumeration (2^{k}) exceeds max_pareto_scopes={scope_limit}"
+            ),
+            missing_slots: BTreeSet::new(),
+            limit_hint: Some(("max_pareto_scopes", scope_limit as u64, observed)),
+        });
+    }
+    let mut scopes = Vec::with_capacity(1usize << k);
+    for mask in 0..(1usize << k) {
         let mut s_edges = Vec::new();
         let mut names = Vec::new();
         let mut s_cost = Rat::zero();
         for (j, slot) in prob.allow_slots.iter().enumerate() {
-            let pick = if k <= 6 {
-                (mask >> j) & 1 == 1
-            } else {
-                j + 1 == mask
-            };
-            if pick {
+            if (mask >> j) & 1 == 1 {
                 s_edges.push(edge_ids[j].clone());
                 names.push(format!(
                     "{}_{}",
@@ -538,6 +667,9 @@ where
 
     Ok(SymbolicOptimizeModel {
         edge_ids,
+        slot_param_scales,
+        u0_vec,
+        u_in_mat,
         pareto,
         conservation,
         integer_sufficiency,
@@ -548,6 +680,26 @@ where
     })
 }
 
+fn map_opt_tuples(
+    res: Result<Vec<BTreeMap<String, String>>, EntityTupleError>,
+    owner: &str,
+) -> Result<Vec<BTreeMap<String, String>>, OptimizeLowerErr> {
+    match res {
+        Ok(t) => Ok(t),
+        Err(EntityTupleError::Usage(e)) => {
+            Err((UndeterminedCode::ApplicabilityConditionNotMet, e.message).into())
+        }
+        Err(EntityTupleError::LimitExceeded { max_pts, actual }) => Err(OptimizeLowerErr {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail: format!(
+                "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
+            ),
+            missing_slots: BTreeSet::new(),
+            limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+        }),
+    }
+}
+
 struct SymLowerBase<'a> {
     ir: &'a UnifiedIr,
     prob: &'a LoweredSolveProblem,
@@ -555,6 +707,7 @@ struct SymLowerBase<'a> {
     ch: &'a IrChange,
     ch_tuples: &'a [BTreeMap<String, String>],
     inv_tuples_list: &'a [(&'a IrInvariant, Vec<BTreeMap<String, String>>)],
+    fixed_view_tuples_list: &'a [(&'a IrView, Vec<BTreeMap<String, String>>)],
     input_idx_map: &'a BTreeMap<(String, String), usize>,
     input_vars: &'a [String],
 }
@@ -631,7 +784,7 @@ fn lower_constraints_symbolic(
     base: &SymLowerBase<'_>,
     post_overrides: &BTreeMap<(String, String), PolyExpr>,
     include_search_vars: bool,
-) -> Result<Vec<PolyExpr>, (UndeterminedCode, String)> {
+) -> Result<Vec<PolyExpr>, OptimizeLowerErr> {
     let mut arg_vars = BTreeMap::new();
     if include_search_vars {
         for sv in &base.prob.search_vars {
@@ -657,6 +810,34 @@ fn lower_constraints_symbolic(
                 .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
             eqs.extend(ps);
         }
+    }
+    for (vw, tuples) in base.fixed_view_tuples_list {
+        for tup in tuples {
+            let pre_env =
+                build_sym_poly_env(base, &vw.module, tup, &arg_vars, &BTreeMap::new(), false);
+            let post_env =
+                build_sym_poly_env(base, &vw.module, tup, &arg_vars, post_overrides, false);
+            let p_post = expr_to_poly(&vw.raw_ast.body, &post_env, 0)
+                .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
+            let p_pre = expr_to_poly(&vw.raw_ast.body, &pre_env, 0)
+                .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
+            eqs.push(PolyExpr::diff(p_post, p_pre));
+        }
+    }
+    let mut missing = BTreeSet::new();
+    for p in &eqs {
+        collect_poly_missing(&base.prob.snapshot_id, p, &mut missing);
+    }
+    if !missing.is_empty() {
+        return Err(OptimizeLowerErr {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!(
+                "optimize constraints depend on {} unobserved slot(s)",
+                missing.len()
+            ),
+            missing_slots: missing,
+            limit_hint: None,
+        });
     }
     Ok(eqs)
 }

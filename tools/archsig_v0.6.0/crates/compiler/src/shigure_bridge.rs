@@ -3,7 +3,7 @@
 use crate::poly_lower::provenance_to_source_ref;
 use archsig_common::canonical::Json as ShJson;
 use archsig_common::control::Control;
-use archsig_eval::EvalError;
+use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
 use archsig_ir::store::{
     CommandCacheKey, StoredHandle, compute_handle_id, save_cached_response, save_evidence,
     save_handle,
@@ -12,7 +12,7 @@ use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate,
     InterruptKind, IrError, IrResult, MissingSlot, NextAction, ProofScope, ProofScopeKind,
     RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SourceFreshness, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson, resolve_exit_code,
+    UnifiedIr, Verdict, WireJson, provenance_to_location, resolve_exit_code,
 };
 use archsig_shigure::ShigureLimits;
 use archsig_shigure::control::with_active_control;
@@ -22,7 +22,7 @@ use archsig_shigure::ir::result::{
 };
 use archsig_shigure::limits::with_active_limits;
 use num_bigint::BigInt;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b2";
@@ -372,4 +372,69 @@ pub fn parse_scalar_lit_str(
             ScalarLit::fp(nb, p.clone())
         }
     }
+}
+
+pub(crate) fn slot_keys_to_missing_slots(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    keys: &BTreeSet<SlotKey>,
+) -> Vec<MissingSlot> {
+    let snap = ir.object_model.snapshots.get(snap_id);
+    keys.iter()
+        .map(|k| {
+            let subj = snap.and_then(|s| s.subjects.get(&k.1)).or_else(|| {
+                ir.object_model
+                    .snapshots
+                    .get(&k.0)
+                    .and_then(|s| s.subjects.get(&k.1))
+            });
+            let locs = subj
+                .and_then(|s| provenance_to_location(&s.provenance))
+                .into_iter()
+                .collect();
+            MissingSlot {
+                snapshot: k.0.clone(),
+                subject: k.1.clone(),
+                field: k.2.clone(),
+                field_type: slot_key_to_ir_type(ir, k),
+                suggested_locations: locs,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn build_adjust_limit_action(
+    limit_name: &str,
+    current: u64,
+    observed: u64,
+) -> NextAction {
+    let suggested = observed.max(current.saturating_mul(2)).max(2);
+    NextAction::AdjustLimit {
+        limit_name: limit_name.to_owned(),
+        current,
+        observed,
+        command: format!("--limit {limit_name}={suggested}"),
+    }
+}
+
+pub(crate) fn build_limit_actions_from_code(
+    ir: &UnifiedIr,
+    code: UndeterminedCode,
+    detail: &str,
+) -> Vec<NextAction> {
+    if code != UndeterminedCode::ResourceLimitExceeded {
+        return Vec::new();
+    }
+    let (lname, cur) = if detail.contains("max_bigint_bits") || detail.contains("bit length") {
+        ("max_bigint_bits", ir.limits.max_bigint_bits)
+    } else if detail.contains("max_poly_terms") || detail.contains("polynomial term count") {
+        ("max_poly_terms", ir.limits.max_poly_terms as u64)
+    } else if detail.contains("max_pareto_scopes") {
+        ("max_pareto_scopes", ir.limits.max_pareto_scopes as u64)
+    } else if detail.contains("max_fp_points") {
+        ("max_fp_points", ir.limits.max_fp_points as u64)
+    } else {
+        ("max_enum_points", ir.limits.max_enum_points as u64)
+    };
+    vec![build_adjust_limit_action(lname, cur, cur + 1)]
 }

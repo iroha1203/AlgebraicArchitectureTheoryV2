@@ -39,16 +39,14 @@ pub(crate) fn lower_ast_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat 
 
 pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;
 
-pub(crate) fn evaluate_change_when(
+pub(crate) fn collect_change_entity_domains(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     bindings: &BTreeMap<String, (String, String)>,
     control: Option<&Control>,
-) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
-    let Some(wexpr) = &ch.raw_ast.when_expr else {
-        return Ok((None, BTreeSet::new()));
-    };
+    context_label: &str,
+) -> EvalResult<Vec<(String, Vec<IrValue>)>> {
     let snap = &ir.object_model.snapshots[snap_id];
     let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points;
@@ -84,7 +82,7 @@ pub(crate) fn evaluate_change_when(
             return Err(EvalError::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
                 detail: format!(
-                    "change `{}` when enumeration {total} exceeds max_enum_points={max_pts}",
+                    "change `{}` {context_label} {total} exceeds max_enum_points={max_pts}",
                     ch.qname
                 ),
                 missing_slots: BTreeSet::new(),
@@ -92,6 +90,50 @@ pub(crate) fn evaluate_change_when(
         }
         domains.push((pname.clone(), vals));
     }
+    Ok(domains)
+}
+
+pub(crate) fn collect_finite_entity_tuples(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    bindings: &BTreeMap<String, (String, String)>,
+    control: Option<&Control>,
+) -> EvalResult<WhenTuples> {
+    let domains =
+        collect_change_entity_domains(ir, snap_id, ch, bindings, control, "entity enumeration")?;
+    let mut out = vec![BTreeMap::new()];
+    for (pname, vals) in domains {
+        if let Some(ctl) = control {
+            ctl.checkpoint(archsig_common::control::Checkpoint::FiniteIteration)
+                .map_err(|s| EvalError::interrupted(s, "finite entity enumeration cancelled"))?;
+        }
+        let mut next = Vec::with_capacity(out.len().saturating_mul(vals.len()));
+        for base in &out {
+            for v in &vals {
+                let mut m = base.clone();
+                m.insert(pname.clone(), v.clone());
+                next.push(m);
+            }
+        }
+        out = next;
+    }
+    Ok(out)
+}
+
+pub(crate) fn evaluate_change_when(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    bindings: &BTreeMap<String, (String, String)>,
+    control: Option<&Control>,
+) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
+    let Some(wexpr) = &ch.raw_ast.when_expr else {
+        return Ok((None, BTreeSet::new()));
+    };
+    let snap = &ir.object_model.snapshots[snap_id];
+    let domains =
+        collect_change_entity_domains(ir, snap_id, ch, bindings, control, "when enumeration")?;
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,

@@ -145,13 +145,24 @@ pub fn lower_solve_problem(
         }
     };
 
-    let change_tuples = resolve_entity_tuples(
+    let change_tuples = match resolve_entity_tuples(
         snap_id,
         snap,
         &entity_params,
         explicit_bindings,
         ir.limits.max_enum_points,
-    )?;
+    ) {
+        Ok(t) => t,
+        Err(EntityTupleError::Usage(e)) => return Err(e),
+        Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+            return Ok(SolveLowerOutcome::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
+                missing_slots: BTreeSet::new(),
+                locations: Vec::new(),
+            });
+        }
+    };
     if !entity_params.is_empty() && change_tuples.is_empty() {
         return Ok(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -456,13 +467,27 @@ pub fn lower_solve_problem(
                 locations: Vec::new(),
             });
         }
-        let inv_tuples = resolve_entity_tuples(
+        let inv_tuples = match resolve_entity_tuples(
             snap_id,
             snap,
             &inv.entity_params,
             explicit_bindings,
             ir.limits.max_enum_points,
-        )?;
+        ) {
+            Ok(t) => t,
+            Err(EntityTupleError::Usage(e)) => return Err(e),
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return Ok(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "invariant `{}` entity tuple count {actual} exceeds max_enum_points={max_pts}",
+                        inv.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                    locations: Vec::new(),
+                });
+            }
+        };
         for (ti, tup) in inv_tuples.iter().enumerate() {
             if let Some(wexpr) = &inv.raw_ast.when_expr {
                 if expr_touches_mutable_or_search(
@@ -562,13 +587,27 @@ pub fn lower_solve_problem(
                 locations: Vec::new(),
             });
         }
-        let view_tuples = resolve_entity_tuples(
+        let view_tuples = match resolve_entity_tuples(
             snap_id,
             snap,
             &fv.params,
             &BTreeMap::new(),
             ir.limits.max_enum_points,
-        )?;
+        ) {
+            Ok(t) => t,
+            Err(EntityTupleError::Usage(e)) => return Err(e),
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return Ok(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "fixed view `{}` entity tuple count {actual} exceeds max_enum_points={max_pts}",
+                        fv.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                    locations: Vec::new(),
+                });
+            }
+        };
         for (ti, tup) in view_tuples.iter().enumerate() {
             let empty_post = BTreeMap::new();
             let pre_env = build_tuple_poly_env(TupleEnvArgs {
@@ -689,13 +728,18 @@ fn resolve_active_targets<'a>(
     Ok((invs, fixed_views))
 }
 
+pub(crate) enum EntityTupleError {
+    Usage(IrError),
+    LimitExceeded { max_pts: usize, actual: usize },
+}
+
 pub(crate) fn resolve_entity_tuples(
     snap_id: &str,
     snap: &IrSnapshot,
     params: &[(String, ResolvedType)],
     explicit_bindings: &BTreeMap<String, (String, String)>,
     max_pts: usize,
-) -> Result<Vec<BTreeMap<String, String>>, IrError> {
+) -> Result<Vec<BTreeMap<String, String>>, EntityTupleError> {
     if params.is_empty() {
         return Ok(vec![BTreeMap::new()]);
     }
@@ -703,34 +747,34 @@ pub(crate) fn resolve_entity_tuples(
     let mut total = 1usize;
     for (pname, pty) in params {
         let tq = entity_or_arrow_qname(pty).ok_or_else(|| {
-            IrError::usage(
+            EntityTupleError::Usage(IrError::usage(
                 "invalid_param_type",
                 format!("parameter `{pname}` expected entity/arrow type"),
-            )
+            ))
         })?;
         let choices = if let Some((bsnap, bsubj)) = explicit_bindings.get(pname) {
             if bsnap != snap_id {
-                return Err(IrError::usage(
+                return Err(EntityTupleError::Usage(IrError::usage(
                     "invalid_binding_snapshot",
                     format!(
                         "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
                     ),
-                ));
+                )));
             }
             let subj = snap.subjects.get(bsubj).ok_or_else(|| {
-                IrError::usage(
+                EntityTupleError::Usage(IrError::usage(
                     "unknown_binding_subject",
                     format!("unknown bound subject `{bsubj}` in `{snap_id}`"),
-                )
+                ))
             })?;
             if subj.type_qname != tq {
-                return Err(IrError::usage(
+                return Err(EntityTupleError::Usage(IrError::usage(
                     "binding_type_mismatch",
                     format!(
                         "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{tq}`",
                         subj.type_qname
                     ),
-                ));
+                )));
             }
             vec![bsubj.clone()]
         } else {
@@ -745,10 +789,10 @@ pub(crate) fn resolve_entity_tuples(
         };
         total = total.saturating_mul(choices.len());
         if total > max_pts {
-            return Err(IrError::invalid(
-                "resource_limit_exceeded",
-                format!("entity tuple count exceeds max_enum_points={max_pts}"),
-            ));
+            return Err(EntityTupleError::LimitExceeded {
+                max_pts,
+                actual: total,
+            });
         }
         per_param.push((pname.clone(), choices));
     }

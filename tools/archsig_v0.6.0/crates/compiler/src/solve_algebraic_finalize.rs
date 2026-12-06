@@ -1,11 +1,11 @@
 //! `solve_algebraic` の確定結果・診断反証・沈黙理由・多項式補助変換。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded,
+    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, finalize_compute_outcome,
+    finalize_interrupted, map_silence_reason, run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
-use crate::solve_diagnose::{DiagnoseInput, diagnose_refuted};
+use crate::solve_diagnose::{DiagnoseInput, DiagnoseOutcome, diagnose_refuted};
 use crate::solve_halfspace::{HalfspaceConstraint, HalfspaceOutcome, solve_rational_halfspace};
 use crate::solve_lower::LoweredSolveProblem;
 use crate::solve_restore::{
@@ -184,7 +184,7 @@ pub(crate) fn finalize_refuted_with_diagnosis(
         mut findings,
         summary,
     } = args;
-    let diag = diagnose_refuted(
+    let diag = match diagnose_refuted(
         dctx.ctx,
         DiagnoseInput {
             prob: dctx.prob,
@@ -195,7 +195,23 @@ pub(crate) fn finalize_refuted_with_diagnosis(
             has_ineq,
             explicit_diagnose: dctx.req.diagnose,
         },
-    )?;
+    )? {
+        DiagnoseOutcome::Done(d) => d,
+        DiagnoseOutcome::Interrupted { signal, detail } => {
+            if !backends.contains(&BackendKind::Interaction) {
+                backends.push(BackendKind::Interaction);
+            }
+            return finalize_interrupted(
+                dctx.ctx,
+                "solve",
+                dctx.canon,
+                signal,
+                detail,
+                backends,
+                dctx.inputs_doc.clone(),
+            );
+        }
+    };
     for b in diag.backends {
         if !backends.contains(&b) {
             backends.push(b);
@@ -306,13 +322,14 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
             }
         })
         .collect();
-    let mut acts = Vec::new();
-    if code == UndeterminedCode::UnobservedDependency {
-        acts.push(NextAction::RunCommand {
+    let acts = if code == UndeterminedCode::UnobservedDependency {
+        vec![NextAction::RunCommand {
             command: format!("archsig plan-obs --snapshot {snap_id}"),
             reason: "missing slots must be observed before algebraic solving".to_owned(),
-        });
-    }
+        }]
+    } else {
+        build_limit_actions_from_code(ctx.ir, code, &detail)
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -400,9 +417,12 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
 pub(crate) fn algebra_err_to_eval_err(err: AlgebraError) -> EvalError {
     match err {
         AlgebraError::Cancelled { signal, detail } => EvalError::interrupted(signal, detail),
-        AlgebraError::ResourceLimitExceeded { detail, .. } => {
-            EvalError::undetermined(UndeterminedCode::ResourceLimitExceeded, detail)
-        }
+        AlgebraError::ResourceLimitExceeded {
+            limit_name, detail, ..
+        } => EvalError::undetermined(
+            UndeterminedCode::ResourceLimitExceeded,
+            format!("[{limit_name}] {detail}"),
+        ),
         other => EvalError::undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
             other.to_string(),

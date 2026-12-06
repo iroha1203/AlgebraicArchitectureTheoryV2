@@ -1,7 +1,7 @@
 //! `solve` 候補復元・独立再評価検算・`CandidateEntry` 構築。
 
 use crate::shigure_bridge::CompileCtx;
-use crate::solve_lower::{LoweredSolveProblem, resolve_entity_tuples};
+use crate::solve_lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
 use archsig_eval::repair::resolve_change_decl;
 use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, SnapshotOverlay, VerifyEvalOptions,
@@ -215,7 +215,14 @@ fn independent_reevaluate(
             &prob.explicit_bindings,
             ctx.ir.limits.max_enum_points,
         )
-        .map_err(|e| EvalError::invalid(e.message))?;
+        .map_err(|e| match e {
+            EntityTupleError::Usage(ir) => EvalError::invalid(ir.message),
+            EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::Undetermined {
+                code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                detail: format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
+                missing_slots: BTreeSet::new(),
+            },
+        })?;
         let pre_ctx = EvalCtx {
             ir: ctx.ir,
             snapshot_id: &prob.snapshot_id,

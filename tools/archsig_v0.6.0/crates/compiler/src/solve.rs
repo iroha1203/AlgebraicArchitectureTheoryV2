@@ -6,7 +6,7 @@ use crate::shigure_bridge::{
 };
 use crate::solve_algebraic::run_solve_algebraic;
 use crate::solve_future_req::run_solve_future_req;
-use crate::solve_lower::resolve_entity_tuples;
+use crate::solve_lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve_optimize::run_solve_optimize;
 use archsig_eval::repair::{format_repair_assignments, format_repair_scope, resolve_change_decl};
 use archsig_eval::{
@@ -20,7 +20,7 @@ use archsig_ir::{
     Severity, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// `archsig solve` 実行要求。
 #[derive(Clone, Debug, Default)]
@@ -197,13 +197,35 @@ fn run_finite_repair_path(
             })
             .cloned()
             .collect();
-        let _ = resolve_entity_tuples(
+        let inputs_doc = WireJson::obj([
+            ("change", WireJson::Str(ch.qname.clone())),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ]);
+        match resolve_entity_tuples(
             snap_id,
             snap,
             &ent_params,
             &req.bindings,
             ctx.ir.limits.max_enum_points,
-        )?;
+        ) {
+            Ok(_) => {}
+            Err(EntityTupleError::Usage(e)) => return Err(e),
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return finalize_finite_undetermined(FiniteUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    change_qname: &ch.qname,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                    ),
+                    missing_slots: &BTreeSet::new(),
+                    inputs_doc,
+                });
+            }
+        }
     }
 
     let inputs_doc = WireJson::obj([
