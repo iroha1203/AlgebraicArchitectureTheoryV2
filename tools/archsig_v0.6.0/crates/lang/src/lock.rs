@@ -659,7 +659,7 @@ fn rewrite_archmap_anchors(
     changed
 }
 
-pub(crate) fn read_no_symlink(path: &Path) -> LangResult<String> {
+pub fn read_no_symlink(path: &Path) -> LangResult<String> {
     reject_symlink_if_exists(path)?;
     fs::read_to_string(path).map_err(|e| {
         LangError::invalid(
@@ -669,7 +669,7 @@ pub(crate) fn read_no_symlink(path: &Path) -> LangResult<String> {
     })
 }
 
-pub(crate) fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
+pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
     let full = resolve_rel_path(base, rel)?;
     reject_symlink_rel(base, rel)?;
     read_no_symlink(&full)
@@ -680,7 +680,7 @@ pub(crate) fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> 
     write_atomic_no_symlink(path, text.as_bytes())
 }
 
-pub(crate) fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
+pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
     reject_symlink_if_exists(path)?;
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let tmp = temp_sibling_path(path);
@@ -716,7 +716,7 @@ pub(crate) fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<(
     Ok(())
 }
 
-pub(crate) fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
+pub fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() => Err(LangError::invalid(
             "symlink_forbidden",
@@ -726,7 +726,7 @@ pub(crate) fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
     }
 }
 
-pub(crate) fn reject_symlink_rel(base: &Path, rel: &str) -> LangResult<()> {
+pub fn reject_symlink_rel(base: &Path, rel: &str) -> LangResult<()> {
     let mut cur = base.to_path_buf();
     for comp in Path::new(rel).components() {
         match comp {

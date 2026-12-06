@@ -1,0 +1,34 @@
+//! ArchSig v0.6.0 統一評価核（基本 Evaluator・有限修復・組立統合・必要観測・fiber 十分性）。
+
+pub mod assemble;
+pub mod error;
+pub mod expr;
+pub mod observe;
+pub mod overlay;
+pub mod repair;
+mod repair_helpers;
+pub mod value_ops;
+pub mod verify_eval;
+
+pub use assemble::{AssembleOutcome, AssembleStatus, AssembledSubject, assemble_snapshots};
+pub use error::{EvalError, EvalResult};
+pub use expr::{EvalCtx, eval_expr, eval_guarded_formula, slot_key_to_ir_type};
+pub use observe::{
+    FiberCheckOutcome, FiberCheckStatus, FiberCounterexamplePair, NeededObsOutcome,
+    ObservationSuggestion, check_fiber_sufficiency, plan_needed_observations,
+};
+pub use overlay::{
+    SnapshotOverlay, decode_wire_ir_value, encode_ir_value, extract_overlay_from_handle,
+};
+pub use repair::{
+    FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus, solve_finite_repair,
+    solve_finite_repair_with_bindings,
+};
+pub use value_ops::{
+    EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
+};
+pub use verify_eval::{
+    InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions, ViewEvalOutcome,
+    enumerate_domain_values, evaluate_invariants, evaluate_view, resolve_invariant,
+    resolve_target_snapshot, resolve_view_decl,
+};

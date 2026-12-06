@@ -1,0 +1,571 @@
+//! Stage B-2 パス 2 `solve` 全 7 経路ディスパッチャおよび経路 1（有限修復核）。
+
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    make_cache_key,
+};
+use crate::solve_algebraic::run_solve_algebraic;
+use crate::solve_future_req::run_solve_future_req;
+use crate::solve_lower::{EntityTupleError, resolve_entity_tuples};
+use crate::solve_optimize::run_solve_optimize;
+use archsig_eval::repair::{format_repair_assignments, format_repair_scope, resolve_change_decl};
+use archsig_eval::{
+    EvalError, FiniteRepairSolution, FiniteRepairStatus, SlotKey, encode_ir_value,
+    resolve_target_snapshot, slot_key_to_ir_type, solve_finite_repair_with_bindings,
+};
+use archsig_ir::store::{CommandCacheKey, load_cached_response, load_evidence};
+use archsig_ir::{
+    ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate,
+    IrChange, IrError, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
+    Severity, UndeterminedCode, Verdict, WireJson, provenance_to_location,
+};
+use archsig_lang::check::schema::ResolvedType;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// `archsig solve` 実行要求。
+#[derive(Clone, Debug, Default)]
+pub struct SolveRequest {
+    pub change: String,
+    pub snapshot: Option<String>,
+    pub targets: Vec<String>,
+    pub bindings: BTreeMap<String, (String, String)>,
+    pub diagnose: bool,
+    pub optimize: Vec<String>,
+    pub future_req: Option<String>,
+    pub req_dirs: BTreeMap<String, String>,
+    pub compare_laws: Vec<String>,
+    pub rational_relax: bool,
+    pub max_candidates: Option<usize>,
+}
+
+impl SolveRequest {
+    pub fn canonical_args(&self, snap_id: &str, change_qname: &str) -> String {
+        let wire = WireJson::obj([
+            ("change", WireJson::Str(change_qname.to_owned())),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            (
+                "targets",
+                WireJson::Arr(self.targets.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            (
+                "bindings",
+                WireJson::Obj(
+                    self.bindings
+                        .iter()
+                        .map(|(k, (s, sub))| (k.clone(), WireJson::Str(format!("@{s}/{sub}"))))
+                        .collect(),
+                ),
+            ),
+            ("diagnose", WireJson::Bool(self.diagnose)),
+            (
+                "optimize",
+                WireJson::Arr(self.optimize.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            (
+                "future_req",
+                self.future_req
+                    .as_ref()
+                    .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
+            ),
+            (
+                "req_dirs",
+                WireJson::Obj(
+                    self.req_dirs
+                        .iter()
+                        .map(|(k, v)| (k.clone(), WireJson::Str(v.clone())))
+                        .collect(),
+                ),
+            ),
+            (
+                "compare_laws",
+                WireJson::Arr(
+                    self.compare_laws
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            ("rational_relax", WireJson::Bool(self.rational_relax)),
+            (
+                "max_candidates",
+                self.max_candidates
+                    .map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
+            ),
+        ]);
+        wire.to_canonical_json_line()
+    }
+}
+
+/// 統一 IR から `solve` 全 7 経路を自動選択・実行し、封筒＋監査証跡を返す。
+pub fn compile_and_run_solve(
+    ctx: &CompileCtx<'_>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    validate_solve_flags(req)?;
+    let snap_id =
+        resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
+    let ch = resolve_change_decl(ctx.ir, &req.change).map_err(eval_err_to_ir)?;
+
+    let canon = req.canonical_args(&snap_id, &ch.qname);
+    let cache_key = make_cache_key(ctx, "solve", &canon);
+    if !ctx.no_cache
+        && let Some(sd) = ctx.state_dir
+        && let Some(cached_env) = load_cached_response(sd, &cache_key)?
+    {
+        let ev = if let Some(h) = &cached_env.handle {
+            load_evidence(sd, h).unwrap_or_else(|_| empty_evidence(&ctx.ir.ir_digest))
+        } else {
+            empty_evidence(&ctx.ir.ir_digest)
+        };
+        return Ok((cached_env, ev));
+    }
+
+    if req.future_req.is_some() {
+        return run_solve_future_req(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    }
+    if !req.optimize.is_empty() {
+        return run_solve_optimize(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    }
+    if needs_algebraic_solver(ch) {
+        return run_solve_algebraic(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    }
+
+    run_finite_repair_path(ctx, &snap_id, ch, &canon, Some(&cache_key), req)
+}
+
+fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
+    if req.change.trim().is_empty() {
+        return Err(IrError::usage(
+            "missing_flag",
+            "`solve` requires `--change <name>`",
+        ));
+    }
+    if req.future_req.is_some() && !req.optimize.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "cannot combine `--future-req` and `--optimize`",
+        ));
+    }
+    if req.future_req.is_none() && (!req.req_dirs.is_empty() || !req.compare_laws.is_empty()) {
+        return Err(IrError::usage(
+            "missing_flag",
+            "`--req-dir` and `--compare-law` require `--future-req`",
+        ));
+    }
+    for kw in &req.optimize {
+        if kw != "scope" && kw != "cost" {
+            return Err(IrError::usage(
+                "invalid_flag_value",
+                format!("unsupported `--optimize` axis `{kw}`; expected `scope` or `cost`"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn needs_algebraic_solver(ch: &IrChange) -> bool {
+    let has_num_search = ch
+        .params
+        .iter()
+        .any(|(_, ty)| matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)));
+    has_num_search || !ch.invertible_exprs.is_empty()
+}
+
+fn run_finite_repair_path(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    ch: &IrChange,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    // `--bind` の事前整合検査
+    if !req.bindings.is_empty() {
+        let snap = &ctx.ir.object_model.snapshots[snap_id];
+        let ent_params: Vec<(String, ResolvedType)> = ch
+            .params
+            .iter()
+            .filter(|(_, t)| {
+                matches!(
+                    t,
+                    ResolvedType::Entity(_)
+                        | ResolvedType::Ref(_)
+                        | ResolvedType::Owned { .. }
+                        | ResolvedType::Arrow(_)
+                )
+            })
+            .cloned()
+            .collect();
+        let inputs_doc = WireJson::obj([
+            ("change", WireJson::Str(ch.qname.clone())),
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ]);
+        match resolve_entity_tuples(
+            snap_id,
+            snap,
+            &ent_params,
+            &req.bindings,
+            ctx.ir.limits.max_enum_points,
+        ) {
+            Ok(_) => {}
+            Err(EntityTupleError::Usage(e)) => return Err(e),
+            Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+                return finalize_finite_undetermined(FiniteUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    change_qname: &ch.qname,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                    ),
+                    missing_slots: &BTreeSet::new(),
+                    inputs_doc,
+                });
+            }
+        }
+    }
+
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+    ]);
+
+    let outcome = match solve_finite_repair_with_bindings(
+        ctx.ir,
+        &ch.qname,
+        Some(snap_id),
+        &req.targets,
+        &req.bindings,
+        Some(ctx.control),
+    ) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::FiniteRepair],
+                inputs_doc,
+            );
+        }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            return finalize_finite_undetermined(FiniteUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                change_qname: &ch.qname,
+                code,
+                detail,
+                missing_slots: &missing_slots,
+                inputs_doc,
+            });
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    match outcome.status {
+        FiniteRepairStatus::Established {
+            solutions,
+            minimal_scopes,
+            unique,
+        } => {
+            let cap = req.max_candidates.unwrap_or(solutions.len()).max(1);
+            let candidates: Vec<CandidateEntry> = solutions
+                .iter()
+                .take(cap)
+                .enumerate()
+                .map(|(idx, s)| finite_solution_to_candidate(idx, s))
+                .collect();
+            let all_ok = solutions.iter().all(|s| s.reevaluation_verified);
+            let min_scope_wires: Vec<WireJson> = minimal_scopes
+                .iter()
+                .map(|sc| WireJson::Str(format_repair_scope(sc)))
+                .collect();
+            let mut certs = BTreeMap::new();
+            certs.insert(
+                "finite_repair".to_owned(),
+                WireJson::obj([
+                    ("unique", WireJson::Bool(unique)),
+                    ("total_solutions", WireJson::Nat(solutions.len() as u64)),
+                    ("minimal_scopes", WireJson::Arr(min_scope_wires)),
+                ]),
+            );
+            let next_actions = if solutions.len() > 1 {
+                vec![NextAction::AskHuman {
+                    gate: HumanGate::ChooseAmongSolutions,
+                    options: (0..candidates.len()).map(|i| format!("#{i}")).collect(),
+                    reason: format!(
+                        "{} finite repair candidates satisfy all targets; choose one",
+                        solutions.len()
+                    ),
+                }]
+            } else {
+                Vec::new()
+            };
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Established,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "{}: found {} finite repair candidate(s) (unique={unique}, {} minimal scope(s))",
+                        ch.qname,
+                        solutions.len(),
+                        minimal_scopes.len()
+                    ),
+                    findings: Vec::new(),
+                    candidates,
+                    missing_slots: Vec::new(),
+                    next_actions,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::FiniteRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: all_ok,
+                    caveat:
+                        "exact finite-domain enumeration with independent invariant reevaluation"
+                            .to_owned(),
+                    applicability_checks: vec![ApplicabilityCheck {
+                        name: "finite_domain_repair".to_owned(),
+                        passed: true,
+                        detail: format!("evaluated {} candidate solutions", solutions.len()),
+                    }],
+                    certificates: certs,
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(all_ok))]),
+                    inputs_doc,
+                },
+            )
+        }
+        FiniteRepairStatus::Refuted { detail } => {
+            let finding = Finding {
+                id: "f_fin_ref".to_owned(),
+                kind: FindingKind::Obstruction,
+                severity: Severity::Blocking,
+                code: "finite_repair_unsatisfiable".to_owned(),
+                title: format!("`{}` の有限修復候補は存在しません", ch.qname),
+                detail: WireJson::obj([("detail", WireJson::Str(detail.clone()))]),
+                locations: Vec::new(),
+            };
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: detail,
+                    findings: vec![finding],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: vec![NextAction::AskHuman {
+                        gate: HumanGate::ReviewConstraintsOrScope,
+                        options: vec!["expand_allow_scope".to_owned(), "relax_goal".to_owned()],
+                        reason:
+                            "no finite assignment within `allow` scope satisfies all constraints"
+                                .to_owned(),
+                    }],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::FiniteRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat: "exhaustive finite search proved no valid assignment exists".to_owned(),
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::from([(
+                        "finite_repair".to_owned(),
+                        WireJson::obj([("unsatisfiable", WireJson::Bool(true))]),
+                    )]),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    inputs_doc,
+                },
+            )
+        }
+        FiniteRepairStatus::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => finalize_finite_undetermined(FiniteUndetArgs {
+            ctx,
+            snap_id,
+            canon,
+            cache_key,
+            change_qname: &ch.qname,
+            code,
+            detail,
+            missing_slots: &missing_slots,
+            inputs_doc,
+        }),
+    }
+}
+
+struct FiniteUndetArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    change_qname: &'a str,
+    code: UndeterminedCode,
+    detail: String,
+    missing_slots: &'a std::collections::BTreeSet<SlotKey>,
+    inputs_doc: WireJson,
+}
+
+fn finalize_finite_undetermined(
+    args: FiniteUndetArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let FiniteUndetArgs {
+        ctx,
+        snap_id,
+        canon,
+        cache_key,
+        change_qname,
+        code,
+        detail,
+        missing_slots,
+        inputs_doc,
+    } = args;
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let mslots: Vec<MissingSlot> = missing_slots
+        .iter()
+        .map(|k| {
+            let locs = snap
+                .subjects
+                .get(&k.1)
+                .and_then(|s| provenance_to_location(&s.provenance))
+                .into_iter()
+                .collect();
+            MissingSlot {
+                snapshot: k.0.clone(),
+                subject: k.1.clone(),
+                field: k.2.clone(),
+                field_type: slot_key_to_ir_type(ctx.ir, k),
+                suggested_locations: locs,
+            }
+        })
+        .collect();
+    let mut acts = Vec::new();
+    match code {
+        UndeterminedCode::UnobservedDependency => {
+            acts.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                reason: "unobserved slots block definitive solve verdict".to_owned(),
+            });
+        }
+        UndeterminedCode::ResourceLimitExceeded => {
+            let (lname, cur) = if detail.contains("max_fp_points") {
+                ("max_fp_points", ctx.ir.limits.max_fp_points as u64)
+            } else {
+                ("max_enum_points", ctx.ir.limits.max_enum_points as u64)
+            };
+            acts.push(NextAction::AdjustLimit {
+                limit_name: lname.to_owned(),
+                current: cur,
+                observed: cur + 1,
+                command: format!("--limit {lname}={}", cur.saturating_mul(2).max(2)),
+            });
+        }
+        _ => {}
+    }
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: canon,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![Finding {
+                id: "f_fin_undet".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: code.as_str().to_owned(),
+                title: detail,
+                detail: WireJson::obj([("change", WireJson::Str(change_qname.to_owned()))]),
+                locations: Vec::new(),
+            }],
+            candidates: Vec::new(),
+            missing_slots: mslots,
+            next_actions: acts,
+            scope_kind: ProofScopeKind::PartialEvaluation,
+            backends_used: vec![BackendKind::FiniteRepair],
+            applicability_satisfied: code == UndeterminedCode::UnobservedDependency,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "finite repair could not conclude definitively".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc,
+        },
+    )
+}
+
+fn finite_solution_to_candidate(idx: usize, s: &FiniteRepairSolution) -> CandidateEntry {
+    let assign_json: Vec<WireJson> = s
+        .assignments
+        .iter()
+        .map(|((subj, field), val)| {
+            WireJson::obj([
+                ("subject", WireJson::Str(subj.clone())),
+                ("field", WireJson::Str(field.clone())),
+                ("value", encode_ir_value(val)),
+            ])
+        })
+        .collect();
+    let scope_json: Vec<WireJson> = s
+        .changed_scope
+        .iter()
+        .map(|(subj, field)| WireJson::Str(format!("{subj}.{field}")))
+        .collect();
+    CandidateEntry {
+        index: idx,
+        kind: "repair".to_owned(),
+        label: if s.assignments.is_empty() {
+            "noop".to_owned()
+        } else {
+            format_repair_assignments(&s.assignments)
+        },
+        cost: Some(s.total_cost.to_display_string()),
+        payload: WireJson::obj([
+            ("snapshot", WireJson::Str(s.snapshot_id.clone())),
+            ("assignments", WireJson::Arr(assign_json)),
+            ("changed_scope", WireJson::Arr(scope_json)),
+            (
+                "total_cost",
+                WireJson::Str(s.total_cost.to_display_string()),
+            ),
+            (
+                "reevaluation_verified",
+                WireJson::Bool(s.reevaluation_verified),
+            ),
+        ]),
+    }
+}
+
+pub(crate) fn empty_evidence(ir_digest: &str) -> EvidenceDoc {
+    EvidenceDoc {
+        inputs: WireJson::Null,
+        ir_digest: ir_digest.to_owned(),
+        applicability_checks: Vec::new(),
+        certificates: BTreeMap::new(),
+        reevaluation: WireJson::Null,
+    }
+}

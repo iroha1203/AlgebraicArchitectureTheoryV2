@@ -6,8 +6,8 @@ publish = false
 autotests = false
 
 [workspace]
-members = ["crates/common", "crates/lang", "crates/input", "crates/computation", "crates/shigure"]
-default-members = [".", "crates/common", "crates/lang", "crates/input", "crates/computation", "crates/shigure"]
+members = ["crates/common", "crates/lang", "crates/ir", "crates/eval", "crates/compiler", "crates/input", "crates/computation", "crates/shigure"]
+default-members = [".", "crates/common", "crates/lang", "crates/ir", "crates/eval", "crates/compiler", "crates/input", "crates/computation", "crates/shigure"]
 resolver = "3"
 
 [dependencies]

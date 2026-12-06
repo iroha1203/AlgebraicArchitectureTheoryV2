@@ -38,6 +38,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "archsig-compiler"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "archsig-eval",
+ "archsig-ir",
+ "archsig-lang",
+ "archsig-shigure",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
 name = "archsig-computation"
 version = "0.6.0"
 dependencies = [
@@ -50,6 +64,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "archsig-eval"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "archsig-ir",
+ "archsig-lang",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
 name = "archsig-input"
 version = "0.6.0"
 dependencies = [
@@ -58,6 +84,17 @@ dependencies = [
  "num-integer",
  "num-traits",
  "stacker",
+]
+
+[[package]]
+name = "archsig-ir"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "archsig-lang",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
 ]
 
 [[package]]
