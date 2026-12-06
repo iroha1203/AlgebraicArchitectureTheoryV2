@@ -1,0 +1,49 @@
+law BillingRules using Billing {
+  view net_amount(inv: Invoice): Q = inv.subtotal - inv.discount;
+
+  expose public_api(inv: Invoice) {
+    reads inv.status, inv.total;
+    optional_reads inv.discount cost 1;
+    observe_cost inv.discount_cap = 2;
+  }
+
+  invariant required non_negative_total(inv: Invoice) {
+    net_amount(inv) >= 0 and inv.total == net_amount(inv)
+  }
+
+  invariant required discount_within_cap(inv: Invoice) when inv.status != InvoiceStatus.Cancelled {
+    inv.discount <= inv.discount_cap
+  }
+
+  invariant optional cancel_zero_discount(inv: Invoice) when inv.status == InvoiceStatus.Cancelled {
+    inv.discount == 0
+  }
+
+  operation apply_discount(inv: Invoice, delta: Q) {
+    inv.discount' = inv.discount + delta;
+    inv.total'    = inv.total - delta;
+  }
+
+  change adjust_discount(inv: Invoice, delta: Q) cost 1 {
+    fix inv.subtotal;
+    allow inv.discount = inv.discount + delta cost 1;
+    allow inv.total    = inv.total - delta    cost 1;
+    observe_cost inv.discount_cap = 2;
+    goal inv.total' >= 0;
+  }
+
+  correspondence v1_to_v2(old: Invoice -> new: Invoice) {
+    map old.total -> new.total;
+    preserve non_negative_total;
+    translate apply_discount -> [apply_discount];
+  }
+
+  migration rollout_v2(inv: Invoice) {
+    max_concurrent_changes 2;
+    max_temporary_bridges  1;
+    max_steps              4;
+    bridge cap_total_sync between add_cap and sync_tot;
+    step add_cap  changes [inv.discount_cap] cost 1;
+    step sync_tot via adjust_discount changes [inv.total] cost 2 after add_cap;
+  }
+}

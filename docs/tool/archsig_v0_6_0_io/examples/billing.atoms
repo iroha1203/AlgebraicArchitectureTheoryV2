@@ -1,0 +1,15 @@
+schema Billing version 1 {
+  entity Invoice "請求レコード" {
+    status:       InvoiceStatus "現在の請求状態";
+    subtotal:     Q             "割引前の金額";
+    discount:     Q             "適用された割引額";
+    discount_cap: Q             "割引上限";
+    total:        Q             "確定請求額";
+  }
+
+  data InvoiceStatus "請求のライフサイクル状態" {
+    Draft     "下書き";
+    Confirmed "確定済み";
+    Cancelled "キャンセル済み";
+  }
+}
