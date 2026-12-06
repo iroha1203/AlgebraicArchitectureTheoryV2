@@ -446,4 +446,56 @@ theorem sheafFixed_total_H_recovery :
   sheafPolynomialFixedInclusion_state_recovery SheafPolynomialQuadraticExamples.base targetTheory
     SheafInterpretationExamples.collapse
 
+/-- The original nonidentity-basis completion satisfies the separately stated fixed natural polynomial Laws. -/
+theorem naturalFixed_separate_laws : NaturalPolynomialFixedData.Laws naturalFixedPrimitive.val :=
+  naturalFixedPrimitive.property
+
+/-- A one-vertex actual fixed diagram for the raw identity-equation test. -/
+def naturalIdentityFixed : Discrete PUnit ⥤ NaturalModels ℤ targetTheory.obj :=
+  (Functor.const (Discrete PUnit)).obj targetModel
+
+/-- This is valid raw primitive data: its proposed identity is the original noninvertible zero H. -/
+def wrongNaturalIdentity : NaturalPolynomialFixedData scalars targetTheory
+    (𝟭 (Discrete PUnit)) naturalIdentityFixed where
+  vertex _ := targetModel
+  edge _ := naturalFixedH
+  fixedIso _ := Iso.refl _
+
+/-- The separate identity Law rejects that raw packet at the original integral state one. -/
+theorem wrongNaturalIdentity_not_laws : ¬ NaturalPolynomialFixedData.Laws wrongNaturalIdentity := by
+  intro law
+  have h := congrArg (fun H : targetModel ⟶ targetModel =>
+    H.val.app ℤ ActualModelExamples.SortName.state (fun _ : Fin 1 => (1 : ℤ)) (0 : Fin 1))
+    (law.identity (Discrete.mk PUnit.unit))
+  exact zero_ne_one (show (0 : ℤ) = 1 from h)
+
+/-- The nonliteral module-pullback completion satisfies its separate identity, composition and fixed-edge Laws. -/
+theorem sheafFixed_separate_laws : SheafPolynomialFixedData.Laws sheafFixedPrimitive.val :=
+  sheafFixedPrimitive.property
+
+/-- Each edge is a legitimate primitive identity, but it is supplied against the original fixed noninvertible collapse. -/
+def wrongSheafFixedSquare : SheafPolynomialFixedData SheafPolynomialQuadraticExamples.base
+    targetTheory (𝟭 WalkingParallelPair) sheafFixedDiagram where
+  vertex _ := SheafInterpretationExamples.quadratic
+  edge _ := 𝟙 SheafInterpretationExamples.quadratic
+  fixedIso i := by cases i <;> exact Iso.refl _
+
+/-- Correct individual primitive maps do not imply the original fixed-edge equation. -/
+theorem wrongSheafFixedSquare_not_laws : ¬ SheafPolynomialFixedData.Laws wrongSheafFixedSquare := by
+  intro law
+  have bad : (𝟙 SheafInterpretationExamples.quadratic : SheafInterpretationExamples.quadratic ⟶
+      SheafInterpretationExamples.quadratic) = SheafInterpretationExamples.collapse := by
+    simpa only [Category.id_comp, Category.comp_id] using law.fixedNaturality WalkingParallelPairHom.left
+  let ev : LocallyFreePolynomialModels SheafPolynomialQuadraticExamples.base targetTheory.obj ⥤
+      Model targetTheory.obj := LocallyFreePolynomialModels.evaluate
+        (X := SheafPolynomialQuadraticExamples.base) (T := targetTheory.obj)
+        SheafPolynomialQuadraticExamples.base (𝟙 SheafPolynomialQuadraticExamples.base)
+  have injective : Function.Injective ((ev.map (𝟙 SheafInterpretationExamples.quadratic)).hom.onSort
+      ActualModelExamples.SortName.state) := by
+    rw [show ev.map (𝟙 SheafInterpretationExamples.quadratic) =
+      𝟙 (ev.obj SheafInterpretationExamples.quadratic) from ev.map_id SheafInterpretationExamples.quadratic]
+    exact fun _ _ h => h
+  rw [bad] at injective
+  exact SheafInterpretationExamples.collapse_not_injective injective
+
 end SHIGURE.ConstrainedChanges.PrimitivePolynomialDiagramExamples

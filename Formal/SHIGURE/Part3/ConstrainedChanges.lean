@@ -84,5 +84,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramCoefficientContex
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/

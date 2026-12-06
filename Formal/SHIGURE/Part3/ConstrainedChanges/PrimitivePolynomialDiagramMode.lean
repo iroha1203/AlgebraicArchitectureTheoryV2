@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramCompletion
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.NaturalCoefficientFamily
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTheoryFamily
 
@@ -179,66 +179,91 @@ theorem boundedSheafPolynomialPrimitiveEdge_all_states
   (LocallyFreePolynomialModels.boundedChangeHomEquiv i A B).apply_symm_apply H
 
 end BoundedSheafReadout
+
 section NaturalFixed
 variable (R : CommRingCat.{u}) (T : PolynomialTheory.{u})
   {J : Type j} [Category.{hj} J] {I : Type k} [Category.{hk} I]
   (ι : I ⥤ J) (fixed : I ⥤ NaturalModels R T.obj)
 
-/-- Independent original natural polynomial vertices, raw H and original fixed A/B data.
-The equality fields impose precisely the whole original identity, composite and fixed-edge equations. -/
-structure NaturalPolynomialFixedData where
-  /-- Every shared vertex retains its original independent rank, structure and all Laws. -/
-  vertex : J → NaturalModels R T.obj
-  /-- Original primitive-preserving maps are supplied before constructing a functor. -/
-  edge : ∀ {i l : J}, (i ⟶ l) → NaturalLinearPrimitiveChange (Interpretation.identity T.obj) (vertex i).2 (vertex l).2
-  /-- The original identity H is the native identity on the whole original model. -/
-  identity (i : J) : edge (𝟙 i) = NaturalModels.identity (vertex i)
-  /-- Each composite uses the same original middle vertex. -/
-  composition {i l m : J} (f : i ⟶ l) (g : l ⟶ m) :
-    edge (f ≫ g) = NaturalModels.compose (A := vertex i) (B := vertex l) (C := vertex m) (edge f) (edge g)
-  /-- Both original fixed maps and their inverse equations are retained as native model isomorphisms. -/
-  fixedIso : ∀ q, vertex (ι.obj q) ≅ fixed.obj q
-  /-- Every original fixed edge satisfies its full original primitive-map equation. -/
-  fixedNaturality {q r : I} (f : q ⟶ r) :
-    NaturalModels.compose (A := vertex (ι.obj q)) (B := vertex (ι.obj r)) (C := fixed.obj r)
-      (edge (ι.map f)) (fixedIso r).hom =
-    NaturalModels.compose (A := vertex (ι.obj q)) (B := fixed.obj q) (C := fixed.obj r)
-      (fixedIso q).hom (fixed.map f)
+/-- The original fixed-theory primitive Hom is exactly the native Hom, with all of its original conditions. -/
+def naturalPolynomialFixedHomEquiv (A B : NaturalModels R T.obj) :
+    NaturalLinearPrimitiveChange (Interpretation.identity T.obj) A.2 B.2 ≃ (A ⟶ B) := Equiv.refl _
+
+/-- Independent original natural polynomial vertices, primitive H and fixed A/B; diagram Laws are separate. -/
+abbrev NaturalPolynomialFixedData :=
+  NativePrimitiveFixedData (C := NaturalModels R T.obj) (fun A B : NaturalModels R T.obj => NaturalLinearPrimitiveChange (Interpretation.identity T.obj) A.2 B.2) ι fixed
 
 namespace NaturalPolynomialFixedData
-variable {R T ι fixed} (D : NaturalPolynomialFixedData R T ι fixed)
+variable {R T ι fixed}
 
-/-- Original H identity/composition equations generate the actual fixed-theory polynomial functor. -/
-def toFunctor : J ⥤ NaturalModels R T.obj where
-  obj := D.vertex
-  map := D.edge
-  map_id := D.identity
-  map_comp := D.composition
+/-- Original identity, composition and fixed-edge equations, separately imposed on raw polynomial data. -/
+abbrev Laws (D : NaturalPolynomialFixedData R T ι fixed) : Prop :=
+  NativePrimitiveFixedData.Laws (naturalPolynomialFixedHomEquiv R T) D
 
-/-- Original A/B and fixed-edge equations generate the actual complete fixed identification. -/
-def identification : ι ⋙ D.toFunctor ≅ fixed :=
-  NatIso.ofComponents D.fixedIso (fun f => D.fixedNaturality f)
+/-- Generate the actual native diagram from independent primitive data and its original Laws. -/
+abbrev toFunctor (D : NaturalPolynomialFixedData R T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.toFunctor (naturalPolynomialFixedHomEquiv R T) D law
 
-/-- Evaluate all original fixed-theory data in the native polynomial completion groupoid. -/
-def evaluate : DiagramCompletion ι fixed := diagramCompletionObj ι fixed D.toFunctor D.identification
+/-- Original fixed A/B and the fixed-edge equations generate the full native identification. -/
+abbrev identification (D : NaturalPolynomialFixedData R T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.identification (naturalPolynomialFixedHomEquiv R T) D law
+
+/-- Evaluate the independently supplied native polynomial data after proving its separate diagram Laws. -/
+abbrev evaluate (D : NaturalPolynomialFixedData R T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.evaluate (naturalPolynomialFixedHomEquiv R T) D law
 
 end NaturalPolynomialFixedData
 
-/-- The original fixed-theory polynomial objects with the actual composition of all comparisons. -/
+/-- All original native polynomial packets satisfying their separately stated Laws, with every actual comparison. -/
 abbrev NaturalPolynomialFixedCompletion :=
-  InducedCategory (DiagramCompletion ι fixed) (fun D : NaturalPolynomialFixedData R T ι fixed => D.evaluate)
+  NativePrimitiveFixedCompletion (C := NaturalModels R T.obj) (fun A B : NaturalModels R T.obj => NaturalLinearPrimitiveChange (Interpretation.identity T.obj) A.2 B.2)
+    (naturalPolynomialFixedHomEquiv R T) ι fixed
 
-/-- Read every actual fixed-theory completion into all its original vertices, H and A/B components. -/
+namespace NaturalPolynomialFixedCompletion
+variable {R T ι fixed}
+
+/-- Read the independently supplied original model at a shared vertex of a lawful packet. -/
+abbrev vertex (D : NaturalPolynomialFixedCompletion R T ι fixed) := D.val.vertex
+
+/-- Read the whole original primitive H, including every original preservation condition. -/
+abbrev edge (D : NaturalPolynomialFixedCompletion R T ι fixed) {i l : J} (f : i ⟶ l) := D.val.edge f
+
+/-- Read both original fixed model maps and their inverse equations. -/
+abbrev fixedIso (D : NaturalPolynomialFixedCompletion R T ι fixed) := D.val.fixedIso
+
+/-- The actual native evaluation of a lawful original polynomial packet. -/
+abbrev evaluate (D : NaturalPolynomialFixedCompletion R T ι fixed) :=
+  nativePrimitiveFixedEval _ (naturalPolynomialFixedHomEquiv R T) ι fixed D
+
+/-- The separate identity Law retains precisely the original native identity family. -/
+theorem identity (D : NaturalPolynomialFixedCompletion R T ι fixed) (i : J) :
+    D.edge (𝟙 i) = NaturalModels.identity (D.vertex i) := D.property.identity i
+
+/-- The separate composition Law uses the original shared middle model and all primitive preservation conditions. -/
+theorem composition (D : NaturalPolynomialFixedCompletion R T ι fixed)
+    {i l m : J} (f : i ⟶ l) (g : l ⟶ m) :
+    D.edge (f ≫ g) = NaturalModels.compose (A := D.vertex i) (B := D.vertex l) (C := D.vertex m) (D.edge f) (D.edge g) :=
+  D.property.composition f g
+
+/-- Independent original vertex isomorphisms and every edge/fixed equation classify native polynomial comparisons. -/
+abbrev Comparison (D E : NaturalPolynomialFixedCompletion R T ι fixed) :=
+  NativePrimitiveFixedCompletion.Comparison D E
+
+namespace Comparison
+
+/-- All original polynomial comparison packets correspond to every actual native Hom in both directions. -/
+abbrev homEquiv (D E : NaturalPolynomialFixedCompletion R T ι fixed) : Comparison D E ≃ (D ⟶ E) :=
+  NativePrimitiveFixedCompletion.Comparison.homEquiv D E
+
+end Comparison
+end NaturalPolynomialFixedCompletion
+
+/-- Read every actual native fixed-theory completion and prove all of its original diagram Laws. -/
 def readNaturalPolynomialFixedCompletion (D : DiagramCompletion ι fixed) :
-    NaturalPolynomialFixedData R T ι fixed where
-  vertex := D.fst.of.obj
-  edge := D.fst.of.map
-  identity := D.fst.of.map_id
-  composition := D.fst.of.map_comp
-  fixedIso q := (fixedIdentification ι fixed D).app q
-  fixedNaturality f := (fixedIdentification ι fixed D).hom.naturality f
+    NaturalPolynomialFixedCompletion R T ι fixed :=
+  readNativePrimitiveFixedCompletion _ (naturalPolynomialFixedHomEquiv R T) ι fixed D
 
-/-- Reading and evaluating returns the whole original actual diagram with its full fixed α. -/
+/-- The complete original native completion is restored with its whole fixed identification. -/
 theorem evaluate_readNaturalPolynomialFixedCompletion (D : DiagramCompletion ι fixed) :
     (readNaturalPolynomialFixedCompletion R T ι fixed D).evaluate = D := by
   rcases D with ⟨⟨D⟩, ⟨⟨⟩⟩, α⟩
@@ -250,78 +275,11 @@ theorem evaluate_readNaturalPolynomialFixedCompletion (D : DiagramCompletion ι 
   funext q
   rfl
 
-/-- All actual fixed-theory polynomial completions are recovered from independently specified original H and A/B. -/
+/-- All native polynomial completions are presented by independent raw data with their separately proved Laws. -/
 def naturalPolynomialFixedCompletionEquivalence :
     NaturalPolynomialFixedCompletion R T ι fixed ≌ DiagramCompletion ι fixed :=
-  inducedDiagramRecoveryEquivalence (fun D : NaturalPolynomialFixedData R T ι fixed => D.evaluate)
-    (readNaturalPolynomialFixedCompletion R T ι fixed)
-    (fun D => eqToIso (evaluate_readNaturalPolynomialFixedCompletion R T ι fixed D))
+  nativePrimitiveFixedCompletionEquivalence _ (naturalPolynomialFixedHomEquiv R T) ι fixed
 
-namespace NaturalPolynomialFixedCompletion
-variable {R T ι fixed}
-
-/-- All independent original vertex isomorphisms and their complete edge and fixed-identification equations. -/
-structure Comparison (D E : NaturalPolynomialFixedCompletion R T ι fixed) where
-  /-- Each comparison retains both original primitive-preserving directions. -/
-  vertexIso : ∀ i, D.vertex i ≅ E.vertex i
-  /-- All original edges commute with their independent original vertex comparisons. -/
-  edge {i l : J} (f : i ⟶ l) :
-    NaturalModels.compose (A := D.vertex i) (B := D.vertex l) (C := E.vertex l) (D.edge f) (vertexIso l).hom =
-    NaturalModels.compose (A := D.vertex i) (B := E.vertex i) (C := E.vertex l) (vertexIso i).hom (E.edge f)
-  /-- The entire original fixed α equation holds at every fixed vertex. -/
-  fixed (q : I) : (vertexIso (ι.obj q)).hom ≫ (E.fixedIso q).hom = (D.fixedIso q).hom
-
-namespace Comparison
-variable {D E : NaturalPolynomialFixedCompletion R T ι fixed}
-
-/-- Independent original vertex comparison data determine the whole raw comparison. -/
-@[ext] theorem ext {a b : Comparison D E} (same : ∀ i, a.vertexIso i = b.vertexIso i) : a = b := by
-  have h := funext same
-  cases a
-  cases b
-  cases h
-  rfl
-
-/-- Original vertex maps and all edge/fixed equations construct the whole actual completion comparison. -/
-def toSemantic (a : Comparison D E) : D.evaluate ⟶ E.evaluate :=
-  endpointFiberHom (diagramRestriction ι) (Core.mk fixed)
-    (Core.isoMk (NatIso.ofComponents a.vertexIso (fun f => a.edge f))).hom (by
-      apply Core.hom_ext
-      apply NatTrans.ext
-      funext q
-      exact a.fixed q)
-
-/-- Read every actual comparison into all original vertex maps and both sets of equations. -/
-def ofSemantic (f : D.evaluate ⟶ E.evaluate) : Comparison D E where
-  vertexIso i := f.fst.iso.app i
-  edge g := f.fst.iso.hom.naturality g
-  fixed q := by
-    have h := endpointFiber_hom_condition (diagramRestriction ι) (Core.mk fixed) f
-    exact congrArg (fun g : (diagramRestriction ι).obj (D.evaluate).fst ⟶ Core.mk fixed =>
-      g.iso.hom.app q) h
-
-/-- Every independent original vertex isomorphism survives the whole comparison round trip. -/
-theorem ofSemantic_toSemantic (a : Comparison D E) : ofSemantic a.toSemantic = a :=
-  ext (fun _ => rfl)
-
-/-- Every arbitrary actual Hom is recovered whole, with its original fixed equation. -/
-theorem toSemantic_ofSemantic (f : D.evaluate ⟶ E.evaluate) : (ofSemantic f).toSemantic = f := by
-  apply CategoryTheory.Limits.CategoricalPullback.hom_ext
-  · apply Core.hom_ext
-    apply NatTrans.ext
-    funext i
-    rfl
-  · exact Subsingleton.elim _ _
-
-/-- Original comparison data classify all fixed-theory completion maps, including all their original components. -/
-def homEquiv (D E : NaturalPolynomialFixedCompletion R T ι fixed) : Comparison D E ≃ (D ⟶ E) where
-  toFun a := InducedCategory.homMk a.toSemantic
-  invFun f := ofSemantic f.hom
-  left_inv := ofSemantic_toSemantic
-  right_inv f := InducedCategory.hom_ext (toSemantic_ofSemantic f.hom)
-
-end Comparison
-end NaturalPolynomialFixedCompletion
 end NaturalFixed
 
 section SheafFixed
@@ -329,61 +287,85 @@ variable (X : Scheme.{u}) (T : PolynomialTheory.{u})
   {J : Type j} [Category.{hj} J] {I : Type k} [Category.{hk} I]
   (ι : I ⥤ J) (fixed : I ⥤ LocallyFreePolynomialModels X T.obj)
 
-/-- Independent original locally free vertices, raw sheaf H and fixed A/B, before building a functor. -/
-structure SheafPolynomialFixedData where
-  /-- Each shared vertex retains independent ranks, actual sheaf operations and all test Laws. -/
-  vertex : J → LocallyFreePolynomialModels X T.obj
-  /-- All original module-sheaf maps and their primitive equations are independently supplied. -/
-  edge : ∀ {i l : J}, (i ⟶ l) → LocallyFreePolynomialModels.Hom (vertex i) (vertex l)
-  /-- Identity retains the entire original module-sheaf carrier family. -/
-  identity (i : J) : edge (𝟙 i) = LocallyFreePolynomialModels.Hom.id (vertex i)
-  /-- Every composite uses precisely the original shared middle sheaf model. -/
-  composition {i l m : J} (f : i ⟶ l) (g : l ⟶ m) :
-    edge (f ≫ g) = LocallyFreePolynomialModels.Hom.comp
-      (A := vertex i) (B := vertex l) (C := vertex m) (edge f) (edge g)
-  /-- Every fixed vertex retains both original module-sheaf maps and both inverse equations. -/
-  fixedIso : ∀ q, vertex (ι.obj q) ≅ fixed.obj q
-  /-- All original fixed primitive squares hold on whole module-sheaf maps. -/
-  fixedNaturality {q r : I} (f : q ⟶ r) :
-    LocallyFreePolynomialModels.Hom.comp
-      (A := vertex (ι.obj q)) (B := vertex (ι.obj r)) (C := fixed.obj r) (edge (ι.map f)) (fixedIso r).hom =
-    LocallyFreePolynomialModels.Hom.comp
-      (A := vertex (ι.obj q)) (B := fixed.obj q) (C := fixed.obj r) (fixedIso q).hom (fixed.map f)
+/-- The original fixed-theory primitive Hom is exactly the native Hom, with all of its original conditions. -/
+def sheafPolynomialFixedHomEquiv (A B : LocallyFreePolynomialModels X T.obj) :
+    LocallyFreePolynomialModels.Hom A B ≃ (A ⟶ B) := Equiv.refl _
+
+/-- Independent original sheaf polynomial vertices, primitive H and fixed A/B; diagram Laws are separate. -/
+abbrev SheafPolynomialFixedData :=
+  NativePrimitiveFixedData (C := LocallyFreePolynomialModels X T.obj) (fun A B : LocallyFreePolynomialModels X T.obj => LocallyFreePolynomialModels.Hom A B) ι fixed
 
 namespace SheafPolynomialFixedData
-variable {X T ι fixed} (D : SheafPolynomialFixedData X T ι fixed)
+variable {X T ι fixed}
 
-/-- All original H equations generate the actual degree-free fixed-theory sheaf diagram. -/
-def toFunctor : J ⥤ LocallyFreePolynomialModels X T.obj where
-  obj := D.vertex
-  map := D.edge
-  map_id := D.identity
-  map_comp := D.composition
+/-- Original identity, composition and fixed-edge equations, separately imposed on raw polynomial data. -/
+abbrev Laws (D : SheafPolynomialFixedData X T ι fixed) : Prop :=
+  NativePrimitiveFixedData.Laws (sheafPolynomialFixedHomEquiv X T) D
 
-/-- The original fixed A/B and all their squares generate the full native fixed identification. -/
-def identification : ι ⋙ D.toFunctor ≅ fixed :=
-  NatIso.ofComponents D.fixedIso (fun f => D.fixedNaturality f)
+/-- Generate the actual native diagram from independent primitive data and its original Laws. -/
+abbrev toFunctor (D : SheafPolynomialFixedData X T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.toFunctor (sheafPolynomialFixedHomEquiv X T) D law
 
-/-- Evaluate independently supplied original sheaf data in the actual native completion groupoid. -/
-def evaluate : DiagramCompletion ι fixed := diagramCompletionObj ι fixed D.toFunctor D.identification
+/-- Original fixed A/B and the fixed-edge equations generate the full native identification. -/
+abbrev identification (D : SheafPolynomialFixedData X T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.identification (sheafPolynomialFixedHomEquiv X T) D law
+
+/-- Evaluate the independently supplied native polynomial data after proving its separate diagram Laws. -/
+abbrev evaluate (D : SheafPolynomialFixedData X T ι fixed) (law : D.Laws) :=
+  NativePrimitiveFixedData.evaluate (sheafPolynomialFixedHomEquiv X T) D law
 
 end SheafPolynomialFixedData
 
-/-- The original degree-free sheaf objects with the actual composition of all comparisons. -/
+/-- All original native polynomial packets satisfying their separately stated Laws, with every actual comparison. -/
 abbrev SheafPolynomialFixedCompletion :=
-  InducedCategory (DiagramCompletion ι fixed) (fun D : SheafPolynomialFixedData X T ι fixed => D.evaluate)
+  NativePrimitiveFixedCompletion (C := LocallyFreePolynomialModels X T.obj) (fun A B : LocallyFreePolynomialModels X T.obj => LocallyFreePolynomialModels.Hom A B)
+    (sheafPolynomialFixedHomEquiv X T) ι fixed
 
-/-- Read every actual fixed-theory completion into all its original vertices, H and A/B components. -/
+namespace SheafPolynomialFixedCompletion
+variable {X T ι fixed}
+
+/-- Read the independently supplied original model at a shared vertex of a lawful packet. -/
+abbrev vertex (D : SheafPolynomialFixedCompletion X T ι fixed) := D.val.vertex
+
+/-- Read the whole original primitive H, including every original preservation condition. -/
+abbrev edge (D : SheafPolynomialFixedCompletion X T ι fixed) {i l : J} (f : i ⟶ l) := D.val.edge f
+
+/-- Read both original fixed model maps and their inverse equations. -/
+abbrev fixedIso (D : SheafPolynomialFixedCompletion X T ι fixed) := D.val.fixedIso
+
+/-- The actual native evaluation of a lawful original polynomial packet. -/
+abbrev evaluate (D : SheafPolynomialFixedCompletion X T ι fixed) :=
+  nativePrimitiveFixedEval _ (sheafPolynomialFixedHomEquiv X T) ι fixed D
+
+/-- The separate identity Law retains precisely the original native identity family. -/
+theorem identity (D : SheafPolynomialFixedCompletion X T ι fixed) (i : J) :
+    D.edge (𝟙 i) = LocallyFreePolynomialModels.Hom.id (D.vertex i) := D.property.identity i
+
+/-- The separate composition Law uses the original shared middle model and all primitive preservation conditions. -/
+theorem composition (D : SheafPolynomialFixedCompletion X T ι fixed)
+    {i l m : J} (f : i ⟶ l) (g : l ⟶ m) :
+    D.edge (f ≫ g) = LocallyFreePolynomialModels.Hom.comp (A := D.vertex i) (B := D.vertex l) (C := D.vertex m) (D.edge f) (D.edge g) :=
+  D.property.composition f g
+
+/-- Independent original vertex isomorphisms and every edge/fixed equation classify native polynomial comparisons. -/
+abbrev Comparison (D E : SheafPolynomialFixedCompletion X T ι fixed) :=
+  NativePrimitiveFixedCompletion.Comparison D E
+
+namespace Comparison
+
+/-- All original polynomial comparison packets correspond to every actual native Hom in both directions. -/
+abbrev homEquiv (D E : SheafPolynomialFixedCompletion X T ι fixed) : Comparison D E ≃ (D ⟶ E) :=
+  NativePrimitiveFixedCompletion.Comparison.homEquiv D E
+
+end Comparison
+end SheafPolynomialFixedCompletion
+
+/-- Read every actual native fixed-theory completion and prove all of its original diagram Laws. -/
 def readSheafPolynomialFixedCompletion (D : DiagramCompletion ι fixed) :
-    SheafPolynomialFixedData X T ι fixed where
-  vertex := D.fst.of.obj
-  edge := D.fst.of.map
-  identity := D.fst.of.map_id
-  composition := D.fst.of.map_comp
-  fixedIso q := (fixedIdentification ι fixed D).app q
-  fixedNaturality f := (fixedIdentification ι fixed D).hom.naturality f
+    SheafPolynomialFixedCompletion X T ι fixed :=
+  readNativePrimitiveFixedCompletion _ (sheafPolynomialFixedHomEquiv X T) ι fixed D
 
-/-- Reading and evaluating returns the whole original actual diagram with its full fixed α. -/
+/-- The complete original native completion is restored with its whole fixed identification. -/
 theorem evaluate_readSheafPolynomialFixedCompletion (D : DiagramCompletion ι fixed) :
     (readSheafPolynomialFixedCompletion X T ι fixed D).evaluate = D := by
   rcases D with ⟨⟨D⟩, ⟨⟨⟩⟩, α⟩
@@ -395,82 +377,12 @@ theorem evaluate_readSheafPolynomialFixedCompletion (D : DiagramCompletion ι fi
   funext q
   rfl
 
-/-- All actual fixed-theory polynomial completions are recovered from independently specified original H and A/B. -/
+/-- All native polynomial completions are presented by independent raw data with their separately proved Laws. -/
 def sheafPolynomialFixedCompletionEquivalence :
     SheafPolynomialFixedCompletion X T ι fixed ≌ DiagramCompletion ι fixed :=
-  inducedDiagramRecoveryEquivalence (fun D : SheafPolynomialFixedData X T ι fixed => D.evaluate)
-    (readSheafPolynomialFixedCompletion X T ι fixed)
-    (fun D => eqToIso (evaluate_readSheafPolynomialFixedCompletion X T ι fixed D))
+  nativePrimitiveFixedCompletionEquivalence _ (sheafPolynomialFixedHomEquiv X T) ι fixed
 
-namespace SheafPolynomialFixedCompletion
-variable {X T ι fixed}
-
-/-- All independent original vertex isomorphisms and their complete edge and fixed-identification equations. -/
-structure Comparison (D E : SheafPolynomialFixedCompletion X T ι fixed) where
-  /-- Each comparison retains both original primitive-preserving directions. -/
-  vertexIso : ∀ i, D.vertex i ≅ E.vertex i
-  /-- All original edges commute with their independent original vertex comparisons. -/
-  edge {i l : J} (f : i ⟶ l) :
-    LocallyFreePolynomialModels.Hom.comp
-      (A := D.vertex i) (B := D.vertex l) (C := E.vertex l) (D.edge f) (vertexIso l).hom =
-    LocallyFreePolynomialModels.Hom.comp
-      (A := D.vertex i) (B := E.vertex i) (C := E.vertex l) (vertexIso i).hom (E.edge f)
-  /-- The entire original fixed α equation holds at every fixed vertex. -/
-  fixed (q : I) : (vertexIso (ι.obj q)).hom ≫ (E.fixedIso q).hom = (D.fixedIso q).hom
-
-namespace Comparison
-variable {D E : SheafPolynomialFixedCompletion X T ι fixed}
-
-/-- Independent original vertex comparison data determine the whole raw comparison. -/
-@[ext] theorem ext {a b : Comparison D E} (same : ∀ i, a.vertexIso i = b.vertexIso i) : a = b := by
-  have h := funext same
-  cases a
-  cases b
-  cases h
-  rfl
-
-/-- Original vertex maps and all edge/fixed equations construct the whole actual completion comparison. -/
-def toSemantic (a : Comparison D E) : D.evaluate ⟶ E.evaluate :=
-  endpointFiberHom (diagramRestriction ι) (Core.mk fixed)
-    (Core.isoMk (NatIso.ofComponents a.vertexIso (fun f => a.edge f))).hom (by
-      apply Core.hom_ext
-      apply NatTrans.ext
-      funext q
-      exact a.fixed q)
-
-/-- Read every actual comparison into all original vertex maps and both sets of equations. -/
-def ofSemantic (f : D.evaluate ⟶ E.evaluate) : Comparison D E where
-  vertexIso i := f.fst.iso.app i
-  edge g := f.fst.iso.hom.naturality g
-  fixed q := by
-    have h := endpointFiber_hom_condition (diagramRestriction ι) (Core.mk fixed) f
-    exact congrArg (fun g : (diagramRestriction ι).obj (D.evaluate).fst ⟶ Core.mk fixed =>
-      g.iso.hom.app q) h
-
-/-- Every independent original vertex isomorphism survives the whole comparison round trip. -/
-theorem ofSemantic_toSemantic (a : Comparison D E) : ofSemantic a.toSemantic = a :=
-  ext (fun _ => rfl)
-
-/-- Every arbitrary actual Hom is recovered whole, with its original fixed equation. -/
-theorem toSemantic_ofSemantic (f : D.evaluate ⟶ E.evaluate) : (ofSemantic f).toSemantic = f := by
-  apply CategoryTheory.Limits.CategoricalPullback.hom_ext
-  · apply Core.hom_ext
-    apply NatTrans.ext
-    funext i
-    rfl
-  · exact Subsingleton.elim _ _
-
-/-- Original comparison data classify all fixed-theory completion maps, including all their original components. -/
-def homEquiv (D E : SheafPolynomialFixedCompletion X T ι fixed) : Comparison D E ≃ (D ⟶ E) where
-  toFun a := InducedCategory.homMk a.toSemantic
-  invFun f := ofSemantic f.hom
-  left_inv := ofSemantic_toSemantic
-  right_inv f := InducedCategory.hom_ext (toSemantic_ofSemantic f.hom)
-
-end Comparison
-end SheafPolynomialFixedCompletion
 end SheafFixed
-
 section FixedFiberInclusions
 variable (R : CommRingCat.{u}) (X : Scheme.{u}) (T : PolynomialTheory.{u})
 
