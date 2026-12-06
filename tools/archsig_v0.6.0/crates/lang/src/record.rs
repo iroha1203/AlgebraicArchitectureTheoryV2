@@ -1,0 +1,497 @@
+//! `archsig record` による型安全・原子的 `.archmap` 追記と `.archsig/write.lock` 排他制御（`inputs.md §4.3`）。
+
+use crate::ast::archmap::{
+    ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, InterpretationDecl, OriginDecl,
+    OriginKind, OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl,
+    TraceDecl, TraceEntry, UpdateDecl,
+};
+use crate::ast::types::TypeRef;
+use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
+use crate::error::{LangError, LangResult};
+use crate::fmt::archmap::format_archmap_file;
+use crate::lock::{
+    AnchorStatus, build_full_lock, check_lock_with_root, compute_anchor_entry, read_no_symlink,
+    reject_symlink_if_exists, reject_symlink_rel, write_atomic_no_symlink, write_lock_atomic,
+};
+use crate::parser::archmap::parse_archmap_file;
+use crate::parser::law::parse_law_file;
+use crate::parser::lock::parse_lock_file;
+use crate::parser::schema::parse_schema_file;
+use crate::parser::workspace::parse_workspace_file;
+use crate::span::{SourceFile, Span};
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug)]
+pub enum RecordAction {
+    AddOrigin(OriginDecl),
+    UpsertSubject {
+        snapshot_id: String,
+        subject: SubjectDecl,
+    },
+    UpdateSubject {
+        snapshot_id: String,
+        update: UpdateDecl,
+    },
+    RemoveItem {
+        snapshot_id: String,
+        remove: RemoveDecl,
+    },
+    AddCandidate {
+        snapshot_id: String,
+        candidate: CandidateDecl,
+    },
+    AddInterpretationBranch {
+        interp_id: String,
+        on_snapshot: String,
+        branch: BranchDecl,
+    },
+    AddTraceEntry {
+        trace_id: String,
+        on_types: Vec<TypeRef>,
+        subject: Option<String>,
+        observing: crate::ast::types::TypeExpr,
+        by_origin: String,
+        entry: TraceEntry,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct RecordRequest {
+    pub module_name: String,
+    pub new_origin: Option<OriginDecl>,
+    pub action: Option<RecordAction>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordWarning {
+    pub path: String,
+    pub range_label: String,
+    pub status: AnchorStatus,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordOutcome {
+    pub map_path: PathBuf,
+    pub warnings: Vec<RecordWarning>,
+}
+
+struct WriteLockGuard {
+    path: PathBuf,
+}
+
+impl WriteLockGuard {
+    fn acquire(root_dir: &Path) -> LangResult<Self> {
+        let lock_dir = root_dir.join(".archsig");
+        reject_symlink_if_exists(&lock_dir)?;
+        fs::create_dir_all(&lock_dir).map_err(|e| {
+            LangError::error(
+                "io_write_failed",
+                format!("failed to create `{}`: {e}", lock_dir.display()),
+            )
+        })?;
+        reject_symlink_if_exists(&lock_dir)?;
+        let lock_path = lock_dir.join("write.lock");
+        reject_symlink_if_exists(&lock_path)?;
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock_path)
+            .map_err(|e| {
+                LangError::error(
+                    "write_lock_busy",
+                    format!("failed to acquire `{}`: {e}", lock_path.display()),
+                )
+            })?;
+        let _ = writeln!(f, "pid={}", std::process::id());
+        Ok(Self { path: lock_path })
+    }
+}
+
+impl Drop for WriteLockGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// ワークスペースの指定 `.archmap` に対して型検査済み・原子的に追記し、`archsig.lock` を安全更新する。
+pub fn record_fact(
+    workspace_path: &Path,
+    map_rel_path: &str,
+    req: RecordRequest,
+) -> LangResult<RecordOutcome> {
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let ws_text = read_no_symlink(workspace_path)?;
+    let ws_src = SourceFile::new(0, workspace_path.display().to_string(), ws_text);
+    let ws_ast = parse_workspace_file(&ws_src)?;
+    let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
+
+    let _guard = WriteLockGuard::acquire(&root_dir)?;
+
+    let target_map_rel = normalize_rel_match(map_rel_path);
+    if !ws_ast
+        .maps
+        .iter()
+        .any(|m| normalize_rel_match(m) == target_map_rel)
+    {
+        return Err(LangError::invalid(
+            "unknown_archmap_path",
+            format!("map `{map_rel_path}` is not listed in `archsig.workspace`"),
+        ));
+    }
+
+    let mut files = vec![ws_src];
+    let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
+    for rel in &ws_ast.schemas {
+        let p = resolve_rel_path(&root_dir, rel)?;
+        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        schema_asts.push(parse_schema_file(&src)?);
+        files.push(src);
+    }
+    let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
+    for rel in &ws_ast.laws {
+        let p = resolve_rel_path(&root_dir, rel)?;
+        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        law_asts.push(parse_law_file(&src)?);
+        files.push(src);
+    }
+
+    let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
+    let mut target_idx = None;
+    for (idx, rel) in ws_ast.maps.iter().enumerate() {
+        let p = resolve_rel_path(&root_dir, rel)?;
+        let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
+        map_asts.push(parse_archmap_file(&src)?);
+        files.push(src);
+        if normalize_rel_match(rel) == target_map_rel {
+            target_idx = Some(idx);
+        }
+    }
+    let target_idx = target_idx.expect("map verified above");
+
+    let lock_path = root_dir.join("archsig.lock");
+    let lock_ast = if lock_path.exists() {
+        let text = read_no_symlink(&lock_path)?;
+        let src = SourceFile::new(files.len(), lock_path.display().to_string(), text);
+        let parsed = parse_lock_file(&src)?;
+        files.push(src);
+        Some(parsed)
+    } else {
+        None
+    };
+
+    // 新規アンカーの実ファイル・行範囲を先行検証し、今回追記分の lock entry を算出
+    let mut new_anchors: Vec<SourceAnchor> = Vec::new();
+    if let Some(orig) = &req.new_origin {
+        validate_origin_anchor(&root_dir, orig, &mut new_anchors)?;
+    }
+    if let Some(RecordAction::AddOrigin(orig)) = &req.action {
+        validate_origin_anchor(&root_dir, orig, &mut new_anchors)?;
+    }
+    let mut new_lock_entries = Vec::new();
+    for anc in &new_anchors {
+        let (fdig, fbytes, lentry) = compute_anchor_entry(&root_dir, anc)?;
+        new_lock_entries.push((anc.path.clone(), fdig, fbytes, lentry));
+    }
+
+    // AST へ変更を適用し、フォーマット後の再パースで型・仕様検査を通す
+    apply_record_to_file(&mut map_asts[target_idx], req)?;
+    let formatted_map = format_archmap_file(&map_asts[target_idx]);
+    let target_map_path = resolve_rel_path(&root_dir, &ws_ast.maps[target_idx])?;
+    let reparsed_src = SourceFile::new(
+        files.len(),
+        target_map_path.display().to_string(),
+        formatted_map.clone(),
+    );
+    map_asts[target_idx] = parse_archmap_file(&reparsed_src)?;
+    files.push(reparsed_src);
+
+    let updated_bundle = check_bundle(
+        files,
+        &ws_ast,
+        &schema_asts,
+        &law_asts,
+        &map_asts,
+        lock_ast.clone(),
+    )?;
+
+    // 既存ロック済みアンカーのドリフト警告を収集（値は決して上書きしない）
+    let mut warnings = Vec::new();
+    if lock_ast.is_some() {
+        let rep = check_lock_with_root(&root_dir, &updated_bundle)?;
+        for entry in rep.anchors {
+            let is_newly_added = new_anchors.iter().any(|na| {
+                na.path == entry.path && crate::lock::anchor_label(na) == entry.range_label
+            });
+            if is_newly_added {
+                continue;
+            }
+            match &entry.status {
+                AnchorStatus::LineShifted {
+                    new_start_line,
+                    new_end_line,
+                    ..
+                } => warnings.push(RecordWarning {
+                    path: entry.path.clone(),
+                    range_label: entry.range_label.clone(),
+                    status: entry.status.clone(),
+                    message: format!(
+                        "existing anchor `{}:{}` shifted to `{new_start_line}-{new_end_line}`; locked digest preserved (run `archsig lock --relocate` or `archsig status`)",
+                        entry.path, entry.range_label
+                    ),
+                }),
+                AnchorStatus::StaleContent { .. } | AnchorStatus::MissingFile => {
+                    warnings.push(RecordWarning {
+                        path: entry.path.clone(),
+                        range_label: entry.range_label.clone(),
+                        status: entry.status.clone(),
+                        message: format!(
+                            "existing anchor `{}:{}` drifted ({:?}); locked digest preserved (run `archsig status` or `archsig lock --rehash`)",
+                            entry.path, entry.range_label, entry.status
+                        ),
+                    });
+                }
+                AnchorStatus::Fresh | AnchorStatus::Unlocked => {}
+            }
+        }
+    }
+
+    // `.archmap` を原子書込みし、続いて今回追加したアンカーのみ `archsig.lock` へ反映する
+    reject_symlink_rel(&root_dir, &ws_ast.maps[target_idx])?;
+    write_atomic_no_symlink(&target_map_path, formatted_map.as_bytes())?;
+
+    if !new_lock_entries.is_empty() || lock_ast.is_none() {
+        let mut next_lock = if let Some(mut existing) = lock_ast {
+            let full = build_full_lock(&root_dir, &updated_bundle)?;
+            existing.schemas = full.schemas;
+            for (path, fdig, fbytes, lentry) in new_lock_entries {
+                if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == path) {
+                    if let Some(old_anc) = src_entry
+                        .anchors
+                        .iter_mut()
+                        .find(|a| a.range_label == lentry.range_label)
+                    {
+                        *old_anc = lentry;
+                    } else {
+                        src_entry.anchors.push(lentry);
+                        src_entry
+                            .anchors
+                            .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+                    }
+                    src_entry.digest = fdig;
+                    src_entry.bytes = fbytes;
+                } else {
+                    existing.sources.push(crate::ast::lock::LockSourceEntry {
+                        path,
+                        digest: fdig,
+                        bytes: fbytes,
+                        anchors: vec![lentry],
+                        span: Span::new(0, 0, 0),
+                    });
+                    existing.sources.sort_by(|a, b| a.path.cmp(&b.path));
+                }
+            }
+            existing
+        } else {
+            build_full_lock(&root_dir, &updated_bundle)?
+        };
+        if next_lock.version == 0 {
+            next_lock.version = 1;
+        }
+        write_lock_atomic(&lock_path, &next_lock)?;
+    }
+
+    Ok(RecordOutcome {
+        map_path: target_map_path,
+        warnings,
+    })
+}
+
+fn validate_origin_anchor(
+    root_dir: &Path,
+    orig: &OriginDecl,
+    out_anchors: &mut Vec<SourceAnchor>,
+) -> LangResult<()> {
+    match orig.mode {
+        OriginMode::Observed => {
+            let Some(anc) = &orig.anchor else {
+                return Err(LangError::invalid(
+                    "observed_requires_anchor",
+                    format!(
+                        "`observed` origin `{}` requires `@ \"path:L1-L2\"`",
+                        orig.id
+                    ),
+                ));
+            };
+            let _ = compute_anchor_entry(root_dir, anc)?;
+            out_anchors.push(anc.clone());
+        }
+        OriginMode::Proposed | OriginMode::Specification => {
+            let has_note = orig.note.as_ref().is_some_and(|n| !n.trim().is_empty());
+            if orig.anchor.is_none() && !has_note {
+                return Err(LangError::invalid(
+                    "origin_requires_anchor_or_note",
+                    format!(
+                        "`{}` origin `{}` requires anchor or non-empty `note`",
+                        orig.mode.as_str(),
+                        orig.id
+                    ),
+                ));
+            }
+            if let Some(anc) = &orig.anchor {
+                let _ = compute_anchor_entry(root_dir, anc)?;
+                out_anchors.push(anc.clone());
+            }
+        }
+    }
+    if orig.kind == OriginKind::StaticAnalysis
+        && orig.mode == OriginMode::Proposed
+        && orig.note.is_none()
+    {
+        // OK when anchor is present
+    }
+    Ok(())
+}
+
+fn apply_record_to_file(file: &mut ArchMapFile, req: RecordRequest) -> LangResult<()> {
+    let Some(module) = file.modules.iter_mut().find(|m| m.name == req.module_name) else {
+        return Err(LangError::invalid(
+            "unknown_archmap_module",
+            format!("archmap module `{}` not found", req.module_name),
+        ));
+    };
+
+    if let Some(orig) = req.new_origin {
+        insert_origin_before_snapshots(&mut module.items, orig)?;
+    }
+
+    if let Some(action) = req.action {
+        match action {
+            RecordAction::AddOrigin(orig) => {
+                insert_origin_before_snapshots(&mut module.items, orig)?;
+            }
+            RecordAction::UpsertSubject {
+                snapshot_id,
+                subject,
+            } => {
+                let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+                snap.items.push(SnapshotItem::Subject(subject));
+            }
+            RecordAction::UpdateSubject {
+                snapshot_id,
+                update,
+            } => {
+                let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+                snap.items.push(SnapshotItem::Update(update));
+            }
+            RecordAction::RemoveItem {
+                snapshot_id,
+                remove,
+            } => {
+                let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+                snap.items.push(SnapshotItem::Remove(remove));
+            }
+            RecordAction::AddCandidate {
+                snapshot_id,
+                candidate,
+            } => {
+                let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+                snap.items.push(SnapshotItem::Candidate(candidate));
+            }
+            RecordAction::AddInterpretationBranch {
+                interp_id,
+                on_snapshot,
+                branch,
+            } => {
+                if let Some(it) = module.items.iter_mut().find_map(|it| match it {
+                    ArchMapItem::Interpretation(decl) if decl.id == interp_id => Some(decl),
+                    _ => None,
+                }) {
+                    it.branches.push(branch);
+                } else {
+                    module
+                        .items
+                        .push(ArchMapItem::Interpretation(InterpretationDecl {
+                            doc_comments: Vec::new(),
+                            id: interp_id,
+                            on_snapshot,
+                            branches: vec![branch],
+                            span: Span::new(0, 0, 0),
+                        }));
+                }
+            }
+            RecordAction::AddTraceEntry {
+                trace_id,
+                on_types,
+                subject,
+                observing,
+                by_origin,
+                entry,
+            } => {
+                if let Some(tr) = module.items.iter_mut().find_map(|it| match it {
+                    ArchMapItem::Trace(decl) if decl.id == trace_id => Some(decl),
+                    _ => None,
+                }) {
+                    tr.entries.push(entry);
+                } else {
+                    module.items.push(ArchMapItem::Trace(TraceDecl {
+                        doc_comments: Vec::new(),
+                        id: trace_id,
+                        on_types,
+                        subject,
+                        observing,
+                        by_origin,
+                        entries: vec![entry],
+                        span: Span::new(0, 0, 0),
+                    }));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn insert_origin_before_snapshots(
+    items: &mut Vec<ArchMapItem>,
+    orig: OriginDecl,
+) -> LangResult<()> {
+    if items
+        .iter()
+        .any(|it| matches!(it, ArchMapItem::Origin(o) if o.id == orig.id))
+    {
+        return Err(LangError::invalid(
+            "duplicate_origin",
+            format!("origin `{}` already exists", orig.id),
+        ));
+    }
+    let pos = items
+        .iter()
+        .position(|it| !matches!(it, ArchMapItem::Origin(_)))
+        .unwrap_or(items.len());
+    items.insert(pos, ArchMapItem::Origin(orig));
+    Ok(())
+}
+
+fn find_snapshot_mut<'a>(
+    items: &'a mut [ArchMapItem],
+    snapshot_id: &str,
+) -> LangResult<&'a mut SnapshotDecl> {
+    items
+        .iter_mut()
+        .find_map(|it| match it {
+            ArchMapItem::Snapshot(s) if s.id == snapshot_id => Some(s),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            LangError::invalid(
+                "unknown_snapshot",
+                format!("snapshot `{snapshot_id}` not found"),
+            )
+        })
+}
+
+fn normalize_rel_match(p: &str) -> String {
+    p.strip_prefix("./").unwrap_or(p).to_owned()
+}
