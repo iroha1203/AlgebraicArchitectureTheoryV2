@@ -3,7 +3,9 @@
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, eval_expr};
 use crate::overlay::SnapshotOverlay;
-use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type};
+use crate::value_ops::{
+    EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
+};
 use crate::verify_eval::{
     InvariantStatus, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
     resolve_target_snapshot,
@@ -205,8 +207,8 @@ fn collect_finite_allow_slots(
                 continue;
             }
             let baseline = match subj.fields.get(field) {
-                Some(FieldState::Known { value: v, .. }) if *v != IrValue::Missing => {
-                    Some(v.clone())
+                Some(FieldState::Known { value: v, ty, .. }) if *v != IrValue::Missing => {
+                    Some(normalize_value_for_type(v, ty))
                 }
                 _ => None,
             };
@@ -232,7 +234,13 @@ fn collect_finite_allow_slots(
             let mut trace = EvalTrace::default();
             match eval_expr(&ctx, value, &env, &mut trace, 0) {
                 Ok(EvalVal::Known(v)) => {
-                    choices.push((v, allow_cost.clone()));
+                    let norm = match subj.fields.get(field) {
+                        Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                            normalize_value_for_type(&v, ty)
+                        }
+                        None => v,
+                    };
+                    choices.push((norm, allow_cost.clone()));
                 }
                 Ok(EvalVal::LitInt(n)) => {
                     let norm = match subj.fields.get(field) {
@@ -262,14 +270,14 @@ fn collect_finite_allow_slots(
                     baseline: baseline.clone(),
                 });
                 if let Some(b) = &baseline
-                    && !entry.choices.iter().any(|(v, _)| v == b)
+                    && !entry.choices.iter().any(|(v, _)| values_equal(v, b))
                 {
                     entry
                         .choices
                         .push((b.clone(), IrRat::new(0.into(), 1.into())));
                 }
                 for (cv, cc) in choices {
-                    if !entry.choices.iter().any(|(v, _)| v == &cv) {
+                    if !entry.choices.iter().any(|(v, _)| values_equal(v, &cv)) {
                         entry.choices.push((cv, cc));
                     }
                 }
@@ -384,7 +392,7 @@ fn enumerate_repairs(
 
     let slot = &rctx.slots[idx];
     for (val, cost) in &slot.choices {
-        let is_changed = slot.baseline.as_ref() != Some(val);
+        let is_changed = !slot.baseline.as_ref().is_some_and(|b| values_equal(b, val));
         let eff_cost = if is_changed {
             cost.clone()
         } else {

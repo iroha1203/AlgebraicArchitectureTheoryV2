@@ -778,3 +778,71 @@ archmap M using S {
     .unwrap();
     assert_eq!(m2.value, EvalVal::Known(IrValue::Bool(true)));
 }
+
+#[test]
+fn rerun2_finding1_finite_repair_normalizes_q_baseline_known_and_ctor_equivalence() {
+    let schema = r#"
+schema S version 1 {
+  data Mode "モード" {
+    A "A";
+    B "B";
+  }
+  entity Item "要素" {
+    q: Q "q";
+    mode: Mode "mode";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required q_holds(i: Item) {
+    i.q == 3 and i.mode == Mode.A
+  }
+  change noop_costs(i: Item) cost 1 {
+    allow i.q = 3 cost 5;
+    allow i.q = 1 + 2 cost 5;
+    allow i.mode = Mode.A cost 5;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "item.rs:1-4";
+  snapshot s1 by o {
+    subject it: Item {
+      q = 3;
+      mode = Mode.A;
+    }
+  }
+}
+"#;
+    let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
+    let res = solve_finite_repair(
+        &ir,
+        "L.noop_costs",
+        Some("s1"),
+        &["L.q_holds".to_owned()],
+        None,
+    )
+    .unwrap();
+    match res.status {
+        FiniteRepairStatus::Established {
+            solutions,
+            minimal_scopes,
+            unique,
+        } => {
+            assert!(
+                unique,
+                "expected single deduplicated noop solution, got {solutions:?}"
+            );
+            assert_eq!(solutions.len(), 1);
+            assert!(solutions[0].changed_scope.is_empty());
+            assert_eq!(
+                solutions[0].total_cost,
+                IrRat::new(BigInt::from(0), BigInt::from(1))
+            );
+            assert_eq!(minimal_scopes, vec![BTreeSet::new()]);
+        }
+        other => panic!("expected FiniteRepairStatus::Established, got {other:?}"),
+    }
+}
