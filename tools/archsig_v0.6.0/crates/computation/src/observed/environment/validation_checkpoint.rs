@@ -60,6 +60,7 @@ pub(in crate::observed) struct ValidationCheckpoint {
     family_domain_elements: BTreeSet<NodeRef>,
     family_values: BTreeSet<(Option<NodeRef>, String)>,
     family_plans: usize,
+    family_instances: BTreeMap<usize, (usize, usize)>,
     verified: results::VerifiedCheckpoint,
     snapshot: Option<ValidationSnapshot>,
 }
@@ -89,6 +90,11 @@ impl ResultStore {
             family_domain_elements: c.family_domain_elements.keys().copied().collect(),
             family_values: c.family_values.keys().cloned().collect(),
             family_plans: c.family_plans.len(),
+            family_instances: c
+                .family_instances
+                .iter()
+                .map(|(&index, entry)| (index, (entry.max_node, entry.checked_root_count)))
+                .collect(),
             verified: self.checkpoint_verified(),
             snapshot: self.validation_snapshot.borrow().clone(),
         }
@@ -134,6 +140,15 @@ impl ResultStore {
         c.family_values
             .retain(|key, _| prefix.family_values.contains(key));
         c.family_plans.truncate(prefix.family_plans);
+        c.family_instances.retain(|index, entry| {
+            if let Some(&(max_node, checked_root_count)) = prefix.family_instances.get(index) {
+                entry.max_node = max_node;
+                entry.checked_root_count = checked_root_count;
+                true
+            } else {
+                false
+            }
+        });
         drop(c);
         self.rollback_verified(&prefix.verified);
         self.validation_snapshot.replace(prefix.snapshot.clone());

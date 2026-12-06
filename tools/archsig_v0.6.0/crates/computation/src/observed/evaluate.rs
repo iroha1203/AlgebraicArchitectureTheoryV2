@@ -4237,12 +4237,18 @@ fn execute_observed(
                     }
                     evaluator.tick(Checkpoint::FiniteIteration)?;
                     evaluator.projection_conditions()?;
-                    evaluator.bind(params)?;
-                    if !evaluator.closed_root_eligible(body, guard)? || evaluator.is_family(params)
-                    {
-                        return Err(internal!("配送条件と実際の量化域が一致しない").into());
-                    }
-                    let answer = evaluator.closed_root_answer(params, body, &mut progress)?;
+                    let answer = if evaluator.is_family(params) {
+                        if !evaluator.closed_family_root_eligible(params, guard, body)? {
+                            return Err(internal!("配送条件と実際の族計画が一致しない").into());
+                        }
+                        evaluator.closed_family_root_answer(guard, body, role, &mut progress)?
+                    } else {
+                        evaluator.bind(params)?;
+                        if !evaluator.closed_root_eligible(body, guard)? {
+                            return Err(internal!("配送条件と実際の量化域が一致しない").into());
+                        }
+                        evaluator.closed_root_answer(params, body, &mut progress)?
+                    };
                     (delivery.after_root)(request).map_err(Failure::Internal)?;
                     let had_nodes = evaluator.graph.nodes.len() > prefix.node_len();
                     evaluator.graph.discard_root_suffix(&prefix)?;

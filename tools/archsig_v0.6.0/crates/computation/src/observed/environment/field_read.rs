@@ -217,12 +217,9 @@ impl<'a> Environment<'a> {
         };
         let reading = self
             .indexes
-            .inputs
-            .law()
-            .declarations()
-            .values()
-            .find(|d| d.span.0 <= span.0 && span.1 <= d.span.1)
-            .ok_or(internal!("fieldの元宣言がない"))?
+            .law_index
+            .owning_declaration(span, self.indexes.inputs.law())
+            .map_err(|_| internal!("fieldの元宣言がない"))?
             .reading
             .as_str();
         let read_scope = self.indexes.scope(owner, reading, origin)?;

@@ -87,7 +87,7 @@ impl Evaluator<'_, '_> {
             .family_plan(self.request)?
             .ok_or_else(|| Failure::Internal(internal!("有限Law族の計画がない")))?;
         if plan.dependent {
-            return self.dependent_family_answer(plan, guard, body, role);
+            return self.dependent_family_answer((*plan).clone(), guard, body, role);
         }
         let fixed: Vec<_> = plan
             .parameters

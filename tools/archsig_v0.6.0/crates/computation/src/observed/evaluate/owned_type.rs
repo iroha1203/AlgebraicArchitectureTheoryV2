@@ -16,6 +16,9 @@ impl Evaluator<'_, '_> {
             self.tick(Checkpoint::FiniteIteration)?;
             return Ok(());
         }
+        if self.environment.ordinary_children(self.graph, id)?.is_some() {
+            return Ok(());
+        }
         self.prepare_source(id)?;
         Ok(())
     }

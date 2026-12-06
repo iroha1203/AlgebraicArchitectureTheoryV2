@@ -42,11 +42,22 @@ pub(super) struct Aggregate {
     pub(super) value: Option<bool>,
 }
 
+#[derive(Clone)]
+pub(super) struct CachedFamilyInstance {
+    pub(super) inputs: Rc<FrameInputs>,
+    pub(super) source: NodeRef,
+    pub(super) domain: NodeRef,
+    pub(super) member: NodeRef,
+    pub(super) unbound_spans: Vec<(usize, usize)>,
+    pub(super) max_node: usize,
+    pub(super) checked_root_count: usize,
+}
+
 impl Environment<'_> {
     pub(in crate::observed) fn family_plan(
         &self,
         request: &Request,
-    ) -> Result<Option<Plan>, ValidationFailure> {
+    ) -> Result<Option<Rc<Plan>>, ValidationFailure> {
         #[cfg(any(test, feature = "test-support"))]
         let skip_cache = self.control.has_probe();
         #[cfg(not(any(test, feature = "test-support")))]
@@ -64,7 +75,7 @@ impl Environment<'_> {
                 return Ok(cached.clone());
             }
         }
-        let plan = self.family_plan_uncached(request)?;
+        let plan = self.family_plan_uncached(request)?.map(Rc::new);
         if use_cache {
             self.results
                 .cache
@@ -403,9 +414,9 @@ impl Environment<'_> {
             previous.restore();
             connection?;
             let previous = self.state.context.scoped(Some(context));
-            let inputs = self.family_instance_inputs(graph, index);
+            let inputs = self.family_instance_inputs_shared(graph, index)?;
             previous.restore();
-            if inputs?.0 != *bs {
+            if inputs.0 != *bs {
                 return Err(internal!("whole row bindingsが元実直積と違う").into());
             }
             let b = graph.boolean(v)?;
