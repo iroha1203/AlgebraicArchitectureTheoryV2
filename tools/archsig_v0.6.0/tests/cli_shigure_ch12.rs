@@ -267,7 +267,7 @@ fn cli_shigure_multi_lift_e2e_triple_future_overlap_and_determinism() {
         assert_eq!(nat_val(get(tri, "quotient_obstruction_dim")), 1);
         assert!(bool_val(get(tri, "r3_verified")));
         let clauses = arr(get(get(sh, "provenance"), "clauses"));
-        assert!(clauses.iter().any(|c| s(c) == "aat:part4:12.17"));
+        assert!(clauses.iter().any(|c| s(c) == "aat:part4:12.16"));
     }
 
     // 2. U_v shift + Char2 + S3 + Z3 established, FutureEx refuted (sing_pt fails)
@@ -339,8 +339,15 @@ fn cli_shigure_multi_lift_e2e_triple_future_overlap_and_determinism() {
     );
     let cands = arr(get(fr, "candidates"));
     assert!(bool_val(get(&cands[0], "smooth_chart_exists")));
+    let rl0 = &arr(get(&cands[0], "requirement_lifts"))[0];
+    assert!(!arr(get(rl0, "jt_tau_vector")).is_empty());
+    assert!(!arr(get(rl0, "solution_u")).is_empty());
+    let minor0 = &arr(get(&cands[0], "nonzero_minors"))[0];
+    assert_eq!(arr(get(minor0, "eq_indices")).len(), 1);
     assert!(!bool_val(get(&cands[1], "smooth_chart_exists")));
     let tc = &arr(get(&cands[0], "theory_comparisons"))[0];
+    assert!(!bool_val(get(tc, "first_order_invariants_match")));
+    assert!(!bool_val(get(tc, "ideals_globally_equal")));
     assert!(!bool_val(get(tc, "presentation_equivalent")));
     assert!(!arr(get(tc, "lost_tangent_directions")).is_empty());
 
@@ -512,6 +519,19 @@ fn cli_shigure_multi_lift_limits_needed_descent_and_rejections() {
             "code"
         )),
         "unobserved_dependency"
+    );
+    let n_ans = arr(get(&j_need, "answers"))
+        .iter()
+        .find(|a| s(get(a, "id")) == "n")
+        .expect("missing needed($u) answer `n`");
+    assert_eq!(s(get(n_ans, "status")), "established");
+    let plan = get(get(n_ans, "outputs"), "plan");
+    let reqs = arr(get(plan, "requirements"));
+    assert!(!reqs.is_empty(), "needed($u) must list missing requirement");
+    assert!(
+        reqs.iter()
+            .any(|r| format!("{r:?}").contains("Ch12Cli.Mod.hidden")),
+        "needed($u) plan must identify Ch12Cli.Mod.hidden: {reqs:?}"
     );
 
     // --shigure-limit max_nonabelian_group_search=1 and max_fitting_minors=1 -> exit 2

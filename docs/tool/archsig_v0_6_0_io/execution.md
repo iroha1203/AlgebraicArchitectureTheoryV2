@@ -203,7 +203,7 @@ buildの`on=@root`はownerを持たないentityの原始参照を要求する。
 | `shigure_migration_plan(MigrationPlan,snapshot=Id?)` | 指定した `shigure migration_plan` について段階移行の同時変更幅・最小橋集合と段階配置（定理 E.4 / 命題 E.7）・有限状態有向多重グラフの最短距離と零費用閉路含む最適遷移部分グラフ（定理 E.5）・木分解 min-plus DP と比較 groupoid 復元（定理 E.6）を計算する。`shigure:ShigureOutcome` |
 | `shigure_visibility(Visibility,snapshot=Id?)` | 指定した `shigure visibility` について許容変更下の局所可視性・実像上のアフィン因子化（整数域では実像因子化と周囲格子延長を区別、定理 20.19・例 20.20）・公開共有照合の忠実性と偽一致反例（定理 20.22・例 20.23）・包含極小/費用最小公開補完（定理 20.25・命題 20.26）および補完不存在反例（例 20.27）を計算する。`shigure:ShigureOutcome` |
 | `shigure_safe_scheme(SafeScheme,snapshot=Id?)` | 指定した `shigure safe_scheme` について、無ガード全域多項式操作族の下での引き戻し理想列安定化（設定 24.1・補題 24.2・定理 24.3）・安定語長 $m_0$（定理 24.4）・全語閉包恒等式・非被約スキーム保存と双対数プローブ（例 24.6）・初期状態ごとの全語安全性と反例語を計算する（ガード付き操作は命題 24.7 により適用外）。`shigure:ShigureOutcome` |
-| `shigure_multi_lift(MultiLift,snapshot=Id?)` | 指定した `shigure multi_lift` について、二変更混合障害 $\overline{B}$・三重持ち上げ障害 $[r_w] + U_v$（設定 12.15・定理 12.16・例 12.17）、有限自己同型群の非可換重なり整合と可換 Čech 一致（命題 12.18・例 12.19）、将来要求 1 次持ち上げ障害 $[J_t\tau] \in \operatorname{coker} J_z$・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向（命題 12.20〜12.23・補題 C.11/C.12）を計算する。`shigure:ShigureOutcome` |
+| `shigure_multi_lift(MultiLift,snapshot=Id?)` | 指定した `shigure multi_lift` について、二変更混合障害 $\overline{B}$・三重持ち上げ障害 $[r_w] + U_v$（設定 12.15・定理 12.16・例 12.17）、有限自己同型群の非可換重なり整合と可換 Čech 一致（命題 12.18・例 12.19）、将来要求 1 次持ち上げ障害 $[J_t\tau] \in \operatorname{coker} J_z$・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向（命題 12.20〜12.23・補題 C.11）を計算する。`shigure:ShigureOutcome` |
 
 各行にない固定引数を拒否する。evaluateのBはviewの全parameterを束縛する。
 LawのBは部分束縛を許し、未束縛parameterは[Lawの適用](law.md#5-law-の表示と適用)に従って全称化する。

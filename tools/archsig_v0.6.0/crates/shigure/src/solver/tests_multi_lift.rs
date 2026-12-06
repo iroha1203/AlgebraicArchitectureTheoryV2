@@ -479,7 +479,83 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     assert_eq!(tc.lost_tangent_directions.len(), 1);
     assert_eq!(tc.old_obstruction_dim, 1);
     assert_eq!(tc.new_obstruction_dim, 0);
-    assert!(!tc.presentation_equivalent);
+    assert!(!tc.first_order_invariants_match);
+    assert!(!tc.ideals_globally_equal);
+    assert_eq!(tc.presentation_equivalent, Some(false));
+
+    // P1-2 反例 (x^3=0 に x^2=0 を追加): 1次不変量は一致してもイデアル同値でないため Some(true) を出さない
+    let false_pos_guard = validate_multi_lift_task(MultiLiftTaskSpec {
+        name: "Prop1223FalsePosGuard".to_owned(),
+        coeff_domain: CoeffDomain::Q,
+        provenance: Provenance::default(),
+        triple_lift: None,
+        nonabelian_overlap: None,
+        future_req: Some(MultiLiftFutureReqSpec {
+            req_vars: Vec::new(),
+            internal_vars: vec!["x".into()],
+            laws: vec![MultiLiftLawSpec {
+                name: "x3".into(),
+                poly: pow(v("x"), 3),
+            }],
+            base_ring_contrast: None,
+            candidates: vec![MultiLiftNamedVecSpec {
+                id: "origin".into(),
+                values: vec_map([("x", rat(0))]),
+            }],
+            requirements: Vec::new(),
+            theory_comparisons: vec![MultiLiftTheoryCompSpec {
+                name: "add_x2".into(),
+                extra_laws: vec![MultiLiftLawSpec {
+                    name: "x2".into(),
+                    poly: pow(v("x"), 2),
+                }],
+            }],
+        }),
+        unobserved_slots: Vec::new(),
+    })
+    .unwrap();
+    let fp_out = solve_multi_lift_task(&false_pos_guard);
+    let fp_tc = &fp_out.multi_lift.unwrap().future_req.unwrap().candidates[0].theory_comparisons[0];
+    assert!(fp_tc.first_order_invariants_match);
+    assert!(!fp_tc.ideals_globally_equal);
+    assert_eq!(fp_tc.presentation_equivalent, None);
+
+    // 大域イデアル一致 (xy-t=0 に 2(xy-t)=0 を追加): presentation_equivalent == Some(true)
+    let equal_ideal = validate_multi_lift_task(MultiLiftTaskSpec {
+        name: "Prop1223EqualIdeal".to_owned(),
+        coeff_domain: CoeffDomain::Q,
+        provenance: Provenance::default(),
+        triple_lift: None,
+        nonabelian_overlap: None,
+        future_req: Some(MultiLiftFutureReqSpec {
+            req_vars: vec!["t".into()],
+            internal_vars: vec!["x".into(), "y".into()],
+            laws: vec![MultiLiftLawSpec {
+                name: "nodal".into(),
+                poly: sub(mul(v("x"), v("y")), v("t")),
+            }],
+            base_ring_contrast: None,
+            candidates: vec![MultiLiftNamedVecSpec {
+                id: "c_smooth".into(),
+                values: vec_map([("t", rat(0)), ("x", rat(1)), ("y", rat(0))]),
+            }],
+            requirements: Vec::new(),
+            theory_comparisons: vec![MultiLiftTheoryCompSpec {
+                name: "redundant_double".into(),
+                extra_laws: vec![MultiLiftLawSpec {
+                    name: "nodal2".into(),
+                    poly: mul(PolyExpr::int(2), sub(mul(v("x"), v("y")), v("t"))),
+                }],
+            }],
+        }),
+        unobserved_slots: Vec::new(),
+    })
+    .unwrap();
+    let eq_out = solve_multi_lift_task(&equal_ideal);
+    let eq_tc = &eq_out.multi_lift.unwrap().future_req.unwrap().candidates[0].theory_comparisons[0];
+    assert!(eq_tc.first_order_invariants_match);
+    assert!(eq_tc.ideals_globally_equal);
+    assert_eq!(eq_tc.presentation_equivalent, Some(true));
 
     // 上限超過 max_fitting_minors = 1 (C(2, 1) = 2 > 1 -> ResourceLimitExceeded)
     let tight = ShigureLimits {

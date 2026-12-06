@@ -309,15 +309,12 @@ pub enum MathClause {
     /// AAT 第IV部 第12章後半・付録 C.9（二変更混合・三重持ち上げ障害・非可換重なり・将来要求耐性・Fitting イデアル）。
     AatCh12Set12Dot15,
     AatCh12Thm12Dot16,
-    AatCh12Ex12Dot17,
     AatCh12Prop12Dot18,
     AatCh12Ex12Dot19,
     AatCh12Prop12Dot20,
     AatCh12Thm12Dot21,
-    AatCh12Ex12Dot22,
     AatCh12Prop12Dot23,
     AatAppCLemCDot11,
-    AatAppCLemCDot12,
 }
 
 impl MathClause {
@@ -490,15 +487,12 @@ impl MathClause {
             MathClause::AatCh24Prop24Dot7 => "aat:part7:24.7",
             MathClause::AatCh12Set12Dot15 => "aat:part4:12.15",
             MathClause::AatCh12Thm12Dot16 => "aat:part4:12.16",
-            MathClause::AatCh12Ex12Dot17 => "aat:part4:12.17",
             MathClause::AatCh12Prop12Dot18 => "aat:part4:12.18",
             MathClause::AatCh12Ex12Dot19 => "aat:part4:12.19",
             MathClause::AatCh12Prop12Dot20 => "aat:part4:12.20",
             MathClause::AatCh12Thm12Dot21 => "aat:part4:12.21",
-            MathClause::AatCh12Ex12Dot22 => "aat:part4:12.22",
             MathClause::AatCh12Prop12Dot23 => "aat:part4:12.23",
             MathClause::AatAppCLemCDot11 => "aat:appendix_c:C.11",
-            MathClause::AatAppCLemCDot12 => "aat:appendix_c:C.12",
         }
     }
 }

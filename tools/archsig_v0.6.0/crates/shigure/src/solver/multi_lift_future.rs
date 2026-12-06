@@ -3,11 +3,12 @@
 
 use super::multi_lift::map_algebra_err;
 use super::multi_lift_triple::{eval_jacobian_at, eval_syzygy_dual_dim};
+use crate::algebra::MonomialOrder;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use crate::algebra::poly::Poly;
 use crate::algebra::poly_expr::{AlgebraError, ExprBindings};
 use crate::algebra::scalar::RingCoeff;
-use crate::algebra::syzygy::FieldCoeff;
+use crate::algebra::syzygy::{FieldCoeff, ideal_membership_field_with_limits};
 use crate::ir::multi_lift::MultiLiftFutureReqSpec;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
@@ -34,7 +35,11 @@ fn binom_capped(n: usize, k: usize, cap: usize) -> Option<usize> {
     Some(num as usize)
 }
 
-fn square_det<C: FieldCoeff>(mat: &[Vec<C>], zero_c: &C) -> Result<C, SilenceReason> {
+fn square_det<C: FieldCoeff>(
+    mat: &[Vec<C>],
+    zero_c: &C,
+    limits: &ShigureLimits,
+) -> Result<C, SilenceReason> {
     let n = mat.len();
     if n == 0 {
         return Ok(zero_c.one_like());
@@ -42,6 +47,7 @@ fn square_det<C: FieldCoeff>(mat: &[Vec<C>], zero_c: &C) -> Result<C, SilenceRea
     let mut a = mat.to_vec();
     let mut det = zero_c.one_like();
     for col in 0..n {
+        crate::control::check_cancelled("future_req_fitting_det").map_err(map_algebra_err)?;
         let Some(piv) = (col..n).find(|&r| !a[r][col].coeff_is_zero()) else {
             return Ok(zero_c.zero_like());
         };
@@ -51,17 +57,30 @@ fn square_det<C: FieldCoeff>(mat: &[Vec<C>], zero_c: &C) -> Result<C, SilenceRea
         }
         let diag = a[col][col].clone();
         det = det.mul_ref(&diag);
-        let inv = diag.coeff_inv().expect("nonzero pivot");
+        limits
+            .check_coeff(&det, "future_req_fitting_det")
+            .map_err(map_algebra_err)?;
+        let inv = diag
+            .coeff_inv()
+            .ok_or_else(|| SilenceReason::FiniteEnumerationOutOfScope {
+                detail: "unexpected non-invertible pivot in Fitting minor determinant".to_owned(),
+            })?;
         for r in (col + 1)..n {
             if a[r][col].coeff_is_zero() {
                 continue;
             }
             let factor = a[r][col].mul_ref(&inv);
+            limits
+                .check_coeff(&factor, "future_req_fitting_det")
+                .map_err(map_algebra_err)?;
             let (head, tail) = a.split_at_mut(r);
             let pivot_row = &head[col];
             for (target, pivot) in tail[0][col..n].iter_mut().zip(&pivot_row[col..n]) {
                 let prod = factor.mul_ref(pivot);
                 *target = target.sub_ref(&prod);
+                limits
+                    .check_coeff(target, "future_req_fitting_det")
+                    .map_err(map_algebra_err)?;
             }
         }
     }
@@ -167,14 +186,16 @@ where
     let mut tc_polys = Vec::with_capacity(spec.theory_comparisons.len());
     for tc in &spec.theory_comparisons {
         let mut combined = polys.clone();
+        let mut extra = Vec::with_capacity(tc.extra_laws.len());
         for el in &tc.extra_laws {
             let p = expand_poly(&el.poly, &bindings).map_err(map_algebra_err)?;
             limits
                 .check_poly(&p, "multi_lift_future_extra_law")
                 .map_err(map_algebra_err)?;
-            combined.push(p);
+            combined.push(p.clone());
+            extra.push(p);
         }
-        tc_polys.push((tc.name.clone(), combined));
+        tc_polys.push((tc.name.clone(), extra, combined));
     }
 
     // Fitting 小行列式組合せ上限を事前検査（n_int >= r の場合）
@@ -259,6 +280,7 @@ where
         let mut requirement_lifts = Vec::with_capacity(req_vecs.len());
         if base_point_valid {
             for (req_id, tau) in &req_vecs {
+                let mut jt_tau = Vec::with_capacity(r);
                 let mut neg_jt_tau = Vec::with_capacity(r);
                 for row in &j_t {
                     let mut acc = zero_c.zero_like();
@@ -266,7 +288,9 @@ where
                         acc = acc.add_ref(&a_ij.mul_ref(tau_j));
                     }
                     neg_jt_tau.push(acc.neg_ref());
+                    jt_tau.push(acc);
                 }
+                let jt_tau_vector: Vec<String> = jt_tau.iter().map(ToString::to_string).collect();
                 let lift_sol = solve_affine_field(&j_z, &neg_jt_tau, n_int, zero_c)
                     .map_err(map_algebra_err)?;
                 match lift_sol {
@@ -294,10 +318,9 @@ where
                         }
                         requirement_lifts.push(ReqLiftResultEntry {
                             req_id: req_id.clone(),
+                            jt_tau_vector,
                             liftable: true,
-                            particular_lift: Some(
-                                particular.iter().map(ToString::to_string).collect(),
-                            ),
+                            solution_u: Some(particular.iter().map(ToString::to_string).collect()),
                             cokernel_certificate: None,
                             verified: dual_ok,
                         });
@@ -311,8 +334,9 @@ where
                         }
                         requirement_lifts.push(ReqLiftResultEntry {
                             req_id: req_id.clone(),
+                            jt_tau_vector,
                             liftable: false,
-                            particular_lift: None,
+                            solution_u: None,
                             cokernel_certificate: Some(
                                 certificate.iter().map(ToString::to_string).collect(),
                             ),
@@ -330,7 +354,7 @@ where
             let sub_mat: Vec<Vec<C>> = (0..r)
                 .map(|row_i| cols.iter().map(|&c_j| j_z[row_i][c_j].clone()).collect())
                 .collect();
-            let det = square_det(&sub_mat, zero_c)?;
+            let det = square_det(&sub_mat, zero_c, limits)?;
             if !det.coeff_is_zero() {
                 let pivot_vars = cols
                     .iter()
@@ -341,6 +365,7 @@ where
                     .map(|idx| spec.internal_vars[idx].clone())
                     .collect();
                 nonzero_minors.push(FittingMinorEntry {
+                    eq_indices: (0..r).collect(),
                     pivot_vars,
                     free_vars,
                     determinant: det.to_string(),
@@ -363,7 +388,7 @@ where
             let old_tangent_dim = old_t_basis.len();
             let old_obstruction_dim = e_old_dim.saturating_sub(rref_old.rank);
 
-            for (tc_name, new_polys) in &tc_polys {
+            for (tc_name, extra_polys, new_polys) in &tc_polys {
                 let new_valid = new_polys
                     .iter()
                     .all(|p| p.eval_at(&full_pt).is_ok_and(|v| v.coeff_is_zero()));
@@ -410,8 +435,38 @@ where
                 }
 
                 let tangent_map_surjective = new_valid && old_tangent_dim == new_tangent_dim;
-                let presentation_equivalent =
+                let first_order_invariants_match =
                     tangent_map_surjective && old_obstruction_dim == new_obstruction_dim;
+                let mut ideals_globally_equal = true;
+                for ep in extra_polys {
+                    if polys.is_empty() {
+                        if !ep.is_zero() {
+                            ideals_globally_equal = false;
+                            break;
+                        }
+                    } else if ideal_membership_field_with_limits(
+                        ep,
+                        &polys,
+                        &vars,
+                        MonomialOrder::Grevlex,
+                        limits,
+                    )
+                    .map_err(map_algebra_err)?
+                    .is_none()
+                    {
+                        ideals_globally_equal = false;
+                        break;
+                    }
+                }
+                // 命題 12.23 は必要条件のみを与えるため、大域イデアル一致時のみ Some(true)、
+                // 1次不変量不一致時のみ Some(false)、1次一致だが大域イデアル不一致時は None とする。
+                let presentation_equivalent = if new_valid && ideals_globally_equal {
+                    Some(true)
+                } else if !new_valid || !first_order_invariants_match {
+                    Some(false)
+                } else {
+                    None
+                };
                 theory_comparisons.push(TheoryComparisonEntry {
                     name: tc_name.clone(),
                     old_tangent_dim,
@@ -420,6 +475,8 @@ where
                     lost_tangent_directions,
                     old_obstruction_dim,
                     new_obstruction_dim,
+                    first_order_invariants_match,
+                    ideals_globally_equal,
                     presentation_equivalent,
                 });
             }

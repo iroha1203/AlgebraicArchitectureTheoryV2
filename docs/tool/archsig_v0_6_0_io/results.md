@@ -1522,7 +1522,8 @@ MultiLiftOutcomeDetail = {
         name: String, old_tangent_dim: Nat, new_tangent_dim: Nat,
         tangent_map_surjective: Bool, lost_tangent_directions: String[][],
         old_obstruction_dim: Nat, new_obstruction_dim: Nat,
-        presentation_equivalent: Bool
+        first_order_invariants_match: Bool, ideals_globally_equal: Bool,
+        presentation_equivalent?: Bool
       }[]
     }[],
     reevaluation: ReevalCheck

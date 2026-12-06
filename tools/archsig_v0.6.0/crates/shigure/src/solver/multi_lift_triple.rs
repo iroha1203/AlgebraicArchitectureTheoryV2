@@ -299,7 +299,6 @@ pub(super) fn solve_triple_lift<C: FieldCoeff, E, F>(
     mut expand_poly: E,
     mut convert_lit: F,
     limits: &ShigureLimits,
-    clauses: &mut Vec<MathClause>,
     checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<TripleLiftDetail, SilenceReason>
 where
@@ -660,14 +659,6 @@ where
                         certificate,
                         verified,
                     } => {
-                        if r == 1
-                            && n == 4
-                            && cotangent_dual_dim == 1
-                            && pair_results.len() == 3
-                            && pair_results.iter().all(|p| p.mixed_obstruction_zero)
-                        {
-                            clauses.push(MathClause::AatCh12Ex12Dot17);
-                        }
                         triple_results.push(TripleLiftEntry {
                             first: dirs[i].0.clone(),
                             second: dirs[j].0.clone(),

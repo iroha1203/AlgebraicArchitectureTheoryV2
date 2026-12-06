@@ -146,7 +146,6 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> ShigureOutcome {
                             Poly::from_expr_q,
                             scalar_lit_to_rat,
                             &limits,
-                            &mut clauses,
                             &mut checks,
                         )
                     }
@@ -157,7 +156,6 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> ShigureOutcome {
                             |e, b| Poly::from_expr_fp(e, b, p),
                             |lit| scalar_lit_to_fp(lit, p),
                             &limits,
-                            &mut clauses,
                             &mut checks,
                         ),
                         None => Err(map_algebra_err(AlgebraError::InvalidPrimeModulus {
@@ -188,7 +186,6 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> ShigureOutcome {
                 clauses.push(MathClause::AatCh12Prop12Dot20);
                 clauses.push(MathClause::AatCh12Thm12Dot21);
                 clauses.push(MathClause::AatAppCLemCDot11);
-                clauses.push(MathClause::AatAppCLemCDot12);
                 if !fr.theory_comparisons.is_empty() {
                     clauses.push(MathClause::AatCh12Prop12Dot23);
                 }

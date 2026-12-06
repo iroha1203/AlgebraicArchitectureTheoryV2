@@ -409,9 +409,19 @@ pub(super) fn solve_nonabelian_overlap(
             }
             let mut canonical_classes: BTreeSet<Vec<usize>> = BTreeSet::new();
             let total_b = n.pow(m as u32);
-            for sol in all_sols {
+            let mut budget_exceeded = false;
+            'outer: for sol in all_sols {
                 let mut best: Option<Vec<usize>> = None;
                 for mut code in 0..total_b {
+                    ctx.steps += 1;
+                    if ctx.steps & 1023 == 0 {
+                        crate::control::check_cancelled("multi_lift_overlap_groupoid")
+                            .map_err(map_algebra_err)?;
+                    }
+                    if ctx.steps > limits.max_nonabelian_group_search {
+                        budget_exceeded = true;
+                        break 'outer;
+                    }
                     let mut b = Vec::with_capacity(m);
                     for _ in 0..m {
                         b.push(code % n);
@@ -435,7 +445,11 @@ pub(super) fn solve_nonabelian_overlap(
                     canonical_classes.insert(b);
                 }
             }
-            Some(canonical_classes.len())
+            if budget_exceeded {
+                None
+            } else {
+                Some(canonical_classes.len())
+            }
         }
     } else {
         None

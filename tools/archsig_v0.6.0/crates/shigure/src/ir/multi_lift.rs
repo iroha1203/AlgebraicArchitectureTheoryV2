@@ -122,6 +122,11 @@ pub fn validate_multi_lift_task(
             }
         }
     }
+    if let Some(ov) = &spec.nonabelian_overlap
+        && ov.patches.len() < 3
+    {
+        return Err(err("nonabelian_overlap requires at least three patches"));
+    }
     if let Some(fr) = &spec.future_req
         && (fr.internal_vars.is_empty() || fr.candidates.is_empty())
     {

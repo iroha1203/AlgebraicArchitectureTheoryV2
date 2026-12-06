@@ -344,14 +344,16 @@ impl NonAbelianOverlapDetail {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReqLiftResultEntry {
     pub req_id: String,
+    pub jt_tau_vector: Vec<String>,
     pub liftable: bool,
-    pub particular_lift: Option<Vec<String>>,
+    pub solution_u: Option<Vec<String>>,
     pub cokernel_certificate: Option<Vec<String>>,
     pub verified: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FittingMinorEntry {
+    pub eq_indices: Vec<usize>,
     pub pivot_vars: Vec<String>,
     pub free_vars: Vec<String>,
     pub determinant: String,
@@ -366,7 +368,9 @@ pub struct TheoryComparisonEntry {
     pub lost_tangent_directions: Vec<Vec<String>>,
     pub old_obstruction_dim: usize,
     pub new_obstruction_dim: usize,
-    pub presentation_equivalent: bool,
+    pub first_order_invariants_match: bool,
+    pub ideals_globally_equal: bool,
+    pub presentation_equivalent: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -413,13 +417,17 @@ impl FutureReqDetail {
                     .map(|rl| {
                         let mut ro = JsonObject::from([
                             ("req_id".into(), Json::str(&rl.req_id)),
+                            (
+                                "jt_tau_vector".into(),
+                                Json::Arr(rl.jt_tau_vector.iter().map(Json::str).collect()),
+                            ),
                             ("liftable".into(), Json::Bool(rl.liftable)),
                             ("verified".into(), Json::Bool(rl.verified)),
                         ]);
-                        if let Some(p) = &rl.particular_lift {
+                        if let Some(u) = &rl.solution_u {
                             ro.insert(
-                                "particular_lift".into(),
-                                Json::Arr(p.iter().map(Json::str).collect()),
+                                "solution_u".into(),
+                                Json::Arr(u.iter().map(Json::str).collect()),
                             );
                         }
                         if let Some(cert) = &rl.cokernel_certificate {
@@ -437,6 +445,15 @@ impl FutureReqDetail {
                     .map(|m| {
                         Json::obj([
                             (
+                                "eq_indices",
+                                Json::Arr(
+                                    m.eq_indices
+                                        .iter()
+                                        .map(|&idx| Json::Nat(idx as u64))
+                                        .collect(),
+                                ),
+                            ),
+                            (
                                 "pivot_vars",
                                 Json::Arr(m.pivot_vars.iter().map(Json::str).collect()),
                             ),
@@ -452,16 +469,22 @@ impl FutureReqDetail {
                     .theory_comparisons
                     .iter()
                     .map(|tc| {
-                        Json::obj([
-                            ("name", Json::str(&tc.name)),
-                            ("old_tangent_dim", Json::Nat(tc.old_tangent_dim as u64)),
-                            ("new_tangent_dim", Json::Nat(tc.new_tangent_dim as u64)),
+                        let mut obj = JsonObject::from([
+                            ("name".into(), Json::str(&tc.name)),
                             (
-                                "tangent_map_surjective",
+                                "old_tangent_dim".into(),
+                                Json::Nat(tc.old_tangent_dim as u64),
+                            ),
+                            (
+                                "new_tangent_dim".into(),
+                                Json::Nat(tc.new_tangent_dim as u64),
+                            ),
+                            (
+                                "tangent_map_surjective".into(),
                                 Json::Bool(tc.tangent_map_surjective),
                             ),
                             (
-                                "lost_tangent_directions",
+                                "lost_tangent_directions".into(),
                                 Json::Arr(
                                     tc.lost_tangent_directions
                                         .iter()
@@ -470,18 +493,26 @@ impl FutureReqDetail {
                                 ),
                             ),
                             (
-                                "old_obstruction_dim",
+                                "old_obstruction_dim".into(),
                                 Json::Nat(tc.old_obstruction_dim as u64),
                             ),
                             (
-                                "new_obstruction_dim",
+                                "new_obstruction_dim".into(),
                                 Json::Nat(tc.new_obstruction_dim as u64),
                             ),
                             (
-                                "presentation_equivalent",
-                                Json::Bool(tc.presentation_equivalent),
+                                "first_order_invariants_match".into(),
+                                Json::Bool(tc.first_order_invariants_match),
                             ),
-                        ])
+                            (
+                                "ideals_globally_equal".into(),
+                                Json::Bool(tc.ideals_globally_equal),
+                            ),
+                        ]);
+                        if let Some(eq) = tc.presentation_equivalent {
+                            obj.insert("presentation_equivalent".into(), Json::Bool(eq));
+                        }
+                        Json::Obj(obj)
                     })
                     .collect();
                 Json::obj([

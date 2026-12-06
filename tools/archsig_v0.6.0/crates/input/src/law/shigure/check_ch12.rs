@@ -396,8 +396,11 @@ fn check_overlap<E: InputError>(
         "`nonabelian_overlap` patches",
         raw.span,
     )?;
-    if patches.len() < 2 {
-        return p4_type_err(p_span, "`nonabelian_overlap` requires at least two patches");
+    if patches.len() < 3 {
+        return p4_type_err(
+            p_span,
+            "`nonabelian_overlap` requires at least three patches",
+        );
     }
     let patch_idx: HashMap<&str, usize> = patches
         .iter()
@@ -863,6 +866,17 @@ reading Ch12R {{
                   mul_table [[e, a, b], [a, a, e], [b, e, a]];
                   patches [U0, U1];
                   transition (U0, U1) = a;
+                }
+            }"#,
+            // Fewer than 3 patches in nonabelian_overlap (law.md requires >= 3)
+            r#"shigure multi_lift BadTwoPatches {
+                origin static_analysis "a.rs";
+                nonabelian_overlap {
+                  elements [e, r, s];
+                  identity e;
+                  mul_table [[e, r, s], [r, s, e], [s, e, r]];
+                  patches [U0, U1];
+                  transition (U0, U1) = r;
                 }
             }"#,
             // Non-automorphism psi on Z/3Z (r -> s fails identity or hom, wait swap r<->s IS auto, swap e<->r fails!)
