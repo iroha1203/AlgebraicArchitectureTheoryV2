@@ -242,12 +242,12 @@ fn build_affine_substitution_matrix<C: OpenRepairField>(
 fn compose_affine<C: OpenRepairField>(
     outer: &LinearSys<C>,
     inner: &LinearSys<C>,
+    n_in: usize,
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<LinearSys<C>, SilenceReason> {
     let m = outer.0.len();
-    let p = inner.0.first().map_or(0, Vec::len);
-    let mut out_mat = vec![vec![zero.zero_like(); p]; m];
+    let mut out_mat = vec![vec![zero.zero_like(); n_in]; m];
     let mut out_const = Vec::with_capacity(m);
     for (out_row, (outer_row, outer_c)) in out_mat.iter_mut().zip(outer.0.iter().zip(&outer.1)) {
         let mut c_acc = outer_c.clone();
@@ -270,8 +270,12 @@ fn compose_affine<C: OpenRepairField>(
 }
 
 fn is_identity_affine<C: OpenRepairField>(map: &LinearSys<C>, zero: &C) -> bool {
+    let n = map.0.len();
+    if map.1.len() != n {
+        return false;
+    }
     for (i, (row, c)) in map.0.iter().zip(&map.1).enumerate() {
-        if !c.coeff_is_zero() {
+        if row.len() != n || !c.coeff_is_zero() {
             return false;
         }
         for (j, val) in row.iter().enumerate() {
@@ -326,6 +330,13 @@ pub(super) fn verify_strict_iso_witness<C: OpenRepairField>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<(bool, String), SilenceReason> {
+    if ir.before_side.internal_vars.len() != ir.after_side.internal_vars.len() {
+        return Ok((
+            false,
+            "strict_iso cannot hold when before and after internal variable dimensions differ"
+                .to_owned(),
+        ));
+    }
     let Some(fwd) = build_affine_substitution_matrix(
         &iso.forward,
         &ir.after_side.internal_vars,
@@ -357,17 +368,16 @@ pub(super) fn verify_strict_iso_witness<C: OpenRepairField>(
         ));
     };
 
-    let gf = compose_affine(&bwd, &fwd, zero, limits)?;
-    let fg = compose_affine(&fwd, &bwd, zero, limits)?;
+    let n_b = ir.before_side.internal_vars.len() + ir.shared_vars.len();
+    let n_a = ir.after_side.internal_vars.len() + ir.shared_vars.len();
+    let gf = compose_affine(&bwd, &fwd, n_b, zero, limits)?;
+    let fg = compose_affine(&fwd, &bwd, n_a, zero, limits)?;
     if !is_identity_affine(&gf, zero) || !is_identity_affine(&fg, zero) {
         return Ok((
             false,
             "strict_iso forward and backward maps are not mutual inverses".to_owned(),
         ));
     }
-
-    let n_b = ir.before_side.internal_vars.len() + ir.shared_vars.len();
-    let n_a = ir.after_side.internal_vars.len() + ir.shared_vars.len();
     for (b_mat, b_rhs, a_mat, a_rhs) in scope_systems {
         let a_pull = pullback_system(&(a_mat.clone(), a_rhs.clone()), &fwd, n_b, zero, limits)?;
         let b_pull = pullback_system(&(b_mat.clone(), b_rhs.clone()), &bwd, n_a, zero, limits)?;

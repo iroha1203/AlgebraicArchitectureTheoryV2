@@ -426,6 +426,41 @@ reading R {
             .any(|c| c.condition == "invertible_kernel_transport" && !c.satisfied)
     );
 
+    // Round 2 P1 regression: 0-var vs 1-var strict_iso dimension mismatch must be refuted
+    for (name, before_vars, after_vars, fwd_body, bwd_body) in [
+        ("IsoDim0to1", "[]", "[w]", "w = 0;", ""),
+        ("IsoDim1to0", "[y]", "[]", "", "y = 0;"),
+    ] {
+        let law_dim = format!(
+            r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {{
+  shigure open_repair {name} {{
+    domain Fp(3);
+    origin static_analysis "src/iso.rs";
+    internal_replace {{
+      shared_vars [];
+      before {{ internal_vars {before_vars}; }}
+      after {{ internal_vars {after_vars}; }}
+      strict_iso {{
+        forward {{ {fwd_body} }}
+        backward {{ {bwd_body} }}
+      }}
+    }}
+  }}
+}}
+"#
+        );
+        let out_dim = run_law(&law_dim);
+        assert_eq!(out_dim.verdict, Verdict::Refuted, "{name}");
+        let ir_dim = out_dim
+            .open_repair
+            .expect("d")
+            .internal_replace
+            .expect("ir");
+        assert_eq!(ir_dim.strict_iso_verified, Some(false), "{name}");
+        assert_eq!(ir_dim.groupoid_equivalent, Some(false), "{name}");
+    }
+
     let inputs = check_inputs(
         InputSources::from_bytes(
             vec![DEFS_JSON.as_bytes().to_vec()],
