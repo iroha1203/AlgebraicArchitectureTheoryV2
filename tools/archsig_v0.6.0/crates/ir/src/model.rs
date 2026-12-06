@@ -74,6 +74,7 @@ impl IrRat {
 /// IR 内の正規化済み観測値（`Missing` とは型レベルで分離）。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IrValue {
+    Missing,
     Unit,
     Bool(bool),
     Str(String),
@@ -181,7 +182,7 @@ pub struct IrSubject {
     pub is_arrow: bool,
     pub owned_by: Option<String>,
     pub children: BTreeSet<String>,
-    pub arrow_endpoints: Option<(String, String)>,
+    pub arrow_endpoints: Option<(Option<String>, Option<String>)>,
     pub provenance: ProvenanceRef,
     pub fields: BTreeMap<String, FieldState>,
     pub missing_map_keys: BTreeMap<String, BTreeSet<String>>,
@@ -342,6 +343,7 @@ pub struct IrChange {
     pub fixed_fields: BTreeSet<(String, String)>,
     pub allows: Vec<IrAllowRule>,
     pub target_fields: BTreeSet<(String, String)>,
+    pub referenced_views: BTreeSet<String>,
     pub observe_cost_fields: BTreeSet<(String, String)>,
     pub has_rem_observation: bool,
     pub has_goal: bool,
@@ -363,7 +365,10 @@ pub struct IrCorrespondence {
     pub qname: String,
     pub module: String,
     pub name: String,
+    pub params: Vec<(String, ResolvedType)>,
     pub preserved_decls: BTreeSet<String>,
+    pub referenced_ops: BTreeSet<String>,
+    pub referenced_views: BTreeSet<String>,
     pub support_fields: BTreeSet<(String, String)>,
     pub has_symmetry: bool,
     pub raw_ast: CorrespondenceDecl,

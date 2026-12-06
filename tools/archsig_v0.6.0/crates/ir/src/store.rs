@@ -49,19 +49,31 @@ impl HandleRef {
 }
 
 pub fn validate_handle_id(handle: &str) -> IrResult<()> {
-    if !handle.starts_with("h_") || handle.len() > 64 {
+    let Some(rest) = handle.strip_prefix("h_") else {
         return Err(IrError::invalid_handle_ref(
             handle,
-            "handle must start with `h_` and fit within 64 chars",
+            "handle must start with `h_` and fit `h_<cmd3>_<hex>` within 64 chars",
         ));
-    }
-    if !handle
-        .bytes()
-        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    };
+    let Some((cmd, suffix)) = rest.split_once('_') else {
+        return Err(IrError::invalid_handle_ref(
+            handle,
+            "handle must have format `h_<cmd3>_<hex>`",
+        ));
+    };
+    if handle.len() > 64
+        || cmd.len() < 2
+        || suffix.is_empty()
+        || !cmd
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        || !suffix
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
     {
         return Err(IrError::invalid_handle_ref(
             handle,
-            "handle must contain only lowercase ASCII alphanumerics or `_`",
+            "handle must follow `h_<cmd>_<hex>` with lowercase ASCII alphanumerics",
         ));
     }
     Ok(())
@@ -193,7 +205,9 @@ pub fn load_handle(state_dir: &Path, handle: &str) -> IrResult<StoredHandle> {
     }
     let text = read_no_symlink(&path)?;
     let wire = parse_wire_json(text.as_bytes())?;
-    StoredHandle::from_wire_json(&wire)
+    let stored = StoredHandle::from_wire_json(&wire)?;
+    stored.envelope.validate(true)?;
+    Ok(stored)
 }
 
 /// 現在の `ir_digest` と照合しつつ `<handle>` または `<handle>#<idx>` を読み込む（不一致時は `stale_handle`）。

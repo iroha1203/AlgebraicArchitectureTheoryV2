@@ -5,6 +5,7 @@ pub mod codes;
 pub mod dep_graph;
 pub mod envelope;
 pub mod error;
+pub(crate) mod ir_digest;
 pub mod json_wire;
 pub mod lower;
 pub mod lower_laws;

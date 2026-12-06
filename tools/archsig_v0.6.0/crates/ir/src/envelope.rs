@@ -541,18 +541,32 @@ impl ResponseEnvelope {
             ));
         }
 
-        if let Some(ps) = &self.proof_scope
-            && ps.vacuously_true_empty_fiber
-        {
-            if self.verdict != Verdict::Undetermined {
-                return Err(IrError::invalid_envelope(
-                    "`vacuously_true_empty_fiber: true` must return `verdict: \"undetermined\"`",
-                ));
+        for (idx, c) in self.candidates.iter().enumerate() {
+            if c.index != idx {
+                return Err(IrError::invalid_envelope(format!(
+                    "candidates[{idx}] must have sequential index {idx}, got {}",
+                    c.index
+                )));
             }
-            let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
-            if !self.findings.iter().any(|f| f.code == empty_code) {
+        }
+
+        let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
+        let has_empty_finding = self.findings.iter().any(|f| f.code == empty_code);
+        if let Some(ps) = &self.proof_scope {
+            if ps.vacuously_true_empty_fiber {
+                if self.verdict != Verdict::Undetermined {
+                    return Err(IrError::invalid_envelope(
+                        "`vacuously_true_empty_fiber: true` must return `verdict: \"undetermined\"`",
+                    ));
+                }
+                if !has_empty_finding {
+                    return Err(IrError::invalid_envelope(
+                        "`vacuously_true_empty_fiber: true` requires an `empty_interpretation_fiber` finding",
+                    ));
+                }
+            } else if has_empty_finding {
                 return Err(IrError::invalid_envelope(
-                    "`vacuously_true_empty_fiber: true` requires an `empty_interpretation_fiber` finding",
+                    "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
                 ));
             }
         }

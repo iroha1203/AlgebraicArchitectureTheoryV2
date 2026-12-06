@@ -82,7 +82,11 @@ impl SourceLocation {
 /// `[start, end)` 半開バイト範囲を 1-based 両端包含 `(line_start, line_end)` へ逆写像する。
 pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
     let bytes = text.as_bytes();
-    if start > end || end > bytes.len() {
+    if start > end
+        || end > bytes.len()
+        || !text.is_char_boundary(start)
+        || !text.is_char_boundary(end)
+    {
         return None;
     }
     let sf = SourceFile::new(0, "<mem>".to_owned(), text.to_owned());
@@ -90,10 +94,13 @@ pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(
     if total_lines == 0 {
         return Some((1, 1));
     }
-    let ls = sf.line_col(start).line;
-    let end_probe = if end > start { end - 1 } else { start };
-    let le = sf.line_col(end_probe).line;
-    Some((ls, le.max(ls).min(total_lines)))
+    let ls = sf.line_col(start).line.min(total_lines);
+    let mut end_probe = if end > start { end - 1 } else { start };
+    while end_probe > start && !text.is_char_boundary(end_probe) {
+        end_probe -= 1;
+    }
+    let le = sf.line_col(end_probe).line.max(ls).min(total_lines);
+    Some((ls, le))
 }
 
 /// `CheckedOrigin`・任意の `LockFile`・任意のワークスペース `root_dir` から `ProvenanceRef` を解決する。

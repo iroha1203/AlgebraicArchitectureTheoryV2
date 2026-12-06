@@ -163,7 +163,7 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 ch_node.clone(),
             );
         }
-        for dq in &ch.fixed_decls {
+        for dq in ch.fixed_decls.iter().chain(ch.referenced_views.iter()) {
             if let Some(&dk) = inp.decl_kind_lookup.get(dq) {
                 graph.add_edge(
                     IrNode::LawDecl {
@@ -191,7 +191,12 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 node.clone(),
             );
         }
-        for dq in &corr.preserved_decls {
+        for dq in corr
+            .preserved_decls
+            .iter()
+            .chain(corr.referenced_ops.iter())
+            .chain(corr.referenced_views.iter())
+        {
             if let Some(&dk) = inp.decl_kind_lookup.get(dq) {
                 graph.add_edge(
                     IrNode::LawDecl {

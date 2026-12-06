@@ -123,6 +123,8 @@ pub enum BackendKind {
     MultiLift,
     Assemble,
     AssembleMap,
+    Localize,
+    Diagnose,
     Diagram,
     Visibility,
     Path,
@@ -145,7 +147,7 @@ pub enum BackendKind {
 }
 
 impl BackendKind {
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 38] = [
         Self::BasicEval,
         Self::Partial,
         Self::SafeScheme,
@@ -163,6 +165,8 @@ impl BackendKind {
         Self::MultiLift,
         Self::Assemble,
         Self::AssembleMap,
+        Self::Localize,
+        Self::Diagnose,
         Self::Diagram,
         Self::Visibility,
         Self::Path,
@@ -203,6 +207,8 @@ impl BackendKind {
             Self::MultiLift => "multi_lift",
             Self::Assemble => "assemble",
             Self::AssembleMap => "assemble_map",
+            Self::Localize => "localize",
+            Self::Diagnose => "diagnose",
             Self::Diagram => "diagram",
             Self::Visibility => "visibility",
             Self::Path => "path",

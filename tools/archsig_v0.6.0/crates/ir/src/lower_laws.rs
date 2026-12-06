@@ -1,8 +1,8 @@
 //! Law DSL（`view` / `expose` / `invariant` / `operation` / `change` / `correspondence` / `migration`）の IR 低下補助。
 
 use crate::classify::{
-    classify_expr_class, classify_operation_class, collect_change_fields, collect_expr_refs,
-    collect_view_refs, resolve_law_decl_qname,
+    classify_expr_class, classify_operation_class, collect_expr_refs, collect_view_refs,
+    resolve_law_decl_qname,
 };
 use crate::error::IrResult;
 use crate::model::{
@@ -12,11 +12,11 @@ use crate::model::{
 use crate::provenance::ProvenanceRef;
 use archsig_lang::ast::expr::{Expr, ExprKind};
 use archsig_lang::ast::law::{
-    ChangeClause, CorrClause, ExposeClause, FixTarget, LawDecl, MigrationClause,
+    ChangeClause, CorrClause, ExposeClause, FixTarget, LawDecl, MigrationClause, WordStep,
 };
-use archsig_lang::ast::types::RatOrIntLit;
+use archsig_lang::ast::types::{DeclRef, RatOrIntLit};
 use archsig_lang::check::CheckedBundle;
-use archsig_lang::check::law::CheckedLawCatalog;
+use archsig_lang::check::law::{CheckedLawCatalog, LawDeclKind};
 use archsig_lang::check::schema::{CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -113,6 +113,30 @@ fn resolve_module_params(
     out
 }
 
+fn expand_refs_with_views(
+    exprs: &[&Expr],
+    params: &[(String, ResolvedType)],
+    module_name: &str,
+    using_schemas: &[String],
+    laws: &CheckedLawCatalog,
+    catalog: &CheckedSchemaCatalog,
+    views: &BTreeMap<String, IrView>,
+) -> (BTreeSet<(String, String)>, BTreeSet<String>) {
+    let mut fields = BTreeSet::new();
+    let mut view_qnames = BTreeSet::new();
+    for e in exprs {
+        let r = collect_expr_refs(e, params, module_name, using_schemas, laws, catalog);
+        fields.extend(r.type_fields);
+        for vq in r.view_qnames {
+            view_qnames.insert(vq.clone());
+            if let Some(v) = views.get(&vq) {
+                fields.extend(v.support_fields.iter().cloned());
+            }
+        }
+    }
+    (fields, view_qnames)
+}
+
 fn expand_refs(
     exprs: &[&Expr],
     params: &[(String, ResolvedType)],
@@ -122,17 +146,85 @@ fn expand_refs(
     catalog: &CheckedSchemaCatalog,
     views: &BTreeMap<String, IrView>,
 ) -> BTreeSet<(String, String)> {
-    let mut out = BTreeSet::new();
-    for e in exprs {
-        let r = collect_expr_refs(e, params, module_name, using_schemas, laws, catalog);
-        out.extend(r.type_fields);
-        for vq in r.view_qnames {
-            if let Some(v) = views.get(&vq) {
-                out.extend(v.support_fields.iter().cloned());
-            }
+    expand_refs_with_views(
+        exprs,
+        params,
+        module_name,
+        using_schemas,
+        laws,
+        catalog,
+        views,
+    )
+    .0
+}
+
+fn resolve_op_qname(
+    name: &str,
+    module_name: &str,
+    laws: &CheckedLawCatalog,
+    span: archsig_lang::span::Span,
+) -> Option<String> {
+    let dref = DeclRef {
+        module: None,
+        name: name.to_owned(),
+        span,
+    };
+    let q = resolve_law_decl_qname(&dref, module_name, laws)?;
+    let (mn, short) = q.split_once('.')?;
+    let is_op = laws
+        .modules
+        .get(mn)
+        .and_then(|lm| lm.decl_kinds.get(short))
+        .is_some_and(|dk| *dk == LawDeclKind::Operation);
+    is_op.then_some(q)
+}
+
+struct WordStepCtx<'a> {
+    outer_params: &'a [(String, ResolvedType)],
+    module_name: &'a str,
+    using_schemas: &'a [String],
+    laws: &'a CheckedLawCatalog,
+    catalog: &'a CheckedSchemaCatalog,
+    views: &'a BTreeMap<String, IrView>,
+}
+
+struct CorrAcc {
+    preserved_decls: BTreeSet<String>,
+    referenced_ops: BTreeSet<String>,
+    referenced_views: BTreeSet<String>,
+    support_fields: BTreeSet<(String, String)>,
+    has_symmetry: bool,
+}
+
+fn collect_word_steps(
+    steps: &[WordStep],
+    wparams: &[archsig_lang::ast::types::Param],
+    ctx: &WordStepCtx<'_>,
+    acc: &mut CorrAcc,
+) {
+    let mut combined = ctx.outer_params.to_vec();
+    combined.extend(resolve_module_params(
+        wparams,
+        ctx.using_schemas,
+        ctx.catalog,
+    ));
+    for step in steps {
+        if let Some(oq) = resolve_op_qname(&step.op, ctx.module_name, ctx.laws, step.span) {
+            acc.referenced_ops.insert(oq);
         }
+        let arg_refs: Vec<&Expr> = step.args.iter().collect();
+        let (fs, vs) = expand_refs_with_views(
+            &arg_refs,
+            &combined,
+            ctx.module_name,
+            ctx.using_schemas,
+            ctx.laws,
+            ctx.catalog,
+            ctx.views,
+        );
+        acc.support_fields.extend(fs);
+        acc.referenced_views.extend(vs);
     }
-    out
 }
 
 pub(crate) fn lower_exposes(
@@ -367,6 +459,8 @@ pub(crate) fn lower_change_model(
                 let mut fixed_decls = BTreeSet::new();
                 let mut fixed_fields = BTreeSet::new();
                 let mut allows = Vec::new();
+                let mut target_fields = BTreeSet::new();
+                let mut referenced_views = BTreeSet::new();
                 let mut observe_cost_fields = BTreeSet::new();
                 let mut has_rem_observation = false;
                 let mut goals = Vec::new();
@@ -383,31 +477,45 @@ pub(crate) fn lower_change_model(
                                 if let Some(&ty) = pmap.get(target.as_str())
                                     && let Some(tq) = type_qname_of(ty)
                                 {
-                                    fixed_fields.insert((tq, field.clone()));
+                                    fixed_fields.insert((tq.clone(), field.clone()));
+                                    target_fields.insert((tq, field.clone()));
                                 }
                             }
                         },
                         ChangeClause::Allow {
                             target,
                             field,
+                            value,
                             cost,
                             ..
                         } => {
                             if let Some(&ty) = pmap.get(target.as_str())
                                 && let Some(tq) = type_qname_of(ty)
                             {
+                                target_fields.insert((tq.clone(), field.clone()));
                                 allows.push(IrAllowRule {
                                     target_param: target.clone(),
                                     type_field: (tq, field.clone()),
                                     cost: cost.as_ref().map(lower_rat),
                                 });
                             }
+                            let (fs, vs) = expand_refs_with_views(
+                                &[value],
+                                &params,
+                                mn,
+                                &lm.using_schemas,
+                                laws,
+                                catalog,
+                                views,
+                            );
+                            target_fields.extend(fs);
+                            referenced_views.extend(vs);
                         }
                         ChangeClause::ObserveCost { expr, .. } => {
                             if expr_has_rem(expr) {
                                 has_rem_observation = true;
                             }
-                            observe_cost_fields.extend(expand_refs(
+                            let (fs, vs) = expand_refs_with_views(
                                 &[expr],
                                 &params,
                                 mn,
@@ -415,17 +523,58 @@ pub(crate) fn lower_change_model(
                                 laws,
                                 catalog,
                                 views,
-                            ));
+                            );
+                            observe_cost_fields.extend(fs.iter().cloned());
+                            target_fields.extend(fs);
+                            referenced_views.extend(vs);
                         }
-                        ChangeClause::Goal { expr, .. } => goals.push(expr.clone()),
-                        ChangeClause::Invertible { expr, .. } => invertibles.push(expr.clone()),
+                        ChangeClause::Goal { expr, .. } => {
+                            let (fs, vs) = expand_refs_with_views(
+                                &[expr],
+                                &params,
+                                mn,
+                                &lm.using_schemas,
+                                laws,
+                                catalog,
+                                views,
+                            );
+                            target_fields.extend(fs);
+                            referenced_views.extend(vs);
+                            goals.push(expr.clone());
+                        }
+                        ChangeClause::Invertible { expr, .. } => {
+                            let (fs, vs) = expand_refs_with_views(
+                                &[expr],
+                                &params,
+                                mn,
+                                &lm.using_schemas,
+                                laws,
+                                catalog,
+                                views,
+                            );
+                            target_fields.extend(fs);
+                            referenced_views.extend(vs);
+                            invertibles.push(expr.clone());
+                        }
                     }
                 }
-                let mut target_fields =
-                    collect_change_fields(ch, &params, mn, &lm.using_schemas, laws, catalog);
+                if let Some(w) = &ch.when_expr {
+                    let (fs, vs) = expand_refs_with_views(
+                        &[w],
+                        &params,
+                        mn,
+                        &lm.using_schemas,
+                        laws,
+                        catalog,
+                        views,
+                    );
+                    target_fields.extend(fs);
+                    referenced_views.extend(vs);
+                }
                 for dq in &fixed_decls {
                     if let Some(v) = views.get(dq) {
                         target_fields.extend(v.support_fields.iter().cloned());
+                        referenced_views.insert(dq.clone());
                     }
                 }
                 let has_goal = !goals.is_empty();
@@ -442,6 +591,7 @@ pub(crate) fn lower_change_model(
                         fixed_fields,
                         allows,
                         target_fields,
+                        referenced_views,
                         observe_cost_fields,
                         has_rem_observation,
                         has_goal,
@@ -474,13 +624,25 @@ pub(crate) fn lower_correspondence_model(
                     let params = resolve_module_params(&all_raw_params, &lm.using_schemas, catalog);
                     let pmap: HashMap<&str, &ResolvedType> =
                         params.iter().map(|(n, t)| (n.as_str(), t)).collect();
-                    let mut preserved_decls = BTreeSet::new();
-                    let mut support_fields = BTreeSet::new();
-                    let mut has_symmetry = false;
+                    let mut acc = CorrAcc {
+                        preserved_decls: BTreeSet::new(),
+                        referenced_ops: BTreeSet::new(),
+                        referenced_views: BTreeSet::new(),
+                        support_fields: BTreeSet::new(),
+                        has_symmetry: false,
+                    };
+                    let wctx = WordStepCtx {
+                        outer_params: &params,
+                        module_name: mn,
+                        using_schemas: &lm.using_schemas,
+                        laws,
+                        catalog,
+                        views,
+                    };
                     for cl in &corr.clauses {
                         match cl {
                             CorrClause::Map { left, right, .. } => {
-                                support_fields.extend(expand_refs(
+                                let (fs, vs) = expand_refs_with_views(
                                     &[left, right],
                                     &params,
                                     mn,
@@ -488,7 +650,9 @@ pub(crate) fn lower_correspondence_model(
                                     laws,
                                     catalog,
                                     views,
-                                ));
+                                );
+                                acc.support_fields.extend(fs);
+                                acc.referenced_views.extend(vs);
                             }
                             CorrClause::Lift {
                                 target,
@@ -499,9 +663,9 @@ pub(crate) fn lower_correspondence_model(
                                 if let Some(&ty) = pmap.get(target.as_str())
                                     && let Some(tq) = type_qname_of(ty)
                                 {
-                                    support_fields.insert((tq, field.clone()));
+                                    acc.support_fields.insert((tq, field.clone()));
                                 }
-                                support_fields.extend(expand_refs(
+                                let (fs, vs) = expand_refs_with_views(
                                     &[expr],
                                     &params,
                                     mn,
@@ -509,10 +673,12 @@ pub(crate) fn lower_correspondence_model(
                                     laws,
                                     catalog,
                                     views,
-                                ));
+                                );
+                                acc.support_fields.extend(fs);
+                                acc.referenced_views.extend(vs);
                             }
                             CorrClause::Domain { expr, .. } => {
-                                support_fields.extend(expand_refs(
+                                let (fs, vs) = expand_refs_with_views(
                                     &[expr],
                                     &params,
                                     mn,
@@ -520,17 +686,44 @@ pub(crate) fn lower_correspondence_model(
                                     laws,
                                     catalog,
                                     views,
-                                ));
+                                );
+                                acc.support_fields.extend(fs);
+                                acc.referenced_views.extend(vs);
                             }
                             CorrClause::Preserve { target, .. } => {
                                 if let Some(dq) = resolve_law_decl_qname(target, mn, laws) {
-                                    preserved_decls.insert(dq);
+                                    acc.preserved_decls.insert(dq);
+                                }
+                            }
+                            CorrClause::Translate {
+                                from_op,
+                                to_ops,
+                                span,
+                            } => {
+                                for name in std::iter::once(from_op).chain(to_ops.iter()) {
+                                    if let Some(oq) = resolve_op_qname(name, mn, laws, *span) {
+                                        acc.referenced_ops.insert(oq);
+                                    }
+                                }
+                            }
+                            CorrClause::CheckWord {
+                                params: wparams,
+                                steps,
+                                ..
+                            }
+                            | CorrClause::LiftWord {
+                                params: wparams,
+                                steps,
+                                ..
+                            } => collect_word_steps(steps, wparams, &wctx, &mut acc),
+                            CorrClause::Transition { name, span } => {
+                                if let Some(oq) = resolve_op_qname(name, mn, laws, *span) {
+                                    acc.referenced_ops.insert(oq);
                                 }
                             }
                             CorrClause::Symmetry { .. } | CorrClause::AllowSymmetry { .. } => {
-                                has_symmetry = true;
+                                acc.has_symmetry = true;
                             }
-                            _ => {}
                         }
                     }
                     correspondences.insert(
@@ -539,9 +732,12 @@ pub(crate) fn lower_correspondence_model(
                             qname,
                             module: mn.clone(),
                             name: corr.name.clone(),
-                            preserved_decls,
-                            support_fields,
-                            has_symmetry,
+                            params,
+                            preserved_decls: acc.preserved_decls,
+                            referenced_ops: acc.referenced_ops,
+                            referenced_views: acc.referenced_views,
+                            support_fields: acc.support_fields,
+                            has_symmetry: acc.has_symmetry,
                             raw_ast: corr.clone(),
                         },
                     );

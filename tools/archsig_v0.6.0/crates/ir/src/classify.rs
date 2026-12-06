@@ -505,24 +505,32 @@ pub fn classify_expr_class(
     }
     let has_z =
         stats.has_typed_z || (stats.has_int_lit && !stats.has_q && stats.fp_moduli.is_empty());
-    if !has_z && !stats.has_q && stats.fp_moduli.is_empty() && !stats.has_nonpoly {
-        return ExprClass::Finite;
-    }
     if stats.has_nonpoly || stats.has_quant {
         return ExprClass::General;
     }
-    if stats.is_nonlinear {
-        return ExprClass::Polynomial;
+    let ring_count = usize::from(has_z) + usize::from(stats.has_q) + stats.fp_moduli.len();
+    if ring_count == 0 {
+        return ExprClass::Finite;
     }
-    if has_z && !stats.has_q && stats.fp_moduli.is_empty() {
-        return if stats.has_ineq {
+    if ring_count != 1 {
+        return ExprClass::General;
+    }
+    if stats.is_nonlinear {
+        return if stats.has_ineq || stats.has_num_neq_or_in {
+            ExprClass::General
+        } else {
+            ExprClass::Polynomial
+        };
+    }
+    if has_z {
+        return if stats.has_ineq || stats.has_num_neq_or_in {
             ExprClass::General
         } else {
             ExprClass::AffineZ
         };
     }
-    if stats.has_q && !has_z && stats.fp_moduli.is_empty() {
-        if stats.has_strict_ineq {
+    if stats.has_q {
+        if stats.has_strict_ineq || stats.has_num_neq_or_in {
             return ExprClass::General;
         }
         return if stats.has_ineq {
@@ -531,13 +539,12 @@ pub fn classify_expr_class(
             ExprClass::AffineQ
         };
     }
-    if stats.fp_moduli.len() == 1
-        && !has_z
-        && !stats.has_q
-        && !stats.has_ineq
-        && let Some(p) = stats.fp_moduli.iter().next()
-    {
-        return ExprClass::AffineFp(p.clone());
+    if let Some(p) = stats.fp_moduli.iter().next() {
+        return if stats.has_ineq || stats.has_num_neq_or_in {
+            ExprClass::General
+        } else {
+            ExprClass::AffineFp(p.clone())
+        };
     }
     ExprClass::General
 }
@@ -550,6 +557,7 @@ struct ClassStats {
     fp_moduli: BTreeSet<BigUint>,
     has_ineq: bool,
     has_strict_ineq: bool,
+    has_num_neq_or_in: bool,
     is_nonlinear: bool,
     has_quant: bool,
     has_nonpoly: bool,
@@ -586,11 +594,19 @@ fn contains_runtime_value(expr: &Expr) -> bool {
         ExprKind::Binary { lhs, rhs, .. } => {
             contains_runtime_value(lhs) || contains_runtime_value(rhs)
         }
-        ExprKind::Call { args, .. } | ExprKind::Tuple(args) => {
-            args.iter().any(contains_runtime_value)
+        ExprKind::Call { callee, args } => {
+            contains_runtime_value(callee) || args.iter().any(contains_runtime_value)
         }
+        ExprKind::Tuple(args) => args.iter().any(contains_runtime_value),
         _ => true,
     }
+}
+
+fn is_num_or_unknown(ty: &Option<ResolvedType>) -> bool {
+    matches!(
+        ty,
+        None | Some(ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))
+    )
 }
 
 fn analyze_expr_scoped(
@@ -650,6 +666,19 @@ fn analyze_expr_scoped(
                     stats.has_strict_ineq = true;
                 }
                 BinaryOp::LtEq | BinaryOp::GtEq => stats.has_ineq = true,
+                BinaryOp::NotEq => {
+                    let lty = infer_type(lhs, cur_vars, c);
+                    let rty = infer_type(rhs, cur_vars, c);
+                    if is_num_or_unknown(&lty) || is_num_or_unknown(&rty) {
+                        stats.has_num_neq_or_in = true;
+                    }
+                }
+                BinaryOp::In => {
+                    let lty = infer_type(lhs, cur_vars, c);
+                    if is_num_or_unknown(&lty) {
+                        stats.has_num_neq_or_in = true;
+                    }
+                }
                 BinaryOp::Mul if contains_runtime_value(lhs) && contains_runtime_value(rhs) => {
                     stats.is_nonlinear = true;
                 }
