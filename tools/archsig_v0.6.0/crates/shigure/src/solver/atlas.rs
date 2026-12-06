@@ -712,6 +712,7 @@ fn atlas_outcome(
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }
 
@@ -750,5 +751,6 @@ fn atlas_undetermined(
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }

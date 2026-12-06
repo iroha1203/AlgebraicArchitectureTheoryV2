@@ -33,6 +33,7 @@ use archsig_shigure::ir::diagnostics::CheckedDiagnosticsTask;
 use archsig_shigure::ir::diagram::CheckedDiagramTask;
 use archsig_shigure::ir::lift::CheckedLiftTask;
 use archsig_shigure::ir::migration_plan::CheckedMigrationPlanTask;
+use archsig_shigure::ir::multi_lift::CheckedMultiLiftTask;
 use archsig_shigure::ir::multisource::CheckedMultisourceTask;
 use archsig_shigure::ir::observation::CheckedObservationTask;
 use archsig_shigure::ir::occurrence::CheckedOccurrenceTask;
@@ -51,10 +52,10 @@ use archsig_shigure::ir::visibility::CheckedVisibilityTask;
 use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
     solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
-    solve_migration_plan_task, solve_multisource_task, solve_observation_task_with_pair_cap,
-    solve_occurrence_task, solve_partial_task, solve_path_task, solve_repair_obs_task,
-    solve_revision_task, solve_robustness_task, solve_safe_scheme_task, solve_transfer_task,
-    solve_visibility_task,
+    solve_migration_plan_task, solve_multi_lift_task, solve_multisource_task,
+    solve_observation_task_with_pair_cap, solve_occurrence_task, solve_partial_task,
+    solve_path_task, solve_repair_obs_task, solve_revision_task, solve_robustness_task,
+    solve_safe_scheme_task, solve_transfer_task, solve_visibility_task,
 };
 use std::collections::BTreeMap;
 
@@ -92,6 +93,7 @@ pub(in crate::run) enum ShigureCliQuery {
     MigrationPlan,
     Visibility,
     SafeScheme,
+    MultiLift,
 }
 
 impl ShigureCliQuery {
@@ -118,6 +120,7 @@ impl ShigureCliQuery {
             ShigureCliQuery::MigrationPlan => "shigure_migration_plan",
             ShigureCliQuery::Visibility => "shigure_visibility",
             ShigureCliQuery::SafeScheme => "shigure_safe_scheme",
+            ShigureCliQuery::MultiLift => "shigure_multi_lift",
         }
     }
 }
@@ -161,6 +164,7 @@ pub(in crate::run) enum ResolvedShigurePayload {
     MigrationPlan(Box<CheckedMigrationPlanTask>),
     Visibility(Box<CheckedVisibilityTask>),
     SafeScheme(Box<CheckedSafeSchemeTask>),
+    MultiLift(Box<CheckedMultiLiftTask>),
     Silenced(SilenceReason),
 }
 
@@ -193,6 +197,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }
 
@@ -220,6 +225,7 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::MigrationPlan(task) => solve_migration_plan_task(task),
             ResolvedShigurePayload::Visibility(task) => solve_visibility_task(task),
             ResolvedShigurePayload::SafeScheme(task) => solve_safe_scheme_task(task),
+            ResolvedShigurePayload::MultiLift(task) => solve_multi_lift_task(task),
             ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
         }
     }

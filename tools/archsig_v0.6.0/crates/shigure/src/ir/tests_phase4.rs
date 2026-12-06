@@ -552,6 +552,7 @@ fn phase4_outcome_details_and_silence_serialize_cleanly() {
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     };
     let json = outcome.to_json();
     let Json::Obj(ref map) = json else {

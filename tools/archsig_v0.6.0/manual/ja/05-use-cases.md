@@ -8,10 +8,10 @@
 | --- | --- | --- | --- |
 | 1 | [【基本】仕様・コーディング規約・アーキテクチャルールをチェックする](#ケース-1-基本仕様コーディング規約アーキテクチャルールをチェックする) | 公開 API の認証必須、レイヤー依存禁止、設定値の上限チェック | `check`, `evaluate` |
 | 2 | [コード全体を読み切らずに、仕様と実装の食い違いを段階的に検知する](#ケース-2-コード全体を読み切らずに仕様と実装の食い違いを段階的に検知する) | 請求・キャンセル処理の不変条件と不足観測・反例操作列の特定 | `check`, `evaluate`, `needed`, `shigure_partial`, `shigure_safe_scheme` |
-| 3 | [仕様変更の前に「壊さず直せるか」と修正案を計算する](#ケース-3-仕様変更の前に壊さず直せるかと修正案を計算する) | 残高移動・割引率・状態遷移ガードの改修 | `prepare`〜`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_safe_scheme` |
+| 3 | [仕様変更の前に「壊さず直せるか」と修正案を計算する](#ケース-3-仕様変更の前に壊さず直せるかと修正案を計算する) | 残高移動・割引率・状態遷移ガードの改修・将来要求の持ち上げ耐性 | `prepare`〜`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_safe_scheme`, `shigure_multi_lift` |
 | 4 | [継続改修での鮮度チェック・影響範囲絞り込み・変更後再検証](#ケース-4-継続改修での鮮度チェック影響範囲絞り込み変更後再検証) | 共通ロジック改修後の差分確認 | `evidence --all`, `impact`, `reobserve` |
 | 5 | [静的解析ツール＋LLM 読解＋仕様書の食い違いを優先順位付けする](#ケース-5-静的解析ツールllm-読解仕様書の食い違いを優先順位付けする) | リトライ上限・公開 API 制約の不一致調査 | `static_analysis` + `Snapshot.candidates`, `shigure_multisource`, `reobserve` |
-| 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、最小公開補完、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
+| 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、最小公開補完、3 本以上の並行変更統合、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan`, `shigure_multi_lift` |
 | 7 | [多言語・マイクロサービス横断のルール整合性を検証する](#ケース-7-多言語マイクロサービス横断のルール整合性を検証する) | Go API × TypeScript UI × Rust ワーカーの制約一致 | 共通 Atom 定義, `check`, `shigure_occurrence`, `shigure_visibility`, `shigure_migration_plan` |
 | 8 | [並行処理・デッドロックを TLA+（TLC）と連携して設計案を絞る](#ケース-8-並行処理デッドロックを-tlatlcと連携して設計案を絞る) | 複数ワーカーによる在庫・枠の確保プロトコル比較 | `tla export`, TLC, `tla ingest`, `run` |
 | 9 | [仕様が曖昧なレガシーコードで「次に確認すべき最小箇所」を絞る](#ケース-9-仕様が曖昧なレガシーコードで次に確認すべき最小箇所を絞る) | 解釈が割れる既存モジュールの調査コスト削減 | `shigure_robustness`, `shigure_observations`, `law-fibers` |
@@ -165,6 +165,7 @@ reading ApiConventions {
 - **非一意の読み違いに注意**: 基本の `repair` が `refuted` でも `existence == established` のときは「解が複数ある（一意でない）」状態です。修復不能ではないため、パターン A の `prepare` → `solve` → `candidate` → `apply` を使って候補を選びます。
   - 実務上「許される変更範囲（エッジ凍結）」と「追加観測コスト」のバランスを取りたい場合は、`shigure_repair_obs` を使うと、凍結範囲ごとの三項保存則・整数アフィン制約の剰余障害分離・上書き置換と許可範囲×観測費用のパレート極小解一覧（非凸含む）を合わせて計算できます。
   - 改修後の操作族が初期値を起点に**何手先でも不変条件を保ち続けるか**（有限段ではなく全語不変性）を確認したい場合は、`shigure safe_scheme` を定義して `shigure_safe_scheme` を実行します。イデアル昇鎖の収束から安定語長 `stabilizing_word_length`（$m_0$）と全語閉包恒等式、非被約表現や 1 次微小摂動（双対数プローブ）を含む初期状態ごとの安全判定が得られます。
+  - また、その改修候補が**将来の要求拡張に対しても内部調整だけで追従できるか**、あるいはルール追加時に接方向が失われないかを事前に診断したい場合は、`shigure multi_lift`（`future_req` ブロック）を定義して `shigure_multi_lift` を実行します。1 次持ち上げ障害、滑らかな局所チャートの有無（Fitting 小行列式判定）、および表示変更前後の接空間の保存有無を同時に確認できます。
 - **実コードへの戻し方**: 採用した解を実コードへ反映したあと、必ずビルド・テストとケース 4 の再検証（`reobserve`）を行います。
 
 ---
@@ -281,6 +282,7 @@ intake="$skill/assets/static-analysis-intake"
 | **状態移行と旧操作の保存** | `shigure_transfer` | 旧版の有効状態を新版へ移行する写像（リフト）が存在するか、共通操作や旧版の操作語が多段移行を経ても保存されるかを検証します。 |
 | **最小公開インターフェース補完** | `shigure_visibility` | 各担当の変更範囲全体で局所判定が可能か、また公開項目（例: 合計値 `x + y`）だけを突き合わせる照合で見かけ上通る偽一致（`(0, 0)` と `(1, -1)` 等）が起きないかを検査し、不足時に過不足ない包含極小・費用最小の追加公開セットを算出します。 |
 | **同時変更幅・一時接続・費用最適化** | `shigure_migration_plan` | 依存頂点を段階的に移行する際の最小橋集合（一時接続資源）と段階配置の最適化、状態グラフ上の零費用閉路を含む最短遷移部分グラフ、木分解 min-plus DP による比較 groupoid 復元を行います。 |
+| **3 本以上の並行変更混合・非可換重なり補正・将来要求耐性** | `shigure_multi_lift` | 標数 $2, 3$ でも割り算なしで 2 変更混合・3 重持ち上げ障害（2 変更補正の誘導自由度調整を含む）を厳密検算し、有限自己同型群の重なり貼り合わせ補正可否や将来要求の持ち上げ可能性・滑らかチャートを診断します。 |
 
 - 分担モデルの組立て例は、同梱スクリプト `sh "$skill/scripts/run-common-loop.sh" "$cli" "$work/assembled" assembly observed` で動作を確認できます。
 

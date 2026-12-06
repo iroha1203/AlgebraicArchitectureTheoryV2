@@ -238,5 +238,6 @@ fn build_outcome(
         migration_plan,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }

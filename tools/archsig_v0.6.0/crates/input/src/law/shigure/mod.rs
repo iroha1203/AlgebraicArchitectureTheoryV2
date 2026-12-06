@@ -5,6 +5,7 @@
 //! 残差 ideal・空性 witness・解・相互作用要約などの結論注入は構文・検査段階で明示拒否する。
 
 pub mod ast_app_e;
+pub mod ast_ch12;
 pub mod ast_ch20;
 pub mod ast_ch21;
 pub mod ast_ch24;
@@ -18,6 +19,7 @@ pub mod ast_phase5_rev;
 pub(crate) mod batch;
 pub mod check;
 mod check_app_e;
+mod check_ch12;
 mod check_ch20;
 mod check_ch20_affine;
 mod check_ch21;
@@ -45,6 +47,7 @@ mod check_transfer;
 pub mod forbidden;
 pub mod parser;
 mod parser_app_e;
+mod parser_ch12;
 mod parser_ch20;
 mod parser_ch21;
 mod parser_ch24;
@@ -64,6 +67,7 @@ mod parser_phase5_rev;
 mod parser_transfer;
 
 pub use ast_app_e::*;
+pub use ast_ch12::*;
 pub use ast_ch20::*;
 pub use ast_ch21::*;
 pub use ast_ch24::*;
@@ -453,6 +457,7 @@ pub enum ShigureDeclAst {
     MigrationPlan(Box<RawMigrationPlanTask>),
     Visibility(Box<RawVisibilityTask>),
     SafeScheme(Box<RawSafeSchemeTask>),
+    MultiLift(Box<RawMultiLiftTask>),
 }
 
 impl ShigureDeclAst {
@@ -482,6 +487,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::MigrationPlan(m) => &m.name,
             ShigureDeclAst::Visibility(v) => &v.name,
             ShigureDeclAst::SafeScheme(s) => &s.name,
+            ShigureDeclAst::MultiLift(m) => &m.name,
         }
     }
 
@@ -511,6 +517,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::MigrationPlan(m) => m.span,
             ShigureDeclAst::Visibility(v) => v.span,
             ShigureDeclAst::SafeScheme(s) => s.span,
+            ShigureDeclAst::MultiLift(m) => m.span,
         }
     }
 }
@@ -743,6 +750,7 @@ pub struct CheckedShigureDecls {
     pub migration_plan_tasks: BTreeMap<String, ShigureMigrationPlanTask>,
     pub visibility_tasks: BTreeMap<String, ShigureVisibilityTask>,
     pub safe_scheme_tasks: BTreeMap<String, ShigureSafeSchemeTask>,
+    pub multi_lift_tasks: BTreeMap<String, ShigureMultiLiftTask>,
 }
 
 impl CheckedShigureDecls {
@@ -771,5 +779,6 @@ impl CheckedShigureDecls {
             && self.migration_plan_tasks.is_empty()
             && self.visibility_tasks.is_empty()
             && self.safe_scheme_tasks.is_empty()
+            && self.multi_lift_tasks.is_empty()
     }
 }

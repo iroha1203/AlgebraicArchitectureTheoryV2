@@ -148,6 +148,7 @@ pub(super) enum DeclCategory {
     MigrationPlan,
     Visibility,
     SafeScheme,
+    MultiLift,
 }
 
 /// 既存の `Checker` 状態（reading・alias・vocabulary import・通常宣言名）を使って
@@ -211,6 +212,7 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 ShigureDeclAst::MigrationPlan(_) => DeclCategory::MigrationPlan,
                 ShigureDeclAst::Visibility(_) => DeclCategory::Visibility,
                 ShigureDeclAst::SafeScheme(_) => DeclCategory::SafeScheme,
+                ShigureDeclAst::MultiLift(_) => DeclCategory::MultiLift,
             };
             index.insert(name, (cat, d.span(), r_idx));
         }
@@ -290,7 +292,8 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 | ShigureDeclAst::RepairObs(_)
                 | ShigureDeclAst::MigrationPlan(_)
                 | ShigureDeclAst::Visibility(_)
-                | ShigureDeclAst::SafeScheme(_) => {}
+                | ShigureDeclAst::SafeScheme(_)
+                | ShigureDeclAst::MultiLift(_) => {}
             }
         }
     }
@@ -383,7 +386,8 @@ pub(crate) fn check_shigure_decls<E: InputError>(
                 | ShigureDeclAst::RepairObs(_)
                 | ShigureDeclAst::MigrationPlan(_)
                 | ShigureDeclAst::Visibility(_)
-                | ShigureDeclAst::SafeScheme(_) => {}
+                | ShigureDeclAst::SafeScheme(_)
+                | ShigureDeclAst::MultiLift(_) => {}
             }
         }
     }
@@ -406,6 +410,7 @@ pub(crate) fn check_shigure_decls<E: InputError>(
     super::check_app_e::check_all_app_e_tasks(checker, &mut out, control)?;
     super::check_ch20::check_all_ch20_tasks(checker, &mut out, control)?;
     super::check_ch24::check_all_ch24_tasks(checker, &mut out, control)?;
+    super::check_ch12::check_all_ch12_tasks(checker, &mut out, control)?;
 
     // reading 間の依存グラフ非循環性（通常宣言と SHIGURE 宣言の混合循環も含む）を検査する。
     if !shigure_edges.is_empty() {

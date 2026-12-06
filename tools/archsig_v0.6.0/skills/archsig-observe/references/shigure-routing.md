@@ -1,10 +1,10 @@
-# 全 40 問いの目的別ルーティングと SHIGURE エンジン運用
+# 全 41 問いの目的別ルーティングと SHIGURE エンジン運用
 
 ## 目次
 
 1. [4 つ組タスク定式化と目的別ルーティング](#1-4-つ組タスク定式化と目的別ルーティング)
 2. [基本チェック・修復の 19 問いの構文と出力](#2-基本チェック修復の-19-問いの構文と出力)
-3. [SHIGURE エンジンの 21 問いの構文と出力](#3-shigure-エンジンの-21-問いの構文と出力)
+3. [SHIGURE エンジンの 22 問いの構文と出力](#3-shigure-エンジンの-22-問いの構文と出力)
 4. [混在実行・ハンドル連携・変更後再検証・競合トリアージ](#4-混在実行ハンドル連携変更後再検証競合トリアージ)
 5. [係数域と解の探索ドメイン（`point_domain`）の整合・複数解釈と診断の解釈規律](#5-係数域と解の探索ドメインpoint_domainの整合複数解釈と診断の解釈規律)
 6. [よくある落とし穴](#6-よくある落とし穴)
@@ -13,7 +13,7 @@
 
 ## 1. 4 つ組タスク定式化と目的別ルーティング
 
-実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 40 問いを毎回実行する必要はない。
+実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 41 問いを毎回実行する必要はない。
 
 | 目的 | 使うコマンド・問い |
 | --- | --- |
@@ -23,7 +23,7 @@
 | 変更可能性探索・修復・必要情報計画・十分商・欠測確認 | `prepare`, `observe`, `scopes`, `solve`, `repair`, `candidate`, `apply`, `quotient`, `needed` |
 | 多項式・アフィン領域の意味保存・条件付き解空間・変数相互作用（通常ルールからの自動変換可） | `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
 | 適応的観測木・凍結範囲保存則・整数剰余障害・変更範囲×観測費用パレート最適化・全域多項式操作の全語不変安全状態集合 | `shigure_repair_obs`, `shigure_safe_scheme` |
-| 複数 PR 統合（変更図式補完）・最小公開インターフェース補完・段階移行経路・有効状態の移行・同時変更幅と費用最適化 | `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
+| 複数 PR 統合（変更図式補完）・3 本以上の並行変更混合/三重持ち上げ障害/将来要求耐性・最小公開インターフェース補完・段階移行経路・有効状態の移行・同時変更幅と費用最適化 | `shigure_diagram`, `shigure_multi_lift`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
 | 複数解釈下の頑健性・パラメータ領域 4 分類・最小追加観測集合 | `shigure_robustness`, `shigure_chevalley`, `shigure_observations` |
 | 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・細分化（高度解析） | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `law-fibers` |
 | 同値性・別名解析、欠測を含む部分評価、変更前後の差分再利用、複数情報源の競合トリアージ | `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`（`run --root`）, `reobserve` |
@@ -55,7 +55,7 @@
 | `apply` | `apply($c.assignment,in=$s.solutions)` | `proposition`, `selection`, `object`（後続 `check`/`localize`/`prepare` へ渡せる） |
 | `observe` | `observe(View\|$obs.plan,on=$p.problem,within=Handle,output=decision\|assignment,B)` | `plan`（RepairObservation）, `proposition`, `solutions`（追加読取り不要で共通解確定時） |
 
-## 3. SHIGURE エンジンの 21 問いの構文と出力
+## 3. SHIGURE エンジンの 22 問いの構文と出力
 
 すべての SHIGURE 問いは `shigure_<種別>(Target[, snapshot=Id][, bind.<Name>=@Snap/Subj][, <Param>=$id[.field]][, architecture=$id])` の形をとり、`outputs.shigure`（`ShigureOutcome`）を返す。
 
@@ -82,6 +82,7 @@
 | `shigure_visibility` | `shigure visibility` | 許容変更全体での局所可視性・実像上因子化（整数域では実像と周囲格子延長を分離）および公開共有照合の忠実性（偽一致反例含む）を検査し、包含極小・費用最小の追加公開セットまたは補完不存在反例を計算する（`visibility`） |
 | `shigure_migration_plan` | `shigure migration_plan` | 段階移行の同時変更幅と最小橋集合による段階配置（`named_bridges`）・有限状態有向多重グラフ上の最短距離と零費用閉路含む最適遷移部分グラフ（`state_graph`）・木分解 min-plus DP と対象・比較射 groupoid 復元（`tree_groupoid`）（`migration_plan`） |
 | `shigure_safe_scheme` | `shigure safe_scheme` | 無ガード全域多項式操作族における全語不変な最大安全状態集合・安定語長 $m_0$・全語閉包恒等式・非被約スキーム保存と双対数プローブ・初期状態反例語を計算（`safe_scheme`；ガード付き操作は非該当として理由付き未決を返す） |
+| `shigure_multi_lift` | `shigure multi_lift` | 3 本以上の並行変更の混合障害・三重持ち上げ障害（標数 $2,3$ でも除算なし単項式展開で計算）、有限自己同型群の非可換重なり補正と可換 Čech 一致、将来要求 1 次持ち上げ・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向を計算（`multi_lift`） |
 
 ## 4. 混在実行・ハンドル連携・変更後再検証・競合トリアージ
 

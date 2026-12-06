@@ -23,6 +23,7 @@ pub mod family;
 pub mod lift;
 pub mod migration_plan;
 pub mod morphism;
+pub mod multi_lift;
 pub mod multisource;
 pub mod observation;
 pub mod occurrence;
@@ -35,6 +36,7 @@ pub mod provenance;
 pub mod repair_obs;
 pub mod result;
 pub mod result_app_e;
+pub mod result_ch12;
 pub mod result_ch20;
 pub mod result_ch21;
 pub mod result_ch24;
@@ -108,6 +110,11 @@ pub use morphism::{
     MorphismDirection, StateMorphism, TimeStepMorphism, compose_state_order, compose_time_order,
     identity_state_morphism,
 };
+pub use multi_lift::{
+    CheckedMultiLiftTask, MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec,
+    MultiLiftOverlapSpec, MultiLiftTaskSpec, MultiLiftTheoryCompSpec, MultiLiftTripleSpec,
+    validate_multi_lift_task,
+};
 pub use multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, MultisourceTaskSpec, SourcePresentationSpec,
     SupportGoalFormula, SupportGoalSpec, validate_multisource_task,
@@ -153,6 +160,12 @@ pub use result_app_e::{
     GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,
     NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
     OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
+};
+pub use result_ch12::{
+    FittingMinorEntry, FutureReqCandidateEntry, FutureReqDetail, MultiLiftOutcomeDetail,
+    NonAbelianOverlapDetail, OverlapCocycleEntry, OverlapCorrectionEntry, PairLiftEntry,
+    ReqLiftResultEntry, SingleParamOrder2Entry, TheoryComparisonEntry, TripleLiftDetail,
+    TripleLiftEntry,
 };
 pub use result_ch20::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
