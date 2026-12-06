@@ -430,12 +430,7 @@ pub fn check_expr(
             env.bind_var(name, val_ty, expr.span, files)?;
             let res = check_expr(body, expected, env, files);
             env.unbind_var(name);
-            let body_ty = res?;
-            let anon = env.fresh_anon_owner();
-            Ok(rebind_owner_pairs(
-                &body_ty,
-                &[(name.as_str(), anon.as_str())],
-            ))
+            Ok(escape_bound_owners(&res?, &[name.as_str()], env))
         }
         ExprKind::If {
             cond,
@@ -496,16 +491,8 @@ pub fn check_expr(
                 for k in &bound_names {
                     env.unbind_var(k);
                 }
-                let mut bty = body_ty?;
-                if !bound_names.is_empty() {
-                    let anon_pairs: Vec<(&str, String)> = bound_names
-                        .iter()
-                        .map(|k| (k.as_str(), env.fresh_anon_owner()))
-                        .collect();
-                    let pair_refs: Vec<(&str, &str)> =
-                        anon_pairs.iter().map(|(k, v)| (*k, v.as_str())).collect();
-                    bty = rebind_owner_pairs(&bty, &pair_refs);
-                }
+                let name_refs: Vec<&str> = bound_names.iter().map(String::as_str).collect();
+                let bty = escape_bound_owners(&body_ty?, &name_refs, env);
                 if let Some(prev) = &result_ty {
                     if *prev != bty {
                         return Err(span_err(
@@ -679,8 +666,7 @@ fn check_comp(
     };
     let elem_res = filter_res.and_then(|()| check_expr(elem, None, env, files));
     env.unbind_var(var);
-    let anon = env.fresh_anon_owner();
-    let elem_ty = rebind_owner_pairs(&elem_res?, &[(var, anon.as_str())]);
+    let elem_ty = escape_bound_owners(&elem_res?, &[var], env);
     if is_set && elem_ty.contains_fn() {
         return Err(span_err(
             files,
@@ -793,6 +779,26 @@ pub fn resolve_field_access_with_var(
         "invalid_field_access",
         format!("`{type_q}` is not an entity or arrow"),
     ))
+}
+
+fn escape_bound_owners(
+    ty: &ResolvedType,
+    names: &[&str],
+    env: &mut ExprCheckEnv<'_>,
+) -> ResolvedType {
+    if names.is_empty() {
+        return ty.clone();
+    }
+    let mut repls = Vec::with_capacity(names.len() * 2);
+    for &k in names {
+        repls.push((k.to_owned(), env.fresh_anon_owner()));
+        repls.push((format!("#owner_of_{k}"), env.fresh_anon_owner()));
+    }
+    let pair_refs: Vec<(&str, &str)> = repls
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    rebind_owner_pairs(ty, &pair_refs)
 }
 
 pub(crate) fn rebind_owner_pairs(ty: &ResolvedType, pairs: &[(&str, &str)]) -> ResolvedType {

@@ -526,10 +526,21 @@ fn round5_owned_binder_escape_and_branch_isolation() {
         "[a.entries | a in [a1]] == [a.entries | a in [a2]]",
         "{a.entries | a in {a1}} == {a.entries | a in {a2}}",
         "(match opt1 { some(a) => a.entries; none => {}; }) == (match opt2 { some(a) => a.entries; none => {}; })",
+        "(let e = r1 in e.prev) == (let e = r2 in e.prev)",
+        "(let tr = tr1 in tr.from) == (let tr = tr2 in tr.from)",
+        "[e.prev | e in [r1]] == [e.prev | e in [r2]]",
+        "{e.prev | e in {r1}} == {e.prev | e in {r2}}",
+        "(match opt_e1 { some(e) => e.prev; none => none; }) == (match opt_e2 { some(e) => e.prev; none => none; })",
+        "(match pair { (some(e), none) => e.prev; (none, some(e)) => e.prev; (some(e), some(e2)) => e.prev; (none, none) => none; }) == none",
     ] {
         let bad_law = format!(
             r#"law L using BindIso {{
-  invariant required p(a1: Account, a2: Account, opt1: Option<Account>, opt2: Option<Account>) {{
+  invariant required p(
+    a1: Account, a2: Account, opt1: Option<Account>, opt2: Option<Account>,
+    r1: Ref<Entry>, r2: Ref<Entry>, opt_e1: Option<Ref<Entry>>, opt_e2: Option<Ref<Entry>>,
+    pair: (Option<Ref<Entry>>, Option<Ref<Entry>>),
+    tr1: Transfer, tr2: Transfer
+  ) {{
     {bad_expr}
   }}
 }}
@@ -548,6 +559,9 @@ fn round5_owned_binder_escape_and_branch_isolation() {
         ("a", "e1.prev = some(e);"),
         ("acc", "tr1.from = e;"),
         ("a", "tr1.from = e;"),
+        ("acc", "acc1.entries = { e };"),
+        ("acc1", "acc1.entries = { e };"),
+        ("acc", "e1.prev = (if true then some(e) else none);"),
     ] {
         let bad_map = format!(
             r#"archmap M using BindIso {{
