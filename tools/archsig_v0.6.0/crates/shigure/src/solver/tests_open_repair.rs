@@ -157,43 +157,54 @@ fn thm11_24_closed_impossibility_and_ambient_pullback_q_and_f3() {
 
 #[test]
 fn thm11_24_permission_inclusion_violation_returns_undetermined() {
-    let task = validate_open_repair_task(OpenRepairTaskSpec {
-        name: "PermFail".to_owned(),
-        coeff_domain: CoeffDomain::Q,
-        provenance: test_provenance("src/mod_c.rs"),
-        closed_impossibility: Some(ClosedImpossibilitySpec {
-            kernel_dim: 1,
-            vertices: vec!["u".into(), "v".into()],
-            fixed_vertices: vec!["u".into()],
-            permission_inclusion: false,
-            edges: vec![OpenRepairEdgeSpec {
-                name: "e1".into(),
-                src: "u".into(),
-                dst: "v".into(),
-                role: OpenRepairEdgeRole::Candidate,
-                allowed_local: Some(false),
-                allowed_ambient: Some(true),
-                transport: None,
-            }],
-            faces: vec![OpenRepairFaceSpec {
-                name: "f1".into(),
-                lhs_path: vec!["e1".into()],
-                rhs_path: vec!["e1".into()],
-                fixed: false,
-                defect: vec![lit_for(&CoeffDomain::Q, 1)],
-            }],
-            ambient_extension: None,
-        }),
-        internal_replace: None,
-        unobserved_slots: Vec::new(),
-    })
-    .expect("valid PermFail task");
+    let make_perm_task = |permission_inclusion: bool| {
+        validate_open_repair_task(OpenRepairTaskSpec {
+            name: "PermFail".to_owned(),
+            coeff_domain: CoeffDomain::Q,
+            provenance: test_provenance("src/mod_c.rs"),
+            closed_impossibility: Some(ClosedImpossibilitySpec {
+                kernel_dim: 1,
+                vertices: vec!["u".into(), "v".into()],
+                fixed_vertices: vec!["u".into()],
+                permission_inclusion,
+                edges: vec![OpenRepairEdgeSpec {
+                    name: "e1".into(),
+                    src: "u".into(),
+                    dst: "v".into(),
+                    role: OpenRepairEdgeRole::Candidate,
+                    allowed_local: Some(false),
+                    allowed_ambient: Some(true),
+                    transport: None,
+                }],
+                faces: vec![OpenRepairFaceSpec {
+                    name: "f1".into(),
+                    lhs_path: vec!["e1".into()],
+                    rhs_path: vec!["e1".into()],
+                    fixed: false,
+                    defect: vec![lit_for(&CoeffDomain::Q, 1)],
+                }],
+                ambient_extension: None,
+            }),
+            internal_replace: None,
+            unobserved_slots: Vec::new(),
+        })
+        .expect("valid PermFail task")
+    };
 
-    let out = solve_open_repair_task(&task);
+    // 既定 permission_inclusion = true 時は辺ごとの包含違反（ambient_allowed && !local_allowed）を検知する。
+    let out_edge = solve_open_repair_task(&make_perm_task(true));
     assert!(matches!(
-        out.verdict,
-        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
-        if condition == "permission_inclusion"
+        out_edge.verdict,
+        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, ref detail })
+        if condition == "permission_inclusion" && detail.contains("forbidden locally")
+    ));
+
+    // permission_inclusion = false 明示指定時の早期拒否分岐も検証する。
+    let out_explicit = solve_open_repair_task(&make_perm_task(false));
+    assert!(matches!(
+        out_explicit.verdict,
+        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, ref detail })
+        if condition == "permission_inclusion" && detail.contains("explicitly false")
     ));
 }
 
