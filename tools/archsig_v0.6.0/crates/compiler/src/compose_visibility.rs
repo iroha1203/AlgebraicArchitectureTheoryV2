@@ -465,7 +465,15 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(FiniteVisBuild::Interrupted(signal, detail));
             }
-            Err(EvalError::Undetermined { code, detail, .. }) => {
+            Err(EvalError::Undetermined {
+                code,
+                detail,
+                missing_slots,
+                ..
+            }) => {
+                if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                    return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
+                }
                 return Ok(FiniteVisBuild::Undetermined(code, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
@@ -556,6 +564,12 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                     let mut trace = EvalTrace::default();
                     let val = eval_expr(&ectx_base, value, &env, &mut trace, 0);
                     match val {
+                        Ok(EvalVal::Unknown { missing_slots }) => {
+                            return Ok(FiniteVisBuild::Unobserved(
+                                missing_slots,
+                                format!("allow rhs for `{sid}.{field}` observed missing slot"),
+                            ));
+                        }
                         Ok(v) => match v.into_ir_value() {
                             Some(new_v) if new_v != IrValue::Missing => {
                                 ov.overrides.insert((sid.clone(), field.clone()), new_v);
@@ -570,7 +584,17 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         Err(EvalError::Interrupted { signal, detail }) => {
                             return Ok(FiniteVisBuild::Interrupted(signal, detail));
                         }
-                        Err(EvalError::Undetermined { code, detail, .. }) => {
+                        Err(EvalError::Undetermined {
+                            code,
+                            detail,
+                            missing_slots,
+                            ..
+                        }) => {
+                            if code == UndeterminedCode::UnobservedDependency
+                                && !missing_slots.is_empty()
+                            {
+                                return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
+                            }
                             return Ok(FiniteVisBuild::Undetermined(code, detail));
                         }
                         Err(e) => return Err(eval_err_to_ir(e)),
@@ -602,7 +626,15 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             Err(EvalError::Interrupted { signal, detail }) => {
                 return Ok(FiniteVisBuild::Interrupted(signal, detail));
             }
-            Err(EvalError::Undetermined { code, detail, .. }) => {
+            Err(EvalError::Undetermined {
+                code,
+                detail,
+                missing_slots,
+                ..
+            }) => {
+                if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                    return Ok(FiniteVisBuild::Unobserved(missing_slots, detail));
+                }
                 return Ok(FiniteVisBuild::Undetermined(code, detail));
             }
             Err(e) => return Err(eval_err_to_ir(e)),
@@ -642,6 +674,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                 Ok(v) => v,
                 Err(FiniteEvalErr::Interrupted(sig, d)) => {
                     return Ok(FiniteVisBuild::Interrupted(sig, d));
+                }
+                Err(FiniteEvalErr::Unobserved(slots, d)) => {
+                    return Ok(FiniteVisBuild::Unobserved(slots, d));
                 }
                 Err(FiniteEvalErr::Undet(c, d)) => return Ok(FiniteVisBuild::Undetermined(c, d)),
                 Err(FiniteEvalErr::Fatal(e)) => return Err(e),
@@ -685,6 +720,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                         Ok(v) => v,
                         Err(FiniteEvalErr::Interrupted(sig, d)) => {
                             return Ok(FiniteVisBuild::Interrupted(sig, d));
+                        }
+                        Err(FiniteEvalErr::Unobserved(slots, d)) => {
+                            return Ok(FiniteVisBuild::Unobserved(slots, d));
                         }
                         Err(FiniteEvalErr::Undet(c, d)) => {
                             return Ok(FiniteVisBuild::Undetermined(c, d));
@@ -748,6 +786,9 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             Err(FiniteEvalErr::Interrupted(sig, d)) => {
                                 return Ok(FiniteVisBuild::Interrupted(sig, d));
                             }
+                            Err(FiniteEvalErr::Unobserved(slots, d)) => {
+                                return Ok(FiniteVisBuild::Unobserved(slots, d));
+                            }
                             Err(FiniteEvalErr::Undet(c, d)) => {
                                 return Ok(FiniteVisBuild::Undetermined(c, d));
                             }
@@ -787,6 +828,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
 
 enum FiniteEvalErr {
     Interrupted(Signal, String),
+    Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
     Undet(UndeterminedCode, String),
     Fatal(IrError),
 }
@@ -852,6 +894,12 @@ fn eval_expose_exprs(
         let mut tr = EvalTrace::default();
         for expr in exprs {
             match eval_expr(&ectx, expr, &env, &mut tr, 0) {
+                Ok(EvalVal::Unknown { missing_slots }) => {
+                    return Err(FiniteEvalErr::Unobserved(
+                        missing_slots,
+                        format!("expose `{}` read observed missing slot", ex.qname),
+                    ));
+                }
                 Ok(v) => match v.into_ir_value() {
                     Some(ir_v) if ir_v != IrValue::Missing => {
                         vals.push(format_ir_value(&ir_v));
@@ -866,7 +914,15 @@ fn eval_expose_exprs(
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Err(FiniteEvalErr::Interrupted(signal, detail));
                 }
-                Err(EvalError::Undetermined { code, detail, .. }) => {
+                Err(EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                    ..
+                }) => {
+                    if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                        return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
+                    }
                     return Err(FiniteEvalErr::Undet(code, detail));
                 }
                 Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),

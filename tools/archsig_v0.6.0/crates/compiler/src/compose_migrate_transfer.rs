@@ -14,7 +14,7 @@ use archsig_ir::{
     IrCorrespondence, IrError, IrInvariant, IrOperation, IrResult, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::ast::expr::{Expr, ExprKind};
-use archsig_lang::ast::law::{CorrClause, InvariantRole};
+use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
 use archsig_shigure::ir::morphism::{MorphismDirection, StateMorphism};
 use archsig_shigure::ir::path::{ModelEndpoint, OneStepRule, PathKind, PathQueryMode, PathSpec};
@@ -623,37 +623,41 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
     // Preserve 指定不変条件および段階に閉じた必須不変条件を state_laws へ低下
     let mut state_laws = Vec::new();
     for inv in preserved_invs {
-        if inv.role == InvariantRole::Required && inv.scalar_params.is_empty() {
-            if inv.raw_ast.when_expr.is_some() {
-                return Err(format!(
-                    "migrate does not support conditional `when` guard on preserved invariant `{}`",
-                    inv.qname
-                ));
-            }
-            if inv.entity_params.len() != 1 {
-                return Err(format!(
-                    "preserve invariant `{}` must have 1 entity parameter",
-                    inv.qname
-                ));
-            }
-            let (ep, _) = &inv.entity_params[0];
-            if inv.support_fields.iter().all(|(_, f)| coords.contains(f)) {
-                let env = make_corr_env(ir, &inv.module, domain, ep, coords);
-                let polys = formula_to_poly_equations(&inv.raw_ast.body, &env).map_err(|e| {
-                    format!(
-                        "preserve invariant `{}` lowering failed: {}",
-                        inv.qname,
-                        e.message()
-                    )
-                })?;
-                for (ei, poly) in polys.into_iter().enumerate() {
-                    state_laws.push(StateLaw {
-                        name: format!("{}_{ei}", inv.name),
-                        kind: LawKind::Semantic,
-                        polynomial: poly,
-                        provenance: sref.clone(),
-                    });
-                }
+        if !inv.scalar_params.is_empty() {
+            return Err(format!(
+                "preserve invariant `{}` with scalar parameters is not supported",
+                inv.qname
+            ));
+        }
+        if inv.raw_ast.when_expr.is_some() {
+            return Err(format!(
+                "migrate does not support conditional `when` guard on preserved invariant `{}`",
+                inv.qname
+            ));
+        }
+        if inv.entity_params.len() != 1 {
+            return Err(format!(
+                "preserve invariant `{}` must have 1 entity parameter",
+                inv.qname
+            ));
+        }
+        let (ep, _) = &inv.entity_params[0];
+        if inv.support_fields.iter().all(|(_, f)| coords.contains(f)) {
+            let env = make_corr_env(ir, &inv.module, domain, ep, coords);
+            let polys = formula_to_poly_equations(&inv.raw_ast.body, &env).map_err(|e| {
+                format!(
+                    "preserve invariant `{}` lowering failed: {}",
+                    inv.qname,
+                    e.message()
+                )
+            })?;
+            for (ei, poly) in polys.into_iter().enumerate() {
+                state_laws.push(StateLaw {
+                    name: format!("{}_{ei}", inv.name),
+                    kind: LawKind::Semantic,
+                    polynomial: poly,
+                    provenance: sref.clone(),
+                });
             }
         }
     }

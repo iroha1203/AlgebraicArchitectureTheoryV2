@@ -716,3 +716,159 @@ archmap F6Map using F6Sch {
             .any(|f| f.code == "global_law_violated")
     );
 }
+
+#[test]
+fn rerun3_migrate_preserve_optional_and_compare_reading_interrupt_and_vis_unknown() {
+    let tmp = TempDir::new("rerun3");
+
+    // F1: migrate preserve が optional invariant (when付き / スカラー引数付き) を素通りせず拒否する
+    let sch1 = r#"
+schema R3M version 1 {
+  entity E "e" { a: Z "a"; b: Z "b"; }
+}
+"#;
+    let law_opt_when = r#"
+law OptWhen using R3M {
+  invariant optional ow(e: E) when (e.a == 0) { e.b == 0 }
+  operation step_ok(e: E) { e.b' = e.b; }
+  correspondence c(a: E -> b: E) {
+    map a.a -> b.a;
+    map a.b -> b.b;
+    preserve ow;
+    translate step_ok -> [step_ok];
+  }
+  migration mig(e: E) {
+    max_steps 1;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step s01 from p0 to p1 changes [e.b] cost 1 width 1;
+  }
+}
+"#;
+    let law_opt_scalar = r#"
+law OptScalar using R3M {
+  invariant optional os(e: E, k: Z) { e.b == k }
+  operation step_ok(e: E) { e.b' = e.b; }
+  correspondence c(a: E -> b: E) {
+    map a.a -> b.a;
+    map a.b -> b.b;
+    preserve os;
+    translate step_ok -> [step_ok];
+  }
+  migration mig(e: E) {
+    max_steps 1;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step s01 from p0 to p1 changes [e.b] cost 1 width 1;
+  }
+}
+"#;
+    let map1 = r#"
+archmap R3MMap using R3M {
+  origin o observed via static_analysis @ "r3m.rs:1";
+  snapshot s1 by o { subject e1: E { a = 0; b = 0; } }
+}
+"#;
+    let ir1 = compile_multi(
+        sch1,
+        &[("ow.law", law_opt_when), ("os.law", law_opt_scalar)],
+        map1,
+    );
+    for (mig, corr) in [
+        ("OptWhen.mig", "OptWhen.c"),
+        ("OptScalar.mig", "OptScalar.c"),
+    ] {
+        let (env, _) = run_compose(
+            &ir1,
+            Some(&tmp.path),
+            &ComposeRequest {
+                mode: ComposeMode::Migrate,
+                migration: Some(mig.to_owned()),
+                correspondences: vec![corr.to_owned()],
+                ..ComposeRequest::default()
+            },
+        );
+        assert_eq!(env.verdict, Verdict::Undetermined);
+        assert!(
+            env.findings
+                .iter()
+                .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
+        );
+    }
+
+    // F2: compare-reading のスナップショット評価中 EvalError::Interrupted が exit 130 Interrupted へ伝播する
+    let law_cmp = r#"
+law R3Cmp using R3M {
+  expose f0(e: E) { reads e.a, e.b; }
+  invariant required ok(e: E) { e.b == 0 }
+}
+"#;
+    let ir2 = compile_multi(sch1, &[("cmp.law", law_cmp)], map1);
+    let stopped = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(2));
+    let ctl = Control::from_signal_flag(stopped, 2, 15);
+    let ctx_int = CompileCtx {
+        ir: &ir2,
+        state_dir: Some(&tmp.path),
+        control: &ctl,
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_int, _) = archsig_compiler::compose_compare_reading::run_compare_reading(
+        &ctx_int,
+        "compare-reading --coarse R3Cmp --fine R3Cmp --snapshot s1",
+        None,
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("R3Cmp".to_owned()),
+            fine: Some("R3Cmp".to_owned()),
+            coeff_target: Some("Z".to_owned()),
+            snapshots: vec!["s1".to_owned()],
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_int.verdict, Verdict::Interrupted);
+    assert_eq!(
+        resolve_exit_code(env_int.verdict, env_int.interrupt_kind),
+        Ok(130)
+    );
+
+    // F3: 有限 visibility の allow RHS で動的 Unknown 遭遇時に missing_slots 付き UnobservedDependency (exit 2)
+    let sch3 = r#"
+schema R3Vis version 1 {
+  entity V "v" { k: Bool "k"; hidden: Bool "hidden"; }
+}
+"#;
+    let law3 = r#"
+law R3VLaw using R3Vis {
+  expose api(v: V) { reads v.k; }
+  invariant required check_k(v: V) { v.k == true }
+  change ch(v: V, nb: Bool) { allow v.k = (if nb then v.hidden else true) cost 1; }
+}
+"#;
+    let map3 = r#"
+archmap R3VMap using R3Vis {
+  origin o observed via static_analysis @ "r3v.rs:1";
+  snapshot s1 by o { subject v1: V { k = true; hidden = missing; } }
+}
+"#;
+    let ir3 = compile_multi(sch3, &[("v.law", law3)], map3);
+    let (env3, _) = run_compose(
+        &ir3,
+        Some(&tmp.path),
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            exposes: vec!["R3VLaw.api".to_owned()],
+            change: Some("R3VLaw.ch".to_owned()),
+            snapshots: vec!["s1".to_owned()],
+            ..ComposeRequest::default()
+        },
+    );
+    assert_eq!(env3.verdict, Verdict::Undetermined);
+    assert!(
+        env3.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str())
+    );
+    assert!(!env3.missing_slots.is_empty());
+}

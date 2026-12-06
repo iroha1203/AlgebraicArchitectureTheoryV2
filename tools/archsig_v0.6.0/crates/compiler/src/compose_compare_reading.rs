@@ -256,9 +256,28 @@ pub fn run_compare_reading(
                 },
             );
         }
-        LawComparisonOutcome::Unobserved { detail, slots } => {
+        LawComparisonOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(
+                ctx,
+                "compose",
+                canon,
+                sig,
+                detail,
+                vec![BackendKind::Diagnostics],
+                inputs_doc,
+            );
+        }
+        LawComparisonOutcome::Undet {
+            code,
+            detail,
+            slots,
+        } => {
             let sid_default = snap_opt.map_or("", |s| s.id.as_str());
-            let missing_slots = slot_keys_to_missing_slots(ctx.ir, sid_default, &slots);
+            let missing_slots = if code == UndeterminedCode::UnobservedDependency {
+                slot_keys_to_missing_slots(ctx.ir, sid_default, &slots)
+            } else {
+                Vec::new()
+            };
             return finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -269,10 +288,10 @@ pub fn run_compare_reading(
                     interrupt_kind: None,
                     summary: detail.clone(),
                     findings: vec![Finding {
-                        id: "f_cmp_unobserved".to_owned(),
+                        id: "f_cmp_undet".to_owned(),
                         kind: FindingKind::UndeterminedReason,
                         severity: Severity::Blocking,
-                        code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                        code: code.as_str().to_owned(),
                         title: detail.clone(),
                         detail: WireJson::Null,
                         locations: Vec::new(),

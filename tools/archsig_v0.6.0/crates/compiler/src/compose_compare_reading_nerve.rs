@@ -1,10 +1,11 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
 use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
-use archsig_eval::expr::EvalCtx;
-use archsig_eval::expr::eval_guarded_formula;
+use archsig_common::control::Signal;
+use archsig_eval::EvalError;
+use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
-use archsig_ir::{IrCorrespondence, IrInvariant, IrSnapshot, IrValue, UnifiedIr};
+use archsig_ir::{IrCorrespondence, IrInvariant, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr};
 use archsig_lang::ast::expr::ExprKind;
 use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
@@ -43,7 +44,9 @@ pub(crate) enum LawComparisonOutcome {
         detail: String,
         witness: BTreeMap<String, String>,
     },
-    Unobserved {
+    Interrupted(Signal, String),
+    Undet {
+        code: UndeterminedCode,
         detail: String,
         slots: BTreeSet<SlotKey>,
     },
@@ -575,8 +578,15 @@ pub(crate) fn check_law_compatibility_and_readouts(
         let v_int = if let Some(snap) = snap_opt {
             match eval_inv_violation_on_snap(ir, snap, inv, control) {
                 SnapViolation::Count(v) => v,
-                SnapViolation::Unobserved(detail, slots) => {
-                    return LawComparisonOutcome::Unobserved { detail, slots };
+                SnapViolation::Interrupted(sig, detail) => {
+                    return LawComparisonOutcome::Interrupted(sig, detail);
+                }
+                SnapViolation::Undet(code, detail, slots) => {
+                    return LawComparisonOutcome::Undet {
+                        code,
+                        detail,
+                        slots,
+                    };
                 }
                 SnapViolation::Err(msg) => return LawComparisonOutcome::Unsupported(msg),
             }
@@ -671,14 +681,11 @@ fn check_affine_field_compat<C: FieldCoeff + Display>(
             }),
         ) => {
             if crref != frref {
-                let witness_pt = find_diff_pt_field(&cp, &ck, &frref, n, zero)
-                    .or_else(|| find_diff_pt_field(&fp, &fk, &crref, n, zero));
-                let mut wit_map = BTreeMap::new();
-                if let Some(pt) = witness_pt {
-                    for (vn, val) in var_order_vec.iter().zip(pt) {
-                        wit_map.insert(vn.clone(), val.to_string());
-                    }
-                }
+                let witness_pt = find_diff_pt_ring(&cp, &ck, &frref, n, zero)
+                    .or_else(|| find_diff_pt_ring(&fp, &fk, &crref, n, zero));
+                let wit_map = witness_pt
+                    .map(|pt| format_witness_pt(var_order_vec, &pt))
+                    .unwrap_or_default();
                 return Some(LawComparisonOutcome::Incompatible {
                     detail: "coarse and fine required invariant solution spaces differ under correspondence reading".to_owned(),
                     witness: wit_map,
@@ -689,45 +696,43 @@ fn check_affine_field_compat<C: FieldCoeff + Display>(
         (
             Ok(AffineSolutionField::Inconsistent { .. }),
             Ok(AffineSolutionField::Consistent { particular, .. }),
-        ) => {
-            let wit_map = var_order_vec
-                .iter()
-                .zip(particular)
-                .map(|(vn, val)| (vn.clone(), val.to_string()))
-                .collect();
-            Some(LawComparisonOutcome::Incompatible {
-                detail: "coarse required invariants are unsatisfiable while fine invariants are satisfiable".to_owned(),
-                witness: wit_map,
-            })
-        }
+        ) => Some(LawComparisonOutcome::Incompatible {
+            detail:
+                "coarse required invariants are unsatisfiable while fine invariants are satisfiable"
+                    .to_owned(),
+            witness: format_witness_pt(var_order_vec, &particular),
+        }),
         (
             Ok(AffineSolutionField::Consistent { particular, .. }),
             Ok(AffineSolutionField::Inconsistent { .. }),
-        ) => {
-            let wit_map = var_order_vec
-                .iter()
-                .zip(particular)
-                .map(|(vn, val)| (vn.clone(), val.to_string()))
-                .collect();
-            Some(LawComparisonOutcome::Incompatible {
-                detail: "fine required invariants are unsatisfiable while coarse invariants are satisfiable".to_owned(),
-                witness: wit_map,
-            })
-        }
+        ) => Some(LawComparisonOutcome::Incompatible {
+            detail:
+                "fine required invariants are unsatisfiable while coarse invariants are satisfiable"
+                    .to_owned(),
+            witness: format_witness_pt(var_order_vec, &particular),
+        }),
         (Err(e), _) | (_, Err(e)) => Some(LawComparisonOutcome::Unsupported(e)),
         _ => None,
     }
 }
 
-fn find_diff_pt_field<C: FieldCoeff>(
+fn format_witness_pt<C: Display>(var_order_vec: &[String], pt: &[C]) -> BTreeMap<String, String> {
+    var_order_vec
+        .iter()
+        .zip(pt)
+        .map(|(vn, val)| (vn.clone(), val.to_string()))
+        .collect()
+}
+
+fn find_diff_pt_ring<C: RingCoeff>(
     part: &[C],
     ker: &[Vec<C>],
-    other_rref: &[Vec<C>],
+    other_aug: &[Vec<C>],
     n: usize,
     zero: &C,
 ) -> Option<Vec<C>> {
     let satisfies = |pt: &[C]| -> bool {
-        other_rref.iter().all(|row| {
+        other_aug.iter().all(|row| {
             let lhs = row[..n]
                 .iter()
                 .zip(pt)
@@ -796,6 +801,17 @@ fn compare_canonical_poly_sets<C: RingCoeff>(
     })
 }
 
+fn augment_rows_z(m: &[Vec<BigInt>], r: &[BigInt]) -> Vec<Vec<BigInt>> {
+    m.iter()
+        .zip(r)
+        .map(|(row, b)| {
+            let mut x = row.clone();
+            x.push(b.clone());
+            x
+        })
+        .collect()
+}
+
 fn check_affine_z_compat(
     cm: &[Vec<BigInt>],
     cr: &[BigInt],
@@ -804,40 +820,9 @@ fn check_affine_z_compat(
     n: usize,
     var_order_vec: &[String],
 ) -> Option<LawComparisonOutcome> {
+    let zero_z = BigInt::zero();
     let c_sol = solve_affine_z(cm, cr, n).map_err(|e| e.to_string());
     let f_sol = solve_affine_z(fm, fr, n).map_err(|e| e.to_string());
-    let z_witness = |pt: &[BigInt]| -> BTreeMap<String, String> {
-        var_order_vec
-            .iter()
-            .zip(pt)
-            .map(|(vn, val)| (vn.clone(), val.to_string()))
-            .collect()
-    };
-    let find_diff_z = |part: &[BigInt],
-                       ker: &[Vec<BigInt>],
-                       other_m: &[Vec<BigInt>],
-                       other_r: &[BigInt]|
-     -> Option<Vec<BigInt>> {
-        let satisfies = |pt: &[BigInt]| -> bool {
-            other_m.iter().zip(other_r).all(|(row, b)| {
-                let lhs = row
-                    .iter()
-                    .zip(pt)
-                    .fold(BigInt::zero(), |acc, (a, x)| acc + a * x);
-                lhs == *b
-            })
-        };
-        if !satisfies(part) {
-            return Some(part.to_vec());
-        }
-        for v in ker {
-            let cand: Vec<BigInt> = part.iter().zip(v).map(|(a, b)| a + b).collect();
-            if !satisfies(&cand) {
-                return Some(cand);
-            }
-        }
-        None
-    };
     match (c_sol, f_sol) {
         (
             Ok(AffineSolutionZ::Consistent {
@@ -851,11 +836,14 @@ fn check_affine_z_compat(
                 ..
             }),
         ) => {
-            if let Some(pt) = find_diff_z(&cp, &ck, fm, fr).or_else(|| find_diff_z(&fp, &fk, cm, cr))
+            let f_aug = augment_rows_z(fm, fr);
+            let c_aug = augment_rows_z(cm, cr);
+            if let Some(pt) = find_diff_pt_ring(&cp, &ck, &f_aug, n, &zero_z)
+                .or_else(|| find_diff_pt_ring(&fp, &fk, &c_aug, n, &zero_z))
             {
                 return Some(LawComparisonOutcome::Incompatible {
                     detail: "coarse and fine Z-affine required invariant solution sets differ under correspondence reading".to_owned(),
-                    witness: z_witness(&pt),
+                    witness: format_witness_pt(var_order_vec, &pt),
                 });
             }
             None
@@ -865,14 +853,14 @@ fn check_affine_z_compat(
             Ok(AffineSolutionZ::Consistent { particular, .. }),
         ) => Some(LawComparisonOutcome::Incompatible {
             detail: "coarse required invariants are unsatisfiable over Z while fine invariants are satisfiable".to_owned(),
-            witness: z_witness(&particular),
+            witness: format_witness_pt(var_order_vec, &particular),
         }),
         (
             Ok(AffineSolutionZ::Consistent { particular, .. }),
             Ok(AffineSolutionZ::Inconsistent { .. }),
         ) => Some(LawComparisonOutcome::Incompatible {
             detail: "fine required invariants are unsatisfiable over Z while coarse invariants are satisfiable".to_owned(),
-            witness: z_witness(&particular),
+            witness: format_witness_pt(var_order_vec, &particular),
         }),
         (Err(e), _) | (_, Err(e)) => Some(LawComparisonOutcome::Unsupported(e)),
         _ => None,
@@ -881,7 +869,8 @@ fn check_affine_z_compat(
 
 enum SnapViolation {
     Count(i64),
-    Unobserved(String, BTreeSet<SlotKey>),
+    Interrupted(Signal, String),
+    Undet(UndeterminedCode, String, BTreeSet<SlotKey>),
     Err(String),
 }
 
@@ -926,7 +915,8 @@ fn eval_inv_violation_on_snap(
             Ok(EvalVal::Known(IrValue::Bool(true))) => {}
             Ok(EvalVal::Known(IrValue::Bool(false))) => return SnapViolation::Count(1),
             Ok(EvalVal::Unknown { missing_slots }) => {
-                return SnapViolation::Unobserved(
+                return SnapViolation::Undet(
+                    UndeterminedCode::UnobservedDependency,
                     format!(
                         "unobserved slot encountered evaluating `{}` on `{}.{sid}`",
                         inv.qname, snap.id
@@ -935,7 +925,8 @@ fn eval_inv_violation_on_snap(
                 );
             }
             Ok(EvalVal::Known(IrValue::Missing)) => {
-                return SnapViolation::Unobserved(
+                return SnapViolation::Undet(
+                    UndeterminedCode::UnobservedDependency,
                     format!(
                         "missing value encountered evaluating `{}` on `{}.{sid}`",
                         inv.qname, snap.id
@@ -949,6 +940,15 @@ fn eval_inv_violation_on_snap(
                     inv.qname
                 ));
             }
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return SnapViolation::Interrupted(signal, detail);
+            }
+            Err(EvalError::Undetermined {
+                code,
+                missing_slots,
+                detail,
+                ..
+            }) => return SnapViolation::Undet(code, detail, missing_slots),
             Err(e) => return SnapViolation::Err(e.to_string()),
         }
     }
