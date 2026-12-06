@@ -864,4 +864,7 @@ fn collect_shigure_edges(
     for (n, h) in &shig.hankel_realization_tasks {
         push_fail_closed(decls, edges, n, "shigure_hankel_realization", &h.reading);
     }
+    for (n, i) in &shig.integer_obstruction_tasks {
+        push_fail_closed(decls, edges, n, "shigure_integer_obstruction", &i.reading);
+    }
 }

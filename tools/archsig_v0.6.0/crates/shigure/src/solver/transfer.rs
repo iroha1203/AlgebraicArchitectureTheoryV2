@@ -522,6 +522,7 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> ShigureOutcome {
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -655,6 +656,7 @@ fn undetermined_transfer(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -708,5 +710,6 @@ fn refuted_transfer(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }

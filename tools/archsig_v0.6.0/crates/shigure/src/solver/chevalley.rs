@@ -319,6 +319,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -360,6 +361,7 @@ fn undetermined_chevalley(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 

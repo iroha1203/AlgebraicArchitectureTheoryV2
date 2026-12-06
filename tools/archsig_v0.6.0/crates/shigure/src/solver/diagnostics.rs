@@ -869,6 +869,7 @@ fn diag_outcome(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -910,5 +911,6 @@ fn diag_undetermined(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }

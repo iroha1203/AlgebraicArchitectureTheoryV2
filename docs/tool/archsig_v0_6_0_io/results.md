@@ -1230,7 +1230,7 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | visibility_insufficient | `{locals:QName[],coordinates:Ref[]}`。原始値の欠測と別 |
 | inconsistent_observation | `{}`。型・参照を満たす補完が存在しない提示。SHIGURE 変換検査エラー（`Origin.kind` 省略・曖昧な subject 解決・IR 変換不整合等）では `request` を付し `location` を省略して exit 65 で返す |
 | unsupported_algorithm | 通常問いは `{question:QuestionKind,operand_types:Type[],method:String}`。SHIGURE 問いは [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome) |
-| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 48 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
+| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 50 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |
@@ -1278,7 +1278,7 @@ established・undetermined回答の表示と、`--out` 指定時のresult.json�
 
 ## 8. SHIGURE の型付き結果（`ShigureOutcome`）
 
-`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization` の回答は、
+`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization`・`shigure_integer_obstruction` の回答は、
 標準出力の `archsig.summary/1` では `answers[].outputs.shigure` に直接保持し、
 `--out` 保存時の `archsig.result/4` では `type: "ShigureOutcome"` の `SavedNode`（`answers[].outputs.shigure = {"node": ...}`、
 `scope.domain = "shigure_presentation"`）として保存する。ここでも `null` は出力せず、省略可能な欄は値があるときだけ出力する。
@@ -1430,7 +1430,8 @@ ShigureOutcome = {
   safe_scheme?: SafeSchemeOutcomeDetail,
   multi_lift?: MultiLiftOutcomeDetail,
   open_repair?: OpenRepairOutcomeDetail,
-  hankel_realization?: HankelOutcomeDetail
+  hankel_realization?: HankelOutcomeDetail,
+  integer_obstruction?: IntObsOutcomeDetail
 }
 
 SafeSchemeOutcomeDetail = {
@@ -1623,6 +1624,52 @@ HankelSortMinimalityEntry = {
   observability_injective: Bool,
   dual_observability_surjective: Bool,
   observability_cokernel_torsion: String[]
+}
+
+IntObsOutcomeDetail = {
+  task_name: String,
+  repair_check?: IntObsRepairCheckDetail,
+  zero_reflection?: IntObsZeroReflectionDetail,
+  period_bound?: IntObsPeriodBoundDetail,
+  all_reeval_verified: Bool
+}
+IntObsRepairCheckDetail = {
+  degree: Nat, rank: Nat, g_n: String,
+  characteristic_poly: String[], q_poly: String[],
+  harmonic_projection: String[], harmonic_norm_sq: String,
+  rational_repair?: String[],
+  prime_power_checks: {
+    prime: String, exponent: Nat, modulus: String,
+    solvable: Bool, solution_mod_p_alpha?: String[], residue_verified: Bool
+  }[],
+  crt_solution?: String[], integer_repair?: String[],
+  snf_solvable: Bool, crt_agrees_with_snf: Bool, reeval_verified: Bool
+}
+IntObsZeroReflectionDetail = {
+  degree: Nat,
+  map_matrix: String[][], cone_matrix: String[][], cone_kernel_basis: String[][],
+  zero_reflecting: Bool,
+  non_reflection_witness?: {
+    cocycle_z: String[], coboundary_b: String[],
+    c_cocycle_verified: Bool, cone_relation_verified: Bool, not_coboundary_verified: Bool
+  },
+  reeval_verified: Bool
+}
+IntObsPeriodBoundDetail = {
+  degree: Nat, betti_number: Nat,
+  torsion_invariants: String[], torsion_order: String,
+  cycle_basis: String[][], max_cycle_norm_sq: String,
+  period_lower_bound_sq?: String, harmonic_norm_sq?: String,
+  cocycle_pairings: String[], lower_bound_satisfied?: Bool,
+  alternating_product_lhs: String, alternating_product_rhs: String,
+  alternating_product_verified: Bool,
+  degree_invariants: {
+    degree: Nat, dim: Nat, rank_out: Nat,
+    eta_k: String, laplacian_det_prime: String, product_formula_verified: Bool,
+    torsion_invariants: String[], torsion_order: String,
+    harmonic_regulator_sq?: String, g_k_divisibility_verified?: Bool
+  }[],
+  reeval_verified: Bool
 }
 
 ReevalCheck = {
@@ -2291,7 +2338,7 @@ SilenceReason = {
 ```
 
 `verdict: "undetermined"` のときは、対応する `SavedAnswer.reasons` と `SummaryAnswer.reasons` に
-`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 48 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
+`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 50 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
 または `code: "unsupported_algorithm"`（真の理論的・構造的な適用範囲外 `*_out_of_scope` 等の場合）の
 Issue を付与し、`details` へ推奨対処案内 `hint` を補った `silence_reason` の構造体をそのまま保持する。
 `provenance.origins` には、当該タスクが参照した Law 宣言と、実際に参照された `observed` 座標の ArchMap `Origin`（全 `SourceLocation`）だけを収集し、未参照の `Origin` は混入させない。

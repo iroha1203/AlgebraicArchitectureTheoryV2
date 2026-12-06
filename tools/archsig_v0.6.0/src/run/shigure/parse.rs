@@ -9,7 +9,7 @@ use archsig_shigure::convert::SubjectTarget;
 use archsig_shigure::solver::ShigureQueryKind;
 use std::collections::{BTreeMap, BTreeSet};
 
-const SHIGURE_QUERY_PREFIXES: [&str; 24] = [
+const SHIGURE_QUERY_PREFIXES: [&str; 25] = [
     "shigure_preservation",
     "shigure_solve",
     "shigure_interaction",
@@ -34,6 +34,7 @@ const SHIGURE_QUERY_PREFIXES: [&str; 24] = [
     "shigure_multi_lift",
     "shigure_open_repair",
     "shigure_hankel_realization",
+    "shigure_integer_obstruction",
 ];
 
 /// `--ask` 文字列列に SHIGURE 問いが含まれるかを判定する。
@@ -277,9 +278,10 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
         "shigure_multi_lift" => ShigureCliQuery::MultiLift,
         "shigure_open_repair" => ShigureCliQuery::OpenRepair,
         "shigure_hankel_realization" => ShigureCliQuery::HankelRealization,
+        "shigure_integer_obstruction" => ShigureCliQuery::IntegerObstruction,
         other => {
             return Err(format!(
-                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`, `shigure_repair_obs`, `shigure_migration_plan`, `shigure_visibility`, `shigure_safe_scheme`, `shigure_multi_lift`, `shigure_open_repair`, or `shigure_hankel_realization`"
+                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`, `shigure_repair_obs`, `shigure_migration_plan`, `shigure_visibility`, `shigure_safe_scheme`, `shigure_multi_lift`, `shigure_open_repair`, `shigure_hankel_realization`, or `shigure_integer_obstruction`"
             ));
         }
     };

@@ -327,6 +327,15 @@ pub enum MathClause {
     AatCh23Thm23Dot9,
     AatCh23Thm23Dot10,
     AatCh23Ex23Dot11,
+    /// AAT 第V部 第16章 §16.12・付録 C §C.5–C.7（整数障害の有限素数冪判定・元の比較写像の零性反映・調和レギュレータ）。
+    AatCh16Const16Dot28,
+    AatCh16Thm16Dot29,
+    AatCh16Ex16Dot30,
+    AatAppCLemCDot4,
+    AatAppCThmCDot5,
+    AatAppCLemCDot6,
+    AatAppCThmCDot7,
+    AatAppCPropCDot9,
 }
 
 impl MathClause {
@@ -515,6 +524,14 @@ impl MathClause {
             MathClause::AatCh23Thm23Dot9 => "aat:part7:23.9",
             MathClause::AatCh23Thm23Dot10 => "aat:part7:23.10",
             MathClause::AatCh23Ex23Dot11 => "aat:part7:23.11",
+            MathClause::AatCh16Const16Dot28 => "aat:part5:16.28",
+            MathClause::AatCh16Thm16Dot29 => "aat:part5:16.29",
+            MathClause::AatCh16Ex16Dot30 => "aat:part5:16.30",
+            MathClause::AatAppCLemCDot4 => "aat:appendix_c:C.4",
+            MathClause::AatAppCThmCDot5 => "aat:appendix_c:C.5",
+            MathClause::AatAppCLemCDot6 => "aat:appendix_c:C.6",
+            MathClause::AatAppCThmCDot7 => "aat:appendix_c:C.7",
+            MathClause::AatAppCPropCDot9 => "aat:appendix_c:C.9",
         }
     }
 }
