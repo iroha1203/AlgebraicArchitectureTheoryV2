@@ -20,6 +20,8 @@ struct Expression {
     factors: Vec<Support>,
     union: Option<UnionOrder>,
     materialized: OnceLock<FlatFacts>,
+    own_strictly_sorted: OnceLock<bool>,
+    own_sorted_set: OnceLock<FlatFacts>,
 }
 impl Default for Support {
     fn default() -> Self {
@@ -38,6 +40,8 @@ impl From<FlatFacts> for Support {
             factors: Vec::new(),
             union: None,
             materialized: OnceLock::new(),
+            own_strictly_sorted: OnceLock::new(),
+            own_sorted_set: OnceLock::new(),
         }))
     }
 }
@@ -62,6 +66,8 @@ impl Support {
             factors,
             union: Some(UnionOrder::Fact),
             materialized: OnceLock::new(),
+            own_strictly_sorted: OnceLock::new(),
+            own_sorted_set: OnceLock::new(),
         }))
     }
     /// 旧native factoryのwire canonical順を保つunion。
@@ -76,6 +82,8 @@ impl Support {
             factors: factors.into_iter().collect(),
             union: Some(UnionOrder::CanonicalWire),
             materialized: OnceLock::new(),
+            own_strictly_sorted: OnceLock::new(),
+            own_sorted_set: OnceLock::new(),
         }))
     }
     /// 元factoryが整列・重複除去しなかった列の追記。
@@ -85,6 +93,8 @@ impl Support {
             factors: factors.into_iter().collect(),
             union: None,
             materialized: OnceLock::new(),
+            own_strictly_sorted: OnceLock::new(),
+            own_sorted_set: OnceLock::new(),
         }))
     }
     /// 表現の高速一致。意味上のFact集合同値とは区別する。
@@ -172,9 +182,43 @@ impl Support {
         }
         Ok(self.to_flat_facts(control)? == other.to_flat_facts(control)?)
     }
+    fn own_is_strictly_sorted(&self) -> bool {
+        if self.0.union == Some(UnionOrder::Fact) || self.0.own.len() <= 1 {
+            return true;
+        }
+        *self
+            .0
+            .own_strictly_sorted
+            .get_or_init(|| self.0.own.windows(2).all(|w| w[0] < w[1]))
+    }
+    fn sorted_own_facts<'a>(&'a self, control: &Control) -> Result<&'a [Fact], ValidationFailure> {
+        if self.own_is_strictly_sorted() {
+            return Ok(self.0.own.as_slice());
+        }
+        if let Some(cached) = self.0.own_sorted_set.get() {
+            return Ok(cached.as_slice());
+        }
+        let mut sorted = Vec::with_capacity(self.0.own.len());
+        for fact in self.0.own.iter() {
+            control
+                .checkpoint(Checkpoint::FiniteIteration)
+                .map_err(ValidationFailure::Stop)?;
+            sorted.push(fact.clone());
+        }
+        sorted.sort();
+        sorted.dedup();
+        let flat = FlatFacts::from(sorted);
+        let _ = self.0.own_sorted_set.set(flat);
+        Ok(self
+            .0
+            .own_sorted_set
+            .get()
+            .expect("own_sorted_set initialized")
+            .as_slice())
+    }
     fn is_fact_union_normalized(&self) -> bool {
         self.0.union == Some(UnionOrder::Fact)
-            || (self.0.factors.is_empty() && self.0.own.len() <= 1)
+            || (self.0.factors.is_empty() && self.own_is_strictly_sorted())
     }
     /// 小規模な直接因子列（各16件以下）で `superset` が `subset` 自身を直接因子に含み、
     /// 残りの直接因子もすべて空または `subset` の直接因子に含まれる場合、
@@ -226,19 +270,19 @@ impl Support {
         let own_a = collect_reachable_own_slices(self, None, control)?;
         let own_b = collect_reachable_own_slices(other, None, control)?;
         let mut only_a: Vec<&[Fact]> = Vec::new();
-        let mut shared: Vec<(&[Fact], bool)> = Vec::new();
-        for (&key, &(slice, sorted)) in &own_a {
+        let mut shared: Vec<(&Support, &[Fact], bool)> = Vec::new();
+        for (&key, &(owner, slice, sorted)) in &own_a {
             control
                 .checkpoint(Checkpoint::FiniteIteration)
                 .map_err(ValidationFailure::Stop)?;
-            if let Some(&(_, sorted_b)) = own_b.get(&key) {
-                shared.push((slice, sorted || sorted_b));
+            if let Some(&(_, _, sorted_b)) = own_b.get(&key) {
+                shared.push((owner, slice, sorted || sorted_b));
             } else {
                 only_a.push(slice);
             }
         }
         let mut only_b: Vec<&[Fact]> = Vec::new();
-        for (&key, &(slice, _)) in &own_b {
+        for (&key, &(_, slice, _)) in &own_b {
             control
                 .checkpoint(Checkpoint::FiniteIteration)
                 .map_err(ValidationFailure::Stop)?;
@@ -271,13 +315,29 @@ impl Support {
             return Ok(Some(true));
         }
         // 対称差のすべての Fact が shared に含まれるときに限り両集合は一致する。
-        // 大きな未整列 slice が shared にある場合は呼び出し元の展開比較へフォールバックする。
+        // 大きな未整列 slice は対象葉の整列済み集合を一度だけ構築して二分探索する（probe 時は従来通りフォールバック）。
         const LINEAR_SCAN_LIMIT: usize = 32;
-        if shared
-            .iter()
-            .any(|(slice, sorted)| !*sorted && slice.len() > LINEAR_SCAN_LIMIT)
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_cache = control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_cache = false;
+        if skip_cache
+            && shared
+                .iter()
+                .any(|&(_, slice, sorted)| !sorted && slice.len() > LINEAR_SCAN_LIMIT)
         {
             return Ok(None);
+        }
+        let mut sorted_shared: Vec<&[Fact]> = Vec::with_capacity(shared.len());
+        let mut small_unsorted: Vec<&[Fact]> = Vec::new();
+        for (owner, slice, sorted) in shared {
+            if sorted {
+                sorted_shared.push(slice);
+            } else if slice.len() <= LINEAR_SCAN_LIMIT {
+                small_unsorted.push(slice);
+            } else {
+                sorted_shared.push(owner.sorted_own_facts(control)?);
+            }
         }
         for fact in facts_a
             .difference(&facts_b)
@@ -286,13 +346,10 @@ impl Support {
             control
                 .checkpoint(Checkpoint::FiniteIteration)
                 .map_err(ValidationFailure::Stop)?;
-            let found = shared.iter().any(|(slice, sorted)| {
-                if *sorted {
-                    slice.binary_search(fact).is_ok()
-                } else {
-                    slice.contains(fact)
-                }
-            });
+            let found = sorted_shared
+                .iter()
+                .any(|slice| slice.binary_search(fact).is_ok())
+                || small_unsorted.iter().any(|slice| slice.contains(fact));
             if !found {
                 return Ok(Some(false));
             }
@@ -445,9 +502,7 @@ impl Support {
         Ok(None)
     }
     fn cached_sorted_facts(&self) -> Option<&FlatFacts> {
-        if self.0.factors.is_empty()
-            && (self.0.own.len() <= 1 || self.0.union == Some(UnionOrder::Fact))
-        {
+        if self.0.factors.is_empty() && self.own_is_strictly_sorted() {
             return Some(&self.0.own);
         }
         if self.0.union == Some(UnionOrder::Fact) {
@@ -795,6 +850,40 @@ mod tests {
         let different = Support::sum(vec![], altered);
         assert!(!forward.same_facts(&different, &control).unwrap());
     }
+
+    #[test]
+    fn same_facts_cancels_large_shared_raw_leaf_without_materializing() {
+        let control = Control::unlimited();
+        // Raw sorted and raw unsorted leaves (> 32 elements)
+        let sorted_leaf = Support::from((0..200).map(|i| fact(&format!("s{i:04}"))).collect::<Vec<_>>());
+        let unsorted_leaf = Support::from(
+            (0..200)
+                .rev()
+                .map(|i| fact(&format!("u{i:04}")))
+                .collect::<Vec<_>>(),
+        );
+        let a = Support::sum(vec![fact("x")], [sorted_leaf.clone(), unsorted_leaf.clone()]);
+        let b = Support::sum(
+            vec![fact("x"), fact("s0100"), fact("u0100")],
+            [sorted_leaf.clone(), unsorted_leaf.clone()],
+        );
+        let c = Support::sum(
+            vec![fact("x"), fact("not_in_shared")],
+            [sorted_leaf.clone(), unsorted_leaf.clone()],
+        );
+
+        let materialized = std::rc::Rc::new(std::cell::Cell::new(0usize));
+        let count = materialized.clone();
+        crate::observed::data::observe_iterations(move |_, _, phase, _| {
+            if phase == "support_materialize" {
+                count.set(count.get() + 1);
+            }
+        });
+        assert!(a.same_facts(&b, &control).unwrap());
+        assert!(!a.same_facts(&c, &control).unwrap());
+        crate::observed::data::clear_iteration_observer();
+        assert_eq!(materialized.get(), 0, "must not materialize shared leaves");
+    }
 }
 
 #[derive(Default)]
@@ -817,15 +906,16 @@ impl Hasher for PtrHasher {
 
 type PtrMap<K, V> = HashMap<K, V, BuildHasherDefault<PtrHasher>>;
 type PtrSet<K> = HashSet<K, BuildHasherDefault<PtrHasher>>;
+type OwnSliceMap<'a> = PtrMap<(usize, usize), (&'a Support, &'a [Fact], bool)>;
 
 fn collect_reachable_own_slices<'a>(
     root: &'a Support,
     pruned_roots: Option<&PtrSet<usize>>,
     control: &Control,
-) -> Result<PtrMap<(usize, usize), (&'a [Fact], bool)>, ValidationFailure> {
+) -> Result<OwnSliceMap<'a>, ValidationFailure> {
     let mut pending = vec![root];
     let mut visited: PtrSet<usize> = HashSet::default();
-    let mut own_slices: PtrMap<(usize, usize), (&'a [Fact], bool)> = HashMap::default();
+    let mut own_slices: OwnSliceMap<'a> = HashMap::default();
     while let Some(support) = pending.pop() {
         control
             .checkpoint(Checkpoint::FiniteIteration)
@@ -839,12 +929,12 @@ fn collect_reachable_own_slices<'a>(
         }
         if !support.0.own.is_empty() {
             let slice = support.0.own.as_slice();
-            let sorted = support.0.union == Some(UnionOrder::Fact) || slice.len() <= 1;
+            let sorted = support.own_is_strictly_sorted();
             let key = (slice.as_ptr() as usize, slice.len());
             own_slices
                 .entry(key)
-                .and_modify(|entry| entry.1 |= sorted)
-                .or_insert((slice, sorted));
+                .and_modify(|entry| entry.2 |= sorted)
+                .or_insert((support, slice, sorted));
         }
         pending.extend(support.0.factors.iter());
     }

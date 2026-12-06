@@ -151,20 +151,45 @@ impl Environment<'_> {
         context: super::super::call::Context,
         limit: usize,
     ) -> Result<CandidateIndices, ValidationFailure> {
+        self.context_candidates_range_for(graph, context, 0, limit)
+    }
+
+    pub(super) fn context_candidates_range(
+        &self,
+        graph: &Graph,
+        start: usize,
+        limit: usize,
+    ) -> Result<CandidateIndices, ValidationFailure> {
+        self.context_candidates_range_for(graph, self.current_context(graph), start, limit)
+    }
+
+    pub(super) fn context_candidates_range_for(
+        &self,
+        graph: &Graph,
+        context: super::super::call::Context,
+        start: usize,
+        limit: usize,
+    ) -> Result<CandidateIndices, ValidationFailure> {
         let limit = limit.min(graph.nodes.len());
+        let start = start.min(limit);
         if !self.ensure_context_index_synced(graph)? {
-            return Ok(CandidateIndices::All(0..limit));
+            return Ok(CandidateIndices::All(start..limit));
         }
         let cache = self.results.cache.borrow();
         let index = &cache.context_candidates;
         let Some(positions) = index.positions.get(&context).cloned() else {
             return Ok(CandidateIndices::All(0..0));
         };
+        let next = if start == 0 {
+            0
+        } else {
+            positions.partition_point(|&position| position < start)
+        };
         let end = positions.partition_point(|&position| position < limit);
         // 所有Rcを返してRefCell借用を解放し、候補の再検査からの再入を許す。
         Ok(CandidateIndices::Context {
             positions,
-            next: 0,
+            next,
             end,
         })
     }
