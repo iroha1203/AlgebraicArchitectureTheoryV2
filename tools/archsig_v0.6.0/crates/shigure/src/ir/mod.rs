@@ -37,6 +37,7 @@ pub mod result;
 pub mod result_app_e;
 pub mod result_ch20;
 pub mod result_ch21;
+pub mod result_ch24;
 pub mod result_ext;
 pub mod result_phase3;
 pub mod result_phase4;
@@ -45,6 +46,7 @@ pub mod result_phase5_obs;
 pub mod result_phase5_rev;
 pub mod revision;
 pub mod robustness;
+pub mod safe_scheme;
 pub mod term;
 pub mod transfer;
 pub mod validate;
@@ -162,6 +164,10 @@ pub use result_ch21::{
     IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
     RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
 };
+pub use result_ch24::{
+    SafeSchemeClosureIdentity, SafeSchemeDualStateResult, SafeSchemeOutcomeDetail,
+    SafeSchemeStateResult,
+};
 pub use result_ext::{
     DiagramOutcomeDetail, DomainRelation, OldWordLiftResult, PathOutcomeDetail, PathOutcomeKind,
     RejectedPathCandidate, RestoredDiagram, RestoredEdge, RestoredPath, RestoredTransfer,
@@ -204,6 +210,10 @@ pub use revision::{
 pub use robustness::{
     CandidateSelector, CheckedChevalleyTask, CheckedRobustnessTask, ChevalleyTaskSpec,
     RationalFiberProbe, RobustnessTaskSpec,
+};
+pub use safe_scheme::{
+    CheckedSafeSchemeTask, SafeSchemeDualStateSpec, SafeSchemeInitialStateSpec, SafeSchemeLawSpec,
+    SafeSchemeOpSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
 pub use term::{CoeffDomain, PolyExpr, ScalarLit};
 pub use transfer::{

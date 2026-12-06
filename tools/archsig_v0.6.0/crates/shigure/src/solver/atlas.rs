@@ -711,6 +711,7 @@ fn atlas_outcome(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }
 
@@ -748,5 +749,6 @@ fn atlas_undetermined(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }

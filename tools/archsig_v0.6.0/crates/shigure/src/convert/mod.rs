@@ -9,6 +9,7 @@ mod lower;
 mod lower_app_e;
 mod lower_ch20;
 mod lower_ch21;
+mod lower_ch24;
 mod lower_diagram;
 mod lower_expr;
 pub(crate) use lower_expr::resolve_archmap_origin_with_atom;
@@ -34,6 +35,8 @@ mod tests_app_e;
 mod tests_ch20;
 #[cfg(test)]
 mod tests_ch21;
+#[cfg(test)]
+mod tests_ch24;
 #[cfg(test)]
 mod tests_extra;
 #[cfg(test)]
@@ -67,6 +70,7 @@ use crate::ir::path::CheckedPathTask;
 use crate::ir::repair_obs::CheckedRepairObsTask;
 use crate::ir::revision::CheckedRevisionTask;
 use crate::ir::robustness::{CheckedChevalleyTask, CheckedRobustnessTask};
+use crate::ir::safe_scheme::CheckedSafeSchemeTask;
 use crate::ir::transfer::CheckedTransferTask;
 use crate::ir::validate::{CheckedShigureTask, ValidationError};
 use crate::ir::visibility::CheckedVisibilityTask;
@@ -205,6 +209,15 @@ pub trait ToShigureVisibilityTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedVisibilityTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第24章（全域多項式操作の最大安全状態スキームと安定語長）
+/// タスク `CheckedSafeSchemeTask` への変換境界。
+pub trait ToShigureSafeSchemeTask {
+    fn convert_safe_scheme(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedSafeSchemeTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -505,6 +518,20 @@ impl ToShigureVisibilityTask for ShigureConverter {
     }
 }
 
+impl ToShigureSafeSchemeTask for ShigureConverter {
+    fn convert_safe_scheme(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedSafeSchemeTask, ValidationError> {
+        lower_ch24::convert_safe_scheme_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -661,6 +688,17 @@ pub fn list_shigure_visibility_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .visibility_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure safe_scheme` の完全名一覧を返す。
+pub fn list_shigure_safe_scheme_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .safe_scheme_tasks
         .keys()
         .cloned()
         .collect()

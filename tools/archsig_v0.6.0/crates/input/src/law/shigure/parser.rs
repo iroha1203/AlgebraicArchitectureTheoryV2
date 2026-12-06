@@ -19,7 +19,7 @@ impl<E: InputError> Parser<E> {
         self.expect_kw("shigure")?;
         let Some(tok) = self.peek().cloned() else {
             return self.err(
-                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, or `visibility`) after `shigure`",
+                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, or `safe_scheme`) after `shigure`",
             );
         };
         if tok.kind != TokenKind::Name {
@@ -99,8 +99,11 @@ impl<E: InputError> Parser<E> {
             "visibility" => self
                 .parse_shigure_visibility(start)
                 .map(|v| ShigureDeclAst::Visibility(Box::new(v))),
+            "safe_scheme" => self
+                .parse_shigure_safe_scheme(start)
+                .map(|s| ShigureDeclAst::SafeScheme(Box::new(s))),
             other => self.err(format!(
-                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, or `visibility`"
+                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, or `safe_scheme`"
             )),
         }
     }

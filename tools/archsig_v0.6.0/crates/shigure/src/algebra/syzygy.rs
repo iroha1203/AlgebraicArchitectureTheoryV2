@@ -99,9 +99,9 @@ pub fn jacobian_polys<C: RingCoeff>(
 }
 
 #[derive(Clone, Debug)]
-struct FieldTracked<C: FieldCoeff> {
-    poly: Poly<C>,
-    cofactors: Vec<Poly<C>>,
+pub(crate) struct FieldTracked<C: FieldCoeff> {
+    pub(crate) poly: Poly<C>,
+    pub(crate) cofactors: Vec<Poly<C>>,
 }
 
 /// 体 `K`（`Q` または `F_p`）上の原始多項式族 `F = (f_1, ..., f_r)` の全 syzygy 生成族を
@@ -541,7 +541,7 @@ fn dedup_nonzero_syzygies<C: RingCoeff>(raw: Vec<Vec<Poly<C>>>) -> Vec<Vec<Poly<
     out
 }
 
-fn compute_tracked_gb<C: FieldCoeff>(
+pub(crate) fn compute_tracked_gb<C: FieldCoeff>(
     originals: &[Poly<C>],
     n: usize,
     zero_c: &C,
@@ -752,7 +752,7 @@ fn reduce_tracked_field<C: FieldCoeff>(
     })
 }
 
-fn divide_field<C: FieldCoeff>(
+pub(crate) fn divide_field<C: FieldCoeff>(
     target: &Poly<C>,
     basis: &[FieldTracked<C>],
     zero_c: &C,

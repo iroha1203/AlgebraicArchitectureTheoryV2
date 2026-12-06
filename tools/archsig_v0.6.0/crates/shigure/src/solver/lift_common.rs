@@ -393,6 +393,7 @@ pub(crate) fn lift_undetermined(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }
 
@@ -431,6 +432,7 @@ pub(crate) fn lift_outcome(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }
 

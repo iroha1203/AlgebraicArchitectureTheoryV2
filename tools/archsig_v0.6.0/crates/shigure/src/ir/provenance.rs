@@ -298,6 +298,14 @@ pub enum MathClause {
     AatAppEThmEDot5,
     AatAppEThmEDot6,
     AatAppEPropEDot7,
+    /// AAT 第VII部 第24章（全域多項式操作の最大安全状態スキームと安定語長）。
+    AatCh24Set24Dot1,
+    AatCh24Lem24Dot2,
+    AatCh24Thm24Dot3,
+    AatCh24Thm24Dot4,
+    AatCh24Ex24Dot5,
+    AatCh24Ex24Dot6,
+    AatCh24Prop24Dot7,
 }
 
 impl MathClause {
@@ -461,6 +469,13 @@ impl MathClause {
             MathClause::AatAppEThmEDot5 => "aat:appendix_e:E.5",
             MathClause::AatAppEThmEDot6 => "aat:appendix_e:E.6",
             MathClause::AatAppEPropEDot7 => "aat:appendix_e:E.7",
+            MathClause::AatCh24Set24Dot1 => "aat:part7:24.1",
+            MathClause::AatCh24Lem24Dot2 => "aat:part7:24.2",
+            MathClause::AatCh24Thm24Dot3 => "aat:part7:24.3",
+            MathClause::AatCh24Thm24Dot4 => "aat:part7:24.4",
+            MathClause::AatCh24Ex24Dot5 => "aat:part7:24.5",
+            MathClause::AatCh24Ex24Dot6 => "aat:part7:24.6",
+            MathClause::AatCh24Prop24Dot7 => "aat:part7:24.7",
         }
     }
 }

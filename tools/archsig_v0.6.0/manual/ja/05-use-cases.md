@@ -7,8 +7,8 @@
 | # | ユースケース | 現場でよくある題材 | 主に使うコマンド・問い |
 | --- | --- | --- | --- |
 | 1 | [【基本】仕様・コーディング規約・アーキテクチャルールをチェックする](#ケース-1-基本仕様コーディング規約アーキテクチャルールをチェックする) | 公開 API の認証必須、レイヤー依存禁止、設定値の上限チェック | `check`, `evaluate` |
-| 2 | [コード全体を読み切らずに、仕様と実装の食い違いを段階的に検知する](#ケース-2-コード全体を読み切らずに仕様と実装の食い違いを段階的に検知する) | 請求・キャンセル処理の不変条件と不足観測の特定 | `check`, `evaluate`, `needed`, `shigure_partial` |
-| 3 | [仕様変更の前に「壊さず直せるか」と修正案を計算する](#ケース-3-仕様変更の前に壊さず直せるかと修正案を計算する) | 残高移動・割引率・状態遷移ガードの改修 | `prepare`〜`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
+| 2 | [コード全体を読み切らずに、仕様と実装の食い違いを段階的に検知する](#ケース-2-コード全体を読み切らずに仕様と実装の食い違いを段階的に検知する) | 請求・キャンセル処理の不変条件と不足観測・反例操作列の特定 | `check`, `evaluate`, `needed`, `shigure_partial`, `shigure_safe_scheme` |
+| 3 | [仕様変更の前に「壊さず直せるか」と修正案を計算する](#ケース-3-仕様変更の前に壊さず直せるかと修正案を計算する) | 残高移動・割引率・状態遷移ガードの改修 | `prepare`〜`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_safe_scheme` |
 | 4 | [継続改修での鮮度チェック・影響範囲絞り込み・変更後再検証](#ケース-4-継続改修での鮮度チェック影響範囲絞り込み変更後再検証) | 共通ロジック改修後の差分確認 | `evidence --all`, `impact`, `reobserve` |
 | 5 | [静的解析ツール＋LLM 読解＋仕様書の食い違いを優先順位付けする](#ケース-5-静的解析ツールllm-読解仕様書の食い違いを優先順位付けする) | リトライ上限・公開 API 制約の不一致調査 | `static_analysis` + `Snapshot.candidates`, `shigure_multisource`, `reobserve` |
 | 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、最小公開補完、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
@@ -109,6 +109,7 @@ reading ApiConventions {
 - **`undetermined`（exit `2`）が出たとき**: `needed($ok_nonneg)` が「`inv_cancel` の `discountCap` フィールドが未観測」といった具体的な `(snapshot, subject, field)` を返します。エージェントはその該当箇所だけをソースから追加読解し、ArchMap に足して再実行します（関係ないファイルまで無闇に読み広げません）。
 - **`refuted`（exit `1`）が出たとき**: 反例となった経路・値と、根拠となるファイルの SHA-256・UTF-8 バイト範囲が返ります。「例外ハンドラ経由で更新処理へ抜けるパス」などの不具合箇所を直接開いて確認できます。
 - **部分観測のまま矛盾を見つけたいとき**: 未確認項目が残る段階でも、`shigure_partial` を使えば三値論理（強 Kleene）で確定できる範囲を評価でき、既存観測どうしが矛盾している場合は極小不整合部分集合（MUS）から原因の記録を特定できます。
+- **任意回数の連続操作でも不変条件が保たれる初期状態を切り分けたいとき**: 状態更新が分岐ガードを持たない多項式変換として表せる範囲では、`shigure_safe_scheme` を使うと、初期状態から任意長の操作語を実行しても破綻しない最大安全状態集合と安定語長 $m_0$ を求め、破綻する初期状態には最短の反例操作語を特定できます。
 
 ---
 
@@ -163,6 +164,7 @@ reading ApiConventions {
 - **解がないとき（`refuted`）**: 解なしの検算証拠（`empty_witness`）または相互作用解析（`shigure_interaction`）から「どの制約群が同時に成り立たないか」が返ります。仕様要件や許容変更範囲のどちらを見直すかを人間が判断します（判断ポイント 3）。
 - **非一意の読み違いに注意**: 基本の `repair` が `refuted` でも `existence == established` のときは「解が複数ある（一意でない）」状態です。修復不能ではないため、パターン A の `prepare` → `solve` → `candidate` → `apply` を使って候補を選びます。
   - 実務上「許される変更範囲（エッジ凍結）」と「追加観測コスト」のバランスを取りたい場合は、`shigure_repair_obs` を使うと、凍結範囲ごとの三項保存則・整数アフィン制約の剰余障害分離・上書き置換と許可範囲×観測費用のパレート極小解一覧（非凸含む）を合わせて計算できます。
+  - 改修後の操作族が初期値を起点に**何手先でも不変条件を保ち続けるか**（有限段ではなく全語不変性）を確認したい場合は、`shigure safe_scheme` を定義して `shigure_safe_scheme` を実行します。イデアル昇鎖の収束から安定語長 `stabilizing_word_length`（$m_0$）と全語閉包恒等式、非被約表現や 1 次微小摂動（双対数プローブ）を含む初期状態ごとの安全判定が得られます。
 - **実コードへの戻し方**: 採用した解を実コードへ反映したあと、必ずビルド・テストとケース 4 の再検証（`reobserve`）を行います。
 
 ---
@@ -369,6 +371,9 @@ cp "$tla_sample/tlc-cand-a.log" "$work/tla-cand-a/tlc.log"
 - **案 A（反例検出: `verdict: "counterexample_found"`）**: TLC が見つけた二重確保の最終状態が `<subject>_ce` に生値で書き戻され、元の Law（`withinCapacity`）に対する `check` が ArchSig 自身の計算として `refuted` を返します。これにより案 A を根拠付きで却下できます。
 - **境界超過（`bound_exceeded`）とデッドロック（`deadlock_found`）の区別**: `TypeOK` 違反は Law の不変条件違反とは別に `type_ok_violated` として記録されるため、「`--bound` を広げて再検証すべきか」「プロトコル自体を直すべきか」を明確に判断できます。
 - **案 B（有限モデル通過）での過大一般化防止**: 有限境界で通過しても（`bounded_variable_count > 0`）、`unboundedDomainExhausted` は `refuted` となり、「指定した有限境界と仮定の下での通過」と「無条件の一般証明」を取り違えない仕組みになっています。
+- **TLA+（TLC）と `shigure_safe_scheme` の使い分け**:
+  - 並行インターリービング、デッドロック、条件分岐（ガード）付き遷移を有限境界付きで探索する場合は **TLA+（`tla export` / TLC / `tla ingest`）** を使います。
+  - ガード分岐を持たない全域多項式操作族に対して、状態遷移の**操作語長に上限を置かず**任意の反復後にわたり不変条件が保たれるか（安定語長 $m_0$ と最大安全状態集合）を代数的閉包恒等式で証明したい場合は **`shigure_safe_scheme`** を使います（逆に `shigure_safe_scheme` でガード付き操作を指定すると `applicability_condition_not_met` として TLA+ などの分岐対応手法への切り分けを促します）。
 
 ---
 

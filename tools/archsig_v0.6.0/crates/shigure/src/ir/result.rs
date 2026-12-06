@@ -5,6 +5,7 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
 use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
+use crate::ir::result_ch24::SafeSchemeOutcomeDetail;
 use crate::ir::result_ext::{DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail};
 use crate::ir::result_phase3::{
     ChevalleyOutcomeDetail, ObservationOutcomeDetail, RobustnessOutcomeDetail,
@@ -107,7 +108,7 @@ pub enum SilenceReason {
     OperatorNotUniquelyDetermined { detail: String },
     /// Phase 5: 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
     OperatorRevisionReuseRejected { detail: String },
-    /// `--shigure-limit` 全 40 キーのリソース上限超過。
+    /// `--shigure-limit` 全 42 キーのリソース上限超過。
     ResourceLimitExceeded {
         limit_name: String,
         limit: u64,
@@ -453,6 +454,7 @@ pub struct ShigureOutcome {
     pub repair_obs: Option<RepairObsOutcomeDetail>,
     pub migration_plan: Option<MigrationPlanOutcomeDetail>,
     pub visibility: Option<VisibilityOutcomeDetail>,
+    pub safe_scheme: Option<SafeSchemeOutcomeDetail>,
 }
 
 impl ShigureOutcome {
@@ -491,6 +493,7 @@ impl ShigureOutcome {
             repair_obs: None,
             migration_plan: None,
             visibility: None,
+            safe_scheme: None,
         }
     }
 
@@ -585,6 +588,9 @@ impl ShigureOutcome {
         }
         if let Some(visibility) = &self.visibility {
             obj.insert("visibility".into(), visibility.to_json());
+        }
+        if let Some(safe_scheme) = &self.safe_scheme {
+            obj.insert("safe_scheme".into(), safe_scheme.to_json());
         }
         Json::Obj(obj)
     }

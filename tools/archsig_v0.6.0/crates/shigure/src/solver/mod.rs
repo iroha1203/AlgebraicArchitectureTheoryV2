@@ -70,6 +70,10 @@ mod robustness;
 mod robustness_reading;
 mod robustness_symbolic;
 mod robustness_universal;
+mod safe_scheme;
+mod safe_scheme_eval;
+mod safe_scheme_field;
+mod safe_scheme_z;
 pub(crate) mod solve;
 mod transfer;
 mod transfer_compose;
@@ -144,6 +148,8 @@ mod tests_robustness;
 #[cfg(test)]
 mod tests_robustness_extra;
 #[cfg(test)]
+mod tests_safe_scheme;
+#[cfg(test)]
 mod tests_transfer;
 #[cfg(test)]
 mod tests_transfer_extra;
@@ -165,6 +171,7 @@ pub use path::solve_path_task;
 pub use repair_obs::solve_repair_obs_task;
 pub use revision::solve_revision_task;
 pub use robustness::solve_robustness_task;
+pub use safe_scheme::solve_safe_scheme_task;
 pub use transfer::solve_transfer_task;
 pub use visibility::solve_visibility_task;
 
