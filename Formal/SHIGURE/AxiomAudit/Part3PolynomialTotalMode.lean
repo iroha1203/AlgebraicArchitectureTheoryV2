@@ -1,0 +1,109 @@
+import Formal.SHIGURE.AssertStandardAxioms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFramedMode
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeComparisonTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeDescent
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeOriginalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeContexts
+
+/-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
+
+namespace SHIGURE.AxiomAudit.Part3PolynomialTotalMode
+
+/-- The original merged-sort collapse has a genuinely noninjective theory
+base in the actual whole mode. This imports the existing concrete witness. -/
+theorem original_merged_sort_base_not_injective :
+    ¬ Function.Injective
+      (SHIGURE.Theory.sortMap
+        SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse.base.hom) :=
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_base_not_injective
+
+#shigure_assert_standard_axioms_of [
+  SHIGURE.PolynomialRealizations.canonicalPulledFrame,
+  SHIGURE.PolynomialRealizations.SheafPolynomialModel.toChartNaturalModel_pullback,
+  SHIGURE.PolynomialRealizations.SheafPolynomialModel.toSpecNaturalModel_pullback,
+  SHIGURE.PolynomialRealizations.freeChartChangeEquiv_pullback_val,
+  SHIGURE.PolynomialRealizations.specFreeChartChangeEquiv_pullback_val,
+  SHIGURE.PolynomialRealizations.specFreeChartChangeEquiv_pullback,
+  SHIGURE.PolynomialRealizations.specFreeChartEndpointIsoEquiv_pullback,
+  SHIGURE.PolynomialRealizations.specFramedModeHomEquiv,
+  SHIGURE.PolynomialRealizations.specFramedModeHomEquiv_val,
+  SHIGURE.PolynomialRealizations.specFramedModeHomEquiv_symm_onSort,
+  SHIGURE.PolynomialRealizations.endpointModeIsoEquiv,
+  SHIGURE.PolynomialRealizations.endpointModeIsoEquiv_hom_onSort,
+  SHIGURE.PolynomialRealizations.endpointModeIsoEquiv_inv_onSort,
+  SHIGURE.PolynomialRealizations.endpointModeIsoEquiv_native,
+  SHIGURE.PolynomialRealizations.NaturalLinearModelIso.toModeIso,
+  SHIGURE.PolynomialRealizations.NaturalLinearModelIso.toModeIso_evaluate,
+  SHIGURE.PolynomialRealizations.naturalModeIsoEquiv,
+  SHIGURE.PolynomialRealizations.sourceEquationNaturalCategory,
+  SHIGURE.PolynomialRealizations.targetEquationNaturalCategory,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.mode_square,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.mode_source_fixed,
+  SHIGURE.PolynomialRealizations.NaturalLinearComparison.mode_target_fixed,
+  SHIGURE.PolynomialRealizations.boundedModeObject,
+  SHIGURE.PolynomialRealizations.boundedModeChange,
+  SHIGURE.PolynomialRealizations.boundedModeEndpointStateEquiv,
+  SHIGURE.PolynomialRealizations.boundedModeEndpoint,
+  SHIGURE.PolynomialRealizations.boundedModeComparisonData,
+  SHIGURE.PolynomialRealizations.boundedModeComparison_stateSquare_iff,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.theoryCompositor_onSort,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.theoryEquality_onSort,
+  SHIGURE.PolynomialRealizations.SheafPolynomialChangeComparison.toModeComparison,
+  SHIGURE.PolynomialRealizations.SheafPolynomialChangeComparison.toModeArrowIso,
+  SHIGURE.PolynomialRealizations.boundedModeEndpoint_surjective,
+  SHIGURE.PolynomialRealizations.boundedModeEndpoint_injective,
+  SHIGURE.PolynomialRealizations.boundedModeComparisonEquiv,
+  SHIGURE.PolynomialRealizations.boundedModeComparison_all,
+  SHIGURE.PolynomialRealizations.polynomialModeCoefficientChange,
+  SHIGURE.PolynomialRealizations.polynomialModeCoefficientChange_state,
+  SHIGURE.PolynomialRealizations.polynomialModeCoefficientChange_onSort,
+  SHIGURE.PolynomialRealizations.SheafPolynomialChangeComparison.coefficientModeArrowIso,
+  SHIGURE.PolynomialRealizations.boundedEmbedding_pullback,
+  SHIGURE.PolynomialRealizations.boundedEmbedding_pullbackIdIso,
+  SHIGURE.PolynomialRealizations.boundedEmbedding_pullbackCompIso,
+  SHIGURE.PolynomialRealizations.equationModeCategory,
+  SHIGURE.PolynomialRealizations.polynomialDescentIntoMode,
+  SHIGURE.PolynomialRealizations.polynomialDescentModeUnitIso,
+  SHIGURE.PolynomialRealizations.polynomialDescentModeUnitIso_naturality,
+  SHIGURE.PolynomialRealizations.polynomialDescentLocalCounit,
+  SHIGURE.PolynomialRealizations.polynomialDescentModeLocalIso,
+  SHIGURE.PolynomialRealizations.polynomialDescentMode_original_transitions,
+  SHIGURE.PolynomialRealizations.zariskiPolynomialDescentIntoMode,
+  SHIGURE.PolynomialRealizations.polynomialMixedDescendedChange_mode_native,
+  SHIGURE.PolynomialRealizations.polynomialMixedDescendedModeComparison,
+  SHIGURE.PolynomialRealizations.polynomialMixedDescendedModeArrowIso,
+  SHIGURE.PolynomialRealizations.polynomialMixedDescendedMode_source_native,
+  SHIGURE.PolynomialRealizations.polynomialMixedDescendedMode_target_native,
+  SHIGURE.PolynomialRealizations.FramedModeExamples.collapse_modeSquare,
+  SHIGURE.PolynomialRealizations.FramedModeExamples.collapse_identity_not_modeSquare,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.source,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.source_model,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_base,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_base_not_injective,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_components,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_native,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort.collapse_native_not_injective,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.rankTwoRelEmpty,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.rankTwoPartialEmpty,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.rankTwoModeCategory,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.correct_mode_square,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.source_mode_native,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.target_mode_native,
+  SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.RankTwo.wrong_order_mode_state,
+  SHIGURE.PolynomialRealizations.polynomialModeContextStateFormula,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_base,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_native,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_state,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_interchange,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_square,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_unit,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_tower,
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_comparison
+]
+
+end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3PolynomialTotalMode
