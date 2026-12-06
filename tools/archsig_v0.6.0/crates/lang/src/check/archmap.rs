@@ -4,7 +4,10 @@ use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchVal, CandidateDecl, OriginKind, OriginMode, RemoveDecl,
     SnapshotDecl, SnapshotItem, SourceAnchor, ValueExpr, ValueExprKind,
 };
-use crate::check::archmap_branch::{check_interpretation, check_trace, transport_self_snap_ref};
+use crate::check::archmap_branch::{
+    ArchMapSharedCtx, check_interpretation, check_trace, compute_default_snapshot,
+    resolve_subject_field_type, subject_expected_owner, transport_self_snap_ref,
+};
 use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_ref_in_schemas, span_err,
@@ -208,7 +211,13 @@ pub fn check_archmap_files(
 
     let snapshot_topo = check_snapshot_dag(&raw_snaps, files)?;
     let mut all_snapshot_subjects: HashMap<(String, String), String> = HashMap::new();
+    let mut all_snapshot_owners: HashMap<(String, String), Option<String>> = HashMap::new();
     let mut snapshots = BTreeMap::new();
+
+    let mut cross_refs = SnapshotCrossRefs {
+        subjects: &mut all_snapshot_subjects,
+        owners: &mut all_snapshot_owners,
+    };
 
     for snap_id in &snapshot_topo {
         let (decl, using_schemas) = &raw_snaps[snap_id];
@@ -217,7 +226,7 @@ pub fn check_archmap_files(
             using_schemas,
             &origins,
             &snapshots,
-            &mut all_snapshot_subjects,
+            &mut cross_refs,
             catalog,
             files,
         )?;
@@ -225,19 +234,20 @@ pub fn check_archmap_files(
     }
 
     let default_snapshot =
-        compute_default_snapshot(&snapshots, &raw_snaps, workspace_default_snapshot, files)?;
+        compute_default_snapshot(&snapshots, &raw_snaps, workspace_default_snapshot)?;
+
+    let shared_ctx = ArchMapSharedCtx {
+        origins: &origins,
+        snapshots: &snapshots,
+        all_snapshot_subjects: &all_snapshot_subjects,
+        all_snapshot_owners: &all_snapshot_owners,
+        catalog,
+        files,
+    };
 
     let mut interpretations = BTreeMap::new();
     for (it, using_schemas) in raw_interps {
-        let checked = check_interpretation(
-            it,
-            &using_schemas,
-            &origins,
-            &snapshots,
-            &all_snapshot_subjects,
-            catalog,
-            files,
-        )?;
+        let checked = check_interpretation(it, &using_schemas, &shared_ctx)?;
         if interpretations
             .insert(checked.id.clone(), checked)
             .is_some()
@@ -253,15 +263,7 @@ pub fn check_archmap_files(
 
     let mut traces = BTreeMap::new();
     for (tr, using_schemas) in raw_traces {
-        let checked = check_trace(
-            tr,
-            &using_schemas,
-            &origins,
-            &snapshots,
-            &all_snapshot_subjects,
-            catalog,
-            files,
-        )?;
+        let checked = check_trace(tr, &using_schemas, &shared_ctx)?;
         if traces.insert(checked.id.clone(), checked).is_some() {
             return Err(span_err(
                 files,
@@ -428,12 +430,17 @@ fn check_observed_snapshot_origin(
     Ok(())
 }
 
+struct SnapshotCrossRefs<'a> {
+    subjects: &'a mut HashMap<(String, String), String>,
+    owners: &'a mut HashMap<(String, String), Option<String>>,
+}
+
 fn materialize_snapshot(
     decl: &SnapshotDecl,
     using_schemas: &[String],
     origins: &BTreeMap<String, CheckedOrigin>,
     prev_snapshots: &BTreeMap<String, MaterializedSnapshot>,
-    all_snapshot_subjects: &mut HashMap<(String, String), String>,
+    cross_refs: &mut SnapshotCrossRefs<'_>,
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
 ) -> LangResult<MaterializedSnapshot> {
@@ -476,12 +483,21 @@ fn materialize_snapshot(
     let mut local_cand_keys: HashSet<(String, String, String)> = HashSet::new();
     let mut local_alias_keys: HashSet<(String, String, String)> = HashSet::new();
 
-    // パス 1: subject 宣言・削除の適用（同スナップショット内の相互参照解決のため）
+    // パス 1: subject 宣言・削除の型/所有者検証とスナップショット内スコープ構築
+    let mut staged_subjects: BTreeMap<String, MaterializedSubject> = subjects.clone();
+    let mut staged_types: BTreeMap<String, String> = staged_subjects
+        .iter()
+        .map(|(id, s)| (id.clone(), s.type_qname.clone()))
+        .collect();
+    let mut staged_owners: BTreeMap<String, Option<String>> = staged_subjects
+        .iter()
+        .map(|(id, s)| (id.clone(), s.owned_by.clone()))
+        .collect();
     for item in &decl.items {
         match item {
             SnapshotItem::Subject(subj) => {
                 reject_conclusion_injection(&subj.id, "subject", subj.span, files)?;
-                if subjects.contains_key(&subj.id) {
+                if staged_subjects.contains_key(&subj.id) {
                     return Err(span_err(
                         files,
                         subj.span,
@@ -505,23 +521,22 @@ fn materialize_snapshot(
                         ),
                     ));
                 }
-                subjects.insert(
-                    subj.id.clone(),
-                    MaterializedSubject {
-                        id: subj.id.clone(),
-                        type_qname: type_q.clone(),
-                        is_arrow,
-                        owned_by: subj.owned_by.clone(),
-                        origin_id: eff_origin_id.to_owned(),
-                        fields: BTreeMap::new(),
-                        missing_map_keys: BTreeMap::new(),
-                        span: subj.span,
-                    },
-                );
-                newly_added_subjects.push((subj.id.clone(), type_q));
+                let mat_s = MaterializedSubject {
+                    id: subj.id.clone(),
+                    type_qname: type_q.clone(),
+                    is_arrow,
+                    owned_by: subj.owned_by.clone(),
+                    origin_id: eff_origin_id.to_owned(),
+                    fields: BTreeMap::new(),
+                    missing_map_keys: BTreeMap::new(),
+                    span: subj.span,
+                };
+                staged_subjects.insert(subj.id.clone(), mat_s);
+                staged_types.insert(subj.id.clone(), type_q);
+                staged_owners.insert(subj.id.clone(), subj.owned_by.clone());
             }
             SnapshotItem::Remove(RemoveDecl::Subject { subject, span }) => {
-                if subjects.remove(subject).is_none() {
+                if staged_subjects.remove(subject).is_none() {
                     return Err(span_err(
                         files,
                         *span,
@@ -529,27 +544,26 @@ fn materialize_snapshot(
                         format!("cannot remove unknown subject `{subject}`"),
                     ));
                 }
-                candidates.retain(|c| &c.subject != subject);
-                aliases.retain(|a| &a.lhs != subject && &a.rhs != subject);
+                staged_types.remove(subject);
+                staged_owners.remove(subject);
             }
             _ => {}
         }
     }
 
-    let snapshot_subject_types: BTreeMap<String, String> = subjects
-        .iter()
-        .map(|(id, s)| (id.clone(), s.type_qname.clone()))
-        .collect();
-    for (id, t) in &snapshot_subject_types {
-        all_snapshot_subjects.insert((decl.id.clone(), id.clone()), t.clone());
+    for (id, t) in &staged_types {
+        cross_refs
+            .subjects
+            .insert((decl.id.clone(), id.clone()), t.clone());
     }
-    let subject_owners: BTreeMap<String, Option<String>> = subjects
-        .iter()
-        .map(|(id, s)| (id.clone(), s.owned_by.clone()))
-        .collect();
+    for (id, o) in &staged_owners {
+        cross_refs
+            .owners
+            .insert((decl.id.clone(), id.clone()), o.clone());
+    }
 
-    // 所有者検証
-    for s in subjects.values() {
+    // 所有者検証（生存 subject のみ）
+    for s in staged_subjects.values() {
         let expected_owner_ty = if s.is_arrow {
             Some(catalog.arrows[&s.type_qname].owned_by.1.as_str())
         } else {
@@ -560,7 +574,7 @@ fn materialize_snapshot(
         };
         match (expected_owner_ty, &s.owned_by) {
             (Some(exp_ty), Some(owner_id)) => {
-                let Some(actual_ty) = snapshot_subject_types.get(owner_id) else {
+                let Some(actual_ty) = staged_types.get(owner_id) else {
                     return Err(span_err(
                         files,
                         s.span,
@@ -607,20 +621,41 @@ fn materialize_snapshot(
     }
 
     let empty_branch_params = HashMap::new();
-    let vctx = ValueTypeCtx {
+    let base_vctx = ValueTypeCtx {
         using_schemas,
         catalog,
-        snapshot_subjects: &snapshot_subject_types,
-        all_snapshot_subjects,
+        snapshot_subjects: &staged_types,
+        all_snapshot_subjects: cross_refs.subjects,
         branch_params: &empty_branch_params,
-        subject_owners: &subject_owners,
+        subject_owners: &staged_owners,
+        all_snapshot_owners: cross_refs.owners,
+        expected_owner_subject: None,
     };
 
-    // パス 2: subject / update / remove / candidate のフィールド値検証と適用
+    // パス 2: 宣言順で subject / update / remove / candidate を適用・検証する
     for item in &decl.items {
         match item {
             SnapshotItem::Subject(subj) => {
                 let def_orig = subj.by_origin.as_deref().unwrap_or(&decl.by_origin);
+                let type_q = resolve_type_ref_in_schemas(&subj.ty, using_schemas, catalog, files)?;
+                let is_arrow = catalog.arrows.contains_key(&type_q);
+                let mat_s = MaterializedSubject {
+                    id: subj.id.clone(),
+                    type_qname: type_q.clone(),
+                    is_arrow,
+                    owned_by: subj.owned_by.clone(),
+                    origin_id: def_orig.to_owned(),
+                    fields: BTreeMap::new(),
+                    missing_map_keys: BTreeMap::new(),
+                    span: subj.span,
+                };
+                let exp_owner = subject_expected_owner(&mat_s, catalog);
+                subjects.insert(subj.id.clone(), mat_s);
+                newly_added_subjects.push((subj.id.clone(), type_q));
+                let vctx = ValueTypeCtx {
+                    expected_owner_subject: exp_owner.as_deref(),
+                    ..base_vctx
+                };
                 let mut actx = AssignApplyCtx {
                     subj_id: &subj.id,
                     def_orig,
@@ -637,17 +672,22 @@ fn materialize_snapshot(
                 apply_assigns(&subj.assigns, &mut actx)?;
             }
             SnapshotItem::Update(upd) => {
-                if !subjects.contains_key(&upd.subject) {
+                let Some(existing_s) = subjects.get(&upd.subject) else {
                     return Err(span_err(
                         files,
                         upd.span,
                         "unknown_subject",
                         format!("`update` references unknown subject `{}`", upd.subject),
                     ));
-                }
+                };
+                let exp_owner = subject_expected_owner(existing_s, catalog);
                 let def_orig = upd.by_origin.as_deref().unwrap_or(&decl.by_origin);
                 let orig = require_origin(def_orig, origins, upd.span, files)?;
                 check_observed_snapshot_origin(snap_mode, orig, upd.span, files)?;
+                let vctx = ValueTypeCtx {
+                    expected_owner_subject: exp_owner.as_deref(),
+                    ..base_vctx
+                };
                 let mut actx = AssignApplyCtx {
                     subj_id: &upd.subject,
                     def_orig,
@@ -664,7 +704,24 @@ fn materialize_snapshot(
                 apply_assigns(&upd.assigns, &mut actx)?;
             }
             SnapshotItem::Remove(rem) => match rem {
-                RemoveDecl::Subject { .. } => {}
+                RemoveDecl::Subject { subject, span } => {
+                    if subjects.remove(subject).is_none() {
+                        return Err(span_err(
+                            files,
+                            *span,
+                            "unknown_subject",
+                            format!("cannot remove unknown subject `{subject}`"),
+                        ));
+                    }
+                    newly_added_subjects.retain(|(id, _)| id != subject);
+                    for s in subjects.values_mut() {
+                        for missing in s.missing_map_keys.values_mut() {
+                            missing.remove(subject);
+                        }
+                    }
+                    candidates.retain(|c| &c.subject != subject);
+                    aliases.retain(|a| &a.lhs != subject && &a.rhs != subject);
+                }
                 RemoveDecl::Field {
                     subject,
                     field,
@@ -724,7 +781,12 @@ fn materialize_snapshot(
                         ));
                     };
                     let fty = resolve_subject_field_type(s, field, *span, catalog, files)?;
-                    check_value_expr(value, &fty, &vctx, files)?;
+                    let exp_owner = subject_expected_owner(s, catalog);
+                    let cand_vctx = ValueTypeCtx {
+                        expected_owner_subject: exp_owner.as_deref(),
+                        ..base_vctx
+                    };
+                    check_value_expr(value, &fty, &cand_vctx, files)?;
                     let key = (subject.clone(), field.clone(), by_origin.clone());
                     if !local_cand_keys.insert(key) {
                         return Err(span_err(
@@ -758,7 +820,7 @@ fn materialize_snapshot(
                     } else {
                         (rhs.clone(), lhs.clone())
                     };
-                    if !local_alias_keys.insert((a, b, by_origin.clone())) {
+                    if !local_alias_keys.insert((a.clone(), b.clone(), by_origin.clone())) {
                         return Err(span_err(
                             files,
                             *span,
@@ -766,6 +828,14 @@ fn materialize_snapshot(
                             format!("duplicate alias candidate `{lhs} == {rhs}` by `{by_origin}`"),
                         ));
                     }
+                    aliases.retain(|x| {
+                        let (xa, xb) = if x.lhs <= x.rhs {
+                            (&x.lhs, &x.rhs)
+                        } else {
+                            (&x.rhs, &x.lhs)
+                        };
+                        !(xa == &a && xb == &b && &x.origin_id == by_origin)
+                    });
                     aliases.push(MaterializedAlias {
                         lhs: lhs.clone(),
                         rhs: rhs.clone(),
@@ -840,23 +910,28 @@ fn apply_assigns(
         let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
         let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
         check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
-        let fty = resolve_subject_field_type(
-            &ctx.subjects[ctx.subj_id],
-            &a.field,
-            a.span,
-            ctx.catalog,
-            ctx.files,
-        )?;
+        let subj_ref = ctx.subjects.get(ctx.subj_id).ok_or_else(|| {
+            span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            )
+        })?;
+        let fty = resolve_subject_field_type(subj_ref, &a.field, a.span, ctx.catalog, ctx.files)?;
         check_value_expr(&a.value, &fty, ctx.vctx, ctx.files)?;
 
+        let subj = ctx.subjects.get_mut(ctx.subj_id).ok_or_else(|| {
+            span_err(
+                ctx.files,
+                a.span,
+                "unknown_subject",
+                format!("unknown subject `{}`", ctx.subj_id),
+            )
+        })?;
         if matches!(a.value.kind, ValueExprKind::Missing) {
-            ctx.subjects
-                .get_mut(ctx.subj_id)
-                .unwrap()
-                .fields
-                .remove(&a.field);
+            subj.fields.remove(&a.field);
         } else {
-            let subj = ctx.subjects.get_mut(ctx.subj_id).unwrap();
             subj.fields.insert(
                 a.field.clone(),
                 MaterializedField {
@@ -876,108 +951,4 @@ fn apply_assigns(
         }
     }
     Ok(())
-}
-
-pub(crate) fn resolve_subject_field_type(
-    subj: &MaterializedSubject,
-    field: &str,
-    span: Span,
-    catalog: &CheckedSchemaCatalog,
-    files: &[SourceFile],
-) -> LangResult<ResolvedType> {
-    if subj.is_arrow {
-        let arr = &catalog.arrows[&subj.type_qname];
-        if field == "from" || field == "to" {
-            let ep = if field == "from" {
-                &arr.from_entity
-            } else {
-                &arr.to_entity
-            };
-            if ep == &arr.owned_by.1 {
-                return Ok(ResolvedType::Ref(ep.clone()));
-            }
-            return Ok(ResolvedType::Owned {
-                target: ep.clone(),
-                owner: arr.owned_by.0.clone(),
-            });
-        }
-        arr.fields
-            .iter()
-            .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
-            .ok_or_else(|| {
-                span_err(
-                    files,
-                    span,
-                    "unknown_field",
-                    format!("arrow `{}` has no field `{field}`", subj.type_qname),
-                )
-            })
-    } else {
-        if field == "from" || field == "to" {
-            return Err(span_err(
-                files,
-                span,
-                "invalid_field_access",
-                format!(
-                    "`.{field}` endpoint field is only valid on `arrow` subjects, not `{}`",
-                    subj.type_qname
-                ),
-            ));
-        }
-        catalog.entities[&subj.type_qname]
-            .fields
-            .iter()
-            .find(|f| f.name == field)
-            .map(|f| f.ty.clone())
-            .ok_or_else(|| {
-                span_err(
-                    files,
-                    span,
-                    "unknown_field",
-                    format!("entity `{}` has no field `{field}`", subj.type_qname),
-                )
-            })
-    }
-}
-
-fn compute_default_snapshot(
-    snapshots: &BTreeMap<String, MaterializedSnapshot>,
-    raw_snaps: &BTreeMap<String, (&SnapshotDecl, Vec<String>)>,
-    ws_default: Option<&str>,
-    files: &[SourceFile],
-) -> LangResult<DefaultSnapshotResolution> {
-    if let Some(def) = ws_default {
-        if !snapshots.contains_key(def) {
-            return Err(LangError::invalid(
-                "unknown_default_snapshot",
-                format!("workspace `default_snapshot {def}` does not exist in archmaps"),
-            ));
-        }
-        return Ok(DefaultSnapshotResolution::Unique(def.to_owned()));
-    }
-    if snapshots.is_empty() {
-        return Ok(DefaultSnapshotResolution::None);
-    }
-    let mut has_children = HashSet::new();
-    for (decl, _) in raw_snaps.values() {
-        if let Some(p) = &decl.extends {
-            has_children.insert(p.clone());
-        }
-    }
-    let maximals: Vec<String> = snapshots
-        .keys()
-        .filter(|id| !has_children.contains(*id))
-        .cloned()
-        .collect();
-    if maximals.len() == 1 {
-        Ok(DefaultSnapshotResolution::Unique(
-            maximals.into_iter().next().unwrap(),
-        ))
-    } else if maximals.is_empty() {
-        let _ = files;
-        Ok(DefaultSnapshotResolution::None)
-    } else {
-        Ok(DefaultSnapshotResolution::Ambiguous(maximals))
-    }
 }

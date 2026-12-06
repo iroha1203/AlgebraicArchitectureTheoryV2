@@ -437,14 +437,8 @@ pub fn check_expr(
         }
         ExprKind::Match { scrutinee, arms } => {
             let scr_ty = check_expr(scrutinee, None, env, files)?;
-            check_match_exhaustiveness_and_reachability(
-                &scr_ty,
-                arms,
-                env.catalog,
-                expr.span,
-                files,
-            )?;
             let mut result_ty: Option<ResolvedType> = expected.cloned();
+            let mut arm_bindings = Vec::with_capacity(arms.len());
             for arm in arms {
                 let mut arm_vars = HashMap::new();
                 check_pattern(
@@ -456,6 +450,16 @@ pub fn check_expr(
                     &mut arm_vars,
                     files,
                 )?;
+                arm_bindings.push(arm_vars);
+            }
+            check_match_exhaustiveness_and_reachability(
+                &scr_ty,
+                arms,
+                env.catalog,
+                expr.span,
+                files,
+            )?;
+            for (arm, arm_vars) in arms.iter().zip(arm_bindings) {
                 let bound_names: Vec<String> = arm_vars.keys().cloned().collect();
                 for (k, v) in arm_vars {
                     env.bind_var(&k, v, arm.pattern.span, files)?;

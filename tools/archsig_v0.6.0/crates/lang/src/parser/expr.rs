@@ -35,7 +35,11 @@ fn parse_let_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     p.expect_kw("let")?;
     let (name, _) = p.expect_lower()?;
     p.expect(&TokenKind::Eq)?;
-    let value = parse_expr(p)?;
+    let prev_suppress = p.suppress_in_op;
+    p.suppress_in_op = true;
+    let value_res = parse_expr(p);
+    p.suppress_in_op = prev_suppress;
+    let value = value_res?;
     p.expect_kw("in")?;
     let body = parse_expr(p)?;
     Ok(Expr {
@@ -185,7 +189,7 @@ fn peek_cmp_op(p: &Parser<'_>) -> Option<BinaryOp> {
         TokenKind::LtEq => Some(BinaryOp::LtEq),
         TokenKind::Gt => Some(BinaryOp::Gt),
         TokenKind::GtEq => Some(BinaryOp::GtEq),
-        TokenKind::Keyword(k) if k == "in" => Some(BinaryOp::In),
+        TokenKind::Keyword(k) if k == "in" && !p.suppress_in_op => Some(BinaryOp::In),
         _ => None,
     }
 }
@@ -522,35 +526,53 @@ fn parse_atom_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         }
         TokenKind::LParen => {
             p.bump();
-            let first = parse_expr(p)?;
-            if p.eat(&TokenKind::Colon) {
-                let ty = parse_type_expr(p)?;
-                p.expect(&TokenKind::RParen)?;
-                Ok(Expr {
-                    kind: ExprKind::Annotated {
-                        expr: Box::new(first),
-                        ty,
-                    },
-                    span: p.span_from(start),
-                })
-            } else if p.eat(&TokenKind::Comma) {
-                let mut items = vec![first];
-                items.push(parse_expr(p)?);
-                while p.eat(&TokenKind::Comma) {
+            let prev_suppress = p.suppress_in_op;
+            p.suppress_in_op = false;
+            let res = (|| -> LangResult<Expr> {
+                let first = parse_expr(p)?;
+                if p.eat(&TokenKind::Colon) {
+                    let ty = parse_type_expr(p)?;
+                    p.expect(&TokenKind::RParen)?;
+                    Ok(Expr {
+                        kind: ExprKind::Annotated {
+                            expr: Box::new(first),
+                            ty,
+                        },
+                        span: p.span_from(start),
+                    })
+                } else if p.eat(&TokenKind::Comma) {
+                    let mut items = vec![first];
                     items.push(parse_expr(p)?);
+                    while p.eat(&TokenKind::Comma) {
+                        items.push(parse_expr(p)?);
+                    }
+                    p.expect(&TokenKind::RParen)?;
+                    Ok(Expr {
+                        kind: ExprKind::Tuple(items),
+                        span: p.span_from(start),
+                    })
+                } else {
+                    p.expect(&TokenKind::RParen)?;
+                    Ok(first)
                 }
-                p.expect(&TokenKind::RParen)?;
-                Ok(Expr {
-                    kind: ExprKind::Tuple(items),
-                    span: p.span_from(start),
-                })
-            } else {
-                p.expect(&TokenKind::RParen)?;
-                Ok(first)
-            }
+            })();
+            p.suppress_in_op = prev_suppress;
+            res
         }
-        TokenKind::LBracket => parse_collection_or_comp(p, start, false),
-        TokenKind::LBrace => parse_collection_or_comp(p, start, true),
+        TokenKind::LBracket => {
+            let prev_suppress = p.suppress_in_op;
+            p.suppress_in_op = false;
+            let res = parse_collection_or_comp(p, start, false);
+            p.suppress_in_op = prev_suppress;
+            res
+        }
+        TokenKind::LBrace => {
+            let prev_suppress = p.suppress_in_op;
+            p.suppress_in_op = false;
+            let res = parse_collection_or_comp(p, start, true);
+            p.suppress_in_op = prev_suppress;
+            res
+        }
         _ => Err(p.err_here(
             "syntax_error",
             format!("expected expression, found {}", p.peek_kind().describe()),

@@ -34,11 +34,7 @@ pub(crate) fn push_doc_comments(out: &mut String, docs: &[String], indent: usize
 
 pub(crate) fn format_rat(num: &BigInt, den: &BigInt) -> String {
     let (n, d) = normalize_rat(num, den);
-    if d == BigInt::from(1) {
-        n.to_string()
-    } else {
-        format!("{n}/{d}")
-    }
+    format!("{n}/{d}")
 }
 
 pub(crate) fn format_rat_or_int(lit: &RatOrIntLit) -> String {
@@ -95,7 +91,7 @@ pub(crate) fn format_type_expr(ty: &TypeExpr) -> String {
         }
         TypeExprKind::Tuple(ts) => {
             let parts: Vec<String> = ts.iter().map(format_type_expr).collect();
-            format!("Tuple<{}>", parts.join(", "))
+            format!("({})", parts.join(", "))
         }
         TypeExprKind::List(t) => format!("List<{}>", format_type_expr(t)),
         TypeExprKind::Set(t) => format!("Set<{}>", format_type_expr(t)),
@@ -105,7 +101,7 @@ pub(crate) fn format_type_expr(ty: &TypeExpr) -> String {
         }
         TypeExprKind::Fn { params, ret } => {
             let ps: Vec<String> = params.iter().map(format_type_expr).collect();
-            format!("Fn<{}; {}>", ps.join(", "), format_type_expr(ret))
+            format!("Fn<({}) -> {}>", ps.join(", "), format_type_expr(ret))
         }
         TypeExprKind::Named(tr) => tr.joined(),
     }

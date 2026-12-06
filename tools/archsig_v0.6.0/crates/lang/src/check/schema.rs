@@ -246,7 +246,14 @@ fn collect_schema_scope(
     let mut visible = HashSet::new();
     visible.insert(s.name.clone());
     for u in &s.uses {
-        visible.insert(u.target.clone());
+        if !visible.insert(u.target.clone()) {
+            return Err(span_err(
+                files,
+                u.span,
+                "duplicate_schema_use",
+                format!("duplicate `use {}` in schema `{}`", u.target, s.name),
+            ));
+        }
         if let Some(a) = &u.alias
             && aliases.insert(a.clone(), u.target.clone()).is_some()
         {

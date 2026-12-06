@@ -197,7 +197,7 @@ pub(crate) fn format_resolved_type(ty: &ResolvedType) -> String {
         ResolvedType::Owned { target, owner } => format!("Owned<{target}, {owner}>"),
         ResolvedType::Tuple(ts) => {
             let parts: Vec<String> = ts.iter().map(format_resolved_type).collect();
-            format!("Tuple<{}>", parts.join(", "))
+            format!("({})", parts.join(", "))
         }
         ResolvedType::List(t) => format!("List<{}>", format_resolved_type(t)),
         ResolvedType::Set(t) => format!("Set<{}>", format_resolved_type(t)),
@@ -211,7 +211,7 @@ pub(crate) fn format_resolved_type(ty: &ResolvedType) -> String {
         }
         ResolvedType::Fn { params, ret } => {
             let ps: Vec<String> = params.iter().map(format_resolved_type).collect();
-            format!("Fn<{}; {}>", ps.join(", "), format_resolved_type(ret))
+            format!("Fn<({}) -> {}>", ps.join(", "), format_resolved_type(ret))
         }
     }
 }

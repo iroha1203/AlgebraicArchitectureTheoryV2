@@ -10,8 +10,9 @@ use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
 use crate::error::{LangError, LangResult};
 use crate::fmt::archmap::format_archmap_file;
 use crate::lock::{
-    AnchorStatus, build_full_lock, check_lock_with_root, compute_anchor_entry, read_no_symlink,
-    reject_symlink_if_exists, reject_symlink_rel, write_atomic_no_symlink, write_lock_atomic,
+    AnchorStatus, build_full_lock, check_lock_with_root, compute_anchor_entry,
+    compute_schema_lock_entries, read_no_symlink, reject_symlink_if_exists, reject_symlink_rel,
+    write_atomic_no_symlink, write_lock_atomic,
 };
 use crate::parser::archmap::parse_archmap_file;
 use crate::parser::law::parse_law_file;
@@ -128,7 +129,7 @@ pub fn record_fact(
     let ws_ast = parse_workspace_file(&ws_src)?;
     let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
 
-    let _guard = WriteLockGuard::acquire(&root_dir)?;
+    let _guard = WriteLockGuard::acquire(ws_dir)?;
 
     let target_map_rel = normalize_rel_match(map_rel_path);
     if !ws_ast
@@ -145,14 +146,16 @@ pub fn record_fact(
     let mut files = vec![ws_src];
     let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
     for rel in &ws_ast.schemas {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        reject_symlink_rel(ws_dir, rel)?;
         let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
         schema_asts.push(parse_schema_file(&src)?);
         files.push(src);
     }
     let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
     for rel in &ws_ast.laws {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        reject_symlink_rel(ws_dir, rel)?;
         let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
         law_asts.push(parse_law_file(&src)?);
         files.push(src);
@@ -161,7 +164,8 @@ pub fn record_fact(
     let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
     let mut target_idx = None;
     for (idx, rel) in ws_ast.maps.iter().enumerate() {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        reject_symlink_rel(ws_dir, rel)?;
         let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
         map_asts.push(parse_archmap_file(&src)?);
         files.push(src);
@@ -171,7 +175,7 @@ pub fn record_fact(
     }
     let target_idx = target_idx.expect("map verified above");
 
-    let lock_path = root_dir.join("archsig.lock");
+    let lock_path = ws_dir.join("archsig.lock");
     let lock_ast = if lock_path.exists() {
         let text = read_no_symlink(&lock_path)?;
         let src = SourceFile::new(files.len(), lock_path.display().to_string(), text);
@@ -199,7 +203,7 @@ pub fn record_fact(
     // AST へ変更を適用し、フォーマット後の再パースで型・仕様検査を通す
     apply_record_to_file(&mut map_asts[target_idx], req)?;
     let formatted_map = format_archmap_file(&map_asts[target_idx]);
-    let target_map_path = resolve_rel_path(&root_dir, &ws_ast.maps[target_idx])?;
+    let target_map_path = resolve_rel_path(ws_dir, &ws_ast.maps[target_idx])?;
     let reparsed_src = SourceFile::new(
         files.len(),
         target_map_path.display().to_string(),
@@ -258,14 +262,10 @@ pub fn record_fact(
         }
     }
 
-    // `.archmap` を原子書込みし、続いて今回追加したアンカーのみ `archsig.lock` へ反映する
-    reject_symlink_rel(&root_dir, &ws_ast.maps[target_idx])?;
-    write_atomic_no_symlink(&target_map_path, formatted_map.as_bytes())?;
-
-    if !new_lock_entries.is_empty() || lock_ast.is_none() {
+    // `.archmap` と `archsig.lock` の更新内容をすべてメモリ上で構築・検証してから原子書込みする
+    let next_lock_opt = if !new_lock_entries.is_empty() || lock_ast.is_none() {
         let mut next_lock = if let Some(mut existing) = lock_ast {
-            let full = build_full_lock(&root_dir, &updated_bundle)?;
-            existing.schemas = full.schemas;
+            existing.schemas = compute_schema_lock_entries(&updated_bundle.schemas);
             for (path, fdig, fbytes, lentry) in new_lock_entries {
                 if let Some(src_entry) = existing.sources.iter_mut().find(|s| s.path == path) {
                     if let Some(old_anc) = src_entry
@@ -300,7 +300,18 @@ pub fn record_fact(
         if next_lock.version == 0 {
             next_lock.version = 1;
         }
-        write_lock_atomic(&lock_path, &next_lock)?;
+        Some(next_lock)
+    } else {
+        None
+    };
+
+    reject_symlink_rel(ws_dir, &ws_ast.maps[target_idx])?;
+    if next_lock_opt.is_some() {
+        reject_symlink_if_exists(&lock_path)?;
+    }
+    write_atomic_no_symlink(&target_map_path, formatted_map.as_bytes())?;
+    if let Some(next_lock) = &next_lock_opt {
+        write_lock_atomic(&lock_path, next_lock)?;
     }
 
     Ok(RecordOutcome {

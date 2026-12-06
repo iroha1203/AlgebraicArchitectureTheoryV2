@@ -59,11 +59,7 @@ fn format_law_module(out: &mut String, m: &LawModule) {
 }
 
 fn opt_paren_params(params: &[crate::ast::types::Param]) -> String {
-    if params.is_empty() {
-        String::new()
-    } else {
-        format!("({})", format_params(params))
-    }
+    format!("({})", format_params(params))
 }
 
 fn format_view(out: &mut String, v: &ViewDecl) {

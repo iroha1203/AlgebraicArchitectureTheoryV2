@@ -230,6 +230,26 @@ fn check_expr_self_recursion(
     shadowed: bool,
 ) -> LangResult<()> {
     match &expr.kind {
+        ExprKind::QualDecl(d) => {
+            let resolved_mod = d
+                .module
+                .as_deref()
+                .map(|m| ctx.view_aliases.get(m).map(String::as_str).unwrap_or(m));
+            if d.name == ctx.view_name
+                && (resolved_mod.is_none() || resolved_mod == Some(ctx.mod_name))
+            {
+                return Err(span_err(
+                    ctx.files,
+                    expr.span,
+                    "non_structural_view_recursion",
+                    format!(
+                        "zero-argument recursive reference to `view {}` is non-structural",
+                        ctx.view_name
+                    ),
+                ));
+            }
+            Ok(())
+        }
         ExprKind::Call { callee, args } => {
             let is_self = match &callee.kind {
                 ExprKind::Var(n) => n == ctx.view_name,

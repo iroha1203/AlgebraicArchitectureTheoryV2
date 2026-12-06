@@ -76,30 +76,33 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
     let ws_ast = parse_workspace_file(&ws_src)?;
     files.push(ws_src);
 
-    let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
+    let _root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
     let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
     for rel in &ws_ast.schemas {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        crate::lock::reject_symlink_rel(ws_dir, rel)?;
         let src = read_source(&p, files.len())?;
         schema_asts.push(parse_schema_file(&src)?);
         files.push(src);
     }
     let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
     for rel in &ws_ast.laws {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        crate::lock::reject_symlink_rel(ws_dir, rel)?;
         let src = read_source(&p, files.len())?;
         law_asts.push(parse_law_file(&src)?);
         files.push(src);
     }
     let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
     for rel in &ws_ast.maps {
-        let p = resolve_rel_path(&root_dir, rel)?;
+        let p = resolve_rel_path(ws_dir, rel)?;
+        crate::lock::reject_symlink_rel(ws_dir, rel)?;
         let src = read_source(&p, files.len())?;
         map_asts.push(parse_archmap_file(&src)?);
         files.push(src);
     }
 
-    let lock_path = root_dir.join("archsig.lock");
+    let lock_path = ws_dir.join("archsig.lock");
     let lock_ast = if lock_path.exists() {
         let src = read_source(&lock_path, files.len())?;
         let parsed = parse_lock_file(&src)?;
@@ -113,25 +116,24 @@ pub fn load_workspace(workspace_path: &Path) -> LangResult<CheckedBundle> {
 }
 
 fn read_source(path: &Path, id: usize) -> LangResult<SourceFile> {
-    let text = std::fs::read_to_string(path).map_err(|e| {
-        LangError::error(
-            "io_read_failed",
-            format!("failed to read `{}`: {e}", path.display()),
-        )
-    })?;
+    let text = crate::lock::read_no_symlink(path)?;
     Ok(SourceFile::new(id, path.display().to_string(), text))
 }
 
-/// ワークスペース `root` を解決する（相対 `".."` は許可、絶対パスは拒否）。
+/// ワークスペース `root` を解決する（`inputs.md §1` 準拠: 相対パスおよび絶対パスを許可し、空のみ拒否）。
 pub fn resolve_ws_root(base: &Path, root: &str) -> LangResult<PathBuf> {
-    let p = Path::new(root);
-    if p.is_absolute() {
+    if root.trim().is_empty() {
         return Err(LangError::invalid(
             "unsafe_workspace_path",
-            format!("absolute workspace root `{root}` is forbidden"),
+            "workspace `root` cannot be empty",
         ));
     }
-    Ok(base.join(p))
+    let p = Path::new(root);
+    if p.is_absolute() {
+        Ok(p.to_path_buf())
+    } else {
+        Ok(base.join(p))
+    }
 }
 
 /// ワークスペース相対パスを結合し、`..` や絶対パスの脱出（path traversal）を防ぐ。

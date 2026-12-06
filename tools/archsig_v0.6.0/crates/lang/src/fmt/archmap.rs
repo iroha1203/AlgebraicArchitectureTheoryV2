@@ -319,11 +319,7 @@ fn format_value_into(v: &ValueExpr, out: &mut String, indent: usize) {
             }
         }
         ValueExprKind::Fn { params, body } => {
-            if params.is_empty() {
-                out.push_str("fn => ");
-            } else {
-                let _ = write!(out, "fn({}) => ", format_params(params));
-            }
+            let _ = write!(out, "fn({}) => ", format_params(params));
             out.push_str(&format_expr_at(body, indent));
         }
     }

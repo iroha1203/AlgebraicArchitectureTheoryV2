@@ -18,6 +18,7 @@ pub struct Parser<'a> {
     doc_comments: &'a [DocComment],
     pos: usize,
     next_doc_idx: usize,
+    pub(crate) suppress_in_op: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -28,6 +29,7 @@ impl<'a> Parser<'a> {
             doc_comments,
             pos: 0,
             next_doc_idx: 0,
+            suppress_in_op: false,
         }
     }
 

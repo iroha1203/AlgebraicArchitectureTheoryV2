@@ -21,6 +21,10 @@ pub struct ValueTypeCtx<'a> {
     pub branch_params: &'a HashMap<String, ResolvedType>,
     /// 自スナップショット参照（`subject -> (owner_subject_id)`）
     pub subject_owners: &'a BTreeMap<String, Option<String>>,
+    /// 全スナップショット横断の所有者（`(snapshot_id, subject_id) -> owner_subject_id`）
+    pub all_snapshot_owners: &'a HashMap<(String, String), Option<String>>,
+    /// 所有者期待値検証用: 代入対象エンティティ/アローの期待所有者 subject ID
+    pub expected_owner_subject: Option<&'a str>,
 }
 
 pub fn check_value_expr(
@@ -119,7 +123,7 @@ pub fn check_value_expr(
                     format!("unknown subject or identifier `{name}` in snapshot"),
                 ));
             };
-            check_subject_ref_compat(name, subj_type, exp, val.span, ctx, files)
+            check_subject_ref_compat(name, subj_type, None, exp, val.span, ctx, files)
         }
         (ValueExprKind::SnapRef { snapshot, subject }, exp) => {
             let Some(subj_type) = ctx
@@ -133,7 +137,15 @@ pub fn check_value_expr(
                     format!("unknown snapshot reference `@{snapshot}/{subject}`"),
                 ));
             };
-            check_subject_ref_compat(subject, subj_type, exp, val.span, ctx, files)
+            check_subject_ref_compat(
+                subject,
+                subj_type,
+                Some(snapshot.as_str()),
+                exp,
+                val.span,
+                ctx,
+                files,
+            )
         }
         (ValueExprKind::Ctor { path, args }, ResolvedType::Data(data_q)) => {
             let data = &ctx.catalog.data_types[data_q];
@@ -245,6 +257,7 @@ pub fn check_value_expr(
 fn check_subject_ref_compat(
     subj_name: &str,
     subj_type: &str,
+    snap_opt: Option<&str>,
     expected: &ResolvedType,
     span: Span,
     ctx: &ValueTypeCtx<'_>,
@@ -274,18 +287,32 @@ fn check_subject_ref_compat(
                     ),
                 ));
             }
-            if ctx
-                .subject_owners
-                .get(subj_name)
-                .and_then(|o| o.as_ref())
-                .is_none()
-            {
+            let actual_owner = match snap_opt {
+                Some(snap_id) => ctx
+                    .all_snapshot_owners
+                    .get(&(snap_id.to_owned(), subj_name.to_owned()))
+                    .and_then(|o| o.as_deref()),
+                None => ctx.subject_owners.get(subj_name).and_then(|o| o.as_deref()),
+            };
+            let Some(actual_owner) = actual_owner else {
                 return Err(span_err(
                     files,
                     span,
                     "missing_owner",
                     format!(
                         "subject `{subj_name}` of owned type `{target}` must declare `owned by`"
+                    ),
+                ));
+            };
+            if let Some(exp_owner) = ctx.expected_owner_subject
+                && actual_owner != exp_owner
+            {
+                return Err(span_err(
+                    files,
+                    span,
+                    "owner_mismatch",
+                    format!(
+                        "subject `{subj_name}` is owned by `{actual_owner}`, expected `{exp_owner}`"
                     ),
                 ));
             }

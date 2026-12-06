@@ -58,8 +58,15 @@ impl SourceFile {
         }
     }
 
+    /// 1-based 実効行数（`inputs.md §4.1` 準拠: 末尾 `\n` 直後の空要素は幽霊行として数えない）。
     pub fn line_count(&self) -> usize {
-        self.line_starts.len()
+        if self.text.is_empty() {
+            0
+        } else if self.text.ends_with('\n') {
+            self.line_starts.len() - 1
+        } else {
+            self.line_starts.len()
+        }
     }
 
     /// バイトオフセットから 1-based 行・列を返す。

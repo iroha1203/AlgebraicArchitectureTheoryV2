@@ -756,3 +756,205 @@ fn n7_lock_relocate_rehash_locked_and_record_workflow() {
     // Unused Rational sanity import silence avoidance
     let _ = RatOrIntLit::Int(BigInt::from(0));
 }
+
+#[test]
+fn blocking_fixes_regressions_1_to_8() {
+    // #1: fmt Tuple, Fn<(...) -> ...>, 0-arg fn() => ..., and rational 0/1 preservation
+    let sch_src = r#"schema FmtS version 1 {
+  entity E "e" {
+    pair: (Z, Bool) "pair";
+    f1: Fn<(Z) -> Z> "fn field";
+    f0: Fn<() -> Z> "zero arg fn";
+    q: Q "rat";
+  }
+}
+"#;
+    let map_src = r#"archmap FmtM using FmtS {
+  origin o specification via human_adopted note "spec";
+  snapshot v1 by o {
+    subject s: E {
+      pair = (42, true);
+      f1 = fn(x: Z) => x + 1;
+      f0 = fn() => 7;
+      q = 4/2;
+    }
+  }
+}
+"#;
+    let law_src = r#"law FmtL using FmtS {
+  view helper(x: Z): Q = 0/1 + 1;
+  invariant required check_q(e: E) {
+    let r = 0/1 in let x = e.q in r + x == e.q
+  }
+}
+"#;
+    let at1 = format_schema_file(
+        &parse_schema_file(&SourceFile::new(0, "a.atoms", sch_src.into())).unwrap(),
+    );
+    let lw1 =
+        format_law_file(&parse_law_file(&SourceFile::new(1, "a.law", law_src.into())).unwrap());
+    let mp1 = format_archmap_file(
+        &parse_archmap_file(&SourceFile::new(2, "a.archmap", map_src.into())).unwrap(),
+    );
+    assert!(mp1.contains("fn() => 7"));
+    assert!(mp1.contains("q = 2/1;"));
+    assert!(lw1.contains("0/1"));
+    check_inline(&at1, &lw1, &mp1).unwrap();
+
+    // #2: ws_dir vs root_dir separation (both relative `../repo` and absolute root)
+    let dir = TempDir::new("ws_root_sep");
+    dir.write("repo/src/mod.rs", "fn anchor_here() {}\n");
+    dir.write(
+        "meta/archsig.workspace",
+        "workspace Sep {\n  root \"../repo\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}\n",
+    );
+    dir.write(
+        "meta/s.atoms",
+        "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }\n",
+    );
+    dir.write(
+        "meta/l.law",
+        "law L using S { invariant required p(e: E) { e.v >= 0 } }\n",
+    );
+    dir.write(
+        "meta/m.archmap",
+        "archmap M using S {\n  origin o observed via static_analysis @ \"src/mod.rs:1-1\";\n  snapshot v1 by o { subject e1: E { v = 1; } }\n}\n",
+    );
+    let ws_rel = dir.path.join("meta/archsig.workspace");
+    let b_sep = load_workspace(&ws_rel).unwrap();
+    assert!(check_lock(&ws_rel, &b_sep).is_ok());
+
+    // Absolute root path also accepted and resolved for anchors
+    let abs_repo = dir.path.join("repo");
+    dir.write(
+        "meta_abs/archsig.workspace",
+        &format!(
+            "workspace SepAbs {{\n  root \"{}\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}}\n",
+            abs_repo.display()
+        ),
+    );
+    dir.write(
+        "meta_abs/s.atoms",
+        "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }\n",
+    );
+    dir.write(
+        "meta_abs/l.law",
+        "law L using S { invariant required p(e: E) { e.v >= 0 } }\n",
+    );
+    dir.write(
+        "meta_abs/m.archmap",
+        "archmap M using S {\n  origin o observed via static_analysis @ \"src/mod.rs:1-1\";\n  snapshot v1 by o { subject e1: E { v = 1; } }\n}\n",
+    );
+    let ws_abs = dir.path.join("meta_abs/archsig.workspace");
+    update_lock_safe(&ws_abs).unwrap();
+    verify_locked(&ws_abs, &load_workspace(&ws_abs).unwrap()).unwrap();
+
+    // #3: relocate / rehash --anchor / record succeed even when ANOTHER locked anchor's file is missing
+    let dir3 = TempDir::new("partial_missing");
+    dir3.write("src/a.rs", "fn a_unique() {}\n");
+    dir3.write("src/b.rs", "fn b_exists_first() {}\n");
+    dir3.write(
+        "archsig.workspace",
+        "workspace Pm {\n  root \".\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}\n",
+    );
+    dir3.write(
+        "s.atoms",
+        "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }\n",
+    );
+    dir3.write("l.law", "law L using S {}\n");
+    dir3.write(
+        "m.archmap",
+        r#"archmap M using S {
+  origin oa observed via static_analysis @ "src/a.rs:1-1";
+  origin ob observed via static_analysis @ "src/b.rs:1-1";
+  snapshot v1 by oa { subject e1: E { v = 1; } }
+}
+"#,
+    );
+    let ws3 = dir3.path.join("archsig.workspace");
+    update_lock_safe(&ws3).unwrap();
+    fs::remove_file(dir3.path.join("src/b.rs")).unwrap();
+    dir3.write("src/a.rs", "// shifted\nfn a_unique() {}\n");
+    let rel3 = relocate_lock(&ws3).unwrap();
+    assert_eq!(rel3.relocated.len(), 1);
+    dir3.write("src/a.rs", "// shifted\nfn a_modified() {}\n");
+    rehash_lock(&ws3, Some("src/a.rs:2-2")).unwrap();
+
+    // #4: same-snapshot subject + remove subject must not panic
+    let rm_map = r#"archmap M using S {
+  origin o specification via human_adopted note "spec";
+  snapshot v1 by o {
+    subject s1: E { v = 1; }
+    remove subject s1;
+  }
+}
+"#;
+    assert!(
+        check_inline(
+            "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }",
+            "law L using S {}",
+            rm_map
+        )
+        .is_ok()
+    );
+
+    // #5: zero-arg QualDecl self-recursion rejected
+    let q_rec = r#"law L using S {
+  view loop_v(): Z = L.loop_v;
+}
+"#;
+    assert_eq!(
+        check_inline(
+            "schema S version 1 { entity E \"e\" { v: Z \"v\"; } }",
+            q_rec,
+            "archmap M using S {}"
+        )
+        .unwrap_err()
+        .code,
+        "non_structural_view_recursion"
+    );
+
+    // #6: Owned<Entry, self> rejects entry owned by another account (same snapshot and cross-snapshot)
+    let own_schema = r#"schema OwnS version 1 {
+  entity Account "acc" { entries: Set<Owned<Entry, self>> "entries"; }
+  entity Entry owned by acc: Account "entry" { v: Z "v"; }
+}
+"#;
+    let bad_own_map = r#"archmap OwnM using OwnS {
+  origin o specification via human_adopted note "spec";
+  snapshot v1 by o {
+    subject acc1: Account { entries = { e2 }; }
+    subject acc2: Account { entries = { e2 }; }
+    subject e2: Entry owned by acc2 { v = 1; }
+  }
+}
+"#;
+    assert_eq!(
+        check_inline(own_schema, "law L using OwnS {}", bad_own_map)
+            .unwrap_err()
+            .code,
+        "owner_mismatch"
+    );
+
+    // #7: match arm with wrong-type constructor reports unknown_constructor/type_mismatch, not unreachable_match_arm
+    let m_schema = r#"schema MS version 1 {
+  data AB { A "a"; B "b"; }
+  data Other { C "c"; }
+}
+"#;
+    let bad_match_law = r#"law ML using MS {
+  view f(x: AB): Z = match x {
+    A => 1;
+    C => 2;
+  };
+}
+"#;
+    let merr = check_inline(m_schema, bad_match_law, "archmap MM using MS {}").unwrap_err();
+    assert_ne!(merr.code, "unreachable_match_arm");
+
+    // #8: trailing LF does not create phantom line
+    let sf_lf = SourceFile::new(0, "f.rs", "a\nb\n".into());
+    assert_eq!(sf_lf.line_count(), 2);
+    assert!(sf_lf.line_range_byte_span(1, 2).is_ok());
+    assert!(sf_lf.line_range_byte_span(3, 3).is_err());
+}

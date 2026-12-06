@@ -216,7 +216,7 @@ pub fn update_lock_safe(workspace_path: &Path) -> LangResult<LockFile> {
     }
 
     let lock = build_full_lock(&root_dir, &bundle)?;
-    write_lock_atomic(&root_dir.join("archsig.lock"), &lock)?;
+    write_lock_atomic(&ws_dir.join("archsig.lock"), &lock)?;
     Ok(lock)
 }
 
@@ -233,7 +233,15 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
     let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
     let report = check_lock_with_root(&root_dir, &bundle)?;
 
+    struct RelocTarget {
+        new_l1: usize,
+        new_l2: usize,
+        new_byte_start: usize,
+        new_byte_end: usize,
+    }
+
     let mut relocations: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+    let mut reloc_details: BTreeMap<(String, String), RelocTarget> = BTreeMap::new();
     let mut out_rep = RelocateReport {
         relocated: Vec::new(),
         skipped: Vec::new(),
@@ -244,11 +252,19 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
             AnchorStatus::LineShifted {
                 new_start_line,
                 new_end_line,
-                ..
+                new_byte_start,
+                new_byte_end,
             } => {
-                relocations.insert(
-                    (entry.path.clone(), entry.range_label.clone()),
-                    (*new_start_line, *new_end_line),
+                let key = (entry.path.clone(), entry.range_label.clone());
+                relocations.insert(key.clone(), (*new_start_line, *new_end_line));
+                reloc_details.insert(
+                    key,
+                    RelocTarget {
+                        new_l1: *new_start_line,
+                        new_l2: *new_end_line,
+                        new_byte_start: *new_byte_start,
+                        new_byte_end: *new_byte_end,
+                    },
                 );
                 out_rep.relocated.push((
                     entry.path.clone(),
@@ -276,28 +292,62 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
         ));
     }
 
+    // 先にメモリ上で全 `.archmap` と `archsig.lock` を組み立て・検証（他アンカー欠損でも失敗しない）
+    let mut pending_maps: Vec<(String, PathBuf, String)> = Vec::new();
     if !relocations.is_empty() {
         for map_rel in &bundle.workspace.maps {
-            let map_path = resolve_rel_path(&root_dir, map_rel)?;
+            let map_path = resolve_rel_path(ws_dir, map_rel)?;
+            reject_symlink_rel(ws_dir, map_rel)?;
             let src_text = read_no_symlink(&map_path)?;
             let src = SourceFile::new(0, map_path.display().to_string(), src_text);
             let mut ast = parse_archmap_file(&src)?;
             if rewrite_archmap_anchors(&mut ast, &relocations) {
                 let formatted = format_archmap_file(&ast);
-                write_atomic_no_symlink(&map_path, formatted.as_bytes())?;
+                pending_maps.push((map_rel.clone(), map_path, formatted));
             }
         }
     }
 
-    let updated_bundle = crate::check::load_workspace(workspace_path)?;
-    let existing_lock = updated_bundle.lock.as_ref();
-    let next_lock = rebuild_lock_preserving_unrelocated(
-        &root_dir,
-        &updated_bundle,
-        existing_lock,
-        &relocations,
-    )?;
-    write_lock_atomic(&root_dir.join("archsig.lock"), &next_lock)?;
+    let mut next_lock = bundle.lock.clone().unwrap_or_else(|| LockFile {
+        version: 1,
+        schemas: Vec::new(),
+        sources: Vec::new(),
+        span: crate::span::Span::new(0, 0, 0),
+    });
+    next_lock.schemas = compute_schema_lock_entries(&bundle.schemas);
+
+    for ((path, old_label), detail) in &reloc_details {
+        let new_label = format!("{}-{}", detail.new_l1, detail.new_l2);
+        let text = read_rel_no_symlink(&root_dir, path)?;
+        let fbytes = text.as_bytes();
+        let fdig = digest_bytes(fbytes);
+        let fsize = u64::try_from(fbytes.len()).unwrap_or(u64::MAX);
+        if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| &s.path == path) {
+            src_entry.digest = fdig;
+            src_entry.bytes = fsize;
+            if let Some(anc) = src_entry
+                .anchors
+                .iter_mut()
+                .find(|a| &a.range_label == old_label)
+            {
+                anc.range_label = new_label;
+                anc.start = detail.new_byte_start;
+                anc.end = detail.new_byte_end;
+            }
+            src_entry
+                .anchors
+                .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+        }
+    }
+    let lock_path = ws_dir.join("archsig.lock");
+    reject_symlink_if_exists(&lock_path)?;
+    let lock_bytes = format_lock_file(&next_lock);
+
+    for (rel, map_path, formatted) in &pending_maps {
+        reject_symlink_rel(ws_dir, rel)?;
+        write_atomic_no_symlink(map_path, formatted.as_bytes())?;
+    }
+    write_atomic_no_symlink(&lock_path, lock_bytes.as_bytes())?;
     Ok(out_rep)
 }
 
@@ -308,7 +358,6 @@ pub fn rehash_lock(workspace_path: &Path, anchor_filter: Option<&str>) -> LangRe
     let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
 
     let next_lock = if let Some(filter) = anchor_filter {
-        let full = build_full_lock(&root_dir, &bundle)?;
         let Some(mut cur) = bundle.lock.clone() else {
             return Err(LangError::invalid(
                 "missing_lock",
@@ -316,46 +365,67 @@ pub fn rehash_lock(workspace_path: &Path, anchor_filter: Option<&str>) -> LangRe
             ));
         };
         let (fpath, flabel) = parse_anchor_filter(filter)?;
-        let fresh_src = full
-            .sources
+        let origins = collect_origin_anchors(&root_dir, &bundle)?;
+        let matching_anchors: Vec<&SourceAnchor> = origins
             .iter()
-            .find(|s| s.path == fpath)
-            .ok_or_else(|| {
-                LangError::invalid(
-                    "unknown_anchor",
-                    format!("no source entry `{fpath}` in workspace"),
-                )
-            })?;
-        let fresh_anc = fresh_src
-            .anchors
-            .iter()
-            .find(|a| flabel.as_deref().is_none_or(|lbl| a.range_label == lbl))
-            .cloned()
-            .ok_or_else(|| {
-                LangError::invalid("unknown_anchor", format!("anchor `{filter}` not found"))
-            })?;
-        if let Some(src_entry) = cur.sources.iter_mut().find(|s| s.path == fpath) {
-            src_entry.digest = fresh_src.digest.clone();
-            src_entry.bytes = fresh_src.bytes;
-            if let Some(anc) = src_entry
-                .anchors
-                .iter_mut()
-                .find(|a| a.range_label == fresh_anc.range_label)
-            {
-                *anc = fresh_anc;
-            } else {
-                src_entry.anchors.push(fresh_anc);
-            }
-        } else {
-            cur.sources.push(fresh_src.clone());
+            .filter_map(|(_, anc)| {
+                if anc.path == fpath && flabel.as_deref().is_none_or(|lbl| anchor_label(anc) == lbl)
+                {
+                    Some(anc)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if matching_anchors.is_empty() {
+            return Err(LangError::invalid(
+                "unknown_anchor",
+                format!("anchor `{filter}` not found in workspace"),
+            ));
         }
-        cur.schemas = full.schemas;
+        let mut fdig = String::new();
+        let mut fbytes = 0u64;
+        let mut updated_entries = Vec::new();
+        for anc in matching_anchors {
+            let (d, b, e) = compute_anchor_entry(&root_dir, anc)?;
+            fdig = d;
+            fbytes = b;
+            updated_entries.push(e);
+        }
+        if let Some(src_entry) = cur.sources.iter_mut().find(|s| s.path == fpath) {
+            src_entry.digest = fdig;
+            src_entry.bytes = fbytes;
+            for fresh_anc in updated_entries {
+                if let Some(anc) = src_entry
+                    .anchors
+                    .iter_mut()
+                    .find(|a| a.range_label == fresh_anc.range_label)
+                {
+                    *anc = fresh_anc;
+                } else {
+                    src_entry.anchors.push(fresh_anc);
+                }
+            }
+            src_entry
+                .anchors
+                .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+        } else {
+            cur.sources.push(LockSourceEntry {
+                path: fpath,
+                digest: fdig,
+                bytes: fbytes,
+                anchors: updated_entries,
+                span: crate::span::Span::new(0, 0, 0),
+            });
+            cur.sources.sort_by(|a, b| a.path.cmp(&b.path));
+        }
+        cur.schemas = compute_schema_lock_entries(&bundle.schemas);
         cur
     } else {
         build_full_lock(&root_dir, &bundle)?
     };
 
-    write_lock_atomic(&root_dir.join("archsig.lock"), &next_lock)?;
+    write_lock_atomic(&ws_dir.join("archsig.lock"), &next_lock)?;
     Ok(next_lock)
 }
 
@@ -404,25 +474,31 @@ pub(crate) fn compute_anchor_entry(
     ))
 }
 
-pub(crate) fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
-    let digests = compute_schema_digests(&bundle.schemas);
-    let schemas: Vec<LockSchemaEntry> = digests
+pub(crate) fn compute_schema_lock_entries(
+    schemas: &crate::check::schema::CheckedSchemaCatalog,
+) -> Vec<LockSchemaEntry> {
+    let digests = compute_schema_digests(schemas);
+    let fallback_span = schemas
+        .schemas
+        .values()
+        .next()
+        .map_or(crate::span::Span::new(0, 0, 0), |s| s.span);
+    digests
         .into_iter()
         .map(|(name, digest)| {
-            let version = bundle.schemas.schemas[&name].version;
+            let version = schemas.schemas[&name].version;
             LockSchemaEntry {
                 name,
                 version,
                 digest,
-                span: bundle
-                    .schemas
-                    .schemas
-                    .values()
-                    .next()
-                    .map_or(crate::span::Span::new(0, 0, 0), |s| s.span),
+                span: fallback_span,
             }
         })
-        .collect();
+        .collect()
+}
+
+pub(crate) fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
+    let schemas = compute_schema_lock_entries(&bundle.schemas);
 
     let anchors = collect_origin_anchors(root_dir, bundle)?;
     let mut by_path: BTreeMap<String, Vec<SourceAnchor>> = BTreeMap::new();
@@ -460,35 +536,6 @@ pub(crate) fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangRe
         sources,
         span: crate::span::Span::new(0, 0, 0),
     })
-}
-
-fn rebuild_lock_preserving_unrelocated(
-    root_dir: &Path,
-    bundle: &CheckedBundle,
-    existing: Option<&LockFile>,
-    relocated: &BTreeMap<(String, String), (usize, usize)>,
-) -> LangResult<LockFile> {
-    let fresh = build_full_lock(root_dir, bundle)?;
-    let Some(old) = existing else {
-        return Ok(fresh);
-    };
-    let old_map = index_lock_anchors(Some(old));
-    let relocated_new: BTreeSet<(String, String)> = relocated
-        .iter()
-        .map(|((p, _), (l1, l2))| (p.clone(), format!("{l1}-{l2}")))
-        .collect();
-    let mut out = fresh;
-    for src in &mut out.sources {
-        for anc in &mut src.anchors {
-            let key = (src.path.clone(), anc.range_label.clone());
-            if !relocated_new.contains(&key)
-                && let Some(prev) = old_map.get(&key)
-            {
-                *anc = (*prev).clone();
-            }
-        }
-    }
-    Ok(out)
 }
 
 fn classify_anchor(

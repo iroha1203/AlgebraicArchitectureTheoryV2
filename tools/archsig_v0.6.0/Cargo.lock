@@ -61,6 +61,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "archsig-lang"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+ "sha2",
+]
+
+[[package]]
 name = "archsig-shigure"
 version = "0.6.0"
 dependencies = [
