@@ -1,0 +1,452 @@
+//! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
+
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire,
+};
+use crate::verify_partial_lower::{
+    PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
+    prepare_invariant_for_subject, resolve_subject_bindings,
+};
+use archsig_eval::{EvalError, InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions};
+use archsig_ir::store::CommandCacheKey;
+use archsig_ir::{
+    ApplicabilityCheck, BackendKind, EvidenceDoc, Finding, FindingKind, IrInvariant, IrResult,
+    MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
+};
+use archsig_shigure::ir::partial::validate_partial_task;
+use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::solve_partial_task;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// 欠測スロットを含む全不変条件・全一致個体を `partial` ソルバで評価・集約して封筒へ確定する。
+pub fn run_verify_partial(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    eval_outcomes: &[InvariantEvalOutcome],
+    opts: &VerifyEvalOptions,
+    non_missing_undet: &[Finding],
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut target_invs: Vec<&IrInvariant> = Vec::new();
+    for out in eval_outcomes {
+        if let InvariantStatus::Undetermined {
+            code,
+            missing_slots,
+            ..
+        } = &out.status
+            && (*code == UndeterminedCode::UnobservedDependency || !missing_slots.is_empty())
+        {
+            missing_all.extend(missing_slots.iter().cloned());
+            if let Some(inv) = ctx.ir.constraint_system.invariants.get(&out.qname) {
+                target_invs.push(inv);
+            }
+        }
+    }
+
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let mut acc = PartialAgg::new(missing_all);
+    acc.undet_findings.extend(non_missing_undet.iter().cloned());
+    if !non_missing_undet.is_empty() {
+        acc.applicability_all = false;
+    }
+
+    if target_invs.is_empty() {
+        return finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc);
+    }
+
+    let mut task_counter = 0usize;
+    for inv in target_invs {
+        let bindings =
+            match resolve_subject_bindings(snap, inv, opts, ctx.ir.limits.max_enum_points) {
+                Ok(bs) => bs,
+                Err(detail) => {
+                    acc.push_non_contingent(
+                        inv,
+                        UndeterminedCode::ResourceLimitExceeded,
+                        detail,
+                        ctx,
+                    );
+                    continue;
+                }
+            };
+        for subj_bind in bindings {
+            let prep =
+                match prepare_invariant_for_subject(ctx, snap_id, inv, subj_bind.as_ref(), opts) {
+                    Ok(p) => p,
+                    Err(detail) => {
+                        acc.push_non_contingent(
+                            inv,
+                            UndeterminedCode::UnsupportedCompletionClass,
+                            detail,
+                            ctx,
+                        );
+                        continue;
+                    }
+                };
+            match prep {
+                PartialSubjectPrep::VacuousTrue | PartialSubjectPrep::AlreadyTrue => {}
+                PartialSubjectPrep::AlreadyFalse { detail } => {
+                    acc.push_refuted_ground(inv, detail, ctx);
+                }
+                PartialSubjectPrep::MissingInWhen { missing_slots } => {
+                    acc.has_contingent = true;
+                    acc.missing_all.extend(missing_slots);
+                }
+                PartialSubjectPrep::Compiled(spec) => {
+                    let checked = validate_partial_task(*spec).map_err(|e| {
+                        archsig_ir::IrError::invalid("partial_validation_error", format!("{e:?}"))
+                    })?;
+                    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
+                        solve_partial_task(&checked)
+                    }) {
+                        Ok(o) => o,
+                        Err(EvalError::Interrupted { signal, detail }) => {
+                            return finalize_interrupted(
+                                ctx,
+                                "verify",
+                                canonical_args,
+                                signal,
+                                detail,
+                                vec![BackendKind::Partial],
+                                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                            );
+                        }
+                        Err(e) => return Err(eval_err_to_ir(e)),
+                    };
+
+                    task_counter += 1;
+                    let t_checks = shigure_checks_to_ir(&sh_out.applicability);
+                    if !t_checks.iter().all(|c| c.passed) {
+                        acc.applicability_all = false;
+                    }
+                    acc.checks.extend(t_checks);
+
+                    let mut kleene_ok = false;
+                    let mut mus_ok = false;
+                    let mut truly_universal = false;
+                    if let Some(p) = &sh_out.partial {
+                        kleene_ok = p.kleene_soundness_verified;
+                        mus_ok = p.mus_verified;
+                        truly_universal = !p.law_evaluations.is_empty()
+                            && p.law_evaluations.iter().all(|l| l.supervaluation == "true");
+                        acc.partial_certs.push(shigure_json_to_wire(&p.to_json()));
+                    }
+
+                    match &sh_out.verdict {
+                        ShVerdict::Refuted => {
+                            acc.refuted_kleene_ok &= kleene_ok;
+                            acc.refuted_mus_ok &= mus_ok;
+                            let mus_str = sh_out
+                                .partial
+                                .as_ref()
+                                .filter(|p| !p.minimal_inconsistent_subsets.is_empty())
+                                .map(|p| format!("MUS: {:?}", p.minimal_inconsistent_subsets))
+                                .unwrap_or_default();
+                            let detail = if mus_str.is_empty() {
+                                format!(
+                                    "invariant `{}` refuted across all admissible completions",
+                                    inv.qname
+                                )
+                            } else {
+                                format!(
+                                    "invariant `{}` inconsistent under partial observation ({mus_str})",
+                                    inv.qname
+                                )
+                            };
+                            let locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            acc.refuted_findings.push(Finding {
+                                id: format!("f_partial_refuted_{task_counter}"),
+                                kind: FindingKind::Violation,
+                                severity: Severity::Blocking,
+                                code: "partial_refuted".to_owned(),
+                                title: format!(
+                                    "`{}` が全補完または整合条件下で反証されました",
+                                    inv.qname
+                                ),
+                                detail: WireJson::obj([
+                                    ("invariant", WireJson::Str(inv.qname.clone())),
+                                    ("detail", WireJson::Str(detail)),
+                                ]),
+                                locations: locs,
+                            });
+                        }
+                        ShVerdict::Established => {
+                            if truly_universal {
+                                acc.established_kleene_ok &= kleene_ok;
+                                acc.established_count += 1;
+                            } else {
+                                acc.has_contingent = true;
+                            }
+                        }
+                        ShVerdict::Undetermined(reason) => {
+                            let (code, detail, acts) = map_silence_reason(reason);
+                            acc.applicability_all = false;
+                            acc.has_non_contingent = true;
+                            acc.next_actions.extend(acts);
+                            let locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            acc.undet_findings.push(Finding {
+                                id: format!("f_partial_undet_{task_counter}"),
+                                kind: FindingKind::UndeterminedReason,
+                                severity: Severity::Blocking,
+                                code: code.as_str().to_owned(),
+                                title: detail,
+                                detail: shigure_json_to_wire(&reason.to_json()),
+                                locations: locs,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc)
+}
+
+struct PartialAgg {
+    missing_all: BTreeSet<SlotKey>,
+    refuted_findings: Vec<Finding>,
+    undet_findings: Vec<Finding>,
+    next_actions: Vec<NextAction>,
+    checks: Vec<ApplicabilityCheck>,
+    partial_certs: Vec<WireJson>,
+    applicability_all: bool,
+    has_contingent: bool,
+    has_non_contingent: bool,
+    refuted_kleene_ok: bool,
+    refuted_mus_ok: bool,
+    established_kleene_ok: bool,
+    established_count: usize,
+}
+
+impl PartialAgg {
+    fn new(missing_all: BTreeSet<SlotKey>) -> Self {
+        Self {
+            missing_all,
+            refuted_findings: Vec::new(),
+            undet_findings: Vec::new(),
+            next_actions: Vec::new(),
+            checks: Vec::new(),
+            partial_certs: Vec::new(),
+            applicability_all: true,
+            has_contingent: false,
+            has_non_contingent: false,
+            refuted_kleene_ok: true,
+            refuted_mus_ok: true,
+            established_kleene_ok: true,
+            established_count: 0,
+        }
+    }
+
+    fn push_non_contingent(
+        &mut self,
+        inv: &IrInvariant,
+        code: UndeterminedCode,
+        detail: String,
+        ctx: &CompileCtx<'_>,
+    ) {
+        let idx = self.undet_findings.len() + 1;
+        self.applicability_all = false;
+        self.has_non_contingent = true;
+        let locs = collect_snapshot_locations(ctx.ir, &self.missing_all);
+        self.undet_findings.push(Finding {
+            id: format!("f_partial_unsup_{idx}"),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: code.as_str().to_owned(),
+            title: format!("`{}` の部分補完は未決定です", inv.qname),
+            detail: WireJson::obj([
+                ("invariant", WireJson::Str(inv.qname.clone())),
+                ("detail", WireJson::Str(detail)),
+            ]),
+            locations: locs,
+        });
+    }
+
+    fn push_refuted_ground(&mut self, inv: &IrInvariant, detail: String, ctx: &CompileCtx<'_>) {
+        let idx = self.refuted_findings.len() + 1;
+        let locs = collect_snapshot_locations(ctx.ir, &self.missing_all);
+        self.refuted_findings.push(Finding {
+            id: format!("f_partial_ground_refuted_{idx}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Blocking,
+            code: "invariant_violated".to_owned(),
+            title: detail.clone(),
+            detail: WireJson::obj([
+                ("invariant", WireJson::Str(inv.qname.clone())),
+                ("detail", WireJson::Str(detail)),
+            ]),
+            locations: locs,
+        });
+    }
+}
+
+fn finalize_partial_result(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    mut acc: PartialAgg,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let mut missing_slot_entries: Vec<MissingSlot> =
+        build_missing_slot_entries(ctx.ir, &acc.missing_all);
+    missing_slot_entries.sort_by(|a, b| a.subject.cmp(&b.subject).then(a.field.cmp(&b.field)));
+
+    let mut certs = BTreeMap::new();
+    if acc.partial_certs.len() == 1 {
+        certs.insert("partial".to_owned(), acc.partial_certs.remove(0));
+    } else if !acc.partial_certs.is_empty() {
+        certs.insert(
+            "partial".to_owned(),
+            WireJson::obj([("tasks", WireJson::Arr(acc.partial_certs))]),
+        );
+    }
+
+    if !acc.refuted_findings.is_empty() {
+        let summary = acc.refuted_findings[0].title.clone();
+        let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
+        return finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "verify",
+                canonical_args,
+                verdict: Verdict::Refuted,
+                interrupt_kind: None,
+                summary,
+                findings: acc.refuted_findings,
+                candidates: Vec::new(),
+                missing_slots: missing_slot_entries,
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                backends_used: vec![BackendKind::Partial],
+                applicability_satisfied: acc.applicability_all,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: reeval_ok,
+                caveat: "established as refuted by partial supervaluation / MUS".to_owned(),
+                applicability_checks: acc.checks,
+                certificates: certs,
+                reevaluation_doc: WireJson::obj([
+                    (
+                        "kleene_soundness_verified",
+                        WireJson::Bool(acc.refuted_kleene_ok),
+                    ),
+                    ("mus_verified", WireJson::Bool(acc.refuted_mus_ok)),
+                ]),
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            },
+        );
+    }
+
+    if acc.has_contingent
+        || acc.has_non_contingent
+        || !acc.undet_findings.is_empty()
+        || (acc.established_count == 0 && !missing_slot_entries.is_empty())
+    {
+        if acc.has_contingent || (acc.undet_findings.is_empty() && !missing_slot_entries.is_empty())
+        {
+            let slot_names: Vec<String> = missing_slot_entries
+                .iter()
+                .map(|m| format!("{}.{}.{}", m.snapshot, m.subject, m.field))
+                .collect();
+            let locs = missing_slot_entries
+                .iter()
+                .flat_map(|m| m.suggested_locations.clone())
+                .collect();
+            acc.undet_findings.push(Finding {
+                id: "f_unobserved".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+                title: format!("unobserved slot(s) prevent definitive verification on `{snap_id}`"),
+                detail: WireJson::obj([(
+                    "slots",
+                    WireJson::Arr(slot_names.into_iter().map(WireJson::Str).collect()),
+                )]),
+                locations: locs,
+            });
+        }
+        if !missing_slot_entries.is_empty()
+            && !acc.next_actions.iter().any(|a| {
+                matches!(
+                    a,
+                    NextAction::RunCommand { command, .. } if command.contains("plan-obs")
+                )
+            })
+        {
+            acc.next_actions.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                reason: "plan minimal observations to resolve missing dependencies".to_owned(),
+            });
+        }
+        let summary = acc
+            .undet_findings
+            .first()
+            .map(|f| f.title.clone())
+            .unwrap_or_else(|| format!("partial evaluation undetermined on `{snap_id}`"));
+        return finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "verify",
+                canonical_args,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary,
+                findings: acc.undet_findings,
+                candidates: Vec::new(),
+                missing_slots: missing_slot_entries,
+                next_actions: acc.next_actions,
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                backends_used: vec![BackendKind::Partial],
+                applicability_satisfied: acc.applicability_all,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat: "unobserved dependencies or partial applicability limits remain".to_owned(),
+                applicability_checks: acc.checks,
+                certificates: certs,
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+            },
+        );
+    }
+
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "verify",
+            canonical_args,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary: format!("all invariants hold across all valid completions of `{snap_id}`"),
+            findings: Vec::new(),
+            candidates: Vec::new(),
+            missing_slots: missing_slot_entries,
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::PartialEvaluation,
+            backends_used: vec![BackendKind::Partial],
+            applicability_satisfied: acc.applicability_all,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: acc.established_kleene_ok,
+            caveat: "supervaluation true across all target invariants and subjects".to_owned(),
+            applicability_checks: acc.checks,
+            certificates: certs,
+            reevaluation_doc: WireJson::obj([
+                ("supervaluation_universal", WireJson::Bool(true)),
+                (
+                    "kleene_soundness_verified",
+                    WireJson::Bool(acc.established_kleene_ok),
+                ),
+            ]),
+            inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+        },
+    )
+}
