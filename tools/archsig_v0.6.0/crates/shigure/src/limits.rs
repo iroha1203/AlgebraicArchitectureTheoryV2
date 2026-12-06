@@ -48,6 +48,8 @@ pub const DEFAULT_MAX_VISIBILITY_CANDIDATES: usize = 16;
 pub const DEFAULT_MAX_VISIBILITY_TABLE_ROWS: usize = 1_024;
 pub const DEFAULT_MAX_SAFE_SCHEME_WORD_LENGTH: usize = 16;
 pub const DEFAULT_MAX_SAFE_SCHEME_GENERATORS: usize = 128;
+pub const DEFAULT_MAX_FITTING_MINORS: usize = 1_024;
+pub const DEFAULT_MAX_NONABELIAN_GROUP_SEARCH: usize = 65_536;
 
 /// `crates/shigure/src/` 全体の計算資源上限を一元管理する構造体。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,6 +96,8 @@ pub struct ShigureLimits {
     pub max_visibility_table_rows: usize,
     pub max_safe_scheme_word_length: usize,
     pub max_safe_scheme_generators: usize,
+    pub max_fitting_minors: usize,
+    pub max_nonabelian_group_search: usize,
 }
 
 impl Default for ShigureLimits {
@@ -141,6 +145,8 @@ impl Default for ShigureLimits {
             max_visibility_table_rows: DEFAULT_MAX_VISIBILITY_TABLE_ROWS,
             max_safe_scheme_word_length: DEFAULT_MAX_SAFE_SCHEME_WORD_LENGTH,
             max_safe_scheme_generators: DEFAULT_MAX_SAFE_SCHEME_GENERATORS,
+            max_fitting_minors: DEFAULT_MAX_FITTING_MINORS,
+            max_nonabelian_group_search: DEFAULT_MAX_NONABELIAN_GROUP_SEARCH,
         }
     }
 }
@@ -188,6 +194,8 @@ const FIELD_NAMES: &[&str] = &[
     "max_visibility_table_rows",
     "max_safe_scheme_word_length",
     "max_safe_scheme_generators",
+    "max_fitting_minors",
+    "max_nonabelian_group_search",
 ];
 
 impl ShigureLimits {
@@ -241,6 +249,8 @@ impl ShigureLimits {
             "max_visibility_table_rows" => self.max_visibility_table_rows as u64,
             "max_safe_scheme_word_length" => self.max_safe_scheme_word_length as u64,
             "max_safe_scheme_generators" => self.max_safe_scheme_generators as u64,
+            "max_fitting_minors" => self.max_fitting_minors as u64,
+            "max_nonabelian_group_search" => self.max_nonabelian_group_search as u64,
             _ => return None,
         })
     }
@@ -296,6 +306,8 @@ impl ShigureLimits {
             "max_visibility_table_rows" => self.max_visibility_table_rows = to_usize(value)?,
             "max_safe_scheme_word_length" => self.max_safe_scheme_word_length = to_usize(value)?,
             "max_safe_scheme_generators" => self.max_safe_scheme_generators = to_usize(value)?,
+            "max_fitting_minors" => self.max_fitting_minors = to_usize(value)?,
+            "max_nonabelian_group_search" => self.max_nonabelian_group_search = to_usize(value)?,
             _ => {
                 return Err(format!(
                     "unknown shigure limit `{name}`; expected one of: {}",
@@ -420,14 +432,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shigure_limits_default_and_roundtrip_all_42_fields() {
+    fn shigure_limits_default_and_roundtrip_all_44_fields() {
         let mut limits = ShigureLimits::default();
-        assert_eq!(ShigureLimits::field_names().len(), 42);
+        assert_eq!(ShigureLimits::field_names().len(), 44);
         let json = limits.to_json();
         let Json::Obj(ref map) = json else {
             panic!("limits json must be object");
         };
-        assert_eq!(map.len(), 42);
+        assert_eq!(map.len(), 44);
         for &name in ShigureLimits::field_names() {
             let v = limits.get(name).unwrap();
             assert!(v > 0);

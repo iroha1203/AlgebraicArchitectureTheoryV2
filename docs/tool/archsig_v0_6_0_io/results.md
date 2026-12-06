@@ -1230,7 +1230,7 @@ Repair/objectを生成せず不足位置を保持する。neededと後続の未�
 | visibility_insufficient | `{locals:QName[],coordinates:Ref[]}`。原始値の欠測と別 |
 | inconsistent_observation | `{}`。型・参照を満たす補完が存在しない提示。SHIGURE 変換検査エラー（`Origin.kind` 省略・曖昧な subject 解決・IR 変換不整合等）では `request` を付し `location` を省略して exit 65 で返す |
 | unsupported_algorithm | 通常問いは `{question:QuestionKind,operand_types:Type[],method:String}`。SHIGURE 問いは [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome) |
-| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 42 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
+| resource_limit_exceeded | `--shigure-limit` 全 6 カテゴリ 44 キーのいずれかの上限超過。exit `2`・`status: "partial"`・回答 `status: "undetermined"` とし、`details` に [§8 の `SilenceReason`](#8-shigure-の型付き結果shigureoutcome)（`limit_name` / `limit` / `observed` / `hint`）を保持 |
 | condition_failed | `{condition:Ref,construction:Construction}`。構成条件が反証された |
 | dependency_blocked | `{request:String}`。dependenciesと元理由を推移的に保持 |
 | cancelled | `{signal:"SIGINT"\|"SIGTERM"}` または `{reason:"timeout"}`（`--timeout` 超過、exit `124`） |
@@ -1278,7 +1278,7 @@ established・undetermined回答の表示と、`--out` 指定時のresult.json�
 
 ## 8. SHIGURE の型付き結果（`ShigureOutcome`）
 
-`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme` の回答は、
+`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift` の回答は、
 標準出力の `archsig.summary/1` では `answers[].outputs.shigure` に直接保持し、
 `--out` 保存時の `archsig.result/4` では `type: "ShigureOutcome"` の `SavedNode`（`answers[].outputs.shigure = {"node": ...}`、
 `scope.domain = "shigure_presentation"`）として保存する。ここでも `null` は出力せず、省略可能な欄は値があるときだけ出力する。
@@ -1427,7 +1427,8 @@ ShigureOutcome = {
     unresolved_counterexample?: { kind: "visibility" | "false_match", detail: Json },
     reevaluation: ReevalCheck
   },
-  safe_scheme?: SafeSchemeOutcomeDetail
+  safe_scheme?: SafeSchemeOutcomeDetail,
+  multi_lift?: MultiLiftOutcomeDetail
 }
 
 SafeSchemeOutcomeDetail = {
@@ -1453,6 +1454,80 @@ SafeSchemeOutcomeDetail = {
     residual_const?: String, residual_eps?: String, verified: Bool
   }[],
   reevaluation: ReevalCheck
+}
+
+MultiLiftOutcomeDetail = {
+  triple_lift?: {
+    base_point_valid: Bool,
+    base_point_residuals: String[],
+    tangent_dim: Nat,
+    cotangent_dual_dim: Nat,
+    obstruction_space_dim: Nat,
+    all_directions_tangent: Bool,
+    non_tangent_directions: String[],
+    single_param_order2: {
+      dir_id: String, order2_liftable: Bool, quadratic_residual: String[],
+      correction_w?: String[], verified: Bool
+    }[],
+    pair_results: {
+      first: String, second: String, mixed_obstruction_zero: Bool,
+      b_vector: String[], pair_correction?: String[],
+      cokernel_certificate?: String[], verified: Bool
+    }[],
+    triple_results: {
+      first: String, second: String, third: String,
+      all_pairs_liftable: Bool, triple_lift_exists: Bool,
+      r_w_vector: String[], indeterminacy_dim: Nat, quotient_obstruction_dim: Nat,
+      direct_fixed_pair_liftable: Bool,
+      adjusted_w_12?: String[], adjusted_w_13?: String[], adjusted_w_23?: String[],
+      cubic_correction_z?: String[], quotient_certificate?: String[],
+      r3_verified: Bool
+    }[],
+    reevaluation: ReevalCheck
+  },
+  nonabelian_overlap?: {
+    group_order: Nat,
+    group_is_abelian: Bool,
+    effective_descent_assumed: Bool,
+    compatibility_verified: Bool,
+    compatibility_violations: String[],
+    cocycle_values: { i: String, j: String, k: String, value: String }[],
+    gluing_correction_exists: Bool,
+    solution_count: Nat,
+    sample_corrections: {
+      pair_assignments: { i: String, j: String, elem: String }[],
+      verified: Bool
+    }[],
+    groupoid_equivalence_classes?: Nat,
+    abelian_cech_coincides?: Bool,
+    reevaluation: ReevalCheck
+  },
+  future_req?: {
+    base_ring_contrast?: String,
+    smooth_chart_applicability_note: String,
+    candidates: {
+      id: String, base_point_valid: Bool, base_point_residuals: String[],
+      rank_jz: Nat, torsor_dim: Nat, coker_jz_dim: Nat,
+      ker_jz_basis: String[][],
+      requirement_lifts: {
+        req_id: String, jt_tau_vector: String[], liftable: Bool,
+        solution_u?: String[], cokernel_certificate?: String[], verified: Bool
+      }[],
+      relative_dim_s: Nat, total_minors_checked: Nat,
+      smooth_chart_exists: Bool,
+      nonzero_minors: {
+        eq_indices: Nat[], pivot_vars: String[], free_vars: String[], determinant: String
+      }[],
+      theory_comparisons: {
+        name: String, old_tangent_dim: Nat, new_tangent_dim: Nat,
+        tangent_map_surjective: Bool, lost_tangent_directions: String[][],
+        old_obstruction_dim: Nat, new_obstruction_dim: Nat,
+        first_order_invariants_match: Bool, ideals_globally_equal: Bool,
+        presentation_equivalent?: Bool
+      }[]
+    }[],
+    reevaluation: ReevalCheck
+  }
 }
 
 ReevalCheck = {
@@ -2121,11 +2196,11 @@ SilenceReason = {
 ```
 
 `verdict: "undetermined"` のときは、対応する `SavedAnswer.reasons` と `SummaryAnswer.reasons` に
-`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 42 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
+`code: "unobserved"`（`unobserved_dependency` の場合）、`code: "resource_limit_exceeded"`（`resource_limit_exceeded` の場合：`--shigure-limit` 全 44 キーの上限超過を統一表現し、`limit_name` に超過キー名・`limit` に上限値・`observed` に実測値を設定し、トップレベル `status: "partial"` / 終了コード `2` で返す）、
 または `code: "unsupported_algorithm"`（真の理論的・構造的な適用範囲外 `*_out_of_scope` 等の場合）の
 Issue を付与し、`details` へ推奨対処案内 `hint` を補った `silence_reason` の構造体をそのまま保持する。
 `provenance.origins` には、当該タスクが参照した Law 宣言と、実際に参照された `observed` 座標の ArchMap `Origin`（全 `SourceLocation`）だけを収集し、未参照の `Origin` は混入させない。
 `lift.redundant_comparison.h0_matches` および `h1_matches` は、元の生成族と参照生成族（`ref_law`）の $H^0(D)$・$H^1(D)$ の抽象的な加群・ベクトル空間同型（体上は次元一致、$\mathbb{Z}$ 上は自由階数と不変因子の一致）を示す。
 `path.valid_paths[].step_states` と `path.rejected_candidates[].intermediate_state` のキーには、`fixed_protocol_change_path` では `change_spec` のパラメータ名、`enlarged_protocol_execution_path` では対象位相の状態座標名を格納する。
 `path.valid_paths[].intermediate_vertices` には、`fixed_protocol_change_path` では経路上の頂点名列、`enlarged_protocol_execution_path` では実行経路が通過した位相名列を格納し、`enlarged_protocol_execution_path` の `path.valid_paths[].composite_word_translation` には各操作名 `OpName` に加えて、`steps` 全体に対応する翻訳語列を予約キー `"sequence"` で格納する。
-`restored.reevaluation.scope`・`diagram.restored_diagram.reevaluation.scope`・`path.valid_paths[].reevaluation.scope`・`transfer.restored_transfer.reevaluation.scope`・`lift.reevaluation.scope`・`lift.relative_cone.reevaluation.scope`・`lift.affine_repair.reevaluation.scope`・`atlas.unconstrained_reevaluation.scope`・`atlas.{vertex,edge}_constrained_repair.reevaluation.scope`・`occurrence.attribute_realization.reevaluation.scope`・`partial.open_domain.reevaluation.scope`・`revision.snf_reuse.reevaluation.scope`・`multisource.support_goal.reevaluation.scope`・`safe_scheme.reevaluation.scope` は常に `"mathematical_model_reevaluation"` とし、実ソースコードへの適用・再観測確認と区別する。なお `safe_scheme.groebner_basis` は係数域が `Q` / `Fp` のとき Gröbner 基底を、`Z` のときは安定化後の整数生成元列を格納する。
+`restored.reevaluation.scope`・`diagram.restored_diagram.reevaluation.scope`・`path.valid_paths[].reevaluation.scope`・`transfer.restored_transfer.reevaluation.scope`・`lift.reevaluation.scope`・`lift.relative_cone.reevaluation.scope`・`lift.affine_repair.reevaluation.scope`・`atlas.unconstrained_reevaluation.scope`・`atlas.{vertex,edge}_constrained_repair.reevaluation.scope`・`occurrence.attribute_realization.reevaluation.scope`・`partial.open_domain.reevaluation.scope`・`revision.snf_reuse.reevaluation.scope`・`multisource.support_goal.reevaluation.scope`・`safe_scheme.reevaluation.scope`・`multi_lift.{triple_lift,nonabelian_overlap,future_req}.reevaluation.scope` は常に `"mathematical_model_reevaluation"` とし、実ソースコードへの適用・再観測確認と区別する。なお `safe_scheme.groebner_basis` は係数域が `Q` / `Fp` のとき Gröbner 基底を、`Z` のときは安定化後の整数生成元列を格納する。

@@ -394,6 +394,7 @@ pub(crate) fn lift_undetermined(
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }
 
@@ -433,6 +434,7 @@ pub(crate) fn lift_outcome(
         migration_plan: None,
         visibility: None,
         safe_scheme: None,
+        multi_lift: None,
     }
 }
 

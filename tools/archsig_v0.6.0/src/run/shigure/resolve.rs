@@ -16,10 +16,10 @@ use archsig_shigure::bridge::{
 use archsig_shigure::convert::{
     ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
     ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
-    ToShigureMigrationPlanTask, ToShigureMultisourceTask, ToShigureObservationTask,
-    ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask,
-    ToShigureRevisionTask, ToShigureRobustnessTask, ToShigureSafeSchemeTask, ToShigureTask,
-    ToShigureTransferTask, ToShigureVisibilityTask,
+    ToShigureMigrationPlanTask, ToShigureMultiLiftTask, ToShigureMultisourceTask,
+    ToShigureObservationTask, ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask,
+    ToShigureRepairObsTask, ToShigureRevisionTask, ToShigureRobustnessTask,
+    ToShigureSafeSchemeTask, ToShigureTask, ToShigureTransferTask, ToShigureVisibilityTask,
 };
 use std::collections::BTreeMap;
 
@@ -212,6 +212,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure safe_scheme",
             &req.task_name,
         ),
+        ShigureCliQuery::MultiLift => resolve_decl_with_suggestions(
+            &shigure_decls.multi_lift_tasks,
+            "shigure multi_lift",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -301,6 +306,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::SafeScheme => converter
             .convert_safe_scheme(checked)
             .map(|t| ResolvedShigurePayload::SafeScheme(Box::new(t))),
+        ShigureCliQuery::MultiLift => converter
+            .convert_multi_lift(checked)
+            .map(|t| ResolvedShigurePayload::MultiLift(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

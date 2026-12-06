@@ -19,7 +19,7 @@ impl<E: InputError> Parser<E> {
         self.expect_kw("shigure")?;
         let Some(tok) = self.peek().cloned() else {
             return self.err(
-                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, or `safe_scheme`) after `shigure`",
+                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, or `multi_lift`) after `shigure`",
             );
         };
         if tok.kind != TokenKind::Name {
@@ -102,8 +102,11 @@ impl<E: InputError> Parser<E> {
             "safe_scheme" => self
                 .parse_shigure_safe_scheme(start)
                 .map(|s| ShigureDeclAst::SafeScheme(Box::new(s))),
+            "multi_lift" => self
+                .parse_shigure_multi_lift(start)
+                .map(|m| ShigureDeclAst::MultiLift(Box::new(m))),
             other => self.err(format!(
-                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, or `safe_scheme`"
+                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, or `multi_lift`"
             )),
         }
     }

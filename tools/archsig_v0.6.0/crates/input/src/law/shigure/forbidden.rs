@@ -292,6 +292,24 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "counterexample_word",
     "safe_for_all_words",
     "scheme_is_empty",
+    // 第12章後半 結論注入禁止欄（#6839）
+    "mixed_obstruction",
+    "mixed_obstructions",
+    "triple_obstruction",
+    "triple_obstructions",
+    "indeterminacy_dim",
+    "quotient_obstruction_dim",
+    "r3_lift",
+    "r3_verified",
+    "single_param_order2",
+    "cocycle_values",
+    "glued_corrections",
+    "abelian_cech_coincides",
+    "coker_jz_dim",
+    "fitting_minors",
+    "smooth_chart_exists",
+    "presentation_equivalent",
+    "lost_tangent_directions",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

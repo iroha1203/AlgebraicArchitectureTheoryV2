@@ -7,6 +7,7 @@
 
 mod lower;
 mod lower_app_e;
+mod lower_ch12;
 mod lower_ch20;
 mod lower_ch21;
 mod lower_ch24;
@@ -31,6 +32,8 @@ mod lower_transfer;
 mod tests;
 #[cfg(test)]
 mod tests_app_e;
+#[cfg(test)]
+mod tests_ch12;
 #[cfg(test)]
 mod tests_ch20;
 #[cfg(test)]
@@ -62,6 +65,7 @@ use crate::ir::diagnostics::CheckedDiagnosticsTask;
 use crate::ir::diagram::CheckedDiagramTask;
 use crate::ir::lift::CheckedLiftTask;
 use crate::ir::migration_plan::CheckedMigrationPlanTask;
+use crate::ir::multi_lift::CheckedMultiLiftTask;
 use crate::ir::multisource::CheckedMultisourceTask;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::occurrence::CheckedOccurrenceTask;
@@ -218,6 +222,15 @@ pub trait ToShigureSafeSchemeTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedSafeSchemeTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第12章後半（混合・三重持ち上げ障害・非可換重なり・将来要求耐性）
+/// タスク `CheckedMultiLiftTask` への変換境界。
+pub trait ToShigureMultiLiftTask {
+    fn convert_multi_lift(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedMultiLiftTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -532,6 +545,20 @@ impl ToShigureSafeSchemeTask for ShigureConverter {
     }
 }
 
+impl ToShigureMultiLiftTask for ShigureConverter {
+    fn convert_multi_lift(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedMultiLiftTask, ValidationError> {
+        lower_ch12::convert_multi_lift_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -699,6 +726,17 @@ pub fn list_shigure_safe_scheme_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .safe_scheme_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure multi_lift` の完全名一覧を返す。
+pub fn list_shigure_multi_lift_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .multi_lift_tasks
         .keys()
         .cloned()
         .collect()

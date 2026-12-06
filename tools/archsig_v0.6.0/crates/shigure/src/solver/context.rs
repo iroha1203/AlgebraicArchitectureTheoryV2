@@ -63,6 +63,7 @@ impl SolveCtx {
             migration_plan: None,
             visibility: None,
             safe_scheme: None,
+            multi_lift: None,
         }
     }
 
@@ -99,6 +100,7 @@ impl SolveCtx {
             migration_plan: None,
             visibility: None,
             safe_scheme: None,
+            multi_lift: None,
         }
     }
 
@@ -135,6 +137,7 @@ impl SolveCtx {
             migration_plan: None,
             visibility: None,
             safe_scheme: None,
+            multi_lift: None,
         }
     }
 }
