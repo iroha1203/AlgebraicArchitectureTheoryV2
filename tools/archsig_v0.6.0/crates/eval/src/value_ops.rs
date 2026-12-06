@@ -438,7 +438,12 @@ pub fn match_pattern(pat: &Pattern, val: &IrValue, binds: &mut BTreeMap<String, 
             matches!(val, IrValue::Rat(r) if r == &target)
         }
         PatternKind::Fp(fp) => {
-            matches!(val, IrValue::Fp { value, modulus } if value == &fp.value && modulus == &fp.modulus)
+            let m = BigInt::from(fp.modulus.clone());
+            matches!(
+                val,
+                IrValue::Fp { value, modulus }
+                    if modulus == &fp.modulus && value.mod_floor(&m) == fp.value.mod_floor(&m)
+            )
         }
         PatternKind::None => matches!(val, IrValue::None),
         PatternKind::Some(inner_pat) => match val {

@@ -752,3 +752,155 @@ archmap M using S {
         124
     );
 }
+
+#[test]
+fn f1_f3_f5_open_repair_shared_var_coeffs_empty_fiber_and_finite_partial_unused_fields() {
+    let tmp = TempDir::new("f135");
+    let schema = r#"
+schema S version 1 {
+  entity Cell "セル" {
+    a: Q "a";
+    b: Q "b";
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "cell.rs:1-4";
+  snapshot s1 by o {
+    subject c1: Cell { a = 0; b = 0; }
+  }
+  snapshot s_empty by o {
+  }
+}
+"#;
+
+    // 1. F-1: 同一 allow 変数に対する連言矛盾 c.a == 0 and c.a == 1 -> Refuted（偽 Established にならない）
+    let law_contra_same = r#"
+law L using S {
+  expose obs(c: Cell) { reads c.a; }
+  invariant required contra(c: Cell) { c.a == 0 and c.a == 1 }
+  change chg(c: Cell) cost 1 { allow c.a = 0 cost 1; }
+}
+"#;
+    let ir_cs = compile_inline(schema, law_contra_same, map);
+    let (env_cs, _) = run_verify(
+        &ir_cs,
+        Some(&tmp.path),
+        &VerifyRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["L.contra".to_owned()],
+            closed_scope: true,
+            exposes: vec!["L.obs".to_owned()],
+            change: Some("L.chg".to_owned()),
+            ..VerifyRequest::default()
+        },
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(env_cs.verdict, Verdict::Refuted);
+
+    // 2. F-1: 非単位係数での矛盾 (2 * c.a == 2 and c.a == 2) -> Refuted
+    //         非単位係数での可解 (2 * c.a == 4 and c.a == 2) -> Established
+    //         2 変数線形連立可解 (c.a + c.b == 0 and c.a - c.b == 2) -> Established
+    let law_lin = r#"
+law L using S {
+  expose obs(c: Cell) { reads c.a, c.b; }
+  invariant required coeff_bad(c: Cell) { 2 * c.a == 2 and c.a == 2 }
+  invariant required coeff_ok(c: Cell) { 2 * c.a == 4 and c.a == 2 }
+  invariant required two_var_ok(c: Cell) { c.a + c.b == 0 and c.a - c.b == 2 }
+  change chg(c: Cell) cost 1 {
+    allow c.a = 0 cost 1;
+    allow c.b = 0 cost 1;
+  }
+}
+"#;
+    let ir_lin = compile_inline(schema, law_lin, map);
+    for (tgt, expected) in [
+        ("L.coeff_bad", Verdict::Refuted),
+        ("L.coeff_ok", Verdict::Established),
+        ("L.two_var_ok", Verdict::Established),
+    ] {
+        let (env, _) = run_verify(
+            &ir_lin,
+            Some(&tmp.path),
+            &VerifyRequest {
+                snapshot: Some("s1".to_owned()),
+                targets: vec![tgt.to_owned()],
+                closed_scope: true,
+                exposes: vec!["L.obs".to_owned()],
+                change: Some("L.chg".to_owned()),
+                ..VerifyRequest::default()
+            },
+            &Control::unlimited(),
+        )
+        .unwrap();
+        assert_eq!(env.verdict, expected, "mismatch on {tgt}");
+    }
+
+    // 3. F-3: 空ファイバー (個体 0 件) -> Undetermined(EmptyInterpretationFiber), vacuously_true_empty_fiber == true
+    let (env_empty, _) = run_verify(
+        &ir_lin,
+        Some(&tmp.path),
+        &VerifyRequest {
+            snapshot: Some("s_empty".to_owned()),
+            targets: vec!["L.coeff_ok".to_owned()],
+            closed_scope: true,
+            exposes: vec!["L.obs".to_owned()],
+            change: Some("L.chg".to_owned()),
+            ..VerifyRequest::default()
+        },
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(env_empty.verdict, Verdict::Undetermined);
+    assert_eq!(
+        env_empty.findings[0].code,
+        UndeterminedCode::EmptyInterpretationFiber.as_str()
+    );
+    let scope_empty = env_empty.proof_scope.as_ref().unwrap();
+    assert!(scope_empty.vacuously_true_empty_fiber);
+    assert!(!scope_empty.reevaluation_verified);
+
+    // 4. F-5: 同一エンティティに未使用の欠測 Text / Z フィールドがあっても Finite 不変条件が劣化しない
+    let schema_f5 = r#"
+schema S version 1 {
+  data Mode "モード" { A "A"; B "B"; }
+  entity Box "箱" {
+    mode: Mode "mode";
+    memo: Text "未観測文字列";
+    extra_z: Z "未観測整数";
+  }
+}
+"#;
+    let law_f5 = r#"
+law L using S {
+  invariant required check_mode(b: Box) { b.mode == Mode.A }
+}
+"#;
+    let map_f5 = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "box.rs:1-2";
+  snapshot s1 by o {
+    subject b1: Box { }
+  }
+}
+"#;
+    let ir_f5 = compile_inline(schema_f5, law_f5, map_f5);
+    let (env_f5, _) = run_verify(
+        &ir_f5,
+        Some(&tmp.path),
+        &VerifyRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["L.check_mode".to_owned()],
+            ..VerifyRequest::default()
+        },
+        &Control::unlimited(),
+    )
+    .unwrap();
+    assert_eq!(env_f5.verdict, Verdict::Undetermined);
+    assert_eq!(
+        env_f5.findings[0].code,
+        UndeterminedCode::UnobservedDependency.as_str()
+    );
+}

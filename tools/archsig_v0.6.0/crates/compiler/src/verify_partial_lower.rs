@@ -213,6 +213,12 @@ fn compile_subject_spec(
                 && let Some(subj) = snap.subjects.get(sid)
             {
                 for fname in subj.fields.keys() {
+                    if !inv
+                        .support_fields
+                        .contains(&(subj.type_qname.clone(), fname.clone()))
+                    {
+                        continue;
+                    }
                     if let Some(EffectiveField::Missing { ty }) =
                         effective_field_state(snap_id, subj, fname, opts)
                     {

@@ -3,7 +3,7 @@
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, eval_expr};
 use crate::overlay::SnapshotOverlay;
-use crate::value_ops::{EvalTrace, EvalVal, format_ir_value};
+use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type};
 use crate::verify_eval::{
     InvariantStatus, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
     resolve_target_snapshot,
@@ -115,12 +115,20 @@ pub fn solve_finite_repair(
         control,
         visited_count: 0,
         valid_solutions: Vec::new(),
+        saw_undetermined: None,
     };
     let mut current: BTreeMap<(String, String), (IrValue, IrRat, bool)> = BTreeMap::new();
     enumerate_repairs(&mut rctx, 0, &mut current)?;
     let mut valid_solutions = rctx.valid_solutions;
 
     if valid_solutions.is_empty() {
+        if let Some((code, detail)) = rctx.saw_undetermined {
+            return Ok(FiniteRepairOutcome {
+                change_qname: ch.qname.clone(),
+                snapshot_id: snap_id,
+                status: FiniteRepairStatus::Undetermined { code, detail },
+            });
+        }
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
             snapshot_id: snap_id,
@@ -222,14 +230,28 @@ fn collect_finite_allow_slots(
                 }),
             );
             let mut trace = EvalTrace::default();
-            if let Ok(EvalVal::Known(v)) = eval_expr(&ctx, value, &env, &mut trace, 0) {
-                choices.push((v, allow_cost.clone()));
-            } else if ch.params.iter().all(|(p, _)| p == target)
-                && let Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) =
-                    subj.fields.get(field)
-            {
-                for dv in enumerate_domain_values(ir, snap_id, ty, control)? {
-                    choices.push((dv, allow_cost.clone()));
+            match eval_expr(&ctx, value, &env, &mut trace, 0) {
+                Ok(EvalVal::Known(v)) => {
+                    choices.push((v, allow_cost.clone()));
+                }
+                Ok(EvalVal::LitInt(n)) => {
+                    let norm = match subj.fields.get(field) {
+                        Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                            normalize_value_for_type(&IrValue::Int(n), ty)
+                        }
+                        None => IrValue::Int(n),
+                    };
+                    choices.push((norm, allow_cost.clone()));
+                }
+                _ => {
+                    if ch.params.iter().all(|(p, _)| p == target)
+                        && let Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) =
+                            subj.fields.get(field)
+                    {
+                        for dv in enumerate_domain_values(ir, snap_id, ty, control)? {
+                            choices.push((dv, allow_cost.clone()));
+                        }
+                    }
                 }
             }
             if !choices.is_empty() {
@@ -267,6 +289,7 @@ struct RepairSearchCtx<'a> {
     control: Option<&'a Control>,
     visited_count: usize,
     valid_solutions: Vec<FiniteRepairSolution>,
+    saw_undetermined: Option<(UndeterminedCode, String)>,
 }
 
 fn enumerate_repairs(
@@ -315,15 +338,38 @@ fn enumerate_repairs(
             overlay: Some(overlay),
         };
         let inv_outcomes = evaluate_invariants(rctx.ir, &opts, rctx.control)?;
-        let all_ok = inv_outcomes
+        if inv_outcomes
             .iter()
-            .all(|o| matches!(o.status, InvariantStatus::Established { .. }));
-        if !all_ok {
+            .any(|o| matches!(o.status, InvariantStatus::Refuted { .. }))
+        {
+            return Ok(());
+        }
+        if let Some(undet) = inv_outcomes.iter().find_map(|o| match &o.status {
+            InvariantStatus::Undetermined { code, detail, .. } => Some((*code, detail.clone())),
+            _ => None,
+        }) {
+            if rctx.saw_undetermined.is_none() {
+                rctx.saw_undetermined = Some(undet);
+            }
             return Ok(());
         }
 
-        if !check_goal_exprs(rctx.ir, rctx.snap_id, rctx.ch, &opts, rctx.control)? {
-            return Ok(());
+        match check_goal_exprs(rctx.ir, rctx.snap_id, rctx.ch, &opts, rctx.control)? {
+            GoalCheck::True => {}
+            GoalCheck::False => return Ok(()),
+            GoalCheck::Unknown(missing) => {
+                if rctx.saw_undetermined.is_none() {
+                    rctx.saw_undetermined = Some((
+                        UndeterminedCode::UnobservedDependency,
+                        format!(
+                            "change `{}` goal expression depends on {} unobserved slot(s)",
+                            rctx.ch.qname,
+                            missing.len()
+                        ),
+                    ));
+                }
+                return Ok(());
+            }
         }
 
         rctx.valid_solutions.push(FiniteRepairSolution {
@@ -354,15 +400,21 @@ fn enumerate_repairs(
     Ok(())
 }
 
+enum GoalCheck {
+    True,
+    False,
+    Unknown(BTreeSet<SlotKey>),
+}
+
 fn check_goal_exprs(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
     opts: &VerifyEvalOptions,
     control: Option<&Control>,
-) -> EvalResult<bool> {
+) -> EvalResult<GoalCheck> {
     if ch.goal_exprs.is_empty() {
-        return Ok(true);
+        return Ok(GoalCheck::True);
     }
     let snap = &ir.object_model.snapshots[snap_id];
     let ctx = EvalCtx {
@@ -414,30 +466,45 @@ fn check_goal_tuples(
     goals: &[archsig_lang::ast::expr::Expr],
     env: &mut BTreeMap<String, EvalVal>,
     control: Option<&Control>,
-) -> EvalResult<bool> {
+) -> EvalResult<GoalCheck> {
     if idx == domains.len() {
         if let Some(ctl) = control {
             ctl.checkpoint(Checkpoint::FiniteIteration)
                 .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
         }
         let mut trace = EvalTrace::default();
+        let mut unknown_slots = BTreeSet::new();
         for g in goals {
             match eval_expr(ctx, g, env, &mut trace, 0)? {
                 EvalVal::Known(IrValue::Bool(true)) => {}
-                _ => return Ok(false),
+                EvalVal::Unknown { missing_slots } => {
+                    unknown_slots.extend(missing_slots);
+                }
+                _ => return Ok(GoalCheck::False),
             }
         }
-        return Ok(true);
+        return if unknown_slots.is_empty() {
+            Ok(GoalCheck::True)
+        } else {
+            Ok(GoalCheck::Unknown(unknown_slots))
+        };
     }
     let (pname, vals) = &domains[idx];
+    let mut agg_unknown = BTreeSet::new();
     for val in vals {
         env.insert(pname.clone(), EvalVal::Known(val.clone()));
-        if !check_goal_tuples(ctx, domains, idx + 1, goals, env, control)? {
-            return Ok(false);
+        match check_goal_tuples(ctx, domains, idx + 1, goals, env, control)? {
+            GoalCheck::True => {}
+            GoalCheck::False => return Ok(GoalCheck::False),
+            GoalCheck::Unknown(ms) => agg_unknown.extend(ms),
         }
     }
     env.remove(pname);
-    Ok(true)
+    if agg_unknown.is_empty() {
+        Ok(GoalCheck::True)
+    } else {
+        Ok(GoalCheck::Unknown(agg_unknown))
+    }
 }
 
 fn compute_minimal_scopes(solutions: &[FiniteRepairSolution]) -> Vec<BTreeSet<(String, String)>> {

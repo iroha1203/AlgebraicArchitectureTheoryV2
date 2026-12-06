@@ -665,3 +665,116 @@ archmap M using S {
         other => panic!("expected Established keeping l.mode == A, got {other:?}"),
     }
 }
+
+#[test]
+fn f2_f4_finite_repair_missing_not_refuted_lit_int_allow_and_fp_match_pattern() {
+    let schema = r#"
+schema S version 1 {
+  entity Cell "セル" {
+    x: Z "x";
+    miss_z: Z "miss_z";
+    fp: Fp(5) "fp";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  view fp_match(c: Cell): Bool = match c.fp {
+    8 mod 5 => true;
+    _ => false;
+  };
+  view fp_match_neg(c: Cell): Bool = match c.fp {
+    -2 mod 5 => true;
+    _ => false;
+  };
+  invariant required eq3(c: Cell) { c.x == 3 }
+  invariant required need_miss(c: Cell) { c.x == 3 and c.miss_z == 1 }
+  change fix_lit(c: Cell) cost 1 {
+    allow c.x = 3 cost 1;
+  }
+  change goal_miss(c: Cell) cost 1 {
+    allow c.x = 3 cost 1;
+    goal c.miss_z == 1;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "cell.rs:1-4";
+  snapshot s1 by o {
+    subject c1: Cell { x = 0; fp = 3 mod 5; }
+  }
+}
+"#;
+    let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
+
+    // 1. F-2: allow c.x = 3; (`LitInt`) resolves to Int(3) and establishes eq3
+    let ok =
+        solve_finite_repair(&ir, "L.fix_lit", Some("s1"), &["L.eq3".to_owned()], None).unwrap();
+    match ok.status {
+        FiniteRepairStatus::Established { solutions, .. } => {
+            assert_eq!(solutions.len(), 1);
+            assert_eq!(
+                solutions[0].assignments[&("c1".to_owned(), "x".to_owned())],
+                IrValue::Int(BigInt::from(3))
+            );
+        }
+        other => panic!("expected Established from LitInt allow, got {other:?}"),
+    }
+
+    // 2. F-2: Unobserved slot in invariant OR goal returns Undetermined(UnobservedDependency), not Refuted
+    let miss_inv = solve_finite_repair(
+        &ir,
+        "L.fix_lit",
+        Some("s1"),
+        &["L.need_miss".to_owned()],
+        None,
+    )
+    .unwrap();
+    assert!(matches!(
+        miss_inv.status,
+        FiniteRepairStatus::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            ..
+        }
+    ));
+
+    let miss_goal =
+        solve_finite_repair(&ir, "L.goal_miss", Some("s1"), &["L.eq3".to_owned()], None).unwrap();
+    assert!(matches!(
+        miss_goal.status,
+        FiniteRepairStatus::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            ..
+        }
+    ));
+
+    // 3. F-4: match pattern Fp normalizes 8 mod 5 and -2 mod 5 to 3 mod 5
+    let mut bind = BTreeMap::new();
+    bind.insert("c".to_owned(), ("s1".to_owned(), "c1".to_owned()));
+    let m1 = evaluate_view(
+        &ir,
+        "L.fp_match",
+        &VerifyEvalOptions {
+            snapshot: Some("s1".to_owned()),
+            bindings: bind.clone(),
+            ..VerifyEvalOptions::default()
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(m1.value, EvalVal::Known(IrValue::Bool(true)));
+
+    let m2 = evaluate_view(
+        &ir,
+        "L.fp_match_neg",
+        &VerifyEvalOptions {
+            snapshot: Some("s1".to_owned()),
+            bindings: bind,
+            ..VerifyEvalOptions::default()
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(m2.value, EvalVal::Known(IrValue::Bool(true)));
+}
