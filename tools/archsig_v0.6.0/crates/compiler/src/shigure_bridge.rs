@@ -25,7 +25,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b3";
+pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b4";
 
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]
@@ -157,19 +157,15 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             };
             (eff_code, detail.clone(), acts)
         }
-        other => (
-            code,
-            format!(
+        other => {
+            let detail = format!(
                 "{} ({})",
                 other.code(),
                 shigure_json_to_wire(&other.to_json()).to_canonical_json_line()
-            ),
-            vec![NextAction::AskHuman {
-                gate: HumanGate::ReviewConstraintsOrScope,
-                options: vec!["adjust_law".to_owned(), "provide_observation".to_owned()],
-                reason: format!("backend reported undetermined reason `{}`", other.code()),
-            }],
-        ),
+            );
+            let acts = default_next_actions_for_undetermined(code, &detail);
+            (code, detail, acts)
+        }
     }
 }
 
@@ -437,4 +433,248 @@ pub(crate) fn build_limit_actions_from_code(
         ("max_enum_points", ir.limits.max_enum_points as u64)
     };
     vec![build_adjust_limit_action(lname, cur, cur + 1)]
+}
+
+/// 26 種の判定不能コードそれぞれに対して、具体的な回復・次手アクションを生成する。
+pub fn default_next_actions_for_undetermined(
+    code: UndeterminedCode,
+    detail: &str,
+) -> Vec<NextAction> {
+    match code {
+        UndeterminedCode::UnobservedDependency => vec![NextAction::RunCommand {
+            command: "archsig plan-obs --from <handle>".to_owned(),
+            reason: format!("collect missing observations via archsig plan-obs ({detail})"),
+        }],
+        UndeterminedCode::GuardedOperationRequiresModelCheck
+        | UndeterminedCode::IntegerInequalityOutOfScope
+        | UndeterminedCode::RationalChangeQuantification => vec![NextAction::RunTla {
+            command: "archsig tla export".to_owned(),
+            reason: format!(
+                "`{}` requires bounded TLA+ model checking ({detail})",
+                code.as_str()
+            ),
+        }],
+        UndeterminedCode::NonlinearPointExistenceOutOfScope
+        | UndeterminedCode::ConstructibleStratificationOutOfScope
+        | UndeterminedCode::FiniteEnumerationOutOfScope
+        | UndeterminedCode::UniversalRingOutOfScope
+        | UndeterminedCode::DiagnosticsStratificationOutOfScope
+        | UndeterminedCode::UnsupportedCoeffRing
+        | UndeterminedCode::QuotientIdealOutOfScope => vec![
+            NextAction::RunTla {
+                command: "archsig tla export".to_owned(),
+                reason: format!("bounded model-check fallback for `{}`", code.as_str()),
+            },
+            NextAction::AskHuman {
+                gate: HumanGate::ReviewConstraintsOrScope,
+                options: vec![
+                    "run_bounded_tla".to_owned(),
+                    "strengthen_law_linearly".to_owned(),
+                    "change_coeff_ring".to_owned(),
+                ],
+                reason: detail.to_owned(),
+            },
+        ],
+        UndeterminedCode::InfinitePresentationNotFinitelyReducible
+        | UndeterminedCode::NonNoetherianInfinitePresentation
+        | UndeterminedCode::SquareZeroConditionViolated
+        | UndeterminedCode::SyzygyOutOfScope
+        | UndeterminedCode::ArtinOrderOutOfScope
+        | UndeterminedCode::UnsupportedCompletionClass => vec![NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "provide_finite_presentation".to_owned(),
+                "adjust_truncation_order".to_owned(),
+            ],
+            reason: detail.to_owned(),
+        }],
+        UndeterminedCode::OpenConditionInInteraction
+        | UndeterminedCode::UnboundedSearchOutOfScope => vec![
+            NextAction::RunTla {
+                command: "archsig tla export".to_owned(),
+                reason: "bounded search / model check for open or unbounded scope".to_owned(),
+            },
+            NextAction::AskHuman {
+                gate: HumanGate::ReviewConstraintsOrScope,
+                options: vec![
+                    "provide_bound_or_witness".to_owned(),
+                    "review_open_condition".to_owned(),
+                ],
+                reason: detail.to_owned(),
+            },
+        ],
+        UndeterminedCode::DisconnectedGraphOutOfScope => vec![NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "add_connecting_map".to_owned(),
+                "analyze_components_separately".to_owned(),
+            ],
+            reason: detail.to_owned(),
+        }],
+        UndeterminedCode::OperatorNotUniquelyDetermined => vec![
+            NextAction::RunCommand {
+                command: "archsig plan-obs --interpretation <id>".to_owned(),
+                reason: "plan observations to separate candidate operators".to_owned(),
+            },
+            NextAction::AskHuman {
+                gate: HumanGate::ChooseAmongSolutions,
+                options: vec![
+                    "pick_operator".to_owned(),
+                    "add_disambiguating_law".to_owned(),
+                ],
+                reason: detail.to_owned(),
+            },
+        ],
+        UndeterminedCode::OperatorRevisionReuseRejected => vec![NextAction::RunCommand {
+            command: "archsig diff <base> <current> --no-cache".to_owned(),
+            reason: format!("recompute SNF without incompatible decomposition reuse ({detail})"),
+        }],
+        UndeterminedCode::EmptyInterpretationFiber => vec![
+            NextAction::RunCommand {
+                command: "archsig triage".to_owned(),
+                reason: "diagnose conflicting laws/sources producing empty interpretation fiber"
+                    .to_owned(),
+            },
+            NextAction::AskHuman {
+                gate: HumanGate::ReviewConstraintsOrScope,
+                options: vec![
+                    "relax_incompatible_laws".to_owned(),
+                    "inspect_triage_conflicts".to_owned(),
+                ],
+                reason: detail.to_owned(),
+            },
+        ],
+        UndeterminedCode::VisibilityInsufficient => vec![
+            NextAction::RunCommand {
+                command: "archsig plan-obs --check-fibers".to_owned(),
+                reason: "plan additional observations to close visibility gap".to_owned(),
+            },
+            NextAction::AskHuman {
+                gate: HumanGate::AdoptRequiredLaw,
+                options: vec![
+                    "expose_missing_field".to_owned(),
+                    "record_observation".to_owned(),
+                ],
+                reason: detail.to_owned(),
+            },
+        ],
+        UndeterminedCode::ResourceLimitExceeded => {
+            vec![build_adjust_limit_action("max_enum_points", 256, 257)]
+        }
+        UndeterminedCode::ApplicabilityConditionNotMet => vec![NextAction::AskHuman {
+            gate: HumanGate::ReviewConstraintsOrScope,
+            options: vec![
+                "review_applicability_conditions".to_owned(),
+                "provide_missing_inputs".to_owned(),
+            ],
+            reason: detail.to_owned(),
+        }],
+    }
+}
+
+/// 判定不能理由用の統一 `Finding` を構築する。
+pub fn make_undetermined_finding(
+    id: impl Into<String>,
+    code: UndeterminedCode,
+    title: impl Into<String>,
+    detail: impl Into<String>,
+    missing_slots: &[MissingSlot],
+) -> Finding {
+    let d = detail.into();
+    let mut pairs = vec![
+        ("code", WireJson::Str(code.as_str().to_owned())),
+        ("detail", WireJson::Str(d)),
+    ];
+    if !missing_slots.is_empty() {
+        pairs.push((
+            "missing_slots",
+            WireJson::Arr(
+                missing_slots
+                    .iter()
+                    .map(MissingSlot::to_wire_json)
+                    .collect(),
+            ),
+        ));
+    }
+    Finding {
+        id: id.into(),
+        kind: archsig_ir::FindingKind::UndeterminedReason,
+        severity: archsig_ir::Severity::Blocking,
+        code: code.as_str().to_owned(),
+        title: title.into(),
+        detail: WireJson::obj(pairs),
+        locations: missing_slots
+            .iter()
+            .flat_map(|s| s.suggested_locations.iter().cloned())
+            .collect(),
+    }
+}
+
+/// `finalize_undetermined_outcome` への入力パラメータ。
+pub struct UndeterminedOutcomeArgs<'a> {
+    pub command: &'a str,
+    pub canonical_args: &'a str,
+    pub code: UndeterminedCode,
+    pub detail: String,
+    pub backends_used: Vec<BackendKind>,
+    pub scope_kind: ProofScopeKind,
+    pub vacuously_true_empty_fiber: bool,
+    pub missing_slots: Vec<MissingSlot>,
+    pub next_actions: Vec<NextAction>,
+    pub inputs_doc: WireJson,
+}
+
+/// 共通の `Verdict::Undetermined` 確定ヘルパ。
+pub fn finalize_undetermined_outcome(
+    ctx: &CompileCtx<'_>,
+    cache_key: Option<&CommandCacheKey>,
+    args: UndeterminedOutcomeArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let eff_actions = if args.next_actions.is_empty() {
+        default_next_actions_for_undetermined(args.code, &args.detail)
+    } else {
+        args.next_actions
+    };
+    let finding = make_undetermined_finding(
+        format!("{}.undetermined.0", args.command),
+        args.code,
+        format!("{}: undetermined ({})", args.command, args.code.as_str()),
+        args.detail.clone(),
+        &args.missing_slots,
+    );
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: args.command,
+            canonical_args: args.canonical_args,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: format!(
+                "{}: undetermined ({}): {}",
+                args.command,
+                args.code.as_str(),
+                args.detail
+            ),
+            findings: vec![finding],
+            candidates: Vec::new(),
+            missing_slots: args.missing_slots,
+            next_actions: eff_actions,
+            scope_kind: args.scope_kind,
+            backends_used: args.backends_used,
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: args.vacuously_true_empty_fiber,
+            reevaluation_verified: false,
+            caveat: "undetermined; inspect next_actions or undetermined_code".to_owned(),
+            applicability_checks: vec![ApplicabilityCheck {
+                name: args.code.as_str().to_owned(),
+                passed: false,
+                detail: args.detail,
+            }],
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: args.inputs_doc,
+        },
+    )
 }

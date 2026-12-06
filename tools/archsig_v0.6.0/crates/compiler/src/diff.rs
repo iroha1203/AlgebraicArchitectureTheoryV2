@@ -1,0 +1,557 @@
+//! Stage B-4 パス 6 `diff`: 実ファイル変更の影響範囲（`--impact`）とスナップショット／候補適用前後比較・SNF 再利用。
+
+use crate::diff_revision::{DiffEvalSummary, DiffRevisionArgs, run_diff_revision};
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, make_cache_key,
+};
+use crate::triage::resolve_named_decl;
+use archsig_eval::{
+    InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions, evaluate_invariants,
+    extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
+};
+use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
+use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, NextAction,
+    ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson,
+};
+use archsig_lang::lock::{AnchorStatus, LockCheckReport};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// `archsig diff` 実行モード。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DiffMode {
+    Impact,
+    Snapshots,
+}
+
+impl DiffMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Impact => "impact",
+            Self::Snapshots => "snapshots",
+        }
+    }
+}
+
+/// `archsig diff` 実行要求。
+#[derive(Clone, Debug)]
+pub struct DiffRequest {
+    pub mode: DiffMode,
+    pub changed_anchors: Vec<String>,
+    pub base_snapshot: Option<String>,
+    pub target_snapshot: Option<String>,
+    pub on_handle: Option<String>,
+    pub targets: Vec<String>,
+    pub force_snf_reuse: bool,
+}
+
+impl Default for DiffRequest {
+    fn default() -> Self {
+        Self {
+            mode: DiffMode::Snapshots,
+            changed_anchors: Vec::new(),
+            base_snapshot: None,
+            target_snapshot: None,
+            on_handle: None,
+            targets: Vec::new(),
+            force_snf_reuse: false,
+        }
+    }
+}
+
+impl DiffRequest {
+    pub fn canonical_args(&self, resolved_base: Option<&str>) -> String {
+        let opt_str = |v: &Option<String>| -> WireJson {
+            v.as_ref()
+                .map_or(WireJson::Null, |s| WireJson::Str(s.clone()))
+        };
+        WireJson::obj([
+            ("mode", WireJson::Str(self.mode.as_str().to_owned())),
+            (
+                "changed_anchors",
+                WireJson::Arr(
+                    self.changed_anchors
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            (
+                "base_snapshot",
+                resolved_base.map_or(opt_str(&self.base_snapshot), |s| {
+                    WireJson::Str(s.to_owned())
+                }),
+            ),
+            ("target_snapshot", opt_str(&self.target_snapshot)),
+            ("on_handle", opt_str(&self.on_handle)),
+            (
+                "targets",
+                WireJson::Arr(self.targets.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            ("force_snf_reuse", WireJson::Bool(self.force_snf_reuse)),
+        ])
+        .to_canonical_json_line()
+    }
+}
+
+/// `archsig.lock` 検査結果からドリフト・未固定・欠損アンカーパス一覧（ソート重複排除済み）を抽出する。
+pub fn stale_anchors_from_lock_report(report: &LockCheckReport) -> Vec<String> {
+    let mut paths = BTreeSet::new();
+    for entry in &report.anchors {
+        if matches!(
+            entry.status,
+            AnchorStatus::StaleContent { .. } | AnchorStatus::MissingFile | AnchorStatus::Unlocked
+        ) {
+            paths.insert(entry.path.clone());
+        }
+    }
+    for (_, path) in &report.stale_lock_only_anchors {
+        paths.insert(path.clone());
+    }
+    paths.into_iter().collect()
+}
+
+/// `archsig diff` コンパイル＆実行エントリポイント。
+pub fn compile_and_run_diff(
+    ctx: &CompileCtx<'_>,
+    req: &DiffRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    for t in &req.targets {
+        resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+    }
+
+    let resolved_base = match req.mode {
+        DiffMode::Impact => None,
+        DiffMode::Snapshots => Some(
+            resolve_target_snapshot(ctx.ir, req.base_snapshot.as_deref())
+                .map_err(eval_err_to_ir)?,
+        ),
+    };
+
+    let canonical_args = req.canonical_args(resolved_base.as_deref());
+    let cache_key = make_cache_key(ctx, "diff", &canonical_args);
+    if !ctx.no_cache
+        && let Some(sd) = ctx.state_dir
+        && let Some(env) = load_cached_response(sd, &cache_key)?
+        && let Some(h) = &env.handle
+    {
+        let ev = load_evidence(sd, h)?;
+        return Ok((env, ev));
+    }
+
+    match req.mode {
+        DiffMode::Impact => run_diff_impact(ctx, req, &cache_key, &canonical_args),
+        DiffMode::Snapshots => run_diff_snapshots(
+            ctx,
+            resolved_base.as_deref().unwrap_or_default(),
+            req,
+            &cache_key,
+            &canonical_args,
+        ),
+    }
+}
+
+fn run_diff_impact(
+    ctx: &CompileCtx<'_>,
+    req: &DiffRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let seeds: Vec<IrNode> = req
+        .changed_anchors
+        .iter()
+        .map(|p| IrNode::Anchor(p.clone()))
+        .collect();
+    let cone = ctx.ir.dependency_graph.invalidation_cone(&seeds);
+    let affected_decls = ctx.ir.dependency_graph.affected_law_decls(&seeds);
+
+    let mut impacted_snapshots = BTreeSet::new();
+    let mut impacted_subjects = BTreeSet::new();
+    let mut impacted_derived = BTreeSet::new();
+
+    for node in &cone {
+        match node {
+            IrNode::Slot {
+                snapshot,
+                subject,
+                field,
+            } => {
+                impacted_snapshots.insert(snapshot.clone());
+                impacted_subjects.insert(format!("{snapshot}.{subject}.{field}"));
+            }
+            IrNode::TypeField { type_qname, field } => {
+                impacted_subjects.insert(format!("{type_qname}.{field}"));
+            }
+            IrNode::Derived(d) => {
+                impacted_derived.insert(d.clone());
+            }
+            IrNode::Anchor(_) | IrNode::LawDecl { .. } => {}
+        }
+    }
+
+    let mut findings = Vec::new();
+    let mut candidates = Vec::new();
+    let mut next_actions = Vec::new();
+
+    for (kind, qname) in &affected_decls {
+        findings.push(Finding {
+            id: format!("diff.impact.decl.{qname}"),
+            kind: FindingKind::Regression,
+            severity: if *kind == IrDeclKind::Invariant {
+                Severity::Warning
+            } else {
+                Severity::Info
+            },
+            code: "impacted_law_decl".to_owned(),
+            title: format!("impacted declaration: {qname}"),
+            detail: WireJson::obj([
+                ("qname", WireJson::Str(qname.clone())),
+                ("decl_kind", WireJson::Str(format!("{kind:?}"))),
+            ]),
+            locations: Vec::new(),
+        });
+        candidates.push(CandidateEntry {
+            index: candidates.len(),
+            kind: "impacted_declaration".to_owned(),
+            label: qname.clone(),
+            cost: None,
+            payload: WireJson::obj([
+                ("qname", WireJson::Str(qname.clone())),
+                ("decl_kind", WireJson::Str(format!("{kind:?}"))),
+            ]),
+        });
+        if *kind == IrDeclKind::Invariant {
+            next_actions.push(NextAction::RunCommand {
+                command: format!("archsig verify --target {qname}"),
+                reason: format!("re-verify impacted invariant `{qname}`"),
+            });
+        }
+    }
+
+    let mut certificates = BTreeMap::new();
+    certificates.insert(
+        "invalidation_cone".to_owned(),
+        WireJson::obj([
+            (
+                "changed_anchors",
+                WireJson::Arr(
+                    req.changed_anchors
+                        .iter()
+                        .cloned()
+                        .map(WireJson::Str)
+                        .collect(),
+                ),
+            ),
+            (
+                "affected_law_decls",
+                WireJson::Arr(
+                    affected_decls
+                        .iter()
+                        .map(|(_, q)| WireJson::Str(q.clone()))
+                        .collect(),
+                ),
+            ),
+            (
+                "impacted_snapshots",
+                WireJson::Arr(impacted_snapshots.into_iter().map(WireJson::Str).collect()),
+            ),
+            (
+                "impacted_subjects",
+                WireJson::Arr(impacted_subjects.into_iter().map(WireJson::Str).collect()),
+            ),
+            (
+                "impacted_derived",
+                WireJson::Arr(impacted_derived.into_iter().map(WireJson::Str).collect()),
+            ),
+        ]),
+    );
+
+    let inputs_doc = WireJson::obj([
+        ("mode", WireJson::Str("impact".to_owned())),
+        (
+            "changed_anchors",
+            WireJson::Arr(
+                req.changed_anchors
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect(),
+            ),
+        ),
+    ]);
+
+    finalize_compute_outcome(
+        ctx,
+        Some(cache_key),
+        ComputeOutcomeArgs {
+            command: "diff",
+            canonical_args,
+            verdict: Verdict::Established,
+            interrupt_kind: None,
+            summary: format!(
+                "diff --impact: {} affected declaration(s) across {} anchor(s)",
+                affected_decls.len(),
+                req.changed_anchors.len()
+            ),
+            findings,
+            candidates,
+            missing_slots: Vec::new(),
+            next_actions,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::Revision],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: true,
+            caveat: "exact bidirectional IR dependency graph invalidation_cone".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates,
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            inputs_doc,
+        },
+    )
+}
+
+fn run_diff_snapshots(
+    ctx: &CompileCtx<'_>,
+    base_id: &str,
+    req: &DiffRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let base_snap = ctx.ir.object_model.snapshots.get(base_id).ok_or_else(|| {
+        IrError::usage("unknown_snapshot", format!("snapshot `{base_id}` missing"))
+    })?;
+
+    let (target_label, after_snap_opt, after_overlay_opt) = if let Some(hraw) = &req.on_handle {
+        let sd = ctx.state_dir.ok_or_else(|| {
+            IrError::usage(
+                "missing_state_dir",
+                "`diff --on` requires a state directory containing handles",
+            )
+        })?;
+        let href = HandleRef::parse(hraw)?;
+        let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
+        let ov = extract_overlay_from_handle(&loaded, &href).map_err(eval_err_to_ir)?;
+        (hraw.clone(), None, Some(ov))
+    } else {
+        let tid = req.target_snapshot.as_deref().ok_or_else(|| {
+            IrError::usage(
+                "missing_target_snapshot",
+                "`diff` snapshot comparison requires a second snapshot or `--on <handle>`",
+            )
+        })?;
+        let tsnap = ctx.ir.object_model.snapshots.get(tid).ok_or_else(|| {
+            IrError::usage("unknown_snapshot", format!("snapshot `{tid}` missing"))
+        })?;
+        (tid.to_owned(), Some(tsnap), None)
+    };
+
+    let changed_slots = compute_changed_slots(
+        ctx.ir,
+        base_id,
+        base_snap,
+        after_snap_opt,
+        after_overlay_opt.as_ref(),
+    );
+
+    let base_opts = VerifyEvalOptions {
+        snapshot: Some(base_id.to_owned()),
+        targets: req.targets.clone(),
+        bindings: BTreeMap::new(),
+        overlay: None,
+    };
+    let base_evals =
+        evaluate_invariants(ctx.ir, &base_opts, Some(ctx.control)).map_err(eval_err_to_ir)?;
+
+    let after_opts = if let Some(ov) = &after_overlay_opt {
+        VerifyEvalOptions {
+            snapshot: Some(base_id.to_owned()),
+            targets: req.targets.clone(),
+            bindings: BTreeMap::new(),
+            overlay: Some(ov.clone()),
+        }
+    } else {
+        VerifyEvalOptions {
+            snapshot: Some(target_label.clone()),
+            targets: req.targets.clone(),
+            bindings: BTreeMap::new(),
+            overlay: None,
+        }
+    };
+    let after_evals =
+        evaluate_invariants(ctx.ir, &after_opts, Some(ctx.control)).map_err(eval_err_to_ir)?;
+
+    let (pre_findings, pre_next_actions) =
+        collect_diff_findings(&changed_slots, &base_evals, &after_evals);
+
+    let inputs_doc = WireJson::obj([
+        ("mode", WireJson::Str("snapshots".to_owned())),
+        ("base", WireJson::Str(base_id.to_owned())),
+        ("target", WireJson::Str(target_label.clone())),
+    ]);
+
+    run_diff_revision(
+        ctx,
+        req,
+        DiffRevisionArgs {
+            base_snap,
+            after_snap_opt,
+            after_overlay_opt: after_overlay_opt.as_ref(),
+            summary_in: DiffEvalSummary {
+                base_id,
+                target_label: &target_label,
+                changed_slots: &changed_slots,
+                base_evals: &base_evals,
+                after_evals: &after_evals,
+                pre_findings,
+                pre_next_actions,
+            },
+            cache_key,
+            canonical_args,
+            inputs_doc,
+        },
+    )
+}
+
+fn compute_changed_slots(
+    ir: &archsig_ir::UnifiedIr,
+    base_id: &str,
+    base_snap: &IrSnapshot,
+    after_snap_opt: Option<&IrSnapshot>,
+    after_overlay_opt: Option<&archsig_eval::overlay::SnapshotOverlay>,
+) -> Vec<(String, String, Option<String>, Option<String>)> {
+    let mut keys = BTreeSet::new();
+    for (sid, subj) in &base_snap.subjects {
+        for f in subj.fields.keys() {
+            keys.insert((sid.clone(), f.clone()));
+        }
+    }
+    if let Some(after_s) = after_snap_opt {
+        for (sid, subj) in &after_s.subjects {
+            for f in subj.fields.keys() {
+                keys.insert((sid.clone(), f.clone()));
+            }
+        }
+    }
+    if let Some(ov) = after_overlay_opt {
+        for (sid, f) in ov.overrides.keys() {
+            keys.insert((sid.clone(), f.clone()));
+        }
+    }
+
+    let mut changed = Vec::new();
+    for (sid, f) in keys {
+        let before_str = base_snap
+            .subjects
+            .get(&sid)
+            .and_then(|s| s.fields.get(&f))
+            .and_then(|fs| match fs {
+                FieldState::Known { value, .. } => Some(format_ir_value(value)),
+                FieldState::Missing { .. } => None,
+            });
+        let after_str = if let Some(ov) = after_overlay_opt {
+            ov.get_field(ir, base_id, &sid, &f).map(format_ir_value)
+        } else if let Some(after_s) = after_snap_opt {
+            after_s
+                .subjects
+                .get(&sid)
+                .and_then(|s| s.fields.get(&f))
+                .and_then(|fs| match fs {
+                    FieldState::Known { value, .. } => Some(format_ir_value(value)),
+                    FieldState::Missing { .. } => None,
+                })
+        } else {
+            None
+        };
+        if before_str != after_str {
+            changed.push((sid, f, before_str, after_str));
+        }
+    }
+    changed
+}
+
+fn collect_diff_findings(
+    changed_slots: &[(String, String, Option<String>, Option<String>)],
+    base_evals: &[InvariantEvalOutcome],
+    after_evals: &[InvariantEvalOutcome],
+) -> (Vec<Finding>, Vec<NextAction>) {
+    let mut findings = Vec::new();
+    let mut next_actions = Vec::new();
+
+    for (i, (sid, fld, before_v, after_v)) in changed_slots.iter().enumerate() {
+        findings.push(Finding {
+            id: format!("diff.slot.{i}"),
+            kind: FindingKind::MigrationStep,
+            severity: Severity::Info,
+            code: "slot_changed".to_owned(),
+            title: format!("changed `{sid}.{fld}`"),
+            detail: WireJson::obj([
+                ("subject", WireJson::Str(sid.clone())),
+                ("field", WireJson::Str(fld.clone())),
+                (
+                    "before",
+                    before_v
+                        .as_ref()
+                        .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
+                ),
+                (
+                    "after",
+                    after_v
+                        .as_ref()
+                        .map_or(WireJson::Null, |v| WireJson::Str(v.clone())),
+                ),
+            ]),
+            locations: Vec::new(),
+        });
+    }
+
+    let base_map: BTreeMap<&str, &InvariantEvalOutcome> =
+        base_evals.iter().map(|e| (e.qname.as_str(), e)).collect();
+    for after_e in after_evals {
+        let Some(before_e) = base_map.get(after_e.qname.as_str()) else {
+            continue;
+        };
+        match (&before_e.status, &after_e.status) {
+            (
+                InvariantStatus::Established { .. },
+                InvariantStatus::Refuted {
+                    detail, locations, ..
+                },
+            ) => {
+                findings.push(Finding {
+                    id: format!("diff.regression.{}", after_e.qname),
+                    kind: FindingKind::Regression,
+                    severity: Severity::Blocking,
+                    code: "invariant_regression".to_owned(),
+                    title: format!("regression on `{}` (established -> refuted)", after_e.qname),
+                    detail: WireJson::obj([
+                        ("invariant", WireJson::Str(after_e.qname.clone())),
+                        ("detail", WireJson::Str(detail.clone())),
+                    ]),
+                    locations: locations.clone(),
+                });
+                next_actions.push(NextAction::RunCommand {
+                    command: format!("archsig verify --target {}", after_e.qname),
+                    reason: format!("inspect regression details on `{}`", after_e.qname),
+                });
+            }
+            (InvariantStatus::Refuted { .. }, InvariantStatus::Established { .. }) => {
+                findings.push(Finding {
+                    id: format!("diff.fixed.{}", after_e.qname),
+                    kind: FindingKind::MigrationStep,
+                    severity: Severity::Info,
+                    code: "invariant_fixed".to_owned(),
+                    title: format!("invariant `{}` now established", after_e.qname),
+                    detail: WireJson::obj([("invariant", WireJson::Str(after_e.qname.clone()))]),
+                    locations: Vec::new(),
+                });
+            }
+            _ => {}
+        }
+    }
+
+    (findings, next_actions)
+}

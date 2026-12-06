@@ -1,4 +1,4 @@
-//! Stage B-1..B-3 統一コンパイラ：verify（4 経路）＋ solve（7 経路）＋ compose（6 モード）。
+//! Stage B-1..B-4 統一コンパイラ：verify（4 経路）＋ solve（7 経路）＋ compose（6 モード）＋ triage / plan-obs / diff。
 
 pub mod compose;
 pub mod compose_assemble;
@@ -14,6 +14,11 @@ pub mod compose_migrate_transfer;
 pub mod compose_migrate_tree;
 pub mod compose_visibility;
 pub mod compose_visibility_affine;
+pub mod diff;
+pub mod diff_revision;
+pub mod plan_obs;
+pub mod plan_obs_hankel;
+pub mod plan_obs_interp;
 pub mod poly_lower;
 pub mod shigure_bridge;
 pub mod solve;
@@ -31,6 +36,8 @@ pub mod solve_optimize_lower;
 pub mod solve_optimize_math;
 pub mod solve_optimize_verify;
 pub mod solve_restore;
+pub mod triage;
+pub mod triage_aliases;
 pub mod verify;
 pub mod verify_open_repair;
 pub mod verify_open_repair_complex;
@@ -39,5 +46,8 @@ pub mod verify_partial_lower;
 pub mod verify_safe_scheme;
 
 pub use compose::{ComposeMode, ComposeRequest, compile_and_run_compose};
+pub use diff::{DiffMode, DiffRequest, compile_and_run_diff, stale_anchors_from_lock_report};
+pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use solve::{SolveRequest, compile_and_run_solve};
+pub use triage::{TriageRequest, compile_and_run_triage};
 pub use verify::{VerifyRequest, compile_and_run_verify};
