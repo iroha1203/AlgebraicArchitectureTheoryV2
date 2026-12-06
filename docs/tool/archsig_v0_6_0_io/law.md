@@ -1126,7 +1126,7 @@ MultiLiftFutureReq ::= "future_req" "{"
 "}"
 
 ShigureOpenRepair ::= "open_repair" Name "{"
-  ("domain" ShigureDomain ";")?
+  ("domain" ("Z" | "Q" | "Fp" "(" Integer ")") ";")?
   ShigureOriginRef+
   ("coord" Name ShigureMemberValue ";")*
   ("closed_impossibility" "{"
@@ -1137,9 +1137,9 @@ ShigureOpenRepair ::= "open_repair" Name "{"
     ("edge" Name ":" Name "->" Name ("fixed" | "always_allowed" | "candidate")
       ("local_allowed" "=" ("true" | "false")
       | "ambient_allowed" "=" ("true" | "false")
-      | "transport" "[" (ShigureCoordValueList ("," ShigureCoordValueList)*)? "]")* ";")*
+      | "transport" "[" (ShigureCoordVec ("," ShigureCoordVec)*)? "]")* ";")*
     ("face" Name ":" "[" Name ("," Name)* "]" "=" "[" Name ("," Name)* "]"
-      ("fixed")? "defect" ShigureCoordValueList ";")*
+      ("fixed")? "defect" ShigureCoordVec ";")*
     ("ambient_extension" "{"
       ("extra_vertices" "[" (Name ("," Name)*)? "]" ";")*
       ("extra_fixed_vertices" "[" (Name ("," Name)*)? "]" ";")*
@@ -1162,7 +1162,7 @@ ShigureOpenRepair ::= "open_repair" Name "{"
     ("subdivision" "{"
       "replaced_edge" Name ";"
       "split_edges" "[" Name "," Name "]" ";"
-      "transport_factor" ShigureCoordValue ";"
+      "transport_factor" ShigureMemberValue ";"
       ("new_vertex_fixed" "=" ("true" | "false") ";")?
     "}")?
     ("strict_iso" "{"
