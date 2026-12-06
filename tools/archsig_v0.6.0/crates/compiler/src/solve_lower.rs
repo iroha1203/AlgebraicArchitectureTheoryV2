@@ -186,6 +186,7 @@ pub fn lower_solve_problem(
             &MutableScanCtx {
                 ir,
                 module_name: &ch.module,
+                using_schemas: &snap.using_schemas,
                 entity_params: &entity_params,
                 search_vars: &search_vars,
                 mutable_type_fields: &mutable_type_fields,
@@ -425,6 +426,8 @@ pub fn lower_solve_problem(
                 search_vars: &search_vars,
                 mutable_type_fields: &mutable_type_fields,
                 tup,
+                post_overrides: &slot_post_map,
+                separate_pre_post: true,
                 equalities: &mut equalities,
                 inequalities_le_zero: &mut inequalities_le_zero,
                 missing_acc: &mut missing_acc,
@@ -495,6 +498,7 @@ pub fn lower_solve_problem(
                     &MutableScanCtx {
                         ir,
                         module_name: &inv.module,
+                        using_schemas: &snap.using_schemas,
                         entity_params: &inv.entity_params,
                         search_vars: &search_vars,
                         mutable_type_fields: &mutable_type_fields,
@@ -559,6 +563,8 @@ pub fn lower_solve_problem(
                 search_vars: &search_vars,
                 mutable_type_fields: &mutable_type_fields,
                 tup,
+                post_overrides: &slot_post_map,
+                separate_pre_post: false,
                 equalities: &mut equalities,
                 inequalities_le_zero: &mut inequalities_le_zero,
                 missing_acc: &mut missing_acc,

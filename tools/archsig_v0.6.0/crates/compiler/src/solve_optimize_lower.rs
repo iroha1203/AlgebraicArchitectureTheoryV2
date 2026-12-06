@@ -2,7 +2,7 @@
 
 use crate::poly_lower::{
     PolyLowerEnv, expr_to_poly, formula_to_poly_equations, poly_to_affine_row,
-    scalar_from_typed_ir_value,
+    provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::CompileCtx;
 use crate::solve_lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
@@ -10,6 +10,7 @@ use crate::solve_lower_expr::{
     MutableScanCtx, WhenEvalResult, collect_poly_missing, entity_or_arrow_qname, eval_fixed_when,
     expr_touches_mutable_or_search,
 };
+use archsig_common::control::Signal;
 use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
     FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode, UnifiedIr,
@@ -37,16 +38,22 @@ use crate::solve_optimize_math::{
     scalar_to_signed_small_int,
 };
 
-pub(crate) struct OptimizeLowerErr {
-    pub(crate) code: UndeterminedCode,
-    pub(crate) detail: String,
-    pub(crate) missing_slots: BTreeSet<SlotKey>,
-    pub(crate) limit_hint: Option<(&'static str, u64, u64)>,
+pub(crate) enum OptimizeLowerErr {
+    Interrupted {
+        signal: Signal,
+        detail: String,
+    },
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+        limit_hint: Option<(&'static str, u64, u64)>,
+    },
 }
 
 impl From<(UndeterminedCode, String)> for OptimizeLowerErr {
     fn from((code, detail): (UndeterminedCode, String)) -> Self {
-        Self {
+        Self::Undetermined {
             code,
             detail,
             missing_slots: BTreeSet::new(),
@@ -82,8 +89,6 @@ where
         &BTreeMap<(String, String), usize>,
         &[String],
         &SourceRef,
-        &ScalarLit,
-        &ScalarLit,
     ) -> Result<Vec<OverwriteQuerySpec>, OptimizeLowerErr>,
 {
     let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
@@ -107,15 +112,36 @@ where
 
     let mut input_slots_set: BTreeSet<(String, String)> = BTreeSet::new();
     let mut input_v0_map: BTreeMap<(String, String), ScalarLit> = BTreeMap::new();
+    let mut allow_missing: BTreeSet<SlotKey> = BTreeSet::new();
     for slot in &prob.allow_slots {
         let key = (slot.subject_id.clone(), slot.field_name.clone());
-        if let Some(subj) = snap.subjects.get(&slot.subject_id)
+        if slot.baseline.is_some()
+            && let Some(subj) = snap.subjects.get(&slot.subject_id)
             && let Some(FieldState::Known { value, ty, .. }) = subj.fields.get(&slot.field_name)
+            && *value != IrValue::Missing
             && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
         {
             input_slots_set.insert(key.clone());
             input_v0_map.insert(key, lit);
+        } else {
+            allow_missing.insert((
+                prob.snapshot_id.clone(),
+                slot.subject_id.clone(),
+                slot.field_name.clone(),
+            ));
         }
+    }
+    if !allow_missing.is_empty() {
+        return Err(OptimizeLowerErr::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!(
+                "change `{}` allow slot(s) depend on {} unobserved slot(s)",
+                ch.qname,
+                allow_missing.len()
+            ),
+            missing_slots: allow_missing,
+            limit_hint: None,
+        });
     }
 
     let mutable_type_fields: BTreeSet<(String, String)> = ch
@@ -150,6 +176,7 @@ where
                     &MutableScanCtx {
                         ir: ctx.ir,
                         module_name: &inv.module,
+                        using_schemas: &snap.using_schemas,
                         entity_params: &inv.entity_params,
                         search_vars: &prob.search_vars,
                         mutable_type_fields: &mutable_type_fields,
@@ -176,7 +203,7 @@ where
                     WhenEvalResult::True => {}
                     WhenEvalResult::False => continue,
                     WhenEvalResult::Missing { slots, .. } => {
-                        return Err(OptimizeLowerErr {
+                        return Err(OptimizeLowerErr::Undetermined {
                             code: UndeterminedCode::UnobservedDependency,
                             detail: format!(
                                 "invariant `{}` `when` guard has missing slot",
@@ -186,7 +213,10 @@ where
                             limit_hint: None,
                         });
                     }
-                    WhenEvalResult::Invalid(m) | WhenEvalResult::Interrupted(_, m) => {
+                    WhenEvalResult::Interrupted(signal, detail) => {
+                        return Err(OptimizeLowerErr::Interrupted { signal, detail });
+                    }
+                    WhenEvalResult::Invalid(m) => {
                         return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
                     }
                 }
@@ -276,14 +306,17 @@ where
                 WhenEvalResult::True => {}
                 WhenEvalResult::False => continue,
                 WhenEvalResult::Missing { slots, .. } => {
-                    return Err(OptimizeLowerErr {
+                    return Err(OptimizeLowerErr::Undetermined {
                         code: UndeterminedCode::UnobservedDependency,
                         detail: format!("change `{}` `when` guard has missing slot", ch.qname),
                         missing_slots: slots,
                         limit_hint: None,
                     });
                 }
-                WhenEvalResult::Invalid(m) | WhenEvalResult::Interrupted(_, m) => {
+                WhenEvalResult::Interrupted(signal, detail) => {
+                    return Err(OptimizeLowerErr::Interrupted { signal, detail });
+                }
+                WhenEvalResult::Invalid(m) => {
                     return Err((UndeterminedCode::ApplicabilityConditionNotMet, m).into());
                 }
             }
@@ -511,20 +544,13 @@ where
         });
     }
 
-    let queries = build_queries(
-        &input_slots,
-        &input_idx_map,
-        &input_vars,
-        default_origin,
-        &zero,
-        &one,
-    )?;
+    let queries = build_queries(&input_slots, &input_idx_map, &input_vars, default_origin)?;
 
     let scope_limit = ctx.ir.limits.max_pareto_scopes;
     let total_scopes = 1usize.checked_shl(k as u32);
     if k >= 31 || total_scopes.is_none_or(|t| t > scope_limit) {
         let observed = total_scopes.map_or(u64::MAX, |t| t as u64);
-        return Err(OptimizeLowerErr {
+        return Err(OptimizeLowerErr::Undetermined {
             code: UndeterminedCode::ResourceLimitExceeded,
             detail: format!(
                 "Pareto scope enumeration (2^{k}) exceeds max_pareto_scopes={scope_limit}"
@@ -689,14 +715,16 @@ fn map_opt_tuples(
         Err(EntityTupleError::Usage(e)) => {
             Err((UndeterminedCode::ApplicabilityConditionNotMet, e.message).into())
         }
-        Err(EntityTupleError::LimitExceeded { max_pts, actual }) => Err(OptimizeLowerErr {
-            code: UndeterminedCode::ResourceLimitExceeded,
-            detail: format!(
-                "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
-            ),
-            missing_slots: BTreeSet::new(),
-            limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
-        }),
+        Err(EntityTupleError::LimitExceeded { max_pts, actual }) => {
+            Err(OptimizeLowerErr::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!(
+                    "`{owner}` entity tuple count {actual} exceeds max_enum_points={max_pts}"
+                ),
+                missing_slots: BTreeSet::new(),
+                limit_hint: Some(("max_enum_points", max_pts as u64, actual as u64)),
+            })
+        }
     }
 }
 
@@ -738,7 +766,7 @@ fn collect_tuple_numeric_slots(
 
 fn lower_sym_allow_posts(
     base: &SymLowerBase<'_>,
-) -> Result<BTreeMap<(String, String), PolyExpr>, (UndeterminedCode, String)> {
+) -> Result<BTreeMap<(String, String), PolyExpr>, OptimizeLowerErr> {
     let mut arg_vars = BTreeMap::new();
     for sv in &base.prob.search_vars {
         arg_vars.insert(sv.clone(), PolyExpr::param(sv));
@@ -773,6 +801,19 @@ fn lower_sym_allow_posts(
                         format!("allow `{target}.{field}`: {}", e.message()),
                     )
                 })?;
+                let mut missing = BTreeSet::new();
+                collect_poly_missing(&base.prob.snapshot_id, &p, &mut missing);
+                if !missing.is_empty() {
+                    return Err(OptimizeLowerErr::Undetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        detail: format!(
+                            "allow `{target}.{field}` depends on {} unobserved slot(s)",
+                            missing.len()
+                        ),
+                        missing_slots: missing,
+                        limit_hint: None,
+                    });
+                }
                 slot_post_map.insert((sid.clone(), field.clone()), p);
             }
         }
@@ -829,7 +870,7 @@ fn lower_constraints_symbolic(
         collect_poly_missing(&base.prob.snapshot_id, p, &mut missing);
     }
     if !missing.is_empty() {
-        return Err(OptimizeLowerErr {
+        return Err(OptimizeLowerErr::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             detail: format!(
                 "optimize constraints depend on {} unobserved slot(s)",
@@ -856,12 +897,27 @@ fn build_sym_poly_env<'a>(
         let Some(subj) = base.snap.subjects.get(sid) else {
             continue;
         };
-        for fname in subj.fields.keys() {
+        for (fname, fstate) in &subj.fields {
             let key = (sid.clone(), fname.clone());
             let pre_pe = base
                 .input_idx_map
                 .get(&key)
-                .map(|&c| PolyExpr::param(&base.input_vars[c]));
+                .map(|&c| PolyExpr::param(&base.input_vars[c]))
+                .or_else(|| match fstate {
+                    FieldState::Known {
+                        value: IrValue::Missing,
+                        provenance,
+                        ..
+                    } => Some(PolyExpr::unobserved(
+                        format!("{sid}.{fname}"),
+                        Some(provenance_to_source_ref(provenance)),
+                    )),
+                    FieldState::Missing { .. } => Some(PolyExpr::unobserved(
+                        format!("{sid}.{fname}"),
+                        Some(provenance_to_source_ref(&subj.provenance)),
+                    )),
+                    _ => None,
+                });
             if let Some(ov) = post_overrides.get(&key) {
                 if separate_pre_post {
                     if let Some(pre) = pre_pe {

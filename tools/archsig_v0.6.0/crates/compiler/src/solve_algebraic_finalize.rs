@@ -99,8 +99,53 @@ pub(crate) fn finalize_candidates_established(
     } = args;
     let mut restored = Vec::with_capacity(param_sets.len());
     for (i, pmap) in param_sets.iter().enumerate() {
-        let cand = restore_and_reeval_candidate(dctx.ctx, dctx.prob, i, pmap)
-            .map_err(crate::shigure_bridge::eval_err_to_ir)?;
+        let cand = match restore_and_reeval_candidate(dctx.ctx, dctx.prob, i, pmap) {
+            Ok(c) => c,
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return finalize_interrupted(
+                    dctx.ctx,
+                    "solve",
+                    dctx.canon,
+                    signal,
+                    detail,
+                    backends,
+                    dctx.inputs_doc.clone(),
+                );
+            }
+            Err(EvalError::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            }) => {
+                if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
+                    return finalize_lower_undetermined(LowerUndetArgs {
+                        ctx: dctx.ctx,
+                        snap_id: &dctx.prob.snapshot_id,
+                        canon: dctx.canon,
+                        cache_key: dctx.cache_key,
+                        change_qname: &dctx.prob.change_qname,
+                        code,
+                        detail,
+                        missing_slots: &missing_slots,
+                        locations: Vec::new(),
+                        inputs_doc: dctx.inputs_doc.clone(),
+                    });
+                }
+                let acts = build_limit_actions_from_code(dctx.ctx.ir, code, &detail);
+                return finalize_silence(SilenceArgs {
+                    ctx: dctx.ctx,
+                    change_qname: &dctx.prob.change_qname,
+                    canon: dctx.canon,
+                    cache_key: dctx.cache_key,
+                    backends,
+                    code,
+                    detail,
+                    acts,
+                    inputs_doc: dctx.inputs_doc.clone(),
+                });
+            }
+            Err(e) => return Err(crate::shigure_bridge::eval_err_to_ir(e)),
+        };
         restored.push(cand);
     }
     sort_and_reindex_candidates(&mut restored);

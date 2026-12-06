@@ -250,6 +250,7 @@ pub fn solve_finite_repair_with_bindings(
         ch,
         targets: &effective_targets,
         bindings,
+        when_active_tuples: when_active_tuples.as_deref(),
         fixed_views: &fixed_views,
         slots: &slots,
         max_pts,
@@ -476,6 +477,7 @@ struct RepairSearchCtx<'a> {
     ch: &'a IrChange,
     targets: &'a [String],
     bindings: &'a BTreeMap<String, (String, String)>,
+    when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
     fixed_views: &'a [FixedViewBaseline<'a>],
     slots: &'a [AllowedSlotChoice],
     max_pts: usize,
@@ -552,7 +554,14 @@ fn enumerate_repairs(
             return Ok(());
         }
 
-        match check_goal_exprs(rctx.ir, rctx.snap_id, rctx.ch, &opts, rctx.control)? {
+        match check_goal_exprs(
+            rctx.ir,
+            rctx.snap_id,
+            rctx.ch,
+            &opts,
+            rctx.when_active_tuples,
+            rctx.control,
+        )? {
             GoalCheck::True => {}
             GoalCheck::False => return Ok(()),
             GoalCheck::Unknown(missing) => {
@@ -635,6 +644,7 @@ fn check_goal_exprs(
     snap_id: &str,
     ch: &IrChange,
     opts: &VerifyEvalOptions,
+    when_active_tuples: Option<&[BTreeMap<String, IrValue>]>,
     control: Option<&Control>,
 ) -> EvalResult<GoalCheck> {
     if ch.goal_exprs.is_empty() {
@@ -650,6 +660,34 @@ fn check_goal_exprs(
         using_schemas: &snap.using_schemas,
         control,
     };
+    if let Some(active) = when_active_tuples {
+        for tup in active {
+            if let Some(ctl) = control {
+                ctl.checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
+            }
+            let env: BTreeMap<String, EvalVal> = tup
+                .iter()
+                .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+                .collect();
+            let mut trace = EvalTrace::default();
+            for g in &ch.goal_exprs {
+                match eval_expr(&ctx, g, &env, &mut trace, 0)? {
+                    EvalVal::Known(IrValue::Bool(true)) => {}
+                    EvalVal::Known(IrValue::Bool(false)) => return Ok(GoalCheck::False),
+                    EvalVal::Unknown { missing_slots } => {
+                        return Ok(GoalCheck::Unknown(missing_slots));
+                    }
+                    _ => {
+                        return Err(EvalError::invalid(
+                            "`goal` expression must evaluate to Bool",
+                        ));
+                    }
+                }
+            }
+        }
+        return Ok(GoalCheck::True);
+    }
     let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points;
     let mut total_tuples = 1usize;

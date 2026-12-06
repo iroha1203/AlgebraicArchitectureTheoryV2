@@ -378,6 +378,15 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
         ),
         &ac.ch.qname,
     )?;
+    if !ent_params.is_empty() && tuples.is_empty() {
+        return Err(freq_undet(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!(
+                "no matching subjects for `{}` in `{}`",
+                ac.ch.qname, ac.snap_id
+            ),
+        ));
+    }
 
     let mut active_tuples = Vec::new();
     if let Some(wexpr) = &ac.ch.raw_ast.when_expr {
@@ -386,6 +395,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
             &MutableScanCtx {
                 ir: ac.ctx.ir,
                 module_name: &ac.ch.module,
+                using_schemas: &ac.snap.using_schemas,
                 entity_params: &ent_params,
                 search_vars: ac.all_search_vars,
                 mutable_type_fields: ac.mutable_type_fields,
@@ -696,6 +706,7 @@ fn lower_inv_into_laws(
                 &MutableScanCtx {
                     ir: inv_ctx.ir,
                     module_name: &inv.module,
+                    using_schemas: &inv_ctx.snap.using_schemas,
                     entity_params: &inv.entity_params,
                     search_vars: inv_ctx.all_search_vars,
                     mutable_type_fields: inv_ctx.mutable_type_fields,
