@@ -17,9 +17,10 @@ use archsig_shigure::convert::{
     ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
     ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
     ToShigureMigrationPlanTask, ToShigureMultiLiftTask, ToShigureMultisourceTask,
-    ToShigureObservationTask, ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask,
-    ToShigureRepairObsTask, ToShigureRevisionTask, ToShigureRobustnessTask,
-    ToShigureSafeSchemeTask, ToShigureTask, ToShigureTransferTask, ToShigureVisibilityTask,
+    ToShigureObservationTask, ToShigureOccurrenceTask, ToShigureOpenRepairTask,
+    ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask, ToShigureRevisionTask,
+    ToShigureRobustnessTask, ToShigureSafeSchemeTask, ToShigureTask, ToShigureTransferTask,
+    ToShigureVisibilityTask,
 };
 use std::collections::BTreeMap;
 
@@ -217,6 +218,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure multi_lift",
             &req.task_name,
         ),
+        ShigureCliQuery::OpenRepair => resolve_decl_with_suggestions(
+            &shigure_decls.open_repair_tasks,
+            "shigure open_repair",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -309,6 +315,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::MultiLift => converter
             .convert_multi_lift(checked)
             .map(|t| ResolvedShigurePayload::MultiLift(Box::new(t))),
+        ShigureCliQuery::OpenRepair => converter
+            .convert_open_repair(checked)
+            .map(|t| ResolvedShigurePayload::OpenRepair(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

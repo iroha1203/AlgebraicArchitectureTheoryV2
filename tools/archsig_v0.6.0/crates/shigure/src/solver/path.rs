@@ -302,6 +302,7 @@ pub(crate) fn undetermined_path(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -357,6 +358,7 @@ pub(crate) fn refuted_path(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -412,5 +414,6 @@ pub(crate) fn established_path(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }

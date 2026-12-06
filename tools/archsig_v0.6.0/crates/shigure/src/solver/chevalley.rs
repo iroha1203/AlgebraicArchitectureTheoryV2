@@ -317,6 +317,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -356,6 +357,7 @@ fn undetermined_chevalley(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 

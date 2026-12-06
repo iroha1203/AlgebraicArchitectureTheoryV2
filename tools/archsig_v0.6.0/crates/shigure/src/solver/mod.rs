@@ -53,6 +53,10 @@ mod multisource_triage;
 mod observation;
 mod occurrence;
 mod occurrence_attr;
+mod open_repair;
+mod open_repair_impossibility;
+mod open_repair_replace;
+mod open_repair_witness;
 mod partial_affine;
 mod partial_completions;
 mod partial_eval;
@@ -126,6 +130,8 @@ mod tests_observation;
 #[cfg(test)]
 mod tests_occurrence;
 #[cfg(test)]
+mod tests_open_repair;
+#[cfg(test)]
 mod tests_partial;
 #[cfg(test)]
 mod tests_partial_open;
@@ -173,6 +179,7 @@ pub use multi_lift::solve_multi_lift_task;
 pub use multisource::solve_multisource_task;
 pub use observation::{solve_observation_task, solve_observation_task_with_pair_cap};
 pub use occurrence::solve_occurrence_task;
+pub use open_repair::solve_open_repair_task;
 pub use partial_eval::solve_partial_task;
 pub use path::solve_path_task;
 pub use repair_obs::solve_repair_obs_task;

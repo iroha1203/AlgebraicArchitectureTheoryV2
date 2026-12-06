@@ -3,6 +3,7 @@
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
+use crate::ir::result_ch11::OpenRepairOutcomeDetail;
 use crate::ir::result_ch12::MultiLiftOutcomeDetail;
 use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
@@ -457,6 +458,7 @@ pub struct ShigureOutcome {
     pub visibility: Option<VisibilityOutcomeDetail>,
     pub safe_scheme: Option<SafeSchemeOutcomeDetail>,
     pub multi_lift: Option<MultiLiftOutcomeDetail>,
+    pub open_repair: Option<OpenRepairOutcomeDetail>,
 }
 
 impl ShigureOutcome {
@@ -497,6 +499,7 @@ impl ShigureOutcome {
             visibility: None,
             safe_scheme: None,
             multi_lift: None,
+            open_repair: None,
         }
     }
 
@@ -597,6 +600,9 @@ impl ShigureOutcome {
         }
         if let Some(multi_lift) = &self.multi_lift {
             obj.insert("multi_lift".into(), multi_lift.to_json());
+        }
+        if let Some(open_repair) = &self.open_repair {
+            obj.insert("open_repair".into(), open_repair.to_json());
         }
         Json::Obj(obj)
     }

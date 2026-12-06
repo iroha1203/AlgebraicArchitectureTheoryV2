@@ -9,7 +9,7 @@ use archsig_shigure::convert::SubjectTarget;
 use archsig_shigure::solver::ShigureQueryKind;
 use std::collections::{BTreeMap, BTreeSet};
 
-const SHIGURE_QUERY_PREFIXES: [&str; 22] = [
+const SHIGURE_QUERY_PREFIXES: [&str; 23] = [
     "shigure_preservation",
     "shigure_solve",
     "shigure_interaction",
@@ -32,6 +32,7 @@ const SHIGURE_QUERY_PREFIXES: [&str; 22] = [
     "shigure_visibility",
     "shigure_safe_scheme",
     "shigure_multi_lift",
+    "shigure_open_repair",
 ];
 
 /// `--ask` 文字列列に SHIGURE 問いが含まれるかを判定する。
@@ -273,9 +274,10 @@ pub(in crate::run) fn parse_single_ask(ask: &str) -> Result<ParsedShigureRequest
         "shigure_visibility" => ShigureCliQuery::Visibility,
         "shigure_safe_scheme" => ShigureCliQuery::SafeScheme,
         "shigure_multi_lift" => ShigureCliQuery::MultiLift,
+        "shigure_open_repair" => ShigureCliQuery::OpenRepair,
         other => {
             return Err(format!(
-                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`, `shigure_repair_obs`, `shigure_migration_plan`, `shigure_visibility`, `shigure_safe_scheme`, or `shigure_multi_lift`"
+                "unknown SHIGURE query kind `{other}` in `{ask}`; expected `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`, `shigure_repair_obs`, `shigure_migration_plan`, `shigure_visibility`, `shigure_safe_scheme`, `shigure_multi_lift`, or `shigure_open_repair`"
             ));
         }
     };

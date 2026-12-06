@@ -16,6 +16,6 @@ pub use limits::ShigureLimits;
 pub use solver::{
     solve_artin_task, solve_atlas_task, solve_diagnostics_task, solve_diagram_task,
     solve_lift_task, solve_multi_lift_task, solve_multisource_task, solve_occurrence_task,
-    solve_partial_task, solve_path_task, solve_revision_task, solve_safe_scheme_task,
-    solve_transfer_task, solve_visibility_task,
+    solve_open_repair_task, solve_partial_task, solve_path_task, solve_revision_task,
+    solve_safe_scheme_task, solve_transfer_task, solve_visibility_task,
 };

@@ -395,6 +395,7 @@ pub(crate) fn lift_undetermined(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
@@ -435,6 +436,7 @@ pub(crate) fn lift_outcome(
         visibility: None,
         safe_scheme: None,
         multi_lift: None,
+        open_repair: None,
     }
 }
 
