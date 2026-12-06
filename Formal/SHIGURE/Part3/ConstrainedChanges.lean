@@ -68,4 +68,23 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictificationExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletion
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletion
 
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveFixedDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramRecoveryEquivalence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTotalDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramDataExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveSetDiagramData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveQuotientDiagramData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramQuotientEdges
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveQuotientDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveQuotientCompletionExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramNativeModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramCoefficientContextExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveTensorDiagramMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramExamples
+
 /-! # Admissible rules and conditional changes with fixed identification -/
