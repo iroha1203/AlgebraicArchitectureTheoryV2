@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3PolynomialInterpretations
 import Formal.SHIGURE.AxiomAudit.Part3BooleanCopyingNonconstancy
 import Formal.SHIGURE.AxiomAudit.Part3CompletionExamples
 import Formal.SHIGURE.AxiomAudit.Part3SheafPolynomialModels
