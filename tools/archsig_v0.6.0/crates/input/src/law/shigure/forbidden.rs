@@ -278,6 +278,16 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "min_cost_completions",
     "completion_exists",
     "unresolved_counterexample",
+    // 第24章 結論注入禁止欄（#6838）
+    "stabilizing_word_length",
+    "invariant_ideal",
+    "safe_scheme_ideal",
+    "closure_identities",
+    "closure_witness",
+    "membership_identities",
+    "counterexample_word",
+    "safe_for_all_words",
+    "scheme_is_empty",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

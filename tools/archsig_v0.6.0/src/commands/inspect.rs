@@ -259,7 +259,7 @@ fn shigure_decls_json(decls: &CheckedShigureDecls) -> Json {
     fn names<V>(map: &BTreeMap<String, V>) -> Vec<Json> {
         map.keys().map(Json::str).collect()
     }
-    let categories: [(&str, Vec<Json>); 23] = [
+    let categories: [(&str, Vec<Json>); 24] = [
         ("presentations", names(&decls.presentations)),
         ("comparisons", names(&decls.comparisons)),
         ("change_specs", names(&decls.change_specs)),
@@ -283,6 +283,7 @@ fn shigure_decls_json(decls: &CheckedShigureDecls) -> Json {
         ("repair_obs_tasks", names(&decls.repair_obs_tasks)),
         ("migration_plan_tasks", names(&decls.migration_plan_tasks)),
         ("visibility_tasks", names(&decls.visibility_tasks)),
+        ("safe_scheme_tasks", names(&decls.safe_scheme_tasks)),
     ];
     let total_count: usize = categories.iter().map(|(_, v)| v.len()).sum();
     let mut obj = JsonObject::from([("total_count".into(), Json::Nat(total_count as u64))]);

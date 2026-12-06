@@ -872,6 +872,7 @@ fn phase3_math_clauses_and_outcome_json_render_cleanly() {
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     };
     let json = outcome.to_json();
     let Json::Obj(map) = &json else {

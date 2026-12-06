@@ -7,6 +7,7 @@
 pub mod ast_app_e;
 pub mod ast_ch20;
 pub mod ast_ch21;
+pub mod ast_ch24;
 pub mod ast_ext;
 pub mod ast_phase3;
 pub mod ast_phase4_diag_atlas;
@@ -21,6 +22,7 @@ mod check_ch20;
 mod check_ch20_affine;
 mod check_ch21;
 mod check_ch21_pareto;
+mod check_ch24;
 mod check_comparison;
 mod check_diagram;
 mod check_ext_common;
@@ -45,6 +47,7 @@ pub mod parser;
 mod parser_app_e;
 mod parser_ch20;
 mod parser_ch21;
+mod parser_ch24;
 mod parser_core_tasks;
 mod parser_diagram_path;
 mod parser_expr;
@@ -63,6 +66,7 @@ mod parser_transfer;
 pub use ast_app_e::*;
 pub use ast_ch20::*;
 pub use ast_ch21::*;
+pub use ast_ch24::*;
 pub use ast_ext::*;
 pub use ast_phase3::*;
 pub use ast_phase4_diag_atlas::*;
@@ -448,6 +452,7 @@ pub enum ShigureDeclAst {
     RepairObs(Box<RawRepairObsTask>),
     MigrationPlan(Box<RawMigrationPlanTask>),
     Visibility(Box<RawVisibilityTask>),
+    SafeScheme(Box<RawSafeSchemeTask>),
 }
 
 impl ShigureDeclAst {
@@ -476,6 +481,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::RepairObs(r) => &r.name,
             ShigureDeclAst::MigrationPlan(m) => &m.name,
             ShigureDeclAst::Visibility(v) => &v.name,
+            ShigureDeclAst::SafeScheme(s) => &s.name,
         }
     }
 
@@ -504,6 +510,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::RepairObs(r) => r.span,
             ShigureDeclAst::MigrationPlan(m) => m.span,
             ShigureDeclAst::Visibility(v) => v.span,
+            ShigureDeclAst::SafeScheme(s) => s.span,
         }
     }
 }
@@ -735,6 +742,7 @@ pub struct CheckedShigureDecls {
     pub repair_obs_tasks: BTreeMap<String, ShigureRepairObsTask>,
     pub migration_plan_tasks: BTreeMap<String, ShigureMigrationPlanTask>,
     pub visibility_tasks: BTreeMap<String, ShigureVisibilityTask>,
+    pub safe_scheme_tasks: BTreeMap<String, ShigureSafeSchemeTask>,
 }
 
 impl CheckedShigureDecls {
@@ -762,5 +770,6 @@ impl CheckedShigureDecls {
             && self.repair_obs_tasks.is_empty()
             && self.migration_plan_tasks.is_empty()
             && self.visibility_tasks.is_empty()
+            && self.safe_scheme_tasks.is_empty()
     }
 }

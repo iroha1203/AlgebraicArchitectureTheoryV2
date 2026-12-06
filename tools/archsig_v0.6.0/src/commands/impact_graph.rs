@@ -852,4 +852,7 @@ fn collect_shigure_edges(
     for (n, v) in &shig.visibility_tasks {
         push_fail_closed(decls, edges, n, "shigure_visibility", &v.reading);
     }
+    for (n, s) in &shig.safe_scheme_tasks {
+        push_fail_closed(decls, edges, n, "shigure_safe_scheme", &s.reading);
+    }
 }

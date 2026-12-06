@@ -7,8 +7,8 @@ This chapter walks through nine concrete software engineering scenarios, progres
 | # | Use Case | Concrete Example | Primary Commands & Queries |
 | --- | --- | --- | --- |
 | 1 | [\[Basic\] Check specs, coding conventions & architecture rules](#use-case-1-basic-check-specs-coding-conventions--architecture-rules) | Auth required on public APIs, layer dependency bans, config bounds | `check`, `evaluate` |
-| 2 | [Detect spec-vs-code drift incrementally without reading everything up front](#use-case-2-detect-spec-vs-code-drift-incrementally-without-reading-everything-up-front) | Billing & invoice cancellation invariants with targeted follow-up reads | `check`, `evaluate`, `needed`, `shigure_partial` |
-| 3 | [Verify change feasibility & compute repairs before editing](#use-case-3-verify-change-feasibility--compute-repairs-before-editing) | Ledger balance transfer & guard adjustments | `prepare`..`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction` |
+| 2 | [Detect spec-vs-code drift incrementally without reading everything up front](#use-case-2-detect-spec-vs-code-drift-incrementally-without-reading-everything-up-front) | Billing & invoice cancellation invariants with targeted follow-up reads & counterexample operation words | `check`, `evaluate`, `needed`, `shigure_partial`, `shigure_safe_scheme` |
+| 3 | [Verify change feasibility & compute repairs before editing](#use-case-3-verify-change-feasibility--compute-repairs-before-editing) | Ledger balance transfer & guard adjustments | `prepare`..`apply`, `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_safe_scheme` |
 | 4 | [Check freshness, narrow impact & re-verify after edits](#use-case-4-check-freshness-narrow-impact--re-verify-after-edits) | Ongoing refactoring of shared pricing/auth logic | `evidence --all`, `impact`, `reobserve` |
 | 5 | [Prioritize conflicts across static analyzers, LLMs & specs](#use-case-5-prioritize-conflicts-across-static-analyzers-llms--specs) | Mismatched retry limits & public API contracts | `static_analysis` + `Snapshot.candidates`, `shigure_multisource`, `reobserve` |
 | 6 | [Assemble team work, merge parallel PRs & stage migrations](#use-case-6-assemble-team-work-merge-parallel-prs--stage-migrations) | Order/inventory/billing edits, minimal interface completion & protocol v1 -> v2 migration | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
@@ -109,6 +109,7 @@ The agent encodes mandatory requirements as `law required`, unconfirmed hypothes
 - **When `undetermined` (exit `2`) appears**: `needed($ok_nonneg)` returns the exact missing `(snapshot, subject, field)` tuple (for example, `discountCap` on `inv_cancel`). The agent reads only that piece of code and re-runs instead of scanning unrelated files.
 - **When `refuted` (exit `1`) appears**: ArchSig outputs the counterexample branch/values together with file SHA-256 digests and UTF-8 byte spans—pointing directly to bugs such as an exception-handler path falling through into a state update.
 - **Evaluating under partial data**: Even while some fields remain unobserved, `shigure_partial` evaluates everything decidable via strong Kleene three-valued logic and extracts Minimal Unsatisfiable Subsets (MUS) if recorded facts already contradict each other.
+- **Isolating initial states that violate invariants after arbitrary sequences of unguarded global polynomial operations**: When state transitions can be expressed without branch guards as global polynomial updates, `shigure_safe_scheme` computes the maximal safe state subset preserved across arbitrary operation words and its stabilizing word length ($m_0$), returning the shortest counterexample operation sequence for any unsafe initial state.
 
 ---
 
@@ -163,6 +164,7 @@ For polynomial and affine preservation rules, run `shigure_preservation`, `shigu
 - **No solution (`refuted`)**: Inspect `empty_witness` (machine-checked unsatisfiability certificate) or `shigure_interaction` to see which constraint subset collides, then ask a human which requirement or allowed-change boundary to revise (Decision Point 3).
 - **Watch for non-unique `repair`**: If `repair` returns `refuted` with `existence == established`, multiple valid solutions exist rather than none—switch to Pattern A (`prepare` -> `solve` -> `candidate` -> `apply`).
   - To balance allowed repair scopes (freezing changes on selected edges) against extra observation cost, run `shigure_repair_obs` to jointly compute the three-term conservation law, integer residue/free obstruction separation, and the Pareto front (including non-convex fronts) of overwrite scopes vs. observation costs.
+  - When you need to verify that edited operations preserve invariants across **arbitrary-length sequences** rather than finite step bounds, declare `shigure safe_scheme` and run `shigure_safe_scheme`. It derives `stabilizing_word_length` ($m_0$) from ideal stabilization, verifies full-word closure identities, preserves non-reduced structure, and checks both standard and dual-number perturbation (`R[eps]/(eps^2)`) probes.
 - **Back to real code**: After applying the chosen change to source code, run your build/tests and re-verify on the new revision (Use Case 4).
 
 ---
@@ -370,6 +372,9 @@ cp "$tla_sample/tlc-cand-a.log" "$work/tla-cand-a/tlc.log"
 - **Candidate A (`verdict: "counterexample_found"`)**: TLC's final counterexample state is written back as raw values on `<subject>_ce`, so ArchSig itself computes `refuted` on `withinCapacity`, ruling out Candidate A with traceable evidence.
 - **Bounds (`bound_exceeded`) vs. deadlocks (`deadlock_found`)**: Recorded separately (`type_ok_violated` vs. `deadlock_found`) from invariant violations, clearly showing whether to widen `--bound` or fix transition logic.
 - **No over-generalization on Candidate B**: Even when bounded checking passes (`bounded_variable_count > 0`), `unboundedDomainExhausted` evaluates to `refuted`, keeping finite-bound passes strictly distinct from unbounded proofs.
+- **Choosing between TLA+ (TLC) and `shigure_safe_scheme`**:
+  - Use **TLA+ (`tla export` / TLC / `tla ingest`)** for concurrency, interleavings, deadlocks, and guarded or non-polynomial transitions under finite state bounds.
+  - Use **`shigure_safe_scheme`** when transitions are **unguarded global polynomial operations** and you want an algebraic proof over **unbounded operation-word lengths** (`stabilizing_word_length` $m_0$, closure identities, and maximal safe state schemes; guarded operations automatically report `applicability_condition_not_met` so branch-heavy protocols stay routed to TLA+ or bounded tools).
 
 ---
 

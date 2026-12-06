@@ -237,5 +237,6 @@ fn build_outcome(
         repair_obs: None,
         migration_plan,
         visibility: None,
+        safe_scheme: None,
     }
 }

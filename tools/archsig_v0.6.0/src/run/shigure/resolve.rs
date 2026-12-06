@@ -18,8 +18,8 @@ use archsig_shigure::convert::{
     ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
     ToShigureMigrationPlanTask, ToShigureMultisourceTask, ToShigureObservationTask,
     ToShigureOccurrenceTask, ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask,
-    ToShigureRevisionTask, ToShigureRobustnessTask, ToShigureTask, ToShigureTransferTask,
-    ToShigureVisibilityTask,
+    ToShigureRevisionTask, ToShigureRobustnessTask, ToShigureSafeSchemeTask, ToShigureTask,
+    ToShigureTransferTask, ToShigureVisibilityTask,
 };
 use std::collections::BTreeMap;
 
@@ -207,6 +207,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure visibility",
             &req.task_name,
         ),
+        ShigureCliQuery::SafeScheme => resolve_decl_with_suggestions(
+            &shigure_decls.safe_scheme_tasks,
+            "shigure safe_scheme",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -293,6 +298,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::Visibility => converter
             .convert_visibility(checked)
             .map(|t| ResolvedShigurePayload::Visibility(Box::new(t))),
+        ShigureCliQuery::SafeScheme => converter
+            .convert_safe_scheme(checked)
+            .map(|t| ResolvedShigurePayload::SafeScheme(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

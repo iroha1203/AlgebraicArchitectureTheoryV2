@@ -27,7 +27,7 @@ Cargo workspaceは次の順に依存します。下位から上位への依存�
 | `archsig-common` | 型・名前・JSON（ネスト深度 `256` 上限）・読込上限（既定 `64 MiB`）・canonical 表現・診断（スニペット/類似候補/`PanicInfo`）・中断制御（`Control`/`SharedControl`/timeout） | `crates/common/src/lib.rs` |
 | `archsig-input` | スキーマ（Atom 定義）・設計ルール（Law）・観測データ（ArchMap、複数情報源の競合候補 `candidates`・複数エラー一括収集）・`archsig.project/1` マニフェスト検査、入力と結果の共通表示 | `crates/input/src/lib.rs` |
 | `archsig-computation` | 基本のモデル構築・値評価・ルール検査・修復探索（`observed`）と owner 補完 | `crates/computation/src/lib.rs` |
-| `archsig-shigure` | SHIGURE エンジンの中間表現・40 項目の計算上限（`BigInt`/項数・適応的状態数・パレート範囲数・移行頂点/状態/木分解 bag 組数・可視性補完候補/有限表行数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/同値性解析/欠測部分評価/SNF/競合トリアージ/可視性補完/適応的決定木/凍結保存則/整数十分性/上書きパレート/段階移行幅・状態遷移・比較 groupoid 計算コア・各ソルバ・協調中断・通常ルールからの自動変換（`bridge/`） | `crates/shigure/src/lib.rs` |
+| `archsig-shigure` | SHIGURE エンジンの中間表現・42 項目の計算上限（`BigInt`/項数・適応的状態数・パレート範囲数・移行頂点/状態/木分解 bag 組数・可視性補完候補/有限表行数・安全状態スキーム安定語長/生成元数ガード含む）・多項式/構成可能集合/syzygy/Artin 商/有限加群コホモロジー/同値性解析/欠測部分評価/SNF/競合トリアージ/可視性補完/適応的決定木/凍結保存則/整数十分性/上書きパレート/段階移行幅・状態遷移・比較 groupoid・全域多項式操作の最大安全状態集合計算コア・各ソルバ・協調中断・通常ルールからの自動変換（`bridge/`） | `crates/shigure/src/lib.rs` |
 | `archsig` | OS 依存分離（`src/platform/`）・統一 CLI（`src/cli/`）・サブコマンド（`src/commands/`: `digest` / `inspect` / `evidence --all` / `impact` / `tla`）・基本チェックと SHIGURE エンジンの統合ランナー（`src/run/unified.rs`, `shigure/parallel.rs`, `shigure/concise.rs`, `reobserve_shigure.rs`）・終了コード制御（`src/main.rs`） | `src/lib.rs`、`src/main.rs` |
 
 下位4 packageのmanifestとソースはそれぞれ`crates/<名前>/`に置きます。
@@ -88,7 +88,7 @@ archsig check --atom-definition tools/archsig_v0.6.0/tests/fixtures/counter.atom
 
 ### SHIGURE エンジンの実行例
 
-SHIGURE エンジンを使う宣言を含む入力では、修正パラメータの求解・複数変更の統合・最小公開インターフェース補完・段階移行（同時変更幅・一時接続資源・費用最適化を含む）・頑健性・同値性解析・欠測を含む部分評価・変更前後の差分再利用・複数情報源の競合トリアージ・適応的観測決定木とパレート最適化など、20 種別の問いを実行できます（目的別の一覧は [ArchSig 公開用語集](../../docs/tool/archsig_terminology.md) を参照）。
+SHIGURE エンジンを使う宣言を含む入力では、修正パラメータの求解・全域多項式操作に対する全語不変な最大安全状態集合と安定語長の導出・複数変更の統合・最小公開インターフェース補完・段階移行（同時変更幅・一時接続資源・費用最適化を含む）・頑健性・同値性解析・欠測を含む部分評価・変更前後の差分再利用・複数情報源の競合トリアージ・適応的観測決定木とパレート最適化など、21 種別の問いを実行できます（目的別の一覧は [ArchSig 公開用語集](../../docs/tool/archsig_terminology.md) を参照）。
 
 #### 修正パラメータの求解（`shigure_solve`）
 
@@ -254,7 +254,7 @@ archsig run --atom-definition tools/archsig_v0.6.0/tests/fixtures/shigure-phase4
 
 ## 観測の補助と同梱 SKILL
 
-同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 7 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 CLI コマンドと全 39 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）および後段 TLA+ 連携（`tla export` / `tla ingest`）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。並行性・状態遷移のモデル検査が必要な場合は `references/tla-bridge.md` に沿って TLA+（TLC）へ仕様を導出し、結果・反例トレースを根拠付きで ArchMap へ還流できます。静的解析ツールや TLA+ が未導入の環境でも単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
+同梱の `skills/archsig-observe/`（入口 `SKILL.md`・`agents/openai.yaml`・参照文書 `references/` 7 文書・検証スクリプト `scripts/verify-assets.sh`・最小資産 `assets/`）は、全 CLI コマンドと全 40 問い（ルール検査・修復案探索・影響範囲分析・競合トリアージ・SHIGURE 高度解析）および後段 TLA+ 連携（`tla export` / `tla ingest`）を単一 Rust 実行ファイルのみで駆動します。既存の静的解析ツールが使える環境では言語非依存の取り込み方針（`references/static-analysis-intake.md`）に従って機械確定できる事実を `Origin.kind = "static_analysis"` で取り込み、LLM 読解や仕様との食い違いを `Snapshot.candidates` と `shigure_multisource` でトリアージできます。並行性・状態遷移のモデル検査が必要な場合は `references/tla-bridge.md` に沿って TLA+（TLC）へ仕様を導出し、結果・反例トレースを根拠付きで ArchMap へ還流できます。静的解析ツールや TLA+ が未導入の環境でも単体＋LLM 読解のみで完結します。利用時に Python を要求しません。
 
 ```sh
 archsig evidence --archmap observation.json --atom snapshot/atom --source code=source.rs
@@ -284,7 +284,7 @@ sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh tools/ar
   同じ `archsig run` で基本チェック・修復の問い、SHIGURE エンジンの問い、`needed($id)` を混在実行でき、`@snapshot/subject.field` / `bind.<Name>=@Snapshot/Subject`・通常ルールセット（`reading`）からの SHIGURE 向け自動変換・`reobserve` での変更後再検証を利用できます。
 - **協調中断・並列実行・リソース上限**:
   `--timeout DURATION`（超過時 exit `124`、`details.reason: "timeout"`）、`--jobs N`（SHIGURE 独立計算と `evidence --all` の決定論的並列化）、
-  `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（40 項目の SHIGURE 計算上限）を指定できます。
+  `--max-file-bytes N`（既定 64 MiB）、`--shigure-limit KEY=N`（42 項目の SHIGURE 計算上限）を指定できます。
 
 ## 代表規模ベンチマーク（実測条件と結果）
 

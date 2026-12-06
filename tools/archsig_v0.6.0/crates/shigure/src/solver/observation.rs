@@ -373,6 +373,7 @@ pub fn solve_observation_task_with_pair_cap(
             repair_obs: None,
             migration_plan: None,
             visibility: None,
+            safe_scheme: None,
         };
     }
 
@@ -428,6 +429,7 @@ pub fn solve_observation_task_with_pair_cap(
             repair_obs: None,
             migration_plan: None,
             visibility: None,
+            safe_scheme: None,
         };
     }
 
@@ -536,6 +538,7 @@ pub fn solve_observation_task_with_pair_cap(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }
 
@@ -701,5 +704,6 @@ fn undetermined_obs(
         repair_obs: None,
         migration_plan: None,
         visibility: None,
+        safe_scheme: None,
     }
 }
