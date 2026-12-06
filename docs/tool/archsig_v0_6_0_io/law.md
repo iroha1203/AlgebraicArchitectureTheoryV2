@@ -1128,7 +1128,7 @@ MultiLiftFutureReq ::= "future_req" "{"
 ShigureOpenRepair ::= "open_repair" Name "{"
   ("domain" ShigureDomain ";")?
   ShigureOriginRef+
-  ("coord" Name "=" ("observed" ShigureObservedTarget | "missing") ";")*
+  ("coord" Name ShigureMemberValue ";")*
   ("closed_impossibility" "{"
     ("kernel_dim" Integer ";")?
     "vertices" "[" Name ("," Name)* "]" ";"

@@ -908,10 +908,19 @@ mod tests {
                   edge e1: v0 -> v1 fixed ambient_allowed = true;
                 }
             }"#,
-            // Coord variable as strict_iso LHS assignment target
+        ] {
+            let src = wrap(&digest, bad);
+            assert!(
+                check_law(src.as_bytes(), &defs).is_err(),
+                "expected failure for:\n{bad}"
+            );
+        }
+        // Coord variable as strict_iso LHS assignment target (must hit semantic check, not coord syntax)
+        let bad_iso_coord = wrap(
+            &digest,
             r#"shigure open_repair BadIsoCoord {
                 origin static_analysis "a.rs";
-                coord k = 1;
+                coord k 1;
                 internal_replace {
                   shared_vars [z];
                   before { internal_vars [y]; law l1: z = y; }
@@ -922,12 +931,12 @@ mod tests {
                   }
                 }
             }"#,
-        ] {
-            let src = wrap(&digest, bad);
-            assert!(
-                check_law(src.as_bytes(), &defs).is_err(),
-                "expected failure for:\n{bad}"
-            );
-        }
+        );
+        let err = check_law(bad_iso_coord.as_bytes(), &defs)
+            .expect_err("coord LHS in strict_iso must be rejected");
+        assert!(
+            format!("{err:?}").contains("unknown `after` var `k` in `forward`"),
+            "unexpected error: {err:?}"
+        );
     }
 }
