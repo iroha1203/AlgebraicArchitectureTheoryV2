@@ -42,7 +42,7 @@ private theorem inputCoproductProjection_ne {I : Type u} [Finite I]
   simp [inputCoproductProjection, biproductIso, Category.assoc, h]
 
 /-- Componentwise maps commute with the finite coproduct projections. -/
-private theorem inputCoproductProjection_map {I : Type u} [Finite I]
+theorem inputCoproductProjection_map {I : Type u} [Finite I]
     {A B : I → X.Modules} (h : ∀ i, A i ⟶ B i) (j : I) :
     Limits.Sigma.map h ≫ inputCoproductProjection B j =
       inputCoproductProjection A j ≫ h j := by
