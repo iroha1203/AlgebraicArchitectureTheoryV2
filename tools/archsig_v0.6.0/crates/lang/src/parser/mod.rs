@@ -1,0 +1,252 @@
+//! 統一 DSL 再帰下降パーサ基盤。
+
+pub mod archmap;
+pub mod expr;
+pub mod law;
+pub mod lock;
+pub mod schema;
+pub mod types;
+pub mod workspace;
+
+use crate::error::{LangError, LangResult};
+use crate::lexer::{DocComment, Token, TokenKind};
+use crate::span::{SourceFile, Span};
+
+pub struct Parser<'a> {
+    pub file: &'a SourceFile,
+    tokens: &'a [Token],
+    doc_comments: &'a [DocComment],
+    pos: usize,
+    next_doc_idx: usize,
+    pub(crate) suppress_in_op: bool,
+    pub(crate) in_quant_domain: bool,
+    pub(crate) quant_stop_dot_pos: Option<usize>,
+}
+
+impl<'a> Parser<'a> {
+    pub fn new(file: &'a SourceFile, tokens: &'a [Token], doc_comments: &'a [DocComment]) -> Self {
+        Self {
+            file,
+            tokens,
+            doc_comments,
+            pos: 0,
+            next_doc_idx: 0,
+            suppress_in_op: false,
+            in_quant_domain: false,
+            quant_stop_dot_pos: None,
+        }
+    }
+
+    pub(crate) fn pos(&self) -> usize {
+        self.pos
+    }
+
+    pub(crate) fn set_pos(&mut self, pos: usize) {
+        self.pos = pos;
+    }
+
+    pub(crate) fn token_at(&self, idx: usize) -> Option<&'a Token> {
+        self.tokens.get(idx)
+    }
+
+    pub fn peek(&self) -> &'a Token {
+        self.tokens
+            .get(self.pos)
+            .unwrap_or_else(|| self.tokens.last().expect("lexer always emits Eof"))
+    }
+
+    pub fn peek_n(&self, n: usize) -> &'a Token {
+        self.tokens
+            .get(self.pos + n)
+            .unwrap_or_else(|| self.tokens.last().expect("lexer always emits Eof"))
+    }
+
+    pub fn peek_kind(&self) -> &'a TokenKind {
+        &self.peek().kind
+    }
+
+    pub fn at_eof(&self) -> bool {
+        matches!(self.peek_kind(), TokenKind::Eof)
+    }
+
+    pub fn bump(&mut self) -> &'a Token {
+        let tok = self.peek();
+        if !matches!(tok.kind, TokenKind::Eof) {
+            self.pos += 1;
+        }
+        tok
+    }
+
+    pub fn checkpoint(&self) -> (usize, usize) {
+        (self.pos, self.next_doc_idx)
+    }
+
+    pub fn restore(&mut self, cp: (usize, usize)) {
+        self.pos = cp.0;
+        self.next_doc_idx = cp.1;
+    }
+
+    pub fn prev_end(&self) -> usize {
+        if self.pos == 0 {
+            0
+        } else {
+            self.tokens[self.pos - 1].span.end
+        }
+    }
+
+    pub fn span_from(&self, start: usize) -> Span {
+        let end = self.prev_end().max(start);
+        Span::new(self.file.id, start, end)
+    }
+
+    /// 現在のトークン直前に現れた未回収の `///` ドキュメントコメントを取得する。
+    pub fn take_doc_comments(&mut self) -> Vec<String> {
+        let cur_start = self.peek().span.start;
+        let mut docs = Vec::new();
+        while self.next_doc_idx < self.doc_comments.len()
+            && self.doc_comments[self.next_doc_idx].span.end <= cur_start
+        {
+            docs.push(self.doc_comments[self.next_doc_idx].text.clone());
+            self.next_doc_idx += 1;
+        }
+        docs
+    }
+
+    /// 宣言に紐付かない余剰ドキュメントコメントをスキップする。
+    pub fn skip_doc_comments_before_current(&mut self) {
+        let cur_start = self.peek().span.start;
+        while self.next_doc_idx < self.doc_comments.len()
+            && self.doc_comments[self.next_doc_idx].span.end <= cur_start
+        {
+            self.next_doc_idx += 1;
+        }
+    }
+
+    pub fn err_at(&self, span: Span, code: &str, message: impl Into<String>) -> LangError {
+        let lc = self.file.line_col(span.start);
+        LangError::invalid(code, message)
+            .with_span(span)
+            .with_location(self.file.path.clone(), lc.line, lc.col)
+    }
+
+    pub fn err_here(&self, code: &str, message: impl Into<String>) -> LangError {
+        self.err_at(self.peek().span, code, message)
+    }
+
+    pub fn at_kw(&self, kw: &str) -> bool {
+        matches!(self.peek_kind(), TokenKind::Keyword(s) if s == kw)
+    }
+
+    pub fn at_kw_n(&self, n: usize, kw: &str) -> bool {
+        matches!(&self.peek_n(n).kind, TokenKind::Keyword(s) if s == kw)
+    }
+
+    pub fn eat_kw(&mut self, kw: &str) -> bool {
+        if self.at_kw(kw) {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn expect_kw(&mut self, kw: &str) -> LangResult<Span> {
+        if self.at_kw(kw) {
+            Ok(self.bump().span)
+        } else {
+            Err(self.err_here(
+                "syntax_error",
+                format!(
+                    "expected keyword `{kw}`, found {}",
+                    self.peek_kind().describe()
+                ),
+            ))
+        }
+    }
+
+    pub fn eat(&mut self, kind: &TokenKind) -> bool {
+        if self.peek_kind() == kind {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn expect(&mut self, kind: &TokenKind) -> LangResult<Span> {
+        if self.peek_kind() == kind {
+            Ok(self.bump().span)
+        } else {
+            Err(self.err_here(
+                "syntax_error",
+                format!(
+                    "expected {}, found {}",
+                    kind.describe(),
+                    self.peek_kind().describe()
+                ),
+            ))
+        }
+    }
+
+    pub fn expect_lower(&mut self) -> LangResult<(String, Span)> {
+        let tok = self.peek().clone();
+        match tok.kind {
+            TokenKind::LowerIdent(name) => {
+                self.bump();
+                Ok((name, tok.span))
+            }
+            _ => Err(self.err_here(
+                "syntax_error",
+                format!(
+                    "expected lowercase identifier, found {}",
+                    self.peek_kind().describe()
+                ),
+            )),
+        }
+    }
+
+    pub fn expect_upper(&mut self) -> LangResult<(String, Span)> {
+        let tok = self.peek().clone();
+        match tok.kind {
+            TokenKind::UpperIdent(name) => {
+                self.bump();
+                Ok((name, tok.span))
+            }
+            _ => Err(self.err_here(
+                "syntax_error",
+                format!(
+                    "expected uppercase identifier, found {}",
+                    self.peek_kind().describe()
+                ),
+            )),
+        }
+    }
+
+    pub fn expect_string(&mut self) -> LangResult<(String, Span)> {
+        let tok = self.peek().clone();
+        match tok.kind {
+            TokenKind::StringLit(val) => {
+                self.bump();
+                Ok((val, tok.span))
+            }
+            _ => Err(self.err_here(
+                "syntax_error",
+                format!(
+                    "expected string literal, found {}",
+                    self.peek_kind().describe()
+                ),
+            )),
+        }
+    }
+
+    pub fn expect_eof(&self) -> LangResult<()> {
+        if self.at_eof() {
+            Ok(())
+        } else {
+            Err(self.err_here(
+                "syntax_error",
+                format!("unexpected trailing token {}", self.peek_kind().describe()),
+            ))
+        }
+    }
+}

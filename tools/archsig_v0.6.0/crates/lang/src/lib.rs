@@ -1,0 +1,12 @@
+//! ArchSig v0.6.0 統一入力 DSL（Workspace / Schema / Law / ArchMap / Lock）フロントエンド。
+
+pub mod ast;
+pub mod check;
+pub mod digest;
+pub mod error;
+pub mod fmt;
+pub mod lexer;
+pub mod lock;
+pub mod parser;
+pub mod record;
+pub mod span;
