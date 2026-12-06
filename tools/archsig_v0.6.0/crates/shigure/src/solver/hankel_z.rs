@@ -8,6 +8,7 @@ use super::open_repair::map_algebra_err;
 use crate::ShigureLimits;
 use crate::algebra::snf::SnfFactorizationZ;
 use crate::control::check_cancelled;
+use crate::ir::hankel::HankelLawKind;
 use crate::ir::hankel::{
     HankelLawSpec, HankelRealizationBodySpec, HankelTableEntrySpec, HankelTaskSpec,
 };
@@ -19,7 +20,6 @@ use crate::ir::result_ch23::{
     ReconstructedSortRealization,
 };
 use crate::ir::term::ScalarLit;
-use archsig_input::law::shigure::ast_ch23::HankelLawKind;
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use std::collections::BTreeMap;

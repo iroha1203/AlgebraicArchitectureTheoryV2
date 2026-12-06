@@ -192,12 +192,26 @@ pub(crate) fn convert_hankel_realization_task(
             dst: o.dst.clone(),
         })
         .collect();
+    let lower_law_kind = |k: archsig_input::law::shigure::ast_ch23::HankelLawKind| match k {
+        archsig_input::law::shigure::ast_ch23::HankelLawKind::State => {
+            crate::ir::hankel::HankelLawKind::State
+        }
+        archsig_input::law::shigure::ast_ch23::HankelLawKind::Input => {
+            crate::ir::hankel::HankelLawKind::Input
+        }
+        archsig_input::law::shigure::ast_ch23::HankelLawKind::Output => {
+            crate::ir::hankel::HankelLawKind::Output
+        }
+        archsig_input::law::shigure::ast_ch23::HankelLawKind::Io => {
+            crate::ir::hankel::HankelLawKind::Io
+        }
+    };
     let laws = decl
         .laws
         .iter()
         .map(|l| HankelLawSpec {
             name: l.name.clone(),
-            kind: l.kind,
+            kind: lower_law_kind(l.kind),
             src: l.src.clone(),
             dst: l.dst.clone(),
             terms: l
