@@ -240,5 +240,6 @@ fn build_outcome(
         safe_scheme: None,
         multi_lift: None,
         open_repair: None,
+        hankel_realization: None,
     }
 }

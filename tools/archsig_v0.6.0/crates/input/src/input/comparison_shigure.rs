@@ -409,7 +409,11 @@ impl ControlledEq for CheckedShigureDecls {
         c.eq(&self.visibility_tasks, &other.visibility_tasks)?;
         c.eq(&self.safe_scheme_tasks, &other.safe_scheme_tasks)?;
         c.eq(&self.multi_lift_tasks, &other.multi_lift_tasks)?;
-        c.eq(&self.open_repair_tasks, &other.open_repair_tasks)
+        c.eq(&self.open_repair_tasks, &other.open_repair_tasks)?;
+        c.eq(
+            &self.hankel_realization_tasks,
+            &other.hankel_realization_tasks,
+        )
     }
 }
 

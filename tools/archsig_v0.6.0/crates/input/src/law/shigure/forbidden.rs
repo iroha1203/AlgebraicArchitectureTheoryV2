@@ -325,6 +325,23 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "before_shared_dim",
     "after_shared_dim",
     "closed_cover_valid",
+    // 第23章 §23.4 結論注入禁止欄（#6841）
+    "hankel_matrix",
+    "hankel_rank",
+    "reconstructed_realization",
+    "reconstructed_input",
+    "reconstructed_output",
+    "reconstructed_op",
+    "minimal_realization",
+    "isomorphism_matrix",
+    "phi_matrix",
+    "separating_word",
+    "shortest_separating_word",
+    "condition1_satisfied",
+    "condition2_satisfied",
+    "condition3_satisfied",
+    "dual_observability_surjective",
+    "reachability_surjective",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

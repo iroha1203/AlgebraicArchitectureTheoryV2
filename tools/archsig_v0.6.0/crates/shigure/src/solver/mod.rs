@@ -33,6 +33,10 @@ mod domain_solve;
 mod family_direct;
 mod family_eval;
 mod family_existential;
+mod hankel;
+mod hankel_field;
+mod hankel_field_linalg;
+mod hankel_z;
 mod interaction_query;
 mod lift;
 mod lift_affine;
@@ -112,6 +116,8 @@ mod tests_diagram_extra;
 #[cfg(test)]
 mod tests_extra;
 #[cfg(test)]
+mod tests_hankel;
+#[cfg(test)]
 mod tests_lift;
 #[cfg(test)]
 mod tests_lift_extra;
@@ -173,6 +179,7 @@ pub use atlas::solve_atlas_task;
 pub use chevalley::solve_chevalley_task;
 pub use diagnostics::solve_diagnostics_task;
 pub use diagram::solve_diagram_task;
+pub use hankel::solve_hankel_realization_task;
 pub use lift::solve_lift_task;
 pub use migration_plan::solve_migration_plan_task;
 pub use multi_lift::solve_multi_lift_task;

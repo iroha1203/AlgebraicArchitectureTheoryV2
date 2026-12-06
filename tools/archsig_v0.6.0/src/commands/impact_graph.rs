@@ -861,4 +861,7 @@ fn collect_shigure_edges(
     for (n, o) in &shig.open_repair_tasks {
         push_fail_closed(decls, edges, n, "shigure_open_repair", &o.reading);
     }
+    for (n, h) in &shig.hankel_realization_tasks {
+        push_fail_closed(decls, edges, n, "shigure_hankel_realization", &h.reading);
+    }
 }

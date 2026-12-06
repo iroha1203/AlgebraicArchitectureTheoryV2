@@ -11,6 +11,7 @@ mod lower_ch11;
 mod lower_ch12;
 mod lower_ch20;
 mod lower_ch21;
+mod lower_ch23;
 mod lower_ch24;
 mod lower_diagram;
 mod lower_expr;
@@ -42,6 +43,8 @@ mod tests_ch20;
 #[cfg(test)]
 mod tests_ch21;
 #[cfg(test)]
+mod tests_ch23;
+#[cfg(test)]
 mod tests_ch24;
 #[cfg(test)]
 mod tests_extra;
@@ -66,6 +69,7 @@ use crate::ir::artin::CheckedArtinTask;
 use crate::ir::atlas::CheckedAtlasTask;
 use crate::ir::diagnostics::CheckedDiagnosticsTask;
 use crate::ir::diagram::CheckedDiagramTask;
+use crate::ir::hankel::CheckedHankelTask;
 use crate::ir::lift::CheckedLiftTask;
 use crate::ir::migration_plan::CheckedMigrationPlanTask;
 use crate::ir::multi_lift::CheckedMultiLiftTask;
@@ -244,6 +248,15 @@ pub trait ToShigureOpenRepairTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedOpenRepairTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第23章 §23.4（有限ハンケル表からの最小線形実現復元・有界長同型比較）
+/// タスク `CheckedHankelTask` への変換境界。
+pub trait ToShigureHankelRealizationTask {
+    fn convert_hankel_realization(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedHankelTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -586,6 +599,20 @@ impl ToShigureOpenRepairTask for ShigureConverter {
     }
 }
 
+impl ToShigureHankelRealizationTask for ShigureConverter {
+    fn convert_hankel_realization(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedHankelTask, ValidationError> {
+        lower_ch23::convert_hankel_realization_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -775,6 +802,17 @@ pub fn list_shigure_open_repair_tasks(inputs: &CheckedInputs) -> Vec<String> {
         .law()
         .shigure()
         .open_repair_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure hankel_realization` の完全名一覧を返す。
+pub fn list_shigure_hankel_realization_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .hankel_realization_tasks
         .keys()
         .cloned()
         .collect()

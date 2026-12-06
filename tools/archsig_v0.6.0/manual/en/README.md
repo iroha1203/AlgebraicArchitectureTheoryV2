@@ -13,8 +13,8 @@ This is the complete user manual for ArchSig. It guides you from core concepts a
 | 3 | [Using the Bundled SKILL (`archsig-observe`)](03-bundled-skill.md) | SKILL-first operation, four-part task framing, the standard four-step workflow, and the four human decision points |
 | 4 | [Inputs, Outputs & How to Read Results](04-inputs-and-outputs.md) | Atom definitions, ArchMap, Law DSL, project manifests, output formats, exit codes, and reading saved results |
 | 5 | [Practical Use Cases](05-use-cases.md) | Nine concrete playbooks from everyday spec/coding-convention checks to billing invariants, repair search, refactoring impact, static-analysis conflicts, team/PR assembly, polyglot services, TLA+ concurrency, and legacy ambiguity |
-| 6 | [CLI & Query Reference](06-cli-and-queries.md) | All 11 subcommands, common options, all 42 queries grouped by six user goals, mixed execution, and handle references |
-| 7 | [Troubleshooting, Boundaries & Glossary](07-troubleshooting.md) | All 21 undetermined reason codes, known boundaries, all 46 SHIGURE resource limits, common pitfalls, and the EN/JA terminology table |
+| 6 | [CLI & Query Reference](06-cli-and-queries.md) | All 11 subcommands, common options, all 43 queries grouped by six user goals, mixed execution, and handle references |
+| 7 | [Troubleshooting, Boundaries & Glossary](07-troubleshooting.md) | All 21 undetermined reason codes, known boundaries, all 48 SHIGURE resource limits, common pitfalls, and the EN/JA terminology table |
 
 ## Suggested Reading Paths
 

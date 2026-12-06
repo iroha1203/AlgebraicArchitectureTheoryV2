@@ -14,7 +14,7 @@
 | 6 | [複数人・複数 AI の分担統合、複数 PR の合流、段階的な API 移行](#ケース-6-複数人複数-ai-の分担統合複数-pr-の合流段階的な-api-移行) | 注文・在庫・請求の同時改修、最小公開補完、3 本以上の並行変更統合、プロトコル v1→v2 移行 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan`, `shigure_multi_lift` |
 | 7 | [多言語・マイクロサービス横断のルール整合性を検証する](#ケース-7-多言語マイクロサービス横断のルール整合性を検証する) | Go API × TypeScript UI × Rust ワーカーの制約一致・分割観測下の内部置換整合 | 共通 Atom 定義, `check`, `shigure_occurrence`, `shigure_visibility`, `shigure_migration_plan`, `shigure_open_repair` |
 | 8 | [並行処理・デッドロックを TLA+（TLC）と連携して設計案を絞る](#ケース-8-並行処理デッドロックを-tlatlcと連携して設計案を絞る) | 複数ワーカーによる在庫・枠の確保プロトコル比較 | `tla export`, TLC, `tla ingest`, `run` |
-| 9 | [仕様が曖昧なレガシーコードで「次に確認すべき最小箇所」を絞る](#ケース-9-仕様が曖昧なレガシーコードで次に確認すべき最小箇所を絞る) | 解釈が割れる既存モジュールの調査コスト削減 | `shigure_robustness`, `shigure_observations`, `law-fibers` |
+| 9 | [仕様が曖昧なレガシーコードで「次に確認すべき最小箇所」を絞る](#ケース-9-仕様が曖昧なレガシーコードで次に確認すべき最小箇所を絞る) | 解釈が割れる既存モジュールの調査コスト削減・有限入出力表からの最小線形実現復元と同型比較 | `shigure_robustness`, `shigure_observations`, `shigure_hankel_realization`, `law-fibers` |
 
 ---
 
@@ -391,6 +391,7 @@ cp "$tla_sample/tlc-cand-a.log" "$work/tla-cand-a/tlc.log"
 2. **どの解釈でも安全な案があるか調べる（`shigure_robustness`）**: 全解釈のもとでルールが成立する変更案（頑健な案）があれば、追加調査なしで安全に進められます。
 3. **解釈によって結論が割れるとき、最小の追加確認項目を求める（`shigure_observations` / `shigure_repair_obs`）**: どの解釈が正しいかで成否が分かれる場合、結論を確定するために確認すべき**最小かつ最小費用の観測項目セット**を算出します。前の問いの返答に応じて次の問いを選ぶことで最悪費用を静的監視より削減できる場合には、`shigure_repair_obs`（`adaptive`／`from_observations`）で適応的決定木を構築できます。人間やエージェントは、その数箇所だけを実コードや担当者へ確認すれば結論が確定します（判断ポイント 2）。
 4. **観測粒度の十分性を手早く点検する（`law-fibers`）**: 有限のケース一覧について「今見ている観測項目だけでルール判定の差を見分けきれているか（同じ観測値なのに判定が割れる反例がないか）」を調べたいときは、`archsig law-fibers --table table.json` を補助的に使えます。
+5. **有限長までの入出力表から最小状態実現を復元・比較する（`shigure_hankel_realization`）**: ブラックボックスに近いレガシーモジュールの状態遷移について、語長 $2N-1$ までの有限入出力表から最小線形実現の入力・出力・演算行列を復元したいときや、旧実装と新実装の 2 つの最小実現が有限語長 $2N-1$ の範囲で同型かどうか（異なる場合は両者を分離する最短の操作列 `shortest_separating_word`、整数係数域での余核 torsion を含む到達性・可観測性の判定）を確認したいときに使えます。
 
 ---
 

@@ -15,12 +15,12 @@ use archsig_shigure::bridge::{
 };
 use archsig_shigure::convert::{
     ShigureBindings, ShigureConverter, ToShigureArtinTask, ToShigureAtlasTask,
-    ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask, ToShigureLiftTask,
-    ToShigureMigrationPlanTask, ToShigureMultiLiftTask, ToShigureMultisourceTask,
-    ToShigureObservationTask, ToShigureOccurrenceTask, ToShigureOpenRepairTask,
-    ToShigurePartialTask, ToShigurePathTask, ToShigureRepairObsTask, ToShigureRevisionTask,
-    ToShigureRobustnessTask, ToShigureSafeSchemeTask, ToShigureTask, ToShigureTransferTask,
-    ToShigureVisibilityTask,
+    ToShigureChevalleyTask, ToShigureDiagnosticsTask, ToShigureDiagramTask,
+    ToShigureHankelRealizationTask, ToShigureLiftTask, ToShigureMigrationPlanTask,
+    ToShigureMultiLiftTask, ToShigureMultisourceTask, ToShigureObservationTask,
+    ToShigureOccurrenceTask, ToShigureOpenRepairTask, ToShigurePartialTask, ToShigurePathTask,
+    ToShigureRepairObsTask, ToShigureRevisionTask, ToShigureRobustnessTask,
+    ToShigureSafeSchemeTask, ToShigureTask, ToShigureTransferTask, ToShigureVisibilityTask,
 };
 use std::collections::BTreeMap;
 
@@ -223,6 +223,11 @@ pub(in crate::run) fn resolve_and_convert_single(
             "shigure open_repair",
             &req.task_name,
         ),
+        ShigureCliQuery::HankelRealization => resolve_decl_with_suggestions(
+            &shigure_decls.hankel_realization_tasks,
+            "shigure hankel_realization",
+            &req.task_name,
+        ),
     };
 
     if let Err(decl_err) = name_res {
@@ -318,6 +323,9 @@ pub(in crate::run) fn resolve_and_convert_single(
         ShigureCliQuery::OpenRepair => converter
             .convert_open_repair(checked)
             .map(|t| ResolvedShigurePayload::OpenRepair(Box::new(t))),
+        ShigureCliQuery::HankelRealization => converter
+            .convert_hankel_realization(checked)
+            .map(|t| ResolvedShigurePayload::HankelRealization(Box::new(t))),
     }
     .map_err(|err| (false, conversion_error_issue(&req.id, &err)))?;
 

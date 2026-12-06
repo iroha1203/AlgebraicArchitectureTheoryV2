@@ -321,6 +321,12 @@ pub enum MathClause {
     AatCh11Thm11Dot12,
     AatCh11Thm11Dot24,
     AatCh11Cor11Dot25,
+    /// AAT 第VII部 第23章 §23.4（有限ハンケル表からの最小線形実現復元と有界長同型比較）。
+    AatCh23Setting23Dot7,
+    AatCh23Lem23Dot8,
+    AatCh23Thm23Dot9,
+    AatCh23Thm23Dot10,
+    AatCh23Ex23Dot11,
 }
 
 impl MathClause {
@@ -504,6 +510,11 @@ impl MathClause {
             MathClause::AatCh11Thm11Dot12 => "aat:part4:11.12",
             MathClause::AatCh11Thm11Dot24 => "aat:part4:11.24",
             MathClause::AatCh11Cor11Dot25 => "aat:part4:11.25",
+            MathClause::AatCh23Setting23Dot7 => "aat:part7:23.7",
+            MathClause::AatCh23Lem23Dot8 => "aat:part7:23.8",
+            MathClause::AatCh23Thm23Dot9 => "aat:part7:23.9",
+            MathClause::AatCh23Thm23Dot10 => "aat:part7:23.10",
+            MathClause::AatCh23Ex23Dot11 => "aat:part7:23.11",
         }
     }
 }

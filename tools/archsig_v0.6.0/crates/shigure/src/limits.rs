@@ -52,6 +52,8 @@ pub const DEFAULT_MAX_FITTING_MINORS: usize = 1_024;
 pub const DEFAULT_MAX_NONABELIAN_GROUP_SEARCH: usize = 65_536;
 pub const DEFAULT_MAX_OPEN_REPAIR_CELLS: usize = 256;
 pub const DEFAULT_MAX_OPEN_REPAIR_SCOPES: usize = 64;
+pub const DEFAULT_MAX_HANKEL_WORDS: usize = 512;
+pub const DEFAULT_MAX_HANKEL_DIM: usize = 64;
 
 /// `crates/shigure/src/` 全体の計算資源上限を一元管理する構造体。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +104,8 @@ pub struct ShigureLimits {
     pub max_nonabelian_group_search: usize,
     pub max_open_repair_cells: usize,
     pub max_open_repair_scopes: usize,
+    pub max_hankel_words: usize,
+    pub max_hankel_dim: usize,
 }
 
 impl Default for ShigureLimits {
@@ -153,6 +157,8 @@ impl Default for ShigureLimits {
             max_nonabelian_group_search: DEFAULT_MAX_NONABELIAN_GROUP_SEARCH,
             max_open_repair_cells: DEFAULT_MAX_OPEN_REPAIR_CELLS,
             max_open_repair_scopes: DEFAULT_MAX_OPEN_REPAIR_SCOPES,
+            max_hankel_words: DEFAULT_MAX_HANKEL_WORDS,
+            max_hankel_dim: DEFAULT_MAX_HANKEL_DIM,
         }
     }
 }
@@ -204,6 +210,8 @@ const FIELD_NAMES: &[&str] = &[
     "max_nonabelian_group_search",
     "max_open_repair_cells",
     "max_open_repair_scopes",
+    "max_hankel_words",
+    "max_hankel_dim",
 ];
 
 impl ShigureLimits {
@@ -261,6 +269,8 @@ impl ShigureLimits {
             "max_nonabelian_group_search" => self.max_nonabelian_group_search as u64,
             "max_open_repair_cells" => self.max_open_repair_cells as u64,
             "max_open_repair_scopes" => self.max_open_repair_scopes as u64,
+            "max_hankel_words" => self.max_hankel_words as u64,
+            "max_hankel_dim" => self.max_hankel_dim as u64,
             _ => return None,
         })
     }
@@ -320,6 +330,8 @@ impl ShigureLimits {
             "max_nonabelian_group_search" => self.max_nonabelian_group_search = to_usize(value)?,
             "max_open_repair_cells" => self.max_open_repair_cells = to_usize(value)?,
             "max_open_repair_scopes" => self.max_open_repair_scopes = to_usize(value)?,
+            "max_hankel_words" => self.max_hankel_words = to_usize(value)?,
+            "max_hankel_dim" => self.max_hankel_dim = to_usize(value)?,
             _ => {
                 return Err(format!(
                     "unknown shigure limit `{name}`; expected one of: {}",
@@ -444,14 +456,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shigure_limits_default_and_roundtrip_all_46_fields() {
+    fn shigure_limits_default_and_roundtrip_all_48_fields() {
         let mut limits = ShigureLimits::default();
-        assert_eq!(ShigureLimits::field_names().len(), 46);
+        assert_eq!(ShigureLimits::field_names().len(), 48);
         let json = limits.to_json();
         let Json::Obj(ref map) = json else {
             panic!("limits json must be object");
         };
-        assert_eq!(map.len(), 46);
+        assert_eq!(map.len(), 48);
         for &name in ShigureLimits::field_names() {
             let v = limits.get(name).unwrap();
             assert!(v > 0);

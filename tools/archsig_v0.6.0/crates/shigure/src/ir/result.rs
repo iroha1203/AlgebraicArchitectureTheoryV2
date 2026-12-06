@@ -7,6 +7,7 @@ use crate::ir::result_ch11::OpenRepairOutcomeDetail;
 use crate::ir::result_ch12::MultiLiftOutcomeDetail;
 use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
+use crate::ir::result_ch23::HankelOutcomeDetail;
 use crate::ir::result_ch24::SafeSchemeOutcomeDetail;
 use crate::ir::result_ext::{DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail};
 use crate::ir::result_phase3::{
@@ -459,6 +460,7 @@ pub struct ShigureOutcome {
     pub safe_scheme: Option<SafeSchemeOutcomeDetail>,
     pub multi_lift: Option<MultiLiftOutcomeDetail>,
     pub open_repair: Option<OpenRepairOutcomeDetail>,
+    pub hankel_realization: Option<HankelOutcomeDetail>,
 }
 
 impl ShigureOutcome {
@@ -500,6 +502,7 @@ impl ShigureOutcome {
             safe_scheme: None,
             multi_lift: None,
             open_repair: None,
+            hankel_realization: None,
         }
     }
 
@@ -603,6 +606,9 @@ impl ShigureOutcome {
         }
         if let Some(open_repair) = &self.open_repair {
             obj.insert("open_repair".into(), open_repair.to_json());
+        }
+        if let Some(hankel_realization) = &self.hankel_realization {
+            obj.insert("hankel_realization".into(), hankel_realization.to_json());
         }
         Json::Obj(obj)
     }

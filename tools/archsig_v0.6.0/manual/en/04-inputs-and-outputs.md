@@ -186,7 +186,7 @@ reading Workflow {
 | `local ... reads ...` | Declares which fields are locally visible/exposed for local-to-global diagnostics. |
 | `change` | Allowed modification operation. The first parameter is the target entity; remaining parameters are value types. `with` cannot mutate `owner`, references, `Map`, or subject rosters. |
 | `relation` | Declares algebraic relations (such as commutativity) between operations or paths. |
-| `shigure <kind> <Name>` | Specialized SHIGURE solver declarations (all 26 kinds: `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `occurrence`, `partial`, `revision`, `multisource`, `visibility`, `lift`, `artin`, `diagnostics`, `atlas`, `repair_obs`, `migration_plan`, `safe_scheme`, `multi_lift`, `open_repair`). Can coexist with ordinary declarations in the same `reading`. |
+| `shigure <kind> <Name>` | Specialized SHIGURE solver declarations (all 27 kinds: `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `occurrence`, `partial`, `revision`, `multisource`, `visibility`, `lift`, `artin`, `diagnostics`, `atlas`, `repair_obs`, `migration_plan`, `safe_scheme`, `multi_lift`, `open_repair`, `hankel_realization`). Can coexist with ordinary declarations in the same `reading`. |
 
 ### Automatic Conversion from Standard Rule Sets to SHIGURE
 
