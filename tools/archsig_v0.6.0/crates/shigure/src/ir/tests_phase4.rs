@@ -555,6 +555,7 @@ fn phase4_outcome_details_and_silence_serialize_cleanly() {
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     };
     let json = outcome.to_json();
     let Json::Obj(ref map) = json else {

@@ -377,6 +377,7 @@ pub fn solve_observation_task_with_pair_cap(
             multi_lift: None,
             open_repair: None,
             hankel_realization: None,
+        integer_obstruction: None,
         };
     }
 
@@ -436,6 +437,7 @@ pub fn solve_observation_task_with_pair_cap(
             multi_lift: None,
             open_repair: None,
             hankel_realization: None,
+        integer_obstruction: None,
         };
     }
 
@@ -548,6 +550,7 @@ pub fn solve_observation_task_with_pair_cap(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -717,5 +720,6 @@ fn undetermined_obs(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }

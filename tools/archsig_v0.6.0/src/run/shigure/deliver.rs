@@ -682,7 +682,8 @@ fn collect_decl_readings(
         | ShigureCliQuery::SafeScheme
         | ShigureCliQuery::MultiLift
         | ShigureCliQuery::OpenRepair
-        | ShigureCliQuery::HankelRealization => {}
+        | ShigureCliQuery::HankelRealization
+        | ShigureCliQuery::IntegerObstruction => {}
     }
 }
 

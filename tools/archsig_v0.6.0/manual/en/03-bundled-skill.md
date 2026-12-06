@@ -12,7 +12,7 @@ The bundled `skills/archsig-observe/` package gives your AI agent an end-to-end 
 
 - Read implementation usage context and construct well-typed Atom definitions, Laws, and ArchMaps with source provenance.
 - Leverage existing static analysis tools for mechanically verifiable facts (`static_analysis`) and pair them with LLM reading (`llm_candidate`) for design intent.
-- Select the right commands (out of 11) and queries (out of 43) for your goal and drive the `archsig` binary deterministically.
+- Select the right commands (out of 11) and queries (out of 44) for your goal and drive the `archsig` binary deterministically.
 - Verify source freshness, compute impact scopes, and run post-change re-verification.
 - Stop and return explicit options to a human whenever a specification or design decision is required.
 
@@ -28,7 +28,7 @@ skills/archsig-observe/
 ├── references/               # Phase-specific reference guides (7 documents)
 │   ├── cli-workflow.md       # All 11 subcommands, flags, exit codes, reason codes, limits
 │   ├── inputs-and-dsl.md     # 3 input schemas, Law DSL, SHIGURE declarations, auto-conversion
-│   ├── shigure-routing.md    # Purpose-based routing across all 43 queries & common pitfalls
+│   ├── shigure-routing.md    # Purpose-based routing across all 44 queries & common pitfalls
 │   ├── observation-discipline.md  # Context reading, bidirectional evidence checks, partial/revision rules
 │   ├── static-analysis-intake.md  # Static analyzer integration & conflict prioritization procedure
 │   ├── tla-bridge.md         # Bidirectional TLA+ (TLC) export & ingest workflow

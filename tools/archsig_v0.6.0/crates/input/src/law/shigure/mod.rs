@@ -7,6 +7,7 @@
 pub mod ast_app_e;
 pub mod ast_ch11;
 pub mod ast_ch12;
+pub mod ast_ch16;
 pub mod ast_ch20;
 pub mod ast_ch21;
 pub mod ast_ch23;
@@ -23,6 +24,7 @@ pub mod check;
 mod check_app_e;
 mod check_ch11;
 mod check_ch12;
+mod check_ch16;
 mod check_ch20;
 mod check_ch20_affine;
 mod check_ch21;
@@ -53,6 +55,7 @@ pub mod parser;
 mod parser_app_e;
 mod parser_ch11;
 mod parser_ch12;
+mod parser_ch16;
 mod parser_ch20;
 mod parser_ch21;
 mod parser_ch23;
@@ -75,6 +78,7 @@ mod parser_transfer;
 pub use ast_app_e::*;
 pub use ast_ch11::*;
 pub use ast_ch12::*;
+pub use ast_ch16::*;
 pub use ast_ch20::*;
 pub use ast_ch21::*;
 pub use ast_ch23::*;
@@ -468,6 +472,7 @@ pub enum ShigureDeclAst {
     MultiLift(Box<RawMultiLiftTask>),
     OpenRepair(Box<RawOpenRepairTask>),
     HankelRealization(Box<RawHankelRealizationTask>),
+    IntegerObstruction(Box<RawIntObsTask>),
 }
 
 impl ShigureDeclAst {
@@ -500,6 +505,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::MultiLift(m) => &m.name,
             ShigureDeclAst::OpenRepair(o) => &o.name,
             ShigureDeclAst::HankelRealization(h) => &h.name,
+            ShigureDeclAst::IntegerObstruction(i) => &i.name,
         }
     }
 
@@ -532,6 +538,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::MultiLift(m) => m.span,
             ShigureDeclAst::OpenRepair(o) => o.span,
             ShigureDeclAst::HankelRealization(h) => h.span,
+            ShigureDeclAst::IntegerObstruction(i) => i.span,
         }
     }
 }
@@ -767,6 +774,7 @@ pub struct CheckedShigureDecls {
     pub multi_lift_tasks: BTreeMap<String, ShigureMultiLiftTask>,
     pub open_repair_tasks: BTreeMap<String, ShigureOpenRepairTask>,
     pub hankel_realization_tasks: BTreeMap<String, ShigureHankelRealizationTask>,
+    pub integer_obstruction_tasks: BTreeMap<String, ShigureIntObsTask>,
 }
 
 impl CheckedShigureDecls {
@@ -798,5 +806,6 @@ impl CheckedShigureDecls {
             && self.multi_lift_tasks.is_empty()
             && self.open_repair_tasks.is_empty()
             && self.hankel_realization_tasks.is_empty()
+            && self.integer_obstruction_tasks.is_empty()
     }
 }

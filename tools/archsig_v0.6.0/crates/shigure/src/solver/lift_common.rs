@@ -397,6 +397,7 @@ pub(crate) fn lift_undetermined(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -439,6 +440,7 @@ pub(crate) fn lift_outcome(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 

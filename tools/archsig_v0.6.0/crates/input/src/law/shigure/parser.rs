@@ -19,7 +19,7 @@ impl<E: InputError> Parser<E> {
         self.expect_kw("shigure")?;
         let Some(tok) = self.peek().cloned() else {
             return self.err(
-                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, `open_repair`, or `hankel_realization`) after `shigure`",
+                "expected SHIGURE declaration kind (`presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, `open_repair`, `hankel_realization`, or `integer_obstruction`) after `shigure`",
             );
         };
         if tok.kind != TokenKind::Name {
@@ -111,8 +111,11 @@ impl<E: InputError> Parser<E> {
             "hankel_realization" => self
                 .parse_shigure_hankel_realization(start)
                 .map(|h| ShigureDeclAst::HankelRealization(Box::new(h))),
+            "integer_obstruction" => self
+                .parse_shigure_integer_obstruction(start)
+                .map(|i| ShigureDeclAst::IntegerObstruction(Box::new(i))),
             other => self.err(format!(
-                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, `open_repair`, or `hankel_realization`"
+                "unknown SHIGURE declaration kind `{other}`; expected `presentation`, `comparison`, `change_spec`, `eval_condition`, `task`, `diagram`, `path`, `transfer`, `family`, `robustness`, `chevalley`, `observations`, `lift`, `artin`, `diagnostics`, `atlas`, `occurrence`, `partial`, `revision`, `multisource`, `repair_obs`, `migration_plan`, `visibility`, `safe_scheme`, `multi_lift`, `open_repair`, `hankel_realization`, or `integer_obstruction`"
             )),
         }
     }
