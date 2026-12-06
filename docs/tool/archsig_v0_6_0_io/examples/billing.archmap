@@ -1,0 +1,35 @@
+archmap BillingObs using Billing {
+  origin sa_billing  observed      via static_analysis     @ "services/billing/invoice.rs:18-45";
+  origin llm_wrapper proposed      via llm_candidate       @ "services/billing/wrapper.rs:10-28";
+  origin spec_doc    specification via human_adopted       @ "docs/billing_spec.md:12-20";
+  origin run_trace   proposed      via runtime_observation note "請求割引モジュールの入出力トレース標本";
+
+  snapshot v1 by sa_billing {
+    subject inv_cancel: Invoice {
+      status   = InvoiceStatus.Cancelled;
+      subtotal = 1000;
+      discount = 200;
+      total    = 800;
+    }
+
+    candidate inv_cancel.discount_cap = 300 by llm_wrapper;
+    candidate inv_cancel.discount_cap = 500 by spec_doc;
+  }
+
+  snapshot v2 extends v1 by sa_billing {
+    update inv_cancel {
+      discount_cap = 300;
+    }
+  }
+
+  interpretation legacy_tax on v1 {
+    branch tax_exempt  by llm_wrapper { inv_cancel.discount_cap = 0; }
+    branch tax_applied by spec_doc    { inv_cancel.discount_cap = 100; }
+  }
+
+  trace legacy_fsm on Invoice observing Q by run_trace {
+    []                                     => 0;
+    [apply_discount(1)]                    => 1;
+    [apply_discount(1), apply_discount(1)] => 2;
+  }
+}

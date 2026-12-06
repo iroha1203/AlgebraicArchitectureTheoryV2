@@ -1,0 +1,9 @@
+workspace BillingExample {
+  root ".";
+  schemas ["billing.atoms"];
+  laws    ["billing.law"];
+  maps    ["billing.archmap"];
+  default_snapshot v2;
+  limit max_buchberger_pairs = 4096;
+  limit max_safe_scheme_word_length = 16;
+}
