@@ -456,6 +456,28 @@ pub(crate) fn run_plan_obs_interpretation(
         }
     }
 
+    if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
+        let (code, detail, acts) = map_silence_reason(reason);
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code,
+                detail,
+                backends_used,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: if acts.is_empty() { next_actions } else { acts },
+                inputs_doc,
+            },
+        );
+    }
+
+    let mut adaptive_refuted = false;
+    let mut adaptive_verified = true;
     if req.adaptive {
         let rep_spec = RepairObsTaskSpec {
             name: format!("adaptive_{interp_id}"),
@@ -526,35 +548,39 @@ pub(crate) fn run_plan_obs_interpretation(
                 },
             );
         }
+        if matches!(ro.verdict, archsig_shigure::ir::result::Verdict::Refuted) {
+            adaptive_refuted = true;
+        }
         if let Some(rd) = &ro.repair_obs {
             certificates.insert("repair_obs".to_owned(), shigure_json_to_wire(&rd.to_json()));
+            if let Some(ad) = &rd.adaptive
+                && (!ad.distinguishable || !ad.tree_verified)
+            {
+                adaptive_refuted = true;
+                adaptive_verified = false;
+                findings.push(Finding {
+                    id: "plan-obs.adaptive.unverified".to_owned(),
+                    kind: FindingKind::Counterexample,
+                    severity: Severity::Blocking,
+                    code: "adaptive_tree_refuted".to_owned(),
+                    title: format!(
+                        "adaptive observation tree invalid (distinguishable={}, tree_verified={})",
+                        ad.distinguishable, ad.tree_verified
+                    ),
+                    detail: shigure_json_to_wire(&ad.to_json()),
+                    locations: Vec::new(),
+                });
+            }
         }
     }
 
-    if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "plan-obs",
-                canonical_args,
-                code,
-                detail,
-                backends_used,
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: if acts.is_empty() { next_actions } else { acts },
-                inputs_doc,
-            },
-        );
-    }
-
-    let verdict = match obs_out.observations.as_ref() {
-        Some(od) if !od.sufficient => Verdict::Refuted,
-        _ => map_shigure_verdict(&rob_out.verdict),
+    let obs_suff = obs_out.observations.as_ref().is_none_or(|od| od.sufficient);
+    let verdict = if adaptive_refuted || !obs_suff {
+        Verdict::Refuted
+    } else {
+        map_shigure_verdict(&rob_out.verdict)
     };
+    let reeval_ok = adaptive_verified && obs_suff && verdict == Verdict::Established;
 
     if verdict == Verdict::Refuted && next_actions.is_empty() {
         next_actions.push(NextAction::AskHuman {
@@ -589,12 +615,16 @@ pub(crate) fn run_plan_obs_interpretation(
             applicability_satisfied: true,
             bounded: false,
             vacuously_true_empty_fiber: false,
-            reevaluation_verified: true,
+            reevaluation_verified: reeval_ok,
             caveat: "fiber robustness, Chevalley stratification, and observation sufficiency"
                 .to_owned(),
             applicability_checks: app_checks,
             certificates,
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            reevaluation_doc: WireJson::obj([
+                ("adaptive_verified", WireJson::Bool(adaptive_verified)),
+                ("observations_sufficient", WireJson::Bool(obs_suff)),
+                ("checked", WireJson::Bool(reeval_ok)),
+            ]),
             inputs_doc,
         },
     )

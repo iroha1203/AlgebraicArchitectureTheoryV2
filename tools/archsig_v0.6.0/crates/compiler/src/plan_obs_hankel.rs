@@ -2,7 +2,7 @@
 
 use crate::plan_obs::PlanObsRequest;
 use crate::plan_obs_hankel_law::{
-    build_law_module_realization, eval_body_path, value_expr_canonical_key,
+    CompareTargetErr, eval_body_path, synthesize_compare_target, value_expr_canonical_key,
 };
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
@@ -15,7 +15,8 @@ use archsig_ir::model::IrTrace;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict,
+    WireJson,
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -96,7 +97,7 @@ pub(crate) fn run_plan_obs_hankel(
             .push(provenance_to_source_ref(&trace.provenance));
     }
 
-    let built = match build_hankel_from_trace(trace, &coeff_domain, req) {
+    let built = match build_hankel_from_trace(ctx.ir, trace, &coeff_domain, req) {
         Ok(b) => b,
         Err(detail) => {
             return finalize_undetermined_outcome(
@@ -228,27 +229,45 @@ pub(crate) fn run_plan_obs_hankel(
         );
     }
 
+    let synth_verdict = synth_out.verdict.clone();
     let mut final_outcome = synth_out.clone();
     let mut long_refutations = Vec::new();
     if let Some(detail) = synth_out.hankel_realization.as_ref()
         && let Some(synth) = detail.synthesis.as_ref()
         && let Some(left_body) = synthesis_to_body_spec(synth, &coeff_domain)
     {
-        for (fwd_ops, expected_vec) in &built.extra_long_entries {
-            if let Some(pred) =
-                eval_body_path(&left_body, &built.primary_sort, fwd_ops, &coeff_domain)
+        for (sort_name, fwd_ops, expected_vec) in &built.extra_long_entries {
+            if let Some(pred) = eval_body_path(&left_body, sort_name, fwd_ops, &coeff_domain)
                 && &pred != expected_vec
             {
                 long_refutations.push((fwd_ops.clone(), expected_vec.clone(), pred));
             }
         }
 
-        if req.check_minimality || req.compare.is_some() {
+        let can_verify_body = !synth.reconstructed_sorts.is_empty()
+            && synth
+                .reconstructed_sorts
+                .iter()
+                .all(|rs| !rs.input_matrix.is_empty() && !rs.output_matrix.is_empty());
+
+        if can_verify_body && (req.check_minimality || req.compare.is_some()) {
+            let mut verify_sorts = built.spec.sorts.clone();
+            for s in &mut verify_sorts {
+                if let Some(sr) = synth
+                    .reconstructed_sorts
+                    .iter()
+                    .find(|rs| rs.sort == s.name)
+                    && !sr.input_matrix.is_empty()
+                {
+                    s.state_dim = sr.input_matrix.len();
+                }
+            }
             let compare_body = if let Some(cmp_id) = &req.compare {
                 match synthesize_compare_target(
                     ctx,
                     cmp_id,
-                    &built.spec.sorts[0],
+                    &verify_sorts,
+                    trace,
                     &coeff_domain,
                     req,
                     &prov,
@@ -257,7 +276,23 @@ pub(crate) fn run_plan_obs_hankel(
                         left: left_body.clone(),
                         right: right_body,
                     }),
-                    Err((code, err_msg)) => {
+                    Err(CompareTargetErr::Interrupted { signal, detail }) => {
+                        return finalize_interrupted(
+                            ctx,
+                            "plan-obs",
+                            canonical_args,
+                            signal,
+                            detail,
+                            vec![BackendKind::HankelRealization],
+                            inputs_doc,
+                        );
+                    }
+                    Err(CompareTargetErr::Undetermined {
+                        code,
+                        detail,
+                        missing_slots,
+                        next_actions,
+                    }) => {
                         return finalize_undetermined_outcome(
                             ctx,
                             Some(cache_key),
@@ -265,16 +300,17 @@ pub(crate) fn run_plan_obs_hankel(
                                 command: "plan-obs",
                                 canonical_args,
                                 code,
-                                detail: err_msg,
+                                detail,
                                 backends_used: vec![BackendKind::HankelRealization],
                                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                                 vacuously_true_empty_fiber: false,
-                                missing_slots: Vec::new(),
-                                next_actions: Vec::new(),
+                                missing_slots,
+                                next_actions,
                                 inputs_doc,
                             },
                         );
                     }
+                    Err(CompareTargetErr::Fatal(e)) => return Err(e),
                 }
             } else {
                 None
@@ -285,7 +321,7 @@ pub(crate) fn run_plan_obs_hankel(
                 coeff_domain: built.spec.coeff_domain.clone(),
                 unobserved_slots: Vec::new(),
                 nonlinear_out_of_scope: false,
-                sorts: built.spec.sorts.clone(),
+                sorts: verify_sorts,
                 ops: built.spec.ops.clone(),
                 laws: built.spec.laws.clone(),
                 hankel_table: None,
@@ -334,7 +370,18 @@ pub(crate) fn run_plan_obs_hankel(
                 merged_detail.synthesis = Some(synth.clone());
                 final_outcome.hankel_realization = Some(merged_detail);
             }
-            final_outcome.verdict = vo.verdict;
+            final_outcome.verdict = if matches!(
+                vo.verdict,
+                archsig_shigure::ir::result::Verdict::Undetermined(_)
+            ) {
+                vo.verdict
+            } else if matches!(synth_verdict, archsig_shigure::ir::result::Verdict::Refuted)
+                || matches!(vo.verdict, archsig_shigure::ir::result::Verdict::Refuted)
+            {
+                archsig_shigure::ir::result::Verdict::Refuted
+            } else {
+                vo.verdict
+            };
             final_outcome.applicability.extend(vo.applicability);
         }
     }
@@ -367,7 +414,7 @@ pub(crate) fn run_plan_obs_hankel(
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
     let mut certificates = BTreeMap::new();
-    let mut reeval_ok = true;
+    let mut reeval_ok = long_refutations.is_empty();
 
     for (idx, (fwd_ops, exp, pred)) in long_refutations.into_iter().enumerate() {
         findings.push(Finding {
@@ -457,6 +504,18 @@ pub(crate) fn run_plan_obs_hankel(
         }
     }
 
+    if verdict == Verdict::Refuted && !findings.iter().any(|f| f.severity == Severity::Blocking) {
+        findings.push(Finding {
+            id: "plan-obs.hankel.synthesis_refuted".to_owned(),
+            kind: FindingKind::Counterexample,
+            severity: Severity::Blocking,
+            code: "hankel_realization_refuted".to_owned(),
+            title: "trace Hankel synthesis or reevaluation refuted".to_owned(),
+            detail: WireJson::obj([("trace", WireJson::Str(trace_id.to_owned()))]),
+            locations: Vec::new(),
+        });
+    }
+
     let next_actions = if verdict == Verdict::Refuted {
         vec![NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,
@@ -503,11 +562,10 @@ pub(crate) fn run_plan_obs_hankel(
     )
 }
 
-struct BuiltHankel {
-    spec: HankelTaskSpec,
-    primary_sort: String,
-    table_conflicts: Vec<String>,
-    extra_long_entries: Vec<(Vec<String>, Vec<ScalarLit>)>,
+pub(crate) struct BuiltHankel {
+    pub spec: HankelTaskSpec,
+    pub table_conflicts: Vec<String>,
+    pub extra_long_entries: Vec<(String, Vec<String>, Vec<ScalarLit>)>,
 }
 
 fn infer_trace_coeff_domain(
@@ -576,7 +634,33 @@ fn lookup_sort_state_dim(req: &PlanObsRequest, sort_name: &str) -> usize {
         .max(1)
 }
 
-fn build_hankel_from_trace(
+fn resolve_trace_op_sort(ir: &UnifiedIr, op_name: &str, sort_names: &[String]) -> Option<String> {
+    if sort_names.len() == 1 {
+        return Some(sort_names[0].clone());
+    }
+    let matched_ops: Vec<_> = ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|op| op.qname == op_name || op.name == op_name)
+        .collect();
+    if matched_ops.len() != 1 {
+        return None;
+    }
+    let (_, pty) = matched_ops[0].params.first()?;
+    let ptq = match pty {
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Arrow(q) => q.as_str(),
+        ResolvedType::Owned { target, .. } => target.as_str(),
+        _ => return None,
+    };
+    sort_names
+        .iter()
+        .find(|s| *s == ptq || s.ends_with(&format!(".{ptq}")) || ptq.ends_with(&format!(".{s}")))
+        .cloned()
+}
+
+pub(crate) fn build_hankel_from_trace(
+    ir: &UnifiedIr,
     trace: &IrTrace,
     domain: &CoeffDomain,
     req: &PlanObsRequest,
@@ -589,7 +673,6 @@ fn build_hankel_from_trace(
     } else {
         trace.on_types.clone()
     };
-    let primary_sort = sort_names[0].clone();
 
     let mut op_names = BTreeSet::new();
     let mut op_first_args: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -597,6 +680,12 @@ fn build_hankel_from_trace(
     let mut parsed_entries = Vec::new();
 
     for entry in &trace.entries {
+        if sort_names.len() > 1 && entry.steps.is_empty() {
+            return Err(format!(
+                "multi-sort trace `{}` cannot use an empty step path `[]` without an explicit sort carrier",
+                trace.id
+            ));
+        }
         let mut fwd_ops = Vec::with_capacity(entry.steps.len());
         for st in &entry.steps {
             op_names.insert(st.op.clone());
@@ -624,6 +713,46 @@ fn build_hankel_from_trace(
         parsed_entries.push((fwd_ops, rev_path, vec_out));
     }
 
+    let mut op_sorts = BTreeMap::new();
+    for name in &op_names {
+        let sort = resolve_trace_op_sort(ir, name, &sort_names).ok_or_else(|| {
+            format!(
+                "multi-sort trace `{}` op `{name}` could not be resolved to a unique sort among [{}]",
+                trace.id,
+                sort_names.join(", ")
+            )
+        })?;
+        op_sorts.insert(name.clone(), sort);
+    }
+
+    let mut covered_sorts = BTreeSet::new();
+    let mut resolved_entries = Vec::with_capacity(parsed_entries.len());
+    for (fwd_ops, rev_path, vec_out) in parsed_entries {
+        let entry_sort = if let Some(first_op) = fwd_ops.first() {
+            let s0 = op_sorts[first_op].clone();
+            for op_n in &fwd_ops[1..] {
+                if op_sorts[op_n] != s0 {
+                    return Err(format!(
+                        "trace `{}` path [{}] crosses incompatible operation sorts",
+                        trace.id,
+                        fwd_ops.join(", ")
+                    ));
+                }
+            }
+            s0
+        } else {
+            sort_names[0].clone()
+        };
+        covered_sorts.insert(entry_sort.clone());
+        resolved_entries.push((entry_sort, fwd_ops, rev_path, vec_out));
+    }
+    if covered_sorts.len() < sort_names.len() {
+        return Err(format!(
+            "multi-sort trace `{}` leaves sort(s) disconnected from trace entries",
+            trace.id
+        ));
+    }
+
     let sorts: Vec<HankelSortSpec> = sort_names
         .iter()
         .map(|s| HankelSortSpec {
@@ -638,45 +767,49 @@ fn build_hankel_from_trace(
 
     let ops: Vec<HankelOpSpec> = op_names
         .into_iter()
-        .map(|name| HankelOpSpec {
-            name,
-            src: primary_sort.clone(),
-            dst: primary_sort.clone(),
+        .map(|name| {
+            let s = op_sorts[&name].clone();
+            HankelOpSpec {
+                name,
+                src: s.clone(),
+                dst: s,
+            }
         })
         .collect();
 
     let zero = int_to_scalar(&BigInt::zero(), domain).map_err(|e| e.message())?;
-    let mut by_path: BTreeMap<Vec<String>, Vec<Vec<ScalarLit>>> = BTreeMap::new();
+    let mut by_path: BTreeMap<(String, String, Vec<String>), Vec<Vec<ScalarLit>>> = BTreeMap::new();
     let mut table_conflicts = Vec::new();
     let mut extra_long_entries = Vec::new();
 
-    for (fwd_ops, rev_path, mut vals) in parsed_entries {
+    for (entry_sort, fwd_ops, rev_path, mut vals) in resolved_entries {
         while vals.len() < output_dim {
             vals.push(zero.clone());
         }
         if rev_path.len() > max_len {
-            extra_long_entries.push((fwd_ops, vals));
+            extra_long_entries.push((entry_sort, fwd_ops, vals));
             continue;
         }
         let mat: Vec<Vec<ScalarLit>> = vals.into_iter().map(|v| vec![v]).collect();
-        if let Some(prev) = by_path.get(&rev_path) {
+        let key = (entry_sort.clone(), entry_sort, rev_path);
+        if let Some(prev) = by_path.get(&key) {
             if prev != &mat {
                 table_conflicts.push(format!(
                     "path [{}] mapped to conflicting outputs",
-                    rev_path.join(", ")
+                    key.2.join(", ")
                 ));
             }
         } else {
-            by_path.insert(rev_path, mat);
+            by_path.insert(key, mat);
         }
     }
 
     let table: Vec<HankelTableEntrySpec> = by_path
         .into_iter()
-        .map(|(path, matrix)| HankelTableEntrySpec {
+        .map(|((src, dst, path), matrix)| HankelTableEntrySpec {
             path,
-            src: primary_sort.clone(),
-            dst: primary_sort.clone(),
+            src,
+            dst,
             matrix,
         })
         .collect();
@@ -694,7 +827,6 @@ fn build_hankel_from_trace(
             minimality_check: None,
             compare_realizations: None,
         },
-        primary_sort,
         table_conflicts,
         extra_long_entries,
     })
@@ -729,7 +861,7 @@ fn value_expr_to_scalar_vec(ve: &ValueExpr, domain: &CoeffDomain) -> Option<Vec<
     }
 }
 
-fn synthesis_to_body_spec(
+pub(crate) fn synthesis_to_body_spec(
     synth: &HankelSynthesisDetail,
     domain: &CoeffDomain,
 ) -> Option<HankelRealizationBodySpec> {
@@ -759,70 +891,4 @@ fn parse_matrix(raw: &[Vec<String>], domain: &CoeffDomain) -> Option<Vec<Vec<Sca
                 .collect::<Option<Vec<_>>>()
         })
         .collect()
-}
-
-fn synthesize_compare_target(
-    ctx: &CompileCtx<'_>,
-    cmp_id: &str,
-    sort_spec: &HankelSortSpec,
-    domain: &CoeffDomain,
-    req: &PlanObsRequest,
-    prov: &Provenance,
-) -> Result<HankelRealizationBodySpec, (UndeterminedCode, String)> {
-    if let Some(cmp_trace) = ctx.ir.operation_system.traces.get(cmp_id) {
-        let built = build_hankel_from_trace(cmp_trace, domain, req)
-            .map_err(|d| (UndeterminedCode::ApplicabilityConditionNotMet, d))?;
-        if !built.table_conflicts.is_empty() {
-            return Err((
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("comparison trace `{cmp_id}` has conflicting entries"),
-            ));
-        }
-        let checked = validate_hankel_task(built.spec, prov.clone()).map_err(|e| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("comparison trace `{cmp_id}` validation failed: {e:?}"),
-            )
-        })?;
-        let out = run_shigure_guarded(ctx.ir, ctx.control, || {
-            solve_hankel_realization_task(&checked)
-        })
-        .map_err(|e| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("{e:?}"),
-            )
-        })?;
-        let synth = out
-            .hankel_realization
-            .and_then(|h| h.synthesis)
-            .ok_or_else(|| {
-                (
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!("comparison trace `{cmp_id}` did not yield a realization"),
-                )
-            })?;
-        return synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("failed to parse realization matrices for `{cmp_id}`"),
-            )
-        });
-    }
-
-    let mod_ops: Vec<_> = ctx
-        .ir
-        .operation_system
-        .operations
-        .values()
-        .filter(|op| op.module == cmp_id)
-        .collect();
-    if mod_ops.is_empty() {
-        return Err((
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("`--compare {cmp_id}` matches neither a trace ID nor a Law module"),
-        ));
-    }
-
-    build_law_module_realization(ctx, &mod_ops, sort_spec, domain)
 }

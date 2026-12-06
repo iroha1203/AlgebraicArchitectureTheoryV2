@@ -1,21 +1,17 @@
 //! Stage B-4 `diff` 代数改訂核: 無効化錐・評価単調性・SNF 分解再利用判定（Finding 6・7 対応）。
 
 use crate::diff::DiffRequest;
-use crate::poly_lower::{
-    PolyLowerEnv, formula_to_poly_equations, int_to_scalar, poly_to_affine_row,
-    provenance_to_source_ref, scalar_from_typed_ir_value,
-};
+use crate::diff_revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
+use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
     eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
     shigure_json_to_wire, slot_keys_to_missing_slots,
 };
-use crate::triage::{resolve_named_decl, scalar_to_ir_value};
+use crate::triage::resolve_named_decl;
 use archsig_eval::overlay::SnapshotOverlay;
-use archsig_eval::{
-    InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
-};
+use archsig_eval::{InvariantEvalOutcome, SlotKey};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -26,13 +22,10 @@ use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::revision::{
-    CheckedRevisionTask, RevisionConstraintSpec, RevisionCoordSpec, RevisionKind,
-    RevisionPredicate, RevisionSideSpec, RevisionTaskSpec, SnfRevisionSpec,
+    CheckedRevisionTask, RevisionCoordSpec, RevisionKind, RevisionSideSpec, RevisionTaskSpec,
 };
-use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_revision_task;
-use num_bigint::BigInt;
-use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct DiffEvalSummary<'a> {
@@ -250,19 +243,9 @@ pub(crate) fn run_diff_revision(
         })
         .collect();
 
+    coord_domains.retain(|_, dom| !dom.is_empty());
     if coord_domains.is_empty() {
         return finalize_non_scalar_diff(ctx, &summary_in, cache_key, canonical_args, inputs_doc);
-    }
-
-    for dom in coord_domains.values_mut() {
-        if dom.is_empty() {
-            if let Ok(z) = int_to_scalar(&BigInt::zero(), &coeff_domain) {
-                dom.insert(z);
-            }
-            if let Ok(o) = int_to_scalar(&BigInt::from(1), &coeff_domain) {
-                dom.insert(o);
-            }
-        }
     }
 
     let invs = collect_diff_invariants(ctx.ir, req)?;
@@ -273,6 +256,8 @@ pub(crate) fn run_diff_revision(
         after_eval_snap: summary_in.after_eval_snap,
         base_snap,
         after_snap_opt,
+        after_overlay_opt,
+        after_has_refuted: summary_in.after_has_refuted,
         invs: &invs,
         domain: &coeff_domain,
         var_names: &var_names,
@@ -297,7 +282,8 @@ pub(crate) fn run_diff_revision(
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 
-    if let Some((code, detail)) = built_snf.stop {
+    if let Some((code, stop_slots, detail)) = built_snf.stop {
+        let slots = slot_keys_to_missing_slots(ctx.ir, summary_in.after_eval_snap, &stop_slots);
         let acts = if code == UndeterminedCode::ResourceLimitExceeded {
             build_limit_actions_from_code(ctx.ir, code, &detail)
         } else {
@@ -314,7 +300,7 @@ pub(crate) fn run_diff_revision(
                 backends_used: vec![BackendKind::Revision],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
+                missing_slots: slots,
                 next_actions: acts,
                 inputs_doc,
             },
@@ -679,258 +665,4 @@ fn collect_diff_invariants<'a>(
         .values()
         .filter(|inv| inv.role == InvariantRole::Required && inv.scalar_params.is_empty())
         .collect())
-}
-
-struct SnfBuildInput<'a> {
-    ir: &'a UnifiedIr,
-    base_id: &'a str,
-    after_eval_snap: &'a str,
-    base_snap: &'a IrSnapshot,
-    after_snap_opt: Option<&'a IrSnapshot>,
-    invs: &'a [&'a IrInvariant],
-    domain: &'a CoeffDomain,
-    var_names: &'a [String],
-    coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
-    field_types: &'a BTreeMap<String, ResolvedType>,
-    force_snf_reuse: bool,
-    control: &'a archsig_common::control::Control,
-}
-
-struct BuiltSnf {
-    constraints: Vec<RevisionConstraintSpec>,
-    snf_spec: Option<SnfRevisionSpec>,
-    stop: Option<(UndeterminedCode, String)>,
-}
-
-fn lower_linear_rows_for_snap(
-    inp: &SnfBuildInput<'_>,
-    snap: &IrSnapshot,
-    snap_id: &str,
-) -> Vec<(Vec<ScalarLit>, ScalarLit, String)> {
-    let mut rows = Vec::new();
-    for inv in inp.invs {
-        if inv.raw_ast.when_expr.is_some()
-            || !inv.scalar_params.is_empty()
-            || inv.entity_params.len() != 1
-        {
-            continue;
-        }
-        let (pname, _) = &inv.entity_params[0];
-        for subj in snap.subjects.values() {
-            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
-                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
-            });
-            if !matches_ent {
-                continue;
-            }
-            let mut field_vars = BTreeMap::new();
-            for fname in subj.fields.keys() {
-                let coord = format!("{}.{fname}", subj.id);
-                if inp.var_names.contains(&coord) {
-                    field_vars.insert((pname.clone(), fname.clone()), PolyExpr::StateVar(coord));
-                }
-            }
-            let mut ep = BTreeSet::new();
-            ep.insert(pname.clone());
-            let env = PolyLowerEnv {
-                ir: inp.ir,
-                snapshot_id: Some(snap_id),
-                module_name: &inv.module,
-                domain: inp.domain.clone(),
-                var_polys: BTreeMap::new(),
-                entity_params: ep,
-                field_vars,
-                post_field_vars: BTreeMap::new(),
-                arg_vars: BTreeMap::new(),
-            };
-            if let Ok(polys) = formula_to_poly_equations(&inv.raw_ast.body, &env) {
-                for (idx, poly) in polys.iter().enumerate() {
-                    if let Ok((coeffs, rhs)) = poly_to_affine_row(poly, inp.var_names, inp.domain) {
-                        rows.push((coeffs, rhs, format!("{}:{}:{idx}", inv.qname, subj.id)));
-                    }
-                }
-            }
-        }
-    }
-    rows
-}
-
-fn build_revision_constraints_and_snf(
-    inp: &SnfBuildInput<'_>,
-) -> archsig_eval::EvalResult<BuiltSnf> {
-    let mut constraints = Vec::new();
-    let before_rows = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
-    let after_rows = if let Some(after_s) = inp.after_snap_opt {
-        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap)
-    } else {
-        before_rows.clone()
-    };
-
-    for (coeffs, rhs, id_tag) in &before_rows {
-        if is_scalar_zero(rhs) {
-            let terms: Vec<(ScalarLit, String)> = coeffs
-                .iter()
-                .zip(inp.var_names)
-                .filter(|(c, _)| !is_scalar_zero(c))
-                .map(|(c, v)| (c.clone(), v.clone()))
-                .collect();
-            let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
-            if !terms.is_empty() {
-                constraints.push(RevisionConstraintSpec {
-                    id: format!("rev_lin:{id_tag}"),
-                    support,
-                    predicate: RevisionPredicate::LinearZero { terms },
-                });
-            }
-        }
-    }
-
-    // 非斉次・when付き・不等式制約も AllowedTuples として共有制約へ低下
-    for inv in inp.invs {
-        if !inv.scalar_params.is_empty() {
-            continue;
-        }
-        let already_linear = before_rows
-            .iter()
-            .any(|(_, r, tag)| is_scalar_zero(r) && tag.starts_with(&format!("{}:", inv.qname)));
-        if already_linear {
-            continue;
-        }
-        let mut rel_coords = Vec::new();
-        for (subj_id, subj) in &inp.base_snap.subjects {
-            for fname in subj.fields.keys() {
-                let coord = format!("{subj_id}.{fname}");
-                let matched = inv.support_fields.iter().any(|(ent, fld)| {
-                    fld == fname
-                        && (ent == &subj.type_qname
-                            || subj.type_qname.ends_with(&format!(".{ent}")))
-                });
-                if matched && inp.coord_domains.contains_key(&coord) {
-                    rel_coords.push((coord, subj_id.clone(), fname.clone()));
-                }
-            }
-        }
-        if rel_coords.is_empty() {
-            continue;
-        }
-        let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
-        let mut prod = 1usize;
-        for name in &sup_names {
-            let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
-            prod = prod.saturating_mul(sz.max(1));
-            if prod > inp.ir.limits.max_enum_points {
-                return Ok(BuiltSnf {
-                    constraints,
-                    snf_spec: None,
-                    stop: Some((
-                        UndeterminedCode::ResourceLimitExceeded,
-                        format!(
-                            "diff finite constraint enumeration exceeds max_enum_points ({})",
-                            inp.ir.limits.max_enum_points
-                        ),
-                    )),
-                });
-            }
-        }
-        let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
-        for name in &sup_names {
-            let vals: Vec<ScalarLit> = inp
-                .coord_domains
-                .get(name)
-                .map(|s| s.iter().cloned().collect())
-                .unwrap_or_default();
-            let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
-            for base in &tuples {
-                for v in &vals {
-                    let mut row = base.clone();
-                    row.push(v.clone());
-                    next.push(row);
-                }
-            }
-            tuples = next;
-        }
-        let mut valid_tuples = Vec::new();
-        for tup in tuples {
-            let mut overrides = BTreeMap::new();
-            for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
-                let coord = format!("{subj_id}.{fname}");
-                let ty = inp
-                    .field_types
-                    .get(&coord)
-                    .cloned()
-                    .unwrap_or(ResolvedType::Z);
-                overrides.insert(
-                    (subj_id.clone(), fname.clone()),
-                    scalar_to_ir_value(lit, &ty),
-                );
-            }
-            let opts = VerifyEvalOptions {
-                snapshot: Some(inp.base_id.to_owned()),
-                targets: vec![inv.qname.clone()],
-                bindings: BTreeMap::new(),
-                overlay: Some(SnapshotOverlay {
-                    snapshot_id: Some(inp.base_id.to_owned()),
-                    overrides,
-                    ..Default::default()
-                }),
-            };
-            let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
-            if outcomes
-                .first()
-                .is_some_and(|o| matches!(o.status, InvariantStatus::Established { .. }))
-            {
-                valid_tuples.push(tup);
-            }
-        }
-        constraints.push(RevisionConstraintSpec {
-            id: format!("rev_tup:{}", inv.qname),
-            support: sup_names.clone(),
-            predicate: RevisionPredicate::AllowedTuples {
-                coords: sup_names,
-                tuples: valid_tuples,
-            },
-        });
-    }
-
-    let snf_spec = if matches!(inp.domain, CoeffDomain::Z | CoeffDomain::Q)
-        && !inp.var_names.is_empty()
-        && !before_rows.is_empty()
-        && !after_rows.is_empty()
-    {
-        let num_cols = inp.var_names.len();
-        let m_before: Vec<Vec<ScalarLit>> = before_rows.iter().map(|(r, _, _)| r.clone()).collect();
-        let rhs_before: Vec<ScalarLit> =
-            before_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
-        let m_after: Vec<Vec<ScalarLit>> = after_rows.iter().map(|(r, _, _)| r.clone()).collect();
-        let rhs_after: Vec<ScalarLit> = after_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
-        let op_unchanged = m_before == m_after;
-        Some(SnfRevisionSpec {
-            coeff_domain: inp.domain.clone(),
-            m_before,
-            m_after,
-            num_cols,
-            rhs_before,
-            rhs_after,
-            op_in_common_p0: op_unchanged,
-            op_uniquely_determined: true,
-            force_reuse_existing_snf: inp.force_snf_reuse,
-            origin_label_only: false,
-        })
-    } else {
-        None
-    };
-
-    Ok(BuiltSnf {
-        constraints,
-        snf_spec,
-        stop: None,
-    })
-}
-
-fn is_scalar_zero(lit: &ScalarLit) -> bool {
-    match lit {
-        ScalarLit::Z(n) => n.is_zero(),
-        ScalarLit::Q { num, .. } => num.is_zero(),
-        ScalarLit::Fp { value, .. } => value.is_zero(),
-    }
 }

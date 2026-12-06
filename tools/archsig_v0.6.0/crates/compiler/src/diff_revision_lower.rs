@@ -1,0 +1,320 @@
+//! Stage B-4 `diff` 制約低下・SNF 構築ヘルパ（Finding 5・6 対応）。
+
+use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
+use crate::triage::scalar_to_ir_value;
+use archsig_eval::overlay::SnapshotOverlay;
+use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
+use archsig_ir::model::IrSnapshot;
+use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
+use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use num_traits::Zero;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) struct SnfBuildInput<'a> {
+    pub ir: &'a UnifiedIr,
+    pub base_id: &'a str,
+    pub after_eval_snap: &'a str,
+    pub base_snap: &'a IrSnapshot,
+    pub after_snap_opt: Option<&'a IrSnapshot>,
+    pub after_overlay_opt: Option<&'a SnapshotOverlay>,
+    pub after_has_refuted: bool,
+    pub invs: &'a [&'a IrInvariant],
+    pub domain: &'a CoeffDomain,
+    pub var_names: &'a [String],
+    pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
+    pub field_types: &'a BTreeMap<String, ResolvedType>,
+    pub force_snf_reuse: bool,
+    pub control: &'a archsig_common::control::Control,
+}
+
+pub(crate) struct BuiltSnf {
+    pub constraints: Vec<RevisionConstraintSpec>,
+    pub snf_spec: Option<SnfRevisionSpec>,
+    pub stop: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)>,
+}
+
+struct LoweredLinearRows {
+    rows: Vec<(Vec<ScalarLit>, ScalarLit, String)>,
+    fully_linear_invs: BTreeSet<String>,
+}
+
+fn lower_linear_rows_for_snap(
+    inp: &SnfBuildInput<'_>,
+    snap: &IrSnapshot,
+    snap_id: &str,
+) -> LoweredLinearRows {
+    let mut rows = Vec::new();
+    let mut fully_linear_invs = BTreeSet::new();
+
+    for inv in inp.invs {
+        if inv.raw_ast.when_expr.is_some()
+            || !inv.scalar_params.is_empty()
+            || inv.entity_params.len() != 1
+        {
+            continue;
+        }
+        let (pname, _) = &inv.entity_params[0];
+        let mut matched_any = false;
+        let mut all_homog_linear = true;
+
+        for subj in snap.subjects.values() {
+            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
+                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
+            });
+            if !matches_ent {
+                continue;
+            }
+            matched_any = true;
+            let mut field_vars = BTreeMap::new();
+            let mut all_fields_in_vars = true;
+            for (ent, fname) in &inv.support_fields {
+                if ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")) {
+                    let coord = format!("{}.{fname}", subj.id);
+                    if inp.var_names.contains(&coord) {
+                        field_vars
+                            .insert((pname.clone(), fname.clone()), PolyExpr::StateVar(coord));
+                    } else {
+                        all_fields_in_vars = false;
+                    }
+                }
+            }
+            if !all_fields_in_vars {
+                all_homog_linear = false;
+                continue;
+            }
+            let mut ep = BTreeSet::new();
+            ep.insert(pname.clone());
+            let env = PolyLowerEnv {
+                ir: inp.ir,
+                snapshot_id: Some(snap_id),
+                module_name: &inv.module,
+                domain: inp.domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: ep,
+                field_vars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+            match formula_to_poly_equations(&inv.raw_ast.body, &env) {
+                Ok(polys) if !polys.is_empty() => {
+                    for (idx, poly) in polys.iter().enumerate() {
+                        if let Ok((coeffs, rhs)) =
+                            poly_to_affine_row(poly, inp.var_names, inp.domain)
+                        {
+                            if !is_scalar_zero(&rhs) {
+                                all_homog_linear = false;
+                            }
+                            rows.push((coeffs, rhs, format!("{}:{}:{idx}", inv.qname, subj.id)));
+                        } else {
+                            all_homog_linear = false;
+                        }
+                    }
+                }
+                _ => {
+                    all_homog_linear = false;
+                }
+            }
+        }
+        if matched_any && all_homog_linear {
+            fully_linear_invs.insert(inv.qname.clone());
+        }
+    }
+    LoweredLinearRows {
+        rows,
+        fully_linear_invs,
+    }
+}
+
+pub(crate) fn build_revision_constraints_and_snf(
+    inp: &SnfBuildInput<'_>,
+) -> archsig_eval::EvalResult<BuiltSnf> {
+    let mut constraints = Vec::new();
+    let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
+    let before_rows = before_res.rows;
+    let fully_linear_before = before_res.fully_linear_invs;
+    let after_rows = if let Some(after_s) = inp.after_snap_opt {
+        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap).rows
+    } else {
+        before_rows.clone()
+    };
+
+    for (coeffs, rhs, id_tag) in &before_rows {
+        if is_scalar_zero(rhs) {
+            let terms: Vec<(ScalarLit, String)> = coeffs
+                .iter()
+                .zip(inp.var_names)
+                .filter(|(c, _)| !is_scalar_zero(c))
+                .map(|(c, v)| (c.clone(), v.clone()))
+                .collect();
+            let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
+            if !terms.is_empty() {
+                constraints.push(RevisionConstraintSpec {
+                    id: format!("rev_lin:{id_tag}"),
+                    support,
+                    predicate: RevisionPredicate::LinearZero { terms },
+                });
+            }
+        }
+    }
+
+    let eval_snap = inp.after_snap_opt.unwrap_or(inp.base_snap);
+    let eval_snap_id = inp.after_eval_snap;
+
+    // 非斉次・混合制約・when付き・不等式制約も AllowedTuples として共有制約へ低下
+    'inv_loop: for inv in inp.invs {
+        if !inv.scalar_params.is_empty() || fully_linear_before.contains(&inv.qname) {
+            continue;
+        }
+        let mut rel_coords = Vec::new();
+        for (subj_id, subj) in &eval_snap.subjects {
+            for fname in subj.fields.keys() {
+                let coord = format!("{subj_id}.{fname}");
+                let matched = inv.support_fields.iter().any(|(ent, fld)| {
+                    fld == fname
+                        && (ent == &subj.type_qname
+                            || subj.type_qname.ends_with(&format!(".{ent}")))
+                });
+                if matched && inp.coord_domains.contains_key(&coord) {
+                    rel_coords.push((coord, subj_id.clone(), fname.clone()));
+                }
+            }
+        }
+        if rel_coords.is_empty() {
+            continue;
+        }
+        let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
+        let mut prod = 1usize;
+        for name in &sup_names {
+            let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
+            prod = prod.saturating_mul(sz.max(1));
+            if prod > inp.ir.limits.max_enum_points {
+                return Ok(BuiltSnf {
+                    constraints,
+                    snf_spec: None,
+                    stop: Some((
+                        UndeterminedCode::ResourceLimitExceeded,
+                        BTreeSet::new(),
+                        format!(
+                            "diff finite constraint enumeration exceeds max_enum_points ({})",
+                            inp.ir.limits.max_enum_points
+                        ),
+                    )),
+                });
+            }
+        }
+        let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
+        for name in &sup_names {
+            let vals: Vec<ScalarLit> = inp
+                .coord_domains
+                .get(name)
+                .map(|s| s.iter().cloned().collect())
+                .unwrap_or_default();
+            let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
+            for base in &tuples {
+                for v in &vals {
+                    let mut row = base.clone();
+                    row.push(v.clone());
+                    next.push(row);
+                }
+            }
+            tuples = next;
+        }
+        let mut valid_tuples = Vec::new();
+        for tup in tuples {
+            let mut ov = inp.after_overlay_opt.cloned().unwrap_or_default();
+            ov.snapshot_id = Some(eval_snap_id.to_owned());
+            for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
+                let coord = format!("{subj_id}.{fname}");
+                let ty = inp
+                    .field_types
+                    .get(&coord)
+                    .cloned()
+                    .unwrap_or(ResolvedType::Z);
+                ov.overrides.insert(
+                    (subj_id.clone(), fname.clone()),
+                    scalar_to_ir_value(lit, &ty),
+                );
+            }
+            let opts = VerifyEvalOptions {
+                snapshot: Some(eval_snap_id.to_owned()),
+                targets: vec![inv.qname.clone()],
+                bindings: BTreeMap::new(),
+                overlay: Some(ov),
+            };
+            let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
+            if let Some(first) = outcomes.first() {
+                match &first.status {
+                    InvariantStatus::Established { .. } => valid_tuples.push(tup),
+                    InvariantStatus::Refuted { .. } => {}
+                    InvariantStatus::Undetermined {
+                        code,
+                        missing_slots,
+                        detail,
+                        ..
+                    } => {
+                        if !inp.after_has_refuted {
+                            return Ok(BuiltSnf {
+                                constraints,
+                                snf_spec: None,
+                                stop: Some((*code, missing_slots.clone(), detail.clone())),
+                            });
+                        }
+                        continue 'inv_loop;
+                    }
+                }
+            }
+        }
+        constraints.push(RevisionConstraintSpec {
+            id: format!("rev_tup:{}", inv.qname),
+            support: sup_names.clone(),
+            predicate: RevisionPredicate::AllowedTuples {
+                coords: sup_names,
+                tuples: valid_tuples,
+            },
+        });
+    }
+
+    let snf_spec = if matches!(inp.domain, CoeffDomain::Z | CoeffDomain::Q)
+        && !inp.var_names.is_empty()
+        && !before_rows.is_empty()
+        && !after_rows.is_empty()
+    {
+        let num_cols = inp.var_names.len();
+        let m_before: Vec<Vec<ScalarLit>> = before_rows.iter().map(|(r, _, _)| r.clone()).collect();
+        let rhs_before: Vec<ScalarLit> =
+            before_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
+        let m_after: Vec<Vec<ScalarLit>> = after_rows.iter().map(|(r, _, _)| r.clone()).collect();
+        let rhs_after: Vec<ScalarLit> = after_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
+        let op_unchanged = m_before == m_after;
+        Some(SnfRevisionSpec {
+            coeff_domain: inp.domain.clone(),
+            m_before,
+            m_after,
+            num_cols,
+            rhs_before,
+            rhs_after,
+            op_in_common_p0: op_unchanged,
+            op_uniquely_determined: true,
+            force_reuse_existing_snf: inp.force_snf_reuse,
+            origin_label_only: false,
+        })
+    } else {
+        None
+    };
+
+    Ok(BuiltSnf {
+        constraints,
+        snf_spec,
+        stop: None,
+    })
+}
+
+fn is_scalar_zero(lit: &ScalarLit) -> bool {
+    match lit {
+        ScalarLit::Z(n) => n.is_zero(),
+        ScalarLit::Q { num, .. } => num.is_zero(),
+        ScalarLit::Fp { value, .. } => value.is_zero(),
+    }
+}

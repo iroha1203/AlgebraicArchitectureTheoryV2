@@ -291,7 +291,10 @@ fn run_triage_multisource(
         });
     }
 
-    for (coord, dom) in &mut coord_domains {
+    coord_domains.retain(|coord, dom| {
+        if dom.is_empty() {
+            return false;
+        }
         if matches!(field_types.get(coord), Some(ResolvedType::Bool)) {
             if let Ok(z) = int_to_scalar(&BigInt::from(0), &coeff_domain) {
                 dom.insert(z);
@@ -300,15 +303,8 @@ fn run_triage_multisource(
                 dom.insert(o);
             }
         }
-        if dom.is_empty() {
-            if let Ok(z) = int_to_scalar(&BigInt::from(0), &coeff_domain) {
-                dom.insert(z);
-            }
-            if let Ok(o) = int_to_scalar(&BigInt::from(1), &coeff_domain) {
-                dom.insert(o);
-            }
-        }
-    }
+        true
+    });
 
     let selected_invs = collect_triage_invariants(ctx.ir, req)?;
     let lowered = match lower_triage_constraints(&TriageLowerCtx {
@@ -390,26 +386,49 @@ fn run_triage_multisource(
     }
 
     if coord_domains.is_empty() {
+        let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+        let v = if has_ns_violations {
+            Verdict::Refuted
+        } else {
+            Verdict::Established
+        };
+        let next_actions = if has_ns_violations {
+            vec![NextAction::AskHuman {
+                gate: HumanGate::ConfirmObservation,
+                options: vec![
+                    "fix_snapshot_values".to_owned(),
+                    "discard_candidate".to_owned(),
+                ],
+                reason: "non-scalar required invariant violated in snapshot".to_owned(),
+            }]
+        } else {
+            Vec::new()
+        };
+        let summary = if has_ns_violations {
+            format!("triage ({snap_id}): non-scalar invariant violation detected")
+        } else {
+            format!("triage ({snap_id}): no scalar sources or candidates to triage")
+        };
         return finalize_compute_outcome(
             ctx,
             Some(cache_key),
             ComputeOutcomeArgs {
                 command: "triage",
                 canonical_args,
-                verdict: Verdict::Established,
+                verdict: v,
                 interrupt_kind: None,
-                summary: format!("triage ({snap_id}): no scalar sources or candidates to triage"),
-                findings: Vec::new(),
+                summary,
+                findings: lowered.non_scalar_violations,
                 candidates: Vec::new(),
                 missing_slots: Vec::new(),
-                next_actions: Vec::new(),
+                next_actions,
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 backends_used: vec![BackendKind::Multisource],
                 applicability_satisfied: true,
                 bounded: false,
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: true,
-                caveat: "empty multisource coordinate space".to_owned(),
+                caveat: "non-scalar invariant evaluation over empty scalar space".to_owned(),
                 applicability_checks: Vec::new(),
                 certificates: BTreeMap::new(),
                 reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
@@ -535,8 +554,13 @@ fn run_triage_multisource(
         );
     }
 
-    let verdict = map_shigure_verdict(&outcome.verdict);
-    let mut findings = Vec::new();
+    let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+    let verdict = if has_ns_violations {
+        Verdict::Refuted
+    } else {
+        map_shigure_verdict(&outcome.verdict)
+    };
+    let mut findings = lowered.non_scalar_violations;
     let mut candidates_out = Vec::new();
     let mut certificates = BTreeMap::new();
 

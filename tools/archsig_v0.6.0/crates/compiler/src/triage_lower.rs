@@ -7,7 +7,9 @@ use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrRat, IrSnapshot, IrValue};
-use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
+use archsig_ir::{
+    Finding, FindingKind, IrInvariant, Severity, UndeterminedCode, UnifiedIr, WireJson,
+};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
@@ -37,6 +39,7 @@ pub(crate) struct TriageEvalUndetermined {
 pub(crate) struct LoweredTriageConstraints {
     pub constraints: Vec<RevisionConstraintSpec>,
     pub missing_slots: BTreeSet<SlotKey>,
+    pub non_scalar_violations: Vec<Finding>,
     pub stop: Option<TriageEvalUndetermined>,
 }
 
@@ -45,6 +48,7 @@ pub(crate) fn lower_triage_constraints(
 ) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
     let mut constraints = Vec::new();
     let mut missing_slots = BTreeSet::new();
+    let mut non_scalar_violations = Vec::new();
 
     for inv in lc.selected_invs {
         if !inv.scalar_params.is_empty() {
@@ -52,6 +56,7 @@ pub(crate) fn lower_triage_constraints(
                 return Ok(LoweredTriageConstraints {
                     constraints,
                     missing_slots,
+                    non_scalar_violations,
                     stop: Some(TriageEvalUndetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
                         missing_slots: BTreeSet::new(),
@@ -66,6 +71,7 @@ pub(crate) fn lower_triage_constraints(
         }
 
         let mut related_coords = Vec::new();
+        let mut has_inv_missing = false;
         for (subj_id, subj) in &lc.snap.subjects {
             for (fname, fstate) in &subj.fields {
                 let matches_support = inv.support_fields.iter().any(|(ent, fld)| {
@@ -80,6 +86,7 @@ pub(crate) fn lower_triage_constraints(
                 if matches!(fstate, FieldState::Missing { .. })
                     && !lc.covered_missing_coords.contains(&coord)
                 {
+                    has_inv_missing = true;
                     missing_slots.insert((lc.snap_id.to_owned(), subj_id.clone(), fname.clone()));
                 }
                 if lc.coord_domains.contains_key(&coord) {
@@ -87,7 +94,56 @@ pub(crate) fn lower_triage_constraints(
                 }
             }
         }
-        if !missing_slots.is_empty() || related_coords.is_empty() {
+        if has_inv_missing || !missing_slots.is_empty() {
+            continue;
+        }
+        if related_coords.is_empty() {
+            let opts = VerifyEvalOptions {
+                snapshot: Some(lc.snap_id.to_owned()),
+                targets: vec![inv.qname.clone()],
+                bindings: BTreeMap::new(),
+                overlay: None,
+            };
+            let outcomes = evaluate_invariants(lc.ir, &opts, Some(lc.control))?;
+            if let Some(first) = outcomes.first() {
+                match &first.status {
+                    InvariantStatus::Established { .. } => {}
+                    InvariantStatus::Refuted { .. } => {
+                        non_scalar_violations.push(Finding {
+                            id: format!("triage.non_scalar_violation.{}", inv.qname),
+                            kind: FindingKind::Conflict,
+                            severity: Severity::Blocking,
+                            code: "non_scalar_invariant_violation".to_owned(),
+                            title: format!(
+                                "invariant `{}` violated on non-scalar snapshot state",
+                                inv.qname
+                            ),
+                            detail: WireJson::obj([(
+                                "invariant",
+                                WireJson::Str(inv.qname.clone()),
+                            )]),
+                            locations: Vec::new(),
+                        });
+                    }
+                    InvariantStatus::Undetermined {
+                        code,
+                        missing_slots: ms,
+                        detail,
+                        ..
+                    } => {
+                        return Ok(LoweredTriageConstraints {
+                            constraints,
+                            missing_slots,
+                            non_scalar_violations,
+                            stop: Some(TriageEvalUndetermined {
+                                code: *code,
+                                missing_slots: ms.clone(),
+                                detail: detail.clone(),
+                            }),
+                        });
+                    }
+                }
+            }
             continue;
         }
 
@@ -105,6 +161,7 @@ pub(crate) fn lower_triage_constraints(
                 return Ok(LoweredTriageConstraints {
                     constraints,
                     missing_slots,
+                    non_scalar_violations,
                     stop: Some(TriageEvalUndetermined {
                         code: UndeterminedCode::ResourceLimitExceeded,
                         missing_slots: BTreeSet::new(),
@@ -175,6 +232,7 @@ pub(crate) fn lower_triage_constraints(
                         return Ok(LoweredTriageConstraints {
                             constraints,
                             missing_slots,
+                            non_scalar_violations,
                             stop: Some(TriageEvalUndetermined {
                                 code: *code,
                                 missing_slots: ms.clone(),
@@ -199,6 +257,7 @@ pub(crate) fn lower_triage_constraints(
     Ok(LoweredTriageConstraints {
         constraints,
         missing_slots,
+        non_scalar_violations,
         stop: None,
     })
 }
@@ -298,8 +357,10 @@ pub(crate) fn scalar_from_value_or_bool(
 
 pub(crate) fn ir_rat_to_cost_lit(rat: &IrRat, domain: &CoeffDomain) -> Option<ScalarLit> {
     match domain {
-        CoeffDomain::Z => Some(ScalarLit::int(if rat.den.is_zero() || rat.num.is_zero() {
+        CoeffDomain::Z => Some(ScalarLit::int(if rat.den.is_zero() {
             BigInt::from(1)
+        } else if rat.num.is_zero() {
+            BigInt::from(0)
         } else {
             (rat.num.clone() + rat.den.clone() - BigInt::from(1)) / rat.den.clone()
         })),

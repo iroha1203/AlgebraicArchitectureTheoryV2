@@ -1,13 +1,23 @@
 //! Stage B-4 `plan-obs --from-trace` 補助：行列演算・Law モジュール最小実現構築・Span 非依存引数キー。
 
+use crate::plan_obs::PlanObsRequest;
+use crate::plan_obs_hankel::{build_hankel_from_trace, synthesis_to_body_spec};
 use crate::poly_lower::{PolyLowerEnv, expr_to_poly, int_to_scalar, poly_to_affine_row};
-use crate::shigure_bridge::CompileCtx;
-use archsig_ir::UndeterminedCode;
-use archsig_ir::model::FieldState;
+use crate::shigure_bridge::{
+    CompileCtx, eval_err_to_ir, map_silence_reason, run_shigure_guarded, slot_keys_to_missing_slots,
+};
+use crate::triage::resolve_named_decl;
+use archsig_common::control::Signal;
+use archsig_ir::model::{FieldState, IrTrace};
+use archsig_ir::{IrError, MissingSlot, NextAction, UndeterminedCode};
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
-use archsig_shigure::ir::hankel::{HankelRealizationBodySpec, HankelSortSpec};
+use archsig_shigure::ir::hankel::{
+    HankelRealizationBodySpec, HankelSortSpec, validate_hankel_task,
+};
+use archsig_shigure::ir::provenance::Provenance;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::solve_hankel_realization_task;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::Zero;
@@ -132,15 +142,125 @@ fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Option<Scal
     }
 }
 
+pub(crate) enum CompareTargetErr {
+    Interrupted {
+        signal: Signal,
+        detail: String,
+    },
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: Vec<MissingSlot>,
+        next_actions: Vec<NextAction>,
+    },
+    Fatal(IrError),
+}
+
+impl CompareTargetErr {
+    pub(crate) fn undetermined(code: UndeterminedCode, detail: String) -> Self {
+        Self::Undetermined {
+            code,
+            detail,
+            missing_slots: Vec::new(),
+            next_actions: Vec::new(),
+        }
+    }
+}
+
+pub(crate) fn synthesize_compare_target(
+    ctx: &CompileCtx<'_>,
+    cmp_id: &str,
+    sorts: &[HankelSortSpec],
+    trace: &IrTrace,
+    domain: &CoeffDomain,
+    req: &PlanObsRequest,
+    prov: &Provenance,
+) -> Result<HankelRealizationBodySpec, CompareTargetErr> {
+    if let Some(cmp_trace) = ctx.ir.operation_system.traces.get(cmp_id) {
+        let built = build_hankel_from_trace(ctx.ir, cmp_trace, domain, req).map_err(|d| {
+            CompareTargetErr::undetermined(UndeterminedCode::ApplicabilityConditionNotMet, d)
+        })?;
+        if !built.table_conflicts.is_empty() {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("comparison trace `{cmp_id}` has conflicting entries"),
+            ));
+        }
+        let checked = validate_hankel_task(built.spec, prov.clone()).map_err(|e| {
+            CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("comparison trace `{cmp_id}` validation failed: {e:?}"),
+            )
+        })?;
+        let out = run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_hankel_realization_task(&checked)
+        })
+        .map_err(|e| match e {
+            archsig_eval::EvalError::Interrupted { signal, detail } => {
+                CompareTargetErr::Interrupted { signal, detail }
+            }
+            other => CompareTargetErr::Fatal(eval_err_to_ir(other)),
+        })?;
+        if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &out.verdict {
+            let (code, detail, next_actions) = map_silence_reason(reason);
+            return Err(CompareTargetErr::Undetermined {
+                code,
+                detail,
+                missing_slots: Vec::new(),
+                next_actions,
+            });
+        }
+        if matches!(out.verdict, archsig_shigure::ir::result::Verdict::Refuted) {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("comparison trace `{cmp_id}` itself refuted Hankel realization"),
+            ));
+        }
+        let synth = out
+            .hankel_realization
+            .and_then(|h| h.synthesis)
+            .ok_or_else(|| {
+                CompareTargetErr::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!("comparison trace `{cmp_id}` did not yield a realization"),
+                )
+            })?;
+        return synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
+            CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("failed to parse realization matrices for `{cmp_id}`"),
+            )
+        });
+    }
+
+    let mod_ops: Vec<_> = ctx
+        .ir
+        .operation_system
+        .operations
+        .values()
+        .filter(|op| op.module == cmp_id)
+        .collect();
+    if mod_ops.is_empty() {
+        return Err(CompareTargetErr::undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("`--compare {cmp_id}` matches neither a trace ID nor a Law module"),
+        ));
+    }
+
+    build_law_module_realization(ctx, &mod_ops, sorts, trace, req, domain)
+}
+
 pub(crate) fn build_law_module_realization(
     ctx: &CompileCtx<'_>,
     mod_ops: &[&archsig_ir::model::IrOperation],
-    sort_spec: &HankelSortSpec,
+    sorts: &[HankelSortSpec],
+    trace: &IrTrace,
+    req: &PlanObsRequest,
     domain: &CoeffDomain,
-) -> Result<HankelRealizationBodySpec, (UndeterminedCode, String)> {
+) -> Result<HankelRealizationBodySpec, CompareTargetErr> {
     for op in mod_ops {
         if op.is_guarded {
-            return Err((
+            return Err(CompareTargetErr::undetermined(
                 UndeterminedCode::GuardedOperationRequiresModelCheck,
                 format!(
                     "operation `{}` in Law module is guarded and requires bounded model checking",
@@ -150,163 +270,327 @@ pub(crate) fn build_law_module_realization(
         }
     }
 
-    let ent_qname = &sort_spec.name;
-    let entity = ctx
-        .ir
-        .object_model
-        .entities
-        .get(ent_qname)
-        .or_else(|| {
-            ctx.ir
-                .object_model
-                .entities
-                .iter()
-                .find(|(k, _)| k.ends_with(&format!(".{ent_qname}")))
-                .map(|(_, v)| v)
-        })
-        .ok_or_else(|| {
-            (
-                UndeterminedCode::ApplicabilityConditionNotMet,
-                format!("entity `{ent_qname}` not found for Law module comparison"),
-            )
-        })?;
+    let snap = resolve_law_compare_snapshot(ctx, req)?;
+    let zero = int_to_scalar(&BigInt::zero(), domain).map_err(|e| {
+        CompareTargetErr::undetermined(UndeterminedCode::UnsupportedCoeffRing, e.message())
+    })?;
+    let one = int_to_scalar(&BigInt::from(1), domain).map_err(|e| {
+        CompareTargetErr::undetermined(UndeterminedCode::UnsupportedCoeffRing, e.message())
+    })?;
 
-    let state_fields: Vec<String> = entity
-        .fields
-        .iter()
-        .filter(|f| {
-            matches!(
-                f.ty,
-                ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
-            )
-        })
-        .map(|f| f.name.clone())
-        .collect();
-    if state_fields.is_empty() || state_fields.len() != sort_spec.state_dim {
-        return Err((
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!(
-                "Law module state fields count ({}) must match state_dim ({})",
-                state_fields.len(),
-                sort_spec.state_dim
-            ),
-        ));
-    }
-
-    let zero = int_to_scalar(&BigInt::zero(), domain)
-        .map_err(|e| (UndeterminedCode::UnsupportedCoeffRing, e.message()))?;
-    let one = int_to_scalar(&BigInt::from(1), domain)
-        .map_err(|e| (UndeterminedCode::UnsupportedCoeffRing, e.message()))?;
-
-    let n = state_fields.len();
-    let snap_ref = req_snapshot_initial_state(ctx, ent_qname, &state_fields, domain);
-    let b_vec = snap_ref.unwrap_or_else(|| {
-        let mut v = vec![zero.clone(); n];
-        if !v.is_empty() {
-            v[0] = one.clone();
-        }
-        v
-    });
-    let inputs_m: Vec<Vec<ScalarLit>> = b_vec.into_iter().map(|v| vec![v]).collect();
-
-    let mut outputs_m = vec![vec![zero.clone(); n]; sort_spec.output_dim];
-    for (r_idx, row) in outputs_m.iter_mut().enumerate() {
-        if r_idx < n {
-            row[r_idx] = one.clone();
-        }
-    }
-
+    let mut inputs = BTreeMap::new();
+    let mut outputs = BTreeMap::new();
     let mut op_matrices = BTreeMap::new();
-    for op in mod_ops {
-        if op.raw_ast.params.is_empty() {
-            continue;
-        }
-        let ent_param = &op.raw_ast.params[0].name;
-        let mut field_vars = BTreeMap::new();
-        for f in &state_fields {
-            field_vars.insert(
-                (ent_param.clone(), f.clone()),
-                PolyExpr::StateVar(f.clone()),
-            );
-        }
-        let mut ep = BTreeSet::new();
-        ep.insert(ent_param.clone());
-        let env = PolyLowerEnv {
-            ir: ctx.ir,
-            snapshot_id: None,
-            module_name: &op.module,
-            domain: domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params: ep,
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: BTreeMap::new(),
-        };
 
-        let mut rows = vec![vec![zero.clone(); n]; n];
-        for (i, row) in rows.iter_mut().enumerate() {
-            row[i] = one.clone();
-        }
-        for pa in &op.raw_ast.post_assigns {
-            let Some(pos) = state_fields.iter().position(|f| f == &pa.field) else {
-                continue;
-            };
-            let poly = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
-                (
+    for sort_spec in sorts {
+        let ent_qname = &sort_spec.name;
+        let entity = ctx
+            .ir
+            .object_model
+            .entities
+            .get(ent_qname)
+            .or_else(|| {
+                ctx.ir
+                    .object_model
+                    .entities
+                    .iter()
+                    .find(|(k, _)| k.ends_with(&format!(".{ent_qname}")))
+                    .map(|(_, v)| v)
+            })
+            .ok_or_else(|| {
+                CompareTargetErr::undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!(
-                        "non-polynomial op `{}` post-assign: {}",
-                        op.qname,
-                        e.message()
-                    ),
+                    format!("entity `{ent_qname}` not found for Law module comparison"),
                 )
             })?;
-            let (coeffs, const_neg) =
-                poly_to_affine_row(&poly, &state_fields, domain).map_err(|e| {
-                    (
+
+        let state_fields: Vec<String> = entity
+            .fields
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.ty,
+                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
+                )
+            })
+            .map(|f| f.name.clone())
+            .collect();
+        if state_fields.is_empty() || state_fields.len() != sort_spec.state_dim {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "Law module state fields count ({}) on `{ent_qname}` must match state_dim ({})",
+                    state_fields.len(),
+                    sort_spec.state_dim
+                ),
+            ));
+        }
+
+        let b_vec =
+            read_snapshot_initial_state(ctx.ir, snap, trace, ent_qname, &state_fields, domain)?;
+        let n = state_fields.len();
+        let inputs_m: Vec<Vec<ScalarLit>> = b_vec.into_iter().map(|v| vec![v]).collect();
+        let outputs_m = build_law_output_matrix(
+            ctx,
+            req,
+            ent_qname,
+            &state_fields,
+            sort_spec.output_dim,
+            &zero,
+            &one,
+        )?;
+
+        inputs.insert(ent_qname.clone(), inputs_m);
+        outputs.insert(ent_qname.clone(), outputs_m);
+
+        for op in mod_ops {
+            let Some((_, param_ty)) = op.raw_ast.params.first().and(op.params.first()) else {
+                continue;
+            };
+            if !param_matches_sort(param_ty, ent_qname) {
+                continue;
+            }
+            let ent_param = &op.raw_ast.params[0].name;
+            let mut field_vars = BTreeMap::new();
+            for f in &state_fields {
+                field_vars.insert(
+                    (ent_param.clone(), f.clone()),
+                    PolyExpr::StateVar(f.clone()),
+                );
+            }
+            let mut ep = BTreeSet::new();
+            ep.insert(ent_param.clone());
+            let env = PolyLowerEnv {
+                ir: ctx.ir,
+                snapshot_id: None,
+                module_name: &op.module,
+                domain: domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: ep,
+                field_vars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+
+            let mut rows = vec![vec![zero.clone(); n]; n];
+            for (i, row) in rows.iter_mut().enumerate() {
+                row[i] = one.clone();
+            }
+            for pa in &op.raw_ast.post_assigns {
+                let Some(pos) = state_fields.iter().position(|f| f == &pa.field) else {
+                    continue;
+                };
+                let poly = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
+                    CompareTargetErr::undetermined(
                         UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!("non-linear op `{}` post-assign: {}", op.qname, e.message()),
+                        format!(
+                            "non-polynomial op `{}` post-assign: {}",
+                            op.qname,
+                            e.message()
+                        ),
                     )
                 })?;
-            if const_neg != zero {
-                return Err((
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    format!(
-                        "affine constant offset in `{}` requires homogeneous linear operator for Hankel comparison",
-                        op.qname
-                    ),
-                ));
+                let (coeffs, const_neg) = poly_to_affine_row(&poly, &state_fields, domain)
+                    .map_err(|e| {
+                        CompareTargetErr::undetermined(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            format!("non-linear op `{}` post-assign: {}", op.qname, e.message()),
+                        )
+                    })?;
+                if const_neg != zero {
+                    return Err(CompareTargetErr::undetermined(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        format!(
+                            "affine constant offset in `{}` requires homogeneous linear operator for Hankel comparison",
+                            op.qname
+                        ),
+                    ));
+                }
+                rows[pos] = coeffs;
             }
-            rows[pos] = coeffs;
+            op_matrices.insert(op.name.clone(), rows);
         }
-        op_matrices.insert(op.name.clone(), rows);
     }
 
     Ok(HankelRealizationBodySpec {
-        inputs: BTreeMap::from([(ent_qname.clone(), inputs_m)]),
-        outputs: BTreeMap::from([(ent_qname.clone(), outputs_m)]),
+        inputs,
+        outputs,
         op_matrices,
     })
 }
 
-fn req_snapshot_initial_state(
-    ctx: &CompileCtx<'_>,
+fn resolve_law_compare_snapshot<'a>(
+    ctx: &'a CompileCtx<'_>,
+    req: &PlanObsRequest,
+) -> Result<&'a archsig_ir::model::IrSnapshot, CompareTargetErr> {
+    if let Some(sid) = req.snapshot.as_deref() {
+        return ctx.ir.object_model.snapshots.get(sid).ok_or_else(|| {
+            CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("snapshot `{sid}` not found for `--compare` Law module realization"),
+            )
+        });
+    }
+    if ctx.ir.object_model.snapshots.len() == 1
+        && let Some(snap) = ctx.ir.object_model.snapshots.values().next()
+    {
+        return Ok(snap);
+    }
+    Err(CompareTargetErr::undetermined(
+        UndeterminedCode::ApplicabilityConditionNotMet,
+        "Law module `--compare` requires an explicit `--snapshot` initial state (zero or multiple snapshots found)"
+            .to_owned(),
+    ))
+}
+
+fn read_snapshot_initial_state(
+    ir: &archsig_ir::UnifiedIr,
+    snap: &archsig_ir::model::IrSnapshot,
+    trace: &IrTrace,
     ent_qname: &str,
     fields: &[String],
     domain: &CoeffDomain,
-) -> Option<Vec<ScalarLit>> {
-    let snap = ctx.ir.object_model.snapshots.values().next()?;
-    let subj = snap
-        .subjects
-        .values()
-        .find(|s| s.type_qname == ent_qname || s.type_qname.ends_with(&format!(".{ent_qname}")))?;
+) -> Result<Vec<ScalarLit>, CompareTargetErr> {
+    let subj = if let Some(sid) = trace.subject.as_deref() {
+        let s = snap.subjects.get(sid).ok_or_else(|| {
+            CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("trace subject `{sid}` not found in snapshot `{}`", snap.id),
+            )
+        })?;
+        if !sort_matches_type(&s.type_qname, ent_qname) {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "trace subject `{sid}` has type `{}` instead of `{ent_qname}`",
+                    s.type_qname
+                ),
+            ));
+        }
+        s
+    } else {
+        let matches: Vec<_> = snap
+            .subjects
+            .values()
+            .filter(|s| sort_matches_type(&s.type_qname, ent_qname))
+            .collect();
+        if matches.len() != 1 {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "snapshot `{}` has {} subject(s) of type `{ent_qname}`; require unique subject or `on` subject binding",
+                    snap.id,
+                    matches.len()
+                ),
+            ));
+        }
+        matches[0]
+    };
+
+    let mut missing_keys = BTreeSet::new();
     let mut out = Vec::with_capacity(fields.len());
     for f in fields {
-        let FieldState::Known { value, ty, .. } = subj.fields.get(f)? else {
-            return None;
-        };
-        let lit = crate::poly_lower::scalar_from_typed_ir_value(value, ty, domain)?;
-        out.push(lit);
+        match subj.fields.get(f) {
+            Some(FieldState::Known { value, ty, .. }) => {
+                let lit = crate::poly_lower::scalar_from_typed_ir_value(value, ty, domain)
+                    .ok_or_else(|| {
+                        CompareTargetErr::undetermined(
+                            UndeterminedCode::UnsupportedCoeffRing,
+                            format!(
+                                "initial state `{}.{}.{f}` incompatible with trace coeff domain",
+                                snap.id, subj.id
+                            ),
+                        )
+                    })?;
+                out.push(lit);
+            }
+            Some(FieldState::Missing { .. }) | None => {
+                missing_keys.insert((snap.id.clone(), subj.id.clone(), f.clone()));
+            }
+        }
     }
-    Some(out)
+    if !missing_keys.is_empty() {
+        return Err(CompareTargetErr::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!(
+                "initial state slot(s) missing on `{}.{}` for `--compare` Law module",
+                snap.id, subj.id
+            ),
+            missing_slots: slot_keys_to_missing_slots(ir, &snap.id, &missing_keys),
+            next_actions: Vec::new(),
+        });
+    }
+    Ok(out)
+}
+
+fn build_law_output_matrix(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    ent_qname: &str,
+    state_fields: &[String],
+    output_dim: usize,
+    zero: &ScalarLit,
+    one: &ScalarLit,
+) -> Result<Vec<Vec<ScalarLit>>, CompareTargetErr> {
+    let n = state_fields.len();
+    if !req.exposes.is_empty() {
+        let mut rows = Vec::new();
+        for ex_name in &req.exposes {
+            let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, ex_name, "expose")
+                .map_err(CompareTargetErr::Fatal)?;
+            for (ent, fld) in &exp.reads_fields {
+                if !sort_matches_type(ent_qname, ent) {
+                    continue;
+                }
+                let Some(pos) = state_fields.iter().position(|f| f == fld) else {
+                    return Err(CompareTargetErr::undetermined(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        format!(
+                            "exposed field `{ent}.{fld}` is not a scalar state field of `{ent_qname}`"
+                        ),
+                    ));
+                };
+                let mut row = vec![zero.clone(); n];
+                row[pos] = one.clone();
+                rows.push(row);
+            }
+        }
+        if rows.len() != output_dim {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "`--expose` projection yielded {} output row(s) on `{ent_qname}`, expected output_dim {output_dim}",
+                    rows.len()
+                ),
+            ));
+        }
+        return Ok(rows);
+    }
+
+    if n != output_dim {
+        return Err(CompareTargetErr::undetermined(
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!(
+                "Law module `{ent_qname}` has {n} scalar state fields vs trace output_dim {output_dim}; pass `--expose` to select observed outputs"
+            ),
+        ));
+    }
+    let mut outputs_m = vec![vec![zero.clone(); n]; output_dim];
+    for (r_idx, row) in outputs_m.iter_mut().enumerate() {
+        row[r_idx] = one.clone();
+    }
+    Ok(outputs_m)
+}
+
+fn param_matches_sort(ty: &ResolvedType, sort: &str) -> bool {
+    let qn = match ty {
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Arrow(q) => q.as_str(),
+        ResolvedType::Owned { target, .. } => target.as_str(),
+        _ => return false,
+    };
+    sort_matches_type(qn, sort)
+}
+
+fn sort_matches_type(a: &str, b: &str) -> bool {
+    a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
 }

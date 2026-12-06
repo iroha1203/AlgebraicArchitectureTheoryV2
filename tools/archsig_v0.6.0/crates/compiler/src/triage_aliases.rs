@@ -518,7 +518,13 @@ fn collect_occurrence_signature(
             let ty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };
-            let is_ref_ty = matches!(ty, ResolvedType::Entity(_) | ResolvedType::Arrow(_));
+            let is_ref_ty = matches!(
+                ty,
+                ResolvedType::Ref(_)
+                    | ResolvedType::Owned { .. }
+                    | ResolvedType::Entity(_)
+                    | ResolvedType::Arrow(_)
+            );
 
             match fstate {
                 FieldState::Missing { .. } => {

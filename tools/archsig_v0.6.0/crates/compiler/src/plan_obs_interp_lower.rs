@@ -1,12 +1,13 @@
 //! Stage B-4 `plan-obs --interpretation` 低下ヘルパ（Finding 1・2・7 対応）。
 
 use crate::plan_obs::PlanObsRequest;
-use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, int_to_scalar, poly_to_affine_row,
-    provenance_to_source_ref, scalar_from_typed_ir_value,
+use crate::plan_obs_interp_candidates::{
+    build_base_and_candidates, build_candidate_observations, collect_allowed_change_coords,
+    extract_single_candidate_overrides, try_lower_target_equations_with_change,
 };
-use crate::shigure_bridge::{FieldObserveCosts, collect_field_observe_costs};
-use crate::triage::{resolve_named_decl, scalar_to_ir_value};
+use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
+use crate::triage::resolve_named_decl;
+use crate::triage_lower::scalar_to_ir_value;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::value_ops::EvalTrace;
@@ -21,12 +22,12 @@ use archsig_lang::ast::law::{ChangeClause, InvariantRole};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::{
-    CandidateFamilySpec, CandidateMember, CandidateSpace, FamilySpec, GoodnessSpec,
-    RealizationFamilySpec, RealizationMember, RealizationSpace,
+    CandidateFamilySpec, CandidateSpace, FamilySpec, GoodnessSpec, RealizationFamilySpec,
+    RealizationMember, RealizationSpace,
 };
 use archsig_shigure::ir::observation::CandidateObservationDecl;
 use archsig_shigure::ir::presentation::CoordValue;
-use archsig_shigure::ir::provenance::{MathClause, Provenance, SourceRef};
+use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
@@ -148,6 +149,7 @@ pub(crate) struct BuildFamilyInput<'a> {
 pub(crate) fn build_interp_family_spec(
     inp: &BuildFamilyInput<'_>,
 ) -> Result<BuiltInterpFamily, InterpLowerStop> {
+    let allowed_change_coords = collect_allowed_change_coords(inp.snap, inp.change);
     let mut b_coords: Vec<(String, ScalarLit)> = Vec::new();
     let mut field_types: BTreeMap<String, ResolvedType> = BTreeMap::new();
     let mut known_map: BTreeMap<String, ScalarLit> = BTreeMap::new();
@@ -170,7 +172,9 @@ pub(crate) fn build_interp_family_spec(
                 FieldState::Known { value, .. } => {
                     if let Some(lit) = scalar_from_value_or_bool(value, &ty, inp.domain) {
                         known_map.insert(coord.clone(), lit.clone());
-                        b_coords.push((coord, lit));
+                        if !allowed_change_coords.contains(&coord) {
+                            b_coords.push((coord, lit));
+                        }
                     }
                 }
                 FieldState::Missing { .. } => {
@@ -180,7 +184,7 @@ pub(crate) fn build_interp_family_spec(
         }
     }
 
-    let mut branch_coords: BTreeSet<String> = b_coords.iter().map(|(c, _)| c.clone()).collect();
+    let mut branch_coords: BTreeSet<String> = known_map.keys().cloned().collect();
     let mut has_parametric = false;
     for br in &inp.interp.branches {
         if !br.params.is_empty() {
@@ -201,8 +205,15 @@ pub(crate) fn build_interp_family_spec(
         .unwrap_or_else(|| provenance_to_source_ref(&inp.snap.provenance));
 
     let zero = int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0));
-    let base_cands =
-        build_base_and_candidates(inp, &b_coords, &field_types, &zero, &default_origin)?;
+    let base_cands = build_base_and_candidates(
+        inp,
+        &b_coords,
+        &known_map,
+        &missing_in_snap,
+        &field_types,
+        &zero,
+        &default_origin,
+    )?;
     let b_vars = base_cands.b_vars;
     let base_value = base_cands.base_value;
     let reading_q = base_cands.reading_q;
@@ -221,27 +232,44 @@ pub(crate) fn build_interp_family_spec(
         });
     }
 
-    let allowed_change_coords = collect_allowed_change_coords(inp.snap, inp.change);
-    let symbolic_eqs = try_lower_target_equations_with_change(
-        inp.ir,
-        inp.snap_id,
-        inp.snap,
-        inp.domain,
-        inp.target_invs,
-        &allowed_change_coords,
-    );
-    let can_use_symbolic_eqs = !inp.target_invs.is_empty()
-        && symbolic_eqs.len() >= inp.target_invs.len()
-        && cand_members.len() > 1;
+    let has_real_change = inp.change.is_some_and(|ch| {
+        ch.raw_ast
+            .clauses
+            .iter()
+            .any(|c| matches!(c, ChangeClause::Allow { .. }))
+    });
+    let symbolic_eqs_opt = if has_real_change {
+        try_lower_target_equations_with_change(
+            inp.ir,
+            inp.snap_id,
+            inp.snap,
+            inp.domain,
+            inp.target_invs,
+            &branch_coords,
+            &allowed_change_coords,
+        )
+    } else {
+        None
+    };
+    let can_use_symbolic_eqs =
+        !inp.target_invs.is_empty() && has_real_change && symbolic_eqs_opt.is_some();
     let needs_indicator = !inp.target_invs.is_empty() && !can_use_symbolic_eqs;
 
-    if inp.change.is_some() && !can_use_symbolic_eqs && cand_members.len() > 1 {
+    if has_real_change && !can_use_symbolic_eqs && cand_members.len() > 1 {
         return Err(InterpLowerStop::Undetermined {
             code: UndeterminedCode::ApplicabilityConditionNotMet,
             missing_slots: BTreeSet::new(),
             detail: "non-equational target with multi-choice `--change` requires symbolic polynomial lowering".to_owned(),
         });
     }
+    let single_cand_overrides = if has_real_change
+        && !can_use_symbolic_eqs
+        && cand_members.len() == 1
+    {
+        extract_single_candidate_overrides(&cand_members[0], &field_types, &allowed_change_coords)
+    } else {
+        BTreeMap::new()
+    };
 
     let mut u_vars: Vec<String> = branch_coords.iter().cloned().collect();
     if needs_indicator {
@@ -319,7 +347,11 @@ pub(crate) fn build_interp_family_spec(
         }
 
         if needs_indicator {
-            let ok = check_branch_satisfies_targets(inp, overlay_overrides)?;
+            let mut target_overrides = overlay_overrides.clone();
+            for (k, v) in &single_cand_overrides {
+                target_overrides.insert(k.clone(), v.clone());
+            }
+            let ok = check_branch_satisfies_targets(inp, target_overrides)?;
             let ind = if ok {
                 int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0))
             } else {
@@ -348,17 +380,8 @@ pub(crate) fn build_interp_family_spec(
             "target_satisfied",
             PolyExpr::ParamVar("__target_ok".to_owned()),
         )]
-    } else if can_use_symbolic_eqs {
-        symbolic_eqs
     } else {
-        try_lower_target_equations_with_change(
-            inp.ir,
-            inp.snap_id,
-            inp.snap,
-            inp.domain,
-            inp.target_invs,
-            &BTreeSet::new(),
-        )
+        symbolic_eqs_opt.unwrap_or_default()
     };
 
     let obs_decls = build_candidate_observations(
@@ -421,180 +444,22 @@ pub(crate) fn build_interp_family_spec(
     })
 }
 
-struct BaseAndCandidates {
-    b_vars: Vec<String>,
-    base_value: Vec<ScalarLit>,
-    reading_q: Vec<PolyExpr>,
-    c_vars: Vec<String>,
-    pi: Vec<PolyExpr>,
-    cand_members: Vec<CandidateMember>,
+pub(crate) fn is_change_param_entity(ty: &ResolvedType) -> bool {
+    matches!(
+        ty,
+        ResolvedType::Entity(_)
+            | ResolvedType::Ref(_)
+            | ResolvedType::Owned { .. }
+            | ResolvedType::Arrow(_)
+    )
 }
 
-fn build_base_and_candidates(
-    inp: &BuildFamilyInput<'_>,
-    b_coords: &[(String, ScalarLit)],
-    field_types: &BTreeMap<String, ResolvedType>,
-    zero: &ScalarLit,
-    default_origin: &SourceRef,
-) -> Result<BaseAndCandidates, InterpLowerStop> {
-    let (b_vars, base_value, reading_q) = if b_coords.is_empty() {
-        (
-            vec!["__const_base".to_owned()],
-            vec![zero.clone()],
-            vec![PolyExpr::Const(zero.clone())],
-        )
-    } else {
-        (
-            b_coords.iter().map(|(c, _)| format!("b:{c}")).collect(),
-            b_coords.iter().map(|(_, v)| v.clone()).collect(),
-            b_coords
-                .iter()
-                .map(|(c, _)| PolyExpr::ParamVar(c.clone()))
-                .collect(),
-        )
-    };
-
-    let mut c_vars: Vec<String> = if b_coords.is_empty() {
-        vec!["__cand_const".to_owned()]
-    } else {
-        b_coords.iter().map(|(c, _)| format!("c:{c}")).collect()
-    };
-    let pi: Vec<PolyExpr> = if b_coords.is_empty() {
-        vec![PolyExpr::Const(zero.clone())]
-    } else {
-        c_vars
-            .iter()
-            .map(|c| PolyExpr::ParamVar(c.clone()))
-            .collect()
-    };
-
-    if let Some(ch) = inp.change {
-        if !ch
-            .params
-            .iter()
-            .all(|(_, ty)| matches!(ty, ResolvedType::Entity(_) | ResolvedType::Arrow(_)))
-        {
-            return Err(InterpLowerStop::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                missing_slots: BTreeSet::new(),
-                detail: format!(
-                    "change `{}` has free scalar parameters; evaluate finite choices or solve directly",
-                    ch.qname
-                ),
-            });
-        }
-        let mut cands = Vec::new();
-        let pt: BTreeMap<String, String> = ch
-            .params
-            .iter()
-            .filter_map(|(n, t)| match t {
-                ResolvedType::Entity(q) | ResolvedType::Arrow(q) => Some((n.clone(), q.clone())),
-                _ => None,
-            })
-            .collect();
-        for (cl_idx, cl) in ch.raw_ast.clauses.iter().enumerate() {
-            if let ChangeClause::Allow {
-                target,
-                field,
-                value,
-                ..
-            } = cl
-                && let Some(tq) = pt.get(target)
-            {
-                for (subj_id, subj) in &inp.snap.subjects {
-                    if subj.type_qname != *tq && !subj.type_qname.ends_with(&format!(".{tq}")) {
-                        continue;
-                    }
-                    let coord = format!("{subj_id}.{field}");
-                    let cname = format!("c:{coord}");
-                    if !c_vars.contains(&cname) {
-                        c_vars.push(cname.clone());
-                    }
-                    let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
-                    let mut env = BTreeMap::new();
-                    env.insert(
-                        target.clone(),
-                        EvalVal::Known(IrValue::SubjectRef {
-                            snapshot: inp.snap_id.to_owned(),
-                            subject: subj_id.clone(),
-                        }),
-                    );
-                    let lit = eval_expr_to_scalar(inp, value, &env, &ty)?;
-                    let mut assigns = BTreeMap::new();
-                    for (bc, bv) in b_coords {
-                        assigns.insert(format!("c:{bc}"), CoordValue::Observed(bv.clone()));
-                    }
-                    assigns.insert(cname, CoordValue::Observed(lit));
-                    cands.push(CandidateMember {
-                        id: format!("{}_{subj_id}_{field}_{cl_idx}", ch.name),
-                        assignments: assigns,
-                        origin: default_origin.clone(),
-                    });
-                }
-            }
-        }
-        for cm in &mut cands {
-            for cv in &c_vars {
-                cm.assignments
-                    .entry(cv.clone())
-                    .or_insert_with(|| CoordValue::Observed(zero.clone()));
-            }
-        }
-        if !cands.is_empty() {
-            return Ok(BaseAndCandidates {
-                b_vars,
-                base_value,
-                reading_q,
-                c_vars,
-                pi,
-                cand_members: cands,
-            });
-        }
+pub(crate) fn resolve_entity_type_name(ty: &ResolvedType) -> Option<&str> {
+    match ty {
+        ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Arrow(q) => Some(q.as_str()),
+        ResolvedType::Owned { target, .. } => Some(target.as_str()),
+        _ => None,
     }
-
-    let mut id_assigns = BTreeMap::new();
-    if b_coords.is_empty() {
-        id_assigns.insert(
-            "__cand_const".to_owned(),
-            CoordValue::Observed(zero.clone()),
-        );
-    } else {
-        for (bc, bv) in b_coords {
-            id_assigns.insert(format!("c:{bc}"), CoordValue::Observed(bv.clone()));
-        }
-    }
-    let cands = vec![CandidateMember {
-        id: "identity".to_owned(),
-        assignments: id_assigns,
-        origin: default_origin.clone(),
-    }];
-    Ok(BaseAndCandidates {
-        b_vars,
-        base_value,
-        reading_q,
-        c_vars,
-        pi,
-        cand_members: cands,
-    })
-}
-
-fn collect_allowed_change_coords(
-    snap: &IrSnapshot,
-    change_opt: Option<&IrChange>,
-) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let Some(ch) = change_opt else {
-        return out;
-    };
-    for subj in snap.subjects.values() {
-        for rule in &ch.allows {
-            let (tq, fld) = &rule.type_field;
-            if subj.type_qname == *tq || subj.type_qname.ends_with(&format!(".{tq}")) {
-                out.insert(format!("{}.{fld}", subj.id));
-            }
-        }
-    }
-    out
 }
 
 fn eval_ground_branch_val(
@@ -660,7 +525,7 @@ fn eval_ground_branch_val(
     }
 }
 
-fn eval_expr_to_scalar(
+pub(crate) fn eval_expr_to_scalar(
     inp: &BuildFamilyInput<'_>,
     expr: &Expr,
     env: &BTreeMap<String, EvalVal>,
@@ -777,168 +642,6 @@ fn check_branch_satisfies_targets(
         .all(|o| matches!(o.status, InvariantStatus::Established { .. })))
 }
 
-fn try_lower_target_equations_with_change(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    snap: &IrSnapshot,
-    domain: &CoeffDomain,
-    target_invs: &[&IrInvariant],
-    allowed_change_coords: &BTreeSet<String>,
-) -> Vec<NamedPoly> {
-    let mut out = Vec::new();
-    for inv in target_invs {
-        if inv.raw_ast.when_expr.is_some()
-            || !inv.scalar_params.is_empty()
-            || inv.entity_params.len() != 1
-        {
-            continue;
-        }
-        let (pname, _) = &inv.entity_params[0];
-        let Some(subj) = snap.subjects.values().find(|s| {
-            inv.support_fields
-                .iter()
-                .any(|(ent, _)| ent == &s.type_qname || s.type_qname.ends_with(&format!(".{ent}")))
-        }) else {
-            continue;
-        };
-        let mut field_vars = BTreeMap::new();
-        let mut var_names = Vec::new();
-        for fname in subj.fields.keys() {
-            let coord = format!("{}.{fname}", subj.id);
-            let sym = if allowed_change_coords.contains(&coord) {
-                format!("c:{coord}")
-            } else {
-                coord
-            };
-            field_vars.insert(
-                (pname.clone(), fname.clone()),
-                PolyExpr::ParamVar(sym.clone()),
-            );
-            var_names.push(sym);
-        }
-        let mut entity_params = BTreeSet::new();
-        entity_params.insert(pname.clone());
-        let env = PolyLowerEnv {
-            ir,
-            snapshot_id: Some(snap_id),
-            module_name: &inv.module,
-            domain: domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params,
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: BTreeMap::new(),
-        };
-        if let Ok(polys) = formula_to_poly_equations(&inv.raw_ast.body, &env) {
-            for (idx, p) in polys.into_iter().enumerate() {
-                if poly_to_affine_row(&p, &var_names, domain).is_ok() {
-                    out.push(NamedPoly::new(format!("{}:{idx}", inv.qname), p));
-                }
-            }
-        }
-    }
-    out
-}
-
-fn build_candidate_observations(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    domain: &CoeffDomain,
-    branch_coords: &BTreeSet<String>,
-    known_map: &BTreeMap<String, ScalarLit>,
-    origin: &SourceRef,
-) -> Vec<CandidateObservationDecl> {
-    let costs: FieldObserveCosts = collect_field_observe_costs(ir);
-    let subj_types: BTreeMap<String, String> = snap
-        .subjects
-        .iter()
-        .map(|(id, s)| (id.clone(), s.type_qname.clone()))
-        .collect();
-
-    let mut decls = Vec::new();
-    for coord in branch_coords {
-        if known_map.contains_key(coord) {
-            continue;
-        }
-        let (subj, fld) = coord.split_once('.').unwrap_or(("", coord.as_str()));
-        let tq = subj_types.get(subj).map_or("", String::as_str);
-        let cost_val = costs
-            .lookup(tq, fld)
-            .map(ceil_ir_rat)
-            .unwrap_or_else(|| BigInt::from(1));
-        decls.push(CandidateObservationDecl {
-            id: coord.clone(),
-            components: vec![NamedPoly::new(
-                coord.clone(),
-                PolyExpr::ParamVar(coord.clone()),
-            )],
-            cost: Some(cost_val),
-            origin: origin.clone(),
-        });
-    }
-
-    for view in ir.visibility_cover.views.values() {
-        if view.params.len() != 1 {
-            continue;
-        }
-        let (pname, pty) = &view.params[0];
-        let ResolvedType::Entity(tq) = pty else {
-            continue;
-        };
-        let Some(subj) = snap
-            .subjects
-            .values()
-            .find(|s| s.type_qname == *tq || s.type_qname.ends_with(&format!(".{tq}")))
-        else {
-            continue;
-        };
-        let mut field_vars = BTreeMap::new();
-        for fname in subj.fields.keys() {
-            let coord = format!("{}.{fname}", subj.id);
-            if branch_coords.contains(&coord) {
-                field_vars.insert((pname.clone(), fname.clone()), PolyExpr::ParamVar(coord));
-            }
-        }
-        let mut ep = BTreeSet::new();
-        ep.insert(pname.clone());
-        let env = PolyLowerEnv {
-            ir,
-            snapshot_id: Some(&snap.id),
-            module_name: &view.module,
-            domain: domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params: ep,
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: BTreeMap::new(),
-        };
-        if let Ok(poly) = expr_to_poly(&view.raw_ast.body, &env, 0) {
-            let id = format!("view:{}", view.qname);
-            let cost = view
-                .observe_cost
-                .as_ref()
-                .map(ceil_ir_rat)
-                .unwrap_or_else(|| BigInt::from(1));
-            decls.push(CandidateObservationDecl {
-                id: id.clone(),
-                components: vec![NamedPoly::new(id, poly)],
-                cost: Some(cost),
-                origin: origin.clone(),
-            });
-        }
-    }
-
-    decls
-}
-
-fn ceil_ir_rat(r: &archsig_ir::model::IrRat) -> BigInt {
-    if r.den.is_zero() || r.num.is_zero() {
-        BigInt::from(1)
-    } else {
-        (r.num.clone() + r.den.clone() - BigInt::from(1)) / r.den.clone()
-    }
-}
-
 fn value_expr_to_scalar(ve: &ValueExpr, domain: &CoeffDomain) -> Option<ScalarLit> {
     match &ve.kind {
         ValueExprKind::Int(n) => int_to_scalar(n, domain).ok(),
@@ -957,7 +660,7 @@ fn value_expr_to_scalar(ve: &ValueExpr, domain: &CoeffDomain) -> Option<ScalarLi
     }
 }
 
-fn scalar_from_value_or_bool(
+pub(crate) fn scalar_from_value_or_bool(
     val: &IrValue,
     ty: &ResolvedType,
     domain: &CoeffDomain,
