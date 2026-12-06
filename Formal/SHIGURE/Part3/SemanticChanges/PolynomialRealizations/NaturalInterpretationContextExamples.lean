@@ -166,7 +166,7 @@ private def supportedRename {Γ Δ : List presentation.signature.SortType}
     (Set.union_subset (sorts_supported Δ) a.property)⟩
 
 /-- The actual support of a constructed tree retains its antecedent. -/
-private theorem supportedInput {Γ : List presentation.signature.SortType}
+private theorem supported_input {Γ : List presentation.signature.SortType}
     {p q : Formula presentation.signature Γ} (a : Supported p q) :
     Declaration.formulaSupport p ⊆ properContext.declarations :=
   (Declaration.formulaSupport_input_subset_lawBody (P := presentation)
@@ -174,7 +174,7 @@ private theorem supportedInput {Γ : List presentation.signature.SortType}
       ((Declaration.lawBody_subset_derivationOf (P := presentation) Subtype.val a.val).trans a.property)
 
 /-- The actual support of a constructed tree retains its conclusion. -/
-private theorem supportedOutput {Γ : List presentation.signature.SortType}
+private theorem supported_output {Γ : List presentation.signature.SortType}
     {p q : Formula presentation.signature Γ} (a : Supported p q) :
     Declaration.formulaSupport q ⊆ properContext.declarations :=
   (Declaration.formulaSupport_conclusion_subset_derivation (P := presentation) a.val).trans a.property
@@ -520,7 +520,7 @@ private def translationFormulaGraphOfValuesSupported
     replacement
   let filledTree := supportedTransportRight targetFilled.symm pair
   let packed := supportedCut filledTree
-    (supportedDirectPack (values.mapSorts id) (fun i => i) targetBody (supportedOutput filledTree))
+    (supportedDirectPack (values.mapSorts id) (fun i => i) targetBody (supported_output filledTree))
   have shiftedSame :
       (fun {s} (i : Var Γ s) => Renaming.comp (Var.shift Λ) ambient i) =
       (fun {s} (i : Var Γ s) => (ambient i).shift Λ) := rfl
@@ -909,7 +909,7 @@ private def translationPreservesSupported : Supported .truth
   let conclusion := translation.formula (Formula.termEq ActualModelExamples.quantityTerm ActualModelExamples.mixAtZero)
   let q := conclusion.rename (fun i => Var.there (t := ActualModelExamples.SortName.state) i)
   have hp : Declaration.formulaSupport p ⊆ properContext.declarations := by
-    have h := Set.subset_union_right.trans (supportedOutput originalRequiredSupported)
+    have h := Set.subset_union_right.trans (supported_output originalRequiredSupported)
     change ({Declaration.sort ActualModelExamples.SortName.state} ∪ Declaration.formula p) ⊆
       properContext.declarations at h
     exact Set.union_subset (sorts_supported _) (Set.subset_union_right.trans h)
@@ -946,7 +946,7 @@ private def translationPreservesSupported : Supported .truth
         LawWitnessContext => p.rename r) sameRename
     let oldPair := supportedTransportRight pairSame.symm
       (supportedAndLeft (p.rename (fun i => Var.there i)) native hs hn)
-    have ho := supportedOutput oldPair
+    have ho := supported_output oldPair
     let leftOld := supportedCut oldPair
       (supportedAndLeft _ _ (formulaConj_left_supported ho) (formulaConj_right_supported ho))
     let rightOld := supportedCut oldPair
@@ -994,7 +994,7 @@ private def translationPreservesSupported : Supported .truth
         pairGraphs).trans (translation.formula_conj _ _))
     let filled := supportedTransportRight filledSame.symm pair
     let close := supportedCut filled
-      (supportedDirectPack values ρ pTranslated (supportedOutput filled))
+      (supportedDirectPack values ρ pTranslated (supported_output filled))
     have conclusionSame : (Formula.existsMany [ActualModelExamples.SortName.state] pTranslated).rename ρ =
         conclusion.rename ρ := rfl
     let closed := supportedTransportRight conclusionSame close
@@ -1034,7 +1034,7 @@ private def primitiveTermSupported (op : Operation presentation.signature)
   let app := supportedApplicationGraph op (fun i => Term.var i) inputs inputs native hg atValue .here kept
   let duplicate := supportedAndIntro (supportedRefl native hg) (supportedRefl native hg)
   let graph := supportedCut duplicate app
-  let defined := supportedCut graph (supportedGraphAtDefined t inputs .here (supportedOutput graph))
+  let defined := supportedCut graph (supportedGraphAtDefined t inputs .here (supported_output graph))
   exact supportedCut (nativeOutputSupported op kept) (supportedExistsElimPlain defined)
 
 /-- The unary postcomposition tree and its support are generated together from the actual initializer tree. -/
@@ -1049,7 +1049,7 @@ private def postQuantitySupported {Γ : List presentation.signature.SortType}
   let native : Formula presentation.signature (.state :: .state :: Γ) :=
     .atom (.graph (.quantity ()) (stateInput (.there .here)) .here)
   have hp : Declaration.formulaSupport p ⊆ properContext.declarations := by
-    have hDefined := supportedOutput total
+    have hDefined := supported_output total
     have h := Set.subset_union_right.trans hDefined
     change ({Declaration.sort ActualModelExamples.SortName.state} ∪ Declaration.formula t.graph) ⊆
       properContext.declarations at h
@@ -1087,7 +1087,7 @@ private def postQuantitySupported {Γ : List presentation.signature.SortType}
     let graph := supportedApplicationGraph (.quantity ())
       (Term.argsCons (sig := presentation.signature) (Γ := Γ) t Term.argsNil)
       ρ (stateInput (.there .here)) (p.rename (fun i => Var.there i)) shiftedSupport arguments .here kept
-    let defined := supportedCut graph (supportedGraphAtDefined term ρ .here (supportedOutput graph))
+    let defined := supportedCut graph (supportedGraphAtDefined term ρ .here (supported_output graph))
     have same : q.rename (fun i => Var.there i) = term.defined.rename ρ := by
       dsimp only [q]
       rw [Formula.rename_comp]

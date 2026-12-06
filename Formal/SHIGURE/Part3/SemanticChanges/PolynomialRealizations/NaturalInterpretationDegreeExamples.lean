@@ -299,7 +299,7 @@ def degreeBounds (d : ℕ) : PrimitiveDegreeBounds ModelExamples.signature where
   quantity q := nomatch q
 
 /-- The actual interpreted model belongs to the degree-four family. -/
-theorem pulledModel_hasDegreeFour : pulledModel.val.HasDegreeBounds (degreeBounds 4) := by
+theorem pulledModel_has_degree_four : pulledModel.val.HasDegreeBounds (degreeBounds 4) := by
   constructor
   · intro f j
     cases f
@@ -309,23 +309,23 @@ theorem pulledModel_hasDegreeFour : pulledModel.val.HasDegreeBounds (degreeBound
     exact isEmptyElim q
 
 /-- The same interpretation fails the degree-two family at its generic coefficient. -/
-theorem pulledModel_not_hasDegreeTwo : ¬ pulledModel.val.HasDegreeBounds (degreeBounds 2) := by
+theorem pulledModel_not_has_degree_two : ¬ pulledModel.val.HasDegreeBounds (degreeBounds 2) := by
   intro bounded
   have h := bounded.1 () 0
   rw [mem_restrictTotalDegree, pulledModel_coefficient, totalDegree_X_pow] at h
   exact (by decide : ¬ (4 : ℕ) ≤ 2) h
 
 /-- The exact generic replacement-term predicate accepts the actual degree-four interpretation. -/
-theorem interpretation_hasDegreeFour :
+theorem interpretation_has_degree_four :
     TranslationDegreeAt interpretation ActualModelExamples.model (degreeBounds 4) :=
   (ActualModelExamples.model.interpretationPullback_hasDegreeBounds_iff
-    interpretation (degreeBounds 4)).1 pulledModel_hasDegreeFour
+    interpretation (degreeBounds 4)).1 pulledModel_has_degree_four
 
 /-- The same exact predicate rejects degree two by the actual interpreted-model iff. -/
-theorem interpretation_not_hasDegreeTwo :
+theorem interpretation_not_has_degree_two :
     ¬ TranslationDegreeAt interpretation ActualModelExamples.model (degreeBounds 2) := by
   intro bounded
-  exact pulledModel_not_hasDegreeTwo
+  exact pulledModel_not_has_degree_two
     ((ActualModelExamples.model.interpretationPullback_hasDegreeBounds_iff
       interpretation (degreeBounds 2)).2 bounded)
 

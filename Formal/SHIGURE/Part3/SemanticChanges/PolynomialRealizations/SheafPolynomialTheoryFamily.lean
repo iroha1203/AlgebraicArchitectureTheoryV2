@@ -545,7 +545,7 @@ def schemeRows : TheoryRows Scheme.{u}ᵒᵖ PolynomialRealizations.PolynomialTh
       i.unop.hom (fun representative => interpretation_coefficient_square f.unop representative)
 
 /-- Native coefficient identity is natural across the whole actual theory action. -/
-theorem schemeUnitNatural (X : Scheme.{u}ᵒᵖ) : schemeRows.UnitNatural X := by
+theorem scheme_unit_natural (X : Scheme.{u}ᵒᵖ) : schemeRows.UnitNatural X := by
   intro T S i
   apply TheoryRows.rectangle_by_tests
     (test := fun s : S.unop.obj.signature.SortType => carrier (X := X.unop) (T := S.unop.obj) s)
@@ -567,7 +567,7 @@ theorem schemeUnitNatural (X : Scheme.{u}ᵒᵖ) : schemeRows.UnitNatural X := b
       rfl)
 
 /-- Native coefficient composition is natural across every interpreted object and arbitrary rectangular arrow. -/
-theorem schemeCompNatural {X Y Z : Scheme.{u}ᵒᵖ} (f : X ⟶ Y) (g : Y ⟶ Z) :
+theorem scheme_comp_natural {X Y Z : Scheme.{u}ᵒᵖ} (f : X ⟶ Y) (g : Y ⟶ Z) :
     schemeRows.CompNatural f g := by
   intro T S i
   apply TheoryRows.rectangle_by_tests
@@ -592,7 +592,7 @@ theorem schemeCompNatural {X Y Z : Scheme.{u}ᵒᵖ} (f : X ⟶ Y) (g : Y ⟶ Z)
 
 /-- Setting 7.1's actual scheme-valued polynomial family, built from the original model and module data. -/
 def schemeCoefficientFamily : CoefficientTheoryFamily Scheme.{u}ᵒᵖ PolynomialRealizations.PolynomialTheory.{u} :=
-  schemeRows.assemble schemeUnitNatural schemeCompNatural
+  schemeRows.assemble scheme_unit_natural scheme_comp_natural
 
 /-- Every fiber retains all independent actual structures and their original rank labels. -/
 @[simp] theorem schemeCoefficientFamily_fiber (X : Scheme.{u}ᵒᵖ) (T : PolynomialRealizations.PolynomialTheory.{u}) :
@@ -613,33 +613,33 @@ theorem schemeCoefficientFamily_interchange {X Y : Scheme.{u}ᵒᵖ} (f : X ⟶ 
     {S T : PolynomialRealizations.PolynomialTheory.{u}} (i : S ⟶ T) :
     schemeCoefficientFamily.interchange f i =
       eqToIso (congrArg Cat.Hom.toFunctor (schemeRows.square f i.op)) :=
-  schemeRows.readInterchange schemeUnitNatural schemeCompNatural f i
+  schemeRows.readInterchange scheme_unit_natural scheme_comp_natural f i
 
 /-- The assembled coefficient unit retains the entire actual native module identity comparison. -/
 theorem schemeCoefficientFamily_coefficientUnit (X : Scheme.{u}ᵒᵖ)
     (T : PolynomialRealizations.PolynomialTheory.{u}) :
     schemeCoefficientFamily.coefficientUnit X T = pullbackId (T := T.obj) X.unop :=
-  schemeRows.readCoeffUnit schemeUnitNatural schemeCompNatural X T
+  schemeRows.readCoeffUnit scheme_unit_natural scheme_comp_natural X T
 
 /-- The assembled coefficient compositor retains the whole forward native module composition comparison. -/
 theorem schemeCoefficientFamily_coefficientComposition {X Y Z : Scheme.{u}ᵒᵖ}
     (f : X ⟶ Y) (g : Y ⟶ Z) (T : PolynomialRealizations.PolynomialTheory.{u}) :
     schemeCoefficientFamily.coefficientComposition f g T = pullbackComp (T := T.obj) f.unop g.unop :=
-  schemeRows.readCoeffComp schemeUnitNatural schemeCompNatural f g T
+  schemeRows.readCoeffComp scheme_unit_natural scheme_comp_natural f g T
 
 /-- The theory unit is exactly the existing native whole-functor identity comparison. -/
 theorem schemeCoefficientFamily_theoryUnit (X : Scheme.{u}ᵒᵖ)
     (T : PolynomialRealizations.PolynomialTheory.{u}) :
     schemeCoefficientFamily.theoryUnit X T =
       eqToIso (congrArg Cat.Hom.toFunctor (schemeRows.pull_id X (op T))).symm :=
-  schemeRows.readUnit schemeUnitNatural schemeCompNatural X T
+  schemeRows.readUnit scheme_unit_natural scheme_comp_natural X T
 
 /-- The theory compositor is exactly the existing native whole-functor composition comparison. -/
 theorem schemeCoefficientFamily_theoryComposition (X : Scheme.{u}ᵒᵖ)
     {S T V : PolynomialRealizations.PolynomialTheory.{u}} (i : S ⟶ T) (j : T ⟶ V) :
     schemeCoefficientFamily.theoryComposition X i j =
       eqToIso (congrArg Cat.Hom.toFunctor (schemeRows.pull_comp X j.op i.op)).symm :=
-  schemeRows.readComp schemeUnitNatural schemeCompNatural X i j
+  schemeRows.readComp scheme_unit_natural scheme_comp_natural X i j
 
 /-- Forgetting the separate bound commutes with the original bounded model's actual scheme pullback. -/
 theorem pullback_ofBounded {rank : T.signature.SortType → ℕ}

@@ -123,7 +123,7 @@ theorem NaturalStructure.toSheafOnCarriers_eq_of_chartMaps
 
 /-- Mapping an assignment by a pointwise identity family is proved before
 any actual chart or native model map is substituted. -/
-private theorem assignmentMapIdentity {I : Type u} {E : I → Type u} {Γ : List I}
+private theorem assignment_map_identity {I : Type u} {E : I → Type u} {Γ : List I}
     (φ : ∀ s, E s → E s) (raw : ∀ s x, φ s x = x) (xs : Assignment E Γ) :
     xs.map φ = xs := by
   apply Assignment.ext
@@ -133,7 +133,7 @@ private theorem assignmentMapIdentity {I : Type u} {E : I → Type u} {Γ : List
 /-- Whole model equality follows from original native maps whose carrier
 functions are identities. Structure extensionality is checked with abstract
 models and maps, before chart constructors are specialized. -/
-private theorem naturalModelEqOfIdentityMaps {R : Type u} [CommRing R]
+private theorem natural_model_eq_of_identity_maps {R : Type u} [CommRing R]
     {T : Theory.{u}} [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
     {rank : T.signature.SortType → ℕ} (M N : NaturalModel R T rank)
     (φ : ∀ (K : Type u) [CommRing K] [Algebra R K], M.evaluate K ⟶ N.evaluate K)
@@ -145,7 +145,7 @@ private theorem naturalModelEqOfIdentityMaps {R : Type u} [CommRing R]
   refine Structure.ext rfl (heq_of_eq ?_) (heq_of_eq ?_) (heq_of_eq ?_) ?_ (heq_of_eq ?_)
   · funext op xs
     have comm := (φ K).hom.total_comm op xs
-    rw [raw, assignmentMapIdentity (φ K).hom.onSort (raw K) xs] at comm
+    rw [raw, assignment_map_identity (φ K).hom.onSort (raw K) xs] at comm
     exact comm
   · funext r
     exact isEmptyElim r
@@ -154,12 +154,12 @@ private theorem naturalModelEqOfIdentityMaps {R : Type u} [CommRing R]
   · exact Function.hfunext (by rfl) (fun p _ _ => isEmptyElim p)
   · funext q xs
     have comm := (φ K).hom.quantity_comm q xs
-    rw [raw, assignmentMapIdentity (φ K).hom.onSort (raw K) xs] at comm
+    rw [raw, assignment_map_identity (φ K).hom.onSort (raw K) xs] at comm
     exact comm
 
 /-- The actual independent source receives its bound through the proved
 whole reconstruction equality, with abstract maps kept as variables. -/
-private theorem degreeBoundsOfChartMaps
+private theorem degree_bounds_of_chart_maps
     {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial]
     (rank : sig.SortType → ℕ) (N : NaturalStructure Γ(X, ⊤) sig rank)
     (d : PrimitiveDegreeBounds sig) (bounded : N.HasDegreeBounds d)
@@ -208,7 +208,7 @@ theorem LocallyFreePolynomialModels.interpretationPullback_hasDegreeBounds_of_af
       i.pullback.mapIso (target.freeChartTestModelIso dT frame K ≪≫
         eqToIso (congrArg (fun C : NaturalModel Γ(X, ⊤) T A.1 => C.evaluate K) hN)) ≪≫
           eqToIso (N.interpretationPullback_evaluate i K).symm
-  exact degreeBoundsOfChartMaps (A.1 ∘ i.onSort) (N.interpretationPullback i).val
+  exact degree_bounds_of_chart_maps (A.1 ∘ i.onSort) (N.interpretationPullback i).val
     dS sourceBounded (A.interpretationPullback i).str sourceFrame
     (fun K _ _ => (chartIso K).hom.hom) (by
       intro K _ _ s x
@@ -241,7 +241,7 @@ theorem LocallyFreePolynomialModels.toChartNaturalModel_boundedInterpretationPul
           i.pullback.mapIso (target.freeChartTestModelIso dT frame K ≪≫
             eqToIso (congrArg (fun C : NaturalModel Γ(X, ⊤) T A.1 => C.evaluate K) hN)) ≪≫
               eqToIso (N.interpretationPullback_evaluate i K).symm).hom
-  apply naturalModelEqOfIdentityMaps M (N.interpretationPullback i) φ
+  apply natural_model_eq_of_identity_maps M (N.interpretationPullback i) φ
   intro K _ _ s x
   let e := freeChartCarrierPointEquiv (A.1 ∘ i.onSort) source.str.carrier
     (fun s => frame (i.onSort s)) K s

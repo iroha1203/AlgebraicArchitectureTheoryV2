@@ -94,7 +94,7 @@ theorem contextModels_map {U V : (DeclarationContext P)ᵒᵖ} (f : U ⟶ V) :
 def contextCoefficientFamily (P : PrimitivePresentation.{u})
     [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial] :
     CoefficientTheoryFamily CommRingCat.{u} (DeclarationContext P) :=
-  polynomialRows.reindexFamily (contextTheory P).op polynomialUnitNatural polynomialCompNatural
+  polynomialRows.reindexFamily (contextTheory P).op polynomial_unit_natural polynomial_comp_natural
 
 /-- The reindexed context fiber retains all ranks and all independent original natural models. -/
 theorem contextCoefficientFamily_fiber (R : CommRingCat.{u}) (U : DeclarationContext P) :
@@ -112,22 +112,22 @@ theorem contextCoefficientFamily_interchange {R S : CommRingCat.{u}} (b : R ⟶ 
     (contextCoefficientFamily P).interchange b (homOfLE inside) =
       polynomialCoefficientFamily.interchange b ((contextTheory P).map (homOfLE inside)) :=
   (((polynomialRows.reindex (contextTheory P).op).readInterchange
-    (polynomialRows.reindex_unitNatural (contextTheory P).op polynomialUnitNatural)
-    (polynomialRows.reindex_compNatural (contextTheory P).op polynomialCompNatural) b (homOfLE inside))).trans
-      (polynomialRows.readInterchange polynomialUnitNatural polynomialCompNatural b
+    (polynomialRows.reindex_unitNatural (contextTheory P).op polynomial_unit_natural)
+    (polynomialRows.reindex_compNatural (contextTheory P).op polynomial_comp_natural) b (homOfLE inside))).trans
+      (polynomialRows.readInterchange polynomial_unit_natural polynomial_comp_natural b
         ((contextTheory P).map (homOfLE inside))).symm
 
 /-- The actual context-inclusion arrow satisfies the global coefficient-unit modification square. -/
 theorem context_coefficientUnit {U V : DeclarationContext P} (inside : U ≤ V)
     (R : CommRingCat.{u}) :
     polynomialRows.UnitAt R ((contextTheory P).map (homOfLE inside)).op :=
-  polynomialUnitNatural R _
+  polynomial_unit_natural R _
 
 /-- The same actual context-inclusion arrow satisfies the global scalar-tower modification square. -/
 theorem context_coefficientComposition {U V : DeclarationContext P} (inside : U ≤ V)
     {R S E : CommRingCat.{u}} (b : R ⟶ S) (c : S ⟶ E) :
     polynomialRows.CompAt b c ((contextTheory P).map (homOfLE inside)).op :=
-  polynomialCompNatural b c _
+  polynomial_comp_natural b c _
 
 section Chosen
 
@@ -144,7 +144,7 @@ def chosenTheory (C : D.ClosedContextFamily) : J ⥤ PolynomialTheory.{u} where
 
 /-- At every original admissible context, reuse the actual global coefficient/theory family. -/
 def chosenCoefficientFamily (C : D.ClosedContextFamily) : CoefficientTheoryFamily CommRingCat.{u} J :=
-  polynomialRows.reindexFamily (chosenTheory D C).op polynomialUnitNatural polynomialCompNatural
+  polynomialRows.reindexFamily (chosenTheory D C).op polynomial_unit_natural polynomial_comp_natural
 
 /-- The chosen-context family has precisely the entire original independent selected-model fiber. -/
 theorem chosenCoefficientFamily_fiber (C : D.ClosedContextFamily) (R : CommRingCat.{u}) (i : J) :
@@ -237,14 +237,14 @@ def chosenContextRows (R : Type u) [CommRing R] : TheoryRows D.ClosedContextFami
   square {_C _E} e {_X _Y} f := (chosenContextRestriction (R := R) D (leOfHom e.unop)).naturality f
 
 /-- Actual context units satisfy the row-assembler's modification condition. -/
-theorem chosenContextUnitNatural (R : Type u) [CommRing R] (C : D.ClosedContextFamilyᵒᵖ) :
+theorem chosen_context_unit_natural (R : Type u) [CommRing R] (C : D.ClosedContextFamilyᵒᵖ) :
     (chosenContextRows D R).UnitNatural C := by
   apply (chosenContextRows D R).unitOfTransport C
   intro i
   exact ⟨(contextModelsAt D i.unop R).map_id C, rfl⟩
 
 /-- Actual context compositors satisfy the same row-assembler's modification condition. -/
-theorem chosenContextCompNatural (R : Type u) [CommRing R]
+theorem chosen_context_comp_natural (R : Type u) [CommRing R]
     {C E F : D.ClosedContextFamilyᵒᵖ} (f : C ⟶ E) (g : E ⟶ F) :
     (chosenContextRows D R).CompNatural f g := by
   apply (chosenContextRows D R).compOfTransport f g
@@ -253,7 +253,7 @@ theorem chosenContextCompNatural (R : Type u) [CommRing R]
 
 /-- The actual admissible context/theory family includes all unit, composition and interchange coherence. -/
 def chosenContextFamily (R : Type u) [CommRing R] : CoefficientTheoryFamily D.ClosedContextFamilyᵒᵖ J :=
-  (chosenContextRows D R).assemble (chosenContextUnitNatural D R) (chosenContextCompNatural D R)
+  (chosenContextRows D R).assemble (chosen_context_unit_natural D R) (chosen_context_comp_natural D R)
 
 /-- The assembled context action is precisely the complete native polynomial reduct. -/
 theorem chosenContextFamily_change {C E : D.ClosedContextFamily} (inside : C ≤ E) (i : J) :

@@ -101,7 +101,7 @@ theorem contextModels_map {U V : (DeclarationContext P)ᵒᵖ} (f : U ⟶ V) :
 def contextCoefficientFamily (P : PrimitivePresentation.{u})
     [IsEmpty P.signature.Rel] [IsEmpty P.signature.Partial] :
     CoefficientTheoryFamily Scheme.{u}ᵒᵖ (DeclarationContext P) :=
-  schemeRows.reindexFamily (ContextFamilies.contextTheory P).op schemeUnitNatural schemeCompNatural
+  schemeRows.reindexFamily (ContextFamilies.contextTheory P).op scheme_unit_natural scheme_comp_natural
 
 /-- Native context fibers keep every actual independent locally free model and its original rank labels. -/
 @[simp] theorem contextCoefficientFamily_fiber (X : Scheme.{u}ᵒᵖ) (U : DeclarationContext P) :
@@ -120,21 +120,21 @@ theorem contextCoefficientFamily_interchange {X Y : Scheme.{u}ᵒᵖ} (f : X ⟶
     (contextCoefficientFamily P).interchange f (homOfLE inside) =
       schemeCoefficientFamily.interchange f ((ContextFamilies.contextTheory P).map (homOfLE inside)) :=
   (((schemeRows.reindex (ContextFamilies.contextTheory P).op).readInterchange
-    (schemeRows.reindex_unitNatural (ContextFamilies.contextTheory P).op schemeUnitNatural)
-    (schemeRows.reindex_compNatural (ContextFamilies.contextTheory P).op schemeCompNatural) f (homOfLE inside))).trans
-      (schemeRows.readInterchange schemeUnitNatural schemeCompNatural f
+    (schemeRows.reindex_unitNatural (ContextFamilies.contextTheory P).op scheme_unit_natural)
+    (schemeRows.reindex_compNatural (ContextFamilies.contextTheory P).op scheme_comp_natural) f (homOfLE inside))).trans
+      (schemeRows.readInterchange scheme_unit_natural scheme_comp_natural f
         ((ContextFamilies.contextTheory P).map (homOfLE inside))).symm
 
 /-- The actual context-name arrow satisfies the existing native scheme-unit modification square. -/
 theorem context_coefficientUnit {U V : DeclarationContext P} (inside : U ≤ V) (X : Scheme.{u}ᵒᵖ) :
     schemeRows.UnitAt X ((ContextFamilies.contextTheory P).map (homOfLE inside)).op :=
-  schemeUnitNatural X _
+  scheme_unit_natural X _
 
 /-- Its scheme tower is the same actual native module-composition modification square. -/
 theorem context_coefficientComposition {U V : DeclarationContext P} (inside : U ≤ V)
     {X Y Z : Scheme.{u}ᵒᵖ} (f : X ⟶ Y) (g : Y ⟶ Z) :
     schemeRows.CompAt f g ((ContextFamilies.contextTheory P).map (homOfLE inside)).op :=
-  schemeCompNatural f g _
+  scheme_comp_natural f g _
 
 section Supported
 
@@ -185,7 +185,7 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
 
 /-- Keep the original admissible context family and all original chosen representative indices. -/
 def chosenCoefficientFamily (C : D.ClosedContextFamily) : CoefficientTheoryFamily Scheme.{u}ᵒᵖ J :=
-  schemeRows.reindexFamily (ContextFamilies.chosenTheory D C).op schemeUnitNatural schemeCompNatural
+  schemeRows.reindexFamily (ContextFamilies.chosenTheory D C).op scheme_unit_natural scheme_comp_natural
 
 /-- All independent selected locally free models occur in the actual scheme fiber. -/
 @[simp] theorem chosenCoefficientFamily_fiber (C : D.ClosedContextFamily) (X : Scheme.{u}ᵒᵖ) (i : J) :
@@ -247,14 +247,14 @@ def chosenContextRows (X : Scheme.{u}) : TheoryRows D.ClosedContextFamilyᵒᵖ 
   square {_C _E} e {_X _Y} f := (chosenContextRestriction (X := X) D (leOfHom e.unop)).naturality f
 
 /-- Only these ordinary context-order unit cells are equality transports; scheme unit cells remain native. -/
-theorem chosenContextUnitNatural (X : Scheme.{u}) (C : D.ClosedContextFamilyᵒᵖ) :
+theorem chosen_context_unit_natural (X : Scheme.{u}) (C : D.ClosedContextFamilyᵒᵖ) :
     (chosenContextRows D X).UnitNatural C := by
   apply (chosenContextRows D X).unitOfTransport C
   intro i
   exact ⟨(contextModelsAt D i.unop X).map_id C, rfl⟩
 
 /-- Ordinary context composition supplies the modification for its actual row assembler. -/
-theorem chosenContextCompNatural (X : Scheme.{u}) {C E F : D.ClosedContextFamilyᵒᵖ}
+theorem chosen_context_comp_natural (X : Scheme.{u}) {C E F : D.ClosedContextFamilyᵒᵖ}
     (f : C ⟶ E) (g : E ⟶ F) : (chosenContextRows D X).CompNatural f g := by
   apply (chosenContextRows D X).compOfTransport f g
   intro i
@@ -262,7 +262,7 @@ theorem chosenContextCompNatural (X : Scheme.{u}) {C E F : D.ClosedContextFamily
 
 /-- All admissible context/theory units, towers and interchange cells use the same actual native rows. -/
 def chosenContextFamily (X : Scheme.{u}) : CoefficientTheoryFamily D.ClosedContextFamilyᵒᵖ J :=
-  (chosenContextRows D X).assemble (chosenContextUnitNatural D X) (chosenContextCompNatural D X)
+  (chosenContextRows D X).assemble (chosen_context_unit_natural D X) (chosen_context_comp_natural D X)
 
 /-- The assembled context change is the entire actual declaration-restriction functor. -/
 @[simp] theorem chosenContextFamily_change {C E : D.ClosedContextFamily} (inside : C ≤ E) (i : J) :
