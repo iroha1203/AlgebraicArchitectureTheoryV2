@@ -25,7 +25,7 @@ use num_bigint::BigInt;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b1";
+pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b2";
 
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]

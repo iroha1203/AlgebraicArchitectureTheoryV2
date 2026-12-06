@@ -6,6 +6,7 @@ pub mod expr;
 pub mod observe;
 pub mod overlay;
 pub mod repair;
+mod repair_helpers;
 pub mod value_ops;
 pub mod verify_eval;
 

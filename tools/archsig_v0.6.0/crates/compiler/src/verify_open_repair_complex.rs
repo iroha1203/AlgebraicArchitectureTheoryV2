@@ -693,6 +693,7 @@ fn append_subject_equation_faces(
         var_polys: BTreeMap::new(),
         entity_params: b.inv.entity_params.iter().map(|(n, _)| n.clone()).collect(),
         field_vars,
+        post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
     };
     let polys = formula_to_poly_equations(&b.inv.raw_ast.body, &p_env)

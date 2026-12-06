@@ -1,0 +1,472 @@
+//! 経路 7: `solve --future-req <inv>` → `multi_lift` (`future_req`: 1 次持ち上げ障害・Fitting チャート・表示比較)。
+
+use crate::poly_lower::{PolyLowerError, detect_coeff_domain};
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire,
+};
+use crate::solve::SolveRequest;
+use crate::solve_future_req_lower::{
+    FreqErrKind, FutureReqSpecArgs, build_future_req_spec, collect_compare_invs,
+    parse_req_directions,
+};
+use archsig_eval::{EvalError, resolve_invariant};
+use archsig_ir::store::CommandCacheKey;
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrChange, IrError,
+    IrInvariant, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    UndeterminedCode, Verdict, WireJson,
+};
+use archsig_lang::ast::expr::Expr;
+use archsig_lang::ast::law::{ChangeClause, InvariantRole};
+use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::multi_lift::validate_multi_lift_task;
+use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::ir::term::CoeffDomain;
+use archsig_shigure::solve_multi_lift_task;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub fn run_solve_future_req(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    ch: &IrChange,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let target_inv_name = req.future_req.as_deref().ok_or_else(|| {
+        IrError::usage("missing_flag", "`--future-req` requires an invariant name")
+    })?;
+    let freq_inv = resolve_invariant(ctx.ir, target_inv_name).map_err(eval_err_to_ir)?;
+
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        ("future_req", WireJson::Str(freq_inv.qname.clone())),
+    ]);
+
+    if freq_inv.scalar_params.is_empty() {
+        return finalize_freq_undet(FreqUndetArgs {
+            ctx,
+            canon,
+            cache_key,
+            inv_qname: &freq_inv.qname,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "invariant `{}` has no future requirement scalar parameter(s)",
+                freq_inv.qname
+            ),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
+    let req_vars: Vec<String> = freq_inv
+        .scalar_params
+        .iter()
+        .map(|(n, _)| n.clone())
+        .collect();
+    let req_set: BTreeSet<&str> = req_vars.iter().map(String::as_str).collect();
+    for k in req.req_dirs.keys() {
+        if !req_set.contains(k.as_str()) {
+            return Err(IrError::usage(
+                "unknown_req_dir_var",
+                format!(
+                    "`--req-dir` references unknown scalar parameter `{k}` (expected one of: {})",
+                    req_vars.join(", ")
+                ),
+            ));
+        }
+    }
+
+    let internal_vars: Vec<String> = ch
+        .params
+        .iter()
+        .filter(|(_, ty)| matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)))
+        .map(|(n, _)| n.clone())
+        .collect();
+    if internal_vars.is_empty() {
+        return finalize_freq_undet(FreqUndetArgs {
+            ctx,
+            canon,
+            cache_key,
+            inv_qname: &freq_inv.qname,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "change `{}` has no scalar internal adjustment variables for `--future-req`",
+                ch.qname
+            ),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
+    let req_set_owned: BTreeSet<String> = req_vars.iter().cloned().collect();
+    for iv in &internal_vars {
+        if req_set_owned.contains(iv) {
+            return Err(IrError::usage(
+                "parameter_name_collision",
+                format!("internal variable `{iv}` collides with requirement parameter name"),
+            ));
+        }
+    }
+
+    // 対象モジュール群（ch モジュール + future_req モジュール + --compare-law モジュール）から係数環を判定
+    let comp_invs = collect_compare_invs(ctx, &req.compare_laws)?;
+    let comp_mods: BTreeSet<&str> = req.compare_laws.iter().map(String::as_str).collect();
+    let mut base_invs: Vec<&IrInvariant> = ctx
+        .ir
+        .constraint_system
+        .invariants
+        .values()
+        .filter(|i| {
+            i.role == InvariantRole::Required
+                && i.scalar_params.is_empty()
+                && !comp_mods.contains(i.module.as_str())
+        })
+        .collect();
+    for t in &req.targets {
+        let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
+        if !base_invs.iter().any(|b| b.qname == inv.qname) {
+            base_invs.push(inv);
+        }
+    }
+
+    let mut dom_exprs: Vec<&Expr> = vec![&freq_inv.raw_ast.body];
+    let mut dom_params = freq_inv.entity_params.clone();
+    dom_params.extend(freq_inv.scalar_params.iter().cloned());
+    dom_params.extend(ch.params.iter().cloned());
+    for cl in &ch.raw_ast.clauses {
+        match cl {
+            ChangeClause::Allow { value, .. } => dom_exprs.push(value),
+            ChangeClause::Goal { expr, .. } => dom_exprs.push(expr),
+            _ => {}
+        }
+    }
+    for inv in &base_invs {
+        dom_exprs.push(&inv.raw_ast.body);
+        dom_params.extend(inv.entity_params.iter().cloned());
+    }
+    for (_, cinvs) in &comp_invs {
+        for inv in cinvs {
+            dom_exprs.push(&inv.raw_ast.body);
+            dom_params.extend(inv.entity_params.iter().cloned());
+            dom_params.extend(inv.scalar_params.iter().cloned());
+        }
+    }
+
+    let domain = match detect_coeff_domain(&dom_exprs, &dom_params, ctx.ir, &freq_inv.module) {
+        Ok(d) => d,
+        Err(PolyLowerError::UnsupportedCoeffDomain(msg)) => {
+            return finalize_freq_undet(FreqUndetArgs {
+                ctx,
+                canon,
+                cache_key,
+                inv_qname: &freq_inv.qname,
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                detail: msg,
+                acts: Vec::new(),
+                inputs_doc,
+            });
+        }
+        Err(e) => {
+            return finalize_freq_undet(FreqUndetArgs {
+                ctx,
+                canon,
+                cache_key,
+                inv_qname: &freq_inv.qname,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: e.message(),
+                acts: Vec::new(),
+                inputs_doc,
+            });
+        }
+    };
+
+    // 非体係数（Z 等）は `computations.md §2.2` の通り `unsupported_coeff_ring`
+    if !matches!(domain, CoeffDomain::Q | CoeffDomain::Fp(_)) {
+        return finalize_freq_undet(FreqUndetArgs {
+            ctx,
+            canon,
+            cache_key,
+            inv_qname: &freq_inv.qname,
+            code: UndeterminedCode::UnsupportedCoeffRing,
+            detail: format!(
+                "`--future-req` requires a field coefficient domain (`Q` or `Fp(p)`), found `{domain}`"
+            ),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
+    let req_dirs = parse_req_directions(&req_vars, &req.req_dirs, &domain)?;
+
+    let spec = match build_future_req_spec(FutureReqSpecArgs {
+        ctx,
+        snap_id,
+        ch,
+        freq_inv,
+        base_invs: &base_invs,
+        comp_invs: &comp_invs,
+        req_vars: &req_vars,
+        internal_vars: &internal_vars,
+        requirements: req_dirs,
+        domain: &domain,
+        req,
+    }) {
+        Ok(s) => s,
+        Err(FreqErrKind::Error(e)) => return Err(e),
+        Err(FreqErrKind::Undetermined(code, detail)) => {
+            return finalize_freq_undet(FreqUndetArgs {
+                ctx,
+                canon,
+                cache_key,
+                inv_qname: &freq_inv.qname,
+                code,
+                detail,
+                acts: Vec::new(),
+                inputs_doc,
+            });
+        }
+    };
+
+    let checked = validate_multi_lift_task(spec).map_err(|e| {
+        IrError::invalid(
+            "multi_lift_validation",
+            format!("future_req spec validation failed: {e:?}"),
+        )
+    })?;
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_multi_lift_task(&checked))
+    {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::MultiLift],
+                inputs_doc,
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    let checks = shigure_checks_to_ir(&sh_out.applicability);
+    let mut certs = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut candidates = Vec::new();
+
+    if let Some(ml) = &sh_out.multi_lift
+        && let Some(fr) = &ml.future_req
+    {
+        let wire = shigure_json_to_wire(&fr.to_json());
+        certs.insert("future_req".to_owned(), wire);
+        for (ci, c) in fr.candidates.iter().enumerate() {
+            let all_lift = c.requirement_lifts.iter().all(|r| r.liftable);
+            let lost_count: usize = c
+                .theory_comparisons
+                .iter()
+                .map(|tc| tc.lost_tangent_directions.len())
+                .sum();
+            let cand_wire = WireJson::obj([
+                ("id", WireJson::Str(c.id.clone())),
+                ("base_point_valid", WireJson::Bool(c.base_point_valid)),
+                ("rank_jz", WireJson::Nat(c.rank_jz as u64)),
+                ("torsor_dim", WireJson::Nat(c.torsor_dim as u64)),
+                ("coker_jz_dim", WireJson::Nat(c.coker_jz_dim as u64)),
+                ("smooth_chart_exists", WireJson::Bool(c.smooth_chart_exists)),
+                (
+                    "nonzero_minors",
+                    WireJson::Nat(c.nonzero_minors.len() as u64),
+                ),
+            ]);
+            candidates.push(CandidateEntry {
+                index: ci,
+                kind: "future_req_candidate".to_owned(),
+                label: format!(
+                    "{} (coker_dim={}, smooth={}, liftable={}, lost_dirs={lost_count})",
+                    c.id, c.coker_jz_dim, c.smooth_chart_exists, all_lift
+                ),
+                cost: None,
+                payload: cand_wire.clone(),
+            });
+            if !all_lift || !c.base_point_valid {
+                findings.push(Finding {
+                    id: format!("f_freq_obs_{ci}"),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: "future_req_lift_obstructed".to_owned(),
+                    title: format!(
+                        "将来要求 1 次持ち上げ障害（candidate={}, coker(J_z) 次元={}, smooth_chart={}）",
+                        c.id, c.coker_jz_dim, c.smooth_chart_exists
+                    ),
+                    detail: cand_wire,
+                    locations: Vec::new(),
+                });
+            }
+            for tc in &c.theory_comparisons {
+                if !tc.lost_tangent_directions.is_empty() {
+                    findings.push(Finding {
+                        id: format!("f_freq_tc_{ci}_{}", tc.name),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Warning,
+                        code: "future_req_lost_tangent_directions".to_owned(),
+                        title: format!(
+                            "理論比較 `{}` により {} 本の接方向が失われます",
+                            tc.name,
+                            tc.lost_tangent_directions.len()
+                        ),
+                        detail: WireJson::obj([
+                            ("name", WireJson::Str(tc.name.clone())),
+                            ("old_tangent_dim", WireJson::Nat(tc.old_tangent_dim as u64)),
+                            ("new_tangent_dim", WireJson::Nat(tc.new_tangent_dim as u64)),
+                            (
+                                "lost_tangent_count",
+                                WireJson::Nat(tc.lost_tangent_directions.len() as u64),
+                            ),
+                        ]),
+                        locations: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
+
+    match &sh_out.verdict {
+        ShVerdict::Established => finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: canon,
+                verdict: Verdict::Established,
+                interrupt_kind: None,
+                summary: format!(
+                    "{}: first-order lift and smooth Fitting chart verified for future requirement `{}`",
+                    ch.qname, freq_inv.qname
+                ),
+                findings,
+                candidates,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::MultiLift],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "tangent lift obstruction [J_t tau] in coker(J_z) & Fitting minor chart verified".to_owned(),
+                applicability_checks: checks,
+                certificates: certs,
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc,
+            },
+        ),
+        ShVerdict::Refuted => finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: canon,
+                verdict: Verdict::Refuted,
+                interrupt_kind: None,
+                summary: format!(
+                    "{}: future requirement `{}` cannot be lifted along requested tangent direction",
+                    ch.qname, freq_inv.qname
+                ),
+                findings,
+                candidates,
+                missing_slots: Vec::new(),
+                next_actions: vec![NextAction::AskHuman {
+                    gate: HumanGate::ReviewConstraintsOrScope,
+                    options: vec!["expose_more_internal_vars".to_owned(), "relax_future_req".to_owned()],
+                    reason: "nonzero cokernel obstruction [J_t tau] blocks smooth lift".to_owned(),
+                }],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::MultiLift],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "exact cokernel witness verified via RREF & dual-number lift".to_owned(),
+                applicability_checks: checks,
+                certificates: certs,
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc,
+            },
+        ),
+        ShVerdict::Undetermined(reason) => {
+            let (code, detail, acts) = map_silence_reason(reason);
+            finalize_freq_undet(FreqUndetArgs {
+                ctx,
+                canon,
+                cache_key,
+                inv_qname: &freq_inv.qname,
+                code,
+                detail,
+                acts,
+                inputs_doc,
+            })
+        }
+    }
+}
+
+struct FreqUndetArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    inv_qname: &'a str,
+    code: UndeterminedCode,
+    detail: String,
+    acts: Vec<NextAction>,
+    inputs_doc: WireJson,
+}
+
+fn finalize_freq_undet(args: FreqUndetArgs<'_>) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let FreqUndetArgs {
+        ctx,
+        canon,
+        cache_key,
+        inv_qname,
+        code,
+        detail,
+        acts,
+        inputs_doc,
+    } = args;
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: canon,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![Finding {
+                id: "f_freq_undet".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: code.as_str().to_owned(),
+                title: detail,
+                detail: WireJson::obj([("future_req", WireJson::Str(inv_qname.to_owned()))]),
+                locations: Vec::new(),
+            }],
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: acts,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::MultiLift],
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "future requirement lift analysis could not proceed".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc,
+        },
+    )
+}

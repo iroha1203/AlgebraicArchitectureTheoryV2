@@ -1,0 +1,366 @@
+//! 有限修復核の補助関数（`when` ガード評価・固定宣言抽出・`view` 保持検算・有限パラメータ展開）。
+
+use crate::error::{EvalError, EvalResult};
+use crate::expr::{EvalCtx, eval_expr, eval_view_call};
+use crate::overlay::SnapshotOverlay;
+use crate::repair::GoalCheck;
+use crate::value_ops::{EvalTrace, EvalVal, SlotKey, normalize_value_for_type, values_equal};
+use crate::verify_eval::{enumerate_domain_values, resolve_invariant, resolve_view_decl};
+use archsig_common::control::{Checkpoint, Control};
+use archsig_ir::{IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr};
+use archsig_lang::ast::law::InvariantRole;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) struct FixedViewBaseline<'a> {
+    pub(crate) view: &'a IrView,
+    pub(crate) tuples: Vec<(Vec<IrValue>, IrValue)>,
+}
+
+pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Option<String> {
+    use archsig_lang::check::schema::ResolvedType::*;
+    match ty {
+        Entity(q) | Ref(q) | Owned { target: q, .. } | Arrow(q) => Some(q.clone()),
+        _ => None,
+    }
+}
+
+pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
+    IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+}
+
+pub(crate) fn lower_ast_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat {
+    match r {
+        archsig_lang::ast::types::RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
+        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
+            IrRat::new(num.clone(), den.clone())
+        }
+    }
+}
+
+pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;
+
+pub(crate) fn evaluate_change_when(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    control: Option<&Control>,
+) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
+    let Some(wexpr) = &ch.raw_ast.when_expr else {
+        return Ok((None, BTreeSet::new()));
+    };
+    let snap = &ir.object_model.snapshots[snap_id];
+    let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
+    let max_pts = ir.limits.max_enum_points;
+    let mut total = 1usize;
+    for (pname, pty) in &ch.params {
+        if type_qname(pty).is_none() {
+            continue;
+        }
+        let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
+        total = total.saturating_mul(vals.len());
+        if total > max_pts {
+            return Err(EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!(
+                    "change `{}` when enumeration {total} exceeds max_enum_points={max_pts}",
+                    ch.qname
+                ),
+                missing_slots: BTreeSet::new(),
+            });
+        }
+        domains.push((pname.clone(), vals));
+    }
+    let ctx = EvalCtx {
+        ir,
+        snapshot_id: snap_id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &ch.module,
+        using_schemas: &snap.using_schemas,
+        control,
+    };
+    let mut acc = WhenTupleAcc {
+        ctx: &ctx,
+        wexpr,
+        domains: &domains,
+        active: Vec::new(),
+        missing: BTreeSet::new(),
+    };
+    let mut env = BTreeMap::new();
+    eval_when_tuples(&mut acc, 0, &mut env)?;
+    Ok((Some(acc.active), acc.missing))
+}
+
+struct WhenTupleAcc<'a> {
+    ctx: &'a EvalCtx<'a>,
+    wexpr: &'a archsig_lang::ast::expr::Expr,
+    domains: &'a [(String, Vec<IrValue>)],
+    active: Vec<BTreeMap<String, IrValue>>,
+    missing: BTreeSet<SlotKey>,
+}
+
+fn eval_when_tuples(
+    acc: &mut WhenTupleAcc<'_>,
+    idx: usize,
+    env: &mut BTreeMap<String, EvalVal>,
+) -> EvalResult<()> {
+    if idx == acc.domains.len() {
+        if let Some(ctl) = acc.ctx.control {
+            ctl.checkpoint(Checkpoint::FiniteIteration)
+                .map_err(|s| EvalError::interrupted(s, "change when evaluation cancelled"))?;
+        }
+        let mut trace = EvalTrace::default();
+        match eval_expr(acc.ctx, acc.wexpr, env, &mut trace, 0)? {
+            EvalVal::Known(IrValue::Bool(true)) => {
+                let mut tuple = BTreeMap::new();
+                for (k, v) in env.iter() {
+                    if let Some(iv) = v.clone().into_ir_value() {
+                        tuple.insert(k.clone(), iv);
+                    }
+                }
+                acc.active.push(tuple);
+            }
+            EvalVal::Known(IrValue::Bool(false)) => {}
+            EvalVal::Unknown { missing_slots } => {
+                acc.missing.extend(missing_slots);
+            }
+            _ => {
+                return Err(EvalError::invalid(
+                    "`when` guard on change must evaluate to Bool",
+                ));
+            }
+        }
+        return Ok(());
+    }
+    let (pname, vals) = &acc.domains[idx];
+    for val in vals {
+        env.insert(pname.clone(), EvalVal::Known(val.clone()));
+        eval_when_tuples(acc, idx + 1, env)?;
+    }
+    env.remove(pname);
+    Ok(())
+}
+
+pub(crate) fn collect_effective_targets(
+    ir: &UnifiedIr,
+    ch: &IrChange,
+    explicit: &[String],
+) -> EvalResult<Vec<String>> {
+    let mut fixed_invs = Vec::new();
+    for decl in &ch.fixed_decls {
+        if let Ok(inv) = resolve_invariant(ir, decl) {
+            fixed_invs.push(inv.qname.clone());
+        }
+    }
+    if fixed_invs.is_empty() {
+        return Ok(explicit.to_vec());
+    }
+    let mut set: BTreeSet<String> = if explicit.is_empty() {
+        ir.constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == InvariantRole::Required)
+            .map(|i| i.qname.clone())
+            .collect()
+    } else {
+        explicit
+            .iter()
+            .map(|t| resolve_invariant(ir, t).map(|i| i.qname.clone()))
+            .collect::<EvalResult<BTreeSet<_>>>()?
+    };
+    set.extend(fixed_invs);
+    Ok(set.into_iter().collect())
+}
+
+pub(crate) fn collect_fixed_views<'a>(
+    ir: &'a UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    control: Option<&Control>,
+) -> EvalResult<(Vec<FixedViewBaseline<'a>>, BTreeSet<SlotKey>)> {
+    let snap = &ir.object_model.snapshots[snap_id];
+    let ctx = EvalCtx {
+        ir,
+        snapshot_id: snap_id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &ch.module,
+        using_schemas: &snap.using_schemas,
+        control,
+    };
+    let mut out = Vec::new();
+    let mut missing = BTreeSet::new();
+    for decl in &ch.fixed_decls {
+        let Ok(view) = resolve_view_decl(ir, decl) else {
+            continue;
+        };
+        let mut param_domains = Vec::with_capacity(view.params.len());
+        let mut total = 1usize;
+        let max_pts = ir.limits.max_enum_points;
+        for (_, pty) in &view.params {
+            let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
+            total = total.saturating_mul(vals.len());
+            if total > max_pts {
+                return Err(EvalError::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "fixed view `{}` tuple enumeration {total} exceeds max_enum_points={max_pts}",
+                        view.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                });
+            }
+            param_domains.push(vals);
+        }
+        let mut vacc = ViewTupleAcc {
+            ctx: &ctx,
+            view,
+            domains: &param_domains,
+            tuples: Vec::new(),
+            missing: &mut missing,
+        };
+        let mut cur = Vec::with_capacity(view.params.len());
+        eval_view_tuples(&mut vacc, 0, &mut cur)?;
+        out.push(FixedViewBaseline {
+            view,
+            tuples: vacc.tuples,
+        });
+    }
+    Ok((out, missing))
+}
+
+struct ViewTupleAcc<'a> {
+    ctx: &'a EvalCtx<'a>,
+    view: &'a IrView,
+    domains: &'a [Vec<IrValue>],
+    tuples: Vec<(Vec<IrValue>, IrValue)>,
+    missing: &'a mut BTreeSet<SlotKey>,
+}
+
+fn eval_view_tuples(
+    acc: &mut ViewTupleAcc<'_>,
+    idx: usize,
+    cur: &mut Vec<IrValue>,
+) -> EvalResult<()> {
+    if idx == acc.domains.len() {
+        if let Some(ctl) = acc.ctx.control {
+            ctl.checkpoint(Checkpoint::FiniteIteration)
+                .map_err(|s| EvalError::interrupted(s, "fixed view evaluation cancelled"))?;
+        }
+        let args: Vec<EvalVal> = cur.iter().cloned().map(EvalVal::Known).collect();
+        let mut trace = EvalTrace::default();
+        match eval_view_call(acc.ctx, acc.view, &args, &mut trace, 0)? {
+            EvalVal::Known(v) => {
+                let norm = normalize_value_for_type(&v, &acc.view.ret_ty);
+                acc.tuples.push((cur.clone(), norm));
+            }
+            EvalVal::LitInt(n) => {
+                let norm = normalize_value_for_type(&IrValue::Int(n), &acc.view.ret_ty);
+                acc.tuples.push((cur.clone(), norm));
+            }
+            EvalVal::Unknown { missing_slots } => {
+                acc.missing.extend(missing_slots);
+            }
+        }
+        return Ok(());
+    }
+    for v in &acc.domains[idx] {
+        cur.push(v.clone());
+        eval_view_tuples(acc, idx + 1, cur)?;
+        cur.pop();
+    }
+    Ok(())
+}
+
+pub(crate) fn check_fixed_views_preserved(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    fixed_views: &[FixedViewBaseline<'_>],
+    overlay: Option<&SnapshotOverlay>,
+    control: Option<&Control>,
+) -> EvalResult<GoalCheck> {
+    if fixed_views.is_empty() {
+        return Ok(GoalCheck::True);
+    }
+    let snap = &ir.object_model.snapshots[snap_id];
+    let mut unknown = BTreeSet::new();
+    for fv in fixed_views {
+        let ctx = EvalCtx {
+            ir,
+            snapshot_id: snap_id,
+            overlay,
+            post_overlay: None,
+            module_name: &fv.view.module,
+            using_schemas: &snap.using_schemas,
+            control,
+        };
+        for (arg_vals, base_val) in &fv.tuples {
+            let args: Vec<EvalVal> = arg_vals.iter().cloned().map(EvalVal::Known).collect();
+            let mut trace = EvalTrace::default();
+            match eval_view_call(&ctx, fv.view, &args, &mut trace, 0)? {
+                EvalVal::Known(v) => {
+                    let norm = normalize_value_for_type(&v, &fv.view.ret_ty);
+                    if !values_equal(&norm, base_val) {
+                        return Ok(GoalCheck::False);
+                    }
+                }
+                EvalVal::LitInt(n) => {
+                    let norm = normalize_value_for_type(&IrValue::Int(n), &fv.view.ret_ty);
+                    if !values_equal(&norm, base_val) {
+                        return Ok(GoalCheck::False);
+                    }
+                }
+                EvalVal::Unknown { missing_slots } => {
+                    unknown.extend(missing_slots);
+                }
+            }
+        }
+    }
+    if unknown.is_empty() {
+        Ok(GoalCheck::True)
+    } else {
+        Ok(GoalCheck::Unknown(unknown))
+    }
+}
+
+pub(crate) fn collect_finite_scalar_envs(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    control: Option<&Control>,
+) -> EvalResult<Vec<BTreeMap<String, IrValue>>> {
+    let mut scalar_domains: Vec<(String, Vec<IrValue>)> = Vec::new();
+    let max_pts = ir.limits.max_enum_points;
+    let mut total = 1usize;
+    for (pname, pty) in &ch.params {
+        if type_qname(pty).is_some() {
+            continue;
+        }
+        let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
+        total = total.saturating_mul(vals.len());
+        if total > max_pts {
+            return Err(EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!(
+                    "change `{}` parameter enumeration {total} exceeds max_enum_points={max_pts}",
+                    ch.qname
+                ),
+                missing_slots: BTreeSet::new(),
+            });
+        }
+        scalar_domains.push((pname.clone(), vals));
+    }
+    let mut out = vec![BTreeMap::new()];
+    for (pname, vals) in scalar_domains {
+        let mut next = Vec::with_capacity(out.len().saturating_mul(vals.len()));
+        for base in &out {
+            for v in &vals {
+                let mut m = base.clone();
+                m.insert(pname.clone(), v.clone());
+                next.push(m);
+            }
+        }
+        out = next;
+    }
+    Ok(out)
+}
