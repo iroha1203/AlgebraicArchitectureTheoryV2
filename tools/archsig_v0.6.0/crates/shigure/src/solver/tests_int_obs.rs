@@ -1,104 +1,78 @@
 //! AAT 第16章 §16.12・付録 C §C.5–C.7 `integer_obstruction` 単体テスト。
 
 use crate::ShigureLimits;
-use crate::convert::{ShigureConverter, ToShigureIntObsTask};
-use crate::ir::result::Verdict;
+use crate::ir::int_obs::{
+    IntObsComplexSpec, IntObsPeriodBoundSpec, IntObsRepairCheckSpec, IntObsTaskSpec,
+    IntObsZeroReflectionSpec, validate_int_obs_task,
+};
+use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
+use crate::ir::result::{SilenceReason, Verdict};
+use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::limits::with_active_limits;
 use crate::solver::solve_integer_obstruction_task;
-use archsig_common::control::Control;
-use archsig_input::definition::check_definitions;
-use archsig_input::input::{InputSources, check_inputs};
+use std::collections::BTreeMap;
 
-const DEFS_JSON: &str = r#"{
-  "format": "archsig.atom-definition/1",
-  "semantics": "archsig/0.6.0",
-  "vocabularies": [{
-    "semantics": "archsig/0.6.0",
-    "namespace": "Ch16T",
-    "version": "1",
-    "dependencies": [],
-    "declarations": [{
-      "kind": "entity",
-      "name": "Ch16T.Mod",
-      "meaning": "Ch.16 unit test entity.",
-      "parameters": [],
-      "fields": [
-        { "name": "u", "type": "Z", "meaning": "Observed integer cocycle." },
-        { "name": "missing_u", "type": "Z", "meaning": "Unobserved integer cocycle." }
-      ],
-      "alignments": []
-    }]
-  }]
-}"#;
-
-fn run_law(law_src: &str) -> crate::ir::result::ShigureOutcome {
-    let defs = check_definitions(&[("def", DEFS_JSON.as_bytes())]).unwrap();
-    let digest = defs.vocabularies()["Ch16T"].digest.clone();
-    let archmap = format!(
-        r#"{{
-  "format": "archsig.archmap/2",
-  "semantics": "archsig/0.6.0",
-  "vocabularies": [{{"namespace":"Ch16T","version":"1","digest":"{digest}"}}],
-  "sources": [{{"id":"s1","uri":"file://mod.rs","revision":"r1","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000016"}}],
-  "origins": [{{"id":"o1","mode":"observed","method":"ast","kind":"static_analysis","locations":[{{"source":"s1","path":"src/mod.rs","span":[1,10]}}]}}],
-  "snapshots": [{{
-    "id": "snap1",
-    "origin": "o1",
-    "subjects": [{{"id":"m1","type":"Ch16T.Mod","origin":"o1"}}],
-    "atoms": [
-      {{"id":"a1","subject":"m1","field":"Ch16T.Mod.u","value":"1","origin":"o1"}}
-    ]
-  }}]
-}}"#
-    );
-    let full_law = law_src.replace(
-        "USE_VOCAB;",
-        &format!("use vocabulary Ch16T version \"1\" digest \"{digest}\";"),
-    );
-    let inputs = check_inputs(
-        InputSources::from_bytes(
-            vec![DEFS_JSON.as_bytes().to_vec()],
-            full_law.into_bytes(),
-            archmap.as_bytes().to_vec(),
-        ),
-        &Control::unlimited(),
+fn test_provenance() -> Provenance {
+    Provenance::new(
+        vec![
+            SourceRef::new("o1", OriginKind::StaticAnalysis).with_location(
+                "s1",
+                "src/mod.rs",
+                None,
+            ),
+        ],
+        Vec::new(),
     )
-    .expect("checked inputs");
-    let task = ShigureConverter::default()
-        .convert_integer_obstruction(&inputs)
-        .expect("convert");
-    solve_integer_obstruction_task(&task)
+}
+
+fn lit_for(domain: &CoeffDomain, n: i64) -> ScalarLit {
+    match domain {
+        CoeffDomain::Z => ScalarLit::int(n),
+        CoeffDomain::Q => ScalarLit::rat(n, 1).unwrap(),
+        CoeffDomain::Fp(p) => ScalarLit::fp(n.into(), p.clone()).unwrap(),
+    }
+}
+
+fn vec_for(domain: &CoeffDomain, vals: &[i64]) -> Vec<ScalarLit> {
+    vals.iter().map(|&v| lit_for(domain, v)).collect()
+}
+
+fn mat_for(domain: &CoeffDomain, rows: &[&[i64]]) -> Vec<Vec<ScalarLit>> {
+    rows.iter().map(|r| vec_for(domain, r)).collect()
+}
+
+fn run_task(spec: IntObsTaskSpec) -> crate::ir::result::ShigureOutcome {
+    let checked = validate_int_obs_task(spec, test_provenance()).expect("valid int_obs task");
+    solve_integer_obstruction_task(&checked)
 }
 
 #[test]
 fn ex_16_30_repair_unsolvable_mod_4_and_cone_non_reflection_witness() {
-    let law = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction Ex1630 {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex S {
-      dims [0, 1, 1];
-      diff 1 = [[-2]];
-    }
-    target_complex T {
-      dims [0, 1, 1];
-      diff 1 = [[-2]];
-    }
-    repair_check {
-      degree 2;
-      cocycle [observed Ch16T.Mod.u];
-    }
-    zero_reflection {
-      degree 2;
-      map 1 = [[2]];
-      map 2 = [[2]];
-    }
-  }
-}
-"#;
-    let out = run_law(law);
+    let z = CoeffDomain::Z;
+    let out = run_task(IntObsTaskSpec {
+        name: "Ex1630".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "S".into(),
+            dims: vec![0, 1, 1],
+            diffs: BTreeMap::from([(1, mat_for(&z, &[&[-2]]))]),
+        },
+        target_complex: Some(IntObsComplexSpec {
+            name: "T".into(),
+            dims: vec![0, 1, 1],
+            diffs: BTreeMap::from([(1, mat_for(&z, &[&[-2]]))]),
+        }),
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 2,
+            cocycle: vec_for(&z, &[1]),
+        }),
+        zero_reflection: Some(IntObsZeroReflectionSpec {
+            degree: 2,
+            maps: BTreeMap::from([(1, mat_for(&z, &[&[2]])), (2, mat_for(&z, &[&[2]]))]),
+        }),
+        period_bound: None,
+    });
     assert_eq!(out.verdict, Verdict::Refuted);
     let det = out.integer_obstruction.as_ref().unwrap();
     assert!(det.all_reeval_verified);
@@ -128,24 +102,24 @@ reading R {
 
 #[test]
 fn crt_solvable_and_torsion_free_g_2_cases() {
-    let law_crt = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction CrtOk {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [2, 2];
-      diff 0 = [[2, 0], [0, 3]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [4, -9];
-    }
-  }
-}
-"#;
-    let out = run_law(law_crt);
+    let z = CoeffDomain::Z;
+    let out = run_task(IntObsTaskSpec {
+        name: "CrtOk".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![2, 2],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[2, 0], &[0, 3]]))]),
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: vec_for(&z, &[4, -9]),
+        }),
+        zero_reflection: None,
+        period_bound: None,
+    });
     assert_eq!(out.verdict, Verdict::Established);
     let rc = out
         .integer_obstruction
@@ -163,24 +137,23 @@ reading R {
     assert!(rc.crt_agrees_with_snf);
 
     // A = (1, 1)^T has g_1 = 2 yet torsion-free cokernel
-    let law_tf = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction TorsionFreeG2 {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 2];
-      diff 0 = [[1], [1]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [3, 3];
-    }
-  }
-}
-"#;
-    let out_tf = run_law(law_tf);
+    let out_tf = run_task(IntObsTaskSpec {
+        name: "TorsionFreeG2".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 2],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[1], &[1]]))]),
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: vec_for(&z, &[3, 3]),
+        }),
+        zero_reflection: None,
+        period_bound: None,
+    });
     assert_eq!(out_tf.verdict, Verdict::Established);
     let rc_tf = out_tf
         .integer_obstruction
@@ -199,24 +172,25 @@ reading R {
 
 #[test]
 fn ex_c8_two_term_and_oriented_triangle_plus_prop_c9() {
-    let law_two = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction TwoTermM5 {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 1];
-      diff 0 = [[5]];
-    }
-    period_bound {
-      degree 1;
-      cocycle [1];
-    }
-  }
-}
-"#;
-    let out_two = run_law(law_two);
+    let z = CoeffDomain::Z;
+    let out_two = run_task(IntObsTaskSpec {
+        name: "TwoTermM5".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 1],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[5]]))]),
+        },
+        target_complex: None,
+        repair_check: None,
+        zero_reflection: None,
+        period_bound: Some(IntObsPeriodBoundSpec {
+            degree: 1,
+            cocycle: Some(vec_for(&z, &[1])),
+            cycle_basis: None,
+        }),
+    });
     assert_eq!(out_two.verdict, Verdict::Established);
     let pb2 = out_two
         .integer_obstruction
@@ -235,24 +209,24 @@ reading R {
         Some(true)
     );
 
-    let law_tri = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction OrientedTriangle {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [3, 3];
-      diff 0 = [[-1, 1, 0], [0, -1, 1], [1, 0, -1]];
-    }
-    period_bound {
-      degree 1;
-      cocycle [1, 0, 0];
-    }
-  }
-}
-"#;
-    let out_tri = run_law(law_tri);
+    let out_tri = run_task(IntObsTaskSpec {
+        name: "OrientedTriangle".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![3, 3],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[-1, 1, 0], &[0, -1, 1], &[1, 0, -1]]))]),
+        },
+        target_complex: None,
+        repair_check: None,
+        zero_reflection: None,
+        period_bound: Some(IntObsPeriodBoundSpec {
+            degree: 1,
+            cocycle: Some(vec_for(&z, &[1, 0, 0])),
+            cycle_basis: None,
+        }),
+    });
     assert_eq!(out_tri.verdict, Verdict::Established);
     let pbt = out_tri
         .integer_obstruction
@@ -280,132 +254,96 @@ reading R {
 
 #[test]
 fn fail_closed_on_missing_obs_non_z_and_dim_limit() {
-    let law_missing = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction MissingObs {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 1];
-      diff 0 = [[2]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [observed Ch16T.Mod.missing_u];
-    }
-  }
-}
-"#;
-    let out_missing = run_law(law_missing);
+    let z = CoeffDomain::Z;
+    let out_missing = run_task(IntObsTaskSpec {
+        name: "MissingObs".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: vec!["Ch16T.Mod.missing_u".to_owned()],
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 1],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[2]]))]),
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: vec_for(&z, &[0]),
+        }),
+        zero_reflection: None,
+        period_bound: None,
+    });
     assert!(matches!(out_missing.verdict, Verdict::Undetermined(_)));
 
-    let law_q = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction NonZ {
-    domain Q;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 1];
-      diff 0 = [[2]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [1];
-    }
-  }
-}
-"#;
-    let out_q = run_law(law_q);
+    let q = CoeffDomain::Q;
+    let out_q = run_task(IntObsTaskSpec {
+        name: "NonZ".to_owned(),
+        coeff_domain: q.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 1],
+            diffs: BTreeMap::from([(0, mat_for(&q, &[&[2]]))]),
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: vec_for(&q, &[1]),
+        }),
+        zero_reflection: None,
+        period_bound: None,
+    });
     assert!(matches!(out_q.verdict, Verdict::Undetermined(_)));
 
-    let law_dim = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction DimTest {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [2, 2];
-      diff 0 = [[2, 0], [0, 3]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [4, -9];
-    }
-  }
-}
-"#;
-    let defs = check_definitions(&[("def", DEFS_JSON.as_bytes())]).unwrap();
-    let digest = defs.vocabularies()["Ch16T"].digest.clone();
-    let archmap = format!(
-        r#"{{
-  "format": "archsig.archmap/2",
-  "semantics": "archsig/0.6.0",
-  "vocabularies": [{{"namespace":"Ch16T","version":"1","digest":"{digest}"}}],
-  "sources": [{{"id":"s1","uri":"file://mod.rs","revision":"r1","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000016"}}],
-  "origins": [{{"id":"o1","mode":"observed","method":"ast","kind":"static_analysis","locations":[{{"source":"s1","path":"src/mod.rs","span":[1,10]}}]}}],
-  "snapshots": [{{"id":"snap1","origin":"o1","subjects":[],"atoms":[]}}]
-}}"#
-    );
-    let full_law = law_dim.replace(
-        "USE_VOCAB;",
-        &format!("use vocabulary Ch16T version \"1\" digest \"{digest}\";"),
-    );
-    let inputs = check_inputs(
-        InputSources::from_bytes(
-            vec![DEFS_JSON.as_bytes().to_vec()],
-            full_law.into_bytes(),
-            archmap.as_bytes().to_vec(),
-        ),
-        &Control::unlimited(),
+    let task_dim = validate_int_obs_task(
+        IntObsTaskSpec {
+            name: "DimTest".to_owned(),
+            coeff_domain: z.clone(),
+            unobserved_slots: Vec::new(),
+            complex: IntObsComplexSpec {
+                name: "C".into(),
+                dims: vec![2, 2],
+                diffs: BTreeMap::from([(0, mat_for(&z, &[&[2, 0], &[0, 3]]))]),
+            },
+            target_complex: None,
+            repair_check: Some(IntObsRepairCheckSpec {
+                degree: 1,
+                cocycle: vec_for(&z, &[4, -9]),
+            }),
+            zero_reflection: None,
+            period_bound: None,
+        },
+        test_provenance(),
     )
-    .unwrap();
-    let task = ShigureConverter::default()
-        .convert_integer_obstruction(&inputs)
-        .unwrap();
+    .expect("valid DimTest task");
     let lim = ShigureLimits {
         max_int_obs_dim: 1,
         ..ShigureLimits::default()
     };
-    let out_lim = with_active_limits(&lim, || solve_integer_obstruction_task(&task));
+    let out_lim = with_active_limits(&lim, || solve_integer_obstruction_task(&task_dim));
     assert!(matches!(out_lim.verdict, Verdict::Undetermined(_)));
 
     // max_prime_factor_steps limit exceedance
-    let law_psteps = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction PrimeStepsLim {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 1];
-      diff 0 = [[323]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [1];
-    }
-  }
-}
-"#;
-    let full_ps = law_psteps.replace(
-        "USE_VOCAB;",
-        &format!("use vocabulary Ch16T version \"1\" digest \"{digest}\";"),
-    );
-    let inp_ps = check_inputs(
-        InputSources::from_bytes(
-            vec![DEFS_JSON.as_bytes().to_vec()],
-            full_ps.into_bytes(),
-            archmap.into_bytes(),
-        ),
-        &Control::unlimited(),
+    let task_ps = validate_int_obs_task(
+        IntObsTaskSpec {
+            name: "PrimeStepsLim".to_owned(),
+            coeff_domain: z.clone(),
+            unobserved_slots: Vec::new(),
+            complex: IntObsComplexSpec {
+                name: "C".into(),
+                dims: vec![1, 1],
+                diffs: BTreeMap::from([(0, mat_for(&z, &[&[323]]))]),
+            },
+            target_complex: None,
+            repair_check: Some(IntObsRepairCheckSpec {
+                degree: 1,
+                cocycle: vec_for(&z, &[1]),
+            }),
+            zero_reflection: None,
+            period_bound: None,
+        },
+        test_provenance(),
     )
-    .unwrap();
-    let task_ps = ShigureConverter::default()
-        .convert_integer_obstruction(&inp_ps)
-        .unwrap();
+    .expect("valid PrimeStepsLim task");
     let lim_ps = ShigureLimits {
         max_prime_factor_steps: 2,
         ..ShigureLimits::default()
@@ -413,7 +351,7 @@ reading R {
     let out_ps = with_active_limits(&lim_ps, || solve_integer_obstruction_task(&task_ps));
     assert!(matches!(
         out_ps.verdict,
-        Verdict::Undetermined(crate::ir::result::SilenceReason::ResourceLimitExceeded {
+        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded {
             ref limit_name,
             ..
         }) if limit_name == "max_prime_factor_steps"
@@ -422,26 +360,28 @@ reading R {
 
 #[test]
 fn explicit_cycle_basis_nonzero_harmonic_and_degree_zero_edge_cases() {
+    let z = CoeffDomain::Z;
     // 1. Valid explicit Z-basis [1, 1, 1] vs non-primitive [2, 2, 2] vs wrong count vs non-cycle
-    let law_cb_ok = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction CycleBasisOk {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex Tri {
-      dims [3, 3];
-      diff 0 = [[-1, 1, 0], [0, -1, 1], [1, 0, -1]];
-    }
-    period_bound {
-      degree 1;
-      cocycle [1, 0, 0];
-      cycle_basis [[1, 1, 1]];
-    }
-  }
-}
-"#;
-    let out_cb_ok = run_law(law_cb_ok);
+    let build_cb_task = |basis: Vec<Vec<ScalarLit>>| IntObsTaskSpec {
+        name: "CycleBasisOk".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "Tri".into(),
+            dims: vec![3, 3],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[-1, 1, 0], &[0, -1, 1], &[1, 0, -1]]))]),
+        },
+        target_complex: None,
+        repair_check: None,
+        zero_reflection: None,
+        period_bound: Some(IntObsPeriodBoundSpec {
+            degree: 1,
+            cocycle: Some(vec_for(&z, &[1, 0, 0])),
+            cycle_basis: Some(basis),
+        }),
+    };
+
+    let out_cb_ok = run_task(build_cb_task(mat_for(&z, &[&[1, 1, 1]])));
     assert_eq!(out_cb_ok.verdict, Verdict::Established);
     let pb_ok = out_cb_ok
         .integer_obstruction
@@ -453,33 +393,30 @@ reading R {
     assert_eq!(pb_ok.cycle_basis, vec![vec!["1", "1", "1"]]);
     assert_eq!(pb_ok.period_lower_bound_sq.as_deref(), Some("1/3"));
 
-    let law_non_prim = law_cb_ok.replace("[[1, 1, 1]]", "[[2, 2, 2]]");
-    let out_np = run_law(&law_non_prim);
+    let out_np = run_task(build_cb_task(mat_for(&z, &[&[2, 2, 2]])));
     assert!(matches!(out_np.verdict, Verdict::Undetermined(_)));
 
-    let law_wrong_cnt = law_cb_ok.replace("[[1, 1, 1]]", "[]");
-    let out_wc = run_law(&law_wrong_cnt);
+    let out_wc = run_task(build_cb_task(Vec::new()));
     assert!(matches!(out_wc.verdict, Verdict::Undetermined(_)));
 
     // 2. Nonzero harmonic projection h_1(z) != 0 in repair_check
-    let law_harm = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction NonzeroHarmonic {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 2];
-      diff 0 = [[1], [1]];
-    }
-    repair_check {
-      degree 1;
-      cocycle [1, 0];
-    }
-  }
-}
-"#;
-    let out_h = run_law(law_harm);
+    let out_h = run_task(IntObsTaskSpec {
+        name: "NonzeroHarmonic".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 2],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[1], &[1]]))]),
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: vec_for(&z, &[1, 0]),
+        }),
+        zero_reflection: None,
+        period_bound: None,
+    });
     assert_eq!(out_h.verdict, Verdict::Refuted);
     let rc_h = out_h
         .integer_obstruction
@@ -495,33 +432,30 @@ reading R {
     assert!(rc_h.crt_agrees_with_snf);
 
     // 3. Degree 0 edge cases in repair_check and zero_reflection
-    let law_deg0 = r#"law "archsig.law/2" semantics "archsig/0.6.0";
-reading R {
-  USE_VOCAB;
-  shigure integer_obstruction DegZero {
-    domain Z;
-    origin static_analysis "src/mod.rs";
-    complex C {
-      dims [1, 1];
-      diff 0 = [[0]];
-    }
-    target_complex D {
-      dims [1, 1];
-      diff 0 = [[0]];
-    }
-    repair_check {
-      degree 0;
-      cocycle [0];
-    }
-    zero_reflection {
-      degree 0;
-      map 0 = [[2]];
-      map 1 = [[1]];
-    }
-  }
-}
-"#;
-    let out_d0 = run_law(law_deg0);
+    let out_d0 = run_task(IntObsTaskSpec {
+        name: "DegZero".to_owned(),
+        coeff_domain: z.clone(),
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: "C".into(),
+            dims: vec![1, 1],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[0]]))]),
+        },
+        target_complex: Some(IntObsComplexSpec {
+            name: "D".into(),
+            dims: vec![1, 1],
+            diffs: BTreeMap::from([(0, mat_for(&z, &[&[0]]))]),
+        }),
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 0,
+            cocycle: vec_for(&z, &[0]),
+        }),
+        zero_reflection: Some(IntObsZeroReflectionSpec {
+            degree: 0,
+            maps: BTreeMap::from([(0, mat_for(&z, &[&[2]])), (1, mat_for(&z, &[&[1]]))]),
+        }),
+        period_bound: None,
+    });
     assert_eq!(out_d0.verdict, Verdict::Established);
     let det_d0 = out_d0.integer_obstruction.as_ref().unwrap();
     assert!(det_d0.all_reeval_verified);

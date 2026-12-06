@@ -473,7 +473,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
                 multi_lift: None,
                 open_repair: None,
                 hankel_realization: None,
-        integer_obstruction: None,
+                integer_obstruction: None,
             }
         }
     }

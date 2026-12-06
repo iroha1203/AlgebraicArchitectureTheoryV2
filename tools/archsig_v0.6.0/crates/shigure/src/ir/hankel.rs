@@ -3,8 +3,15 @@
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::validate::ValidationError;
-use archsig_input::law::shigure::ast_ch23::HankelLawKind;
 use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HankelLawKind {
+    State,
+    Input,
+    Output,
+    Io,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HankelSortSpec {

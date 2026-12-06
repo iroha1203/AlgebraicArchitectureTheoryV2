@@ -7,10 +7,10 @@ use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
 use crate::ShigureLimits;
 use crate::algebra::artin::RrefResult;
 use crate::control::check_cancelled;
+use crate::ir::hankel::HankelLawKind;
 use crate::ir::hankel::{HankelLawSpec, HankelRealizationBodySpec};
 use crate::ir::result::SilenceReason;
 use crate::ir::term::CoeffDomain;
-use archsig_input::law::shigure::ast_ch23::HankelLawKind;
 use std::collections::BTreeMap;
 
 pub(super) type FieldMat<C> = Vec<Vec<C>>;

@@ -10,5 +10,6 @@ pub mod json;
 pub mod limits;
 pub mod names;
 pub mod prime;
+pub mod shigure_limits;
 pub mod types;
 pub use names::QualifiedName;
