@@ -9,6 +9,7 @@ pub mod ast_ch11;
 pub mod ast_ch12;
 pub mod ast_ch20;
 pub mod ast_ch21;
+pub mod ast_ch23;
 pub mod ast_ch24;
 pub mod ast_ext;
 pub mod ast_phase3;
@@ -26,6 +27,7 @@ mod check_ch20;
 mod check_ch20_affine;
 mod check_ch21;
 mod check_ch21_pareto;
+mod check_ch23;
 mod check_ch24;
 mod check_comparison;
 mod check_diagram;
@@ -53,6 +55,7 @@ mod parser_ch11;
 mod parser_ch12;
 mod parser_ch20;
 mod parser_ch21;
+mod parser_ch23;
 mod parser_ch24;
 mod parser_core_tasks;
 mod parser_diagram_path;
@@ -74,6 +77,7 @@ pub use ast_ch11::*;
 pub use ast_ch12::*;
 pub use ast_ch20::*;
 pub use ast_ch21::*;
+pub use ast_ch23::*;
 pub use ast_ch24::*;
 pub use ast_ext::*;
 pub use ast_phase3::*;
@@ -463,6 +467,7 @@ pub enum ShigureDeclAst {
     SafeScheme(Box<RawSafeSchemeTask>),
     MultiLift(Box<RawMultiLiftTask>),
     OpenRepair(Box<RawOpenRepairTask>),
+    HankelRealization(Box<RawHankelRealizationTask>),
 }
 
 impl ShigureDeclAst {
@@ -494,6 +499,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::SafeScheme(s) => &s.name,
             ShigureDeclAst::MultiLift(m) => &m.name,
             ShigureDeclAst::OpenRepair(o) => &o.name,
+            ShigureDeclAst::HankelRealization(h) => &h.name,
         }
     }
 
@@ -525,6 +531,7 @@ impl ShigureDeclAst {
             ShigureDeclAst::SafeScheme(s) => s.span,
             ShigureDeclAst::MultiLift(m) => m.span,
             ShigureDeclAst::OpenRepair(o) => o.span,
+            ShigureDeclAst::HankelRealization(h) => h.span,
         }
     }
 }
@@ -759,6 +766,7 @@ pub struct CheckedShigureDecls {
     pub safe_scheme_tasks: BTreeMap<String, ShigureSafeSchemeTask>,
     pub multi_lift_tasks: BTreeMap<String, ShigureMultiLiftTask>,
     pub open_repair_tasks: BTreeMap<String, ShigureOpenRepairTask>,
+    pub hankel_realization_tasks: BTreeMap<String, ShigureHankelRealizationTask>,
 }
 
 impl CheckedShigureDecls {
@@ -789,5 +797,6 @@ impl CheckedShigureDecls {
             && self.safe_scheme_tasks.is_empty()
             && self.multi_lift_tasks.is_empty()
             && self.open_repair_tasks.is_empty()
+            && self.hankel_realization_tasks.is_empty()
     }
 }

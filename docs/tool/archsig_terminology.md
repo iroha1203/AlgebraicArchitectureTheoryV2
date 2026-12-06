@@ -108,9 +108,9 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 | `archsig version` | バイナリのバージョンと対応仕様版を表示する |
 | `archsig help` | コマンドの使い方とオプション一覧を表示する |
 
-### 5.2 全 42 問いの目的別分類
+### 5.2 全 43 問いの目的別分類
 
-外向け説明では「Observed 19 種 / SHIGURE 23 種」という内部構成ではなく、次の 6 つの利用目的から案内する。
+外向け説明では「Observed 19 種 / SHIGURE 24 種」という内部構成ではなく、次の 6 つの利用目的から案内する。
 
 | 利用目的 | 説明 | 現行の問い識別子 |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ ArchSig の外向け説明で残す固有語は、次の 6 語（ツール名・
 | **3. 変更案・修復候補の探索** | ルールを満たす修正パラメータ・最小変更範囲・具体候補の探索と検証、全域多項式操作に対する最大安全状態集合と安定語長の導出、適応的観測・凍結保存則・整数十分性・上書き最適化 | `prepare`, `scopes`, `solve`, `repair`, `candidate`, `apply`, `quotient`, `shigure_preservation`, `shigure_solve`, `shigure_interaction`, `shigure_repair_obs`, `shigure_safe_scheme` |
 | **4. 複数ソースの競合トリアージと差分再利用** | 情報源どうしの矛盾検出・確認優先度付け、変更時の影響範囲・計算再利用、同値性解析 | `shigure_multisource`, `shigure_revision`, `shigure_occurrence` |
 | **5. チーム分担統合・複数 PR 統合・段階移行** | 分担観測の結合、複数変更の統合可能性、閉部分観測からの外部非依存不能証拠と共有境界固定の内部置換検証、3本以上の並行変更の混合・三重持ち上げ障害・非可換重なり整合・将来要求耐性、局所可視性と公開インターフェースの最小補完、段階移行経路と状態移行の検証、同時変更幅・一時接続資源・費用の段階移行最適化 | `assemble`, `assemble_map`, `shigure_diagram`, `shigure_path`, `shigure_transfer`, `shigure_open_repair`, `shigure_visibility`, `shigure_migration_plan`, `shigure_multi_lift` |
-| **6. 高度な代数・幾何解析（詳細機能）** | 複数解釈下の頑健性、最小追加観測集合、高次障害・診断・細分化解析 | `localize`, `diagnose`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas` |
+| **6. 高度な代数・幾何解析（詳細機能）** | 複数解釈下の頑健性、最小追加観測集合、高次障害・診断・細分化解析、有限ハンケル表からの最小線形実現復元と有界長同型比較 | `localize`, `diagnose`, `shigure_robustness`, `shigure_chevalley`, `shigure_observations`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_hankel_realization` |
 
 ---
 

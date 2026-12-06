@@ -140,6 +140,7 @@ pub(crate) fn check_shigure_decls_batch(
                 ShigureDeclAst::SafeScheme(_) => DeclCategory::SafeScheme,
                 ShigureDeclAst::MultiLift(_) => DeclCategory::MultiLift,
                 ShigureDeclAst::OpenRepair(_) => DeclCategory::OpenRepair,
+                ShigureDeclAst::HankelRealization(_) => DeclCategory::HankelRealization,
             };
             index.insert(name, (cat, d.span(), r_idx));
         }
@@ -360,6 +361,7 @@ pub(crate) fn check_shigure_decls_batch(
         super::check_ch24::check_all_ch24_tasks(checker, &mut out, control),
         super::check_ch12::check_all_ch12_tasks(checker, &mut out, control),
         super::check_ch11::check_all_ch11_tasks(checker, &mut out, control),
+        super::check_ch23::check_all_ch23_tasks(checker, &mut out, control),
     ] {
         if let Err(err) = sub_res {
             return match err {

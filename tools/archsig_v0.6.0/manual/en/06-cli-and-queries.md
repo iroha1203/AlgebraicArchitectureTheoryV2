@@ -1,6 +1,6 @@
 # Chapter 6: CLI & Query Reference
 
-This chapter summarizes all 11 ArchSig subcommands, common control flags, all 42 queries organized by user goal, and how to combine queries in a single `run`.
+This chapter summarizes all 11 ArchSig subcommands, common control flags, all 43 queries organized by user goal, and how to combine queries in a single `run`.
 
 ---
 
@@ -45,13 +45,13 @@ Every option accepts both `--flag value` and `--flag=value` (`inspect` is listed
 | `--reuse OLD_DIR` | `run` | Re-validate a previous result against current inputs (SHIGURE queries are always recomputed) |
 | `--jobs N` | All except `version`, `help` | Parallel worker count (default `1`); deterministic parallel execution matching `--jobs 1` byte-for-byte |
 | `--timeout DURATION` | All except `version`, `help` | Cooperative wall-clock timeout (e.g. `500ms`, `30s`, `2m`, `1h`); exits `124` on timeout |
-| `--shigure-limit KEY=N` | `run`, `reobserve` | Override any of the 46 SHIGURE resource limits with a positive integer (repeatable) |
+| `--shigure-limit KEY=N` | `run`, `reobserve` | Override any of the 48 SHIGURE resource limits with a positive integer (repeatable) |
 | `--max-file-bytes N` | All except `version`, `help` | Maximum file read size in bytes (default `67108864` = 64 MiB) |
 | `--verbose` / `--progress` | All except `version`, `help` | Print phase and per-query progress to stderr without polluting stdout JSON |
 
 ---
 
-## 6.3 All 42 Queries Grouped by User Goal
+## 6.3 All 43 Queries Grouped by User Goal
 
 In the syntax column, `B` denotes parameter bindings (`bind.p=@snap/subj`, or `p=@snap/subj` when not colliding with fixed argument names), and `?` marks optional arguments.
 
@@ -113,7 +113,7 @@ In the syntax column, `B` denotes parameter bindings (`bind.p=@snap/subj`, or `p
 | `shigure_multi_lift` | `shigure_multi_lift(Target[, ...])` | Analyze 3+-way mixed and triple lift obstructions (including characteristics 2 and 3), finite automorphism overlap gluing corrections and abelian Čech coincidence, and future requirement lifts / smooth local charts / lost tangent directions |
 | `shigure_open_repair` | `shigure_open_repair(Target[, ...])` | Construct external-independent impossibility certificates via dual functionals and ambient-allowed counterexamples from closed partial observations, verify boundary-pinned safe internal replacements (including finite-field multi-variable counterexamples), and check subdivision invariance and strict isomorphism |
 
-### Goal 6: Advanced Algebraic & Geometric Analysis (9 queries)
+### Goal 6: Advanced Algebraic & Geometric Analysis (10 queries)
 
 These queries analyze multi-interpretation robustness and local-to-global obstructions using standard algebraic and geometric techniques:
 
@@ -128,6 +128,7 @@ These queries analyze multi-interpretation robustness and local-to-global obstru
 | `shigure_artin` | `shigure_artin(Target[, ...])` | Determine the first finite truncation order at which a discrepancy appears and compare coefficient-ring changes (Artin quotient tests) |
 | `shigure_diagnostics` | `shigure_diagnostics(Target[, ...])` | Analyze diagnostic dimension strata, coefficient changes, and Mayer–Vietoris gluing across parameters (diagnostic complexes) |
 | `shigure_atlas` | `shigure_atlas(Target[, ...])` | Verify whether repair structure is preserved under finite-graph model refinement (repair-fiber isomorphism and counterexamples) |
+| `shigure_hankel_realization` | `shigure_hankel_realization(Target[, ...])` | Test reachability and observability (separating dual surjectivity and cokernel torsion over integer domains), reconstruct minimal linear realizations from bounded-length input/output tables, and compute bounded-length isomorphisms or shortest separating operation words between minimal realizations |
 
 ---
 

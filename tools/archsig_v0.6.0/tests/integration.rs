@@ -64,6 +64,7 @@ mod cli_shigure_ch11;
 mod cli_shigure_ch12;
 mod cli_shigure_ch20;
 mod cli_shigure_ch21;
+mod cli_shigure_ch23;
 mod cli_shigure_ch24;
 mod cli_shigure_phase2;
 mod cli_shigure_phase3;

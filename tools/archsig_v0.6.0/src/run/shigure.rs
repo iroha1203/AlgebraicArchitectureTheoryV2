@@ -31,6 +31,7 @@ use archsig_shigure::ir::atlas::CheckedAtlasTask;
 use archsig_shigure::ir::change::PointDomain;
 use archsig_shigure::ir::diagnostics::CheckedDiagnosticsTask;
 use archsig_shigure::ir::diagram::CheckedDiagramTask;
+use archsig_shigure::ir::hankel::CheckedHankelTask;
 use archsig_shigure::ir::lift::CheckedLiftTask;
 use archsig_shigure::ir::migration_plan::CheckedMigrationPlanTask;
 use archsig_shigure::ir::multi_lift::CheckedMultiLiftTask;
@@ -52,11 +53,12 @@ use archsig_shigure::ir::validate::CheckedShigureTask;
 use archsig_shigure::ir::visibility::CheckedVisibilityTask;
 use archsig_shigure::solver::{
     ShigureQueryKind, execute_shigure_task, solve_artin_task, solve_atlas_task,
-    solve_chevalley_task, solve_diagnostics_task, solve_diagram_task, solve_lift_task,
-    solve_migration_plan_task, solve_multi_lift_task, solve_multisource_task,
-    solve_observation_task_with_pair_cap, solve_occurrence_task, solve_open_repair_task,
-    solve_partial_task, solve_path_task, solve_repair_obs_task, solve_revision_task,
-    solve_robustness_task, solve_safe_scheme_task, solve_transfer_task, solve_visibility_task,
+    solve_chevalley_task, solve_diagnostics_task, solve_diagram_task,
+    solve_hankel_realization_task, solve_lift_task, solve_migration_plan_task,
+    solve_multi_lift_task, solve_multisource_task, solve_observation_task_with_pair_cap,
+    solve_occurrence_task, solve_open_repair_task, solve_partial_task, solve_path_task,
+    solve_repair_obs_task, solve_revision_task, solve_robustness_task, solve_safe_scheme_task,
+    solve_transfer_task, solve_visibility_task,
 };
 use std::collections::BTreeMap;
 
@@ -96,6 +98,7 @@ pub(in crate::run) enum ShigureCliQuery {
     SafeScheme,
     MultiLift,
     OpenRepair,
+    HankelRealization,
 }
 
 impl ShigureCliQuery {
@@ -124,6 +127,7 @@ impl ShigureCliQuery {
             ShigureCliQuery::SafeScheme => "shigure_safe_scheme",
             ShigureCliQuery::MultiLift => "shigure_multi_lift",
             ShigureCliQuery::OpenRepair => "shigure_open_repair",
+            ShigureCliQuery::HankelRealization => "shigure_hankel_realization",
         }
     }
 }
@@ -169,6 +173,7 @@ pub(in crate::run) enum ResolvedShigurePayload {
     SafeScheme(Box<CheckedSafeSchemeTask>),
     MultiLift(Box<CheckedMultiLiftTask>),
     OpenRepair(Box<CheckedOpenRepairTask>),
+    HankelRealization(Box<CheckedHankelTask>),
     Silenced(SilenceReason),
 }
 
@@ -203,6 +208,7 @@ pub(in crate::run) fn silenced_outcome(reason: SilenceReason) -> ShigureOutcome 
         safe_scheme: None,
         multi_lift: None,
         open_repair: None,
+        hankel_realization: None,
     }
 }
 
@@ -232,6 +238,7 @@ impl ResolvedShigurePayload {
             ResolvedShigurePayload::SafeScheme(task) => solve_safe_scheme_task(task),
             ResolvedShigurePayload::MultiLift(task) => solve_multi_lift_task(task),
             ResolvedShigurePayload::OpenRepair(task) => solve_open_repair_task(task),
+            ResolvedShigurePayload::HankelRealization(task) => solve_hankel_realization_task(task),
             ResolvedShigurePayload::Silenced(reason) => silenced_outcome(reason.clone()),
         }
     }

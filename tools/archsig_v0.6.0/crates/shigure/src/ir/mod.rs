@@ -20,6 +20,7 @@ pub mod change;
 pub mod diagnostics;
 pub mod diagram;
 pub mod family;
+pub mod hankel;
 pub mod lift;
 pub mod migration_plan;
 pub mod morphism;
@@ -41,6 +42,7 @@ pub mod result_ch11;
 pub mod result_ch12;
 pub mod result_ch20;
 pub mod result_ch21;
+pub mod result_ch23;
 pub mod result_ch24;
 pub mod result_ext;
 pub mod result_phase3;
@@ -96,6 +98,11 @@ pub use family::{
     CandidateFamilySpec, CandidateMember, CandidateSpace, CheckedFamilySpec, FamilySpec,
     GoodnessKind, GoodnessSpec, PreservationGoodnessSource, RawSequenceCheck,
     ReadingComparisonSpec, RealizationFamilySpec, RealizationMember, RealizationSpace,
+};
+pub use hankel::{
+    CheckedHankelTask, HankelCompareSpec, HankelLawSpec, HankelLawTermSpec, HankelOpSpec,
+    HankelRealizationBodySpec, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec,
+    validate_hankel_task,
 };
 pub use lift::{
     AffineAllowedSpec, CheckedLiftTask, DeclarationContextSpec, DeclarationCoverSpec,
@@ -188,6 +195,11 @@ pub use result_ch21::{
     AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
     IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
     RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
+};
+pub use result_ch23::{
+    HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelOutcomeDetail,
+    HankelSeparatingWord, HankelSortMinimalityEntry, HankelSynthesisDetail,
+    ReconstructedOpRealization, ReconstructedSortRealization,
 };
 pub use result_ch24::{
     SafeSchemeClosureIdentity, SafeSchemeDualStateResult, SafeSchemeOutcomeDetail,

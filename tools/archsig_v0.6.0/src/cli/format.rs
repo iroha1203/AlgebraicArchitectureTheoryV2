@@ -395,6 +395,7 @@ fn render_shigure_summary(shigure: &JNode, indent: &str, out: &mut String) {
         "safe_scheme",
         "multi_lift",
         "open_repair",
+        "hankel_realization",
     ] {
         if let Some(val) = obj_field(shigure, key) {
             let _ = writeln!(out, "{indent}{key}: {}", scalar_text(val));

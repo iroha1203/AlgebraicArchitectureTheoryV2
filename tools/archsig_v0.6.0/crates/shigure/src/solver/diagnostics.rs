@@ -868,6 +868,7 @@ fn diag_outcome(
         safe_scheme: None,
         multi_lift: None,
         open_repair: None,
+        hankel_realization: None,
     }
 }
 
@@ -908,5 +909,6 @@ fn diag_undetermined(
         safe_scheme: None,
         multi_lift: None,
         open_repair: None,
+        hankel_realization: None,
     }
 }
