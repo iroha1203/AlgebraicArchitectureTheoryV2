@@ -413,6 +413,10 @@ impl ControlledEq for CheckedShigureDecls {
         c.eq(
             &self.hankel_realization_tasks,
             &other.hankel_realization_tasks,
+        )?;
+        c.eq(
+            &self.integer_obstruction_tasks,
+            &other.integer_obstruction_tasks,
         )
     }
 }

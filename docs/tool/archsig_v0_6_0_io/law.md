@@ -309,9 +309,9 @@ Bool の false and x、true or x、同じ未知整数 h の h−h は補完に�
 未観測値の全補完が空になる提示は `inconsistent_observation` として拒否し、空虚な成立を返さない。
 change の自由 parameter と未観測 slot は異なる。修復・探索で後者を決定変数にしない。
 
-## 7. SHIGURE 宣言（原始表示・比較・変更仕様・評価条件・タスク・図式・経路・移送・複数解釈族・変形障害・診断層・Atlas・出現同定・部分提示・改訂・多源衝突・可視性補完・修復観測・段階移行計画・最大安全状態スキーム・多重持ち上げと将来要求耐性・閉被覆内部置換・有限ハンケル実現）
+## 7. SHIGURE 宣言（原始表示・比較・変更仕様・評価条件・タスク・図式・経路・移送・複数解釈族・変形障害・診断層・Atlas・出現同定・部分提示・改訂・多源衝突・可視性補完・修復観測・段階移行計画・最大安全状態スキーム・多重持ち上げと将来要求耐性・閉被覆内部置換・有限ハンケル実現・整数障害）
 
-`reading` 本体の中に、文脈キーワード `shigure` で始まる 27 種類の宣言を置ける。
+`reading` 本体の中に、文脈キーワード `shigure` で始まる 28 種類の宣言を置ける。
 `shigure` は予約語一覧へ追加しないため、既存の宣言名・view 名・変数名と衝突しない。
 通常の `view` / `law` / `local` / `change` / `relation` 宣言と同一 `reading` 内で共存できる。
 
@@ -324,7 +324,7 @@ ShigureDecl ::=
            | ShigureLift | ShigureArtin | ShigureDiagnostics | ShigureAtlas
            | ShigureOccurrence | ShigurePartial | ShigureRevision | ShigureMultisource
            | ShigureRepairObs | ShigureMigrationPlan | ShigureVisibility | ShigureSafeScheme
-           | ShigureMultiLift | ShigureOpenRepair | ShigureHankelRealization)
+           | ShigureMultiLift | ShigureOpenRepair | ShigureHankelRealization | ShigureIntObs)
 
 ShigureDirection ::= "state_map" | "time_order"
 
@@ -1206,6 +1206,32 @@ ShigureHankelBody ::=
   ( "input" Name "=" ShigureHankelMatrix ";"
   | "output" Name "=" ShigureHankelMatrix ";"
   | "op_matrix" Name "=" ShigureHankelMatrix ";" )*
+
+ShigureIntObs ::= "integer_obstruction" Name "{"
+  ("domain" ("Z" | "Q" | "Fp" "(" Integer ")") ";")?
+  ShigureOriginRef+
+  ("coord" Name ShigureMemberValue ";")*
+  "complex" ShigureIntObsComplex
+  ("target_complex" ShigureIntObsComplex)?
+  ("repair_check" "{"
+    "degree" Integer ";"
+    "cocycle" ShigureCoordVec ";"
+  "}")?
+  ("zero_reflection" "{"
+    "degree" Integer ";"
+    ("map" Integer "=" ShigureIntObsMatrix ";")+
+  "}")?
+  ("period_bound" "{"
+    "degree" Integer ";"
+    ("cocycle" ShigureCoordVec ";")?
+    ("cycle_basis" ShigureIntObsMatrix ";")?
+  "}")?
+"}"
+ShigureIntObsComplex ::= Name "{"
+  "dims" "[" (Integer ("," Integer)*)? "]" ";"
+  ("diff" Integer "=" ShigureIntObsMatrix ";")*
+"}"
+ShigureIntObsMatrix ::= "[" (ShigureCoordVec ("," ShigureCoordVec)*)? "]"
 ```
 
 `PolyExpr` は係数定数（整数、`rat(n,d)`、`fp(v,p)`）、座標・引数・探索パラメータ変数、
@@ -1213,7 +1239,7 @@ ShigureHankelBody ::=
 `shigure path` の `mode` 省略時は `find`、`shigure transfer` の `require_full_domain` 省略時は `false` を既定とする。
 また、`shigure lift` の `etale_descent.base_invertible` 省略時は `true` を、`affine_allowed.finite_displacement`・`shigure artin` の `non_noetherian_infinite`・`shigure diagnostics` の `compare_codomain_regeneration`・`shigure atlas` の `compare_to_q`・`shigure occurrence` の `context_closed`・`shigure partial` の `eval_law.required`・`shigure revision` の `snf.force_reuse` / `snf.origin_label_only`・`shigure multisource` の `support_goal.check_stability` 省略時はそれぞれ既定値（`context_closed = true`、`eval_law.required = true`、その他 `false`）を採用する。
 各 `rule`・`edge`・`subdivide`・移送 `step` における射本体 `ShigureMorphismClause` では、`comparison`・`identity`・インライン（`state_map` / `translate`）の混在を禁止する（`step` では `comparison` と `before`/`after` の混在も禁止する）。
-`shigure diagram` / `shigure path` / `shigure transfer` / `shigure family` / `shigure robustness` / `shigure chevalley` / `shigure observations` / `shigure lift` / `shigure artin` / `shigure diagnostics` / `shigure atlas` / `shigure occurrence` / `shigure partial` / `shigure revision` / `shigure multisource` / `shigure visibility` / `shigure repair_obs` / `shigure migration_plan` / `shigure safe_scheme` / `shigure multi_lift` / `shigure open_repair` / `shigure hankel_realization` の各ブロックおよび `phase` ブロック内では、異なる句の配置順は上記の多重度制約のもと任意であるが、`shigure transfer` の `step`、`shigure artin`（および `composite_stage`）の `aux_def`（先行定義のみ参照する依存順）、`shigure atlas` `protocol_sequence` の `before_step` / `after_step` は記述順が意味を持つ。なお `shigure hankel_realization` の経路 `[op1, ..., opk]` は型付き合成順（右端 `opk` が始域側・左端 `op1` が終域側、すなわち $T_{[op_1, \dots, op_k]} = T_{op_1} \circ \dots \circ T_{op_k}$）を表す。
+`shigure diagram` / `shigure path` / `shigure transfer` / `shigure family` / `shigure robustness` / `shigure chevalley` / `shigure observations` / `shigure lift` / `shigure artin` / `shigure diagnostics` / `shigure atlas` / `shigure occurrence` / `shigure partial` / `shigure revision` / `shigure multisource` / `shigure visibility` / `shigure repair_obs` / `shigure migration_plan` / `shigure safe_scheme` / `shigure multi_lift` / `shigure open_repair` / `shigure hankel_realization` / `shigure integer_obstruction` の各ブロックおよび `phase` ブロック内では、異なる句の配置順は上記の多重度制約のもと任意であるが、`shigure transfer` の `step`、`shigure artin`（および `composite_stage`）の `aux_def`（先行定義のみ参照する依存順）、`shigure atlas` `protocol_sequence` の `before_step` / `after_step` は記述順が意味を持つ。なお `shigure hankel_realization` の経路 `[op1, ..., opk]` は型付き合成順（右端 `opk` が始域側・左端 `op1` が終域側、すなわち $T_{[op_1, \dots, op_k]} = T_{op_1} \circ \dots \circ T_{op_k}$）を表す。
 なお `shigure occurrence` の `op_record` は DSL 上では正の出力記録を記述し、非定義記録には `domain_record ... = false` を用いる（出力負例と固定値衝突の別対比は内部 IR 単体検証でも扱う）。
 
 静的検査と変換検査では次を強制する。
@@ -1249,7 +1275,8 @@ ShigureHankelBody ::=
   および最大安全状態スキーム（`shigure safe_scheme`）の `stabilizing_word_length`、`closure_identities`、`initial_state_results`、`dual_state_results`、`scheme_is_empty`、`safe_for_all_words`、`pulled_back_poly`、`counterexample_word`、`non_reduced_preserved`、
   さらに多重持ち上げ・将来要求耐性（`shigure multi_lift`）の `mixed_obstruction`、`mixed_obstructions`、`triple_obstruction`、`triple_obstructions`、`indeterminacy_dim`、`quotient_obstruction_dim`、`r3_lift`、`r3_verified`、`single_param_order2`、`cocycle_values`、`glued_corrections`、`abelian_cech_coincides`、`coker_jz_dim`、`fitting_minors`、`smooth_chart_exists`、`presentation_equivalent`、`lost_tangent_directions`、
   さらに閉部分観測外部非依存不能・境界固定内部置換（`shigure open_repair`）の `impossibility_confirmed`、`dual_functional`、`dual_pairing`、`ambient_pullback_verified`、`local_repair`、`shared_relation_equal`、`pinning_counterexample`、`boundary_counterexample`、`groupoid_equivalent`、`subdivision_verified`、`strict_iso_verified`、`before_shared_dim`、`after_shared_dim`、`closed_cover_valid`、
-  さらに有限ハンケル実現（`shigure hankel_realization`）の `hankel_matrix`、`hankel_rank`、`reconstructed_realization`、`reconstructed_input`、`reconstructed_output`、`reconstructed_op`、`minimal_realization`、`isomorphism_matrix`、`phi_matrix`、`separating_word`、`shortest_separating_word`、`condition1_satisfied`、`condition2_satisfied`、`condition3_satisfied`、`dual_observability_surjective`、`reachability_surjective`
+  さらに有限ハンケル実現（`shigure hankel_realization`）の `hankel_matrix`、`hankel_rank`、`reconstructed_realization`、`reconstructed_input`、`reconstructed_output`、`reconstructed_op`、`minimal_realization`、`isomorphism_matrix`、`phi_matrix`、`separating_word`、`shortest_separating_word`、`condition1_satisfied`、`condition2_satisfied`、`condition3_satisfied`、`dual_observability_surjective`、`reachability_surjective`、
+  さらに整数障害（`shigure integer_obstruction`）の `g_n`、`characteristic_poly`、`q_poly`、`harmonic_projection`、`harmonic_norm_sq`、`rational_repair`、`integer_repair`、`prime_power_checks`、`crt_solution`、`zero_reflecting`、`cone_kernel_basis`、`non_reflection_witness`、`harmonic_regulator_sq`、`laplacian_det_prime`、`torsion_order`、`period_lower_bound_sq`
   などの計算結論相当の語を、`shigure <種別>` の宣言種別位置、各宣言本体・下位ブロックの句（フィールド）位置、および内部識別子・変数位置に含めた場合、構文検査で拒否する。
 - **守る意味 Law と固定部分圏・初段基準・背景制約分離の保護**: `editable semantic_law` は構文・型検査で拒否する。
   `editable representation_law` で `semantic` 宣言を指す不適合な指定、`fixed` と `editable` の重複、
@@ -1278,6 +1305,7 @@ ShigureHankelBody ::=
   `shigure multi_lift` の分析ブロック（`triple_lift` / `nonabelian_overlap` / `future_req`）不在または同一分析ブロック重複・`origin` 欠如・`coord` と変数の重複・`triple_lift` 方向不足（2 方向未満）または変数網羅不一致・`nonabelian_overlap` の有限群公理（単位元・結合律・逆元）違反、非自己同型 `psi`（全単射自己同型違反）、パッチ数 3 未満、重複 `transition`/`allowed`/`psi`/`cocycle`、あるいは `transition` なしでの一部 `psi`/`cocycle` 欠落・`future_req` の空 `internal_vars`、空 `candidates`、または `candidate`/`requirement`/`theory_comparison` 変数不整合、
   `shigure open_repair` の `origin` 欠如・分析ブロック（`closed_impossibility` または `internal_replace`）双方不在・`closed_impossibility` の `vertices` 不在/空/`kernel_dim == 0`・未定義固定頂点・重複辺/重複面/`fixed` 辺への `local_allowed = true` または `ambient_allowed = true`・未定義端点・`transport` 行列次元と `kernel_dim` 不一致・`face` の空経路/未定義辺（非閉部分表示）/経路不連続/両辺端点不一致/`defect` 長不一致/`ambient_extension` の重複頂点・`internal_replace` の `before`/`after` 欠落・変数重複・候補の宣言漏れ・`scope` 重複/候補外変数・`subdivision` の `replaced_edge` 不在/`split_edges` 非 2 要素または同一辺名・`strict_iso` の片側欠落/未定義変数/`coord` 左辺代入（既定 `domain` 省略時は `Q`、`kernel_dim` 省略時は `1`、`permission_inclusion` 省略時は `true`、`new_vertex_fixed` 省略時は `false`）、
   `shigure hankel_realization` の `origin` 欠如・空 `sort`・検証対象（`hankel_table` / `minimality_check` / `compare_realizations` / `nonlinear_out_of_scope`）すべて不在・重複 sort/op/law/`hankel_table` エントリ・未宣言 sort/op 参照・合成端点不整合・行列次元不一致・`2*N - 1` 語長超過エントリ（ここで $N = \sum_S n_S$、既定 `domain` 省略時は `Q`）、
+  `shigure integer_obstruction` の `origin` 欠如・空 `dims`・検証対象（`repair_check` / `zero_reflection` / `period_bound`）すべて不在・重複次数 `diff` / `map`・範囲外次数・行列/ベクトル次元不一致・`zero_reflection` での `target_complex` 不在または複体長不一致・具体入力時における複体関係 $d^{k+1} d^k \ne 0$ / 鎖写像関係 $F^{k+1} d_C^k \ne d_D^k F^k$ / cocycle 条件 $d^n z \ne 0$ / 双対サイクル条件 $(d^{n-1})^\top c_i \ne 0$ 違反（既定 `domain` 省略時は `Z`）、
   `observed Entity.field` の型と係数域の不一致、`point_domain` と `domain` の不整合
   （例: `domain Q` と `integer_points`、`domain Z` / `Q` と `finite_field_points(p)`、
   `domain Fp(p)` と `algebraic_closure` / `rational_points` / `integer_points`、

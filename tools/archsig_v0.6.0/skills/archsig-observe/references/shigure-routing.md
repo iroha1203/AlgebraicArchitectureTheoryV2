@@ -1,10 +1,10 @@
-# 全 43 問いの目的別ルーティングと SHIGURE エンジン運用
+# 全 44 問いの目的別ルーティングと SHIGURE エンジン運用
 
 ## 目次
 
 1. [4 つ組タスク定式化と目的別ルーティング](#1-4-つ組タスク定式化と目的別ルーティング)
 2. [基本チェック・修復の 19 問いの構文と出力](#2-基本チェック修復の-19-問いの構文と出力)
-3. [SHIGURE エンジンの 24 問いの構文と出力](#3-shigure-エンジンの-24-問いの構文と出力)
+3. [SHIGURE エンジンの 25 問いの構文と出力](#3-shigure-エンジンの-25-問いの構文と出力)
 4. [混在実行・ハンドル連携・変更後再検証・競合トリアージ](#4-混在実行ハンドル連携変更後再検証競合トリアージ)
 5. [係数域と解の探索ドメイン（`point_domain`）の整合・複数解釈と診断の解釈規律](#5-係数域と解の探索ドメインpoint_domainの整合複数解釈と診断の解釈規律)
 6. [よくある落とし穴](#6-よくある落とし穴)
@@ -13,7 +13,7 @@
 
 ## 1. 4 つ組タスク定式化と目的別ルーティング
 
-実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 43 問いを毎回実行する必要はない。
+実務依頼を「**(1) 現状の実装・(2) 保存する設計ルール・(3) 許容変更 $H$・(4) 目的条件 $P$**」へ整理し、目的に対応するコマンドと問いを選ぶ。全 44 問いを毎回実行する必要はない。
 
 | 目的 | 使うコマンド・問い |
 | --- | --- |
@@ -25,7 +25,7 @@
 | 適応的観測木・凍結範囲保存則・整数剰余障害・変更範囲×観測費用パレート最適化・全域多項式操作の全語不変安全状態集合 | `shigure_repair_obs`, `shigure_safe_scheme` |
 | 複数 PR 統合（変更図式補完）・3 本以上の並行変更混合/三重持ち上げ障害/将来要求耐性・閉被覆部分観測のみでの修復不能証拠と境界固定の安全な内部置換検証・最小公開インターフェース補完・段階移行経路・有効状態の移行・同時変更幅と費用最適化 | `shigure_diagram`, `shigure_multi_lift`, `shigure_open_repair`, `shigure_visibility`, `shigure_path`, `shigure_transfer`, `shigure_migration_plan` |
 | 複数解釈下の頑健性・パラメータ領域 4 分類・最小追加観測集合 | `shigure_robustness`, `shigure_chevalley`, `shigure_observations` |
-| 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・細分化・有限入出力表からの最小実現復元と同型比較（高度解析） | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_hankel_realization`, `law-fibers` |
+| 局所化・コホモロジー診断・高次変形 lift・Artin 試験・診断層・細分化・有限入出力表からの最小実現復元と同型比較・整数障害判定（高度解析） | `localize`, `diagnose`, `shigure_lift`, `shigure_artin`, `shigure_diagnostics`, `shigure_atlas`, `shigure_hankel_realization`, `shigure_integer_obstruction`, `law-fibers` |
 | 同値性・別名解析、欠測を含む部分評価、変更前後の差分再利用、複数情報源の競合トリアージ | `shigure_occurrence`, `shigure_partial`, `shigure_revision`, `shigure_multisource`（`run --root`）, `reobserve` |
 
 ## 2. 基本チェック・修復の 19 問いの構文と出力
@@ -55,7 +55,7 @@
 | `apply` | `apply($c.assignment,in=$s.solutions)` | `proposition`, `selection`, `object`（後続 `check`/`localize`/`prepare` へ渡せる） |
 | `observe` | `observe(View\|$obs.plan,on=$p.problem,within=Handle,output=decision\|assignment,B)` | `plan`（RepairObservation）, `proposition`, `solutions`（追加読取り不要で共通解確定時） |
 
-## 3. SHIGURE エンジンの 24 問いの構文と出力
+## 3. SHIGURE エンジンの 25 問いの構文と出力
 
 すべての SHIGURE 問いは `shigure_<種別>(Target[, snapshot=Id][, bind.<Name>=@Snap/Subj][, <Param>=$id[.field]][, architecture=$id])` の形をとり、`outputs.shigure`（`ShigureOutcome`）を返す。
 
@@ -85,6 +85,7 @@
 | `shigure_multi_lift` | `shigure multi_lift` | 3 本以上の並行変更の混合障害・三重持ち上げ障害（標数 $2,3$ でも除算なし単項式展開で計算）、有限自己同型群の非可換重なり補正と可換 Čech 一致、将来要求 1 次持ち上げ・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向を計算（`multi_lift`） |
 | `shigure_open_repair` | `shigure open_repair` | 閉部分観測からの双対汎関数による外部非依存修復不能証拠・環境許容反例、境界固定の安全な内部置換検証（共有関係保存と境界固定反例、複数境界変数 $\mathbb{F}_p$ 反例含む）、細分化不変性・厳密同型対照（線形で非線形は理由付き未決）を計算（`open_repair`） |
 | `shigure_hankel_realization` | `shigure hankel_realization` | 有限長までの入出力表から到達性・可観測性（整数域では双対全射性と余核 torsion を区別）・最小線形実現復元・シフト両立性と線形法則検証、および 2 つの最小実現間の有界長同型変換または最短分離語を計算（`hankel_realization`；非線形は理由付き未決） |
+| `shigure_integer_obstruction` | `shigure integer_obstruction` | 有限自由整数複体について有限素数冪ごとの局所可解性＋CRT 整数修復判定（有理可解性と整数修復可否を分離）・SNF 合意検算・比較写像の写像錐カーネルによる零性反映判定・離散 Hodge–Laplacian スペクトル積と調和レギュレータ・双対整数周期基底による調和ノルム下界を計算（`integer_obstruction`；非整数域や未観測は理由付き未決） |
 
 ## 4. 混在実行・ハンドル連携・変更後再検証・競合トリアージ
 

@@ -21,6 +21,7 @@ pub mod diagnostics;
 pub mod diagram;
 pub mod family;
 pub mod hankel;
+pub mod int_obs;
 pub mod lift;
 pub mod migration_plan;
 pub mod morphism;
@@ -40,6 +41,7 @@ pub mod result;
 pub mod result_app_e;
 pub mod result_ch11;
 pub mod result_ch12;
+pub mod result_ch16;
 pub mod result_ch20;
 pub mod result_ch21;
 pub mod result_ch23;
@@ -103,6 +105,10 @@ pub use hankel::{
     CheckedHankelTask, HankelCompareSpec, HankelLawSpec, HankelLawTermSpec, HankelOpSpec,
     HankelRealizationBodySpec, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec,
     validate_hankel_task,
+};
+pub use int_obs::{
+    CheckedIntObsTask, IntObsComplexSpec, IntObsPeriodBoundSpec, IntObsRepairCheckSpec,
+    IntObsTaskSpec, IntObsZeroReflectionSpec, validate_int_obs_task,
 };
 pub use lift::{
     AffineAllowedSpec, CheckedLiftTask, DeclarationContextSpec, DeclarationCoverSpec,
@@ -185,6 +191,11 @@ pub use result_ch12::{
     NonAbelianOverlapDetail, OverlapCocycleEntry, OverlapCorrectionEntry, PairLiftEntry,
     ReqLiftResultEntry, SingleParamOrder2Entry, TheoryComparisonEntry, TripleLiftDetail,
     TripleLiftEntry,
+};
+pub use result_ch16::{
+    IntObsOutcomeDetail, IntObsPeriodBoundDetail, IntObsRepairCheckDetail,
+    IntObsZeroReflectionDetail, LaplacianDegreeInvariant, NonReflectionWitness,
+    PrimePowerCheckEntry,
 };
 pub use result_ch20::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,

@@ -136,6 +136,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "shigure_multi_lift(Base.Ml, snapshot=snap1)",
         "shigure_open_repair(Base.Or, snapshot=snap1)",
         "shigure_hankel_realization(Base.Hk, snapshot=snap1)",
+        "shigure_integer_obstruction(Base.Io, snapshot=snap1)",
     ] {
         let valid_ask = "p=shigure_solve(LedgerMigration.P1AtomicMarked)".to_owned();
         assert_eq!(
@@ -168,6 +169,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "a=shigure_multi_lift([8])",
         "a=shigure_open_repair([9])",
         "a=shigure_hankel_realization([10])",
+        "a=shigure_integer_obstruction([11])",
     ] {
         let msg = parse::parse_single_ask(bad).unwrap_err();
         assert!(
@@ -304,6 +306,12 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
             "R.HkTask",
             Some("snap1"),
         ),
+        (
+            "io1=shigure_integer_obstruction(R.IoTask, snapshot=snap1)",
+            ShigureCliQuery::IntegerObstruction,
+            "R.IoTask",
+            Some("snap1"),
+        ),
     ] {
         assert_eq!(classify_asks(&[ask.to_owned()]), AskPartition::AllShigure);
         let parsed = parse::parse_single_ask(ask).unwrap();
@@ -331,6 +339,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "x=shigure_multi_lift_extra(Foo)",
         "x=shigure_open_repair_extra(Foo)",
         "x=shigure_hankel_realization_extra(Foo)",
+        "x=shigure_integer_obstruction_extra(Foo)",
     ] {
         assert_eq!(classify_asks(&[extra.to_owned()]), AskPartition::None);
     }
@@ -354,6 +363,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
         "b=shigure_multi_lift(R.Ml)",
         "b=shigure_open_repair(R.Or)",
         "b=shigure_hankel_realization(R.Hk)",
+        "b=shigure_integer_obstruction(R.Io)",
     ] {
         assert_eq!(
             classify_asks(&[
@@ -382,6 +392,7 @@ fn shigure_ask_classifier_and_head_error_match_execution_spec() {
     assert!(parse::parse_single_ask("ml=shigure_multi_lift(R.Ml, foo=bar)").is_err());
     assert!(parse::parse_single_ask("or1=shigure_open_repair(R.Or, foo=bar)").is_err());
     assert!(parse::parse_single_ask("hk1=shigure_hankel_realization(R.Hk, foo=bar)").is_err());
+    assert!(parse::parse_single_ask("io1=shigure_integer_obstruction(R.Io, foo=bar)").is_err());
 }
 
 #[test]

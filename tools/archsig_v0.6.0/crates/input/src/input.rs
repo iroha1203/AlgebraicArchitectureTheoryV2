@@ -7,6 +7,7 @@ mod comparison_shigure;
 mod comparison_shigure_app_e;
 mod comparison_shigure_ch11;
 mod comparison_shigure_ch12;
+mod comparison_shigure_ch16;
 mod comparison_shigure_ch20;
 mod comparison_shigure_ch21;
 mod comparison_shigure_ch23;

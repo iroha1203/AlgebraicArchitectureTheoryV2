@@ -37,6 +37,9 @@ mod hankel;
 mod hankel_field;
 mod hankel_field_linalg;
 mod hankel_z;
+mod int_obs;
+mod int_obs_invariants;
+mod int_obs_math;
 mod interaction_query;
 mod lift;
 mod lift_affine;
@@ -118,6 +121,8 @@ mod tests_extra;
 #[cfg(test)]
 mod tests_hankel;
 #[cfg(test)]
+mod tests_int_obs;
+#[cfg(test)]
 mod tests_lift;
 #[cfg(test)]
 mod tests_lift_extra;
@@ -180,6 +185,7 @@ pub use chevalley::solve_chevalley_task;
 pub use diagnostics::solve_diagnostics_task;
 pub use diagram::solve_diagram_task;
 pub use hankel::solve_hankel_realization_task;
+pub use int_obs::solve_integer_obstruction_task;
 pub use lift::solve_lift_task;
 pub use migration_plan::solve_migration_plan_task;
 pub use multi_lift::solve_multi_lift_task;

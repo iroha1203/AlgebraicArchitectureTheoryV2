@@ -92,7 +92,7 @@ Kind     ::= build | assemble | assemble_map | evaluate | check | map | compose 
            | shigure_diagram | shigure_path | shigure_transfer
            | shigure_robustness | shigure_chevalley | shigure_observations
            | shigure_lift | shigure_artin | shigure_diagnostics | shigure_atlas
-           | shigure_occurrence | shigure_partial | shigure_revision | shigure_multisource | shigure_visibility | shigure_repair_obs | shigure_migration_plan | shigure_safe_scheme | shigure_multi_lift | shigure_open_repair | shigure_hankel_realization
+           | shigure_occurrence | shigure_partial | shigure_revision | shigure_multisource | shigure_visibility | shigure_repair_obs | shigure_migration_plan | shigure_safe_scheme | shigure_multi_lift | shigure_open_repair | shigure_hankel_realization | shigure_integer_obstruction
 Head     ::= QName | Handle
 Argument ::= QName | Handle | Enum | Degree | Ordinal
 Handle   ::= "@" Id "/" Id | "$" Name ("." Name | "[" Index "]")*
@@ -206,6 +206,7 @@ buildの`on=@root`はownerを持たないentityの原始参照を要求する。
 | `shigure_multi_lift(MultiLift,snapshot=Id?)` | 指定した `shigure multi_lift` について、二変更混合障害 $\overline{B}$・三重持ち上げ障害 $[r_w] + U_v$（設定 12.15・定理 12.16・例 12.17）、有限自己同型群の非可換重なり整合と可換 Čech 一致（命題 12.18・例 12.19）、将来要求 1 次持ち上げ障害 $[J_t\tau] \in \operatorname{coker} J_z$・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向（命題 12.20〜12.23・補題 C.11）を計算する。`shigure:ShigureOutcome` |
 | `shigure_open_repair(OpenRepair,snapshot=Id?)` | 指定した `shigure open_repair` について、閉部分表示からの外部非依存双対不能証拠 $\lambda$ と適合全体表示への引き戻し検算 $\lambda r^2$（定理 11.24）・許可包含違反検出、ならびに閉被覆共有境界の外部変数漏れ検査・全許可範囲の共有関係一致と一点環境反例 $\mathrm{Pin}_S(t)$ 構成（系 11.25・命題 11.10）・内部辺分割/厳密表示同型による groupoid 同値検証（定理 11.9・定理 11.12）を計算する。`shigure:ShigureOutcome` |
 | `shigure_hankel_realization(HankelRealization,snapshot=Id?)` | 指定した `shigure hankel_realization` について、到達性・可観測性（$\mathbb{Z}$ 上では双対全射性・余核 torsion を分離、設定 23.7・補題 23.8）を判定し、語長 $2N-1$ の有限ハンケル表から条件 1–3（ランク／SNF 単位対角・シフト両立性・線形 Law 成立）の検証と最小線形実現（`input`/`output`/`op` 行列）の復元（定理 23.10）、ならびに 2 つの実現間の有界長同型構成または最短分離語の算出（定理 23.9・例 23.11）を計算する。`shigure:ShigureOutcome` |
+| `shigure_integer_obstruction(IntObs,snapshot=Id?)` | 指定した `shigure integer_obstruction` について、補題 C.4（Faddeev–LeVerrier 消去整数 $g_n = \det'(A^\top A)$ と厳密調和射影 $h_n(z)$）および定理 C.5（有限個の素数冪 $\mathbb{Z}/p^\alpha\mathbb{Z}$ 局所可解性＋CRT 整数修復再構成と SNF 合意検算）、定理 16.29（写像錐行列 $M_F^n$ による比較写像 $F$ の零性反映判定・非反映 witness）、ならびに定理 C.7・命題 C.9（離散 Hodge–Laplacian スペクトル行列式 $\det'(\Delta_k) = \eta_{k-1}\eta_k$・調和レギュレータ $R_k^2$・ねじれ二乗整除 $t_k^2 \mid g_k$・交互積恒等式と双対整数周期下界 $L^{-2}$）を計算する。`shigure:ShigureOutcome` |
 
 各行にない固定引数を拒否する。evaluateのBはviewの全parameterを束縛する。
 LawのBは部分束縛を許し、未束縛parameterは[Lawの適用](law.md#5-law-の表示と適用)に従って全称化する。
@@ -219,11 +220,11 @@ checkに対象選択がない場合は現在のArchMap全体、localize/solve/re
 未観測fieldの補完をBで与えることはできない。
 `build/map/compose/compare/diagnose/needed`にはBを指定しない。
 
-SHIGURE の 24 種別の問い（`shigure_preservation`・`shigure_solve`・`shigure_interaction`・
+SHIGURE の 25 種別の問い（`shigure_preservation`・`shigure_solve`・`shigure_interaction`・
 `shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・
 `shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・
-`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization`）では、
-対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource` / `visibility` / `repair_obs` / `migration_plan` / `safe_scheme` / `multi_lift` / `open_repair` / `hankel_realization`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
+`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization`・`shigure_integer_obstruction`）では、
+対象頭語に Law ファイル内の対応する `shigure` 宣言（`task` / `diagram` / `path` / `transfer` / `robustness` / `chevalley` / `observations` / `lift` / `artin` / `diagnostics` / `atlas` / `occurrence` / `partial` / `revision` / `multisource` / `visibility` / `repair_obs` / `migration_plan` / `safe_scheme` / `multi_lift` / `open_repair` / `hankel_realization` / `integer_obstruction`）または通常 `reading` 宣言（`shigure_preservation` / `shigure_solve` / `shigure_interaction` では `change` 宣言（または `reading` 内に `change` が一意に 1 件だけのときは `reading` 名）、`shigure_revision` / `shigure_multisource` では `reading` 名）の
 完全名（`Reading.Decl` または `Reading`）もしくは読む範囲で一意な短名を指定する（別種別の宣言名や曖昧・未宣言名は `usage` / exit 64）。
 通常 `reading` の自動変換で多項式・アフィン領域外の構文（不等式・`if`/`match`・guard など）が含まれる場合は近似せず、`SilenceReason::ApplicabilityConditionNotMet` による `undetermined`（exit 2）を返す。
 引数には任意の `snapshot=Id`（対象 snapshot 限定）、`bind.<Name>=@Snapshot/Subject`（複数 subject の明示指定）、`<Param>=$Id[.field]`（上流 Observed / SHIGURE 結果のスカラー注入）、`architecture=$Id`（Observed 構成済み `Architecture` の ArchMap 上書き注入）を指定できる。

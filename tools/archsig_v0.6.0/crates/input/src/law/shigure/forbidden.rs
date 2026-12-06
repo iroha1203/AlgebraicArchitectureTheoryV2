@@ -342,6 +342,23 @@ pub const FORBIDDEN_CONCLUSION_FIELDS: &[&str] = &[
     "condition3_satisfied",
     "dual_observability_surjective",
     "reachability_surjective",
+    // 第16章§16.12・付録C（integer_obstruction）の帰結フィールド
+    "g_n",
+    "characteristic_poly",
+    "q_poly",
+    "harmonic_projection",
+    "harmonic_norm_sq",
+    "rational_repair",
+    "integer_repair",
+    "prime_power_checks",
+    "crt_solution",
+    "zero_reflecting",
+    "cone_kernel_basis",
+    "non_reflection_witness",
+    "harmonic_regulator_sq",
+    "laplacian_det_prime",
+    "torsion_order",
+    "period_lower_bound_sq",
 ];
 
 pub fn is_forbidden_conclusion_field(name: &str) -> bool {

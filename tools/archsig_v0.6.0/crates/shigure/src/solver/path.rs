@@ -304,6 +304,7 @@ pub(crate) fn undetermined_path(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -361,6 +362,7 @@ pub(crate) fn refuted_path(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }
 
@@ -418,5 +420,6 @@ pub(crate) fn established_path(
         multi_lift: None,
         open_repair: None,
         hankel_realization: None,
+        integer_obstruction: None,
     }
 }

@@ -9,6 +9,7 @@ mod lower;
 mod lower_app_e;
 mod lower_ch11;
 mod lower_ch12;
+mod lower_ch16;
 mod lower_ch20;
 mod lower_ch21;
 mod lower_ch23;
@@ -38,6 +39,8 @@ mod tests_app_e;
 mod tests_ch11;
 #[cfg(test)]
 mod tests_ch12;
+#[cfg(test)]
+mod tests_ch16;
 #[cfg(test)]
 mod tests_ch20;
 #[cfg(test)]
@@ -70,6 +73,7 @@ use crate::ir::atlas::CheckedAtlasTask;
 use crate::ir::diagnostics::CheckedDiagnosticsTask;
 use crate::ir::diagram::CheckedDiagramTask;
 use crate::ir::hankel::CheckedHankelTask;
+use crate::ir::int_obs::CheckedIntObsTask;
 use crate::ir::lift::CheckedLiftTask;
 use crate::ir::migration_plan::CheckedMigrationPlanTask;
 use crate::ir::multi_lift::CheckedMultiLiftTask;
@@ -257,6 +261,15 @@ pub trait ToShigureHankelRealizationTask {
         &self,
         inputs: &CheckedInputs,
     ) -> Result<CheckedHankelTask, ValidationError>;
+}
+
+/// `CheckedInputs` から第16章 §16.12・付録 C（整数障害の有限素数冪判定・零性反映・調和レギュレータ）
+/// タスク `CheckedIntObsTask` への変換境界。
+pub trait ToShigureIntObsTask {
+    fn convert_integer_obstruction(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedIntObsTask, ValidationError>;
 }
 
 /// `@snapshot/subject` 形式の明示対象指定。
@@ -613,6 +626,20 @@ impl ToShigureHankelRealizationTask for ShigureConverter {
     }
 }
 
+impl ToShigureIntObsTask for ShigureConverter {
+    fn convert_integer_obstruction(
+        &self,
+        inputs: &CheckedInputs,
+    ) -> Result<CheckedIntObsTask, ValidationError> {
+        lower_ch16::convert_integer_obstruction_task(
+            inputs,
+            self.task_name.as_deref(),
+            self.snapshot_id.as_deref(),
+            &self.bindings,
+        )
+    }
+}
+
 /// `CheckedInputs` 内の Law に宣言されている全 `shigure family` の完全名一覧を返す。
 pub fn list_shigure_families(inputs: &CheckedInputs) -> Vec<String> {
     inputs.law().shigure().families.keys().cloned().collect()
@@ -813,6 +840,17 @@ pub fn list_shigure_hankel_realization_tasks(inputs: &CheckedInputs) -> Vec<Stri
         .law()
         .shigure()
         .hankel_realization_tasks
+        .keys()
+        .cloned()
+        .collect()
+}
+
+/// `CheckedInputs` 内の Law に宣言されている全 `shigure integer_obstruction` の完全名一覧を返す。
+pub fn list_shigure_integer_obstruction_tasks(inputs: &CheckedInputs) -> Vec<String> {
+    inputs
+        .law()
+        .shigure()
+        .integer_obstruction_tasks
         .keys()
         .cloned()
         .collect()

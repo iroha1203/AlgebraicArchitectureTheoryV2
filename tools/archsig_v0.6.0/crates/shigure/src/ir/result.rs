@@ -5,6 +5,7 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
 use crate::ir::result_ch11::OpenRepairOutcomeDetail;
 use crate::ir::result_ch12::MultiLiftOutcomeDetail;
+use crate::ir::result_ch16::IntObsOutcomeDetail;
 use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::result_ch21::RepairObsOutcomeDetail;
 use crate::ir::result_ch23::HankelOutcomeDetail;
@@ -461,6 +462,7 @@ pub struct ShigureOutcome {
     pub multi_lift: Option<MultiLiftOutcomeDetail>,
     pub open_repair: Option<OpenRepairOutcomeDetail>,
     pub hankel_realization: Option<HankelOutcomeDetail>,
+    pub integer_obstruction: Option<IntObsOutcomeDetail>,
 }
 
 impl ShigureOutcome {
@@ -503,6 +505,7 @@ impl ShigureOutcome {
             multi_lift: None,
             open_repair: None,
             hankel_realization: None,
+            integer_obstruction: None,
         }
     }
 
@@ -609,6 +612,9 @@ impl ShigureOutcome {
         }
         if let Some(hankel_realization) = &self.hankel_realization {
             obj.insert("hankel_realization".into(), hankel_realization.to_json());
+        }
+        if let Some(integer_obstruction) = &self.integer_obstruction {
+            obj.insert("integer_obstruction".into(), integer_obstruction.to_json());
         }
         Json::Obj(obj)
     }

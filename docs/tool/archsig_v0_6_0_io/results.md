@@ -1278,7 +1278,7 @@ established・undetermined回答の表示と、`--out` 指定時のresult.json�
 
 ## 8. SHIGURE の型付き結果（`ShigureOutcome`）
 
-`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization` の回答は、
+`shigure_preservation`・`shigure_solve`・`shigure_interaction`・`shigure_diagram`・`shigure_path`・`shigure_transfer`・`shigure_robustness`・`shigure_chevalley`・`shigure_observations`・`shigure_lift`・`shigure_artin`・`shigure_diagnostics`・`shigure_atlas`・`shigure_occurrence`・`shigure_partial`・`shigure_revision`・`shigure_multisource`・`shigure_visibility`・`shigure_repair_obs`・`shigure_migration_plan`・`shigure_safe_scheme`・`shigure_multi_lift`・`shigure_open_repair`・`shigure_hankel_realization`・`shigure_integer_obstruction` の回答は、
 標準出力の `archsig.summary/1` では `answers[].outputs.shigure` に直接保持し、
 `--out` 保存時の `archsig.result/4` では `type: "ShigureOutcome"` の `SavedNode`（`answers[].outputs.shigure = {"node": ...}`、
 `scope.domain = "shigure_presentation"`）として保存する。ここでも `null` は出力せず、省略可能な欄は値があるときだけ出力する。
@@ -1430,7 +1430,8 @@ ShigureOutcome = {
   safe_scheme?: SafeSchemeOutcomeDetail,
   multi_lift?: MultiLiftOutcomeDetail,
   open_repair?: OpenRepairOutcomeDetail,
-  hankel_realization?: HankelOutcomeDetail
+  hankel_realization?: HankelOutcomeDetail,
+  integer_obstruction?: IntObsOutcomeDetail
 }
 
 SafeSchemeOutcomeDetail = {
@@ -1623,6 +1624,52 @@ HankelSortMinimalityEntry = {
   observability_injective: Bool,
   dual_observability_surjective: Bool,
   observability_cokernel_torsion: String[]
+}
+
+IntObsOutcomeDetail = {
+  task_name: String,
+  repair_check?: IntObsRepairCheckDetail,
+  zero_reflection?: IntObsZeroReflectionDetail,
+  period_bound?: IntObsPeriodBoundDetail,
+  all_reeval_verified: Bool
+}
+IntObsRepairCheckDetail = {
+  degree: Nat, rank: Nat, g_n: String,
+  characteristic_poly: String[], q_poly: String[],
+  harmonic_projection: String[], harmonic_norm_sq: String,
+  rational_repair?: String[],
+  prime_power_checks: {
+    prime: String, exponent: Nat, modulus: String,
+    solvable: Bool, solution_mod_p_alpha?: String[], residue_verified: Bool
+  }[],
+  crt_solution?: String[], integer_repair?: String[],
+  snf_solvable: Bool, crt_agrees_with_snf: Bool, reeval_verified: Bool
+}
+IntObsZeroReflectionDetail = {
+  degree: Nat,
+  map_matrix: String[][], cone_matrix: String[][], cone_kernel_basis: String[][],
+  zero_reflecting: Bool,
+  non_reflection_witness?: {
+    cocycle_z: String[], coboundary_b: String[],
+    c_cocycle_verified: Bool, cone_relation_verified: Bool, not_coboundary_verified: Bool
+  },
+  reeval_verified: Bool
+}
+IntObsPeriodBoundDetail = {
+  degree: Nat, betti_number: Nat,
+  torsion_invariants: String[], torsion_order: String,
+  cycle_basis: String[][], max_cycle_norm_sq: String,
+  period_lower_bound_sq?: String, harmonic_norm_sq?: String,
+  cocycle_pairings: String[], lower_bound_satisfied?: Bool,
+  alternating_product_lhs: String, alternating_product_rhs: String,
+  alternating_product_verified: Bool,
+  degree_invariants: {
+    degree: Nat, dim: Nat, rank_out: Nat,
+    eta_k: String, laplacian_det_prime: String, product_formula_verified: Bool,
+    torsion_invariants: String[], torsion_order: String,
+    harmonic_regulator_sq?: String, g_k_divisibility_verified?: Bool
+  }[],
+  reeval_verified: Bool
 }
 
 ReevalCheck = {
