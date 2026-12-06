@@ -144,6 +144,26 @@ fn check_edges<E: InputError>(
                 format!("duplicate edge `{}` in {}", e.name.name, state.label),
             );
         }
+        if e.role == OpenRepairEdgeRole::Fixed {
+            if e.allowed_local == Some(true) {
+                return p4_type_err(
+                    e.span,
+                    format!(
+                        "fixed edge `{}` cannot set `local_allowed = true`",
+                        e.name.name
+                    ),
+                );
+            }
+            if e.allowed_ambient == Some(true) {
+                return p4_type_err(
+                    e.span,
+                    format!(
+                        "fixed edge `{}` cannot set `ambient_allowed = true`",
+                        e.name.name
+                    ),
+                );
+            }
+        }
         if !state.vertex_set.contains(&e.src.name) {
             return reference(
                 e.src.span,
@@ -700,23 +720,25 @@ fn check_internal_replace<E: InputError>(
     };
 
     let strict_iso = if let Some(iso) = &raw.strict_iso {
-        let mut b_allowed: HashSet<&str> = shared_set.iter().map(String::as_str).collect();
+        let mut b_lhs_allowed: HashSet<&str> = shared_set.iter().map(String::as_str).collect();
         for v in &before_side.internal_vars {
-            b_allowed.insert(v.as_str());
+            b_lhs_allowed.insert(v.as_str());
         }
+        let mut b_rhs_allowed = b_lhs_allowed.clone();
         for c in coord_names {
-            b_allowed.insert(c.as_str());
+            b_rhs_allowed.insert(c.as_str());
         }
-        let mut a_allowed: HashSet<&str> = shared_set.iter().map(String::as_str).collect();
+        let mut a_lhs_allowed: HashSet<&str> = shared_set.iter().map(String::as_str).collect();
         for v in &after_side.internal_vars {
-            a_allowed.insert(v.as_str());
+            a_lhs_allowed.insert(v.as_str());
         }
+        let mut a_rhs_allowed = a_lhs_allowed.clone();
         for c in coord_names {
-            a_allowed.insert(c.as_str());
+            a_rhs_allowed.insert(c.as_str());
         }
         let mut forward = BTreeMap::new();
         for (k, expr, sp) in &iso.forward {
-            if !a_allowed.contains(k.name.as_str()) {
+            if !a_lhs_allowed.contains(k.name.as_str()) {
                 return reference(
                     k.span,
                     format!("unknown `after` var `{}` in `forward`", k.name),
@@ -728,13 +750,13 @@ fn check_internal_replace<E: InputError>(
                     format!("duplicate `forward` mapping for `{}`", k.name),
                 );
             }
-            check_poly_vars(expr, &b_allowed, *sp, "`strict_iso` `forward`", control)?;
+            check_poly_vars(expr, &b_rhs_allowed, *sp, "`strict_iso` `forward`", control)?;
             check_poly_literals(expr, LiteralDomainRule::Exact(coeff_domain), *sp, control)?;
             forward.insert(k.name.clone(), expr.clone());
         }
         let mut backward = BTreeMap::new();
         for (k, expr, sp) in &iso.backward {
-            if !b_allowed.contains(k.name.as_str()) {
+            if !b_lhs_allowed.contains(k.name.as_str()) {
                 return reference(
                     k.span,
                     format!("unknown `before` var `{}` in `backward`", k.name),
@@ -746,7 +768,13 @@ fn check_internal_replace<E: InputError>(
                     format!("duplicate `backward` mapping for `{}`", k.name),
                 );
             }
-            check_poly_vars(expr, &a_allowed, *sp, "`strict_iso` `backward`", control)?;
+            check_poly_vars(
+                expr,
+                &a_rhs_allowed,
+                *sp,
+                "`strict_iso` `backward`",
+                control,
+            )?;
             check_poly_literals(expr, LiteralDomainRule::Exact(coeff_domain), *sp, control)?;
             backward.insert(k.name.clone(), expr.clone());
         }
@@ -870,6 +898,28 @@ mod tests {
                 origin static_analysis "a.rs";
                 closed_impossibility {
                   vertices [impossibility_confirmed];
+                }
+            }"#,
+            // Contradictory permission flags on fixed edge
+            r#"shigure open_repair BadFixedFlag {
+                origin static_analysis "a.rs";
+                closed_impossibility {
+                  vertices [v0, v1];
+                  edge e1: v0 -> v1 fixed ambient_allowed = true;
+                }
+            }"#,
+            // Coord variable as strict_iso LHS assignment target
+            r#"shigure open_repair BadIsoCoord {
+                origin static_analysis "a.rs";
+                coord k = 1;
+                internal_replace {
+                  shared_vars [z];
+                  before { internal_vars [y]; law l1: z = y; }
+                  after { internal_vars [w]; law l2: z = w; }
+                  strict_iso {
+                    forward { k = 1; w = y; }
+                    backward { y = w; }
+                  }
                 }
             }"#,
         ] {

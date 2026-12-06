@@ -334,6 +334,98 @@ reading R {
     assert_eq!(ir_iso.strict_iso_verified, Some(true));
     assert_eq!(ir_iso.groupoid_equivalent, Some(true));
 
+    // P1 regression 1: strict_iso mutating shared boundary var z must be refuted
+    let law_iso_bad_shared = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  shigure open_repair IsoBadShared {
+    domain Q;
+    origin static_analysis "src/iso.rs";
+    internal_replace {
+      shared_vars [z];
+      before { internal_vars [y]; law l1: z = y; }
+      after { internal_vars [w]; law l2: z = w; }
+      strict_iso {
+        forward { z = 2 * z + 1; w = y; }
+        backward { z = 0; y = w; }
+      }
+    }
+  }
+}
+"#;
+    let out_iso_bad = run_law(law_iso_bad_shared);
+    assert_eq!(out_iso_bad.verdict, Verdict::Refuted);
+    let ir_iso_bad = out_iso_bad
+        .open_repair
+        .expect("d")
+        .internal_replace
+        .expect("ir");
+    assert_eq!(ir_iso_bad.strict_iso_verified, Some(false));
+    assert_eq!(ir_iso_bad.groupoid_equivalent, Some(false));
+
+    // P1 regression 2: subdivision with mismatched scope candidate permissions must be refuted
+    let law_sub_bad_scope = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  shigure open_repair SubBadScope {
+    domain Q;
+    origin static_analysis "src/sub.rs";
+    internal_replace {
+      shared_vars [];
+      before { internal_vars [e, c]; internal_candidates [c]; law l1: e = c; }
+      after { internal_vars [e1, e2, c]; internal_candidates [c]; law l2: e2 + e1 = c; }
+      scope mismatched { before_allowed [c]; after_allowed []; }
+      subdivision {
+        replaced_edge e;
+        split_edges [e1, e2];
+        transport_factor 1;
+        new_vertex_fixed = false;
+      }
+    }
+  }
+}
+"#;
+    let out_sub_bad = run_law(law_sub_bad_scope);
+    assert_eq!(out_sub_bad.verdict, Verdict::Refuted);
+    let ir_sub_bad = out_sub_bad
+        .open_repair
+        .expect("d")
+        .internal_replace
+        .expect("ir");
+    assert_eq!(ir_sub_bad.subdivision_verified, Some(false));
+    assert_eq!(ir_sub_bad.groupoid_equivalent, Some(false));
+
+    // P2 regression 3+4: locally consistent closed_impossibility with singular ambient_extension transport
+    // returns Undetermined and records ApplicabilityCheck failed for invertible_kernel_transport
+    let law_amb_singular = r#"law "archsig.law/2" semantics "archsig/0.6.0";
+reading R {
+  shigure open_repair AmbSing {
+    domain Q;
+    origin static_analysis "src/ci.rs";
+    closed_impossibility {
+      kernel_dim 1;
+      vertices [u, v];
+      edge e1: u -> v candidate local_allowed = true ambient_allowed = true;
+      face f1: [e1] = [e1] defect [0];
+      ambient_extension {
+        extra_vertices [w];
+        edge e2: v -> w candidate ambient_allowed = true transport [[0]];
+      }
+    }
+  }
+}
+"#;
+    let out_amb_sing = run_law(law_amb_singular);
+    assert!(matches!(
+        out_amb_sing.verdict,
+        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { ref condition, .. })
+            if condition == "invertible_kernel_transport"
+    ));
+    assert!(
+        out_amb_sing
+            .applicability
+            .iter()
+            .any(|c| c.condition == "invertible_kernel_transport" && !c.satisfied)
+    );
+
     let inputs = check_inputs(
         InputSources::from_bytes(
             vec![DEFS_JSON.as_bytes().to_vec()],

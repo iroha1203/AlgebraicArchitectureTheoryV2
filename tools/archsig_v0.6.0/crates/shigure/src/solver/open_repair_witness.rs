@@ -93,6 +93,19 @@ pub(super) fn verify_subdivision_witness<C: OpenRepairField>(
             "subdivision invalid: internal candidate names differ".to_owned(),
         ));
     }
+    for sc in &ir.scopes {
+        let sc_b: BTreeSet<&str> = sc.before_allowed.iter().map(String::as_str).collect();
+        let sc_a: BTreeSet<&str> = sc.after_allowed.iter().map(String::as_str).collect();
+        if sc_b != sc_a {
+            return Ok((
+                false,
+                format!(
+                    "subdivision invalid: scope `{}` allows different candidates on before vs after",
+                    sc.name
+                ),
+            ));
+        }
+    }
 
     let b_vars: Vec<String> = ir
         .before_side
@@ -167,6 +180,13 @@ fn build_affine_substitution_matrix<C: OpenRepairField>(
     zero: &C,
     limits: &ShigureLimits,
 ) -> Result<Option<LinearSys<C>>, SilenceReason> {
+    let target_set: BTreeSet<&str> = target_vars.iter().map(String::as_str).collect();
+    let shared_set: BTreeSet<&str> = shared_vars.iter().map(String::as_str).collect();
+    for k in map.keys() {
+        if !target_set.contains(k.as_str()) && !shared_set.contains(k.as_str()) {
+            return Ok(None);
+        }
+    }
     let all_src: Vec<String> = src_vars.iter().chain(shared_vars.iter()).cloned().collect();
     let src_index: BTreeMap<String, usize> = all_src
         .iter()
@@ -188,10 +208,31 @@ fn build_affine_substitution_matrix<C: OpenRepairField>(
         consts.push(lin.constant);
     }
     for v in shared_vars {
-        let mut r = vec![zero.zero_like(); n_src];
-        if let Some(&col) = src_index.get(v) {
-            r[col] = zero.one_like();
+        let Some(&col) = src_index.get(v) else {
+            return Ok(None);
+        };
+        if let Some(expr) = map.get(v) {
+            let Some(lin) = extract_affine_linear(expr, &src_index, n_src, domain, zero, limits)?
+            else {
+                return Ok(None);
+            };
+            if !lin.constant.coeff_is_zero() {
+                return Ok(None);
+            }
+            let one = zero.one_like();
+            for (idx, c) in lin.coeffs.iter().enumerate() {
+                let ok = if idx == col {
+                    c.sub_ref(&one).coeff_is_zero()
+                } else {
+                    c.coeff_is_zero()
+                };
+                if !ok {
+                    return Ok(None);
+                }
+            }
         }
+        let mut r = vec![zero.zero_like(); n_src];
+        r[col] = zero.one_like();
         rows.push(r);
         consts.push(zero.zero_like());
     }

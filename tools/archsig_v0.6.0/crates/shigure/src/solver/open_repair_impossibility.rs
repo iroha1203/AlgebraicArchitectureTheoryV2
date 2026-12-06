@@ -22,7 +22,12 @@ fn local_allowed(e: &OpenRepairEdgeSpec) -> bool {
 }
 
 fn ambient_allowed(e: &OpenRepairEdgeSpec) -> bool {
-    e.allowed_ambient.unwrap_or_else(|| local_allowed(e))
+    match e.role {
+        OpenRepairEdgeRole::Fixed => false,
+        OpenRepairEdgeRole::AlwaysAllowed | OpenRepairEdgeRole::Candidate => {
+            e.allowed_ambient.unwrap_or_else(|| local_allowed(e))
+        }
+    }
 }
 
 fn mat_id<C: OpenRepairField>(d: usize, zero: &C) -> Vec<Vec<C>> {
@@ -88,6 +93,7 @@ fn parse_edge_transport<C: OpenRepairField>(
     domain: &CoeffDomain,
     zero: &C,
     limits: &ShigureLimits,
+    checks: &mut Vec<ApplicabilityCheck>,
 ) -> Result<Vec<Vec<C>>, SilenceReason> {
     let mat = match &edge.transport {
         Some(rows) => {
@@ -109,12 +115,106 @@ fn parse_edge_transport<C: OpenRepairField>(
     };
     let rref = rref_field(&mat, d, zero).map_err(map_algebra_err)?;
     if rref.rank != d {
+        let msg = format!("edge `{}` transport matrix is singular", edge.name);
+        checks.push(ApplicabilityCheck::failed(
+            "invertible_kernel_transport",
+            MathClause::AatCh11Thm11Dot24,
+            &msg,
+        ));
         return Err(SilenceReason::ApplicabilityConditionNotMet {
             condition: "invertible_kernel_transport".to_owned(),
-            detail: format!("edge `{}` transport matrix is singular", edge.name),
+            detail: msg,
         });
     }
     Ok(mat)
+}
+
+struct PreparedAmbientExtension<C: OpenRepairField> {
+    edges_all: Vec<OpenRepairEdgeSpec>,
+    transports: BTreeMap<String, Vec<Vec<C>>>,
+    allowed: Vec<String>,
+    faces: Vec<OpenRepairFaceSpec>,
+    defects: BTreeMap<String, Vec<C>>,
+    non_fixed: Vec<String>,
+}
+
+struct AmbientPrepCtx<'a, C: OpenRepairField> {
+    ci: &'a ClosedImpossibilitySpec,
+    total_local_cells: usize,
+    transports: &'a BTreeMap<String, Vec<Vec<C>>>,
+    fixed_verts: &'a BTreeSet<String>,
+    defects: &'a BTreeMap<String, Vec<C>>,
+    non_fixed_faces: &'a [String],
+    domain: &'a CoeffDomain,
+    d: usize,
+    zero: &'a C,
+    limits: &'a ShigureLimits,
+}
+
+fn prepare_ambient_extension<C: OpenRepairField>(
+    ext: &crate::ir::open_repair::AmbientExtensionSpec,
+    ctx: &AmbientPrepCtx<'_, C>,
+    checks: &mut Vec<ApplicabilityCheck>,
+) -> Result<PreparedAmbientExtension<C>, SilenceReason> {
+    let total_amb_cells = ctx.total_local_cells
+        + ext.extra_vertices.len()
+        + ext.extra_edges.len()
+        + ext.extra_faces.len();
+    if total_amb_cells > ctx.limits.max_open_repair_cells {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_open_repair_cells".to_owned(),
+            limit: ctx.limits.max_open_repair_cells as u64,
+            observed: total_amb_cells as u64,
+            detail: format!(
+                "ambient cell count {total_amb_cells} exceeds limit ({})",
+                ctx.limits.max_open_repair_cells
+            ),
+        });
+    }
+    let mut edges_all = ctx.ci.edges.clone();
+    edges_all.extend(ext.extra_edges.iter().cloned());
+    let edge_map: BTreeMap<String, &OpenRepairEdgeSpec> =
+        edges_all.iter().map(|e| (e.name.clone(), e)).collect();
+    let mut transports = ctx.transports.clone();
+    let mut allowed = Vec::new();
+    for e in &ctx.ci.edges {
+        if ambient_allowed(e) {
+            allowed.push(e.name.clone());
+        }
+    }
+    for e in &ext.extra_edges {
+        let t = parse_edge_transport(e, ctx.d, ctx.domain, ctx.zero, ctx.limits, checks)?;
+        transports.insert(e.name.clone(), t);
+        if ambient_allowed(e) {
+            allowed.push(e.name.clone());
+        }
+    }
+    let mut fixed = ctx.fixed_verts.clone();
+    fixed.extend(ext.extra_fixed_vertices.iter().cloned());
+    let fctx = FaceValidationCtx {
+        edge_map: &edge_map,
+        transports: &transports,
+        fixed_verts: &fixed,
+        domain: ctx.domain,
+        d: ctx.d,
+        zero: ctx.zero,
+        limits: ctx.limits,
+    };
+    let (extra_defects, extra_non_fixed) = validate_faces(&ext.extra_faces, &fctx, checks)?;
+    let mut faces = ctx.ci.faces.clone();
+    faces.extend(ext.extra_faces.iter().cloned());
+    let mut defects = ctx.defects.clone();
+    defects.extend(extra_defects);
+    let mut non_fixed = ctx.non_fixed_faces.to_vec();
+    non_fixed.extend(extra_non_fixed);
+    Ok(PreparedAmbientExtension {
+        edges_all,
+        transports,
+        allowed,
+        faces,
+        defects,
+        non_fixed,
+    })
 }
 
 fn path_transport<C: OpenRepairField>(
@@ -485,7 +585,7 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
     let mut transports = BTreeMap::new();
     let mut local_allowed_edges = Vec::new();
     for e in &ci.edges {
-        let t = parse_edge_transport(e, d, domain, zero, limits)?;
+        let t = parse_edge_transport(e, d, domain, zero, limits, checks)?;
         transports.insert(e.name.clone(), t);
         if local_allowed(e) {
             local_allowed_edges.push(e.name.clone());
@@ -503,6 +603,28 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
         limits,
     };
     let (defects, non_fixed_faces) = validate_faces(&ci.faces, &fctx, checks)?;
+    let prepared_ext = match &ci.ambient_extension {
+        Some(ext) => {
+            let prep_ctx = AmbientPrepCtx {
+                ci,
+                total_local_cells,
+                transports: &transports,
+                fixed_verts: &fixed_verts,
+                defects: &defects,
+                non_fixed_faces: &non_fixed_faces,
+                domain,
+                d,
+                zero,
+                limits,
+            };
+            Some(prepare_ambient_extension(ext, &prep_ctx, checks)?)
+        }
+        None => None,
+    };
+    checks.push(ApplicabilityCheck::passed(
+        "invertible_kernel_transport",
+        MathClause::AatCh11Thm11Dot24,
+    ));
     checks.push(ApplicabilityCheck::passed(
         "face_transport_consistency",
         MathClause::AatCh11Thm11Dot24,
@@ -603,74 +725,29 @@ pub(super) fn solve_closed_impossibility<C: OpenRepairField>(
                     limits,
                 )?;
 
-            let ambient_pullback_verified = if let Some(ext) = &ci.ambient_extension {
-                let total_amb_cells = total_local_cells
-                    + ext.extra_vertices.len()
-                    + ext.extra_edges.len()
-                    + ext.extra_faces.len();
-                if total_amb_cells > limits.max_open_repair_cells {
-                    return Err(SilenceReason::ResourceLimitExceeded {
-                        limit_name: "max_open_repair_cells".to_owned(),
-                        limit: limits.max_open_repair_cells as u64,
-                        observed: total_amb_cells as u64,
-                        detail: format!(
-                            "ambient cell count {total_amb_cells} exceeds limit ({})",
-                            limits.max_open_repair_cells
-                        ),
-                    });
-                }
-                let mut amb_edges_all = ci.edges.clone();
-                amb_edges_all.extend(ext.extra_edges.iter().cloned());
-                let amb_edge_map: BTreeMap<String, &OpenRepairEdgeSpec> =
-                    amb_edges_all.iter().map(|e| (e.name.clone(), e)).collect();
-                let mut amb_transports = transports.clone();
-                let mut amb_allowed = Vec::new();
-                for e in &ci.edges {
-                    if ambient_allowed(e) {
-                        amb_allowed.push(e.name.clone());
-                    }
-                }
-                for e in &ext.extra_edges {
-                    let t = parse_edge_transport(e, d, domain, zero, limits)?;
-                    amb_transports.insert(e.name.clone(), t);
-                    if ambient_allowed(e) {
-                        amb_allowed.push(e.name.clone());
-                    }
-                }
-                let mut amb_fixed = fixed_verts.clone();
-                amb_fixed.extend(ext.extra_fixed_vertices.iter().cloned());
-                let amb_fctx = FaceValidationCtx {
-                    edge_map: &amb_edge_map,
-                    transports: &amb_transports,
-                    fixed_verts: &amb_fixed,
-                    domain,
-                    d,
-                    zero,
-                    limits,
-                };
-                let (extra_defects, extra_non_fixed) =
-                    validate_faces(&ext.extra_faces, &amb_fctx, checks)?;
-                let mut amb_faces = ci.faces.clone();
-                amb_faces.extend(ext.extra_faces.iter().cloned());
-                let mut amb_defects = defects.clone();
-                amb_defects.extend(extra_defects);
-                let mut amb_non_fixed = non_fixed_faces.clone();
+            let ambient_pullback_verified = if let Some(ext_data) = &prepared_ext {
+                let amb_edge_map: BTreeMap<String, &OpenRepairEdgeSpec> = ext_data
+                    .edges_all
+                    .iter()
+                    .map(|e| (e.name.clone(), e))
+                    .collect();
                 let mut pullback_map = lambda_map.clone();
-                for ef in extra_non_fixed {
-                    amb_non_fixed.push(ef.clone());
-                    pullback_map.insert(ef, vec![zero.zero_like(); d]);
+                for ef in &ext_data.non_fixed {
+                    pullback_map
+                        .entry(ef.clone())
+                        .or_insert_with(|| vec![zero.zero_like(); d]);
                 }
                 let amb_data = ComplexData {
-                    faces: &amb_faces,
+                    faces: &ext_data.faces,
                     edge_map: &amb_edge_map,
-                    transports: &amb_transports,
-                    defects: &amb_defects,
-                    allowed_edges: &amb_allowed,
+                    transports: &ext_data.transports,
+                    defects: &ext_data.defects,
+                    allowed_edges: &ext_data.allowed,
                     d,
                 };
                 Some(verify_dual_functional(
                     &amb_data,
-                    &amb_non_fixed,
+                    &ext_data.non_fixed,
                     &pullback_map,
                     zero,
                     limits,
