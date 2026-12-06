@@ -193,6 +193,7 @@ pub fn run_verify_safe_scheme(
                 .iter()
                 .map(|v| ((pname.clone(), v.clone()), PolyExpr::state(v)))
                 .collect(),
+            post_field_vars: BTreeMap::new(),
             arg_vars: BTreeMap::new(),
         };
         let eqs = match formula_to_poly_equations(&inv.raw_ast.body, &p_env) {
@@ -264,6 +265,7 @@ pub fn run_verify_safe_scheme(
                 .iter()
                 .map(|v| ((ent_param.clone(), v.clone()), PolyExpr::state(v)))
                 .collect(),
+            post_field_vars: BTreeMap::new(),
             arg_vars,
         };
         let mut updates: BTreeMap<String, PolyExpr> = vars

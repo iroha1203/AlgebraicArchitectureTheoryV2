@@ -3,12 +3,16 @@
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, eval_expr};
 use crate::overlay::SnapshotOverlay;
+use crate::repair_helpers::{
+    FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
+    collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
+    evaluate_change_when, lower_ast_rat, type_qname,
+};
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
 };
 use crate::verify_eval::{
-    InvariantStatus, VerifyEvalOptions, enumerate_domain_values, evaluate_invariants,
-    resolve_target_snapshot,
+    InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_target_snapshot,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{FieldState, IrChange, IrRat, IrValue, UndeterminedCode, UnifiedIr};
@@ -39,6 +43,7 @@ pub enum FiniteRepairStatus {
     Undetermined {
         code: UndeterminedCode,
         detail: String,
+        missing_slots: BTreeSet<SlotKey>,
     },
 }
 
@@ -84,9 +89,114 @@ pub fn solve_finite_repair(
     targets: &[String],
     control: Option<&Control>,
 ) -> EvalResult<FiniteRepairOutcome> {
+    solve_finite_repair_with_bindings(
+        ir,
+        change_target,
+        snapshot_opt,
+        targets,
+        &BTreeMap::new(),
+        control,
+    )
+}
+
+/// `--bind` 指定付きで有限修復を計算する。
+pub fn solve_finite_repair_with_bindings(
+    ir: &UnifiedIr,
+    change_target: &str,
+    snapshot_opt: Option<&str>,
+    targets: &[String],
+    bindings: &BTreeMap<String, (String, String)>,
+    control: Option<&Control>,
+) -> EvalResult<FiniteRepairOutcome> {
     let snap_id = resolve_target_snapshot(ir, snapshot_opt)?;
     let ch = resolve_change_decl(ir, change_target)?;
     let snap = &ir.object_model.snapshots[&snap_id];
+
+    for (pname, (bsnap, bsubj)) in bindings {
+        if let Some((_, pty)) = ch.params.iter().find(|(n, _)| n == pname)
+            && let Some(expected_tq) = type_qname(pty)
+        {
+            if bsnap != &snap_id {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
+                )));
+            }
+            let subj = snap.subjects.get(bsubj).ok_or_else(|| {
+                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
+            })?;
+            if subj.type_qname != expected_tq {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
+                    subj.type_qname
+                )));
+            }
+        }
+    }
+
+    if !ch.invertible_exprs.is_empty() {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id,
+            status: FiniteRepairStatus::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "change `{}` contains `invertible` ring-unit clauses; algebraic backend required",
+                    ch.qname
+                ),
+                missing_slots: BTreeSet::new(),
+            },
+        });
+    }
+
+    let (when_active_tuples, when_missing) =
+        evaluate_change_when(ir, &snap_id, ch, bindings, control)?;
+    if !when_missing.is_empty() {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id,
+            status: FiniteRepairStatus::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "change `{}` `when` guard depends on unobserved slot(s)",
+                    ch.qname
+                ),
+                missing_slots: when_missing,
+            },
+        });
+    }
+    if let Some(active) = &when_active_tuples
+        && active.is_empty()
+    {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id.clone(),
+            status: FiniteRepairStatus::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "change `{}` `when` guard does not hold for any subject tuple in `{snap_id}`",
+                    ch.qname
+                ),
+                missing_slots: BTreeSet::new(),
+            },
+        });
+    }
+
+    let effective_targets = collect_effective_targets(ir, ch, targets)?;
+    let (fixed_views, view_missing) = collect_fixed_views(ir, &snap_id, ch, control)?;
+    if !view_missing.is_empty() {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id,
+            status: FiniteRepairStatus::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "change `{}` fixed view depends on unobserved slot(s)",
+                    ch.qname
+                ),
+                missing_slots: view_missing,
+            },
+        });
+    }
 
     let fixed_slots = collect_fixed_slots(snap, ch);
     let default_cost = ch
@@ -94,7 +204,33 @@ pub fn solve_finite_repair(
         .clone()
         .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
 
-    let slots = collect_finite_allow_slots(ir, &snap_id, ch, &fixed_slots, &default_cost, control)?;
+    let slots = match collect_finite_allow_slots(AllowSlotsArgs {
+        ir,
+        snap_id: &snap_id,
+        ch,
+        fixed_slots: &fixed_slots,
+        active_when_tuples: when_active_tuples.as_deref(),
+        bindings,
+        default_cost: &default_cost,
+        control,
+    })? {
+        AllowSlotsResult::Ready(s) => s,
+        AllowSlotsResult::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            return Ok(FiniteRepairOutcome {
+                change_qname: ch.qname.clone(),
+                snapshot_id: snap_id,
+                status: FiniteRepairStatus::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                },
+            });
+        }
+    };
     if slots.is_empty() {
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
@@ -102,6 +238,7 @@ pub fn solve_finite_repair(
             status: FiniteRepairStatus::Undetermined {
                 code: UndeterminedCode::FiniteEnumerationOutOfScope,
                 detail: format!("change `{}` exposes no finite mutable slots", ch.qname),
+                missing_slots: BTreeSet::new(),
             },
         });
     }
@@ -111,7 +248,10 @@ pub fn solve_finite_repair(
         ir,
         snap_id: &snap_id,
         ch,
-        targets,
+        targets: &effective_targets,
+        bindings,
+        when_active_tuples: when_active_tuples.as_deref(),
+        fixed_views: &fixed_views,
         slots: &slots,
         max_pts,
         control,
@@ -124,11 +264,15 @@ pub fn solve_finite_repair(
     let mut valid_solutions = rctx.valid_solutions;
 
     if valid_solutions.is_empty() {
-        if let Some((code, detail)) = rctx.saw_undetermined {
+        if let Some((code, detail, missing_slots)) = rctx.saw_undetermined {
             return Ok(FiniteRepairOutcome {
                 change_qname: ch.qname.clone(),
                 snapshot_id: snap_id,
-                status: FiniteRepairStatus::Undetermined { code, detail },
+                status: FiniteRepairStatus::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                },
             });
         }
         return Ok(FiniteRepairOutcome {
@@ -169,16 +313,58 @@ fn collect_fixed_slots(snap: &archsig_ir::IrSnapshot, ch: &IrChange) -> BTreeSet
     out
 }
 
-fn collect_finite_allow_slots(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    fixed_slots: &BTreeSet<(String, String)>,
-    default_cost: &IrRat,
-    control: Option<&Control>,
-) -> EvalResult<Vec<AllowedSlotChoice>> {
+struct AllowSlotsArgs<'a> {
+    ir: &'a UnifiedIr,
+    snap_id: &'a str,
+    ch: &'a IrChange,
+    fixed_slots: &'a BTreeSet<(String, String)>,
+    active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    bindings: &'a BTreeMap<String, (String, String)>,
+    default_cost: &'a IrRat,
+    control: Option<&'a Control>,
+}
+
+enum AllowSlotsResult {
+    Ready(Vec<AllowedSlotChoice>),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
+}
+
+fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlotsResult> {
+    let AllowSlotsArgs {
+        ir,
+        snap_id,
+        ch,
+        fixed_slots,
+        active_when_tuples,
+        bindings,
+        default_cost,
+        control,
+    } = args;
     let snap = &ir.object_model.snapshots[snap_id];
     let mut slot_map: BTreeMap<(String, String), AllowedSlotChoice> = BTreeMap::new();
+    let scalar_envs = collect_finite_scalar_envs(ir, snap_id, ch, control)?;
+    let owned_tuples;
+    let entity_tuples: &[BTreeMap<String, IrValue>] = match active_when_tuples {
+        Some(t) => t,
+        None => {
+            owned_tuples = collect_finite_entity_tuples(ir, snap_id, ch, bindings, control)?;
+            &owned_tuples
+        }
+    };
+
+    let ctx = EvalCtx {
+        ir,
+        snapshot_id: snap_id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &ch.module,
+        using_schemas: &snap.using_schemas,
+        control,
+    };
 
     for cl in &ch.raw_ast.clauses {
         let ChangeClause::Allow {
@@ -202,7 +388,13 @@ fn collect_finite_allow_slots(
             .map(lower_ast_rat)
             .unwrap_or_else(|| default_cost.clone());
 
-        for (sid, subj) in &snap.subjects {
+        for etup in entity_tuples {
+            let Some(IrValue::SubjectRef { subject: sid, .. }) = etup.get(target) else {
+                continue;
+            };
+            let Some(subj) = snap.subjects.get(sid) else {
+                continue;
+            };
             if subj.type_qname != type_q || fixed_slots.contains(&(sid.clone(), field.clone())) {
                 continue;
             }
@@ -214,51 +406,43 @@ fn collect_finite_allow_slots(
             };
             let key = (sid.clone(), field.clone());
             let mut choices = Vec::new();
-            let ctx = EvalCtx {
-                ir,
-                snapshot_id: snap_id,
-                overlay: None,
-                post_overlay: None,
-                module_name: &ch.module,
-                using_schemas: &snap.using_schemas,
-                control,
-            };
-            let mut env = BTreeMap::new();
-            env.insert(
-                target.clone(),
-                EvalVal::Known(IrValue::SubjectRef {
-                    snapshot: snap_id.to_owned(),
-                    subject: sid.clone(),
-                }),
-            );
-            let mut trace = EvalTrace::default();
-            match eval_expr(&ctx, value, &env, &mut trace, 0) {
-                Ok(EvalVal::Known(v)) => {
-                    let norm = match subj.fields.get(field) {
-                        Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
-                            normalize_value_for_type(&v, ty)
-                        }
-                        None => v,
-                    };
-                    choices.push((norm, allow_cost.clone()));
+            for senv in &scalar_envs {
+                let mut env = BTreeMap::new();
+                for (k, v) in senv {
+                    env.insert(k.clone(), EvalVal::Known(v.clone()));
                 }
-                Ok(EvalVal::LitInt(n)) => {
-                    let norm = match subj.fields.get(field) {
-                        Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
-                            normalize_value_for_type(&IrValue::Int(n), ty)
-                        }
-                        None => IrValue::Int(n),
-                    };
-                    choices.push((norm, allow_cost.clone()));
+                for (k, v) in etup {
+                    env.insert(k.clone(), EvalVal::Known(v.clone()));
                 }
-                _ => {
-                    if ch.params.iter().all(|(p, _)| p == target)
-                        && let Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) =
-                            subj.fields.get(field)
-                    {
-                        for dv in enumerate_domain_values(ir, snap_id, ty, control)? {
-                            choices.push((dv, allow_cost.clone()));
-                        }
+                let mut trace = EvalTrace::default();
+                match eval_expr(&ctx, value, &env, &mut trace, 0)? {
+                    EvalVal::Known(v) => {
+                        let norm = match subj.fields.get(field) {
+                            Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                                normalize_value_for_type(&v, ty)
+                            }
+                            None => v,
+                        };
+                        choices.push((norm, allow_cost.clone()));
+                    }
+                    EvalVal::LitInt(n) => {
+                        let norm = match subj.fields.get(field) {
+                            Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => {
+                                normalize_value_for_type(&IrValue::Int(n), ty)
+                            }
+                            None => IrValue::Int(n),
+                        };
+                        choices.push((norm, allow_cost.clone()));
+                    }
+                    EvalVal::Unknown { missing_slots } => {
+                        return Ok(AllowSlotsResult::Undetermined {
+                            code: UndeterminedCode::UnobservedDependency,
+                            detail: format!(
+                                "change `{}` allow `{target}.{field}` depends on unobserved slot(s)",
+                                ch.qname
+                            ),
+                            missing_slots,
+                        });
                     }
                 }
             }
@@ -284,7 +468,7 @@ fn collect_finite_allow_slots(
             }
         }
     }
-    Ok(slot_map.into_values().collect())
+    Ok(AllowSlotsResult::Ready(slot_map.into_values().collect()))
 }
 
 struct RepairSearchCtx<'a> {
@@ -292,12 +476,15 @@ struct RepairSearchCtx<'a> {
     snap_id: &'a str,
     ch: &'a IrChange,
     targets: &'a [String],
+    bindings: &'a BTreeMap<String, (String, String)>,
+    when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    fixed_views: &'a [FixedViewBaseline<'a>],
     slots: &'a [AllowedSlotChoice],
     max_pts: usize,
     control: Option<&'a Control>,
     visited_count: usize,
     valid_solutions: Vec<FiniteRepairSolution>,
-    saw_undetermined: Option<(UndeterminedCode, String)>,
+    saw_undetermined: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
 }
 
 fn enumerate_repairs(
@@ -342,7 +529,7 @@ fn enumerate_repairs(
         let opts = VerifyEvalOptions {
             snapshot: Some(rctx.snap_id.to_owned()),
             targets: rctx.targets.to_vec(),
-            bindings: BTreeMap::new(),
+            bindings: rctx.bindings.clone(),
             overlay: Some(overlay),
         };
         let inv_outcomes = evaluate_invariants(rctx.ir, &opts, rctx.control)?;
@@ -353,7 +540,12 @@ fn enumerate_repairs(
             return Ok(());
         }
         if let Some(undet) = inv_outcomes.iter().find_map(|o| match &o.status {
-            InvariantStatus::Undetermined { code, detail, .. } => Some((*code, detail.clone())),
+            InvariantStatus::Undetermined {
+                code,
+                detail,
+                missing_slots,
+                ..
+            } => Some((*code, detail.clone(), missing_slots.clone())),
             _ => None,
         }) {
             if rctx.saw_undetermined.is_none() {
@@ -362,7 +554,14 @@ fn enumerate_repairs(
             return Ok(());
         }
 
-        match check_goal_exprs(rctx.ir, rctx.snap_id, rctx.ch, &opts, rctx.control)? {
+        match check_goal_exprs(
+            rctx.ir,
+            rctx.snap_id,
+            rctx.ch,
+            &opts,
+            rctx.when_active_tuples,
+            rctx.control,
+        )? {
             GoalCheck::True => {}
             GoalCheck::False => return Ok(()),
             GoalCheck::Unknown(missing) => {
@@ -374,6 +573,32 @@ fn enumerate_repairs(
                             rctx.ch.qname,
                             missing.len()
                         ),
+                        missing,
+                    ));
+                }
+                return Ok(());
+            }
+        }
+
+        match check_fixed_views_preserved(
+            rctx.ir,
+            rctx.snap_id,
+            rctx.fixed_views,
+            opts.overlay.as_ref(),
+            rctx.control,
+        )? {
+            GoalCheck::True => {}
+            GoalCheck::False => return Ok(()),
+            GoalCheck::Unknown(missing) => {
+                if rctx.saw_undetermined.is_none() {
+                    rctx.saw_undetermined = Some((
+                        UndeterminedCode::UnobservedDependency,
+                        format!(
+                            "change `{}` fixed view preservation depends on {} unobserved slot(s)",
+                            rctx.ch.qname,
+                            missing.len()
+                        ),
+                        missing,
                     ));
                 }
                 return Ok(());
@@ -408,7 +633,7 @@ fn enumerate_repairs(
     Ok(())
 }
 
-enum GoalCheck {
+pub(crate) enum GoalCheck {
     True,
     False,
     Unknown(BTreeSet<SlotKey>),
@@ -419,6 +644,7 @@ fn check_goal_exprs(
     snap_id: &str,
     ch: &IrChange,
     opts: &VerifyEvalOptions,
+    when_active_tuples: Option<&[BTreeMap<String, IrValue>]>,
     control: Option<&Control>,
 ) -> EvalResult<GoalCheck> {
     if ch.goal_exprs.is_empty() {
@@ -434,6 +660,39 @@ fn check_goal_exprs(
         using_schemas: &snap.using_schemas,
         control,
     };
+    if let Some(active) = when_active_tuples {
+        let mut agg_unknown = BTreeSet::new();
+        for tup in active {
+            if let Some(ctl) = control {
+                ctl.checkpoint(Checkpoint::FiniteIteration)
+                    .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
+            }
+            let env: BTreeMap<String, EvalVal> = tup
+                .iter()
+                .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+                .collect();
+            let mut trace = EvalTrace::default();
+            for g in &ch.goal_exprs {
+                match eval_expr(&ctx, g, &env, &mut trace, 0)? {
+                    EvalVal::Known(IrValue::Bool(true)) => {}
+                    EvalVal::Known(IrValue::Bool(false)) => return Ok(GoalCheck::False),
+                    EvalVal::Unknown { missing_slots } => {
+                        agg_unknown.extend(missing_slots);
+                    }
+                    _ => {
+                        return Err(EvalError::invalid(
+                            "`goal` expression must evaluate to Bool",
+                        ));
+                    }
+                }
+            }
+        }
+        return if agg_unknown.is_empty() {
+            Ok(GoalCheck::True)
+        } else {
+            Ok(GoalCheck::Unknown(agg_unknown))
+        };
+    }
     let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points;
     let mut total_tuples = 1usize;
@@ -441,15 +700,21 @@ fn check_goal_exprs(
         let Some(tq) = type_qname(pty) else {
             continue;
         };
-        let matches: Vec<IrValue> = snap
-            .subjects
-            .iter()
-            .filter(|(_, s)| s.type_qname == tq)
-            .map(|(sid, _)| IrValue::SubjectRef {
-                snapshot: snap_id.to_owned(),
-                subject: sid.clone(),
-            })
-            .collect();
+        let matches: Vec<IrValue> = if let Some((bsnap, bsubj)) = opts.bindings.get(pname) {
+            vec![IrValue::SubjectRef {
+                snapshot: bsnap.clone(),
+                subject: bsubj.clone(),
+            }]
+        } else {
+            snap.subjects
+                .iter()
+                .filter(|(_, s)| s.type_qname == tq)
+                .map(|(sid, _)| IrValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: sid.clone(),
+                })
+                .collect()
+        };
         total_tuples = total_tuples.saturating_mul(matches.len());
         if total_tuples > max_pts {
             return Err(EvalError::Undetermined {
@@ -485,10 +750,15 @@ fn check_goal_tuples(
         for g in goals {
             match eval_expr(ctx, g, env, &mut trace, 0)? {
                 EvalVal::Known(IrValue::Bool(true)) => {}
+                EvalVal::Known(IrValue::Bool(false)) => return Ok(GoalCheck::False),
                 EvalVal::Unknown { missing_slots } => {
                     unknown_slots.extend(missing_slots);
                 }
-                _ => return Ok(GoalCheck::False),
+                _ => {
+                    return Err(EvalError::invalid(
+                        "`goal` expression must evaluate to Bool",
+                    ));
+                }
             }
         }
         return if unknown_slots.is_empty() {
@@ -528,27 +798,6 @@ fn compute_minimal_scopes(solutions: &[FiniteRepairSolution]) -> Vec<BTreeSet<(S
         }
     }
     minimal
-}
-
-fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
-    IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
-}
-
-fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Option<String> {
-    use archsig_lang::check::schema::ResolvedType::*;
-    match ty {
-        Entity(q) | Ref(q) | Owned { target: q, .. } | Arrow(q) => Some(q.clone()),
-        _ => None,
-    }
-}
-
-fn lower_ast_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat {
-    match r {
-        archsig_lang::ast::types::RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
-        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
-            IrRat::new(num.clone(), den.clone())
-        }
-    }
 }
 
 pub fn format_repair_scope(scope: &BTreeSet<(String, String)>) -> String {

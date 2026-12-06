@@ -51,6 +51,8 @@ pub struct PolyLowerEnv<'a> {
     pub entity_params: BTreeSet<String>,
     /// エンティティフィールドの象徴変数名解決: `(entity_param, field_name) -> StateVar / ParamVar`
     pub field_vars: BTreeMap<(String, String), PolyExpr>,
+    /// 後状態（`x.f'`）用の象徴式（未登録フィールドは `field_vars` すなわち不変 `x.f` へフォールバック）
+    pub post_field_vars: BTreeMap<(String, String), PolyExpr>,
     /// パラメータ化スロット（引数名等）
     pub arg_vars: BTreeMap<String, PolyExpr>,
 }
@@ -430,8 +432,17 @@ pub fn expr_to_poly(
             };
             inline_view_poly(v, &[], env, depth)
         }
-        ExprKind::FieldAccess { target, field, .. } => {
+        ExprKind::FieldAccess {
+            target,
+            field,
+            primed,
+        } => {
             if let ExprKind::Var(param) = &target.kind {
+                if *primed
+                    && let Some(pv) = env.post_field_vars.get(&(param.clone(), field.clone()))
+                {
+                    return Ok(pv.clone());
+                }
                 if let Some(pv) = env.field_vars.get(&(param.clone(), field.clone())) {
                     return Ok(pv.clone());
                 }
@@ -584,7 +595,7 @@ fn inline_view_poly(
     expr_to_poly(&v.raw_ast.body, &sub, depth + 1)
 }
 
-fn resolve_view<'a>(
+pub(crate) fn resolve_view<'a>(
     ir: &'a UnifiedIr,
     module_name: &str,
     name: &str,
@@ -600,7 +611,7 @@ fn resolve_view<'a>(
     ir.visibility_cover.views.values().find(|v| v.name == name)
 }
 
-fn resolve_view_declref<'a>(
+pub(crate) fn resolve_view_declref<'a>(
     ir: &'a UnifiedIr,
     module_name: &str,
     dref: &DeclRef,

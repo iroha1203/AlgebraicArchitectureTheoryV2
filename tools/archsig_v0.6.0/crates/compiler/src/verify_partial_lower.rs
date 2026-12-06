@@ -328,6 +328,7 @@ fn compile_subject_spec(
                 var_polys: BTreeMap::new(),
                 entity_params: BTreeSet::new(),
                 field_vars,
+                post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
             let polys =
