@@ -493,12 +493,12 @@ private theorem polynomialStructure_eq_of_canonicalMap {sig : Signature.{u}}
   exact polynomialStructure_eq_of_canonicalIso e carriers readout
 
 /-- The original closed inclusion excludes relations from the shared vocabulary; this factory adds no independent premise. -/
-private def polynomialNamedRelIsEmpty {K L : Signature.{u}} [IsEmpty L.Rel]
+private theorem polynomialNamedRelIsEmpty {K L : Signature.{u}} [IsEmpty L.Rel]
     (names : Subsignature K L) : IsEmpty K.Rel :=
   ⟨fun r => isEmptyElim (names.val.onRel r)⟩
 
 /-- The same original closed inclusion excludes partial operations from the shared vocabulary. -/
-private def polynomialNamedPartialIsEmpty {K L : Signature.{u}} [IsEmpty L.Partial]
+private theorem polynomialNamedPartialIsEmpty {K L : Signature.{u}} [IsEmpty L.Partial]
     (names : Subsignature K L) : IsEmpty K.Partial :=
   ⟨fun p => isEmptyElim (names.val.onPartial p)⟩
 
