@@ -229,6 +229,12 @@ private theorem admits_extended {R : Type u} [CommRing R] [Algebra k R] {K : Typ
     (congrArg (TensorRealization.scalarTower (k := k) (R := R) (S := S)) hin)).trans
       (DFunLike.congr_fun (scalarTower_natural D.subtype) y)
 
+/-- Scalar extension preserves universal injectivity of each entire specified native domain. -/
+theorem specifiedDomain_admits_extended {R : Type u} [CommRing R] [Algebra k R] {K : Type u}
+    {M : K → ModuleCat.{u} k} {Γ : List K} (D : Submodule k (InputTensor k M Γ))
+    (hD : UniversallyInjective D.subtype) : UniversallyInjective (extendedDomain R D.subtype).subtype :=
+  admits_extended (R := R) D hD
+
 /-- The actual coefficient extension on partial values, including every compatible linear map. -/
 def coefficientChange (P : Presentation k) {R S : CommAlgCat.{u} k} (f : R ⟶ S) : Models P R ⥤ Models P S := by
   letI := f.hom.toRingHom.toAlgebra

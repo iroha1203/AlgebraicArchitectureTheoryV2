@@ -388,4 +388,21 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoef
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientSplitExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricSheafDegreeExamples
 
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedFiberConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorModels
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativePolynomialTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorContextExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorGateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorMixedExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorMixedTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorStateReadouts
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTotalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTotalObjects
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTotalNerveConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveModelMaps
+import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
+
 /-! # Meaning-preserving changes and concrete coefficient families -/

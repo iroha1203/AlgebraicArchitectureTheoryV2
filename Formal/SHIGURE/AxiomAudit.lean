@@ -58,6 +58,8 @@ import Formal.SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialEffectiveDescent
 import Formal.SHIGURE.AxiomAudit.Part3PrimitiveDiagramCompletions
 
+import Formal.SHIGURE.AxiomAudit.Part3NativeRealizationChanges
+
 /-! # SHIGURE kernel audit entry point
 
 Aggregates the per-Part / per-chapter SHIGURE axiom audit modules under
