@@ -233,6 +233,15 @@ private theorem exists_local_frame {X : Scheme.{u}} (M : X.Modules) (n : ℕ)
       (Scheme.Modules.pullback (Spec.map a)).mapIso e ≪≫
       (Scheme.Modules.pullbackComp (Spec.map a) hU.fromSpec).app M
 
+/-- Every actual prescribed-rank module sheaf has a local free frame.
+This carrier-only interface exposes the existing coefficient proof without
+requiring a multilinear realization or any primitive-operation data. -/
+theorem exists_module_frame {X : Scheme.{u}} (M : X.Modules) (n : ℕ)
+    (hM : SchemeDescent.IsFiniteLocallyFreeOfRank M n) (x : X) :
+    ∃ (V : Scheme.{u}) (f : V ⟶ X), IsOpenImmersion f ∧ x ∈ Set.range f ∧
+      Nonempty (Marked.freeModuleSheaf V n ≅ (Scheme.Modules.pullback f).obj M) :=
+  exists_local_frame M n hM x
+
 /-- Finitely many carrier charts admit a common open neighborhood and
 actual frames for every sort; this is the cover used for frame gluing. -/
 theorem exists_simultaneous_frames [Finite sig.SortType]

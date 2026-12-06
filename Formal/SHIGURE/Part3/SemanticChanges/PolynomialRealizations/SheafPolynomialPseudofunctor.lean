@@ -70,4 +70,19 @@ def sheafPolynomialModelsPseudofunctor :
       sheafPolynomialModelPullbackComp_inv_onSort, sheafPolynomialModelPullbackId_hom_onSort,
       sheafPolynomial_id_onSort, sheafPolynomial_eqToHom_onSort] using coherence
 
+/-- The original pseudofunctor fiber is the actual fixed-rank polynomial model category. -/
+@[simp] theorem sheafPolynomialModelsPseudofunctor_obj (X : LocallyDiscrete Scheme.{u}ᵒᵖ) :
+    (sheafPolynomialModelsPseudofunctor T n d).obj X =
+      Cat.of (SheafPolynomialModel X.as.unop T n d) := rfl
+
+/-- The original pseudofunctor arrow evaluates to the actual pulled model on every object. -/
+@[simp] theorem sheafPolynomialModelsPseudofunctor_map_obj {X Y : Scheme.{u}}
+    (f : Y ⟶ X) (A : SheafPolynomialModel X T n d) :
+    ((sheafPolynomialModelsPseudofunctor T n d).map f.op.toLoc).toFunctor.obj A = A.pullback f := rfl
+
+/-- The original pseudofunctor arrow retains every actual pulled module map and primitive equation. -/
+@[simp] theorem sheafPolynomialModelsPseudofunctor_map_map {X Y : Scheme.{u}}
+    (f : Y ⟶ X) {A B : SheafPolynomialModel X T n d} (H : A ⟶ B) :
+    ((sheafPolynomialModelsPseudofunctor T n d).map f.op.toLoc).toFunctor.map H = H.pullback f := rfl
+
 end SHIGURE.PolynomialRealizations
