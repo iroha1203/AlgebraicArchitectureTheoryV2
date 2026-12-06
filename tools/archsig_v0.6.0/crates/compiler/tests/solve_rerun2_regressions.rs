@@ -421,3 +421,269 @@ archmap MapB using SchB {
             .any(|f| f.code == UndeterminedCode::ApplicabilityConditionNotMet.as_str())
     );
 }
+
+#[test]
+fn rerun3_f1_rational_relax_and_nonlinear_q_cancel_interrupted() {
+    let tmp = TempDir::new("r3f1");
+    let schema = r#"
+schema R3F1 version 1 {
+  entity Num "n" { x: Z "x"; }
+}
+"#;
+    let law = r#"
+law R3F1Law using R3F1 {
+  invariant required odd(n: Num) { 2 * n.x == 1 }
+  change nudge(n: Num, dx: Z) {
+    allow n.x = n.x + dx cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap R3F1Map using R3F1 {
+  origin o observed via static_analysis @ "r3f1.rs:1";
+  snapshot s1 by o {
+    subject n1: Num { x = 0; }
+  }
+}
+"#;
+    let ir_z = compile_inline(schema, law, map);
+    let (env_ok, _) = run_solve(
+        &ir_z,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R3F1Law.nudge".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            rational_relax: true,
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_ok.verdict, Verdict::Refuted);
+
+    let empty_z = TempDir::new("r3f1_z_int");
+    let ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
+    let (env_z_int, _) = run_solve_ctl(
+        &ir_z,
+        Some(&empty_z.path),
+        &SolveRequest {
+            change: "R3F1Law.nudge".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            rational_relax: true,
+            ..SolveRequest::default()
+        },
+        &ctl,
+    );
+    assert_eq!(env_z_int.verdict, Verdict::Interrupted);
+    assert_eq!(
+        resolve_exit_code(env_z_int.verdict, env_z_int.interrupt_kind),
+        Ok(124)
+    );
+
+    let schema_q = r#"
+schema R3F1Q version 1 {
+  entity Pair "p" { x: Q "x"; y: Q "y"; }
+}
+"#;
+    let law_q = r#"
+law R3F1QLaw using R3F1Q {
+  invariant required prod(p: Pair) { p.x * p.y == 1 }
+  change scale(p: Pair, dx: Q, dy: Q) {
+    allow p.x = p.x + dx cost 1;
+    allow p.y = p.y + dy cost 1;
+  }
+}
+"#;
+    let map_q = r#"
+archmap R3F1QMap using R3F1Q {
+  origin o observed via static_analysis @ "r3f1q.rs:1";
+  snapshot s1 by o {
+    subject p1: Pair { x = 1; y = 2; }
+  }
+}
+"#;
+    let ir_q = compile_inline(schema_q, law_q, map_q);
+    let empty_q = TempDir::new("r3f1_q_int");
+    let ctl_q = Control::unlimited().with_timeout(Duration::from_nanos(1));
+    let (env_q_int, _) = run_solve_ctl(
+        &ir_q,
+        Some(&empty_q.path),
+        &SolveRequest {
+            change: "R3F1QLaw.scale".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            ..SolveRequest::default()
+        },
+        &ctl_q,
+    );
+    assert_eq!(env_q_int.verdict, Verdict::Interrupted);
+    assert_eq!(
+        resolve_exit_code(env_q_int.verdict, env_q_int.interrupt_kind),
+        Ok(124)
+    );
+}
+
+#[test]
+fn rerun3_f2_halfspace_infeasible_timeout_returns_interrupted() {
+    let tmp = TempDir::new("r3f2");
+    let schema = r#"
+schema R3F2 version 1 {
+  entity Box "b" { x: Q "x"; }
+}
+"#;
+    let law = r#"
+law R3F2Law using R3F2 {
+  invariant required lo(b: Box) { b.x >= 2 }
+  invariant required hi(b: Box) { b.x <= 1 }
+  change shift(b: Box, dx: Q) {
+    allow b.x = b.x + dx cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap R3F2Map using R3F2 {
+  origin o observed via static_analysis @ "r3f2.rs:1";
+  snapshot s1 by o {
+    subject b1: Box { x = 0; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let (env_refuted, ev_refuted) = run_solve(
+        &ir,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R3F2Law.shift".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_refuted.verdict, Verdict::Refuted);
+    assert!(ev_refuted.certificates.contains_key("farkas_iis"));
+
+    let empty_tmp = TempDir::new("r3f2_int");
+    let ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
+    let (env_int, _) = run_solve_ctl(
+        &ir,
+        Some(&empty_tmp.path),
+        &SolveRequest {
+            change: "R3F2Law.shift".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            ..SolveRequest::default()
+        },
+        &ctl,
+    );
+    assert_eq!(env_int.verdict, Verdict::Interrupted);
+    assert_eq!(
+        resolve_exit_code(env_int.verdict, env_int.interrupt_kind),
+        Ok(124)
+    );
+}
+
+#[test]
+fn rerun3_f3_finite_repair_when_strong_kleene_unknown_and_false() {
+    let tmp = TempDir::new("r3f3");
+    let schema = r#"
+schema R3F3 version 1 {
+  data Mode "m" { A "a"; C "c"; }
+  entity Node "n" {
+    active: Bool "active";
+    guard: Mode "guard";
+    mode: Mode "mode";
+    aux: Mode "aux";
+  }
+}
+"#;
+    let law = r#"
+law R3F3Law using R3F3 {
+  invariant required check_ok(n: Node) { n.guard == Mode.C and n.mode == Mode.C }
+  change gated(n: Node, d: Mode) when n.active {
+    allow n.aux = d cost 1;
+    goal n.guard == Mode.C;
+    goal n.mode' == Mode.C;
+  }
+}
+"#;
+    let map = r#"
+archmap R3F3Map using R3F3 {
+  origin o observed via static_analysis @ "r3f3.rs:1";
+  snapshot s_unk_false by o {
+    subject n1: Node { active = true; mode = Mode.C; aux = Mode.A; }
+    subject n2: Node { active = true; guard = Mode.C; mode = Mode.A; aux = Mode.A; }
+  }
+  snapshot s_unk_true by o {
+    subject n1: Node { active = true; mode = Mode.C; aux = Mode.A; }
+    subject n2: Node { active = true; guard = Mode.C; mode = Mode.C; aux = Mode.A; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let (env_uf, _) = run_solve(
+        &ir,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R3F3Law.gated".to_owned(),
+            snapshot: Some("s_unk_false".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_uf.verdict, Verdict::Refuted);
+
+    let (env_ut, _) = run_solve(
+        &ir,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R3F3Law.gated".to_owned(),
+            snapshot: Some("s_unk_true".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env_ut.verdict, Verdict::Undetermined);
+    assert!(
+        env_ut
+            .missing_slots
+            .iter()
+            .any(|m| m.subject == "n1" && m.field == "guard")
+    );
+}
+
+#[test]
+fn rerun3_f4_quantifier_collection_exceeds_max_enum_points() {
+    let tmp = TempDir::new("r3f4");
+    let schema = r#"
+schema R3F4 version 1 {
+  entity Num "n" { x: Z "x"; }
+}
+"#;
+    let law = r#"
+law R3F4Law using R3F4 {
+  invariant required qcol(n: Num) { forall k in [1, 2, 3, 4] . n.x + k >= 0 }
+  change nudge(n: Num, dx: Z) {
+    allow n.x = n.x + dx cost 1;
+  }
+}
+"#;
+    let map = r#"
+archmap R3F4Map using R3F4 {
+  origin o observed via static_analysis @ "r3f4.rs:1";
+  snapshot s1 by o {
+    subject n1: Num { x = 0; }
+  }
+}
+"#;
+    let mut ir = compile_inline(schema, law, map);
+    ir.limits.max_enum_points = 2;
+    let (env, _) = run_solve(
+        &ir,
+        Some(&tmp.path),
+        &SolveRequest {
+            change: "R3F4Law.nudge".to_owned(),
+            snapshot: Some("s1".to_owned()),
+            ..SolveRequest::default()
+        },
+    );
+    assert_eq!(env.verdict, Verdict::Undetermined);
+    assert_eq!(resolve_exit_code(env.verdict, env.interrupt_kind), Ok(2));
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::ResourceLimitExceeded.as_str())
+    );
+}

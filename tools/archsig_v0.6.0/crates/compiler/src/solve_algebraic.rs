@@ -334,49 +334,63 @@ fn solve_z_affine_snf(
             .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
             .collect();
         let rhs_q: Vec<Rat> = rhs.iter().map(|v| Rat::from_int(v.clone())).collect();
-        if let Ok(Ok(q_sol)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+        let q_sol = match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_q(&mat_q, &rhs_q, num_vars)
         }) {
-            match &q_sol {
-                AffineSolutionQ::Consistent {
-                    particular,
-                    kernel_basis,
-                    verified,
-                } => {
-                    let q_str = particular
-                        .iter()
-                        .zip(dctx.var_order.vars())
-                        .map(|(v, n)| format!("{n}={v}"))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    certs.insert(
-                        "rational_relaxation".to_owned(),
-                        WireJson::obj([
-                            ("solvable_over_q", WireJson::Bool(true)),
-                            ("particular", WireJson::Str(q_str.clone())),
-                            ("kernel_dim", WireJson::Nat(kernel_basis.len() as u64)),
-                            ("verified", WireJson::Bool(*verified)),
-                        ]),
-                    );
-                    extra_findings.push(Finding {
-                        id: "f_rat_relax".to_owned(),
-                        kind: FindingKind::Realization,
-                        severity: Severity::Info,
-                        code: "rational_relaxation_comparison".to_owned(),
-                        title: format!("有理緩和参考解（Z 判定とは厳密分離）: {q_str}"),
-                        detail: certs["rational_relaxation"].clone(),
-                        locations: Vec::new(),
-                    });
-                }
-                AffineSolutionQ::Inconsistent { verified, .. } => {
-                    certs.insert(
-                        "rational_relaxation".to_owned(),
-                        WireJson::obj([
-                            ("solvable_over_q", WireJson::Bool(false)),
-                            ("verified", WireJson::Bool(*verified)),
-                        ]),
-                    );
-                }
+            Ok(Ok(sol)) => sol,
+            Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    dctx.canon,
+                    signal,
+                    detail,
+                    vec![BackendKind::Snf, BackendKind::ShigureSolve],
+                    dctx.inputs_doc.clone(),
+                );
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
+        match &q_sol {
+            AffineSolutionQ::Consistent {
+                particular,
+                kernel_basis,
+                verified,
+            } => {
+                let q_str = particular
+                    .iter()
+                    .zip(dctx.var_order.vars())
+                    .map(|(v, n)| format!("{n}={v}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                certs.insert(
+                    "rational_relaxation".to_owned(),
+                    WireJson::obj([
+                        ("solvable_over_q", WireJson::Bool(true)),
+                        ("particular", WireJson::Str(q_str.clone())),
+                        ("kernel_dim", WireJson::Nat(kernel_basis.len() as u64)),
+                        ("verified", WireJson::Bool(*verified)),
+                    ]),
+                );
+                extra_findings.push(Finding {
+                    id: "f_rat_relax".to_owned(),
+                    kind: FindingKind::Realization,
+                    severity: Severity::Info,
+                    code: "rational_relaxation_comparison".to_owned(),
+                    title: format!("有理緩和参考解（Z 判定とは厳密分離）: {q_str}"),
+                    detail: certs["rational_relaxation"].clone(),
+                    locations: Vec::new(),
+                });
+            }
+            AffineSolutionQ::Inconsistent { verified, .. } => {
+                certs.insert(
+                    "rational_relaxation".to_owned(),
+                    WireJson::obj([
+                        ("solvable_over_q", WireJson::Bool(false)),
+                        ("verified", WireJson::Bool(*verified)),
+                    ]),
+                );
             }
         }
     }
@@ -687,11 +701,29 @@ fn solve_nonlinear_q_or_z(
             .collect();
         let mat: Vec<Vec<Rat>> = mat_rhs.iter().map(|(r, _)| r.clone()).collect();
         let rhs: Vec<Rat> = mat_rhs.iter().map(|(_, b)| b.clone()).collect();
-        if let Ok(Ok(AffineSolutionQ::Consistent {
+        let q_sol =
+            match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, num_vars))
+            {
+                Ok(Ok(sol)) => sol,
+                Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return finalize_interrupted(
+                        ctx,
+                        "solve",
+                        dctx.canon,
+                        signal,
+                        detail,
+                        vec![BackendKind::ShigureSolve],
+                        dctx.inputs_doc.clone(),
+                    );
+                }
+                Err(e) => return Err(eval_err_to_ir(e)),
+            };
+        if let AffineSolutionQ::Consistent {
             particular,
             kernel_basis,
             ..
-        })) = run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, num_vars))
+        } = q_sol
         {
             let pts = sample_affine_points_q(&particular, &kernel_basis, invs_q, dctx.max_cands);
             if !pts.is_empty() {

@@ -10,7 +10,7 @@ use archsig_shigure::algebra::interaction::{
     analyze_coordinate_interaction, require_closed_for_interaction,
 };
 use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
-use archsig_shigure::algebra::poly::{Poly, VarOrder};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::algebra::snf::SnfFactorizationZ;
 use archsig_shigure::ir::artin::{ArtinTaskSpec, validate_artin_task};
@@ -194,6 +194,9 @@ fn run_integer_obstruction_diagnosis(
     let rhs_q: Vec<Rat> = rhs.iter().map(|v| Rat::from_int(v.clone())).collect();
     match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat_q, &rhs_q, n)) {
         Ok(Ok(AffineSolutionQ::Consistent { .. })) => {}
+        Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+            return Err(EvalError::interrupted(signal, detail));
+        }
         Err(e @ EvalError::Interrupted { .. }) => return Err(e),
         _ => return Ok(()),
     }
@@ -228,6 +231,9 @@ fn run_integer_obstruction_diagnosis(
                     .collect();
                 dims.push(d1.len());
                 diffs.insert(1usize, d1);
+            }
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Err(EvalError::interrupted(signal, detail));
             }
             Err(e @ EvalError::Interrupted { .. }) => return Err(e),
             _ => {}
@@ -546,8 +552,12 @@ fn compute_affine_mus_labels(
             Ok(Ok(AffineSolutionQ::Consistent { .. })) => {
                 keep[i] = true;
             }
+            Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => {}
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Err(EvalError::interrupted(signal, detail));
+            }
             Err(e @ EvalError::Interrupted { .. }) => return Err(e),
-            _ => {}
+            Ok(Err(_)) | Err(_) => return Ok(Vec::new()),
         }
     }
     Ok(keep

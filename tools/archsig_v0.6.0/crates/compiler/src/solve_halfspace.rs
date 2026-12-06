@@ -616,7 +616,7 @@ fn compute_simple_iis(
             .map(|(_, c)| c.clone())
             .collect();
         if !matches!(
-            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control),
+            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control)?,
             Some(true)
         ) {
             eq_keep[i] = true;
@@ -638,7 +638,7 @@ fn compute_simple_iis(
             .map(|(_, c)| c.clone())
             .collect();
         if !matches!(
-            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control),
+            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control)?,
             Some(true)
         ) {
             ineq_keep[j] = true;
@@ -667,9 +667,9 @@ fn quick_infeasible(
     ineq_rows: &[HalfspaceConstraint],
     limits: &ShigureLimits,
     control: &Control,
-) -> Option<bool> {
+) -> Result<Option<bool>, Signal> {
     if eq_rows.is_empty() && ineq_rows.is_empty() {
-        return Some(false);
+        return Ok(Some(false));
     }
     let mut rows = Vec::new();
     for c in eq_rows {
@@ -695,10 +695,14 @@ fn quick_infeasible(
         });
     }
     for var_idx in (0..num_vars).rev() {
-        rows = deduplicate_rows(rows).ok()?;
+        control.checkpoint(Checkpoint::Work)?;
+        let Ok(deduped) = deduplicate_rows(rows) else {
+            return Ok(None);
+        };
+        rows = deduped;
         for r in &rows {
             if r.coeffs.iter().all(|c| c.is_zero()) && r.rhs.is_negative() {
-                return Some(true);
+                return Ok(Some(true));
             }
         }
         let mut next = Vec::new();
@@ -717,17 +721,17 @@ fn quick_infeasible(
         }
         for u in &up {
             for l in &lo {
-                if control.checkpoint(Checkpoint::Work).is_err() {
-                    return None;
-                }
-                let comb = combine_rows(u, l, limits).ok()?;
+                control.checkpoint(Checkpoint::Work)?;
+                let Ok(comb) = combine_rows(u, l, limits) else {
+                    return Ok(None);
+                };
                 if comb.coeffs.iter().all(|c| c.is_zero()) && comb.rhs.is_negative() {
-                    return Some(true);
+                    return Ok(Some(true));
                 }
                 if !comb.coeffs.iter().all(|c| c.is_zero()) {
                     next.push(comb);
                     if next.len() > 2048 {
-                        return None;
+                        return Ok(None);
                     }
                 }
             }
@@ -736,8 +740,8 @@ fn quick_infeasible(
     }
     for r in &rows {
         if r.coeffs.iter().all(|c| c.is_zero()) && r.rhs.is_negative() {
-            return Some(true);
+            return Ok(Some(true));
         }
     }
-    Some(false)
+    Ok(Some(false))
 }

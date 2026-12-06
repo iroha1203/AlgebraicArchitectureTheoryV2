@@ -661,6 +661,7 @@ fn check_goal_exprs(
         control,
     };
     if let Some(active) = when_active_tuples {
+        let mut agg_unknown = BTreeSet::new();
         for tup in active {
             if let Some(ctl) = control {
                 ctl.checkpoint(Checkpoint::FiniteIteration)
@@ -676,7 +677,7 @@ fn check_goal_exprs(
                     EvalVal::Known(IrValue::Bool(true)) => {}
                     EvalVal::Known(IrValue::Bool(false)) => return Ok(GoalCheck::False),
                     EvalVal::Unknown { missing_slots } => {
-                        return Ok(GoalCheck::Unknown(missing_slots));
+                        agg_unknown.extend(missing_slots);
                     }
                     _ => {
                         return Err(EvalError::invalid(
@@ -686,7 +687,11 @@ fn check_goal_exprs(
                 }
             }
         }
-        return Ok(GoalCheck::True);
+        return if agg_unknown.is_empty() {
+            Ok(GoalCheck::True)
+        } else {
+            Ok(GoalCheck::Unknown(agg_unknown))
+        };
     }
     let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
     let max_pts = ir.limits.max_enum_points;
@@ -745,10 +750,15 @@ fn check_goal_tuples(
         for g in goals {
             match eval_expr(ctx, g, env, &mut trace, 0)? {
                 EvalVal::Known(IrValue::Bool(true)) => {}
+                EvalVal::Known(IrValue::Bool(false)) => return Ok(GoalCheck::False),
                 EvalVal::Unknown { missing_slots } => {
                     unknown_slots.extend(missing_slots);
                 }
-                _ => return Ok(GoalCheck::False),
+                _ => {
+                    return Err(EvalError::invalid(
+                        "`goal` expression must evaluate to Bool",
+                    ));
+                }
             }
         }
         return if unknown_slots.is_empty() {

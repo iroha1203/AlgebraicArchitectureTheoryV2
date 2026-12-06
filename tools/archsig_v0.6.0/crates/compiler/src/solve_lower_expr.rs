@@ -280,6 +280,22 @@ struct QuantParts<'a> {
     body: &'a Expr,
 }
 
+fn check_quant_enum_limit(
+    var: &str,
+    count: usize,
+    acc: &FormulaLowerAcc<'_>,
+) -> Option<SolveLowerOutcome> {
+    (count > acc.ir.limits.max_enum_points).then(|| SolveLowerOutcome::Undetermined {
+        code: UndeterminedCode::ResourceLimitExceeded,
+        detail: format!(
+            "quantifier `{var}` domain size {count} exceeds max_enum_points={}",
+            acc.ir.limits.max_enum_points
+        ),
+        missing_slots: BTreeSet::new(),
+        locations: acc.locs.clone(),
+    })
+}
+
 fn lower_quant_constraint(
     q: QuantParts<'_>,
     env: &PolyLowerEnv<'_>,
@@ -348,6 +364,9 @@ fn lower_quant_constraint(
                     });
                 }
             };
+            if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
+                return Some(stop);
+            }
             for v in vals {
                 let mut sub = env.clone();
                 match v {
@@ -417,6 +436,9 @@ fn lower_quant_constraint(
                 Ok(vs) => vs,
                 Err(reason) => return Some(reason),
             };
+            if let Some(stop) = check_quant_enum_limit(var, vals.len(), acc) {
+                return Some(stop);
+            }
             for v in vals {
                 let mut sub = env.clone();
                 if let IrValue::Int(n) = &v
