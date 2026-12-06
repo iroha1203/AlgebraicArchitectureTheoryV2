@@ -197,20 +197,17 @@ archmap OptQMap using OptQ {
             ..SolveRequest::default()
         },
     );
-    assert!(matches!(
-        env_q.verdict,
-        Verdict::Established | Verdict::Refuted
-    ));
-    assert!(
-        env_q
-            .proof_scope
-            .as_ref()
-            .unwrap()
-            .backends_used
-            .contains(&BackendKind::RepairObs)
-    );
+    assert_eq!(env_q.verdict, Verdict::Established);
+    let ps_q = env_q.proof_scope.as_ref().unwrap();
+    assert!(ps_q.backends_used.contains(&BackendKind::RepairObs));
+    assert!(ps_q.reevaluation_verified);
     assert!(ev_q.certificates.contains_key("repair_obs"));
     assert!(!env_q.candidates.is_empty());
+    if let archsig_ir::WireJson::Obj(map) = &ev_q.reevaluation {
+        assert_eq!(map.get("checked"), Some(&archsig_ir::WireJson::Bool(true)));
+    } else {
+        panic!("expected WireJson::Obj for reevaluation");
+    }
 
     // Z domain with `observe_cost rem(...)` -> integer_sufficiency + overwrite_pareto
     let schema_z = r#"

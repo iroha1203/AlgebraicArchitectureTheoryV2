@@ -591,17 +591,33 @@ pub(crate) fn solve_q_halfspace(
             vec![BackendKind::RationalHalfspace],
             dctx.inputs_doc.clone(),
         ),
-        HalfspaceOutcome::Undetermined { code, detail } => finalize_silence(SilenceArgs {
-            ctx: dctx.ctx,
-            change_qname: &dctx.prob.change_qname,
-            canon: dctx.canon,
-            cache_key: dctx.cache_key,
-            backends: vec![BackendKind::RationalHalfspace],
-            code,
-            detail,
-            acts: Vec::new(),
-            inputs_doc: dctx.inputs_doc.clone(),
-        }),
+        HalfspaceOutcome::Undetermined { code, detail } => {
+            let mut acts = Vec::new();
+            if code == UndeterminedCode::ResourceLimitExceeded {
+                let (lname, cur) = if detail.contains("max_bigint_bits") {
+                    ("max_bigint_bits", dctx.ctx.ir.limits.max_bigint_bits)
+                } else {
+                    ("max_enum_points", dctx.ctx.ir.limits.max_enum_points as u64)
+                };
+                acts.push(NextAction::AdjustLimit {
+                    limit_name: lname.to_owned(),
+                    current: cur,
+                    observed: cur + 1,
+                    command: format!("--limit {lname}={}", cur.saturating_mul(2).max(2)),
+                });
+            }
+            finalize_silence(SilenceArgs {
+                ctx: dctx.ctx,
+                change_qname: &dctx.prob.change_qname,
+                canon: dctx.canon,
+                cache_key: dctx.cache_key,
+                backends: vec![BackendKind::RationalHalfspace],
+                code,
+                detail,
+                acts,
+                inputs_doc: dctx.inputs_doc.clone(),
+            })
+        }
         HalfspaceOutcome::Feasible {
             points,
             has_freedom,

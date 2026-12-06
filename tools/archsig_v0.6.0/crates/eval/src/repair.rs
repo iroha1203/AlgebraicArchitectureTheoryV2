@@ -90,9 +90,49 @@ pub fn solve_finite_repair(
     targets: &[String],
     control: Option<&Control>,
 ) -> EvalResult<FiniteRepairOutcome> {
+    solve_finite_repair_with_bindings(
+        ir,
+        change_target,
+        snapshot_opt,
+        targets,
+        &BTreeMap::new(),
+        control,
+    )
+}
+
+/// `--bind` 指定付きで有限修復を計算する。
+pub fn solve_finite_repair_with_bindings(
+    ir: &UnifiedIr,
+    change_target: &str,
+    snapshot_opt: Option<&str>,
+    targets: &[String],
+    bindings: &BTreeMap<String, (String, String)>,
+    control: Option<&Control>,
+) -> EvalResult<FiniteRepairOutcome> {
     let snap_id = resolve_target_snapshot(ir, snapshot_opt)?;
     let ch = resolve_change_decl(ir, change_target)?;
     let snap = &ir.object_model.snapshots[&snap_id];
+
+    for (pname, (bsnap, bsubj)) in bindings {
+        if let Some((_, pty)) = ch.params.iter().find(|(n, _)| n == pname)
+            && let Some(expected_tq) = type_qname(pty)
+        {
+            if bsnap != &snap_id {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
+                )));
+            }
+            let subj = snap.subjects.get(bsubj).ok_or_else(|| {
+                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
+            })?;
+            if subj.type_qname != expected_tq {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
+                    subj.type_qname
+                )));
+            }
+        }
+    }
 
     if !ch.invertible_exprs.is_empty() {
         return Ok(FiniteRepairOutcome {
@@ -109,24 +149,25 @@ pub fn solve_finite_repair(
         });
     }
 
-    let (when_active_tuples, when_missing) = evaluate_change_when(ir, &snap_id, ch, control)?;
+    let (when_active_tuples, when_missing) =
+        evaluate_change_when(ir, &snap_id, ch, bindings, control)?;
+    if !when_missing.is_empty() {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id,
+            status: FiniteRepairStatus::Undetermined {
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!(
+                    "change `{}` `when` guard depends on unobserved slot(s)",
+                    ch.qname
+                ),
+                missing_slots: when_missing,
+            },
+        });
+    }
     if let Some(active) = &when_active_tuples
         && active.is_empty()
     {
-        if !when_missing.is_empty() {
-            return Ok(FiniteRepairOutcome {
-                change_qname: ch.qname.clone(),
-                snapshot_id: snap_id,
-                status: FiniteRepairStatus::Undetermined {
-                    code: UndeterminedCode::UnobservedDependency,
-                    detail: format!(
-                        "change `{}` `when` guard depends on unobserved slot(s)",
-                        ch.qname
-                    ),
-                    missing_slots: when_missing,
-                },
-            });
-        }
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
             snapshot_id: snap_id.clone(),
@@ -164,15 +205,16 @@ pub fn solve_finite_repair(
         .clone()
         .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
 
-    let slots = collect_finite_allow_slots(
+    let slots = collect_finite_allow_slots(AllowSlotsArgs {
         ir,
-        &snap_id,
+        snap_id: &snap_id,
         ch,
-        &fixed_slots,
-        when_active_tuples.as_deref(),
-        &default_cost,
+        fixed_slots: &fixed_slots,
+        active_when_tuples: when_active_tuples.as_deref(),
+        bindings,
+        default_cost: &default_cost,
         control,
-    )?;
+    })?;
     if slots.is_empty() {
         return Ok(FiniteRepairOutcome {
             change_qname: ch.qname.clone(),
@@ -180,7 +222,7 @@ pub fn solve_finite_repair(
             status: FiniteRepairStatus::Undetermined {
                 code: UndeterminedCode::FiniteEnumerationOutOfScope,
                 detail: format!("change `{}` exposes no finite mutable slots", ch.qname),
-                missing_slots: when_missing,
+                missing_slots: BTreeSet::new(),
             },
         });
     }
@@ -191,24 +233,14 @@ pub fn solve_finite_repair(
         snap_id: &snap_id,
         ch,
         targets: &effective_targets,
+        bindings,
         fixed_views: &fixed_views,
         slots: &slots,
         max_pts,
         control,
         visited_count: 0,
         valid_solutions: Vec::new(),
-        saw_undetermined: if !when_missing.is_empty() {
-            Some((
-                UndeterminedCode::UnobservedDependency,
-                format!(
-                    "change `{}` `when` guard depends on unobserved slot(s)",
-                    ch.qname
-                ),
-                when_missing,
-            ))
-        } else {
-            None
-        },
+        saw_undetermined: None,
     };
     let mut current: BTreeMap<(String, String), (IrValue, IrRat, bool)> = BTreeMap::new();
     enumerate_repairs(&mut rctx, 0, &mut current)?;
@@ -264,15 +296,28 @@ fn collect_fixed_slots(snap: &archsig_ir::IrSnapshot, ch: &IrChange) -> BTreeSet
     out
 }
 
-fn collect_finite_allow_slots(
-    ir: &UnifiedIr,
-    snap_id: &str,
-    ch: &IrChange,
-    fixed_slots: &BTreeSet<(String, String)>,
-    active_when_tuples: Option<&[BTreeMap<String, IrValue>]>,
-    default_cost: &IrRat,
-    control: Option<&Control>,
-) -> EvalResult<Vec<AllowedSlotChoice>> {
+struct AllowSlotsArgs<'a> {
+    ir: &'a UnifiedIr,
+    snap_id: &'a str,
+    ch: &'a IrChange,
+    fixed_slots: &'a BTreeSet<(String, String)>,
+    active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    bindings: &'a BTreeMap<String, (String, String)>,
+    default_cost: &'a IrRat,
+    control: Option<&'a Control>,
+}
+
+fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<Vec<AllowedSlotChoice>> {
+    let AllowSlotsArgs {
+        ir,
+        snap_id,
+        ch,
+        fixed_slots,
+        active_when_tuples,
+        bindings,
+        default_cost,
+        control,
+    } = args;
     let snap = &ir.object_model.snapshots[snap_id];
     let mut slot_map: BTreeMap<(String, String), AllowedSlotChoice> = BTreeMap::new();
     let scalar_envs = collect_finite_scalar_envs(ir, snap_id, ch, control)?;
@@ -300,6 +345,11 @@ fn collect_finite_allow_slots(
             .unwrap_or_else(|| default_cost.clone());
 
         for (sid, subj) in &snap.subjects {
+            if let Some((bsnap, bsubj)) = bindings.get(target)
+                && (bsnap != snap_id || bsubj != sid)
+            {
+                continue;
+            }
             if subj.type_qname != type_q || fixed_slots.contains(&(sid.clone(), field.clone())) {
                 continue;
             }
@@ -403,6 +453,7 @@ struct RepairSearchCtx<'a> {
     snap_id: &'a str,
     ch: &'a IrChange,
     targets: &'a [String],
+    bindings: &'a BTreeMap<String, (String, String)>,
     fixed_views: &'a [FixedViewBaseline<'a>],
     slots: &'a [AllowedSlotChoice],
     max_pts: usize,
@@ -454,7 +505,7 @@ fn enumerate_repairs(
         let opts = VerifyEvalOptions {
             snapshot: Some(rctx.snap_id.to_owned()),
             targets: rctx.targets.to_vec(),
-            bindings: BTreeMap::new(),
+            bindings: rctx.bindings.clone(),
             overlay: Some(overlay),
         };
         let inv_outcomes = evaluate_invariants(rctx.ir, &opts, rctx.control)?;
@@ -584,15 +635,21 @@ fn check_goal_exprs(
         let Some(tq) = type_qname(pty) else {
             continue;
         };
-        let matches: Vec<IrValue> = snap
-            .subjects
-            .iter()
-            .filter(|(_, s)| s.type_qname == tq)
-            .map(|(sid, _)| IrValue::SubjectRef {
-                snapshot: snap_id.to_owned(),
-                subject: sid.clone(),
-            })
-            .collect();
+        let matches: Vec<IrValue> = if let Some((bsnap, bsubj)) = opts.bindings.get(pname) {
+            vec![IrValue::SubjectRef {
+                snapshot: bsnap.clone(),
+                subject: bsubj.clone(),
+            }]
+        } else {
+            snap.subjects
+                .iter()
+                .filter(|(_, s)| s.type_qname == tq)
+                .map(|(sid, _)| IrValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: sid.clone(),
+                })
+                .collect()
+        };
         total_tuples = total_tuples.saturating_mul(matches.len());
         if total_tuples > max_pts {
             return Err(EvalError::Undetermined {

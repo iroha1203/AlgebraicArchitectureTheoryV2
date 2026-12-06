@@ -5,8 +5,8 @@ use crate::poly_lower::{
     scalar_from_typed_ir_value,
 };
 use crate::solve_lower_expr::{
-    FormulaLowerAcc, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env, collect_poly_missing,
-    entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
+    FormulaLowerAcc, MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env,
+    collect_poly_missing, entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
     lower_constraint_formula, lower_rat_or_int, map_poly_lower_code,
 };
 use archsig_common::control::{Checkpoint, Control, Signal};
@@ -168,9 +168,18 @@ pub fn lower_solve_problem(
         .map(|a| a.type_field.clone())
         .collect();
 
+    let mut when_missing = BTreeSet::new();
     let active_change_tuples = if let Some(wexpr) = &ch.raw_ast.when_expr {
-        if expr_touches_mutable_or_search(wexpr, &entity_params, &search_vars, &mutable_type_fields)
-        {
+        if expr_touches_mutable_or_search(
+            wexpr,
+            &MutableScanCtx {
+                ir,
+                module_name: &ch.module,
+                entity_params: &entity_params,
+                search_vars: &search_vars,
+                mutable_type_fields: &mutable_type_fields,
+            },
+        ) {
             return Ok(SolveLowerOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 detail: format!(
@@ -224,6 +233,7 @@ pub fn lower_solve_problem(
                 locations: Vec::new(),
             });
         }
+        when_missing.extend(w_missing);
         kept
     } else {
         change_tuples
@@ -241,7 +251,7 @@ pub fn lower_solve_problem(
 
     let mut slot_post_map: BTreeMap<(String, String), PolyExpr> = BTreeMap::new();
     let mut allow_slots: Vec<AllowSlotMeta> = Vec::new();
-    let mut missing_acc: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut missing_acc: BTreeSet<SlotKey> = when_missing;
     let mut entity_bindings = BTreeMap::new();
     if active_change_tuples.len() == 1 {
         entity_bindings = active_change_tuples[0].clone();
@@ -457,9 +467,13 @@ pub fn lower_solve_problem(
             if let Some(wexpr) = &inv.raw_ast.when_expr {
                 if expr_touches_mutable_or_search(
                     wexpr,
-                    &inv.entity_params,
-                    &search_vars,
-                    &mutable_type_fields,
+                    &MutableScanCtx {
+                        ir,
+                        module_name: &inv.module,
+                        entity_params: &inv.entity_params,
+                        search_vars: &search_vars,
+                        mutable_type_fields: &mutable_type_fields,
+                    },
                 ) {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,

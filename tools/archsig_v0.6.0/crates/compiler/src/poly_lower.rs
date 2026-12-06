@@ -595,7 +595,7 @@ fn inline_view_poly(
     expr_to_poly(&v.raw_ast.body, &sub, depth + 1)
 }
 
-fn resolve_view<'a>(
+pub(crate) fn resolve_view<'a>(
     ir: &'a UnifiedIr,
     module_name: &str,
     name: &str,
@@ -611,7 +611,7 @@ fn resolve_view<'a>(
     ir.visibility_cover.views.values().find(|v| v.name == name)
 }
 
-fn resolve_view_declref<'a>(
+pub(crate) fn resolve_view_declref<'a>(
     ir: &'a UnifiedIr,
     module_name: &str,
     dref: &DeclRef,

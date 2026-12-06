@@ -255,6 +255,26 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                         },
                     );
                 }
+                let mut certs = BTreeMap::new();
+                certs.insert(
+                    "empty_witness".to_owned(),
+                    WireJson::obj([
+                        (
+                            "kind",
+                            WireJson::Str("unique_z_non_unit_invertible".to_owned()),
+                        ),
+                        (
+                            "candidate",
+                            WireJson::Obj(
+                                param_map
+                                    .iter()
+                                    .map(|(k, v)| (k.clone(), WireJson::Str(v.to_string())))
+                                    .collect(),
+                            ),
+                        ),
+                        ("verified", WireJson::Bool(true)),
+                    ]),
+                );
                 return finalize_refuted_with_diagnosis(
                     dctx,
                     RefutedDiagArgs {
@@ -263,7 +283,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
                         z_affine: Some((mat, rhs)),
                         has_open_conditions: true,
                         has_ineq: false,
-                        certs: BTreeMap::new(),
+                        certs,
                         findings: Vec::new(),
                         summary: format!(
                             "{}: unique integer candidate violates Z unit (`+/-1`) invertibility",

@@ -22,6 +22,7 @@ pub use overlay::{
 };
 pub use repair::{
     FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus, solve_finite_repair,
+    solve_finite_repair_with_bindings,
 };
 pub use value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,

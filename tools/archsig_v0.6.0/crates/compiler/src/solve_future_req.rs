@@ -101,6 +101,22 @@ pub fn run_solve_future_req(
         });
     }
 
+    if !ch.invertible_exprs.is_empty() {
+        return finalize_freq_undet(FreqUndetArgs {
+            ctx,
+            canon,
+            cache_key,
+            inv_qname: &freq_inv.qname,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "change `{}` has `invertible` open conditions not supported by `--future-req`",
+                ch.qname
+            ),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
     let req_set_owned: BTreeSet<String> = req_vars.iter().cloned().collect();
     for iv in &internal_vars {
         if req_set_owned.contains(iv) {
@@ -125,6 +141,13 @@ pub fn run_solve_future_req(
                 && !comp_mods.contains(i.module.as_str())
         })
         .collect();
+    for decl in &ch.fixed_decls {
+        if let Ok(inv) = resolve_invariant(ctx.ir, decl)
+            && !base_invs.iter().any(|b| b.qname == inv.qname)
+        {
+            base_invs.push(inv);
+        }
+    }
     for t in &req.targets {
         let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
         if !base_invs.iter().any(|b| b.qname == inv.qname) {

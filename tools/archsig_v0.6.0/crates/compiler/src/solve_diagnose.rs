@@ -1,6 +1,7 @@
 //! 経路 5: `solve` が `Refuted` 時の自動診断＋`--diagnose`（`interaction` / `integer_obstruction` / `lift` / `artin`）。
 
 use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded, shigure_json_to_wire};
+use crate::solve_algebraic_finalize::affine_row_from_poly_q;
 use crate::solve_lower::LoweredSolveProblem;
 use archsig_ir::{BackendKind, Finding, FindingKind, IrResult, Severity, WireJson};
 use archsig_shigure::algebra::interaction::{
@@ -9,6 +10,7 @@ use archsig_shigure::algebra::interaction::{
 use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
 use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::snf::SnfFactorizationZ;
 use archsig_shigure::ir::artin::{ArtinTaskSpec, validate_artin_task};
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::int_obs::{
@@ -54,7 +56,14 @@ pub(crate) fn diagnose_refuted(
     }
 
     // 1. `interaction`（開条件や不等式を含む場合は閉条件へ丸めず非混同記録）
-    run_interaction_diagnosis(input.prob, input.var_order, input.eqs_q, &input, &mut out);
+    run_interaction_diagnosis(
+        ctx,
+        input.prob,
+        input.var_order,
+        input.eqs_q,
+        &input,
+        &mut out,
+    );
 
     // 2. `integer_obstruction`（Z 上で有理可解・整数不可解な場合）
     if let Some((mat, rhs)) = &input.z_affine {
@@ -70,6 +79,7 @@ pub(crate) fn diagnose_refuted(
 }
 
 fn run_interaction_diagnosis(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
     prob: &LoweredSolveProblem,
     var_order: &VarOrder,
     eqs_q: &[Poly<Rat>],
@@ -133,7 +143,7 @@ fn run_interaction_diagnosis(
 
     // 等式制約ラベル単位の極小不整合部分族（線形矛盾時）
     if !input.has_ineq && eqs_q.len() > 1 && eqs_q.iter().all(Poly::is_affine) {
-        let mus_labels = compute_affine_mus_labels(prob, eqs_q, var_order.len());
+        let mus_labels = compute_affine_mus_labels(ctx, prob, eqs_q, var_order.len());
         if !mus_labels.is_empty() {
             out.certificates.insert(
                 "minimal_unsatisfiable_constraints".to_owned(),
@@ -172,20 +182,52 @@ fn run_integer_obstruction_diagnosis(
         return;
     };
 
-    let diffs = BTreeMap::from([(
+    let mut dims = vec![n, m];
+    let mut diffs = BTreeMap::from([(
         0usize,
         mat.iter()
             .map(|r| r.iter().map(|v| ScalarLit::int(v.clone())).collect())
             .collect(),
     )]);
+
+    // m >= 2 の場合は ker(mat^T) から忠実な d^1 (d^1 d^0 = 0 かつ d^1 rhs = 0) を導出し 2 段鎖複体を構成
+    if m >= 2 {
+        let mut mat_t = vec![vec![BigInt::from(0); m]; n];
+        for (i, row) in mat.iter().enumerate() {
+            for (j, val) in row.iter().enumerate() {
+                mat_t[j][i] = val.clone();
+            }
+        }
+        if let Ok(Ok(snf_t)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+            SnfFactorizationZ::compute(&mat_t, m)
+        }) && !snf_t.kernel_basis.is_empty()
+            && snf_t.kernel_basis.len() <= ctx.ir.limits.max_int_obs_dim
+        {
+            let d1: Vec<Vec<ScalarLit>> = snf_t
+                .kernel_basis
+                .iter()
+                .map(|row| row.iter().map(|v| ScalarLit::int(v.clone())).collect())
+                .collect();
+            dims.push(d1.len());
+            diffs.insert(1usize, d1);
+        }
+    }
+
+    let expose_patch_count = ctx
+        .ir
+        .visibility_cover
+        .exposes
+        .values()
+        .filter(|ex| ex.module == prob.change_module)
+        .count();
     let cocycle: Vec<ScalarLit> = rhs.iter().map(|v| ScalarLit::int(v.clone())).collect();
     let spec = IntObsTaskSpec {
-        name: format!("int_obs:{}", prob.change_qname),
+        name: format!("solve_z_patches_{expose_patch_count}:{}", prob.change_qname),
         coeff_domain: CoeffDomain::Z,
         unobserved_slots: Vec::new(),
         complex: IntObsComplexSpec {
-            name: "solve_z_complex".to_owned(),
-            dims: vec![n, m],
+            name: format!("solve_z_complex_{expose_patch_count}_exposes"),
+            dims,
             diffs,
         },
         target_complex: None,
@@ -440,26 +482,14 @@ fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
 }
 
 fn compute_affine_mus_labels(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
     prob: &LoweredSolveProblem,
     eqs_q: &[Poly<Rat>],
     num_vars: usize,
 ) -> Vec<String> {
     let rows: Vec<(Vec<Rat>, Rat)> = eqs_q
         .iter()
-        .map(|poly| {
-            let mut row = vec![Rat::zero(); num_vars];
-            let mut constant = Rat::zero();
-            for (mono, coeff) in poly.terms() {
-                if mono.is_one() {
-                    constant = coeff.clone();
-                } else if let Some((idx, _)) =
-                    mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
-                {
-                    row[idx] = coeff.clone();
-                }
-            }
-            (row, -constant)
-        })
+        .map(|poly| affine_row_from_poly_q(poly, num_vars))
         .collect();
 
     let mut keep = vec![true; rows.len()];
@@ -477,7 +507,11 @@ fn compute_affine_mus_labels(
             .filter(|(j, _)| keep[*j])
             .map(|(_, (_, b))| b.clone())
             .collect();
-        if let Ok(AffineSolutionQ::Consistent { .. }) = solve_affine_q(&sub_m, &sub_b, num_vars) {
+        if let Ok(Ok(AffineSolutionQ::Consistent { .. })) =
+            run_shigure_guarded(ctx.ir, ctx.control, || {
+                solve_affine_q(&sub_m, &sub_b, num_vars)
+            })
+        {
             keep[i] = true;
         }
     }

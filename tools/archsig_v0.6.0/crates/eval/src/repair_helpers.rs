@@ -43,6 +43,7 @@ pub(crate) fn evaluate_change_when(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
+    bindings: &BTreeMap<String, (String, String)>,
     control: Option<&Control>,
 ) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
     let Some(wexpr) = &ch.raw_ast.when_expr else {
@@ -53,10 +54,31 @@ pub(crate) fn evaluate_change_when(
     let max_pts = ir.limits.max_enum_points;
     let mut total = 1usize;
     for (pname, pty) in &ch.params {
-        if type_qname(pty).is_none() {
+        let Some(expected_tq) = type_qname(pty) else {
             continue;
-        }
-        let vals = enumerate_domain_values(ir, snap_id, pty, control)?;
+        };
+        let vals = if let Some((bsnap, bsubj)) = bindings.get(pname) {
+            if bsnap != snap_id {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
+                )));
+            }
+            let subj = snap.subjects.get(bsubj).ok_or_else(|| {
+                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
+            })?;
+            if subj.type_qname != expected_tq {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
+                    subj.type_qname
+                )));
+            }
+            vec![IrValue::SubjectRef {
+                snapshot: bsnap.clone(),
+                subject: bsubj.clone(),
+            }]
+        } else {
+            enumerate_domain_values(ir, snap_id, pty, control)?
+        };
         total = total.saturating_mul(vals.len());
         if total > max_pts {
             return Err(EvalError::Undetermined {

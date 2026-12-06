@@ -145,7 +145,7 @@ pub fn solve_rational_halfspace(
             Ok(r) => r,
             Err(out) => return *out,
         };
-        if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows) {
+        if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits) {
             return infeas;
         }
 
@@ -202,7 +202,7 @@ pub fn solve_rational_halfspace(
         rows = next_rows;
     }
 
-    if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows) {
+    if let Some(infeas) = check_zero_rows(&rows, eq_rows, ineq_rows, control, limits) {
         return infeas;
     }
 
@@ -277,12 +277,14 @@ fn check_zero_rows(
     rows: &[FmRow],
     eq_rows: &[HalfspaceConstraint],
     ineq_rows: &[HalfspaceConstraint],
+    control: &Control,
+    limits: &ShigureLimits,
 ) -> Option<HalfspaceOutcome> {
     for r in rows {
         if r.coeffs.iter().all(|c| c.is_zero()) && r.rhs.is_negative() {
-            let mut cert = finalize_farkas_only(r, eq_rows, ineq_rows);
-            cert.iis_labels = compute_simple_iis(eq_rows, ineq_rows);
-            return Some(HalfspaceOutcome::Infeasible { certificate: cert });
+            return Some(build_infeasible_outcome(
+                r, eq_rows, ineq_rows, control, limits,
+            ));
         }
     }
     None
@@ -512,9 +514,16 @@ fn build_infeasible_outcome(
     limits: &ShigureLimits,
 ) -> HalfspaceOutcome {
     let mut cert = finalize_farkas_only(row, eq_rows, ineq_rows);
-    if control.checkpoint(Checkpoint::Work).is_ok() && eq_rows.len() + ineq_rows.len() <= 32 {
-        let _ = limits;
-        cert.iis_labels = compute_simple_iis(eq_rows, ineq_rows);
+    if eq_rows.len() + ineq_rows.len() <= 32 {
+        match compute_simple_iis(eq_rows, ineq_rows, limits, control) {
+            Ok(iis) => cert.iis_labels = iis,
+            Err(sig) => {
+                return HalfspaceOutcome::Interrupted {
+                    signal: sig,
+                    detail: "halfspace IIS extraction cancelled".to_owned(),
+                };
+            }
+        }
     }
     HalfspaceOutcome::Infeasible { certificate: cert }
 }
@@ -581,17 +590,18 @@ fn finalize_farkas_only(
 fn compute_simple_iis(
     eq_rows: &[HalfspaceConstraint],
     ineq_rows: &[HalfspaceConstraint],
-) -> Vec<String> {
+    limits: &ShigureLimits,
+    control: &Control,
+) -> Result<Vec<String>, Signal> {
     let mut eq_keep = vec![true; eq_rows.len()];
     let mut ineq_keep = vec![true; ineq_rows.len()];
     let num_vars = eq_rows
         .first()
         .or_else(|| ineq_rows.first())
         .map_or(0, |c| c.coeffs.len());
-    let noop_ctrl = Control::unlimited();
-    let limits = ShigureLimits::default();
 
     for i in 0..eq_rows.len() {
+        control.checkpoint(Checkpoint::Work)?;
         eq_keep[i] = false;
         let sub_eq: Vec<HalfspaceConstraint> = eq_rows
             .iter()
@@ -606,13 +616,14 @@ fn compute_simple_iis(
             .map(|(_, c)| c.clone())
             .collect();
         if !matches!(
-            quick_infeasible(num_vars, &sub_eq, &sub_ineq, &limits, &noop_ctrl),
+            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control),
             Some(true)
         ) {
             eq_keep[i] = true;
         }
     }
     for j in 0..ineq_rows.len() {
+        control.checkpoint(Checkpoint::Work)?;
         ineq_keep[j] = false;
         let sub_eq: Vec<HalfspaceConstraint> = eq_rows
             .iter()
@@ -627,7 +638,7 @@ fn compute_simple_iis(
             .map(|(_, c)| c.clone())
             .collect();
         if !matches!(
-            quick_infeasible(num_vars, &sub_eq, &sub_ineq, &limits, &noop_ctrl),
+            quick_infeasible(num_vars, &sub_eq, &sub_ineq, limits, control),
             Some(true)
         ) {
             ineq_keep[j] = true;
@@ -647,7 +658,7 @@ fn compute_simple_iis(
     }
     out.sort();
     out.dedup();
-    out
+    Ok(out)
 }
 
 fn quick_infeasible(

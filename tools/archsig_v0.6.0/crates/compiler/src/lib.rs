@@ -12,6 +12,8 @@ pub mod solve_halfspace;
 pub mod solve_lower;
 pub mod solve_lower_expr;
 pub mod solve_optimize;
+pub mod solve_optimize_lower;
+pub mod solve_optimize_math;
 pub mod solve_restore;
 pub mod verify;
 pub mod verify_open_repair;

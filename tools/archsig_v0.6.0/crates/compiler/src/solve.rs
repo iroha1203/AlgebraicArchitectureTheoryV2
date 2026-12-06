@@ -10,8 +10,8 @@ use crate::solve_lower::resolve_entity_tuples;
 use crate::solve_optimize::run_solve_optimize;
 use archsig_eval::repair::{format_repair_assignments, format_repair_scope, resolve_change_decl};
 use archsig_eval::{
-    EvalError, FiniteRepairSolution, FiniteRepairStatus, encode_ir_value, resolve_target_snapshot,
-    slot_key_to_ir_type, solve_finite_repair,
+    EvalError, FiniteRepairSolution, FiniteRepairStatus, SlotKey, encode_ir_value,
+    resolve_target_snapshot, slot_key_to_ir_type, solve_finite_repair_with_bindings,
 };
 use archsig_ir::store::{CommandCacheKey, load_cached_response, load_evidence};
 use archsig_ir::{
@@ -206,11 +206,17 @@ fn run_finite_repair_path(
         )?;
     }
 
-    let outcome = match solve_finite_repair(
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+    ]);
+
+    let outcome = match solve_finite_repair_with_bindings(
         ctx.ir,
         &ch.qname,
         Some(snap_id),
         &req.targets,
+        &req.bindings,
         Some(ctx.control),
     ) {
         Ok(o) => o,
@@ -222,19 +228,28 @@ fn run_finite_repair_path(
                 signal,
                 detail,
                 vec![BackendKind::FiniteRepair],
-                WireJson::obj([
-                    ("change", WireJson::Str(ch.qname.clone())),
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                ]),
+                inputs_doc,
             );
+        }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            return finalize_finite_undetermined(FiniteUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                change_qname: &ch.qname,
+                code,
+                detail,
+                missing_slots: &missing_slots,
+                inputs_doc,
+            });
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
-
-    let inputs_doc = WireJson::obj([
-        ("change", WireJson::Str(ch.qname.clone())),
-        ("snapshot", WireJson::Str(snap_id.to_owned())),
-    ]);
 
     match outcome.status {
         FiniteRepairStatus::Established {
@@ -363,69 +378,122 @@ fn run_finite_repair_path(
             code,
             detail,
             missing_slots,
-        } => {
-            let snap = &ctx.ir.object_model.snapshots[snap_id];
-            let mslots: Vec<MissingSlot> = missing_slots
-                .iter()
-                .map(|k| {
-                    let locs = snap
-                        .subjects
-                        .get(&k.1)
-                        .and_then(|s| provenance_to_location(&s.provenance))
-                        .into_iter()
-                        .collect();
-                    MissingSlot {
-                        snapshot: k.0.clone(),
-                        subject: k.1.clone(),
-                        field: k.2.clone(),
-                        field_type: slot_key_to_ir_type(ctx.ir, k),
-                        suggested_locations: locs,
-                    }
-                })
-                .collect();
-            let mut acts = Vec::new();
-            if code == UndeterminedCode::UnobservedDependency {
-                acts.push(NextAction::RunCommand {
-                    command: format!("archsig plan-obs --snapshot {snap_id}"),
-                    reason: "unobserved slots block definitive solve verdict".to_owned(),
-                });
-            }
-            finalize_compute_outcome(
-                ctx,
-                cache_key,
-                ComputeOutcomeArgs {
-                    command: "solve",
-                    canonical_args: canon,
-                    verdict: Verdict::Undetermined,
-                    interrupt_kind: None,
-                    summary: detail.clone(),
-                    findings: vec![Finding {
-                        id: "f_fin_undet".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Blocking,
-                        code: code.as_str().to_owned(),
-                        title: detail,
-                        detail: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
-                        locations: Vec::new(),
-                    }],
-                    candidates: Vec::new(),
-                    missing_slots: mslots,
-                    next_actions: acts,
-                    scope_kind: ProofScopeKind::PartialEvaluation,
-                    backends_used: vec![BackendKind::FiniteRepair],
-                    applicability_satisfied: code == UndeterminedCode::UnobservedDependency,
-                    bounded: false,
-                    vacuously_true_empty_fiber: false,
-                    reevaluation_verified: false,
-                    caveat: "finite repair could not conclude definitively".to_owned(),
-                    applicability_checks: Vec::new(),
-                    certificates: BTreeMap::new(),
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                    inputs_doc,
-                },
-            )
-        }
+        } => finalize_finite_undetermined(FiniteUndetArgs {
+            ctx,
+            snap_id,
+            canon,
+            cache_key,
+            change_qname: &ch.qname,
+            code,
+            detail,
+            missing_slots: &missing_slots,
+            inputs_doc,
+        }),
     }
+}
+
+struct FiniteUndetArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    change_qname: &'a str,
+    code: UndeterminedCode,
+    detail: String,
+    missing_slots: &'a std::collections::BTreeSet<SlotKey>,
+    inputs_doc: WireJson,
+}
+
+fn finalize_finite_undetermined(
+    args: FiniteUndetArgs<'_>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let FiniteUndetArgs {
+        ctx,
+        snap_id,
+        canon,
+        cache_key,
+        change_qname,
+        code,
+        detail,
+        missing_slots,
+        inputs_doc,
+    } = args;
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let mslots: Vec<MissingSlot> = missing_slots
+        .iter()
+        .map(|k| {
+            let locs = snap
+                .subjects
+                .get(&k.1)
+                .and_then(|s| provenance_to_location(&s.provenance))
+                .into_iter()
+                .collect();
+            MissingSlot {
+                snapshot: k.0.clone(),
+                subject: k.1.clone(),
+                field: k.2.clone(),
+                field_type: slot_key_to_ir_type(ctx.ir, k),
+                suggested_locations: locs,
+            }
+        })
+        .collect();
+    let mut acts = Vec::new();
+    match code {
+        UndeterminedCode::UnobservedDependency => {
+            acts.push(NextAction::RunCommand {
+                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                reason: "unobserved slots block definitive solve verdict".to_owned(),
+            });
+        }
+        UndeterminedCode::ResourceLimitExceeded => {
+            let (lname, cur) = if detail.contains("max_fp_points") {
+                ("max_fp_points", ctx.ir.limits.max_fp_points as u64)
+            } else {
+                ("max_enum_points", ctx.ir.limits.max_enum_points as u64)
+            };
+            acts.push(NextAction::AdjustLimit {
+                limit_name: lname.to_owned(),
+                current: cur,
+                observed: cur + 1,
+                command: format!("--limit {lname}={}", cur.saturating_mul(2).max(2)),
+            });
+        }
+        _ => {}
+    }
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: canon,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![Finding {
+                id: "f_fin_undet".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: code.as_str().to_owned(),
+                title: detail,
+                detail: WireJson::obj([("change", WireJson::Str(change_qname.to_owned()))]),
+                locations: Vec::new(),
+            }],
+            candidates: Vec::new(),
+            missing_slots: mslots,
+            next_actions: acts,
+            scope_kind: ProofScopeKind::PartialEvaluation,
+            backends_used: vec![BackendKind::FiniteRepair],
+            applicability_satisfied: code == UndeterminedCode::UnobservedDependency,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "finite repair could not conclude definitively".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc,
+        },
+    )
 }
 
 fn finite_solution_to_candidate(idx: usize, s: &FiniteRepairSolution) -> CandidateEntry {

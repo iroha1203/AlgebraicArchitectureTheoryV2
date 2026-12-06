@@ -2,7 +2,7 @@
 
 use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, expr_to_poly, int_to_scalar, provenance_to_source_ref,
-    scalar_from_typed_ir_value,
+    resolve_view, resolve_view_declref, scalar_from_typed_ir_value,
 };
 use crate::solve_lower::{LoweredConstraint, SolveLowerOutcome};
 use archsig_common::control::{Checkpoint, Control, Signal};
@@ -118,9 +118,13 @@ pub(crate) fn lower_constraint_formula(
         _ => {
             if !expr_touches_mutable_or_search(
                 expr,
-                acc.entity_params,
-                acc.search_vars,
-                acc.mutable_type_fields,
+                &MutableScanCtx {
+                    ir: acc.ir,
+                    module_name: acc.module_name,
+                    entity_params: acc.entity_params,
+                    search_vars: acc.search_vars,
+                    mutable_type_fields: acc.mutable_type_fields,
+                },
             ) {
                 match eval_fixed_when(
                     acc.ir,
@@ -592,30 +596,81 @@ pub(crate) fn eval_fixed_when(
     }
 }
 
-pub(crate) fn expr_touches_mutable_or_search(
-    expr: &Expr,
-    entity_params: &[(String, ResolvedType)],
-    search_vars: &[String],
-    mutable_type_fields: &BTreeSet<(String, String)>,
-) -> bool {
+pub(crate) struct MutableScanCtx<'a> {
+    pub(crate) ir: &'a UnifiedIr,
+    pub(crate) module_name: &'a str,
+    pub(crate) entity_params: &'a [(String, ResolvedType)],
+    pub(crate) search_vars: &'a [String],
+    pub(crate) mutable_type_fields: &'a BTreeSet<(String, String)>,
+}
+
+pub(crate) fn expr_touches_mutable_or_search(expr: &Expr, ctx: &MutableScanCtx<'_>) -> bool {
     let mut param_types = BTreeMap::new();
-    for (pname, pty) in entity_params {
+    for (pname, pty) in ctx.entity_params {
         if let Some(tq) = entity_or_arrow_qname(pty) {
             param_types.insert(pname.as_str(), tq);
         }
     }
-    let search_set: BTreeSet<&str> = search_vars.iter().map(String::as_str).collect();
-    scan_expr_mutable(expr, &param_types, &search_set, mutable_type_fields)
+    let search_set: BTreeSet<&str> = ctx.search_vars.iter().map(String::as_str).collect();
+    scan_expr_mutable(
+        expr,
+        ctx.ir,
+        ctx.module_name,
+        &param_types,
+        &search_set,
+        ctx.mutable_type_fields,
+        0,
+    )
 }
 
 fn scan_expr_mutable(
     expr: &Expr,
+    ir: &UnifiedIr,
+    module_name: &str,
     param_types: &BTreeMap<&str, &str>,
     search_set: &BTreeSet<&str>,
     mutable_type_fields: &BTreeSet<(String, String)>,
+    depth: usize,
 ) -> bool {
+    if depth > 64 {
+        return true;
+    }
     match &expr.kind {
-        ExprKind::Var(name) => search_set.contains(name.as_str()),
+        ExprKind::Var(name) => {
+            if search_set.contains(name.as_str()) {
+                return true;
+            }
+            if let Some(v) = resolve_view(ir, module_name, name, None) {
+                let empty_pt = BTreeMap::new();
+                let empty_sv = BTreeSet::new();
+                return scan_expr_mutable(
+                    &v.raw_ast.body,
+                    ir,
+                    &v.module,
+                    &empty_pt,
+                    &empty_sv,
+                    mutable_type_fields,
+                    depth + 1,
+                );
+            }
+            false
+        }
+        ExprKind::QualDecl(dref) => {
+            if let Some(v) = resolve_view_declref(ir, module_name, dref) {
+                let empty_pt = BTreeMap::new();
+                let empty_sv = BTreeSet::new();
+                return scan_expr_mutable(
+                    &v.raw_ast.body,
+                    ir,
+                    &v.module,
+                    &empty_pt,
+                    &empty_sv,
+                    mutable_type_fields,
+                    depth + 1,
+                );
+            }
+            false
+        }
         ExprKind::FieldAccess { target, field, .. } => {
             if let ExprKind::Var(pname) = &target.kind
                 && let Some(tq) = param_types.get(pname.as_str())
@@ -623,7 +678,15 @@ fn scan_expr_mutable(
             {
                 return true;
             }
-            scan_expr_mutable(target, param_types, search_set, mutable_type_fields)
+            scan_expr_mutable(
+                target,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            )
         }
         ExprKind::Some(a)
         | ExprKind::Count(a)
@@ -633,52 +696,209 @@ fn scan_expr_mutable(
         | ExprKind::TupleIndex { target: a, .. }
         | ExprKind::Unary { expr: a, .. }
         | ExprKind::Pow { base: a, .. }
-        | ExprKind::OwnedAll { owner: a, .. } => {
-            scan_expr_mutable(a, param_types, search_set, mutable_type_fields)
+        | ExprKind::OwnedAll { owner: a, .. } => scan_expr_mutable(
+            a,
+            ir,
+            module_name,
+            param_types,
+            search_set,
+            mutable_type_fields,
+            depth,
+        ),
+        ExprKind::Let {
+            name,
+            value: a,
+            body: b,
+        } => {
+            if scan_expr_mutable(
+                a,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            ) {
+                return true;
+            }
+            let mut sub_pt = param_types.clone();
+            if let ExprKind::Var(orig) = &a.kind
+                && let Some(&tq) = param_types.get(orig.as_str())
+            {
+                sub_pt.insert(name.as_str(), tq);
+            }
+            let mut sub_sv = search_set.clone();
+            sub_sv.remove(name.as_str());
+            scan_expr_mutable(
+                b,
+                ir,
+                module_name,
+                &sub_pt,
+                &sub_sv,
+                mutable_type_fields,
+                depth,
+            )
         }
         ExprKind::Binary { lhs: a, rhs: b, .. }
         | ExprKind::Index {
             target: a,
             index: b,
-        }
-        | ExprKind::Let {
-            value: a, body: b, ..
         } => {
-            scan_expr_mutable(a, param_types, search_set, mutable_type_fields)
-                || scan_expr_mutable(b, param_types, search_set, mutable_type_fields)
+            scan_expr_mutable(
+                a,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            ) || scan_expr_mutable(
+                b,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            )
         }
         ExprKind::If {
             cond,
             then_branch,
             else_branch,
         } => {
-            scan_expr_mutable(cond, param_types, search_set, mutable_type_fields)
-                || scan_expr_mutable(then_branch, param_types, search_set, mutable_type_fields)
-                || scan_expr_mutable(else_branch, param_types, search_set, mutable_type_fields)
+            scan_expr_mutable(
+                cond,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            ) || scan_expr_mutable(
+                then_branch,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            ) || scan_expr_mutable(
+                else_branch,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            )
         }
-        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => xs
-            .iter()
-            .any(|x| scan_expr_mutable(x, param_types, search_set, mutable_type_fields)),
+        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => xs.iter().any(|x| {
+            scan_expr_mutable(
+                x,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            )
+        }),
         ExprKind::Call { callee, args } => {
-            scan_expr_mutable(callee, param_types, search_set, mutable_type_fields)
-                || args
-                    .iter()
-                    .any(|a| scan_expr_mutable(a, param_types, search_set, mutable_type_fields))
+            if args.iter().any(|a| {
+                scan_expr_mutable(
+                    a,
+                    ir,
+                    module_name,
+                    param_types,
+                    search_set,
+                    mutable_type_fields,
+                    depth,
+                )
+            }) {
+                return true;
+            }
+            let view_opt = match &callee.kind {
+                ExprKind::Var(name) => resolve_view(ir, module_name, name, None),
+                ExprKind::QualDecl(dref) => resolve_view_declref(ir, module_name, dref),
+                _ => None,
+            };
+            if let Some(v) = view_opt {
+                let mut sub_pt = BTreeMap::new();
+                for ((vp, vty), arg) in v.params.iter().zip(args) {
+                    if let Some(tq) = entity_or_arrow_qname(vty) {
+                        sub_pt.insert(vp.as_str(), tq);
+                    } else if let ExprKind::Var(orig) = &arg.kind
+                        && let Some(&tq) = param_types.get(orig.as_str())
+                    {
+                        sub_pt.insert(vp.as_str(), tq);
+                    }
+                }
+                let empty_sv = BTreeSet::new();
+                return scan_expr_mutable(
+                    &v.raw_ast.body,
+                    ir,
+                    &v.module,
+                    &sub_pt,
+                    &empty_sv,
+                    mutable_type_fields,
+                    depth + 1,
+                );
+            }
+            scan_expr_mutable(
+                callee,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            )
         }
         ExprKind::Match { scrutinee, arms } => {
-            scan_expr_mutable(scrutinee, param_types, search_set, mutable_type_fields)
-                || arms.iter().any(|a| {
-                    scan_expr_mutable(&a.body, param_types, search_set, mutable_type_fields)
-                })
+            scan_expr_mutable(
+                scrutinee,
+                ir,
+                module_name,
+                param_types,
+                search_set,
+                mutable_type_fields,
+                depth,
+            ) || arms.iter().any(|a| {
+                scan_expr_mutable(
+                    &a.body,
+                    ir,
+                    module_name,
+                    param_types,
+                    search_set,
+                    mutable_type_fields,
+                    depth,
+                )
+            })
         }
         ExprKind::Quant { domain, body, .. } => {
             let d_hit = match domain {
-                QuantDomain::Collection(e) => {
-                    scan_expr_mutable(e, param_types, search_set, mutable_type_fields)
-                }
+                QuantDomain::Collection(e) => scan_expr_mutable(
+                    e,
+                    ir,
+                    module_name,
+                    param_types,
+                    search_set,
+                    mutable_type_fields,
+                    depth,
+                ),
                 QuantDomain::Type(_) => false,
             };
-            d_hit || scan_expr_mutable(body, param_types, search_set, mutable_type_fields)
+            d_hit
+                || scan_expr_mutable(
+                    body,
+                    ir,
+                    module_name,
+                    param_types,
+                    search_set,
+                    mutable_type_fields,
+                    depth,
+                )
         }
         _ => false,
     }
