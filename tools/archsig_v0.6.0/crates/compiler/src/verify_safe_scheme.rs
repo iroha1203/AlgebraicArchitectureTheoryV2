@@ -2,6 +2,7 @@
 
 use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, expr_to_poly, formula_to_poly_equations, int_to_scalar,
+    scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
@@ -115,7 +116,7 @@ pub fn run_verify_safe_scheme(
                 applicability_satisfied: false,
                 bounded: false,
                 vacuously_true_empty_fiber: false,
-                reevaluation_verified: true,
+                reevaluation_verified: false,
                 caveat:
                     "Proposition 24.7 precludes uniform algebraic word-length bound under guards"
                         .to_owned(),
@@ -125,7 +126,7 @@ pub fn run_verify_safe_scheme(
                     detail: "guarded operation detected".to_owned(),
                 }],
                 certificates: BTreeMap::new(),
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                 inputs_doc: WireJson::obj([
                     ("snapshot", WireJson::Str(snap_id.to_owned())),
                     ("entity", WireJson::Str(entity_qname)),
@@ -135,8 +136,35 @@ pub fn run_verify_safe_scheme(
     }
 
     let target_invs = collect_target_entity_invariants(ctx.ir, &entity_qname, &req.targets)?;
+    if let Some(guarded_inv) = target_invs.iter().find(|i| i.raw_ast.when_expr.is_some()) {
+        return finalize_applicability_undet(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            &entity_qname,
+            &ops[0].module,
+            format!(
+                "invariant `{}` has a `when` guard outside unguarded global algebraic equality class",
+                guarded_inv.qname
+            ),
+        );
+    }
     let ent = &ctx.ir.object_model.entities[&entity_qname];
-    let domain = infer_safe_scheme_domain(&ops, &target_invs, ctx.ir)?;
+    let domain = match infer_safe_scheme_domain(&ops, &target_invs, ctx.ir) {
+        Ok(d) => d,
+        Err(detail) => {
+            return finalize_applicability_undet(
+                ctx,
+                snap_id,
+                canonical_args,
+                cache_key,
+                &entity_qname,
+                &ops[0].module,
+                detail,
+            );
+        }
+    };
 
     let vars: Vec<String> = ent
         .fields
@@ -167,12 +195,20 @@ pub fn run_verify_safe_scheme(
                 .collect(),
             arg_vars: BTreeMap::new(),
         };
-        let eqs = formula_to_poly_equations(&inv.raw_ast.body, &p_env).map_err(|e| {
-            IrError::invalid(
-                "safe_scheme_lowering_error",
-                format!("invariant `{}`: {}", inv.qname, e.message()),
-            )
-        })?;
+        let eqs = match formula_to_poly_equations(&inv.raw_ast.body, &p_env) {
+            Ok(eqs) => eqs,
+            Err(e) => {
+                return finalize_applicability_undet(
+                    ctx,
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    &entity_qname,
+                    &inv.module,
+                    format!("invariant `{}`: {}", inv.qname, e.message()),
+                );
+            }
+        };
         for (idx, poly) in eqs.into_iter().enumerate() {
             sh_laws.push(SafeSchemeLawSpec {
                 name: if idx == 0 {
@@ -236,12 +272,20 @@ pub fn run_verify_safe_scheme(
             .collect();
         for pa in &op.raw_ast.post_assigns {
             if vars.contains(&pa.field) {
-                let poly = expr_to_poly(&pa.value, &p_env, 0).map_err(|e| {
-                    IrError::invalid(
-                        "safe_scheme_lowering_error",
-                        format!("operation `{}`: {}", op.qname, e.message()),
-                    )
-                })?;
+                let poly = match expr_to_poly(&pa.value, &p_env, 0) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return finalize_applicability_undet(
+                            ctx,
+                            snap_id,
+                            canonical_args,
+                            cache_key,
+                            &entity_qname,
+                            &op.module,
+                            format!("operation `{}`: {}", op.qname, e.message()),
+                        );
+                    }
+                };
                 updates.insert(pa.field.clone(), poly);
             }
         }
@@ -266,8 +310,8 @@ pub fn run_verify_safe_scheme(
         let mut missing_this = false;
         for v in &vars {
             match subj.fields.get(v) {
-                Some(FieldState::Known { value, .. }) if *value != IrValue::Missing => {
-                    if let Some(lit) = ir_value_to_scalar(value, &domain) {
+                Some(FieldState::Known { value, ty, .. }) if *value != IrValue::Missing => {
+                    if let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) {
                         values.insert(v.clone(), lit);
                     }
                 }
@@ -288,20 +332,23 @@ pub fn run_verify_safe_scheme(
         }
         if !missing_this && values.len() == vars.len() {
             if req.dual_probe {
-                let mut dvals = BTreeMap::new();
                 let one = int_to_scalar(&1.into(), &domain).unwrap_or_else(|_| ScalarLit::int(1));
-                for (i, (k, base_v)) in values.iter().enumerate() {
-                    let eps = if i == 0 {
-                        one.clone()
-                    } else {
-                        int_to_scalar(&0.into(), &domain).unwrap_or_else(|_| ScalarLit::int(0))
-                    };
-                    dvals.insert(k.clone(), (base_v.clone(), eps));
+                let zero = int_to_scalar(&0.into(), &domain).unwrap_or_else(|_| ScalarLit::int(0));
+                for dir_var in &vars {
+                    let mut dvals = BTreeMap::new();
+                    for (k, base_v) in &values {
+                        let eps = if k == dir_var {
+                            one.clone()
+                        } else {
+                            zero.clone()
+                        };
+                        dvals.insert(k.clone(), (base_v.clone(), eps));
+                    }
+                    dual_states.push(SafeSchemeDualStateSpec {
+                        id: format!("{sid}__dual_{dir_var}"),
+                        values: dvals,
+                    });
                 }
-                dual_states.push(SafeSchemeDualStateSpec {
-                    id: format!("{sid}_dual"),
-                    values: dvals,
-                });
             }
             initial_states.push(SafeSchemeInitialStateSpec {
                 id: sid.clone(),
@@ -393,6 +440,45 @@ pub fn run_verify_safe_scheme(
                     locations: locs,
                 });
             }
+        }
+        for dst in &ss.dual_state_results {
+            if dst.safe_for_all_words && dst.counterexample_word.is_none() {
+                continue;
+            }
+            let orig_sid = dst.id.split("__dual_").next().unwrap_or(&dst.id);
+            let locs = snap
+                .subjects
+                .get(orig_sid)
+                .and_then(|s| provenance_to_location(&s.provenance))
+                .into_iter()
+                .collect();
+            let word = dst.counterexample_word.clone().unwrap_or_default();
+            findings.push(Finding {
+                id: format!("f_dual_word_{}", dst.id),
+                kind: FindingKind::Counterexample,
+                severity: Severity::Blocking,
+                code: "safe_scheme_dual_counterexample_word".to_owned(),
+                title: format!(
+                    "双対数接プローブ `{}` で一次非減性／反例語 [{}] を検出",
+                    dst.id,
+                    word.join(" -> ")
+                ),
+                detail: WireJson::obj([
+                    ("probe_id", WireJson::Str(dst.id.clone())),
+                    ("subject", WireJson::Str(orig_sid.to_owned())),
+                    (
+                        "word",
+                        WireJson::Arr(word.into_iter().map(WireJson::Str).collect()),
+                    ),
+                    (
+                        "violating_law",
+                        dst.violating_law
+                            .as_ref()
+                            .map_or(WireJson::Null, |l| WireJson::Str(l.clone())),
+                    ),
+                ]),
+                locations: locs,
+            });
         }
     }
 
@@ -489,16 +575,76 @@ pub fn run_verify_safe_scheme(
                     applicability_satisfied: false,
                     bounded: false,
                     vacuously_true_empty_fiber: false,
-                    reevaluation_verified: true,
+                    reevaluation_verified: false,
                     caveat: "safe_scheme applicability check failed".to_owned(),
                     applicability_checks: checks,
                     certificates: certs,
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                     inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
                 },
             )
         }
     }
+}
+
+fn finalize_applicability_undet(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    entity_qname: &str,
+    law_module: &str,
+    reason: String,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "verify",
+            canonical_args,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: reason.clone(),
+            findings: vec![Finding {
+                id: "f_safe_app".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: UndeterminedCode::ApplicabilityConditionNotMet
+                    .as_str()
+                    .to_owned(),
+                title: reason.clone(),
+                detail: WireJson::obj([("reason", WireJson::Str(reason))]),
+                locations: Vec::new(),
+            }],
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions: vec![NextAction::RunTla {
+                command: format!(
+                    "archsig tla export --snapshot {snap_id} --law-module {law_module}"
+                ),
+                reason: "non-polynomial or guarded invariant requires TLA+ bounded model checking"
+                    .to_owned(),
+            }],
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::SafeScheme],
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "safe_scheme requires unguarded polynomial equality invariants".to_owned(),
+            applicability_checks: vec![archsig_ir::ApplicabilityCheck {
+                name: "unguarded_global_polynomial_equations".to_owned(),
+                passed: false,
+                detail: "formula or coeff ring out of safe_scheme equality scope".to_owned(),
+            }],
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc: WireJson::obj([
+                ("snapshot", WireJson::Str(snap_id.to_owned())),
+                ("entity", WireJson::Str(entity_qname.to_owned())),
+            ]),
+        },
+    )
 }
 
 fn resolve_target_entity(ir: &UnifiedIr, explicit: Option<&str>) -> IrResult<String> {
@@ -584,7 +730,7 @@ fn infer_safe_scheme_domain(
     ops: &[&IrOperation],
     invs: &[&IrInvariant],
     ir: &UnifiedIr,
-) -> IrResult<CoeffDomain> {
+) -> Result<CoeffDomain, String> {
     let mut exprs = Vec::new();
     let mut params = Vec::new();
     for op in ops {
@@ -598,8 +744,12 @@ fn infer_safe_scheme_domain(
         params.extend(inv.scalar_params.iter().cloned());
         exprs.push(&inv.raw_ast.body);
     }
-    detect_coeff_domain(&exprs, &params, ir)
-        .map_err(|e| IrError::invalid("coeff_domain", e.message()))
+    let mod_name = invs
+        .first()
+        .map(|i| i.module.as_str())
+        .or_else(|| ops.first().map(|o| o.module.as_str()))
+        .unwrap_or("");
+    detect_coeff_domain(&exprs, &params, ir, mod_name).map_err(|e| e.message())
 }
 
 fn type_qname(ty: &ResolvedType) -> Option<String> {
@@ -613,22 +763,9 @@ fn type_qname(ty: &ResolvedType) -> Option<String> {
 }
 
 fn is_domain_scalar_ty(ty: &ResolvedType, domain: &CoeffDomain) -> bool {
-    matches!(
-        (ty, domain),
-        (ResolvedType::Z, CoeffDomain::Z)
-            | (ResolvedType::Q, CoeffDomain::Q)
-            | (ResolvedType::Fp(_), CoeffDomain::Fp(_))
-    )
-}
-
-fn ir_value_to_scalar(val: &IrValue, domain: &CoeffDomain) -> Option<ScalarLit> {
-    match (val, domain) {
-        (IrValue::Int(n), CoeffDomain::Z) => Some(ScalarLit::int(n.clone())),
-        (IrValue::Int(n), CoeffDomain::Q) => ScalarLit::rat(n.clone(), 1),
-        (IrValue::Rat(r), CoeffDomain::Q) => ScalarLit::rat(r.num.clone(), r.den.clone()),
-        (IrValue::Fp { value, modulus }, CoeffDomain::Fp(p)) if modulus == p => {
-            ScalarLit::fp(value.clone(), modulus.clone())
-        }
-        _ => None,
+    match (ty, domain) {
+        (ResolvedType::Z, CoeffDomain::Z) | (ResolvedType::Q, CoeffDomain::Q) => true,
+        (ResolvedType::Fp(p1), CoeffDomain::Fp(p2)) => p1 == p2,
+        _ => false,
     }
 }

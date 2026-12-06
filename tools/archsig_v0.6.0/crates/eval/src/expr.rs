@@ -10,6 +10,8 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{FieldState, IrRat, IrValue, IrView, UnifiedIr};
 use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, QuantDomain, QuantKind};
 use archsig_lang::ast::types::{DeclRef, PrimitiveType, TypeExprKind};
+use num_bigint::BigInt;
+use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_VIEW_DEPTH: usize = 64;
@@ -19,6 +21,7 @@ pub struct EvalCtx<'a> {
     pub ir: &'a UnifiedIr,
     pub snapshot_id: &'a str,
     pub overlay: Option<&'a SnapshotOverlay>,
+    pub post_overlay: Option<&'a SnapshotOverlay>,
     pub module_name: &'a str,
     pub using_schemas: &'a [String],
     pub control: Option<&'a Control>,
@@ -103,10 +106,13 @@ pub fn eval_expr(
             num.clone(),
             den.clone(),
         )))),
-        ExprKind::Fp(fp) => Ok(EvalVal::Known(IrValue::Fp {
-            value: fp.value.clone(),
-            modulus: fp.modulus.clone(),
-        })),
+        ExprKind::Fp(fp) => {
+            let m = BigInt::from(fp.modulus.clone());
+            Ok(EvalVal::Known(IrValue::Fp {
+                value: fp.value.mod_floor(&m),
+                modulus: fp.modulus.clone(),
+            }))
+        }
         ExprKind::None => Ok(EvalVal::Known(IrValue::None)),
         ExprKind::Some(inner) => match eval_expr(ctx, inner, env, trace, depth)? {
             EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
@@ -128,16 +134,22 @@ pub fn eval_expr(
         })),
         ExprKind::QualDecl(dref) => eval_qual_decl_call(ctx, dref, &[], trace, depth),
         ExprKind::Annotated { expr: inner, ty } => {
-            let v = eval_expr(ctx, inner, env, trace, depth)?;
-            match (v, &ty.kind) {
-                (EvalVal::LitInt(n), TypeExprKind::Primitive(PrimitiveType::Q)) => {
-                    Ok(EvalVal::Known(IrValue::Rat(IrRat::new(n, 1.into()))))
-                }
-                (EvalVal::LitInt(n), TypeExprKind::Primitive(PrimitiveType::Z)) => {
-                    Ok(EvalVal::Known(IrValue::Int(n)))
-                }
-                (other, _) => Ok(other),
+            if let (ExprKind::Some(sub), TypeExprKind::Option(inner_ty)) = (&inner.kind, &ty.kind) {
+                return match eval_expr(ctx, sub, env, trace, depth)? {
+                    EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
+                    sv => {
+                        let norm = apply_type_annotation(sv, &inner_ty.kind);
+                        match norm.into_ir_value() {
+                            Some(iv) => Ok(EvalVal::Known(IrValue::Some(Box::new(iv)))),
+                            None => Ok(EvalVal::Unknown {
+                                missing_slots: BTreeSet::new(),
+                            }),
+                        }
+                    }
+                };
             }
+            let v = eval_expr(ctx, inner, env, trace, depth)?;
+            Ok(apply_type_annotation(v, &ty.kind))
         }
         ExprKind::Tuple(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::Tuple),
         ExprKind::ListLit(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::List),
@@ -203,9 +215,11 @@ pub fn eval_expr(
             let v = eval_expr(ctx, inner, env, trace, depth)?;
             eval_rem(v, modulus)
         }
-        ExprKind::FieldAccess { target, field, .. } => {
-            eval_field_access(ctx, target, field, env, trace, depth)
-        }
+        ExprKind::FieldAccess {
+            target,
+            field,
+            primed,
+        } => eval_field_access(ctx, target, field, *primed, env, trace, depth),
         ExprKind::TupleIndex { target, index } => {
             match eval_expr(ctx, target, env, trace, depth)? {
                 EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
@@ -383,10 +397,30 @@ fn eval_owned_all(
     Ok(EvalVal::Known(IrValue::Set(matched)))
 }
 
+fn apply_type_annotation(v: EvalVal, kind: &TypeExprKind) -> EvalVal {
+    match (v, kind) {
+        (EvalVal::LitInt(n), TypeExprKind::Primitive(PrimitiveType::Q)) => {
+            EvalVal::Known(IrValue::Rat(IrRat::new(n, 1.into())))
+        }
+        (EvalVal::LitInt(n), TypeExprKind::Primitive(PrimitiveType::Z)) => {
+            EvalVal::Known(IrValue::Int(n))
+        }
+        (EvalVal::LitInt(n), TypeExprKind::Primitive(PrimitiveType::Fp(p))) => {
+            let m = BigInt::from(p.clone());
+            EvalVal::Known(IrValue::Fp {
+                value: n.mod_floor(&m),
+                modulus: p.clone(),
+            })
+        }
+        (other, _) => other,
+    }
+}
+
 fn eval_field_access(
     ctx: &EvalCtx<'_>,
     target: &Expr,
     field: &str,
+    post: bool,
     env: &BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
@@ -408,7 +442,12 @@ fn eval_field_access(
         .get(&subj_id)
         .ok_or_else(|| EvalError::usage(format!("unknown subject `{subj_id}` in `{snap_id}`")))?;
 
-    if let Some(ov) = ctx.overlay
+    let active_overlay = if post {
+        ctx.post_overlay.or(ctx.overlay)
+    } else {
+        ctx.overlay
+    };
+    if let Some(ov) = active_overlay
         && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id.as_str()))
         && let Some(val) = ov.overrides.get(&(subj_id.clone(), field.to_owned()))
     {
@@ -564,6 +603,7 @@ pub fn eval_view_call(
         ir: ctx.ir,
         snapshot_id: ctx.snapshot_id,
         overlay: ctx.overlay,
+        post_overlay: ctx.post_overlay,
         module_name: &view.module,
         using_schemas: ctx.using_schemas,
         control: ctx.control,

@@ -3,11 +3,12 @@
 use archsig_ir::{FieldState, IrValue, IrView, ProvenanceRef, UnifiedIr};
 use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
-use archsig_lang::ast::types::DeclRef;
+use archsig_lang::ast::types::{DeclRef, PrimitiveType, TypeExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::{OriginKind as ShOriginKind, SourceRef};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
+use num_integer::Integer;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -71,21 +72,35 @@ pub fn provenance_to_source_ref(p: &ProvenanceRef) -> SourceRef {
 }
 
 /// 式集合から単一の数値係数域（`Z` / `Q` / `Fp(p)`）を推論する。
+///
+/// エンティティ／矢印型については、全フィールドを無差別に走査するのではなく、
+/// 式および展開された `view` 内で実際に参照されたフィールドのみを走査する。
 pub fn detect_coeff_domain(
     exprs: &[&Expr],
     params: &[(String, ResolvedType)],
     ir: &UnifiedIr,
+    module_name: &str,
 ) -> Result<CoeffDomain, PolyLowerError> {
     let mut has_z = false;
     let mut has_int_lit = false;
     let mut has_q = false;
     let mut fp_mods = BTreeSet::new();
+    let mut param_entities: BTreeMap<String, String> = BTreeMap::new();
 
-    for (_, ty) in params {
-        record_type_domain(ty, ir, &mut has_z, &mut has_q, &mut fp_mods);
+    for (pn, ty) in params {
+        record_scalar_type_domain(ty, &mut has_z, &mut has_q, &mut fp_mods);
+        if let Some(tq) = entity_or_arrow_qname(ty) {
+            param_entities.insert(pn.clone(), tq.to_owned());
+        }
     }
+    let mut dom_acc = DomainScanAcc {
+        has_z: &mut has_z,
+        has_int_lit: &mut has_int_lit,
+        has_q: &mut has_q,
+        fp_mods: &mut fp_mods,
+    };
     for e in exprs {
-        scan_expr_domain(e, &mut has_int_lit, &mut has_q, &mut fp_mods);
+        scan_expr_domain(e, ir, module_name, &param_entities, &mut dom_acc, 0);
     }
     let has_eff_z = has_z || (has_int_lit && !has_q && fp_mods.is_empty());
     let ring_count = usize::from(has_eff_z) + usize::from(has_q) + fp_mods.len();
@@ -103,9 +118,25 @@ pub fn detect_coeff_domain(
     }
 }
 
-fn record_type_domain(
+struct DomainScanAcc<'a> {
+    has_z: &'a mut bool,
+    has_int_lit: &'a mut bool,
+    has_q: &'a mut bool,
+    fp_mods: &'a mut BTreeSet<num_bigint::BigUint>,
+}
+
+fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
+    match ty {
+        ResolvedType::Entity(q)
+        | ResolvedType::Ref(q)
+        | ResolvedType::Owned { target: q, .. }
+        | ResolvedType::Arrow(q) => Some(q.as_str()),
+        _ => None,
+    }
+}
+
+fn record_scalar_type_domain(
     ty: &ResolvedType,
-    ir: &UnifiedIr,
     has_z: &mut bool,
     has_q: &mut bool,
     fp_mods: &mut BTreeSet<num_bigint::BigUint>,
@@ -116,43 +147,88 @@ fn record_type_domain(
         ResolvedType::Fp(p) => {
             fp_mods.insert(p.clone());
         }
-        ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Owned { target: q, .. } => {
-            if let Some(ent) = ir.object_model.entities.get(q) {
-                for f in &ent.fields {
-                    record_type_domain(&f.ty, ir, has_z, has_q, fp_mods);
-                }
-            }
+        _ => {}
+    }
+}
+
+fn record_type_expr_domain(kind: &TypeExprKind, acc: &mut DomainScanAcc<'_>) {
+    match kind {
+        TypeExprKind::Primitive(PrimitiveType::Z) => *acc.has_z = true,
+        TypeExprKind::Primitive(PrimitiveType::Q) => *acc.has_q = true,
+        TypeExprKind::Primitive(PrimitiveType::Fp(p)) => {
+            acc.fp_mods.insert(p.clone());
         }
-        ResolvedType::Arrow(q) => {
-            if let Some(arr) = ir.object_model.arrows.get(q) {
-                for f in &arr.fields {
-                    record_type_domain(&f.ty, ir, has_z, has_q, fp_mods);
-                }
+        TypeExprKind::Option(inner) | TypeExprKind::List(inner) | TypeExprKind::Set(inner) => {
+            record_type_expr_domain(&inner.kind, acc);
+        }
+        TypeExprKind::Tuple(ts) => {
+            for t in ts {
+                record_type_expr_domain(&t.kind, acc);
             }
         }
         _ => {}
     }
 }
 
+fn lookup_field_resolved_type<'a>(
+    ir: &'a UnifiedIr,
+    type_qname: &str,
+    field: &str,
+) -> Option<&'a ResolvedType> {
+    if let Some(ent) = ir.object_model.entities.get(type_qname) {
+        return ent.fields.iter().find(|f| f.name == field).map(|f| &f.ty);
+    }
+    if let Some(arr) = ir.object_model.arrows.get(type_qname) {
+        return arr.fields.iter().find(|f| f.name == field).map(|f| &f.ty);
+    }
+    None
+}
+
 fn scan_expr_domain(
     expr: &Expr,
-    has_int_lit: &mut bool,
-    has_q: &mut bool,
-    fp_mods: &mut BTreeSet<num_bigint::BigUint>,
+    ir: &UnifiedIr,
+    module_name: &str,
+    param_entities: &BTreeMap<String, String>,
+    acc: &mut DomainScanAcc<'_>,
+    depth: usize,
 ) {
+    if depth >= MAX_VIEW_INLINE_DEPTH {
+        return;
+    }
     match &expr.kind {
-        ExprKind::Int(_) => *has_int_lit = true,
-        ExprKind::Rat { .. } => *has_q = true,
+        ExprKind::Int(_) => *acc.has_int_lit = true,
+        ExprKind::Rat { .. } => *acc.has_q = true,
         ExprKind::Fp(fp) => {
-            fp_mods.insert(fp.modulus.clone());
+            acc.fp_mods.insert(fp.modulus.clone());
+        }
+        ExprKind::Var(name) => {
+            if let Some(v) = resolve_view(ir, module_name, name, None) {
+                scan_view_domain(v, ir, acc, depth + 1);
+            }
+        }
+        ExprKind::QualDecl(dref) => {
+            if let Some(v) = resolve_view_declref(ir, module_name, dref) {
+                scan_view_domain(v, ir, acc, depth + 1);
+            }
+        }
+        ExprKind::Annotated { expr: inner, ty } => {
+            record_type_expr_domain(&ty.kind, acc);
+            scan_expr_domain(inner, ir, module_name, param_entities, acc, depth);
+        }
+        ExprKind::FieldAccess { target, field, .. } => {
+            if let ExprKind::Var(pn) = &target.kind
+                && let Some(tq) = param_entities.get(pn)
+                && let Some(fty) = lookup_field_resolved_type(ir, tq, field)
+            {
+                record_scalar_type_domain(fty, acc.has_z, acc.has_q, acc.fp_mods);
+            }
+            scan_expr_domain(target, ir, module_name, param_entities, acc, depth);
         }
         ExprKind::Some(inner)
-        | ExprKind::Annotated { expr: inner, .. }
         | ExprKind::Unary { expr: inner, .. }
         | ExprKind::Pow { base: inner, .. }
-        | ExprKind::FieldAccess { target: inner, .. }
         | ExprKind::TupleIndex { target: inner, .. } => {
-            scan_expr_domain(inner, has_int_lit, has_q, fp_mods);
+            scan_expr_domain(inner, ir, module_name, param_entities, acc, depth);
         }
         ExprKind::Binary { lhs, rhs, .. }
         | ExprKind::Let {
@@ -160,18 +236,30 @@ fn scan_expr_domain(
             body: rhs,
             ..
         } => {
-            scan_expr_domain(lhs, has_int_lit, has_q, fp_mods);
-            scan_expr_domain(rhs, has_int_lit, has_q, fp_mods);
+            scan_expr_domain(lhs, ir, module_name, param_entities, acc, depth);
+            scan_expr_domain(rhs, ir, module_name, param_entities, acc, depth);
         }
         ExprKind::Call { callee, args } => {
-            scan_expr_domain(callee, has_int_lit, has_q, fp_mods);
+            match &callee.kind {
+                ExprKind::Var(name) => {
+                    if let Some(v) = resolve_view(ir, module_name, name, None) {
+                        scan_view_domain(v, ir, acc, depth + 1);
+                    }
+                }
+                ExprKind::QualDecl(dref) => {
+                    if let Some(v) = resolve_view_declref(ir, module_name, dref) {
+                        scan_view_domain(v, ir, acc, depth + 1);
+                    }
+                }
+                _ => scan_expr_domain(callee, ir, module_name, param_entities, acc, depth),
+            }
             for a in args {
-                scan_expr_domain(a, has_int_lit, has_q, fp_mods);
+                scan_expr_domain(a, ir, module_name, param_entities, acc, depth);
             }
         }
         ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
             for x in xs {
-                scan_expr_domain(x, has_int_lit, has_q, fp_mods);
+                scan_expr_domain(x, ir, module_name, param_entities, acc, depth);
             }
         }
         ExprKind::If {
@@ -179,11 +267,67 @@ fn scan_expr_domain(
             then_branch,
             else_branch,
         } => {
-            scan_expr_domain(cond, has_int_lit, has_q, fp_mods);
-            scan_expr_domain(then_branch, has_int_lit, has_q, fp_mods);
-            scan_expr_domain(else_branch, has_int_lit, has_q, fp_mods);
+            scan_expr_domain(cond, ir, module_name, param_entities, acc, depth);
+            scan_expr_domain(then_branch, ir, module_name, param_entities, acc, depth);
+            scan_expr_domain(else_branch, ir, module_name, param_entities, acc, depth);
         }
         _ => {}
+    }
+}
+
+fn scan_view_domain(v: &IrView, ir: &UnifiedIr, acc: &mut DomainScanAcc<'_>, depth: usize) {
+    record_scalar_type_domain(&v.ret_ty, acc.has_z, acc.has_q, acc.fp_mods);
+    let mut sub_entities = BTreeMap::new();
+    for (pn, pt) in &v.params {
+        record_scalar_type_domain(pt, acc.has_z, acc.has_q, acc.fp_mods);
+        if let Some(tq) = entity_or_arrow_qname(pt) {
+            sub_entities.insert(pn.clone(), tq.to_owned());
+        }
+    }
+    scan_expr_domain(&v.raw_ast.body, ir, &v.module, &sub_entities, acc, depth);
+}
+
+/// スキーマ型 `field_ty` と計算係数環 `domain` の双方を検証した上で `IrValue` を `ScalarLit` へ変換する。
+/// `ResolvedType::Z` の値を `CoeffDomain::Q` へ暗黙昇格することは一切許さない。
+pub fn scalar_from_typed_ir_value(
+    value: &IrValue,
+    field_ty: &ResolvedType,
+    domain: &CoeffDomain,
+) -> Option<ScalarLit> {
+    match (value, field_ty, domain) {
+        (IrValue::Int(n), ResolvedType::Z, CoeffDomain::Z) => Some(ScalarLit::int(n.clone())),
+        (IrValue::Int(n), ResolvedType::Q, CoeffDomain::Q) => ScalarLit::rat(n.clone(), 1),
+        (IrValue::Rat(r), ResolvedType::Q, CoeffDomain::Q) => {
+            ScalarLit::rat(r.num.clone(), r.den.clone())
+        }
+        (IrValue::Fp { value: v, modulus }, ResolvedType::Fp(p), CoeffDomain::Fp(dp))
+            if modulus == p && p == dp =>
+        {
+            ScalarLit::fp(v.clone(), modulus.clone())
+        }
+        (IrValue::Int(n), ResolvedType::Fp(p), CoeffDomain::Fp(dp)) if p == dp => {
+            let m = BigInt::from(p.clone());
+            ScalarLit::fp(n.mod_floor(&m), p.clone())
+        }
+        _ => None,
+    }
+}
+
+/// `PolyExpr` 内で参照されている全状態変数名（`PolyExpr::StateVar(v)`）を収集する。
+pub fn collect_poly_state_vars(poly: &PolyExpr, out: &mut BTreeSet<String>) {
+    match poly {
+        PolyExpr::StateVar(v) => {
+            out.insert(v.clone());
+        }
+        PolyExpr::Neg(a) | PolyExpr::Pow(a, _) => collect_poly_state_vars(a, out),
+        PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) | PolyExpr::Mul(a, b) => {
+            collect_poly_state_vars(a, out);
+            collect_poly_state_vars(b, out);
+        }
+        PolyExpr::Const(_)
+        | PolyExpr::ArgVar(_)
+        | PolyExpr::ParamVar(_)
+        | PolyExpr::Unobserved { .. } => {}
     }
 }
 
@@ -350,27 +494,22 @@ fn subject_field_to_poly(
 ) -> Result<PolyExpr, PolyLowerError> {
     match subj.fields.get(field) {
         Some(FieldState::Known {
-            value, provenance, ..
+            value,
+            ty,
+            provenance,
         }) => match value {
             IrValue::Missing => Ok(PolyExpr::unobserved(
                 format!("{}.{field}", subj.id),
                 Some(provenance_to_source_ref(provenance)),
             )),
-            IrValue::Int(n) => Ok(PolyExpr::constant(int_to_scalar(n, domain)?)),
-            IrValue::Rat(r) if matches!(domain, CoeffDomain::Q) => {
-                ScalarLit::rat(r.num.clone(), r.den.clone())
-                    .map(PolyExpr::constant)
-                    .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero den".into()))
-            }
-            IrValue::Fp { value, modulus } if *domain == CoeffDomain::Fp(modulus.clone()) => {
-                ScalarLit::fp(value.clone(), modulus.clone())
-                    .map(PolyExpr::constant)
-                    .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("bad Fp".into()))
-            }
-            _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
-                "field `{}.{field}` type does not match {domain}",
-                subj.id
-            ))),
+            other => scalar_from_typed_ir_value(other, ty, domain)
+                .map(PolyExpr::constant)
+                .ok_or_else(|| {
+                    PolyLowerError::UnsupportedCoeffDomain(format!(
+                        "field `{}.{field}` type `{ty:?}` does not match {domain}",
+                        subj.id
+                    ))
+                }),
         },
         Some(FieldState::Missing { .. }) => Ok(PolyExpr::unobserved(
             format!("{}.{field}", subj.id),

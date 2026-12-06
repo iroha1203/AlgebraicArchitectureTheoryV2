@@ -137,7 +137,7 @@ pub fn evaluate_view(
     let snap = &ir.object_model.snapshots[&snap_id];
     let mut trace = EvalTrace::default();
     let mut args = Vec::with_capacity(view.params.len());
-    for (pname, _) in &view.params {
+    for (pname, pty) in &view.params {
         let (bsnap, bsubj) = opts.bindings.get(pname).ok_or_else(|| {
             EvalError::usage(format!(
                 "`--eval {}` requires `--bind {pname}=@<snapshot>/<subject>`",
@@ -152,6 +152,7 @@ pub fn evaluate_view(
         let subj = s.subjects.get(bsubj).ok_or_else(|| {
             EvalError::usage(format!("unknown bound subject `{bsubj}` in `{bsnap}`"))
         })?;
+        check_bound_subject_type(pname, bsnap, bsubj, &subj.type_qname, pty)?;
         trace.record(&subj.provenance);
         args.push(EvalVal::Known(IrValue::SubjectRef {
             snapshot: bsnap.clone(),
@@ -162,6 +163,7 @@ pub fn evaluate_view(
         ir,
         snapshot_id: &snap_id,
         overlay: opts.overlay.as_ref(),
+        post_overlay: None,
         module_name: &view.module,
         using_schemas: &snap.using_schemas,
         control,
@@ -240,11 +242,10 @@ fn evaluate_single_invariant(
                 .snapshots
                 .get(bsnap)
                 .ok_or_else(|| EvalError::usage(format!("unknown bound snapshot `{bsnap}`")))?;
-            if !bs.subjects.contains_key(bsubj) {
-                return Err(EvalError::usage(format!(
-                    "unknown bound subject `{bsubj}` in `{bsnap}`"
-                )));
-            }
+            let subj = bs.subjects.get(bsubj).ok_or_else(|| {
+                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{bsnap}`"))
+            })?;
+            check_bound_subject_type(pname, bsnap, bsubj, &subj.type_qname, pty)?;
             param_domains.push((
                 pname.clone(),
                 vec![IrValue::SubjectRef {
@@ -279,6 +280,7 @@ fn evaluate_single_invariant(
         ir,
         snapshot_id: snap_id,
         overlay: opts.overlay.as_ref(),
+        post_overlay: None,
         module_name: &inv.module,
         using_schemas,
         control,
@@ -396,6 +398,32 @@ fn recurse_tuples(
     }
     env.remove(pname);
     Ok(None)
+}
+
+fn check_bound_subject_type(
+    pname: &str,
+    bsnap: &str,
+    bsubj: &str,
+    actual_type: &str,
+    expected_ty: &ResolvedType,
+) -> EvalResult<()> {
+    let expected_q = match expected_ty {
+        ResolvedType::Entity(q)
+        | ResolvedType::Ref(q)
+        | ResolvedType::Owned { target: q, .. }
+        | ResolvedType::Arrow(q) => q.as_str(),
+        other => {
+            return Err(EvalError::usage(format!(
+                "`--bind {pname}=@{bsnap}/{bsubj}` expected entity/arrow parameter, found `{other:?}`"
+            )));
+        }
+    };
+    if actual_type != expected_q {
+        return Err(EvalError::usage(format!(
+            "`--bind {pname}=@{bsnap}/{bsubj}` has type `{actual_type}`, expected `{expected_q}`"
+        )));
+    }
+    Ok(())
 }
 
 fn matching_subjects(

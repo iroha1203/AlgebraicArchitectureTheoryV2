@@ -194,6 +194,7 @@ pub fn compile_and_run_verify(
 
     // 1. 具体的な違反（Refuted）が 1 件でもあれば欠測よりも先に `refuted` として確定報告する（強 Kleene）。
     let mut violation_findings = Vec::new();
+    let mut non_missing_undet_findings = Vec::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
     for (idx, out) in eval_res.iter().enumerate() {
@@ -225,7 +226,31 @@ pub fn compile_and_run_verify(
                     locations: locations.clone(),
                 });
             }
-            InvariantStatus::Undetermined { .. } => has_missing = true,
+            InvariantStatus::Undetermined {
+                code,
+                missing_slots,
+                detail,
+                locations,
+            } => {
+                if *code == archsig_ir::UndeterminedCode::UnobservedDependency
+                    || !missing_slots.is_empty()
+                {
+                    has_missing = true;
+                } else {
+                    non_missing_undet_findings.push(Finding {
+                        id: format!("f_undet_{idx}"),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Blocking,
+                        code: code.as_str().to_owned(),
+                        title: detail.clone(),
+                        detail: WireJson::obj([
+                            ("invariant", WireJson::Str(out.qname.clone())),
+                            ("detail", WireJson::Str(detail.clone())),
+                        ]),
+                        locations: locations.clone(),
+                    });
+                }
+            }
         }
     }
 
@@ -263,7 +288,48 @@ pub fn compile_and_run_verify(
 
     // 2. 欠測依存が残る場合は `partial`（経路 2）へ引き継いで超評価 / MUS / UnobservedDependency 判定を行う。
     if has_missing {
-        return run_verify_partial(ctx, &snap_id, &canon, Some(&cache_key), &eval_res, &opts);
+        return run_verify_partial(
+            ctx,
+            &snap_id,
+            &canon,
+            Some(&cache_key),
+            &eval_res,
+            &opts,
+            &non_missing_undet_findings,
+        );
+    }
+
+    // 2b. 欠測以外の Undetermined（ResourceLimitExceeded / FiniteEnumerationOutOfScope 等）をそのまま返す。
+    if !non_missing_undet_findings.is_empty() {
+        let first_summary = non_missing_undet_findings[0].title.clone();
+        return finalize_compute_outcome(
+            ctx,
+            Some(&cache_key),
+            ComputeOutcomeArgs {
+                command: "verify",
+                canonical_args: &canon,
+                verdict: Verdict::Undetermined,
+                interrupt_kind: None,
+                summary: first_summary,
+                findings: non_missing_undet_findings,
+                candidates: Vec::new(),
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::BasicEval],
+                applicability_satisfied: false,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: false,
+                caveat:
+                    "invariant outside finite ground evaluator scope or resource limit exceeded"
+                        .to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+            },
+        );
     }
 
     // 3. すべて成立
@@ -306,8 +372,24 @@ fn run_verify_eval_view(
     canon: &str,
     cache_key: Option<&archsig_ir::store::CommandCacheKey>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let out =
-        evaluate_view(ctx.ir, view_target, opts, Some(ctx.control)).map_err(eval_err_to_ir)?;
+    let out = match evaluate_view(ctx.ir, view_target, opts, Some(ctx.control)) {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return crate::shigure_bridge::finalize_interrupted(
+                ctx,
+                "verify",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::BasicEval],
+                WireJson::obj([
+                    ("snapshot", WireJson::Str(snap_id.to_owned())),
+                    ("view", WireJson::Str(view_target.to_owned())),
+                ]),
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
     match out.value {
         EvalVal::Known(iv) => finalize_compute_outcome(
             ctx,
@@ -409,11 +491,11 @@ fn run_verify_eval_view(
                     applicability_satisfied: true,
                     bounded: false,
                     vacuously_true_empty_fiber: false,
-                    reevaluation_verified: true,
+                    reevaluation_verified: false,
                     caveat: "view depends on missing field".to_owned(),
                     applicability_checks: Vec::new(),
                     certificates: BTreeMap::new(),
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                     inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
                 },
             )

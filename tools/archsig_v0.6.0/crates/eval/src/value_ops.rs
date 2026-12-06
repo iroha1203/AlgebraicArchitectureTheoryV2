@@ -401,6 +401,19 @@ pub fn values_equal(l: &IrValue, r: &IrValue) -> bool {
                 && aa.len() == ab.len()
                 && aa.iter().zip(ab.iter()).all(|(x, y)| values_equal(x, y))
         }
+        (
+            IrValue::Fp {
+                value: a,
+                modulus: ma,
+            },
+            IrValue::Fp {
+                value: b,
+                modulus: mb,
+            },
+        ) if ma == mb => {
+            let m = BigInt::from(ma.clone());
+            a.mod_floor(&m) == b.mod_floor(&m)
+        }
         _ => l == r,
     }
 }

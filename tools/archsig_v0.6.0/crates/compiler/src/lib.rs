@@ -5,6 +5,7 @@ pub mod shigure_bridge;
 pub mod verify;
 pub mod verify_open_repair;
 pub mod verify_partial;
+pub mod verify_partial_lower;
 pub mod verify_safe_scheme;
 
 pub use verify::{VerifyRequest, compile_and_run_verify};

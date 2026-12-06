@@ -320,11 +320,11 @@ pub fn finalize_interrupted(
             applicability_satisfied: false,
             bounded: false,
             vacuously_true_empty_fiber: false,
-            reevaluation_verified: true,
+            reevaluation_verified: false,
             caveat: "interrupted cooperatively before completion".to_owned(),
             applicability_checks: Vec::new(),
             certificates: BTreeMap::new(),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
             inputs_doc,
         },
     )
@@ -332,7 +332,14 @@ pub fn finalize_interrupted(
 
 pub fn eval_err_to_ir(e: EvalError) -> IrError {
     match e {
-        EvalError::Usage(m) => IrError::invalid("usage_error", m),
+        EvalError::Usage(m) => {
+            let code = if m.contains("ambiguous default snapshot") {
+                "ambiguous_default_snapshot"
+            } else {
+                "usage_error"
+            };
+            IrError::usage(code, m)
+        }
         EvalError::Invalid(m) => IrError::invalid("invalid_eval", m),
         EvalError::Ir(m) => IrError::invalid("ir_error", m),
         EvalError::Interrupted { signal, detail } => {

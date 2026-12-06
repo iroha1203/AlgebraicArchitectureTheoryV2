@@ -208,6 +208,7 @@ fn collect_finite_allow_slots(
                 ir,
                 snapshot_id: snap_id,
                 overlay: None,
+                post_overlay: None,
                 module_name: &ch.module,
                 using_schemas: &snap.using_schemas,
                 control,
@@ -367,32 +368,75 @@ fn check_goal_exprs(
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
-        overlay: opts.overlay.as_ref(),
+        overlay: None,
+        post_overlay: opts.overlay.as_ref(),
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
         control,
     };
-    let mut env = BTreeMap::new();
+    let mut domains: Vec<(String, Vec<IrValue>)> = Vec::new();
+    let max_pts = ir.limits.max_enum_points;
+    let mut total_tuples = 1usize;
     for (pname, pty) in &ch.params {
-        if let Some(tq) = type_qname(pty)
-            && let Some((sid, _)) = snap.subjects.iter().find(|(_, s)| s.type_qname == tq)
-        {
-            env.insert(
-                pname.clone(),
-                EvalVal::Known(IrValue::SubjectRef {
-                    snapshot: snap_id.to_owned(),
-                    subject: sid.clone(),
-                }),
-            );
+        let Some(tq) = type_qname(pty) else {
+            continue;
+        };
+        let matches: Vec<IrValue> = snap
+            .subjects
+            .iter()
+            .filter(|(_, s)| s.type_qname == tq)
+            .map(|(sid, _)| IrValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: sid.clone(),
+            })
+            .collect();
+        total_tuples = total_tuples.saturating_mul(matches.len());
+        if total_tuples > max_pts {
+            return Err(EvalError::Undetermined {
+                code: UndeterminedCode::ResourceLimitExceeded,
+                detail: format!(
+                    "change `{}` goal enumeration {} exceeds max_enum_points={max_pts}",
+                    ch.qname, total_tuples
+                ),
+                missing_slots: BTreeSet::new(),
+            });
+        }
+        domains.push((pname.clone(), matches));
+    }
+    let mut env = BTreeMap::new();
+    check_goal_tuples(&ctx, &domains, 0, &ch.goal_exprs, &mut env, control)
+}
+
+fn check_goal_tuples(
+    ctx: &EvalCtx<'_>,
+    domains: &[(String, Vec<IrValue>)],
+    idx: usize,
+    goals: &[archsig_lang::ast::expr::Expr],
+    env: &mut BTreeMap<String, EvalVal>,
+    control: Option<&Control>,
+) -> EvalResult<bool> {
+    if idx == domains.len() {
+        if let Some(ctl) = control {
+            ctl.checkpoint(Checkpoint::FiniteIteration)
+                .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
+        }
+        let mut trace = EvalTrace::default();
+        for g in goals {
+            match eval_expr(ctx, g, env, &mut trace, 0)? {
+                EvalVal::Known(IrValue::Bool(true)) => {}
+                _ => return Ok(false),
+            }
+        }
+        return Ok(true);
+    }
+    let (pname, vals) = &domains[idx];
+    for val in vals {
+        env.insert(pname.clone(), EvalVal::Known(val.clone()));
+        if !check_goal_tuples(ctx, domains, idx + 1, goals, env, control)? {
+            return Ok(false);
         }
     }
-    let mut trace = EvalTrace::default();
-    for g in &ch.goal_exprs {
-        match eval_expr(&ctx, g, &env, &mut trace, 0)? {
-            EvalVal::Known(IrValue::Bool(true)) => {}
-            _ => return Ok(false),
-        }
-    }
+    env.remove(pname);
     Ok(true)
 }
 

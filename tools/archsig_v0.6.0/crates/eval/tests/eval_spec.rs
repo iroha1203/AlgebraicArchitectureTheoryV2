@@ -585,3 +585,83 @@ archmap M using S {
         other => panic!("expected FiberCheckStatus::Established, got {other:?}"),
     }
 }
+
+#[test]
+fn note3_bind_type_check_fp_annotation_and_multi_subject_goal_primed() {
+    let schema = r#"
+schema S version 1 {
+  data Mode "モード" { A "A"; B "B"; }
+  entity Left "左" {
+    mode: Mode "mode";
+    score: Fp(5) "score";
+  }
+  entity Right "右" {
+    mode: Mode "mode";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  view check_fp(l: Left): Bool = (l.score == (8 mod 5 : Fp(5))) and ((some(3) : Option<Q>) == some((3 : Q)));
+  invariant required only_a(l: Left) { l.mode == Mode.A }
+  change set_b(l: Left) cost 1 {
+    allow l.mode = Mode.B cost 1;
+    goal l.mode' == l.mode;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "note3.rs:1-4";
+  snapshot s1 by o {
+    subject l1: Left { mode = Mode.A; score = 3 mod 5; }
+    subject l2: Left { mode = Mode.A; score = 1 mod 5; }
+    subject r1: Right { mode = Mode.A; }
+  }
+}
+"#;
+    let ir = lower_bundle(&check_inline(schema, law, map), None).unwrap();
+
+    // 1. (8 : Fp(5)) normalizes to 3 mod 5 and evaluates true on l1
+    let mut good_bind = BTreeMap::new();
+    good_bind.insert("l".to_owned(), ("s1".to_owned(), "l1".to_owned()));
+    let fp_out = evaluate_view(
+        &ir,
+        "L.check_fp",
+        &VerifyEvalOptions {
+            snapshot: Some("s1".to_owned()),
+            bindings: good_bind,
+            ..VerifyEvalOptions::default()
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(fp_out.value, EvalVal::Known(IrValue::Bool(true)));
+
+    // 2. `--bind` with mismatched entity type Right vs Left yields EvalError::Usage
+    let mut bad_bind = BTreeMap::new();
+    bad_bind.insert("l".to_owned(), ("s1".to_owned(), "r1".to_owned()));
+    let err = evaluate_view(
+        &ir,
+        "L.check_fp",
+        &VerifyEvalOptions {
+            snapshot: Some("s1".to_owned()),
+            bindings: bad_bind,
+            ..VerifyEvalOptions::default()
+        },
+        None,
+    )
+    .unwrap_err();
+    assert!(matches!(err, archsig_eval::EvalError::Usage(_)));
+
+    // 3. `goal l.mode' == l.mode` with two Left subjects accepts keeping both A (via pre/post separation)
+    let rep =
+        solve_finite_repair(&ir, "L.set_b", Some("s1"), &["L.only_a".to_owned()], None).unwrap();
+    match rep.status {
+        FiniteRepairStatus::Established { solutions, .. } => {
+            assert_eq!(solutions.len(), 1);
+            assert!(solutions[0].changed_scope.is_empty());
+        }
+        other => panic!("expected Established keeping l.mode == A, got {other:?}"),
+    }
+}
