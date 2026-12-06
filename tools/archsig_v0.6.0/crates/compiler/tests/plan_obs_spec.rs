@@ -268,7 +268,14 @@ archmap InterpMap using InterpSch {
     assert!(ev_mixed.certificates.contains_key("robustness"));
     assert!(ev_mixed.certificates.contains_key("observations"));
     assert!(ev_mixed.certificates.contains_key("repair_obs"));
-    assert!(!env_mixed.candidates.is_empty());
+    assert!(
+        env_mixed
+            .candidates
+            .iter()
+            .any(|c| c.kind == "minimal_observation_set"
+                && !c.label.is_empty()
+                && c.cost.as_deref() == Some("2"))
+    );
 
     // 2. N-12: 空解釈ファイバは vacuous Established ではなく Undetermined(empty_interpretation_fiber)
     let (env_empty, _) = run_plan_obs(

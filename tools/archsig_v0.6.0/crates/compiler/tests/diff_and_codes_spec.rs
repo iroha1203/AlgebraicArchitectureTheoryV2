@@ -139,6 +139,10 @@ archmap DiffMap using DiffSch {
   snapshot v1_bad by o_led {
     subject l1: Ledger { lhs = 100; rhs = 20; net = 70; }
   }
+  snapshot v1_extra_subj by o_led {
+    subject l1: Ledger { lhs = 100; rhs = 30; net = 70; }
+    subject l2: Ledger { lhs = 50; rhs = 20; net = 30; }
+  }
 }
 "#;
     let ir = compile_inline(schema, law, map);
@@ -225,14 +229,34 @@ archmap DiffMap using DiffSch {
             .any(|f| f.kind == FindingKind::Regression && f.code == "invariant_regression")
     );
 
-    // 4. diff v1_missing v1 + force_snf_reuse -> operator_revision_reuse_rejected (exit 2)
-    let (env_rej, _) = run_diff(
+    // 4. diff v1_missing v1 + force_snf_reuse -> Established (同一作用素 SNF 再利用),
+    //    subject 追加の v1 -> v1_extra_subj + force_snf_reuse -> operator_revision_reuse_rejected (exit 2)
+    let (env_same_op, ev_same_op) = run_diff(
         &ir,
         Some(&tmp.path),
         &DiffRequest {
             mode: DiffMode::Snapshots,
             base_snapshot: Some("v1_missing".to_owned()),
             target_snapshot: Some("v1".to_owned()),
+            targets: vec!["DiffLaw.balanced".to_owned()],
+            force_snf_reuse: true,
+            ..DiffRequest::default()
+        },
+    );
+    assert_eq!(env_same_op.verdict, Verdict::Established);
+    assert!(
+        ev_same_op.certificates["revision"]
+            .to_canonical_json_line()
+            .contains("\"reused_snf\":true")
+    );
+
+    let (env_rej, _) = run_diff(
+        &ir,
+        Some(&tmp.path),
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v1_extra_subj".to_owned()),
             targets: vec!["DiffLaw.balanced".to_owned()],
             force_snf_reuse: true,
             ..DiffRequest::default()
@@ -251,7 +275,7 @@ archmap DiffMap using DiffSch {
     );
     assert!(!env_rej.next_actions.is_empty());
 
-    // 5. diff v1_bad --on <solve_handle>#0 -> 修復適用による固定検知
+    // 5. diff v1_bad --on <solve_handle>#0 -> 修復適用により Established ＋ invariant_fixed
     let sctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&tmp.path),
@@ -282,12 +306,8 @@ archmap DiffMap using DiffSch {
             ..DiffRequest::default()
         },
     );
-    assert!(
-        env_on
-            .findings
-            .iter()
-            .any(|f| f.code == "invariant_fixed" || f.code == "slot_changed")
-    );
+    assert_eq!(env_on.verdict, Verdict::Established);
+    assert!(env_on.findings.iter().any(|f| f.code == "invariant_fixed"));
 }
 
 #[test]

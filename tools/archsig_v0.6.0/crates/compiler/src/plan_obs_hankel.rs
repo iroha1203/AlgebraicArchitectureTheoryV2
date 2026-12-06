@@ -1,6 +1,9 @@
-//! Stage B-4 `plan-obs --from-trace`: ブラックボックス線形最小実現・Hankel 復元・同型比較。
+//! Stage B-4 `plan-obs --from-trace`: ブラックボックス線形最小実現・Hankel 復元・同型比較（Finding 3 対応）。
 
 use crate::plan_obs::PlanObsRequest;
+use crate::plan_obs_hankel_law::{
+    build_law_module_realization, eval_body_path, value_expr_canonical_key,
+};
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
@@ -12,7 +15,7 @@ use archsig_ir::model::IrTrace;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
@@ -24,7 +27,7 @@ use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::result_ch23::HankelSynthesisDetail;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_hankel_realization_task;
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -58,7 +61,27 @@ pub(crate) fn run_plan_obs_hankel(
         ),
     ]);
 
-    let coeff_domain = infer_trace_coeff_domain(&trace.observing, trace);
+    let coeff_domain = match infer_trace_coeff_domain(&trace.observing, trace) {
+        Ok(d) => d,
+        Err(detail) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail,
+                    backends_used: vec![BackendKind::HankelRealization],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
     let mut prov = Provenance::new(
         ctx.ir
             .object_model
@@ -82,7 +105,7 @@ pub(crate) fn run_plan_obs_hankel(
                 UndeterminedOutcomeArgs {
                     command: "plan-obs",
                     canonical_args,
-                    code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
                     detail,
                     backends_used: vec![BackendKind::HankelRealization],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -154,7 +177,7 @@ pub(crate) fn run_plan_obs_hankel(
                 UndeterminedOutcomeArgs {
                     command: "plan-obs",
                     canonical_args,
-                    code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
                     detail: format!("hankel validation failed: {e:?}"),
                     backends_used: vec![BackendKind::HankelRealization],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -206,26 +229,80 @@ pub(crate) fn run_plan_obs_hankel(
     }
 
     let mut final_outcome = synth_out.clone();
-    if (req.check_minimality || req.compare.is_some())
-        && let Some(detail) = synth_out.hankel_realization.as_ref()
+    let mut long_refutations = Vec::new();
+    if let Some(detail) = synth_out.hankel_realization.as_ref()
         && let Some(synth) = detail.synthesis.as_ref()
         && let Some(left_body) = synthesis_to_body_spec(synth, &coeff_domain)
     {
-        let compare_body = if let Some(cmp_id) = &req.compare {
-            match synthesize_compare_target(ctx, cmp_id, &coeff_domain, req, &prov) {
-                Ok(right_body) => Some(HankelCompareSpec {
-                    left: left_body.clone(),
-                    right: right_body,
-                }),
-                Err(err_msg) => {
+        for (fwd_ops, expected_vec) in &built.extra_long_entries {
+            if let Some(pred) =
+                eval_body_path(&left_body, &built.primary_sort, fwd_ops, &coeff_domain)
+                && &pred != expected_vec
+            {
+                long_refutations.push((fwd_ops.clone(), expected_vec.clone(), pred));
+            }
+        }
+
+        if req.check_minimality || req.compare.is_some() {
+            let compare_body = if let Some(cmp_id) = &req.compare {
+                match synthesize_compare_target(
+                    ctx,
+                    cmp_id,
+                    &built.spec.sorts[0],
+                    &coeff_domain,
+                    req,
+                    &prov,
+                ) {
+                    Ok(right_body) => Some(HankelCompareSpec {
+                        left: left_body.clone(),
+                        right: right_body,
+                    }),
+                    Err((code, err_msg)) => {
+                        return finalize_undetermined_outcome(
+                            ctx,
+                            Some(cache_key),
+                            UndeterminedOutcomeArgs {
+                                command: "plan-obs",
+                                canonical_args,
+                                code,
+                                detail: err_msg,
+                                backends_used: vec![BackendKind::HankelRealization],
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                vacuously_true_empty_fiber: false,
+                                missing_slots: Vec::new(),
+                                next_actions: Vec::new(),
+                                inputs_doc,
+                            },
+                        );
+                    }
+                }
+            } else {
+                None
+            };
+
+            let verify_spec = HankelTaskSpec {
+                name: format!("{}_verify", built.spec.name),
+                coeff_domain: built.spec.coeff_domain.clone(),
+                unobserved_slots: Vec::new(),
+                nonlinear_out_of_scope: false,
+                sorts: built.spec.sorts.clone(),
+                ops: built.spec.ops.clone(),
+                laws: built.spec.laws.clone(),
+                hankel_table: None,
+                minimality_check: req.check_minimality.then_some(left_body),
+                compare_realizations: compare_body,
+            };
+            let checked_v = match validate_hankel_task(verify_spec, prov) {
+                Ok(c) => c,
+                Err(e) => {
                     return finalize_undetermined_outcome(
                         ctx,
                         Some(cache_key),
                         UndeterminedOutcomeArgs {
                             command: "plan-obs",
                             canonical_args,
-                            code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: err_msg,
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: format!("hankel compare/minimality validation failed: {e:?}"),
                             backends_used: vec![BackendKind::HankelRealization],
                             scope_kind: ProofScopeKind::ExactAlgebraicModel,
                             vacuously_true_empty_fiber: false,
@@ -235,35 +312,11 @@ pub(crate) fn run_plan_obs_hankel(
                         },
                     );
                 }
-            }
-        } else {
-            None
-        };
-
-        let verify_spec = HankelTaskSpec {
-            name: format!("{}_verify", built.spec.name),
-            coeff_domain: built.spec.coeff_domain.clone(),
-            unobserved_slots: Vec::new(),
-            nonlinear_out_of_scope: false,
-            sorts: built.spec.sorts.clone(),
-            ops: built.spec.ops.clone(),
-            laws: built.spec.laws.clone(),
-            hankel_table: None,
-            minimality_check: req.check_minimality.then_some(left_body),
-            compare_realizations: compare_body,
-        };
-        if let Ok(checked_v) = validate_hankel_task(verify_spec, prov) {
-            match run_shigure_guarded(ctx.ir, ctx.control, || {
+            };
+            let vo = match run_shigure_guarded(ctx.ir, ctx.control, || {
                 solve_hankel_realization_task(&checked_v)
             }) {
-                Ok(vo) => {
-                    if let Some(mut merged_detail) = vo.hankel_realization.clone() {
-                        merged_detail.synthesis = Some(synth.clone());
-                        final_outcome.hankel_realization = Some(merged_detail);
-                    }
-                    final_outcome.verdict = vo.verdict;
-                    final_outcome.applicability.extend(vo.applicability);
-                }
+                Ok(o) => o,
                 Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
                     return finalize_interrupted(
                         ctx,
@@ -276,7 +329,13 @@ pub(crate) fn run_plan_obs_hankel(
                     );
                 }
                 Err(e) => return Err(eval_err_to_ir(e)),
+            };
+            if let Some(mut merged_detail) = vo.hankel_realization.clone() {
+                merged_detail.synthesis = Some(synth.clone());
+                final_outcome.hankel_realization = Some(merged_detail);
             }
+            final_outcome.verdict = vo.verdict;
+            final_outcome.applicability.extend(vo.applicability);
         }
     }
 
@@ -300,11 +359,51 @@ pub(crate) fn run_plan_obs_hankel(
         );
     }
 
-    let verdict = map_shigure_verdict(&final_outcome.verdict);
+    let mut verdict = map_shigure_verdict(&final_outcome.verdict);
+    if !long_refutations.is_empty() {
+        verdict = Verdict::Refuted;
+    }
+
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
     let mut certificates = BTreeMap::new();
     let mut reeval_ok = true;
+
+    for (idx, (fwd_ops, exp, pred)) in long_refutations.into_iter().enumerate() {
+        findings.push(Finding {
+            id: format!("plan-obs.hankel.long_word.{idx}"),
+            kind: FindingKind::Counterexample,
+            severity: Severity::Blocking,
+            code: "hankel_long_word_refutation".to_owned(),
+            title: format!(
+                "trace word [{}] > 2N-1 refutes bounded realization",
+                fwd_ops.join(", ")
+            ),
+            detail: WireJson::obj([
+                (
+                    "word",
+                    WireJson::Arr(fwd_ops.into_iter().map(WireJson::Str).collect()),
+                ),
+                (
+                    "expected",
+                    WireJson::Arr(
+                        exp.iter()
+                            .map(|s| WireJson::Str(format!("{s:?}")))
+                            .collect(),
+                    ),
+                ),
+                (
+                    "predicted",
+                    WireJson::Arr(
+                        pred.iter()
+                            .map(|s| WireJson::Str(format!("{s:?}")))
+                            .collect(),
+                    ),
+                ),
+            ]),
+            locations: Vec::new(),
+        });
+    }
 
     if let Some(hd) = &final_outcome.hankel_realization {
         certificates.insert(
@@ -312,7 +411,7 @@ pub(crate) fn run_plan_obs_hankel(
             shigure_json_to_wire(&hd.to_json()),
         );
         if let Some(synth) = &hd.synthesis {
-            reeval_ok = synth.reevaluation.matched;
+            reeval_ok &= synth.reevaluation.matched;
             for sort_r in &synth.reconstructed_sorts {
                 candidates.push(CandidateEntry {
                     index: candidates.len(),
@@ -337,18 +436,24 @@ pub(crate) fn run_plan_obs_hankel(
                 });
             }
         }
-        if let Some(cmp) = &hd.comparison
-            && let Some(sep) = &cmp.shortest_separating_word
+        if let Some(min_d) = &hd.minimality
+            && !min_d.all_minimal
         {
-            findings.push(Finding {
-                id: "plan-obs.hankel.separating_word".to_owned(),
-                kind: FindingKind::Counterexample,
-                severity: Severity::Blocking,
-                code: "non_isomorphic_realizations".to_owned(),
-                title: format!("shortest separating word: [{}]", sep.path.join(", ")),
-                detail: shigure_json_to_wire(&sep.to_json()),
-                locations: Vec::new(),
-            });
+            reeval_ok = false;
+        }
+        if let Some(cmp) = &hd.comparison {
+            reeval_ok &= cmp.reevaluation.matched;
+            if let Some(sep) = &cmp.shortest_separating_word {
+                findings.push(Finding {
+                    id: "plan-obs.hankel.separating_word".to_owned(),
+                    kind: FindingKind::Counterexample,
+                    severity: Severity::Blocking,
+                    code: "non_isomorphic_realizations".to_owned(),
+                    title: format!("shortest separating word: [{}]", sep.path.join(", ")),
+                    detail: shigure_json_to_wire(&sep.to_json()),
+                    locations: Vec::new(),
+                });
+            }
         }
     }
 
@@ -400,25 +505,75 @@ pub(crate) fn run_plan_obs_hankel(
 
 struct BuiltHankel {
     spec: HankelTaskSpec,
+    primary_sort: String,
     table_conflicts: Vec<String>,
+    extra_long_entries: Vec<(Vec<String>, Vec<ScalarLit>)>,
 }
 
-fn infer_trace_coeff_domain(observing: &ResolvedType, trace: &IrTrace) -> CoeffDomain {
-    match observing {
-        ResolvedType::Q => CoeffDomain::Q,
-        ResolvedType::Fp(p) => CoeffDomain::Fp(p.clone()),
-        ResolvedType::Z => CoeffDomain::Z,
-        _ => {
-            for e in &trace.entries {
-                match &e.output.kind {
-                    ValueExprKind::Rat { .. } => return CoeffDomain::Q,
-                    ValueExprKind::Fp(fp) => return CoeffDomain::Fp(fp.modulus.clone()),
-                    _ => {}
-                }
+fn infer_trace_coeff_domain(
+    observing: &ResolvedType,
+    trace: &IrTrace,
+) -> Result<CoeffDomain, String> {
+    let mut has_q = matches!(observing, ResolvedType::Q);
+    let mut has_z = matches!(observing, ResolvedType::Z);
+    let mut fps = BTreeSet::new();
+    if let ResolvedType::Fp(p) = observing {
+        fps.insert(p.clone());
+    }
+    for e in &trace.entries {
+        collect_vexpr_domain(&e.output, &mut has_q, &mut has_z, &mut fps);
+        for st in &e.steps {
+            for arg in &st.args {
+                collect_vexpr_domain(arg, &mut has_q, &mut has_z, &mut fps);
             }
-            CoeffDomain::Z
         }
     }
+    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
+        return Err("mixed finite-field and integer/rational types in trace".to_owned());
+    }
+    if has_q && has_z && !matches!(observing, ResolvedType::Q) {
+        return Err("mixed Z and Q output literals on Z-typed trace".to_owned());
+    }
+    if let Some(p) = fps.into_iter().next() {
+        return Ok(CoeffDomain::Fp(p));
+    }
+    if has_q {
+        return Ok(CoeffDomain::Q);
+    }
+    Ok(CoeffDomain::Z)
+}
+
+fn collect_vexpr_domain(
+    ve: &ValueExpr,
+    has_q: &mut bool,
+    has_z: &mut bool,
+    fps: &mut BTreeSet<BigUint>,
+) {
+    match &ve.kind {
+        ValueExprKind::Int(_) => *has_z = true,
+        ValueExprKind::Rat { .. } => *has_q = true,
+        ValueExprKind::Fp(fp) => {
+            fps.insert(fp.modulus.clone());
+        }
+        ValueExprKind::Tuple(xs) | ValueExprKind::List(xs) => {
+            for x in xs {
+                collect_vexpr_domain(x, has_q, has_z, fps);
+            }
+        }
+        ValueExprKind::Annotated { expr, .. } => collect_vexpr_domain(expr, has_q, has_z, fps),
+        _ => {}
+    }
+}
+
+fn lookup_sort_state_dim(req: &PlanObsRequest, sort_name: &str) -> usize {
+    let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
+    req.max_state_dims
+        .get(sort_name)
+        .or_else(|| req.max_state_dims.get(short))
+        .copied()
+        .or(req.default_max_state_dim)
+        .unwrap_or(1)
+        .max(1)
 }
 
 fn build_hankel_from_trace(
@@ -429,26 +584,34 @@ fn build_hankel_from_trace(
     if trace.entries.is_empty() {
         return Err(format!("trace `{}` has zero entries", trace.id));
     }
-    let sort_name = trace
-        .on_types
-        .first()
-        .cloned()
-        .unwrap_or_else(|| "State".to_owned());
-    let state_dim = req
-        .max_state_dims
-        .get(&sort_name)
-        .copied()
-        .or(req.default_max_state_dim)
-        .unwrap_or(1)
-        .max(1);
-    let max_len = state_dim.saturating_mul(2).saturating_sub(1);
+    let sort_names: Vec<String> = if trace.on_types.is_empty() {
+        vec!["State".to_owned()]
+    } else {
+        trace.on_types.clone()
+    };
+    let primary_sort = sort_names[0].clone();
 
     let mut op_names = BTreeSet::new();
+    let mut op_first_args: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut output_dim = 1usize;
     let mut parsed_entries = Vec::new();
+
     for entry in &trace.entries {
+        let mut fwd_ops = Vec::with_capacity(entry.steps.len());
         for st in &entry.steps {
             op_names.insert(st.op.clone());
+            fwd_ops.push(st.op.clone());
+            let arg_keys: Vec<String> = st.args.iter().map(value_expr_canonical_key).collect();
+            if let Some(prev_args) = op_first_args.get(&st.op) {
+                if prev_args != &arg_keys {
+                    return Err(format!(
+                        "trace `{}` invokes op `{}` with varying step arguments; parameterized step args require separate op symbols",
+                        trace.id, st.op
+                    ));
+                }
+            } else {
+                op_first_args.insert(st.op.clone(), arg_keys);
+            }
         }
         let vec_out = value_expr_to_scalar_vec(&entry.output, domain).ok_or_else(|| {
             format!(
@@ -457,47 +620,54 @@ fn build_hankel_from_trace(
             )
         })?;
         output_dim = output_dim.max(vec_out.len());
-        // `validate_path` iterates `path.iter().rev()`, so execution step sequence `steps` is reversed.
-        let path: Vec<String> = entry.steps.iter().rev().map(|s| s.op.clone()).collect();
-        parsed_entries.push((path, vec_out));
+        let rev_path: Vec<String> = fwd_ops.iter().rev().cloned().collect();
+        parsed_entries.push((fwd_ops, rev_path, vec_out));
     }
 
-    let sorts = vec![HankelSortSpec {
-        name: sort_name.clone(),
-        state_dim,
-        input_dim: 1,
-        output_dim,
-    }];
+    let sorts: Vec<HankelSortSpec> = sort_names
+        .iter()
+        .map(|s| HankelSortSpec {
+            name: s.clone(),
+            state_dim: lookup_sort_state_dim(req, s),
+            input_dim: 1,
+            output_dim,
+        })
+        .collect();
+    let total_n: usize = sorts.iter().map(|s| s.state_dim).sum();
+    let max_len = total_n.saturating_mul(2).saturating_sub(1);
+
     let ops: Vec<HankelOpSpec> = op_names
         .into_iter()
         .map(|name| HankelOpSpec {
             name,
-            src: sort_name.clone(),
-            dst: sort_name.clone(),
+            src: primary_sort.clone(),
+            dst: primary_sort.clone(),
         })
         .collect();
 
     let zero = int_to_scalar(&BigInt::zero(), domain).map_err(|e| e.message())?;
     let mut by_path: BTreeMap<Vec<String>, Vec<Vec<ScalarLit>>> = BTreeMap::new();
     let mut table_conflicts = Vec::new();
+    let mut extra_long_entries = Vec::new();
 
-    for (path, mut vals) in parsed_entries {
-        if path.len() > max_len {
-            continue;
-        }
+    for (fwd_ops, rev_path, mut vals) in parsed_entries {
         while vals.len() < output_dim {
             vals.push(zero.clone());
         }
+        if rev_path.len() > max_len {
+            extra_long_entries.push((fwd_ops, vals));
+            continue;
+        }
         let mat: Vec<Vec<ScalarLit>> = vals.into_iter().map(|v| vec![v]).collect();
-        if let Some(prev) = by_path.get(&path) {
+        if let Some(prev) = by_path.get(&rev_path) {
             if prev != &mat {
                 table_conflicts.push(format!(
                     "path [{}] mapped to conflicting outputs",
-                    path.join(", ")
+                    rev_path.join(", ")
                 ));
             }
         } else {
-            by_path.insert(path, mat);
+            by_path.insert(rev_path, mat);
         }
     }
 
@@ -505,8 +675,8 @@ fn build_hankel_from_trace(
         .into_iter()
         .map(|(path, matrix)| HankelTableEntrySpec {
             path,
-            src: sort_name.clone(),
-            dst: sort_name.clone(),
+            src: primary_sort.clone(),
+            dst: primary_sort.clone(),
             matrix,
         })
         .collect();
@@ -524,7 +694,9 @@ fn build_hankel_from_trace(
             minimality_check: None,
             compare_realizations: None,
         },
+        primary_sort,
         table_conflicts,
+        extra_long_entries,
     })
 }
 
@@ -592,29 +764,50 @@ fn parse_matrix(raw: &[Vec<String>], domain: &CoeffDomain) -> Option<Vec<Vec<Sca
 fn synthesize_compare_target(
     ctx: &CompileCtx<'_>,
     cmp_id: &str,
+    sort_spec: &HankelSortSpec,
     domain: &CoeffDomain,
     req: &PlanObsRequest,
     prov: &Provenance,
-) -> Result<HankelRealizationBodySpec, String> {
+) -> Result<HankelRealizationBodySpec, (UndeterminedCode, String)> {
     if let Some(cmp_trace) = ctx.ir.operation_system.traces.get(cmp_id) {
-        let built = build_hankel_from_trace(cmp_trace, domain, req)?;
+        let built = build_hankel_from_trace(cmp_trace, domain, req)
+            .map_err(|d| (UndeterminedCode::ApplicabilityConditionNotMet, d))?;
         if !built.table_conflicts.is_empty() {
-            return Err(format!(
-                "comparison trace `{cmp_id}` has conflicting entries"
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("comparison trace `{cmp_id}` has conflicting entries"),
             ));
         }
-        let checked = validate_hankel_task(built.spec, prov.clone())
-            .map_err(|e| format!("comparison trace `{cmp_id}` validation failed: {e:?}"))?;
+        let checked = validate_hankel_task(built.spec, prov.clone()).map_err(|e| {
+            (
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("comparison trace `{cmp_id}` validation failed: {e:?}"),
+            )
+        })?;
         let out = run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_hankel_realization_task(&checked)
         })
-        .map_err(|e| format!("comparison trace `{cmp_id}` aborted: {e:?}"))?;
+        .map_err(|e| {
+            (
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("{e:?}"),
+            )
+        })?;
         let synth = out
             .hankel_realization
             .and_then(|h| h.synthesis)
-            .ok_or_else(|| format!("comparison trace `{cmp_id}` did not yield a realization"))?;
-        return synthesis_to_body_spec(&synth, domain)
-            .ok_or_else(|| format!("failed to parse realization matrices for `{cmp_id}`"));
+            .ok_or_else(|| {
+                (
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!("comparison trace `{cmp_id}` did not yield a realization"),
+                )
+            })?;
+        return synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
+            (
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!("failed to parse realization matrices for `{cmp_id}`"),
+            )
+        });
     }
 
     let mod_ops: Vec<_> = ctx
@@ -625,11 +818,11 @@ fn synthesize_compare_target(
         .filter(|op| op.module == cmp_id)
         .collect();
     if mod_ops.is_empty() {
-        return Err(format!(
-            "`--compare {cmp_id}` matches neither a trace ID nor a Law module"
+        return Err((
+            UndeterminedCode::ApplicabilityConditionNotMet,
+            format!("`--compare {cmp_id}` matches neither a trace ID nor a Law module"),
         ));
     }
-    Err(format!(
-        "comparing against Law module `{cmp_id}` requires trace-aligned matrix presentation"
-    ))
+
+    build_law_module_realization(ctx, &mod_ops, sort_spec, domain)
 }

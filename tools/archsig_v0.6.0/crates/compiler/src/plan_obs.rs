@@ -3,7 +3,8 @@
 use crate::plan_obs_hankel::run_plan_obs_hankel;
 use crate::plan_obs_interp::run_plan_obs_interpretation;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, make_cache_key,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
+    handle_eval_error, make_cache_key,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::observe::FiberCheckStatus;
@@ -229,14 +230,38 @@ fn run_plan_obs_from_handle(
         }
     }
 
-    let outcome = plan_needed_observations(
+    let inputs_doc = WireJson::obj([
+        ("from", WireJson::Str(href.handle.clone())),
+        (
+            "snapshot",
+            snap_from_handle
+                .as_ref()
+                .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+        ),
+    ]);
+    let outcome = match plan_needed_observations(
         ctx.ir,
         snap_from_handle.as_deref(),
         &slot_keys,
         &req.targets,
         Some(ctx.control),
-    )
-    .map_err(eval_err_to_ir)?;
+    ) {
+        Ok(o) => o,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: snap_from_handle.as_deref(),
+                    backends_used: vec![BackendKind::Needed, BackendKind::Observe],
+                    inputs_doc,
+                },
+                e,
+            );
+        }
+    };
 
     finalize_needed_outcome(
         ctx,
@@ -288,14 +313,30 @@ fn run_plan_obs_needed(
         }
     }
 
-    let outcome = plan_needed_observations(
+    let inputs_doc = WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]);
+    let outcome = match plan_needed_observations(
         ctx.ir,
         Some(&snap_id),
         &slot_keys,
         &req.targets,
         Some(ctx.control),
-    )
-    .map_err(eval_err_to_ir)?;
+    ) {
+        Ok(o) => o,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(&snap_id),
+                    backends_used: vec![BackendKind::Needed, BackendKind::Observe],
+                    inputs_doc,
+                },
+                e,
+            );
+        }
+    };
 
     finalize_needed_outcome(
         ctx,
@@ -444,47 +485,66 @@ fn run_plan_obs_check_fibers(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let target = req.targets.first().ok_or_else(|| {
-        IrError::usage(
+    if req.targets.is_empty() {
+        return Err(IrError::usage(
             "missing_target",
-            "`plan-obs --check-fibers` requires `--target <invariant>`",
-        )
-    })?;
-    let outcome =
-        check_fiber_sufficiency(ctx.ir, snap_opt, &req.exposes, target, Some(ctx.control))
-            .map_err(eval_err_to_ir)?;
-
-    let inputs_doc = WireJson::obj([
-        ("snapshot", WireJson::Str(outcome.snapshot_id.clone())),
-        ("target", WireJson::Str(outcome.target_qname.clone())),
+            "`plan-obs --check-fibers` requires at least one `--target <invariant>`",
+        ));
+    }
+    let init_inputs_doc = WireJson::obj([
+        (
+            "snapshot",
+            snap_opt.map_or(WireJson::Null, |s| WireJson::Str(s.to_owned())),
+        ),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
         (
             "exposes",
-            WireJson::Arr(
-                outcome
-                    .observers
-                    .iter()
-                    .cloned()
-                    .map(WireJson::Str)
-                    .collect(),
-            ),
+            WireJson::Arr(req.exposes.iter().cloned().map(WireJson::Str).collect()),
         ),
     ]);
 
-    let (verdict, findings, next_actions, summary) = match &outcome.status {
-        FiberCheckStatus::Established { checked_subjects } => (
-            Verdict::Established,
-            Vec::new(),
-            Vec::new(),
-            format!(
-                "plan-obs --check-fibers ({}): sufficient across {checked_subjects} subject(s)",
-                outcome.target_qname
-            ),
-        ),
-        FiberCheckStatus::Refuted { counterexamples } => {
-            let fs: Vec<Finding> = counterexamples
-                .iter()
-                .enumerate()
-                .map(|(i, cx)| {
+    let mut findings = Vec::new();
+    let mut target_certs = Vec::new();
+    let mut resolved_snap_id = snap_opt.unwrap_or_default().to_owned();
+    let mut observers_out = req.exposes.clone();
+    let mut total_checked = 0usize;
+
+    for target in &req.targets {
+        let outcome = match check_fiber_sufficiency(
+            ctx.ir,
+            snap_opt,
+            &req.exposes,
+            target,
+            Some(ctx.control),
+        ) {
+            Ok(o) => o,
+            Err(e) => {
+                return handle_eval_error(
+                    ctx,
+                    EvalErrorHandleArgs {
+                        command: "plan-obs",
+                        canonical_args,
+                        cache_key: Some(cache_key),
+                        snap_id: snap_opt,
+                        backends_used: vec![BackendKind::CheckFibers],
+                        inputs_doc: init_inputs_doc,
+                    },
+                    e,
+                );
+            }
+        };
+        resolved_snap_id = outcome.snapshot_id.clone();
+        observers_out = outcome.observers.clone();
+        let sufficient = matches!(outcome.status, FiberCheckStatus::Established { .. });
+        match &outcome.status {
+            FiberCheckStatus::Established { checked_subjects } => {
+                total_checked += checked_subjects;
+            }
+            FiberCheckStatus::Refuted { counterexamples } => {
+                for (i, cx) in counterexamples.iter().enumerate() {
                     let obs_map = cx
                         .expose_values
                         .iter()
@@ -499,51 +559,73 @@ fn run_plan_obs_check_fibers(
                             )
                         })
                         .collect();
-                    Finding {
-                        id: format!("plan-obs.check-fibers.gap.{i}"),
+                    findings.push(Finding {
+                        id: format!("plan-obs.check-fibers.{}.{i}", outcome.target_qname),
                         kind: FindingKind::VisibilityGap,
                         severity: Severity::Blocking,
                         code: "fiber_separation_counterexample".to_owned(),
                         title: format!(
-                            "subjects `{}` (pass) and `{}` (fail) agree on exposed observers",
-                            cx.true_subject, cx.false_subject
+                            "subjects `{}` (pass) and `{}` (fail) on `{}` agree on exposed observers",
+                            cx.true_subject, cx.false_subject, outcome.target_qname
                         ),
                         detail: WireJson::obj([
+                            ("target", WireJson::Str(outcome.target_qname.clone())),
                             ("true_subject", WireJson::Str(cx.true_subject.clone())),
                             ("false_subject", WireJson::Str(cx.false_subject.clone())),
                             ("expose_values", WireJson::Obj(obs_map)),
                         ]),
                         locations: cx.locations.clone(),
-                    }
-                })
-                .collect();
-            let acts = vec![NextAction::AskHuman {
-                gate: HumanGate::AdoptRequiredLaw,
-                options: vec![
-                    "expose_missing_field".to_owned(),
-                    "strengthen_expose".to_owned(),
-                ],
-                reason: "exposed interface does not separate satisfying vs violating subjects"
-                    .to_owned(),
-            }];
-            let sum = format!(
-                "plan-obs --check-fibers ({}): {} visibility gap counterexample(s)",
-                outcome.target_qname,
-                fs.len()
-            );
-            (Verdict::Refuted, fs, acts, sum)
+                    });
+                }
+            }
         }
+        target_certs.push(WireJson::obj([
+            ("target", WireJson::Str(outcome.target_qname)),
+            ("sufficient", WireJson::Bool(sufficient)),
+        ]));
+    }
+
+    let verdict = if findings.is_empty() {
+        Verdict::Established
+    } else {
+        Verdict::Refuted
+    };
+    let next_actions = if verdict == Verdict::Refuted {
+        vec![NextAction::AskHuman {
+            gate: HumanGate::AdoptRequiredLaw,
+            options: vec![
+                "expose_missing_field".to_owned(),
+                "strengthen_expose".to_owned(),
+            ],
+            reason: "exposed interface does not separate satisfying vs violating subjects"
+                .to_owned(),
+        }]
+    } else {
+        Vec::new()
+    };
+    let summary = if verdict == Verdict::Established {
+        format!(
+            "plan-obs --check-fibers ({}): sufficient across {} target(s), {total_checked} subject check(s)",
+            req.targets.join(", "),
+            req.targets.len()
+        )
+    } else {
+        format!(
+            "plan-obs --check-fibers ({}): {} visibility gap counterexample(s)",
+            req.targets.join(", "),
+            findings.len()
+        )
     };
 
     let mut certificates = BTreeMap::new();
     certificates.insert(
         "check_fibers".to_owned(),
         WireJson::obj([
-            ("snapshot", WireJson::Str(outcome.snapshot_id)),
-            ("target", WireJson::Str(outcome.target_qname)),
+            ("snapshot", WireJson::Str(resolved_snap_id.clone())),
+            ("targets", WireJson::Arr(target_certs)),
             (
                 "observers",
-                WireJson::Arr(outcome.observers.into_iter().map(WireJson::Str).collect()),
+                WireJson::Arr(observers_out.iter().cloned().map(WireJson::Str).collect()),
             ),
             (
                 "sufficient",
@@ -551,6 +633,17 @@ fn run_plan_obs_check_fibers(
             ),
         ]),
     );
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(resolved_snap_id)),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+        (
+            "exposes",
+            WireJson::Arr(observers_out.into_iter().map(WireJson::Str).collect()),
+        ),
+    ]);
 
     finalize_compute_outcome(
         ctx,

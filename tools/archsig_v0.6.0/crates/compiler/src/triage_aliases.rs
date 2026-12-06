@@ -1,25 +1,26 @@
-//! Stage B-4 `triage --aliases`: 別名候補・使用文脈同値性解析（SHIGURE `occurrence` バックエンド）。
+//! Stage B-4 `triage --aliases`: 別名候補・使用文脈同値性解析（SHIGURE `occurrence` バックエンド、Finding 5 対応）。
 
 use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    shigure_json_to_wire,
+    shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
-use archsig_eval::format_ir_value;
-use archsig_ir::model::FieldState;
+use archsig_eval::{SlotKey, format_ir_value};
+use archsig_ir::model::{FieldState, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrResult,
     NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, Verdict, WireJson,
     provenance_to_location,
 };
+use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::congruence::{OpOutputRecord, PredicateRecord};
 use archsig_shigure::ir::occurrence::{
-    CheckedOccurrenceTask, OccurrenceOpSpec, OccurrenceReadingSpec, OccurrenceRelSpec,
-    OccurrenceSortSpec, OccurrenceTaskSpec,
+    CheckedOccurrenceTask, OccurrenceInitialReadoutSpec, OccurrenceOpSpec, OccurrenceReadingSpec,
+    OccurrenceRelSpec, OccurrenceSortSpec, OccurrenceTaskSpec,
 };
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::solve_occurrence_task;
@@ -55,25 +56,32 @@ pub(crate) fn run_triage_aliases(
         );
     };
 
-    let exposed_fields: BTreeSet<(String, String)> = req
-        .exposes
-        .iter()
-        .filter_map(|e| resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose").ok())
-        .flat_map(|(_, exp)| exp.reads_fields.iter().cloned())
-        .collect();
-    let corresp_fields: BTreeSet<(String, String)> = req
-        .correspondence
-        .as_deref()
-        .and_then(|c| {
-            resolve_named_decl(
-                &ctx.ir.correspondence_model.correspondences,
-                c,
-                "correspondence",
-            )
-            .ok()
-        })
-        .map(|(_, cor)| cor.support_fields.clone())
-        .unwrap_or_default();
+    let mut filter_fields: BTreeSet<(String, String)> = BTreeSet::new();
+    let has_explicit_filter =
+        !req.exposes.is_empty() || req.correspondence.is_some() || !req.targets.is_empty();
+
+    for e in &req.exposes {
+        let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose")?;
+        filter_fields.extend(exp.reads_fields.iter().cloned());
+    }
+    if let Some(c) = req.correspondence.as_deref() {
+        let (_, cor) = resolve_named_decl(
+            &ctx.ir.correspondence_model.correspondences,
+            c,
+            "correspondence",
+        )?;
+        filter_fields.extend(cor.support_fields.iter().cloned());
+        for vname in &cor.referenced_views {
+            if let Ok((_, view)) = resolve_named_decl(&ctx.ir.visibility_cover.views, vname, "view")
+            {
+                filter_fields.extend(view.support_fields.iter().cloned());
+            }
+        }
+    }
+    for t in &req.targets {
+        let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+        filter_fields.extend(inv.support_fields.iter().cloned());
+    }
 
     let mut sort_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (subj_id, subj) in &snap.subjects {
@@ -225,15 +233,15 @@ pub(crate) fn run_triage_aliases(
         );
     }
 
-    let filter_fields: BTreeSet<(String, String)> =
-        exposed_fields.union(&corresp_fields).cloned().collect();
+    let sig = collect_occurrence_signature(snap, &sort_map, &filter_fields, has_explicit_filter);
+    let missing_slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &sig.missing_slots);
+    let undeclared_slots: Vec<String> = sig
+        .missing_slots
+        .iter()
+        .map(|k| format!("{}.{}.{}", k.0, k.1, k.2))
+        .collect();
 
-    let sig = collect_occurrence_signature(snap, &sort_map, &filter_fields);
-    let operations = sig.operations;
-    let op_records = sig.op_records;
-    let relations = sig.relations;
-    let pred_records = sig.pred_records;
-    let base_readings = sig.base_readings;
+    let initial_readouts = build_initial_readouts(&sort_map, &sig.base_readings);
 
     let mut prov = Provenance::new(
         ctx.ir
@@ -252,13 +260,13 @@ pub(crate) fn run_triage_aliases(
     let spec = OccurrenceTaskSpec {
         name: format!("triage_aliases_{snap_id}"),
         sorts,
-        operations,
-        relations,
+        operations: sig.operations,
+        relations: sig.relations,
         identity_requests,
-        op_records,
-        pred_records,
+        op_records: sig.op_records,
+        pred_records: sig.pred_records,
         base_readings: if req.context_closed {
-            base_readings.clone()
+            sig.base_readings.clone()
         } else {
             Vec::new()
         },
@@ -266,14 +274,14 @@ pub(crate) fn run_triage_aliases(
         explicit_contexts: if req.context_closed {
             Vec::new()
         } else {
-            base_readings
+            sig.base_readings
         },
         preserve_full_domains: Vec::new(),
-        initial_readouts: Vec::new(),
+        initial_readouts,
         provenance: prov,
         max_congruence_steps: ctx.ir.limits.max_congruence_steps,
         max_partitions: ctx.ir.limits.max_set_partitions,
-        undeclared_unobserved_slots: Vec::new(),
+        undeclared_unobserved_slots: undeclared_slots,
     };
 
     let checked = match CheckedOccurrenceTask::validate(spec) {
@@ -290,7 +298,7 @@ pub(crate) fn run_triage_aliases(
                     backends_used: vec![BackendKind::Occurrence],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
+                    missing_slots,
                     next_actions: Vec::new(),
                     inputs_doc,
                 },
@@ -317,6 +325,13 @@ pub(crate) fn run_triage_aliases(
 
     if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &outcome.verdict {
         let (code, detail, acts) = map_silence_reason(reason);
+        let eff_acts = if code == archsig_ir::UndeterminedCode::UnobservedDependency
+            && !missing_slots.is_empty()
+        {
+            Vec::new()
+        } else {
+            acts
+        };
         return finalize_undetermined_outcome(
             ctx,
             Some(cache_key),
@@ -328,8 +343,8 @@ pub(crate) fn run_triage_aliases(
                 backends_used: vec![BackendKind::Occurrence],
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: acts,
+                missing_slots,
+                next_actions: eff_acts,
                 inputs_doc,
             },
         );
@@ -471,32 +486,46 @@ struct OccurrenceSignature {
     relations: Vec<OccurrenceRelSpec>,
     pred_records: Vec<PredicateRecord>,
     base_readings: Vec<OccurrenceReadingSpec>,
+    missing_slots: BTreeSet<SlotKey>,
 }
 
 fn collect_occurrence_signature(
     snap: &archsig_ir::model::IrSnapshot,
     sort_map: &BTreeMap<String, Vec<String>>,
     filter_fields: &BTreeSet<(String, String)>,
+    has_explicit_filter: bool,
 ) -> OccurrenceSignature {
     let mut ops_by_key: BTreeMap<String, OccurrenceOpSpec> = BTreeMap::new();
     let mut op_records = Vec::new();
     let mut readings_map: BTreeMap<(String, String), BTreeMap<String, Option<String>>> =
         BTreeMap::new();
+    let mut missing_slots = BTreeSet::new();
 
     for (subj_id, subj) in &snap.subjects {
         let sort = &subj.type_qname;
         for (fname, fstate) in &subj.fields {
-            let include = filter_fields.is_empty()
-                || filter_fields.contains(&(sort.clone(), fname.clone()))
-                || filter_fields.iter().any(|(ent, fld)| {
-                    fld == fname && (ent == sort || sort.ends_with(&format!(".{ent}")))
-                });
+            let include = if has_explicit_filter {
+                filter_fields.contains(&(sort.clone(), fname.clone()))
+                    || filter_fields.iter().any(|(ent, fld)| {
+                        fld == fname && (ent == sort || sort.ends_with(&format!(".{ent}")))
+                    })
+            } else {
+                true
+            };
             if !include {
                 continue;
             }
+            let ty = match fstate {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+            };
+            let is_ref_ty = matches!(ty, ResolvedType::Entity(_) | ResolvedType::Arrow(_));
+
             match fstate {
-                FieldState::Known { value, .. } => {
-                    if let archsig_ir::IrValue::SubjectRef {
+                FieldState::Missing { .. } => {
+                    missing_slots.insert((snap.id.clone(), subj_id.clone(), fname.clone()));
+                }
+                FieldState::Known { value, .. } if is_ref_ty => {
+                    if let IrValue::SubjectRef {
                         subject: target_id, ..
                     } = value
                         && let Some(target_subj) = snap.subjects.get(target_id)
@@ -518,18 +547,17 @@ fn collect_occurrence_signature(
                             output: target_id.clone(),
                             positive: true,
                         });
-                    } else {
-                        readings_map
-                            .entry((sort.clone(), fname.clone()))
-                            .or_default()
-                            .insert(subj_id.clone(), Some(format_ir_value(value)));
                     }
                 }
-                FieldState::Missing { .. } => {
+                FieldState::Known { value, .. } => {
+                    let mapped = match value {
+                        IrValue::None => None,
+                        other => Some(format_ir_value(other)),
+                    };
                     readings_map
                         .entry((sort.clone(), fname.clone()))
                         .or_default()
-                        .insert(subj_id.clone(), None);
+                        .insert(subj_id.clone(), mapped);
                 }
             }
         }
@@ -555,5 +583,39 @@ fn collect_occurrence_signature(
         relations: Vec::new(),
         pred_records: Vec::new(),
         base_readings,
+        missing_slots,
     }
+}
+
+fn build_initial_readouts(
+    sort_map: &BTreeMap<String, Vec<String>>,
+    base_readings: &[OccurrenceReadingSpec],
+) -> Vec<OccurrenceInitialReadoutSpec> {
+    let mut out = Vec::new();
+    for (sort, elems) in sort_map {
+        if elems.is_empty() {
+            continue;
+        }
+        let readings: Vec<&OccurrenceReadingSpec> =
+            base_readings.iter().filter(|r| &r.sort == sort).collect();
+        if readings.is_empty() {
+            continue;
+        }
+        let mut values = BTreeMap::new();
+        for e in elems {
+            let parts: Vec<String> = readings
+                .iter()
+                .map(|r| {
+                    let v = r.values.get(e).and_then(|o| o.as_deref()).unwrap_or("none");
+                    format!("{}={v}", r.name)
+                })
+                .collect();
+            values.insert(e.clone(), parts.join(";"));
+        }
+        out.push(OccurrenceInitialReadoutSpec {
+            sort: sort.clone(),
+            values,
+        });
+    }
+    out
 }

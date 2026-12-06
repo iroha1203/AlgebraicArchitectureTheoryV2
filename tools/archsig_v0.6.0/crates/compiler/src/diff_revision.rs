@@ -1,4 +1,4 @@
-//! Stage B-4 `diff` 代数改訂核: 無効化錐・評価単調性・SNF 分解再利用判定（SHIGURE `revision` バックエンド）。
+//! Stage B-4 `diff` 代数改訂核: 無効化錐・評価単調性・SNF 分解再利用判定（Finding 6・7 対応）。
 
 use crate::diff::DiffRequest;
 use crate::poly_lower::{
@@ -6,19 +6,21 @@ use crate::poly_lower::{
     provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
+    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    shigure_json_to_wire,
+    shigure_json_to_wire, slot_keys_to_missing_slots,
 };
-use crate::triage::resolve_named_decl;
-use archsig_eval::InvariantEvalOutcome;
+use crate::triage::{resolve_named_decl, scalar_to_ir_value};
 use archsig_eval::overlay::SnapshotOverlay;
+use archsig_eval::{
+    InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
+};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate, IrInvariant, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, UnifiedIr, Verdict, WireJson,
+    NextAction, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
 use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
@@ -29,18 +31,21 @@ use archsig_shigure::ir::revision::{
 };
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use archsig_shigure::solve_revision_task;
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct DiffEvalSummary<'a> {
     pub base_id: &'a str,
+    pub after_eval_snap: &'a str,
     pub target_label: &'a str,
     pub changed_slots: &'a [(String, String, Option<String>, Option<String>)],
     pub base_evals: &'a [InvariantEvalOutcome],
     pub after_evals: &'a [InvariantEvalOutcome],
     pub pre_findings: Vec<Finding>,
     pub pre_next_actions: Vec<NextAction>,
+    pub after_has_refuted: bool,
+    pub after_undetermined: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)>,
 }
 
 pub(crate) struct DiffRevisionArgs<'a> {
@@ -65,32 +70,53 @@ pub(crate) fn run_diff_revision(
     let cache_key = args.cache_key;
     let canonical_args = args.canonical_args;
     let inputs_doc = args.inputs_doc;
-    let coeff_domain = infer_diff_coeff_domain(base_snap, after_snap_opt);
+
+    let coeff_domain = match infer_diff_coeff_domain(base_snap, after_snap_opt, after_overlay_opt) {
+        Ok(d) => d,
+        Err(detail) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "diff",
+                    canonical_args,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail,
+                    backends_used: vec![BackendKind::Revision],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+
     let mut coord_domains: BTreeMap<String, BTreeSet<ScalarLit>> = BTreeMap::new();
+    let mut field_types: BTreeMap<String, ResolvedType> = BTreeMap::new();
     let mut before_assign = BTreeMap::new();
     let mut after_assign = BTreeMap::new();
-    let mut missing_before = BTreeSet::new();
 
     for (subj_id, subj) in &base_snap.subjects {
         for (fname, fs) in &subj.fields {
             let coord = format!("{subj_id}.{fname}");
             let ty = match fs {
-                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
             };
-            if !is_scalar_ty(ty) {
+            if !is_scalar_ty(&ty) {
                 continue;
             }
+            field_types.insert(coord.clone(), ty.clone());
             coord_domains.entry(coord.clone()).or_default();
             if let FieldState::Known { value, .. } = fs
-                && let Some(lit) = scalar_from_value_or_bool(value, ty, &coeff_domain)
+                && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
             {
                 coord_domains
                     .entry(coord.clone())
                     .or_default()
                     .insert(lit.clone());
-                before_assign.insert(coord.clone(), lit);
-            } else {
-                missing_before.insert(coord);
+                before_assign.insert(coord, lit);
             }
         }
     }
@@ -130,19 +156,42 @@ pub(crate) fn run_diff_revision(
         }
     }
 
+    if let Some(ov) = after_overlay_opt {
+        for ((subj_id, fname), val) in &ov.overrides {
+            let coord = format!("{subj_id}.{fname}");
+            let ty = field_types
+                .get(&coord)
+                .cloned()
+                .unwrap_or_else(|| infer_val_type(val));
+            if !is_scalar_ty(&ty) {
+                continue;
+            }
+            field_types.insert(coord.clone(), ty.clone());
+            coord_domains.entry(coord.clone()).or_default();
+            if let Some(lit) = scalar_from_value_or_bool(val, &ty, &coeff_domain) {
+                coord_domains
+                    .entry(coord.clone())
+                    .or_default()
+                    .insert(lit.clone());
+                after_assign.insert(coord, lit);
+            }
+        }
+    }
+
     if let Some(after_s) = after_snap_opt {
         for (subj_id, subj) in &after_s.subjects {
             for (fname, fs) in &subj.fields {
                 let coord = format!("{subj_id}.{fname}");
                 let ty = match fs {
-                    FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+                    FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
                 };
-                if !is_scalar_ty(ty) {
+                if !is_scalar_ty(&ty) {
                     continue;
                 }
+                field_types.insert(coord.clone(), ty.clone());
                 coord_domains.entry(coord.clone()).or_default();
                 if let FieldState::Known { value, .. } = fs
-                    && let Some(lit) = scalar_from_value_or_bool(value, ty, &coeff_domain)
+                    && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
                 {
                     coord_domains
                         .entry(coord.clone())
@@ -152,6 +201,33 @@ pub(crate) fn run_diff_revision(
                 }
             }
         }
+    }
+
+    if !summary_in.after_has_refuted
+        && let Some((code, ms, detail)) = &summary_in.after_undetermined
+    {
+        let slots = slot_keys_to_missing_slots(ctx.ir, summary_in.after_eval_snap, ms);
+        let acts = if *code == UndeterminedCode::ResourceLimitExceeded {
+            build_limit_actions_from_code(ctx.ir, *code, detail)
+        } else {
+            Vec::new()
+        };
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "diff",
+                canonical_args,
+                code: *code,
+                detail: detail.clone(),
+                backends_used: vec![BackendKind::Revision],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: slots,
+                next_actions: acts,
+                inputs_doc,
+            },
+        );
     }
 
     let is_extension = before_assign.keys().all(|k| after_assign.contains_key(k))
@@ -194,15 +270,56 @@ pub(crate) fn run_diff_revision(
     let snf_input = SnfBuildInput {
         ir: ctx.ir,
         base_id: summary_in.base_id,
+        after_eval_snap: summary_in.after_eval_snap,
         base_snap,
+        after_snap_opt,
         invs: &invs,
         domain: &coeff_domain,
         var_names: &var_names,
-        before_assign: &before_assign,
-        after_assign: &after_assign,
+        coord_domains: &coord_domains,
+        field_types: &field_types,
         force_snf_reuse: req.force_snf_reuse,
+        control: ctx.control,
     };
-    let (shared_constraints, snf_spec) = build_revision_constraints_and_snf(&snf_input);
+    let built_snf = match build_revision_constraints_and_snf(&snf_input) {
+        Ok(v) => v,
+        Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "diff",
+                canonical_args,
+                signal,
+                detail,
+                vec![BackendKind::Revision],
+                inputs_doc,
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    if let Some((code, detail)) = built_snf.stop {
+        let acts = if code == UndeterminedCode::ResourceLimitExceeded {
+            build_limit_actions_from_code(ctx.ir, code, &detail)
+        } else {
+            Vec::new()
+        };
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "diff",
+                canonical_args,
+                code,
+                detail,
+                backends_used: vec![BackendKind::Revision],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: acts,
+                inputs_doc,
+            },
+        );
+    }
 
     let coords: Vec<RevisionCoordSpec> = coord_domains
         .into_iter()
@@ -231,7 +348,7 @@ pub(crate) fn run_diff_revision(
         kind: rev_kind,
         coeff_domain,
         coords,
-        shared_constraints,
+        shared_constraints: built_snf.constraints,
         before: RevisionSideSpec {
             assignments: before_assign,
             extra_constraints: Vec::new(),
@@ -242,7 +359,7 @@ pub(crate) fn run_diff_revision(
         },
         explicit_delta_coords,
         probes: Vec::new(),
-        snf_spec,
+        snf_spec: built_snf.snf_spec,
         max_completions: ctx.ir.limits.max_enum_points,
         provenance: prov,
         undeclared_unobserved_slots: Vec::new(),
@@ -257,7 +374,7 @@ pub(crate) fn run_diff_revision(
                 UndeterminedOutcomeArgs {
                     command: "diff",
                     canonical_args,
-                    code: archsig_ir::UndeterminedCode::ApplicabilityConditionNotMet,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
                     detail: format!("revision task validation failed: {e:?}"),
                     backends_used: vec![BackendKind::Revision],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
@@ -341,10 +458,11 @@ pub(crate) fn run_diff_revision(
         }
     }
 
-    let has_regression = findings
-        .iter()
-        .any(|f| f.kind == archsig_ir::FindingKind::Regression);
-    let verdict = if has_regression {
+    let has_regression = findings.iter().any(|f| {
+        f.kind == archsig_ir::FindingKind::Regression
+            || f.kind == archsig_ir::FindingKind::Violation
+    });
+    let verdict = if summary_in.after_has_refuted || has_regression {
         Verdict::Refuted
     } else {
         map_shigure_verdict(&rev_out.verdict)
@@ -400,11 +518,11 @@ fn finalize_non_scalar_diff(
     canonical_args: &str,
     inputs_doc: WireJson,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let has_regression = summary_in
-        .pre_findings
-        .iter()
-        .any(|f| f.kind == archsig_ir::FindingKind::Regression);
-    let verdict = if has_regression {
+    let has_regression = summary_in.pre_findings.iter().any(|f| {
+        f.kind == archsig_ir::FindingKind::Regression
+            || f.kind == archsig_ir::FindingKind::Violation
+    });
+    let verdict = if summary_in.after_has_refuted || has_regression {
         Verdict::Refuted
     } else {
         Verdict::Established
@@ -461,6 +579,16 @@ fn finalize_non_scalar_diff(
     )
 }
 
+fn infer_val_type(v: &IrValue) -> ResolvedType {
+    match v {
+        IrValue::Int(_) => ResolvedType::Z,
+        IrValue::Rat(_) => ResolvedType::Q,
+        IrValue::Fp { modulus, .. } => ResolvedType::Fp(modulus.clone()),
+        IrValue::Bool(_) => ResolvedType::Bool,
+        _ => ResolvedType::Unit,
+    }
+}
+
 fn is_scalar_ty(ty: &ResolvedType) -> bool {
     matches!(
         ty,
@@ -481,9 +609,14 @@ fn scalar_from_value_or_bool(
     scalar_from_typed_ir_value(val, ty, domain)
 }
 
-fn infer_diff_coeff_domain(base: &IrSnapshot, after_opt: Option<&IrSnapshot>) -> CoeffDomain {
+fn infer_diff_coeff_domain(
+    base: &IrSnapshot,
+    after_opt: Option<&IrSnapshot>,
+    overlay_opt: Option<&SnapshotOverlay>,
+) -> Result<CoeffDomain, String> {
     let mut fps = BTreeSet::new();
     let mut has_q = false;
+    let mut has_z = false;
     for s in std::iter::once(base).chain(after_opt) {
         for subj in s.subjects.values() {
             for fs in subj.fields.values() {
@@ -492,6 +625,7 @@ fn infer_diff_coeff_domain(base: &IrSnapshot, after_opt: Option<&IrSnapshot>) ->
                 };
                 match ty {
                     ResolvedType::Q => has_q = true,
+                    ResolvedType::Z => has_z = true,
                     ResolvedType::Fp(p) => {
                         fps.insert(p.clone());
                     }
@@ -500,13 +634,31 @@ fn infer_diff_coeff_domain(base: &IrSnapshot, after_opt: Option<&IrSnapshot>) ->
             }
         }
     }
-    if has_q {
-        CoeffDomain::Q
-    } else if fps.len() == 1 {
-        CoeffDomain::Fp(fps.into_iter().next().unwrap_or_else(|| BigUint::from(2u8)))
-    } else {
-        CoeffDomain::Z
+    if let Some(ov) = overlay_opt {
+        for val in ov.overrides.values() {
+            match val {
+                IrValue::Rat(_) => has_q = true,
+                IrValue::Int(_) => has_z = true,
+                IrValue::Fp { modulus, .. } => {
+                    fps.insert(modulus.clone());
+                }
+                _ => {}
+            }
+        }
     }
+    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
+        return Err("mixed finite-field and integer/rational types across snapshots".to_owned());
+    }
+    if has_q && has_z {
+        return Err("mixed Z and Q scalar types across diff snapshots".to_owned());
+    }
+    if let Some(p) = fps.into_iter().next() {
+        return Ok(CoeffDomain::Fp(p));
+    }
+    if has_q {
+        return Ok(CoeffDomain::Q);
+    }
+    Ok(CoeffDomain::Z)
 }
 
 fn collect_diff_invariants<'a>(
@@ -532,21 +684,30 @@ fn collect_diff_invariants<'a>(
 struct SnfBuildInput<'a> {
     ir: &'a UnifiedIr,
     base_id: &'a str,
+    after_eval_snap: &'a str,
     base_snap: &'a IrSnapshot,
+    after_snap_opt: Option<&'a IrSnapshot>,
     invs: &'a [&'a IrInvariant],
     domain: &'a CoeffDomain,
     var_names: &'a [String],
-    before_assign: &'a BTreeMap<String, ScalarLit>,
-    after_assign: &'a BTreeMap<String, ScalarLit>,
+    coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
+    field_types: &'a BTreeMap<String, ResolvedType>,
     force_snf_reuse: bool,
+    control: &'a archsig_common::control::Control,
 }
 
-fn build_revision_constraints_and_snf(
-    inp: &SnfBuildInput<'_>,
-) -> (Vec<RevisionConstraintSpec>, Option<SnfRevisionSpec>) {
-    let mut constraints = Vec::new();
-    let mut base_rows: Vec<(Vec<ScalarLit>, ScalarLit)> = Vec::new();
+struct BuiltSnf {
+    constraints: Vec<RevisionConstraintSpec>,
+    snf_spec: Option<SnfRevisionSpec>,
+    stop: Option<(UndeterminedCode, String)>,
+}
 
+fn lower_linear_rows_for_snap(
+    inp: &SnfBuildInput<'_>,
+    snap: &IrSnapshot,
+    snap_id: &str,
+) -> Vec<(Vec<ScalarLit>, ScalarLit, String)> {
+    let mut rows = Vec::new();
     for inv in inp.invs {
         if inv.raw_ast.when_expr.is_some()
             || !inv.scalar_params.is_empty()
@@ -555,106 +716,215 @@ fn build_revision_constraints_and_snf(
             continue;
         }
         let (pname, _) = &inv.entity_params[0];
-        let Some(subj) = inp.base_snap.subjects.values().find(|s| {
-            inv.support_fields
-                .iter()
-                .any(|(ent, _)| ent == &s.type_qname || s.type_qname.ends_with(&format!(".{ent}")))
-        }) else {
-            continue;
-        };
-        let mut field_vars = BTreeMap::new();
-        for fname in subj.fields.keys() {
-            let coord = format!("{}.{fname}", subj.id);
-            if inp.var_names.contains(&coord) {
-                field_vars.insert((pname.clone(), fname.clone()), PolyExpr::StateVar(coord));
+        for subj in snap.subjects.values() {
+            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
+                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
+            });
+            if !matches_ent {
+                continue;
             }
-        }
-        let mut entity_params = BTreeSet::new();
-        entity_params.insert(pname.clone());
-        let env = PolyLowerEnv {
-            ir: inp.ir,
-            snapshot_id: Some(inp.base_id),
-            module_name: &inv.module,
-            domain: inp.domain.clone(),
-            var_polys: BTreeMap::new(),
-            entity_params,
-            field_vars,
-            post_field_vars: BTreeMap::new(),
-            arg_vars: BTreeMap::new(),
-        };
-        if let Ok(polys) = formula_to_poly_equations(&inv.raw_ast.body, &env) {
-            for (idx, poly) in polys.iter().enumerate() {
-                if let Ok((coeffs, rhs)) = poly_to_affine_row(poly, inp.var_names, inp.domain) {
-                    if is_scalar_zero(&rhs) {
-                        let terms: Vec<(ScalarLit, String)> = coeffs
-                            .iter()
-                            .zip(inp.var_names)
-                            .filter(|(c, _)| !is_scalar_zero(c))
-                            .map(|(c, v)| (c.clone(), v.clone()))
-                            .collect();
-                        let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
-                        if !terms.is_empty() {
-                            constraints.push(RevisionConstraintSpec {
-                                id: format!("rev_lin:{}:{idx}", inv.qname),
-                                support,
-                                predicate: RevisionPredicate::LinearZero { terms },
-                            });
-                        }
+            let mut field_vars = BTreeMap::new();
+            for fname in subj.fields.keys() {
+                let coord = format!("{}.{fname}", subj.id);
+                if inp.var_names.contains(&coord) {
+                    field_vars.insert((pname.clone(), fname.clone()), PolyExpr::StateVar(coord));
+                }
+            }
+            let mut ep = BTreeSet::new();
+            ep.insert(pname.clone());
+            let env = PolyLowerEnv {
+                ir: inp.ir,
+                snapshot_id: Some(snap_id),
+                module_name: &inv.module,
+                domain: inp.domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: ep,
+                field_vars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+            if let Ok(polys) = formula_to_poly_equations(&inv.raw_ast.body, &env) {
+                for (idx, poly) in polys.iter().enumerate() {
+                    if let Ok((coeffs, rhs)) = poly_to_affine_row(poly, inp.var_names, inp.domain) {
+                        rows.push((coeffs, rhs, format!("{}:{}:{idx}", inv.qname, subj.id)));
                     }
-                    base_rows.push((coeffs, rhs));
                 }
             }
         }
     }
+    rows
+}
+
+fn build_revision_constraints_and_snf(
+    inp: &SnfBuildInput<'_>,
+) -> archsig_eval::EvalResult<BuiltSnf> {
+    let mut constraints = Vec::new();
+    let before_rows = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
+    let after_rows = if let Some(after_s) = inp.after_snap_opt {
+        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap)
+    } else {
+        before_rows.clone()
+    };
+
+    for (coeffs, rhs, id_tag) in &before_rows {
+        if is_scalar_zero(rhs) {
+            let terms: Vec<(ScalarLit, String)> = coeffs
+                .iter()
+                .zip(inp.var_names)
+                .filter(|(c, _)| !is_scalar_zero(c))
+                .map(|(c, v)| (c.clone(), v.clone()))
+                .collect();
+            let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
+            if !terms.is_empty() {
+                constraints.push(RevisionConstraintSpec {
+                    id: format!("rev_lin:{id_tag}"),
+                    support,
+                    predicate: RevisionPredicate::LinearZero { terms },
+                });
+            }
+        }
+    }
+
+    // 非斉次・when付き・不等式制約も AllowedTuples として共有制約へ低下
+    for inv in inp.invs {
+        if !inv.scalar_params.is_empty() {
+            continue;
+        }
+        let already_linear = before_rows
+            .iter()
+            .any(|(_, r, tag)| is_scalar_zero(r) && tag.starts_with(&format!("{}:", inv.qname)));
+        if already_linear {
+            continue;
+        }
+        let mut rel_coords = Vec::new();
+        for (subj_id, subj) in &inp.base_snap.subjects {
+            for fname in subj.fields.keys() {
+                let coord = format!("{subj_id}.{fname}");
+                let matched = inv.support_fields.iter().any(|(ent, fld)| {
+                    fld == fname
+                        && (ent == &subj.type_qname
+                            || subj.type_qname.ends_with(&format!(".{ent}")))
+                });
+                if matched && inp.coord_domains.contains_key(&coord) {
+                    rel_coords.push((coord, subj_id.clone(), fname.clone()));
+                }
+            }
+        }
+        if rel_coords.is_empty() {
+            continue;
+        }
+        let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
+        let mut prod = 1usize;
+        for name in &sup_names {
+            let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
+            prod = prod.saturating_mul(sz.max(1));
+            if prod > inp.ir.limits.max_enum_points {
+                return Ok(BuiltSnf {
+                    constraints,
+                    snf_spec: None,
+                    stop: Some((
+                        UndeterminedCode::ResourceLimitExceeded,
+                        format!(
+                            "diff finite constraint enumeration exceeds max_enum_points ({})",
+                            inp.ir.limits.max_enum_points
+                        ),
+                    )),
+                });
+            }
+        }
+        let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
+        for name in &sup_names {
+            let vals: Vec<ScalarLit> = inp
+                .coord_domains
+                .get(name)
+                .map(|s| s.iter().cloned().collect())
+                .unwrap_or_default();
+            let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
+            for base in &tuples {
+                for v in &vals {
+                    let mut row = base.clone();
+                    row.push(v.clone());
+                    next.push(row);
+                }
+            }
+            tuples = next;
+        }
+        let mut valid_tuples = Vec::new();
+        for tup in tuples {
+            let mut overrides = BTreeMap::new();
+            for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
+                let coord = format!("{subj_id}.{fname}");
+                let ty = inp
+                    .field_types
+                    .get(&coord)
+                    .cloned()
+                    .unwrap_or(ResolvedType::Z);
+                overrides.insert(
+                    (subj_id.clone(), fname.clone()),
+                    scalar_to_ir_value(lit, &ty),
+                );
+            }
+            let opts = VerifyEvalOptions {
+                snapshot: Some(inp.base_id.to_owned()),
+                targets: vec![inv.qname.clone()],
+                bindings: BTreeMap::new(),
+                overlay: Some(SnapshotOverlay {
+                    snapshot_id: Some(inp.base_id.to_owned()),
+                    overrides,
+                    ..Default::default()
+                }),
+            };
+            let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
+            if outcomes
+                .first()
+                .is_some_and(|o| matches!(o.status, InvariantStatus::Established { .. }))
+            {
+                valid_tuples.push(tup);
+            }
+        }
+        constraints.push(RevisionConstraintSpec {
+            id: format!("rev_tup:{}", inv.qname),
+            support: sup_names.clone(),
+            predicate: RevisionPredicate::AllowedTuples {
+                coords: sup_names,
+                tuples: valid_tuples,
+            },
+        });
+    }
 
     let snf_spec = if matches!(inp.domain, CoeffDomain::Z | CoeffDomain::Q)
         && !inp.var_names.is_empty()
-        && (!base_rows.is_empty() || !inp.before_assign.is_empty())
+        && !before_rows.is_empty()
+        && !after_rows.is_empty()
     {
-        let zero = int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0));
-        let one = int_to_scalar(&BigInt::from(1), inp.domain).unwrap_or_else(|_| ScalarLit::int(1));
         let num_cols = inp.var_names.len();
-        let build_side = |assigns: &BTreeMap<String, ScalarLit>| {
-            let mut mat = Vec::new();
-            let mut rhs = Vec::new();
-            for (row, r) in &base_rows {
-                mat.push(row.clone());
-                rhs.push(r.clone());
-            }
-            for (col_idx, name) in inp.var_names.iter().enumerate() {
-                if let Some(val) = assigns.get(name) {
-                    let mut unit_row = vec![zero.clone(); num_cols];
-                    unit_row[col_idx] = one.clone();
-                    mat.push(unit_row);
-                    rhs.push(val.clone());
-                }
-            }
-            (mat, rhs)
-        };
-        let (m_before, rhs_before) = build_side(inp.before_assign);
-        let (m_after, rhs_after) = build_side(inp.after_assign);
-        if !m_before.is_empty() && !m_after.is_empty() {
-            let op_unchanged = m_before == m_after;
-            Some(SnfRevisionSpec {
-                coeff_domain: inp.domain.clone(),
-                m_before,
-                m_after,
-                num_cols,
-                rhs_before,
-                rhs_after,
-                op_in_common_p0: op_unchanged,
-                op_uniquely_determined: true,
-                force_reuse_existing_snf: inp.force_snf_reuse,
-                origin_label_only: false,
-            })
-        } else {
-            None
-        }
+        let m_before: Vec<Vec<ScalarLit>> = before_rows.iter().map(|(r, _, _)| r.clone()).collect();
+        let rhs_before: Vec<ScalarLit> =
+            before_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
+        let m_after: Vec<Vec<ScalarLit>> = after_rows.iter().map(|(r, _, _)| r.clone()).collect();
+        let rhs_after: Vec<ScalarLit> = after_rows.iter().map(|(_, rhs, _)| rhs.clone()).collect();
+        let op_unchanged = m_before == m_after;
+        Some(SnfRevisionSpec {
+            coeff_domain: inp.domain.clone(),
+            m_before,
+            m_after,
+            num_cols,
+            rhs_before,
+            rhs_after,
+            op_in_common_p0: op_unchanged,
+            op_uniquely_determined: true,
+            force_reuse_existing_snf: inp.force_snf_reuse,
+            origin_label_only: false,
+        })
     } else {
         None
     };
 
-    (constraints, snf_spec)
+    Ok(BuiltSnf {
+        constraints,
+        snf_spec,
+        stop: None,
+    })
 }
 
 fn is_scalar_zero(lit: &ScalarLit) -> bool {

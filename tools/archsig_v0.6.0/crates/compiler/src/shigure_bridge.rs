@@ -526,7 +526,7 @@ pub fn default_next_actions_for_undetermined(
             },
         ],
         UndeterminedCode::OperatorRevisionReuseRejected => vec![NextAction::RunCommand {
-            command: "archsig diff <base> <current> --no-cache".to_owned(),
+            command: "archsig diff <base> <current>".to_owned(),
             reason: format!("recompute SNF without incompatible decomposition reuse ({detail})"),
         }],
         UndeterminedCode::EmptyInterpretationFiber => vec![
@@ -546,8 +546,9 @@ pub fn default_next_actions_for_undetermined(
         ],
         UndeterminedCode::VisibilityInsufficient => vec![
             NextAction::RunCommand {
-                command: "archsig plan-obs --check-fibers".to_owned(),
-                reason: "plan additional observations to close visibility gap".to_owned(),
+                command: "archsig compose --visibility".to_owned(),
+                reason: "run visibility check/composition to resolve interface visibility gap"
+                    .to_owned(),
             },
             NextAction::AskHuman {
                 gate: HumanGate::AdoptRequiredLaw,
@@ -630,10 +631,24 @@ pub fn finalize_undetermined_outcome(
     cache_key: Option<&CommandCacheKey>,
     args: UndeterminedOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let eff_actions = if args.next_actions.is_empty() {
-        default_next_actions_for_undetermined(args.code, &args.detail)
-    } else {
+    let eff_actions = if !args.next_actions.is_empty() {
         args.next_actions
+    } else if args.code == UndeterminedCode::ResourceLimitExceeded {
+        build_limit_actions_from_code(ctx.ir, args.code, &args.detail)
+    } else if args.code == UndeterminedCode::UnobservedDependency && !args.missing_slots.is_empty()
+    {
+        args.missing_slots
+            .iter()
+            .map(|s| NextAction::RecordObservation {
+                snapshot: s.snapshot.clone(),
+                subject: s.subject.clone(),
+                field: s.field.clone(),
+                suggested_locations: s.suggested_locations.clone(),
+                reason: format!("observe missing slot `{}.{}`", s.subject, s.field),
+            })
+            .collect()
+    } else {
+        default_next_actions_for_undetermined(args.code, &args.detail)
     };
     let finding = make_undetermined_finding(
         format!("{}.undetermined.0", args.command),
@@ -677,4 +692,205 @@ pub fn finalize_undetermined_outcome(
             inputs_doc: args.inputs_doc,
         },
     )
+}
+
+pub(crate) struct EvalErrorHandleArgs<'a> {
+    pub command: &'a str,
+    pub canonical_args: &'a str,
+    pub cache_key: Option<&'a CommandCacheKey>,
+    pub snap_id: Option<&'a str>,
+    pub backends_used: Vec<BackendKind>,
+    pub inputs_doc: WireJson,
+}
+
+/// `EvalError` の種別に応じ、協調中断（124/130/143）・判定不能（exit 2）・異常エラー（64/65）を振り分ける。
+pub(crate) fn handle_eval_error(
+    ctx: &CompileCtx<'_>,
+    args: EvalErrorHandleArgs<'_>,
+    err: EvalError,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    match err {
+        EvalError::Interrupted { signal, detail } => finalize_interrupted(
+            ctx,
+            args.command,
+            args.canonical_args,
+            signal,
+            detail,
+            args.backends_used,
+            args.inputs_doc,
+        ),
+        EvalError::Undetermined {
+            code,
+            missing_slots,
+            detail,
+        } => {
+            let snap_ref = args
+                .snap_id
+                .or_else(|| missing_slots.iter().next().map(|(s, _, _)| s.as_str()));
+            let slots = snap_ref.map_or_else(Vec::new, |sid| {
+                slot_keys_to_missing_slots(ctx.ir, sid, &missing_slots)
+            });
+            let actions = if code == UndeterminedCode::ResourceLimitExceeded {
+                build_limit_actions_from_code(ctx.ir, code, &detail)
+            } else {
+                Vec::new()
+            };
+            finalize_undetermined_outcome(
+                ctx,
+                args.cache_key,
+                UndeterminedOutcomeArgs {
+                    command: args.command,
+                    canonical_args: args.canonical_args,
+                    code,
+                    detail,
+                    backends_used: args.backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: code == UndeterminedCode::EmptyInterpretationFiber,
+                    missing_slots: slots,
+                    next_actions: actions,
+                    inputs_doc: args.inputs_doc,
+                },
+            )
+        }
+        other => Err(eval_err_to_ir(other)),
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct FieldObserveCosts {
+    pub by_type_field: BTreeMap<(String, String), archsig_ir::model::IrRat>,
+    pub by_field: BTreeMap<String, archsig_ir::model::IrRat>,
+}
+
+impl FieldObserveCosts {
+    pub fn lookup(&self, type_qname: &str, field: &str) -> Option<&archsig_ir::model::IrRat> {
+        if let Some(c) = self
+            .by_type_field
+            .get(&(type_qname.to_owned(), field.to_owned()))
+        {
+            return Some(c);
+        }
+        let short = type_qname.rsplit('.').next().unwrap_or(type_qname);
+        if let Some(c) = self
+            .by_type_field
+            .get(&(short.to_owned(), field.to_owned()))
+        {
+            return Some(c);
+        }
+        self.by_field.get(field)
+    }
+}
+
+fn rat_lit_to_ir_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> archsig_ir::model::IrRat {
+    match r {
+        archsig_lang::ast::types::RatOrIntLit::Int(n) => {
+            archsig_ir::model::IrRat::new(n.clone(), BigInt::from(1))
+        }
+        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
+            archsig_ir::model::IrRat::new(num.clone(), den.clone())
+        }
+    }
+}
+
+fn record_expr_cost(
+    expr: &archsig_lang::ast::expr::Expr,
+    param_types: &BTreeMap<String, String>,
+    cost: archsig_ir::model::IrRat,
+    out: &mut FieldObserveCosts,
+) {
+    use archsig_lang::ast::expr::ExprKind;
+    match &expr.kind {
+        ExprKind::FieldAccess { target, field, .. } => {
+            if let ExprKind::Var(v) = &target.kind
+                && let Some(tq) = param_types.get(v)
+            {
+                out.by_type_field
+                    .entry((tq.clone(), field.clone()))
+                    .or_insert_with(|| cost.clone());
+            }
+            out.by_field.entry(field.clone()).or_insert(cost);
+        }
+        ExprKind::Rem { expr: inner, .. }
+        | ExprKind::Unary { expr: inner, .. }
+        | ExprKind::Annotated { expr: inner, .. }
+        | ExprKind::TupleIndex { target: inner, .. } => {
+            record_expr_cost(inner, param_types, cost, out);
+        }
+        ExprKind::Binary { lhs, rhs, .. } => {
+            record_expr_cost(lhs, param_types, cost.clone(), out);
+            record_expr_cost(rhs, param_types, cost, out);
+        }
+        ExprKind::Tuple(items) | ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
+            for it in items {
+                record_expr_cost(it, param_types, cost.clone(), out);
+            }
+        }
+        ExprKind::Call { args, .. } => {
+            for a in args {
+                record_expr_cost(a, param_types, cost.clone(), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn param_entity_types(
+    params: &[(String, archsig_lang::check::schema::ResolvedType)],
+) -> BTreeMap<String, String> {
+    params
+        .iter()
+        .filter_map(|(name, ty)| match ty {
+            archsig_lang::check::schema::ResolvedType::Entity(q)
+            | archsig_lang::check::schema::ResolvedType::Arrow(q) => {
+                Some((name.clone(), q.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// `view` / `expose` / `change` に宣言された `observe_cost` を統合収集する。
+pub(crate) fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
+    use archsig_lang::ast::law::{ChangeClause, ExposeClause};
+    let mut out = FieldObserveCosts::default();
+
+    for v in ir.visibility_cover.views.values() {
+        if let Some(cost) = &v.observe_cost {
+            for (ent, fld) in &v.support_fields {
+                out.by_type_field
+                    .entry((ent.clone(), fld.clone()))
+                    .or_insert_with(|| cost.clone());
+                out.by_field
+                    .entry(fld.clone())
+                    .or_insert_with(|| cost.clone());
+            }
+        }
+    }
+    for ex in ir.visibility_cover.exposes.values() {
+        let pt = param_entity_types(&ex.params);
+        for cl in &ex.raw_ast.clauses {
+            match cl {
+                ExposeClause::ObserveCost { expr, cost, .. } => {
+                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+                }
+                ExposeClause::OptionalReads {
+                    expr,
+                    cost: Some(c),
+                    ..
+                } => {
+                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(c), &mut out);
+                }
+                _ => {}
+            }
+        }
+    }
+    for ch in ir.change_model.changes.values() {
+        let pt = param_entity_types(&ch.params);
+        for cl in &ch.raw_ast.clauses {
+            if let ChangeClause::ObserveCost { expr, cost, .. } = cl {
+                record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+            }
+        }
+    }
+    out
 }
