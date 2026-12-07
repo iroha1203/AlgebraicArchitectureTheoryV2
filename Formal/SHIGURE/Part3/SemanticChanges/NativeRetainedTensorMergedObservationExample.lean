@@ -14,7 +14,11 @@ private abbrev scalars := CommAlgCat.of ℚ ℚ
 
 private abbrev U := OneReadContext.context theory true
 private abbrev V := OneReadContext.context mergedTheory true
-private abbrev admissible := OneReadContext.supported mergingProgram mergedNames rfl true
+/-- The original merged change supports the selected source and target reads. -/
+private theorem admissible :
+    Supported mergingProgram (OneReadContext.context theory true)
+      (OneReadContext.context mergedTheory (mergedNames.onTotal true)) :=
+  OneReadContext.supported mergingProgram mergedNames rfl true
 private abbrev selected := restrictedInterpretation mergingProgram U V admissible
 private abbrev a := SignatureNames.identity U.selected.signature
 private abbrev b := OneReadContext.names (P := theory) (Q := mergedTheory) mergedNames true

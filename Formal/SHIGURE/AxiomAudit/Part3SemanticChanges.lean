@@ -1125,7 +1125,11 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.sourceFixed,
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.targetFixed,
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.fixedMap,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.merged_retained_target_partial_at_one
+  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.merged_retained_target_partial_at_one,
+  SHIGURE.SemanticChanges.TensorTheory.expressionSupport_eq_of_heq,
+  SHIGURE.SemanticChanges.TensorTheory.Substitution.ofNames_comp_cancel,
+  SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise.named_comp,
+  SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise.retained_names_square
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

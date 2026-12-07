@@ -85,6 +85,12 @@ private theorem namedComp {A B C : Signature.{u}}
     exact (comp_names_inner_quantity (.ofNames g) f q).trans
       ((namedQuantity g (f.onQuantity q)).trans (namedQuantity (g.comp f) q).symm)
 
+omit [CommRing k] in
+/-- The substitution of a composite name assignment can be factored through the two named programs. -/
+theorem named_comp {A B C : Signature.{u}} (g : SignatureNames B C) (f : SignatureNames A B) :
+    (Substitution.ofNames (k := k) g).comp (.ofNames f) = .ofNames (g.comp f) :=
+  namedComp g f
+
 /-- Equal written substitutions give the existing primitive comparison witness. -/
 theorem equivalent_of_programs {A B : TensorTheory.Presentation k}
     (i j : TensorTheory.Interpretation A B) (same : i.toSubstitution = j.toSubstitution) :
@@ -147,6 +153,14 @@ private theorem retainedPrograms (n : Subsignature K.signature P.signature) (U :
       (Substitution.ofNames n.val).comp (.ofNames (TensorTheory.sharedNames (K := emptyLaws K) n U).val) := by
   rw [namedComp n.val (TensorTheory.sharedNames (K := emptyLaws K) n U).val]
   exact Context.namesOfLE_square (ambientInside n U)
+
+omit [CommRing k] in
+/-- The retained name inclusion gives the same programs through the selected endpoint and
+through the shared vocabulary. -/
+theorem retained_names_square (n : Subsignature K.signature P.signature) (U : Context P) :
+    (Substitution.ofNames (k := k) U.names.val).comp (.ofNames (retainedNames n U).val) =
+      (Substitution.ofNames n.val).comp (.ofNames (retainedContext n U).names.val) :=
+  retainedPrograms n U
 
 /-- The original whole fixed tensor data restricted to its actual shared preimage. -/
 def retainedData (n : Subsignature K.signature P.signature) (U : Context P)

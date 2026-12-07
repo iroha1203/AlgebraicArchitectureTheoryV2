@@ -28,7 +28,7 @@ abbrev U : Context sourceTheory := retainRead sourceTheory true
 abbrev V : Context targetTheory := retainRead targetTheory true
 
 /-- The same original interpretation respects these two contexts, including their relation and partial names. -/
-def admissible : Supported mergingProgram U V where
+theorem admissible : Supported mergingProgram U V where
   programs := TensorTheory.OneReadContext.supported mergingProgram.program ambientNames rfl true
   relationNames _ := Set.mem_univ _
   partialNames _ := Set.mem_univ _

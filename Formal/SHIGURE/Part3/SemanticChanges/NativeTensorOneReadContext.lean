@@ -66,14 +66,13 @@ theorem dropsOtherRead (o q : P.signature.Total) (other : q ≠ o) :
     Declaration.total q ∉ (context P o).kept :=
   fun ⟨_, h⟩ => other h.symm
 
+/-- The declaration support of the selected read respects heterogeneous equality at equal shapes. -/
 private theorem sameSupport (Q : Presentation k)
     {X Y X' Y' : TensorShape Q.signature.SortType}
     {e : TensorExpression k Q.signature X Y} {e' : TensorExpression k Q.signature X' Y'}
     (inputs : X = X') (output : Y = Y') (h : HEq e e') :
-    expressionSupport Q e = expressionSupport Q e' := by
-  cases inputs
-  cases output
-  exact congrArg (expressionSupport Q) (eq_of_heq h)
+    expressionSupport Q e = expressionSupport Q e' :=
+  expressionSupport_eq_of_heq Q inputs output h
 
 variable [CommRing k]
 

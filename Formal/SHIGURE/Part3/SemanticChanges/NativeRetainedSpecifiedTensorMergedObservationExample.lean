@@ -20,12 +20,14 @@ private theorem observation_eq :
     (fun r => nomatch r) (fun p => nomatch p) scalars
     (X := pulled.val) (B := Retained.target) originalPullback
 
-private def sourceOutput :
+/-- The source read uses the output carrier of the original fixed data. -/
+private theorem sourceOutput :
     retainedSource.val.obj.carrier false = data.carrier valueSort :=
   fixedObservationOutput (P := U.selected) (data := data)
     names scalars retainedSource (s := false) (r := valueSort) resultName
 
-private def targetOutput :
+/-- The pulled-back read uses the output carrier of the original fixed data. -/
+private theorem targetOutput :
     pulled.val.obj.carrier false = data.carrier valueSort :=
   fixedObservationOutput (P := U.selected) (data := data)
     names scalars pulled (s := false) (r := valueSort) resultName

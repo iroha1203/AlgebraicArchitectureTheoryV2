@@ -57,11 +57,8 @@ private theorem support_heq {P : Presentation k}
     {X Y X' Y' : TensorShape P.signature.SortType}
     {e : TensorExpression k P.signature X Y} {e' : TensorExpression k P.signature X' Y'}
     (hx : X = X') (hy : Y = Y') (he : HEq e e') :
-    expressionSupport P e = expressionSupport P e' := by
-  cases hx
-  cases hy
-  cases he
-  rfl
+    expressionSupport P e = expressionSupport P e' :=
+  expressionSupport_eq_of_heq P hx hy he
 
 /-- named totalのsupportは、そのtarget primitive名そのものを含む。 -/
 private theorem named_total_support (sourceNames : Subsignature K.signature P.signature) (n : Subsignature K.signature Q.signature)
@@ -165,27 +162,15 @@ omit [CommRing k] in
 /-- 元のtyped name合成をプログラム合成に接続する。 -/
 private theorem named_composition {A B C : Signature.{u}}
     (g : SignatureNames B C) (f : SignatureNames A B) :
-    (Substitution.ofNames (k := k) g).comp (.ofNames f) = .ofNames (g.comp f) := by
-  apply subst_ext_pointwise
-    (i := (Substitution.ofNames (k := k) g).comp (.ofNames f))
-    (j := Substitution.ofNames (k := k) (g.comp f)) rfl
-  · intro op
-    exact (comp_names_inner_total (.ofNames g) f op).trans
-      ((namedTotal g (f.onTotal op)).trans (namedTotal (g.comp f) op).symm)
-  · intro q
-    exact (comp_names_inner_quantity (.ofNames g) f q).trans
-      ((namedQuantity g (f.onQuantity q)).trans (namedQuantity (g.comp f) q).symm)
+    (Substitution.ofNames (k := k) g).comp (.ofNames f) = .ofNames (g.comp f) :=
+  named_comp g f
 
 omit [CommRing k] in
-/-- 分離先のprivate retainedProgramsを参照せず、公開namesOfLE_squareから再取得する。 -/
+/-- retained nameの平方を、元の共有比較木が使うraw contextに適用する。 -/
 private theorem retained_name_programs (n : Subsignature K.signature P.signature) (U : Context P) :
     (Substitution.ofNames (k := k) U.names.val).comp (.ofNames (retainedNames (K := K) n U).val) =
-      (Substitution.ofNames n.val).comp (.ofNames (rawSharedContext (K := K) (B := P) n n U).names.val) := by
-  calc
-    _ = Substitution.ofNames (k := k) (n.val.comp (rawSharedContext (K := K) (B := P) n n U).names.val) := by
-      unfold retainedNames
-      exact Context.namesOfLE_square _
-    _ = _ := (named_composition n.val (rawSharedContext (K := K) (B := P) n n U).names.val).symm
+      (Substitution.ofNames n.val).comp (.ofNames (rawSharedContext (K := K) (B := P) n n U).names.val) :=
+  retained_names_square (K := K) n U
 
 omit [CommRing k] in
 /-- 分離先private ambientInsideを名指しせず、公開namesOfLE_sortからsort平方を得る。 -/
@@ -249,43 +234,11 @@ private theorem original_shared_supported
       exact nomatch l
 
 omit [CommRing k] in
-/-- 公開expression_rename_injectiveにより、名前包含へのpostcomposeを消去する。
-既存同等補題はTensorDeclarationContexts内でprivateなので直接参照しない。 -/
+/-- 名前包含へのpostcomposeで一致するプログラムは、元の署名でも一致する。 -/
 private theorem cancel_named_postcomposition {A B C : Signature.{u}} (n : Subsignature B C)
     {i j : Substitution k A B}
-    (same : (Substitution.ofNames n.val).comp i = (Substitution.ofNames n.val).comp j) : i = j := by
-  have sorts : i.onSort = j.onSort := by
-    funext s
-    exact n.property.1 (congrFun (congrArg Substitution.onSort same) s)
-  apply subst_ext_pointwise (i := i) (j := j) sorts
-  · intro f
-    have field {a b : Substitution k A C} (e : a = b) (op : A.Total) :
-        HEq (a.total op) (b.total op) := by
-      cases e
-      rfl
-    have fields := field same f
-    have li := (substitution_comp_total_heq i (.ofNames n.val) f).trans
-      (heq_of_eq (Substitution.ofNames_expression n.val (i.total f)))
-    have lj := (substitution_comp_total_heq j (.ofNames n.val) f).trans
-      (heq_of_eq (Substitution.ofNames_expression n.val (j.total f)))
-    exact expression_rename_injective n
-      (congrArg (fun g => (TensorShape.arguments ((A.totalArity f).inputs.map g)).rename n.val.onSort) sorts)
-      (congrArg (fun g => (TensorShape.sort (g (A.totalArity f).output)).rename n.val.onSort) sorts)
-      (li.symm.trans (fields.trans lj))
-  · intro q
-    have field {a b : Substitution k A C} (e : a = b) (op : A.Quantity) :
-        HEq (a.quantity op) (b.quantity op) := by
-      cases e
-      rfl
-    have fields := field same q
-    have li := (substitution_comp_quantity_heq i (.ofNames n.val) q).trans
-      (heq_of_eq (Substitution.ofNames_expression n.val (i.quantity q)))
-    have lj := (substitution_comp_quantity_heq j (.ofNames n.val) q).trans
-      (heq_of_eq (Substitution.ofNames_expression n.val (j.quantity q)))
-    exact expression_rename_injective n
-      (congrArg (fun g => (TensorShape.arguments ((A.quantityArity q).inputs.map g)).rename n.val.onSort) sorts)
-      (congrArg (fun g => (TensorShape.sort (g (A.quantityArity q).output)).rename n.val.onSort) sorts)
-      (li.symm.trans (fields.trans lj))
+    (same : (Substitution.ofNames n.val).comp i = (Substitution.ofNames n.val).comp j) : i = j :=
+  Substitution.ofNames_comp_cancel n same
 
 /-- 空Lawの実retained sourceから選択presentationへの名前付き解釈。 -/
 def retainedNameInterpretation (n : Subsignature K.signature P.signature) (U : Context P) :
@@ -628,7 +581,7 @@ private def totalWitness (i : TensorTheory.Specified.Interpretation P Q)
   quantity q := w.quantity q
 
 /-- 原木supportも、同じselected total names上でfieldwiseに読む。 -/
-private def totalTrees (i : TensorTheory.Specified.Interpretation P Q)
+private theorem totalTrees (i : TensorTheory.Specified.Interpretation P Q)
     (nP : Subsignature K P.signature) (nQ : Subsignature K Q.signature)
     (U : TensorTheory.Specified.Context P) (V : TensorTheory.Specified.Context Q)
     (w : ComparisonWitness
@@ -799,18 +752,8 @@ private def rawNamedSubstitution {R : Type u} {S T : Signature.{u}}
 /-- name-only total/quantityプログラム合成は、公開SignatureNames.compそのもの。 -/
 private theorem compose_named_programs {R : Type u} [CommRing R]
     {S T W : Signature.{u}} (f : SignatureNames S T) (g : SignatureNames T W) :
-    (Substitution.ofNames (k := R) g).comp (.ofNames f) = .ofNames (g.comp f) := by
-  apply subst_ext_pointwise
-    (i := (Substitution.ofNames (k := R) g).comp (.ofNames f))
-    (j := Substitution.ofNames (k := R) (g.comp f)) rfl
-  · intro op
-    exact (comp_names_inner_total (.ofNames g) f op).trans
-      ((RetainedPointwise.namedTotal g (f.onTotal op)).trans
-        (RetainedPointwise.namedTotal (g.comp f) op).symm)
-  · intro q
-    exact (comp_names_inner_quantity (.ofNames g) f q).trans
-      ((RetainedPointwise.namedQuantity g (f.onQuantity q)).trans
-        (RetainedPointwise.namedQuantity (g.comp f) q).symm)
+    (Substitution.ofNames (k := R) g).comp (.ofNames f) = .ofNames (g.comp f) :=
+  RetainedPointwise.named_comp g f
 
 /-- 任意の元diagramで、二段のtyped name restrictionは合成name restrictionに等しい。 -/
 theorem domainStructure_named_comp {R : Type u} [CommRing R]
