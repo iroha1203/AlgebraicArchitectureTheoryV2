@@ -358,5 +358,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotien
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotientContext
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotientDistinction
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextQuotientSupport
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSignFixture
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSignReadout
 
 /-! # Admissible rules and conditional changes with fixed identification -/

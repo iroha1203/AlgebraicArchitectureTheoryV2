@@ -150,6 +150,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotien
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotientContext
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialOmittedLawQuotientDistinction
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextQuotientSupport
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSignFixture
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSignReadout
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -1962,7 +1964,11 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.OmittedLawQuotient.rawRetainedTheory_arrows_ne,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.OmittedLawQuotient.originalTheory_arrows_eq,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.OmittedLawQuotient.not_raw_indexedEndpointQuotientSupport,
-  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properOriginalContext_quotientSupport
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properOriginalContext_quotientSupport,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properSignMarkedRecord,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properSignContextFunctor,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properSignContext_identity_comparison,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properSignContext_identification_retained
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

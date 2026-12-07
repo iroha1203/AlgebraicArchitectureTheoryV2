@@ -29,7 +29,13 @@ local notation "vertex" => selectedVertex Q edge side
 
 /-- The comparison arrows of the original endpoint fiber are all retained.
 Each object also presents its original external quotient base by the same
-original index used for supported context restriction. -/
+original index used for supported context restriction.
+
+The induced category keeps the arrow set of the endpoint fiber in Construction
+8.8. An object mark supplies the representative needed to restrict its external
+identification by Construction 7.5. Keeping the mark on objects gives a
+well-defined object assignment while retaining every original comparison
+between the chosen objects. -/
 abbrev MarkedIndexedEndpoint (E : IndexedSemanticDiagram P (R := R)) :=
   letI := indexedSemanticGroupoid (R := R) P Q same T
   InducedCategory (EndpointFiber endpoint ((endpoint).obj E))

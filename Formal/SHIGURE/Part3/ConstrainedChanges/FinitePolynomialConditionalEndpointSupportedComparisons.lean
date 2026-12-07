@@ -68,7 +68,12 @@ local notation "Torig" => T.theory.toTheoryIndex.theory v
 
 /-- The original supported identifications of the chosen representatives
 at a fixed target index. Their inputs are equalities in the original
-quotient theory, independent of any external state. -/
+quotient theory, independent of any external state.
+
+Construction 7.5 uses supported derivations to restrict quotient comparisons.
+Taking them for all equalities into the fixed index supplies a single input for
+the entire endpoint functor in Construction 8.8. The comparison proof can then
+use the witness selected by the original triangle of each arrow. -/
 def IndexedEndpointQuotientSupport : Prop :=
   ∀ (i : I) (f g : i ⟶ j), (Torig).map f = (Torig).map g →
     Nonempty {w : ComparisonWitness
