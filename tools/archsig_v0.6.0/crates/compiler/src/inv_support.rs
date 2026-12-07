@@ -2,8 +2,8 @@
 
 use crate::inv_mixed_guard::{
     MixedGuardSummary, MixedViewOutcome, capture_mixed_guard_summary, emit_branch_guard_field,
-    emit_branch_guard_unscoped, emit_branch_guard_view_param, restore_mixed_var_guard,
-    set_mixed_var_guard, visit_mixed_branch_guard,
+    emit_branch_guard_unscoped, emit_branch_guard_view_param, expr_may_eval_to_non_tqv,
+    restore_mixed_var_guard, set_mixed_var_guard, visit_mixed_branch_guard,
 };
 use crate::inv_subject_collect::{expr_mentions_any_var, peel_option_ty};
 use crate::inv_type_infer::{
@@ -239,6 +239,52 @@ pub(crate) fn set_tq_var(tq_vars: &mut BTreeSet<String>, name: &str, tainted: bo
     let was_tq = tq_vars.contains(name);
     restore_tq_var(tq_vars, name, tainted);
     was_tq
+}
+
+fn expr_has_conditional_branch(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::If { .. }
+        | ExprKind::Match { .. }
+        | ExprKind::Call { .. }
+        | ExprKind::Quant { .. } => true,
+        ExprKind::Binary { op, lhs, rhs } => {
+            matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies)
+                || expr_has_conditional_branch(lhs)
+                || expr_has_conditional_branch(rhs)
+        }
+        ExprKind::Index {
+            target: a,
+            index: b,
+        } => expr_has_conditional_branch(a) || expr_has_conditional_branch(b),
+        ExprKind::Let { value, body, .. } => {
+            expr_has_conditional_branch(value) || expr_has_conditional_branch(body)
+        }
+        ExprKind::FieldAccess { target, .. }
+        | ExprKind::OwnedAll { owner: target, .. }
+        | ExprKind::Some(target)
+        | ExprKind::Annotated { expr: target, .. }
+        | ExprKind::Count(target)
+        | ExprKind::Sum(target)
+        | ExprKind::Rem { expr: target, .. }
+        | ExprKind::TupleIndex { target, .. }
+        | ExprKind::Pow { base: target, .. }
+        | ExprKind::Unary { expr: target, .. } => expr_has_conditional_branch(target),
+        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
+            xs.iter().any(expr_has_conditional_branch)
+        }
+        ExprKind::Unit
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Int(_)
+        | ExprKind::Rat { .. }
+        | ExprKind::Fp(_)
+        | ExprKind::None
+        | ExprKind::Var(_)
+        | ExprKind::Ctor(_)
+        | ExprKind::QualDecl(_)
+        | ExprKind::ListComp { .. }
+        | ExprKind::SetComp { .. } => false,
+    }
 }
 
 pub(crate) fn visit_with_guards(
@@ -512,7 +558,10 @@ fn visit_expr(
                     }
                 } else {
                     vctx.info.support_fields.insert(pair.clone());
-                    if vctx.in_branch_guard {
+                    let mixed_non_tqv_target = vctx.in_type_quant
+                        && expr_mentions_any_var(target, &vctx.type_quant_vars)
+                        && expr_may_eval_to_non_tqv(vctx, module_name, target, vars);
+                    if vctx.in_branch_guard || mixed_non_tqv_target {
                         emit_branch_guard_field(vctx, pair.clone());
                     }
                     if vctx.in_type_quant {
@@ -646,19 +695,37 @@ fn visit_expr(
             t_has || i_has
         }
         ExprKind::Binary { op, lhs, rhs } => {
-            let inner_guard = vctx.in_type_quant
-                && matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies)
-                && !vctx.type_quant_vars.is_empty();
-            let lhs_bg = inner_guard && !expr_mentions_any_var(lhs, &vctx.type_quant_vars);
-            let rhs_bg = inner_guard && !expr_mentions_any_var(rhs, &vctx.type_quant_vars);
+            let has_tqv = vctx.in_type_quant && !vctx.type_quant_vars.is_empty();
+            let inner_guard =
+                has_tqv && matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies);
+            let lhs_tqv = has_tqv && expr_mentions_any_var(lhs, &vctx.type_quant_vars);
+            let rhs_tqv = has_tqv && expr_mentions_any_var(rhs, &vctx.type_quant_vars);
+            let (eq_lhs_bg, eq_rhs_bg) = if has_tqv && matches!(op, BinaryOp::Eq | BinaryOp::NotEq)
+            {
+                let is_bool_eq = matches!(
+                    infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, lhs, vars),
+                    Some(ResolvedType::Bool)
+                ) || matches!(
+                    infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, rhs, vars),
+                    Some(ResolvedType::Bool)
+                );
+                (
+                    !lhs_tqv && rhs_tqv && (is_bool_eq || expr_has_conditional_branch(rhs)),
+                    !rhs_tqv && lhs_tqv && (is_bool_eq || expr_has_conditional_branch(lhs)),
+                )
+            } else {
+                (false, false)
+            };
+            let lhs_bg = (inner_guard && !lhs_tqv) || eq_lhs_bg;
+            let rhs_bg = (inner_guard && !rhs_tqv) || eq_rhs_bg;
             let lhs_qg = vctx.in_type_quant && *op == BinaryOp::Implies;
             let l_has = visit_with_guards(vctx, module_name, lhs, vars, lhs_bg, lhs_qg);
             let r_has = visit_with_guards(vctx, module_name, rhs, vars, rhs_bg, false);
             if inner_guard {
-                if !lhs_bg {
+                if lhs_tqv {
                     visit_mixed_branch_guard(vctx, module_name, lhs, vars);
                 }
-                if !rhs_bg && matches!(op, BinaryOp::And | BinaryOp::Or) {
+                if rhs_tqv && matches!(op, BinaryOp::And | BinaryOp::Or) {
                     visit_mixed_branch_guard(vctx, module_name, rhs, vars);
                 }
             }
@@ -709,8 +776,11 @@ fn visit_expr(
             then_branch,
             else_branch,
         } => {
-            let t_has = visit_expr(vctx, module_name, then_branch, vars);
-            let e_has = visit_expr(vctx, module_name, else_branch, vars);
+            let mix_if = vctx.in_type_quant && !vctx.type_quant_vars.is_empty();
+            let then_bg = mix_if && !expr_mentions_any_var(then_branch, &vctx.type_quant_vars);
+            let else_bg = mix_if && !expr_mentions_any_var(else_branch, &vctx.type_quant_vars);
+            let t_has = visit_with_guards(vctx, module_name, then_branch, vars, then_bg, false);
+            let e_has = visit_with_guards(vctx, module_name, else_branch, vars, else_bg, false);
             let cond_is_bg = !vctx.in_type_quant && (t_has || e_has);
             let c_has = visit_with_guards(
                 vctx,
@@ -762,7 +832,10 @@ fn visit_expr(
                     ));
                     bind_var_opt(vars, k, t);
                 }
-                arms_has |= visit_expr(vctx, module_name, &arm.body, vars);
+                let arm_bg = vctx.in_type_quant
+                    && !vctx.type_quant_vars.is_empty()
+                    && !expr_mentions_any_var(&arm.body, &vctx.type_quant_vars);
+                arms_has |= visit_with_guards(vctx, module_name, &arm.body, vars, arm_bg, false);
                 for (k, prev, prev_tq, prev_tqv, prev_let, prev_mvar) in saved {
                     restore_mixed_var_guard(&mut vctx.mixed_var_guards, &k, prev_mvar);
                     restore_tq_var(&mut vctx.let_bound_vars, &k, prev_let);

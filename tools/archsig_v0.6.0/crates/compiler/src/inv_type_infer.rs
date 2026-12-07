@@ -354,8 +354,8 @@ pub(crate) fn infer_expr_ty(
             .or_else(|| infer_expr_ty(ir, module_name, using_schemas, else_branch, vars)),
         ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
             let elem = items
-                .first()
-                .and_then(|e| infer_expr_ty(ir, module_name, using_schemas, e, vars))?;
+                .iter()
+                .find_map(|e| infer_expr_ty(ir, module_name, using_schemas, e, vars))?;
             if matches!(expr.kind, ExprKind::ListLit(_)) {
                 Some(ResolvedType::List(Box::new(elem)))
             } else {
@@ -460,5 +460,69 @@ pub(crate) fn collect_pattern_vars(
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::{SourceFile, Span};
+
+    #[test]
+    fn infer_list_and_set_lit_skips_leading_untyped_none() -> Result<(), String> {
+        let ws = "workspace U {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let sch = "schema S version 1 {\n  entity Child \"ch\" { k: Z \"k\"; }\n}\n".to_owned();
+        let law = "law L using S {\n  invariant required ok(c: Child) { c.k >= 0 }\n}\n".to_owned();
+        let map = "archmap M using S {\n  origin o1 observed via runtime_observation @ \"u.rs:1\";\n  snapshot s1 by o1 { subject c1: Child { k = 1; } }\n}\n"
+            .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let pw = parse_workspace_file(&f0).map_err(|e| format!("{e:?}"))?;
+        let ps = parse_schema_file(&f1).map_err(|e| format!("{e:?}"))?;
+        let pl = parse_law_file(&f2).map_err(|e| format!("{e:?}"))?;
+        let pm = parse_archmap_file(&f3).map_err(|e| format!("{e:?}"))?;
+        let checked = check_bundle(vec![f0, f1, f2, f3], &pw, &[ps], &[pl], &[pm], None)
+            .map_err(|e| format!("{e:?}"))?;
+        let ir = archsig_ir::lower_bundle(&checked, None).map_err(|e| format!("{e:?}"))?;
+        let sp = Span::new(0, 0, 0);
+        let none_expr = Expr {
+            kind: ExprKind::None,
+            span: sp,
+        };
+        let some_c = Expr {
+            kind: ExprKind::Some(Box::new(Expr {
+                kind: ExprKind::Var("c".to_owned()),
+                span: sp,
+            })),
+            span: sp,
+        };
+        let list_expr = Expr {
+            kind: ExprKind::ListLit(vec![none_expr.clone(), some_c.clone()]),
+            span: sp,
+        };
+        let set_expr = Expr {
+            kind: ExprKind::SetLit(vec![none_expr, some_c]),
+            span: sp,
+        };
+        let vars = BTreeMap::from([("c".to_owned(), ResolvedType::Entity("S.Child".to_owned()))]);
+        let expected_elem =
+            ResolvedType::Option(Box::new(ResolvedType::Entity("S.Child".to_owned())));
+        assert_eq!(
+            infer_expr_ty(&ir, "L", &[], &list_expr, &vars),
+            Some(ResolvedType::List(Box::new(expected_elem.clone())))
+        );
+        assert_eq!(
+            infer_expr_ty(&ir, "L", &[], &set_expr, &vars),
+            Some(ResolvedType::Set(Box::new(expected_elem)))
+        );
+        Ok(())
     }
 }

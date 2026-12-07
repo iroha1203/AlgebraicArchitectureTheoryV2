@@ -5,8 +5,9 @@ use crate::inv_support::{
     SupportWalkCtx, resolve_view_callee, restore_tq_var, restore_var, set_tq_var, visit_with_guards,
 };
 use crate::inv_type_infer::{
-    bind_var_opt, collect_pattern_vars, infer_expr_ty, resolve_type_expr_ir,
+    bind_var_opt, collect_pattern_vars, infer_expr_ty, resolve_type_expr_ir, resolve_view_ir,
 };
+use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use archsig_ir::model::IrView;
 use archsig_lang::ast::expr::{Expr, ExprKind, QuantDomain};
 use archsig_lang::check::schema::ResolvedType;
@@ -18,6 +19,7 @@ pub(crate) struct MixedGuardSummary {
     pub unscoped: bool,
     pub view_params: BTreeSet<usize>,
     pub tqv_view_params: BTreeSet<usize>,
+    pub may_be_non_tqv_val: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -25,6 +27,7 @@ pub(crate) struct MixedViewOutcome {
     pub body_summary: MixedGuardSummary,
     pub guard_params: Vec<bool>,
     pub used_tqv_params: Vec<bool>,
+    pub returns_non_tqv: bool,
 }
 
 pub(crate) fn emit_branch_guard_field(vctx: &mut SupportWalkCtx<'_>, pair: (String, String)) {
@@ -132,8 +135,9 @@ pub(crate) fn capture_mixed_guard_summary(
     vctx.view_stack = saved_view_stack;
     *vctx.view_has_type_quant = saved_vhtq;
     *vctx.visited_views = saved_visited;
-    let captured = vctx.capture_sink.take().unwrap_or_default();
+    let mut captured = vctx.capture_sink.take().unwrap_or_default();
     vctx.capture_sink = saved_sink;
+    captured.may_be_non_tqv_val = expr_may_eval_to_non_tqv(vctx, module_name, expr, vars);
     captured
 }
 
@@ -184,6 +188,8 @@ fn eval_mixed_view_one_pass(
     let tqv_vp_set = std::mem::take(&mut raw_summary.tqv_view_params);
     let local_guard_params = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
     let local_used_tqv = std::mem::replace(&mut vctx.view_used_tqv_params, saved_vtqv_used);
+    let cur_returns_non_tqv =
+        expr_may_eval_to_non_tqv(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
 
     vctx.scc_changed = saved_scc_changed;
     vctx.scc_hit_cycle = saved_scc_cycle;
@@ -206,11 +212,7 @@ fn eval_mixed_view_one_pass(
         .mixed_view_guards
         .get(key)
         .cloned()
-        .unwrap_or_else(|| MixedViewOutcome {
-            body_summary: MixedGuardSummary::default(),
-            guard_params: vec![false; vw.params.len()],
-            used_tqv_params: vec![false; vw.params.len()],
-        });
+        .unwrap_or_else(|| empty_mixed_outcome(vw.params.len()));
     let mut merged_fields = prev.body_summary.fields.clone();
     merged_fields.extend(raw_summary.fields);
     let merged_body = MixedGuardSummary {
@@ -218,6 +220,7 @@ fn eval_mixed_view_one_pass(
         unscoped: prev.body_summary.unscoped || raw_summary.unscoped,
         view_params: BTreeSet::new(),
         tqv_view_params: BTreeSet::new(),
+        may_be_non_tqv_val: false,
     };
     let gp_len = vw.params.len().max(prev.guard_params.len());
     let merged_gp: Vec<bool> = (0..gp_len)
@@ -238,6 +241,7 @@ fn eval_mixed_view_one_pass(
         body_summary: merged_body,
         guard_params: merged_gp,
         used_tqv_params: merged_tqv_used,
+        returns_non_tqv: prev.returns_non_tqv || cur_returns_non_tqv,
     };
     if next != prev {
         vctx.mixed_scc_changed = true;
@@ -251,6 +255,198 @@ fn empty_mixed_outcome(n: usize) -> MixedViewOutcome {
         body_summary: MixedGuardSummary::default(),
         guard_params: vec![false; n],
         used_tqv_params: vec![false; n],
+        returns_non_tqv: false,
+    }
+}
+
+pub(crate) fn expr_may_eval_to_non_tqv(
+    vctx: &mut SupportWalkCtx<'_>,
+    module_name: &str,
+    expr: &Expr,
+    vars: &mut BTreeMap<String, ResolvedType>,
+) -> bool {
+    match &expr.kind {
+        ExprKind::Unit
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Int(_)
+        | ExprKind::Rat { .. }
+        | ExprKind::Fp(_)
+        | ExprKind::None
+        | ExprKind::Ctor(_) => false,
+        ExprKind::Var(name) => {
+            if vctx.type_quant_vars.contains(name) {
+                vctx.mixed_var_guards
+                    .get(name)
+                    .is_some_and(|s| s.may_be_non_tqv_val)
+            } else if vars.contains_key(name) {
+                true
+            } else if let Some(vw) = resolve_view_ir(vctx.ir, module_name, None, name) {
+                visit_mixed_view_scc(vctx, vw, Vec::new()).returns_non_tqv
+            } else {
+                false
+            }
+        }
+        ExprKind::QualDecl(dr) => {
+            resolve_view_ir(vctx.ir, module_name, dr.module.as_deref(), &dr.name)
+                .is_some_and(|vw| visit_mixed_view_scc(vctx, vw, Vec::new()).returns_non_tqv)
+        }
+        ExprKind::FieldAccess { target, .. }
+        | ExprKind::OwnedAll { owner: target, .. }
+        | ExprKind::Some(target)
+        | ExprKind::Annotated { expr: target, .. }
+        | ExprKind::Count(target)
+        | ExprKind::Sum(target)
+        | ExprKind::Rem { expr: target, .. }
+        | ExprKind::TupleIndex { target, .. }
+        | ExprKind::Pow { base: target, .. }
+        | ExprKind::Unary { expr: target, .. } => {
+            expr_may_eval_to_non_tqv(vctx, module_name, target, vars)
+        }
+        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => xs
+            .iter()
+            .any(|x| expr_may_eval_to_non_tqv(vctx, module_name, x, vars)),
+        ExprKind::Index {
+            target: a,
+            index: b,
+        }
+        | ExprKind::Binary { lhs: a, rhs: b, .. } => {
+            expr_may_eval_to_non_tqv(vctx, module_name, a, vars)
+                || expr_may_eval_to_non_tqv(vctx, module_name, b, vars)
+        }
+        ExprKind::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            expr_may_eval_to_non_tqv(vctx, module_name, then_branch, vars)
+                || expr_may_eval_to_non_tqv(vctx, module_name, else_branch, vars)
+        }
+        ExprKind::Call { callee, args } => {
+            if let Some(vw) = resolve_view_callee(vctx.ir, module_name, callee, vars) {
+                let arg_pure_tqv: Vec<bool> = args
+                    .iter()
+                    .map(|a| {
+                        expr_mentions_any_var(a, &vctx.type_quant_vars)
+                            && !expr_may_eval_to_non_tqv(vctx, module_name, a, vars)
+                    })
+                    .collect();
+                visit_mixed_view_scc(vctx, vw, arg_pure_tqv).returns_non_tqv
+            } else {
+                args.iter()
+                    .any(|a| expr_may_eval_to_non_tqv(vctx, module_name, a, vars))
+            }
+        }
+        ExprKind::Let { name, value, body } => {
+            let val_tqv = expr_mentions_any_var(value, &vctx.type_quant_vars);
+            let val_non_tqv = val_tqv && expr_may_eval_to_non_tqv(vctx, module_name, value, vars);
+            let mvar_summary = val_tqv.then(|| MixedGuardSummary {
+                may_be_non_tqv_val: val_non_tqv,
+                ..MixedGuardSummary::default()
+            });
+            let saved = vars.get(name).cloned();
+            let vt = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, value, vars);
+            bind_var_opt(vars, name.clone(), vt);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, name, val_tqv);
+            let prev_mvar = set_mixed_var_guard(&mut vctx.mixed_var_guards, name, mvar_summary);
+            let res = expr_may_eval_to_non_tqv(vctx, module_name, body, vars);
+            restore_mixed_var_guard(&mut vctx.mixed_var_guards, name, prev_mvar);
+            restore_tq_var(&mut vctx.type_quant_vars, name, was_tqv);
+            restore_var(vars, name, saved);
+            res
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            let scr_tqv = expr_mentions_any_var(scrutinee, &vctx.type_quant_vars);
+            let scr_non_tqv =
+                scr_tqv && expr_may_eval_to_non_tqv(vctx, module_name, scrutinee, vars);
+            let scr_sum = scr_tqv.then(|| MixedGuardSummary {
+                may_be_non_tqv_val: scr_non_tqv,
+                ..MixedGuardSummary::default()
+            });
+            let scr_ty = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, scrutinee, vars);
+            let mut any_non_tqv = false;
+            for arm in arms {
+                let mut bound = Vec::new();
+                collect_pattern_vars(vctx.ir, &arm.pattern, scr_ty.as_ref(), &mut bound);
+                let mut saved = Vec::new();
+                for (k, t) in bound {
+                    let ptqv = set_tq_var(&mut vctx.type_quant_vars, &k, scr_tqv);
+                    let pmvar =
+                        set_mixed_var_guard(&mut vctx.mixed_var_guards, &k, scr_sum.clone());
+                    saved.push((k.clone(), vars.get(&k).cloned(), ptqv, pmvar));
+                    bind_var_opt(vars, k, t);
+                }
+                any_non_tqv |= expr_may_eval_to_non_tqv(vctx, module_name, &arm.body, vars);
+                for (k, prev, ptqv, pmvar) in saved {
+                    restore_mixed_var_guard(&mut vctx.mixed_var_guards, &k, pmvar);
+                    restore_tq_var(&mut vctx.type_quant_vars, &k, ptqv);
+                    restore_var(vars, &k, prev);
+                }
+            }
+            any_non_tqv
+        }
+        ExprKind::ListComp {
+            elem, var, iter, ..
+        }
+        | ExprKind::SetComp {
+            elem, var, iter, ..
+        } => {
+            let iter_tqv = expr_mentions_any_var(iter, &vctx.type_quant_vars);
+            let iter_non_tqv = iter_tqv && expr_may_eval_to_non_tqv(vctx, module_name, iter, vars);
+            let iter_sum = iter_tqv.then(|| MixedGuardSummary {
+                may_be_non_tqv_val: iter_non_tqv,
+                ..MixedGuardSummary::default()
+            });
+            let saved = vars.get(var).cloned();
+            let item_ty = match infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, iter, vars)
+            {
+                Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                _ => None,
+            };
+            bind_var_opt(vars, var.clone(), item_ty);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, iter_tqv);
+            let prev_mvar = set_mixed_var_guard(&mut vctx.mixed_var_guards, var, iter_sum);
+            let res = expr_may_eval_to_non_tqv(vctx, module_name, elem, vars);
+            restore_mixed_var_guard(&mut vctx.mixed_var_guards, var, prev_mvar);
+            restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
+            restore_var(vars, var, saved);
+            res
+        }
+        ExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let (is_tq, col_tqv, elem_ty, col_sum) = match domain {
+                QuantDomain::Type(te) => (
+                    true,
+                    false,
+                    resolve_type_expr_ir(vctx.ir, vctx.using_schemas, te),
+                    None,
+                ),
+                QuantDomain::Collection(col) => {
+                    let ctqv = expr_mentions_any_var(col, &vctx.type_quant_vars);
+                    let c_non_tqv = ctqv && expr_may_eval_to_non_tqv(vctx, module_name, col, vars);
+                    let csum = ctqv.then(|| MixedGuardSummary {
+                        may_be_non_tqv_val: c_non_tqv,
+                        ..MixedGuardSummary::default()
+                    });
+                    let rt =
+                        match infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, col, vars) {
+                            Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                            _ => None,
+                        };
+                    (false, ctqv, rt, csum)
+                }
+            };
+            let saved = vars.get(var).cloned();
+            bind_var_opt(vars, var.clone(), elem_ty);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_tq || col_tqv);
+            let prev_mvar = set_mixed_var_guard(&mut vctx.mixed_var_guards, var, col_sum);
+            let res = expr_may_eval_to_non_tqv(vctx, module_name, body, vars);
+            restore_mixed_var_guard(&mut vctx.mixed_var_guards, var, prev_mvar);
+            restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
+            restore_var(vars, var, saved);
+            res
+        }
     }
 }
 
@@ -348,8 +544,17 @@ pub(crate) fn visit_mixed_branch_guard(
                 emit_branch_guard_tqv_view_param(vctx, idx);
             }
         }
-        ExprKind::FieldAccess { target, .. }
-        | ExprKind::OwnedAll { owner: target, .. }
+        ExprKind::FieldAccess { target, field, .. } => {
+            if expr_may_eval_to_non_tqv(vctx, module_name, target, vars)
+                && let Some(tt) =
+                    infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, target, vars)
+                && let Some(tq) = resolve_entity_type_name(&tt)
+            {
+                emit_branch_guard_field(vctx, (tq.to_owned(), field.clone()));
+            }
+            visit_mixed_branch_guard(vctx, module_name, target, vars);
+        }
+        ExprKind::OwnedAll { owner: target, .. }
         | ExprKind::Some(target)
         | ExprKind::Annotated { expr: target, .. }
         | ExprKind::Count(target)
@@ -367,17 +572,26 @@ pub(crate) fn visit_mixed_branch_guard(
         }
         ExprKind::Call { callee, args } => {
             if let Some(vw) = resolve_view_callee(vctx.ir, module_name, callee, vars) {
-                let arg_tqv_mask: Vec<bool> = args
+                let arg_mentions_tqv: Vec<bool> = args
                     .iter()
                     .map(|a| expr_mentions_any_var(a, &vctx.type_quant_vars))
                     .collect();
-                let outcome = visit_mixed_view_scc(vctx, vw, arg_tqv_mask.clone());
+                let arg_pure_tqv: Vec<bool> = args
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        arg_mentions_tqv[i] && !expr_may_eval_to_non_tqv(vctx, module_name, a, vars)
+                    })
+                    .collect();
+                let outcome = visit_mixed_view_scc(vctx, vw, arg_pure_tqv);
                 emit_mixed_guard_summary(vctx, &outcome.body_summary);
                 for (idx, a) in args.iter().enumerate() {
-                    let is_tqv = arg_tqv_mask.get(idx).copied().unwrap_or(false);
-                    if !is_tqv && outcome.guard_params.get(idx).copied().unwrap_or(false) {
+                    let mentions = arg_mentions_tqv.get(idx).copied().unwrap_or(false);
+                    let gp = outcome.guard_params.get(idx).copied().unwrap_or(false);
+                    let tqv_used = outcome.used_tqv_params.get(idx).copied().unwrap_or(false);
+                    if !mentions && gp {
                         visit_with_guards(vctx, module_name, a, vars, true, vctx.in_type_quant);
-                    } else if is_tqv && outcome.used_tqv_params.get(idx).copied().unwrap_or(false) {
+                    } else if mentions && (gp || tqv_used) {
                         visit_mixed_branch_guard(vctx, module_name, a, vars);
                     }
                 }
