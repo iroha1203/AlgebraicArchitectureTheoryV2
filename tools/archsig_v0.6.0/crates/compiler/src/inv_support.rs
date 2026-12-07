@@ -7,12 +7,13 @@ use crate::inv_mixed_guard::{
 };
 use crate::inv_subject_collect::{expr_mentions_any_var, peel_option_ty};
 use crate::inv_type_infer::{
-    bind_var_opt, collect_pattern_vars, infer_expr_ty, resolve_type_expr_ir, resolve_view_ir,
+    analyze_type_quant_polarity, bind_var_opt, collect_pattern_vars, infer_expr_ty,
+    resolve_type_expr_ir, resolve_view_ir,
 };
 use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use archsig_ir::model::{IrExpose, IrSubject, IrView};
 use archsig_ir::{IrInvariant, UnifiedIr};
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, QuantDomain, QuantKind, UnaryOp};
+use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, QuantDomain};
 use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,11 +92,11 @@ pub(crate) fn analyze_invariant_support(
     visit_expr(&mut vctx, &inv.module, &inv.raw_ast.body, &mut vars);
     if let Some(w) = &inv.raw_ast.when_expr {
         let bg = !vctx.info.quant_domain_entities.is_empty();
-        let saved_np = vctx.in_non_positive;
-        vctx.in_non_positive = true;
         visit_with_guards(&mut vctx, &inv.module, w, &mut vars, bg, false);
-        vctx.in_non_positive = saved_np;
     }
+    let (tq_count, has_non_pos) = analyze_type_quant_polarity(ir, inv);
+    info.type_quant_count = tq_count;
+    info.has_non_positive_type_quant = has_non_pos;
     info
 }
 
@@ -163,7 +164,6 @@ pub(crate) struct SupportWalkCtx<'a> {
     pub in_type_quant: bool,
     pub in_branch_guard: bool,
     pub in_quant_guard: bool,
-    pub in_non_positive: bool,
     pub tq_vars: BTreeSet<String>,
     pub type_quant_vars: BTreeSet<String>,
     pub let_bound_vars: BTreeSet<String>,
@@ -206,7 +206,6 @@ impl<'a> SupportWalkCtx<'a> {
             in_type_quant: false,
             in_branch_guard: false,
             in_quant_guard: false,
-            in_non_positive: false,
             tq_vars: BTreeSet::new(),
             type_quant_vars: BTreeSet::new(),
             let_bound_vars: BTreeSet::new(),
@@ -292,20 +291,6 @@ fn expr_has_conditional_branch(expr: &Expr) -> bool {
         | ExprKind::ListComp { .. }
         | ExprKind::SetComp { .. } => false,
     }
-}
-
-fn visit_with_non_pos(
-    vctx: &mut SupportWalkCtx<'_>,
-    module_name: &str,
-    expr: &Expr,
-    vars: &mut BTreeMap<String, ResolvedType>,
-    non_pos: bool,
-) -> bool {
-    let saved_np = vctx.in_non_positive;
-    vctx.in_non_positive |= non_pos;
-    let res = visit_expr(vctx, module_name, expr, vars);
-    vctx.in_non_positive = saved_np;
-    res
 }
 
 pub(crate) fn visit_with_guards(
@@ -446,18 +431,11 @@ fn visit_view_if_new(
         vctx.capture_sink.is_some(),
     );
     if vctx.visited_views.contains(&key) {
-        let out =
-            vctx.view_has_type_quant
-                .get(&key)
-                .cloned()
-                .unwrap_or((false, Vec::new(), Vec::new()));
-        if vctx.capture_sink.is_none() && out.0 {
-            vctx.info.type_quant_count = vctx.info.type_quant_count.saturating_add(1);
-            if vctx.in_non_positive {
-                vctx.info.has_non_positive_type_quant = true;
-            }
-        }
-        return out;
+        return vctx.view_has_type_quant.get(&key).cloned().unwrap_or((
+            false,
+            Vec::new(),
+            Vec::new(),
+        ));
     }
     if vctx.view_stack.contains(&key) {
         vctx.scc_hit_cycle = true;
@@ -528,15 +506,10 @@ fn visit_view_if_new(
     for k in std::mem::take(&mut vctx.scc_touched) {
         vctx.visited_views.insert(k);
     }
-    let out =
-        vctx.view_has_type_quant
-            .get(&key)
-            .cloned()
-            .unwrap_or((false, Vec::new(), Vec::new()));
-    if vctx.capture_sink.is_none() && out.0 && vctx.in_non_positive {
-        vctx.info.has_non_positive_type_quant = true;
-    }
-    out
+    vctx.view_has_type_quant
+        .get(&key)
+        .cloned()
+        .unwrap_or((false, Vec::new(), Vec::new()))
 }
 
 fn visit_expr(
@@ -626,24 +599,19 @@ fn visit_expr(
             }
             has_tq
         }
-        ExprKind::Some(x) => visit_with_non_pos(vctx, module_name, x, vars, true),
-        ExprKind::Annotated { expr: x, .. }
+        ExprKind::Some(x)
+        | ExprKind::Annotated { expr: x, .. }
         | ExprKind::Count(x)
         | ExprKind::Sum(x)
         | ExprKind::Rem { expr: x, .. }
         | ExprKind::TupleIndex { target: x, .. }
-        | ExprKind::Pow { base: x, .. } => visit_expr(vctx, module_name, x, vars),
-        ExprKind::Unary { op, expr: x } => {
-            visit_with_non_pos(vctx, module_name, x, vars, *op == UnaryOp::Not)
-        }
+        | ExprKind::Pow { base: x, .. }
+        | ExprKind::Unary { expr: x, .. } => visit_expr(vctx, module_name, x, vars),
         ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive = true;
             let mut has_tq = false;
             for x in xs {
                 has_tq |= visit_expr(vctx, module_name, x, vars);
             }
-            vctx.in_non_positive = saved_np;
             has_tq
         }
         ExprKind::ListComp {
@@ -658,8 +626,6 @@ fn visit_expr(
             iter,
             filter,
         } => {
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive = true;
             let i_has = visit_expr(vctx, module_name, iter, vars);
             let iter_tqv = expr_mentions_any_var(iter, &vctx.type_quant_vars);
             let iter_summary = (vctx.in_type_quant && iter_tqv)
@@ -700,19 +666,15 @@ fn visit_expr(
             if guard_comp && vctx.in_type_quant {
                 visit_mixed_branch_guard(vctx, module_name, iter, vars);
             }
-            vctx.in_non_positive = saved_np;
             i_has || f_has || e_has
         }
         ExprKind::Call { callee, args } => {
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive = true;
             let mut arg_mask = Vec::with_capacity(args.len());
             let mut arg_tqv_mask = Vec::with_capacity(args.len());
             for a in args {
                 arg_mask.push(visit_expr(vctx, module_name, a, vars));
                 arg_tqv_mask.push(expr_mentions_any_var(a, &vctx.type_quant_vars));
             }
-            vctx.in_non_positive = saved_np;
             let view_opt = resolve_view_callee(vctx.ir, module_name, callee, vars);
             if let Some(vw) = view_opt {
                 let (has_tq, guard_params, used_tqv_params) =
@@ -731,12 +693,12 @@ fn visit_expr(
                 has_tq
             } else {
                 let any_arg = arg_mask.into_iter().any(|b| b);
-                visit_with_non_pos(vctx, module_name, callee, vars, true) || any_arg
+                visit_expr(vctx, module_name, callee, vars) || any_arg
             }
         }
         ExprKind::Index { target, index } => {
-            let t_has = visit_with_non_pos(vctx, module_name, target, vars, true);
-            let i_has = visit_with_non_pos(vctx, module_name, index, vars, true);
+            let t_has = visit_expr(vctx, module_name, target, vars);
+            let i_has = visit_expr(vctx, module_name, index, vars);
             t_has || i_has
         }
         ExprKind::Binary { op, lhs, rhs } => {
@@ -764,13 +726,8 @@ fn visit_expr(
             let lhs_bg = (inner_guard && !lhs_tqv) || eq_lhs_bg;
             let rhs_bg = (inner_guard && !rhs_tqv) || eq_rhs_bg;
             let lhs_qg = vctx.in_type_quant && *op == BinaryOp::Implies;
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive |=
-                matches!(op, BinaryOp::Implies | BinaryOp::Eq | BinaryOp::NotEq);
             let l_has = visit_with_guards(vctx, module_name, lhs, vars, lhs_bg, lhs_qg);
-            vctx.in_non_positive = saved_np | matches!(op, BinaryOp::Eq | BinaryOp::NotEq);
             let r_has = visit_with_guards(vctx, module_name, rhs, vars, rhs_bg, false);
-            vctx.in_non_positive = saved_np;
             if inner_guard {
                 if lhs_tqv {
                     visit_mixed_branch_guard(vctx, module_name, lhs, vars);
@@ -802,7 +759,7 @@ fn visit_expr(
             combined
         }
         ExprKind::Let { name, value, body } => {
-            let v_has = visit_with_non_pos(vctx, module_name, value, vars, true);
+            let v_has = visit_expr(vctx, module_name, value, vars);
             let val_tqv = expr_mentions_any_var(value, &vctx.type_quant_vars);
             let mvar_summary = (vctx.in_type_quant && val_tqv)
                 .then(|| capture_mixed_guard_summary(vctx, module_name, value, vars));
@@ -832,8 +789,6 @@ fn visit_expr(
             let t_has = visit_with_guards(vctx, module_name, then_branch, vars, then_bg, false);
             let e_has = visit_with_guards(vctx, module_name, else_branch, vars, else_bg, false);
             let cond_is_bg = !vctx.in_type_quant && (t_has || e_has);
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive = true;
             let c_has = visit_with_guards(
                 vctx,
                 module_name,
@@ -842,7 +797,6 @@ fn visit_expr(
                 cond_is_bg,
                 vctx.in_type_quant,
             );
-            vctx.in_non_positive = saved_np;
             if vctx.in_type_quant {
                 visit_mixed_branch_guard(vctx, module_name, cond, vars);
             }
@@ -850,8 +804,6 @@ fn visit_expr(
         }
         ExprKind::Match { scrutinee, arms } => {
             let scr_tqv = expr_mentions_any_var(scrutinee, &vctx.type_quant_vars);
-            let saved_np = vctx.in_non_positive;
-            vctx.in_non_positive = true;
             let s_has = visit_with_guards(
                 vctx,
                 module_name,
@@ -860,7 +812,6 @@ fn visit_expr(
                 false,
                 vctx.in_type_quant,
             );
-            vctx.in_non_positive = saved_np;
             if vctx.in_type_quant {
                 visit_mixed_branch_guard(vctx, module_name, scrutinee, vars);
             }
@@ -906,10 +857,7 @@ fn visit_expr(
             s_has || arms_has
         }
         ExprKind::Quant {
-            kind,
-            var,
-            domain,
-            body,
+            var, domain, body, ..
         } => {
             if vctx.capture_sink.is_none() {
                 vctx.info.has_quant = true;
@@ -918,12 +866,6 @@ fn visit_expr(
             let (is_type_q, col_has, col_tqv, elem_ty, col_summary) = match domain {
                 QuantDomain::Type(te) => {
                     vctx.in_type_quant = true;
-                    if vctx.capture_sink.is_none() {
-                        vctx.info.type_quant_count = vctx.info.type_quant_count.saturating_add(1);
-                        if vctx.in_non_positive || matches!(kind, QuantKind::Exists) {
-                            vctx.info.has_non_positive_type_quant = true;
-                        }
-                    }
                     let resolved = resolve_type_expr_ir(vctx.ir, vctx.using_schemas, te);
                     if vctx.capture_sink.is_none()
                         && let Some(rt) = &resolved
@@ -934,10 +876,7 @@ fn visit_expr(
                     (true, false, false, resolved, None)
                 }
                 QuantDomain::Collection(col) => {
-                    let saved_np = vctx.in_non_positive;
-                    vctx.in_non_positive = true;
                     let c_has = visit_expr(vctx, module_name, col, vars);
-                    vctx.in_non_positive = saved_np;
                     let c_tqv = expr_mentions_any_var(col, &vctx.type_quant_vars);
                     let c_sum = (saved_in_quant && c_tqv)
                         .then(|| capture_mixed_guard_summary(vctx, module_name, col, vars));
@@ -955,13 +894,7 @@ fn visit_expr(
             let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_type_q || col_tqv);
             let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !is_type_q && !col_tqv);
             let prev_mvar = set_mixed_var_guard(&mut vctx.mixed_var_guards, var, col_summary);
-            let body_has = visit_with_non_pos(
-                vctx,
-                module_name,
-                body,
-                vars,
-                matches!(kind, QuantKind::Exists),
-            );
+            let body_has = visit_expr(vctx, module_name, body, vars);
             restore_mixed_var_guard(&mut vctx.mixed_var_guards, var, prev_mvar);
             restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
             restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);

@@ -10,12 +10,13 @@ use archsig_compiler::{
 use archsig_ir::{SourceFreshness, Verdict};
 use common::{compile_inline, cone_strs, mus_sets};
 
-fn assert_triage_joint_mus(
+fn assert_triage_joint_mus_excluding(
     ctx: &CompileCtx<'_>,
     snap: &str,
     target: &str,
-    parent_orig: &str,
+    bad_orig: &str,
     child_orig: &str,
+    excl_origs: &[&str],
 ) {
     let (env, ev) = compile_and_run_triage(
         ctx,
@@ -31,15 +32,28 @@ fn assert_triage_joint_mus(
     assert!(
         !sets
             .iter()
-            .any(|s| s.len() == 1 && s.iter().any(|x| x.contains(parent_orig))),
-        "{target} false single-source [{parent_orig}] MUS: {sets:?}"
+            .any(|s| s.len() == 1 && s.iter().any(|x| x.contains(bad_orig))),
+        "{target} false single-source [{bad_orig}] MUS: {sets:?}"
     );
     assert!(
         sets.iter().any(|s| {
-            s.iter().any(|x| x.contains(parent_orig)) && s.iter().any(|x| x.contains(child_orig))
+            s.len() > 1
+                && s.iter().any(|x| x.contains(bad_orig))
+                && s.iter().any(|x| x.contains(child_orig))
+                && !excl_origs.iter().any(|ex| s.iter().any(|x| x.contains(ex)))
         }),
-        "{target} missing [{parent_orig}, {child_orig}] MUS: {sets:?}"
+        "{target} missing [{bad_orig}, {child_orig}] (excluding {excl_origs:?}) MUS: {sets:?}"
     );
+}
+
+fn assert_triage_joint_mus(
+    ctx: &CompileCtx<'_>,
+    snap: &str,
+    target: &str,
+    parent_orig: &str,
+    child_orig: &str,
+) {
+    assert_triage_joint_mus_excluding(ctx, snap, target, parent_orig, child_orig, &[]);
 }
 
 #[test]
@@ -251,7 +265,7 @@ archmap R7TriMap using R7MixedSch {
 
   snapshot s_eq by o_base {
     subject p1: Parent { twin = @s_eq/p1; tag = 1; cap1 = 10; }
-    subject p2: Parent { twin = @s_eq/p2; tag = 2; mode = 0; cap1 = 1000; }
+    subject p2: Parent { twin = @s_eq/p2; tag = 2; mode = 0; cap1 = 0; }
     subject ch2: Child by o_ch { parent = @s_eq/p2; tag = 1; flag = false; k = 5; }
     candidate p1.mode = 0 by o1;
     candidate p1.mode = 1 by o2;
@@ -282,37 +296,28 @@ archmap R7TriMap using R7MixedSch {
         no_cache: true,
         source_freshness: SourceFreshness::Fresh,
     };
-    let assert_triage_inv_refutes_candidate =
-        |snap: &str, target: &str, bad_orig: &str, ok_orig: &str| {
-            let (env, ev) = compile_and_run_triage(
-                &ctx_t,
-                &TriageRequest {
-                    snapshot: Some(snap.to_owned()),
-                    targets: vec![target.to_owned()],
-                    ..TriageRequest::default()
-                },
-            )
-            .unwrap();
-            assert_eq!(env.verdict, Verdict::Refuted, "{target}: {env:?}");
-            let sets = mus_sets(&ev);
-            assert!(
-                sets.iter().any(|s| {
-                    s.iter().any(|x| x.contains(bad_orig))
-                        && !s
-                            .iter()
-                            .any(|x| x.contains(ok_orig) || x.contains("o_base"))
-                }),
-                "{target} missing `{bad_orig}`-only (without `{ok_orig}`/`o_base`) MUS: {sets:?}"
-            );
-        };
-    assert_triage_inv_refutes_candidate("s_eq", "R7MixedLaw.bin_eq_mixed", "o2", "o1");
-    assert_triage_inv_refutes_candidate("s_imp", "R7MixedLaw.implies_rhs_mixed", "o1", "o2");
+    assert_triage_joint_mus_excluding(
+        &ctx_t,
+        "s_eq",
+        "R7MixedLaw.bin_eq_mixed",
+        "o2",
+        "o_ch",
+        &["o1", "o_base"],
+    );
+    assert_triage_joint_mus_excluding(
+        &ctx_t,
+        "s_imp",
+        "R7MixedLaw.implies_rhs_mixed",
+        "o1",
+        "o_ch",
+        &["o2", "o_base"],
+    );
     for target in [
         "R7MixedLaw.mixed_field_if",
         "R7MixedLaw.mixed_field_let",
         "R7MixedLaw.mixed_field_view",
     ] {
-        assert_triage_inv_refutes_candidate("s_fld", target, "o2", "o1");
+        assert_triage_joint_mus_excluding(&ctx_t, "s_fld", target, "o2", "o_ch", &["o1", "o_base"]);
     }
 
     // F4 ([none, some(c)]) + int_eq_isolation on 12-pair diff with max_enum_points=64
@@ -418,13 +423,13 @@ law R8Law using R8Sch {
     forall c: Child . check_sum(pick(c, p.twin), p.cap1)
   }
   invariant required eager_le_if(p: Parent) {
-    forall c: Child . p.mode <= (if c.flag then 10 else 20)
+    forall c: Child . p.mode <= (if c.flag then p.cap1 else 20)
   }
   invariant required eager_eq_listcomp(p: Parent) {
-    forall c: Child . p.mode == sum([c.k | x in [1] where c.flag])
+    forall c: Child . p.mode == sum([c.k * p.cap1 | x in [1] where c.flag])
   }
   invariant required eager_add_if_eq(p: Parent) {
-    forall c: Child . (p.mode + (if c.flag then c.k else 0)) == 10
+    forall c: Child . (p.mode + (if c.flag then (c.k * p.cap1) else 0)) == 10
   }
 }
 "#;
@@ -452,16 +457,16 @@ archmap R8Map using R8Sch {
   }
 
   snapshot s_comp by o_base {
-    subject p1: Parent { twin = @s_comp/p1; cap1 = 10; }
-    subject p2: Parent { twin = @s_comp/p2; mode = 0; cap1 = 1000; }
+    subject p1: Parent { twin = @s_comp/p1; cap1 = 1; }
+    subject p2: Parent { twin = @s_comp/p2; mode = 0; cap1 = 0; }
     subject ch2: Child by o_ch { parent = @s_comp/p2; flag = false; k = 10; }
     candidate p1.mode = 0 by o1;
     candidate p1.mode = 10 by o2;
   }
 
   snapshot s_add by o_base {
-    subject p1: Parent { twin = @s_add/p1; cap1 = 10; }
-    subject p2: Parent { twin = @s_add/p2; mode = 10; cap1 = 1000; }
+    subject p1: Parent { twin = @s_add/p1; cap1 = 1; }
+    subject p2: Parent { twin = @s_add/p2; mode = 10; cap1 = 0; }
     subject ch2: Child by o_ch { parent = @s_add/p2; flag = false; k = 5; }
     candidate p1.mode = 10 by o1;
     candidate p1.mode = 5 by o2;
@@ -476,6 +481,36 @@ archmap R8Map using R8Sch {
     subject p1: Parent { twin = @v2/p1; mode = 0; cap1 = 10; }
     subject p2: Parent { twin = @v2/p2; mode = 10; cap1 = 10; }
     subject ch2: Child { parent = @v2/p2; flag = true; k = 5; }
+  }
+  snapshot v_le_1 by o_base {
+    subject p1: Parent { twin = @v_le_1/p1; mode = 5; cap1 = 10; }
+    subject p2: Parent { twin = @v_le_1/p2; mode = 0; cap1 = 10; }
+    subject ch2: Child { parent = @v_le_1/p2; flag = true; k = 5; }
+  }
+  snapshot v_le_2 by o_base {
+    subject p1: Parent { twin = @v_le_2/p1; mode = 15; cap1 = 20; }
+    subject p2: Parent { twin = @v_le_2/p2; mode = 0; cap1 = 10; }
+    subject ch2: Child { parent = @v_le_2/p2; flag = true; k = 5; }
+  }
+  snapshot v_comp_1 by o_base {
+    subject p1: Parent { twin = @v_comp_1/p1; mode = 10; cap1 = 1; }
+    subject p2: Parent { twin = @v_comp_1/p2; mode = 0; cap1 = 0; }
+    subject ch2: Child { parent = @v_comp_1/p2; flag = true; k = 10; }
+  }
+  snapshot v_comp_2 by o_base {
+    subject p1: Parent { twin = @v_comp_2/p1; mode = 20; cap1 = 2; }
+    subject p2: Parent { twin = @v_comp_2/p2; mode = 0; cap1 = 0; }
+    subject ch2: Child { parent = @v_comp_2/p2; flag = true; k = 10; }
+  }
+  snapshot v_add_1 by o_base {
+    subject p1: Parent { twin = @v_add_1/p1; mode = 5; cap1 = 1; }
+    subject p2: Parent { twin = @v_add_1/p2; mode = 10; cap1 = 0; }
+    subject ch2: Child { parent = @v_add_1/p2; flag = true; k = 5; }
+  }
+  snapshot v_add_2 by o_base {
+    subject p1: Parent { twin = @v_add_2/p1; mode = 0; cap1 = 2; }
+    subject p2: Parent { twin = @v_add_2/p2; mode = 10; cap1 = 0; }
+    subject ch2: Child { parent = @v_add_2/p2; flag = true; k = 5; }
   }
 }
 "#;
@@ -494,41 +529,110 @@ archmap R8Map using R8Sch {
         ("s_comp", "R8Law.eager_eq_listcomp"),
         ("s_add", "R8Law.eager_add_if_eq"),
     ] {
-        let (env, ev) = compile_and_run_triage(
+        assert_triage_joint_mus_excluding(&ctx, snap, target, "o2", "o_ch", &["o1", "o_base"]);
+    }
+
+    for (base, tgt, target) in [
+        ("v1", "v2", "R8Law.top_view_sum"),
+        ("v_le_1", "v_le_2", "R8Law.eager_le_if"),
+        ("v_comp_1", "v_comp_2", "R8Law.eager_eq_listcomp"),
+        ("v_add_1", "v_add_2", "R8Law.eager_add_if_eq"),
+    ] {
+        let (e_diff, ev_diff) = compile_and_run_diff(
             &ctx,
-            &TriageRequest {
-                snapshot: Some(snap.to_owned()),
+            &DiffRequest {
+                mode: DiffMode::Snapshots,
+                base_snapshot: Some(base.to_owned()),
+                target_snapshot: Some(tgt.to_owned()),
                 targets: vec![target.to_owned()],
-                ..TriageRequest::default()
+                ..DiffRequest::default()
             },
         )
         .unwrap();
-        assert_eq!(env.verdict, Verdict::Refuted, "{target}: {env:?}");
-        let sets = mus_sets(&ev);
+        assert_eq!(e_diff.verdict, Verdict::Established, "{target}: {e_diff:?}");
+        let cone = cone_strs(&ev_diff);
         assert!(
-            sets.iter().any(|s| {
-                s.iter().any(|x| x.contains("o2"))
-                    && !s.iter().any(|x| x.contains("o1") || x.contains("o_base"))
-            }),
-            "{target} missing o2-only (without o1/o_base) MUS: {sets:?}"
+            cone.iter().any(|s| s == "ch2.flag"),
+            "{target} dropped unchanged ch2.flag from invalidation_cone: {cone:?}"
         );
     }
+}
 
-    let (e_diff, ev_diff) = compile_and_run_diff(
+#[test]
+fn r9_f1_view_scc_reuse_and_bin_in_non_positive_quant_soundness() {
+    let schema = r#"
+schema R9Sch version 1 {
+  entity Parent "pa" {
+    mode: Z "mode";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    flag: Bool "flag";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R9Law using R9Sch {
+  view v_b(x: Parent): Bool = forall c: Child . if c.flag then (c.k <= x.cap) else true;
+  view v_a(p: Parent): Bool = if p.mode == 1 then v_b(p) else (not v_b(p));
+  invariant required bad_view_reuse(p: Parent) {
+    v_a(p)
+  }
+  invariant required bin_in_quant(p: Parent) {
+    (forall c: Child . if c.flag then (c.k <= p.cap) else true) in [false]
+  }
+}
+"#;
+    let map = r#"
+archmap R9Map using R9Sch {
+  origin o_base observed via runtime_observation @ "r9.rs:1";
+  origin o_ch observed via static_analysis @ "r9.rs:2";
+  origin o1 proposed via llm_candidate @ "r9.rs:3";
+  origin o2 proposed via llm_candidate @ "r9.rs:4";
+
+  snapshot s_reuse by o_base {
+    subject p1: Parent { cap = 5; }
+    subject p2: Parent { mode = 1; cap = 100; }
+    subject ch1: Child { parent = @s_reuse/p1; flag = true; k = 3; }
+    subject ch2: Child by o_ch { parent = @s_reuse/p2; flag = true; k = 10; }
+    candidate p1.mode = 0 by o1;
+    candidate p1.mode = 1 by o2;
+  }
+
+  snapshot s_in by o_base {
+    subject p1: Parent { mode = 0; }
+    subject p2: Parent { mode = 0; cap = 0; }
+    subject ch1: Child { parent = @s_in/p1; flag = true; k = 8; }
+    subject ch2: Child by o_ch { parent = @s_in/p2; flag = false; k = 10; }
+    candidate p1.cap = 5 by o1;
+    candidate p1.cap = 9 by o2;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    assert_triage_joint_mus_excluding(
         &ctx,
-        &DiffRequest {
-            mode: DiffMode::Snapshots,
-            base_snapshot: Some("v1".to_owned()),
-            target_snapshot: Some("v2".to_owned()),
-            targets: vec!["R8Law.top_view_sum".to_owned()],
-            ..DiffRequest::default()
-        },
-    )
-    .unwrap();
-    assert_eq!(e_diff.verdict, Verdict::Established, "{e_diff:?}");
-    let cone = cone_strs(&ev_diff);
-    assert!(
-        cone.iter().any(|s| s == "ch2.flag"),
-        "top_view_sum dropped unchanged ch2.flag from invalidation_cone: {cone:?}"
+        "s_reuse",
+        "R9Law.bad_view_reuse",
+        "o2",
+        "o_ch",
+        &["o1", "o_base"],
+    );
+    assert_triage_joint_mus_excluding(
+        &ctx,
+        "s_in",
+        "R9Law.bin_in_quant",
+        "o2",
+        "o_ch",
+        &["o1", "o_base"],
     );
 }

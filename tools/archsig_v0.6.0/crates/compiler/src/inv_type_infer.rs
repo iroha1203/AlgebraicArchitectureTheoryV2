@@ -1,9 +1,11 @@
 //! IR 内の型・ビュー・コンストラクタ・式型のローカル解決・推論ヘルパ。
 
 use crate::plan_obs_interp_lower::resolve_entity_type_name;
-use archsig_ir::UnifiedIr;
 use archsig_ir::model::IrView;
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, Pattern, PatternKind};
+use archsig_ir::{IrInvariant, UnifiedIr};
+use archsig_lang::ast::expr::{
+    BinaryOp, Expr, ExprKind, Pattern, PatternKind, QuantDomain, QuantKind,
+};
 use archsig_lang::ast::types::{PrimitiveType, TypeExpr, TypeExprKind, TypeRef};
 use archsig_lang::check::schema::{CheckedCtor, CheckedData, ResolvedType};
 use std::collections::{BTreeMap, BTreeSet};
@@ -421,6 +423,319 @@ pub(crate) fn infer_expr_ty(
     }
 }
 
+#[derive(Default)]
+struct PolarityRes {
+    count: usize,
+    non_pos: bool,
+    cycle_roots: BTreeSet<String>,
+}
+
+fn merge_polarity(dst: &mut PolarityRes, src: PolarityRes, call_non_pos: bool) {
+    dst.count = dst.count.saturating_add(src.count).min(2);
+    dst.non_pos |= src.non_pos || (call_non_pos && src.count > 0);
+    dst.cycle_roots.extend(src.cycle_roots);
+}
+
+fn eval_view_polarity(
+    ir: &UnifiedIr,
+    vw: &IrView,
+    memo: &mut BTreeMap<String, (usize, bool)>,
+    stack: &mut BTreeSet<String>,
+) -> PolarityRes {
+    if let Some(&(count, non_pos)) = memo.get(&vw.qname) {
+        return PolarityRes {
+            count,
+            non_pos,
+            cycle_roots: BTreeSet::new(),
+        };
+    }
+    if stack.contains(&vw.qname) {
+        return PolarityRes {
+            count: 0,
+            non_pos: false,
+            cycle_roots: BTreeSet::from([vw.qname.clone()]),
+        };
+    }
+    stack.insert(vw.qname.clone());
+    let mut bound: BTreeSet<String> = vw.params.iter().map(|(p, _)| p.clone()).collect();
+    let mut res = walk_expr_polarity(
+        ir,
+        &vw.module,
+        &vw.raw_ast.body,
+        &mut bound,
+        false,
+        memo,
+        stack,
+    );
+    stack.remove(&vw.qname);
+    if res.cycle_roots.remove(&vw.qname) && res.count > 0 {
+        res.count = 2;
+        res.non_pos = true;
+    }
+    if res.cycle_roots.is_empty() {
+        memo.insert(vw.qname.clone(), (res.count, res.non_pos));
+    }
+    res
+}
+
+fn resolve_called_view<'a>(
+    ir: &'a UnifiedIr,
+    module_name: &str,
+    callee: &Expr,
+    bound_vars: &BTreeSet<String>,
+) -> Option<&'a IrView> {
+    match &callee.kind {
+        ExprKind::Var(n) if !bound_vars.contains(n) => resolve_view_ir(ir, module_name, None, n),
+        ExprKind::QualDecl(dr) => resolve_view_ir(ir, module_name, dr.module.as_deref(), &dr.name),
+        _ => None,
+    }
+}
+
+fn walk_expr_polarity(
+    ir: &UnifiedIr,
+    module_name: &str,
+    expr: &Expr,
+    bound_vars: &mut BTreeSet<String>,
+    cur_non_pos: bool,
+    memo: &mut BTreeMap<String, (usize, bool)>,
+    stack: &mut BTreeSet<String>,
+) -> PolarityRes {
+    let mut out = PolarityRes::default();
+    match &expr.kind {
+        ExprKind::Unit
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Int(_)
+        | ExprKind::Rat { .. }
+        | ExprKind::Fp(_)
+        | ExprKind::None
+        | ExprKind::Ctor(_) => {}
+        ExprKind::Var(n) => {
+            if !bound_vars.contains(n)
+                && let Some(vw) = resolve_view_ir(ir, module_name, None, n)
+            {
+                merge_polarity(
+                    &mut out,
+                    eval_view_polarity(ir, vw, memo, stack),
+                    cur_non_pos,
+                );
+            }
+        }
+        ExprKind::QualDecl(dr) => {
+            if let Some(vw) = resolve_view_ir(ir, module_name, dr.module.as_deref(), &dr.name) {
+                merge_polarity(
+                    &mut out,
+                    eval_view_polarity(ir, vw, memo, stack),
+                    cur_non_pos,
+                );
+            }
+        }
+        ExprKind::Binary { op, lhs, rhs } => {
+            let (l_np, r_np) = match op {
+                BinaryOp::And | BinaryOp::Or => (cur_non_pos, cur_non_pos),
+                BinaryOp::Implies => (true, cur_non_pos),
+                _ => (true, true),
+            };
+            let l = walk_expr_polarity(ir, module_name, lhs, bound_vars, l_np, memo, stack);
+            let r = walk_expr_polarity(ir, module_name, rhs, bound_vars, r_np, memo, stack);
+            merge_polarity(&mut out, l, false);
+            merge_polarity(&mut out, r, false);
+        }
+        ExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            let c = walk_expr_polarity(ir, module_name, cond, bound_vars, true, memo, stack);
+            let t = walk_expr_polarity(
+                ir,
+                module_name,
+                then_branch,
+                bound_vars,
+                cur_non_pos,
+                memo,
+                stack,
+            );
+            let e = walk_expr_polarity(
+                ir,
+                module_name,
+                else_branch,
+                bound_vars,
+                cur_non_pos,
+                memo,
+                stack,
+            );
+            merge_polarity(&mut out, c, false);
+            merge_polarity(&mut out, t, false);
+            merge_polarity(&mut out, e, false);
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            let s = walk_expr_polarity(ir, module_name, scrutinee, bound_vars, true, memo, stack);
+            merge_polarity(&mut out, s, false);
+            for arm in arms {
+                let mut pv = Vec::new();
+                collect_pattern_vars(ir, &arm.pattern, None, &mut pv);
+                let mut added = Vec::new();
+                for (name, _) in pv {
+                    if bound_vars.insert(name.clone()) {
+                        added.push(name);
+                    }
+                }
+                let a = walk_expr_polarity(
+                    ir,
+                    module_name,
+                    &arm.body,
+                    bound_vars,
+                    cur_non_pos,
+                    memo,
+                    stack,
+                );
+                merge_polarity(&mut out, a, false);
+                for name in added {
+                    bound_vars.remove(&name);
+                }
+            }
+        }
+        ExprKind::Let { name, value, body } => {
+            let v = walk_expr_polarity(ir, module_name, value, bound_vars, true, memo, stack);
+            merge_polarity(&mut out, v, false);
+            let inserted = bound_vars.insert(name.clone());
+            let b = walk_expr_polarity(ir, module_name, body, bound_vars, cur_non_pos, memo, stack);
+            if inserted {
+                bound_vars.remove(name);
+            }
+            merge_polarity(&mut out, b, false);
+        }
+        ExprKind::Quant {
+            kind,
+            var,
+            domain,
+            body,
+        } => {
+            let body_np = cur_non_pos || matches!(kind, QuantKind::Exists);
+            match domain {
+                QuantDomain::Type(_) => {
+                    out.count = out.count.saturating_add(1).min(2);
+                    if body_np {
+                        out.non_pos = true;
+                    }
+                }
+                QuantDomain::Collection(col) => {
+                    let c = walk_expr_polarity(ir, module_name, col, bound_vars, true, memo, stack);
+                    merge_polarity(&mut out, c, false);
+                }
+            }
+            let inserted = bound_vars.insert(var.clone());
+            let b = walk_expr_polarity(ir, module_name, body, bound_vars, body_np, memo, stack);
+            if inserted {
+                bound_vars.remove(var);
+            }
+            merge_polarity(&mut out, b, false);
+        }
+        ExprKind::Annotated { expr: inner, .. } => {
+            return walk_expr_polarity(
+                ir,
+                module_name,
+                inner,
+                bound_vars,
+                cur_non_pos,
+                memo,
+                stack,
+            );
+        }
+        ExprKind::Call { callee, args } => {
+            for a in args {
+                let ar = walk_expr_polarity(ir, module_name, a, bound_vars, true, memo, stack);
+                merge_polarity(&mut out, ar, false);
+            }
+            if let Some(vw) = resolve_called_view(ir, module_name, callee, bound_vars) {
+                merge_polarity(
+                    &mut out,
+                    eval_view_polarity(ir, vw, memo, stack),
+                    cur_non_pos,
+                );
+            } else {
+                let cr = walk_expr_polarity(ir, module_name, callee, bound_vars, true, memo, stack);
+                merge_polarity(&mut out, cr, false);
+            }
+        }
+        ExprKind::ListComp {
+            elem,
+            var,
+            iter,
+            filter,
+        }
+        | ExprKind::SetComp {
+            elem,
+            var,
+            iter,
+            filter,
+        } => {
+            let ir_res = walk_expr_polarity(ir, module_name, iter, bound_vars, true, memo, stack);
+            merge_polarity(&mut out, ir_res, false);
+            let inserted = bound_vars.insert(var.clone());
+            if let Some(f) = filter {
+                let fr = walk_expr_polarity(ir, module_name, f, bound_vars, true, memo, stack);
+                merge_polarity(&mut out, fr, false);
+            }
+            let er = walk_expr_polarity(ir, module_name, elem, bound_vars, true, memo, stack);
+            merge_polarity(&mut out, er, false);
+            if inserted {
+                bound_vars.remove(var);
+            }
+        }
+        ExprKind::Unary { expr: inner, .. }
+        | ExprKind::FieldAccess { target: inner, .. }
+        | ExprKind::OwnedAll { owner: inner, .. }
+        | ExprKind::Some(inner)
+        | ExprKind::Count(inner)
+        | ExprKind::Sum(inner)
+        | ExprKind::Rem { expr: inner, .. }
+        | ExprKind::TupleIndex { target: inner, .. }
+        | ExprKind::Pow { base: inner, .. } => {
+            return walk_expr_polarity(ir, module_name, inner, bound_vars, true, memo, stack);
+        }
+        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
+            for x in xs {
+                let r = walk_expr_polarity(ir, module_name, x, bound_vars, true, memo, stack);
+                merge_polarity(&mut out, r, false);
+            }
+        }
+        ExprKind::Index { target, index } => {
+            let tr = walk_expr_polarity(ir, module_name, target, bound_vars, true, memo, stack);
+            let ir_res = walk_expr_polarity(ir, module_name, index, bound_vars, true, memo, stack);
+            merge_polarity(&mut out, tr, false);
+            merge_polarity(&mut out, ir_res, false);
+        }
+    }
+    out
+}
+
+pub(crate) fn analyze_type_quant_polarity(ir: &UnifiedIr, inv: &IrInvariant) -> (usize, bool) {
+    let mut memo = BTreeMap::new();
+    let mut stack = BTreeSet::new();
+    let mut bound: BTreeSet<String> = inv
+        .entity_params
+        .iter()
+        .chain(inv.scalar_params.iter())
+        .map(|(name, _)| name.clone())
+        .collect();
+    let mut res = walk_expr_polarity(
+        ir,
+        &inv.module,
+        &inv.raw_ast.body,
+        &mut bound,
+        false,
+        &mut memo,
+        &mut stack,
+    );
+    if let Some(w) = &inv.raw_ast.when_expr {
+        let wr = walk_expr_polarity(ir, &inv.module, w, &mut bound, true, &mut memo, &mut stack);
+        merge_polarity(&mut res, wr, false);
+    }
+    (res.count, res.non_pos)
+}
+
 pub(crate) fn collect_pattern_vars(
     ir: &UnifiedIr,
     pat: &Pattern,
@@ -523,6 +838,71 @@ mod tests {
             infer_expr_ty(&ir, "L", &[], &set_expr, &vars),
             Some(ResolvedType::Set(Box::new(expected_elem)))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn analyze_type_quant_polarity_handles_view_reuse_bin_in_recursion_and_col_quant()
+    -> Result<(), String> {
+        let ws = "workspace U {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let sch = "schema S version 1 {\n  data Depth \"depth\" {\n    Zero \"z\";\n    Succ(Depth) \"s\";\n  }\n  entity Parent \"pa\" {\n    mode: Z \"mode\";\n    cap: Z \"cap\";\n    flag: Bool \"flag\";\n  }\n  entity Child \"ch\" {\n    k: Z \"k\";\n    flag: Bool \"flag\";\n  }\n}\n"
+            .to_owned();
+        let law = r#"
+law L using S {
+  view v_b(x: Parent): Bool = forall c: Child . c.k <= x.cap;
+  view v_a(p: Parent): Bool = if p.mode == 1 then v_b(p) else (not v_b(p));
+  view rec_v(d: Depth, x: Parent): Bool =
+    match d {
+      Zero => forall c: Child . c.k <= x.cap;
+      Succ(sub) => rec_v(sub, x);
+    };
+  view col_ok(xs: List<Z>): Bool = exists z in xs . z > 0;
+  invariant required pos_ok(p: Parent) {
+    forall c: Child . c.k <= p.cap
+  }
+  invariant required bad_view_reuse(p: Parent) {
+    v_a(p)
+  }
+  invariant required bin_in_neg(p: Parent) {
+    (forall c: Child . c.k <= p.cap) in [false]
+  }
+  invariant required rec_quant(p: Parent) {
+    rec_v(Succ(Zero), p)
+  }
+  invariant required col_neg_plus_pos(p: Parent) {
+    (not col_ok([1, 2])) and (forall c: Child . c.k <= p.cap)
+  }
+}
+"#
+        .to_owned();
+        let map = "archmap M using S {\n  origin o1 observed via runtime_observation @ \"u.rs:1\";\n  snapshot s1 by o1 { subject p1: Parent { mode = 1; cap = 5; flag = true; } }\n}\n"
+            .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let pw = parse_workspace_file(&f0).map_err(|e| format!("{e:?}"))?;
+        let ps = parse_schema_file(&f1).map_err(|e| format!("{e:?}"))?;
+        let pl = parse_law_file(&f2).map_err(|e| format!("{e:?}"))?;
+        let pm = parse_archmap_file(&f3).map_err(|e| format!("{e:?}"))?;
+        let checked = check_bundle(vec![f0, f1, f2, f3], &pw, &[ps], &[pl], &[pm], None)
+            .map_err(|e| format!("{e:?}"))?;
+        let ir = archsig_ir::lower_bundle(&checked, None).map_err(|e| format!("{e:?}"))?;
+        let check = |name: &str| -> Result<(usize, bool), String> {
+            let q = format!("L.{name}");
+            let inv = ir
+                .constraint_system
+                .invariants
+                .get(&q)
+                .ok_or_else(|| format!("missing inv {q}"))?;
+            Ok(analyze_type_quant_polarity(&ir, inv))
+        };
+        assert_eq!(check("pos_ok")?, (1, false));
+        assert_eq!(check("bad_view_reuse")?, (2, true));
+        assert_eq!(check("bin_in_neg")?, (1, true));
+        assert_eq!(check("rec_quant")?, (2, true));
+        assert_eq!(check("col_neg_plus_pos")?, (1, false));
         Ok(())
     }
 }
