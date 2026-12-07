@@ -8,6 +8,7 @@ pub mod expr_type;
 pub mod expr_type_ops;
 pub mod law;
 pub mod law_extra;
+pub(crate) mod law_migration;
 pub mod pattern;
 pub mod schema;
 pub mod type_resolve;

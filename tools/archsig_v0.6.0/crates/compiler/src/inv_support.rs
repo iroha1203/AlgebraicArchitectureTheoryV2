@@ -642,7 +642,8 @@ impl<'a> SupportWalkState<'a> {
                 }
                 let mut child_roots = direct_roots.clone();
                 child_roots.remove(var);
-                self.walk(body, positive, in_guard_cond, &child_roots);
+                let body_pos = positive && matches!(kind, QuantKind::Forall);
+                self.walk(body, body_pos, in_guard_cond, &child_roots);
             }
         }
     }
@@ -736,4 +737,64 @@ pub(crate) fn analyze_expose_support(
         }
     }
     state.support_fields
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn exists_collection_over_forall_forces_full_quant_domain() {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let sch = r#"
+schema S version 1 {
+  entity Parent "pa" { cap: Z "cap"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; k: Z "k"; }
+}
+"#
+        .to_owned();
+        let law = r#"
+law L using S {
+  invariant required ex_coll_forall(p: Parent) {
+    exists x in [1, 2] . forall c: Child . (c.k + x) <= p.cap
+  }
+}
+"#
+        .to_owned();
+        let map = r#"
+archmap M using S {
+  origin o0 observed via runtime_observation @ "s.rs:1";
+  snapshot s1 by o0 {
+    subject p1: Parent { cap = 10; }
+    subject ch1: Child { parent = @s1/p1; k = 1; }
+  }
+}
+"#
+        .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let checked = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap()],
+            &[parse_archmap_file(&f3).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
+        let inv = &ir.constraint_system.invariants["L.ex_coll_forall"];
+        let using = ["S".to_owned()];
+        let info = analyze_invariant_support(&ir, &using, inv);
+        assert_eq!(info.quant_pruning_safety, QuantPruningSafety::FullQuantDomain);
+    }
 }

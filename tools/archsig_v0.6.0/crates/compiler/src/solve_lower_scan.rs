@@ -58,7 +58,7 @@ fn scan_expr_mutable(
                 return true;
             }
             let Some(v) = senv.ir.visibility_cover.views.get(view_qname) else {
-                return false;
+                return true;
             };
             let mut sub_pt = BTreeMap::new();
             for ((vp, vty), arg) in v.params.iter().zip(args) {
@@ -79,17 +79,19 @@ fn scan_expr_mutable(
             field,
             ..
         } => {
-            if let TypedExprKind::Var(pname) = &target.kind {
-                let tq = param_types
-                    .get(pname.as_str())
-                    .copied()
-                    .unwrap_or(owner_type_qname.as_str());
-                if senv
+            let tq = if let TypedExprKind::Var(pname) = &target.kind
+                && let Some(&ptq) = param_types.get(pname.as_str())
+            {
+                ptq
+            } else {
+                owner_type_qname.as_str()
+            };
+            if !tq.is_empty()
+                && senv
                     .mutable_type_fields
                     .contains(&(tq.to_owned(), field.clone()))
-                {
-                    return true;
-                }
+            {
+                return true;
             }
             scan_expr_mutable(target, senv, param_types, search_set, depth)
         }
@@ -211,5 +213,119 @@ fn scan_expr_mutable(
         | TypedExprKind::Rat { .. }
         | TypedExprKind::Fp { .. }
         | TypedExprKind::None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shigure_bridge::CompileCtx;
+    use crate::{SolveRequest, compile_and_run_solve};
+    use archsig_common::control::Control;
+    use archsig_ir::{SourceFreshness, Verdict};
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn chained_field_access_when_guard_and_unknown_view_fail_closed() {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let sch = r#"
+schema S version 1 {
+  entity Parent "pa" { active: Bool "active"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; k: Q "k"; }
+}
+"#
+        .to_owned();
+        let law = r#"
+law L using S {
+  invariant required req(c: Child) when c.parent.active { c.k == 10 }
+  change chg(p: Parent, a: Bool) {
+    allow p.active = a;
+    goal p.active' == true;
+  }
+}
+"#
+        .to_owned();
+        let map = r#"
+archmap M using S {
+  origin o0 observed via runtime_observation @ "s.rs:1";
+  snapshot s1 by o0 {
+    subject p1: Parent { active = false; }
+    subject ch1: Child { parent = @s1/p1; k = 99; }
+  }
+}
+"#
+        .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let checked = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap()],
+            &[parse_archmap_file(&f3).unwrap()],
+            None,
+        )
+        .unwrap();
+        let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
+        let inv = &ir.constraint_system.invariants["L.req"];
+        let when_expr = inv.when_expr.as_ref().expect("when_expr");
+        let mutable_type_fields =
+            BTreeSet::from([("S.Parent".to_owned(), "active".to_owned())]);
+        let ctx = MutableScanCtx {
+            ir: &ir,
+            module_name: "L",
+            using_schemas: &["S".to_owned()],
+            entity_params: &inv.entity_params,
+            search_vars: &[],
+            mutable_type_fields: &mutable_type_fields,
+        };
+        assert!(
+            expr_touches_mutable_or_search(when_expr, &ctx),
+            "chained `c.parent.active` in `when` guard must be detected as mutable"
+        );
+
+        let unknown_view = TypedExpr {
+            ty: ResolvedType::Bool,
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.nonexistent_view".to_owned(),
+                args: Vec::new(),
+            },
+        };
+        assert!(
+            expr_touches_mutable_or_search(&unknown_view, &ctx),
+            "unknown ViewCall must fail closed"
+        );
+
+        let cctx = CompileCtx {
+            ir: &ir,
+            state_dir: None,
+            control: &Control::unlimited(),
+            no_cache: true,
+            no_fsync: false,
+            source_freshness: SourceFreshness::Fresh,
+        };
+        let (env, _) = compile_and_run_solve(
+            &cctx,
+            &SolveRequest {
+                change: "L.chg".to_owned(),
+                snapshot: Some("s1".to_owned()),
+                targets: vec!["L.req".to_owned()],
+                ..SolveRequest::default()
+            },
+        )
+        .unwrap();
+        assert_ne!(
+            env.verdict,
+            Verdict::Established,
+            "mutable chained `when` guard must not vacate `req(ch1)` with k=99 as Established: {env:?}"
+        );
     }
 }

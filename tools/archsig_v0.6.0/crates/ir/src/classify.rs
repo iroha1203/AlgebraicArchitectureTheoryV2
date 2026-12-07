@@ -119,18 +119,6 @@ fn contains_runtime_value(expr: &TypedExpr) -> bool {
         | TypedExprKind::Int(_)
         | TypedExprKind::Rat { .. }
         | TypedExprKind::Fp { .. }
-        | TypedExprKind::None
-        | TypedExprKind::Ctor { args: _, .. }
-            if matches!(&expr.kind, TypedExprKind::Ctor { args, .. } if args.is_empty()) =>
-        {
-            false
-        }
-        TypedExprKind::Unit
-        | TypedExprKind::Bool(_)
-        | TypedExprKind::String(_)
-        | TypedExprKind::Int(_)
-        | TypedExprKind::Rat { .. }
-        | TypedExprKind::Fp { .. }
         | TypedExprKind::None => false,
         TypedExprKind::Some(inner)
         | TypedExprKind::Pow { base: inner, .. }
@@ -139,14 +127,13 @@ fn contains_runtime_value(expr: &TypedExpr) -> bool {
         TypedExprKind::Binary { lhs, rhs, .. } => {
             contains_runtime_value(lhs) || contains_runtime_value(rhs)
         }
-        TypedExprKind::Ctor { args, .. } | TypedExprKind::ViewCall { args, .. } => {
-            matches!(&expr.kind, TypedExprKind::ViewCall { .. })
-                || args.iter().any(contains_runtime_value)
+        TypedExprKind::Ctor { args, .. } | TypedExprKind::Tuple(args) => {
+            args.iter().any(contains_runtime_value)
         }
+        TypedExprKind::ViewCall { .. } => true,
         TypedExprKind::FnCall { callee, args } => {
             contains_runtime_value(callee) || args.iter().any(contains_runtime_value)
         }
-        TypedExprKind::Tuple(args) => args.iter().any(contains_runtime_value),
         _ => true,
     }
 }

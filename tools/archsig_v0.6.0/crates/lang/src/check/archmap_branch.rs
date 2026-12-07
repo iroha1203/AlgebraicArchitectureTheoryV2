@@ -7,7 +7,7 @@ use crate::ast::archmap::{
 use crate::check::archmap::{
     CheckedBranch, CheckedBranchVal, CheckedInterpretation, CheckedOrigin, CheckedTrace,
     DefaultSnapshotResolution, MaterializedCandidateField, MaterializedField, MaterializedSnapshot,
-    MaterializedSubject, check_observed_snapshot_origin, require_origin,
+    MaterializedSubject, SnapshotCrossRefs, check_observed_snapshot_origin, require_origin,
 };
 use crate::check::archmap_anchor::check_fact_origin_anchor;
 use crate::check::expr_type::{ExprCheckEnv, check_expr, rebind_owner_pairs};
@@ -597,4 +597,72 @@ pub(super) fn apply_assigns(
         }
     }
     Ok(())
+}
+
+pub(crate) struct VctxBase<'a> {
+    pub(crate) using_schemas: &'a [String],
+    pub(crate) catalog: &'a CheckedSchemaCatalog,
+    pub(crate) cross_refs: &'a SnapshotCrossRefs<'a>,
+    pub(crate) branch_params: &'a HashMap<String, ResolvedType>,
+}
+
+impl<'a> VctxBase<'a> {
+    pub(crate) fn at<'b>(
+        &'b self,
+        snapshot_subjects: &'b BTreeMap<String, String>,
+        subject_owners: &'b BTreeMap<String, Option<String>>,
+        expected_owner_subject: Option<&'b str>,
+    ) -> ValueTypeCtx<'b> {
+        ValueTypeCtx {
+            using_schemas: self.using_schemas,
+            catalog: self.catalog,
+            snapshot_subjects,
+            all_snapshot_subjects: self.cross_refs.subjects,
+            branch_params: self.branch_params,
+            subject_owners,
+            all_snapshot_owners: self.cross_refs.owners,
+            expected_owner_subject,
+        }
+    }
+}
+
+pub(crate) fn populate_extends_missing_map_keys(
+    subjects: &mut BTreeMap<String, MaterializedSubject>,
+    newly_added_subjects: &[(String, String, Option<String>)],
+    updated_map_fields: &HashSet<(String, String)>,
+    catalog: &CheckedSchemaCatalog,
+) {
+    for (subj_id, subj) in subjects {
+        let subj_exp_owner = subject_expected_owner(subj, catalog);
+        for (fname, mf) in &mut subj.fields {
+            if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
+                continue;
+            }
+            if let ResolvedType::Map(k, _) = &mf.ty {
+                match k.as_ref() {
+                    ResolvedType::Ref(kq) => {
+                        for (new_id, new_ty, _) in newly_added_subjects {
+                            if new_ty == kq {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    ResolvedType::Owned { target: kq, .. } => {
+                        for (new_id, new_ty, new_owner) in newly_added_subjects {
+                            if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref() {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
 }

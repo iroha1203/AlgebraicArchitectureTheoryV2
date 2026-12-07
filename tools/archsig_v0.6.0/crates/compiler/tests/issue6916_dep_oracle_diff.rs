@@ -46,9 +46,10 @@ enum InvShape {
     LetAndIfControl,
     SharedLeaf2Hop,
     CyclicViewFallback,
+    ExistsOverForall,
 }
 
-const SHAPES: [InvShape; 12] = [
+const SHAPES: [InvShape; 13] = [
     InvShape::SinglePosSubtree,
     InvShape::DoubleQuant,
     InvShape::NegatedForall,
@@ -61,6 +62,7 @@ const SHAPES: [InvShape; 12] = [
     InvShape::LetAndIfControl,
     InvShape::SharedLeaf2Hop,
     InvShape::CyclicViewFallback,
+    InvShape::ExistsOverForall,
 ];
 
 fn oracle_schema() -> &'static str {
@@ -154,6 +156,9 @@ law OracleLaw using OracleSch {
   invariant required cyclic_view_fallback(p: Parent) {
     forall c: Child . cyc_ok(Succ(Zero), c) and ((c.tag == p.tag) implies (c.k <= p.cap))
   }
+  invariant required exists_over_forall(p: Parent) {
+    exists flag_v in [true] . forall c: Child . (c.tag == p.tag and flag_v) implies (c.k <= p.cap)
+  }
 }
 "#
 }
@@ -172,6 +177,7 @@ fn shape_target(shape: InvShape) -> &'static str {
         InvShape::LetAndIfControl => "OracleLaw.let_if_ctrl",
         InvShape::SharedLeaf2Hop => "OracleLaw.hop2_shared_leaf",
         InvShape::CyclicViewFallback => "OracleLaw.cyclic_view_fallback",
+        InvShape::ExistsOverForall => "OracleLaw.exists_over_forall",
     }
 }
 
@@ -286,7 +292,7 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
     let mut triage_checked = 0usize;
     let mut diff_checked = 0usize;
 
-    for case_idx in 0..320usize {
+    for case_idx in 0..325usize {
         let shape = SHAPES[case_idx % SHAPES.len()];
         let target = shape_target(shape);
         let pairs = 2 + (case_idx % 2); // 2 or 3 subtrees keeps NaiveOracle fast and within budget
@@ -309,8 +315,13 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 cands.push(format!("    candidate p1.mode = {pmode} by o3;"));
             }
             if rng.chance(1, 4) {
-                let ref_target = if pairs >= 2 { "@s1/p2" } else { "@s1/p1" };
-                cands.push(format!("    candidate ch1.parent = {ref_target} by o3;"));
+                let target_ch = if rng.chance(1, 2) { "ch1" } else { "ch2" };
+                let ref_target = if target_ch == "ch1" && pairs >= 2 {
+                    "@s1/p2"
+                } else {
+                    "@s1/p1"
+                };
+                cands.push(format!("    candidate {target_ch}.parent = {ref_target} by o3;"));
             }
             let map = format!(
                 "archmap M using OracleSch {{\n  origin o1 observed via runtime_observation @ \"o.rs:1\";\n  origin o2 proposed via llm_candidate @ \"o.rs:2\";\n  origin o3 proposed via static_analysis @ \"o.rs:3\";\n  snapshot s1 by o1 {{\n{body}\n{}\n  }}\n}}\n",
@@ -437,5 +448,5 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
         }
     }
 
-    assert_eq!(triage_checked + diff_checked, 320);
+    assert_eq!(triage_checked + diff_checked, 325);
 }

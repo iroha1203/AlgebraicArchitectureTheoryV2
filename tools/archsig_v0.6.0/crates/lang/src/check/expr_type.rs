@@ -2,8 +2,13 @@
 
 use crate::ast::expr::{Expr, ExprKind, QuantDomain, UnaryOp};
 use crate::check::expr_type_ops::{
-    check_binary, check_call, check_ctor_value, check_index, resolve_view_sig,
+    check_binary, check_call, check_ctor_value, check_index, escape_bound_owners,
+    resolve_view_sig,
 };
+pub use crate::check::expr_type_ops::{
+    resolve_field_access_with_owner, resolve_field_access_with_var,
+};
+pub(crate) use crate::check::expr_type_ops::rebind_owner_pairs;
 use crate::check::pattern::{check_match_exhaustiveness_and_reachability, check_pattern};
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
@@ -906,160 +911,4 @@ pub fn resolve_field_access(
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
     resolve_field_access_with_var(target_ty, None, field, span, catalog, files)
-}
-
-pub fn resolve_field_access_with_var(
-    target_ty: &ResolvedType,
-    target_var: Option<&str>,
-    field: &str,
-    span: Span,
-    catalog: &CheckedSchemaCatalog,
-    files: &[SourceFile],
-) -> LangResult<ResolvedType> {
-    Ok(resolve_field_access_with_owner(target_ty, target_var, field, span, catalog, files)?.1)
-}
-
-pub fn resolve_field_access_with_owner(
-    target_ty: &ResolvedType,
-    target_var: Option<&str>,
-    field: &str,
-    span: Span,
-    catalog: &CheckedSchemaCatalog,
-    files: &[SourceFile],
-) -> LangResult<(String, ResolvedType)> {
-    let self_subst = target_var.unwrap_or("#unknown_owner").to_owned();
-    let isolated_parent = || match target_var {
-        Some(v) if v.starts_with('#') => v.to_owned(),
-        Some(v) => format!("#owner_of_{v}"),
-        None => "#unknown_owner".to_owned(),
-    };
-    let (type_q, parent_owner_subst) = match target_ty {
-        ResolvedType::Entity(q) | ResolvedType::Ref(q) => (q.as_str(), isolated_parent()),
-        ResolvedType::Owned { target, owner } => (target.as_str(), owner.clone()),
-        ResolvedType::Arrow(q) => (q.as_str(), isolated_parent()),
-        _ => {
-            return Err(span_err(
-                files,
-                span,
-                "invalid_field_access",
-                format!("cannot access field `.{field}` on type `{target_ty:?}`"),
-            ));
-        }
-    };
-    if let Some(ent) = catalog.entities.get(type_q) {
-        if field == "from" || field == "to" {
-            return Err(span_err(
-                files,
-                span,
-                "invalid_field_access",
-                format!(
-                    "`.{field}` endpoint access is only allowed on `arrow` types, not `{type_q}`"
-                ),
-            ));
-        }
-        let Some(f) = ent.fields.iter().find(|f| f.name == field) else {
-            return Err(span_err(
-                files,
-                span,
-                "unknown_field",
-                format!("entity `{type_q}` has no field `{field}`"),
-            ));
-        };
-        let mut subst = vec![("self", self_subst.as_str())];
-        if let Some((param_name, _)) = &ent.owned_by {
-            subst.push((param_name.as_str(), parent_owner_subst.as_str()));
-        }
-        return Ok((type_q.to_owned(), rebind_owner_pairs(&f.ty, &subst)));
-    }
-    if let Some(arr) = catalog.arrows.get(type_q) {
-        if field == "from" || field == "to" {
-            let ep_q = if field == "from" {
-                &arr.from_entity
-            } else {
-                &arr.to_entity
-            };
-            if ep_q == &arr.owned_by.1 {
-                return Ok((type_q.to_owned(), ResolvedType::Ref(ep_q.clone())));
-            }
-            return Ok((
-                type_q.to_owned(),
-                ResolvedType::Owned {
-                    target: ep_q.clone(),
-                    owner: parent_owner_subst,
-                },
-            ));
-        }
-        let Some(f) = arr.fields.iter().find(|f| f.name == field) else {
-            return Err(span_err(
-                files,
-                span,
-                "unknown_field",
-                format!("arrow `{type_q}` has no field `{field}`"),
-            ));
-        };
-        let subst = [
-            ("self", self_subst.as_str()),
-            (arr.owned_by.0.as_str(), parent_owner_subst.as_str()),
-        ];
-        return Ok((type_q.to_owned(), rebind_owner_pairs(&f.ty, &subst)));
-    }
-    Err(span_err(
-        files,
-        span,
-        "invalid_field_access",
-        format!("`{type_q}` is not an entity or arrow"),
-    ))
-}
-
-fn escape_bound_owners(
-    ty: &ResolvedType,
-    names: &[&str],
-    env: &mut ExprCheckEnv<'_>,
-) -> ResolvedType {
-    if names.is_empty() {
-        return ty.clone();
-    }
-    let mut repls = Vec::with_capacity(names.len() * 2);
-    for &k in names {
-        repls.push((k.to_owned(), env.fresh_anon_owner()));
-        repls.push((format!("#owner_of_{k}"), env.fresh_anon_owner()));
-    }
-    let pair_refs: Vec<(&str, &str)> = repls
-        .iter()
-        .map(|(from, to)| (from.as_str(), to.as_str()))
-        .collect();
-    rebind_owner_pairs(ty, &pair_refs)
-}
-
-pub(crate) fn rebind_owner_pairs(ty: &ResolvedType, pairs: &[(&str, &str)]) -> ResolvedType {
-    match ty {
-        ResolvedType::Owned { target, owner } => {
-            if let Some((_, new_owner)) = pairs.iter().find(|(from, _)| *from == owner.as_str()) {
-                ResolvedType::Owned {
-                    target: target.clone(),
-                    owner: (*new_owner).to_owned(),
-                }
-            } else {
-                ty.clone()
-            }
-        }
-        ResolvedType::List(t) => ResolvedType::List(Box::new(rebind_owner_pairs(t, pairs))),
-        ResolvedType::Set(t) => ResolvedType::Set(Box::new(rebind_owner_pairs(t, pairs))),
-        ResolvedType::Option(t) => ResolvedType::Option(Box::new(rebind_owner_pairs(t, pairs))),
-        ResolvedType::Map(k, v) => ResolvedType::Map(
-            Box::new(rebind_owner_pairs(k, pairs)),
-            Box::new(rebind_owner_pairs(v, pairs)),
-        ),
-        ResolvedType::Tuple(ts) => {
-            ResolvedType::Tuple(ts.iter().map(|t| rebind_owner_pairs(t, pairs)).collect())
-        }
-        ResolvedType::Fn { params, ret } => ResolvedType::Fn {
-            params: params
-                .iter()
-                .map(|p| rebind_owner_pairs(p, pairs))
-                .collect(),
-            ret: Box::new(rebind_owner_pairs(ret, pairs)),
-        },
-        _ => ty.clone(),
-    }
 }
