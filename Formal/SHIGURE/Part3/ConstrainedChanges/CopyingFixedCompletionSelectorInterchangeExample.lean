@@ -33,5 +33,34 @@ theorem fixedCopyingOriginalStrictSelectorChi_gamma :
     type_of% (strictSelectorInterchangeGamma fixedCopyingOriginalContextChi) :=
   strictSelectorInterchangeGamma fixedCopyingOriginalContextChi
 
+private abbrev strictSelectorRestoration
+    {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
+    {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :=
+  givenCompletionSelectorRecordComparison_restoration (𝟭 WalkingParallelPair) d
+    originalEvaluation originalSelector chi Function.injective_id
+
+/-- The actual mixed fixed χ commutes with restoration into both strict selectors. -/
+def fixedCopyingOriginalStrictSelectorRestoration :=
+  strictSelectorRestoration fixedCopyingOriginalContextChi
+
+private theorem strictSelectorRestorationNaturality
+    {B : Type b} [Category.{hb} B] {d : WalkingParallelPair ⥤ B}
+    {R S : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) d} (chi : R ≅ S) :
+    let source := givenCompletionSelectorStrictification (𝟭 WalkingParallelPair) d R
+      Function.injective_id originalEvaluation originalSelector
+    let target := givenCompletionSelectorStrictification (𝟭 WalkingParallelPair) d S
+      Function.injective_id originalEvaluation originalSelector
+    let restore := (strictSelectorRestoration chi).hom
+    (strictSelectorInterchange chi).map (source.inverse.map acceptedGamma) ≫
+        restore.app acceptedTarget =
+      restore.app acceptedPacket ≫ target.inverse.map acceptedGamma :=
+  (strictSelectorRestoration chi).hom.naturality acceptedGamma
+
+/-- The two restoration routes agree on the entire accepted comparison,
+including the strict completion and selector gluing. -/
+theorem fixedCopyingOriginalStrictSelectorRestoration_gamma :
+    type_of% (strictSelectorRestorationNaturality fixedCopyingOriginalContextChi) :=
+  strictSelectorRestorationNaturality fixedCopyingOriginalContextChi
+
 end SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 end

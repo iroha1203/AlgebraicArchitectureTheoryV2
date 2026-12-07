@@ -8,6 +8,7 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.CopyingFixedCompletionSelectorExample
 open CategoryTheory CategoryTheory.Limits SemanticChanges
 
+/-- The original native Copying meaning category of the chosen fixed model. -/
 abbrev OriginalMeaning := CopyingTheory.Models
   CopyingBooleanRelationContext.oldTheory CopyingPrimitiveExamples.base
 
@@ -21,6 +22,7 @@ abbrev SelectorDisplay {B : Type b} [Category.{hb} B] {fixed : WalkingParallelPa
     (CategoricalPullback.π₁ R (IsStrictDiagramCompletion (𝟭 WalkingParallelPair) fixed).ι ⋙ originalEvaluation)
     originalSelector
 
+/-- The selector records over the original strict fixed diagram display. -/
 abbrev OriginalSelectorDisplay := SelectorDisplay admittedRecords
 
 /-- Evaluate the original strict display at the same admitted packet and selector. -/
@@ -35,6 +37,7 @@ abbrev transportedRecords :
     OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) (fixedDiagram ⋙ r) :=
   givenCompletionTransportedRecords (𝟭 WalkingParallelPair) fixedDiagram admittedRecords r
 
+/-- The selector records over the transported strict fixed diagram display. -/
 abbrev TargetSelectorDisplay := SelectorDisplay (transportedRecords r)
 
 /-- Both displayed completions are constructed by the native meaning map on the original records. -/

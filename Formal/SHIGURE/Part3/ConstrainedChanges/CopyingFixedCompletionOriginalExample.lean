@@ -25,12 +25,14 @@ private def originalFlip : copyingModel ≅ copyingModel :=
 def fixedDiagram : WalkingParallelPair ⥤ Meaning :=
   nativeFixedParallelDiagram originalRaw originalHom primitiveCollapse
 
+/-- The original fixed Copying packets with their intrinsic comparisons. -/
 abbrev OriginalPackets := CopyingFixedNativeCompletion base theory (𝟭 WalkingParallelPair) fixedDiagram
 
 /-- The two actual original endpoint marks include the genuine source swap. -/
 def originalPacket : OriginalPackets :=
   nativeFixedParallelPacket originalRaw originalHom primitiveCollapse originalFlip (Iso.refl copyingModel)
 
+/-- The original selector target at the retained true value. -/
 def originalTarget : OriginalPackets :=
   nativeFixedParallelTarget originalRaw originalHom primitiveCollapse
 
@@ -44,13 +46,17 @@ observation is the original copied relation, read before either change. -/
 def originalEvaluation : OriginalPackets ⥤ Discrete Bool :=
   (Functor.const OriginalPackets).obj (Discrete.mk relationValue)
 
+/-- The actual original Boolean selector category. -/
 abbrev originalSelector := 𝟭 (Discrete Bool)
 
+/-- The original fixed packets together with their selected evaluation. -/
 abbrev SelectedPackets := CategoricalPullback originalEvaluation originalSelector
 
+/-- The original accepted packet with the actual true equality witness. -/
 def acceptedPacket : SelectedPackets :=
   ⟨originalPacket, Discrete.mk true, eqToIso (congrArg Discrete.mk relationValue_true)⟩
 
+/-- The same selected object over the other original endpoint. -/
 def acceptedTarget : SelectedPackets :=
   ⟨originalTarget, Discrete.mk true, eqToIso (congrArg Discrete.mk relationValue_true)⟩
 
@@ -65,6 +71,7 @@ theorem falseRejected :
   have value : relationValue = x.snd.as := Discrete.eq_of_hom x.iso.hom
   exact Bool.noConfusion (relationValue_true.symm.trans (value.trans (congrArg Discrete.as hw)))
 
+/-- Read the original non-strict diagram completion and its fixed identification. -/
 def originalReadout : OriginalPackets ⥤ DiagramCompletion (𝟭 WalkingParallelPair) fixedDiagram :=
   (nativePrimitiveFixedCompletionEquivalence originalRaw originalHom _ _).functor
 
