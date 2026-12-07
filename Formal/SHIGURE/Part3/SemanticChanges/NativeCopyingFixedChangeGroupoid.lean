@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedArrowComparisons
 
-/-! # The original fixed Copying mixed interpretations and the actual change groupoid -/
+/-! # The original fixed Copying mixed interpretations and the actual change groupoid
+
+## Implementation notes
+
+The raw objects keep independent endpoint presentations. Pulling back the
+actual change groupoid along evaluation gives composition on these
+records, and the equivalence for each comparison recovers its independent
+endpoint isomorphisms and their original commuting square.
+-/
 
 universe u j h
 noncomputable section

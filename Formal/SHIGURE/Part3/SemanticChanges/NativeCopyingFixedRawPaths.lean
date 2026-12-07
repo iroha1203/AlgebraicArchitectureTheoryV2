@@ -4,7 +4,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveLowDegrees
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegal
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSimplicial
 
-/-! # Original fixed Copying paths and the actual simplicial change nerve -/
+/-! # Original fixed Copying paths and the actual simplicial change nerve
+
+## Implementation notes
+
+The general path representation retains both endpoint identifications on
+every edge. This lets the Segal equivalence keep the intermediate
+isomorphism when the two original endpoint models are independently
+presented.
+-/
 
 universe u j h
 noncomputable section

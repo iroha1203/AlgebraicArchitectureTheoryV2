@@ -47,6 +47,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedNerveExampleCompos
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedChangeTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawPathTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationFixture
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationOneEdge
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -908,15 +912,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawEvaluation_map_comparison,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawEquivalence,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedNerve,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.vertex,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.rawEdge,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.nativeEdge,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.toNerve,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.toNerve_adjacent,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveRawEdge,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveRawEdge_arrow,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChain.toNerve_adjacent_readback,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveNativeLongIso,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveLongComparison,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveLongComparison_roundtrip,
@@ -973,7 +970,38 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedNerveAlong_segal,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawPathSegal,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawPathSegalAlong,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawPathSegalAlongInverse
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawPathSegalAlongInverse,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.observationTheory,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedObservationFamily,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedObservationEquation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChange.observe_of_evaluation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedRawChange.observe,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedArrow.observe_of_evaluation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedArrow.observe,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedArrowOfHom,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedRawPath_observeEdge,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.Index,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.point,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.presentation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.chosen,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.declarations,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.ctx,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.selectedTheory,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.names,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.selectedObservation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.toOriginal,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.selected_designated,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.base,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.test,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.data,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.endpoint,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.pulled,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.original,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.coherent,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.original_observes,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.original_rejects_wrong_designation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.oneEdgePath,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.oneEdgePath_observes
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

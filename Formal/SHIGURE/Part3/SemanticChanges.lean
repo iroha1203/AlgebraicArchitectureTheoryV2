@@ -486,5 +486,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedNerveExampleCompos
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedChangeTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawPathTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedRawSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationFixture
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationOneEdge
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
