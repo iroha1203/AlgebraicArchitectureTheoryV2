@@ -78,7 +78,7 @@ fn example_20_20_orbit_dependence_and_z_real_image_vs_ambient() {
     );
     let r1 = solve_visibility_task(&full);
     assert_eq!(r1.verdict, Verdict::Refuted);
-    let d1 = r1.visibility.unwrap();
+    let d1 = r1.visibility().cloned().unwrap();
     assert!(!d1.initial_locally_visible);
     assert!(
         d1.patches[0]
@@ -108,7 +108,7 @@ fn example_20_20_orbit_dependence_and_z_real_image_vs_ambient() {
     );
     let r2 = solve_visibility_task(&diag);
     assert_eq!(r2.verdict, Verdict::Established);
-    let d2 = r2.visibility.unwrap();
+    let d2 = r2.visibility().cloned().unwrap();
     assert!(d2.initial_locally_visible);
     assert!(
         d2.patches[0]
@@ -138,7 +138,7 @@ fn example_20_20_orbit_dependence_and_z_real_image_vs_ambient() {
     );
     let r3 = solve_visibility_task(&z_non_ext);
     assert_eq!(r3.verdict, Verdict::Established);
-    let p3 = &r3.visibility.unwrap().patches[0];
+    let p3 = &r3.visibility().cloned().unwrap().patches[0];
     assert!(p3.locally_visible);
     assert_eq!(p3.ambient_z_extension_exists, Some(false));
     assert!(
@@ -170,7 +170,7 @@ fn example_20_20_orbit_dependence_and_z_real_image_vs_ambient() {
     );
     let r4 = solve_visibility_task(&z_ext);
     assert_eq!(r4.verdict, Verdict::Established);
-    let p4 = &r4.visibility.unwrap().patches[0];
+    let p4 = &r4.visibility().cloned().unwrap().patches[0];
     assert_eq!(p4.ambient_z_extension_exists, Some(true));
     assert_eq!(
         p4.image_factorization.as_ref().unwrap().ambient_linear,
@@ -241,7 +241,7 @@ fn example_20_23_across_fp_and_z_and_empty_fi_prop_20_26() {
     );
     let out_fp = solve_visibility_task(&ex23_fp);
     assert_eq!(out_fp.verdict, Verdict::Established);
-    let v_fp = out_fp.visibility.unwrap();
+    let v_fp = out_fp.visibility().cloned().unwrap();
     assert!(!v_fp.initial_shared_faithful);
     assert!(v_fp.false_match_counterexample.unwrap().verified);
     assert_eq!(
@@ -282,7 +282,7 @@ fn example_20_23_across_fp_and_z_and_empty_fi_prop_20_26() {
     );
     let out_z = solve_visibility_task(&empty_f2_z);
     assert_eq!(out_z.verdict, Verdict::Established);
-    let v_z = out_z.visibility.unwrap();
+    let v_z = out_z.visibility().cloned().unwrap();
     assert!(v_z.initial_shared_faithful);
     assert_eq!(v_z.empty_local_solution_patches, vec!["P2".to_owned()]);
 }
@@ -367,7 +367,7 @@ fn finite_table_three_way_collision_shared_completion_and_example_20_27() {
     .unwrap();
     let out3 = solve_visibility_task(&three_way);
     assert_eq!(out3.verdict, Verdict::Established);
-    let d3 = out3.visibility.unwrap();
+    let d3 = out3.visibility().cloned().unwrap();
     assert_eq!(
         d3.minimal_completions,
         vec![vec!["c1".to_owned(), "c2".to_owned()]]
@@ -423,7 +423,7 @@ fn finite_table_three_way_collision_shared_completion_and_example_20_27() {
     .unwrap();
     let out_imp = solve_visibility_task(&impossible);
     assert_eq!(out_imp.verdict, Verdict::Refuted);
-    let d_imp = out_imp.visibility.unwrap();
+    let d_imp = out_imp.visibility().cloned().unwrap();
     assert!(!d_imp.completion_exists);
     assert!(d_imp.unresolved_counterexample.is_some());
 

@@ -3,7 +3,9 @@
 use crate::ir::change::PointDomain;
 use crate::ir::migration_plan::CheckedMigrationPlanTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_app_e::MigrationPlanOutcomeDetail;
 use crate::ir::term::CoeffDomain;
 use crate::solver::migration_bridges::solve_named_bridges;
@@ -11,7 +13,7 @@ use crate::solver::migration_state_graph::solve_state_graph;
 use crate::solver::migration_tree_groupoid::solve_tree_groupoid;
 
 /// `shigure_migration_plan` の計算核入口（AAT 付録 E §E.1–E.5）。
-pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> ShigureOutcome {
+pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
         CoeffDomain::Z => PointDomain::IntegerPoints,
@@ -209,8 +211,8 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     migration_plan: Option<MigrationPlanOutcomeDetail>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -220,27 +222,8 @@ fn build_outcome(
         empty_witness,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: migration_plan.map_or(SolverDetail::None, |d| {
+            SolverDetail::MigrationPlan(Box::new(d))
+        }),
     }
 }

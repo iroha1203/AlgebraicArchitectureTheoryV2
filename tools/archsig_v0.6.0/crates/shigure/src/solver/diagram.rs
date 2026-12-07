@@ -1,4 +1,4 @@
-//! 固定図式補完ソルバ（`CheckedDiagramTask` -> `ShigureOutcome`、G-140 F1・F1.1–F1.2）。
+//! 固定図式補完ソルバ（`CheckedDiagramTask` -> `SolverOutcome`、G-140 F1・F1.1–F1.2）。
 
 use crate::algebra::VarOrder;
 use crate::ir::change::EvalCondition;
@@ -6,7 +6,9 @@ use crate::ir::diagram::{CheckedDiagramTask, DiagramEdge, DiagramRelation, Diagr
 use crate::ir::morphism::MorphismDirection;
 use crate::ir::presentation::Presentation;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_ext::{DiagramOutcomeDetail, RestoredDiagram, RestoredEdge, RestoredVertex};
 use crate::ir::term::CoeffDomain;
 use crate::solver::common_format::{
@@ -22,8 +24,8 @@ use crate::solver::preservation::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-/// 検証済み図式タスク `CheckedDiagramTask` を解き、`DiagramOutcomeDetail` 付き `ShigureOutcome` を返す。
-pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
+/// 検証済み図式タスク `CheckedDiagramTask` を解き、`DiagramOutcomeDetail` 付き `SolverOutcome` を返す。
+pub fn solve_diagram_task(task: &CheckedDiagramTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = &spec.change_spec.coeff_domain;
     let mut eval_conds: Vec<&EvalCondition> = Vec::new();
@@ -437,7 +439,7 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
                 "restored_model_reevaluation_matched",
                 MathClause::G140F1,
             ));
-            ShigureOutcome {
+            SolverOutcome {
                 verdict: Verdict::Established,
                 coeff_domain: coeff_domain.clone(),
                 point_domain,
@@ -447,33 +449,12 @@ pub fn solve_diagram_task(task: &CheckedDiagramTask) -> ShigureOutcome {
                 empty_witness: None,
                 restored: None,
                 interaction: None,
-                diagram: Some(DiagramOutcomeDetail {
+                detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
                     direction: spec.direction,
                     commutativity_residuals: re_resids,
                     structural_mismatches: BTreeMap::new(),
                     restored_diagram: Some(restored),
-                }),
-                path: None,
-                transfer: None,
-                robustness: None,
-                chevalley: None,
-                observations: None,
-                lift: None,
-                artin: None,
-                diagnostics: None,
-                atlas: None,
-                occurrence: None,
-                partial: None,
-                revision: None,
-                multisource: None,
-                repair_obs: None,
-                migration_plan: None,
-                visibility: None,
-                safe_scheme: None,
-                multi_lift: None,
-                open_repair: None,
-                hankel_realization: None,
-                integer_obstruction: None,
+                })),
             }
         }
     }
@@ -490,8 +471,8 @@ fn undetermined_diagram(
     commutativity_residuals: BTreeMap<String, Vec<String>>,
     structural_mismatches: BTreeMap<String, String>,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -501,33 +482,12 @@ fn undetermined_diagram(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: Some(DiagramOutcomeDetail {
+        detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
             direction,
             commutativity_residuals,
             structural_mismatches,
             restored_diagram: None,
-        }),
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -542,8 +502,8 @@ fn refuted_diagram(
     direction: MorphismDirection,
     commutativity_residuals: BTreeMap<String, Vec<String>>,
     structural_mismatches: BTreeMap<String, String>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Refuted,
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -553,33 +513,12 @@ fn refuted_diagram(
         empty_witness,
         restored: None,
         interaction: None,
-        diagram: Some(DiagramOutcomeDetail {
+        detail: SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
             direction,
             commutativity_residuals,
             structural_mismatches,
             restored_diagram: None,
-        }),
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 

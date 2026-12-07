@@ -480,7 +480,7 @@ pub(crate) fn run_triage_aliases(
     let mut candidates = Vec::new();
     let mut certificates = BTreeMap::new();
 
-    if let Some(detail) = &outcome.occurrence {
+    if let Some(detail) = &outcome.occurrence() {
         certificates.insert(
             "occurrence".to_owned(),
             shigure_json_to_wire(&detail.to_json()),
@@ -561,7 +561,7 @@ pub(crate) fn run_triage_aliases(
         Vec::new()
     };
 
-    let reeval_ok = outcome.occurrence.as_ref().is_some_and(|d| {
+    let reeval_ok = outcome.occurrence().is_some_and(|d| {
         d.derivation_verified
             && d.attribute_realization
                 .as_ref()

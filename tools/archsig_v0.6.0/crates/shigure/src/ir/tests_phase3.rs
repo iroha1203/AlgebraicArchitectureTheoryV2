@@ -13,7 +13,9 @@ use crate::ir::presentation::{
     WordTranslation,
 };
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_phase3::{
     ChevalleyOutcomeDetail, ChevalleyRegionSummary, CommonQuantifierResult,
     FiberNonEmptinessResult, ObservationOutcomeDetail, RobustnessOutcomeDetail,
@@ -792,29 +794,26 @@ fn phase3_math_clauses_and_outcome_json_render_cleanly() {
         strata: vec![],
         is_empty: true,
     };
-    let outcome = ShigureOutcome {
-        verdict: Verdict::Undetermined(SilenceReason::ConstructibleStratificationOutOfScope {
-            detail: "branch limit exceeded".to_owned(),
-        }),
-        coeff_domain: CoeffDomain::Q,
-        point_domain: PointDomain::AlgebraicClosure,
-        applicability: vec![ApplicabilityCheck::failed(
-            "d6_stratification",
-            MathClause::G141D6,
-            "branch limit",
-        )],
-        provenance: Provenance::new(
-            vec![origin("o1", OriginKind::StaticAnalysis)],
-            vec![MathClause::G141D6],
-        ),
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: Some(RobustnessOutcomeDetail {
+    let base = || {
+        SolverOutcome::empty_fields(
+            Verdict::Undetermined(SilenceReason::ConstructibleStratificationOutOfScope {
+                detail: "branch limit exceeded".to_owned(),
+            }),
+            CoeffDomain::Q,
+            PointDomain::AlgebraicClosure,
+            vec![ApplicabilityCheck::failed(
+                "d6_stratification",
+                MathClause::G141D6,
+                "branch limit",
+            )],
+            Provenance::new(
+                vec![origin("o1", OriginKind::StaticAnalysis)],
+                vec![MathClause::G141D6],
+            ),
+        )
+    };
+    let rob_out = base().with_detail(SolverDetail::Robustness(Box::new(
+        RobustnessOutcomeDetail {
             goodness_kind: GoodnessKind::Existential,
             fiber_non_empty: FiberNonEmptinessResult {
                 non_empty: false,
@@ -835,24 +834,26 @@ fn phase3_math_clauses_and_outcome_json_render_cleanly() {
             }),
             universal_ring: None,
             reading_comparison: None,
-        }),
-        chevalley: Some(ChevalleyOutcomeDetail {
-            goodness_kind: GoodnessKind::Direct,
-            point_domain: PointDomain::AlgebraicClosure,
-            effective_image_e: None,
-            p_plus: empty_region.clone(),
-            p_minus: empty_region.clone(),
-            robust_all_pass: empty_region.clone(),
-            all_fail: empty_region.clone(),
-            mixed: empty_region.clone(),
-            empty_realizations: empty_region,
-            designated_candidate_class: None,
-            mixed_witness_pair: None,
-            rational_fiber_probes: vec![],
-            global_regular_section: None,
-            universal_ring_contrast: None,
-        }),
-        observations: Some(ObservationOutcomeDetail {
+        },
+    )));
+    let chev_out = base().with_detail(SolverDetail::Chevalley(Box::new(ChevalleyOutcomeDetail {
+        goodness_kind: GoodnessKind::Direct,
+        point_domain: PointDomain::AlgebraicClosure,
+        effective_image_e: None,
+        p_plus: empty_region.clone(),
+        p_minus: empty_region.clone(),
+        robust_all_pass: empty_region.clone(),
+        all_fail: empty_region.clone(),
+        mixed: empty_region.clone(),
+        empty_realizations: empty_region,
+        designated_candidate_class: None,
+        mixed_witness_pair: None,
+        rational_fiber_probes: vec![],
+        global_regular_section: None,
+        universal_ring_contrast: None,
+    })));
+    let obs_out = base().with_detail(SolverDetail::Observations(Box::new(
+        ObservationOutcomeDetail {
             sufficient: true,
             distinguishing_pair_count: 0,
             distinguishing_pairs: vec![],
@@ -860,31 +861,21 @@ fn phase3_math_clauses_and_outcome_json_render_cleanly() {
             minimal_sufficient_sets: vec![],
             cost_ranked_sets: vec![],
             law_readout_comparison: None,
-        }),
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
-    };
-    let json = outcome.to_json();
+        },
+    )));
+    let json = rob_out.to_json();
     let Json::Obj(map) = &json else {
         panic!("expected Json::Obj");
     };
     assert!(map.contains_key("robustness"));
-    assert!(map.contains_key("chevalley"));
-    assert!(map.contains_key("observations"));
+    assert!(matches!(
+        chev_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("chevalley")
+    ));
+    assert!(matches!(
+        obs_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("observations")
+    ));
     if let Some(Json::Obj(rob)) = map.get("robustness")
         && let Some(Json::Obj(common)) = rob.get("common_candidate")
     {

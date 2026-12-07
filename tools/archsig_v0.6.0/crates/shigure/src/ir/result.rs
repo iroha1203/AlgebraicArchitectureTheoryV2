@@ -429,9 +429,38 @@ impl InteractionSummary {
     }
 }
 
+/// SHIGURE タスク種別ごとの計算結果詳細。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SolverDetail {
+    #[default]
+    None,
+    Diagram(Box<DiagramOutcomeDetail>),
+    Path(Box<PathOutcomeDetail>),
+    Transfer(Box<TransferOutcomeDetail>),
+    Robustness(Box<RobustnessOutcomeDetail>),
+    Chevalley(Box<ChevalleyOutcomeDetail>),
+    Observations(Box<ObservationOutcomeDetail>),
+    Lift(Box<LiftOutcomeDetail>),
+    Artin(Box<ArtinOutcomeDetail>),
+    Diagnostics(Box<DiagnosticsOutcomeDetail>),
+    Atlas(Box<AtlasOutcomeDetail>),
+    Occurrence(Box<OccurrenceOutcomeDetail>),
+    Partial(Box<PartialOutcomeDetail>),
+    Revision(Box<RevisionOutcomeDetail>),
+    Multisource(Box<MultisourceOutcomeDetail>),
+    RepairObs(Box<RepairObsOutcomeDetail>),
+    MigrationPlan(Box<MigrationPlanOutcomeDetail>),
+    Visibility(Box<VisibilityOutcomeDetail>),
+    SafeScheme(Box<SafeSchemeOutcomeDetail>),
+    MultiLift(Box<MultiLiftOutcomeDetail>),
+    OpenRepair(Box<OpenRepairOutcomeDetail>),
+    HankelRealization(Box<HankelOutcomeDetail>),
+    IntegerObstruction(Box<IntObsOutcomeDetail>),
+}
+
 /// SHIGURE 計算の共通出力構造。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShigureOutcome {
+pub struct SolverOutcome {
     pub verdict: Verdict,
     pub coeff_domain: CoeffDomain,
     pub point_domain: PointDomain,
@@ -441,32 +470,11 @@ pub struct ShigureOutcome {
     pub empty_witness: Option<EmptyWitness>,
     pub restored: Option<RestoredArtifact>,
     pub interaction: Option<InteractionSummary>,
-    pub diagram: Option<DiagramOutcomeDetail>,
-    pub path: Option<PathOutcomeDetail>,
-    pub transfer: Option<TransferOutcomeDetail>,
-    pub robustness: Option<RobustnessOutcomeDetail>,
-    pub chevalley: Option<ChevalleyOutcomeDetail>,
-    pub observations: Option<ObservationOutcomeDetail>,
-    pub lift: Option<LiftOutcomeDetail>,
-    pub artin: Option<ArtinOutcomeDetail>,
-    pub diagnostics: Option<DiagnosticsOutcomeDetail>,
-    pub atlas: Option<AtlasOutcomeDetail>,
-    pub occurrence: Option<OccurrenceOutcomeDetail>,
-    pub partial: Option<PartialOutcomeDetail>,
-    pub revision: Option<RevisionOutcomeDetail>,
-    pub multisource: Option<MultisourceOutcomeDetail>,
-    pub repair_obs: Option<RepairObsOutcomeDetail>,
-    pub migration_plan: Option<MigrationPlanOutcomeDetail>,
-    pub visibility: Option<VisibilityOutcomeDetail>,
-    pub safe_scheme: Option<SafeSchemeOutcomeDetail>,
-    pub multi_lift: Option<MultiLiftOutcomeDetail>,
-    pub open_repair: Option<OpenRepairOutcomeDetail>,
-    pub hankel_realization: Option<HankelOutcomeDetail>,
-    pub integer_obstruction: Option<IntObsOutcomeDetail>,
+    pub detail: SolverDetail,
 }
 
-impl ShigureOutcome {
-    /// 全オプション詳細フィールドを `None`、残差 ideal を空で初期化する。
+impl SolverOutcome {
+    /// 詳細バリアント `SolverDetail::None`、残差 ideal を空で初期化する。
     pub fn empty_fields(
         verdict: Verdict,
         coeff_domain: CoeffDomain,
@@ -484,28 +492,166 @@ impl ShigureOutcome {
             empty_witness: None,
             restored: None,
             interaction: None,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: None,
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            detail: SolverDetail::None,
+        }
+    }
+
+    pub fn with_detail(mut self, detail: SolverDetail) -> Self {
+        self.detail = detail;
+        self
+    }
+
+    pub fn diagram(&self) -> Option<&DiagramOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Diagram(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn path(&self) -> Option<&PathOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Path(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn transfer(&self) -> Option<&TransferOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Transfer(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn robustness(&self) -> Option<&RobustnessOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Robustness(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn chevalley(&self) -> Option<&ChevalleyOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Chevalley(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn observations(&self) -> Option<&ObservationOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Observations(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn lift(&self) -> Option<&LiftOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Lift(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn artin(&self) -> Option<&ArtinOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Artin(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn diagnostics(&self) -> Option<&DiagnosticsOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Diagnostics(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn atlas(&self) -> Option<&AtlasOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Atlas(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn occurrence(&self) -> Option<&OccurrenceOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Occurrence(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn partial(&self) -> Option<&PartialOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Partial(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn revision(&self) -> Option<&RevisionOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Revision(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn multisource(&self) -> Option<&MultisourceOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Multisource(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn repair_obs(&self) -> Option<&RepairObsOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::RepairObs(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn migration_plan(&self) -> Option<&MigrationPlanOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::MigrationPlan(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn visibility(&self) -> Option<&VisibilityOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::Visibility(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn safe_scheme(&self) -> Option<&SafeSchemeOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::SafeScheme(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn multi_lift(&self) -> Option<&MultiLiftOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::MultiLift(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn open_repair(&self) -> Option<&OpenRepairOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::OpenRepair(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn hankel_realization(&self) -> Option<&HankelOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::HankelRealization(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn integer_obstruction(&self) -> Option<&IntObsOutcomeDetail> {
+        match &self.detail {
+            SolverDetail::IntegerObstruction(d) => Some(d),
+            _ => None,
         }
     }
 
@@ -547,74 +693,77 @@ impl ShigureOutcome {
         if let Some(interaction) = &self.interaction {
             obj.insert("interaction".into(), interaction.to_json());
         }
-        if let Some(diagram) = &self.diagram {
-            obj.insert("diagram".into(), diagram.to_json());
-        }
-        if let Some(path) = &self.path {
-            obj.insert("path".into(), path.to_json());
-        }
-        if let Some(transfer) = &self.transfer {
-            obj.insert("transfer".into(), transfer.to_json());
-        }
-        if let Some(robustness) = &self.robustness {
-            obj.insert("robustness".into(), robustness.to_json());
-        }
-        if let Some(chevalley) = &self.chevalley {
-            obj.insert("chevalley".into(), chevalley.to_json());
-        }
-        if let Some(observations) = &self.observations {
-            obj.insert(
-                "observations".into(),
-                observations.to_json_with_pair_cap(max_list_items),
-            );
-        }
-        if let Some(lift) = &self.lift {
-            obj.insert("lift".into(), lift.to_json());
-        }
-        if let Some(artin) = &self.artin {
-            obj.insert("artin".into(), artin.to_json());
-        }
-        if let Some(diagnostics) = &self.diagnostics {
-            obj.insert("diagnostics".into(), diagnostics.to_json());
-        }
-        if let Some(atlas) = &self.atlas {
-            obj.insert("atlas".into(), atlas.to_json());
-        }
-        if let Some(occurrence) = &self.occurrence {
-            obj.insert("occurrence".into(), occurrence.to_json());
-        }
-        if let Some(partial) = &self.partial {
-            obj.insert("partial".into(), partial.to_json());
-        }
-        if let Some(revision) = &self.revision {
-            obj.insert("revision".into(), revision.to_json());
-        }
-        if let Some(multisource) = &self.multisource {
-            obj.insert("multisource".into(), multisource.to_json());
-        }
-        if let Some(repair_obs) = &self.repair_obs {
-            obj.insert("repair_obs".into(), repair_obs.to_json());
-        }
-        if let Some(migration_plan) = &self.migration_plan {
-            obj.insert("migration_plan".into(), migration_plan.to_json());
-        }
-        if let Some(visibility) = &self.visibility {
-            obj.insert("visibility".into(), visibility.to_json());
-        }
-        if let Some(safe_scheme) = &self.safe_scheme {
-            obj.insert("safe_scheme".into(), safe_scheme.to_json());
-        }
-        if let Some(multi_lift) = &self.multi_lift {
-            obj.insert("multi_lift".into(), multi_lift.to_json());
-        }
-        if let Some(open_repair) = &self.open_repair {
-            obj.insert("open_repair".into(), open_repair.to_json());
-        }
-        if let Some(hankel_realization) = &self.hankel_realization {
-            obj.insert("hankel_realization".into(), hankel_realization.to_json());
-        }
-        if let Some(integer_obstruction) = &self.integer_obstruction {
-            obj.insert("integer_obstruction".into(), integer_obstruction.to_json());
+        match &self.detail {
+            SolverDetail::None => {}
+            SolverDetail::Diagram(d) => {
+                obj.insert("diagram".into(), d.to_json());
+            }
+            SolverDetail::Path(d) => {
+                obj.insert("path".into(), d.to_json());
+            }
+            SolverDetail::Transfer(d) => {
+                obj.insert("transfer".into(), d.to_json());
+            }
+            SolverDetail::Robustness(d) => {
+                obj.insert("robustness".into(), d.to_json());
+            }
+            SolverDetail::Chevalley(d) => {
+                obj.insert("chevalley".into(), d.to_json());
+            }
+            SolverDetail::Observations(d) => {
+                obj.insert(
+                    "observations".into(),
+                    d.to_json_with_pair_cap(max_list_items),
+                );
+            }
+            SolverDetail::Lift(d) => {
+                obj.insert("lift".into(), d.to_json());
+            }
+            SolverDetail::Artin(d) => {
+                obj.insert("artin".into(), d.to_json());
+            }
+            SolverDetail::Diagnostics(d) => {
+                obj.insert("diagnostics".into(), d.to_json());
+            }
+            SolverDetail::Atlas(d) => {
+                obj.insert("atlas".into(), d.to_json());
+            }
+            SolverDetail::Occurrence(d) => {
+                obj.insert("occurrence".into(), d.to_json());
+            }
+            SolverDetail::Partial(d) => {
+                obj.insert("partial".into(), d.to_json());
+            }
+            SolverDetail::Revision(d) => {
+                obj.insert("revision".into(), d.to_json());
+            }
+            SolverDetail::Multisource(d) => {
+                obj.insert("multisource".into(), d.to_json());
+            }
+            SolverDetail::RepairObs(d) => {
+                obj.insert("repair_obs".into(), d.to_json());
+            }
+            SolverDetail::MigrationPlan(d) => {
+                obj.insert("migration_plan".into(), d.to_json());
+            }
+            SolverDetail::Visibility(d) => {
+                obj.insert("visibility".into(), d.to_json());
+            }
+            SolverDetail::SafeScheme(d) => {
+                obj.insert("safe_scheme".into(), d.to_json());
+            }
+            SolverDetail::MultiLift(d) => {
+                obj.insert("multi_lift".into(), d.to_json());
+            }
+            SolverDetail::OpenRepair(d) => {
+                obj.insert("open_repair".into(), d.to_json());
+            }
+            SolverDetail::HankelRealization(d) => {
+                obj.insert("hankel_realization".into(), d.to_json());
+            }
+            SolverDetail::IntegerObstruction(d) => {
+                obj.insert("integer_obstruction".into(), d.to_json());
+            }
         }
         Json::Obj(obj)
     }

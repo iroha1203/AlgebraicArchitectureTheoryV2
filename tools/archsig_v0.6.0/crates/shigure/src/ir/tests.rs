@@ -511,7 +511,7 @@ fn outcome_json_preserves_domains_silence_and_origin_kinds() {
         assert_eq!(OriginKind::from_wire(kind.wire()), Some(kind));
     }
 
-    let mut outcome = ShigureOutcome::empty_fields(
+    let mut outcome = SolverOutcome::empty_fields(
         Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::RationalPoints,
             detail: "x^2 + 1 = 0 is nonempty over algebraic closure, but rational point existence is outside affine scope".into(),

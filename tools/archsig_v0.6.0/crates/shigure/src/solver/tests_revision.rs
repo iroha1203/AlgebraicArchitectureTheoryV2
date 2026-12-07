@@ -86,7 +86,7 @@ fn ch19_example19_5_invalidation_cone_outside_projection_and_inconsistent_extens
 
     let out = solve_revision_task(&validate_revision_task(span_spec.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let rev = out.revision.unwrap();
+    let rev = out.revision().cloned().unwrap();
     assert!(rev.before_consistent && rev.after_consistent);
     assert!(!rev.monotonicity_applicable);
     assert!(rev.monotonicity_preserved.is_none());
@@ -114,7 +114,7 @@ fn ch19_example19_5_invalidation_cone_outside_projection_and_inconsistent_extens
     ]);
     let bad_out = solve_revision_task(&validate_revision_task(bad_ext).unwrap());
     assert_eq!(bad_out.verdict, Verdict::Refuted);
-    let bad_rev = bad_out.revision.unwrap();
+    let bad_rev = bad_out.revision().cloned().unwrap();
     assert!(!bad_rev.after_consistent);
     assert!(!bad_rev.monotonicity_applicable);
     assert!(bad_rev.monotonicity_preserved.is_none());
@@ -174,7 +174,7 @@ fn ch19_prop19_2_conditional_extension_and_non_inclusion_rejection() {
     };
     let out = solve_revision_task(&validate_revision_task(ext.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let rev = out.revision.unwrap();
+    let rev = out.revision().cloned().unwrap();
     assert!(rev.monotonicity_applicable);
     assert_eq!(rev.monotonicity_preserved, Some(true));
     assert_eq!(rev.probe_results[0].before_eval, "applicable:true");
@@ -253,7 +253,7 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
         .unwrap(),
     );
     assert_eq!(z_ok.verdict, Verdict::Established);
-    let snf_ok = z_ok.revision.unwrap().snf_reuse.unwrap();
+    let snf_ok = z_ok.revision().cloned().unwrap().snf_reuse.unwrap();
     assert!(snf_ok.umv_verified);
     assert!(snf_ok.reused_snf);
     assert!(snf_ok.after_solvable);
@@ -276,7 +276,7 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
         .unwrap(),
     );
     assert_eq!(z_bad.verdict, Verdict::Refuted);
-    let snf_bad = z_bad.revision.unwrap().snf_reuse.unwrap();
+    let snf_bad = z_bad.revision().cloned().unwrap().snf_reuse.unwrap();
     assert!(snf_bad.umv_verified && snf_bad.reused_snf && !snf_bad.after_solvable);
     assert_eq!(snf_bad.inconsistency_cert_row, Some(0));
     assert!(snf_bad.reeval.matched);
@@ -297,7 +297,7 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
         .unwrap(),
     );
     assert_eq!(q_ok.verdict, Verdict::Established);
-    let snf_q = q_ok.revision.unwrap().snf_reuse.unwrap();
+    let snf_q = q_ok.revision().cloned().unwrap().snf_reuse.unwrap();
     assert!(snf_q.reused_snf && snf_q.after_solvable && snf_q.reeval.matched);
     assert_eq!(snf_q.after_particular, Some(vec!["3/2".to_owned()]));
 
@@ -375,7 +375,7 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
         .unwrap(),
     );
     assert_eq!(recompute_op.verdict, Verdict::Established);
-    let rec_snf = recompute_op.revision.unwrap().snf_reuse.unwrap();
+    let rec_snf = recompute_op.revision().cloned().unwrap().snf_reuse.unwrap();
     assert!(!rec_snf.reused_snf);
     assert!(rec_snf.after_solvable && rec_snf.reeval.matched);
     assert_eq!(rec_snf.after_particular, Some(vec!["2".to_owned()]));
@@ -422,7 +422,7 @@ fn ch19_theorem19_7_snf_reuse_z_q_origin_only_and_rejections() {
     };
     let fp_out = solve_revision_task(&validate_revision_task(fp_tuples.clone()).unwrap());
     assert_eq!(fp_out.verdict, Verdict::Established);
-    let fp_rev = fp_out.revision.unwrap();
+    let fp_rev = fp_out.revision().cloned().unwrap();
     // 6 mod 5 == 1 mod 5 が正規化一致するため delta_coords は ["b"] のみ
     assert_eq!(fp_rev.delta_coords, vec!["b".to_owned()]);
     assert!(fp_rev.monotonicity_applicable && fp_rev.monotonicity_preserved == Some(true));
@@ -490,7 +490,7 @@ fn ch19_revision_cone_bfs_handles_multi_hop_chain_and_isolated_component() {
     };
     let out = solve_revision_task(&validate_revision_task(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let rev = out.revision.expect("revision detail");
+    let rev = out.revision().expect("revision detail");
     let expected_cone: Vec<String> = (0..=20).map(|i| format!("c{i:02}")).collect();
     assert_eq!(rev.invalidation_cone, expected_cone);
     assert_eq!(

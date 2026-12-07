@@ -12,7 +12,7 @@ use crate::control::check_cancelled;
 use crate::ir::change::PointDomain;
 use crate::ir::hankel::{CheckedHankelTask, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch23::HankelOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
@@ -255,7 +255,7 @@ pub(super) fn table_block<'a>(
 }
 
 /// 第23章 §23.4 `shigure_hankel_realization` 計算入口。
-pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> ShigureOutcome {
+pub fn solve_hankel_realization_task(task: &CheckedHankelTask) -> SolverOutcome {
     let spec = task.spec();
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
@@ -412,7 +412,7 @@ fn run_field<C: OpenRepairField>(
     mut checks: Vec<ApplicabilityCheck>,
     zero: &C,
     limits: &ShigureLimits,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let mut all_ok = true;
     let mut minimality = None;
     let mut synthesis = None;
@@ -531,7 +531,7 @@ fn run_z(
     mut clauses: Vec<MathClause>,
     mut checks: Vec<ApplicabilityCheck>,
     limits: &ShigureLimits,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let mut all_ok = true;
     let mut minimality = None;
     let mut synthesis = None;
@@ -680,14 +680,16 @@ pub(super) fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     hankel_realization: Option<HankelOutcomeDetail>,
-) -> ShigureOutcome {
-    let mut out = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut out = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
         applicability,
         provenance,
     );
-    out.hankel_realization = hankel_realization;
+    out.detail = hankel_realization.map_or(SolverDetail::None, |d| {
+        SolverDetail::HankelRealization(Box::new(d))
+    });
     out
 }

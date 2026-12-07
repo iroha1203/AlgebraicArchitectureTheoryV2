@@ -128,7 +128,7 @@ pub fn run_verify_partial(
                     let mut kleene_ok = false;
                     let mut mus_ok = false;
                     let mut truly_universal = false;
-                    if let Some(p) = &sh_out.partial {
+                    if let Some(p) = &sh_out.partial() {
                         kleene_ok = p.kleene_soundness_verified;
                         mus_ok = p.mus_verified;
                         truly_universal = !p.law_evaluations.is_empty()
@@ -141,7 +141,7 @@ pub fn run_verify_partial(
                             acc.refuted_kleene_ok &= kleene_ok;
                             acc.refuted_mus_ok &= mus_ok;
                             let mus_str = sh_out
-                                .partial
+                                .partial()
                                 .as_ref()
                                 .filter(|p| !p.minimal_inconsistent_subsets.is_empty())
                                 .map(|p| format!("MUS: {:?}", p.minimal_inconsistent_subsets))

@@ -129,7 +129,7 @@ pub fn run_verify_open_repair(
     let mut certs = BTreeMap::new();
     let mut reeval_ok = true;
     let mut reeval_doc = WireJson::obj([("checked", WireJson::Bool(true))]);
-    if let Some(or_detail) = &sh_out.open_repair {
+    if let Some(or_detail) = &sh_out.open_repair() {
         if let Some(ci_res) = &or_detail.closed_impossibility {
             reeval_ok = ci_res.reevaluation.matched;
             reeval_doc = shigure_json_to_wire(&ci_res.reevaluation.to_json());

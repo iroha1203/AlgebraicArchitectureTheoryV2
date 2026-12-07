@@ -114,7 +114,12 @@ fn named_bridges_matches_brute_force_and_budget_rules() {
             .unwrap();
             let out = solve_migration_plan_task(&task);
             assert_eq!(out.verdict, Verdict::Established);
-            let res = out.migration_plan.unwrap().named_bridges.unwrap();
+            let res = out
+                .migration_plan()
+                .cloned()
+                .unwrap()
+                .named_bridges
+                .unwrap();
             assert_eq!(
                 res.min_peak_bridges,
                 Some(expected),
@@ -155,7 +160,12 @@ fn named_bridges_matches_brute_force_and_budget_rules() {
     let out_imp = solve_migration_plan_task(&impossible);
     assert_eq!(out_imp.verdict, Verdict::Refuted);
     assert!(out_imp.empty_witness.is_some());
-    let imp_res = out_imp.migration_plan.unwrap().named_bridges.unwrap();
+    let imp_res = out_imp
+        .migration_plan()
+        .cloned()
+        .unwrap()
+        .named_bridges
+        .unwrap();
     assert_eq!(imp_res.feasible_within_budget, Some(false));
     assert_eq!(imp_res.min_required_width, Some(4));
 
@@ -194,7 +204,12 @@ fn named_bridges_matches_brute_force_and_budget_rules() {
     .unwrap();
     let out_e7 = solve_migration_plan_task(&prop_e7);
     assert_eq!(out_e7.verdict, Verdict::Established);
-    let res_e7 = out_e7.migration_plan.unwrap().named_bridges.unwrap();
+    let res_e7 = out_e7
+        .migration_plan()
+        .cloned()
+        .unwrap()
+        .named_bridges
+        .unwrap();
     assert_eq!(res_e7.fixed_stages_peak, Some(3));
     assert_eq!(res_e7.min_required_width, Some(2));
     assert_eq!(res_e7.min_peak_bridges, Some(1));
@@ -307,7 +322,7 @@ fn state_graph_optimality_and_zero_cost_cycle_word_enumeration() {
     .unwrap();
     let out = solve_migration_plan_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let sg = out.migration_plan.unwrap().state_graph.unwrap();
+    let sg = out.migration_plan().cloned().unwrap().state_graph.unwrap();
     assert!(sg.reachable);
     // 最小ピーク資源 = 2（s_hi を通る低費用経路よりも資源優先の \rho_* = 2）
     assert_eq!(sg.min_peak_resource, Some(2));
@@ -386,7 +401,8 @@ fn state_graph_optimality_and_zero_cost_cycle_word_enumeration() {
     assert_eq!(o_unreach.verdict, Verdict::Refuted);
     assert!(
         !o_unreach
-            .migration_plan
+            .migration_plan()
+            .cloned()
             .unwrap()
             .state_graph
             .unwrap()
@@ -621,7 +637,12 @@ fn tree_groupoid_two_point_automorphism_empty_and_invariance_checks() {
     .unwrap();
     let out = solve_migration_plan_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let res = out.migration_plan.unwrap().tree_groupoid.unwrap();
+    let res = out
+        .migration_plan()
+        .cloned()
+        .unwrap()
+        .tree_groupoid
+        .unwrap();
     assert_eq!(res.min_total_cost.as_deref(), Some("1"));
     assert_eq!(res.optimal_objects.len(), 2);
     let gr = res.groupoid.unwrap();
@@ -672,7 +693,8 @@ fn tree_groupoid_two_point_automorphism_empty_and_invariance_checks() {
     assert!(o_emp.empty_witness.is_some());
     assert!(
         o_emp
-            .migration_plan
+            .migration_plan()
+            .cloned()
             .unwrap()
             .tree_groupoid
             .unwrap()

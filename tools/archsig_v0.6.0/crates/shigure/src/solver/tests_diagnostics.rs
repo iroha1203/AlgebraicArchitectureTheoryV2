@@ -116,7 +116,7 @@ fn w1_explicit_z_complex_nonflat_f2_and_nonfaithful_q() {
     .unwrap();
     let out_f2 = solve_diagnostics_task(&task_f2);
     assert_eq!(out_f2.verdict, Verdict::Established);
-    let d_f2 = out_f2.diagnostics.as_ref().unwrap();
+    let d_f2 = out_f2.diagnostics().cloned().unwrap();
     assert!(d_f2.reading_adequate);
     assert!(d_f2.d1_d0_zero_verified);
     assert_eq!(d_f2.cell_dims, [2, 0, 0]);
@@ -159,7 +159,7 @@ fn w1_explicit_z_complex_nonflat_f2_and_nonfaithful_q() {
     let out_q = solve_diagnostics_task(&task_q);
     assert_eq!(out_q.verdict, Verdict::Established);
     let cc_q = out_q
-        .diagnostics
+        .diagnostics()
         .as_ref()
         .unwrap()
         .coeff_change
@@ -248,7 +248,7 @@ fn w1_three_edge_cycle_h1_over_z_q_fp() {
         .unwrap();
         let out = solve_diagnostics_task(&task);
         assert_eq!(out.verdict, Verdict::Established);
-        let d = out.diagnostics.as_ref().unwrap();
+        let d = out.diagnostics().cloned().unwrap();
         assert!(d.d1_d0_zero_verified);
         assert_eq!(d.h1_free_rank, 1);
         assert!(d.h1_torsion.is_empty());
@@ -362,7 +362,7 @@ fn w2_stratification_mv_r_point_and_upper_semicontinuity() {
 
         let out = solve_diagnostics_task(&task);
         assert_eq!(out.verdict, Verdict::Established);
-        let d = out.diagnostics.as_ref().unwrap();
+        let d = out.diagnostics().cloned().unwrap();
         assert!(d.d1_d0_zero_verified);
 
         // 5 非空 stratum が得られ、V(lambda) ∩ D(mu) のみ H^1 = 1。
@@ -514,7 +514,12 @@ fn d1_general_locally_closed_dimension_realization() {
 
     let out = solve_diagnostics_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let dr = out.diagnostics.unwrap().dimension_realization.unwrap();
+    let dr = out
+        .diagnostics()
+        .cloned()
+        .unwrap()
+        .dimension_realization
+        .unwrap();
     assert_eq!(dr.cycle_vertices, 4);
     assert!(dr.all_probes_matched);
     assert_eq!(dr.probe_results[0].expected_indicator, 1);
@@ -757,7 +762,8 @@ fn diagnostics_silence_inadequate_reading_max_partitions_unobserved_and_bad_ring
     })
     .unwrap();
     let ex_free = solve_diagnostics_task(&task_free_mod2)
-        .diagnostics
+        .diagnostics()
+        .cloned()
         .unwrap()
         .coeff_change
         .unwrap()
@@ -827,7 +833,7 @@ fn fp_base_stratification_r_point_and_fail_closed_boundaries() {
     .unwrap();
     let out_fp = solve_diagnostics_task(&task_fp);
     assert_eq!(out_fp.verdict, Verdict::Established);
-    let d_fp = out_fp.diagnostics.unwrap();
+    let d_fp = out_fp.diagnostics().cloned().unwrap();
     assert_eq!(d_fp.strata.len(), 5);
     assert!(d_fp.strata.iter().any(|s| s.h1_free_rank == 1));
     let refut = d_fp.upper_semicontinuity_refutation.as_ref().unwrap();

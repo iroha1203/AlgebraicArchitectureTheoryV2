@@ -1,12 +1,10 @@
 //! SHIGURE 原始表示・多項式条件付き解空間・意味保存変更・相互作用解析クレート。
 //!
-//! 依存の向きは `archsig-common` / `archsig-input` → `archsig-shigure` → `archsig` とし、
-//! 既存の `crates/computation/src/observed/` には依存しない独立境界を保つ。
+//! 依存の向きは `archsig-common` → `archsig-shigure` → `archsig-compiler` → `archsig-cli` → `archsig` とし、
+//! 統一 I/O 境界を保つ。
 
 pub mod algebra;
-pub mod bridge;
 pub mod control;
-pub mod convert;
 pub mod ir;
 pub mod limits;
 pub mod solver;

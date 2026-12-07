@@ -241,7 +241,7 @@ fn path_p51_ledger_four_valid_and_two_rejected_at_step2_over_q_and_z() {
 
         let out = solve_path_task(&CheckedPathTask::validate(spec).unwrap());
         assert_eq!(out.verdict, Verdict::Established, "domain={domain:?}");
-        let detail = out.path.unwrap();
+        let detail = out.path().cloned().unwrap();
         assert_eq!(detail.path_kind, PathOutcomeKind::FixedProtocolChangePath);
         assert_eq!(
             detail.valid_paths.len(),
@@ -673,7 +673,7 @@ fn path_p52_enlarged_protocol_execution_paths_and_distinct_kind() {
 
     let out = solve_path_task(&CheckedPathTask::validate(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let detail = out.path.unwrap();
+    let detail = out.path().cloned().unwrap();
     assert_eq!(
         detail.path_kind,
         PathOutcomeKind::EnlargedProtocolExecutionPath

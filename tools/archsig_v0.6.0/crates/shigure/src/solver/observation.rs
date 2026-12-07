@@ -5,7 +5,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::family::CheckedFamilySpec;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase3::{
     CostRankedObservationSet, DistinguishingPairSummary, InsufficiencyWitness,
     LawReadoutAdequacyComparison, MinimalObservationSet, ObservationOutcomeDetail,
@@ -26,7 +26,7 @@ use num_traits::Zero;
 use std::collections::BTreeMap;
 
 /// `shigure_observations` の計算核入口（G-142 G5–G6）。
-pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
+pub fn solve_observation_task(task: &CheckedObservationTask) -> SolverOutcome {
     solve_observation_task_with_pair_cap(task, None)
 }
 
@@ -36,7 +36,7 @@ pub fn solve_observation_task(task: &CheckedObservationTask) -> ShigureOutcome {
 pub fn solve_observation_task_with_pair_cap(
     task: &CheckedObservationTask,
     max_pairs: Option<usize>,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
@@ -335,7 +335,7 @@ pub fn solve_observation_task_with_pair_cap(
                 (decl.id.clone(), strs)
             })
             .collect();
-        return ShigureOutcome {
+        return SolverOutcome {
             verdict: Verdict::Refuted,
             coeff_domain,
             point_domain,
@@ -345,12 +345,7 @@ pub fn solve_observation_task_with_pair_cap(
             empty_witness: None,
             restored: None,
             interaction: None,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: Some(ObservationOutcomeDetail {
+            detail: SolverDetail::Observations(Box::new(ObservationOutcomeDetail {
                 sufficient: false,
                 distinguishing_pair_count: pair_count,
                 distinguishing_pairs: pair_summaries,
@@ -361,23 +356,7 @@ pub fn solve_observation_task_with_pair_cap(
                 minimal_sufficient_sets: vec![],
                 cost_ranked_sets: vec![],
                 law_readout_comparison: law_readout_cmp,
-            }),
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            })),
         };
     }
 
@@ -398,7 +377,7 @@ pub fn solve_observation_task_with_pair_cap(
                 }]
             })
             .unwrap_or_default();
-        return ShigureOutcome {
+        return SolverOutcome {
             verdict: Verdict::Established,
             coeff_domain,
             point_domain,
@@ -408,12 +387,7 @@ pub fn solve_observation_task_with_pair_cap(
             empty_witness: None,
             restored: None,
             interaction: None,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: Some(ObservationOutcomeDetail {
+            detail: SolverDetail::Observations(Box::new(ObservationOutcomeDetail {
                 sufficient: true,
                 distinguishing_pair_count: 0,
                 distinguishing_pairs: vec![],
@@ -421,23 +395,7 @@ pub fn solve_observation_task_with_pair_cap(
                 minimal_sufficient_sets: vec![empty_set],
                 cost_ranked_sets: ranked,
                 law_readout_comparison: law_readout_cmp,
-            }),
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            })),
         };
     }
 
@@ -511,7 +469,7 @@ pub fn solve_observation_task_with_pair_cap(
         .map(|&(dm, ci, p, f)| build_summary(dm, ci, p, f))
         .collect();
 
-    ShigureOutcome {
+    SolverOutcome {
         verdict: Verdict::Established,
         coeff_domain,
         point_domain,
@@ -521,12 +479,7 @@ pub fn solve_observation_task_with_pair_cap(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: Some(ObservationOutcomeDetail {
+        detail: SolverDetail::Observations(Box::new(ObservationOutcomeDetail {
             sufficient: true,
             distinguishing_pair_count: pair_count,
             distinguishing_pairs: pair_summaries,
@@ -534,23 +487,7 @@ pub fn solve_observation_task_with_pair_cap(
             minimal_sufficient_sets: minimal_sets,
             cost_ranked_sets,
             law_readout_comparison: law_readout_cmp,
-        }),
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -688,8 +625,8 @@ fn undetermined_obs(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -699,27 +636,6 @@ fn undetermined_obs(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }

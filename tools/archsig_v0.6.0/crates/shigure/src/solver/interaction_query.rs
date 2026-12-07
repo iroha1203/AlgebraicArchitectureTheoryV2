@@ -5,7 +5,7 @@ use crate::algebra::{
     analyze_interaction_on_face,
 };
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::validate::CheckedShigureTask;
 use crate::solver::context::{SolveCtx, display_polys};
@@ -23,7 +23,7 @@ pub(crate) fn execute_interaction_analysis(
     obligations: &[PreservationObligation],
     param_vars: &VarOrder,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let param_bind = ExprBindings::params_only(param_vars);
 
     match ctx.coeff_domain.clone() {
@@ -159,7 +159,7 @@ fn run_interaction_with_faces<C, Parse, Extract>(
     mut ctx: SolveCtx,
     parse_expr: Parse,
     extract_fix: Extract,
-) -> ShigureOutcome
+) -> SolverOutcome
 where
     C: RingCoeff,
     Parse: Fn(&PolyExpr) -> Result<Poly<C>, SilenceReason>,

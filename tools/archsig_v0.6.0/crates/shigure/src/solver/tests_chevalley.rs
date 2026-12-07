@@ -83,7 +83,7 @@ fn chevalley_d6_hyperbola_existential_projection_exposes_open_locus_not_closure(
     let out = solve_chevalley_task(&task);
     // At x = 0, candidate c=0 fails; at x = 1, candidate c=0 passes -> mixed!
     assert_eq!(out.verdict, Verdict::Refuted);
-    let det = out.chevalley.as_ref().expect("chevalley detail");
+    let det = out.chevalley().expect("chevalley detail");
     assert_eq!(det.goodness_kind, GoodnessKind::Existential);
     let eff = det
         .effective_image_e
@@ -266,7 +266,7 @@ fn chevalley_four_regions_disjoint_and_exhaustive_with_all_four_populated() {
     .unwrap();
     let out = solve_chevalley_task(&task_pass);
     assert_eq!(out.verdict, Verdict::Established);
-    let det = out.chevalley.as_ref().expect("chevalley detail");
+    let det = out.chevalley().expect("chevalley detail");
     assert_eq!(
         det.designated_candidate_class.as_deref(),
         Some("robust_all_pass")
@@ -302,7 +302,11 @@ fn chevalley_four_regions_disjoint_and_exhaustive_with_all_four_populated() {
         let o = solve_chevalley_task(&t);
         assert_eq!(o.verdict, Verdict::Refuted);
         assert_eq!(
-            o.chevalley.unwrap().designated_candidate_class.as_deref(),
+            o.chevalley()
+                .cloned()
+                .unwrap()
+                .designated_candidate_class
+                .as_deref(),
             Some(expected)
         );
     }
@@ -420,7 +424,7 @@ fn chevalley_w5_etale_cover_and_w6_geometric_vs_universal_ring_contrast() {
 
     let w5_out = solve_chevalley_task(&w5_task);
     assert_eq!(w5_out.verdict, Verdict::Established);
-    let w5_det = w5_out.chevalley.expect("W5 detail");
+    let w5_det = w5_out.chevalley().expect("W5 detail");
     assert!(!w5_det.robust_all_pass.is_empty);
     assert!(w5_det.all_fail.is_empty);
     assert!(w5_det.mixed.is_empty);
@@ -443,6 +447,7 @@ fn chevalley_w5_etale_cover_and_w6_geometric_vs_universal_ring_contrast() {
     );
     let gsec = w5_det
         .global_regular_section
+        .as_ref()
         .expect("global regular section check");
     assert_eq!(gsec.exists, Some(false));
     assert!(
@@ -503,12 +508,15 @@ fn chevalley_w5_etale_cover_and_w6_geometric_vs_universal_ring_contrast() {
     .unwrap();
     let w6_out = solve_chevalley_task(&w6_task);
     assert_eq!(w6_out.verdict, Verdict::Established);
-    let w6_det = w6_out.chevalley.expect("W6 chevalley");
+    let w6_det = w6_out.chevalley().expect("W6 chevalley");
     assert_eq!(
         w6_det.designated_candidate_class.as_deref(),
         Some("robust_all_pass")
     );
-    let uc = w6_det.universal_ring_contrast.expect("universal contrast");
+    let uc = w6_det
+        .universal_ring_contrast
+        .as_ref()
+        .expect("universal contrast");
     assert_eq!(uc.stable, Some(false));
     assert!(uc.dual_number_counterexample.is_some());
 }
@@ -637,7 +645,7 @@ fn chevalley_m1_m2_m4_m7_review_regressions() {
     .unwrap();
     let o_w5_fix = solve_chevalley_task(&t_w5_fix);
     assert_eq!(o_w5_fix.verdict, Verdict::Refuted);
-    let det_f = o_w5_fix.chevalley.unwrap();
+    let det_f = o_w5_fix.chevalley().cloned().unwrap();
     assert_eq!(det_f.designated_candidate_class.as_deref(), Some("mixed"));
     assert_eq!(det_f.rational_fiber_probes[0].verdict, Verdict::Refuted);
 
@@ -694,7 +702,7 @@ fn chevalley_m1_m2_m4_m7_review_regressions() {
     .unwrap();
     let o_inv = solve_chevalley_task(&t_inv);
     assert_eq!(o_inv.verdict, Verdict::Established);
-    let p_res = &o_inv.chevalley.unwrap().rational_fiber_probes[0];
+    let p_res = &o_inv.chevalley().cloned().unwrap().rational_fiber_probes[0];
     assert_eq!(p_res.verdict, Verdict::Established);
     assert_ne!(
         p_res
@@ -729,7 +737,8 @@ fn chevalley_m1_m2_m4_m7_review_regressions() {
     })
     .unwrap();
     let gs_closed = solve_chevalley_task(&t_closed_v)
-        .chevalley
+        .chevalley()
+        .cloned()
         .unwrap()
         .global_regular_section
         .unwrap();

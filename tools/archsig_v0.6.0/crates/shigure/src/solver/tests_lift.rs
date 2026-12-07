@@ -99,7 +99,7 @@ fn lift_h1_affine_repair_full_fixed_d_and_all_fixed() {
         let task = validate_lift_task(make_spec(vec!["c", "d"], finite)).unwrap();
         let out = solve_lift_task(&task);
         assert_eq!(out.verdict, Verdict::Established);
-        let detail = out.lift.unwrap();
+        let detail = out.lift().cloned().unwrap();
         assert!(detail.complex_d1_d0_zero_verified);
         assert!(detail.residual_cocycle_verified);
         let aff = detail.affine_repair.unwrap();
@@ -112,7 +112,7 @@ fn lift_h1_affine_repair_full_fixed_d_and_all_fixed() {
     let task_c = validate_lift_task(make_spec(vec!["c"], false)).unwrap();
     let out_c = solve_lift_task(&task_c);
     assert_eq!(out_c.verdict, Verdict::Established);
-    let aff_c = out_c.lift.unwrap().affine_repair.unwrap();
+    let aff_c = out_c.lift().cloned().unwrap().affine_repair.unwrap();
     assert!(aff_c.repair_exists);
     assert!(aff_c.torsor_basis.is_empty());
     assert_eq!(aff_c.particular_delta.unwrap().get("c").unwrap(), "-eps");
@@ -122,7 +122,7 @@ fn lift_h1_affine_repair_full_fixed_d_and_all_fixed() {
     let task_empty = validate_lift_task(make_spec(vec![], false)).unwrap();
     let out_empty = solve_lift_task(&task_empty);
     assert_eq!(out_empty.verdict, Verdict::Refuted);
-    let aff_empty = out_empty.lift.unwrap().affine_repair.unwrap();
+    let aff_empty = out_empty.lift().cloned().unwrap().affine_repair.unwrap();
     assert!(!aff_empty.repair_exists);
     assert!(aff_empty.particular_delta.is_none());
 }
@@ -155,7 +155,7 @@ fn lift_h2_quadratic_obstruction_and_redundant_laws_over_q_z_f2() {
     .unwrap();
     let out_q = solve_lift_task(&task_q);
     assert_eq!(out_q.verdict, Verdict::Refuted);
-    let d_q = out_q.lift.unwrap();
+    let d_q = out_q.lift().cloned().unwrap();
     assert!(!d_q.lift_exists);
     assert!(!d_q.obstruction_is_zero);
     assert_eq!(d_q.h0_dim, 1);
@@ -193,7 +193,7 @@ fn lift_h2_quadratic_obstruction_and_redundant_laws_over_q_z_f2() {
     .unwrap();
     let out_lin = solve_lift_task(&task_lin);
     assert_eq!(out_lin.verdict, Verdict::Established);
-    let d_lin = out_lin.lift.unwrap();
+    let d_lin = out_lin.lift().cloned().unwrap();
     assert_eq!(d_lin.h0_dim, 0);
     assert!(d_lin.lift_exists);
     assert!(d_lin.reevaluation.unwrap().matched);
@@ -227,7 +227,7 @@ fn lift_h2_quadratic_obstruction_and_redundant_laws_over_q_z_f2() {
     .unwrap();
     let out_z = solve_lift_task(&task_z);
     assert_eq!(out_z.verdict, Verdict::Refuted);
-    let red_z = out_z.lift.unwrap().redundant_comparison.unwrap();
+    let red_z = out_z.lift().cloned().unwrap().redundant_comparison.unwrap();
     assert!(red_z.h0_matches && red_z.h1_matches && red_z.obstruction_matches);
 
     // H2 (F_2): (z^2, 0*z^2) vs (z^2) over F_2[eps]/(eps^3) -> F_2[eps]/(eps^2)
@@ -259,7 +259,12 @@ fn lift_h2_quadratic_obstruction_and_redundant_laws_over_q_z_f2() {
     .unwrap();
     let out_f2 = solve_lift_task(&task_f2);
     assert_eq!(out_f2.verdict, Verdict::Refuted);
-    let red_f2 = out_f2.lift.unwrap().redundant_comparison.unwrap();
+    let red_f2 = out_f2
+        .lift()
+        .cloned()
+        .unwrap()
+        .redundant_comparison
+        .unwrap();
     assert!(red_f2.h0_matches && red_f2.h1_matches && red_f2.obstruction_matches);
 }
 
@@ -297,7 +302,7 @@ fn lift_h3_separates_h1_t_raw_from_h1_full_syzygy_d() {
     .unwrap();
     let out_a = solve_lift_task(&task_a);
     assert_eq!(out_a.verdict, Verdict::Established);
-    let da = out_a.lift.unwrap();
+    let da = out_a.lift().cloned().unwrap();
     assert_eq!(da.h0_dim, 1);
     assert_eq!(da.h1_dim, 0);
     let raw_a = da.raw_cech_comparison.unwrap();
@@ -340,7 +345,7 @@ fn lift_h3_separates_h1_t_raw_from_h1_full_syzygy_d() {
     .unwrap();
     let out_b = solve_lift_task(&task_b);
     assert_eq!(out_b.verdict, Verdict::Refuted);
-    let db = out_b.lift.unwrap();
+    let db = out_b.lift().cloned().unwrap();
     assert_eq!(db.h0_dim, 1);
     assert_eq!(db.h1_dim, 1);
     assert!(!db.obstruction_is_zero);
@@ -423,7 +428,7 @@ fn lift_h4_and_h10_relative_cone_two_context_cech_and_finish_snap_recovery() {
 
     let out_h10 = solve_lift_task(&task_h10);
     assert_eq!(out_h10.verdict, Verdict::Refuted);
-    let d10 = out_h10.lift.unwrap();
+    let d10 = out_h10.lift().cloned().unwrap();
     let rc10 = d10.relative_cone.unwrap();
     assert!(!rc10.relative_lift_exists);
     assert!(!rc10.relative_obstruction_is_zero);
@@ -488,7 +493,7 @@ fn lift_h4_and_h10_relative_cone_two_context_cech_and_finish_snap_recovery() {
     .unwrap();
     let out_snap = solve_lift_task(&task_snap);
     assert_eq!(out_snap.verdict, Verdict::Established);
-    let rc_snap = out_snap.lift.unwrap().relative_cone.unwrap();
+    let rc_snap = out_snap.lift().cloned().unwrap().relative_cone.unwrap();
     assert!(rc_snap.relative_lift_exists);
     assert!(rc_snap.relative_obstruction_is_zero);
     assert_eq!(
@@ -557,7 +562,8 @@ fn lift_e7_cover_support_closure_and_c9_w5_etale_descent() {
     };
 
     let split_cov = solve_lift_task(&make_e7(false))
-        .lift
+        .lift()
+        .cloned()
         .unwrap()
         .declaration_cover
         .unwrap();
@@ -571,7 +577,8 @@ fn lift_e7_cover_support_closure_and_c9_w5_etale_descent() {
     );
 
     let merged_cov = solve_lift_task(&make_e7(true))
-        .lift
+        .lift()
+        .cloned()
         .unwrap()
         .declaration_cover
         .unwrap();
@@ -608,7 +615,7 @@ fn lift_e7_cover_support_closure_and_c9_w5_etale_descent() {
         .unwrap();
         let out = solve_lift_task(&task);
         assert_eq!(out.verdict, Verdict::Refuted);
-        let et = out.lift.unwrap().etale_descent.unwrap();
+        let et = out.lift().cloned().unwrap().etale_descent.unwrap();
         assert!(et.is_finite_etale && et.derivative_unit_verified && et.cocycle_verified);
         assert!(et.local_selection_exists_on_cover);
         assert!(!et.global_regular_section_exists);
@@ -894,7 +901,7 @@ fn ideal_membership_and_relative_cone_with_nonempty_obs_laws() {
     .unwrap();
     let out = solve_lift_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let rc = out.lift.as_ref().unwrap().relative_cone.as_ref().unwrap();
+    let rc = out.lift().unwrap().relative_cone.as_ref().unwrap();
     assert!(rc.relative_obstruction_is_zero);
 }
 
@@ -957,7 +964,7 @@ fn two_context_cech_coboundary_vanishes_under_nonunique_local_lifts() {
     let out = solve_lift_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
     let cov = out
-        .lift
+        .lift()
         .as_ref()
         .unwrap()
         .declaration_cover

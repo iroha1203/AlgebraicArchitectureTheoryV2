@@ -33,7 +33,7 @@ use archsig_shigure::ir::int_obs::{
     IntObsZeroReflectionSpec, validate_int_obs_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::result::{ShigureOutcome, Verdict as ShVerdict};
+use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::{solve_atlas_task, solve_diagnostics_task, solve_integer_obstruction_task};
 use std::collections::BTreeMap;
@@ -456,7 +456,7 @@ pub fn run_compare_reading(
     };
 
     // 2. AtlasTaskSpec（細かい読みグラフ・連結性・細分化射; 辺があるときのみ実行）
-    let mut atlas_out: Option<ShigureOutcome> = None;
+    let mut atlas_out: Option<SolverOutcome> = None;
     let coarse_edges = build_nerve_graph_edges(&coarse_nerve);
     if !fine_edges.is_empty() {
         backends_used.push(BackendKind::Atlas);

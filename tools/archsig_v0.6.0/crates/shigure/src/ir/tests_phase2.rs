@@ -912,26 +912,28 @@ fn checked_transfer_task_validation_chain_words_and_errors() {
 
 #[test]
 fn outcome_wire_format_includes_phase2_fields_and_unbounded_silence() {
-    let mut outcome = ShigureOutcome::empty_fields(
-        Verdict::Undetermined(SilenceReason::UnboundedSearchOutOfScope {
-            detail: "path length omitted".into(),
-        }),
-        CoeffDomain::Z,
-        PointDomain::AlgebraicClosure,
-        vec![ApplicabilityCheck::failed(
-            "bounded_path_length",
-            MathClause::G140F2,
-            "requires explicit length",
-        )],
-        Provenance::new(vec![origin()], vec![MathClause::G140F2]),
-    );
-    outcome.diagram = Some(DiagramOutcomeDetail {
+    let base = || {
+        SolverOutcome::empty_fields(
+            Verdict::Undetermined(SilenceReason::UnboundedSearchOutOfScope {
+                detail: "path length omitted".into(),
+            }),
+            CoeffDomain::Z,
+            PointDomain::AlgebraicClosure,
+            vec![ApplicabilityCheck::failed(
+                "bounded_path_length",
+                MathClause::G140F2,
+                "requires explicit length",
+            )],
+            Provenance::new(vec![origin()], vec![MathClause::G140F2]),
+        )
+    };
+    let diag_out = base().with_detail(SolverDetail::Diagram(Box::new(DiagramOutcomeDetail {
         direction: MorphismDirection::TimeOrder,
         commutativity_residuals: BTreeMap::new(),
         structural_mismatches: BTreeMap::new(),
         restored_diagram: None,
-    });
-    outcome.path = Some(PathOutcomeDetail {
+    })));
+    let path_out = base().with_detail(SolverDetail::Path(Box::new(PathOutcomeDetail {
         path_kind: PathOutcomeKind::FixedProtocolChangePath,
         direction: MorphismDirection::TimeOrder,
         query_mode: "find".into(),
@@ -939,24 +941,31 @@ fn outcome_wire_format_includes_phase2_fields_and_unbounded_silence() {
         protocol_preservation_verified: None,
         valid_paths: vec![],
         rejected_candidates: vec![],
-    });
-    outcome.transfer = Some(TransferOutcomeDetail {
-        domain_relation: DomainRelation::ProperSubdomain,
-        composed_domain_equations: vec!["x".into()],
-        step_diagnostics: vec![],
-        restored_transfer: None,
-        word_checks: vec![],
-        old_word_lifts: vec![],
-    });
+    })));
+    let transfer_out =
+        base().with_detail(SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
+            domain_relation: DomainRelation::ProperSubdomain,
+            composed_domain_equations: vec!["x".into()],
+            step_diagnostics: vec![],
+            restored_transfer: None,
+            word_checks: vec![],
+            old_word_lifts: vec![],
+        })));
 
-    let json = outcome.to_json();
-    let Json::Obj(map) = &json else {
+    let diag_json = diag_out.to_json();
+    let Json::Obj(map) = &diag_json else {
         panic!("expected Json::Obj");
     };
     assert_eq!(map.get("verdict"), Some(&Json::str("undetermined")));
     assert!(map.contains_key("diagram"));
-    assert!(map.contains_key("path"));
-    assert!(map.contains_key("transfer"));
+    assert!(matches!(
+        path_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("path")
+    ));
+    assert!(matches!(
+        transfer_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("transfer")
+    ));
     let Some(Json::Obj(silence)) = map.get("silence_reason") else {
         panic!("expected silence_reason");
     };

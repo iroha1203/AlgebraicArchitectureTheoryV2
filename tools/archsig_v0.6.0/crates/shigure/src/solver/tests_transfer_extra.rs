@@ -211,7 +211,7 @@ fn transfer_m05_lifts_nonlinear_and_word_eval_invertibles() {
         .unwrap(),
     );
     assert_eq!(out_deg2.verdict, Verdict::Established);
-    assert!(out_deg2.transfer.unwrap().old_word_lifts[0].lift_found);
+    assert!(out_deg2.transfer().cloned().unwrap().old_word_lifts[0].lift_found);
 
     let mut cmp_zero_arg = pair_bc("X0", "X1", q.clone(), true);
     cmp_zero_arg.after.operations[0].domain_laws = vec![StateLaw {
@@ -261,7 +261,7 @@ fn transfer_m05_lifts_nonlinear_and_word_eval_invertibles() {
         .unwrap(),
     );
     assert_eq!(out_m05b.verdict, Verdict::Established);
-    assert!(out_m05b.transfer.unwrap().old_word_lifts[0].lift_found);
+    assert!(out_m05b.transfer().cloned().unwrap().old_word_lifts[0].lift_found);
 
     let mut cmp_sqrt2 = cmp_zero_arg;
     cmp_sqrt2.after.operations[0].domain_laws[0].polynomial =
@@ -356,7 +356,7 @@ fn transfer_m05_lifts_nonlinear_and_word_eval_invertibles() {
         .unwrap(),
     );
     assert_eq!(out_m05d.verdict, Verdict::Established);
-    let wc_m05d = &out_m05d.transfer.unwrap().word_checks[0];
+    let wc_m05d = &out_m05d.transfer().cloned().unwrap().word_checks[0];
     assert!(wc_m05d.domain_nonempty);
     assert!(wc_m05d.state_commutativity_matched);
 }
@@ -425,7 +425,7 @@ fn transfer_m06_fp_classification_and_q_remaining_nonlinear() {
     );
     assert_eq!(out_fp_full.verdict, Verdict::Established);
     assert_eq!(
-        out_fp_full.transfer.unwrap().domain_relation,
+        out_fp_full.transfer().cloned().unwrap().domain_relation,
         DomainRelation::FullIsomorphic
     );
 
@@ -444,7 +444,7 @@ fn transfer_m06_fp_classification_and_q_remaining_nonlinear() {
     );
     assert_eq!(out_fp_proper.verdict, Verdict::Established);
     assert_eq!(
-        out_fp_proper.transfer.unwrap().domain_relation,
+        out_fp_proper.transfer().cloned().unwrap().domain_relation,
         DomainRelation::ProperSubdomain
     );
     assert_eq!(
@@ -536,7 +536,7 @@ fn transfer_m06_fp_classification_and_q_remaining_nonlinear() {
     );
     assert_eq!(out_q_nl.verdict, Verdict::Established);
     assert_eq!(
-        out_q_nl.transfer.unwrap().domain_relation,
+        out_q_nl.transfer().cloned().unwrap().domain_relation,
         DomainRelation::FullIsomorphic
     );
 }
@@ -601,7 +601,7 @@ fn transfer_r01_fp_non_radical_and_r02_z_closure_fractional_subst() {
         solve_transfer_task(&CheckedTransferTask::validate(fp_non_rad.clone()).unwrap());
     assert_eq!(out_fp_nr.verdict, Verdict::Established);
     assert_eq!(
-        out_fp_nr.transfer.unwrap().domain_relation,
+        out_fp_nr.transfer().cloned().unwrap().domain_relation,
         DomainRelation::ProperSubdomain
     );
     let mut fp_req = fp_non_rad;
@@ -670,7 +670,7 @@ fn transfer_r01_fp_non_radical_and_r02_z_closure_fractional_subst() {
     };
     let out_r02 = solve_transfer_task(&CheckedTransferTask::validate(spec_z_frac).unwrap());
     assert_eq!(out_r02.verdict, Verdict::Established, "out={out_r02:?}");
-    let tr_r02 = out_r02.transfer.unwrap();
+    let tr_r02 = out_r02.transfer().cloned().unwrap();
     assert_eq!(
         tr_r02
             .restored_transfer

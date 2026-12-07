@@ -6,7 +6,7 @@ use crate::algebra::{
 };
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome};
 use crate::ir::validate::CheckedShigureTask;
 use crate::solver::common_solve::{collect_eval_and_extra, lift_z_to_q};
 use crate::solver::context::{SolveCtx, display_polys};
@@ -25,7 +25,7 @@ pub(crate) fn solve_affine_direct_z(
     invs_z: &[Poly<BigInt>],
     param_vars: &VarOrder,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let residual_display = display_polys(eqs_z, param_vars);
     let (mat, rhs) = match polys_to_affine_system_z(eqs_z, param_vars.len()) {
         Ok(sys) => sys,
@@ -136,7 +136,7 @@ pub(crate) fn solve_over_fp(
     param_vars: &VarOrder,
     modulus: &BigUint,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     if ctx.point_domain != PointDomain::FiniteFieldPoints(modulus.clone()) {
         let reason = SilenceReason::ApplicabilityConditionNotMet {
             condition: "universal_ring_solution_space_out_of_scope".to_owned(),

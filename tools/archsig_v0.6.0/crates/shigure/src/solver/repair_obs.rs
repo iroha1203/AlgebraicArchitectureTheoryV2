@@ -7,7 +7,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::repair_obs::{AdaptiveSpec, CheckedRepairObsTask};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch21::{AdaptiveTreeNode, AdaptiveTreeResult, RepairObsOutcomeDetail};
 use crate::ir::term::CoeffDomain;
 use crate::solver::family_direct::{
@@ -24,7 +24,7 @@ use crate::solver::repair_obs_pareto::solve_overwrite_pareto;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `shigure_repair_obs` の計算核入口（AAT 第21章 §21.8–21.14）。
-pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> ShigureOutcome {
+pub fn solve_repair_obs_task(task: &CheckedRepairObsTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
         CoeffDomain::Z => PointDomain::IntegerPoints,
@@ -201,8 +201,8 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     repair_obs: Option<RepairObsOutcomeDetail>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -212,28 +212,7 @@ fn build_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: repair_obs.map_or(SolverDetail::None, |d| SolverDetail::RepairObs(Box::new(d))),
     }
 }
 

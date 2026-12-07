@@ -11,7 +11,7 @@ use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::atlas::{AtlasTaskSpec, CheckedAtlasTask};
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase4::AtlasOutcomeDetail;
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::atlas_ext::compute_extended_language_check;
@@ -284,7 +284,7 @@ impl AtlasRingBackend for ZAtlasBackend {
 }
 
 /// `CheckedAtlasTask` を実行し、実 adapter・SAGA 比較・制約付き修復・細分化・拡張言語検査を返す。
-pub fn solve_atlas_task(task: &CheckedAtlasTask) -> ShigureOutcome {
+pub fn solve_atlas_task(task: &CheckedAtlasTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
@@ -380,7 +380,7 @@ fn solve_atlas_with_backend<B: AtlasRingBackend>(
     spec: &AtlasTaskSpec,
     mut checks: Vec<ApplicabilityCheck>,
     mut provenance: Provenance,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
     let zero = backend.zero();
@@ -683,8 +683,8 @@ fn atlas_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     detail: AtlasOutcomeDetail,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -694,28 +694,7 @@ fn atlas_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: Some(detail),
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::Atlas(Box::new(detail)),
     }
 }
 
@@ -725,8 +704,8 @@ fn atlas_undetermined(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -736,27 +715,6 @@ fn atlas_undetermined(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }

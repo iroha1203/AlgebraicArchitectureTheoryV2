@@ -11,7 +11,7 @@ use crate::algebra::syzygy::jacobian_polys;
 use crate::ir::change::PointDomain;
 use crate::ir::lift::{CheckedLiftTask, LiftTaskSpec, SquareZeroSpec};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, SilenceReason};
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason, SolverOutcome};
 use crate::ir::result_phase4::{LiftOutcomeDetail, RedundantComparisonResult};
 use crate::ir::term::CoeffDomain;
 use crate::solver::lift_affine::compute_affine_repair;
@@ -31,7 +31,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `shigure_lift` の計算核入口（G-141 E1–E8・C8–C9）。
-pub fn solve_lift_task(task: &CheckedLiftTask) -> ShigureOutcome {
+pub fn solve_lift_task(task: &CheckedLiftTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
@@ -109,7 +109,7 @@ fn solve_lift_with_backend<B: LiftRingBackend>(
     backend: &B,
     mut checks: Vec<ApplicabilityCheck>,
     provenance: Provenance,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
 

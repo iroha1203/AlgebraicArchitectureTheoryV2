@@ -1,10 +1,12 @@
-//! 合法状態の移送・移送合成（fiber product）・P5.3 検算ソルバ（`CheckedTransferTask` -> `ShigureOutcome`）。
+//! 合法状態の移送・移送合成（fiber product）・P5.3 検算ソルバ（`CheckedTransferTask` -> `SolverOutcome`）。
 
 use crate::algebra::VarOrder;
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::presentation::CoordValue;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_ext::{
     DomainRelation, RestoredTransfer, TransferOutcomeDetail, TransferStepDiagnostic,
 };
@@ -24,8 +26,8 @@ use crate::solver::transfer_lift::search_old_word_lift;
 use crate::solver::transfer_words::check_word_preservation;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// 検証済み状態移送タスク `CheckedTransferTask` を解き、`TransferOutcomeDetail` 付き `ShigureOutcome` を返す。
-pub fn solve_transfer_task(task: &CheckedTransferTask) -> ShigureOutcome {
+/// 検証済み状態移送タスク `CheckedTransferTask` を解き、`TransferOutcomeDetail` 付き `SolverOutcome` を返す。
+pub fn solve_transfer_task(task: &CheckedTransferTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = &spec.change_spec.coeff_domain;
     let eval_refs: Vec<&EvalCondition> = task.eval_condition().into_iter().collect();
@@ -484,7 +486,7 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> ShigureOutcome {
         "transfer_lift_and_composition_verified",
         MathClause::G140G1,
     ));
-    ShigureOutcome {
+    SolverOutcome {
         verdict: Verdict::Established,
         coeff_domain: coeff_domain.clone(),
         point_domain,
@@ -494,35 +496,14 @@ pub fn solve_transfer_task(task: &CheckedTransferTask) -> ShigureOutcome {
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: Some(TransferOutcomeDetail {
+        detail: SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
             domain_relation: composed.domain_relation,
             composed_domain_equations: composed.d0k_display,
             step_diagnostics: re_step_diags,
             restored_transfer,
             word_checks,
             old_word_lifts,
-        }),
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -617,8 +598,8 @@ fn undetermined_transfer(
     composed_domain_equations: Vec<String>,
     step_diagnostics: Vec<TransferStepDiagnostic>,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -628,35 +609,14 @@ fn undetermined_transfer(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: Some(TransferOutcomeDetail {
+        detail: SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
             domain_relation,
             composed_domain_equations,
             step_diagnostics,
             restored_transfer: None,
             word_checks: vec![],
             old_word_lifts: vec![],
-        }),
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -671,8 +631,8 @@ fn refuted_transfer(
     domain_relation: DomainRelation,
     composed_domain_equations: Vec<String>,
     step_diagnostics: Vec<TransferStepDiagnostic>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Refuted,
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -682,34 +642,13 @@ fn refuted_transfer(
         empty_witness,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: Some(TransferOutcomeDetail {
+        detail: SolverDetail::Transfer(Box::new(TransferOutcomeDetail {
             domain_relation,
             composed_domain_equations,
             step_diagnostics,
             restored_transfer: None,
             word_checks: vec![],
             old_word_lifts: vec![],
-        }),
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }

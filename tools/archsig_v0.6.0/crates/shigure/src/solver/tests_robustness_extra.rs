@@ -100,7 +100,8 @@ fn m3_universal_ring_evaluates_multiple_candidates_and_silences_on_scheme_withou
     let o_two = solve_robustness_task(&t_two);
     assert_eq!(o_two.verdict, Verdict::Refuted);
     let ur = o_two
-        .robustness
+        .robustness()
+        .cloned()
         .unwrap()
         .universal_ring
         .expect("ur checked");
@@ -259,7 +260,7 @@ fn m4_symbolic_existential_restores_concrete_witness_with_reeval_or_silences() {
     .unwrap();
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let det = out.robustness.unwrap();
+    let det = out.robustness().cloned().unwrap();
     let vd = det.valid_designated.unwrap();
     assert!(!vd.supporting_witnesses.is_empty());
     let rc = vd.supporting_witnesses[0]
@@ -397,7 +398,12 @@ fn m5_rational_root_zero_exhausted_z_invertible_and_z_bounded_search() {
     .unwrap();
     let zroot_out = solve_robustness_task(&zroot_task);
     assert_eq!(zroot_out.verdict, Verdict::Established);
-    let cm = zroot_out.robustness.unwrap().common_candidate.unwrap();
+    let cm = zroot_out
+        .robustness()
+        .cloned()
+        .unwrap()
+        .common_candidate
+        .unwrap();
     // Finite path populates concrete evaluation witnesses for BOTH u=0 and u=1!
     assert_eq!(cm.witnesses.len(), 2);
 
@@ -445,7 +451,14 @@ fn m5_rational_root_zero_exhausted_z_invertible_and_z_bounded_search() {
     .unwrap();
     let zvz_out = solve_robustness_task(&zvz_task);
     assert_eq!(zvz_out.verdict, Verdict::Refuted);
-    assert!(!zvz_out.robustness.unwrap().fiber_non_empty.non_empty);
+    assert!(
+        !zvz_out
+            .robustness()
+            .cloned()
+            .unwrap()
+            .fiber_non_empty
+            .non_empty
+    );
 
     // 3. M5(2): IntegerPoints unconstrained existential witness with invertible [w - 100] (solution 101 > 64)
     // must return Undetermined(FiniteEnumerationOutOfScope), never Refuted!
@@ -613,7 +626,12 @@ fn m6_fp_non_commutativity_and_nonfinite_fine_reading_comparison() {
     .unwrap();
     let o_fine = solve_robustness_task(&t_fine);
     assert_eq!(o_fine.verdict, Verdict::Refuted);
-    let rc = o_fine.robustness.unwrap().reading_comparison.unwrap();
+    let rc = o_fine
+        .robustness()
+        .cloned()
+        .unwrap()
+        .reading_comparison
+        .unwrap();
     assert!(rc.commutativity_verified);
     assert!(!rc.coarse_robust);
     assert!(rc.fine_robust);
@@ -732,7 +750,8 @@ fn p7_illegal_execution_and_minor_applicability_and_ac6_silences() {
     let p7_out = solve_robustness_task(&p7_t);
     assert_eq!(p7_out.verdict, Verdict::Refuted);
     let ce = p7_out
-        .robustness
+        .robustness()
+        .cloned()
         .unwrap()
         .valid_designated
         .unwrap()

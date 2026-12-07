@@ -75,7 +75,7 @@ fn ch18_example18_2_finite_mus_and_no_eval_law_mixing() {
     };
     let out_inc = solve_partial_task(&validate_partial_task(inconsistent).unwrap());
     assert_eq!(out_inc.verdict, Verdict::Refuted);
-    let p_inc = out_inc.partial.unwrap();
+    let p_inc = out_inc.partial().cloned().unwrap();
     assert!(!p_inc.completion_consistent);
     assert!(p_inc.mus_verified);
     assert_eq!(
@@ -128,7 +128,7 @@ fn ch18_example18_2_finite_mus_and_no_eval_law_mixing() {
     };
     let out_no_mix = solve_partial_task(&validate_partial_task(consistent_with_false_law).unwrap());
     assert_eq!(out_no_mix.verdict, Verdict::Refuted);
-    let p_nomix = out_no_mix.partial.unwrap();
+    let p_nomix = out_no_mix.partial().cloned().unwrap();
     assert!(p_nomix.completion_consistent);
     assert_eq!(p_nomix.completion_count, Some(2));
     assert_eq!(p_nomix.law_evaluations[0].supervaluation, "false");
@@ -242,7 +242,7 @@ fn ch18_strong_kleene_strict_let_and_example18_7_correlations() {
     };
     let out = solve_partial_task(&validate_partial_task(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let p = out.partial.unwrap();
+    let p = out.partial().cloned().unwrap();
     assert!(p.kleene_soundness_verified);
     assert_eq!(p.law_evaluations[0].strong_kleene, "false");
     assert_eq!(p.law_evaluations[0].supervaluation, "false");
@@ -328,7 +328,7 @@ fn ch18_strong_kleene_strict_let_and_example18_7_correlations() {
     };
     let ex18_7_loss_out = solve_partial_task(&validate_partial_task(ex18_7_loss_spec).unwrap());
     assert_eq!(ex18_7_loss_out.verdict, Verdict::Established);
-    let lp = ex18_7_loss_out.partial.unwrap();
+    let lp = ex18_7_loss_out.partial().cloned().unwrap();
     assert!(lp.completion_consistent);
     assert_eq!(lp.completion_count, Some(8));
     assert!(lp.kleene_soundness_verified);
@@ -416,7 +416,7 @@ fn ch18_strong_kleene_strict_let_and_example18_7_correlations() {
         undeclared_unobserved_slots: vec![],
     };
     let corr_out = solve_partial_task(&validate_partial_task(corr_spec).unwrap());
-    let cp = corr_out.partial.unwrap();
+    let cp = corr_out.partial().cloned().unwrap();
     assert_eq!(cp.completion_count, Some(4));
     assert_eq!(
         cp.law_evaluations[0].conditional_conclusion_eval.as_deref(),
@@ -472,7 +472,7 @@ fn ch18_affine_partial_prop18_9_and_inconsistent_mus_over_q_and_z() {
     };
     let out_q = solve_partial_task(&validate_partial_task(aff_q).unwrap());
     assert_eq!(out_q.verdict, Verdict::Established);
-    let pq = out_q.partial.unwrap();
+    let pq = out_q.partial().cloned().unwrap();
     assert_eq!(pq.law_evaluations[0].supervaluation, "true");
     assert_eq!(
         pq.law_evaluations[0].affine_normalized_eval.as_deref(),
@@ -507,7 +507,7 @@ fn ch18_affine_partial_prop18_9_and_inconsistent_mus_over_q_and_z() {
     };
     let out_z = solve_partial_task(&validate_partial_task(aff_z_bad).unwrap());
     assert_eq!(out_z.verdict, Verdict::Refuted);
-    let pz = out_z.partial.unwrap();
+    let pz = out_z.partial().cloned().unwrap();
     assert!(!pz.completion_consistent);
     assert!(pz.mus_verified);
     assert_eq!(pz.minimal_inconsistent_subsets, vec![vec!["even_two"]]);
@@ -538,7 +538,8 @@ fn ch18_quantifier_4_levels_and_theorem18_12_hitting_sets() {
             undeclared_unobserved_slots: vec![],
         };
         solve_partial_task(&validate_partial_task(spec).unwrap())
-            .partial
+            .partial()
+            .cloned()
             .unwrap()
             .quantifier_hierarchy
             .unwrap()

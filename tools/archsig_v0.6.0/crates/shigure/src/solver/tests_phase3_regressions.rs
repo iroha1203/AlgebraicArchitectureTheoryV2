@@ -125,7 +125,7 @@ fn c1_infinite_u_with_empty_cb_refutes_pointwise_and_common() {
         .expect("task validates");
 
         let out = solve_robustness_task(&task);
-        let detail = out.robustness.as_ref().expect("robustness detail");
+        let detail = out.robustness().expect("robustness detail");
         assert!(
             detail.fiber_non_empty.non_empty,
             "{label}: U_b must be non-empty"
@@ -205,7 +205,7 @@ fn c2_z_coeff_domain_preserves_rational_solutions_without_truncation_or_panic() 
         .expect("task validates");
         let out = solve_robustness_task(&task);
         assert_eq!(out.verdict, Verdict::Refuted);
-        let detail = out.robustness.as_ref().unwrap();
+        let detail = out.robustness().cloned().unwrap();
         assert!(detail.fiber_non_empty.non_empty);
         let ce = detail
             .valid_designated
@@ -244,7 +244,7 @@ fn c2_z_coeff_domain_preserves_rational_solutions_without_truncation_or_panic() 
         .expect("obs task validates");
         let out = solve_observation_task(&obs_task);
         assert_eq!(out.verdict, Verdict::Established);
-        let obs = out.observations.as_ref().unwrap();
+        let obs = out.observations().cloned().unwrap();
         assert!(obs.sufficient);
         assert_eq!(obs.distinguishing_pair_count, 1);
         assert_eq!(obs.minimal_sufficient_sets[0].observations, vec!["e_u"]);
@@ -607,7 +607,7 @@ fn nc2_rational_existential_unconstrained_invertible_witness_established() {
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
     let vd = out
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .valid_designated
@@ -661,7 +661,7 @@ fn nc3_chevalley_irrational_universal_silence_and_multi_stratum_mixed() {
     .expect("part A task validates");
 
     let out_a = solve_chevalley_task(&task_a);
-    let chev_a = out_a.chevalley.as_ref().expect("part A chevalley detail");
+    let chev_a = out_a.chevalley().expect("part A chevalley detail");
     let ur_a = chev_a
         .universal_ring_contrast
         .as_ref()
@@ -748,7 +748,7 @@ fn nc3_chevalley_irrational_universal_silence_and_multi_stratum_mixed() {
     .expect("part B task validates");
 
     let out_b = solve_chevalley_task(&task_b);
-    let chev_b = out_b.chevalley.as_ref().expect("part B chevalley detail");
+    let chev_b = out_b.chevalley().expect("part B chevalley detail");
     assert!(!chev_b.mixed.is_empty);
     assert!(
         chev_b.mixed.strata.len() >= 2,
@@ -881,7 +881,7 @@ fn nc4_empty_fiber_checks_reading_commutativity_and_vacuous_fine_fiber() {
     let out2 = solve_robustness_task(&task2);
     assert_eq!(out2.verdict, Verdict::Established);
     let rc_res = out2
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison

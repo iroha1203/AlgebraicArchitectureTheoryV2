@@ -112,7 +112,8 @@ fn rerun4_f1_reading_comparison_picks_fine_winner_for_coarse_counterexample() {
     })
     .unwrap();
     let rc = solve_robustness_task(&task)
-        .robustness
+        .robustness()
+        .cloned()
         .unwrap()
         .reading_comparison
         .unwrap();
@@ -179,7 +180,12 @@ fn rerun4_f2_preserves_finite_candidate_meta_in_zero_dim_robustness_and_chevalle
     .unwrap();
     let out_0d = solve_robustness_task(&rob_0d);
     assert_eq!(out_0d.verdict, Verdict::Established);
-    let cm_0d = out_0d.robustness.unwrap().common_candidate.unwrap();
+    let cm_0d = out_0d
+        .robustness()
+        .cloned()
+        .unwrap()
+        .common_candidate
+        .unwrap();
     assert!(cm_0d.satisfied);
     assert_eq!(cm_0d.candidate_id.as_deref(), Some("c_zero_dim"));
     assert!(out_0d.provenance.origins.contains(&c0_orig));
@@ -258,7 +264,7 @@ fn rerun4_f2_preserves_finite_candidate_meta_in_zero_dim_robustness_and_chevalle
     .unwrap();
     let out_z = solve_chevalley_task(&chev_z);
     let mw = out_z
-        .chevalley
+        .chevalley()
         .as_ref()
         .and_then(|d| d.mixed_witness_pair.as_ref())
         .expect("mixed witness pair present");
@@ -323,7 +329,7 @@ fn rerun4_f2_preserves_finite_candidate_meta_in_zero_dim_robustness_and_chevalle
     .unwrap();
     let out_univ = solve_chevalley_task(&chev_univ);
     let uc = out_univ
-        .chevalley
+        .chevalley()
         .as_ref()
         .and_then(|d| d.universal_ring_contrast.as_ref())
         .expect("universal ring contrast evaluated");
@@ -393,7 +399,7 @@ fn rerun4_f3_irrational_open_stratum_geom_point_preserves_invertibles() {
     .unwrap();
     let out = solve_chevalley_task(&task);
     let mw = out
-        .chevalley
+        .chevalley()
         .as_ref()
         .and_then(|d| d.mixed_witness_pair.as_ref())
         .expect("mixed witness pair present on irrational open stratum");

@@ -175,7 +175,7 @@ pub use repair_obs::{
 };
 pub use result::{
     ApplicabilityCheck, EmptyWitness, InteractionSummary, ReevalCheck, RestoredArtifact,
-    ShigureOutcome, SilenceReason, Verdict,
+    SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 pub use result_app_e::{
     GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,

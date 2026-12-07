@@ -229,7 +229,7 @@ fn h8_w3_triangle_solvable_and_vertex_constraints_over_z_q_fp() {
         .unwrap();
         let out = solve_atlas_task(&task_all);
         assert_eq!(out.verdict, Verdict::Established);
-        let a = out.atlas.as_ref().unwrap();
+        let a = out.atlas().cloned().unwrap();
         assert!(a.graph_connected);
         assert!(a.saga_sign_commutes_verified);
         assert!(a.primitive_relation_connected_verified);
@@ -272,7 +272,7 @@ fn h8_w3_triangle_solvable_and_vertex_constraints_over_z_q_fp() {
             provenance: prov(),
         })
         .unwrap();
-        let a1 = solve_atlas_task(&task_fix1).atlas.unwrap();
+        let a1 = solve_atlas_task(&task_fix1).atlas().cloned().unwrap();
         assert!(a1.vertex_constrained_repair.repair_exists);
         assert_eq!(a1.vertex_constrained_repair.torsor_basis.len(), 0);
         let pd = a1
@@ -311,7 +311,7 @@ fn h8_w3_triangle_solvable_and_vertex_constraints_over_z_q_fp() {
             provenance: prov(),
         })
         .unwrap();
-        let af = solve_atlas_task(&task_fix_all).atlas.unwrap();
+        let af = solve_atlas_task(&task_fix_all).atlas().cloned().unwrap();
         assert!(af.o_b_is_zero);
         assert!(af.kappa_b_is_zero);
         assert!(!af.vertex_constrained_repair.repair_exists);
@@ -348,7 +348,7 @@ fn h8_w3_triangle_obstructed_and_edge_repairs() {
         .unwrap();
         let out = solve_atlas_task(&task);
         assert_eq!(out.verdict, Verdict::Refuted);
-        let a = out.atlas.unwrap();
+        let a = out.atlas().cloned().unwrap();
         assert!(!a.o_b_is_zero);
         assert!(!a.kappa_b_is_zero);
         assert_eq!(a.diagnostic_h1_rank, 1); // offset に依存せず一定！
@@ -394,7 +394,7 @@ fn h8_w3_triangle_obstructed_and_edge_repairs() {
         provenance: prov(),
     })
     .unwrap();
-    let az = solve_atlas_task(&task_z).atlas.unwrap();
+    let az = solve_atlas_task(&task_z).atlas().cloned().unwrap();
     assert!(!az.o_b_is_zero);
     assert_eq!(az.z_to_q_zero_reflection_verified, Some(true));
     assert!(az.edge_constrained_repair.repair_exists);
@@ -460,7 +460,7 @@ fn w3_eight_point_refinement_c0_to_c6_eval_condition_and_f7() {
 
         let out = solve_atlas_task(&task);
         assert_eq!(out.verdict, Verdict::Established);
-        let ref_res = out.atlas.unwrap().refinement.unwrap();
+        let ref_res = out.atlas().cloned().unwrap().refinement.unwrap();
         assert!(ref_res.condition_c.all_passed);
         assert!(ref_res.condition_c.c0_support_image);
         assert!(ref_res.condition_c.c1_block_fiber_connected);
@@ -513,7 +513,8 @@ fn condition_c0_to_c6_each_fails_independently() {
         })
         .unwrap();
         solve_atlas_task(&task)
-            .atlas
+            .atlas()
+            .cloned()
             .unwrap()
             .refinement
             .unwrap()
@@ -859,7 +860,12 @@ fn h12_atomic_ops_commute_but_extended_protocol_and_runtime_arg_fail() {
 
     let out = solve_atlas_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let ext_res = out.atlas.unwrap().extended_language_non_transport.unwrap();
+    let ext_res = out
+        .atlas()
+        .cloned()
+        .unwrap()
+        .extended_language_non_transport
+        .unwrap();
     assert!(ext_res.all_atomic_ops_commute);
     assert_eq!(ext_res.atomic_ops_commute.get("apply"), Some(&true));
     assert_eq!(ext_res.atomic_ops_commute.get("compact"), Some(&true));

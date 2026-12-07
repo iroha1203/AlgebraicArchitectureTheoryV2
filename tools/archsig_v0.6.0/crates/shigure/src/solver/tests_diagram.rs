@@ -330,7 +330,7 @@ fn diagram_square_completion_fork_both_directions() {
         let checked = CheckedDiagramTask::validate(spec).expect("valid square task");
         let out = solve_diagram_task(&checked);
         assert_eq!(out.verdict, Verdict::Established, "direction={direction:?}");
-        let detail = out.diagram.as_ref().expect("diagram detail");
+        let detail = out.diagram().expect("diagram detail");
         let restored = detail.restored_diagram.as_ref().expect("restored diagram");
         assert!(restored.reeval.matched);
         assert_eq!(
@@ -438,7 +438,7 @@ fn diagram_chain_completion_restores_middle_vertex_and_morphisms() {
     let checked = CheckedDiagramTask::validate(spec).expect("valid chain");
     let out = solve_diagram_task(&checked);
     assert_eq!(out.verdict, Verdict::Established);
-    let rd = out.diagram.unwrap().restored_diagram.unwrap();
+    let rd = out.diagram().cloned().unwrap().restored_diagram.unwrap();
     assert!(rd.reeval.matched);
     assert_eq!(rd.vertices.len(), 3);
     assert_eq!(rd.edges.len(), 2);

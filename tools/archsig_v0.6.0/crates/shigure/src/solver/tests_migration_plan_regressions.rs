@@ -46,7 +46,12 @@ fn review_regressions_empty_budget_ill_typed_groupoid_and_cost_invariance_scope(
     .unwrap();
     let o_empty = solve_migration_plan_task(&t_empty);
     assert_eq!(o_empty.verdict, Verdict::Established);
-    let nb_empty = o_empty.migration_plan.unwrap().named_bridges.unwrap();
+    let nb_empty = o_empty
+        .migration_plan()
+        .cloned()
+        .unwrap()
+        .named_bridges
+        .unwrap();
     assert_eq!(nb_empty.min_peak_bridges, Some(0));
     assert_eq!(nb_empty.feasible_within_budget, Some(true));
     assert_eq!(nb_empty.min_required_width, Some(0));
@@ -370,7 +375,8 @@ fn review_regressions_empty_budget_ill_typed_groupoid_and_cost_invariance_scope(
     let o_big = solve_migration_plan_task(&t_big);
     assert_eq!(o_big.verdict, Verdict::Established);
     let gr_big = o_big
-        .migration_plan
+        .migration_plan()
+        .cloned()
         .unwrap()
         .tree_groupoid
         .unwrap()
@@ -502,7 +508,8 @@ fn round2_undefined_conn_composition_rejected_and_long_chain_no_blowup() {
     .unwrap();
     let o_bad = solve_migration_plan_task(&t_bad);
     let gr_bad = o_bad
-        .migration_plan
+        .migration_plan()
+        .cloned()
         .unwrap()
         .tree_groupoid
         .unwrap()
@@ -617,7 +624,8 @@ fn round2_undefined_conn_composition_rejected_and_long_chain_no_blowup() {
     let out_long = solve_migration_plan_task(&t_long);
     assert_eq!(out_long.verdict, Verdict::Established);
     let gr_long = out_long
-        .migration_plan
+        .migration_plan()
+        .cloned()
         .unwrap()
         .tree_groupoid
         .unwrap()

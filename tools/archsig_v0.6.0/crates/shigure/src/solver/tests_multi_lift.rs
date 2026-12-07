@@ -130,7 +130,7 @@ fn ex1217_pairs_lift_but_triple_obstructed_over_q_f2_and_f3() {
         let task = ex1217_task(dom.clone());
         let outcome = solve_multi_lift_task(&task);
         assert_eq!(outcome.verdict, Verdict::Refuted, "domain={dom:?}");
-        let detail = outcome.multi_lift.unwrap().triple_lift.unwrap();
+        let detail = outcome.multi_lift().cloned().unwrap().triple_lift.unwrap();
         assert!(detail.base_point_valid);
         assert!(detail.all_directions_tangent);
         assert_eq!(detail.pair_results.len(), 3);
@@ -181,7 +181,7 @@ fn char2_x_squared_separates_mixed_zero_from_single_param_nonzero() {
     .unwrap();
     let outcome = solve_multi_lift_task(&task);
     assert_eq!(outcome.verdict, Verdict::Established);
-    let detail = outcome.multi_lift.unwrap().triple_lift.unwrap();
+    let detail = outcome.multi_lift().cloned().unwrap().triple_lift.unwrap();
     assert!(detail.pair_results[0].mixed_obstruction_zero);
     assert_eq!(detail.single_param_order2.len(), 2);
     assert!(!detail.single_param_order2[0].order2_liftable);
@@ -248,7 +248,8 @@ fn triple_lift_uses_pair_indeterminacy_uv_and_verifies_r3_residuals() {
     let outcome = solve_multi_lift_task(&task);
     assert_eq!(outcome.verdict, Verdict::Established);
     let tr = &outcome
-        .multi_lift
+        .multi_lift()
+        .cloned()
         .unwrap()
         .triple_lift
         .unwrap()
@@ -304,7 +305,12 @@ fn nonabelian_s3_overlap_and_abelian_cech_and_ex1219() {
     .unwrap();
     let res_ok = solve_multi_lift_task(&task_ok);
     assert_eq!(res_ok.verdict, Verdict::Established);
-    let d_ok = res_ok.multi_lift.unwrap().nonabelian_overlap.unwrap();
+    let d_ok = res_ok
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .nonabelian_overlap
+        .unwrap();
     assert!(!d_ok.group_is_abelian);
     assert_eq!(d_ok.cocycle_values[0].value, "r");
     assert!(d_ok.compatibility_verified);
@@ -331,7 +337,12 @@ fn nonabelian_s3_overlap_and_abelian_cech_and_ex1219() {
     .unwrap();
     let res_fail = solve_multi_lift_task(&task_fail);
     assert_eq!(res_fail.verdict, Verdict::Refuted);
-    let d_fail = res_fail.multi_lift.unwrap().nonabelian_overlap.unwrap();
+    let d_fail = res_fail
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .nonabelian_overlap
+        .unwrap();
     assert!(!d_fail.gluing_correction_exists);
 
     // 例 12.19: effective_descent = false -> ApplicabilityConditionNotMet
@@ -380,7 +391,12 @@ fn nonabelian_s3_overlap_and_abelian_cech_and_ex1219() {
     .unwrap();
     let z3_res = solve_multi_lift_task(&z3_task);
     assert_eq!(z3_res.verdict, Verdict::Established);
-    let z3_ov = z3_res.multi_lift.unwrap().nonabelian_overlap.unwrap();
+    let z3_ov = z3_res
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .nonabelian_overlap
+        .unwrap();
     assert!(z3_ov.group_is_abelian);
     assert_eq!(z3_ov.abelian_cech_coincides, Some(true));
 }
@@ -423,7 +439,7 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     .unwrap();
     let out = solve_multi_lift_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted); // c_singular fails dr!
-    let fr = out.multi_lift.unwrap().future_req.unwrap();
+    let fr = out.multi_lift().cloned().unwrap().future_req.unwrap();
     assert_eq!(fr.candidates.len(), 2);
     let c0 = &fr.candidates[0];
     assert!(c0.base_point_valid);
@@ -472,7 +488,14 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     .unwrap();
     let p_out = solve_multi_lift_task(&p1223);
     assert_eq!(p_out.verdict, Verdict::Established);
-    let tc = &p_out.multi_lift.unwrap().future_req.unwrap().candidates[0].theory_comparisons[0];
+    let tc = &p_out
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .future_req
+        .unwrap()
+        .candidates[0]
+        .theory_comparisons[0];
     assert_eq!(tc.old_tangent_dim, 2);
     assert_eq!(tc.new_tangent_dim, 1);
     assert!(!tc.tangent_map_surjective);
@@ -515,7 +538,14 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     })
     .unwrap();
     let fp_out = solve_multi_lift_task(&false_pos_guard);
-    let fp_tc = &fp_out.multi_lift.unwrap().future_req.unwrap().candidates[0].theory_comparisons[0];
+    let fp_tc = &fp_out
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .future_req
+        .unwrap()
+        .candidates[0]
+        .theory_comparisons[0];
     assert!(fp_tc.first_order_invariants_match);
     assert!(!fp_tc.ideals_globally_equal);
     assert_eq!(fp_tc.presentation_equivalent, None);
@@ -552,7 +582,14 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     })
     .unwrap();
     let eq_out = solve_multi_lift_task(&equal_ideal);
-    let eq_tc = &eq_out.multi_lift.unwrap().future_req.unwrap().candidates[0].theory_comparisons[0];
+    let eq_tc = &eq_out
+        .multi_lift()
+        .cloned()
+        .unwrap()
+        .future_req
+        .unwrap()
+        .candidates[0]
+        .theory_comparisons[0];
     assert!(eq_tc.first_order_invariants_match);
     assert!(eq_tc.ideals_globally_equal);
     assert_eq!(eq_tc.presentation_equivalent, Some(true));
@@ -610,7 +647,7 @@ fn ex1222_and_prop1223_future_req_and_limits() {
     .unwrap();
     let bad_out = solve_multi_lift_task(&bad_dir);
     assert_eq!(bad_out.verdict, Verdict::Refuted);
-    let bad_tl = bad_out.multi_lift.unwrap().triple_lift.unwrap();
+    let bad_tl = bad_out.multi_lift().cloned().unwrap().triple_lift.unwrap();
     assert!(!bad_tl.all_directions_tangent);
     assert_eq!(bad_tl.non_tangent_directions, vec!["bad"]);
 }

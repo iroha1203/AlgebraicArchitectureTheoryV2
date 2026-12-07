@@ -41,7 +41,7 @@ fn mat_for(domain: &CoeffDomain, rows: &[&[i64]]) -> Vec<Vec<ScalarLit>> {
     rows.iter().map(|r| vec_for(domain, r)).collect()
 }
 
-fn run_task(spec: IntObsTaskSpec) -> crate::ir::result::ShigureOutcome {
+fn run_task(spec: IntObsTaskSpec) -> crate::ir::result::SolverOutcome {
     let checked = validate_int_obs_task(spec, test_provenance()).expect("valid int_obs task");
     solve_integer_obstruction_task(&checked)
 }
@@ -74,7 +74,7 @@ fn ex_16_30_repair_unsolvable_mod_4_and_cone_non_reflection_witness() {
         period_bound: None,
     });
     assert_eq!(out.verdict, Verdict::Refuted);
-    let det = out.integer_obstruction.as_ref().unwrap();
+    let det = out.integer_obstruction().cloned().unwrap();
     assert!(det.all_reeval_verified);
     let rc = det.repair_check.as_ref().unwrap();
     assert_eq!(rc.g_n, "4");
@@ -122,7 +122,7 @@ fn crt_solvable_and_torsion_free_g_2_cases() {
     });
     assert_eq!(out.verdict, Verdict::Established);
     let rc = out
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .repair_check
@@ -156,7 +156,7 @@ fn crt_solvable_and_torsion_free_g_2_cases() {
     });
     assert_eq!(out_tf.verdict, Verdict::Established);
     let rc_tf = out_tf
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .repair_check
@@ -193,7 +193,7 @@ fn ex_c8_two_term_and_oriented_triangle_plus_prop_c9() {
     });
     assert_eq!(out_two.verdict, Verdict::Established);
     let pb2 = out_two
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .period_bound
@@ -229,7 +229,7 @@ fn ex_c8_two_term_and_oriented_triangle_plus_prop_c9() {
     });
     assert_eq!(out_tri.verdict, Verdict::Established);
     let pbt = out_tri
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .period_bound
@@ -384,7 +384,7 @@ fn explicit_cycle_basis_nonzero_harmonic_and_degree_zero_edge_cases() {
     let out_cb_ok = run_task(build_cb_task(mat_for(&z, &[&[1, 1, 1]])));
     assert_eq!(out_cb_ok.verdict, Verdict::Established);
     let pb_ok = out_cb_ok
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .period_bound
@@ -419,7 +419,7 @@ fn explicit_cycle_basis_nonzero_harmonic_and_degree_zero_edge_cases() {
     });
     assert_eq!(out_h.verdict, Verdict::Refuted);
     let rc_h = out_h
-        .integer_obstruction
+        .integer_obstruction()
         .as_ref()
         .unwrap()
         .repair_check
@@ -457,7 +457,7 @@ fn explicit_cycle_basis_nonzero_harmonic_and_degree_zero_edge_cases() {
         period_bound: None,
     });
     assert_eq!(out_d0.verdict, Verdict::Established);
-    let det_d0 = out_d0.integer_obstruction.as_ref().unwrap();
+    let det_d0 = out_d0.integer_obstruction().cloned().unwrap();
     assert!(det_d0.all_reeval_verified);
     assert!(det_d0.zero_reflection.as_ref().unwrap().zero_reflecting);
 }

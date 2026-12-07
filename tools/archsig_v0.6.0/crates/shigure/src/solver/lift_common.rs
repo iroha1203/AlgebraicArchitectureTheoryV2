@@ -13,7 +13,9 @@ use crate::ir::lift::{
     DeclarationCoverSpec, FiniteEtaleDescentSpec, LiftTaskSpec, RelativeReadingSpec, SquareZeroSpec,
 };
 use crate::ir::provenance::Provenance;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_phase4::{FiniteEtaleDescentResult, LiftOutcomeDetail};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::lift_backend::LiftRingBackend;
@@ -365,8 +367,8 @@ pub(crate) fn lift_undetermined(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -376,28 +378,7 @@ pub(crate) fn lift_undetermined(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }
 
@@ -408,8 +389,8 @@ pub(crate) fn lift_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     detail: LiftOutcomeDetail,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -419,28 +400,7 @@ pub(crate) fn lift_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: Some(detail),
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::Lift(Box::new(detail)),
     }
 }
 

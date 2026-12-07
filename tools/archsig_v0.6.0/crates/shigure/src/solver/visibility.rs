@@ -5,13 +5,13 @@ use super::visibility_affine::solve_affine;
 use super::visibility_table::solve_finite_table;
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch20::VisibilityOutcomeDetail;
 use crate::ir::term::CoeffDomain;
 use crate::ir::visibility::CheckedVisibilityTask;
 
 /// `shigure_visibility` の計算核入口（AAT 第20章 §20.9–20.11）。
-pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> ShigureOutcome {
+pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
         CoeffDomain::Z => PointDomain::IntegerPoints,
@@ -155,14 +155,16 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     visibility: Option<VisibilityOutcomeDetail>,
-) -> ShigureOutcome {
-    let mut outcome = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut outcome = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
         applicability,
         provenance,
     );
-    outcome.visibility = visibility;
+    outcome.detail = visibility.map_or(SolverDetail::None, |d| {
+        SolverDetail::Visibility(Box::new(d))
+    });
     outcome
 }

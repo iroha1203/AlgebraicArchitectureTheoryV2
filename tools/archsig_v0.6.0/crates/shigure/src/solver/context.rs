@@ -7,8 +7,8 @@ use crate::ir::change::{EditableTarget, EvalCondition, PointDomain};
 use crate::ir::presentation::Presentation;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{
-    ApplicabilityCheck, EmptyWitness, InteractionSummary, RestoredArtifact, ShigureOutcome,
-    SilenceReason, Verdict,
+    ApplicabilityCheck, EmptyWitness, InteractionSummary, RestoredArtifact, SilenceReason,
+    SolverDetail, SolverOutcome, Verdict,
 };
 use crate::ir::term::CoeffDomain;
 use crate::ir::validate::CheckedShigureTask;
@@ -34,8 +34,8 @@ impl SolveCtx {
         residual_ideal: Vec<String>,
         restored: Option<RestoredArtifact>,
         interaction: Option<InteractionSummary>,
-    ) -> ShigureOutcome {
-        ShigureOutcome {
+    ) -> SolverOutcome {
+        SolverOutcome {
             verdict: Verdict::Established,
             coeff_domain: self.coeff_domain,
             point_domain: self.point_domain,
@@ -45,28 +45,7 @@ impl SolveCtx {
             empty_witness: None,
             restored,
             interaction,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: None,
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            detail: SolverDetail::None,
         }
     }
 
@@ -74,8 +53,8 @@ impl SolveCtx {
         self,
         residual_ideal: Vec<String>,
         empty_witness: Option<EmptyWitness>,
-    ) -> ShigureOutcome {
-        ShigureOutcome {
+    ) -> SolverOutcome {
+        SolverOutcome {
             verdict: Verdict::Refuted,
             coeff_domain: self.coeff_domain,
             point_domain: self.point_domain,
@@ -85,28 +64,7 @@ impl SolveCtx {
             empty_witness,
             restored: None,
             interaction: None,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: None,
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            detail: SolverDetail::None,
         }
     }
 
@@ -114,8 +72,8 @@ impl SolveCtx {
         self,
         residual_ideal: Vec<String>,
         reason: SilenceReason,
-    ) -> ShigureOutcome {
-        ShigureOutcome {
+    ) -> SolverOutcome {
+        SolverOutcome {
             verdict: Verdict::Undetermined(reason),
             coeff_domain: self.coeff_domain,
             point_domain: self.point_domain,
@@ -125,28 +83,7 @@ impl SolveCtx {
             empty_witness: None,
             restored: None,
             interaction: None,
-            diagram: None,
-            path: None,
-            transfer: None,
-            robustness: None,
-            chevalley: None,
-            observations: None,
-            lift: None,
-            artin: None,
-            diagnostics: None,
-            atlas: None,
-            occurrence: None,
-            partial: None,
-            revision: None,
-            multisource: None,
-            repair_obs: None,
-            migration_plan: None,
-            visibility: None,
-            safe_scheme: None,
-            multi_lift: None,
-            open_repair: None,
-            hankel_realization: None,
-            integer_obstruction: None,
+            detail: SolverDetail::None,
         }
     }
 }
@@ -357,7 +294,7 @@ pub(crate) fn guard_z_quotient_or_universal(
     has_source_laws: bool,
     eval_cond: Option<&EvalCondition>,
     ctx: &SolveCtx,
-) -> Option<ShigureOutcome> {
+) -> Option<SolverOutcome> {
     if ctx.coeff_domain == CoeffDomain::Z
         && has_source_laws
         && ctx.point_domain != PointDomain::AlgebraicClosure

@@ -18,7 +18,7 @@ use archsig_lang::ast::law::InvariantRole;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::ir::result::SilenceReason;
-use archsig_shigure::ir::result::{ShigureOutcome, Verdict as ShVerdict};
+use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::{BigInt, BigUint};
 use num_traits::Zero;
@@ -323,7 +323,7 @@ pub(crate) fn cancelled_signal_from_condition(cond: &str) -> Option<Signal> {
 pub(crate) fn handle_compose_shigure_outcome(
     ctx: &CompileCtx<'_>,
     args: ShigureComposeArgs<'_>,
-    sh_out: &ShigureOutcome,
+    sh_out: &SolverOutcome,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let ShigureComposeArgs {
         canon,

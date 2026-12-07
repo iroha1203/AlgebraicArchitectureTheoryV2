@@ -107,7 +107,7 @@ fn robustness_w4_separates_designated_pointwise_and_common_quantifiers() {
 
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let det = out.robustness.as_ref().expect("robustness detail");
+    let det = out.robustness().expect("robustness detail");
     assert_eq!(det.goodness_kind, GoodnessKind::Direct);
     assert!(det.fiber_non_empty.non_empty);
     assert_eq!(det.fiber_non_empty.status, "non_empty");
@@ -148,7 +148,12 @@ fn robustness_w4_separates_designated_pointwise_and_common_quantifiers() {
     .unwrap();
     let out_ok = solve_robustness_task(&task_common);
     assert_eq!(out_ok.verdict, Verdict::Established);
-    let cm_ok = out_ok.robustness.unwrap().common_candidate.unwrap();
+    let cm_ok = out_ok
+        .robustness()
+        .cloned()
+        .unwrap()
+        .common_candidate
+        .unwrap();
     assert!(cm_ok.satisfied);
     assert_eq!(cm_ok.candidate_id.as_deref(), Some("c0"));
     assert_eq!(
@@ -211,7 +216,7 @@ fn robustness_empty_fiber_marks_vacuous_truth_but_refutes_overall() {
 
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let det = out.robustness.as_ref().expect("robustness detail");
+    let det = out.robustness().expect("robustness detail");
     assert!(!det.fiber_non_empty.non_empty);
     assert_eq!(det.fiber_non_empty.status, "empty_realizations");
     assert!(det.fiber_non_empty.empty_witness.is_some());
@@ -371,7 +376,7 @@ fn robustness_existential_restores_witness_with_reeval_or_emits_empty_witness() 
 
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let vd = out.robustness.unwrap().valid_designated.unwrap();
+    let vd = out.robustness().cloned().unwrap().valid_designated.unwrap();
     assert!(!vd.satisfied);
     assert_eq!(vd.supporting_witnesses.len(), 1);
     let pass_w = &vd.supporting_witnesses[0];
@@ -448,7 +453,7 @@ fn robustness_universal_ring_refutes_fp_frobenius_and_w6_dual_number() {
     .unwrap();
     let fp_out = solve_robustness_task(&fp_task);
     assert_eq!(fp_out.verdict, Verdict::Refuted);
-    let fp_det = fp_out.robustness.unwrap();
+    let fp_det = fp_out.robustness().cloned().unwrap();
     assert!(fp_det.valid_designated.unwrap().satisfied);
     assert!(fp_det.common_candidate.unwrap().satisfied);
     let ur_fp = fp_det.universal_ring.expect("universal ring evaluated");
@@ -512,7 +517,7 @@ fn robustness_universal_ring_refutes_fp_frobenius_and_w6_dual_number() {
     .unwrap();
     let w6_out = solve_robustness_task(&w6_task);
     assert_eq!(w6_out.verdict, Verdict::Refuted);
-    let w6_det = w6_out.robustness.unwrap();
+    let w6_det = w6_out.robustness().cloned().unwrap();
     assert!(w6_det.valid_designated.unwrap().satisfied);
     let ur_w6 = w6_det.universal_ring.expect("W6 universal ring");
     assert_eq!(ur_w6.stable, Some(false));
@@ -687,7 +692,8 @@ fn robustness_reading_comparison_and_p7_raw_sequence_residuals() {
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
     let rc = out
-        .robustness
+        .robustness()
+        .cloned()
         .unwrap()
         .reading_comparison
         .expect("reading comparison");
@@ -854,7 +860,7 @@ fn robustness_symbolic_closure_quantifiers_and_projection_order() {
     .unwrap();
     let diag_out = solve_robustness_task(&diag_task);
     assert_eq!(diag_out.verdict, Verdict::Refuted);
-    let diag_det = diag_out.robustness.unwrap();
+    let diag_det = diag_out.robustness().cloned().unwrap();
     assert!(diag_det.pointwise.unwrap().satisfied);
     let diag_cm = diag_det.common_candidate.unwrap();
     assert!(!diag_cm.satisfied);
@@ -877,7 +883,7 @@ fn robustness_symbolic_closure_quantifiers_and_projection_order() {
     .unwrap();
     let prod_out = solve_robustness_task(&prod_task);
     assert_eq!(prod_out.verdict, Verdict::Established);
-    let prod_det = prod_out.robustness.unwrap();
+    let prod_det = prod_out.robustness().cloned().unwrap();
     assert!(prod_det.pointwise.unwrap().satisfied);
     let prod_cm = prod_det.common_candidate.unwrap();
     assert!(prod_cm.satisfied);

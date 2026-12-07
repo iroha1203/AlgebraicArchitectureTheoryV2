@@ -207,7 +207,8 @@ fn diagram_observation_match_cannot_fake_commutativity_and_structural_mismatch_r
     assert_eq!(out_wt.verdict, Verdict::Refuted);
     assert!(
         out_wt
-            .diagram
+            .diagram()
+            .cloned()
             .unwrap()
             .structural_mismatches
             .contains_key("comm")
@@ -434,7 +435,8 @@ fn diagram_quotient_ideal_and_silence_disciplines() {
     assert_eq!(out_fp.verdict, Verdict::Established);
     assert_eq!(
         out_fp
-            .diagram
+            .diagram()
+            .cloned()
             .unwrap()
             .restored_diagram
             .unwrap()
@@ -699,7 +701,8 @@ fn diagram_review_regressions_m03_m01_m02() {
     assert_eq!(out_nl_inv.verdict, Verdict::Established);
     assert_eq!(
         out_nl_inv
-            .diagram
+            .diagram()
+            .cloned()
             .unwrap()
             .restored_diagram
             .unwrap()

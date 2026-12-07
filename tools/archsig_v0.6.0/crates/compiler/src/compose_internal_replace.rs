@@ -407,7 +407,7 @@ pub fn run_internal_replace(
 
     let mut certs = BTreeMap::new();
     let mut cands = Vec::new();
-    if let Some(or_detail) = &sh_out.open_repair {
+    if let Some(or_detail) = &sh_out.open_repair() {
         certs.insert(
             "internal_replace".to_owned(),
             shigure_json_to_wire(&or_detail.to_json()),

@@ -10,7 +10,7 @@ use crate::algebra::syzygy::{FieldCoeff, compute_syzygies_field, ideal_membershi
 use crate::ir::artin::{ArtinTaskSpec, AuxiliaryDefSpec, BaseChangeSpec, CheckedArtinTask};
 use crate::ir::change::{NamedPoly, PointDomain};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase4::{
     ArtinCompositionResult, ArtinOutcomeDetail, NilpotentBaseChangeResult,
     UniversalObstructionSummary,
@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) const TEST_RING_FAMILY: &str = "all_local_artin_algebras_universal_quotient";
 
 /// `shigure_artin` の計算核入口（G-141 F1–F9・H4–H7・H10）。
-pub fn solve_artin_task(task: &CheckedArtinTask) -> ShigureOutcome {
+pub fn solve_artin_task(task: &CheckedArtinTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
@@ -212,7 +212,7 @@ fn solve_artin_with_backend<B: ArtinRingBackend>(
     max_dim: usize,
     mut checks: Vec<ApplicabilityCheck>,
     provenance: Provenance,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let coeff_domain = spec.coeff_domain.clone();
     let point_domain = PointDomain::UniversalRing;
     let clause = backend.check_clause();
@@ -930,8 +930,8 @@ pub(crate) fn artin_undetermined(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    SolverOutcome::empty_fields(
         Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -947,8 +947,8 @@ pub(crate) fn artin_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     detail: ArtinOutcomeDetail,
-) -> ShigureOutcome {
-    let mut outcome = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut outcome = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
@@ -956,6 +956,6 @@ pub(crate) fn artin_outcome(
         provenance,
     );
     outcome.residual_ideal = detail.eliminated_residuals.clone();
-    outcome.artin = Some(detail);
+    outcome.detail = SolverDetail::Artin(Box::new(detail));
     outcome
 }

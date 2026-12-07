@@ -119,7 +119,7 @@ fn f1_h10_raw_read_diff_is_ambient_lift_invariant_without_declaration_cover() {
     .unwrap();
     let out_u = solve_lift_task(&unoriented);
     assert_eq!(out_u.verdict, Verdict::Refuted);
-    let rc_u = out_u.lift.as_ref().unwrap().relative_cone.as_ref().unwrap();
+    let rc_u = out_u.lift().unwrap().relative_cone.as_ref().unwrap();
     assert!(!rc_u.relative_obstruction_is_zero);
     assert_eq!(rc_u.raw_read_diff_value.as_deref(), Some("-eps^2"));
     assert_eq!(rc_u.raw_read_diff_signed_match, None);
@@ -255,7 +255,7 @@ fn f1_h10_raw_read_diff_is_ambient_lift_invariant_without_declaration_cover() {
                 .unwrap();
                 let out = solve_lift_task(&task);
                 assert_eq!(out.verdict, Verdict::Refuted);
-                let d = out.lift.as_ref().unwrap();
+                let d = out.lift().cloned().unwrap();
                 let rc = d.relative_cone.as_ref().unwrap();
                 assert!(!rc.relative_obstruction_is_zero);
                 assert_eq!(rc.raw_read_diff_signed_match, Some(expected_match));
@@ -326,7 +326,7 @@ fn f1_h10_raw_read_diff_is_ambient_lift_invariant_without_declaration_cover() {
         .unwrap();
         let out = solve_lift_task(&task_z);
         assert_eq!(out.verdict, Verdict::Refuted);
-        let d = out.lift.as_ref().unwrap();
+        let d = out.lift().cloned().unwrap();
         let rc = d.relative_cone.as_ref().unwrap();
         assert!(!rc.relative_obstruction_is_zero);
         assert_eq!(rc.raw_read_diff_signed_match, Some(expected_match));
@@ -370,7 +370,7 @@ fn f3_z_redundant_comparison_distinguishes_h1_torsion() {
     let out = solve_lift_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
     let red = out
-        .lift
+        .lift()
         .as_ref()
         .unwrap()
         .redundant_comparison
@@ -421,7 +421,7 @@ fn f4_declaration_cover_detects_unclosed_law_variable_reference() {
     .unwrap();
     let out = solve_lift_task(&task);
     let cov = out
-        .lift
+        .lift()
         .as_ref()
         .unwrap()
         .declaration_cover
@@ -502,7 +502,7 @@ fn f7_relative_cone_handles_empty_obs_vars_with_constant_obs_law() {
     .unwrap();
     let out = solve_lift_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let rc = out.lift.as_ref().unwrap().relative_cone.as_ref().unwrap();
+    let rc = out.lift().unwrap().relative_cone.as_ref().unwrap();
     assert!(rc.relative_obstruction_is_zero);
 }
 
@@ -574,7 +574,7 @@ fn f8_h4_quadratic_witness_relative_cone_and_two_context_cech() {
         .unwrap();
         let out = solve_lift_task(&task);
         assert_eq!(out.verdict, Verdict::Refuted);
-        let d = out.lift.as_ref().unwrap();
+        let d = out.lift().cloned().unwrap();
         let rc = d.relative_cone.as_ref().unwrap();
         assert!(!rc.relative_obstruction_is_zero);
         assert_eq!(rc.raw_read_diff_signed_match, Some(true));
@@ -672,7 +672,8 @@ fn r2_etale_non_applicable_silences_and_e7_checks_covering_completeness() {
     })
     .unwrap();
     let cov = solve_lift_task(&incomplete_cover)
-        .lift
+        .lift()
+        .cloned()
         .unwrap()
         .declaration_cover
         .unwrap();

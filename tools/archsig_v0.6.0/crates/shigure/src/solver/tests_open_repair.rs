@@ -129,7 +129,7 @@ fn thm11_24_closed_impossibility_and_ambient_pullback_q_and_f3() {
             .contains(&MathClause::AatCh11Thm11Dot24)
     );
     let ci = out
-        .open_repair
+        .open_repair()
         .as_ref()
         .expect("open_repair")
         .closed_impossibility
@@ -144,7 +144,7 @@ fn thm11_24_closed_impossibility_and_ambient_pullback_q_and_f3() {
     let out_f3 = solve_open_repair_task(&task_f3);
     assert_eq!(out_f3.verdict, Verdict::Refuted);
     let ci_f3 = out_f3
-        .open_repair
+        .open_repair()
         .as_ref()
         .expect("open_repair")
         .closed_impossibility
@@ -268,9 +268,10 @@ fn cor11_25_f3_shared_equal_pinning_counterexample_and_x_eq_y_leak() {
     let out_eq = solve_open_repair_task(&task_eq);
     assert_eq!(out_eq.verdict, Verdict::Established);
     let ir_eq = out_eq
-        .open_repair
+        .open_repair()
         .expect("detail")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert!(ir_eq.all_shared_relations_equal);
     assert_eq!(ir_eq.groupoid_equivalent, None);
@@ -289,9 +290,10 @@ fn cor11_25_f3_shared_equal_pinning_counterexample_and_x_eq_y_leak() {
     let out_diff = solve_open_repair_task(&task_diff);
     assert_eq!(out_diff.verdict, Verdict::Refuted);
     let ir_diff = out_diff
-        .open_repair
+        .open_repair()
         .expect("detail")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert!(!ir_diff.all_shared_relations_equal);
     assert!(ir_diff.scope_results[0].pinning_counterexample.is_some());
@@ -338,11 +340,13 @@ fn cor11_25_f3_shared_equal_pinning_counterexample_and_x_eq_y_leak() {
         if condition == "closed_cover_law_dependency"
     ));
     let bc = out_leak
-        .open_repair
+        .open_repair()
         .expect("detail")
         .internal_replace
+        .as_ref()
         .expect("ir")
         .boundary_counterexample
+        .as_ref()
         .expect("bc");
     assert_eq!(bc.leaked_external_vars, vec!["ext_y"]);
 }
@@ -402,9 +406,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
     let out_sub = solve_open_repair_task(&build_sub_task(false));
     assert_eq!(out_sub.verdict, Verdict::Established);
     let ir_sub = out_sub
-        .open_repair
+        .open_repair()
         .expect("d")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert_eq!(ir_sub.subdivision_verified, Some(true));
     assert_eq!(ir_sub.groupoid_equivalent, Some(true));
@@ -424,9 +429,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
     let out_fixed = solve_open_repair_task(&build_sub_task(true));
     assert_eq!(out_fixed.verdict, Verdict::Refuted);
     let ir_fixed = out_fixed
-        .open_repair
+        .open_repair()
         .expect("d")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert_eq!(ir_fixed.subdivision_verified, Some(false));
     assert_eq!(ir_fixed.groupoid_equivalent, Some(false));
@@ -479,9 +485,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
     let out_iso = solve_open_repair_task(&task_iso);
     assert_eq!(out_iso.verdict, Verdict::Established);
     let ir_iso = out_iso
-        .open_repair
+        .open_repair()
         .expect("d")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert_eq!(ir_iso.strict_iso_verified, Some(true));
     assert_eq!(ir_iso.groupoid_equivalent, Some(true));
@@ -538,9 +545,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
     let out_iso_bad = solve_open_repair_task(&task_iso_bad);
     assert_eq!(out_iso_bad.verdict, Verdict::Refuted);
     let ir_iso_bad = out_iso_bad
-        .open_repair
+        .open_repair()
         .expect("d")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert_eq!(ir_iso_bad.strict_iso_verified, Some(false));
     assert_eq!(ir_iso_bad.groupoid_equivalent, Some(false));
@@ -595,9 +603,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
     let out_sub_bad = solve_open_repair_task(&task_sub_bad);
     assert_eq!(out_sub_bad.verdict, Verdict::Refuted);
     let ir_sub_bad = out_sub_bad
-        .open_repair
+        .open_repair()
         .expect("d")
         .internal_replace
+        .as_ref()
         .expect("ir");
     assert_eq!(ir_sub_bad.subdivision_verified, Some(false));
     assert_eq!(ir_sub_bad.groupoid_equivalent, Some(false));
@@ -710,9 +719,10 @@ fn thm11_12_subdivision_and_thm11_9_strict_iso_and_limits() {
         let out_dim = solve_open_repair_task(&task_dim);
         assert_eq!(out_dim.verdict, Verdict::Refuted, "{name}");
         let ir_dim = out_dim
-            .open_repair
+            .open_repair()
             .expect("d")
             .internal_replace
+            .as_ref()
             .expect("ir");
         assert_eq!(ir_dim.strict_iso_verified, Some(false), "{name}");
         assert_eq!(ir_dim.groupoid_equivalent, Some(false), "{name}");

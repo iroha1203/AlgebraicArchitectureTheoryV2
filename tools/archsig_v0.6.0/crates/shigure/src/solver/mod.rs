@@ -203,7 +203,7 @@ pub use safe_scheme::solve_safe_scheme_task;
 pub use transfer::solve_transfer_task;
 pub use visibility::solve_visibility_task;
 
-use crate::ir::result::ShigureOutcome;
+use crate::ir::result::SolverOutcome;
 use crate::ir::validate::CheckedShigureTask;
 
 /// SHIGURE の問い種別。
@@ -219,7 +219,7 @@ pub enum ShigureQueryKind {
 
 /// solver 入口の共通トレイト境界。
 pub trait ShigureEngine {
-    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> ShigureOutcome;
+    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome;
 }
 
 /// 標準の SHIGURE 計算エンジン。
@@ -227,12 +227,12 @@ pub trait ShigureEngine {
 pub struct DefaultShigureEngine;
 
 impl ShigureEngine for DefaultShigureEngine {
-    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> ShigureOutcome {
+    fn execute(&self, task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome {
         solve::execute_task(task, query)
     }
 }
 
 /// 検証済み SHIGURE タスクを実行する便利関数。
-pub fn execute_shigure_task(task: &CheckedShigureTask, query: ShigureQueryKind) -> ShigureOutcome {
+pub fn execute_shigure_task(task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome {
     DefaultShigureEngine.execute(task, query)
 }

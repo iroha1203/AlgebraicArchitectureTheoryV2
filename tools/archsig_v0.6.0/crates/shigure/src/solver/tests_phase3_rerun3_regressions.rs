@@ -276,7 +276,7 @@ fn rf2_zero_dim_empty_finite_members_vs_singleton_scheme_consistent() {
     .unwrap();
     let out_chev_empty = solve_chevalley_task(&chev_empty);
     assert_eq!(out_chev_empty.verdict, Verdict::Refuted);
-    let det_empty = out_chev_empty.chevalley.as_ref().unwrap();
+    let det_empty = out_chev_empty.chevalley().cloned().unwrap();
     assert!(det_empty.robust_all_pass.is_empty);
     assert_eq!(det_empty.rational_fiber_probes[0].verdict, Verdict::Refuted);
     let ur_empty = det_empty.universal_ring_contrast.as_ref().unwrap();
@@ -323,7 +323,7 @@ fn rf2_zero_dim_empty_finite_members_vs_singleton_scheme_consistent() {
     .unwrap();
     let out_singleton = solve_chevalley_task(&chev_singleton);
     assert_eq!(out_singleton.verdict, Verdict::Established);
-    let det_s = out_singleton.chevalley.as_ref().unwrap();
+    let det_s = out_singleton.chevalley().cloned().unwrap();
     assert!(!det_s.robust_all_pass.is_empty);
     assert_eq!(det_s.rational_fiber_probes[0].verdict, Verdict::Established);
 
@@ -483,7 +483,7 @@ fn rf3_reading_comparison_uses_winning_common_candidate_not_cs0() {
     let out_fin = solve_robustness_task(&t_fin);
     assert_eq!(out_fin.verdict, Verdict::Established);
     let rc_fin = out_fin
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison
@@ -516,7 +516,7 @@ fn rf3_reading_comparison_uses_winning_common_candidate_not_cs0() {
     let out_scheme = solve_robustness_task(&t_scheme);
     assert_eq!(out_scheme.verdict, Verdict::Established);
     let rc_scheme = out_scheme
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison
@@ -646,7 +646,7 @@ fn rf5_zero_dim_fine_base_and_collision_free_fiber_names() {
     let out_col = solve_robustness_task(&t_col);
     assert_eq!(out_col.verdict, Verdict::Established);
     let rc_col = out_col
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison
@@ -722,7 +722,7 @@ fn rf6_chevalley_existential_never_emits_pass_without_restored_completion() {
     .unwrap();
     let out = solve_chevalley_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let chev = out.chevalley.as_ref().unwrap();
+    let chev = out.chevalley().cloned().unwrap();
     assert!(!chev.mixed.is_empty);
     if let Some(mwp) = &chev.mixed_witness_pair {
         assert!(
