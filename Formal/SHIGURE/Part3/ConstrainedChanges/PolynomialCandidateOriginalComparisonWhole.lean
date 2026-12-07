@@ -22,12 +22,6 @@ variable
     (q : ∀ e : P.shape.Edge, Theory.ofInterpretation (P.interpretation e) ≫ (α e.2.1).hom =
       (α e.1).hom ≫ Theory.ofInterpretation (Q.interpretation (PolynomialCandidateGlobalHom.targetEdge (PolynomialCandidateCommonShape.quiverOfEq shape) e)))
 
-local notation "lawD" => D.originalPointLocalLaws
-local notation "lawE" => E.originalPointLocalLaws
-local notation "targetRelations" =>
-  polynomialCandidateTargetRelations_of_commonShape shape E.localDiagram lawE
-
-
 variable
     (ranks : ∀ z s, Q.rank ((PolynomialCandidateCommonShape.quiverOfEq shape).obj z) ((a z).onSort s) = P.rank z s)
     (G : ∀ (z : P.shape.Vertex) (r : cover.I₀), ChartVertexGL D E r z ((PolynomialCandidateCommonShape.quiverOfEq shape).obj z) (a z) (ranks z))

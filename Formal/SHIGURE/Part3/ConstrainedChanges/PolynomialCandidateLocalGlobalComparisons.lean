@@ -109,10 +109,9 @@ def toLocal (b : PolynomialCandidateGlobalHom.Raw D E ρ lawD lawE a α ha q) : 
       ((E.descendedChange lawE (PolynomialCandidateGlobalHom.targetEdge ρ e)).pullback (cover.f r)))
     (q e) (((vertexEquiv D E ρ a e.1).symm (b.val e.1)).val r,
       ((vertexEquiv D E ρ a e.2.1).symm (b.val e.2.1)).val r) at square
-  dsimp only [PolynomialCandidateGlobalHom.targetEdge] at square
   have targetRecovered :=
     originalEdge_restrict E lawE (PolynomialCandidateGlobalHom.targetEdge ρ e) r
-  dsimp only [PolynomialCandidateGlobalHom.targetEdge] at targetRecovered
+  simp only [PolynomialCandidateGlobalHom.targetEdge_source, PolynomialCandidateGlobalHom.targetEdge_target] at square targetRecovered
   rw [originalEdge_restrict D lawD e r, targetRecovered] at square
   exact square
 

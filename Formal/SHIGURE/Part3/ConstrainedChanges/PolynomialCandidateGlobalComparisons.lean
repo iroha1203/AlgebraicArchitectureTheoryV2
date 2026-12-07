@@ -28,6 +28,15 @@ def targetDiagram : P.shape.Execution ⥤ TotalCategory (sheafPolynomialDiagramS
 /-- Read the original second generator without changing either endpoint or its original translation. -/
 def targetEdge (e : P.shape.Edge) : Q.shape.Edge := ⟨ρ.obj e.1, ρ.obj e.2.1, ρ.map e.2.2⟩
 
+/-- The target generator starts at the image of the original source. -/
+theorem targetEdge_source (e : P.shape.Edge) : (targetEdge ρ e).1 = ρ.obj e.1 := rfl
+
+/-- The target generator ends at the image of the original target. -/
+theorem targetEdge_target (e : P.shape.Edge) : (targetEdge ρ e).2.1 = ρ.obj e.2.1 := rfl
+
+/-- The generator itself is the image of the original generator. -/
+theorem targetEdge_generator (e : P.shape.Edge) : (targetEdge ρ e).2.2 = ρ.map e.2.2 := rfl
+
 variable (a : ∀ z : P.shape.Vertex, Interpretation (P.theory z) (Q.theory (ρ.obj z)))
   (α : ∀ z : P.shape.Vertex, P.theory z ≅ Q.theory (ρ.obj z))
   (ha : ∀ z, Theory.ofInterpretation (a z) = (α z).hom)
