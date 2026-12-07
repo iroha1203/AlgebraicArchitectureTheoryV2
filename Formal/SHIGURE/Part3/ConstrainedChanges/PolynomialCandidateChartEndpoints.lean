@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartMorphisms
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialFramedMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextModels
 
 /-! # Original arbitrary-theory endpoints through the existing GL classifier

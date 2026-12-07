@@ -3,9 +3,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateQuadraticCover
 
 /-! # A rank-one original chart on the actual D(2), D(3) cover
 
-The two retained scalar entries equal one. The actual generator is the
-identity on one rank-one carrier. Two individually valid GL comparisons
-give a square precisely when their signs agree on the indicated incidence.
+The zero retained vectors are preserved by either GL sign. The actual
+generator is the rank-one identity between two distinct vertices. Changing
+only the target sign on D(2) violates both comparison conditions.
 -/
 
 noncomputable section
@@ -27,8 +27,24 @@ private abbrev signature : Signature.{0} where
   partialArity e := nomatch e
   quantityArity e := nomatch e
 
+private abbrev Generator (a b : Bool) := { _unit : Unit // a = false ∧ b = true }
+
+private def shape : FiniteDiagramPresentation.{0} where
+  Vertex := Bool
+  quiver := ⟨Generator⟩
+  vertexFinite := inferInstance
+  generatorFinite := by
+    change Finite (Σ a : Bool, Σ b : Bool, Generator a b)
+    infer_instance
+  RelationName := PEmpty
+  relationFinite := inferInstance
+  source r := nomatch r
+  target r := nomatch r
+  left r := nomatch r
+  right r := nomatch r
+
 private abbrev spec : PolynomialDiagramSpec ℤ where
-  shape := FiniteDiagramExamples.oneLoop
+  shape := shape
   signature _ := signature
   sortFinite _ := inferInstanceAs (Finite Unit)
   totalFinite _ := inferInstanceAs (Finite Empty)
@@ -60,17 +76,16 @@ private abbrev spec : PolynomialDiagramSpec ℤ where
   inverseMark i := nomatch i
   Parameter := Bool
   parameterFinite := inferInstanceAs (Finite Bool)
-  parameterVertex _ := PUnit.unit
+  parameterVertex _ := false
   parameterSort _ := ()
   EquationName := Unit
   equationFinite := inferInstanceAs (Finite Unit)
   UnitName := Unit
   unitFinite := inferInstanceAs (Finite Unit)
   extraEquation _ := X (.inr (.inr ⟨false, 0⟩)) - X (.inr (.inr ⟨true, 0⟩))
-  unitValue _ := X (.inr (.inr ⟨false, 0⟩))
+  unitValue _ := 1 + X (.inr (.inr ⟨false, 0⟩))
 
-private abbrev z : spec.shape.Vertex := PUnit.unit
-private abbrev loop : spec.shape.Edge := ⟨PUnit.unit, PUnit.unit, PUnit.unit⟩
+private abbrev edge : spec.shape.Edge := ⟨false, true, ⟨(), rfl, rfl⟩⟩
 private abbrev two : localCover.I₀ := (0 : Fin 2)
 private abbrev three : localCover.I₀ := (1 : Fin 2)
 private abbrev chartTest (r : localCover.I₀) := PolynomialEvaluationChart.coverTest integralTest localCover r
@@ -82,29 +97,31 @@ private def originalData : spec.RawData ℤ where
     rcases i with ⟨i, _, _⟩ | ⟨i, _, _⟩
     all_goals exact nomatch i
   matrices _ _ := 1
-  parameters _ _ := 1
+  parameters _ _ := 0
 
 private abbrev parameterCoordinate (b : Bool) : spec.Coordinate :=
   .inr (.inr ⟨b, 0⟩)
 
-private theorem parameterValue (b : Bool) : originalData.coordinates (parameterCoordinate b) = (1 : ℤ) := rfl
+private theorem parameterValue (b : Bool) : originalData.coordinates (parameterCoordinate b) = (0 : ℤ) := rfl
 
 private def parameterPolynomial (b : Bool) : MvPolynomial spec.Coordinate ℤ :=
   X (parameterCoordinate b)
 
 private theorem parameterEval (b : Bool) :
-    MvPolynomial.aeval (R := ℤ) originalData.coordinates (parameterPolynomial b) = (1 : ℤ) :=
+    MvPolynomial.aeval (R := ℤ) originalData.coordinates (parameterPolynomial b) = (0 : ℤ) :=
   (MvPolynomial.aeval_X (R := ℤ) originalData.coordinates (parameterCoordinate b)).trans (parameterValue b)
 
 private theorem equationEval (i : spec.EquationName) :
     aeval originalData.coordinates (spec.extraEquation i) = 0 :=
   (map_sub (MvPolynomial.aeval (R := ℤ) originalData.coordinates)
     (parameterPolynomial false) (parameterPolynomial true)).trans
-    ((congrArg₂ (fun a b : ℤ => a - b) (parameterEval false) (parameterEval true)).trans (sub_self 1))
+    ((congrArg₂ (fun a b : ℤ => a - b) (parameterEval false) (parameterEval true)).trans (sub_self 0))
 
 private theorem unitEval (i : spec.UnitName) :
-    (1 : ℤ) * aeval originalData.coordinates (spec.unitValue i) = 1 :=
-  (congrArg (fun x : ℤ => 1 * x) (parameterEval false)).trans (one_mul 1)
+    (1 : ℤ) * aeval originalData.coordinates (spec.unitValue i) = 1 := by
+  change (1 : ℤ) *
+    MvPolynomial.aeval (R := ℤ) originalData.coordinates (1 + parameterPolynomial false) = 1
+  rw [map_add, map_one, parameterEval, add_zero, one_mul]
 
 private def originalCandidate : CandidateDiagram spec ℤ where
   data := originalData
@@ -172,17 +189,17 @@ def originalPairwise : RawPairwiseGL spec integralTest localCover :=
   RawPairwiseGL.ofIdentityComparisons spec integralTest localCover point
     (fun r l => (overlapIdentity r l).val) (fun r l v => (overlapIdentity r l).property v)
 
-private theorem transition_one (r l : localCover.I₀) :
+private theorem transition_one (r l : localCover.I₀) (v : spec.shape.Vertex) :
     letI := SHIGURE.globalSectionsAlgebra (overlapTest r l)
     letI : Algebra ℤ (S r l) := SHIGURE.globalSectionsAlgebra (overlapTest r l)
-    (originalPairwise.comparison r l).matrices z () = 1 :=
-  congrFun ((overlapIdentity r l).property z) ()
+    (originalPairwise.comparison r l).matrices v () = 1 :=
+  congrFun ((overlapIdentity r l).property v) ()
 
-private abbrev a : Interpretation (spec.theory z) (spec.theory z) :=
-  Interpretation.identity (spec.theory z)
+private abbrev a (v : spec.shape.Vertex) : Interpretation (spec.theory v) (spec.theory v) :=
+  Interpretation.identity (spec.theory v)
 
-private def sign (neg : Bool) (r : localCover.I₀) :
-    ChartVertexGL originalPairwise originalPairwise r z z a (fun _ => rfl) where
+private def sign (neg : Bool) (r : localCover.I₀) (v : spec.shape.Vertex) :
+    ChartVertexGL originalPairwise originalPairwise r v v (a v) (fun _ => rfl) where
   matrices _ := if neg then -1 else 1
   total_comm _ _ _ i := nomatch i
   quantity_comm _ _ _ i := nomatch i
@@ -212,23 +229,25 @@ private theorem one_ne_neg : (1 : S two three) ≠ -1 := by
 
 /-- The actual nonidentity cross GL gives the original compatibility square
 on every test, via its explicit geometric matrix products. -/
-theorem sign_overlap_positive (r l : localCover.I₀) :
-    ChartVertexOverlapMatrix originalPairwise originalPairwise z z a (fun _ => rfl)
-      (sign true) r l () := by
+theorem sign_overlap_positive (r l : localCover.I₀) (v : spec.shape.Vertex) :
+    ChartVertexOverlapMatrix originalPairwise originalPairwise v v (a v) (fun _ => rfl)
+      (fun i => sign true i v) r l () := by
   letI := SHIGURE.globalSectionsAlgebra (overlapTest r l)
   letI : Algebra ℤ (S r l) := SHIGURE.globalSectionsAlgebra (overlapTest r l)
   unfold ChartVertexOverlapMatrix
   dsimp only [rankCastGL, sign]
-  simp only [if_true, transition_one r l, mapNegOne, one_mul, mul_one]
+  simp only [if_true, transition_one r l v, mapNegOne, one_mul, mul_one]
 
-private abbrev mixedSign (r : localCover.I₀) :=
-  sign ((show Fin 2 from r) == (1 : Fin 2)) r
+private abbrev mixedSign (r : localCover.I₀) (v : spec.shape.Vertex) :=
+  sign (match v with
+    | false => true
+    | true => (show Fin 2 from r) == (1 : Fin 2)) r v
 
 /-- Two individually preserving rank-one GL maps with opposite signs fail
 the actual geometric overlap condition, detected on the D(6) rational test. -/
 theorem sign_overlap_negative :
-    ¬ ChartVertexOverlapMatrix originalPairwise originalPairwise z z a (fun _ => rfl)
-      mixedSign two three () := by
+    ¬ ChartVertexOverlapMatrix originalPairwise originalPairwise true true (a true) (fun _ => rfl)
+      (fun r => mixedSign r true) two three () := by
   letI := SHIGURE.globalSectionsAlgebra (overlapTest two three)
   letI : Algebra ℤ (S two three) := SHIGURE.globalSectionsAlgebra (overlapTest two three)
   intro h
@@ -236,79 +255,103 @@ theorem sign_overlap_negative :
   have leftSign : ((show Fin 2 from two) == 1) ≠ true := by decide
   have rightSign : ((show Fin 2 from three) == 1) = true := by decide
   dsimp only [rankCastGL, mixedSign, sign] at h
-  simp only [if_neg leftSign, if_pos rightSign, transition_one two three, map_one,
+  simp only [if_neg leftSign, if_pos rightSign, transition_one two three true, map_one,
     mapNegOne, mul_one] at h
   apply one_ne_neg
   have entry := congrArg (fun G : Matrix.GeneralLinearGroup (Fin 1) (S two three) => G.val 0 0) h
   simpa only [Units.val_one, Units.val_neg, Matrix.neg_apply, Matrix.one_apply_eq] using entry
 
 private theorem generator_one (r : localCover.I₀) :
-    ((originalPairwise.chartNativeData r).edge loop).val.matrices () = 1 := by
+    ((originalPairwise.chartNativeData r).edge edge).val.matrices () = 1 := by
   letI : Algebra ℤ (R r) := SHIGURE.globalSectionsAlgebra (chartTest r)
-  change (((spec.chartPointCandidateEquiv (point r)).data.matrices loop).toNatural).matrices () = 1
+  change (((spec.chartPointCandidateEquiv (point r)).data.matrices edge).toNatural).matrices () = 1
   rw [StateMatrices.matrices_toNatural, point_read]
   ext i j
-  change (originalData.matrices loop).map (Algebra.ofId ℤ (R r)).toRingHom () i j = _
+  change (originalData.matrices edge).map (Algebra.ofId ℤ (R r)).toRingHom () i j = _
   rw [StateMatrices.map_apply]
   fin_cases i
   fin_cases j
   simp [originalData]
 
-private abbrev α : spec.theory z ≅ spec.theory z := Iso.refl _
-private theorem ha : Theory.ofInterpretation a = α.hom := Theory.ofInterpretation_id _
+private abbrev α (v : spec.shape.Vertex) : spec.theory v ≅ spec.theory v := Iso.refl _
+private theorem ha (v : spec.shape.Vertex) : Theory.ofInterpretation (a v) = (α v).hom :=
+  Theory.ofInterpretation_id _
 private theorem q :
-    Theory.ofInterpretation (spec.interpretation loop) ≫ α.hom =
-      α.hom ≫ Theory.ofInterpretation (spec.interpretation loop) :=
+    Theory.ofInterpretation (spec.interpretation edge) ≫ (α true).hom =
+      (α false).hom ≫ Theory.ofInterpretation (spec.interpretation edge) :=
   (Category.comp_id _).trans (Category.id_comp _).symm
 
 /-- The original generator commutes with the same signed GL at both ends. -/
 theorem sign_generator_positive (r : localCover.I₀) :
-    ChartGeneratorMatrixSquare originalPairwise originalPairwise r loop loop a a
-      (fun _ => rfl) (fun _ => rfl) α α ha ha q (sign true r) (sign true r) := by
+    ChartGeneratorMatrixSquare originalPairwise originalPairwise r edge edge (a false) (a true)
+      (fun _ => rfl) (fun _ => rfl) (α false) (α true) (ha false) (ha true) q
+      (sign true r false) (sign true r true) := by
   intro s
   cases s
   let G := ((-1 : Matrix.GeneralLinearGroup (Fin 1) (R r)) : Matrix (Fin 1) (Fin 1) (R r))
-  let H := ((originalPairwise.chartNativeData r).edge loop).val.matrices ()
+  let H := ((originalPairwise.chartNativeData r).edge edge).val.matrices ()
   change G * H = H * G
-  change G * ((originalPairwise.chartNativeData r).edge loop).val.matrices () =
-    ((originalPairwise.chartNativeData r).edge loop).val.matrices () * G
+  change G * ((originalPairwise.chartNativeData r).edge edge).val.matrices () =
+    ((originalPairwise.chartNativeData r).edge edge).val.matrices () * G
   rw [generator_one, Matrix.mul_one, Matrix.one_mul]
 
 /-- Replacing just the target GL by the opposite sign rejects the actual
 original generator square on the same diagram and the same cover member. -/
 theorem sign_generator_negative :
-    ¬ ChartGeneratorMatrixSquare originalPairwise originalPairwise two loop loop a a
-      (fun _ => rfl) (fun _ => rfl) α α ha ha q (sign false two) (sign true two) := by
+    ¬ ChartGeneratorMatrixSquare originalPairwise originalPairwise two edge edge (a false) (a true)
+      (fun _ => rfl) (fun _ => rfl) (α false) (α true) (ha false) (ha true) q
+      (mixedSign two false) (mixedSign two true) := by
   intro h
   have bad := h ()
   let G := ((-1 : Matrix.GeneralLinearGroup (Fin 1) (R two)) : Matrix (Fin 1) (Fin 1) (R two))
-  change G * ((originalPairwise.chartNativeData two).edge loop).val.matrices () =
-    ((originalPairwise.chartNativeData two).edge loop).val.matrices () * (1 : Matrix _ _ (R two)) at bad
+  change (1 : Matrix _ _ (R two)) * ((originalPairwise.chartNativeData two).edge edge).val.matrices () =
+    ((originalPairwise.chartNativeData two).edge edge).val.matrices () * G at bad
   rw [generator_one, Matrix.mul_one, Matrix.one_mul] at bad
   apply one_ne_neg
   have entry := congrArg (fun A : Matrix (Fin 1) (Fin 1) (R two) =>
-    (pullback.fst (localCover.f two) (localCover.f three)).appTop.hom (A 0 0)) bad.symm
+    (pullback.fst (localCover.f two) (localCover.f three)).appTop.hom (A 0 0)) bad
   simpa only [G, Units.val_one, Units.val_neg, Matrix.neg_apply, Matrix.one_apply_eq, map_one, map_neg] using entry
 
-/-- The positive matrix test installs compatibility of the same actual
-endpoint on every test of the given fppf cover. -/
-theorem sign_overlap_allTests :
-    PolynomialMixedCompatible (spec.equation z) (spec.equation z) (spec.rank z) (spec.rank z)
-      (spec.degree z).toSheaf (spec.degree z).toSheaf localCover
-      (originalPairwise.vertexData z) (originalPairwise.vertexData z) a
-      (fun r => (originalPairwise.chartVertexEndpoint originalPairwise r z z a
-        (fun _ => rfl) (sign true r)).toChange) :=
-  (originalPairwise.chartVertexEndpoint_compatible_iff_matrices originalPairwise z z a
-    (fun _ => rfl) (sign true)).2 (fun r l s => by cases s; exact sign_overlap_positive r l)
+/-- The uniform sign gives the actual compatible endpoint on every test. -/
+theorem sign_overlap_allTests (v : spec.shape.Vertex) :
+    PolynomialMixedCompatible (spec.equation v) (spec.equation v) (spec.rank v) (spec.rank v)
+      (spec.degree v).toSheaf (spec.degree v).toSheaf localCover
+      (originalPairwise.vertexData v) (originalPairwise.vertexData v) (a v)
+      (fun r => (originalPairwise.chartVertexEndpoint originalPairwise r v v (a v)
+        (fun _ => rfl) (sign true r v)).toChange) :=
+  (originalPairwise.chartVertexEndpoint_compatible_iff_matrices originalPairwise v v (a v)
+    (fun _ => rfl) (fun r => sign true r v)).2 (fun r l s => by cases s; exact sign_overlap_positive r l v)
 
-/-- The same positive generator test gives the whole square of the actual
-mixed sheaf generator, using the same endpoint at both incidences. -/
+/-- Changing only the target sign over D(2) breaks the actual endpoint compatibility on D(6). -/
+theorem sign_overlap_actual_negative :
+    ¬ PolynomialMixedCompatible (spec.equation true) (spec.equation true) (spec.rank true) (spec.rank true)
+      (spec.degree true).toSheaf (spec.degree true).toSheaf localCover
+      (originalPairwise.vertexData true) (originalPairwise.vertexData true) (a true)
+      (fun r => (originalPairwise.chartVertexEndpoint originalPairwise r true true (a true)
+        (fun _ => rfl) (mixedSign r true)).toChange) := by
+  intro compatible
+  exact sign_overlap_negative ((originalPairwise.chartVertexEndpoint_compatible_iff_matrices originalPairwise
+    true true (a true) (fun _ => rfl) (fun r => mixedSign r true)).1 compatible two three ())
+
+/-- The uniform sign commutes with the same actual mixed sheaf generator. -/
 theorem sign_generator_actual (r : localCover.I₀) :
-    SheafPolynomialRawComparisonSquare α α ha ha (originalPairwise.edge loop r)
-      (originalPairwise.edge loop r) q
-      (originalPairwise.chartVertexEndpoint originalPairwise r z z a (fun _ => rfl) (sign true r),
-       originalPairwise.chartVertexEndpoint originalPairwise r z z a (fun _ => rfl) (sign true r)) :=
-  originalPairwise.chartGeneratorRawSquare_of_matrix originalPairwise r loop loop a a
-    (fun _ => rfl) (fun _ => rfl) α α ha ha q (sign true r) (sign true r) (sign_generator_positive r)
+    SheafPolynomialRawComparisonSquare (α false) (α true) (ha false) (ha true)
+      (originalPairwise.edge edge r) (originalPairwise.edge edge r) q
+      (originalPairwise.chartVertexEndpoint originalPairwise r false false (a false) (fun _ => rfl) (sign true r false),
+       originalPairwise.chartVertexEndpoint originalPairwise r true true (a true) (fun _ => rfl) (sign true r true)) :=
+  originalPairwise.chartGeneratorRawSquare_of_matrix originalPairwise r edge edge (a false) (a true)
+    (fun _ => rfl) (fun _ => rfl) (α false) (α true) (ha false) (ha true) q
+    (sign true r false) (sign true r true) (sign_generator_positive r)
+
+/-- The same single target sign change breaks the actual square of the fixed original generator. -/
+theorem sign_generator_actual_negative :
+    ¬ SheafPolynomialRawComparisonSquare (α false) (α true) (ha false) (ha true)
+      (originalPairwise.edge edge two) (originalPairwise.edge edge two) q
+      (originalPairwise.chartVertexEndpoint originalPairwise two false false (a false) (fun _ => rfl) (mixedSign two false),
+       originalPairwise.chartVertexEndpoint originalPairwise two true true (a true) (fun _ => rfl) (mixedSign two true)) := by
+  intro square
+  exact sign_generator_negative (originalPairwise.chartGeneratorMatrixSquare_of_rawSquare originalPairwise two
+    edge edge (a false) (a true) (fun _ => rfl) (fun _ => rfl) (α false) (α true) (ha false) (ha true) q
+    (mixedSign two false) (mixedSign two true) square)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample

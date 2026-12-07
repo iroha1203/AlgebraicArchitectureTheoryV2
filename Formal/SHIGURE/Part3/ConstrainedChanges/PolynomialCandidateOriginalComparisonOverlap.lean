@@ -51,8 +51,8 @@ theorem targetFrame_rankFrame (r : cover.I₀) (s : (P.signature z).SortType) :
 private theorem chartEndpoint_pullback {Y : Scheme.{u}} (r : cover.I₀) (f : Y ⟶ cover.X r)
     (s : (P.signature z).SortType) :
     (Scheme.Modules.pullback f).map ((D.chartVertexEndpoint E r z w a ranks (G r)).onSort s).hom =
-      (frameGL (pullFrame f (D.frame r z s))
-        (pullFrame f (rankFrame (ranks s) (E.frame r w (a.onSort s))))
+      (frameGL (pullFreeFrame f (D.frame r z s))
+        (pullFreeFrame f (rankFrame (ranks s) (E.frame r w (a.onSort s))))
         (Matrix.GeneralLinearGroup.map f.appTop.hom ((G r).matrices s))).hom := by
   have reading : ((D.chartVertexEndpoint E r z w a ranks (G r)).onSort s).hom =
       (frameGL (D.frame r z s) (E.chartVertexTargetFrame (P := P) r z w a ranks s) ((G r).matrices s)).hom :=
@@ -82,17 +82,17 @@ theorem chartVertexOverlapMatrix_iff_square (r l : cover.I₀) (s : (P.signature
   let M : Matrix.GeneralLinearGroup (Fin (P.rank z s)) R :=
     rankCastGL (R := R) (ranks s) ((E.comparison r l).matrices w t)
   let N : Matrix.GeneralLinearGroup (Fin (P.rank z s)) R := (D.comparison r l).matrices z s
-  let a₀ := pullFrame p (D.frame r z s)
-  let a₁ := pullFrame q (D.frame l z s)
-  let b₀ := pullFrame p (rankFrame (ranks s) (E.frame r w t))
-  let b₁ := pullFrame q (rankFrame (ranks s) (E.frame l w t))
+  let a₀ := pullFreeFrame p (D.frame r z s)
+  let a₁ := pullFreeFrame q (D.frame l z s)
+  let b₀ := pullFreeFrame p (rankFrame (ranks s) (E.frame r w t))
+  let b₁ := pullFreeFrame q (rankFrame (ranks s) (E.frame l w t))
   have src : (D.overlap r l z).hom.onSort s = (frameGL a₀ a₁ N).hom := D.overlap_onSort r l z s
   have target : (E.overlap r l w).hom.onSort t =
-      (frameGL (pullFrame p (E.frame r w t)) (pullFrame q (E.frame l w t))
+      (frameGL (pullFreeFrame p (E.frame r w t)) (pullFreeFrame q (E.frame l w t))
         ((E.comparison r l).matrices w t)).hom := E.overlap_onSort r l w t
   have tgt : (E.overlap r l w).hom.onSort t = (frameGL b₀ b₁ M).hom := by
     refine target.trans ((congrArg Iso.hom
-      (frameGL_rankFrame (ranks s) (pullFrame p (E.frame r w t)) (pullFrame q (E.frame l w t))
+      (frameGL_rankFrame (ranks s) (pullFreeFrame p (E.frame r w t)) (pullFreeFrame q (E.frame l w t))
         ((E.comparison r l).matrices w t))).symm.trans ?_)
     exact congrArg₂ (fun x y => (frameGL x y M).hom)
       (pullFrame_rankFrame p (ranks s) (E.frame r w t)).symm

@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOverlapRawFreeSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalFixedMarkFrame
 
 /-! # Geometric squares of original framed GL comparisons -/
 
@@ -9,6 +10,7 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateComparisonFrames
 
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open RealizationFamilies RealizationFamilies.Quotient PolynomialCandidatePointOverlap
+  PolynomialCandidatePointPairwise.RawPairwiseGL
 
 /-- The finite-index transport uses the specified equality of the two ranks. -/
 def rankCastGL {R : Type u} [CommRing R] {m n : ℕ} (same : n = m)
@@ -20,16 +22,10 @@ def rankFrame {X : Scheme.{u}} {m n : ℕ} {A : X.Modules} (same : n = m)
     (a : Marked.freeModuleSheaf X n ≅ A) : Marked.freeModuleSheaf X m ≅ A :=
   eqToIso (congrArg (Marked.freeModuleSheaf X) same.symm) ≪≫ a
 
-/-- The actual canonical pullback of one chosen finite free frame. -/
-abbrev pullFrame {X Y : Scheme.{u}} (f : Y ⟶ X) {m : ℕ} {A : X.Modules}
-    (a : Marked.freeModuleSheaf X m ≅ A) :
-    Marked.freeModuleSheaf Y m ≅ (Scheme.Modules.pullback f).obj A :=
-  (freeModuleSheafPullbackIso f m).symm ≪≫ (Scheme.Modules.pullback f).mapIso a
-
 /-- Rank transport commutes with the actual pulled frame. -/
 theorem pullFrame_rankFrame {X Y : Scheme.{u}} (f : Y ⟶ X) {m n : ℕ} {A : X.Modules}
     (same : n = m) (a : Marked.freeModuleSheaf X n ≅ A) :
-    pullFrame f (rankFrame same a) = rankFrame same (pullFrame f a) := by
+    pullFreeFrame f (rankFrame same a) = rankFrame same (pullFreeFrame f a) := by
   cases same
   simp only [rankFrame, eqToIso_refl, Iso.refl_trans]
 
@@ -58,7 +54,7 @@ theorem frameGL_pullback {X Y : Scheme.{u}} (f : Y ⟶ X) {m : ℕ} {A B : X.Mod
     (a : Marked.freeModuleSheaf X m ≅ A) (b : Marked.freeModuleSheaf X m ≅ B)
     (G : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤)) :
     (Scheme.Modules.pullback f).map (frameGL a b G).hom =
-      (frameGL (pullFrame f a) (pullFrame f b) (Matrix.GeneralLinearGroup.map f.appTop.hom G)).hom := by
+      (frameGL (pullFreeFrame f a) (pullFreeFrame f b) (Matrix.GeneralLinearGroup.map f.appTop.hom G)).hom := by
   let eX := freeSheafAutomorphismMulEquiv X m
   let eY := freeSheafAutomorphismMulEquiv Y m
   let g : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤) →*
@@ -69,9 +65,9 @@ theorem frameGL_pullback {X Y : Scheme.{u}} (f : Y ⟶ X) {m : ℕ} {A B : X.Mod
     have h := freeSheafAutomorphismEquiv_natural f m (freeBasisIso X m G)
     exact h.trans ((congrArg g (eX.apply_symm_apply G)).trans (eY.apply_symm_apply (g G)).symm)
   change (Scheme.Modules.pullback f).map (a.symm ≪≫ freeBasisIso X m G ≪≫ b).hom =
-    ((pullFrame f a).symm ≪≫ freeBasisIso Y m (g G) ≪≫ pullFrame f b).hom
+    ((pullFreeFrame f a).symm ≪≫ freeBasisIso Y m (g G) ≪≫ pullFreeFrame f b).hom
   rw [← auto]
-  simp only [pullFrame, freeSheafAutomorphismPullback, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom,
+  simp only [pullFreeFrame, freeSheafAutomorphismPullback, Iso.trans_hom, Iso.trans_inv, Iso.symm_hom,
     Iso.symm_inv, Functor.mapIso_hom, Functor.mapIso_inv, Functor.map_comp, Category.assoc,
     Iso.hom_inv_id_assoc]
 
@@ -127,5 +123,26 @@ theorem frameGL_rectangularSquare {X : Scheme.{u}} {m n : ℕ} {A B A' B' : X.Mo
   rw [freeSheafLinearMapMatrix_comp, freeSheafLinearMapMatrix_comp,
     freeBasisIso_matrix, freeBasisIso_matrix]
   exact raw
+
+/-- An actual square in four independent frames holds exactly when its
+rectangular matrices satisfy the ordered product equation. -/
+theorem frameGL_rectangularSquare_iff {X : Scheme.{u}} {m n : ℕ} {A B A' B' : X.Modules}
+    (a : Marked.freeModuleSheaf X m ≅ A) (b : Marked.freeModuleSheaf X n ≅ B)
+    (a' : Marked.freeModuleSheaf X m ≅ A') (b' : Marked.freeModuleSheaf X n ≅ B')
+    (H : A ⟶ B) (K : A' ⟶ B')
+    (U : Matrix.GeneralLinearGroup (Fin m) Γ(X, ⊤))
+    (V : Matrix.GeneralLinearGroup (Fin n) Γ(X, ⊤)) :
+    H ≫ (frameGL b b' V).hom = (frameGL a a' U).hom ≫ K ↔
+      V.val * freeChartLinearMapMatrixEquiv a b H =
+        freeChartLinearMapMatrixEquiv a' b' K * U.val := by
+  constructor
+  · intro square
+    have normalized :=
+      (rawFrameSquare_iff a b a' b' H K (frameGL a a' U).hom (frameGL b b' V).hom).1 square
+    rw [normalize_frameGL a a' U, normalize_frameGL b b' V] at normalized
+    have matrix := congrArg (freeSheafLinearMapMatrixEquiv X m n) normalized
+    rwa [freeSheafLinearMapMatrix_comp, freeSheafLinearMapMatrix_comp,
+      freeBasisIso_matrix, freeBasisIso_matrix] at matrix
+  · exact frameGL_rectangularSquare a b a' b' H K U V
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateComparisonFrames
