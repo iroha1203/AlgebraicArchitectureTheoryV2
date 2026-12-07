@@ -282,14 +282,13 @@ fn translate_view_call(
         ));
     };
     let view = &ctx.views[&view_qname];
-    if depth >= MAX_VIEW_EXPANSION_DEPTH || !visiting.insert(view.qname.clone()) {
+    if depth >= MAX_VIEW_EXPANSION_DEPTH {
         return Err(format!(
             "unsupported recursive `view` call `{}` in `{}`",
             view.qname, ctx.decl_name
         ));
     }
     if args.len() != view.params.len() {
-        visiting.remove(&view.qname);
         return Err(format!(
             "view `{}` arity mismatch in `{}`",
             view.qname, ctx.decl_name
@@ -307,7 +306,6 @@ fn translate_view_call(
                 {
                     child_entity_param = Some(pname.as_str());
                 } else {
-                    visiting.remove(&view.qname);
                     return Err(format!(
                         "unsupported entity argument `{pname}` to view `{}` in `{}`",
                         view.qname, ctx.decl_name
@@ -329,7 +327,6 @@ fn translate_view_call(
                 child_extra.insert(pname.clone(), format!("({arg_tla})"));
             }
             other => {
-                visiting.remove(&view.qname);
                 return Err(format!(
                     "unsupported parameter `{pname}` type `{other:?}` on view `{}` in `{}`",
                     view.qname, ctx.decl_name
@@ -338,6 +335,12 @@ fn translate_view_call(
         }
     }
 
+    if !visiting.insert(view.qname.clone()) {
+        return Err(format!(
+            "unsupported recursive `view` call `{}` in `{}`",
+            view.qname, ctx.decl_name
+        ));
+    }
     let child_ctx = ExprContext {
         decl_name: &view.qname,
         entity_param: child_entity_param.unwrap_or(ctx.entity_param),

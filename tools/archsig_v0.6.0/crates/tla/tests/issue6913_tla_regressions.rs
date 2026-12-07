@@ -169,8 +169,10 @@ fn tla_export_nullary_data_enum_annotation_view_and_ingest_roundtrip() -> TRes {
 }
 "#,
         r#"law OrderLaw using OrderSchema {
+  view double_val(v: Z) : Z = v + v;
+
   view effective_total(o: Order) : Z =
-    if o.status == OrderStatus.Pending then (0 : Z) else o.total;
+    if o.status == OrderStatus.Pending then (0 : Z) else double_val(double_val(o.total));
 
   invariant required shipped_has_total(o: Order) {
     o.status != OrderStatus.Shipped or effective_total(o) > 0
@@ -197,6 +199,11 @@ fn tla_export_nullary_data_enum_annotation_view_and_ingest_roundtrip() -> TRes {
 
     let tla_src = fs::read_to_string(out_dir.join("OrderLaw_seed.tla"))?;
     assert!(tla_src.contains("{\"Pending\", \"Paid\", \"Shipped\"}"));
+    // 非再帰のネストされた view 呼出し `double_val(double_val(o.total))` が静的展開されていること
+    assert!(
+        tla_src.contains("((total) + (total))"),
+        "expected expanded nested double_val in tla_src:\n{tla_src}"
+    );
     let mapping_src = fs::read_to_string(out_dir.join("tla-mapping.json"))?;
     let compact: String = mapping_src.chars().filter(|c| !c.is_whitespace()).collect();
     assert!(

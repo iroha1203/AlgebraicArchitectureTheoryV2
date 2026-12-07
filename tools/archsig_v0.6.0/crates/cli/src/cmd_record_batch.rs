@@ -420,7 +420,7 @@ fn lower_batch_item(
     let is_pure_remove_ctx = extends_opt.is_none()
         && !is_cand
         && subject_opt.is_none()
-        && !item.contains_key("set")
+        && matches!(item.get("set"), None | Some(WireJson::Null))
         && aliases.is_empty()
         && interp_opt.is_none()
         && trace_opt.is_none()
@@ -537,6 +537,12 @@ fn lower_batch_item(
             } else {
                 on_types.push(parse_type_ref_str(t)?);
             }
+        }
+        if on_types.is_empty() {
+            return Err(IrError::usage(
+                "missing_on",
+                format!("batch item #{item_no}: `trace` `--on` requires at least one TypeRef"),
+            ));
         }
         let obs_raw = opt_str(item, "observing", item_no)?.ok_or_else(|| {
             IrError::usage(
@@ -665,7 +671,7 @@ fn lower_batch_item(
                 span: sp,
             },
         });
-    } else if item.contains_key("set") {
+    } else if !matches!(item.get("set"), None | Some(WireJson::Null)) {
         let sets = parse_batch_sets(item, item_no, false, false)?;
         let mut per_subj: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
         for s in sets {

@@ -406,6 +406,31 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     let ext_path = ws.write("same_batch_extends.jsonl", ext_batch)?;
     let ok_ext = cli(&ws, &["record", "--batch", ext_path.to_str().unwrap()]);
     assert_eq!(ok_ext.exit_code, 0, "same-batch parent+extends upsert failed: {}", ok_ext.stdout);
+
+    // 6. batch の `"set": null` 含む pure remove が origin 絞込を維持すること + trace の空 on_types (exit 64)
+    let rem_null_batch = concat!(
+        "{\"snapshot\":\"s_child\",\"origin\":\"sa_rem\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:1-1\",\"candidate\":true,\"set\":{\"inv4.discount\":\"25\"}}\n",
+        "{\"snapshot\":\"s_child\",\"origin\":\"llm_keep\",\"via\":\"llm_candidate\",\"mode\":\"proposed\",\"note\":\"seed llm\",\"candidate\":true,\"set\":{\"inv4.discount\":\"35\"}}\n",
+        "{\"snapshot\":\"s_child\",\"origin\":\"sa_rem\",\"remove\":\"candidate inv4.discount\",\"set\":null}\n"
+    );
+    let rem_null_path = ws.write("rem_null.jsonl", rem_null_batch)?;
+    let ok_rem_null = cli(&ws, &["record", "--batch", rem_null_path.to_str().unwrap()]);
+    assert_eq!(
+        ok_rem_null.exit_code, 0,
+        "pure remove with set:null should keep origin filter: {}",
+        ok_rem_null.stdout
+    );
+    let checked_rem = archsig_lang::check::load_workspace(&ws.root.join("archsig.workspace"))?;
+    let cands_rem = &checked_rem.archmap.snapshots["s_child"].candidates;
+    assert_eq!(cands_rem.len(), 1);
+    assert_eq!(cands_rem[0].origin_id, "llm_keep");
+
+    let bad_trace_batch = "{\"origin\":\"sa_batch\",\"mode\":\"proposed\",\"via\":\"runtime_observation\",\"note\":\"bad trace\",\"trace\":\"tr1\",\"on\":\"@inv4\",\"observing\":\"Z\",\"entries\":[\"[]=>0\"]}\n";
+    let bad_trace_path = ws.write("bad_trace.jsonl", bad_trace_batch)?;
+    let err_trace = cli(&ws, &["record", "--batch", bad_trace_path.to_str().unwrap()]);
+    assert_eq!(err_trace.exit_code, 64, "empty trace on_types must exit 64: {}", err_trace.stdout);
+    let env_trace = parse_env(&err_trace)?;
+    assert!(env_trace.issues.iter().any(|i| i.code == "missing_on"));
     Ok(())
 }
 
