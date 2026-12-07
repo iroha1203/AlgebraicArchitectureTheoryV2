@@ -727,7 +727,7 @@ fn format_opt_ir_value(val: Option<&IrValue>) -> String {
     }
 }
 
-fn format_ir_value(val: &IrValue) -> String {
+pub(crate) fn format_ir_value(val: &IrValue) -> String {
     match val {
         IrValue::Unit => "()".to_owned(),
         IrValue::Bool(b) => b.to_string(),

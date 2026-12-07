@@ -5,6 +5,8 @@ pub mod codes;
 pub mod dep_graph;
 pub mod envelope;
 pub mod error;
+pub mod explain_facts;
+pub mod finding_detail;
 pub(crate) mod ir_digest;
 pub mod json_wire;
 pub mod lower;
@@ -24,6 +26,7 @@ pub use envelope::{
     ProofScope, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope,
 };
 pub use error::{IrError, IrResult};
+pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
 pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr};
 pub use model::{

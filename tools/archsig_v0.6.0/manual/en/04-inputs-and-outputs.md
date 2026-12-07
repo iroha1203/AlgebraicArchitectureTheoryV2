@@ -22,8 +22,8 @@ All commands emit one deterministic JSON line on `stdout` (`format: "archsig.res
 
 - `verdict` (8 variants): `"established"`, `"refuted"`, `"undetermined"`, `"usage"`, `"invalid"`, `"unsupported"`, `"error"`, `"interrupted"`.
 - `exit_code` & `interrupt_kind` (`null`, `"timeout"`, `"SIGINT"`, or `"SIGTERM"`).
-- `handle` & `evidence_ref`: Populated for compute commands (`null` for `init`, `fmt`, `lock`, `record`, `status`, `show`, `version`, `help`, and pre-compute failures); references `.archsig/store/<handle>.json` and `.archsig/evidence/<handle>.json`.
-- `findings[]`: Each finding carries `id`, `kind` (11 kinds), `severity`, `code`, `title`, `detail`, and `locations[]` (1-based `line_start`/`line_end` + `origin_id`/`origin_mode`/`origin_kind`).
+- `handle` & `evidence_ref`: Populated for compute commands (`null` for `init`, `fmt`, `lock`, `record`, `status`, `version`, `help`, and pre-compute failures; `show` and `explain` retain the referenced handle's metadata without creating a new handle); references `.archsig/store/<handle>.json` and `.archsig/evidence/<handle>.json`.
+- `findings[]`: Each finding carries `id`, `kind` (11 kinds), `severity`, `code`, `title`, `detail` (strict `Object` schema validated per finding code), and `locations[]` (1-based `line_start`/`line_end` + `origin_id`/`origin_mode`/`origin_kind`).
 - `candidates[]`: Indexed candidate items selectable via `<handle>#<index>`.
 - `missing_slots[]` & `next_actions[]`: Exact unobserved slots and typed next commands or human gates.
 - `proof_scope`: `scope_kind` (`exact_algebraic_model` / `bounded_model_check` / `partial_evaluation`), `backends_used`, `source_freshness` (`fresh` / `stale` / `unchecked`), `applicability_satisfied`, `bounded`, `vacuously_true_empty_fiber`, `reevaluation_verified`, `caveat`.
@@ -45,4 +45,4 @@ All commands emit one deterministic JSON line on `stdout` (`format: "archsig.res
 
 ## 4. Human Output (`-H` / `--human`) & Audit Evidence (`evidence.json`)
 
-Pass `-H` / `--human` to render any `archsig.response/1` through the shared human-readable formatter (verdict header, summary, line-annotated findings, next actions, proof scope, and evidence handle pointer). Use `archsig show <handle> --evidence` or `--full-evidence` to inspect full Gröbner/SNF/MUS certificates and independent model re-evaluation logs.
+Pass `-H` / `--human` to render any `archsig.response/1` through the shared human-readable formatter (verdict header, summary, line-annotated findings, next actions, proof scope, and evidence handle pointer; `archsig explain <handle> -H` renders 4 structured sections: Observed Facts & Sources, Applicability Checks, Backends & Evidence Summary, and Re-evaluation & Verification). Use `archsig show <handle> --evidence` or `--full-evidence` to inspect full Gröbner/SNF/MUS certificates and independent model re-evaluation logs.

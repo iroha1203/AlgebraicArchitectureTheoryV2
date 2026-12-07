@@ -24,8 +24,8 @@
 ## ケース 3: 変更前の修復案探索・最適化・将来要求耐性
 - **サンプル資産**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **流れ**:
-  1. `archsig solve --change Rules.fix_pair --snapshot v0` → 複数有効解時は `established`（exit `0`）＋候補ハンドル `h_...#0, #1, ...`（`show h#0` と `verify --on h#0` で元ルール上独立再検証）
-  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`＋極小不整合制約群
+  1. `archsig solve --change Rules.fix_pair --snapshot v0` → 複数有効解時は `established`（exit `0`）＋候補ハンドル `h_...#0, #1, ...`（`show h#0`・`explain h`・`verify --on h#0` で内容確認と元ルール上独立再検証）
+  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`＋極小不整合制約群。特定の割当案がなぜ却下されるかを知りたい場合は `archsig solve --change Rules.fix_pair --why-not s.slot=val` で `fix`/`allow`/`goal`/`invertible`/`invariant` 違反を一括診断できる
   3. `archsig solve ... --optimize scope,cost` で許容範囲×観測費用のパレート前線を、`--future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` で将来要求に対する 1 次持ち上げ障害と表現変更比較を算出
 
 ## ケース 4: 継続改修の鮮度確認・`lock --relocate`・影響範囲・境界固定内部置換

@@ -23,7 +23,7 @@ archsig.workspace (root, file list, default snapshot, resource limits)
   + Law          (*.law: 7 orthogonal primitives)
   + Observation  (*.archmap: provenance-tagged facts, candidates, interpretations, traces)
   + Lock         (archsig.lock: CLI-managed canonical digests, SHA-256, byte_span)
-     --> 15 CLI commands (Unified IR + automatic backend selection) -->
+     --> 16 CLI commands (Unified IR + automatic backend selection) -->
      archsig.response/1 envelope (established / refuted / undetermined)
 ```
 
@@ -37,7 +37,7 @@ Every compute result has one of three primary mathematical verdicts:
 
 | Term | Plain Engineering Meaning | Role |
 | --- | --- | --- |
-| **ArchSig** | Architecture verification CLI | Single binary driving all 15 commands over Unified IR |
+| **ArchSig** | Architecture verification CLI | Single binary driving all 16 commands over Unified IR |
 | **SHIGURE** | Algebraic & constraint solver engine | Internal exact solver core (SNF, Gröbner, syzygy, Artin, Chevalley, Hankel, discrete Hodge) |
 | **Schema (`*.atoms`)** | Shared vocabulary & types | Code-independent entities, fields, enums/data types, ownership, alignments |
 | **Atom** | Single observation fact | Source-anchored datum with origin mode and acquisition kind |
