@@ -190,6 +190,32 @@ struct CoupledConstraints {
     type_groups: Vec<Vec<String>>,
 }
 
+/// 1 つの不変条件について、パラメータ型と量化ドメイン型（`view` 展開込み・独立 `visited`）を収集する。
+pub(crate) fn invariant_support_types(
+    ir: &UnifiedIr,
+    snap: &IrSnapshot,
+    inv: &IrInvariant,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut visited_views = BTreeSet::new();
+    let mut quant_types = BTreeSet::new();
+    if let Some(w) = &inv.raw_ast.when_expr {
+        collect_quant_domain_types(ir, w, &snap.using_schemas, &mut visited_views, &mut quant_types);
+    }
+    collect_quant_domain_types(
+        ir,
+        &inv.raw_ast.body,
+        &snap.using_schemas,
+        &mut visited_views,
+        &mut quant_types,
+    );
+    let param_types: BTreeSet<String> = inv
+        .entity_params
+        .iter()
+        .filter_map(|(_, ty)| type_qname(ty))
+        .collect();
+    (param_types, quant_types)
+}
+
 fn collect_coupled_type_groups(
     ir: &UnifiedIr,
     snap: &IrSnapshot,
@@ -199,31 +225,10 @@ fn collect_coupled_type_groups(
 ) -> CoupledConstraints {
     let mut type_groups: Vec<Vec<String>> = Vec::new();
     let mut merge_all_mutable = false;
-    let mut visited_views = BTreeSet::new();
 
     for inv in invs {
-        let mut quant_types = BTreeSet::new();
-        if let Some(w) = &inv.raw_ast.when_expr {
-            collect_quant_domain_types(
-                ir,
-                w,
-                &snap.using_schemas,
-                &mut visited_views,
-                &mut quant_types,
-            );
-        }
-        collect_quant_domain_types(
-            ir,
-            &inv.raw_ast.body,
-            &snap.using_schemas,
-            &mut visited_views,
-            &mut quant_types,
-        );
-        let param_types: Vec<String> = inv
-            .entity_params
-            .iter()
-            .filter_map(|(_, ty)| type_qname(ty))
-            .collect();
+        let (param_types_set, quant_types) = invariant_support_types(ir, snap, inv);
+        let param_types: Vec<String> = param_types_set.into_iter().collect();
 
         // 0 変数制約や多変数全称は成分横断結合の恐れがあるため保守的に結合する
         if inv.entity_params.len() != 1 || !inv.scalar_params.is_empty() {
@@ -243,13 +248,14 @@ fn collect_coupled_type_groups(
         }
     }
 
+    let mut ch_visited = BTreeSet::new();
     let mut ch_quant_types = BTreeSet::new();
     if let Some(w) = &ch.raw_ast.when_expr {
         collect_quant_domain_types(
             ir,
             w,
             &snap.using_schemas,
-            &mut visited_views,
+            &mut ch_visited,
             &mut ch_quant_types,
         );
     }
@@ -258,7 +264,7 @@ fn collect_coupled_type_groups(
             ir,
             g,
             &snap.using_schemas,
-            &mut visited_views,
+            &mut ch_visited,
             &mut ch_quant_types,
         );
     }
@@ -277,12 +283,13 @@ fn collect_coupled_type_groups(
     }
 
     for fv in fixed_views {
+        let mut fv_visited = BTreeSet::new();
         let mut fv_quant_types = BTreeSet::new();
         collect_quant_domain_types(
             ir,
             &fv.view.raw_ast.body,
             &snap.using_schemas,
-            &mut visited_views,
+            &mut fv_visited,
             &mut fv_quant_types,
         );
         let fv_param_types: Vec<String> = fv

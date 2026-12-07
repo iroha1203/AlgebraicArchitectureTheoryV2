@@ -123,5 +123,22 @@ law L using S {
     assert_eq!(stale_v.exit_code, 65);
     let stale_s = cli(&ws, &["status", "--freshness"]);
     assert_eq!(stale_s.exit_code, 1);
+
+    // 4. 320 個体（2^320 > max_enum_points=400）の solve --change L.fix_cap が成分分解で established を返す
+    let solve_out = cli(
+        &ws,
+        &[
+            "--no-fsync",
+            "--limit",
+            "max_enum_points=400",
+            "solve",
+            "--change",
+            "L.fix_cap",
+        ],
+    );
+    assert_eq!(solve_out.exit_code, 0, "solve failed: {}", solve_out.stdout);
+    let solve_env = parse_env(&solve_out)?;
+    assert_eq!(solve_env.verdict, archsig_ir::Verdict::Established);
+    assert!(!solve_env.candidates.is_empty());
     Ok(())
 }

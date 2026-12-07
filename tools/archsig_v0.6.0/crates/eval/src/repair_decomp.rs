@@ -6,7 +6,7 @@ use crate::repair::{
     AllowedSlotChoice, FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus, GoalCheck,
     check_goal_exprs, compute_minimal_scopes,
 };
-use crate::repair_decomp_graph::build_slot_components;
+use crate::repair_decomp_graph::{build_slot_components, invariant_support_types};
 use crate::repair_helpers::{
     FixedViewBaseline, add_rat, check_fixed_views_preserved, type_qname,
 };
@@ -76,15 +76,24 @@ impl Ord for ComponentSolution {
 
 type UndeterminedInfo = (UndeterminedCode, String, BTreeSet<SlotKey>);
 
-fn evaluate_component_candidate(
-    args: &DecomposedRepairArgs<'_>,
-    snap: &IrSnapshot,
-    invs: &[&IrInvariant],
-    comp_subjects: &BTreeSet<String>,
-    overlay: Option<&SnapshotOverlay>,
+struct CompEvalTarget<'a> {
+    args: &'a DecomposedRepairArgs<'a>,
+    snap: &'a IrSnapshot,
+    invs: &'a [&'a IrInvariant],
+    inv_all_types: &'a [BTreeSet<String>],
+    comp_subjects: &'a BTreeSet<String>,
+    comp_types: &'a BTreeSet<String>,
     check_global_goals: bool,
+}
+
+fn evaluate_component_candidate(
+    ct: &CompEvalTarget<'_>,
+    overlay: Option<&SnapshotOverlay>,
 ) -> EvalResult<Result<(), Option<UndeterminedInfo>>> {
-    for &inv in invs {
+    let args = ct.args;
+    let snap = ct.snap;
+    let comp_subjects = ct.comp_subjects;
+    for (inv_idx, &inv) in ct.invs.iter().enumerate() {
         if !inv.scalar_params.is_empty() {
             return Ok(Err(Some((
                 UndeterminedCode::FiniteEnumerationOutOfScope,
@@ -145,6 +154,10 @@ fn evaluate_component_candidate(
                 }
             }
         } else {
+            let inv_types = &ct.inv_all_types[inv_idx];
+            if !inv_types.is_empty() && inv_types.is_disjoint(ct.comp_types) {
+                continue;
+            }
             let opts = VerifyEvalOptions {
                 snapshot: Some(args.snap_id.to_owned()),
                 targets: vec![inv.qname.clone()],
@@ -174,7 +187,7 @@ fn evaluate_component_candidate(
         }
     }
 
-    if check_global_goals && !args.ch.goal_exprs.is_empty() {
+    if ct.check_global_goals && !args.ch.goal_exprs.is_empty() {
         let local_when: Option<Vec<BTreeMap<String, IrValue>>> =
             args.when_active_tuples.map(|tuples| {
                 tuples
@@ -283,12 +296,8 @@ fn evaluate_component_candidate(
 }
 
 struct CompEnumCtx<'a> {
-    args: &'a DecomposedRepairArgs<'a>,
-    snap: &'a IrSnapshot,
-    invs: &'a [&'a IrInvariant],
-    comp_subjects: &'a BTreeSet<String>,
+    target: &'a CompEvalTarget<'a>,
     slot_indices: &'a [usize],
-    check_global_goals: bool,
     visited: usize,
     valid: Vec<ComponentSolution>,
     saw_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
@@ -299,24 +308,25 @@ fn enumerate_component(
     pos: usize,
     current: &mut BTreeMap<(String, String), (IrValue, IrRat, bool)>,
 ) -> EvalResult<()> {
-    if let Some(ctl) = cctx.args.control {
+    let args = cctx.target.args;
+    if let Some(ctl) = args.control {
         ctl.checkpoint(Checkpoint::FiniteIteration)
             .map_err(|s| EvalError::interrupted(s, "component repair enumeration cancelled"))?;
     }
     if pos == cctx.slot_indices.len() {
         cctx.visited += 1;
-        if cctx.visited > cctx.args.max_pts {
+        if cctx.visited > args.max_pts {
             return Err(EvalError::Undetermined {
                 code: UndeterminedCode::ResourceLimitExceeded,
                 detail: format!(
                     "finite repair component exceeded max_enum_points={}",
-                    cctx.args.max_pts
+                    args.max_pts
                 ),
                 missing_slots: BTreeSet::new(),
             });
         }
         let mut ov = SnapshotOverlay {
-            snapshot_id: Some(cctx.args.snap_id.to_owned()),
+            snapshot_id: Some(args.snap_id.to_owned()),
             ..Default::default()
         };
         let mut changed_count = 0usize;
@@ -328,14 +338,7 @@ fn enumerate_component(
                 cost = add_rat(&cost, c);
             }
         }
-        match evaluate_component_candidate(
-            cctx.args,
-            cctx.snap,
-            cctx.invs,
-            cctx.comp_subjects,
-            Some(&ov),
-            cctx.check_global_goals,
-        )? {
+        match evaluate_component_candidate(cctx.target, Some(&ov))? {
             Ok(()) => cctx.valid.push(ComponentSolution {
                 cost,
                 changed_count,
@@ -351,7 +354,7 @@ fn enumerate_component(
         return Ok(());
     }
 
-    let slot = &cctx.args.slots[cctx.slot_indices[pos]];
+    let slot = &args.slots[cctx.slot_indices[pos]];
     for (val, cost) in &slot.choices {
         let is_changed = !slot.baseline.as_ref().is_some_and(|b| values_equal(b, val));
         let eff_cost = if is_changed {
@@ -407,6 +410,139 @@ pub(crate) fn solve_decomposed_finite_repair(
             .insert(sid.clone());
     }
 
+    let inv_support: Vec<(BTreeSet<String>, BTreeSet<String>)> = invs
+        .iter()
+        .map(|inv| invariant_support_types(args.ir, snap, inv))
+        .collect();
+    let inv_all_types: Vec<BTreeSet<String>> = inv_support
+        .iter()
+        .map(|(pt, qt)| pt.union(qt).cloned().collect())
+        .collect();
+    let mut comp_types_map: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
+    let mut all_comp_subjects: BTreeSet<String> = BTreeSet::new();
+    let mut mutable_types: BTreeSet<String> = BTreeSet::new();
+    for slot_indices in &components {
+        let rep = dsu.find(subj_to_idx[&args.slots[slot_indices[0]].subject_id]);
+        if comp_types_map.contains_key(&rep) {
+            continue;
+        }
+        let mut tys = BTreeSet::new();
+        for sid in &comp_subjects_map[&rep] {
+            all_comp_subjects.insert(sid.clone());
+            if let Some(s) = snap.subjects.get(sid) {
+                tys.insert(s.type_qname.clone());
+                mutable_types.insert(s.type_qname.clone());
+            }
+        }
+        comp_types_map.insert(rep, tys);
+    }
+
+    let mut isolated_undet: Option<UndeterminedInfo> = None;
+    for (inv_idx, &inv) in invs.iter().enumerate() {
+        if !inv.scalar_params.is_empty() {
+            continue;
+        }
+        let (_, quant_types) = &inv_support[inv_idx];
+        if inv.entity_params.len() == 1 && quant_types.is_disjoint(&mutable_types) {
+            let (pname, pty) = &inv.entity_params[0];
+            let Some(tq) = type_qname(pty) else {
+                continue;
+            };
+            let iso_roots: Vec<String> = if let Some((bsnap, bsubj)) = args.bindings.get(pname) {
+                if bsnap == args.snap_id && !all_comp_subjects.contains(bsubj) {
+                    vec![bsubj.clone()]
+                } else {
+                    Vec::new()
+                }
+            } else {
+                snap.subjects_by_type
+                    .get(&tq)
+                    .map(|ids| {
+                        ids.iter()
+                            .filter(|id| !all_comp_subjects.contains(*id))
+                            .cloned()
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            for rid in iso_roots {
+                let mut sub_binds = args.bindings.clone();
+                sub_binds.insert(pname.clone(), (args.snap_id.to_owned(), rid));
+                let opts = VerifyEvalOptions {
+                    snapshot: Some(args.snap_id.to_owned()),
+                    targets: vec![inv.qname.clone()],
+                    bindings: sub_binds,
+                    overlay: None,
+                    excluded_subjects: None,
+                };
+                if let Some(first) = evaluate_invariants(args.ir, &opts, args.control)?.first() {
+                    match &first.status {
+                        InvariantStatus::Established { .. } => {}
+                        InvariantStatus::Refuted { .. } => {
+                            return Ok(FiniteRepairOutcome {
+                                change_qname: args.ch.qname.clone(),
+                                snapshot_id: args.snap_id.to_owned(),
+                                status: FiniteRepairStatus::Refuted {
+                                    detail: format!(
+                                        "no finite repair satisfies targets for `{}`",
+                                        args.ch.qname
+                                    ),
+                                },
+                            });
+                        }
+                        InvariantStatus::Undetermined {
+                            code,
+                            detail,
+                            missing_slots,
+                            ..
+                        } if isolated_undet.is_none() => {
+                            isolated_undet =
+                                Some((*code, detail.clone(), missing_slots.clone()));
+                        }
+                        InvariantStatus::Undetermined { .. } => {}
+                    }
+                }
+            }
+        } else if inv.entity_params.len() != 1
+            && !inv_all_types[inv_idx].is_empty()
+            && inv_all_types[inv_idx].is_disjoint(&mutable_types)
+        {
+            let opts = VerifyEvalOptions {
+                snapshot: Some(args.snap_id.to_owned()),
+                targets: vec![inv.qname.clone()],
+                bindings: args.bindings.clone(),
+                overlay: None,
+                excluded_subjects: None,
+            };
+            if let Some(first) = evaluate_invariants(args.ir, &opts, args.control)?.first() {
+                match &first.status {
+                    InvariantStatus::Established { .. } => {}
+                    InvariantStatus::Refuted { .. } => {
+                        return Ok(FiniteRepairOutcome {
+                            change_qname: args.ch.qname.clone(),
+                            snapshot_id: args.snap_id.to_owned(),
+                            status: FiniteRepairStatus::Refuted {
+                                detail: format!(
+                                    "no finite repair satisfies targets for `{}`",
+                                    args.ch.qname
+                                ),
+                            },
+                        });
+                    }
+                    InvariantStatus::Undetermined {
+                        code,
+                        detail,
+                        missing_slots,
+                        ..
+                    } if isolated_undet.is_none() => {
+                        isolated_undet = Some((*code, detail.clone(), missing_slots.clone()));
+                    }
+                    InvariantStatus::Undetermined { .. } => {}
+                }
+            }
+        }
+    }
+
     let mut healthy_assignments: BTreeMap<(String, String), IrValue> = BTreeMap::new();
     let mut unhealthy_comp_sols: Vec<Vec<ComponentSolution>> = Vec::new();
     let mut first_comp_undet: Option<UndeterminedInfo> = None;
@@ -415,21 +551,21 @@ pub(crate) fn solve_decomposed_finite_repair(
     for slot_indices in &components {
         let rep = dsu.find(subj_to_idx[&args.slots[slot_indices[0]].subject_id]);
         let comp_subjs = &comp_subjects_map[&rep];
+        let comp_types = &comp_types_map[&rep];
+        let target = CompEvalTarget {
+            args: &args,
+            snap,
+            invs: &invs,
+            inv_all_types: &inv_all_types,
+            comp_subjects: comp_subjs,
+            comp_types,
+            check_global_goals,
+        };
         let all_have_baseline = slot_indices
             .iter()
             .all(|&si| args.slots[si].baseline.is_some());
         let baseline_ok = all_have_baseline
-            && matches!(
-                evaluate_component_candidate(
-                    &args,
-                    snap,
-                    &invs,
-                    comp_subjs,
-                    None,
-                    check_global_goals
-                )?,
-                Ok(())
-            );
+            && matches!(evaluate_component_candidate(&target, None)?, Ok(()));
         if baseline_ok {
             for &si in slot_indices {
                 let sl = &args.slots[si];
@@ -442,12 +578,8 @@ pub(crate) fn solve_decomposed_finite_repair(
         }
 
         let mut cctx = CompEnumCtx {
-            args: &args,
-            snap,
-            invs: &invs,
-            comp_subjects: comp_subjs,
+            target: &target,
             slot_indices,
-            check_global_goals,
             visited: 0,
             valid: Vec::new(),
             saw_undet: None,
@@ -548,7 +680,9 @@ pub(crate) fn solve_decomposed_finite_repair(
     }
 
     if verified_solutions.is_empty() {
-        if let Some((code, detail, missing_slots)) = last_undet.or(first_comp_undet) {
+        if let Some((code, detail, missing_slots)) =
+            last_undet.or(first_comp_undet).or(isolated_undet)
+        {
             return Ok(FiniteRepairOutcome {
                 change_qname: args.ch.qname.clone(),
                 snapshot_id: args.snap_id.to_owned(),

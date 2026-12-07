@@ -485,4 +485,175 @@ law L using S {
         IrRat::new(2.into(), 3.into()),
         "1/3 + 1/3 = 2/3 must beat 1/2 + 1/2 = 1"
     );
+
+    // Non-decomposed path (max_enum_points >= cartesian) must also order 1/3 < 1/2 identically.
+    bundle.workspace.limits.max_enum_points = 1000;
+    let ir_full = lower_bundle(&bundle, None).unwrap();
+    let out_full = solve_finite_repair_with_options(
+        &ir_full,
+        "L.upgrade",
+        Some("v0"),
+        &["L.tier_ok".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions::default(),
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    let FiniteRepairStatus::Established {
+        solutions: full_sols,
+        ..
+    } = out_full.status
+    else {
+        panic!("expected Established, got {:?}", out_full.status);
+    };
+    assert_eq!(full_sols[0].total_cost, IrRat::new(2.into(), 3.into()));
+}
+
+#[test]
+fn decomposed_finite_repair_handles_mixed_0param_inv_and_shared_view_quant_types() {
+    // Finding 1: 0-param `all_a` coexisting with unary `ok_c` must not cause false Refuted on C.
+    let schema1 = r#"
+schema S version 1 {
+  entity A "a" { x: Z "x"; }
+  entity C "c" { y: Z "y"; }
+}
+"#;
+    let law1 = r#"
+law L using S {
+  invariant required all_a() { forall a: A . a.x == 1 }
+  invariant required ok_c(c: C) { c.y == 1 }
+  change fix_both(x_a: A, x_c: C) {
+    allow x_a.x = 1 cost 1;
+    allow x_c.y = 1 cost 1;
+  }
+}
+"#;
+    let mut map1 = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n    subject a_0: A { x = 0; }\n",
+    );
+    for i in 0..8usize {
+        let y = if i == 0 { 0 } else { 1 };
+        map1.push_str(&format!("    subject c_{i}: C {{ y = {y}; }}\n"));
+    }
+    map1.push_str("  }\n}\n");
+    let mut b1 = check_inline(schema1, law1, &map1);
+    b1.workspace.limits.max_enum_points = 16;
+    let ir1 = lower_bundle(&b1, None).unwrap();
+    let out1 = solve_finite_repair_with_options(
+        &ir1,
+        "L.fix_both",
+        Some("v0"),
+        &["L.all_a".to_owned(), "L.ok_c".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions::default(),
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    assert!(
+        matches!(out1.status, FiniteRepairStatus::Established { .. }),
+        "expected Established with mixed 0-param inv, got {:?}",
+        out1.status
+    );
+
+    // Finding 2: shared `view all_b_ok` referenced by both `inv_a` and `inv_c` couples (A, B, C).
+    let schema2 = r#"
+schema S version 1 {
+  entity A "a" { ok: Bool "ok"; }
+  entity B "b" { ok: Bool "ok"; }
+  entity C "c" { ok: Bool "ok"; }
+  entity D "d" { ok: Bool "ok"; }
+}
+"#;
+    let law2 = r#"
+law L using S {
+  view all_b_ok(): Bool = forall b: B . b.ok;
+  invariant required inv_a(a: A) { a.ok and all_b_ok() }
+  invariant required inv_c(c: C) { c.ok and all_b_ok() }
+  invariant required inv_d(d: D) { d.ok }
+  change fix_all(a: A, b: B, c: C, d: D) {
+    allow a.ok = true cost 1;
+    allow b.ok = true cost 1;
+    allow c.ok = true cost 1;
+    allow d.ok = true cost 1;
+  }
+}
+"#;
+    let mut map2 = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n    subject a_0: A { ok = false; }\n    subject b_0: B { ok = false; }\n    subject c_0: C { ok = false; }\n",
+    );
+    for i in 0..8usize {
+        let ok = if i == 0 { "false" } else { "true" };
+        map2.push_str(&format!("    subject d_{i}: D {{ ok = {ok}; }}\n"));
+    }
+    map2.push_str("  }\n}\n");
+    let mut b2 = check_inline(schema2, law2, &map2);
+    b2.workspace.limits.max_enum_points = 16;
+    let ir2 = lower_bundle(&b2, None).unwrap();
+    let out2 = solve_finite_repair_with_options(
+        &ir2,
+        "L.fix_all",
+        Some("v0"),
+        &["L.inv_a".to_owned(), "L.inv_c".to_owned(), "L.inv_d".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions::default(),
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    assert!(
+        matches!(out2.status, FiniteRepairStatus::Established { .. }),
+        "expected Established with shared view across invs, got {:?}",
+        out2.status
+    );
+}
+
+#[test]
+fn decomposed_finite_repair_returns_refuted_even_when_unhealthy_combos_exceed_budget() {
+    // Finding 3: 8 unhealthy mutable components (2^8 = 256 > max_attempts 128) + isolated immutable violation -> Refuted.
+    let schema = r#"
+schema S version 1 {
+  entity Endpoint "ep" {
+    kind: Z "k";
+    tier: Z "t";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required ep_ok(e: Endpoint) { e.tier >= 1 }
+  change repair_ep(e: Endpoint)
+    when e.kind == 1
+  {
+    allow e.tier = 1 cost 1;
+    allow e.tier = 2 cost 2;
+  }
+}
+"#;
+    let mut map = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n",
+    );
+    for i in 0..8usize {
+        map.push_str(&format!(
+            "    subject e_{i}: Endpoint {{ kind = 1; tier = 0; }}\n"
+        ));
+    }
+    map.push_str("    subject e_imm: Endpoint { kind = 0; tier = 0; }\n  }\n}\n");
+
+    let mut bundle = check_inline(schema, law, &map);
+    bundle.workspace.limits.max_enum_points = 16;
+    let ir = lower_bundle(&bundle, None).unwrap();
+    let outcome = solve_finite_repair_with_options(
+        &ir,
+        "L.repair_ep",
+        Some("v0"),
+        &["L.ep_ok".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions::default(),
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    assert!(
+        matches!(outcome.status, FiniteRepairStatus::Refuted { .. }),
+        "expected Refuted despite >128 mutable combos, got {:?}",
+        outcome.status
+    );
 }

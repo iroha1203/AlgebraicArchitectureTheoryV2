@@ -333,7 +333,7 @@ pub fn solve_finite_repair_with_options(
         });
     }
 
-    valid_solutions.sort_by(|a, b| a.total_cost.cmp(&b.total_cost));
+    valid_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
     let mut minimal_scopes = compute_minimal_scopes(&valid_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();
