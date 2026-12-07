@@ -31,8 +31,14 @@ variable
         (ranks e.1) (ranks e.2.1) (α e.1) (α e.2.1) (ha e.1) (ha e.2.1) (q e)
         (G e.1 r) (G e.2.1 r))
 
-/-- The original chart GL and its original overlap and generator equations
-produce the actual comparison of whole Execution diagrams. -/
+/-- Theorem 8.6 turns the original chart GL and its overlap and generator equations
+into a comparison of whole Execution diagrams. The chosen theory isomorphisms and
+their generator squares are the data of Definition 8.5. The interpretation `a`,
+with `ha`, represents their forward maps. The chart input uses the rank equalities
+`ranks` to type the invertible matrices `G` that preserve the primitive operations.
+`overlap` is the transition equation on the actual double overlaps, and `generator`
+is the square with the original rectangular edge matrices. Both descended diagram
+laws and the target relations are constructed in `originalChartWholeHomEquiv`. -/
 def originalChartWholeComparison :=
   (D.originalChartWholeHomEquiv E shape a α ha q)
     (D.originalChartLocalComparison E (PolynomialCandidateCommonShape.quiverOfEq shape) a ranks α ha q G overlap generator)

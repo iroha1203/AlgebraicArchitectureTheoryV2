@@ -29,9 +29,13 @@ local notation "lawE" => E.originalPointLocalLaws
 local notation "targetRelations" =>
   polynomialCandidateTargetRelations_of_commonShape shape E.localDiagram lawE
 
-/-- The compatible local comparison and the whole comparison are inverse
-on these actual original descended diagrams. The common shape supplies the
-target relations from the original target local laws. -/
+/-- Compatible local comparisons and whole comparisons are inverse on the original
+descended diagrams. Definition 8.5 supplies the common shape, the vertex theory
+isomorphisms `α`, and their squares `q` on the original generators. The term
+`a` is an interpretation representing each chosen `α.hom`, as recorded by `ha`.
+The laws `lawD` and `lawE` come from each original point and its transitions via
+`originalPointLocalLaws`. The common shape and `lawE` give the target
+relations used by Theorem 8.6 via `polynomialCandidateTargetRelations_of_commonShape`. -/
 def originalChartWholeHomEquiv :=
   PolynomialCandidateLocalGlobalHom.wholeHomDescentEquiv
     D.localDiagram E.localDiagram (PolynomialCandidateCommonShape.quiverOfEq shape) lawD lawE targetRelations a α ha q
