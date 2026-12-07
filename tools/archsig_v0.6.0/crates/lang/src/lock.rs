@@ -9,6 +9,7 @@ use crate::fmt::archmap::format_archmap_file;
 use crate::fmt::lock::format_lock_file;
 use crate::parser::archmap::parse_archmap_file;
 use crate::parser::lock::parse_lock_file;
+use crate::source_cache::SourceFileCache;
 use crate::span::SourceFile;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -96,6 +97,15 @@ pub(crate) fn anchor_label(anc: &SourceAnchor) -> String {
     }
 }
 
+/// ロック検査の厳密モード。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockCheckMode {
+    /// 行移動窓スキャン（`LineShifted` vs `StaleContent` の区別）まで実行する。
+    Full,
+    /// ドリフト有無の判定のみを行えばよい計算コマンド向け高速パス。
+    FastFreshness,
+}
+
 /// ワークスペースの `archsig.lock` を読取専用で鮮度検査する。
 pub fn check_lock(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<LockCheckReport> {
     let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
@@ -106,6 +116,16 @@ pub fn check_lock(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<L
 pub fn check_lock_with_root(
     root_dir: &Path,
     bundle: &CheckedBundle,
+) -> LangResult<LockCheckReport> {
+    let mut cache = SourceFileCache::default();
+    check_lock_with_root_opts(root_dir, bundle, LockCheckMode::Full, &mut cache)
+}
+
+pub fn check_lock_with_root_opts(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+    mode: LockCheckMode,
+    cache: &mut SourceFileCache,
 ) -> LangResult<LockCheckReport> {
     let digests = compute_schema_digests(&bundle.schemas);
     let lock_opt = &bundle.lock;
@@ -140,7 +160,7 @@ pub fn check_lock_with_root(
         if locked.is_some() {
             seen_lock_keys.insert(key.clone());
         }
-        let status = classify_anchor(root_dir, &anc, locked)?;
+        let status = classify_anchor(root_dir, &anc, locked, mode, cache)?;
         anchors.push(AnchorCheckEntry {
             origin_id,
             path: anc.path,
@@ -173,9 +193,8 @@ pub fn verify_locked(workspace_path: &Path, bundle: &CheckedBundle) -> LangResul
     verify_locked_with_root(&root_dir, bundle)
 }
 
-/// ルート明示指定版の `--locked` 鮮度検証。
-pub fn verify_locked_with_root(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<()> {
-    let report = check_lock_with_root(root_dir, bundle)?;
+/// 既存の `LockCheckReport` に対して `--locked` 鮮度要件を検証する。
+pub fn verify_locked_report(report: &LockCheckReport) -> LangResult<()> {
     if !report.lock_present {
         return Err(LangError::invalid(
             "lock_stale",
@@ -213,6 +232,12 @@ pub fn verify_locked_with_root(root_dir: &Path, bundle: &CheckedBundle) -> LangR
     Ok(())
 }
 
+/// ルート明示指定版の `--locked` 鮮度検証。
+pub fn verify_locked_with_root(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<()> {
+    let report = check_lock_with_root(root_dir, bundle)?;
+    verify_locked_report(&report)
+}
+
 /// 既定の安全ロック更新（`archsig lock`）: 既存ロック済みアンカーが 1 件でも不一致なら exit `1` (`refuted`) で停止。
 pub fn update_lock_safe(workspace_path: &Path) -> LangResult<LockFile> {
     update_lock_safe_opts(workspace_path, None, false)
@@ -230,7 +255,9 @@ pub fn update_lock_safe_opts(
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
-    let report = check_lock_with_root(&root_dir, &bundle)?;
+    let mut cache = SourceFileCache::default();
+    let report =
+        check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if report.has_drift_on_locked() {
         return Err(LangError::refuted(
@@ -239,7 +266,7 @@ pub fn update_lock_safe_opts(
         ));
     }
 
-    let lock = build_full_lock(&root_dir, &bundle)?;
+    let lock = build_full_lock_with_cache(&root_dir, &bundle, &mut cache)?;
     write_lock_atomic_opts(&ws_dir.join("archsig.lock"), &lock, no_fsync)?;
     Ok(lock)
 }
@@ -267,7 +294,9 @@ pub fn relocate_lock_opts(
         Some(r) => r.to_path_buf(),
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
-    let report = check_lock_with_root(&root_dir, &bundle)?;
+    let mut cache = SourceFileCache::default();
+    let report =
+        check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if !report.lock_present || !report.schema_mismatches.is_empty() {
         return Err(LangError::refuted(
@@ -363,13 +392,10 @@ pub fn relocate_lock_opts(
         paths_to_update.insert(path.clone());
     }
     for path in paths_to_update {
-        let text = read_rel_no_symlink(&root_dir, &path)?;
-        let fbytes = text.as_bytes();
-        let fdig = digest_bytes(fbytes);
-        let fsize = u64::try_from(fbytes.len()).unwrap_or(u64::MAX);
+        let cached = cache.get_or_load(&root_dir, &path)?;
         if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| s.path == path) {
-            src_entry.digest = fdig;
-            src_entry.bytes = fsize;
+            src_entry.digest = cached.file_digest;
+            src_entry.bytes = cached.file_bytes;
             for anc in &mut src_entry.anchors {
                 if let Some(detail) = reloc_details.get(&(path.clone(), anc.range_label.clone())) {
                     anc.range_label = format!("{}-{}", detail.new_l1, detail.new_l2);
@@ -442,8 +468,9 @@ pub fn rehash_lock_opts(
         let mut fdig = String::new();
         let mut fbytes = 0u64;
         let mut updated_entries = Vec::new();
+        let mut cache = SourceFileCache::default();
         for anc in matching_anchors {
-            let (d, b, e) = compute_anchor_entry(&root_dir, anc)?;
+            let (d, b, e) = compute_anchor_entry_cached(&root_dir, anc, &mut cache)?;
             fdig = d;
             fbytes = b;
             updated_entries.push(e);
@@ -502,11 +529,18 @@ pub fn compute_anchor_entry(
     root_dir: &Path,
     anc: &SourceAnchor,
 ) -> LangResult<(String, u64, LockAnchorEntry)> {
-    let text = read_rel_no_symlink(root_dir, &anc.path)?;
-    let bytes = text.as_bytes();
-    let file_digest = digest_bytes(bytes);
-    let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-    let sf = SourceFile::new(0, anc.path.clone(), text.clone());
+    let mut cache = SourceFileCache::default();
+    compute_anchor_entry_cached(root_dir, anc, &mut cache)
+}
+
+pub fn compute_anchor_entry_cached(
+    root_dir: &Path,
+    anc: &SourceAnchor,
+    cache: &mut SourceFileCache,
+) -> LangResult<(String, u64, LockAnchorEntry)> {
+    let cached = cache.get_or_load(root_dir, &anc.path)?;
+    let sf = &cached.source;
+    let bytes = sf.text.as_bytes();
     let (start, end) = match (anc.line_start, anc.line_end) {
         (Some(l1), Some(l2)) => sf
             .line_range_byte_span(l1, l2)
@@ -518,8 +552,8 @@ pub fn compute_anchor_entry(
     };
     let excerpt_digest = digest_bytes(&bytes[start..end]);
     Ok((
-        file_digest,
-        file_bytes,
+        cached.file_digest,
+        cached.file_bytes,
         LockAnchorEntry {
             range_label: anchor_label(anc),
             start,
@@ -554,6 +588,15 @@ pub fn compute_schema_lock_entries(
 }
 
 pub fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
+    let mut cache = SourceFileCache::default();
+    build_full_lock_with_cache(root_dir, bundle, &mut cache)
+}
+
+pub fn build_full_lock_with_cache(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+    cache: &mut SourceFileCache,
+) -> LangResult<LockFile> {
     let schemas = compute_schema_lock_entries(&bundle.schemas);
 
     let anchors = collect_all_anchors(root_dir, bundle)?;
@@ -569,7 +612,7 @@ pub fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<Lo
         let mut seen_labels = BTreeSet::new();
         let mut entries = Vec::new();
         for anc in anc_list {
-            let (d, b, e) = compute_anchor_entry(root_dir, &anc)?;
+            let (d, b, e) = compute_anchor_entry_cached(root_dir, &anc, cache)?;
             fdig = d;
             fbytes = b;
             if seen_labels.insert(e.range_label.clone()) {
@@ -598,18 +641,17 @@ fn classify_anchor(
     root_dir: &Path,
     anc: &SourceAnchor,
     locked: Option<&LockAnchorEntry>,
+    mode: LockCheckMode,
+    cache: &mut SourceFileCache,
 ) -> LangResult<AnchorStatus> {
-    let _ = resolve_rel_path(root_dir, &anc.path)?;
-    let text = match read_rel_no_symlink(root_dir, &anc.path) {
-        Ok(t) => t,
-        Err(e) if e.code == "symlink_forbidden" => return Err(e),
-        Err(_) => return Ok(AnchorStatus::MissingFile),
+    let Some(cached) = cache.get_or_load_opt(root_dir, &anc.path)? else {
+        return Ok(AnchorStatus::MissingFile);
     };
     let Some(locked) = locked else {
         return Ok(AnchorStatus::Unlocked);
     };
-    let sf = SourceFile::new(0, anc.path.clone(), text.clone());
-    let bytes = text.as_bytes();
+    let sf = &cached.source;
+    let bytes = sf.text.as_bytes();
     let curr_span = match (anc.line_start, anc.line_end) {
         (Some(l1), Some(l2)) => sf.line_range_byte_span(l1, l2).ok(),
         (Some(l1), None) => sf.line_range_byte_span(l1, l1).ok(),
@@ -620,8 +662,12 @@ fn classify_anchor(
     {
         return Ok(AnchorStatus::Fresh);
     }
+    if mode == LockCheckMode::FastFreshness {
+        return Ok(AnchorStatus::StaleContent {
+            ambiguous_matches: 0,
+        });
+    }
 
-    let line_count = sf.line_count();
     let window_lines = match (anc.line_start, anc.line_end) {
         (Some(l1), Some(l2)) => l2.saturating_sub(l1) + 1,
         (Some(_), None) => 1,
@@ -631,20 +677,7 @@ fn classify_anchor(
             });
         }
     };
-    if window_lines == 0 || window_lines > line_count {
-        return Ok(AnchorStatus::StaleContent {
-            ambiguous_matches: 0,
-        });
-    }
-    let mut matches = Vec::new();
-    for l1 in 1..=(line_count - window_lines + 1) {
-        let l2 = l1 + window_lines - 1;
-        if let Ok((s, e)) = sf.line_range_byte_span(l1, l2)
-            && digest_bytes(&bytes[s..e]) == locked.excerpt_digest
-        {
-            matches.push((l1, l2, s, e));
-        }
-    }
+    let matches = cache.find_window_matches(root_dir, &anc.path, window_lines, &locked.excerpt_digest)?;
     if matches.len() == 1 {
         let (nl1, nl2, nbs, nbe) = matches[0];
         Ok(AnchorStatus::LineShifted {

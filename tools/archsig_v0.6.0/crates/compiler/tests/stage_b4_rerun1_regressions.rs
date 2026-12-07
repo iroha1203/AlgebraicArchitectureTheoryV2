@@ -86,6 +86,7 @@ archmap R1F1Map using R1F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -191,6 +192,7 @@ archmap R1F2Map using R1F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -318,6 +320,7 @@ archmap R1F34Map using R1F34Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -344,6 +347,7 @@ archmap R1F34Map using R1F34Sch {
         state_dir: None,
         control: &cmp_int_ctl,
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_cmp_int, _) = compile_and_run_plan_obs(
@@ -452,6 +456,7 @@ archmap R1F5Map using R1F5Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -568,6 +573,7 @@ archmap R1F67Map using R1F67Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 

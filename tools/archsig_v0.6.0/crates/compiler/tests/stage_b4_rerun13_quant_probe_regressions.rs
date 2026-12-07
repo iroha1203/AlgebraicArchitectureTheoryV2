@@ -93,6 +93,7 @@ archmap R13R2F1DiffMap using R13R2F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for (target, base, tgt) in [
@@ -154,6 +155,7 @@ archmap R13R2F1TriMap using R13R2F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_and, ev_and) = compile_and_run_triage(
@@ -280,6 +282,7 @@ archmap R13R2F2Map using R13R2F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -405,6 +408,7 @@ archmap R13R2F3Map using R13R2F3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -490,6 +494,7 @@ archmap R13R2F4Map using R13R2F4Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -573,6 +578,7 @@ archmap R4F1TriMap using R4F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_t, ev_t) = compile_and_run_triage(
@@ -621,6 +627,7 @@ archmap R4F1DiffMap using R4F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for (target, expected_child_coord) in [
@@ -745,6 +752,7 @@ archmap R5CompModeMap using R5CompSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_cm, ev_cm) = compile_and_run_diff(
@@ -772,6 +780,7 @@ archmap R5CompModeMap using R5CompSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 

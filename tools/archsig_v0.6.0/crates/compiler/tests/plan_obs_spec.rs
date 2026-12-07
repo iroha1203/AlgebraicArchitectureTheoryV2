@@ -66,6 +66,7 @@ fn run_plan_obs(
         state_dir,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_plan_obs(&ctx, req).unwrap()
@@ -118,6 +119,7 @@ archmap ObsMap using ObsSch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (venv, _) = compile_and_run_verify(

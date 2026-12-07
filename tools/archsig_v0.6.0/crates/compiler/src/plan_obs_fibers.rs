@@ -214,6 +214,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                 module_name: &inv.module,
                 using_schemas: &snap.using_schemas,
                 control: Some(ctx.control),
+                excluded_subjects: None,
             };
             let env = BTreeMap::from([(
                 param_name.clone(),
@@ -563,6 +564,7 @@ fn eval_observers_for_subject(
                     module_name: &ex.module,
                     using_schemas: &snap.using_schemas,
                     control: Some(ctx.control),
+                    excluded_subjects: None,
                 };
                 let env = BTreeMap::from([(
                     pname.clone(),
@@ -603,6 +605,7 @@ fn eval_observers_for_subject(
                     module_name: &v.module,
                     using_schemas: &snap.using_schemas,
                     control: Some(ctx.control),
+                    excluded_subjects: None,
                 };
                 let env = BTreeMap::from([(
                     pname.clone(),

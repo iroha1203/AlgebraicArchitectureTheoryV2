@@ -176,8 +176,9 @@ private def originalTestedAdmittedEndpointComparison
 
   -- The actual constructor and declared endpoint differ only by thin wrappers
   -- and the literal (LocallyDiscrete.mk S).as projection in the fixed value.
-  dsimp only [m, n, av, au, bv, bu, basedDiagramRecordEndpointFamily,
-    endpointChangeFamily, LocallyDiscrete.as] at actualComparison ⊢
+  dsimp only [m, n, av, au, bv, bu] at actualComparison ⊢
+  simp only [basedDiagramRecordEndpointFamily_eq, endpointChangeFamily,
+    LocallyDiscrete.as] at actualComparison ⊢
   exact actualComparison
 
 end TestedOriginalAdmittedSquares

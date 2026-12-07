@@ -6,6 +6,8 @@ pub mod expr;
 pub mod observe;
 pub mod overlay;
 pub mod repair;
+pub(crate) mod repair_decomp;
+pub(crate) mod repair_decomp_graph;
 mod repair_helpers;
 pub mod value_ops;
 pub mod verify_eval;
@@ -25,14 +27,14 @@ pub use overlay::{
     SnapshotOverlay, decode_wire_ir_value, encode_ir_value, extract_overlay_from_handle,
 };
 pub use repair::{
-    FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus, solve_finite_repair,
-    solve_finite_repair_with_bindings,
+    FiniteRepairOptions, FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus,
+    solve_finite_repair, solve_finite_repair_with_bindings, solve_finite_repair_with_options,
 };
 pub use value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
 };
 pub use verify_eval::{
     InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions, ViewEvalOutcome,
-    enumerate_domain_values, evaluate_invariants, evaluate_view, resolve_invariant,
-    resolve_target_snapshot, resolve_view_decl,
+    enumerate_domain_values, evaluate_invariants, evaluate_invariants_with_jobs, evaluate_view,
+    resolve_invariant, resolve_target_snapshot, resolve_view_decl,
 };

@@ -25,6 +25,7 @@ pub struct EvalCtx<'a> {
     pub module_name: &'a str,
     pub using_schemas: &'a [String],
     pub control: Option<&'a Control>,
+    pub excluded_subjects: Option<&'a BTreeSet<String>>,
 }
 
 impl<'a> EvalCtx<'a> {
@@ -68,6 +69,39 @@ pub enum GuardedEval {
     Evaluated(EvalVal),
 }
 
+fn restore_binding(env: &mut BTreeMap<String, EvalVal>, key: &str, prev: Option<EvalVal>) {
+    match prev {
+        Some(v) => {
+            env.insert(key.to_owned(), v);
+        }
+        None => {
+            env.remove(key);
+        }
+    }
+}
+
+/// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価し、適用外およびガード未観測を分離する（可変環境再利用版）。
+pub fn eval_guarded_formula_classified_mut(
+    ctx: &EvalCtx<'_>,
+    when_expr: Option<&Expr>,
+    body: &Expr,
+    env: &mut BTreeMap<String, EvalVal>,
+    trace: &mut EvalTrace,
+) -> EvalResult<GuardedEval> {
+    let Some(w) = when_expr else {
+        return eval_expr_mut(ctx, body, env, trace, 0).map(GuardedEval::Evaluated);
+    };
+    let wv = eval_expr_mut(ctx, w, env, trace, 0)?;
+    match wv {
+        EvalVal::Known(IrValue::Bool(false)) => Ok(GuardedEval::NotApplicable),
+        EvalVal::Known(IrValue::Bool(true)) => {
+            eval_expr_mut(ctx, body, env, trace, 0).map(GuardedEval::Evaluated)
+        }
+        EvalVal::Unknown { missing_slots } => Ok(GuardedEval::UnknownGuard { missing_slots }),
+        _ => Err(EvalError::invalid("`when` guard must evaluate to Bool")),
+    }
+}
+
 /// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価し、適用外およびガード未観測を分離する。
 pub fn eval_guarded_formula_classified(
     ctx: &EvalCtx<'_>,
@@ -76,18 +110,8 @@ pub fn eval_guarded_formula_classified(
     env: &BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
 ) -> EvalResult<GuardedEval> {
-    let Some(w) = when_expr else {
-        return eval_expr(ctx, body, env, trace, 0).map(GuardedEval::Evaluated);
-    };
-    let wv = eval_expr(ctx, w, env, trace, 0)?;
-    match wv {
-        EvalVal::Known(IrValue::Bool(false)) => Ok(GuardedEval::NotApplicable),
-        EvalVal::Known(IrValue::Bool(true)) => {
-            eval_expr(ctx, body, env, trace, 0).map(GuardedEval::Evaluated)
-        }
-        EvalVal::Unknown { missing_slots } => Ok(GuardedEval::UnknownGuard { missing_slots }),
-        _ => Err(EvalError::invalid("`when` guard must evaluate to Bool")),
-    }
+    let mut local_env = env.clone();
+    eval_guarded_formula_classified_mut(ctx, when_expr, body, &mut local_env, trace)
 }
 
 /// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価する。
@@ -113,6 +137,18 @@ pub fn eval_expr(
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
+    let mut local_env = env.clone();
+    eval_expr_mut(ctx, expr, &mut local_env, trace, depth)
+}
+
+/// `Expr` を可変環境の in-place 保存／復元で評価する（反復ごとの `env.clone()` を抑止）。
+pub fn eval_expr_mut(
+    ctx: &EvalCtx<'_>,
+    expr: &Expr,
+    env: &mut BTreeMap<String, EvalVal>,
+    trace: &mut EvalTrace,
+    depth: usize,
+) -> EvalResult<EvalVal> {
     ctx.check_ctrl()?;
     match &expr.kind {
         ExprKind::Unit => Ok(EvalVal::Known(IrValue::Unit)),
@@ -131,7 +167,7 @@ pub fn eval_expr(
             }))
         }
         ExprKind::None => Ok(EvalVal::Known(IrValue::None)),
-        ExprKind::Some(inner) => match eval_expr(ctx, inner, env, trace, depth)? {
+        ExprKind::Some(inner) => match eval_expr_mut(ctx, inner, env, trace, depth)? {
             EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
             EvalVal::LitInt(n) => Ok(EvalVal::Known(IrValue::Some(Box::new(IrValue::Int(n))))),
             EvalVal::Known(v) => Ok(EvalVal::Known(IrValue::Some(Box::new(v)))),
@@ -152,7 +188,7 @@ pub fn eval_expr(
         ExprKind::QualDecl(dref) => eval_qual_decl_call(ctx, dref, &[], trace, depth),
         ExprKind::Annotated { expr: inner, ty } => {
             if let (ExprKind::Some(sub), TypeExprKind::Option(inner_ty)) = (&inner.kind, &ty.kind) {
-                return match eval_expr(ctx, sub, env, trace, depth)? {
+                return match eval_expr_mut(ctx, sub, env, trace, depth)? {
                     EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
                     sv => {
                         let norm = apply_type_annotation(sv, &inner_ty.kind);
@@ -165,7 +201,7 @@ pub fn eval_expr(
                     }
                 };
             }
-            let v = eval_expr(ctx, inner, env, trace, depth)?;
+            let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
             Ok(apply_type_annotation(v, &ty.kind))
         }
         ExprKind::Tuple(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::Tuple),
@@ -214,7 +250,7 @@ pub fn eval_expr(
         ExprKind::OwnedAll { target, owner } => {
             eval_owned_all(ctx, &target.joined(), owner, env, trace, depth)
         }
-        ExprKind::Count(inner) => match eval_expr(ctx, inner, env, trace, depth)? {
+        ExprKind::Count(inner) => match eval_expr_mut(ctx, inner, env, trace, depth)? {
             EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
             EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => {
                 Ok(EvalVal::Known(IrValue::Int((xs.len() as u64).into())))
@@ -222,14 +258,14 @@ pub fn eval_expr(
             _ => Err(EvalError::invalid("`count` requires List or Set")),
         },
         ExprKind::Sum(inner) => {
-            let v = eval_expr(ctx, inner, env, trace, depth)?;
+            let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
             eval_sum(v)
         }
         ExprKind::Rem {
             expr: inner,
             modulus,
         } => {
-            let v = eval_expr(ctx, inner, env, trace, depth)?;
+            let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
             eval_rem(v, modulus)
         }
         ExprKind::FieldAccess {
@@ -238,7 +274,7 @@ pub fn eval_expr(
             primed,
         } => eval_field_access(ctx, target, field, *primed, env, trace, depth),
         ExprKind::TupleIndex { target, index } => {
-            match eval_expr(ctx, target, env, trace, depth)? {
+            match eval_expr_mut(ctx, target, env, trace, depth)? {
                 EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
                 EvalVal::Known(IrValue::Tuple(items)) => items
                     .get(*index)
@@ -251,21 +287,22 @@ pub fn eval_expr(
         ExprKind::Call { callee, args } => eval_call(ctx, callee, args, env, trace, depth),
         ExprKind::Index { target, index } => eval_index(ctx, target, index, env, trace, depth),
         ExprKind::Pow { base, exp } => {
-            let v = eval_expr(ctx, base, env, trace, depth)?;
+            let v = eval_expr_mut(ctx, base, env, trace, depth)?;
             eval_pow(v, *exp)
         }
         ExprKind::Unary { op, expr: inner } => {
-            let v = eval_expr(ctx, inner, env, trace, depth)?;
+            let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
             eval_unary(*op, v)
         }
         ExprKind::Binary { op, lhs, rhs } => {
             eval_binary_node(ctx, *op, lhs, rhs, env, trace, depth)
         }
         ExprKind::Let { name, value, body } => {
-            let bound = eval_expr(ctx, value, env, trace, depth)?;
-            let mut next_env = env.clone();
-            next_env.insert(name.clone(), bound);
-            eval_expr(ctx, body, &next_env, trace, depth)
+            let bound = eval_expr_mut(ctx, value, env, trace, depth)?;
+            let prev = env.insert(name.clone(), bound);
+            let res = eval_expr_mut(ctx, body, env, trace, depth);
+            restore_binding(env, name, prev);
+            res
         }
         ExprKind::If {
             cond,
@@ -285,7 +322,7 @@ pub fn eval_expr(
 fn eval_seq(
     ctx: &EvalCtx<'_>,
     xs: &[Expr],
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
     wrap: impl FnOnce(Vec<IrValue>) -> IrValue,
@@ -293,7 +330,7 @@ fn eval_seq(
     let mut vals = Vec::with_capacity(xs.len());
     let mut missing = BTreeSet::new();
     for x in xs {
-        match eval_expr(ctx, x, env, trace, depth)? {
+        match eval_expr_mut(ctx, x, env, trace, depth)? {
             EvalVal::Unknown { missing_slots } => missing.extend(missing_slots),
             v => {
                 if let Some(iv) = v.into_ir_value() {
@@ -321,11 +358,11 @@ struct CompParts<'a> {
 fn eval_comp(
     ctx: &EvalCtx<'_>,
     parts: &CompParts<'_>,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    let iter_val = eval_expr(ctx, parts.iter, env, trace, depth)?;
+    let iter_val = eval_expr_mut(ctx, parts.iter, env, trace, depth)?;
     let items = match iter_val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
@@ -337,30 +374,35 @@ fn eval_comp(
     };
     let mut out = Vec::new();
     let mut missing = BTreeSet::new();
-    for item in items {
-        ctx.check_ctrl()?;
-        let mut sub = env.clone();
-        sub.insert(parts.var.to_owned(), EvalVal::Known(item));
-        if let Some(f) = parts.filter {
-            match eval_expr(ctx, f, &sub, trace, depth)? {
-                EvalVal::Known(IrValue::Bool(true)) => {}
-                EvalVal::Known(IrValue::Bool(false)) => continue,
-                EvalVal::Unknown { missing_slots } => {
-                    missing.extend(missing_slots);
-                    continue;
-                }
-                _ => return Err(EvalError::invalid("comprehension filter must be Bool")),
-            }
-        }
-        match eval_expr(ctx, parts.elem, &sub, trace, depth)? {
-            EvalVal::Unknown { missing_slots } => missing.extend(missing_slots),
-            v => {
-                if let Some(iv) = v.into_ir_value() {
-                    out.push(iv);
+    let prev = env.get(parts.var).cloned();
+    let res = (|| -> EvalResult<()> {
+        for item in items {
+            ctx.check_ctrl()?;
+            env.insert(parts.var.to_owned(), EvalVal::Known(item));
+            if let Some(f) = parts.filter {
+                match eval_expr_mut(ctx, f, env, trace, depth)? {
+                    EvalVal::Known(IrValue::Bool(true)) => {}
+                    EvalVal::Known(IrValue::Bool(false)) => continue,
+                    EvalVal::Unknown { missing_slots } => {
+                        missing.extend(missing_slots);
+                        continue;
+                    }
+                    _ => return Err(EvalError::invalid("comprehension filter must be Bool")),
                 }
             }
+            match eval_expr_mut(ctx, parts.elem, env, trace, depth)? {
+                EvalVal::Unknown { missing_slots } => missing.extend(missing_slots),
+                v => {
+                    if let Some(iv) = v.into_ir_value() {
+                        out.push(iv);
+                    }
+                }
+            }
         }
-    }
+        Ok(())
+    })();
+    restore_binding(env, parts.var, prev);
+    res?;
     if !missing.is_empty() {
         return Ok(EvalVal::Unknown {
             missing_slots: missing,
@@ -379,11 +421,11 @@ fn eval_owned_all(
     ctx: &EvalCtx<'_>,
     target_ty: &str,
     owner: &Expr,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    let owner_val = eval_expr(ctx, owner, env, trace, depth)?;
+    let owner_val = eval_expr_mut(ctx, owner, env, trace, depth)?;
     let (snap_id, owner_id) = match owner_val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(IrValue::SubjectRef { snapshot, subject }) => (snapshot, subject),
@@ -399,16 +441,27 @@ fn eval_owned_all(
         .snapshots
         .get(&snap_id)
         .ok_or_else(|| EvalError::usage(format!("unknown snapshot `{snap_id}`")))?;
+    let Some(owner_subj) = snap.subjects.get(&owner_id) else {
+        return Ok(EvalVal::Known(IrValue::Set(Vec::new())));
+    };
     let mut matched = Vec::new();
-    for (sid, subj) in &snap.subjects {
-        let same_ty =
-            subj.type_qname == target_ty || subj.type_qname.ends_with(&format!(".{target_ty}"));
-        if subj.owned_by.as_deref() == Some(owner_id.as_str()) && same_ty {
-            trace.record(&subj.provenance);
-            matched.push(IrValue::SubjectRef {
-                snapshot: snap_id.clone(),
-                subject: sid.clone(),
-            });
+    for sid in &owner_subj.children {
+        if ctx.excluded_subjects.is_some_and(|ex| ex.contains(sid)) {
+            continue;
+        }
+        if let Some(subj) = snap.subjects.get(sid) {
+            let same_ty = subj.type_qname == target_ty
+                || subj
+                    .type_qname
+                    .strip_suffix(target_ty)
+                    .is_some_and(|prefix| prefix.ends_with('.'));
+            if same_ty {
+                trace.record(&subj.provenance);
+                matched.push(IrValue::SubjectRef {
+                    snapshot: snap_id.clone(),
+                    subject: sid.clone(),
+                });
+            }
         }
     }
     Ok(EvalVal::Known(IrValue::Set(matched)))
@@ -438,11 +491,11 @@ fn eval_field_access(
     target: &Expr,
     field: &str,
     post: bool,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    let tv = eval_expr(ctx, target, env, trace, depth)?;
+    let tv = eval_expr_mut(ctx, target, env, trace, depth)?;
     let (snap_id, subj_id) = match tv {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(IrValue::SubjectRef { snapshot, subject }) => (snapshot, subject),
@@ -526,13 +579,13 @@ fn eval_call(
     ctx: &EvalCtx<'_>,
     callee: &Expr,
     args: &[Expr],
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
     let mut evaluated_args = Vec::with_capacity(args.len());
     for a in args {
-        evaluated_args.push(eval_expr(ctx, a, env, trace, depth)?);
+        evaluated_args.push(eval_expr_mut(ctx, a, env, trace, depth)?);
     }
     match &callee.kind {
         ExprKind::Var(name) => {
@@ -624,8 +677,9 @@ pub fn eval_view_call(
         module_name: &view.module,
         using_schemas: ctx.using_schemas,
         control: ctx.control,
+        excluded_subjects: ctx.excluded_subjects,
     };
-    let out = eval_expr(&sub_ctx, &view.raw_ast.body, &sub_env, trace, depth + 1)?;
+    let out = eval_expr_mut(&sub_ctx, &view.raw_ast.body, &mut sub_env, trace, depth + 1)?;
     match (&out, &view.ret_ty) {
         (EvalVal::LitInt(n), archsig_lang::check::schema::ResolvedType::Q) => Ok(EvalVal::Known(
             IrValue::Rat(IrRat::new(n.clone(), 1.into())),
@@ -638,12 +692,12 @@ fn eval_index(
     ctx: &EvalCtx<'_>,
     target: &Expr,
     index: &Expr,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    let tv = eval_expr(ctx, target, env, trace, depth)?;
-    let iv = eval_expr(ctx, index, env, trace, depth)?;
+    let tv = eval_expr_mut(ctx, target, env, trace, depth)?;
+    let iv = eval_expr_mut(ctx, index, env, trace, depth)?;
     let mut missing = tv.missing_slots();
     missing.extend(iv.missing_slots());
     if !missing.is_empty() {
@@ -671,7 +725,7 @@ fn eval_index(
                 ..
             } = &target.kind
                 && let Ok(EvalVal::Known(IrValue::SubjectRef { snapshot, subject })) =
-                    eval_expr(ctx, subj_expr, env, trace, depth)
+                    eval_expr_mut(ctx, subj_expr, env, trace, depth)
                 && let Some(subj) = ctx
                     .ir
                     .object_model
@@ -699,17 +753,17 @@ fn eval_binary_node(
     op: BinaryOp,
     lhs: &Expr,
     rhs: &Expr,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
     match op {
         BinaryOp::And => {
-            let lv = eval_expr(ctx, lhs, env, trace, depth)?;
+            let lv = eval_expr_mut(ctx, lhs, env, trace, depth)?;
             if matches!(lv, EvalVal::Known(IrValue::Bool(false))) {
                 return Ok(EvalVal::Known(IrValue::Bool(false)));
             }
-            let rv = eval_expr(ctx, rhs, env, trace, depth)?;
+            let rv = eval_expr_mut(ctx, rhs, env, trace, depth)?;
             if matches!(rv, EvalVal::Known(IrValue::Bool(false))) {
                 return Ok(EvalVal::Known(IrValue::Bool(false)));
             }
@@ -725,11 +779,11 @@ fn eval_binary_node(
             })
         }
         BinaryOp::Or => {
-            let lv = eval_expr(ctx, lhs, env, trace, depth)?;
+            let lv = eval_expr_mut(ctx, lhs, env, trace, depth)?;
             if matches!(lv, EvalVal::Known(IrValue::Bool(true))) {
                 return Ok(EvalVal::Known(IrValue::Bool(true)));
             }
-            let rv = eval_expr(ctx, rhs, env, trace, depth)?;
+            let rv = eval_expr_mut(ctx, rhs, env, trace, depth)?;
             if matches!(rv, EvalVal::Known(IrValue::Bool(true))) {
                 return Ok(EvalVal::Known(IrValue::Bool(true)));
             }
@@ -745,11 +799,11 @@ fn eval_binary_node(
             })
         }
         BinaryOp::Implies => {
-            let lv = eval_expr(ctx, lhs, env, trace, depth)?;
+            let lv = eval_expr_mut(ctx, lhs, env, trace, depth)?;
             if matches!(lv, EvalVal::Known(IrValue::Bool(false))) {
                 return Ok(EvalVal::Known(IrValue::Bool(true)));
             }
-            let rv = eval_expr(ctx, rhs, env, trace, depth)?;
+            let rv = eval_expr_mut(ctx, rhs, env, trace, depth)?;
             if matches!(rv, EvalVal::Known(IrValue::Bool(true))) {
                 return Ok(EvalVal::Known(IrValue::Bool(true)));
             }
@@ -765,8 +819,8 @@ fn eval_binary_node(
             })
         }
         _ => {
-            let lv = eval_expr(ctx, lhs, env, trace, depth)?;
-            let rv = eval_expr(ctx, rhs, env, trace, depth)?;
+            let lv = eval_expr_mut(ctx, lhs, env, trace, depth)?;
+            let rv = eval_expr_mut(ctx, rhs, env, trace, depth)?;
             eval_binary_eager(op, lv, rv)
         }
     }
@@ -777,16 +831,16 @@ fn eval_if(
     cond: &Expr,
     then_b: &Expr,
     else_b: &Expr,
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    match eval_expr(ctx, cond, env, trace, depth)? {
-        EvalVal::Known(IrValue::Bool(true)) => eval_expr(ctx, then_b, env, trace, depth),
-        EvalVal::Known(IrValue::Bool(false)) => eval_expr(ctx, else_b, env, trace, depth),
+    match eval_expr_mut(ctx, cond, env, trace, depth)? {
+        EvalVal::Known(IrValue::Bool(true)) => eval_expr_mut(ctx, then_b, env, trace, depth),
+        EvalVal::Known(IrValue::Bool(false)) => eval_expr_mut(ctx, else_b, env, trace, depth),
         EvalVal::Unknown { mut missing_slots } => {
-            let tv = eval_expr(ctx, then_b, env, trace, depth)?;
-            let ev = eval_expr(ctx, else_b, env, trace, depth)?;
+            let tv = eval_expr_mut(ctx, then_b, env, trace, depth)?;
+            let ev = eval_expr_mut(ctx, else_b, env, trace, depth)?;
             if let (Some(ti), Some(ei)) = (tv.clone().into_ir_value(), ev.clone().into_ir_value())
                 && values_equal(&ti, &ei)
             {
@@ -804,18 +858,30 @@ fn eval_match(
     ctx: &EvalCtx<'_>,
     scrutinee: &Expr,
     arms: &[archsig_lang::ast::expr::MatchArm],
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
-    let sv = eval_expr(ctx, scrutinee, env, trace, depth)?;
+    let sv = eval_expr_mut(ctx, scrutinee, env, trace, depth)?;
     let Some(sval) = sv.clone().into_ir_value() else {
         return Ok(sv);
     };
     for arm in arms {
-        let mut binds = env.clone();
-        if match_pattern(&arm.pattern, &sval, &mut binds) {
-            return eval_expr(ctx, &arm.body, &binds, trace, depth);
+        let mut arm_binds = BTreeMap::new();
+        if match_pattern(&arm.pattern, &sval, &mut arm_binds) {
+            if arm_binds.is_empty() {
+                return eval_expr_mut(ctx, &arm.body, env, trace, depth);
+            }
+            let mut saved = Vec::with_capacity(arm_binds.len());
+            for (k, v) in arm_binds {
+                let prev = env.insert(k.clone(), v);
+                saved.push((k, prev));
+            }
+            let res = eval_expr_mut(ctx, &arm.body, env, trace, depth);
+            for (k, prev) in saved.into_iter().rev() {
+                restore_binding(env, &k, prev);
+            }
+            return res;
         }
     }
     Err(EvalError::invalid("non-exhaustive match at runtime"))
@@ -824,20 +890,30 @@ fn eval_match(
 fn eval_quant(
     ctx: &EvalCtx<'_>,
     q: (QuantKind, &str, &QuantDomain, &Expr),
-    env: &BTreeMap<String, EvalVal>,
+    env: &mut BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
     let (kind, var, domain, body) = q;
     let elements: Vec<IrValue> = match domain {
-        QuantDomain::Collection(col_expr) => match eval_expr(ctx, col_expr, env, trace, depth)? {
-            EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
-            EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
-            _ => return Err(EvalError::invalid("quantifier domain must be List or Set")),
-        },
+        QuantDomain::Collection(col_expr) => {
+            match eval_expr_mut(ctx, col_expr, env, trace, depth)? {
+                EvalVal::Unknown { missing_slots } => {
+                    return Ok(EvalVal::Unknown { missing_slots });
+                }
+                EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
+                _ => return Err(EvalError::invalid("quantifier domain must be List or Set")),
+            }
+        }
         QuantDomain::Type(ty_expr) => {
             let rty = crate::verify_eval::resolve_quant_type(ty_expr, ctx.using_schemas, ctx.ir)?;
-            crate::verify_eval::enumerate_domain_values(ctx.ir, ctx.snapshot_id, &rty, ctx.control)?
+            crate::verify_eval::enumerate_domain_values_filtered(
+                ctx.ir,
+                ctx.snapshot_id,
+                &rty,
+                ctx.control,
+                ctx.excluded_subjects,
+            )?
         }
     };
 
@@ -854,22 +930,33 @@ fn eval_quant(
     }
 
     let mut missing = BTreeSet::new();
-    for el in elements {
-        ctx.check_ctrl()?;
-        let mut sub = env.clone();
-        sub.insert(var.to_owned(), EvalVal::Known(el));
-        let bv = eval_expr(ctx, body, &sub, trace, depth)?;
-        match (kind, bv) {
-            (QuantKind::Forall, EvalVal::Known(IrValue::Bool(false))) => {
-                return Ok(EvalVal::Known(IrValue::Bool(false)));
+    let mut short_circuit: Option<bool> = None;
+    let prev = env.get(var).cloned();
+    let res = (|| -> EvalResult<()> {
+        for el in elements {
+            ctx.check_ctrl()?;
+            env.insert(var.to_owned(), EvalVal::Known(el));
+            let bv = eval_expr_mut(ctx, body, env, trace, depth)?;
+            match (kind, bv) {
+                (QuantKind::Forall, EvalVal::Known(IrValue::Bool(false))) => {
+                    short_circuit = Some(false);
+                    return Ok(());
+                }
+                (QuantKind::Exists, EvalVal::Known(IrValue::Bool(true))) => {
+                    short_circuit = Some(true);
+                    return Ok(());
+                }
+                (_, EvalVal::Known(IrValue::Bool(_))) => {}
+                (_, EvalVal::Unknown { missing_slots }) => missing.extend(missing_slots),
+                _ => return Err(EvalError::invalid("quantifier body must return Bool")),
             }
-            (QuantKind::Exists, EvalVal::Known(IrValue::Bool(true))) => {
-                return Ok(EvalVal::Known(IrValue::Bool(true)));
-            }
-            (_, EvalVal::Known(IrValue::Bool(_))) => {}
-            (_, EvalVal::Unknown { missing_slots }) => missing.extend(missing_slots),
-            _ => return Err(EvalError::invalid("quantifier body must return Bool")),
         }
+        Ok(())
+    })();
+    restore_binding(env, var, prev);
+    res?;
+    if let Some(b) = short_circuit {
+        return Ok(EvalVal::Known(IrValue::Bool(b)));
     }
 
     if !missing.is_empty() {

@@ -8,7 +8,7 @@ pub(crate) use archsig_eval::{
 };
 use archsig_ir::store::{
     CommandCacheKey, StoredHandle, compute_handle_id, load_cached_response, load_evidence,
-    load_handle, save_cached_response, save_evidence, save_handle,
+    load_handle, save_cached_response, save_evidence_opts, save_handle_opts,
 };
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate,
@@ -36,6 +36,7 @@ pub struct CompileCtx<'a> {
     pub state_dir: Option<&'a Path>,
     pub control: &'a Control,
     pub no_cache: bool,
+    pub no_fsync: bool,
     pub source_freshness: SourceFreshness,
 }
 
@@ -239,7 +240,7 @@ pub fn try_load_cached_compute(
         .map(|p| p.source_freshness)
         != Some(ctx.source_freshness)
     {
-        save_handle(
+        save_handle_opts(
             sd,
             &StoredHandle {
                 handle,
@@ -247,6 +248,7 @@ pub fn try_load_cached_compute(
                 ir_digest: ctx.ir.ir_digest.clone(),
                 envelope: cached_env.clone(),
             },
+            ctx.no_fsync,
         )?;
     }
     Ok(Some((cached_env, ev)))
@@ -352,8 +354,8 @@ pub fn finalize_compute_outcome(
     };
 
     if let Some(sd) = ctx.state_dir {
-        save_evidence(sd, &handle, &evidence)?;
-        save_handle(
+        save_evidence_opts(sd, &handle, &evidence, ctx.no_fsync)?;
+        save_handle_opts(
             sd,
             &StoredHandle {
                 handle,
@@ -361,6 +363,7 @@ pub fn finalize_compute_outcome(
                 ir_digest: ctx.ir.ir_digest.clone(),
                 envelope: envelope.clone(),
             },
+            ctx.no_fsync,
         )?;
         if let Some(ck) = cache_key
             && !ctx.no_cache

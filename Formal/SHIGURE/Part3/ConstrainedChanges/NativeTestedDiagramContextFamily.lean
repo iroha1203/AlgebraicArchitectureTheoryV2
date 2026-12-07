@@ -240,9 +240,8 @@ theorem basedFixedPointNativeSquare_naturality
       ((basedCompletionRealizationPoint anchor N
         ((H.app anchor.base).obj a)).naturality f).hom.app
         (Discrete.mk PUnit.unit) := by
-  simpa only [basedCompletionRealizationPoint, basedCompletionRealizationComparison,
-    basedFixedPointNativeSquare, NatIso.ofComponents_hom_app, Functor.const,
-    Functor.comp_obj] using
+  simpa only [basedCompletionRealizationPoint_naturality_hom_app, basedCompletionRealizationPoint_app_obj,
+    basedFixedPointNativeSquare, NatIso.ofComponents_hom_app, Functor.comp_obj] using
     originalPointTriangle H (anchor.arrow S) f (anchor.arrow T)
       (anchor.triangle f) a
 

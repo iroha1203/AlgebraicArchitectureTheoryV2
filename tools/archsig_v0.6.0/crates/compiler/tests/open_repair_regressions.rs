@@ -38,6 +38,7 @@ fn run_closed(
         state_dir: None::<&Path>,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_verify(

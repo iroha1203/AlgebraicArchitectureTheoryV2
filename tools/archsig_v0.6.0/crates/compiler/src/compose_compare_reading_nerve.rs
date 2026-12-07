@@ -892,6 +892,7 @@ fn eval_inv_violation_on_snap(
         module_name: &inv.module,
         using_schemas: &snap.using_schemas,
         control: Some(control),
+        excluded_subjects: None,
     };
     for (sid, subj) in &snap.subjects {
         if subj.type_qname != tq {

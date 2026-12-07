@@ -100,6 +100,7 @@ archmap F12Map using F12Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -243,6 +244,7 @@ archmap H3Map using H3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -354,6 +356,7 @@ archmap T45Map using T45Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -461,6 +464,7 @@ archmap D67Map using D67Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -521,6 +525,7 @@ archmap D67Map using D67Sch {
         state_dir: None,
         control: &sig_ctl,
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (int_env, _) = compile_and_run_diff(

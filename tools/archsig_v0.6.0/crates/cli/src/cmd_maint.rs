@@ -231,46 +231,54 @@ pub(crate) fn run_fmt(
     targets.sort();
     targets.dedup();
 
-    let jobs = global.jobs.min(targets.len().max(1));
+    type FmtTaskResult = IrResult<(PathBuf, String, bool)>;
+    let jobs = global.jobs.min(targets.len().max(1)).max(1);
     let shared_ctrl = control.shared();
-    let mut results: BTreeMap<usize, IrResult<(PathBuf, String, bool)>> = BTreeMap::new();
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let results_buf: Vec<std::sync::Mutex<Option<FmtTaskResult>>> =
+        (0..targets.len()).map(|_| std::sync::Mutex::new(None)).collect();
     std::thread::scope(|scope| {
-        let mut handles = Vec::new();
-        for (idx, path) in targets.iter().enumerate() {
-            let max_b = global.max_file_bytes;
+        for _ in 0..jobs {
             let worker_shared = shared_ctrl.clone();
-            handles.push((
-                idx,
-                scope.spawn(move || -> IrResult<(PathBuf, String, bool)> {
-                    let worker_ctrl = worker_shared.into_control();
-                    if let Err(sig) = worker_ctrl.checkpoint(Checkpoint::Work) {
-                        return Err(IrError::internal(
+            let targets_ref = &targets;
+            let next_ref = &next_idx;
+            let out_ref = &results_buf;
+            let max_b = global.max_file_bytes;
+            scope.spawn(move || {
+                let worker_ctrl = worker_shared.into_control();
+                loop {
+                    let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(path) = targets_ref.get(idx) else {
+                        break;
+                    };
+                    let item = if let Err(sig) = worker_ctrl.checkpoint(Checkpoint::Work) {
+                        Err(IrError::internal(
                             "interrupted",
                             format!("interrupted ({})", sig.wire()),
-                        ));
+                        ))
+                    } else {
+                        read_bounded_utf8(path, max_b).and_then(|orig| {
+                            let formatted = format_dsl_by_ext(path, &orig)?;
+                            let changed = formatted != orig;
+                            Ok((path.clone(), formatted, changed))
+                        })
+                    };
+                    if let Ok(mut slot) = out_ref[idx].lock() {
+                        *slot = Some(item);
                     }
-                    let orig = read_bounded_utf8(path, max_b)?;
-                    let formatted = format_dsl_by_ext(path, &orig)?;
-                    let changed = formatted != orig;
-                    Ok((path.clone(), formatted, changed))
-                }),
-            ));
-            if handles.len() >= jobs {
-                for (i, h) in handles.drain(..) {
-                    let r = h.join().unwrap_or_else(|_| {
-                        Err(IrError::internal("thread_panic", "fmt worker failed"))
-                    });
-                    results.insert(i, r);
                 }
-            }
-        }
-        for (i, h) in handles {
-            let r = h
-                .join()
-                .unwrap_or_else(|_| Err(IrError::internal("thread_panic", "fmt worker failed")));
-            results.insert(i, r);
+            });
         }
     });
+    let mut results: BTreeMap<usize, IrResult<(PathBuf, String, bool)>> = BTreeMap::new();
+    for (idx, cell) in results_buf.into_iter().enumerate() {
+        let item = cell
+            .into_inner()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| Err(IrError::internal("thread_panic", "fmt worker failed")));
+        results.insert(idx, item);
+    }
 
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("fmt", sig), None, true));
@@ -552,7 +560,7 @@ pub(crate) fn run_status(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let ctx = load_workspace_context(global, cwd, stderr)?;
+    let mut ctx = load_workspace_context(global, cwd, stderr)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("status", sig), None, true));
     }

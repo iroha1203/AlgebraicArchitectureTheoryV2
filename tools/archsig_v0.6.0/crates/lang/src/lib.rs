@@ -9,4 +9,5 @@ pub mod lexer;
 pub mod lock;
 pub mod parser;
 pub mod record;
+pub mod source_cache;
 pub mod span;

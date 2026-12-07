@@ -23,7 +23,7 @@ pub use envelope::{
 };
 pub use error::{IrError, IrResult};
 pub use json_wire::{WireJson, parse_wire_json};
-pub use lower::{lower_bundle, lower_value_expr};
+pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
     DependencyGraph, ExprClass, FieldState, IrAliasCandidate, IrAllowRule, IrCandidate, IrChange,
@@ -37,5 +37,5 @@ pub use provenance::{
 pub use store::{
     CommandCacheKey, HandleRef, LoadedHandle, StoredHandle, compute_handle_id,
     load_cached_response, load_evidence, load_handle, load_handle_checked, save_cached_response,
-    save_evidence, save_handle, validate_handle_id,
+    save_evidence, save_evidence_opts, save_handle, save_handle_opts, validate_handle_id,
 };

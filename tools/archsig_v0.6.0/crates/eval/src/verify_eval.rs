@@ -1,7 +1,9 @@
 //! 基本 Evaluator・全称展開・`--eval` / `--bind` / スナップショット解決。
 
 use crate::error::{EvalError, EvalResult};
-use crate::expr::{EvalCtx, GuardedEval, eval_guarded_formula_classified, eval_view_call};
+use crate::expr::{
+    EvalCtx, GuardedEval, eval_guarded_formula_classified_mut, eval_view_call,
+};
 use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
@@ -15,6 +17,7 @@ use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// 基本評価の入力オプション。
 #[derive(Clone, Debug, Default)]
@@ -23,6 +26,7 @@ pub struct VerifyEvalOptions {
     pub targets: Vec<String>,
     pub bindings: BTreeMap<String, (String, String)>,
     pub overlay: Option<SnapshotOverlay>,
+    pub excluded_subjects: Option<BTreeSet<String>>,
 }
 
 /// `--eval <view>` の実行結果。
@@ -168,6 +172,7 @@ pub fn evaluate_view(
         module_name: &view.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: opts.excluded_subjects.as_ref(),
     };
     let value = eval_view_call(&ctx, view, &args, &mut trace, 0)?;
     Ok(ViewEvalOutcome {
@@ -183,6 +188,16 @@ pub fn evaluate_invariants(
     ir: &UnifiedIr,
     opts: &VerifyEvalOptions,
     control: Option<&Control>,
+) -> EvalResult<Vec<InvariantEvalOutcome>> {
+    evaluate_invariants_with_jobs(ir, opts, control, 1)
+}
+
+/// ワーカー数 `--jobs` を指定して全不変条件を評価する（`jobs > 1` かつ大規模タプル空間時は決定的チャンク並列化）。
+pub fn evaluate_invariants_with_jobs(
+    ir: &UnifiedIr,
+    opts: &VerifyEvalOptions,
+    control: Option<&Control>,
+    jobs: usize,
 ) -> EvalResult<Vec<InvariantEvalOutcome>> {
     let snap_id = resolve_target_snapshot(ir, opts.snapshot.as_deref())?;
     let snap = &ir.object_model.snapshots[&snap_id];
@@ -202,8 +217,15 @@ pub fn evaluate_invariants(
 
     let mut results = Vec::with_capacity(selected.len());
     for inv in selected {
-        let status =
-            evaluate_single_invariant(ir, &snap_id, &snap.using_schemas, inv, opts, control)?;
+        let status = evaluate_single_invariant(
+            ir,
+            &snap_id,
+            &snap.using_schemas,
+            inv,
+            opts,
+            control,
+            jobs.max(1),
+        )?;
         results.push(InvariantEvalOutcome {
             qname: inv.qname.clone(),
             role: inv.role,
@@ -220,6 +242,7 @@ fn evaluate_single_invariant(
     inv: &IrInvariant,
     opts: &VerifyEvalOptions,
     control: Option<&Control>,
+    jobs: usize,
 ) -> EvalResult<InvariantStatus> {
     if !inv.scalar_params.is_empty() {
         return Ok(InvariantStatus::Undetermined {
@@ -255,7 +278,8 @@ fn evaluate_single_invariant(
                 }],
             ));
         } else {
-            let candidates = matching_subjects(snap, pty, snap_id)?;
+            let candidates =
+                matching_subjects_filtered(snap, pty, snap_id, opts.excluded_subjects.as_ref())?;
             param_domains.push((pname.clone(), candidates));
         }
     }
@@ -277,6 +301,27 @@ fn evaluate_single_invariant(
         }
     }
 
+    #[cfg(test)]
+    let has_probe = control.is_some_and(Control::has_probe);
+    #[cfg(not(test))]
+    let has_probe = false;
+
+    const PARALLEL_TUPLE_THRESHOLD: usize = 256;
+    if jobs > 1 && total_tuples >= PARALLEL_TUPLE_THRESHOLD && !has_probe && !param_domains.is_empty()
+    {
+        return evaluate_single_invariant_parallel(
+            ir,
+            snap_id,
+            using_schemas,
+            inv,
+            opts,
+            control,
+            &param_domains,
+            total_tuples,
+            jobs,
+        );
+    }
+
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
@@ -285,6 +330,7 @@ fn evaluate_single_invariant(
         module_name: &inv.module,
         using_schemas,
         control,
+        excluded_subjects: opts.excluded_subjects.as_ref(),
     };
 
     let mut env = BTreeMap::new();
@@ -304,6 +350,17 @@ fn evaluate_single_invariant(
     let missing_acc = rstate.missing_acc;
     let unknown_locs = rstate.unknown_locs;
 
+    finalize_single_invariant_status(inv, outcome, checked, not_applicable, missing_acc, unknown_locs)
+}
+
+fn finalize_single_invariant_status(
+    inv: &IrInvariant,
+    outcome: Option<(BTreeMap<String, EvalVal>, EvalTrace)>,
+    checked: usize,
+    not_applicable: usize,
+    missing_acc: BTreeSet<SlotKey>,
+    unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+) -> EvalResult<InvariantStatus> {
     if let Some((counter_env, trace)) = outcome {
         let mut pretty_binds = BTreeMap::new();
         for (k, v) in counter_env {
@@ -345,6 +402,186 @@ fn evaluate_single_invariant(
     })
 }
 
+#[derive(Default)]
+struct ParallelTupleChunkResult {
+    checked: usize,
+    not_applicable: usize,
+    missing_acc: BTreeSet<SlotKey>,
+    unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+    best_refuted: Option<(usize, BTreeMap<String, EvalVal>, EvalTrace)>,
+    first_non_int_err: Option<(usize, EvalError)>,
+    interrupted: Option<EvalError>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_single_invariant_parallel(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    using_schemas: &[String],
+    inv: &IrInvariant,
+    opts: &VerifyEvalOptions,
+    control: Option<&Control>,
+    param_domains: &[(String, Vec<IrValue>)],
+    total_tuples: usize,
+    jobs: usize,
+) -> EvalResult<InvariantStatus> {
+    const CHUNK_SIZE: usize = 64;
+    let next_chunk = AtomicUsize::new(0);
+    let earliest_refuted = AtomicUsize::new(usize::MAX);
+    let worker_count = jobs.min(total_tuples.div_ceil(CHUNK_SIZE)).max(1);
+    let shared_ctrl = control.map(Control::shared);
+
+    let worker_results: Vec<ParallelTupleChunkResult> = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(worker_count);
+        for _ in 0..worker_count {
+            let shared_c = shared_ctrl.clone();
+            let next_ref = &next_chunk;
+            let earliest_ref = &earliest_refuted;
+            handles.push(scope.spawn(move || {
+                let worker_ctrl = shared_c.map(|s| s.into_control());
+                let ctx = EvalCtx {
+                    ir,
+                    snapshot_id: snap_id,
+                    overlay: opts.overlay.as_ref(),
+                    post_overlay: None,
+                    module_name: &inv.module,
+                    using_schemas,
+                    control: worker_ctrl.as_ref(),
+                    excluded_subjects: opts.excluded_subjects.as_ref(),
+                };
+                let mut res = ParallelTupleChunkResult::default();
+                let mut env: BTreeMap<String, EvalVal> = BTreeMap::new();
+                'chunk_loop: loop {
+                    let chunk_idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                    let start = chunk_idx.saturating_mul(CHUNK_SIZE);
+                    if start >= total_tuples || start >= earliest_ref.load(Ordering::Acquire) {
+                        break;
+                    }
+                    let end = start.saturating_add(CHUNK_SIZE).min(total_tuples);
+                    for tuple_idx in start..end {
+                        if tuple_idx >= earliest_ref.load(Ordering::Acquire) {
+                            break 'chunk_loop;
+                        }
+                        if let Some(ctl) = worker_ctrl.as_ref()
+                            && let Err(sig) = ctl.checkpoint(Checkpoint::FiniteIteration)
+                        {
+                            res.interrupted =
+                                Some(EvalError::interrupted(sig, "invariant evaluation cancelled"));
+                            break 'chunk_loop;
+                        }
+                        let mut rem = tuple_idx;
+                        for (pname, vals) in param_domains.iter().rev() {
+                            let pick = rem % vals.len();
+                            rem /= vals.len();
+                            env.insert(pname.clone(), EvalVal::Known(vals[pick].clone()));
+                        }
+                        let mut trace = EvalTrace::default();
+                        let val = match eval_guarded_formula_classified_mut(
+                            &ctx,
+                            inv.raw_ast.when_expr.as_ref(),
+                            &inv.raw_ast.body,
+                            &mut env,
+                            &mut trace,
+                        ) {
+                            Ok(GuardedEval::NotApplicable) => {
+                                res.not_applicable += 1;
+                                continue;
+                            }
+                            Ok(GuardedEval::UnknownGuard { missing_slots }) => {
+                                res.missing_acc.extend(missing_slots);
+                                res.unknown_locs.extend(trace.accessed_provenances);
+                                continue;
+                            }
+                            Ok(GuardedEval::Evaluated(v)) => {
+                                res.checked += 1;
+                                v
+                            }
+                            Err(e @ EvalError::Interrupted { .. }) => {
+                                res.interrupted = Some(e);
+                                break 'chunk_loop;
+                            }
+                            Err(e) => {
+                                res.first_non_int_err = Some((tuple_idx, e));
+                                break 'chunk_loop;
+                            }
+                        };
+                        match val {
+                            EvalVal::Known(IrValue::Bool(true)) => {}
+                            EvalVal::Known(IrValue::Bool(false)) => {
+                                earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
+                                res.best_refuted = Some((tuple_idx, env.clone(), trace));
+                                break 'chunk_loop;
+                            }
+                            EvalVal::Unknown { missing_slots } => {
+                                res.missing_acc.extend(missing_slots);
+                                res.unknown_locs.extend(trace.accessed_provenances);
+                            }
+                            _ => {
+                                res.first_non_int_err = Some((
+                                    tuple_idx,
+                                    EvalError::invalid(format!(
+                                        "invariant `{}` must evaluate to Bool",
+                                        inv.qname
+                                    )),
+                                ));
+                                break 'chunk_loop;
+                            }
+                        }
+                    }
+                }
+                res
+            }));
+        }
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join().unwrap_or_else(|_| ParallelTupleChunkResult {
+                    interrupted: Some(EvalError::Ir("verify tuple worker panicked".to_owned())),
+                    ..Default::default()
+                })
+            })
+            .collect()
+    });
+
+    let mut checked = 0usize;
+    let mut not_applicable = 0usize;
+    let mut missing_acc = BTreeSet::new();
+    let mut unknown_locs = BTreeSet::new();
+    let mut best_refuted: Option<(usize, BTreeMap<String, EvalVal>, EvalTrace)> = None;
+    let mut first_non_int_err: Option<(usize, EvalError)> = None;
+
+    for w in worker_results {
+        if let Some(e) = w.interrupted {
+            return Err(e);
+        }
+        checked += w.checked;
+        not_applicable += w.not_applicable;
+        missing_acc.extend(w.missing_acc);
+        unknown_locs.extend(w.unknown_locs);
+        if let Some((idx, env, trace)) = w.best_refuted
+            && best_refuted.as_ref().is_none_or(|(b_idx, _, _)| idx < *b_idx)
+        {
+            best_refuted = Some((idx, env, trace));
+        }
+        if let Some((idx, e)) = w.first_non_int_err
+            && first_non_int_err
+                .as_ref()
+                .is_none_or(|(b_idx, _)| idx < *b_idx)
+        {
+            first_non_int_err = Some((idx, e));
+        }
+    }
+
+    let min_refuted_idx = best_refuted.as_ref().map_or(usize::MAX, |(i, _, _)| *i);
+    if let Some((e_idx, e)) = first_non_int_err
+        && e_idx < min_refuted_idx
+    {
+        return Err(e);
+    }
+    let outcome = best_refuted.map(|(_, env, trace)| (env, trace));
+    finalize_single_invariant_status(inv, outcome, checked, not_applicable, missing_acc, unknown_locs)
+}
+
 struct TupleEvalAcc<'a> {
     ctx: &'a EvalCtx<'a>,
     inv: &'a IrInvariant,
@@ -367,7 +604,7 @@ fn recurse_tuples(
     }
     if idx == acc.domains.len() {
         let mut trace = EvalTrace::default();
-        let val = match eval_guarded_formula_classified(
+        let val = match eval_guarded_formula_classified_mut(
             acc.ctx,
             acc.inv.raw_ast.when_expr.as_ref(),
             &acc.inv.raw_ast.body,
@@ -444,10 +681,11 @@ fn check_bound_subject_type(
     Ok(())
 }
 
-fn matching_subjects(
+fn matching_subjects_filtered(
     snap: &archsig_ir::IrSnapshot,
     ty: &ResolvedType,
     snap_id: &str,
+    excluded: Option<&BTreeSet<String>>,
 ) -> EvalResult<Vec<IrValue>> {
     let target_q = match ty {
         ResolvedType::Entity(q)
@@ -460,11 +698,13 @@ fn matching_subjects(
             )));
         }
     };
-    Ok(snap
-        .subjects
+    let Some(ids) = snap.subjects_by_type.get(target_q) else {
+        return Ok(Vec::new());
+    };
+    Ok(ids
         .iter()
-        .filter(|(_, s)| s.type_qname == target_q)
-        .map(|(id, _)| IrValue::SubjectRef {
+        .filter(|id| !excluded.is_some_and(|ex| ex.contains(*id)))
+        .map(|id| IrValue::SubjectRef {
             snapshot: snap_id.to_owned(),
             subject: id.clone(),
         })
@@ -477,6 +717,17 @@ pub fn enumerate_domain_values(
     snapshot_id: &str,
     ty: &ResolvedType,
     control: Option<&Control>,
+) -> EvalResult<Vec<IrValue>> {
+    enumerate_domain_values_filtered(ir, snapshot_id, ty, control, None)
+}
+
+/// 除外 subject 集合を適用して有限型・エンティティ型の値集合を列挙する。
+pub fn enumerate_domain_values_filtered(
+    ir: &UnifiedIr,
+    snapshot_id: &str,
+    ty: &ResolvedType,
+    control: Option<&Control>,
+    excluded: Option<&BTreeSet<String>>,
 ) -> EvalResult<Vec<IrValue>> {
     if let Some(ctl) = control {
         ctl.checkpoint(Checkpoint::FiniteIteration)
@@ -526,7 +777,9 @@ pub fn enumerate_domain_values(
         }
         ResolvedType::Option(inner) => {
             let mut vals = vec![IrValue::None];
-            for iv in enumerate_domain_values(ir, snapshot_id, inner, control)? {
+            for iv in
+                enumerate_domain_values_filtered(ir, snapshot_id, inner, control, excluded)?
+            {
                 vals.push(IrValue::Some(Box::new(iv)));
             }
             Ok(vals)
@@ -536,7 +789,7 @@ pub fn enumerate_domain_values(
         | ResolvedType::Owned { .. }
         | ResolvedType::Arrow(_) => {
             let snap = &ir.object_model.snapshots[snapshot_id];
-            matching_subjects(snap, ty, snapshot_id)
+            matching_subjects_filtered(snap, ty, snapshot_id, excluded)
         }
         other => Err(EvalError::undetermined(
             UndeterminedCode::FiniteEnumerationOutOfScope,

@@ -12,23 +12,42 @@ use crate::model::{
     IrInterpretation, IrRat, IrSnapshot, IrSubject, IrValue, ObjectModel, UnifiedIr,
     VisibilityCover,
 };
-use crate::provenance::{ProvenanceRef, resolve_provenance, resolve_provenance_with_anchor};
+use crate::provenance::{
+    ProvenanceRef, resolve_provenance_cached, resolve_provenance_with_anchor_cached,
+};
 use archsig_lang::ast::archmap::{SourceAnchor, ValueExpr, ValueExprKind};
 use archsig_lang::ast::lock::LockFile;
 use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::digest::compute_schema_digests;
 use archsig_lang::fmt::expr::format_expr;
+use archsig_lang::source_cache::SourceFileCache;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// 検証済み DSL バンドルから不変の 8 コンポーネント `UnifiedIr` を構成する。
 pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult<UnifiedIr> {
-    let origins = build_provenances(bundle, root_dir)?;
+    let mut source_cache = SourceFileCache::default();
+    lower_bundle_with_cache(bundle, root_dir, &mut source_cache)
+}
+
+/// 共有 `SourceFileCache` を使って `CheckedBundle` を `UnifiedIr` へローワリングする。
+pub fn lower_bundle_with_cache(
+    bundle: &CheckedBundle,
+    root_dir: Option<&Path>,
+    source_cache: &mut SourceFileCache,
+) -> IrResult<UnifiedIr> {
+    let origins = build_provenances(bundle, root_dir, source_cache)?;
     let mut fact_prov_cache: BTreeMap<(String, Option<String>), ProvenanceRef> = BTreeMap::new();
-    let object_model = build_object_model(bundle, &origins, root_dir, &mut fact_prov_cache)?;
-    let candidate_family =
-        build_candidate_family(bundle, &origins, root_dir, &mut fact_prov_cache)?;
+    let object_model =
+        build_object_model(bundle, &origins, root_dir, &mut fact_prov_cache, source_cache)?;
+    let candidate_family = build_candidate_family(
+        bundle,
+        &origins,
+        root_dir,
+        &mut fact_prov_cache,
+        source_cache,
+    )?;
 
     let mut decl_kind_lookup = BTreeMap::new();
     for (mn, lm) in &bundle.laws.modules {
@@ -50,8 +69,14 @@ pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult
     };
 
     let constraint_system = ConstraintSystem { invariants };
-    let operation_system =
-        lower_operation_system(bundle, &origins, root_dir, &mut fact_prov_cache, &visibility_cover.views)?;
+    let operation_system = lower_operation_system(
+        bundle,
+        &origins,
+        root_dir,
+        &mut fact_prov_cache,
+        source_cache,
+        &visibility_cover.views,
+    )?;
     let change_model = lower_change_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
     let correspondence_model =
         lower_correspondence_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
@@ -88,11 +113,15 @@ pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult
 fn build_provenances(
     bundle: &CheckedBundle,
     root_dir: Option<&Path>,
+    source_cache: &mut SourceFileCache,
 ) -> IrResult<BTreeMap<String, ProvenanceRef>> {
     let lock: Option<&LockFile> = bundle.lock.as_ref();
     let mut out = BTreeMap::new();
     for (oid, origin) in &bundle.archmap.origins {
-        out.insert(oid.clone(), resolve_provenance(origin, lock, root_dir)?);
+        out.insert(
+            oid.clone(),
+            resolve_provenance_cached(origin, lock, root_dir, Some(source_cache))?,
+        );
     }
     Ok(out)
 }
@@ -104,6 +133,7 @@ pub(crate) fn resolve_fact_provenance(
     bundle: &CheckedBundle,
     root_dir: Option<&Path>,
     cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
+    source_cache: &mut SourceFileCache,
 ) -> IrResult<ProvenanceRef> {
     let base = &origins[origin_id];
     let Some(anc) = fact_anchor else {
@@ -121,11 +151,12 @@ pub(crate) fn resolve_fact_provenance(
     if let Some(hit) = cache.get(&key) {
         return Ok(hit.clone());
     }
-    let resolved = resolve_provenance_with_anchor(
+    let resolved = resolve_provenance_with_anchor_cached(
         origin_checked,
         Some(anc),
         bundle.lock.as_ref(),
         root_dir,
+        Some(source_cache),
     )?;
     cache.insert(key, resolved.clone());
     Ok(resolved)
@@ -136,6 +167,7 @@ fn build_object_model(
     origins: &BTreeMap<String, ProvenanceRef>,
     root_dir: Option<&Path>,
     fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
+    source_cache: &mut SourceFileCache,
 ) -> IrResult<ObjectModel> {
     let mut aligns = Vec::new();
     for s in bundle.schemas.schemas.values() {
@@ -185,6 +217,7 @@ fn build_object_model(
                         bundle,
                         root_dir,
                         fact_cache,
+                        source_cache,
                     )?;
                     fields.insert(
                         fname,
@@ -218,6 +251,7 @@ fn build_object_model(
                 bundle,
                 root_dir,
                 fact_cache,
+                source_cache,
             )?;
             subjects.insert(
                 subj_id.clone(),
@@ -234,6 +268,7 @@ fn build_object_model(
                 },
             );
         }
+        let subjects_by_type = IrSnapshot::build_subjects_by_type(&subjects);
         snapshots.insert(
             sid.clone(),
             IrSnapshot {
@@ -243,6 +278,7 @@ fn build_object_model(
                 provenance: origins[&msnap.by_origin].clone(),
                 using_schemas: msnap.using_schemas.clone(),
                 subjects,
+                subjects_by_type,
             },
         );
     }
@@ -286,6 +322,7 @@ fn build_candidate_family(
     origins: &BTreeMap<String, ProvenanceRef>,
     root_dir: Option<&Path>,
     fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
+    source_cache: &mut SourceFileCache,
 ) -> IrResult<CandidateFamily> {
     let mut candidates_by_snapshot = BTreeMap::new();
     let mut aliases_by_snapshot = BTreeMap::new();
@@ -299,6 +336,7 @@ fn build_candidate_family(
                 bundle,
                 root_dir,
                 fact_cache,
+                source_cache,
             )?;
             cands.push(IrCandidate {
                 snapshot: sid.clone(),
@@ -321,6 +359,7 @@ fn build_candidate_family(
                 bundle,
                 root_dir,
                 fact_cache,
+                source_cache,
             )?;
             aliases.push(IrAliasCandidate {
                 snapshot: sid.clone(),
@@ -345,6 +384,7 @@ fn build_candidate_family(
                 bundle,
                 root_dir,
                 fact_cache,
+                source_cache,
             )?;
             branch_origins.push((b.id.clone(), prov));
         }

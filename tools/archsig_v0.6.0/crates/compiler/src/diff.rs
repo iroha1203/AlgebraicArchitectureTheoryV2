@@ -435,6 +435,7 @@ fn run_diff_snapshots(
         targets: req.targets.clone(),
         bindings: BTreeMap::new(),
         overlay: None,
+        excluded_subjects: None,
     };
     let base_evals = match evaluate_invariants(ctx.ir, &base_opts, Some(ctx.control)) {
         Ok(v) => v,
@@ -464,6 +465,7 @@ fn run_diff_snapshots(
         targets: req.targets.clone(),
         bindings: BTreeMap::new(),
         overlay: after_overlay_opt.clone(),
+        excluded_subjects: None,
     };
     let after_evals = match evaluate_invariants(ctx.ir, &after_opts, Some(ctx.control)) {
         Ok(v) => v,

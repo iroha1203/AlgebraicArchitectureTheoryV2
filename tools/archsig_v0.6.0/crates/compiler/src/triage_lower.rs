@@ -8,14 +8,17 @@ use crate::inv_support::{
 use crate::poly_lower::{
     PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
 };
+use crate::snapshot_ref_graph::SnapshotRefGraph;
+use crate::triage::push_triage_non_scalar_violation;
+use crate::triage_lower_fast::{
+    TriageInvVaryingIndex, build_inv_varying_index, build_triage_varying_coords,
+    eval_singleton_triage_subject,
+};
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrRat, IrSnapshot, IrSubject, IrValue};
-use archsig_ir::{
-    Finding, FindingKind, IrInvariant, Severity, UndeterminedCode, UnifiedIr, WireJson,
-    provenance_to_location,
-};
+use archsig_ir::{Finding, IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
@@ -47,6 +50,7 @@ pub(crate) struct LoweredTriageConstraints {
     pub missing_slots: BTreeSet<SlotKey>,
     pub non_scalar_violations: Vec<Finding>,
     pub stop: Option<TriageEvalUndetermined>,
+    pub singleton_tautology: Option<(String, String, ScalarLit)>,
 }
 
 fn is_coord_in_candidates(lc: &TriageLowerCtx<'_>, subj_id: &str, fname: &str) -> bool {
@@ -61,55 +65,13 @@ fn is_coord_in_candidates(lc: &TriageLowerCtx<'_>, subj_id: &str, fname: &str) -
         })
 }
 
-fn collect_violation_locations(
-    lc: &TriageLowerCtx<'_>,
-    inv: &IrInvariant,
-    subj_opt: Option<&IrSubject>,
-) -> Vec<archsig_ir::SourceLocation> {
-    let mut locs: Vec<_> = provenance_to_location(&lc.snap.provenance)
-        .into_iter()
-        .collect();
-    if let Some(subj) = subj_opt {
-        if let Some(sl) = provenance_to_location(&subj.provenance)
-            && !locs.contains(&sl)
-        {
-            locs.push(sl);
-        }
-    } else {
-        for subj in lc.snap.subjects.values() {
-            if inv
-                .support_fields
-                .iter()
-                .any(|(ent, _)| entity_matches_qname(&subj.type_qname, ent))
-                && let Some(sl) = provenance_to_location(&subj.provenance)
-                && !locs.contains(&sl)
-            {
-                locs.push(sl);
-            }
-        }
-    }
-    locs
-}
-
-fn push_non_scalar_violation(
+pub(crate) fn push_non_scalar_violation(
     lc: &TriageLowerCtx<'_>,
     inv: &IrInvariant,
     subj_opt: Option<&IrSubject>,
     non_scalar_violations: &mut Vec<Finding>,
 ) {
-    let suffix = subj_opt.map(|s| format!(".{}", s.id)).unwrap_or_default();
-    non_scalar_violations.push(Finding {
-        id: format!("triage.non_scalar_violation.{}{}", inv.qname, suffix),
-        kind: FindingKind::Conflict,
-        severity: Severity::Blocking,
-        code: "non_scalar_invariant_violation".to_owned(),
-        title: format!(
-            "invariant `{}` violated on non-scalar snapshot state",
-            inv.qname
-        ),
-        detail: WireJson::obj([("invariant", WireJson::Str(inv.qname.clone()))]),
-        locations: collect_violation_locations(lc, inv, subj_opt),
-    });
+    push_triage_non_scalar_violation(lc.snap, inv, subj_opt, non_scalar_violations);
 }
 
 fn eval_and_record_non_scalar_or_missing(
@@ -125,6 +87,7 @@ fn eval_and_record_non_scalar_or_missing(
         targets: vec![inv.qname.clone()],
         bindings,
         overlay: None,
+        excluded_subjects: None,
     };
     let outcomes = evaluate_invariants(lc.ir, &opts, Some(lc.control))?;
     let Some(first) = outcomes.into_iter().next() else {
@@ -262,6 +225,7 @@ fn enumerate_allowed_tuples(
             targets: vec![inv.qname.clone()],
             bindings: bindings.clone(),
             overlay: Some(overlay),
+            excluded_subjects: None,
         };
         let outcomes = evaluate_invariants(lc.ir, &opts, Some(lc.control))?;
         if let Some(first) = outcomes.first() {
@@ -362,7 +326,7 @@ fn enumerate_with_expansion(
     }))
 }
 
-fn push_allowed_tuples(
+pub(crate) fn push_allowed_tuples(
     constraints: &mut Vec<RevisionConstraintSpec>,
     spec_id: String,
     related_coords: &[(String, String, String)],
@@ -486,31 +450,126 @@ fn lower_target_constraints(
     Ok(None)
 }
 
-fn build_triage_varying_coords(lc: &TriageLowerCtx<'_>) -> BTreeSet<String> {
-    let mut varying = BTreeSet::new();
-    for (coord, dom) in lc.coord_domains {
-        if dom.len() > 1 {
-            varying.insert(coord.clone());
+pub(crate) struct TriageInvEnv<'a> {
+    pub inv: &'a IrInvariant,
+    pub inv_info: &'a InvSupportInfo,
+    pub ref_graph: &'a SnapshotRefGraph,
+    pub varying_coords: &'a BTreeSet<String>,
+    pub varying_idx: &'a TriageInvVaryingIndex,
+    pub param_name: &'a str,
+}
+
+fn lower_single_triage_subject(
+    lc: &TriageLowerCtx<'_>,
+    env: &TriageInvEnv<'_>,
+    subj_id: &str,
+    subj: &IrSubject,
+) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
+    let mut sub_out = LoweredTriageConstraints::default();
+    let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
+        ir: lc.ir,
+        control: lc.control,
+        snap: lc.snap,
+        snap_id: lc.snap_id,
+        inv: env.inv,
+        root_id: subj_id,
+        info: env.inv_info,
+        overlay: None,
+        ref_graph: Some(env.ref_graph),
+        varying_coords: env.varying_coords,
+        varying_rev_reachable: Some(&env.varying_idx.varying_rev_reachable),
+        coord_domains: lc.coord_domains,
+        field_types: lc.field_types,
+    })?;
+    let mut seen_coords = BTreeSet::new();
+    let mut subj_related_coords = Vec::new();
+    let mut subj_has_uncovered_missing = false;
+    for rid in &reachable_ids {
+        if env.varying_idx.uncovered_missing_subjects.contains(rid) {
+            subj_has_uncovered_missing = true;
         }
-    }
-    for coord in lc.covered_missing_coords {
-        varying.insert(coord.clone());
-    }
-    for (sid, subj) in &lc.snap.subjects {
-        for (fname, fstate) in &subj.fields {
-            if matches!(fstate, FieldState::Missing { .. }) {
-                varying.insert(format!("{sid}.{fname}"));
+        if let Some(entries) = env.varying_idx.varying_by_subject.get(rid) {
+            for (coord, sid, fname) in entries {
+                if seen_coords.insert(coord.as_str()) {
+                    subj_related_coords.push((coord.clone(), sid.clone(), fname.clone()));
+                }
             }
         }
     }
-    varying
+    if subj_related_coords.is_empty() && !subj_has_uncovered_missing {
+        eval_singleton_triage_subject(lc, env, subj, &reachable_ids, &mut sub_out)?;
+        return Ok(sub_out);
+    }
+    let bindings = BTreeMap::from([(
+        env.param_name.to_owned(),
+        (lc.snap_id.to_owned(), subj_id.to_owned()),
+    )]);
+    let spec_id = format!("inv:{}:{subj_id}", env.inv.qname);
+    if let Some(stop) = lower_target_constraints(
+        lc,
+        MissingBranchInput {
+            inv: env.inv,
+            inv_info: env.inv_info,
+            related_coords: &subj_related_coords,
+            bindings,
+            subj_opt: Some(subj),
+            spec_id,
+            has_uncovered_missing: subj_has_uncovered_missing,
+        },
+        &mut sub_out,
+    )? {
+        sub_out.stop = Some(stop);
+    }
+    Ok(sub_out)
 }
 
+fn merge_triage_sub(
+    out: &mut LoweredTriageConstraints,
+    sub_out: LoweredTriageConstraints,
+) -> bool {
+    out.constraints.extend(sub_out.constraints);
+    out.missing_slots.extend(sub_out.missing_slots);
+    out.non_scalar_violations
+        .extend(sub_out.non_scalar_violations);
+    if out.singleton_tautology.is_none() {
+        out.singleton_tautology = sub_out.singleton_tautology;
+    }
+    if sub_out.stop.is_some() {
+        out.stop = sub_out.stop;
+        true
+    } else {
+        false
+    }
+}
+
+#[allow(dead_code)]
 pub(crate) fn lower_triage_constraints(
     lc: &TriageLowerCtx<'_>,
 ) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
+    lower_triage_constraints_with_jobs(lc, 1)
+}
+
+pub(crate) fn lower_triage_constraints_with_jobs(
+    lc: &TriageLowerCtx<'_>,
+    jobs: usize,
+) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
     let mut out = LoweredTriageConstraints::default();
     let varying_coords = build_triage_varying_coords(lc);
+    let mut ref_graph = SnapshotRefGraph::build(lc.snap, None);
+    let root_types: BTreeSet<String> = lc
+        .selected_invs
+        .iter()
+        .filter(|inv| inv.scalar_params.is_empty() && inv.entity_params.len() == 1)
+        .flat_map(|inv| {
+            lc.snap
+                .subjects
+                .values()
+                .filter(|subj| subject_matches_inv(subj, inv))
+                .map(|subj| subj.type_qname.clone())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    ref_graph.precompute_for_root_types(lc.snap, root_types);
 
     for inv in lc.selected_invs {
         if !inv.scalar_params.is_empty() {
@@ -528,68 +587,93 @@ pub(crate) fn lower_triage_constraints(
         let inv_info = analyze_invariant_support(lc.ir, &lc.snap.using_schemas, inv);
         if inv.entity_params.len() == 1 {
             let param_name = &inv.entity_params[0].0;
-            let mut matched_any = false;
-            for (subj_id, subj) in &lc.snap.subjects {
-                if !subject_matches_inv(subj, inv) {
-                    continue;
-                }
-                matched_any = true;
-                let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
-                    ir: lc.ir,
-                    control: lc.control,
-                    snap: lc.snap,
-                    snap_id: lc.snap_id,
-                    inv,
-                    root_id: subj_id,
-                    info: &inv_info,
-                    overlay: None,
-                    varying_coords: &varying_coords,
-                    coord_domains: lc.coord_domains,
-                    field_types: lc.field_types,
-                })?;
-                let mut seen_coords = BTreeSet::new();
-                let mut subj_related_coords = Vec::new();
-                let mut subj_has_uncovered_missing = false;
-                for rid in &reachable_ids {
-                    let Some(rsubj) = lc.snap.subjects.get(rid) else {
-                        continue;
-                    };
-                    for (fname, fstate) in &rsubj.fields {
-                        if !field_matches_support_set(rsubj, fname, &inv_info.support_fields) {
-                            continue;
-                        }
-                        let coord = format!("{rid}.{fname}");
-                        if matches!(fstate, FieldState::Missing { .. })
-                            && !lc.covered_missing_coords.contains(&coord)
-                        {
-                            subj_has_uncovered_missing = true;
-                        }
-                        if lc.coord_domains.contains_key(&coord)
-                            && seen_coords.insert(coord.clone())
-                        {
-                            subj_related_coords.push((coord, rid.clone(), fname.clone()));
-                        }
+            let varying_idx =
+                build_inv_varying_index(lc, &inv_info, &varying_coords, &ref_graph);
+            let inv_env = TriageInvEnv {
+                inv,
+                inv_info: &inv_info,
+                ref_graph: &ref_graph,
+                varying_coords: &varying_coords,
+                varying_idx: &varying_idx,
+                param_name,
+            };
+            let matching_subjs: Vec<(&String, &IrSubject)> = lc
+                .snap
+                .subjects
+                .iter()
+                .filter(|(_, s)| subject_matches_inv(s, inv))
+                .collect();
+            let matched_any = !matching_subjs.is_empty();
+
+            if jobs > 1 && matching_subjs.len() > 1 {
+                let worker_count = jobs.min(matching_subjs.len());
+                let shared_ctrl = lc.control.shared();
+                let next_idx = std::sync::atomic::AtomicUsize::new(0);
+                let results_buf: Vec<
+                    std::sync::Mutex<Option<archsig_eval::EvalResult<LoweredTriageConstraints>>>,
+                > = (0..matching_subjs.len())
+                    .map(|_| std::sync::Mutex::new(None))
+                    .collect();
+                let ir_ref = lc.ir;
+                let snap_id_ref = lc.snap_id;
+                let snap_ref = lc.snap;
+                let selected_invs_ref = lc.selected_invs;
+                let coeff_domain_ref = lc.coeff_domain;
+                let coord_domains_ref = lc.coord_domains;
+                let field_types_ref = lc.field_types;
+                let covered_ref = lc.covered_missing_coords;
+                let env_ref = &inv_env;
+                std::thread::scope(|scope| {
+                    for _ in 0..worker_count {
+                        let worker_shared = shared_ctrl.clone();
+                        let next_ref = &next_idx;
+                        let subjs_ref = &matching_subjs;
+                        let out_ref = &results_buf;
+                        scope.spawn(move || {
+                            let worker_ctrl = worker_shared.into_control();
+                            let worker_lc = TriageLowerCtx {
+                                ir: ir_ref,
+                                snap_id: snap_id_ref,
+                                snap: snap_ref,
+                                selected_invs: selected_invs_ref,
+                                coeff_domain: coeff_domain_ref,
+                                coord_domains: coord_domains_ref,
+                                field_types: field_types_ref,
+                                covered_missing_coords: covered_ref,
+                                control: &worker_ctrl,
+                            };
+                            loop {
+                                let idx =
+                                    next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                let Some(&(subj_id, subj)) = subjs_ref.get(idx) else {
+                                    break;
+                                };
+                                let res = lower_single_triage_subject(
+                                    &worker_lc, env_ref, subj_id, subj,
+                                );
+                                if let Ok(mut slot) = out_ref[idx].lock() {
+                                    *slot = Some(res);
+                                }
+                            }
+                        });
+                    }
+                });
+                for cell in results_buf {
+                    let sub_out = cell.into_inner().ok().flatten().unwrap_or_else(|| {
+                        Err(archsig_eval::EvalError::Ir(
+                            "triage worker panicked".to_owned(),
+                        ))
+                    })?;
+                    if merge_triage_sub(&mut out, sub_out) {
+                        return Ok(out);
                     }
                 }
-                let bindings = BTreeMap::from([(
-                    param_name.clone(),
-                    (lc.snap_id.to_owned(), subj_id.clone()),
-                )]);
-                if let Some(stop) = lower_target_constraints(
-                    lc,
-                    MissingBranchInput {
-                        inv,
-                        inv_info: &inv_info,
-                        related_coords: &subj_related_coords,
-                        bindings,
-                        subj_opt: Some(subj),
-                        spec_id: format!("inv:{}:{subj_id}", inv.qname),
-                        has_uncovered_missing: subj_has_uncovered_missing,
-                    },
-                    &mut out,
-                )? {
-                    out.stop = Some(stop);
-                    return Ok(out);
+            } else {
+                for (subj_id, subj) in matching_subjs {
+                    let sub_out = lower_single_triage_subject(lc, &inv_env, subj_id, subj)?;
+                    if merge_triage_sub(&mut out, sub_out) {
+                        return Ok(out);
+                    }
                 }
             }
             if !matched_any
@@ -642,6 +726,18 @@ pub(crate) fn lower_triage_constraints(
             out.stop = Some(stop);
             return Ok(out);
         }
+    }
+
+    if out.constraints.is_empty()
+        && out.stop.is_none()
+        && let Some((id, coord, val)) = out.singleton_tautology.take()
+    {
+        push_allowed_tuples(
+            &mut out.constraints,
+            id,
+            &[(coord, String::new(), String::new())],
+            vec![vec![val]],
+        );
     }
 
     Ok(out)

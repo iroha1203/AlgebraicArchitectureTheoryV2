@@ -72,6 +72,7 @@ fn eval_op_sequence(
             module_name: &op.module,
             using_schemas: &snap.using_schemas,
             control: Some(control),
+            excluded_subjects: None,
         };
         let env = BTreeMap::from([(
             ep.clone(),
@@ -231,6 +232,7 @@ pub(crate) fn check_translate_naturality(
                             module_name: &c.module,
                             using_schemas: &sl_snap.using_schemas,
                             control: Some(control),
+                            excluded_subjects: None,
                         };
                         let ectx_r = EvalCtx {
                             ir,
@@ -240,6 +242,7 @@ pub(crate) fn check_translate_naturality(
                             module_name: &c.module,
                             using_schemas: &sr_snap.using_schemas,
                             control: Some(control),
+                            excluded_subjects: None,
                         };
                         let env_l = BTreeMap::from([(
                             ln.to_owned(),
@@ -412,6 +415,7 @@ pub(crate) fn build_assembled_ir(
         }
     }
 
+    let subjects_by_type = archsig_ir::IrSnapshot::build_subjects_by_type(&subjects);
     out.object_model.snapshots.insert(
         synth_id.clone(),
         IrSnapshot {
@@ -430,6 +434,7 @@ pub(crate) fn build_assembled_ir(
             },
             using_schemas,
             subjects,
+            subjects_by_type,
         },
     );
     (out, synth_id)

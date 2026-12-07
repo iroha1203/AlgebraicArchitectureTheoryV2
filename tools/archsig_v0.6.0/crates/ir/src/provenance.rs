@@ -6,6 +6,7 @@ use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::ast::lock::{LockAnchorEntry, LockFile};
 use archsig_lang::check::archmap::CheckedOrigin;
 use archsig_lang::lock::read_rel_no_symlink;
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::SourceFile;
 use std::path::Path;
 
@@ -80,8 +81,13 @@ impl SourceLocation {
     }
 }
 
-/// `[start, end)` 半開バイト範囲を 1-based 両端包含 `(line_start, line_end)` へ逆写像する。
-pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+/// 構築済み `SourceFile` 上で `[start, end)` 半開バイト範囲を 1-based 両端包含 `(line_start, line_end)` へ逆写像する。
+pub fn byte_span_to_line_range_in_source(
+    sf: &SourceFile,
+    start: usize,
+    end: usize,
+) -> Option<(usize, usize)> {
+    let text = &sf.text;
     let bytes = text.as_bytes();
     if start > end
         || end > bytes.len()
@@ -90,7 +96,6 @@ pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(
     {
         return None;
     }
-    let sf = SourceFile::new(0, "<mem>".to_owned(), text.to_owned());
     let total_lines = sf.line_count();
     if total_lines == 0 {
         return Some((1, 1));
@@ -104,6 +109,12 @@ pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(
     Some((ls, le))
 }
 
+/// `[start, end)` 半開バイト範囲を 1-based 両端包含 `(line_start, line_end)` へ逆写像する。
+pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+    let sf = SourceFile::new(0, "<mem>".to_owned(), text.to_owned());
+    byte_span_to_line_range_in_source(&sf, start, end)
+}
+
 /// `CheckedOrigin`・任意の `LockFile`・任意のワークスペース `root_dir` から `ProvenanceRef` を解決する。
 pub fn resolve_provenance(
     origin: &CheckedOrigin,
@@ -113,12 +124,33 @@ pub fn resolve_provenance(
     resolve_provenance_with_anchor(origin, None, lock, root_dir)
 }
 
+/// キャッシュ付き `CheckedOrigin` 由来の解決。
+pub fn resolve_provenance_cached(
+    origin: &CheckedOrigin,
+    lock: Option<&LockFile>,
+    root_dir: Option<&Path>,
+    source_cache: Option<&mut SourceFileCache>,
+) -> IrResult<ProvenanceRef> {
+    resolve_provenance_with_anchor_cached(origin, None, lock, root_dir, source_cache)
+}
+
 /// `CheckedOrigin` と任意の事実側 `@ SourceAnchor` 上書きから `ProvenanceRef` を解決する。
 pub fn resolve_provenance_with_anchor(
     origin: &CheckedOrigin,
     anchor_override: Option<&archsig_lang::ast::archmap::SourceAnchor>,
     lock: Option<&LockFile>,
     root_dir: Option<&Path>,
+) -> IrResult<ProvenanceRef> {
+    resolve_provenance_with_anchor_cached(origin, anchor_override, lock, root_dir, None)
+}
+
+/// キャッシュ付き `CheckedOrigin` + `@ SourceAnchor` 由来の解決。
+pub fn resolve_provenance_with_anchor_cached(
+    origin: &CheckedOrigin,
+    anchor_override: Option<&archsig_lang::ast::archmap::SourceAnchor>,
+    lock: Option<&LockFile>,
+    root_dir: Option<&Path>,
+    source_cache: Option<&mut SourceFileCache>,
 ) -> IrResult<ProvenanceRef> {
     let Some(anc) = anchor_override.or(origin.anchor.as_ref()) else {
         return Ok(ProvenanceRef {
@@ -144,27 +176,39 @@ pub fn resolve_provenance_with_anchor(
     let mut line_end = anc.line_end.or(anc.line_start);
 
     if let Some(root) = root_dir {
-        match read_rel_no_symlink(root, &anc.path) {
-            Ok(text) => {
-                let sf = SourceFile::new(0, anc.path.clone(), text.clone());
-                if let Some((bs, be)) = byte_span {
-                    if let Some((ls, le)) = byte_span_to_line_range(&text, bs, be) {
-                        line_start = Some(ls);
-                        line_end = Some(le);
-                    }
-                } else if let (Some(ls), Some(le)) = (line_start, line_end) {
-                    if let Ok((bs, be)) = sf.line_range_byte_span(ls, le) {
-                        byte_span = Some((bs, be));
-                    }
-                } else {
-                    let lc = sf.line_count().max(1);
-                    line_start = Some(1);
-                    line_end = Some(lc);
-                    byte_span = Some((0, text.len()));
-                }
+        let cached_sf = if let Some(cache) = source_cache {
+            match cache.get_or_load_opt(root, &anc.path) {
+                Ok(opt) => opt.map(|c| c.source),
+                Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
+                Err(_) => None,
             }
-            Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
-            Err(_) => {}
+        } else {
+            match read_rel_no_symlink(root, &anc.path) {
+                Ok(text) => Some(std::sync::Arc::new(SourceFile::new(
+                    0,
+                    anc.path.clone(),
+                    text,
+                ))),
+                Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
+                Err(_) => None,
+            }
+        };
+        if let Some(sf) = cached_sf {
+            if let Some((bs, be)) = byte_span {
+                if let Some((ls, le)) = byte_span_to_line_range_in_source(&sf, bs, be) {
+                    line_start = Some(ls);
+                    line_end = Some(le);
+                }
+            } else if let (Some(ls), Some(le)) = (line_start, line_end) {
+                if let Ok((bs, be)) = sf.line_range_byte_span(ls, le) {
+                    byte_span = Some((bs, be));
+                }
+            } else {
+                let lc = sf.line_count().max(1);
+                line_start = Some(1);
+                line_end = Some(lc);
+                byte_span = Some((0, sf.text.len()));
+            }
         }
     }
 

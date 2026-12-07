@@ -34,6 +34,7 @@ fn mk_ctx<'a>(ir: &'a UnifiedIr, control: &'a Control) -> CompileCtx<'a> {
         state_dir: None,
         control,
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     }
 }
