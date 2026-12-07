@@ -91,6 +91,9 @@ followed by whiskering the originally specified comparison. -/
 def givenCompletionRestrictedPresentationComparison : (l ⋙ fixed) ⋙ F.functor ≅ l ⋙ fixed' :=
   Functor.associator l fixed F.functor ≪≫ Functor.isoWhiskerLeft l δ
 
+/-- Split the restricted fixed identification with the associator and the
+restricted original identification so the native shape comparison applies.
+Then return to the public presentation reader using its comparison iso. -/
 private def publicDiagramPresentationShapeComparison :
     diagramCompletionShapeRestriction ι ι' L l square fixed ⋙
         (actualDiagramPresentationEquivalence ι' (l ⋙ fixed) F
