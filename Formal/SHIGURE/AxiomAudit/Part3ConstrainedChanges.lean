@@ -207,6 +207,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSign
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextSignReadout
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialMixedProperContextInput
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialMixedEndpointProperContextExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointNative
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointEffective
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointReader
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointExactRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNativeRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNoRecovery
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2264,7 +2270,16 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.mixedMarkedComparison,
   SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.mixedContextFunctor,
   SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.mixedContextComparison_index,
-  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.mixedContextComparison_retained
+  SHIGURE.ConstrainedChanges.PolynomialIndexedMixedEndpointContextExample.mixedContextComparison_retained,
+  SHIGURE.PolynomialRealizations.originalCoverLocalNativeEndpoint,
+  SHIGURE.PolynomialRealizations.originalCoverEndpoint_native_recovers,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpoint_existsUnique_native,
+  SHIGURE.PolynomialRealizations.originalCoverEndpoint,
+  SHIGURE.PolynomialRealizations.originalCoverEndpoint_normalizes,
+  SHIGURE.PolynomialRealizations.originalCoverEndpoint_eq_of_normalizedRecovery,
+  SHIGURE.PolynomialRealizations.originalCoverEndpoint_existsUnique_native,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.originalFixedEndpoint_recovers_native,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.wrongFixedEndpoint_no_original_recovery
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
