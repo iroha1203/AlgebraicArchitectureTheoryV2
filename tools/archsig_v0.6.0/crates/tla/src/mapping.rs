@@ -3,7 +3,7 @@
 use crate::TLA_MAPPING_FORMAT;
 use crate::ident::{
     is_valid_entity_qname, is_valid_field_qname, is_valid_lower_ident, is_valid_member_qname,
-    is_valid_tla_module_name, is_valid_upper_ident,
+    is_valid_tla_module_name, is_valid_type_ref, is_valid_upper_ident,
 };
 use archsig_ir::json_wire::{parse_wire_json, req_field};
 use archsig_ir::store::HandleRef;
@@ -16,6 +16,7 @@ pub struct MappingVar {
     pub short_field: String,
     pub tla_var: String,
     pub ty: String,
+    pub variants: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -312,7 +313,9 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
             ));
         }
         let short_field = req_s("short_field")?;
-        if !is_valid_lower_ident(&short_field) || !seen_short.insert(short_field.clone()) {
+        if !archsig_lang::lexer::is_valid_field_key(&short_field)
+            || !seen_short.insert(short_field.clone())
+        {
             return Err(IrError::invalid(
                 "invalid_mapping",
                 format!("invalid or duplicate short_field `{short_field}`"),
@@ -336,6 +339,7 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
         let ty = req_s("type")?;
         let _init_tla = req_s("init_tla")?;
         let bound_opt = obj.get("bound").filter(|b| !matches!(b, WireJson::Null));
+        let mut variants = Vec::new();
         match ty.as_str() {
             "Z" => {
                 let Some(bv) = bound_opt else {
@@ -355,6 +359,40 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
                     ));
                 }
             }
+            _other if is_valid_type_ref(&ty) => {
+                if bound_opt.is_some() {
+                    return Err(IrError::invalid(
+                        "invalid_mapping",
+                        format!(
+                            "finite enum variable `{archsig_field}` must not specify `bound`"
+                        ),
+                    ));
+                }
+                let Some(WireJson::Arr(vlist)) = obj.get("variants") else {
+                    return Err(IrError::invalid(
+                        "invalid_mapping",
+                        format!(
+                            "finite enum variable `{archsig_field}` (`{ty}`) must specify non-empty `variants`"
+                        ),
+                    ));
+                };
+                for vv in vlist {
+                    let s = vv.as_str("tla-mapping.variables[].variants[]")?;
+                    if !is_valid_upper_ident(s) {
+                        return Err(IrError::invalid(
+                            "invalid_mapping",
+                            format!("invalid enum variant `{s}` for `{archsig_field}`"),
+                        ));
+                    }
+                    variants.push(s.to_owned());
+                }
+                if variants.is_empty() {
+                    return Err(IrError::invalid(
+                        "invalid_mapping",
+                        format!("finite enum `variants` must not be empty for `{archsig_field}`"),
+                    ));
+                }
+            }
             other => {
                 return Err(IrError::invalid(
                     "invalid_mapping",
@@ -367,6 +405,7 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
             short_field,
             tla_var,
             ty,
+            variants,
         });
     }
     Ok((vars, bounded_state))

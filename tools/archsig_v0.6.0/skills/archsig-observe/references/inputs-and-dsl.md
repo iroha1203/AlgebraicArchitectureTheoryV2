@@ -110,7 +110,7 @@ archmap BillingObs using Billing {
 ```
 
 - **Fact `mode` and inheritance rules**:
-  - `observed`: requires a real-code `@ "rel/path..."` anchor. An `observed` snapshot may only `extends` another `observed` snapshot; mixing `proposed` values is rejected (exit `65`).
+  - `observed`: requires a real-code `@ "rel/path..."` anchor on the `origin` or on each referencing fact (`subject`, `update`, field assignment, `candidate`, `branch`, `trace`). Fact anchors override container/origin anchors (`fact > container > origin`). An `observed` snapshot may only `extends` another `observed` snapshot; mixing `proposed` values is rejected (exit `65`).
   - `proposed`: for unverified hypotheses or TLA+ ingestion; may `extends` an `observed` snapshot to express deltas.
   - `specification`: fixed requirement statements from specifications.
 - **Acquisition method (`via`)**: `static_analysis` (only from an actual tool run), `runtime_observation`, `llm_candidate` (always use this for direct agent reading), `human_adopted` (only after human confirmation).
@@ -142,5 +142,6 @@ Every Law declaration uses one of 7 orthogonal primitives:
 
 ## 7. No Conclusion Injection, `archsig fmt`, and Negative Rules
 
-- **No conclusion injection**: `.atoms` and `.archmap` reject identifiers such as `residual_ideal`, `empty_witness`, `obstruction`, `syzygy`, `cohomology`, `cech_defect`, `invalidation_cone`, `minimal_conflict_sets`, `minimal_supports`, `law_holds`, `verdict`, `proof_scope`, and `is_`/`has_` + `violation`/`mismatch`/`repairable`/`obstruction`/`refuted`/`established`/`undetermined`/`satisfied`/`valid`/`invalid` (`conclusion_injection`, exit `65`). Allowing a `fix`ed field in `allow` is also rejected.
+- **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, etc.) are valid as field names in `.atoms`, field accesses/assignments, `allow`/`fix`/`lift`, and `.archmap` facts; core expression/literal keywords (`true`, `false`, `and`, `or`, `not`, `if`, `let`, etc.) stay reserved, and `from`/`to` remain exclusive to `arrow` endpoints.
+- **No conclusion injection**: `.atoms` and `.archmap` (including `archmap` module names and `origin` IDs, while excluding `.law` declarations) reject exact blacklisted terms (`residual_ideal`, `empty_witness`, `obstruction`, `syzygy`, `cohomology`, `cech_defect`, `invalidation_cone`, `minimal_conflict_sets`, `minimal_supports`, `law_holds`, `verdict`, `proof_scope`), standalone conclusion tokens (`verdict`, `established`, `refuted`, `undetermined`, `obstruction`, `cohomology`, `syzygy`, `violation`, `repairable`, `unrepairable`), and `is_`/`has_` + `mismatch`/`violated` (`conclusion_injection`, exit `65`). Business state identifiers such as `is_valid`, `has_valid_license`, `has_valid_token`, `has_validation`, `is_validator`, and `type_ok_violated` are allowed. Allowing a `fix`ed field in `allow` is also rejected.
 - **`archsig fmt`**: enforces 2-space indentation, no trailing whitespace, LF newlines, reduced rationals, and normalized `Fp(p)` (`0..p-1`). Use `fmt --check` in CI.

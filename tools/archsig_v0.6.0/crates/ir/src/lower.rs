@@ -12,8 +12,8 @@ use crate::model::{
     IrInterpretation, IrRat, IrSnapshot, IrSubject, IrValue, ObjectModel, UnifiedIr,
     VisibilityCover,
 };
-use crate::provenance::{ProvenanceRef, resolve_provenance};
-use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
+use crate::provenance::{ProvenanceRef, resolve_provenance, resolve_provenance_with_anchor};
+use archsig_lang::ast::archmap::{SourceAnchor, ValueExpr, ValueExprKind};
 use archsig_lang::ast::lock::LockFile;
 use archsig_lang::check::CheckedBundle;
 use archsig_lang::check::schema::ResolvedType;
@@ -25,8 +25,10 @@ use std::path::Path;
 /// 検証済み DSL バンドルから不変の 8 コンポーネント `UnifiedIr` を構成する。
 pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult<UnifiedIr> {
     let origins = build_provenances(bundle, root_dir)?;
-    let object_model = build_object_model(bundle, &origins)?;
-    let candidate_family = build_candidate_family(bundle, &origins)?;
+    let mut fact_prov_cache: BTreeMap<(String, Option<String>), ProvenanceRef> = BTreeMap::new();
+    let object_model = build_object_model(bundle, &origins, root_dir, &mut fact_prov_cache)?;
+    let candidate_family =
+        build_candidate_family(bundle, &origins, root_dir, &mut fact_prov_cache)?;
 
     let mut decl_kind_lookup = BTreeMap::new();
     for (mn, lm) in &bundle.laws.modules {
@@ -48,7 +50,8 @@ pub fn lower_bundle(bundle: &CheckedBundle, root_dir: Option<&Path>) -> IrResult
     };
 
     let constraint_system = ConstraintSystem { invariants };
-    let operation_system = lower_operation_system(bundle, &origins, &visibility_cover.views)?;
+    let operation_system =
+        lower_operation_system(bundle, &origins, root_dir, &mut fact_prov_cache, &visibility_cover.views)?;
     let change_model = lower_change_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
     let correspondence_model =
         lower_correspondence_model(&bundle.laws, &bundle.schemas, &visibility_cover.views);
@@ -94,9 +97,45 @@ fn build_provenances(
     Ok(out)
 }
 
+pub(crate) fn resolve_fact_provenance(
+    origin_id: &str,
+    fact_anchor: Option<&SourceAnchor>,
+    origins: &BTreeMap<String, ProvenanceRef>,
+    bundle: &CheckedBundle,
+    root_dir: Option<&Path>,
+    cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
+) -> IrResult<ProvenanceRef> {
+    let base = &origins[origin_id];
+    let Some(anc) = fact_anchor else {
+        return Ok(base.clone());
+    };
+    let origin_checked = &bundle.archmap.origins[origin_id];
+    if origin_checked
+        .anchor
+        .as_ref()
+        .is_some_and(|oa| oa.raw == anc.raw)
+    {
+        return Ok(base.clone());
+    }
+    let key = (origin_id.to_owned(), Some(anc.raw.clone()));
+    if let Some(hit) = cache.get(&key) {
+        return Ok(hit.clone());
+    }
+    let resolved = resolve_provenance_with_anchor(
+        origin_checked,
+        Some(anc),
+        bundle.lock.as_ref(),
+        root_dir,
+    )?;
+    cache.insert(key, resolved.clone());
+    Ok(resolved)
+}
+
 fn build_object_model(
     bundle: &CheckedBundle,
     origins: &BTreeMap<String, ProvenanceRef>,
+    root_dir: Option<&Path>,
+    fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
 ) -> IrResult<ObjectModel> {
     let mut aligns = Vec::new();
     for s in bundle.schemas.schemas.values() {
@@ -139,12 +178,20 @@ fn build_object_model(
             };
             for (fname, fty) in schema_fields {
                 if let Some(mf) = msubj.fields.get(&fname) {
+                    let prov = resolve_fact_provenance(
+                        &mf.origin_id,
+                        mf.anchor.as_ref(),
+                        origins,
+                        bundle,
+                        root_dir,
+                        fact_cache,
+                    )?;
                     fields.insert(
                         fname,
                         FieldState::Known {
                             value: lower_value_expr(&mf.value),
                             ty: mf.ty.clone(),
-                            provenance: origins[&mf.origin_id].clone(),
+                            provenance: prov,
                         },
                     );
                 } else {
@@ -164,6 +211,14 @@ fn build_object_model(
             } else {
                 None
             };
+            let subj_prov = resolve_fact_provenance(
+                &msubj.origin_id,
+                msubj.anchor.as_ref(),
+                origins,
+                bundle,
+                root_dir,
+                fact_cache,
+            )?;
             subjects.insert(
                 subj_id.clone(),
                 IrSubject {
@@ -173,7 +228,7 @@ fn build_object_model(
                     owned_by: msubj.owned_by.clone(),
                     children: children_map.get(subj_id).cloned().unwrap_or_default(),
                     arrow_endpoints,
-                    provenance: origins[&msubj.origin_id].clone(),
+                    provenance: subj_prov,
                     fields,
                     missing_map_keys: msubj.missing_map_keys.clone(),
                 },
@@ -229,18 +284,28 @@ fn extract_subject_ref(v: &ValueExpr) -> Option<String> {
 fn build_candidate_family(
     bundle: &CheckedBundle,
     origins: &BTreeMap<String, ProvenanceRef>,
+    root_dir: Option<&Path>,
+    fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
 ) -> IrResult<CandidateFamily> {
     let mut candidates_by_snapshot = BTreeMap::new();
     let mut aliases_by_snapshot = BTreeMap::new();
     for (sid, msnap) in &bundle.archmap.snapshots {
         let mut cands = Vec::with_capacity(msnap.candidates.len());
         for mc in &msnap.candidates {
+            let prov = resolve_fact_provenance(
+                &mc.origin_id,
+                mc.anchor.as_ref(),
+                origins,
+                bundle,
+                root_dir,
+                fact_cache,
+            )?;
             cands.push(IrCandidate {
                 snapshot: sid.clone(),
                 subject: mc.subject.clone(),
                 field: mc.field.clone(),
                 value: lower_value_expr(&mc.value),
-                provenance: origins[&mc.origin_id].clone(),
+                provenance: prov,
                 from_snapshot: mc.from_snapshot.clone(),
                 raw: mc.clone(),
             });
@@ -249,11 +314,19 @@ fn build_candidate_family(
 
         let mut aliases = Vec::with_capacity(msnap.aliases.len());
         for ma in &msnap.aliases {
+            let prov = resolve_fact_provenance(
+                &ma.origin_id,
+                ma.anchor.as_ref(),
+                origins,
+                bundle,
+                root_dir,
+                fact_cache,
+            )?;
             aliases.push(IrAliasCandidate {
                 snapshot: sid.clone(),
                 lhs: ma.lhs.clone(),
                 rhs: ma.rhs.clone(),
-                provenance: origins[&ma.origin_id].clone(),
+                provenance: prov,
                 from_snapshot: ma.from_snapshot.clone(),
                 raw: ma.clone(),
             });
@@ -263,11 +336,18 @@ fn build_candidate_family(
 
     let mut interpretations = BTreeMap::new();
     for (iid, interp) in &bundle.archmap.interpretations {
-        let branch_origins = interp
-            .branches
-            .iter()
-            .map(|b| (b.id.clone(), origins[&b.by_origin].clone()))
-            .collect();
+        let mut branch_origins = Vec::with_capacity(interp.branches.len());
+        for b in &interp.branches {
+            let prov = resolve_fact_provenance(
+                &b.by_origin,
+                b.anchor.as_ref(),
+                origins,
+                bundle,
+                root_dir,
+                fact_cache,
+            )?;
+            branch_origins.push((b.id.clone(), prov));
+        }
         interpretations.insert(
             iid.clone(),
             IrInterpretation {

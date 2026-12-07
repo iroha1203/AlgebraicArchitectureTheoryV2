@@ -9,7 +9,7 @@
 ## ケース 1: 基本ルールチェック（API 認証・割引上限・前提ガード）
 - **サンプル資産**: `skills/archsig-observe/assets/uc1-basic-rules/`
 - **流れ**:
-  1. `archsig record --map maps/billing.archmap --snapshot v1 --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 --subject inv_ok:Invoice --set ...`（`archsig.lock` を自動更新）
+  1. `archsig record --map maps/billing.archmap --snapshot v1 --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 --subject inv_ok:Invoice --set ...`（同一 `--origin` の事実単位 `--at` 付与や `--batch <FILE|->` による一括記録、`archsig.lock` 自動更新に対応）
   2. `archsig verify --snapshot v1 -H` → 適合対象は `established`（exit `0`）、`when` 前提不成立行は `not_applicable` として区別
   3. 違反対象を含む `v2` で `archsig verify --snapshot v2` → `refuted`（exit `1`）、`findings[0].locations` に 1-based 実ファイル行範囲が付与される
 
@@ -61,8 +61,8 @@
 - **サンプル資産**: `skills/archsig-observe/assets/uc8-tla-bridge/`
 - **流れ**:
   1. `when` ガード付き `operation` に対し `archsig verify --all-words` を実行すると `guarded_operation_requires_model_check`（exit `2`）＋ `next_actions: [run_tla]` を返却
-  2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` で `.tla` / `.cfg` / `tla-mapping.json` を導出
-  3. TLC の反例ログ／通過ログを `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` で `.archmap` の `proposed` スナップショットへ還流（通過時は `proof_scope.bounded = true`）
+  2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` で `.tla` / `.cfg`（既定 `CHECK_DEADLOCK TRUE`、`--no-check-deadlock` で無効化可） / `tla-mapping.json` を導出（`Z`, `Bool`, 引数なし有限 `data` enum, 非再帰 `view` に対応）
+  3. TLC の反例ログ／通過ログを `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` で `.archmap` の `proposed` スナップショットへ還流（`workspace.root` と分離されたワークスペース dir 配下も読込可、通過時は `proof_scope.bounded = true`）
 
 ## ケース 9: 曖昧レガシーの適応的観測計画・最小線形実現復元・整数障害
 - **サンプル資産**: `skills/archsig-observe/assets/uc9-plan-obs-trace-int/`

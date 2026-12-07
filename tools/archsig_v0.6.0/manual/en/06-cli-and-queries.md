@@ -11,7 +11,7 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Setup & Maintenance | `init` | Initialize workspace: `archsig init [--name NAME] [--root PATH] [--dir PATH]` |
 | Setup & Maintenance | `fmt` | Format/check Unified DSL files: `archsig fmt [--check] [PATHS...]` |
 | Setup & Maintenance | `lock` | Manage `archsig.lock` (never overwrites drifted digests silently): `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
-| Setup & Maintenance | `record` | Atomically update `.archmap` and `archsig.lock` under `.archsig/write.lock`: `archsig record --map PATH --snapshot ID ...` |
+| Setup & Maintenance | `record` | Atomically update `.archmap` and `archsig.lock` under `.archsig/write.lock`: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | Setup & Maintenance | `status` | Run static checks, list declarations/missing slots, check lock freshness: `archsig status [--freshness]` |
 | Core Compute | `verify` | Verify invariants, evaluate views, run partial/all-word/closed-scope checks: `archsig verify [--snapshot S] [--target DECL]... [--eval VIEW \| --on H \| --all-words \| --closed-scope]` |
 | Core Compute | `solve` | Search repairs, minimal edit scopes, Pareto frontiers, diagnostics, future-req: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]` |

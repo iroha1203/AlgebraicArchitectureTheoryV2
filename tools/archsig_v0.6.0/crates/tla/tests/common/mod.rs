@@ -113,19 +113,15 @@ pub fn default_export_req(
     }
     TlaExportRequest {
         law_module: law_module.to_owned(),
-        snapshot: None,
-        subject: None,
-        on_handle: None,
-        module: None,
         bounds: bmap,
         param_bounds: pmap,
-        check_deadlock: false,
         out_dir,
         out_opts: TlaOutOptions {
             create_parents: true,
             overwrite: false,
             no_fsync: true,
         },
+        ..TlaExportRequest::default()
     }
 }
 

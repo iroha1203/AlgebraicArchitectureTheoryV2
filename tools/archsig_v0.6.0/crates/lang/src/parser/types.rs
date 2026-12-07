@@ -5,7 +5,7 @@ use crate::ast::types::{
     TypeRef,
 };
 use crate::error::LangResult;
-use crate::lexer::TokenKind;
+use crate::lexer::{TokenKind, is_field_contextual_keyword, is_valid_field_key};
 use crate::parser::Parser;
 use crate::span::Span;
 use num_bigint::{BigInt, BigUint};
@@ -61,7 +61,7 @@ pub fn parse_field_path(p: &mut Parser<'_>) -> LangResult<FieldPath> {
     let start = p.peek().span.start;
     let type_ref = parse_type_ref(p)?;
     p.expect(&TokenKind::Dot)?;
-    let (field, _) = p.expect_lower()?;
+    let (field, _) = parse_field_key(p)?;
     Ok(FieldPath {
         type_ref,
         field,
@@ -69,15 +69,15 @@ pub fn parse_field_path(p: &mut Parser<'_>) -> LangResult<FieldPath> {
     })
 }
 
-/// `FieldKey ::= LowerIdent | "from" | "to"`（`from`/`to` は `arrow` 端点専用）。
-pub fn parse_field_key(p: &mut Parser<'_>) -> LangResult<(String, Span)> {
+/// `.atoms` のフィールド宣言名（`LowerIdent` または式語彙・`from`/`to` 以外の文脈キーワード）。
+pub fn parse_field_decl_name(p: &mut Parser<'_>) -> LangResult<(String, Span)> {
     let tok = p.peek().clone();
     match tok.kind {
         TokenKind::LowerIdent(s) => {
             p.bump();
             Ok((s, tok.span))
         }
-        TokenKind::Keyword(ref kw) if kw == "from" || kw == "to" => {
+        TokenKind::Keyword(ref kw) if is_field_contextual_keyword(kw) => {
             let s = kw.clone();
             p.bump();
             Ok((s, tok.span))
@@ -85,7 +85,30 @@ pub fn parse_field_key(p: &mut Parser<'_>) -> LangResult<(String, Span)> {
         _ => Err(p.err_here(
             "syntax_error",
             format!(
-                "expected field name (`LowerIdent`, `from`, or `to`), found {}",
+                "expected field name (`LowerIdent` or contextual keyword), found {}",
+                p.peek_kind().describe()
+            ),
+        )),
+    }
+}
+
+/// `FieldKey ::= LowerIdent | <contextual-keyword> | "from" | "to"`。
+pub fn parse_field_key(p: &mut Parser<'_>) -> LangResult<(String, Span)> {
+    let tok = p.peek().clone();
+    match tok.kind {
+        TokenKind::LowerIdent(s) => {
+            p.bump();
+            Ok((s, tok.span))
+        }
+        TokenKind::Keyword(ref kw) if is_valid_field_key(kw) => {
+            let s = kw.clone();
+            p.bump();
+            Ok((s, tok.span))
+        }
+        _ => Err(p.err_here(
+            "syntax_error",
+            format!(
+                "expected field name (`LowerIdent`, contextual keyword, `from`, or `to`), found {}",
                 p.peek_kind().describe()
             ),
         )),

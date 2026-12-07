@@ -78,7 +78,7 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                                     "known:{}:{}:{}",
                                     format_ir_value(value),
                                     format_resolved_type(ty),
-                                    provenance.origin_id
+                                    provenance_digest_tag(provenance)
                                 ),
                                 FieldState::Missing { ty } => {
                                     format!("missing:{}", format_resolved_type(ty))
@@ -105,7 +105,7 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                                 .map_or(WireJson::Null, |o| WireJson::Str(o.clone())),
                         ),
                         ("arrow_endpoints", endpoints),
-                        ("origin", WireJson::Str(subj.provenance.origin_id.clone())),
+                        ("origin", WireJson::Str(provenance_digest_tag(&subj.provenance))),
                         ("fields", WireJson::Arr(field_items)),
                         (
                             "missing_keys",
@@ -123,7 +123,7 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                         .as_ref()
                         .map_or(WireJson::Null, |e| WireJson::Str(e.clone())),
                 ),
-                ("origin", WireJson::Str(s.provenance.origin_id.clone())),
+                ("origin", WireJson::Str(provenance_digest_tag(&s.provenance))),
                 (
                     "using_schemas",
                     WireJson::Arr(s.using_schemas.iter().cloned().map(WireJson::Str).collect()),
@@ -146,7 +146,7 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                     c.subject,
                     c.field,
                     format_ir_value(&c.value),
-                    c.provenance.origin_id,
+                    provenance_digest_tag(&c.provenance),
                     c.from_snapshot
                 ))
             })
@@ -160,7 +160,7 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
             list.iter().map(move |a| {
                 WireJson::Str(format!(
                     "{sid}:{}=={}@{}<-{}",
-                    a.lhs, a.rhs, a.provenance.origin_id, a.from_snapshot
+                    a.lhs, a.rhs, provenance_digest_tag(&a.provenance), a.from_snapshot
                 ))
             })
         })
@@ -177,16 +177,27 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                     let assigns: Vec<String> = b
                         .assigns
                         .iter()
-                        .map(|(s, f, val, _)| match val {
-                            BranchVal::Value(v) => {
-                                format!("{s}.{f}={}", format_ir_value(&lower_value_expr(v)))
+                        .map(|(s, f, val, a_anc, _)| {
+                            let val_s = match val {
+                                BranchVal::Value(v) => {
+                                    format!("{s}.{f}={}", format_ir_value(&lower_value_expr(v)))
+                                }
+                                BranchVal::Expr(e) => format!("{s}.{f}={}", format_expr(e)),
+                            };
+                            match a_anc {
+                                Some(anc) => format!("{val_s}@{}", anc.raw),
+                                None => val_s,
                             }
-                            BranchVal::Expr(e) => format!("{s}.{f}={}", format_expr(e)),
                         })
                         .collect();
+                    let br_prov_tag = it
+                        .branch_origins
+                        .iter()
+                        .find(|(bid, _)| bid == &b.id)
+                        .map_or_else(|| b.by_origin.clone(), |(_, p)| provenance_digest_tag(p));
                     WireJson::obj([
                         ("id", WireJson::Str(b.id.clone())),
-                        ("origin", WireJson::Str(b.by_origin.clone())),
+                        ("origin", WireJson::Str(br_prov_tag)),
                         ("params", WireJson::Str(format_resolved_params(&b.params))),
                         (
                             "where",
@@ -405,7 +416,7 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
                     .collect();
                 WireJson::obj([
                     ("id", WireJson::Str(tid.clone())),
-                    ("origin", WireJson::Str(tr.provenance.origin_id.clone())),
+                    ("origin", WireJson::Str(provenance_digest_tag(&tr.provenance))),
                     (
                         "on_types",
                         WireJson::Arr(tr.on_types.iter().cloned().map(WireJson::Str).collect()),
@@ -777,6 +788,14 @@ fn format_ir_value(val: &IrValue) -> String {
         IrValue::Fn { params, body_repr } => {
             format!("fn({})=>{body_repr}", params.join(","))
         }
+    }
+}
+
+fn provenance_digest_tag(p: &crate::provenance::ProvenanceRef) -> String {
+    match (&p.anchor_path, &p.range_label) {
+        (Some(ap), Some(rl)) => format!("{}@{ap}:{rl}", p.origin_id),
+        (Some(ap), None) => format!("{}@{ap}", p.origin_id),
+        _ => p.origin_id.clone(),
     }
 }
 

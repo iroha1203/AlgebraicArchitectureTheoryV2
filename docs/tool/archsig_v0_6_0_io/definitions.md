@@ -30,8 +30,8 @@ TypeRef     ::= (UpperIdent ".")* UpperIdent ;          (* entity / arrow / data
 CtorRef     ::= (UpperIdent ".")* UpperIdent ;          (* data コンストラクタ参照 *)
 DeclRef     ::= (UpperIdent ".")? LowerIdent ;          (* 宣言名参照: Law / invariant / change 等 *)
 QualDeclRef ::= UpperIdent "." LowerIdent ;             (* モジュール修飾済み宣言参照: 式内専用 *)
-FieldPath   ::= TypeRef "." LowerIdent ;                (* align 用の型付きフィールド指定 *)
-FieldKey    ::= LowerIdent | "from" | "to" ;            (* フィールド名。from/to は arrow 端点専用 *)
+FieldPath   ::= TypeRef "." FieldKey ;                  (* align 用の型付きフィールド指定 *)
+FieldKey    ::= LowerIdent | FieldKeyword | "from" | "to" ;  (* フィールド位置では一部キーワードも許可。from/to は arrow 端点専用 *)
 ```
 
 > **命名の厳格化**: `UpperIdent` と `LowerIdent` が字句レベルで互いに素であるため、`inv.subtotal`（`LowerIdent "." LowerIdent`）、`InvoiceStatus.Cancelled`（`CtorRef`）、`OtherLaw.net_amount`（`QualDeclRef`）、および `.archmap` 内の `subject` 参照（`LowerIdent`）と引数なしコンストラクタ（`CtorRef`）は 1 通りに構文解析される。
@@ -57,21 +57,26 @@ FieldKey    ::= LowerIdent | "from" | "to" ;            (* フィールド名。
 * 浮動小数点リテラル（`1.5`, `1e-3` 等）は **字句エラー（exit `65`）** として拒否する。小数が必要な業務値は `3/2`（`Q`）または最小通貨単位の整数（`Z`）で厳密に記述する。
 * **整定数リテラルの有理数文脈型付け**: 変数・式どうしの `Z`・`Q`・`Fp(p)` 間の暗黙昇格は禁止する（例: `z_var + q_var` は exit `65`）。一方で、**整数リテラル（`NonNegIntLit` および単項 `-` 付き整数リテラル）** は、期待型が `Q` である文脈（`Q` 型フィールドへの代入、`Q` 型引数、`Q` 型式との二項演算・比較、`observing Q` の出力、または `(0 : Q)`）では厳密有理数 `n/1 : Q` として型付けする。
 
-### 1.4 予約語（全 DSL 共通）
-以下の語は識別子（`LowerIdent` / `UpperIdent`）として使用できない（文脈依存を避けるため全 DSL で一貫して予約する。ただし `from`・`to` のみ §1.2 の `FieldKey` として `arrow` の端点位置に限って許可する）:
+### 1.4 予約語（全 DSL 共通・文脈キーワード規則）
+以下の語は通常の識別子（`LowerIdent` / `UpperIdent`）として使用できない:
 
 * **小文字キーワード**:
   `after`, `alias`, `align`, `allow`, `allow_symmetry`, `and`, `archmap`, `arrow`, `as`, `between`, `branch`, `bridge`, `by`, `candidate`, `change`, `changes`, `check_word`, `correspondence`, `cost`, `count`, `data`, `default_snapshot`, `domain`, `else`, `entity`, `exists`, `expose`, `extends`, `false`, `fix`, `fn`, `forall`, `from`, `goal`, `human_adopted`, `if`, `implies`, `in`, `interpretation`, `invariant`, `invertible`, `law`, `laws`, `let`, `lift`, `lift_word`, `limit`, `llm_candidate`, `lock`, `map`, `maps`, `match`, `max_concurrent_changes`, `max_length`, `max_steps`, `max_temporary_bridges`, `migration`, `missing`, `mod`, `none`, `not`, `note`, `observe_cost`, `observed`, `observing`, `on`, `operation`, `optional`, `optional_reads`, `or`, `origin`, `owned`, `phase`, `preserve`, `proposed`, `reads`, `rem`, `remove`, `required`, `resource`, `root`, `runtime_observation`, `schema`, `schemas`, `self`, `snapshot`, `some`, `specification`, `static_analysis`, `step`, `subject`, `sum`, `symmetry`, `then`, `to`, `trace`, `transition`, `translate`, `true`, `unit`, `update`, `use`, `using`, `version`, `via`, `view`, `when`, `where`, `width`, `workspace`
 * **組み込み型名（`UpperIdent` 予約）**:
   `Unit`, `Bool`, `Text`, `Z`, `Q`, `Fp`, `Ref`, `Owned`, `List`, `Set`, `Option`, `Map`, `Fn`
+* **フィールド位置の文脈キーワード許可（`FieldDeclName` / `FieldKey`）**:
+  Schema の `entity` フィールド宣言（`FieldDeclName`）、およびドット参照・代入位置（`.field`, `allow`, `fix`, `lift`, `migration.changes`, `ArchMap` の `FieldAssign` / `candidate` / `branch` 等）では、`version`, `count`, `cost`, `domain`, `origin`, `phase`, `resource`, `step`, `root`, `update`, `note`, `limit`, `data`, `map`, `view`, `change`, `width`, `goal`, `branch`, `trace`, `alias`, `bridge`, `subject`, `snapshot`, `lock`, `schema` 等の構造/コマンドキーワードをフィールド名として使用できる。
+  ただし式リテラル・コア演算子語（`true`, `false`, `unit`, `none`, `some`, `missing`, `self`, `and`, `or`, `not`, `implies`, `in`, `mod`, `rem`, `if`, `then`, `else`, `let`, `match`, `fn`, `forall`, `exists`）はフィールド位置でも禁止し、`from` / `to` は §1.2 の `FieldKey` として `arrow` 端点参照・代入に限定する。
 
-### 1.5 結論注入禁止識別子（全入力共通・決定論的規則）
-三層責務分担に従い、`.atoms` および `.archmap` の **すべての宣言識別子**（`schema`, `entity`, `arrow`, `data`, コンストラクタ名, フィールド名, `subject`, `snapshot`, `interpretation`, `branch`, `trace`）について、以下の決定論的規則で結論注入を検査し、該当する場合は `conclusion_injection` エラー（exit `65`）とする。
+### 1.5 結論注入禁止識別子（Schema / Observation・決定論的規則）
+三層責務分担に従い、`.atoms` および `.archmap` の **すべての宣言識別子**（`schema`, `entity`, `arrow`, `data`, コンストラクタ名, フィールド名, `archmap`, `origin`, `subject`, `snapshot`, `interpretation`, `branch`, `trace`）について、以下の決定論的規則で結論注入を検査し、該当する場合は `conclusion_injection` エラー（exit `65`）とする（`.law` モジュール内の判定名・パラメータ名は検証目的を記述する層であるため本識別子検査の対象外とする。Law 層の制約違反は `law.md §4` を参照）。
 
-1. **正規化**: 識別子を CamelCase 境界および `_` でトークン分割し、小文字の snake_case へ正規化する（例: `IsViolation` → `is_violation`, `CheckViolationFlag` → `check_violation_flag`）。
-2. **完全一致ブラックリスト**: 正規化後の名前が次のいずれかに一致する場合は禁止する:
+1. **正規化**: 識別子を CamelCase 境界および `_` でトークン分割し、小文字単語トークン列へ分解する（例: `IsViolation` → `["is", "violation"]`, `CheckViolationFlag` → `["check", "violation", "flag"]`）。
+2. **完全一致ブラックリスト**: `_` 結合後の名前が次のいずれかに一致する場合は禁止する:
    `residual_ideal`, `empty_witness`, `obstruction`, `syzygy`, `cohomology`, `cech_defect`, `invalidation_cone`, `minimal_conflict_sets`, `minimal_supports`, `law_holds`, `verdict`, `proof_scope`
-3. **判定フラグ接頭辞規則**: 正規化後の名前が `is_` または `has_` で始まり、後続に `violation`, `mismatch`, `repairable`, `obstruction`, `refuted`, `established`, `undetermined`, `satisfied`, `valid`, `invalid` のいずれかの語幹を含む場合も禁止する（例: `is_violation`, `has_mismatch`, `is_repairable`）。
+3. **結論単語トークン規則**: 単語トークン列に次の結論語が 1 つでも含まれる場合は禁止する:
+   `verdict`, `established`, `refuted`, `undetermined`, `obstruction`, `cohomology`, `syzygy`, `violation`, `repairable`, `unrepairable`（例: `CheckViolationFlag`, `violation_flag`, `is_violation`）。
+4. **結論フラグ接頭辞規則**: 先頭トークンが `is` または `has` であり、後続トークンに `mismatch` または `violated` を含む場合は禁止する（例: `has_mismatch`, `is_violated`）。一方、`is_valid`, `has_valid_license`, `has_valid_token`, `has_validation`, `is_validator`, `type_ok_violated` 等、業務状態名や TLC 観測レコード列名は禁止しない。
 
 ---
 
@@ -144,7 +149,8 @@ DataDecl     ::= "data" UpperIdent StringLit? "{"
 
 CtorDecl     ::= UpperIdent ("(" TypeList ")")? StringLit ";" ;
 
-FieldDecl    ::= LowerIdent ":" TypeExpr StringLit ";" ;
+FieldDecl    ::= FieldDeclName ":" TypeExpr StringLit ";" ;
+FieldDeclName ::= LowerIdent | FieldKeyword ;
 
 AlignDecl    ::= "align" FieldPath "->" FieldPath StringLit ";" ;
 ```

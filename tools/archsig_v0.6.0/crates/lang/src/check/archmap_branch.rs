@@ -9,6 +9,7 @@ use crate::check::archmap::{
     MaterializedCandidateField, MaterializedField, MaterializedSnapshot, MaterializedSubject,
     check_observed_snapshot_origin, require_origin,
 };
+use crate::check::archmap_anchor::check_fact_origin_anchor;
 use crate::check::expr_type::{ExprCheckEnv, check_expr, rebind_owner_pairs};
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
@@ -223,22 +224,21 @@ pub(crate) struct ArchMapSharedCtx<'a> {
     pub all_snapshot_subjects: &'a HashMap<(String, String), String>,
     pub all_snapshot_owners: &'a HashMap<(String, String), Option<String>>,
     pub catalog: &'a CheckedSchemaCatalog,
+    pub anchored_origins: &'a mut HashSet<String>,
     pub files: &'a [SourceFile],
 }
 
 pub(crate) fn check_interpretation(
     it: &InterpretationDecl,
     using_schemas: &[String],
-    shared: &ArchMapSharedCtx<'_>,
+    shared: &mut ArchMapSharedCtx<'_>,
 ) -> LangResult<CheckedInterpretation> {
-    let ArchMapSharedCtx {
-        origins,
-        snapshots,
-        all_snapshot_subjects,
-        all_snapshot_owners,
-        catalog,
-        files,
-    } = *shared;
+    let files = shared.files;
+    let origins = shared.origins;
+    let snapshots = shared.snapshots;
+    let catalog = shared.catalog;
+    let all_snapshot_subjects = shared.all_snapshot_subjects;
+    let all_snapshot_owners = shared.all_snapshot_owners;
     let Some(snap) = snapshots.get(&it.on_snapshot) else {
         return Err(span_err(
             files,
@@ -275,7 +275,17 @@ pub(crate) fn check_interpretation(
                 format!("duplicate branch `{}` in interpretation `{}`", b.id, it.id),
             ));
         }
-        let _ = require_origin(&b.by_origin, origins, b.span, files)?;
+        let orig = require_origin(&b.by_origin, origins, b.span, files)?;
+        let branch_eff_anc = b.anchor.as_ref().or(orig.anchor.as_ref()).cloned();
+        if b.assigns.is_empty() {
+            check_fact_origin_anchor(
+                orig,
+                branch_eff_anc.as_ref(),
+                b.span,
+                shared.anchored_origins,
+                files,
+            )?;
+        }
         let mut params = Vec::with_capacity(b.params.len());
         let mut param_map = HashMap::new();
         let mut bound_owners = HashMap::new();
@@ -373,13 +383,28 @@ pub(crate) fn check_interpretation(
                     }
                 }
             }
-            assigns.push((a.subject.clone(), a.field.clone(), a.value.clone(), a.span));
+            let assign_anc = a.anchor.clone().or_else(|| branch_eff_anc.clone());
+            check_fact_origin_anchor(
+                orig,
+                assign_anc.as_ref(),
+                a.span,
+                shared.anchored_origins,
+                files,
+            )?;
+            assigns.push((
+                a.subject.clone(),
+                a.field.clone(),
+                a.value.clone(),
+                assign_anc,
+                a.span,
+            ));
         }
         branches.push(CheckedBranch {
             id: b.id.clone(),
             params,
             where_expr: b.where_expr.clone(),
             by_origin: b.by_origin.clone(),
+            anchor: branch_eff_anc,
             assigns,
             span: b.span,
         });
@@ -396,17 +421,23 @@ pub(crate) fn check_interpretation(
 pub(crate) fn check_trace(
     tr: &TraceDecl,
     using_schemas: &[String],
-    shared: &ArchMapSharedCtx<'_>,
+    shared: &mut ArchMapSharedCtx<'_>,
 ) -> LangResult<CheckedTrace> {
-    let ArchMapSharedCtx {
-        origins,
-        snapshots,
-        all_snapshot_subjects,
-        all_snapshot_owners,
-        catalog,
+    let files = shared.files;
+    let origins = shared.origins;
+    let snapshots = shared.snapshots;
+    let catalog = shared.catalog;
+    let all_snapshot_subjects = shared.all_snapshot_subjects;
+    let all_snapshot_owners = shared.all_snapshot_owners;
+    let orig = require_origin(&tr.by_origin, origins, tr.span, files)?;
+    let trace_eff_anc = tr.anchor.clone().or_else(|| orig.anchor.clone());
+    check_fact_origin_anchor(
+        orig,
+        trace_eff_anc.as_ref(),
+        tr.span,
+        shared.anchored_origins,
         files,
-    } = *shared;
-    let _ = require_origin(&tr.by_origin, origins, tr.span, files)?;
+    )?;
     let mut on_types = Vec::with_capacity(tr.on_types.len());
     for t in &tr.on_types {
         let q = resolve_type_ref_in_schemas(t, using_schemas, catalog, files)?;
@@ -462,6 +493,7 @@ pub(crate) fn check_trace(
         subject: tr.subject.clone(),
         observing: obs_ty,
         by_origin: tr.by_origin.clone(),
+        anchor: trace_eff_anc,
         using_schemas: using_schemas.to_vec(),
         entries: tr.entries.clone(),
         span: tr.span,
@@ -471,12 +503,14 @@ pub(crate) fn check_trace(
 pub(super) struct AssignApplyCtx<'a> {
     pub subj_id: &'a str,
     pub def_orig: &'a str,
+    pub container_anchor: Option<&'a crate::ast::archmap::SourceAnchor>,
     pub snap_mode: OriginMode,
     pub snap_id: &'a str,
     pub origins: &'a BTreeMap<String, CheckedOrigin>,
     pub subjects: &'a mut BTreeMap<String, MaterializedSubject>,
     pub candidates: &'a mut Vec<MaterializedCandidateField>,
     pub updated_map_fields: &'a mut HashSet<(String, String)>,
+    pub anchored_origins: &'a mut HashSet<String>,
     pub vctx: &'a ValueTypeCtx<'a>,
     pub catalog: &'a CheckedSchemaCatalog,
     pub files: &'a [SourceFile],
@@ -490,6 +524,27 @@ pub(super) fn apply_assigns(
         let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
         let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
         check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
+        let field_uses_container_anchor = a.by_origin.as_deref().is_none_or(|id| id == ctx.def_orig);
+        let eff_anchor = a
+            .anchor
+            .clone()
+            .or_else(|| {
+                field_uses_container_anchor
+                    .then(|| ctx.container_anchor.cloned())
+                    .flatten()
+            })
+            .or_else(|| orig.anchor.clone());
+        if !matches!(a.value.kind, ValueExprKind::Missing) || a.anchor.is_some() {
+            check_fact_origin_anchor(
+                orig,
+                eff_anchor.as_ref(),
+                a.span,
+                ctx.anchored_origins,
+                ctx.files,
+            )?;
+        } else if eff_anchor.is_some() {
+            ctx.anchored_origins.insert(orig.id.clone());
+        }
         let Some(subj_ref) = ctx.subjects.get(ctx.subj_id) else {
             return Err(span_err(
                 ctx.files,
@@ -517,6 +572,7 @@ pub(super) fn apply_assigns(
                 MaterializedField {
                     value: a.value.clone(),
                     origin_id: orig_id.to_owned(),
+                    anchor: eff_anchor,
                     ty: fty,
                     span: a.span,
                 },

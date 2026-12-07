@@ -11,7 +11,7 @@
 | 準備・保守 | `init` | 新規ワークスペース生成: `archsig init [--name NAME] [--root PATH] [--dir PATH]` |
 | 準備・保守 | `fmt` | 統一 DSL 正規フォーマット・検査: `archsig fmt [--check] [PATHS...]` |
 | 準備・保守 | `lock` | ロック更新・検査・安全追従・明示再ハッシュ: `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
-| 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新: `archsig record --map PATH --snapshot ID ...` |
+| 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | 準備・保守 | `status` | 入力一括静的検査・宣言一覧・欠測一覧・鮮度照合: `archsig status [--freshness]` |
 | 中核計算 | `verify` | 設計ルール検証・値評価・部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot S] [--target DECL]... [--eval V \| --on H \| --all-words \| --closed-scope]` |
 | 中核計算 | `solve` | 修復案・最小範囲・パレート・障害診断・将来要求耐性: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]` |
