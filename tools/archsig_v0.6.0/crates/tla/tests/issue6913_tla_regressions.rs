@@ -229,9 +229,39 @@ fn tla_export_nullary_data_enum_annotation_view_and_ingest_roundtrip() -> TRes {
     assert_eq!(ing_env.verdict, Verdict::Refuted);
 
     let map_after = fs::read_to_string(ws.map_path())?;
-    assert!(map_after.contains("OrderStatus.Shipped"));
+    assert!(map_after.contains("OrderSchema.OrderStatus.Shipped"));
     // 再読込して Schema 型検査に通ることを確認
     let _reloaded_ir = load_ir(&ws)?;
+
+    // 非対応型注釈 `(1 : Q)` を含む式は exit 69 で fail-closed 拒否されること
+    let ws_bad_ann = TempWs::new("tla_bad_ann_q")?;
+    write_standard_ws(
+        &ws_bad_ann,
+        "schema S version 1 {\n  entity E {\n    x: Z \"val\";\n  }\n}\n",
+        "law BadQ using S {\n  invariant required q_ok(e: E) { (1 : Q) + (2 : Q) == (3 : Q) and e.x >= 0 }\n  operation inc(e: E) when e.x < 2 {\n    e.x' = e.x + 1;\n  }\n}\n",
+        "archmap M using S {\n  origin seed_o observed via static_analysis @ \"src/seed.rs:1-1\";\n  snapshot seed by seed_o {\n    subject e: E by seed_o {\n      x = 0;\n    }\n  }\n}\n",
+    )?;
+    let bad_ir = load_ir(&ws_bad_ann)?;
+    let bad_req = default_export_req(
+        "BadQ",
+        ws_bad_ann.root.join(".archsig/tla/bad_q"),
+        &[("x", 0, 2)],
+        &[],
+    );
+    let err_q = assert_exit_err(
+        archsig_tla::run_tla_export(
+            archsig_tla::TlaExportCtx {
+                ir: &bad_ir,
+                state_dir: Some(&ws_bad_ann.state_dir()),
+                control: &ctrl,
+                source_freshness: archsig_ir::SourceFreshness::Fresh,
+            },
+            &bad_req,
+        ),
+        69,
+        "(1 : Q) annotation",
+    )?;
+    assert_eq!(err_q.code, "unsupported_expr");
     Ok(())
 }
 

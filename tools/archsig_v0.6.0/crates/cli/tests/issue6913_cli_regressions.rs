@@ -655,5 +655,52 @@ fn upsert_subject_cross_origin_uses_new_origin_anchor_instead_of_first_container
         "expected o2 field to resolve o2 anchor at line 4, got: {:?}",
         env.findings
     );
+
+    // 同一 --at を別 origin（origin 側アンカーなし）で再指定してもフィールドへ --at が引き継がれること
+    let ws2 = TempWs::new("cross_origin_same_at")?;
+    ws2.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        r#"archmap M using Billing {
+  origin o1 observed via static_analysis;
+  origin o2 observed via static_analysis;
+  snapshot s1 by o1 {
+    subject inv1: Invoice by o1 @ "src/main.rs:1-1" {
+      amount = 10;
+    }
+  }
+}
+"#,
+    )?;
+    let out_same_at = cli(
+        &ws2,
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "o2",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:1-1",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=50",
+        ],
+    );
+    assert_eq!(
+        out_same_at.exit_code, 0,
+        "cross-origin same --at upsert failed: {}",
+        out_same_at.stdout
+    );
+    let map_same_at = fs::read_to_string(ws2.root.join("maps/m.archmap"))?;
+    assert!(
+        map_same_at.contains("discount = 50 by o2 @ \"src/main.rs:1-1\";"),
+        "expected explicit anchor on o2 field: {map_same_at}"
+    );
     Ok(())
 }

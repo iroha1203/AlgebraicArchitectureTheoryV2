@@ -640,8 +640,11 @@ fn apply_single_action(
                     let anchor_differs = subject.anchor.is_some()
                         && existing.anchor.as_ref().map(|a| &a.raw)
                             != subject.anchor.as_ref().map(|a| &a.raw);
-                    if subject.assigns.is_empty() && anchor_differs {
-                        if existing.anchor.is_none() && existing.assigns.is_empty() {
+                    if subject.assigns.is_empty()
+                        && (anchor_differs || (origin_differs && subject.anchor.is_some()))
+                    {
+                        if !origin_differs && existing.anchor.is_none() && existing.assigns.is_empty()
+                        {
                             existing.anchor = subject.anchor.take();
                         } else {
                             return Err(LangError::invalid(
@@ -657,7 +660,7 @@ fn apply_single_action(
                         if origin_differs && fa.by_origin.is_none() {
                             fa.by_origin = subject.by_origin.clone();
                         }
-                        if anchor_differs && fa.anchor.is_none() {
+                        if (anchor_differs || origin_differs) && fa.anchor.is_none() {
                             fa.anchor = subject.anchor.clone();
                         }
                         if let Some(prev) = existing.assigns.iter_mut().find(|a| a.field == fa.field) {

@@ -481,13 +481,18 @@ fn parse_tla_value_expr(ty: &str, variants: &[String], raw: &str) -> Result<Valu
                     variants
                 ));
             }
-            let data_short = other.rsplit('.').next().unwrap_or(other);
+            let mut segments: Vec<String> = other
+                .split('.')
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if segments.is_empty() {
+                segments.push(other.to_owned());
+            }
+            segments.push(ctor_name.to_owned());
             Ok(ValueExpr {
                 kind: ValueExprKind::Ctor {
-                    path: TypeRef {
-                        segments: vec![data_short.to_owned(), ctor_name.to_owned()],
-                        span: sp,
-                    },
+                    path: TypeRef { segments, span: sp },
                     args: Vec::new(),
                 },
                 span: sp,

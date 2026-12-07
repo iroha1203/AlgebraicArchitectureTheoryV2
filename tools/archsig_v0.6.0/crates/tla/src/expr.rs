@@ -2,6 +2,7 @@
 
 use archsig_ir::model::IrView;
 use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
+use archsig_lang::ast::types::{PrimitiveType, TypeExpr, TypeExprKind};
 use archsig_lang::check::schema::{CheckedData, ResolvedType};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -99,7 +100,8 @@ fn translate_expr_inner(
         ExprKind::Bool(true) => Ok("TRUE".to_owned()),
         ExprKind::Bool(false) => Ok("FALSE".to_owned()),
         ExprKind::Int(n) => Ok(n.to_string()),
-        ExprKind::Annotated { expr: inner, .. } => {
+        ExprKind::Annotated { expr: inner, ty } => {
+            ensure_annotated_type_supported(ctx, ty)?;
             translate_expr_inner(ctx, inner, visiting, depth)
         }
         ExprKind::Ctor(tr) => resolve_nullary_ctor_tla(ctx, &tr.segments),
@@ -183,6 +185,38 @@ fn translate_expr_inner(
         other => Err(format!(
             "unsupported expression `{}` in `{}`: TLA+ export fails closed without approximation",
             expr_kind_label(other),
+            ctx.decl_name
+        )),
+    }
+}
+
+fn ensure_annotated_type_supported(ctx: &ExprContext<'_>, ty: &TypeExpr) -> Result<(), String> {
+    match &ty.kind {
+        TypeExprKind::Primitive(PrimitiveType::Z | PrimitiveType::Bool) => Ok(()),
+        TypeExprKind::Named(tr) => {
+            let mut valid_matches = 0usize;
+            for data in ctx.data_types.values() {
+                let matched = match tr.segments.as_slice() {
+                    [d] => data.short_name == *d,
+                    [s, d] => data.schema == *s && data.short_name == *d,
+                    _ => false,
+                };
+                if matched && nullary_enum_variants(data).is_some() {
+                    valid_matches += 1;
+                }
+            }
+            if valid_matches == 1 {
+                Ok(())
+            } else {
+                Err(format!(
+                    "unsupported type annotation `{}` in `{}`: only `Z`, `Bool`, and nullary finite `data` enums are supported in TLA+ export",
+                    tr.joined(),
+                    ctx.decl_name
+                ))
+            }
+        }
+        _ => Err(format!(
+            "unsupported type annotation in `{}`: only `Z`, `Bool`, and nullary finite `data` enums are supported in TLA+ export",
             ctx.decl_name
         )),
     }

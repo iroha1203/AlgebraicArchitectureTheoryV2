@@ -417,9 +417,7 @@ fn lower_batch_item(
     let owned_by_opt = opt_str(item, "owned_by", item_no)?;
     let is_cand = opt_bool(item, "candidate", item_no)?;
     let aliases = opt_str_list(item, "alias", "aliases", item_no)?;
-    let removes = parse_batch_removes(item, item_no, origin_opt)?;
-
-    let is_pure_remove = extends_opt.is_none()
+    let is_pure_remove_ctx = extends_opt.is_none()
         && !is_cand
         && subject_opt.is_none()
         && !item.contains_key("set")
@@ -427,11 +425,16 @@ fn lower_batch_item(
         && interp_opt.is_none()
         && trace_opt.is_none()
         && snap_opt.is_some()
-        && !removes.is_empty()
         && opt_str(item, "mode", item_no)?.is_none()
         && opt_str(item, "via", item_no)?.is_none()
         && at_anchor.is_none()
         && note_opt.is_none();
+    let removes = parse_batch_removes(
+        item,
+        item_no,
+        if is_pure_remove_ctx { origin_opt } else { None },
+    )?;
+    let is_pure_remove = is_pure_remove_ctx && !removes.is_empty();
 
     if is_pure_remove {
         let snap_id = snap_opt.unwrap().to_owned();
