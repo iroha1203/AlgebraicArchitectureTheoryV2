@@ -19,6 +19,23 @@ namespace SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise
 
 variable {k : Type u} [CommRing k]
 
+/-- An equality of the original maps reflects an equality in the fixed fiber. -/
+private theorem fiber_hom_heq {A B : Type*} [Category* A] [Category* B]
+    {p : A ⥤ B} {b : B} {X Y X' Y' : Functor.Fiber p b} (source : X = X') (target : Y = Y')
+    {f : X ⟶ Y} {g : X' ⟶ Y'} (same : HEq f.val g.val) : HEq f g := by
+  subst X'
+  subst Y'
+  exact heq_of_eq (Subtype.ext (eq_of_heq same))
+
+/-- The actual inclusion of a fixed fiber reflects equality of functors. -/
+theorem fiberInclusion_reflects_functor_eq {A B C : Type*} [Category* A] [Category* B] [Category* C]
+    {p : A ⥤ B} {b : B} {F G : C ⥤ Functor.Fiber p b}
+    (same : F ⋙ Functor.Fiber.fiberInclusion = G ⋙ Functor.Fiber.fiberInclusion) : F = G := by
+  have objects (X : C) : F.obj X = G.obj X :=
+    Functor.Fiber.fiberInclusion_obj_inj (Functor.congr_obj same X)
+  exact Functor.hext objects (fun X Y f =>
+    fiber_hom_heq (objects X) (objects Y) (Functor.hcongr_hom same f))
+
 /-- A composite signature inclusion keeps the injectivity of each name family. -/
 private def compNames {A B C : Signature.{u}}
     (g : Subsignature B C) (f : Subsignature A B) : Subsignature A C :=
@@ -29,7 +46,7 @@ private def compNames {A B C : Signature.{u}}
     g.property.2.2.2.2.comp f.property.2.2.2.2⟩
 
 /-- Equality of the input list and output sort determines the original arity. -/
-private theorem arityExt {S : Type u} {a b : Arity S}
+theorem retained_arity_ext {S : Type u} {a b : Arity S}
     (hi : a.inputs = b.inputs) (ho : a.output = b.output) : a = b := by
   cases a
   cases b
@@ -69,7 +86,7 @@ private theorem namedComp {A B C : Signature.{u}}
       ((namedQuantity g (f.onQuantity q)).trans (namedQuantity (g.comp f) q).symm)
 
 /-- Equal written substitutions give the existing primitive comparison witness. -/
-private theorem equivalentOfSubst {A B : TensorTheory.Presentation k}
+theorem equivalent_of_programs {A B : TensorTheory.Presentation k}
     (i j : TensorTheory.Interpretation A B) (same : i.toSubstitution = j.toSubstitution) :
     i.Equivalent j := by
   rcases i with ⟨si, li⟩
@@ -208,7 +225,7 @@ def sharedNames (n : Subsignature K.signature P.signature) (U : TensorTheory.Spe
     totalArity := t.val.totalArity, quantityArity := t.val.quantityArity
     relInputs := (TensorTheory.Specified.Context.inclusion C).relationInputs
     partialArity p := by
-      apply arityExt
+      apply retained_arity_ext
       · exact (TensorTheory.Specified.Context.inclusion C).partialInputs p
       · exact (TensorTheory.Specified.Context.inclusion C).partialOutput p },
     t.property.1, t.property.2.1, Subtype.val_injective,
@@ -253,7 +270,7 @@ def retainedNames (n : Subsignature K.signature P.signature) (U : TensorTheory.S
     relInputs r := inputs _ _ _ _ (m.val.relInputs r) (n.val.relInputs r.val)
       ((TensorTheory.Specified.Context.inclusion U).relationInputs (relation r))
     partialArity p := by
-      apply arityExt
+      apply retained_arity_ext
       · exact inputs _ _ _ _ (congrArg Arity.inputs (m.val.partialArity p))
           (congrArg Arity.inputs (n.val.partialArity p.val))
           ((TensorTheory.Specified.Context.inclusion U).partialInputs (partialOp p))
@@ -382,7 +399,7 @@ private theorem retainedArrowSquare (n : Subsignature K.signature P.signature)
       ((TensorTheory.Specified.Context.inclusion U).comp (retainedInclusion n U)).arrow := by
   apply Quotient.sound
   refine ⟨?_, rfl, rfl⟩
-  apply equivalentOfSubst
+  apply equivalent_of_programs
   change (Substitution.ofNames (k := k) (TensorTheory.Specified.totalNames n).val).comp
       (.ofNames (TensorTheory.sharedNames (TensorTheory.Specified.totalNames n) U.total).val) =
     (Substitution.ofNames U.total.names.val).comp (.ofNames (totalTarget n U).val)

@@ -9,7 +9,8 @@ retained native pullback on every independently given model and map.
 ## Implementation notes
 
 The fixed rows use `Functor.Fiber` so the chosen fixed reduction is imposed on
-each independently given model. This includes all models with the required
+each independently given model. An image-defined row would require each model
+to extend through the omitted declarations. The fiber includes all models with the required
 reduction and every comparison between them. The raw shared comparison tree
 provides the native pullback square, and the total category retains the original
 theory indices and their arrows. In the specified theory the same construction
@@ -292,17 +293,6 @@ def retainedNameInterpretation (n : Subsignature K.signature P.signature) (U : C
   toSubstitution := Substitution.ofNames (retainedNames (K := K) n U).val
   lawProof l := nomatch l
 
-/-- 同じtyped replacement programsを持つ解釈は、既存derivability商で同値。 -/
-theorem equivalent_of_programs {A B : Presentation k} (i j : Interpretation A B)
-    (same : i.toSubstitution = j.toSubstitution) : i.Equivalent j := by
-  rcases i with ⟨si, li⟩
-  rcases j with ⟨sj, lj⟩
-  dsimp only at same
-  cases same
-  exact ⟨⟨rfl,
-    fun _ => ⟨.leaf .refl (equation _ _), .refl _⟩,
-    fun _ => ⟨.leaf .refl (equation _ _), .refl _⟩⟩⟩
-
 /-- 名前付きモデルpullback後の忘却は、全native named reductそのもの。 -/
 private theorem forget_named_model_pullback {A B : Presentation k} (i : Interpretation A B)
     (n : Subsignature A.signature B.signature)
@@ -479,22 +469,12 @@ open CategoryTheory
 universe v w
 variable {k : Type u} [CommRing k] {P : Presentation k} {K : Signature.{u}}
 
-/-- Whole original native maps reflect heterogeneous equality of maps in the existing fixed fiber. -/
-private theorem fixed_native_hom_heq (n : Subsignature K P.signature) (R : CommAlgCat.{u} k)
-    (data : TensorStructure R K) {A B C D : FixedModels n R data} (ac : A = C) (bd : B = D)
-    {f : A ⟶ B} {g : C ⟶ D} (maps : HEq f.val g.val) : HEq f g := by
-  subst C
-  subst D
-  exact heq_of_eq (Subtype.ext (eq_of_heq maps))
-
 /-- Forgetting only fiber proofs reflects equality of the actual fixed native functors. -/
 theorem fixed_native_functor_eq {C : Type v} [Category.{w} C]
     (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) (data : TensorStructure R K)
     {F G : C ⥤ FixedModels n R data}
-    (same : F ⋙ Functor.Fiber.fiberInclusion = G ⋙ Functor.Fiber.fiberInclusion) : F = G := by
-  have objects (X : C) : F.obj X = G.obj X := Subtype.ext (Functor.congr_obj same X)
-  exact Functor.hext objects (fun X Y f => fixed_native_hom_heq n R data (objects X) (objects Y)
-    (Functor.hcongr_hom same f))
+    (same : F ⋙ Functor.Fiber.fiberInclusion = G ⋙ Functor.Fiber.fiberInclusion) : F = G :=
+  fiberInclusion_reflects_functor_eq same
 end SHIGURE.SemanticChanges.TensorTheory.RetainedPointwise
 
 namespace SHIGURE.SemanticChanges.TensorTheory.FixedRetained
@@ -700,15 +680,6 @@ private abbrev selectedNames (n : Subsignature K P.signature) (U : TensorTheory.
     Subsignature (rawContext n U).selected.signature U.selected.signature :=
   RetainedPointwise.Specified.retainedNames (K := lawless K) n U
 
-/-- typed input/outputの2つの等式から元のArity等式を回復する。 -/
-private theorem arity_ext {A : Type u} {x y : Arity A}
-    (inputs : x.inputs = y.inputs) (output : x.output = y.output) : x = y := by
-  cases x
-  cases y
-  cases inputs
-  cases output
-  rfl
-
 /-- Context.betweenの全name包含。独立したrelation/domain/value primitiveも保持する。 -/
 def contextBetweenNames {A : TensorTheory.Specified.Presentation k}
     {C L : TensorTheory.Specified.Context A} (h : C ≤ L) :
@@ -720,7 +691,7 @@ def contextBetweenNames {A : TensorTheory.Specified.Presentation k}
     onRel := b.relation, onPartial := b.partialOp
     totalArity := t.val.totalArity, quantityArity := t.val.quantityArity
     relInputs := b.relationInputs
-    partialArity p := arity_ext (b.partialInputs p) (b.partialOutput p) },
+    partialArity p := RetainedPointwise.retained_arity_ext (b.partialInputs p) (b.partialOutput p) },
     t.property.1, t.property.2.1,
     (by
       intro x y e
@@ -953,22 +924,12 @@ open CategoryTheory Opposite TensorRealization
 universe x v w
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
-/-- Whole original specified native H reflect heterogeneous equality of the existing fixed-fiber arrows. -/
-private theorem fixed_native_hom_heq (n : Subsignature K P.signature) (R : CommAlgCat.{u} k)
-    (data : TensorDomainStructure.Diagrams R K) {A B C D : FixedModels n R data} (ac : A = C) (bd : B = D)
-    {f : A ⟶ B} {g : C ⟶ D} (maps : HEq f.val g.val) : HEq f g := by
-  subst C
-  subst D
-  exact heq_of_eq (Subtype.ext (eq_of_heq maps))
-
 /-- Forgetting fixedness proofs reflects the equality of the actual specified fixed native functors. -/
 theorem fixed_native_functor_eq {C : Type v} [Category.{w} C]
     (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) (data : TensorDomainStructure.Diagrams R K)
     {F G : C ⥤ FixedModels n R data}
-    (same : F ⋙ Functor.Fiber.fiberInclusion = G ⋙ Functor.Fiber.fiberInclusion) : F = G := by
-  have objects (X : C) : F.obj X = G.obj X := Subtype.ext (Functor.congr_obj same X)
-  exact Functor.hext objects (fun X Y f => fixed_native_hom_heq n R data (objects X) (objects Y)
-    (Functor.hcongr_hom same f))
+    (same : F ⋙ Functor.Fiber.fiberInclusion = G ⋙ Functor.Fiber.fiberInclusion) : F = G :=
+  RetainedPointwise.fiberInclusion_reflects_functor_eq same
 
 section AllTheories
 variable {J : Type j} [Category.{h} J]

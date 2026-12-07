@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedContexts
 
 /-! # Retaining one original tensor read, with all of its original carrier sorts -/
 
