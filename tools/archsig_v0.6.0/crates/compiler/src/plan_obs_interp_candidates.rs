@@ -32,15 +32,19 @@ pub(crate) struct BaseAndCandidates {
     pub cand_members: Vec<CandidateMember>,
 }
 
-pub(crate) fn build_base_and_candidates(
-    inp: &BuildFamilyInput<'_>,
+pub(crate) type BaseCoordsTuple = (
+    Vec<String>,
+    Vec<ScalarLit>,
+    Vec<PolyExpr>,
+    Vec<String>,
+    Vec<PolyExpr>,
+);
+
+pub(crate) fn build_base_coords_and_pi(
     b_coords: &[(String, ScalarLit)],
-    known_map: &BTreeMap<String, ScalarLit>,
-    missing_in_snap: &BTreeMap<String, (String, String)>,
-    field_types: &BTreeMap<String, ResolvedType>,
     zero: &ScalarLit,
-    default_origin: &SourceRef,
-) -> Result<BaseAndCandidates, InterpLowerStop> {
+    include_const_cand: bool,
+) -> BaseCoordsTuple {
     let (b_vars, base_value, reading_q) = if b_coords.is_empty() {
         (
             vec!["__const_base".to_owned()],
@@ -57,8 +61,7 @@ pub(crate) fn build_base_and_candidates(
                 .collect(),
         )
     };
-
-    let mut c_vars: Vec<String> = if b_coords.is_empty() {
+    let c_vars: Vec<String> = if b_coords.is_empty() && include_const_cand {
         vec!["__cand_const".to_owned()]
     } else {
         b_coords.iter().map(|(c, _)| format!("c:{c}")).collect()
@@ -71,6 +74,20 @@ pub(crate) fn build_base_and_candidates(
             .map(|(c, _)| PolyExpr::ParamVar(format!("c:{c}")))
             .collect()
     };
+    (b_vars, base_value, reading_q, c_vars, pi)
+}
+
+pub(crate) fn build_base_and_candidates(
+    inp: &BuildFamilyInput<'_>,
+    b_coords: &[(String, ScalarLit)],
+    known_map: &BTreeMap<String, ScalarLit>,
+    missing_in_snap: &BTreeMap<String, (String, String)>,
+    field_types: &BTreeMap<String, ResolvedType>,
+    zero: &ScalarLit,
+    default_origin: &SourceRef,
+) -> Result<BaseAndCandidates, InterpLowerStop> {
+    let (b_vars, base_value, reading_q, mut c_vars, pi) =
+        build_base_coords_and_pi(b_coords, zero, true);
 
     if let Some(ch) = inp.change {
         if ch.raw_ast.when_expr.is_some()

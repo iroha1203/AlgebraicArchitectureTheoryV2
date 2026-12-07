@@ -207,9 +207,12 @@ pub(crate) fn build_interp_family_spec(
 
     let zero = int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0));
     let has_scalar_change = inp.change.is_some_and(|ch| {
-        ch.params
-            .iter()
-            .any(|(_, ty)| matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)))
+        ch.params.iter().any(|(_, ty)| {
+            matches!(
+                ty,
+                ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) | ResolvedType::Bool
+            )
+        })
     });
     if has_parametric || has_scalar_change {
         return crate::plan_obs_interp_scheme::build_scheme_interp_family(

@@ -2,22 +2,28 @@
 
 use crate::plan_obs_hankel::run_plan_obs_hankel;
 use crate::plan_obs_interp::run_plan_obs_interpretation;
+use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_error, make_cache_key,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
+    finalize_compute_outcome, finalize_undetermined_outcome, handle_eval_error, make_cache_key,
+    slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
+use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::observe::FiberCheckStatus;
+use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{
-    SlotKey, check_fiber_sufficiency, format_ir_value, plan_needed_observations,
-    resolve_target_snapshot,
+    EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, check_fiber_sufficiency,
+    evaluate_invariants, format_ir_value, plan_needed_observations, resolve_target_snapshot,
 };
-use archsig_ir::model::FieldState;
+use archsig_ir::model::{FieldState, IrValue};
 use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
-    MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson,
+    MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
+use archsig_lang::ast::law::ExposeClause;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `archsig plan-obs` 実行モード。
@@ -618,14 +624,40 @@ fn run_plan_obs_check_fibers(
     };
 
     let mut certificates = BTreeMap::new();
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(resolved_snap_id.clone())),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+        (
+            "exposes",
+            WireJson::Arr(observers_out.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+
+    if findings.is_empty()
+        && let Some(early) = collect_check_fibers_undetermined(
+            ctx,
+            req,
+            cache_key,
+            canonical_args,
+            &resolved_snap_id,
+            total_checked,
+            &inputs_doc,
+        )?
+    {
+        return Ok(early);
+    }
+
     certificates.insert(
         "check_fibers".to_owned(),
         WireJson::obj([
-            ("snapshot", WireJson::Str(resolved_snap_id.clone())),
+            ("snapshot", WireJson::Str(resolved_snap_id)),
             ("targets", WireJson::Arr(target_certs)),
             (
                 "observers",
-                WireJson::Arr(observers_out.iter().cloned().map(WireJson::Str).collect()),
+                WireJson::Arr(observers_out.into_iter().map(WireJson::Str).collect()),
             ),
             (
                 "sufficient",
@@ -633,17 +665,6 @@ fn run_plan_obs_check_fibers(
             ),
         ]),
     );
-    let inputs_doc = WireJson::obj([
-        ("snapshot", WireJson::Str(resolved_snap_id)),
-        (
-            "targets",
-            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
-        ),
-        (
-            "exposes",
-            WireJson::Arr(observers_out.into_iter().map(WireJson::Str).collect()),
-        ),
-    ]);
 
     finalize_compute_outcome(
         ctx,
@@ -671,4 +692,234 @@ fn run_plan_obs_check_fibers(
             inputs_doc,
         },
     )
+}
+
+fn collect_check_fibers_undetermined(
+    ctx: &CompileCtx<'_>,
+    req: &PlanObsRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+    snap_id: &str,
+    total_checked: usize,
+    inputs_doc: &WireJson,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
+        IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
+    })?;
+    let mut missing_slot_keys: BTreeSet<SlotKey> = BTreeSet::new();
+    let mut non_unobs_undet: Option<(UndeterminedCode, String)> = None;
+
+    for target in &req.targets {
+        let (_, inv) = resolve_named_decl(&ctx.ir.constraint_system.invariants, target, "target")?;
+        let Some((param_name, param_ty)) = inv.entity_params.first() else {
+            continue;
+        };
+        let target_tq = resolve_entity_type_name(param_ty);
+        for (sid, subj) in &snap.subjects {
+            if !target_tq.is_some_and(|tq| {
+                subj.type_qname == tq || subj.type_qname.ends_with(&format!(".{tq}"))
+            }) {
+                continue;
+            }
+            let bindings =
+                BTreeMap::from([(param_name.clone(), (snap_id.to_owned(), sid.clone()))]);
+            let outcomes = match evaluate_invariants(
+                ctx.ir,
+                &VerifyEvalOptions {
+                    snapshot: Some(snap_id.to_owned()),
+                    targets: vec![inv.qname.clone()],
+                    bindings,
+                    overlay: None,
+                },
+                Some(ctx.control),
+            ) {
+                Ok(o) => o,
+                Err(e) => {
+                    return handle_eval_error(
+                        ctx,
+                        EvalErrorHandleArgs {
+                            command: "plan-obs",
+                            canonical_args,
+                            cache_key: Some(cache_key),
+                            snap_id: Some(snap_id),
+                            backends_used: vec![BackendKind::CheckFibers],
+                            inputs_doc: inputs_doc.clone(),
+                        },
+                        e,
+                    )
+                    .map(Some);
+                }
+            };
+            if let Some(first) = outcomes.first()
+                && let InvariantStatus::Undetermined {
+                    code,
+                    missing_slots,
+                    detail,
+                    ..
+                } = &first.status
+            {
+                if !missing_slots.is_empty() || *code == UndeterminedCode::UnobservedDependency {
+                    missing_slot_keys.extend(missing_slots.iter().cloned());
+                } else if non_unobs_undet.is_none() {
+                    non_unobs_undet = Some((*code, detail.clone()));
+                }
+                continue;
+            }
+            collect_observer_missing_for_subject(
+                ctx,
+                snap_id,
+                snap,
+                sid,
+                &req.exposes,
+                &mut missing_slot_keys,
+            )?;
+        }
+    }
+
+    if !missing_slot_keys.is_empty() {
+        let missing = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slot_keys);
+        let actions: Vec<NextAction> = missing
+            .iter()
+            .map(|m| NextAction::RecordObservation {
+                snapshot: m.snapshot.clone(),
+                subject: m.subject.clone(),
+                field: m.field.clone(),
+                suggested_locations: m.suggested_locations.clone(),
+                reason: format!(
+                    "observe missing slot `{}.{}` required for `--check-fibers`",
+                    m.subject, m.field
+                ),
+            })
+            .collect();
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: "target invariant or exposed observers depend on unobserved snapshot slots"
+                    .to_owned(),
+                backends_used: vec![BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: missing,
+                next_actions: actions,
+                inputs_doc: inputs_doc.clone(),
+            },
+        )
+        .map(Some);
+    }
+    if let Some((code, detail)) = non_unobs_undet {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code,
+                detail,
+                backends_used: vec![BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: inputs_doc.clone(),
+            },
+        )
+        .map(Some);
+    }
+    if total_checked == 0 {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "plan-obs",
+                canonical_args,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: "no applicable subjects were evaluated for `--check-fibers`".to_owned(),
+                backends_used: vec![BackendKind::CheckFibers],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc: inputs_doc.clone(),
+            },
+        )
+        .map(Some);
+    }
+    Ok(None)
+}
+
+fn collect_observer_missing_for_subject(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    snap: &archsig_ir::model::IrSnapshot,
+    sid: &str,
+    observers: &[String],
+    out_missing: &mut BTreeSet<SlotKey>,
+) -> IrResult<()> {
+    for obs_name in observers {
+        let mut trace = EvalTrace::default();
+        if let Ok((_, ex)) =
+            resolve_named_decl(&ctx.ir.visibility_cover.exposes, obs_name, "expose")
+        {
+            let Some((pname, _)) = ex.params.first() else {
+                continue;
+            };
+            let ev_ctx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: snap_id,
+                overlay: None,
+                post_overlay: None,
+                module_name: &ex.module,
+                using_schemas: &snap.using_schemas,
+                control: Some(ctx.control),
+            };
+            let env = BTreeMap::from([(
+                pname.clone(),
+                EvalVal::Known(IrValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: sid.to_owned(),
+                }),
+            )]);
+            for cl in &ex.raw_ast.clauses {
+                if let ExposeClause::Reads { exprs, .. } = cl {
+                    for e in exprs {
+                        if let EvalVal::Unknown { missing_slots } =
+                            eval_expr(&ev_ctx, e, &env, &mut trace, 0).map_err(eval_err_to_ir)?
+                        {
+                            out_missing.extend(missing_slots);
+                        }
+                    }
+                }
+            }
+        } else if let Ok((_, v)) =
+            resolve_named_decl(&ctx.ir.visibility_cover.views, obs_name, "view")
+            && let Some((pname, _)) = v.params.first()
+        {
+            let ev_ctx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: snap_id,
+                overlay: None,
+                post_overlay: None,
+                module_name: &v.module,
+                using_schemas: &snap.using_schemas,
+                control: Some(ctx.control),
+            };
+            let env = BTreeMap::from([(
+                pname.clone(),
+                EvalVal::Known(IrValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: sid.to_owned(),
+                }),
+            )]);
+            if let EvalVal::Unknown { missing_slots } =
+                eval_expr(&ev_ctx, &v.raw_ast.body, &env, &mut trace, 0).map_err(eval_err_to_ir)?
+            {
+                out_missing.extend(missing_slots);
+            }
+        }
+    }
+    Ok(())
 }

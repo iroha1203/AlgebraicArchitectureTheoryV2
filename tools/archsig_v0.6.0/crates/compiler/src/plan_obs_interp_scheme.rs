@@ -1,7 +1,7 @@
 //! Stage B-4 `plan-obs --interpretation`: パラメータ付き分岐族およびスカラー変数付き `change` の
 //! `PolynomialScheme` 低下（Chevalley 4 領域分類・代数閉包記号頑健性向け）。
 
-use crate::plan_obs_interp_candidates::build_base_and_candidates;
+use crate::plan_obs_interp_candidates::{build_base_and_candidates, build_base_coords_and_pi};
 use crate::plan_obs_interp_lower::{
     BuildFamilyInput, BuiltInterpFamily, InterpLowerStop, is_change_param_entity,
     resolve_entity_type_name, value_expr_to_scalar,
@@ -245,6 +245,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
     let m = inp.interp.branches.len();
     let mut u_vars: Vec<String> = branch_coords.iter().cloned().collect();
     let mut per_branch_param_maps: Vec<BTreeMap<String, String>> = Vec::with_capacity(m);
+    let mut bool_u_syms: Vec<String> = Vec::new();
 
     for br in &inp.interp.branches {
         let mut pmap = BTreeMap::new();
@@ -262,6 +263,9 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
             };
             if u_vars.contains(&sym) {
                 return Err(stop_app(format!("duplicate parametric coordinate `{sym}`")));
+            }
+            if matches!(pty, ResolvedType::Bool) {
+                bool_u_syms.push(sym.clone());
             }
             u_vars.push(sym.clone());
             pmap.insert(pname.clone(), sym);
@@ -281,6 +285,13 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
 
     let mut real_eqs = Vec::new();
     let mut real_invs = Vec::new();
+
+    for sym in &bool_u_syms {
+        real_eqs.push(NamedPoly::new(
+            format!("bool_param:{sym}"),
+            bool_domain_poly(sym, inp.domain),
+        ));
+    }
 
     for (coord, lit) in known_map {
         real_eqs.push(NamedPoly::new(
@@ -471,12 +482,12 @@ fn build_parametric_candidates(
     }
 
     let mut entity_params: Vec<(String, String)> = Vec::new();
-    let mut scalar_param_names: Vec<String> = Vec::new();
+    let mut scalar_params: Vec<(String, bool)> = Vec::new();
     for (pname, pty) in &ch.params {
         if let Some(tq) = resolve_entity_type_name(pty) {
             entity_params.push((pname.clone(), tq.to_owned()));
         } else if scalar_ty_matches_domain(pty, inp.domain).unwrap_or(false) {
-            scalar_param_names.push(pname.clone());
+            scalar_params.push((pname.clone(), matches!(pty, ResolvedType::Bool)));
         } else {
             return Err(stop_app(format!(
                 "change `{}` parameter `{pname}` type `{pty:?}` is unsupported for domain `{}`",
@@ -484,7 +495,7 @@ fn build_parametric_candidates(
             )));
         }
     }
-    if entity_params.len() != 1 || scalar_param_names.is_empty() {
+    if entity_params.len() != 1 || scalar_params.is_empty() {
         return Err(stop_app(format!(
             "parametric change `{}` requires exactly one entity parameter and >= 1 scalar parameters",
             ch.qname
@@ -492,38 +503,21 @@ fn build_parametric_candidates(
     }
     let (ent_param, ent_tq) = &entity_params[0];
 
-    let (b_vars, base_value, reading_q) = if b_coords.is_empty() {
-        (
-            vec!["__const_base".to_owned()],
-            vec![zero.clone()],
-            vec![PolyExpr::Const(zero.clone())],
-        )
-    } else {
-        (
-            b_coords.iter().map(|(c, _)| format!("b:{c}")).collect(),
-            b_coords.iter().map(|(_, v)| v.clone()).collect(),
-            b_coords
-                .iter()
-                .map(|(c, _)| PolyExpr::ParamVar(c.clone()))
-                .collect(),
-        )
-    };
+    let (b_vars, base_value, reading_q, mut c_vars, pi) =
+        build_base_coords_and_pi(b_coords, zero, false);
 
-    let mut c_vars: Vec<String> = b_coords.iter().map(|(c, _)| format!("c:{c}")).collect();
-    let pi: Vec<PolyExpr> = if b_coords.is_empty() {
-        vec![PolyExpr::Const(zero.clone())]
-    } else {
-        b_coords
-            .iter()
-            .map(|(c, _)| PolyExpr::ParamVar(format!("c:{c}")))
-            .collect()
-    };
-
+    let mut cand_eqs = Vec::new();
     let mut var_polys = BTreeMap::new();
-    for sp in &scalar_param_names {
+    for (sp, is_bool) in &scalar_params {
         let cs = format!("c_param:{sp}");
         if !c_vars.contains(&cs) {
             c_vars.push(cs.clone());
+        }
+        if *is_bool {
+            cand_eqs.push(NamedPoly::new(
+                format!("bool_cparam:{cs}"),
+                bool_domain_poly(&cs, inp.domain),
+            ));
         }
         var_polys.insert(sp.clone(), PolyExpr::ParamVar(cs));
     }
@@ -535,7 +529,6 @@ fn build_parametric_candidates(
         .filter(|s| s.type_qname == *ent_tq || s.type_qname.ends_with(&format!(".{ent_tq}")))
         .collect();
 
-    let mut cand_eqs = Vec::new();
     let mut cand_invs = Vec::new();
     let mut seen_allow: BTreeSet<(String, String)> = BTreeSet::new();
     let mut matched_allow = 0usize;
@@ -568,9 +561,15 @@ fn build_parametric_candidates(
                         c_vars.push(cname.clone());
                     }
                     let field_vars =
-                        build_subject_field_vars(subj, ent_param, known_map, missing_in_snap, None);
-                    let env =
-                        make_poly_env(inp, &ch.module, var_polys.clone(), ent_param, field_vars);
+                        build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
+                    let env = make_poly_env(
+                        inp,
+                        &ch.module,
+                        var_polys.clone(),
+                        ent_param,
+                        field_vars,
+                        BTreeMap::new(),
+                    );
                     let rhs = expr_to_poly(value, &env, 0)
                         .map_err(|e| poly_err_to_interp_stop(e, inp.snap_id))?;
                     let eq = PolyExpr::diff(PolyExpr::ParamVar(cname), rhs);
@@ -583,20 +582,26 @@ fn build_parametric_candidates(
             }
             ChangeClause::Invertible { expr, .. } => {
                 for subj in &matching_subjects {
-                    let allowed_coords: BTreeSet<String> = ch
-                        .allows
-                        .iter()
-                        .map(|r| format!("{}.{}", subj.id, r.type_field.1))
-                        .collect();
-                    let field_vars = build_subject_field_vars(
-                        subj,
+                    let field_vars =
+                        build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
+                    let mut post_field_vars = BTreeMap::new();
+                    for r in &ch.allows {
+                        let (tq, fld) = &r.type_field;
+                        if subj.type_qname == *tq || subj.type_qname.ends_with(&format!(".{tq}")) {
+                            post_field_vars.insert(
+                                (ent_param.clone(), fld.clone()),
+                                PolyExpr::ParamVar(format!("c:{}.{fld}", subj.id)),
+                            );
+                        }
+                    }
+                    let env = make_poly_env(
+                        inp,
+                        &ch.module,
+                        var_polys.clone(),
                         ent_param,
-                        known_map,
-                        missing_in_snap,
-                        Some(&allowed_coords),
+                        field_vars,
+                        post_field_vars,
                     );
-                    let env =
-                        make_poly_env(inp, &ch.module, var_polys.clone(), ent_param, field_vars);
                     let inv = expr_to_poly(expr, &env, 0)
                         .map_err(|e| poly_err_to_interp_stop(e, inp.snap_id))?;
                     check_poly_unobserved(std::slice::from_ref(&inv), inp.snap_id)?;
@@ -645,14 +650,11 @@ fn build_subject_field_vars(
     param_name: &str,
     known_map: &BTreeMap<String, ScalarLit>,
     missing_in_snap: &BTreeMap<String, (String, String)>,
-    candidate_override_coords: Option<&BTreeSet<String>>,
 ) -> BTreeMap<(String, String), PolyExpr> {
     let mut out = BTreeMap::new();
     for fname in subj.fields.keys() {
         let coord = format!("{}.{fname}", subj.id);
-        let expr = if candidate_override_coords.is_some_and(|s| s.contains(&coord)) {
-            PolyExpr::ParamVar(format!("c:{coord}"))
-        } else if let Some(lit) = known_map.get(&coord) {
+        let expr = if let Some(lit) = known_map.get(&coord) {
             PolyExpr::Const(lit.clone())
         } else if missing_in_snap.contains_key(&coord) {
             PolyExpr::unobserved(coord, None)
@@ -717,7 +719,14 @@ fn lower_target_goodness_scheme(
                     );
                 }
             }
-            let env = make_poly_env(inp, &inv.module, BTreeMap::new(), pname, field_vars);
+            let env = make_poly_env(
+                inp,
+                &inv.module,
+                BTreeMap::new(),
+                pname,
+                field_vars,
+                BTreeMap::new(),
+            );
             let mut eqs = Vec::new();
             let mut invs = Vec::new();
             formula_to_poly_eqs_and_invs(&inv.raw_ast.body, &env, &mut eqs, &mut invs)
@@ -777,12 +786,23 @@ fn branch_val_to_poly(
     }
 }
 
+fn bool_domain_poly(var: &str, domain: &CoeffDomain) -> PolyExpr {
+    PolyExpr::prod(
+        PolyExpr::ParamVar(var.to_owned()),
+        PolyExpr::diff(
+            PolyExpr::ParamVar(var.to_owned()),
+            PolyExpr::Const(scalar_int(1, domain)),
+        ),
+    )
+}
+
 fn make_poly_env<'a>(
     inp: &'a BuildFamilyInput<'a>,
     module_name: &'a str,
     var_polys: BTreeMap<String, PolyExpr>,
     entity_param: &str,
     field_vars: BTreeMap<(String, String), PolyExpr>,
+    post_field_vars: BTreeMap<(String, String), PolyExpr>,
 ) -> PolyLowerEnv<'a> {
     PolyLowerEnv {
         ir: inp.ir,
@@ -792,7 +812,7 @@ fn make_poly_env<'a>(
         var_polys,
         entity_params: BTreeSet::from([entity_param.to_owned()]),
         field_vars,
-        post_field_vars: BTreeMap::new(),
+        post_field_vars,
         arg_vars: BTreeMap::new(),
     }
 }
