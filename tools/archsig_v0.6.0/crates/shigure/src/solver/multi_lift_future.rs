@@ -504,7 +504,7 @@ where
 
     Ok(FutureReqDetail {
         base_ring_contrast: spec.base_ring_contrast.clone(),
-        smooth_chart_applicability_note: "Theorem 12.21: invertible r x r Jacobian minor implies smooth liftability only on charts with independent free variables over the base ring; Fitting ideal invertibility alone (e.g., B=Z -> A=Fp) must not be conflated with general smoothness.".to_owned(),
+        smooth_chart_applicability_note: "an invertible r x r Jacobian minor implies smooth liftability only on charts with independent free variables over the base ring; Fitting ideal invertibility alone (e.g., B=Z -> A=Fp) must not be conflated with general smoothness.".to_owned(),
         candidates: candidate_entries,
         reevaluation: ReevalCheck {
             checked: true,

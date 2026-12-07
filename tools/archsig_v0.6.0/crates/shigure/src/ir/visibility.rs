@@ -315,7 +315,7 @@ fn validate_candidate_costs_and_origins<'a>(
                 any_cost = true;
                 if c < &Rat::zero() {
                     return Err(conv_err(format!(
-                        "{context}: candidate `{id}` cost `{c}` must be non-negative (Setting 20.24)"
+                        "{context}: candidate `{id}` cost `{c}` must be non-negative"
                     )));
                 }
             }

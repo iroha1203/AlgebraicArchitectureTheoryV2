@@ -16,6 +16,7 @@ pub struct ProvenanceRef {
     pub origin_mode: OriginMode,
     pub origin_kind: OriginKind,
     pub anchor_path: Option<String>,
+    pub range_label: Option<String>,
     pub byte_span: Option<(usize, usize)>,
     pub line_start: Option<usize>,
     pub line_end: Option<usize>,
@@ -115,11 +116,17 @@ pub fn resolve_provenance(
             origin_mode: origin.mode,
             origin_kind: origin.kind,
             anchor_path: None,
+            range_label: None,
             byte_span: None,
             line_start: None,
             line_end: None,
         });
     };
+    let declared_label = Some(match (anc.line_start, anc.line_end) {
+        (Some(s), Some(e)) => format!("{s}-{e}"),
+        (Some(s), None) => format!("{s}-{s}"),
+        (None, _) => "file".to_owned(),
+    });
     let locked_entry =
         lock.and_then(|l| find_locked_anchor(l, &anc.path, anc.line_start, anc.line_end));
     let mut byte_span = locked_entry.map(|e| (e.start, e.end));
@@ -156,6 +163,7 @@ pub fn resolve_provenance(
         origin_mode: origin.mode,
         origin_kind: origin.kind,
         anchor_path: Some(anc.path.clone()),
+        range_label: declared_label,
         byte_span,
         line_start,
         line_end,
@@ -185,7 +193,7 @@ fn find_locked_anchor<'a>(
     let range_label = match (line_start, line_end) {
         (Some(s), Some(e)) => format!("{s}-{e}"),
         (Some(s), None) => format!("{s}-{s}"),
-        (None, _) => "*".to_owned(),
+        (None, _) => "file".to_owned(),
     };
     let src = lock.sources.iter().find(|s| s.path == path)?;
     src.anchors.iter().find(|a| a.range_label == range_label)

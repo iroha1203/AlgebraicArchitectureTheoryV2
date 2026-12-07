@@ -76,7 +76,7 @@ pub fn run_verify_safe_scheme(
             }
         }
         let msg = format!(
-            "guarded operation(s) [{}] violate Proposition 24.7 uniform word length; run bounded TLA+ model checking",
+            "guarded operation(s) [{}] lack uniform algebraic word-length bounds; run bounded TLA+ model checking",
             guarded.join(", ")
         );
         return finalize_compute_outcome(
@@ -118,7 +118,7 @@ pub fn run_verify_safe_scheme(
                 vacuously_true_empty_fiber: false,
                 reevaluation_verified: false,
                 caveat:
-                    "Proposition 24.7 precludes uniform algebraic word-length bound under guards"
+                    "conditional `when` guards preclude uniform algebraic word-length bound; bounded model checking required"
                         .to_owned(),
                 applicability_checks: vec![archsig_ir::ApplicabilityCheck {
                     name: "unguarded_global_polynomial_operations".to_owned(),

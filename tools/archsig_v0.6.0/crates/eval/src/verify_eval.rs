@@ -1,7 +1,7 @@
 //! 基本 Evaluator・全称展開・`--eval` / `--bind` / スナップショット解決。
 
 use crate::error::{EvalError, EvalResult};
-use crate::expr::{EvalCtx, eval_guarded_formula, eval_view_call};
+use crate::expr::{EvalCtx, GuardedEval, eval_guarded_formula_classified, eval_view_call};
 use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
@@ -39,6 +39,7 @@ pub struct ViewEvalOutcome {
 pub enum InvariantStatus {
     Established {
         checked_tuples: usize,
+        not_applicable_tuples: usize,
     },
     Refuted {
         bindings: BTreeMap<String, IrValue>,
@@ -293,11 +294,13 @@ fn evaluate_single_invariant(
         domains: &param_domains,
         control,
         checked: 0,
+        not_applicable: 0,
         missing_acc: BTreeSet::new(),
         unknown_locs: BTreeSet::new(),
     };
     let outcome = recurse_tuples(&mut rstate, 0, &mut env)?;
     let checked = rstate.checked;
+    let not_applicable = rstate.not_applicable;
     let missing_acc = rstate.missing_acc;
     let unknown_locs = rstate.unknown_locs;
 
@@ -338,6 +341,7 @@ fn evaluate_single_invariant(
 
     Ok(InvariantStatus::Established {
         checked_tuples: checked,
+        not_applicable_tuples: not_applicable,
     })
 }
 
@@ -347,6 +351,7 @@ struct TupleEvalAcc<'a> {
     domains: &'a [(String, Vec<IrValue>)],
     control: Option<&'a Control>,
     checked: usize,
+    not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
 }
@@ -361,15 +366,23 @@ fn recurse_tuples(
             .map_err(|s| EvalError::interrupted(s, "invariant evaluation cancelled"))?;
     }
     if idx == acc.domains.len() {
-        acc.checked += 1;
         let mut trace = EvalTrace::default();
-        let val = eval_guarded_formula(
+        let val = match eval_guarded_formula_classified(
             acc.ctx,
             acc.inv.raw_ast.when_expr.as_ref(),
             &acc.inv.raw_ast.body,
             env,
             &mut trace,
-        )?;
+        )? {
+            GuardedEval::NotApplicable => {
+                acc.not_applicable += 1;
+                return Ok(None);
+            }
+            GuardedEval::Evaluated(v) => {
+                acc.checked += 1;
+                v
+            }
+        };
         match val {
             EvalVal::Known(IrValue::Bool(true)) => return Ok(None),
             EvalVal::Known(IrValue::Bool(false)) => {

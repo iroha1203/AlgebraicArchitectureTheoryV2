@@ -335,9 +335,9 @@ fn build_setting_17_5_inputs(
 ) -> Result<Setting175Inputs, SilenceReason> {
     if let Some(neg_op) = task.op_records().iter().find(|rec| !rec.positive) {
         return Err(SilenceReason::ApplicabilityConditionNotMet {
-            condition: "setting_17_5_no_negative_output_records".to_owned(),
+            condition: "no_negative_output_records".to_owned(),
             detail: format!(
-                "negative output record `{}`({}) != `{}` violates Setting 17.5 (G_e^- = empty)",
+                "negative output record `{}`({}) != `{}` is not permitted when all records must be positive",
                 neg_op.op_name,
                 neg_op.args.join(", "),
                 neg_op.output

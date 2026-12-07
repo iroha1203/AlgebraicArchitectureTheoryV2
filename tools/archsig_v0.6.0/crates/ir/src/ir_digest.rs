@@ -795,6 +795,12 @@ fn digest_origins(ir: &UnifiedIr) -> Vec<WireJson> {
                         .as_ref()
                         .map_or(WireJson::Null, |p| WireJson::Str(p.clone())),
                 ),
+                (
+                    "range_label",
+                    pr.range_label
+                        .as_ref()
+                        .map_or(WireJson::Null, |l| WireJson::Str(l.clone())),
+                ),
                 ("byte_span", WireJson::Str(format!("{:?}", pr.byte_span))),
                 (
                     "lines",

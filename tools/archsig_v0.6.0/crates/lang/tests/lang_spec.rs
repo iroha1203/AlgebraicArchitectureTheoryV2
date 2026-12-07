@@ -957,4 +957,15 @@ fn blocking_fixes_regressions_1_to_8() {
     assert_eq!(sf_lf.line_count(), 2);
     assert!(sf_lf.line_range_byte_span(1, 2).is_ok());
     assert!(sf_lf.line_range_byte_span(3, 3).is_err());
+
+    // #9: `expose` with only `optional_reads` (0 `reads`) MUST fail with `empty_expose` (`law.md §2.2`)
+    let exp_schema = r#"schema ExpS version 1 { entity E "e" { a: Q "a"; } }"#;
+    let opt_only_law = r#"law OptOnlyLaw using ExpS {
+  expose opt_only(e: E) {
+    optional_reads e.a cost 1;
+  }
+}"#;
+    let opt_err =
+        check_inline(exp_schema, opt_only_law, "archmap OptOnlyMap using ExpS {}").unwrap_err();
+    assert_eq!(opt_err.code, "empty_expose");
 }

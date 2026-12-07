@@ -610,7 +610,7 @@ fn solve_affine_with_backend<C: AffineScalar, B: AffineBackend<C>>(
             reevaluation: ReevalCheck {
                 checked: true,
                 matched: true,
-                detail: "verified empty completion satisfies Theorem 20.19 and Theorem 20.22"
+                detail: "verified empty completion satisfies affine visibility conditions"
                     .to_owned(),
             },
         };

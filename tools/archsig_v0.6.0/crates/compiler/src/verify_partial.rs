@@ -32,8 +32,15 @@ pub fn run_verify_partial(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
     let mut target_invs: Vec<&IrInvariant> = Vec::new();
+    let mut prior_not_applicable = 0usize;
     for out in eval_outcomes {
-        if let InvariantStatus::Undetermined {
+        if let InvariantStatus::Established {
+            not_applicable_tuples,
+            ..
+        } = &out.status
+        {
+            prior_not_applicable += not_applicable_tuples;
+        } else if let InvariantStatus::Undetermined {
             code,
             missing_slots,
             ..
@@ -48,7 +55,7 @@ pub fn run_verify_partial(
     }
 
     let snap = &ctx.ir.object_model.snapshots[snap_id];
-    let mut acc = PartialAgg::new(missing_all);
+    let mut acc = PartialAgg::new(missing_all, prior_not_applicable);
     acc.undet_findings.extend(non_missing_undet.iter().cloned());
     if !non_missing_undet.is_empty() {
         acc.applicability_all = false;
@@ -88,7 +95,10 @@ pub fn run_verify_partial(
                     }
                 };
             match prep {
-                PartialSubjectPrep::VacuousTrue | PartialSubjectPrep::AlreadyTrue => {}
+                PartialSubjectPrep::VacuousTrue => {
+                    acc.not_applicable_tuples += 1;
+                }
+                PartialSubjectPrep::AlreadyTrue => {}
                 PartialSubjectPrep::AlreadyFalse { detail } => {
                     acc.push_refuted_ground(inv, detail, ctx);
                 }
@@ -221,10 +231,11 @@ struct PartialAgg {
     refuted_mus_ok: bool,
     established_kleene_ok: bool,
     established_count: usize,
+    not_applicable_tuples: usize,
 }
 
 impl PartialAgg {
-    fn new(missing_all: BTreeSet<SlotKey>) -> Self {
+    fn new(missing_all: BTreeSet<SlotKey>, not_applicable_tuples: usize) -> Self {
         Self {
             missing_all,
             refuted_findings: Vec::new(),
@@ -239,6 +250,7 @@ impl PartialAgg {
             refuted_mus_ok: true,
             established_kleene_ok: true,
             established_count: 0,
+            not_applicable_tuples,
         }
     }
 
@@ -297,6 +309,15 @@ fn finalize_partial_result(
     missing_slot_entries.sort_by(|a, b| a.subject.cmp(&b.subject).then(a.field.cmp(&b.field)));
 
     let mut certs = BTreeMap::new();
+    if acc.not_applicable_tuples > 0 {
+        certs.insert(
+            "ground_eval".to_owned(),
+            WireJson::obj([(
+                "not_applicable_tuples",
+                WireJson::Nat(acc.not_applicable_tuples as u64),
+            )]),
+        );
+    }
     if acc.partial_certs.len() == 1 {
         certs.insert("partial".to_owned(), acc.partial_certs.remove(0));
     } else if !acc.partial_certs.is_empty() {
@@ -417,6 +438,14 @@ fn finalize_partial_result(
         );
     }
 
+    let summary = if acc.not_applicable_tuples > 0 {
+        format!(
+            "all invariants hold across all valid completions of `{snap_id}` ({} not_applicable)",
+            acc.not_applicable_tuples
+        )
+    } else {
+        format!("all invariants hold across all valid completions of `{snap_id}`")
+    };
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -425,7 +454,7 @@ fn finalize_partial_result(
             canonical_args,
             verdict: Verdict::Established,
             interrupt_kind: None,
-            summary: format!("all invariants hold across all valid completions of `{snap_id}`"),
+            summary,
             findings: Vec::new(),
             candidates: Vec::new(),
             missing_slots: missing_slot_entries,

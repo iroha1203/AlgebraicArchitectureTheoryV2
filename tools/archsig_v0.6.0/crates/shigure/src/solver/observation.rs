@@ -105,8 +105,7 @@ pub fn solve_observation_task_with_pair_cap(
     }
     if point_domain == PointDomain::UniversalRing {
         let reason = SilenceReason::UniversalRingOutOfScope {
-            detail: "shigure_observations requires a concrete point domain, not universal_ring"
-                .to_owned(),
+            detail: "plan-obs requires a concrete point domain, not universal_ring".to_owned(),
         };
         checks.push(ApplicabilityCheck::failed(
             "observation_point_domain_concrete",

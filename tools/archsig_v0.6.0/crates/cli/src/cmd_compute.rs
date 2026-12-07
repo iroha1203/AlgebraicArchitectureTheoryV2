@@ -8,7 +8,7 @@ use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
     compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
-    compile_and_run_verify_with_jobs, stale_anchors_from_lock_report,
+    compile_and_run_verify_with_jobs, stale_anchor_keys_from_lock_report,
 };
 use archsig_ir::{IrError, IrResult, UnifiedIr};
 use std::collections::BTreeMap;
@@ -259,7 +259,7 @@ pub(crate) fn run_diff(
         let changed = if !opts.changed.is_empty() {
             opts.changed.clone()
         } else if let Some(rep) = &ctx_loaded.lock_report {
-            stale_anchors_from_lock_report(rep)
+            stale_anchor_keys_from_lock_report(rep)
         } else {
             Vec::new()
         };

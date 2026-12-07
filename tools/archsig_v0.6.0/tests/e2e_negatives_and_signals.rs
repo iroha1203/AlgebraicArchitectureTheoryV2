@@ -443,7 +443,7 @@ law R using S {
     assert_eq!(str_field(&to_env, "interrupt_kind")?, "timeout");
     assert!(!ws.root.join("timeout_out").exists());
 
-    // 2. `--jobs 1` vs `--jobs 4` exact JSON byte identity
+    // 2. `--jobs 1` vs `--jobs 4` exact JSON & `evidence.json` byte identity
     let j1 = run_bin(
         &ws,
         &[
@@ -455,6 +455,8 @@ law R using S {
             "--target",
             "R.b1",
             "--no-cache",
+            "--out",
+            "out_j1",
         ],
     )?;
     let j4 = run_bin(
@@ -468,15 +470,42 @@ law R using S {
             "--target",
             "R.b1",
             "--no-cache",
+            "--out",
+            "out_j4",
         ],
     )?;
     assert_eq!(j1.exit_code, 0);
     assert_eq!(j1.stdout, j4.stdout);
+    let ev_j1 = fs::read(ws.root.join("out_j1/evidence.json"))?;
+    let ev_j4 = fs::read(ws.root.join("out_j4/evidence.json"))?;
+    assert_eq!(ev_j1, ev_j4);
 
-    // 3. cache write vs cache hit vs `--no-cache` (including Fresh -> Stale and `--no-root` Unchecked)
+    // 3. cache write vs cache hit vs `--no-cache` (including Fresh -> Stale, `--no-root` Unchecked, and `evidence.json`)
     assert_eq!(run_bin(&ws, &["lock"])?.exit_code, 0);
-    let c1 = run_bin(&ws, &["solve", "--change", "R.fix_bal", "--snapshot", "v0"])?;
-    let c2 = run_bin(&ws, &["solve", "--change", "R.fix_bal", "--snapshot", "v0"])?;
+    let c1 = run_bin(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "R.fix_bal",
+            "--snapshot",
+            "v0",
+            "--out",
+            "out_c1",
+        ],
+    )?;
+    let c2 = run_bin(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "R.fix_bal",
+            "--snapshot",
+            "v0",
+            "--out",
+            "out_c2",
+        ],
+    )?;
     let nc = run_bin(
         &ws,
         &[
@@ -486,11 +515,21 @@ law R using S {
             "--snapshot",
             "v0",
             "--no-cache",
+            "--out",
+            "out_nc",
         ],
     )?;
     assert_eq!(c1.exit_code, 0);
     assert_eq!(c1.stdout, c2.stdout);
     assert_eq!(c1.stdout, nc.stdout);
+    assert_eq!(
+        fs::read(ws.root.join("out_c1/evidence.json"))?,
+        fs::read(ws.root.join("out_c2/evidence.json"))?
+    );
+    assert_eq!(
+        fs::read(ws.root.join("out_c1/evidence.json"))?,
+        fs::read(ws.root.join("out_nc/evidence.json"))?
+    );
     assert!(c1.stdout.contains("\"source_freshness\":\"fresh\""));
     assert_eq!(num_field(&parse_envelope(&c2)?, "exit_code")?, 0);
 
@@ -502,19 +541,58 @@ law R using S {
         "src/main.rs",
         "fn modified_body() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
     )?;
-    let vs_cached = run_bin(&ws, &["verify", "--snapshot", "v0"])?;
-    let vs_nocache = run_bin(&ws, &["verify", "--snapshot", "v0", "--no-cache"])?;
+    let vs_cached = run_bin(
+        &ws,
+        &["verify", "--snapshot", "v0", "--out", "out_vs_cached"],
+    )?;
+    let vs_nocache = run_bin(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "v0",
+            "--no-cache",
+            "--out",
+            "out_vs_nocache",
+        ],
+    )?;
     assert_eq!(vs_cached.exit_code, 0);
     assert_eq!(vs_cached.stdout, vs_nocache.stdout);
+    assert_eq!(
+        fs::read(ws.root.join("out_vs_cached/evidence.json"))?,
+        fs::read(ws.root.join("out_vs_nocache/evidence.json"))?
+    );
     assert!(vs_cached.stdout.contains("\"source_freshness\":\"stale\""));
 
-    let vu_cached = run_bin(&ws, &["verify", "--snapshot", "v0", "--no-root"])?;
+    let vu_cached = run_bin(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "v0",
+            "--no-root",
+            "--out",
+            "out_vu_cached",
+        ],
+    )?;
     let vu_nocache = run_bin(
         &ws,
-        &["verify", "--snapshot", "v0", "--no-root", "--no-cache"],
+        &[
+            "verify",
+            "--snapshot",
+            "v0",
+            "--no-root",
+            "--no-cache",
+            "--out",
+            "out_vu_nocache",
+        ],
     )?;
     assert_eq!(vu_cached.exit_code, 0);
     assert_eq!(vu_cached.stdout, vu_nocache.stdout);
+    assert_eq!(
+        fs::read(ws.root.join("out_vu_cached/evidence.json"))?,
+        fs::read(ws.root.join("out_vu_nocache/evidence.json"))?
+    );
     assert!(
         vu_cached
             .stdout

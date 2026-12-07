@@ -277,7 +277,7 @@ pub(super) fn solve_nonabelian_overlap(
 
     if !spec.effective_descent {
         clauses.push(MathClause::AatCh12Ex12Dot19);
-        let detail = "effective_descent = false (Example 12.19: automorphism cocycles alone cannot guarantee global gluing without effective descent structure)".to_owned();
+        let detail = "effective_descent = false (automorphism compatibility alone cannot guarantee global merging without effective descent structure)".to_owned();
         checks.push(ApplicabilityCheck::failed(
             "effective_descent_structure",
             MathClause::AatCh12Ex12Dot19,

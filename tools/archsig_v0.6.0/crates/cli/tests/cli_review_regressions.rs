@@ -787,3 +787,88 @@ archmap M using S {
     );
     Ok(())
 }
+
+#[test]
+fn real_workspace_whole_file_and_line_shifted_diff_impact() -> TRes {
+    let ws = TempWs::new("rev_impact_real")?;
+    ws.write("src/whole.rs", "pub fn w1() -> i64 { 1 }\n")?;
+    ws.write("src/shared.rs", "pub fn first() {}\npub fn second() {}\n")?;
+    let schema = r#"
+schema ImpactSch version 1 {
+  entity Rec "rec" {
+    w: Z "whole anchored value";
+    a: Z "first line value";
+    b: Z "second line value";
+  }
+}
+"#;
+    let law = r#"
+law ImpactRules using ImpactSch {
+  invariant required check_whole(r: Rec) { r.w >= 0 }
+  invariant required check_a(r: Rec) { r.a >= 0 }
+  invariant required check_b(r: Rec) { r.b >= 0 }
+}
+"#;
+    let map = r#"
+archmap ImpactMap using ImpactSch {
+  origin o_whole observed via static_analysis @ "src/whole.rs";
+  origin o_line1 observed via static_analysis @ "src/shared.rs:1-1";
+  origin o_line2 observed via static_analysis @ "src/shared.rs:2-2";
+  snapshot v0 by o_line1 {
+    subject r0: Rec { w = 1 by o_whole; a = 2 by o_line1; b = 3 by o_line2; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+
+    // 1. Modify only `src/whole.rs` (whole-file anchor `@ "src/whole.rs"`):
+    //    real `diff --impact` must hit `check_whole` and NOT pull in `check_a` / `check_b`.
+    ws.write("src/whole.rs", "pub fn w1() -> i64 { 2 }\n")?;
+    let imp_whole = cli(&ws, &["diff", "--impact"]);
+    assert_eq!(imp_whole.exit_code, 0, "stdout={}", imp_whole.stdout);
+    assert!(
+        imp_whole.stdout.contains("ImpactRules.check_whole"),
+        "stdout={}",
+        imp_whole.stdout
+    );
+    assert!(
+        !imp_whole.stdout.contains("ImpactRules.check_a"),
+        "stdout={}",
+        imp_whole.stdout
+    );
+    assert!(
+        !imp_whole.stdout.contains("ImpactRules.check_b"),
+        "stdout={}",
+        imp_whole.stdout
+    );
+
+    // 2. Relock with `--rehash`, then insert a comment line ONLY between line 1 and line 2 of
+    //    `src/shared.rs` so `o_line1` remains Fresh while `o_line2` becomes `LineShifted`.
+    //    `diff --impact` must hit `check_b` and isolate both `check_a` and `check_whole`.
+    assert_eq!(parse_env(&cli(&ws, &["lock", "--rehash"]))?.exit_code, 0);
+    ws.write(
+        "src/shared.rs",
+        "pub fn first() {}\n// extra padding\npub fn second() {}\n",
+    )?;
+    let st = cli(&ws, &["status", "--freshness"]);
+    assert!(
+        st.stdout.contains("\"code\":\"line_shifted\""),
+        "expected line_shifted in status stdout={}",
+        st.stdout
+    );
+    let imp_shift = cli(&ws, &["diff", "--impact"]);
+    assert_eq!(imp_shift.exit_code, 0, "stdout={}", imp_shift.stdout);
+    assert!(
+        imp_shift.stdout.contains("ImpactRules.check_b"),
+        "stdout={}",
+        imp_shift.stdout
+    );
+    assert!(
+        !imp_shift.stdout.contains("ImpactRules.check_a")
+            && !imp_shift.stdout.contains("ImpactRules.check_whole"),
+        "stdout={}",
+        imp_shift.stdout
+    );
+    Ok(())
+}

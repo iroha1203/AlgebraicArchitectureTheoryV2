@@ -850,3 +850,78 @@ archmap R12LeafMap using R12LeafSch {
         );
     }
 }
+
+#[test]
+fn lock_report_impact_includes_line_shifted_and_isolates_line_ranges() {
+    use archsig_compiler::stale_anchor_keys_from_lock_report;
+
+    let report = LockCheckReport {
+        lock_present: true,
+        schema_mismatches: Vec::new(),
+        anchors: vec![
+            AnchorCheckEntry {
+                origin_id: "o1".to_owned(),
+                path: "src/shared.rs".to_owned(),
+                range_label: "1-1".to_owned(),
+                line_start: Some(1),
+                line_end: Some(1),
+                status: AnchorStatus::LineShifted {
+                    new_start_line: 3,
+                    new_end_line: 3,
+                    new_byte_start: 12,
+                    new_byte_end: 22,
+                },
+            },
+            AnchorCheckEntry {
+                origin_id: "o2".to_owned(),
+                path: "src/shared.rs".to_owned(),
+                range_label: "2-2".to_owned(),
+                line_start: Some(2),
+                line_end: Some(2),
+                status: AnchorStatus::Fresh,
+            },
+        ],
+        stale_lock_only_anchors: Vec::new(),
+    };
+    let stale_paths = stale_anchors_from_lock_report(&report);
+    assert_eq!(stale_paths, vec!["src/shared.rs".to_owned()]);
+    let keys = stale_anchor_keys_from_lock_report(&report);
+    assert_eq!(keys, vec!["src/shared.rs:1-1".to_owned()]);
+
+    let tmp = TempDir::new("diff_span_iso");
+    let schema = r#"schema S version 1 { entity E "e" { a: Z "a"; b: Z "b"; } }"#;
+    let law = r#"law L using S {
+  invariant required ok_a(e: E) { e.a >= 0 }
+  invariant required ok_b(e: E) { e.b >= 0 }
+}"#;
+    let map = r#"archmap M using S {
+  origin o1 observed via static_analysis @ "src/shared.rs:1-1";
+  origin o2 observed via static_analysis @ "src/shared.rs:2-2";
+  snapshot v1 by o1 {
+    subject s1: E { a = 1; b = 2 by o2; }
+  }
+}"#;
+    let ir = compile_inline(schema, law, map);
+    let (env, ev) = run_diff(
+        &ir,
+        Some(&tmp.path),
+        &DiffRequest {
+            mode: DiffMode::Impact,
+            changed_anchors: keys,
+            ..DiffRequest::default()
+        },
+    );
+    assert_eq!(env.verdict, Verdict::Established);
+    let cone_str = ev.certificates["invalidation_cone"].to_canonical_json_line();
+    assert!(cone_str.contains("v1.s1.a"), "cone={cone_str}");
+    assert!(!cone_str.contains("v1.s1.b"), "cone={cone_str}");
+    let decl_titles: Vec<&str> = env.findings.iter().map(|f| f.title.as_str()).collect();
+    assert!(
+        decl_titles.iter().any(|t| t.contains("L.ok_a")),
+        "{decl_titles:?}"
+    );
+    assert!(
+        !decl_titles.iter().any(|t| t.contains("L.ok_b")),
+        "{decl_titles:?}"
+    );
+}

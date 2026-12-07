@@ -661,7 +661,7 @@ pub(crate) fn run_status(
                         snapshot: snap.id.clone(),
                         subject: subj.id.clone(),
                         field: fname.clone(),
-                        field_type: format!("{ty:?}"),
+                        field_type: archsig_lang::digest::format_resolved_type(ty),
                         suggested_locations: Vec::new(),
                     });
                 }

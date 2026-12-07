@@ -97,7 +97,7 @@ pub(super) fn solve_conservation(
         CoeffDomain::Z => Err(SilenceReason::UnsupportedCoeffRing {
             domain: domain.clone(),
             detail:
-                "Theorem 21.17 requires a field (`Q` or `Fp(p)`) or `finite_exponent >= 2` over `Z`"
+                "conservation-based observation transfer requires a field (`Q` or `Fp(p)`) or `finite_exponent >= 2` over `Z`"
                     .to_owned(),
         }),
     }

@@ -1,4 +1,4 @@
-//! Stage B-4 `diff` 代数改訂核: 無効化錐・評価単調性・SNF 分解再利用判定（Finding 6・7 対応）。
+//! Stage B-4 `diff` 代数改訂核: 影響範囲・評価単調性・SNF 分解再利用判定（Finding 6・7 対応）。
 
 use crate::diff::DiffRequest;
 use crate::diff_revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
@@ -453,7 +453,7 @@ pub(crate) fn run_diff_revision(
             candidates.push(CandidateEntry {
                 index: candidates.len(),
                 kind: "revision_invalidation_cone".to_owned(),
-                label: format!("cone coords ({})", rd.invalidation_cone.len()),
+                label: format!("impacted coords ({})", rd.invalidation_cone.len()),
                 cost: None,
                 payload: WireJson::Arr(
                     rd.invalidation_cone

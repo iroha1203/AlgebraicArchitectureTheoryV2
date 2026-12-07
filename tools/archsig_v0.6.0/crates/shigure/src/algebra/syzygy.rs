@@ -406,7 +406,7 @@ pub fn compute_syzygies_z_with_limits(
     }
 
     Err(AlgebraError::OutOfScope {
-        detail: "full syzygy generation over Z is only certified for monomial, common-factor, and unimodular linear families (G-141 E2)".to_owned(),
+        detail: "full syzygy generation over Z is only certified for monomial, common-factor, and unimodular linear families".to_owned(),
     })
 }
 

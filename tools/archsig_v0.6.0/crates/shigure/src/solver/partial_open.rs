@@ -213,7 +213,7 @@ pub(super) fn analyze_open_domain(
         checks.push(ApplicabilityCheck::failed(
             "open_domain_positive_existential_formula",
             MathClause::AatCh18Thm18Dot16,
-            "formula uses negation, implication, or universal quantifier outside Theorem 18.16 positive fragment",
+            "formula uses negation, implication, or universal quantifier outside open-domain positive existential fragment",
         ));
     }
 

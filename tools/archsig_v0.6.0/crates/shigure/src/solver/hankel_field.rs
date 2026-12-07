@@ -539,7 +539,7 @@ pub(super) fn compare_realizations_field<C: OpenRepairField>(
         check_realization_minimality(spec, &right_real, atlas, zero, limits)?;
     if !left_ok || !right_ok {
         let msg = format!(
-            "Theorem 23.9 requires both realizations to be minimal (left_minimal={left_ok}, right_minimal={right_ok})"
+            "trace realization comparison requires both realizations to be minimal (left_minimal={left_ok}, right_minimal={right_ok})"
         );
         checks.push(ApplicabilityCheck::failed(
             "minimal_realizations",

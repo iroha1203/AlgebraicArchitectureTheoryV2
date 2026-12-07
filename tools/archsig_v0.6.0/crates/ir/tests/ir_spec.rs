@@ -499,6 +499,7 @@ fn verifies_26_undetermined_codes_8_verdicts_and_envelope_roundtrip() {
             origin_mode: OriginMode::Observed,
             origin_kind: OriginKind::StaticAnalysis,
             anchor_path: None,
+            range_label: None,
             byte_span: None,
             line_start: None,
             line_end: None,
@@ -686,4 +687,82 @@ fn ir_digest_changes_on_operation_candidate_and_interpretation_edits() {
         .unwrap()
         .ir_digest;
     assert_ne!(d_base, d_br);
+}
+
+#[test]
+fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
+    let dir = TempDir::new("whole_file_lock");
+    fs::create_dir_all(dir.path.join("src")).unwrap();
+    let whole_src = "pub fn alpha() {}\npub fn beta() {}\n";
+    let shared_src = "pub fn one() {}\npub fn two() {}\n";
+    fs::write(dir.path.join("src/whole.rs"), whole_src).unwrap();
+    fs::write(dir.path.join("src/shared.rs"), shared_src).unwrap();
+
+    let schema = r#"schema WF version 1 { entity Item "it" { a: Z "a"; b: Z "b"; } }"#;
+    let law = r#"law WFL using WF {
+  invariant required check_a(it: Item) { it.a >= 0 }
+  invariant required check_b(it: Item) { it.b >= 0 }
+}"#;
+    let map = r#"archmap WFM using WF {
+  origin o_whole observed via static_analysis @ "src/whole.rs";
+  origin o_line1 observed via static_analysis @ "src/shared.rs:1-1";
+  origin o_line2 observed via static_analysis @ "src/shared.rs:2-2";
+  snapshot s0 by o_whole {
+    subject s_whole: Item { a = 1; b = 2; }
+    subject s_shared_1: Item { a = 3 by o_line1; b = 4 by o_line2; }
+  }
+}"#;
+    let mut bundle = check_inline(schema, law, map);
+    let lock_txt = format!(
+        "lock version 1 {{\n  schema WF version 1 digest \"sha256:{}\";\n  source \"src/whole.rs\" {{\n    digest \"sha256:{}\";\n    bytes {};\n    anchor \"file\" byte_span 0..{} excerpt_digest \"{}\";\n  }}\n}}\n",
+        "0".repeat(64),
+        "1".repeat(64),
+        whole_src.len(),
+        whole_src.len(),
+        archsig_lang::lock::digest_bytes(whole_src.as_bytes())
+    );
+    bundle.lock = Some(parse_lock_file(&SourceFile::new(9, "archsig.lock", lock_txt)).unwrap());
+    let ir = lower_bundle(&bundle, Some(&dir.path)).unwrap();
+    let prov = &ir.object_model.origins["o_whole"];
+    assert_eq!(prov.byte_span, Some((0, whole_src.len())));
+    assert_eq!(prov.range_label.as_deref(), Some("file"));
+
+    // Whole-file anchor ("src/whole.rs:file") AND line-range anchor isolation in DependencyGraph
+    let cone_whole = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("src/whole.rs:file".to_owned())]);
+    assert!(cone_whole.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_whole".to_owned(),
+        field: "a".to_owned(),
+    }));
+
+    let cone_line1 = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("src/shared.rs:1-1".to_owned())]);
+    assert!(cone_line1.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_shared_1".to_owned(),
+        field: "a".to_owned(),
+    }));
+    assert!(!cone_line1.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_shared_1".to_owned(),
+        field: "b".to_owned(),
+    }));
+
+    // Single-line unlocked file: `@ "src/one_line.rs"` (`range_label="file"`) vs
+    // `@ "src/one_line.rs:1-1"` (`range_label="1-1"`) must yield distinct `ir_digest`.
+    fs::write(dir.path.join("src/one_line.rs"), "pub fn single() {}").unwrap();
+    let map_whole = r#"archmap WFO using WF {
+  origin o observed via static_analysis @ "src/one_line.rs";
+  snapshot s0 by o { subject it: Item { a = 1; b = 2; } }
+}"#;
+    let map_line = r#"archmap WFO using WF {
+  origin o observed via static_analysis @ "src/one_line.rs:1-1";
+  snapshot s0 by o { subject it: Item { a = 1; b = 2; } }
+}"#;
+    let ir_whole = lower_bundle(&check_inline(schema, law, map_whole), Some(&dir.path)).unwrap();
+    let ir_line = lower_bundle(&check_inline(schema, law, map_line), Some(&dir.path)).unwrap();
+    assert_ne!(ir_whole.ir_digest, ir_line.ir_digest);
 }

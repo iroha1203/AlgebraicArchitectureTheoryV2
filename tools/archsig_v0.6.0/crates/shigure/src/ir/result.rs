@@ -1,4 +1,4 @@
-//! SHIGURE 計算結果・適用条件検査・沈黙理由（SilenceReason）・復元と再評価検算型。
+//! SHIGURE 計算結果・適用条件検査・判定不能理由（SilenceReason）・復元と再評価検算型。
 
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
@@ -68,7 +68,7 @@ impl ApplicabilityCheck {
     }
 }
 
-/// 判断不能（沈黙: `undetermined`）の明示理由（R3.3 / AC5(b)）。
+/// 判定不能（`undetermined`）の明示理由。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SilenceReason {
     /// 未観測の原始値への依存が残る。
@@ -94,7 +94,7 @@ pub enum SilenceReason {
     FiniteEnumerationOutOfScope { detail: String },
     /// 全係数移送安定性 $\mathcal{R}(R)$ 検査が適用域外（例: 存在型・未対応非線形）。
     UniversalRingOutOfScope { detail: String },
-    /// 非 Noetherian 無限表示（例: G-141 H7 `T_i = T_{i+1}^2`）により全 Artin 試験から局所同型を主張不能。
+    /// 非 Noetherian 無限表示（例: `T_i = T_{i+1}^2`）により全 Artin 試験から局所同型を主張不能。
     NonNoetherianInfinitePresentation { detail: String },
     /// 平方零条件 `M^2 = 0` または拡大準同型条件の未充足。
     SquareZeroConditionViolated { detail: String },
@@ -106,11 +106,11 @@ pub enum SilenceReason {
     DiagnosticsStratificationOutOfScope { detail: String },
     /// 非連結グラフまたは単純グラフ適用条件外。
     DisconnectedGraphOutOfScope { detail: String },
-    /// Phase 5: 有限表でもアフィン表示（Q/F_p/Z）でもない非対応補完クラス。
+    /// 有限表でもアフィン表示（Q/F_p/Z）でもない非対応補完クラス。
     UnsupportedCompletionClass { detail: String },
-    /// Phase 5: 共通部分 $P_0$ から修復作用素 $M$ が一意に定まらない。
+    /// 共通部分 $P_0$ から修復作用素 $M$ が一意に定まらない。
     OperatorNotUniquelyDetermined { detail: String },
-    /// Phase 5: 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
+    /// 作用素改訂時に既存 SNF 分解の再利用が強制指定された。
     OperatorRevisionReuseRejected { detail: String },
     /// `--shigure-limit` 全 50 キーのリソース上限超過。
     ResourceLimitExceeded {
@@ -249,7 +249,7 @@ impl SilenceReason {
     }
 }
 
-/// 計算の最終状態。`Undetermined` はエラーではなく正常出力の一種（沈黙）。
+/// 計算の最終状態。`Undetermined` はエラーではなく正常出力の一種（判定不能）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
     Established,
@@ -267,7 +267,7 @@ impl Verdict {
     }
 }
 
-/// 空性証明 witness: `1 = sum_i cofactor_i * generator_i`（G-141 D5）。
+/// 非可解 witness: `1 = sum_i cofactor_i * generator_i`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EmptyWitness {
     pub generators: Vec<String>,
@@ -383,13 +383,13 @@ impl RestoredArtifact {
     }
 }
 
-/// 相互作用解析（G-141 F10–F12）の結果。
+/// 相互作用解析の結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InteractionSummary {
     /// 極小不成立部分族の最小サイズ（不成立なし＝残差 ideal 零なら `None`、
     /// 定数残差 `1 in J` で空集合不成立なら `Some(0)`、`t^m` なら `Some(1)`、`mu*delta` なら `Some(2)`）。
     pub min_interacting_variables: Option<usize>,
-    /// G-141 F11 の最大零化部分集合サイズ r（`forall |S| <= r, i_S^* J = 0` を満たす最大 r）。
+    /// 最大零化部分集合サイズ r（`forall |S| <= r, i_S^* J = 0` を満たす最大 r）。
     /// 定数残差（空集合でも不成立）なら `None`、`t^m` なら `Some(0)`、`mu*delta` なら `Some(1)`、
     /// 残差 ideal 零なら `Some(parameters.len())`。
     pub max_vanishing_subset_size: Option<usize>,

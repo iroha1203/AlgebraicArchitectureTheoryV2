@@ -1,4 +1,4 @@
-//! AAT 第11章 §11.12 `open_repair` 計算核の単体テスト。
+//! 開放修復制約 `open_repair` 計算核の単体テスト。
 
 use crate::ShigureLimits;
 use crate::ir::open_repair::{

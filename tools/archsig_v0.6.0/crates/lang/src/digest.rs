@@ -50,7 +50,7 @@ fn render_canonical_schema(
     prior_digests: &BTreeMap<String, String>,
 ) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "schema {} v{} {{", schema.name, schema.version);
+    let _ = writeln!(out, "schema {} version {} {{", schema.name, schema.version);
 
     let mut uses: Vec<(String, u64, String)> = schema
         .uses
@@ -63,27 +63,19 @@ fn render_canonical_schema(
         .collect();
     uses.sort();
     for (target, ver, dig) in &uses {
-        let _ = writeln!(out, "  use {target} v{ver} \"{}\";", escape_str(dig));
+        let _ = writeln!(
+            out,
+            "  use {target} version {ver} digest \"{}\";",
+            escape_str(dig)
+        );
     }
 
     let mut entities: Vec<&CheckedEntity> = schema.entities.values().collect();
     entities.sort_by(|a, b| a.short_name.as_bytes().cmp(b.short_name.as_bytes()));
-    for ent in entities {
-        render_canonical_entity(&mut out, ent);
-    }
-
     let mut arrows: Vec<&CheckedArrow> = schema.arrows.values().collect();
     arrows.sort_by(|a, b| a.short_name.as_bytes().cmp(b.short_name.as_bytes()));
-    for arr in arrows {
-        render_canonical_arrow(&mut out, arr);
-    }
-
     let mut data_types: Vec<&CheckedData> = schema.data_types.values().collect();
     data_types.sort_by(|a, b| a.short_name.as_bytes().cmp(b.short_name.as_bytes()));
-    for d in data_types {
-        render_canonical_data(&mut out, d);
-    }
-
     let mut aligns: Vec<&CheckedAlign> = schema.aligns.iter().collect();
     aligns.sort_by(|a, b| {
         (
@@ -101,10 +93,43 @@ fn render_canonical_schema(
                 b.meaning.as_bytes(),
             ))
     });
+
+    let has_items =
+        !entities.is_empty() || !arrows.is_empty() || !data_types.is_empty() || !aligns.is_empty();
+    if !uses.is_empty() && has_items {
+        out.push('\n');
+    }
+
+    let mut first_item = true;
+    for ent in entities {
+        if !first_item {
+            out.push('\n');
+        }
+        first_item = false;
+        render_canonical_entity(&mut out, ent);
+    }
+    for arr in arrows {
+        if !first_item {
+            out.push('\n');
+        }
+        first_item = false;
+        render_canonical_arrow(&mut out, arr);
+    }
+    for d in data_types {
+        if !first_item {
+            out.push('\n');
+        }
+        first_item = false;
+        render_canonical_data(&mut out, d);
+    }
     for al in aligns {
+        if !first_item {
+            out.push('\n');
+        }
+        first_item = false;
         let _ = writeln!(
             out,
-            "  align {}.{} -> {}.{} {{ meaning \"{}\"; }}",
+            "  align {}.{} -> {}.{} \"{}\";",
             al.from_type,
             al.from_field,
             al.to_type,
@@ -119,13 +144,13 @@ fn render_canonical_schema(
 
 fn render_canonical_entity(out: &mut String, ent: &CheckedEntity) {
     let _ = write!(out, "  entity {}", ent.short_name);
-    if let Some((owner_kind, owner_q)) = &ent.owned_by {
-        let _ = write!(out, " owned by {owner_q} ({owner_kind})");
+    if let Some((param_name, owner_q)) = &ent.owned_by {
+        let _ = write!(out, " owned by {param_name}: {owner_q}");
+    }
+    if let Some(m) = &ent.meaning {
+        let _ = write!(out, " \"{}\"", escape_str(m));
     }
     out.push_str(" {\n");
-    if let Some(m) = &ent.meaning {
-        let _ = writeln!(out, "    meaning \"{}\";", escape_str(m));
-    }
     for f in &ent.fields {
         render_canonical_field(out, f);
     }
@@ -133,14 +158,17 @@ fn render_canonical_entity(out: &mut String, ent: &CheckedEntity) {
 }
 
 fn render_canonical_arrow(out: &mut String, arr: &CheckedArrow) {
-    let _ = writeln!(
+    let _ = write!(
         out,
-        "  arrow {}: {} -> {} owned by {} ({}) {{",
-        arr.short_name, arr.from_entity, arr.to_entity, arr.owned_by.1, arr.owned_by.0
+        "  arrow {} owned by {}: {}",
+        arr.short_name, arr.owned_by.0, arr.owned_by.1
     );
     if let Some(m) = &arr.meaning {
-        let _ = writeln!(out, "    meaning \"{}\";", escape_str(m));
+        let _ = write!(out, " \"{}\"", escape_str(m));
     }
+    out.push_str(" {\n");
+    let _ = writeln!(out, "    from: {};", arr.from_entity);
+    let _ = writeln!(out, "    to: {};", arr.to_entity);
     for f in &arr.fields {
         render_canonical_field(out, f);
     }
@@ -150,7 +178,7 @@ fn render_canonical_arrow(out: &mut String, arr: &CheckedArrow) {
 fn render_canonical_field(out: &mut String, f: &CheckedField) {
     let _ = writeln!(
         out,
-        "    field {}: {} {{ meaning \"{}\"; }}",
+        "    {}: {} \"{}\";",
         f.name,
         format_resolved_type(&f.ty),
         escape_str(&f.meaning)
@@ -158,33 +186,23 @@ fn render_canonical_field(out: &mut String, f: &CheckedField) {
 }
 
 fn render_canonical_data(out: &mut String, d: &CheckedData) {
-    let _ = writeln!(out, "  data {} {{", d.short_name);
+    let _ = write!(out, "  data {}", d.short_name);
     if let Some(m) = &d.meaning {
-        let _ = writeln!(out, "    meaning \"{}\";", escape_str(m));
+        let _ = write!(out, " \"{}\"", escape_str(m));
     }
+    out.push_str(" {\n");
     for c in &d.ctors {
-        if c.args.is_empty() {
-            let _ = writeln!(
-                out,
-                "    ctor {} {{ meaning \"{}\"; }}",
-                c.name,
-                escape_str(&c.meaning)
-            );
-        } else {
+        let _ = write!(out, "    {}", c.name);
+        if !c.args.is_empty() {
             let args: Vec<String> = c.args.iter().map(format_resolved_type).collect();
-            let _ = writeln!(
-                out,
-                "    ctor {}({}) {{ meaning \"{}\"; }}",
-                c.name,
-                args.join(", "),
-                escape_str(&c.meaning)
-            );
+            let _ = write!(out, "({})", args.join(", "));
         }
+        let _ = writeln!(out, " \"{}\";", escape_str(&c.meaning));
     }
     out.push_str("  }\n");
 }
 
-pub(crate) fn format_resolved_type(ty: &ResolvedType) -> String {
+pub fn format_resolved_type(ty: &ResolvedType) -> String {
     match ty {
         ResolvedType::Unit => "Unit".to_owned(),
         ResolvedType::Bool => "Bool".to_owned(),

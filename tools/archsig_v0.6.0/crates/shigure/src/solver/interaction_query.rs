@@ -96,7 +96,7 @@ pub(crate) fn execute_interaction_analysis(
             let res_disp = display_polys(&locus.closure_ideal, param_vars);
             if !locus.is_zariski_closed {
                 let reason = SilenceReason::OpenConditionInInteraction {
-                    detail: "preservation locus has genuine open conditions and cannot be rounded to closed coordinate-plane interaction analysis (G-141 F10)".to_owned(),
+                    detail: "preservation locus has genuine open conditions and cannot be rounded to closed coordinate-plane interaction analysis".to_owned(),
                 };
                 ctx.checks.push(ApplicabilityCheck::failed(
                     "closed_condition_for_interaction",
