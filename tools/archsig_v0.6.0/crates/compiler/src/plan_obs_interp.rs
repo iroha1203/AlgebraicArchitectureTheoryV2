@@ -275,7 +275,7 @@ pub(crate) fn run_plan_obs_interpretation(
     }
 
     if rob_out
-        .robustness
+        .robustness()
         .as_ref()
         .is_some_and(|r| !r.fiber_non_empty.non_empty)
     {
@@ -302,7 +302,7 @@ pub(crate) fn run_plan_obs_interpretation(
     let mut backends_used = vec![BackendKind::Robustness];
     let mut certificates = BTreeMap::new();
     let mut app_checks = shigure_checks_to_ir(&rob_out.applicability);
-    if let Some(rd) = &rob_out.robustness {
+    if let Some(rd) = &rob_out.robustness() {
         certificates.insert("robustness".to_owned(), shigure_json_to_wire(&rd.to_json()));
     }
 
@@ -377,7 +377,7 @@ pub(crate) fn run_plan_obs_interpretation(
                 },
             );
         }
-        if let Some(cd) = &co.chevalley {
+        if let Some(cd) = &co.chevalley() {
             certificates.insert("chevalley".to_owned(), shigure_json_to_wire(&cd.to_json()));
         }
     }
@@ -448,7 +448,7 @@ pub(crate) fn run_plan_obs_interpretation(
         backends_used.push(BackendKind::Observations);
         app_checks.extend(shigure_checks_to_ir(&obs_out.applicability));
 
-        if let Some(od) = &obs_out.observations {
+        if let Some(od) = &obs_out.observations() {
             certificates.insert(
                 "observations".to_owned(),
                 shigure_json_to_wire(&od.to_json()),
@@ -634,7 +634,7 @@ pub(crate) fn run_plan_obs_interpretation(
         if matches!(ro.verdict, archsig_shigure::ir::result::Verdict::Refuted) {
             adaptive_refuted = true;
         }
-        if let Some(rd) = &ro.repair_obs {
+        if let Some(rd) = &ro.repair_obs() {
             certificates.insert("repair_obs".to_owned(), shigure_json_to_wire(&rd.to_json()));
             if let Some(ad) = &rd.adaptive
                 && (!ad.distinguishable || !ad.tree_verified)
@@ -657,7 +657,7 @@ pub(crate) fn run_plan_obs_interpretation(
         }
     }
 
-    let obs_suff = !obs_enumerated || obs_out.observations.as_ref().is_none_or(|od| od.sufficient);
+    let obs_suff = !obs_enumerated || obs_out.observations().is_none_or(|od| od.sufficient);
     let verdict = if adaptive_refuted || !obs_suff {
         Verdict::Refuted
     } else {

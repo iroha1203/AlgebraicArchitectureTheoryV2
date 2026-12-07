@@ -52,95 +52,10 @@ impl Signal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Checkpoint {
     Work,
-    InputBundle,
-    TableComparison,
-    BeforeDefinitions,
-    DefinitionIteration,
-    DefinitionSchema,
-    DefinitionCanonical,
-    DefinitionSemantics,
-    DefinitionData,
-    DefinitionDependency,
-    BeforeLaw,
-    LawIteration,
-    LawName,
-    LawCanonical,
-    LawSemantics,
-    LawCycle,
-    LawChange,
-    AfterLaw,
-    BeforeArchMap,
-    ArchMapIteration,
-    ArchMapSchema,
-    ArchMapCanonical,
-    ArchMapTerm,
-    Completion,
-    AfterArchMap,
-    Resolve,
-    RequestSyntax,
-    RequestBinding,
-    RequestDependency,
-    Projection,
-    Reuse,
-    ObservationPlan,
-    Configuration,
-    ConfigurationMap,
-    NativeResultNode,
-    InternalArrow,
-    InternalArrowRow,
-    InternalArrowRoster,
-    ConfigurationOperation,
-    ConfigurationProfile,
-    ConfigurationTransport,
-    ConfigurationTransportObject,
-    ConfigurationTransportGenerator,
-    DeclarationCorrespondence,
-    ReferenceTypeTransport,
-    FiniteValueTransport,
-    NumericValueTransport,
-    ObjectInstances,
-    ObjectEvaluation,
-    ObjectEvaluationTable,
-    ObjectViewFamily,
-    ObjectViewFamilyRow,
-    ObjectViewTransport,
-    ObjectViewTransportFamily,
-    ObjectViewCompatibility,
-    ObjectViewCompatibilityPoint,
-    ObjectViewTransportFamilyRow,
-    ObjectLawTransport,
-    ObjectLawFamily,
-    ObjectLawCompatibility,
-    ObjectLawCompatibilityPoint,
-    ObjectLawResiduals,
-    ObjectLawResidualPoint,
-    ObjectLawCircuits,
-    ObjectLawCircuit,
-    ObjectLawCircuitTransport,
-    ObjectLawCircuitTransportPoint,
-    EquationPresentation,
-    EquationPresentationRow,
-    PolynomialObservable,
-    PolynomialObservableCoordinate,
-    FinitePolynomialTable,
-    PrimitiveValuation,
-    RationalPolyhedron,
-    RationalPolyhedronElimination,
-    ChangeWitness,
-    Quotient,
-    QuotientGuardedInstance,
-    Localize,
-    FiniteLawSelection,
-    FiniteLawAutomatic,
-    FiniteLawDomain,
-    FiniteLawEvaluation,
-    FiniteLawRequired,
-    FiniteLawComponent,
-    FiniteLawOperand,
-    FiniteLawFunction,
-    FiniteLawQuotient,
     Expression,
     FiniteIteration,
+    JsonParse,
+    PrimeCheck,
 }
 
 /// 既存の入力エラーと協調中断を混同せずに伝播する。
@@ -338,8 +253,8 @@ mod tests {
         for control in [Control::unlimited(), Control::default()] {
             let shared = control.clone();
             for point in [
-                Checkpoint::InputBundle,
-                Checkpoint::Localize,
+                Checkpoint::Work,
+                Checkpoint::JsonParse,
                 Checkpoint::Expression,
             ] {
                 assert_eq!(control.checkpoint(point), Ok(()));
@@ -378,13 +293,13 @@ mod tests {
             (calls.get() == 3).then_some(Signal::Term)
         });
         let shared = control.clone();
-        assert_eq!(control.checkpoint(Checkpoint::InputBundle), Ok(()));
-        assert_eq!(shared.checkpoint(Checkpoint::Localize), Ok(()));
+        assert_eq!(control.checkpoint(Checkpoint::Work), Ok(()));
+        assert_eq!(shared.checkpoint(Checkpoint::JsonParse), Ok(()));
         assert_eq!(
             control.checkpoint(Checkpoint::Expression),
             Err(Signal::Term)
         );
-        assert_eq!(shared.checkpoint(Checkpoint::Resolve), Err(Signal::Term));
+        assert_eq!(shared.checkpoint(Checkpoint::PrimeCheck), Err(Signal::Term));
         assert_eq!(shared.stop_reason(), Some(Signal::Term));
         assert_eq!(probes.get(), 3, "停止後はprobeを呼ばない");
     }

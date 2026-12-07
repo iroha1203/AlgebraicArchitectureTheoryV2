@@ -120,7 +120,7 @@ fn ch18_open_domain_example18_15_thm18_16_and_thm18_18_affine_unique_repair() {
     };
     let out = solve_partial_task(&validate_partial_task(open_spec.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let od = out.partial.unwrap().open_domain.unwrap();
+    let od = out.partial().cloned().unwrap().open_domain.unwrap();
     assert!(od.is_full_substructure);
     // p_A^{-1}({b0}) = {a0} ⊆ {a0} = X_A(A_0) より局所網羅成立
     assert!(od.all_fibers_locally_exhaustive);
@@ -158,7 +158,7 @@ fn ch18_open_domain_example18_15_thm18_16_and_thm18_18_affine_unique_repair() {
         }))),
     };
     let out_ne = solve_partial_task(&validate_partial_task(non_exhaustive).unwrap());
-    let od_ne = out_ne.partial.unwrap().open_domain.unwrap();
+    let od_ne = out_ne.partial().cloned().unwrap().open_domain.unwrap();
     assert!(!od_ne.all_fibers_locally_exhaustive);
     assert_eq!(od_ne.uncovered_fibers, vec!["rho(a1)"]);
     assert_eq!(od_ne.sub_law_eval, "true");
@@ -185,7 +185,8 @@ fn ch18_open_domain_example18_15_thm18_16_and_thm18_18_affine_unique_repair() {
         ScalarLit::rat(1, 1).unwrap(),
     ]];
     let od_b = solve_partial_task(&validate_partial_task(case_b).unwrap())
-        .partial
+        .partial()
+        .cloned()
         .unwrap()
         .open_domain
         .unwrap();
@@ -211,7 +212,8 @@ fn ch18_open_domain_example18_15_thm18_16_and_thm18_18_affine_unique_repair() {
         ScalarLit::rat(0, 1).unwrap(),
     ]];
     let od_c = solve_partial_task(&validate_partial_task(case_c).unwrap())
-        .partial
+        .partial()
+        .cloned()
         .unwrap()
         .open_domain
         .unwrap();
@@ -334,7 +336,7 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
     };
     let rel_out = solve_partial_task(&validate_partial_task(rel_mus).unwrap());
     assert_eq!(rel_out.verdict, Verdict::Refuted);
-    let rp = rel_out.partial.unwrap();
+    let rp = rel_out.partial().cloned().unwrap();
     assert!(!rp.completion_consistent);
     assert!(rp.mus_verified);
     assert_eq!(
@@ -376,7 +378,13 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
     };
     let non_bool_out = solve_partial_task(&validate_partial_task(non_bool_slot).unwrap());
     assert_eq!(non_bool_out.verdict, Verdict::Refuted);
-    assert!(!non_bool_out.partial.unwrap().completion_consistent);
+    assert!(
+        !non_bool_out
+            .partial()
+            .cloned()
+            .unwrap()
+            .completion_consistent
+    );
 
     // アフィン評価方程式 (eval_equations) が supervaluation == "false" なら Verdict::Refuted
     let aff_eval_false = PartialTaskSpec {
@@ -406,7 +414,7 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
     };
     let aff_false_out = solve_partial_task(&validate_partial_task(aff_eval_false).unwrap());
     assert_eq!(aff_false_out.verdict, Verdict::Refuted);
-    let aff_p = aff_false_out.partial.unwrap();
+    let aff_p = aff_false_out.partial().cloned().unwrap();
     assert!(aff_p.completion_consistent);
     assert_eq!(aff_p.law_evaluations[0].supervaluation, "false");
 
@@ -470,7 +478,8 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
         undeclared_unobserved_slots: vec![],
     };
     let so_p = solve_partial_task(&validate_partial_task(strict_order).unwrap())
-        .partial
+        .partial()
+        .cloned()
         .unwrap();
     assert_eq!(so_p.law_evaluations[0].strong_kleene, "false");
     assert!(so_p.kleene_soundness_verified);
@@ -522,7 +531,8 @@ fn ch18_undetermined_on_unsupported_class_unobserved_and_max_completions() {
         undeclared_unobserved_slots: vec![],
     };
     let omitted_od = solve_partial_task(&validate_partial_task(omitted_op_open).unwrap())
-        .partial
+        .partial()
+        .cloned()
         .unwrap()
         .open_domain
         .unwrap();

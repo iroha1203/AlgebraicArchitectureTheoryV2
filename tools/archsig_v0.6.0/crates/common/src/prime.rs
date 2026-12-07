@@ -9,7 +9,7 @@ use num_integer::Integer;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 pub fn is_prime(n: &BigUint) -> bool {
-    is_prime_controlled::<Box<Issue>>(n, &Control::unlimited(), Checkpoint::DefinitionSemantics)
+    is_prime_controlled::<Box<Issue>>(n, &Control::unlimited(), Checkpoint::PrimeCheck)
         .expect("通常の素数性検査は中断しない")
 }
 
@@ -232,7 +232,7 @@ mod controlled_tests {
     use std::{cell::Cell, rc::Rc};
 
     type Failure = CheckFailure<Box<Issue>>;
-    const POINT: Checkpoint = Checkpoint::LawSemantics;
+    const POINT: Checkpoint = Checkpoint::PrimeCheck;
 
     fn probe(at: usize) -> (Control, Rc<Cell<usize>>) {
         let visits = Rc::new(Cell::new(0));

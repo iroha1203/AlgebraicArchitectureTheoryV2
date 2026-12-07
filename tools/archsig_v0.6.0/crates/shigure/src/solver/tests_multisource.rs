@@ -50,7 +50,7 @@ fn ch19_theorem19_9_three_source_higher_order_conflict_and_no_overwrite() {
     };
     let out = solve_multisource_task(&validate_multisource_task(three_src).unwrap());
     assert_eq!(out.verdict, Verdict::Refuted);
-    let ms = out.multisource.unwrap();
+    let ms = out.multisource().cloned().unwrap();
     assert!(ms.pairwise_consistent);
     assert!(!ms.all_sources_consistent);
     assert!(ms.minimal_conflicts_verified);
@@ -92,7 +92,7 @@ fn ch19_theorem19_9_three_source_higher_order_conflict_and_no_overwrite() {
     };
     let clash_out = solve_multisource_task(&validate_multisource_task(direct_clash).unwrap());
     assert_eq!(clash_out.verdict, Verdict::Refuted);
-    let cm = clash_out.multisource.unwrap();
+    let cm = clash_out.multisource().cloned().unwrap();
     assert!(!cm.pairwise_consistent);
     assert_eq!(
         cm.minimal_conflict_sets,
@@ -174,7 +174,7 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
 
     let out = solve_multisource_task(&validate_multisource_task(ex13.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let sg = out.multisource.unwrap().support_goal.unwrap();
+    let sg = out.multisource().cloned().unwrap().support_goal.unwrap();
     assert!(sg.all_candidates_consistent);
     assert_eq!(sg.minimal_supports.len(), 2);
     assert!(sg.minimal_supports.iter().all(|e| e.stability_verified));
@@ -196,7 +196,12 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
     sg_m.candidates[0].verified_actual_value = Some(ScalarLit::int(1));
     let out_mis = solve_multisource_task(&validate_multisource_task(mismatch).unwrap());
     assert_eq!(out_mis.verdict, Verdict::Established);
-    let sg_rev = out_mis.multisource.unwrap().support_goal.unwrap();
+    let sg_rev = out_mis
+        .multisource()
+        .cloned()
+        .unwrap()
+        .support_goal
+        .unwrap();
     assert!(sg_rev.post_verification_reeval_needed);
     let pv = sg_rev.post_verification_minimal_supports.unwrap();
     // omega=1 のもと xi==eta にできる整合支持は空（{h_x, h_e} も矛盾するため空補完排除）
@@ -258,7 +263,12 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
     };
     let inc_out = solve_multisource_task(&validate_multisource_task(inconsistent_cands).unwrap());
     assert_eq!(inc_out.verdict, Verdict::Established);
-    let inc_sg = inc_out.multisource.unwrap().support_goal.unwrap();
+    let inc_sg = inc_out
+        .multisource()
+        .cloned()
+        .unwrap()
+        .support_goal
+        .unwrap();
     assert!(!inc_sg.all_candidates_consistent);
     assert_eq!(inc_sg.minimal_supports.len(), 1);
     assert_eq!(inc_sg.minimal_supports[0].support, vec!["c2".to_owned()]);
@@ -296,7 +306,7 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
     };
     let p30_out = solve_multisource_task(&validate_multisource_task(pruned_30).unwrap());
     assert_eq!(p30_out.verdict, Verdict::Refuted);
-    let p30_ms = p30_out.multisource.unwrap();
+    let p30_ms = p30_out.multisource().cloned().unwrap();
     assert!(p30_ms.minimal_conflicts_verified);
     assert_eq!(p30_ms.minimal_conflict_sets.len(), 25);
 
@@ -310,7 +320,12 @@ fn ch19_example19_13_two_minimal_supports_cost_stability_and_prop19_12() {
         .retain(|c| c.id == "h_x");
     let ins_out = solve_multisource_task(&validate_multisource_task(insufficient).unwrap());
     assert_eq!(ins_out.verdict, Verdict::Refuted);
-    let ins_sg = ins_out.multisource.unwrap().support_goal.unwrap();
+    let ins_sg = ins_out
+        .multisource()
+        .cloned()
+        .unwrap()
+        .support_goal
+        .unwrap();
     assert!(ins_sg.minimal_supports.is_empty());
     assert!(ins_sg.insufficiency_witness.is_some());
 
@@ -437,7 +452,7 @@ fn ch19_multisource_consistency_early_stops_beyond_completion_limit() {
     };
     let outcome = solve_multisource_task(&validate_multisource_task(spec).unwrap());
     assert_eq!(outcome.verdict, Verdict::Refuted);
-    let ms = outcome.multisource.expect("multisource detail");
+    let ms = outcome.multisource().expect("multisource detail");
     assert!(!ms.all_sources_consistent);
     assert!(ms.minimal_conflicts_verified);
     assert_eq!(
@@ -499,7 +514,7 @@ fn ch19_multisource_tail_conflict_skips_unconstrained_and_respects_step_limit() 
     };
     let tail_out = solve_multisource_task(&validate_multisource_task(tail_spec).unwrap());
     assert_eq!(tail_out.verdict, Verdict::Refuted);
-    let tail_ms = tail_out.multisource.expect("tail multisource detail");
+    let tail_ms = tail_out.multisource().expect("tail multisource detail");
     assert_eq!(
         tail_ms.minimal_conflict_sets,
         vec![vec!["s_eq".to_owned(), "s_neq".to_owned()]]

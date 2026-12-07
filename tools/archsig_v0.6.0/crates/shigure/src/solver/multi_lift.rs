@@ -9,7 +9,7 @@ use crate::algebra::scalar::{FpElem, Rat};
 use crate::ir::change::PointDomain;
 use crate::ir::multi_lift::CheckedMultiLiftTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch12::MultiLiftOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::{BigInt, BigUint};
@@ -53,7 +53,7 @@ pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, S
 }
 
 /// 第12章 §12.8–12.10 `shigure_multi_lift` 計算入口。
-pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> ShigureOutcome {
+pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
     let spec = task.spec();
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
@@ -298,14 +298,15 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     multi_lift: Option<MultiLiftOutcomeDetail>,
-) -> ShigureOutcome {
-    let mut outcome = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut outcome = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
         applicability,
         provenance,
     );
-    outcome.multi_lift = multi_lift;
+    outcome.detail =
+        multi_lift.map_or(SolverDetail::None, |d| SolverDetail::MultiLift(Box::new(d)));
     outcome
 }

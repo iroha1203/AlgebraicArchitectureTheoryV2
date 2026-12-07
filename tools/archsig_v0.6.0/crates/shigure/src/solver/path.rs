@@ -1,10 +1,12 @@
-//! 一段変更経路探索・連結・細分化ソルバ入口（`CheckedPathTask` -> `ShigureOutcome`）。
+//! 一段変更経路探索・連結・細分化ソルバ入口（`CheckedPathTask` -> `SolverOutcome`）。
 
 use crate::ir::change::EvalCondition;
 use crate::ir::morphism::MorphismDirection;
 use crate::ir::path::{CheckedPathTask, PathKind, PathQueryMode};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_ext::{
     PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
 };
@@ -17,8 +19,8 @@ use crate::solver::path_fixed::solve_fixed_change_path;
 use crate::solver::path_protocol::solve_enlarged_protocol_path;
 use std::collections::BTreeSet;
 
-/// 検証済み経路タスク `CheckedPathTask` を解き、`PathOutcomeDetail` 付き `ShigureOutcome` を返す。
-pub fn solve_path_task(task: &CheckedPathTask) -> ShigureOutcome {
+/// 検証済み経路タスク `CheckedPathTask` を解き、`PathOutcomeDetail` 付き `SolverOutcome` を返す。
+pub fn solve_path_task(task: &CheckedPathTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = &spec.change_spec.coeff_domain;
     let mut all_evals: Vec<&EvalCondition> = Vec::new();
@@ -264,8 +266,8 @@ pub(crate) fn undetermined_path(
     valid_paths: Vec<RestoredPath>,
     rejected_candidates: Vec<RejectedPathCandidate>,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -275,8 +277,7 @@ pub(crate) fn undetermined_path(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: Some(PathOutcomeDetail {
+        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
             path_kind,
             direction,
             query_mode,
@@ -284,27 +285,7 @@ pub(crate) fn undetermined_path(
             protocol_preservation_verified,
             valid_paths,
             rejected_candidates,
-        }),
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -322,8 +303,8 @@ pub(crate) fn refuted_path(
     length: Option<usize>,
     protocol_preservation_verified: Option<bool>,
     rejected_candidates: Vec<RejectedPathCandidate>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Refuted,
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -333,8 +314,7 @@ pub(crate) fn refuted_path(
         empty_witness,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: Some(PathOutcomeDetail {
+        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
             path_kind,
             direction,
             query_mode,
@@ -342,27 +322,7 @@ pub(crate) fn refuted_path(
             protocol_preservation_verified,
             valid_paths: vec![],
             rejected_candidates,
-        }),
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -380,8 +340,8 @@ pub(crate) fn established_path(
     protocol_preservation_verified: Option<bool>,
     valid_paths: Vec<RestoredPath>,
     rejected_candidates: Vec<RejectedPathCandidate>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Established,
         coeff_domain: coeff_domain.clone(),
         point_domain: point_domain.clone(),
@@ -391,8 +351,7 @@ pub(crate) fn established_path(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: Some(PathOutcomeDetail {
+        detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
             path_kind,
             direction,
             query_mode,
@@ -400,26 +359,6 @@ pub(crate) fn established_path(
             protocol_preservation_verified,
             valid_paths,
             rejected_candidates,
-        }),
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }

@@ -9,7 +9,7 @@ use crate::ir::diagnostics::{
     CheckedDiagnosticsTask, DiagnosticsReadoutSpec, DiagnosticsTaskSpec, SupportedNerveSpec,
 };
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase4::{DiagnosticsOutcomeDetail, LawValueBlockSummary};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::diagnostics_change::compute_coeff_change;
@@ -69,7 +69,7 @@ pub(crate) struct DiagCohomologySummary {
 }
 
 /// `CheckedDiagnosticsTask` を実行し、診断複体・係数変更・層別・合流・次元実現を返す。
-pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> ShigureOutcome {
+pub fn solve_diagnostics_task(task: &CheckedDiagnosticsTask) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = spec.diagnostic_coeff.clone();
     let point_domain = match &spec.readout {
@@ -162,7 +162,7 @@ fn solve_static_diagnostics(
     ctx: DiagnosticsRunContext<'_>,
     reading: &[(String, String)],
     laws: &[crate::ir::diagnostics::StaticLawReadoutSpec],
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let DiagnosticsRunContext {
         spec,
         nerve,
@@ -317,7 +317,7 @@ fn solve_static_diagnostics(
     )
 }
 
-fn solve_polynomial_diagnostics(ctx: DiagnosticsRunContext<'_>) -> ShigureOutcome {
+fn solve_polynomial_diagnostics(ctx: DiagnosticsRunContext<'_>) -> SolverOutcome {
     let DiagnosticsRunContext {
         spec,
         nerve,
@@ -837,8 +837,8 @@ fn diag_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     detail: DiagnosticsOutcomeDetail,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -848,28 +848,7 @@ fn diag_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: Some(detail),
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::Diagnostics(Box::new(detail)),
     }
 }
 
@@ -879,8 +858,8 @@ fn diag_undetermined(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -890,27 +869,6 @@ fn diag_undetermined(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }

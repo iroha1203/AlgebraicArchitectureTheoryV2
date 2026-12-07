@@ -234,7 +234,7 @@ pub fn run_solve_optimize(
     let mut internal_ok = true;
     let mut pareto_scope_edges: Vec<(String, Vec<String>)> = Vec::new();
 
-    if let Some(ro) = &sh_out.repair_obs {
+    if let Some(ro) = &sh_out.repair_obs() {
         certs.insert("repair_obs".to_owned(), shigure_json_to_wire(&ro.to_json()));
         if let Some(cons) = &ro.conservation {
             let c_ok = cons.complex_condition_verified

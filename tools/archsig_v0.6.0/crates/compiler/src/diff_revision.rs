@@ -437,7 +437,7 @@ pub(crate) fn run_diff_revision(
     let mut certificates = BTreeMap::new();
     let mut reeval_ok = true;
 
-    if let Some(rd) = &rev_out.revision {
+    if let Some(rd) = &rev_out.revision() {
         certificates.insert("revision".to_owned(), shigure_json_to_wire(&rd.to_json()));
         if let Some(snf) = &rd.snf_reuse {
             reeval_ok = snf.reeval.matched;

@@ -123,7 +123,7 @@ fn observation_w4_enumerates_all_minimal_sufficient_sets_and_cost_ranking() {
 
     let out = solve_observation_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let det = out.observations.expect("observation detail");
+    let det = out.observations().expect("observation detail");
     assert!(det.sufficient);
     assert_eq!(det.distinguishing_pair_count, 4);
     assert!(det.insufficiency_witness.is_none());
@@ -184,7 +184,7 @@ fn observation_insufficiency_and_zero_distinguishing_pair_boundaries() {
     .unwrap();
     let out_insuff = solve_observation_task(&task_insuff);
     assert_eq!(out_insuff.verdict, Verdict::Refuted);
-    let det_i = out_insuff.observations.unwrap();
+    let det_i = out_insuff.observations().cloned().unwrap();
     assert!(!det_i.sufficient);
     assert!(det_i.minimal_sufficient_sets.is_empty());
     let iw = det_i.insufficiency_witness.expect("insufficiency witness");
@@ -215,7 +215,7 @@ fn observation_insufficiency_and_zero_distinguishing_pair_boundaries() {
     .unwrap();
     let out_ed = solve_observation_task(&task_empty_d);
     assert_eq!(out_ed.verdict, Verdict::Established);
-    let det_ed = out_ed.observations.unwrap();
+    let det_ed = out_ed.observations().cloned().unwrap();
     assert!(det_ed.sufficient);
     assert_eq!(det_ed.distinguishing_pair_count, 0);
     assert_eq!(det_ed.minimal_sufficient_sets.len(), 1);
@@ -299,7 +299,7 @@ fn observation_w6_law_readout_adequacy_contrasts_with_decision_chi_e_inadequacy(
     .unwrap();
     let out_c = solve_observation_task(&task_coarse);
     assert_eq!(out_c.verdict, Verdict::Refuted);
-    let det_c = out_c.observations.unwrap();
+    let det_c = out_c.observations().cloned().unwrap();
     let lrc = det_c
         .law_readout_comparison
         .expect("law readout comparison");
@@ -334,7 +334,7 @@ fn observation_w6_law_readout_adequacy_contrasts_with_decision_chi_e_inadequacy(
     .unwrap();
     let out_obs = solve_observation_task(&task_obs);
     assert_eq!(out_obs.verdict, Verdict::Established);
-    let det_obs = out_obs.observations.unwrap();
+    let det_obs = out_obs.observations().cloned().unwrap();
     assert!(det_obs.sufficient);
     assert_eq!(
         det_obs.minimal_sufficient_sets[0].observations,
@@ -465,7 +465,7 @@ fn observation_scheme_zero_root_existential_rank2_and_realization_cap() {
     .unwrap();
     let o_zr = solve_observation_task(&t_zr);
     assert_eq!(o_zr.verdict, Verdict::Established);
-    let det_zr = o_zr.observations.unwrap();
+    let det_zr = o_zr.observations().cloned().unwrap();
     assert_eq!(det_zr.distinguishing_pair_count, 1);
     assert_eq!(
         det_zr.minimal_sufficient_sets[0].observations,
@@ -589,7 +589,7 @@ fn obs_to_json_with_pair_cap_preserves_count_and_prefix() {
     .unwrap();
     let outcome = solve_observation_task(&task);
     assert_eq!(outcome.verdict, Verdict::Established);
-    let detail = outcome.observations.as_ref().expect("observations detail");
+    let detail = outcome.observations().expect("observations detail");
     assert!(detail.distinguishing_pair_count >= 4);
     assert_eq!(
         detail.distinguishing_pairs.len(),
@@ -623,8 +623,7 @@ fn obs_to_json_with_pair_cap_preserves_count_and_prefix() {
     // solve_observation_task_with_pair_cap も全件数・極小十分集合・先頭2件を完全保存する
     let capped_outcome = crate::solver::solve_observation_task_with_pair_cap(&task, Some(2));
     let capped_detail = capped_outcome
-        .observations
-        .as_ref()
+        .observations()
         .expect("capped observations detail");
     assert_eq!(capped_outcome.verdict, outcome.verdict);
     assert_eq!(
@@ -662,14 +661,8 @@ fn obs_to_json_with_pair_cap_preserves_count_and_prefix() {
     let insuff_cap = crate::solver::solve_observation_task_with_pair_cap(&insuff_task, Some(2));
     assert_eq!(insuff_full.verdict, Verdict::Refuted);
     assert_eq!(insuff_cap.verdict, Verdict::Refuted);
-    let fd = insuff_full
-        .observations
-        .as_ref()
-        .expect("full insuff detail");
-    let cd = insuff_cap
-        .observations
-        .as_ref()
-        .expect("capped insuff detail");
+    let fd = insuff_full.observations().expect("full insuff detail");
+    let cd = insuff_cap.observations().expect("capped insuff detail");
     assert!(!cd.sufficient);
     assert_eq!(cd.distinguishing_pair_count, fd.distinguishing_pair_count);
     assert!(cd.distinguishing_pair_count >= 4);

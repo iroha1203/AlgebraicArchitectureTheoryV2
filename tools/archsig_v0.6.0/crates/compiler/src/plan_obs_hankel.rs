@@ -233,7 +233,7 @@ pub(crate) fn run_plan_obs_hankel(
     let synth_verdict = synth_out.verdict.clone();
     let mut final_outcome = synth_out.clone();
     let mut long_refutations = Vec::new();
-    if let Some(detail) = synth_out.hankel_realization.as_ref()
+    if let Some(detail) = synth_out.hankel_realization()
         && let Some(synth) = detail.synthesis.as_ref()
         && let Some(left_body) = synthesis_to_body_spec(synth, &coeff_domain)
     {
@@ -372,9 +372,11 @@ pub(crate) fn run_plan_obs_hankel(
                 }
                 Err(e) => return Err(eval_err_to_ir(e)),
             };
-            if let Some(mut merged_detail) = vo.hankel_realization.clone() {
+            if let Some(mut merged_detail) = vo.hankel_realization().cloned() {
                 merged_detail.synthesis = Some(synth.clone());
-                final_outcome.hankel_realization = Some(merged_detail);
+                final_outcome.detail = archsig_shigure::ir::result::SolverDetail::HankelRealization(
+                    Box::new(merged_detail),
+                );
             }
             final_outcome.verdict = if matches!(
                 vo.verdict,
@@ -458,7 +460,7 @@ pub(crate) fn run_plan_obs_hankel(
         });
     }
 
-    if let Some(hd) = &final_outcome.hankel_realization {
+    if let Some(hd) = &final_outcome.hankel_realization() {
         certificates.insert(
             "hankel_realization".to_owned(),
             shigure_json_to_wire(&hd.to_json()),

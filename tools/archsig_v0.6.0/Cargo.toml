@@ -6,23 +6,37 @@ publish = false
 autotests = false
 
 [workspace]
-members = ["crates/common", "crates/lang", "crates/ir", "crates/eval", "crates/compiler", "crates/tla", "crates/cli", "crates/input", "crates/computation", "crates/shigure"]
-default-members = [".", "crates/common", "crates/lang", "crates/ir", "crates/eval", "crates/compiler", "crates/tla", "crates/cli", "crates/input", "crates/computation", "crates/shigure"]
+members = [
+    "crates/cli",
+    "crates/common",
+    "crates/compiler",
+    "crates/eval",
+    "crates/ir",
+    "crates/lang",
+    "crates/shigure",
+    "crates/tla",
+]
+default-members = [
+    ".",
+    "crates/cli",
+    "crates/common",
+    "crates/compiler",
+    "crates/eval",
+    "crates/ir",
+    "crates/lang",
+    "crates/shigure",
+    "crates/tla",
+]
 resolver = "3"
 
 [dependencies]
+archsig-cli = { path = "crates/cli" }
 archsig-common = { path = "crates/common" }
-archsig-input = { path = "crates/input" }
-archsig-computation = { path = "crates/computation" }
-archsig-shigure = { path = "crates/shigure" }
-nix = { version = "0.29", default-features = false, features = ["signal", "process"] }
-rustix = { version = "1", features = ["fs"] }
-signal-hook = "0.3"
-stacker = "0.1"
+archsig-ir = { path = "crates/ir" }
 
-[dev-dependencies]
-archsig-computation = { path = "crates/computation", features = ["test-support"] }
-num-bigint = "0.4"
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.29", default-features = false, features = ["signal", "process"] }
+signal-hook = "0.3"
 
 [[test]]
 name = "integration"

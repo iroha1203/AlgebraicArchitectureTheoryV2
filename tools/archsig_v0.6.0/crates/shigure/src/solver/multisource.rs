@@ -10,7 +10,9 @@ use crate::ir::multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, SupportGoalFormula, SupportGoalSpec,
 };
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_phase5_rev::{MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec};
 use crate::ir::term::CoeffDomain;
@@ -30,7 +32,7 @@ pub(super) fn map_hitting_set_algebra_error(
 }
 
 /// `shigure_multisource`（第19章後半）の計算核入口。
-pub fn solve_multisource_task(task: &CheckedMultisourceTask) -> ShigureOutcome {
+pub fn solve_multisource_task(task: &CheckedMultisourceTask) -> SolverOutcome {
     let provenance = with_ch19_multi_clauses(task.provenance());
     let coeff_domain = task.coeff_domain().clone();
     let point_domain = point_domain_for(&coeff_domain);
@@ -888,8 +890,8 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     multisource: Option<MultisourceOutcomeDetail>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -899,27 +901,8 @@ fn build_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: multisource.map_or(SolverDetail::None, |d| {
+            SolverDetail::Multisource(Box::new(d))
+        }),
     }
 }

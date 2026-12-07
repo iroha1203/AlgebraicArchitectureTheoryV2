@@ -400,7 +400,7 @@ pub fn run_verify_safe_scheme(
     let mut reeval_ok = true;
     let mut reeval_doc = WireJson::obj([("checked", WireJson::Bool(true))]);
 
-    if let Some(ss) = &sh_out.safe_scheme {
+    if let Some(ss) = &sh_out.safe_scheme() {
         m0 = ss.stabilizing_word_length;
         reeval_ok = ss.reevaluation.matched;
         reeval_doc = shigure_json_to_wire(&ss.reevaluation.to_json());

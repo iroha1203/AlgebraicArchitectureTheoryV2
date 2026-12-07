@@ -110,7 +110,7 @@ pub fn parse_with_max_depth(bytes: &[u8], max_depth: usize) -> Result<JNode, Box
         bytes,
         max_depth,
         &Control::unlimited(),
-        Checkpoint::ArchMapIteration,
+        Checkpoint::JsonParse,
     )
 }
 
@@ -509,39 +509,6 @@ impl<E: InputError> P<'_, '_, E> {
     }
 }
 
-/// 同じ JSON 構文検査を、明示した定義入力の識別へ接続する。
-pub fn parse_definition(bytes: &[u8], input: &str) -> Result<JNode, Box<Issue>> {
-    parse(bytes).map_err(|mut issue| {
-        if let Location::ArchMap { pointer, span } = &issue.location {
-            issue.location = Location::Definition {
-                input: input.to_owned(),
-                pointer: pointer.clone(),
-                span: *span,
-            };
-        }
-        issue
-    })
-}
-
-pub fn parse_definition_inner<E: InputError>(
-    bytes: &[u8],
-    input: &str,
-    control: &Control,
-) -> Result<JNode, E> {
-    parse_inner::<E>(bytes, control, Checkpoint::DefinitionIteration).map_err(|failure| {
-        failure.map_issue(|mut issue| {
-            if let Location::ArchMap { pointer, span } = &issue.location {
-                issue.location = Location::Definition {
-                    input: input.into(),
-                    pointer: pointer.clone(),
-                    span: *span,
-                };
-            }
-            issue
-        })
-    })
-}
-
 #[cfg(test)]
 mod deferred_array_tests {
     use super::*;
@@ -551,7 +518,7 @@ mod deferred_array_tests {
         let input =
             br#"{"nodes":[ {"nested":["\\u263a",{"nodes":[7]}]} , null, 1e1 ],"other":[3]}"#;
         let control = Control::unlimited();
-        let point = Checkpoint::Reuse;
+        let point = Checkpoint::JsonParse;
         let (header, spans) =
             parse_deferred_root_array::<Box<Issue>>(input, "nodes", &control, point).unwrap();
         let spans = spans.unwrap();
@@ -628,7 +595,7 @@ mod deferred_array_tests {
             deferred_over.as_bytes(),
             "nodes",
             &Control::unlimited(),
-            Checkpoint::Reuse,
+            Checkpoint::JsonParse,
         )
         .unwrap_err();
         assert_eq!(err_def.code, Code::Syntax);

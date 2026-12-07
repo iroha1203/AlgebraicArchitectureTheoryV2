@@ -5,9 +5,7 @@ use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::repair_obs::{
     AdaptiveCandidateSpec, AdaptiveQuerySpec, AdaptiveSpec, CheckedRepairObsTask,
     ConservationEdgeSpec, ConservationScopeSpec, ConservationSpec, IntegerQueryKind,
-    IntegerQuerySpec, IntegerSufficiencySpec, OverwriteEdgeSpec, OverwriteFaceSpec,
-    OverwriteInputPointSpec, OverwriteMode, OverwriteParetoSpec, OverwriteQueryKind,
-    OverwriteQuerySpec, OverwriteScopeSpec, ParetoWeightQuerySpec, RepairObsTaskSpec,
+    IntegerQuerySpec, IntegerSufficiencySpec, RepairObsTaskSpec,
 };
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
@@ -111,7 +109,7 @@ fn adaptive_prop_21_16_beats_static_cost_and_verifies_tree() {
             CheckedRepairObsTask::validate(prop_21_16_spec(m, rat(1, 1), rat(1, 1))).unwrap();
         let out = solve_repair_obs_task(&task);
         assert_eq!(out.verdict, Verdict::Established);
-        let adap = out.repair_obs.unwrap().adaptive.unwrap();
+        let adap = out.repair_obs().cloned().unwrap().adaptive.unwrap();
         assert!(adap.distinguishable);
         assert!(adap.tree_verified);
         // 命題 21.16 (§21.10): C_adapt = c_s + max_i c_i = 2, C_static = c_s + sum_i c_i = m + 1
@@ -127,7 +125,7 @@ fn adaptive_prop_21_16_beats_static_cost_and_verifies_tree() {
     let task_q = CheckedRepairObsTask::validate(prop_21_16_spec(3, rat(3, 2), rat(1, 3))).unwrap();
     let out_q = solve_repair_obs_task(&task_q);
     assert_eq!(out_q.verdict, Verdict::Established);
-    let adap_q = out_q.repair_obs.unwrap().adaptive.unwrap();
+    let adap_q = out_q.repair_obs().cloned().unwrap().adaptive.unwrap();
     assert!(adap_q.tree_verified);
     assert_eq!(adap_q.adaptive_optimal_cost.as_deref(), Some("11/6"));
     assert_eq!(adap_q.static_optimal_cost.as_deref(), Some("5/2"));
@@ -167,7 +165,7 @@ fn adaptive_indistinguishable_empty_and_state_limit() {
     .unwrap();
     let out_indist = solve_repair_obs_task(&task_indist);
     assert_eq!(out_indist.verdict, Verdict::Refuted);
-    let adap_indist = out_indist.repair_obs.unwrap().adaptive.unwrap();
+    let adap_indist = out_indist.repair_obs().cloned().unwrap().adaptive.unwrap();
     assert!(!adap_indist.distinguishable);
     assert!(adap_indist.indistinguishable_pair.is_some());
     assert!(adap_indist.adaptive_optimal_cost.is_none());
@@ -201,7 +199,7 @@ fn adaptive_indistinguishable_empty_and_state_limit() {
         .unwrap();
         let out_triv = solve_repair_obs_task(&task_triv);
         assert_eq!(out_triv.verdict, Verdict::Established);
-        let a = out_triv.repair_obs.unwrap().adaptive.unwrap();
+        let a = out_triv.repair_obs().cloned().unwrap().adaptive.unwrap();
         assert!(a.tree_verified);
         assert_eq!(a.adaptive_optimal_cost.as_deref(), Some("0"));
     }
@@ -280,7 +278,7 @@ fn conservation_custom_q_and_composite_finite_groups_hold() {
     .unwrap();
     let out_q = solve_repair_obs_task(&task_q);
     assert_eq!(out_q.verdict, Verdict::Established);
-    let cons_q = out_q.repair_obs.unwrap().conservation.unwrap();
+    let cons_q = out_q.repair_obs().cloned().unwrap().conservation.unwrap();
     assert!(cons_q.complex_condition_verified);
     for sc in &cons_q.scopes {
         assert_eq!(sc.field_identity_verified, Some(true));
@@ -336,7 +334,12 @@ fn conservation_custom_q_and_composite_finite_groups_hold() {
     .unwrap();
     let out_ex15 = solve_repair_obs_task(&task_ex15);
     assert_eq!(out_ex15.verdict, Verdict::Established);
-    let cons_ex15 = out_ex15.repair_obs.unwrap().conservation.unwrap();
+    let cons_ex15 = out_ex15
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .conservation
+        .unwrap();
     assert_eq!(cons_ex15.scopes[0].reidentification_reduction_dim, Some(0));
     assert_eq!(cons_ex15.scopes[0].h1_ambient_dim, Some(1));
     assert_eq!(cons_ex15.scopes[0].h1_scope_dim, Some(0));
@@ -394,7 +397,12 @@ fn conservation_custom_q_and_composite_finite_groups_hold() {
     .unwrap();
     let out_shear = solve_repair_obs_task(&task_shear);
     assert_eq!(out_shear.verdict, Verdict::Established);
-    let cons_shear = out_shear.repair_obs.unwrap().conservation.unwrap();
+    let cons_shear = out_shear
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .conservation
+        .unwrap();
     assert!(
         cons_shear
             .scopes
@@ -436,7 +444,7 @@ fn conservation_custom_q_and_composite_finite_groups_hold() {
         .unwrap();
         let out_grp = solve_repair_obs_task(&task_grp);
         assert_eq!(out_grp.verdict, Verdict::Established);
-        let cons_grp = out_grp.repair_obs.unwrap().conservation.unwrap();
+        let cons_grp = out_grp.repair_obs().cloned().unwrap().conservation.unwrap();
         assert!(cons_grp.complex_condition_verified);
         assert!(
             cons_grp
@@ -512,7 +520,12 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     .unwrap();
     let out1 = solve_repair_obs_task(&task_21_26_1_mod);
     assert_eq!(out1.verdict, Verdict::Refuted);
-    let r1 = out1.repair_obs.unwrap().integer_sufficiency.unwrap();
+    let r1 = out1
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .integer_sufficiency
+        .unwrap();
     assert!(r1.snf_verified);
     assert!(r1.free_obstruction_vanishes_on_family);
     assert!(r1.finite_residue_sufficient_for_decidability);
@@ -553,7 +566,12 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     .unwrap();
     let out1_full = solve_repair_obs_task(&task_21_26_1_full);
     assert_eq!(out1_full.verdict, Verdict::Established);
-    let r1_full = out1_full.repair_obs.unwrap().integer_sufficiency.unwrap();
+    let r1_full = out1_full
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .integer_sufficiency
+        .unwrap();
     assert!(r1_full.decidability_sufficient);
     assert!(r1_full.concrete_output_sufficient);
 
@@ -600,7 +618,12 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     .unwrap();
     let out2 = solve_repair_obs_task(&task_21_26_2);
     assert_eq!(out2.verdict, Verdict::Refuted);
-    let r2 = out2.repair_obs.unwrap().integer_sufficiency.unwrap();
+    let r2 = out2
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .integer_sufficiency
+        .unwrap();
     assert_eq!(r2.cokernel_free_rank, 1);
     assert!(!r2.free_obstruction_vanishes_on_family);
     assert!(!r2.decidability_sufficient);
@@ -640,7 +663,12 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     .unwrap();
     let out_mix = solve_repair_obs_task(&task_mixed);
     assert_eq!(out_mix.verdict, Verdict::Refuted);
-    let r_mix = out_mix.repair_obs.unwrap().integer_sufficiency.unwrap();
+    let r_mix = out_mix
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .integer_sufficiency
+        .unwrap();
     assert_eq!(r_mix.cokernel_free_rank, 1);
     assert!(r_mix.free_obstruction_vanishes_on_family);
     assert!(r_mix.decidability_sufficient);
@@ -669,7 +697,12 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     .unwrap();
     let out_unsolv = solve_repair_obs_task(&task_all_unsolv);
     assert_eq!(out_unsolv.verdict, Verdict::Established);
-    let r_unsolv = out_unsolv.repair_obs.unwrap().integer_sufficiency.unwrap();
+    let r_unsolv = out_unsolv
+        .repair_obs()
+        .cloned()
+        .unwrap()
+        .integer_sufficiency
+        .unwrap();
     assert!(r_unsolv.all_unsolvable);
     assert!(r_unsolv.decidability_sufficient);
     assert!(r_unsolv.concrete_output_sufficient);
@@ -699,271 +732,11 @@ fn integer_sufficiency_ex_21_26_and_mixed_and_edge_cases() {
     assert_eq!(out_empty.verdict, Verdict::Established);
     assert!(
         out_empty
-            .repair_obs
+            .repair_obs()
+            .cloned()
             .unwrap()
             .integer_sufficiency
             .unwrap()
             .empty_family
     );
-}
-
-#[test]
-fn overwrite_pareto_ex_21_29_21_33_and_non_convex_thm_21_34() {
-    // 1. 例 21.29 + 非凸パレート前線 (0,3), (2,2), (3,0) を 3 辺 3 面ネットワークから直接算出
-    // v = (v1, v2, v3) in Q^3, f_i: e_i vs id (c0=0)
-    // edge e_i: linear=[[1]], t0=[0], input_matrix = 行 i-1 以外の単位ベクトル相当
-    // B^{(empty)} = I_3 -> s_all は全3辺上書きで B^{(s_all)}=0 (obs cost 0, scope cost 3)
-    // s_1 (cost 2, edges=[e1]): B^{(s_1)} により q2, q3 のみ必要 -> cost 1+1 = 2 -> (2, 2)
-    // s_0 (cost 0, edges=[]): 全 q1, q2, q3 必要 -> cost 3 -> (0, 3)
-    let unit_row = |idx: usize| -> Vec<Vec<ScalarLit>> {
-        let mut r = vec![q_lit(0); 3];
-        r[idx] = q_lit(1);
-        vec![r]
-    };
-    let face_spec = |id: &str, edge_id: &str| OverwriteFaceSpec {
-        id: id.to_owned(),
-        left: vec![edge_id.to_owned()],
-        right: vec![],
-        base_comparison: vec![q_lit(0)],
-        input_matrix: vec![vec![q_lit(0); 3]],
-    };
-    let edge_spec = |id: &str, col: usize| OverwriteEdgeSpec {
-        id: id.to_owned(),
-        linear: q_mat(&[&[1]]),
-        base_translation: vec![q_lit(0)],
-        input_matrix: unit_row(col),
-    };
-    let pareto_task = CheckedRepairObsTask::validate(RepairObsTaskSpec {
-        name: "non_convex_pareto".to_owned(),
-        coeff_domain: CoeffDomain::Q,
-        adaptive: None,
-        conservation: None,
-        integer_sufficiency: None,
-        overwrite_pareto: Some(OverwriteParetoSpec {
-            mode: OverwriteMode::FixedOverwrite,
-            nucleus_dim: 1,
-            input_dim: 3,
-            edges: vec![edge_spec("e1", 0), edge_spec("e2", 1), edge_spec("e3", 2)],
-            faces: vec![
-                face_spec("f1", "e1"),
-                face_spec("f2", "e2"),
-                face_spec("f3", "e3"),
-            ],
-            v0: None,
-            lattice_generators: None,
-            empty_family: false,
-            input_points: vec![],
-            queries: vec![
-                OverwriteQuerySpec {
-                    id: "q1".to_owned(),
-                    kind: OverwriteQueryKind::Linear {
-                        coeffs: vec![q_lit(1), q_lit(0), q_lit(0)],
-                    },
-                    cost: rat(1, 1),
-                    origin: src("q1"),
-                },
-                OverwriteQuerySpec {
-                    id: "q2".to_owned(),
-                    kind: OverwriteQueryKind::Linear {
-                        coeffs: vec![q_lit(0), q_lit(1), q_lit(0)],
-                    },
-                    cost: rat(1, 1),
-                    origin: src("q2"),
-                },
-                OverwriteQuerySpec {
-                    id: "q3".to_owned(),
-                    kind: OverwriteQueryKind::Linear {
-                        coeffs: vec![q_lit(0), q_lit(0), q_lit(1)],
-                    },
-                    cost: rat(1, 1),
-                    origin: src("q3"),
-                },
-            ],
-            scopes: vec![
-                OverwriteScopeSpec {
-                    id: "s0".to_owned(),
-                    edges: vec![],
-                    cost: rat(0, 1),
-                },
-                OverwriteScopeSpec {
-                    id: "s1".to_owned(),
-                    edges: vec!["e1".to_owned()],
-                    cost: rat(2, 1),
-                },
-                OverwriteScopeSpec {
-                    id: "s_all".to_owned(),
-                    edges: vec!["e1".to_owned(), "e2".to_owned(), "e3".to_owned()],
-                    cost: rat(3, 1),
-                },
-            ],
-            comparisons: vec![("s0".to_owned(), "s1".to_owned())],
-            weight_queries: vec![
-                ParetoWeightQuerySpec {
-                    id: "w11".to_owned(),
-                    alpha: rat(1, 1),
-                    beta: rat(1, 1),
-                },
-                ParetoWeightQuerySpec {
-                    id: "w21".to_owned(),
-                    alpha: rat(2, 1),
-                    beta: rat(1, 1),
-                },
-                ParetoWeightQuerySpec {
-                    id: "w12".to_owned(),
-                    alpha: rat(1, 1),
-                    beta: rat(2, 1),
-                },
-            ],
-        }),
-        provenance: prov(),
-        undeclared_unobserved_slots: vec![],
-    })
-    .unwrap();
-    let out_p = solve_repair_obs_task(&pareto_task);
-    assert_eq!(out_p.verdict, Verdict::Established);
-    let pr = out_p.repair_obs.unwrap().overwrite_pareto.unwrap();
-    assert!(pr.linear_invertibility_verified);
-    assert!(pr.face_linear_compatibility_verified);
-    assert_eq!(pr.pareto_front.len(), 3);
-    assert_eq!(pr.pareto_front[0].scope_id, "s0");
-    assert!(pr.pareto_front[0].supported_by_positive_weights);
-    // (2,2) は (0,3) と (3,0) を結ぶ線分の上側にあり、どの正の重み (alpha, beta) でも最小化されない！
-    assert_eq!(pr.pareto_front[1].scope_id, "s1");
-    assert_eq!(pr.pareto_front[1].scope_cost, "2");
-    assert_eq!(pr.pareto_front[1].min_observation_cost, "2");
-    assert!(!pr.pareto_front[1].supported_by_positive_weights);
-    assert_eq!(pr.pareto_front[2].scope_id, "s_all");
-    assert!(pr.pareto_front[2].supported_by_positive_weights);
-    assert_eq!(pr.weighted_minima[0].scope_id, "s0");
-    assert_eq!(pr.weighted_minima[2].scope_id, "s_all");
-    assert!(pr.comparisons[0].kernel_included);
-    assert_eq!(pr.comparisons[0].left_cost_ge_right, Some(true));
-
-    // 2. Ex 21.33 & Def 21.31 ChooseWithinScope + Thm 21.32 単調性
-    let choose_task = CheckedRepairObsTask::validate(RepairObsTaskSpec {
-        name: "ex_21_33_choose".to_owned(),
-        coeff_domain: CoeffDomain::Q,
-        adaptive: None,
-        conservation: None,
-        integer_sufficiency: None,
-        overwrite_pareto: Some(OverwriteParetoSpec {
-            mode: OverwriteMode::ChooseWithinScope,
-            nucleus_dim: 1,
-            input_dim: 1,
-            edges: vec![OverwriteEdgeSpec {
-                id: "e1".to_owned(),
-                linear: q_mat(&[&[1]]),
-                base_translation: vec![q_lit(0)],
-                input_matrix: q_mat(&[&[1]]),
-            }],
-            faces: vec![OverwriteFaceSpec {
-                id: "f1".to_owned(),
-                left: vec!["e1".to_owned()],
-                right: vec![],
-                base_comparison: vec![q_lit(0)],
-                input_matrix: q_mat(&[&[0]]),
-            }],
-            v0: None,
-            lattice_generators: None,
-            empty_family: false,
-            input_points: vec![
-                OverwriteInputPointSpec {
-                    id: "v0".to_owned(),
-                    values: vec![q_lit(0)],
-                },
-                OverwriteInputPointSpec {
-                    id: "v1".to_owned(),
-                    values: vec![q_lit(1)],
-                },
-            ],
-            queries: vec![OverwriteQuerySpec {
-                id: "q".to_owned(),
-                kind: OverwriteQueryKind::Linear {
-                    coeffs: vec![q_lit(1)],
-                },
-                cost: rat(1, 1),
-                origin: src("q"),
-            }],
-            scopes: vec![
-                OverwriteScopeSpec {
-                    id: "empty".to_owned(),
-                    edges: vec![],
-                    cost: rat(0, 1),
-                },
-                OverwriteScopeSpec {
-                    id: "with_e1".to_owned(),
-                    edges: vec!["e1".to_owned()],
-                    cost: rat(1, 1),
-                },
-            ],
-            comparisons: vec![],
-            weight_queries: vec![],
-        }),
-        provenance: prov(),
-        undeclared_unobserved_slots: vec![],
-    })
-    .unwrap();
-    let out_choose = solve_repair_obs_task(&choose_task);
-    assert_eq!(out_choose.verdict, Verdict::Established);
-    let pr_c = out_choose.repair_obs.unwrap().overwrite_pareto.unwrap();
-    assert!(pr_c.monotonicity_verified);
-    assert_eq!(pr_c.scope_evaluations[0].solvable_input_count, Some(1));
-    assert_eq!(pr_c.scope_evaluations[1].solvable_input_count, Some(2));
-    assert_eq!(
-        pr_c.scope_evaluations[1].min_observation_cost.as_deref(),
-        Some("0")
-    );
-
-    // 3. 適用条件違反（非可逆 M_e = 0）および max_pareto_scopes 上限超過 -> Undetermined
-    let non_inv = CheckedRepairObsTask::validate(RepairObsTaskSpec {
-        name: "non_inv".to_owned(),
-        coeff_domain: CoeffDomain::Q,
-        adaptive: None,
-        conservation: None,
-        integer_sufficiency: None,
-        overwrite_pareto: Some(OverwriteParetoSpec {
-            mode: OverwriteMode::FixedOverwrite,
-            nucleus_dim: 1,
-            input_dim: 1,
-            edges: vec![OverwriteEdgeSpec {
-                id: "e1".to_owned(),
-                linear: q_mat(&[&[0]]),
-                base_translation: vec![q_lit(0)],
-                input_matrix: q_mat(&[&[1]]),
-            }],
-            faces: vec![],
-            v0: None,
-            lattice_generators: None,
-            empty_family: true,
-            input_points: vec![],
-            queries: vec![],
-            scopes: vec![OverwriteScopeSpec {
-                id: "s".to_owned(),
-                edges: vec![],
-                cost: rat(0, 1),
-            }],
-            comparisons: vec![],
-            weight_queries: vec![],
-        }),
-        provenance: prov(),
-        undeclared_unobserved_slots: vec![],
-    })
-    .unwrap();
-    let out_non_inv = solve_repair_obs_task(&non_inv);
-    assert!(matches!(
-        out_non_inv.verdict,
-        Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet { .. })
-    ));
-
-    let out_scope_lim = with_active_limits(
-        &ShigureLimits {
-            max_pareto_scopes: 1,
-            ..ShigureLimits::default()
-        },
-        || solve_repair_obs_task(&pareto_task),
-    );
-    assert!(matches!(
-        out_scope_lim.verdict,
-        Verdict::Undetermined(SilenceReason::ResourceLimitExceeded { .. })
-    ));
 }

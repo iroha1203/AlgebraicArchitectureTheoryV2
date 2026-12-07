@@ -13,7 +13,7 @@ use crate::ir::diagnostics::{
 };
 use crate::ir::lift::{LiftTaskSpec, SquareZeroSpec, validate_lift_task};
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase4::{
     ArtinOutcomeDetail, AtlasOutcomeDetail, ConstrainedRepairSummary, DiagnosticsOutcomeDetail,
     ExtendedCheckOutcome, ExtendedLanguageResult, LiftOutcomeDetail,
@@ -429,64 +429,58 @@ fn phase4_outcome_details_and_silence_serialize_cleanly() {
         h0_operation_torsor_rank: 0,
         reevaluation: None,
     };
-    let outcome = ShigureOutcome {
-        verdict: Verdict::Undetermined(SilenceReason::NonNoetherianInfinitePresentation {
-            detail: "T_i = T_{i+1}^2 is non-Noetherian".into(),
-        }),
-        coeff_domain: CoeffDomain::Q,
-        point_domain: PointDomain::AlgebraicClosure,
-        applicability: vec![],
-        provenance: sample_prov(),
-        residual_ideal: vec![],
-        empty_witness: None,
-        restored: None,
-        interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: Some(LiftOutcomeDetail {
-            coeff_ring_label: "Q".into(),
-            r_base_label: "Q[eps]/(eps^2)".into(),
-            r_prime_label: "Q[eps]/(eps^3)".into(),
-            kernel_dim: 1,
-            square_zero_verified: true,
-            base_point_lawful: true,
-            syzygy_generators: vec![],
-            syzygy_identity_verified: true,
-            complex_d1_d0_zero_verified: true,
-            residual_cocycle_verified: true,
-            residual_in_m: vec!["1".into()],
-            h0_dim: 1,
-            h1_dim: 1,
-            h0_basis: vec![],
-            obstruction_class_coords: vec!["1".into()],
-            obstruction_is_zero: false,
-            lift_exists: false,
-            restored_lift: None,
-            reevaluation: None,
-            raw_cech_comparison: None,
-            relative_cone: None,
-            declaration_cover: None,
-            affine_repair: None,
-            redundant_comparison: None,
-            etale_descent: None,
-        }),
-        artin: Some(ArtinOutcomeDetail {
-            test_ring_family: "all_local_artin_algebras_universal_quotient".into(),
-            is_free_observation_chart: true,
-            eliminated_residuals: vec!["t^2".into()],
-            syntactic_degree_bound: Some(2),
-            detection_order_nu: Some(2),
-            local_isomorphism_at_base: false,
-            lift_failure_mode: "nu_ge_2_realization_unliftable".into(),
-            universal_first_obstruction: None,
-            composition_law: None,
-            base_change: None,
-        }),
-        diagnostics: Some(DiagnosticsOutcomeDetail {
+    let base = || {
+        SolverOutcome::empty_fields(
+            Verdict::Undetermined(SilenceReason::NonNoetherianInfinitePresentation {
+                detail: "T_i = T_{i+1}^2 is non-Noetherian".into(),
+            }),
+            CoeffDomain::Q,
+            PointDomain::AlgebraicClosure,
+            vec![],
+            sample_prov(),
+        )
+    };
+    let lift_out = base().with_detail(SolverDetail::Lift(Box::new(LiftOutcomeDetail {
+        coeff_ring_label: "Q".into(),
+        r_base_label: "Q[eps]/(eps^2)".into(),
+        r_prime_label: "Q[eps]/(eps^3)".into(),
+        kernel_dim: 1,
+        square_zero_verified: true,
+        base_point_lawful: true,
+        syzygy_generators: vec![],
+        syzygy_identity_verified: true,
+        complex_d1_d0_zero_verified: true,
+        residual_cocycle_verified: true,
+        residual_in_m: vec!["1".into()],
+        h0_dim: 1,
+        h1_dim: 1,
+        h0_basis: vec![],
+        obstruction_class_coords: vec!["1".into()],
+        obstruction_is_zero: false,
+        lift_exists: false,
+        restored_lift: None,
+        reevaluation: None,
+        raw_cech_comparison: None,
+        relative_cone: None,
+        declaration_cover: None,
+        affine_repair: None,
+        redundant_comparison: None,
+        etale_descent: None,
+    })));
+    let artin_out = base().with_detail(SolverDetail::Artin(Box::new(ArtinOutcomeDetail {
+        test_ring_family: "all_local_artin_algebras_universal_quotient".into(),
+        is_free_observation_chart: true,
+        eliminated_residuals: vec!["t^2".into()],
+        syntactic_degree_bound: Some(2),
+        detection_order_nu: Some(2),
+        local_isomorphism_at_base: false,
+        lift_failure_mode: "nu_ge_2_realization_unliftable".into(),
+        universal_first_obstruction: None,
+        composition_law: None,
+        base_change: None,
+    })));
+    let diag_out = base().with_detail(SolverDetail::Diagnostics(Box::new(
+        DiagnosticsOutcomeDetail {
             diagnostic_coeff_label: "Z".into(),
             reading_adequate: true,
             d1_d0_zero_verified: true,
@@ -505,66 +499,63 @@ fn phase4_outcome_details_and_silence_serialize_cleanly() {
             upper_semicontinuity_refutation: None,
             r_point_contrast: None,
             dimension_realization: None,
+        },
+    )));
+    let atlas_out = base().with_detail(SolverDetail::Atlas(Box::new(AtlasOutcomeDetail {
+        coeff_ring_label: "Z".into(),
+        num_vertices: 3,
+        num_edges: 3,
+        graph_connected: true,
+        saga_sign_commutes_verified: true,
+        real_residuals: BTreeMap::new(),
+        spanning_tree_edges: vec!["e01".into(), "e12".into()],
+        chord_edges: vec!["e20".into()],
+        designated_class_o_b_coords: vec!["0".into()],
+        designated_class_kappa_b_coords: vec!["0".into()],
+        o_b_is_zero: true,
+        kappa_b_is_zero: true,
+        diagnostic_h1_rank: 1,
+        primitive_relation_connected_verified: true,
+        z_to_q_zero_reflection_verified: Some(true),
+        unconstrained_global_operation_exists: true,
+        unconstrained_particular_lambda: None,
+        unconstrained_h0_torsor_rank: 1,
+        unconstrained_reevaluation: None,
+        vertex_constrained_repair: empty_repair.clone(),
+        edge_constrained_repair: empty_repair,
+        refinement: None,
+        extended_language_non_transport: Some(ExtendedLanguageResult {
+            atomic_ops_commute: BTreeMap::from([("apply".into(), true)]),
+            all_atomic_ops_commute: true,
+            extended_check_results: vec![ExtendedCheckOutcome {
+                name: "compact_all".into(),
+                kind: "runtime_arg_op".into(),
+                transport_preserved: false,
+                before_values: vec!["2".into(), "-1".into()],
+                after_values: vec!["1".into(), "0".into()],
+                law_residuals: vec![],
+                detail: "g(op(x)) != op(g(x))".into(),
+            }],
+            all_extended_checks_preserved: false,
         }),
-        atlas: Some(AtlasOutcomeDetail {
-            coeff_ring_label: "Z".into(),
-            num_vertices: 3,
-            num_edges: 3,
-            graph_connected: true,
-            saga_sign_commutes_verified: true,
-            real_residuals: BTreeMap::new(),
-            spanning_tree_edges: vec!["e01".into(), "e12".into()],
-            chord_edges: vec!["e20".into()],
-            designated_class_o_b_coords: vec!["0".into()],
-            designated_class_kappa_b_coords: vec!["0".into()],
-            o_b_is_zero: true,
-            kappa_b_is_zero: true,
-            diagnostic_h1_rank: 1,
-            primitive_relation_connected_verified: true,
-            z_to_q_zero_reflection_verified: Some(true),
-            unconstrained_global_operation_exists: true,
-            unconstrained_particular_lambda: None,
-            unconstrained_h0_torsor_rank: 1,
-            unconstrained_reevaluation: None,
-            vertex_constrained_repair: empty_repair.clone(),
-            edge_constrained_repair: empty_repair,
-            refinement: None,
-            extended_language_non_transport: Some(ExtendedLanguageResult {
-                atomic_ops_commute: BTreeMap::from([("apply".into(), true)]),
-                all_atomic_ops_commute: true,
-                extended_check_results: vec![ExtendedCheckOutcome {
-                    name: "compact_all".into(),
-                    kind: "runtime_arg_op".into(),
-                    transport_preserved: false,
-                    before_values: vec!["2".into(), "-1".into()],
-                    after_values: vec!["1".into(), "0".into()],
-                    law_residuals: vec![],
-                    detail: "g(op(x)) != op(g(x))".into(),
-                }],
-                all_extended_checks_preserved: false,
-            }),
-        }),
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
-    };
-    let json = outcome.to_json();
+    })));
+    let json = lift_out.to_json();
     let Json::Obj(ref map) = json else {
         panic!("expected Json::Obj");
     };
     assert!(map.contains_key("lift"));
-    assert!(map.contains_key("artin"));
-    assert!(map.contains_key("diagnostics"));
-    assert!(map.contains_key("atlas"));
+    assert!(matches!(
+        artin_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("artin")
+    ));
+    assert!(matches!(
+        diag_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("diagnostics")
+    ));
+    assert!(matches!(
+        atlas_out.to_json(),
+        Json::Obj(ref m) if m.contains_key("atlas")
+    ));
     let Some(Json::Obj(sr)) = map.get("silence_reason") else {
         panic!("expected silence_reason object");
     };

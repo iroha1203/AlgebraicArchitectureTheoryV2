@@ -111,7 +111,7 @@ fn path_zero_concatenate_subdivide_f31_and_silence() {
     let out_c = solve_path_task(&CheckedPathTask::validate(concat_spec).unwrap());
     assert_eq!(out_c.verdict, Verdict::Established);
     assert_eq!(
-        out_c.path.unwrap().valid_paths[0].composite_is_one_step,
+        out_c.path().cloned().unwrap().valid_paths[0].composite_is_one_step,
         Some(false)
     );
 
@@ -178,7 +178,7 @@ fn path_zero_concatenate_subdivide_f31_and_silence() {
     };
     let out_sub = solve_path_task(&CheckedPathTask::validate(sub_spec).unwrap());
     assert_eq!(out_sub.verdict, Verdict::Established);
-    assert!(!out_sub.path.unwrap().valid_paths.is_empty());
+    assert!(!out_sub.path().cloned().unwrap().valid_paths.is_empty());
 
     let mut bad_target = shift_m(clit(&q, 2));
     bad_target.word_translation.entries[0].steps.clear();
@@ -251,7 +251,11 @@ fn path_zero_concatenate_subdivide_f31_and_silence() {
     };
     let out_z0 = solve_path_task(&CheckedPathTask::validate(z0_ok).unwrap());
     assert_eq!(out_z0.verdict, Verdict::Established);
-    assert!(out_z0.path.unwrap().valid_paths[0].steps.is_empty());
+    assert!(
+        out_z0.path().cloned().unwrap().valid_paths[0]
+            .steps
+            .is_empty()
+    );
 
     let z0_bad = PathSpec {
         name: "zero_bad".into(),
@@ -601,7 +605,7 @@ fn path_review_regressions_m01_m02_m04() {
     let out_m02f = solve_path_task(&CheckedPathTask::validate(concat_free_false).unwrap());
     assert_eq!(out_m02f.verdict, Verdict::Established);
     assert_eq!(
-        out_m02f.path.unwrap().valid_paths[0].composite_is_one_step,
+        out_m02f.path().cloned().unwrap().valid_paths[0].composite_is_one_step,
         Some(false)
     );
 
@@ -653,7 +657,7 @@ fn path_review_regressions_m01_m02_m04() {
     let out_m02t = solve_path_task(&CheckedPathTask::validate(concat_free_true).unwrap());
     assert_eq!(out_m02t.verdict, Verdict::Established);
     assert_eq!(
-        out_m02t.path.unwrap().valid_paths[0].composite_is_one_step,
+        out_m02t.path().cloned().unwrap().valid_paths[0].composite_is_one_step,
         Some(true)
     );
 
@@ -762,7 +766,7 @@ fn path_review_regressions_m01_m02_m04() {
     };
     let out_m04n = solve_path_task(&CheckedPathTask::validate(m04_narrow).unwrap());
     assert_eq!(out_m04n.verdict, Verdict::Established);
-    let vp_m04 = &out_m04n.path.unwrap().valid_paths[0];
+    let vp_m04 = &out_m04n.path().cloned().unwrap().valid_paths[0];
     assert!(vp_m04.reeval.matched);
     assert_eq!(
         vp_m04.parameter_assignments.get("a").map(String::as_str),
@@ -933,7 +937,7 @@ fn path_r02_r03_coupled_start_law_projection_and_z_fractional_subst() {
     };
     let out = solve_path_task(&CheckedPathTask::validate(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established, "out={out:?}");
-    let vp = &out.path.unwrap().valid_paths[0];
+    let vp = &out.path().cloned().unwrap().valid_paths[0];
     assert!(
         vp.free_parameters.is_empty(),
         "free={:?}",

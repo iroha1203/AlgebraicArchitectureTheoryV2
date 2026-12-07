@@ -5,7 +5,7 @@ use super::safe_scheme_z::solve_safe_scheme_z;
 use crate::algebra::poly_expr::AlgebraError;
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch24::SafeSchemeOutcomeDetail;
 use crate::ir::safe_scheme::CheckedSafeSchemeTask;
 use crate::ir::term::CoeffDomain;
@@ -17,7 +17,7 @@ pub(super) fn map_algebra_err(err: AlgebraError) -> SilenceReason {
 }
 
 /// 第24章 §24.1–24.6: 全域多項式操作の最大安全状態スキーム計算入口。
-pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> ShigureOutcome {
+pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
         CoeffDomain::Z => PointDomain::IntegerPoints,
@@ -164,8 +164,8 @@ fn build_outcome(
     provenance: Provenance,
     residual_ideal: Vec<String>,
     safe_scheme: Option<SafeSchemeOutcomeDetail>,
-) -> ShigureOutcome {
-    let mut outcome = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut outcome = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
@@ -173,6 +173,8 @@ fn build_outcome(
         provenance,
     );
     outcome.residual_ideal = residual_ideal;
-    outcome.safe_scheme = safe_scheme;
+    outcome.detail = safe_scheme.map_or(SolverDetail::None, |d| {
+        SolverDetail::SafeScheme(Box::new(d))
+    });
     outcome
 }

@@ -194,7 +194,7 @@ fn transfer_g1_lift_and_g2_word_check_and_old_lift() {
     };
     let out_ok = solve_transfer_task(&CheckedTransferTask::validate(ok_spec).unwrap());
     assert_eq!(out_ok.verdict, Verdict::Established);
-    let td = out_ok.transfer.unwrap();
+    let td = out_ok.transfer().cloned().unwrap();
     assert_eq!(td.domain_relation, DomainRelation::FullIsomorphic);
     assert!(td.restored_transfer.unwrap().reeval.matched);
     assert!(td.word_checks[0].domain_nonempty);
@@ -307,7 +307,7 @@ fn transfer_g1_lift_and_g2_word_check_and_old_lift() {
     };
     let out_owl = solve_transfer_task(&CheckedTransferTask::validate(owl_spec).unwrap());
     assert_eq!(out_owl.verdict, Verdict::Established);
-    let owls = out_owl.transfer.unwrap().old_word_lifts;
+    let owls = out_owl.transfer().cloned().unwrap().old_word_lifts;
     assert!(
         owls[0].lift_found,
         "expected lift for apply(2*v), got {:?}",
@@ -422,7 +422,7 @@ fn transfer_g3_composition_full_proper_empty_and_three_step() {
     );
     assert_eq!(out_full.verdict, Verdict::Established);
     assert_eq!(
-        out_full.transfer.unwrap().domain_relation,
+        out_full.transfer().cloned().unwrap().domain_relation,
         DomainRelation::FullIsomorphic
     );
 
@@ -454,7 +454,7 @@ fn transfer_g3_composition_full_proper_empty_and_three_step() {
     );
     assert_eq!(out_proper.verdict, Verdict::Established);
     assert_eq!(
-        out_proper.transfer.unwrap().domain_relation,
+        out_proper.transfer().cloned().unwrap().domain_relation,
         DomainRelation::ProperSubdomain
     );
 
@@ -497,7 +497,7 @@ fn transfer_g3_composition_full_proper_empty_and_three_step() {
     );
     assert_eq!(out_empty.verdict, Verdict::Established);
     assert_eq!(
-        out_empty.transfer.unwrap().domain_relation,
+        out_empty.transfer().cloned().unwrap().domain_relation,
         DomainRelation::Empty
     );
 }
@@ -618,7 +618,7 @@ fn transfer_p53_busy_state_rejected_and_silence_boundaries() {
     let out_p53 = solve_transfer_task(&CheckedTransferTask::validate(p53_spec).unwrap());
     assert_eq!(out_p53.verdict, Verdict::Refuted);
     assert!(out_p53.empty_witness.is_some());
-    let diags = out_p53.transfer.unwrap().step_diagnostics;
+    let diags = out_p53.transfer().cloned().unwrap().step_diagnostics;
     assert!(
         diags[1].target_law_residuals.iter().any(|r| r == "-1"),
         "diags={diags:?}"

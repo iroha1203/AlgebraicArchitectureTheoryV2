@@ -34,7 +34,7 @@ fn c_q(n: i64) -> ScalarLit {
     }
 }
 
-fn run_task(spec: SafeSchemeTaskSpec) -> crate::ir::result::ShigureOutcome {
+fn run_task(spec: SafeSchemeTaskSpec) -> crate::ir::result::SolverOutcome {
     let checked = validate_safe_scheme_task(spec).expect("valid safe_scheme task");
     solve_safe_scheme_task(&checked)
 }
@@ -87,7 +87,7 @@ fn ch24_ex24_5_affine_stabilizes_at_word_len_1_across_q_z_fp5() {
             unobserved_slots: vec![],
         });
         assert_eq!(out.verdict, Verdict::Established);
-        let d = out.safe_scheme.unwrap();
+        let d = out.safe_scheme().cloned().unwrap();
         assert!(d.stabilizing_word_length <= 1);
         assert!(d.reevaluation.matched);
         assert!(!d.scheme_is_empty);
@@ -159,7 +159,7 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
         unobserved_slots: vec![],
     });
     assert_eq!(out.verdict, Verdict::Refuted);
-    let d = out.safe_scheme.unwrap();
+    let d = out.safe_scheme().cloned().unwrap();
     let st = &d.initial_state_results[0];
     assert!(st.initial_laws_satisfied);
     assert!(!st.safe_for_all_words);
@@ -194,7 +194,7 @@ fn ch24_non_commuting_counterexample_word_and_scheme_emptiness() {
         unobserved_slots: vec![],
     });
     assert_eq!(empty_out.verdict, Verdict::Established);
-    let ed = empty_out.safe_scheme.unwrap();
+    let ed = empty_out.safe_scheme().cloned().unwrap();
     assert!(ed.scheme_is_empty);
     assert!(ed.empty_witness.as_ref().is_some_and(|w| w.verified));
 }
@@ -251,7 +251,7 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
             unobserved_slots: vec![],
         });
         assert_eq!(out.verdict, Verdict::Refuted);
-        let d = out.safe_scheme.unwrap();
+        let d = out.safe_scheme().cloned().unwrap();
         assert!(d.non_reduced_preserved);
         assert_eq!(d.stabilizing_word_length, 0);
         assert!(d.dual_state_results[0].safe_for_all_words);
@@ -300,7 +300,10 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
         unobserved_slots: vec![],
     });
     assert_eq!(q0.verdict, Verdict::Established);
-    assert_eq!(q0.safe_scheme.unwrap().stabilizing_word_length, 0);
+    assert_eq!(
+        q0.safe_scheme().cloned().unwrap().stabilizing_word_length,
+        0
+    );
 
     // Limits: max_safe_scheme_word_length=1 on a 2-step chain -> ResourceLimitExceeded
     let chain = validate_safe_scheme_task(SafeSchemeTaskSpec {

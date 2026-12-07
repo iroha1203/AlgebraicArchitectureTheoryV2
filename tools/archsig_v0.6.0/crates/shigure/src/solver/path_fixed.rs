@@ -6,7 +6,7 @@ use crate::ir::morphism::{MorphismDirection, StateMorphism, identity_state_morph
 use crate::ir::path::{CheckedPathTask, OneStepRule, PathQueryMode};
 use crate::ir::presentation::Presentation;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::result_ext::{PathOutcomeKind, RejectedPathCandidate, RestoredPath};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_format::{
@@ -32,7 +32,7 @@ pub(crate) fn solve_fixed_change_path(
     point_domain: &crate::ir::change::PointDomain,
     mut checks: Vec<ApplicabilityCheck>,
     provenance: Provenance,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let spec = task.spec();
     let coeff_domain = &spec.change_spec.coeff_domain;
     let mode_wire = path_query_mode_wire(&spec.query_mode).to_owned();

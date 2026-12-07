@@ -73,7 +73,7 @@ fn artin_h4_universal_first_obstruction_and_f4_nu1_vs_nu_ge_2() {
     .unwrap();
     let out_h4 = solve_artin_task(&task_h4);
     assert_eq!(out_h4.verdict, Verdict::Refuted);
-    let d4 = out_h4.artin.unwrap();
+    let d4 = out_h4.artin().cloned().unwrap();
     assert_eq!(
         d4.test_ring_family,
         "all_local_artin_algebras_universal_quotient"
@@ -110,7 +110,7 @@ fn artin_h4_universal_first_obstruction_and_f4_nu1_vs_nu_ge_2() {
         provenance: prov(vec![MathClause::G141F4]),
     })
     .unwrap();
-    let d1 = solve_artin_task(&task_nu1).artin.unwrap();
+    let d1 = solve_artin_task(&task_nu1).artin().cloned().unwrap();
     assert_eq!(d1.detection_order_nu, Some(1));
     assert_eq!(
         d1.lift_failure_mode,
@@ -152,7 +152,7 @@ fn artin_h5_chain_sharpness_and_non_free_chart_bound_omission() {
             provenance: prov(vec![MathClause::G141F7]),
         })
         .unwrap();
-        let d = solve_artin_task(&task).artin.unwrap();
+        let d = solve_artin_task(&task).artin().cloned().unwrap();
         assert!(d.is_free_observation_chart);
         assert_eq!(d.detection_order_nu, Some(expected));
         assert_eq!(d.syntactic_degree_bound, Some(expected as u64));
@@ -176,7 +176,7 @@ fn artin_h5_chain_sharpness_and_non_free_chart_bound_omission() {
             provenance: prov(vec![MathClause::G141F7]),
         })
         .unwrap();
-        let d = solve_artin_task(&task_rel).artin.unwrap();
+        let d = solve_artin_task(&task_rel).artin().cloned().unwrap();
         assert!(!d.is_free_observation_chart);
         assert_eq!(d.syntactic_degree_bound, None);
         assert_eq!(d.detection_order_nu, Some(n as usize));
@@ -205,7 +205,7 @@ fn artin_h10_snapshot_order_two_and_axis_local_iso() {
         provenance: prov(vec![MathClause::G141F2, MathClause::G141F4]),
     })
     .unwrap();
-    let d = solve_artin_task(&task).artin.unwrap();
+    let d = solve_artin_task(&task).artin().cloned().unwrap();
     assert_eq!(d.detection_order_nu, Some(2));
     assert_eq!(d.syntactic_degree_bound, Some(2));
 
@@ -231,7 +231,7 @@ fn artin_h10_snapshot_order_two_and_axis_local_iso() {
     .unwrap();
     let out_axis = solve_artin_task(&task_axis);
     assert_eq!(out_axis.verdict, Verdict::Established);
-    let da = out_axis.artin.unwrap();
+    let da = out_axis.artin().cloned().unwrap();
     assert_eq!(da.detection_order_nu, None);
     assert!(da.local_isomorphism_at_base);
     assert_eq!(da.lift_failure_mode, "infinite_local_iso");
@@ -267,7 +267,8 @@ fn artin_f6_composition_min_law_parametric() {
         })
         .unwrap();
         let comp = solve_artin_task(&task)
-            .artin
+            .artin()
+            .cloned()
             .unwrap()
             .composition_law
             .unwrap();
@@ -298,7 +299,8 @@ fn artin_f6_composition_min_law_parametric() {
     })
     .unwrap();
     let comp_inf = solve_artin_task(&task_inf)
-        .artin
+        .artin()
+        .cloned()
         .unwrap()
         .composition_law
         .unwrap();
@@ -338,7 +340,8 @@ fn artin_h6_nilpotent_base_change_z_to_q_and_f2() {
 
     // Z -> Q: ν_Z = 2, ν_Q = 2, flat = true, faithfully_flat = false, target_image != 0
     let bc_q = solve_artin_task(&make_h6(CoeffDomain::Q))
-        .artin
+        .artin()
+        .cloned()
         .unwrap()
         .base_change
         .unwrap();
@@ -349,7 +352,8 @@ fn artin_h6_nilpotent_base_change_z_to_q_and_f2() {
 
     // Z -> F_2: ν_Z = 2, ν_{F_2} = 3, D_2 = 2*Z*t^2 は抽象テンソル非零だが F_2[t]/(t^3) への像は 0
     let bc_f2 = solve_artin_task(&make_h6(CoeffDomain::Fp(BigUint::from(2u32))))
-        .artin
+        .artin()
+        .cloned()
         .unwrap()
         .base_change
         .unwrap();
@@ -487,7 +491,7 @@ fn artin_z_nonfree_sublattice_quotient_torsion_is_exact() {
     // Z -> Q: (Z/2) ⊗ Q = 0
     let out_q = solve_artin_task(&make_case(sv("x"), CoeffDomain::Q));
     let ufo_z = out_q
-        .artin
+        .artin()
         .as_ref()
         .unwrap()
         .universal_first_obstruction
@@ -496,19 +500,19 @@ fn artin_z_nonfree_sublattice_quotient_torsion_is_exact() {
     // R2 Finding 4/5: Z/2Z のみの torsion カーネルでも最小生成元数 kernel_dim == 1 が返る
     assert_eq!(ufo_z.kernel_dim, 1);
     assert!(ufo_z.two_context_cech_matches);
-    let bc_q = out_q.artin.as_ref().unwrap().base_change.as_ref().unwrap();
+    let bc_q = out_q.artin().unwrap().base_change.as_ref().unwrap();
     assert!(!bc_q.abstract_tensor_nonzero);
     assert!(bc_q.target_image_is_zero);
 
     // Z -> F_2: (Z/2) ⊗ F_2 ≅ F_2 != 0
     let out_f2 = solve_artin_task(&make_case(sv("x"), CoeffDomain::Fp(2u32.into())));
-    let bc_f2 = out_f2.artin.as_ref().unwrap().base_change.as_ref().unwrap();
+    let bc_f2 = out_f2.artin().unwrap().base_change.as_ref().unwrap();
     assert!(bc_f2.abstract_tensor_nonzero);
     assert!(!bc_f2.target_image_is_zero);
 
     // Z -> F_3: (Z/2) ⊗ F_3 = 0
     let out_f3 = solve_artin_task(&make_case(sv("x"), CoeffDomain::Fp(3u32.into())));
-    let bc_f3 = out_f3.artin.as_ref().unwrap().base_change.as_ref().unwrap();
+    let bc_f3 = out_f3.artin().unwrap().base_change.as_ref().unwrap();
     assert!(!bc_f3.abstract_tensor_nonzero);
     assert!(bc_f3.target_image_is_zero);
 
@@ -518,7 +522,7 @@ fn artin_z_nonfree_sublattice_quotient_torsion_is_exact() {
         CoeffDomain::Fp(2u32.into()),
     ));
     let bc_zero = out_zero
-        .artin
+        .artin()
         .as_ref()
         .unwrap()
         .base_change
@@ -529,7 +533,7 @@ fn artin_z_nonfree_sublattice_quotient_torsion_is_exact() {
     assert!(bc_zero.source_dr_generators.is_empty());
     // F5: Z 上の冪零商は体上の局所 Artin 代数族と明示区別される
     assert_eq!(
-        out_zero.artin.as_ref().unwrap().test_ring_family,
+        out_zero.artin().cloned().unwrap().test_ring_family,
         "general_coeff_nilpotent_quotient"
     );
 }
@@ -589,7 +593,7 @@ fn f7_artin_field_empty_chart_base_change_succeeds() {
     .unwrap();
     let out = solve_artin_task(&task);
     assert_eq!(out.verdict, Verdict::Established);
-    let bc = out.artin.as_ref().unwrap().base_change.as_ref().unwrap();
+    let bc = out.artin().unwrap().base_change.as_ref().unwrap();
     assert!(bc.target_image_is_zero);
 }
 
@@ -617,7 +621,7 @@ fn r4_artin_f5_syzygy_includes_obs_relations_and_silences_on_z_nonlinear() {
     let out_q = solve_artin_task(&task_q);
     assert_eq!(out_q.verdict, Verdict::Refuted);
     let ufo = out_q
-        .artin
+        .artin()
         .as_ref()
         .unwrap()
         .universal_first_obstruction

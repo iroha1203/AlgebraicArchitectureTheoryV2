@@ -147,7 +147,7 @@ fn e3_unaligned_trivial_or_empty_edge_nerve_rejects_designated_kappa_preserved()
     };
     let out_a = solve_atlas_task(&validate_atlas_task(base_triangle_task(trivial_ref)).unwrap());
     assert_eq!(out_a.verdict, Verdict::Refuted);
-    let ra = out_a.atlas.unwrap().refinement.unwrap();
+    let ra = out_a.atlas().cloned().unwrap().refinement.unwrap();
     assert!(ra.condition_c.all_passed);
     assert!(ra.designated_o_preserved);
     assert!(!ra.designated_kappa_preserved);
@@ -254,7 +254,7 @@ fn e3_unaligned_trivial_or_empty_edge_nerve_rejects_designated_kappa_preserved()
     };
     let out_b = solve_atlas_task(&validate_atlas_task(base_triangle_task(disjoint_ref)).unwrap());
     assert_eq!(out_b.verdict, Verdict::Refuted);
-    let rb = out_b.atlas.unwrap().refinement.unwrap();
+    let rb = out_b.atlas().cloned().unwrap().refinement.unwrap();
     assert!(rb.condition_c.all_passed);
     assert!(!rb.designated_kappa_preserved);
 }
@@ -427,7 +427,7 @@ fn refinement_rejects_non_pullback_internal_offset_even_when_fibers_empty() {
     .unwrap();
     let out = solve_atlas_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let r = out.atlas.unwrap().refinement.unwrap();
+    let r = out.atlas().cloned().unwrap().refinement.unwrap();
     assert!(r.condition_c.all_passed);
     assert!(r.designated_o_preserved);
     assert!(!r.repair_fiber_isomorphism_verified);
@@ -490,7 +490,7 @@ fn atlas_two_cycle_graph_and_silence_disconnected_or_unobserved() {
     .unwrap();
     let out_2c = solve_atlas_task(&task_2c);
     assert_eq!(out_2c.verdict, Verdict::Established);
-    let a2c = out_2c.atlas.unwrap();
+    let a2c = out_2c.atlas().cloned().unwrap();
     assert_eq!(a2c.diagnostic_h1_rank, 2);
     assert_eq!(a2c.chord_edges.len(), 2);
     assert!(a2c.o_b_is_zero);

@@ -14,7 +14,7 @@ use crate::ir::occurrence::{
     CheckedOccurrenceTask, OccurrenceOpSpec, OccurrenceReadingSpec, OccurrenceRelSpec,
 };
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase5_obs::{
     OccurrenceCollisionDetail, OccurrenceOutcomeDetail, SeparatingContextDetail,
 };
@@ -26,7 +26,7 @@ use crate::solver::occurrence_attr::{
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `shigure_occurrence`（第17章）の計算核入口。
-pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> ShigureOutcome {
+pub fn solve_occurrence_task(task: &CheckedOccurrenceTask) -> SolverOutcome {
     let provenance = with_ch17_clauses(task.provenance());
     let mut checks = Vec::new();
 
@@ -255,8 +255,8 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     occurrence: Option<OccurrenceOutcomeDetail>,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain: CoeffDomain::Z,
         point_domain: PointDomain::RationalPoints,
@@ -266,28 +266,9 @@ fn build_outcome(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: occurrence.map_or(SolverDetail::None, |d| {
+            SolverDetail::Occurrence(Box::new(d))
+        }),
     }
 }
 

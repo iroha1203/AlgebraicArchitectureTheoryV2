@@ -70,7 +70,7 @@ fn ch17_def17_1_and_thm17_2_detect_implicit_domain_collision_with_verified_deriv
     let task = validate_occurrence_task(spec).unwrap();
     let out = solve_occurrence_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
-    let occ = out.occurrence.expect("occurrence detail");
+    let occ = out.occurrence().expect("occurrence detail");
     assert!(occ.derivation_verified);
     assert!(
         occ.collisions
@@ -150,7 +150,7 @@ fn ch17_setting17_5_context_refinement_and_incomplete_table_silence() {
     };
     let out = solve_occurrence_task(&validate_occurrence_task(closed.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let occ = out.occurrence.unwrap();
+    let occ = out.occurrence().cloned().unwrap();
     assert!(occ.coarsest_sound_exists);
     let cls = occ.coarsest_sound_classes.unwrap();
     assert_eq!(cls["S"], vec![vec!["a", "b"], vec!["c"]]);
@@ -220,7 +220,7 @@ fn ch17_example17_7_partial_recording_has_no_coarsest_sound_quotient() {
     };
     let out = solve_occurrence_task(&validate_occurrence_task(spec).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let occ = out.occurrence.unwrap();
+    let occ = out.occurrence().cloned().unwrap();
     // {a,b}|{c} と {a,c}|{b} と離散分割 {a}|{b}|{c} が健全であり、単一最粗商は存在しない
     assert_eq!(occ.sound_identifications_count, Some(3));
     assert!(!occ.coarsest_sound_exists);
@@ -313,7 +313,7 @@ fn ch17_example17_12_and_17_13_attribute_kappa_and_request_collision() {
 
     let out = solve_occurrence_task(&validate_occurrence_task(base.clone()).unwrap());
     assert_eq!(out.verdict, Verdict::Established);
-    let occ = out.occurrence.unwrap();
+    let occ = out.occurrence().cloned().unwrap();
     assert_eq!(
         occ.context_equivalence_classes["S"],
         vec![
@@ -346,7 +346,12 @@ fn ch17_example17_12_and_17_13_attribute_kappa_and_request_collision() {
         .push(("S".into(), "a".into(), "b".into()));
     let out_req = solve_occurrence_task(&validate_occurrence_task(with_req).unwrap());
     assert_eq!(out_req.verdict, Verdict::Refuted);
-    let attr_fail = out_req.occurrence.unwrap().attribute_realization.unwrap();
+    let attr_fail = out_req
+        .occurrence()
+        .cloned()
+        .unwrap()
+        .attribute_realization
+        .unwrap();
     assert!(!attr_fail.sound_identification_exists);
     assert_eq!(attr_fail.eval_separation_kappa["S"], 2);
     assert!(
@@ -408,7 +413,12 @@ fn ch17_example17_12_and_17_13_attribute_kappa_and_request_collision() {
     };
     let out13 = solve_occurrence_task(&validate_occurrence_task(ex17_13).unwrap());
     assert_eq!(out13.verdict, Verdict::Established);
-    let attr13 = out13.occurrence.unwrap().attribute_realization.unwrap();
+    let attr13 = out13
+        .occurrence()
+        .cloned()
+        .unwrap()
+        .attribute_realization
+        .unwrap();
     assert!(attr13.sound_identification_exists);
     // syn_x は 1 値で済み、syn_y は y0(m1) と y1(m2) を分けるため 2 値が必要
     assert_eq!(attr13.minimal_sound_kappa_tuples[0]["S"], 2);
@@ -526,7 +536,7 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
     };
     let rel_out = solve_occurrence_task(&validate_occurrence_task(rel_task).unwrap());
     assert_eq!(rel_out.verdict, Verdict::Established);
-    let rel_occ = rel_out.occurrence.unwrap();
+    let rel_occ = rel_out.occurrence().cloned().unwrap();
     assert_eq!(
         rel_occ.context_equivalence_classes["S"],
         vec![
@@ -575,7 +585,7 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
     };
     let nonrep_out = solve_occurrence_task(&validate_occurrence_task(nonrep_task).unwrap());
     assert_eq!(nonrep_out.verdict, Verdict::Refuted);
-    let nonrep_occ = nonrep_out.occurrence.unwrap();
+    let nonrep_occ = nonrep_out.occurrence().cloned().unwrap();
     let sep_col = nonrep_occ
         .collisions
         .iter()
@@ -717,7 +727,7 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
     };
     let bot_out = solve_occurrence_task(&validate_occurrence_task(bot_sep).unwrap());
     assert_eq!(bot_out.verdict, Verdict::Established);
-    let bot_occ = bot_out.occurrence.unwrap();
+    let bot_occ = bot_out.occurrence().cloned().unwrap();
     assert_eq!(bot_occ.sound_identifications_count, Some(1));
     assert_eq!(
         bot_occ.coarsest_sound_classes.unwrap()["S"],
@@ -734,7 +744,7 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
             values: BTreeMap::from([("a".into(), "0".into()), ("b".into(), "0".into())]),
         });
     let kg_out = solve_occurrence_task(&validate_occurrence_task(kappa_general).unwrap());
-    let kg_occ = kg_out.occurrence.unwrap();
+    let kg_occ = kg_out.occurrence().cloned().unwrap();
     assert_eq!(
         kg_occ.context_equivalence_classes["S"],
         vec![vec!["a", "b"]]
@@ -828,7 +838,7 @@ fn ch17_setting17_5_relations_negative_guards_and_bot_reading_soundness() {
     }];
     let c17_out = solve_occurrence_task(&validate_occurrence_task(coll_17_5).unwrap());
     assert_eq!(c17_out.verdict, Verdict::Refuted);
-    let c17_occ = c17_out.occurrence.unwrap();
+    let c17_occ = c17_out.occurrence().cloned().unwrap();
     assert_eq!(
         c17_occ.context_equivalence_classes["S"],
         vec![vec!["a".to_owned()], vec!["b".to_owned()]]

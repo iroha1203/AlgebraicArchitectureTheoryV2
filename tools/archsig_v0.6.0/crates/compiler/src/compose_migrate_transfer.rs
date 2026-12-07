@@ -23,7 +23,7 @@ use archsig_shigure::ir::presentation::{
     SortDecl, StateComparison, StateLaw, TranslatedStep, TranslatedWord, WordTranslation,
 };
 use archsig_shigure::ir::provenance::{MathClause, Provenance, SourceRef};
-use archsig_shigure::ir::result::ShigureOutcome;
+use archsig_shigure::ir::result::SolverOutcome;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::ir::transfer::{
     CheckedTransferTask, OldWordLiftSpec, TransferSpec, TransferStepSpec, WordCheckSpec,
@@ -33,7 +33,7 @@ use archsig_shigure::{solve_path_task, solve_transfer_task};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum MigrateCorrOutcome {
-    Executed(Box<ShigureOutcome>, Box<Option<ShigureOutcome>>),
+    Executed(Box<SolverOutcome>, Box<Option<SolverOutcome>>),
     Unbounded(String),
     Undetermined(UndeterminedCode, String),
     Interrupted(Signal, String),

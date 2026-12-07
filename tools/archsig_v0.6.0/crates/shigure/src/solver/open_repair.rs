@@ -9,7 +9,7 @@ use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::change::PointDomain;
 use crate::ir::open_repair::CheckedOpenRepairTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch11::OpenRepairOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
@@ -134,7 +134,7 @@ pub(super) struct ReplaceOutcome {
 }
 
 /// 第11章 §11.12 `shigure_open_repair` 計算入口。
-pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> ShigureOutcome {
+pub fn solve_open_repair_task(task: &CheckedOpenRepairTask) -> SolverOutcome {
     let spec = task.spec();
     let domain = task.coeff_domain().clone();
     let point_domain = match &domain {
@@ -244,7 +244,7 @@ fn run_with_field<C: OpenRepairField>(
     mut checks: Vec<ApplicabilityCheck>,
     zero: &C,
     limits: &crate::ShigureLimits,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let closed_impossibility = match &spec.closed_impossibility {
         Some(ci) => {
             push_clause_unique(&mut clauses, MathClause::AatCh11Thm11Dot24);
@@ -354,14 +354,16 @@ fn build_outcome(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     open_repair: Option<OpenRepairOutcomeDetail>,
-) -> ShigureOutcome {
-    let mut outcome = ShigureOutcome::empty_fields(
+) -> SolverOutcome {
+    let mut outcome = SolverOutcome::empty_fields(
         verdict,
         coeff_domain,
         point_domain,
         applicability,
         provenance,
     );
-    outcome.open_repair = open_repair;
+    outcome.detail = open_repair.map_or(SolverDetail::None, |d| {
+        SolverDetail::OpenRepair(Box::new(d))
+    });
     outcome
 }

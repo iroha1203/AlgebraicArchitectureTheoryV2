@@ -367,7 +367,7 @@ pub fn run_visibility(
 
     let mut cands = Vec::new();
     let mut certs = BTreeMap::new();
-    if let Some(vd) = &sh_out.visibility {
+    if let Some(vd) = &sh_out.visibility() {
         certs.insert(
             "visibility_detail".to_owned(),
             shigure_json_to_wire(&vd.to_json()),

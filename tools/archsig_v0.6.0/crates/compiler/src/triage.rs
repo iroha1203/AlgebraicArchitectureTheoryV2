@@ -587,7 +587,7 @@ fn run_triage_multisource(
     let mut candidates_out = Vec::new();
     let mut certificates = BTreeMap::new();
 
-    if let Some(detail) = &outcome.multisource {
+    if let Some(detail) = &outcome.multisource() {
         certificates.insert(
             "multisource".to_owned(),
             shigure_json_to_wire(&detail.to_json()),
@@ -689,7 +689,7 @@ fn run_triage_multisource(
                 "triage ({snap_id}): {} (conflicts: {}, candidates: {})",
                 verdict.as_str(),
                 outcome
-                    .multisource
+                    .multisource()
                     .as_ref()
                     .map_or(0, |d| d.minimal_conflict_sets.len()),
                 candidates_out.len()
@@ -704,7 +704,7 @@ fn run_triage_multisource(
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: outcome
-                .multisource
+                .multisource()
                 .as_ref()
                 .is_some_and(|d| d.minimal_conflicts_verified),
             caveat: "exact finite-support multisource consistency and hitting-set triage"
@@ -715,7 +715,7 @@ fn run_triage_multisource(
                 "checked",
                 WireJson::Bool(
                     outcome
-                        .multisource
+                        .multisource()
                         .as_ref()
                         .is_some_and(|d| d.minimal_conflicts_verified),
                 ),

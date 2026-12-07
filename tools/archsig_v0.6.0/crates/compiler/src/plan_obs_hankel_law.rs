@@ -245,15 +245,15 @@ pub(crate) fn synthesize_compare_target(
             ));
         }
         let synth = out
-            .hankel_realization
-            .and_then(|h| h.synthesis)
+            .hankel_realization()
+            .and_then(|h| h.synthesis.as_ref())
             .ok_or_else(|| {
                 CompareTargetErr::undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!("comparison trace `{cmp_id}` did not yield a realization"),
                 )
             })?;
-        let right_body = synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
+        let right_body = synthesis_to_body_spec(synth, domain).ok_or_else(|| {
             CompareTargetErr::undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!("failed to parse realization matrices for `{cmp_id}`"),

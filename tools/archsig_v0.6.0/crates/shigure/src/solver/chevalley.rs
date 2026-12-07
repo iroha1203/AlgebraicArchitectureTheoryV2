@@ -10,7 +10,7 @@ use crate::ir::family::{
     CandidateSpace, CheckedFamilySpec, GoodnessSpec, PreservationGoodnessSource, RealizationSpace,
 };
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_phase3::{
     ChevalleyOutcomeDetail, ChevalleyRegionSummary, UniversalRingStabilityResult,
 };
@@ -36,7 +36,7 @@ use crate::solver::robustness_universal::evaluate_universal_ring;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `shigure_chevalley` の計算核入口（G-141 D6–D7 / G-142 G7）。
-pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
+pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> SolverOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
@@ -273,7 +273,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
         None => Verdict::Established,
     };
 
-    ShigureOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain: PointDomain::AlgebraicClosure,
@@ -283,11 +283,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: Some(ChevalleyOutcomeDetail {
+        detail: SolverDetail::Chevalley(Box::new(ChevalleyOutcomeDetail {
             goodness_kind: family.inner().goodness.kind(),
             point_domain: PointDomain::AlgebraicClosure,
             effective_image_e: eff_sum,
@@ -302,24 +298,7 @@ pub fn solve_chevalley_task(task: &CheckedChevalleyTask) -> ShigureOutcome {
             rational_fiber_probes: probes,
             global_regular_section: global_section,
             universal_ring_contrast: universal_contrast,
-        }),
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -329,8 +308,8 @@ fn undetermined_chevalley(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -340,28 +319,7 @@ fn undetermined_chevalley(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }
 

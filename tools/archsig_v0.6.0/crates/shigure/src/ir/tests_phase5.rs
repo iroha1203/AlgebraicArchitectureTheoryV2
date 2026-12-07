@@ -14,7 +14,7 @@ use super::partial::{
     PartialTerm, PartialTruth, validate_partial_task,
 };
 use super::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use super::result::{ShigureOutcome, SilenceReason, Verdict};
+use super::result::{SilenceReason, SolverOutcome, Verdict};
 use super::revision::{
     RevisionConstraintSpec, RevisionCoordSpec, RevisionKind, RevisionPredicate, RevisionSideSpec,
     RevisionTaskSpec, validate_revision_task,
@@ -215,7 +215,7 @@ fn revision_and_multisource_ir_validate_constraints_and_mixed_costs() {
         Err(ValidationError::ConversionError { .. })
     ));
 
-    let silence_outcome = ShigureOutcome::empty_fields(
+    let silence_outcome = SolverOutcome::empty_fields(
         Verdict::Undetermined(SilenceReason::UnsupportedCompletionClass {
             detail: "nonlinear".into(),
         }),

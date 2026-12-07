@@ -120,7 +120,7 @@ fn r3_partial_context_relative_reading_and_raw_read_diff_invariance() {
             let out = solve_lift_task(&task);
             assert_eq!(out.verdict, expected_verdict);
             let cov = out
-                .lift
+                .lift()
                 .as_ref()
                 .unwrap()
                 .declaration_cover
@@ -176,7 +176,7 @@ fn r3_partial_context_relative_reading_and_raw_read_diff_invariance() {
     let out_rec = solve_lift_task(&recovered_eval);
     assert_eq!(out_rec.verdict, Verdict::Established);
     let rc_rec = out_rec
-        .lift
+        .lift()
         .as_ref()
         .unwrap()
         .relative_cone
@@ -219,7 +219,7 @@ fn r3_partial_context_relative_reading_and_raw_read_diff_invariance() {
     let out_ns = solve_lift_task(&nonsurj);
     assert_eq!(out_ns.verdict, Verdict::Refuted);
     let rc_ns = out_ns
-        .lift
+        .lift()
         .as_ref()
         .unwrap()
         .relative_cone
@@ -294,7 +294,7 @@ fn r4_full_overlap_cech_three_context_completeness_and_h0_raw_diff() {
     .unwrap();
     let out_ps = solve_lift_task(&partial_shared);
     assert_eq!(out_ps.verdict, Verdict::Refuted);
-    let d_ps = out_ps.lift.as_ref().unwrap();
+    let d_ps = out_ps.lift().cloned().unwrap();
     assert_eq!(
         d_ps.declaration_cover
             .as_ref()
@@ -362,7 +362,8 @@ fn r4_full_overlap_cech_three_context_completeness_and_h0_raw_diff() {
     })
     .unwrap();
     let cov3 = solve_lift_task(&three_ctx)
-        .lift
+        .lift()
+        .cloned()
         .unwrap()
         .declaration_cover
         .unwrap();
@@ -404,7 +405,8 @@ fn r4_full_overlap_cech_three_context_completeness_and_h0_raw_diff() {
     })
     .unwrap();
     let rc_h0 = solve_lift_task(&h0_dep)
-        .lift
+        .lift()
+        .cloned()
         .unwrap()
         .relative_cone
         .unwrap();

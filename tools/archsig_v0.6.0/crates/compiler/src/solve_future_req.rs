@@ -324,7 +324,7 @@ pub fn run_solve_future_req(
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
 
-    if let Some(ml) = &sh_out.multi_lift
+    if let Some(ml) = &sh_out.multi_lift()
         && let Some(fr) = &ml.future_req
     {
         let wire = shigure_json_to_wire(&fr.to_json());

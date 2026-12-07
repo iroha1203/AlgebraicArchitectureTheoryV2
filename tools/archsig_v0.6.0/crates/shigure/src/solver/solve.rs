@@ -6,7 +6,7 @@ use crate::algebra::{
 };
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::ir::validate::CheckedShigureTask;
 use crate::solver::ShigureQueryKind;
@@ -29,8 +29,8 @@ use crate::solver::restore::{
     restore_and_reeval_q, restore_and_reeval_q_point,
 };
 
-/// `CheckedShigureTask` に対して指定された問いを実行し、型付き `ShigureOutcome` を返す。
-pub fn execute_task(task: &CheckedShigureTask, query: ShigureQueryKind) -> ShigureOutcome {
+/// `CheckedShigureTask` に対して指定された問いを実行し、型付き `SolverOutcome` を返す。
+pub fn execute_task(task: &CheckedShigureTask, query: ShigureQueryKind) -> SolverOutcome {
     let mut ctx = SolveCtx {
         coeff_domain: task.change_spec().coeff_domain.clone(),
         point_domain: resolve_point_domain(task, query),
@@ -97,7 +97,7 @@ fn execute_semantic_preservation(
     obligations: &[PreservationObligation],
     param_vars: &VarOrder,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let has_source_laws = obligations.iter().any(|o| !o.source_laws.is_empty());
     match ctx.coeff_domain.clone() {
         CoeffDomain::Fp(modulus) => {
@@ -168,7 +168,7 @@ fn execute_conditional_solution_space(
     obligations: &[PreservationObligation],
     param_vars: &VarOrder,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let has_source_laws = obligations.iter().any(|o| !o.source_laws.is_empty());
     let eval_cond = task.eval_condition();
     let param_bind = ExprBindings::params_only(param_vars);
@@ -255,7 +255,7 @@ fn solve_conditional_via_q(
     param_bind: &ExprBindings,
     has_source_laws: bool,
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let locus = match compute_preservation_locus_q(obligations, param_vars) {
         Ok(l) => {
             ctx.checks.push(ApplicabilityCheck::passed(
@@ -356,7 +356,7 @@ fn finalize_non_closed_strata(
     fctx: &TaskFinalizeCtx<'_>,
     strata: &[QuotientStratum],
     mut ctx: SolveCtx,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let param_vars = fctx.param_vars;
     if strata.len() == 1 {
         let first = &strata[0];
@@ -441,7 +441,7 @@ fn finalize_q_or_z_solution(
     final_invs: &[Poly<Rat>],
     mut ctx: SolveCtx,
     residual_display: Vec<String>,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let TaskFinalizeCtx {
         task,
         eval_cond,
@@ -633,7 +633,7 @@ fn restore_q_and_finish(
     prefer_z: bool,
     mut ctx: SolveCtx,
     residual_display: Vec<String>,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let TaskFinalizeCtx {
         task,
         eval_cond,

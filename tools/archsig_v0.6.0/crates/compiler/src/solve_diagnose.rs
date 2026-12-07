@@ -280,7 +280,7 @@ fn run_integer_obstruction_diagnosis(
         Err(_) => return Ok(()),
     };
 
-    if let Some(detail) = &sh_out.integer_obstruction {
+    if let Some(detail) = &sh_out.integer_obstruction() {
         out.backends.push(BackendKind::IntegerObstruction);
         let wire = shigure_json_to_wire(&detail.to_json());
         out.certificates
@@ -403,7 +403,7 @@ fn run_lift_and_artin_diagnosis(
     if let Ok(checked) = validate_lift_task(lift_spec) {
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked)) {
             Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
-                if let Some(ld) = &sh_out.lift {
+                if let Some(ld) = &sh_out.lift() {
                     out.backends.push(BackendKind::Lift);
                     let wire = shigure_json_to_wire(&ld.to_json());
                     out.certificates.insert("lift".to_owned(), wire.clone());
@@ -457,7 +457,7 @@ fn run_lift_and_artin_diagnosis(
     if let Ok(checked) = validate_artin_task(artin_spec) {
         match run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked)) {
             Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
-                if let Some(ad) = &sh_out.artin {
+                if let Some(ad) = &sh_out.artin() {
                     out.backends.push(BackendKind::Artin);
                     let wire = shigure_json_to_wire(&ad.to_json());
                     out.certificates.insert("artin".to_owned(), wire.clone());

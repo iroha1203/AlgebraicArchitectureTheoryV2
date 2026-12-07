@@ -51,7 +51,7 @@ fn entry(
     }
 }
 
-fn run_task(spec: HankelTaskSpec) -> crate::ir::result::ShigureOutcome {
+fn run_task(spec: HankelTaskSpec) -> crate::ir::result::SolverOutcome {
     let checked = validate_hankel_task(spec, test_provenance()).expect("valid hankel task");
     solve_hankel_realization_task(&checked)
 }
@@ -122,7 +122,12 @@ fn thm_23_10_positive_q_fp3_z_and_two_sort_with_gcd() {
         compare_realizations: None,
     });
     assert_eq!(out.verdict, Verdict::Established, "{out:?}");
-    let syn = out.hankel_realization.unwrap().synthesis.unwrap();
+    let syn = out
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(syn.condition1_satisfied);
     assert!(syn.condition2_satisfied);
     assert!(syn.condition3_satisfied);
@@ -172,7 +177,12 @@ fn thm_23_10_positive_q_fp3_z_and_two_sort_with_gcd() {
         compare_realizations: None,
     });
     assert_eq!(out_z.verdict, Verdict::Established, "{out_z:?}");
-    let syn_z = out_z.hankel_realization.unwrap().synthesis.unwrap();
+    let syn_z = out_z
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert_eq!(syn_z.reconstructed_sorts[0].snf_diagonals, vec!["1"]);
     assert!(syn_z.reevaluation.matched);
 
@@ -203,7 +213,12 @@ fn thm_23_10_positive_q_fp3_z_and_two_sort_with_gcd() {
         compare_realizations: None,
     });
     assert_eq!(out_fp.verdict, Verdict::Established);
-    let syn_fp = out_fp.hankel_realization.unwrap().synthesis.unwrap();
+    let syn_fp = out_fp
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(syn_fp.reevaluation.matched);
 }
 
@@ -237,7 +252,12 @@ fn thm_23_10_refutes_cond1_cond2_and_cond3_independently() {
         compare_realizations: None,
     });
     assert_eq!(out_c1.verdict, Verdict::Refuted);
-    let syn1 = out_c1.hankel_realization.unwrap().synthesis.unwrap();
+    let syn1 = out_c1
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(!syn1.condition1_satisfied);
 
     // Condition 2 fail (chapter_23.md line 366): H_s = diag(1,0), H_e = diag(0,1)
@@ -266,7 +286,12 @@ fn thm_23_10_refutes_cond1_cond2_and_cond3_independently() {
         compare_realizations: None,
     });
     assert_eq!(out_c2.verdict, Verdict::Refuted);
-    let syn2 = out_c2.hankel_realization.unwrap().synthesis.unwrap();
+    let syn2 = out_c2
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(syn2.condition1_satisfied);
     assert!(!syn2.condition2_satisfied);
 
@@ -306,7 +331,12 @@ fn thm_23_10_refutes_cond1_cond2_and_cond3_independently() {
         compare_realizations: None,
     });
     assert_eq!(out_c3.verdict, Verdict::Refuted);
-    let syn3 = out_c3.hankel_realization.unwrap().synthesis.unwrap();
+    let syn3 = out_c3
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(syn3.condition1_satisfied);
     assert!(syn3.condition2_satisfied);
     assert!(!syn3.condition3_satisfied);
@@ -354,7 +384,12 @@ fn thm_23_9_positive_iso_and_ex_23_11_sharpness_n1_n2_n3() {
         }),
     });
     assert_eq!(out_iso.verdict, Verdict::Established, "{out_iso:?}");
-    let cmp_iso = out_iso.hankel_realization.unwrap().comparison.unwrap();
+    let cmp_iso = out_iso
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .comparison
+        .unwrap();
     assert!(cmp_iso.isomorphic);
     assert_eq!(cmp_iso.agrees_up_to_length, 3);
     assert!(cmp_iso.reevaluation.matched);
@@ -416,7 +451,12 @@ fn thm_23_9_positive_iso_and_ex_23_11_sharpness_n1_n2_n3() {
             }),
         });
         assert_eq!(out_ex.verdict, Verdict::Refuted, "N={n}");
-        let cmp = out_ex.hankel_realization.unwrap().comparison.unwrap();
+        let cmp = out_ex
+            .hankel_realization()
+            .cloned()
+            .unwrap()
+            .comparison
+            .unwrap();
         assert!(!cmp.isomorphic, "N={n}");
         assert_eq!(cmp.agrees_up_to_length, 2 * n - 2, "N={n}");
         let sep = cmp.shortest_separating_word.expect("sep word");
@@ -459,7 +499,12 @@ fn lem_23_8_z_observability_injective_vs_dual_surjective_and_limits() {
     // Z: i=1, o=2 -> observability_injective=true, dual_observability_surjective=false, torsion=["2"]
     let out_z = run_task(build_min_task(CoeffDomain::Z, 2));
     assert_eq!(out_z.verdict, Verdict::Refuted);
-    let min_z = out_z.hankel_realization.unwrap().minimality.unwrap();
+    let min_z = out_z
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .minimality
+        .unwrap();
     assert!(!min_z.all_minimal);
     assert!(min_z.per_sort[0].observability_injective);
     assert!(!min_z.per_sort[0].dual_observability_surjective);
@@ -467,12 +512,22 @@ fn lem_23_8_z_observability_injective_vs_dual_surjective_and_limits() {
 
     let out_q = run_task(build_min_task(CoeffDomain::Q, 2));
     assert_eq!(out_q.verdict, Verdict::Established);
-    let min_q = out_q.hankel_realization.unwrap().minimality.unwrap();
+    let min_q = out_q
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .minimality
+        .unwrap();
     assert!(min_q.all_minimal);
 
     let out_fp2 = run_task(build_min_task(CoeffDomain::Fp(BigUint::from(2u32)), 0));
     assert_eq!(out_fp2.verdict, Verdict::Refuted);
-    let min_f2 = out_fp2.hankel_realization.unwrap().minimality.unwrap();
+    let min_f2 = out_fp2
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .minimality
+        .unwrap();
     assert!(!min_f2.per_sort[0].observability_injective);
 
     // Zero-dim sort paired with state_dim 1 sort + missing table entry + nonlinear + limits
@@ -609,7 +664,12 @@ fn lem_23_8_z_observability_injective_vs_dual_surjective_and_limits() {
         compare_realizations: None,
     });
     assert_eq!(out_z0.verdict, Verdict::Refuted);
-    let syn_z0 = out_z0.hankel_realization.unwrap().synthesis.unwrap();
+    let syn_z0 = out_z0
+        .hankel_realization()
+        .cloned()
+        .unwrap()
+        .synthesis
+        .unwrap();
     assert!(syn_z0.condition1_satisfied);
     assert!(!syn_z0.condition2_satisfied);
 

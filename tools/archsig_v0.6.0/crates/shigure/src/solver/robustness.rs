@@ -4,7 +4,9 @@ use crate::algebra::VarOrder;
 use crate::ir::change::PointDomain;
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
+};
 use crate::ir::result_phase3::{
     CommonQuantifierResult, DesignatedValidityResult, FiberNonEmptinessResult,
     PairEvaluationWitness, PointwiseQuantifierResult, RobustnessOutcomeDetail,
@@ -27,7 +29,7 @@ use crate::solver::robustness_symbolic::{QuantifiersTuple, eval_symbolic_closure
 use crate::solver::robustness_universal::evaluate_universal_ring;
 
 /// `shigure_robustness` の計算核入口（G-140 E3–E5.1・P7 / G-142 G1–G4）。
-pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
+pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> SolverOutcome {
     let family = task.family();
     let coeff_domain = family.coeff_domain().clone();
     let point_domain = task.point_domain().clone();
@@ -236,7 +238,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
         Verdict::Refuted
     };
 
-    ShigureOutcome {
+    SolverOutcome {
         verdict,
         coeff_domain,
         point_domain,
@@ -246,10 +248,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: Some(RobustnessOutcomeDetail {
+        detail: SolverDetail::Robustness(Box::new(RobustnessOutcomeDetail {
             goodness_kind: family.inner().goodness.kind(),
             fiber_non_empty,
             valid_designated: valid_des,
@@ -257,25 +256,7 @@ pub fn solve_robustness_task(task: &CheckedRobustnessTask) -> ShigureOutcome {
             common_candidate: common,
             universal_ring,
             reading_comparison,
-        }),
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 
@@ -331,8 +312,8 @@ fn undetermined_robustness(
     applicability: Vec<ApplicabilityCheck>,
     provenance: Provenance,
     reason: SilenceReason,
-) -> ShigureOutcome {
-    ShigureOutcome {
+) -> SolverOutcome {
+    SolverOutcome {
         verdict: Verdict::Undetermined(reason),
         coeff_domain,
         point_domain,
@@ -342,28 +323,7 @@ fn undetermined_robustness(
         empty_witness: None,
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: None,
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        detail: SolverDetail::None,
     }
 }
 
@@ -524,7 +484,7 @@ fn finish_empty_fiber_outcome(
     real_enum: &RealizationFiberEnum,
     cand_enum: &CandidateFiberEnum,
     designated: Option<&EnumCandidate>,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let valid_designated = designated.map(|c| DesignatedValidityResult {
         candidate_id: c.candidate_id.clone(),
         candidate_assignments: c.assignments.clone(),
@@ -601,7 +561,7 @@ fn finish_empty_fiber_outcome(
         }
     };
 
-    ShigureOutcome {
+    SolverOutcome {
         verdict: Verdict::Refuted,
         coeff_domain,
         point_domain,
@@ -611,10 +571,7 @@ fn finish_empty_fiber_outcome(
         empty_witness: fiber_non_empty.empty_witness.clone(),
         restored: None,
         interaction: None,
-        diagram: None,
-        path: None,
-        transfer: None,
-        robustness: Some(RobustnessOutcomeDetail {
+        detail: SolverDetail::Robustness(Box::new(RobustnessOutcomeDetail {
             goodness_kind: family.inner().goodness.kind(),
             fiber_non_empty,
             valid_designated,
@@ -622,25 +579,7 @@ fn finish_empty_fiber_outcome(
             common_candidate,
             universal_ring,
             reading_comparison,
-        }),
-        chevalley: None,
-        observations: None,
-        lift: None,
-        artin: None,
-        diagnostics: None,
-        atlas: None,
-        occurrence: None,
-        partial: None,
-        revision: None,
-        multisource: None,
-        repair_obs: None,
-        migration_plan: None,
-        visibility: None,
-        safe_scheme: None,
-        multi_lift: None,
-        open_repair: None,
-        hankel_realization: None,
-        integer_obstruction: None,
+        })),
     }
 }
 

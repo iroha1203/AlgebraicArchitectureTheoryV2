@@ -12,7 +12,7 @@ use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::change::PointDomain;
 use crate::ir::int_obs::{CheckedIntObsTask, IntObsComplexSpec};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ShigureOutcome, SilenceReason, Verdict};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result_ch16::{
     IntObsOutcomeDetail, IntObsRepairCheckDetail, IntObsZeroReflectionDetail, NonReflectionWitness,
     PrimePowerCheckEntry,
@@ -31,10 +31,10 @@ fn undetermined(
     checks: Vec<ApplicabilityCheck>,
     clauses: Vec<MathClause>,
     reason: SilenceReason,
-) -> ShigureOutcome {
+) -> SolverOutcome {
     let mut prov = task.provenance().clone();
     prov.clauses.extend(clauses);
-    ShigureOutcome::empty_fields(
+    SolverOutcome::empty_fields(
         Verdict::Undetermined(reason),
         task.coeff_domain().clone(),
         PointDomain::IntegerPoints,
@@ -392,7 +392,7 @@ fn run_zero_reflection(
 }
 
 /// 第16章 §16.12・付録 C §C.5–C.7 の `integer_obstruction` タスクを実行する。
-pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> ShigureOutcome {
+pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> SolverOutcome {
     let spec = task.spec();
     let limits = crate::limits::active_limits();
 
@@ -610,19 +610,19 @@ pub fn solve_integer_obstruction_task(task: &CheckedIntObsTask) -> ShigureOutcom
 
     let mut prov = task.provenance().clone();
     prov.clauses.extend(clauses);
-    let mut out = ShigureOutcome::empty_fields(
+    let mut out = SolverOutcome::empty_fields(
         verdict,
         CoeffDomain::Z,
         PointDomain::IntegerPoints,
         checks,
         prov,
     );
-    out.integer_obstruction = Some(IntObsOutcomeDetail {
+    out.detail = SolverDetail::IntegerObstruction(Box::new(IntObsOutcomeDetail {
         task_name: spec.name.clone(),
         repair_check: repair_detail,
         zero_reflection: zr_detail,
         period_bound: pb_detail,
         all_reeval_verified,
-    });
+    }));
     out
 }

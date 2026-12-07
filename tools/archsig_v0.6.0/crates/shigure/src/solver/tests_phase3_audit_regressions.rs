@@ -92,7 +92,7 @@ fn f1_chevalley_base_none_preserves_reading_fiber_in_universal_ring() {
     .expect("task_a validates");
     let out_a = solve_chevalley_task(&task_a);
     let ur_a = out_a
-        .chevalley
+        .chevalley()
         .as_ref()
         .and_then(|c| c.universal_ring_contrast.as_ref())
         .expect("universal_ring_contrast present");
@@ -119,7 +119,7 @@ fn f1_chevalley_base_none_preserves_reading_fiber_in_universal_ring() {
     .expect("task_b validates");
     let out_b = solve_chevalley_task(&task_b);
     let ur_b = out_b
-        .chevalley
+        .chevalley()
         .as_ref()
         .and_then(|c| c.universal_ring_contrast.as_ref())
         .expect("universal_ring_contrast present");
@@ -193,7 +193,7 @@ fn f2_integer_points_existential_inconsistent_affine_refutes_not_silences() {
     let out = solve_robustness_task(&task);
     assert_eq!(out.verdict, Verdict::Refuted);
     let vd = out
-        .robustness
+        .robustness()
         .as_ref()
         .and_then(|r| r.valid_designated.as_ref())
         .expect("valid_designated present");
@@ -250,7 +250,7 @@ fn f3_positive_dim_polynomial_scheme_witness_respects_invertibles() {
     })
     .expect("gm task validates");
     let out_gm = solve_robustness_task(&t_gm);
-    let fne_gm = &out_gm.robustness.as_ref().unwrap().fiber_non_empty;
+    let fne_gm = &out_gm.robustness().cloned().unwrap().fiber_non_empty;
     assert!(fne_gm.non_empty);
     let u_val = fne_gm
         .witness
@@ -309,7 +309,7 @@ fn f3_positive_dim_polynomial_scheme_witness_respects_invertibles() {
     })
     .expect("coupled task validates");
     let out_cp = solve_robustness_task(&t_cp);
-    let fne_cp = &out_cp.robustness.as_ref().unwrap().fiber_non_empty;
+    let fne_cp = &out_cp.robustness().cloned().unwrap().fiber_non_empty;
     assert!(fne_cp.non_empty);
     let assign = &fne_cp
         .witness
@@ -379,7 +379,7 @@ fn f4_empty_fiber_reading_coarse_robust_and_mixed_finite_u_scheme_c() {
     .expect("f4a_des validates");
     let out_4a_des = solve_robustness_task(&t_4a_des);
     assert_eq!(out_4a_des.verdict, Verdict::Refuted);
-    let det_4a_des = out_4a_des.robustness.as_ref().unwrap();
+    let det_4a_des = out_4a_des.robustness().cloned().unwrap();
     assert!(!det_4a_des.fiber_non_empty.non_empty);
     assert!(det_4a_des.valid_designated.as_ref().unwrap().satisfied);
     assert!(
@@ -403,7 +403,7 @@ fn f4_empty_fiber_reading_coarse_robust_and_mixed_finite_u_scheme_c() {
     .expect("f4a_empty_c validates");
     let out_4a_empty_c = solve_robustness_task(&t_4a_empty_c);
     assert_eq!(out_4a_empty_c.verdict, Verdict::Refuted);
-    let det_4a_empty_c = out_4a_empty_c.robustness.as_ref().unwrap();
+    let det_4a_empty_c = out_4a_empty_c.robustness().cloned().unwrap();
     assert!(!det_4a_empty_c.common_candidate.as_ref().unwrap().satisfied);
     assert!(
         !det_4a_empty_c
@@ -484,7 +484,7 @@ fn f4_empty_fiber_reading_coarse_robust_and_mixed_finite_u_scheme_c() {
     let out_4b_empty_fine = solve_robustness_task(&t_4b_empty_fine);
     assert_eq!(out_4b_empty_fine.verdict, Verdict::Refuted);
     let rc_empty = out_4b_empty_fine
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison
@@ -509,7 +509,7 @@ fn f4_empty_fiber_reading_coarse_robust_and_mixed_finite_u_scheme_c() {
     let out_4b_nonempty_fine = solve_robustness_task(&t_4b_nonempty_fine);
     assert_eq!(out_4b_nonempty_fine.verdict, Verdict::Refuted);
     let rc_nonempty = out_4b_nonempty_fine
-        .robustness
+        .robustness()
         .as_ref()
         .unwrap()
         .reading_comparison
@@ -535,7 +535,8 @@ fn f4_empty_fiber_reading_coarse_robust_and_mixed_finite_u_scheme_c() {
     })
     .expect("t_4b_des validates");
     let rc_des = solve_robustness_task(&t_4b_des)
-        .robustness
+        .robustness()
+        .cloned()
         .unwrap()
         .reading_comparison
         .unwrap();
@@ -793,7 +794,7 @@ fn f7_provenance_member_metadata_and_laurent_ring_labels() {
     let rob_out = solve_robustness_task(&rob_task);
     assert_eq!(rob_out.verdict, Verdict::Refuted);
     let ce = rob_out
-        .robustness
+        .robustness()
         .as_ref()
         .and_then(|r| r.pointwise.as_ref())
         .and_then(|pw| pw.counterexample.as_ref())
@@ -856,7 +857,8 @@ fn f7_provenance_member_metadata_and_laurent_ring_labels() {
     };
 
     let det_a1 = solve_chevalley_task(&mk_sec_task(vec![]))
-        .chevalley
+        .chevalley()
+        .cloned()
         .unwrap()
         .global_regular_section
         .unwrap();
@@ -868,7 +870,8 @@ fn f7_provenance_member_metadata_and_laurent_ring_labels() {
         "t_nz",
         PolyExpr::param("t"),
     )]))
-    .chevalley
+    .chevalley()
+    .cloned()
     .unwrap()
     .global_regular_section
     .unwrap();
