@@ -300,10 +300,53 @@ fn expand_forward(
     }
 }
 
+fn enqueue_probe_neighbors(
+    snap: &IrSnapshot,
+    cur_id: &str,
+    subj: &IrSubject,
+    penv: &ProbeEnv<'_>,
+    overlay: Option<&SnapshotOverlay>,
+    seen: &BTreeSet<String>,
+    queue: &mut VecDeque<String>,
+) {
+    if cur_id == penv.root_id {
+        return;
+    }
+    let is_sibling_root = penv
+        .root_tq
+        .is_some_and(|rtq| entity_matches_qname(&subj.type_qname, rtq));
+    if !is_sibling_root
+        && let Some(owner) = &subj.owned_by
+        && snap.subjects.contains_key(owner)
+        && !seen.contains(owner)
+    {
+        queue.push_back(owner.clone());
+    }
+    if !is_sibling_root || penv.has_nested_root_owned_all {
+        for child_id in &subj.children {
+            if snap.subjects.contains_key(child_id) && !seen.contains(child_id) {
+                queue.push_back(child_id.clone());
+            }
+        }
+        if let Some(children) = penv.owned_by_map.get(cur_id) {
+            for child_id in children {
+                if snap.subjects.contains_key(child_id) && !seen.contains(child_id) {
+                    queue.push_back(child_id.clone());
+                }
+            }
+        }
+    }
+    for target in subject_eff_refs(snap, cur_id, subj, overlay) {
+        if snap.subjects.contains_key(&target) && !seen.contains(&target) {
+            queue.push_back(target);
+        }
+    }
+}
+
 fn reaches_any_touched(
     snap: &IrSnapshot,
     start_id: &str,
-    root_tq: Option<&str>,
+    penv: &ProbeEnv<'_>,
     overlay: Option<&SnapshotOverlay>,
     touched_subjs: &BTreeSet<&str>,
 ) -> bool {
@@ -320,26 +363,7 @@ fn reaches_any_touched(
         let Some(subj) = snap.subjects.get(&cur_id) else {
             continue;
         };
-        let is_sibling_root =
-            root_tq.is_some_and(|rtq| entity_matches_qname(&subj.type_qname, rtq));
-        if !is_sibling_root {
-            if let Some(owner) = &subj.owned_by
-                && snap.subjects.contains_key(owner)
-                && !seen.contains(owner)
-            {
-                queue.push_back(owner.clone());
-            }
-            for child_id in &subj.children {
-                if snap.subjects.contains_key(child_id) && !seen.contains(child_id) {
-                    queue.push_back(child_id.clone());
-                }
-            }
-            for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-                if snap.subjects.contains_key(&target) && !seen.contains(&target) {
-                    queue.push_back(target);
-                }
-            }
-        }
+        enqueue_probe_neighbors(snap, &cur_id, subj, penv, overlay, &seen, &mut queue);
     }
     false
 }
@@ -354,12 +378,11 @@ fn is_ref_like_ty(ty: &ResolvedType) -> bool {
     )
 }
 
-fn collect_nonroot_forward_closure(
+fn collect_deferred_probe_closure(
     snap: &IrSnapshot,
     seeds: &[String],
-    root_tq: Option<&str>,
+    penv: &ProbeEnv<'_>,
     overlay: Option<&SnapshotOverlay>,
-    owned_by_map: &BTreeMap<String, Vec<String>>,
 ) -> BTreeSet<String> {
     let mut closure = BTreeSet::new();
     let mut queue: VecDeque<String> = seeds.iter().cloned().collect();
@@ -370,33 +393,28 @@ fn collect_nonroot_forward_closure(
         let Some(subj) = snap.subjects.get(&cur_id) else {
             continue;
         };
-        let mut try_push = |target: String| {
-            if !closure.contains(&target)
-                && let Some(ts) = snap.subjects.get(&target)
-                && !root_tq.is_some_and(|rtq| entity_matches_qname(&ts.type_qname, rtq))
-            {
-                queue.push_back(target);
-            }
-        };
-        for child_id in &subj.children {
-            try_push(child_id.clone());
-        }
-        if let Some(children) = owned_by_map.get(&cur_id) {
-            for child_id in children {
-                try_push(child_id.clone());
-            }
-        }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            try_push(target);
-        }
+        enqueue_probe_neighbors(snap, &cur_id, subj, penv, overlay, &closure, &mut queue);
     }
     closure
 }
 
 struct ProbeEnv<'a> {
+    root_id: &'a str,
     root_tq: Option<&'a str>,
+    has_nested_root_owned_all: bool,
     visited: &'a BTreeSet<String>,
     owned_by_map: &'a BTreeMap<String, Vec<String>>,
+}
+
+fn coord_in_field_set(
+    snap: &IrSnapshot,
+    sid: &str,
+    fname: &str,
+    fset: &BTreeSet<(String, String)>,
+) -> bool {
+    snap.subjects
+        .get(sid)
+        .is_some_and(|subj| field_matches_support_set(subj, fname, fset))
 }
 
 fn probe_deferred_quant_subjects(
@@ -413,17 +431,17 @@ fn probe_deferred_quant_subjects(
                 .insert((sid.to_owned(), fname.to_owned()), IrValue::Missing);
         }
     }
-    let closure = collect_nonroot_forward_closure(
-        sctx.snap,
-        deferred,
-        penv.root_tq,
-        sctx.overlay,
-        penv.owned_by_map,
-    );
+    let closure = collect_deferred_probe_closure(sctx.snap, deferred, penv, sctx.overlay);
     for sid in &closure {
+        if penv.visited.contains(sid) {
+            continue;
+        }
         let Some(subj) = sctx.snap.subjects.get(sid) else {
             continue;
         };
+        let is_sibling_root = penv
+            .root_tq
+            .is_some_and(|rtq| entity_matches_qname(&subj.type_qname, rtq));
         for (fname, fstate) in &subj.fields {
             if !field_matches_support_set(subj, fname, &sctx.info.support_fields) {
                 continue;
@@ -431,16 +449,25 @@ fn probe_deferred_quant_subjects(
             let fty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };
-            if !is_ref_like_ty(fty) {
-                probe_ov
-                    .overrides
-                    .insert((sid.clone(), fname.clone()), IrValue::Missing);
+            if is_ref_like_ty(fty) {
+                continue;
             }
+            if is_sibling_root
+                && field_matches_support_set(subj, fname, &sctx.info.quant_guard_fields)
+                && !field_matches_support_set(subj, fname, &sctx.info.quant_non_guard_fields)
+            {
+                continue;
+            }
+            probe_ov
+                .overrides
+                .insert((sid.clone(), fname.clone()), IrValue::Missing);
         }
     }
-    let root_has_varying = sctx.varying_coords.iter().any(|c| {
-        c.split_once('.')
-            .is_some_and(|(sid, _)| penv.visited.contains(sid))
+    let root_branch_guard_varying = sctx.varying_coords.iter().any(|c| {
+        c.split_once('.').is_some_and(|(sid, fname)| {
+            penv.visited.contains(sid)
+                && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
+        })
     });
     let param_name = &sctx.inv.entity_params[0].0;
     let bindings = BTreeMap::from([(
@@ -459,7 +486,7 @@ fn probe_deferred_quant_subjects(
     };
     match &first.status {
         InvariantStatus::Established { .. } | InvariantStatus::Refuted { .. } => {
-            if sctx.info.has_branch_in_quant && root_has_varying {
+            if sctx.info.has_unscoped_branch_in_quant || root_branch_guard_varying {
                 Ok(deferred.to_vec())
             } else {
                 Ok(Vec::new())
@@ -470,8 +497,12 @@ fn probe_deferred_quant_subjects(
             missing_slots,
             ..
         } => {
+            let missing_hits_branch_guard = missing_slots.iter().any(|(_, sid, fname)| {
+                coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
+            });
             if (*code != UndeterminedCode::UnobservedDependency && missing_slots.is_empty())
-                || (sctx.info.has_branch_in_quant && !missing_slots.is_empty())
+                || (sctx.info.has_unscoped_branch_in_quant && !missing_slots.is_empty())
+                || missing_hits_branch_guard
             {
                 return Ok(deferred.to_vec());
             }
@@ -479,7 +510,7 @@ fn probe_deferred_quant_subjects(
                 missing_slots.iter().map(|(_, s, _)| s.as_str()).collect();
             let mut needed = Vec::new();
             for sid in deferred {
-                if reaches_any_touched(sctx.snap, sid, penv.root_tq, sctx.overlay, &touched_subjs) {
+                if reaches_any_touched(sctx.snap, sid, penv, sctx.overlay, &touched_subjs) {
                     needed.push(sid.clone());
                 }
             }
@@ -589,7 +620,9 @@ pub(crate) fn collect_subjects_for_1param_inv(
         }
         if !deferred.is_empty() {
             let penv = ProbeEnv {
+                root_id,
                 root_tq,
+                has_nested_root_owned_all: info.has_nested_root_owned_all,
                 visited: &visited,
                 owned_by_map: &owned_by_map,
             };

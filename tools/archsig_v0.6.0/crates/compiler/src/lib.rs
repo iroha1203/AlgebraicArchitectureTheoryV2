@@ -19,6 +19,7 @@ pub mod diff_revision;
 pub mod diff_revision_lower;
 pub mod inv_subject_collect;
 pub mod inv_support;
+pub mod inv_type_infer;
 pub mod plan_obs;
 pub mod plan_obs_fibers;
 pub mod plan_obs_hankel;

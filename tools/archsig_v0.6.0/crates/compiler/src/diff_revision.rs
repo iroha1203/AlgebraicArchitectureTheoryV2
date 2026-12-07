@@ -255,6 +255,11 @@ pub(crate) fn run_diff_revision(
         RevisionKind::Span
     };
 
+    coord_domains.retain(|_, dom| !dom.is_empty());
+    if coord_domains.is_empty() {
+        return finalize_non_scalar_diff(ctx, &summary_in, cache_key, canonical_args, inputs_doc);
+    }
+
     let explicit_delta_coords: Vec<String> = summary_in
         .changed_slots
         .iter()
@@ -263,11 +268,6 @@ pub(crate) fn run_diff_revision(
             coord_domains.contains_key(&c).then_some(c)
         })
         .collect();
-
-    coord_domains.retain(|_, dom| !dom.is_empty());
-    if coord_domains.is_empty() {
-        return finalize_non_scalar_diff(ctx, &summary_in, cache_key, canonical_args, inputs_doc);
-    }
 
     let var_names: Vec<String> = coord_domains.keys().cloned().collect();
     let snf_input = SnfBuildInput {

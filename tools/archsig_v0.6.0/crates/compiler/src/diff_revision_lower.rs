@@ -488,11 +488,11 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
                 let FieldState::Known { value: v1, .. } = base_fs else {
                     continue;
                 };
-                if let Some(ov_val) = inp
+                if let Some(ov_raw) = inp
                     .after_overlay_opt
-                    .and_then(|ov| ov.get_field(inp.ir, inp.base_id, sid, fname))
+                    .and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
                 {
-                    if !ir_values_eq_mod_snap(v1, ov_val) {
+                    if matches!(ov_raw, IrValue::Missing) || !ir_values_eq_mod_snap(v1, ov_raw) {
                         varying.insert(format!("{sid}.{fname}"));
                     }
                     continue;
@@ -527,16 +527,14 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
             }
         }
         if let Some(ov) = inp.after_overlay_opt {
-            for (sid, fname) in ov.overrides.keys() {
-                if ov.get_field(inp.ir, inp.base_id, sid, fname).is_some() {
-                    let in_base = inp
-                        .base_snap
-                        .subjects
-                        .get(sid)
-                        .is_some_and(|s| s.fields.contains_key(fname));
-                    if !in_base {
-                        varying.insert(format!("{sid}.{fname}"));
-                    }
+            for ((sid, fname), ov_raw) in &ov.overrides {
+                let in_base = inp
+                    .base_snap
+                    .subjects
+                    .get(sid)
+                    .is_some_and(|s| s.fields.contains_key(fname));
+                if matches!(ov_raw, IrValue::Missing) || !in_base {
+                    varying.insert(format!("{sid}.{fname}"));
                 }
             }
         }
