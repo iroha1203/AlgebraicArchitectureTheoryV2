@@ -1,0 +1,160 @@
+import ScratchD3.ExecutionRootV16
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
+
+/-! # Actual CAN-1 records in the ordinary polynomial Execution category
+
+The independent original semantic records and their whole native comparisons
+are read through the genuine ordinary Execution diagram. Every generator H
+remains an arbitrary primitive-preserving linear change. CAN-1's equivalence
+acts on the record category, without asserting an equivalence of the ambient
+ordinary category or dropping original parameters, fixed data and units.
+-/
+
+universe u v w c hc
+noncomputable section
+namespace SHIGURE.ConstrainedChanges
+open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.CompletionCandidates
+
+section AbstractPathComparison
+variable {Q : Type v} [Quiver.{w} Q] {C : Type c} [Category.{hc} C]
+  (F G : Paths Q ⥤ C) (components : ∀ q, F.obj q ≅ G.obj q)
+
+/-- Naturality on the original generators extends to all ordinary paths.
+The induction is entirely on abstract functors and component isomorphisms. -/
+private theorem pathComparison_naturality
+    (generators : ∀ {a b : Q} (e : a ⟶ b),
+      F.map e.toPath ≫ (components b).hom = (components a).hom ≫ G.map e.toPath)
+    {a b : Paths Q} (p : a ⟶ b) :
+    F.map p ≫ (components b).hom = (components a).hom ≫ G.map p := by
+  apply Paths.induction (P := fun {a b} p =>
+    F.map p ≫ (components b).hom = (components a).hom ≫ G.map p) ?_ ?_ p
+  · intro q
+    simp only [Functor.map_id, Category.id_comp, Category.comp_id]
+  · intro a b d p e ih
+    rw [Functor.map_comp, Functor.map_comp, Category.assoc,
+      generators e, ← Category.assoc, ih, Category.assoc]
+
+/-- Shared vertex isomorphisms and the original generator squares produce
+one natural isomorphism on the entire ordinary path diagram. -/
+private def pathComparisonOfGenerators
+    (generators : ∀ {a b : Q} (e : a ⟶ b),
+      F.map e.toPath ≫ (components b).hom = (components a).hom ≫ G.map e.toPath) : F ≅ G :=
+  NatIso.ofComponents components (pathComparison_naturality F G components generators)
+
+end AbstractPathComparison
+
+section OriginalRecordReader
+variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
+  (P : PolynomialDiagramSpec k)
+
+/-- Every original whole comparison has its actual native component in
+the original model category at each vertex. -/
+private def polynomialExecutionVertexModel (v : P.shape.Vertex) :
+    SemanticDiagram P R ⥤ NaturalModels R (P.theory v) where
+  obj D := ⟨P.rank v, D.models v⟩
+  map a := (PolynomialTotalTerminals.naturalModelCategoryIso (a.vertexIso v)).hom
+  map_id D := by
+    apply NaturalModels.hom_ext
+    intro K inst alg s x
+    rfl
+  map_comp a b := by
+    apply NaturalModels.hom_ext
+    intro K inst alg s x
+    rfl
+
+/-- Include the same native vertex comparison using the existing theory
+unit of the actual polynomial total category. -/
+private def polynomialExecutionVertexTotal (v : P.shape.Vertex) :=
+  polynomialExecutionVertexModel P v ⋙ Pseudofunctor.CoGrothendieck.ι
+    (PolynomialTotalTerminals.polynomialTotalSemantics R)
+    (PolynomialTotalTerminals.diagramPolynomialTheory P v)
+
+/-- CAN-1's original simultaneous generator square is the complete square
+of actual native total arrows, including its original theory units. -/
+private theorem polynomialExecution_generator_square {D E : SemanticDiagram P R}
+    (a : D ⟶ E) (e : P.shape.Edge) :
+    (polynomialExecutionVertexTotal P e.1).map a ≫
+        polynomialNativeTotalH (P.interpretation e) (E.edge e) =
+      polynomialNativeTotalH (P.interpretation e) (D.edge e) ≫
+        (polynomialExecutionVertexTotal P e.2.1).map a :=
+  ((PolynomialTotalTerminals.diagramTotalComparison a e).val.square_iff _ _).1
+    (PolynomialTotalTerminals.diagramTotalComparison a e).property
+
+/-- The same original whole comparison is natural on all ordinary paths,
+with no restriction of generator H to invertible maps. -/
+def originalPolynomialPathComparison {D E : SemanticDiagram P R} (a : D ⟶ E) :
+    ordinaryPolynomialPathDiagram P D.toNaturalDiagramData ≅
+      ordinaryPolynomialPathDiagram P E.toNaturalDiagramData :=
+  pathComparisonOfGenerators _ _
+    (fun v => (polynomialExecutionVertexTotal P v).mapIso (asIso a)) (by
+      intro v w e
+      rw [ordinaryPolynomialPathDiagram_generator P D.toNaturalDiagramData ⟨v, w, e⟩,
+        ordinaryPolynomialPathDiagram_generator P E.toNaturalDiagramData ⟨v, w, e⟩]
+      exact (polynomialExecution_generator_square P a ⟨v, w, e⟩).symm)
+
+/-- The original whole comparison descends through the same named-relation
+quotient used by its two actual Execution diagrams. -/
+def originalPolynomialExecutionComparison {D E : SemanticDiagram P R} (a : D ⟶ E) :
+    originalPolynomialExecutionDiagram P D ≅ originalPolynomialExecutionDiagram P E :=
+  CategoryTheory.Quotient.natIsoLift P.shape.NamedRelation
+    (eqToIso (CategoryTheory.Quotient.lift_spec P.shape.NamedRelation _ _) ≪≫
+      originalPolynomialPathComparison P a ≪≫
+        (eqToIso (CategoryTheory.Quotient.lift_spec P.shape.NamedRelation _ _)).symm)
+
+/-- The descended comparison at each vertex is precisely the same
+original native component; quotient identifications add identity components. -/
+theorem originalPolynomialExecutionComparison_component {D E : SemanticDiagram P R}
+    (a : D ⟶ E) (v : P.shape.Execution) :
+    (originalPolynomialExecutionComparison P a).hom.app v =
+      (polynomialExecutionVertexTotal P v.as).map a := by
+  change (𝟙 _) ≫ (polynomialExecutionVertexTotal P v.as).map a ≫ (𝟙 _) = _
+  rw [Category.id_comp, Category.comp_id]
+
+/-- The independent CAN-0 semantic records and all CAN-1 comparisons are
+read as actual ordinary Execution diagrams. Original metadata stays in the
+record; faithfulness of this metadata-forgetting reader is not required. -/
+def originalPolynomialExecutionRecords : SemanticDiagram P R ⥤
+    Core (P.shape.Execution ⥤ TotalCategory (PolynomialTotalTerminals.polynomialTotalSemantics R)) where
+  obj D := Core.mk (originalPolynomialExecutionDiagram P D)
+  map a := (Core.isoMk (originalPolynomialExecutionComparison P a)).hom
+  map_id D := by
+    apply Core.hom_ext
+    apply NatTrans.ext
+    funext v
+    change (originalPolynomialExecutionComparison P (𝟙 D)).hom.app v = 𝟙 _
+    rw [originalPolynomialExecutionComparison_component]
+    exact (polynomialExecutionVertexTotal P v.as).map_id D
+  map_comp a b := by
+    apply Core.hom_ext
+    apply NatTrans.ext
+    funext v
+    change (originalPolynomialExecutionComparison P (a ≫ b)).hom.app v =
+      (originalPolynomialExecutionComparison P a).hom.app v ≫
+        (originalPolynomialExecutionComparison P b).hom.app v
+    rw [originalPolynomialExecutionComparison_component,
+      originalPolynomialExecutionComparison_component, originalPolynomialExecutionComparison_component]
+    exact (polynomialExecutionVertexTotal P v.as).map_comp a b
+
+/-- Every original ordinary generator survives the whole record reader
+as its same original native total arrow. -/
+theorem originalPolynomialExecutionRecords_generator (D : SemanticDiagram P R) (e : P.shape.Edge) :
+    ((originalPolynomialExecutionRecords P).obj D).of.map
+      ((CategoryTheory.Quotient.functor P.shape.NamedRelation).map e.2.2.toPath) =
+        polynomialNativeTotalH (P.interpretation e) (D.edge e) :=
+  originalPolynomialExecutionDiagram_generator P D e
+
+/-- The completed CAN-1 arithmetic evaluation supplies the syntax record
+reader internally; its ambient ordinary diagram still contains every original H. -/
+def originalPolynomialSyntaxRecords : SyntaxGroupoid (wholeDiagramPresentation P (R := R)) ⥤
+    Core (P.shape.Execution ⥤ TotalCategory (PolynomialTotalTerminals.polynomialTotalSemantics R)) :=
+  wholeDiagramEvaluation P ⋙ originalPolynomialExecutionRecords P
+
+/-- The original CAN-0 object quote and actual CAN-1 arithmetic evaluation
+recover the same whole independent record before any fixed identification. -/
+theorem originalPolynomialSyntaxRecords_quote (D : SemanticDiagram P R) :
+    (originalPolynomialSyntaxRecords P).obj (wholeDiagramSyntaxObject P D.toCandidate) =
+      (originalPolynomialExecutionRecords P).obj D :=
+  congrArg (originalPolynomialExecutionRecords P).obj (wholeDiagramSyntaxObject_toCandidate P D)
+
+end OriginalRecordReader
+end SHIGURE.ConstrainedChanges

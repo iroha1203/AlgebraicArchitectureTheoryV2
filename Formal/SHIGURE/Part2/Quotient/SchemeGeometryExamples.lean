@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part2.Quotient.CharacteristicTwoPointNonflat
 import Formal.SHIGURE.Part2.Quotient.SchemeRepresentedGeometry
 import Formal.SHIGURE.Part2.Quotient.CharacteristicTwoGeometry
 import Mathlib.RingTheory.Flat.TorsionFree
@@ -69,26 +70,6 @@ theorem integerSpectrum_empty_not_isNilpotentClosedImmersion :
   let x : Spec (CommRingCat.of ℤ) := Classical.choice inferInstance
   obtain ⟨z, _⟩ := hs.surj x
   exact isEmptyElim z
-
-/-- The ordinary closed characteristic-two point of the integer spectrum. -/
-def characteristicTwoPoint : Spec (CommRingCat.of (ZMod 2)) ⟶ Spec (CommRingCat.of ℤ) :=
-  Spec.map (CommRingCat.ofHom (Int.castRingHom (ZMod 2)))
-
-/-- A flat integer module cannot be the characteristic-two ring: multiplication by two must be injective. -/
-private theorem zmodTwo_not_flat : ¬ Module.Flat ℤ (ZMod 2) := by
-  intro h
-  letI := h
-  have hreg := Module.Flat.isSMulRegular_of_isRegular (M := ZMod 2)
-    ((isRegular_iff_ne_zero).2 (show (2 : ℤ) ≠ 0 by decide))
-  have hh : (1 : ZMod 2) = 0 := hreg (by decide : (2 : ℤ) • (1 : ZMod 2) = (2 : ℤ) • 0)
-  exact one_ne_zero hh
-
-/-- The actual characteristic-two point is not flat over the integer spectrum. -/
-theorem characteristicTwoPoint_not_flat : ¬ Flat characteristicTwoPoint := by
-  intro h
-  have hr : (Int.castRingHom (ZMod 2)).Flat :=
-    (HasRingHomProperty.Spec_iff (P := @Flat)).mp h
-  exact zmodTwo_not_flat ((RingHom.flat_algebraMap_iff).mp hr)
 
 /-- The characteristic-two closed point is of finite presentation over the integer spectrum. -/
 theorem characteristicTwoPoint_lfp : LocallyOfFinitePresentation characteristicTwoPoint := by
