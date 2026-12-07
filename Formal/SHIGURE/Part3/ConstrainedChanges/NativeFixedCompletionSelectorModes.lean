@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorTransport
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetDiagramFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitivePolynomialDiagramMode
 
 /-! # Selector transport on original native fixed-theory completions -/

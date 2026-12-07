@@ -40,23 +40,32 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientReco
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModes
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramFamilyIntegration
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeJointTotalCoherence
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointSelectorPresentation
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalJointTransportCore
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalSetJointTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalJointTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramContextFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalCompletionRecordSelector
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointCellCoherence
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointPullbackNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.BasedDiagramCompletionPoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeTestedDiagramContextFamily
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramFamilyIntegration
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveConditionalPointIntegration
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveGivenCompletionSelectorTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCompletionSelectorApplication
 import Formal.SHIGURE.Part3.ConstrainedChanges.TensorCompletionSelectorMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingCompletionSelectorMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetDiagramFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModeExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalNativeCompletionSelectorExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeFixedCompletionSelectorModes
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingGivenCompletionSchemeTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeFixedCompletionSupportedContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.BasedCompletionSelectorApplication
+import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingBasedCompletionSelectorMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
 
 /-! # General fixed-diagram completions and their comparisons -/
 
@@ -399,54 +408,12 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecutionRecordsIso,
   SHIGURE.ConstrainedChanges.flippedBottomSquare_not_commutes,
   SHIGURE.ConstrainedChanges.flippedBottomSquare_not_readouts,
-  SHIGURE.ConstrainedChanges.nativeSetDiagramMeaning,
-  SHIGURE.ConstrainedChanges.nativeTensorDiagramMeaning,
-  SHIGURE.ConstrainedChanges.nativeCopyingDiagramMeaning,
-  SHIGURE.ConstrainedChanges.nativeSpecifiedDiagramMeaning,
-  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily,
-  SHIGURE.ConstrainedChanges.nativeTensorDiagramFamily,
-  SHIGURE.ConstrainedChanges.nativeCopyingDiagramFamily,
-  SHIGURE.ConstrainedChanges.nativeSpecifiedDiagramFamily,
-  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily_obj,
-  SHIGURE.ConstrainedChanges.nativeTensorDiagramFamily_obj,
-  SHIGURE.ConstrainedChanges.nativeCopyingDiagramFamily_obj,
-  SHIGURE.ConstrainedChanges.nativeSpecifiedDiagramFamily_obj,
-  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily_transport,
-  SHIGURE.ConstrainedChanges.nativeTensorDiagramFamily_transport,
-  SHIGURE.ConstrainedChanges.nativeCopyingDiagramFamily_transport,
-  SHIGURE.ConstrainedChanges.nativeSpecifiedDiagramFamily_transport,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange_component,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange_coefficientUnit,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange_coefficientComposition,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange_theoryUnit,
   SHIGURE.ConstrainedChanges.nativeDiagramInterchange_theoryComposition,
-  SHIGURE.ConstrainedChanges.NativeTensorDiagramContext.comparison,
-  SHIGURE.ConstrainedChanges.NativeTensorDiagramContext.interchange,
-  SHIGURE.ConstrainedChanges.NativeTensorDiagramContext.coefficientInterchange,
-  SHIGURE.ConstrainedChanges.NativeSpecifiedDiagramContext.comparison,
-  SHIGURE.ConstrainedChanges.NativeSpecifiedDiagramContext.interchange,
-  SHIGURE.ConstrainedChanges.NativeSpecifiedDiagramContext.coefficientInterchange,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.model,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.scale,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negate,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.square,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.fixed,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.records,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negativeMark,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive_strict,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_not_strict,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.evaluation,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive_value,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_value,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positiveAllowed,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_not_allowed,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.coefficientCompletion,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.witnessLoop,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.witnessLoop_nonidentity,
-  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.strict_witness_record,
   SHIGURE.ConstrainedChanges.PrimitiveDiagramRecordLaws,
   SHIGURE.ConstrainedChanges.primitiveDiagramRecordEval,
   SHIGURE.ConstrainedChanges.PrimitiveDiagramRecords,
@@ -502,15 +469,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PrimitiveDiagramRecordGate.wrong_record_laws,
   SHIGURE.ConstrainedChanges.PrimitiveDiagramRecordGate.tensorOriginal,
   SHIGURE.ConstrainedChanges.PrimitiveDiagramRecordGate.tensorOriginal_edge,
-  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.totalSquare,
   SHIGURE.ConstrainedChanges.NativeDecoratedTransport.nativeJointEvaluatedPresentation,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_vertical,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_inverse,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_whiskerRight,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_whiskerLeft,
-  SHIGURE.ConstrainedChanges.originalDiagramReaderCounit_naturality,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_sixFace,
-  SHIGURE.ConstrainedChanges.originalDiagramCell_naturalityOfSixFace,
   SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalPullbackFamilyComparison,
   SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalRawRecordSixFace,
   SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalConditionalStrictPair,
@@ -547,17 +506,6 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.nativePrimitiveDiagramRecordContext,
   SHIGURE.ConstrainedChanges.nativeOriginalAdmittedPrimitiveDiagramContext,
   SHIGURE.ConstrainedChanges.nativeSetOriginalAdmittedPrimitiveDiagramContext,
-  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordFamily,
-  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordEvaluation,
-  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordRestoration,
-  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContext,
-  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContextSquare,
-  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContextSquare_naturality,
-  SHIGURE.ConstrainedChanges.originalFixedPointNativeSquare,
-  SHIGURE.ConstrainedChanges.originalFixedPointNativeSquare_naturality,
-  SHIGURE.ConstrainedChanges.originalTestedAdmittedReadout,
-  SHIGURE.ConstrainedChanges.originalTestedAdmittedEndpointSquare,
-  SHIGURE.ConstrainedChanges.originalTestedAdmittedEndpointSquare_naturality,
   SHIGURE.ConstrainedChanges.givenCompletionTransportedRecords,
   SHIGURE.ConstrainedChanges.givenCompletionTransportedRecords_fixed,
   SHIGURE.ConstrainedChanges.givenCompletionTransportedRecords_edge,
@@ -570,6 +518,34 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.originalDiagramRecordCompletionReader_identification,
   SHIGURE.ConstrainedChanges.OriginalDiagramGivenStrictDisplay,
   SHIGURE.ConstrainedChanges.originalDiagramGivenStrictification,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_vertical,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_inverse,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_whiskerRight,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_whiskerLeft,
+  SHIGURE.ConstrainedChanges.originalDiagramReaderCounit_naturality,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_sixFace,
+  SHIGURE.ConstrainedChanges.originalDiagramCell_naturalityOfSixFace,
+  SHIGURE.ConstrainedChanges.CompletionCoefficientAnchor,
+  SHIGURE.ConstrainedChanges.completionCoefficientAnchorOfInitial,
+  SHIGURE.ConstrainedChanges.algebraCompletionCoefficientAnchor,
+  SHIGURE.ConstrainedChanges.basedCompletionRealizationComparison,
+  SHIGURE.ConstrainedChanges.basedCompletionRealizationPoint,
+  SHIGURE.ConstrainedChanges.basedCompletionRealizationPointAtBase,
+  SHIGURE.ConstrainedChanges.basedDiagramRecordEndpointFamily,
+  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordFamily,
+  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordEvaluation,
+  SHIGURE.ConstrainedChanges.nativeTestedPrimitiveDiagramRecordRestoration,
+  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContext,
+  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContextSquare,
+  SHIGURE.ConstrainedChanges.originalTestedPrimitiveContextSquare_naturality,
+  SHIGURE.ConstrainedChanges.originalFixedPointNativeSquare,
+  SHIGURE.ConstrainedChanges.originalFixedPointNativeSquare_naturality,
+  SHIGURE.ConstrainedChanges.basedFixedPointNativeSquare,
+  SHIGURE.ConstrainedChanges.basedFixedPointNativeSquare_naturality,
+  SHIGURE.ConstrainedChanges.originalTestedAdmittedReadout,
+  SHIGURE.ConstrainedChanges.originalTestedAdmittedEndpointSquare,
+  SHIGURE.ConstrainedChanges.originalTestedAdmittedEndpointSquare_naturality,
+  SHIGURE.ConstrainedChanges.nativeBasedOriginalDiagramConditionalStrictTransport,
   SHIGURE.ConstrainedChanges.nativeTestedOriginalDiagramConditionalStrictTransport,
   SHIGURE.ConstrainedChanges.primitiveEdgeChange,
   SHIGURE.ConstrainedChanges.primitiveEdgeAdmittedRecord,
@@ -590,6 +566,30 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.nativeCompletionSelectorApplication,
   SHIGURE.ConstrainedChanges.tensorOriginalDiagramConditionalStrictTransport,
   SHIGURE.ConstrainedChanges.copyingOriginalDiagramConditionalStrictTransport,
+  SHIGURE.ConstrainedChanges.nativeSetDiagramMeaning,
+  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily,
+  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily_obj,
+  SHIGURE.ConstrainedChanges.nativeSetDiagramFamily_transport,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.model,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.scale,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negate,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.square,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.fixed,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.records,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negativeMark,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive_strict,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_not_strict,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.evaluation,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positive_value,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_value,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.positiveAllowed,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.negative_not_allowed,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.coefficientCompletion,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.witnessLoop,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.witnessLoop_nonidentity,
+  SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.strict_witness_record,
   SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.givenOriginalNativeSelector_recovered,
   SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.givenOriginalNativeSelector_rejects_negative,
   SHIGURE.ConstrainedChanges.NativeDiagramWitnessExample.givenOriginalNativeSelector_coefficient,
@@ -600,10 +600,35 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.polynomialFixedGivenCoefficientSelectorTransport,
   SHIGURE.ConstrainedChanges.copyingGivenCompletionSchemeInterchange,
   SHIGURE.ConstrainedChanges.copyingGivenCompletionSchemeSelectorTransport,
+  SHIGURE.ConstrainedChanges.setFixedGivenContextPrimitiveRecords,
+  SHIGURE.ConstrainedChanges.setFixedGivenContextPrimitiveRecordsEvaluationIso,
   SHIGURE.ConstrainedChanges.setFixedGivenContextSelectorTransport,
+  SHIGURE.ConstrainedChanges.copyingFixedGivenContextPrimitiveRecords,
+  SHIGURE.ConstrainedChanges.copyingFixedGivenContextPrimitiveRecordsEvaluationIso,
   SHIGURE.ConstrainedChanges.copyingFixedGivenContextSelectorTransport,
+  SHIGURE.ConstrainedChanges.tensorFixedGivenContextPrimitiveRecords,
+  SHIGURE.ConstrainedChanges.tensorFixedGivenContextPrimitiveRecordsEvaluationIso,
   SHIGURE.ConstrainedChanges.tensorFixedGivenContextSelectorTransport,
-  SHIGURE.ConstrainedChanges.polynomialFixedGivenContextSelectorTransport
+  SHIGURE.ConstrainedChanges.polynomialFixedGivenContextPrimitiveRecords,
+  SHIGURE.ConstrainedChanges.polynomialFixedGivenContextPrimitiveRecordsEvaluationIso,
+  SHIGURE.ConstrainedChanges.polynomialFixedGivenContextSelectorTransport,
+  SHIGURE.ConstrainedChanges.BasedCompletionSelectorResult,
+  SHIGURE.ConstrainedChanges.basedCompletionSelectorApplication,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCoefficientsAt,
+  SHIGURE.ConstrainedChanges.copyingSchemeCompletionAnchor,
+  SHIGURE.ConstrainedChanges.morphism,
+  SHIGURE.ConstrainedChanges.copyingSchemeCompletionAnchor_arrow,
+  SHIGURE.ConstrainedChanges.copyingAllSchemesCompletionAnchor,
+  SHIGURE.ConstrainedChanges.copyingJointSchemeContext,
+  SHIGURE.ConstrainedChanges.copyingBasedOriginalDiagramConditionalStrictTransport,
+  SHIGURE.ConstrainedChanges.copyingAllSchemesOriginalDiagramConditionalStrictTransport,
+  SHIGURE.ConstrainedChanges.copyingOverSchemeOriginalDiagramConditionalStrictTransport,
+  SHIGURE.ConstrainedChanges.copyingBasedCompletionContext_naturality,
+  SHIGURE.ConstrainedChanges.copyingBasedCompletionContext_interchange,
+  SHIGURE.ConstrainedChanges.givenCompletionRestrictedRecords,
+  SHIGURE.ConstrainedChanges.givenCompletionRestrictedRecords_identification,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorShapeRestriction,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorPresentation
 ]
 
 end SHIGURE.AxiomAudit.Part3GeneralDiagramCompletions

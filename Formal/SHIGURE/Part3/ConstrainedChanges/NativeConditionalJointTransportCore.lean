@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointSelectorPresentation
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeOriginalJointTransport
 
 /-! # Conditional transport of the same generated original records

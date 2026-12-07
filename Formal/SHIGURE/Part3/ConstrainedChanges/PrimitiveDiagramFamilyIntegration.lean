@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramRecordPresentationResponse
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePrimitiveFixedDiagramExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramDataExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveOutputRuleFamily

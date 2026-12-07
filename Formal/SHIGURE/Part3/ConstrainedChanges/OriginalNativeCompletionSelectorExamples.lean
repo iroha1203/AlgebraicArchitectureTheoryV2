@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDiagramFamilyModeExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalCompletionRecordSelector
 
 /-! # Original fixed alpha with two selector witnesses -/

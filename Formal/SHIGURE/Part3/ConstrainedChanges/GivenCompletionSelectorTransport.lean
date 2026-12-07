@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictification
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionPresentation
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeJointTotalCoherence
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointSelectorPresentation
 
 /-! # Original admitted completion records and arbitrary selector witnesses -/
 

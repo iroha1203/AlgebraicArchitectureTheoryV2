@@ -1,4 +1,5 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramContextFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeTestedDiagramContextFamily
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramJointPullbackNaturality
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalCompletionRecordSelector
 
 /-! # Conditional strict transport of original whole diagrams
@@ -10,7 +11,7 @@ diagram and its original identification, before the two evaluated strict
 presentations transport the same general selector witnesses.
 -/
 
-universe r j hj k hk a ha b hb c hc w hw q hq e
+universe r hr j hj k hk a ha b hb c hc w hw q hq e
 noncomputable section
 namespace SHIGURE.ConstrainedChanges
 open CategoryTheory CategoryTheory.Limits SemanticChanges Opposite
@@ -19,10 +20,11 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 attribute [local instance] strictExpandedDiagramRecordsGroupoid
 
 section TestedOriginalAdmittedSquares
-variable {R : Type r} [CommRing R]
+variable {B : Type r} [Category.{hr} B]
+  (anchor : CompletionCoefficientAnchor B)
   {A : Type a} [Category.{ha} A] {I : Type b} [Category.{hb} I]
   (familyV familyU : CoefficientTheoryFamily.{a,b,ha,hb,hw,w} A I)
-  (tests : CommAlgCat.{r} R ⥤ A) (J : Type j) [Category.{hj} J]
+  (tests : B ⥤ A) (J : Type j) [Category.{hj} J]
   (native : FamilyComparison (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV))
     (tests.toPseudoFunctor.comp (totalCoefficientFamily familyU)))
   (DV : ParameterData.{_,_,q,hq} (nativeTestedPrimitiveDiagramRecordFamily familyV tests J))
@@ -37,10 +39,10 @@ variable {R : Type r} [CommRing R]
   (coherentV : ParameterCoherence DV) (coherentU : ParameterCoherence DU)
   (extraV : ∀ S, Records (DV.decoration S) → Prop)
   (extraU : ∀ S, Records (DU.decoration S) → Prop)
-  (keepV : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T) x, extraV S x →
+  (keepV : ∀ {S T : B} (f : S ⟶ T) x, extraV S x →
     extraV T ((recordMap ((nativeTestedPrimitiveDiagramRecordFamily familyV tests J).map f.toLoc).toFunctor
       (DV.decoration S) (DV.decoration T) (DV.map f)).obj x))
-  (keepU : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T) x, extraU S x →
+  (keepU : ∀ {S T : B} (f : S ⟶ T) x, extraU S x →
     extraU T ((recordMap ((nativeTestedPrimitiveDiagramRecordFamily familyU tests J).map f.toLoc).toFunctor
       (DU.decoration S) (DU.decoration T) (DU.map f)).obj x))
   (keepContext : ∀ S x, extraV S x → extraU S
@@ -51,7 +53,7 @@ variable {R : Type r} [CommRing R]
   (appLaw : ∀ S, joint.app S = admittedMap
     ((originalTestedPrimitiveContext familyV familyU tests J native).app S)
     (DV.decoration S) (DU.decoration S) (parameters S) (extraV S) (extraU S) (keepContext S))
-  (gammaLaw : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T)
+  (gammaLaw : ∀ {S T : B} (f : S ⟶ T)
     (x : (admittedFamily DV coherentV extraV (@keepV)).obj (.mk S)),
     HEq ((ObjectProperty.ι (show ObjectProperty (Records (DU.decoration T)) from extraU T)).map
       ((joint.naturality f).hom.app x))
@@ -68,33 +70,33 @@ square. Every modification equation is derived from the original data. -/
 private def originalTestedAdmittedEndpointComparison
     {Kfix : Type k} [Category.{hk} Kfix] (ι : Kfix ⥤ J)
     (fixed : Kfix ⥤ (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV)).obj
-      (.mk (CommAlgCat.of R R))) :
+      (.mk anchor.base)) :
     FamilyComparison
-      (coefficientDiagramRecordEndpointFamily
+      (basedDiagramRecordEndpointFamily anchor
         (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV))
         (admittedFamily DV coherentV extraV (@keepV))
         (originalTestedAdmittedReadout familyV tests J DV coherentV extraV (@keepV)) ι fixed)
-      (coefficientDiagramRecordEndpointFamily
+      (basedDiagramRecordEndpointFamily anchor
         (tests.toPseudoFunctor.comp (totalCoefficientFamily familyU))
         (admittedFamily DU coherentU extraU (@keepU))
         (originalTestedAdmittedReadout familyU tests J DU coherentU extraU (@keepU))
-        ι (fixed ⋙ native.app (CommAlgCat.of R R))) := by
+        ι (fixed ⋙ native.app anchor.base)) := by
   let m := tests.toPseudoFunctor.comp (totalCoefficientFamily familyV)
   let n := tests.toPseudoFunctor.comp (totalCoefficientFamily familyU)
   let av := (originalTestedAdmittedReadout familyV tests J DV coherentV extraV (@keepV)).comp
     (diagramRestrictionFamilyComparison m J ι)
   let au := (originalTestedAdmittedReadout familyU tests J DU coherentU extraU (@keepU)).comp
     (diagramRestrictionFamilyComparison n J ι)
-  let bv := coefficientRealizationPoint (diagramGroupoidFamily m Kfix) (Core.mk fixed)
-  let bu := coefficientRealizationPoint (diagramGroupoidFamily n Kfix)
-    (Core.mk (fixed ⋙ native.app (CommAlgCat.of R R)))
+  let bv := basedCompletionRealizationPoint anchor (diagramGroupoidFamily m Kfix) (Core.mk fixed)
+  let bu := basedCompletionRealizationPoint anchor (diagramGroupoidFamily n Kfix)
+    (Core.mk (fixed ⋙ native.app anchor.base))
   let nk := diagramFamilyComparison Kfix native
   let left S := originalTestedAdmittedEndpointSquare familyV familyU tests J native DV DU
     coherentV coherentU extraV extraU (@keepV) (@keepU) joint readoutLaw ι S
-  let point S := originalFixedPointNativeSquare nk (Core.mk fixed) S ≪≫
+  let point S := basedFixedPointNativeSquare anchor nk (Core.mk fixed) S ≪≫
     (Functor.leftUnitor (bu.app S)).symm
   have actualComparison := originalPullbackFamilyComparison av bv au bu joint
-    (FamilyComparison.identity (terminalGroupoidFamily (B := CommAlgCat.{r} R))) nk left point
+    (FamilyComparison.identity (terminalGroupoidFamily (B := B))) nk left point
     (by
       intro S T f
       apply NatTrans.ext
@@ -117,29 +119,29 @@ private def originalTestedAdmittedEndpointComparison
       intro S T f
       apply NatTrans.ext
       funext x
-      have hn : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T)
-          (x : (terminalGroupoidFamily (B := CommAlgCat.{r} R)).obj (.mk S)),
+      have hn : ∀ {S T : B} (f : S ⟶ T)
+          (x : (terminalGroupoidFamily (B := B)).obj (.mk S)),
           ((bv.comp nk).naturality f).hom.app x ≫
               ((diagramGroupoidFamily n Kfix).map f.toLoc).toFunctor.map
                 ((point S).hom.app x) =
             (point T).hom.app
-              (((terminalGroupoidFamily (B := CommAlgCat.{r} R)).map f.toLoc).toFunctor.obj x) ≫
-              (((FamilyComparison.identity (terminalGroupoidFamily (B := CommAlgCat.{r} R))).comp
+              (((terminalGroupoidFamily (B := B)).map f.toLoc).toFunctor.obj x) ≫
+              (((FamilyComparison.identity (terminalGroupoidFamily (B := B))).comp
                 bu).naturality f).hom.app x := by
         intro S T f x
         rcases x with ⟨⟨⟩⟩
         have terminalObj :
-            ((terminalGroupoidFamily (B := CommAlgCat.{r} R)).map f.toLoc).toFunctor.obj
+            ((terminalGroupoidFamily (B := B)).map f.toLoc).toFunctor.obj
                 (Discrete.mk PUnit.unit) = Discrete.mk PUnit.unit := rfl
-        have pointHom (A : CommAlgCat.{r} R) :
+        have pointHom (A : B) :
             (point A).hom.app (Discrete.mk PUnit.unit) =
-              (originalFixedPointNativeSquare nk (Core.mk fixed) A).hom.app
+              (basedFixedPointNativeSquare anchor nk (Core.mk fixed) A).hom.app
                 (Discrete.mk PUnit.unit) := by
-          change (originalFixedPointNativeSquare nk (Core.mk fixed) A).hom.app
+          change (basedFixedPointNativeSquare anchor nk (Core.mk fixed) A).hom.app
               (Discrete.mk PUnit.unit) ≫ 𝟙 _ = _
           exact Category.comp_id _
         have identityNaturality :
-            (((FamilyComparison.identity (terminalGroupoidFamily (B := CommAlgCat.{r} R))).comp
+            (((FamilyComparison.identity (terminalGroupoidFamily (B := B))).comp
               bu).naturality f).hom.app (Discrete.mk PUnit.unit) =
             (bu.naturality f).hom.app (Discrete.mk PUnit.unit) := by
           change (bu.app T).map (𝟙 (Discrete.mk PUnit.unit)) ≫
@@ -154,17 +156,17 @@ private def originalTestedAdmittedEndpointComparison
             ((diagramGroupoidFamily n Kfix).map f.toLoc).toFunctor.map
               ((point S).hom.app (Discrete.mk PUnit.unit)) =
           (point T).hom.app
-              (((terminalGroupoidFamily (B := CommAlgCat.{r} R)).map f.toLoc).toFunctor.obj
+              (((terminalGroupoidFamily (B := B)).map f.toLoc).toFunctor.obj
                 (Discrete.mk PUnit.unit)) ≫
-            (((FamilyComparison.identity (terminalGroupoidFamily (B := CommAlgCat.{r} R))).comp
+            (((FamilyComparison.identity (terminalGroupoidFamily (B := B))).comp
               bu).naturality f).hom.app (Discrete.mk PUnit.unit)
         rw [terminalObj, pointHom S, pointHom T, identityNaturality]
         exact (Category.assoc _ _ _).trans
-          (originalFixedPointNativeSquare_naturality
+          (basedFixedPointNativeSquare_naturality anchor
             (M := diagramGroupoidFamily m Kfix) (N := diagramGroupoidFamily n Kfix)
             nk (Core.mk fixed) (S := S) (T := T) f)
       have original := originalDiagramCell_sixFace
-        (FamilyComparison.identity (terminalGroupoidFamily (B := CommAlgCat.{r} R)))
+        (FamilyComparison.identity (terminalGroupoidFamily (B := B)))
         bv bu nk point hn f x
       simpa only [CatCospanTransform.comp, CatCommSq.vComp_iso_hom_app, Iso.symm_hom,
         NatTrans.comp_app, Functor.whiskerLeft_app, Functor.whiskerRight_app,
@@ -174,7 +176,7 @@ private def originalTestedAdmittedEndpointComparison
 
   -- The actual constructor and declared endpoint differ only by thin wrappers
   -- and the literal (LocallyDiscrete.mk S).as projection in the fixed value.
-  dsimp only [m, n, av, au, bv, bu, coefficientDiagramRecordEndpointFamily,
+  dsimp only [m, n, av, au, bv, bu, basedDiagramRecordEndpointFamily,
     endpointChangeFamily, LocallyDiscrete.as] at actualComparison ⊢
   exact actualComparison
 
@@ -182,15 +184,16 @@ end TestedOriginalAdmittedSquares
 
 section TestedOriginalConditionalConsumer
 attribute [local instance] NativeDecoratedTransport.originalJointAdmittedGroupoid
-variable {R : Type r} [CommRing R]
+variable {B : Type r} [Category.{hr} B]
+  (anchor : CompletionCoefficientAnchor B)
   {A : Type a} [Category.{ha} A] {I : Type b} [Category.{hb} I]
   (familyV familyU : CoefficientTheoryFamily.{a,b,ha,hb,hw,w} A I)
-  (tests : CommAlgCat.{r} R ⥤ A) (J : Type j) [Category.{hj} J]
+  (tests : B ⥤ A) (J : Type j) [Category.{hj} J]
   (native : FamilyComparison (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV))
     (tests.toPseudoFunctor.comp (totalCoefficientFamily familyU)))
   {Kfix : Type k} [Category.{hk} Kfix] (ι : Kfix ⥤ J)
   (fixed : Kfix ⥤ (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV)).obj
-    (.mk (CommAlgCat.of R R))) (hinj : Function.Injective ι.obj)
+    (.mk anchor.base)) (hinj : Function.Injective ι.obj)
   (DV : ParameterData.{_,_,q,hq} (nativeTestedPrimitiveDiagramRecordFamily familyV tests J))
   (DU : ParameterData.{_,_,q,hq} (nativeTestedPrimitiveDiagramRecordFamily familyU tests J))
   (parameters : ∀ S, DV.decoration S ⟶
@@ -207,27 +210,27 @@ then apply the existing endpoint and arbitrary-selector strict constructors.
 The original K-diagram, every primitive H, witness, outer alpha and evaluation
 are retained; no resulting admitted comparison, point or strict equivalence
 is a new material input. -/
-def nativeTestedOriginalDiagramConditionalStrictTransport :=
+def nativeBasedOriginalDiagramConditionalStrictTransport :=
   fun unitFiber compositionFiber
       (extraV : ∀ S, Records (DV.decoration S) → Prop)
       (extraU : ∀ S, Records (DU.decoration S) → Prop)
-      (keepV : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T) x, extraV S x →
+      (keepV : ∀ {S T : B} (f : S ⟶ T) x, extraV S x →
         extraV T ((recordMap ((nativeTestedPrimitiveDiagramRecordFamily familyV tests J).map f.toLoc).toFunctor
           (DV.decoration S) (DV.decoration T) (DV.map f)).obj x))
-      (keepU : ∀ {S T : CommAlgCat.{r} R} (f : S ⟶ T) x, extraU S x →
+      (keepU : ∀ {S T : B} (f : S ⟶ T) x, extraU S x →
         extraU T ((recordMap ((nativeTestedPrimitiveDiagramRecordFamily familyU tests J).map f.toLoc).toFunctor
           (DU.decoration S) (DU.decoration T) (DU.map f)).obj x))
       (keepContext : ∀ S x, extraV S x → extraU S
         ((recordMap ((originalTestedPrimitiveContext familyV familyU tests J native).app S)
           (DV.decoration S) (DU.decoration S) (parameters S)).obj x)) =>
-  letI _nativeAdmittedV (S : CommAlgCat.{r} R) :
+  letI _nativeAdmittedV (S : B) :
       Groupoid ((admittedFamily DV coherentV extraV (@keepV)).obj (.mk S)) :=
     @Groupoid.ofIsGroupoid
       ((admittedFamily DV coherentV extraV (@keepV)).obj (.mk S))
       (Cat.str ((admittedFamily DV coherentV extraV (@keepV)).obj (.mk S)))
       (inferInstanceAs (IsGroupoid
         ((show ObjectProperty (Records (DV.decoration S)) from extraV S).FullSubcategory)))
-  letI _nativeAdmittedU (S : CommAlgCat.{r} R) :
+  letI _nativeAdmittedU (S : B) :
       Groupoid ((admittedFamily DU coherentU extraU (@keepU)).obj (.mk S)) :=
     @Groupoid.ofIsGroupoid
       ((admittedFamily DU coherentU extraU (@keepU)).obj (.mk S))
@@ -240,28 +243,29 @@ def nativeTestedOriginalDiagramConditionalStrictTransport :=
   let totalU := tests.toPseudoFunctor.comp (totalCoefficientFamily familyU)
   let admittedV := admittedFamily DV coherentV extraV (@keepV)
   let admittedU := admittedFamily DU coherentU extraU (@keepU)
-  let fixedV (S : CommAlgCat.{r} R) :=
-    fixed ⋙ (totalV.map (coefficientStructureMap S).toLoc).toFunctor
-  let fixedU (S : CommAlgCat.{r} R) :=
-    (fixed ⋙ native.app (CommAlgCat.of R R)) ⋙
-      (totalU.map (coefficientStructureMap S).toLoc).toFunctor
-  let recordsV (S : CommAlgCat.{r} R) : (admittedV.obj (.mk S) : Type _) ⥤
+  let fixedV (S : B) :=
+    fixed ⋙ (totalV.map (anchor.arrow S).toLoc).toFunctor
+  let fixedU (S : B) :=
+    (fixed ⋙ native.app anchor.base) ⋙
+      (totalU.map (anchor.arrow S).toLoc).toFunctor
+  let recordsV (S : B) : (admittedV.obj (.mk S) : Type _) ⥤
       Core (J ⥤ (totalV.obj (.mk S) : Type _)) :=
     (originalTestedAdmittedReadout familyV tests J DV coherentV extraV (@keepV)).app S
-  let recordsU (S : CommAlgCat.{r} R) : (admittedU.obj (.mk S) : Type _) ⥤
+  let recordsU (S : B) : (admittedU.obj (.mk S) : Type _) ⥤
       Core (J ⥤ (totalU.obj (.mk S) : Type _)) :=
     (originalTestedAdmittedReadout familyU tests J DU coherentU extraU (@keepU)).app S
   originalConditionalStrictPair
-    (PV := coefficientDiagramRecordEndpointFamily
+    (PV := basedDiagramRecordEndpointFamily anchor
       (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV))
       (admittedFamily DV coherentV extraV (@keepV))
       (originalTestedAdmittedReadout familyV tests J DV coherentV extraV (@keepV)) ι fixed)
-    (PU := coefficientDiagramRecordEndpointFamily
+    (PU := basedDiagramRecordEndpointFamily anchor
       (tests.toPseudoFunctor.comp (totalCoefficientFamily familyU))
       (admittedFamily DU coherentU extraU (@keepU))
       (originalTestedAdmittedReadout familyU tests J DU coherentU extraU (@keepU))
-      ι (fixed ⋙ native.app (CommAlgCat.of R R)))
+      ι (fixed ⋙ native.app anchor.base))
     (originalTestedAdmittedEndpointComparison
+      (anchor := anchor)
       (familyV := familyV) (familyU := familyU) (tests := tests) (J := J) (native := native)
       (DV := DV) (DU := DU) (parameters := parameters) (witness := @witness)
       (fiberNatural := @fiberNatural) (coherentV := coherentV) (coherentU := coherentU)
@@ -293,4 +297,22 @@ def nativeTestedOriginalDiagramConditionalStrictTransport :=
 
 end TestedOriginalConditionalConsumer
 
+section AlgebraBased
+variable {R : Type r} [CommRing R]
+  {A : Type a} [Category.{ha} A] {I : Type b} [Category.{hb} I]
+  (familyV familyU : CoefficientTheoryFamily.{a,b,ha,hb,hw,w} A I)
+  (tests : CommAlgCat.{r} R ⥤ A) (J : Type j) [Category.{hj} J]
+  (native : FamilyComparison (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV))
+    (tests.toPseudoFunctor.comp (totalCoefficientFamily familyU)))
+  {K : Type k} [Category.{hk} K] (ι : K ⥤ J)
+  (fixed : K ⥤ (tests.toPseudoFunctor.comp (totalCoefficientFamily familyV)).obj
+    (.mk (CommAlgCat.of R R))) (hinj : Function.Injective ι.obj)
+
+/-- Over coefficient algebras the actual base and every structural arrow
+are the original coefficient ring and its original algebra structure maps. -/
+def nativeTestedOriginalDiagramConditionalStrictTransport :=
+  nativeBasedOriginalDiagramConditionalStrictTransport (algebraCompletionCoefficientAnchor R)
+    familyV familyU tests J native ι fixed hinj
+
+end AlgebraBased
 end SHIGURE.ConstrainedChanges
