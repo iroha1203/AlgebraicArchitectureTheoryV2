@@ -6,7 +6,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHorizontalInverses
 
 The induced category retains the original fixed objects and their whole
 native morphisms. A wide subcategory then selects the arrows preserving
-the original shared names and carrier identities.
+the original shared names and carrier identities. A full subcategory on
+these objects would still admit arrows that alter those data.
 -/
 
 universe u j h

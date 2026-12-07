@@ -11,6 +11,7 @@ open NativeSetFixedTheory (ObservationSort)
 open NativeSetFixedTheory.ObservationExamples (values)
 open ObservationFixture (presentation declarations selectedTheory)
 
+/-- The two indices connected by the original chosen theory arrow. -/
 abbrev Index := Fin 2
 
 /-- The two indices carry the existing unary observation presentation and its
