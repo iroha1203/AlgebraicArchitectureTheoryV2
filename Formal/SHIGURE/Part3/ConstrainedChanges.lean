@@ -421,5 +421,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCove
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointExactRecovery
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNativeRecovery
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNoRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingContextChiCompatibility
 
 /-! # Admissible rules and conditional changes with fixed identification -/
