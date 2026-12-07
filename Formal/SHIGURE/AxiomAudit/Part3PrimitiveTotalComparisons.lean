@@ -24,6 +24,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStateExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisonRejection
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedPrimitiveMaps
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedTransport
 import Formal.SHIGURE.Part3.SemanticChanges.CopyingSharedCarrierIdentity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingPrimitiveTotalArrows
@@ -45,6 +46,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingWholeFixedComparisonExa
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingWholeFixedComparisonReadbackExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedChosenComparisonFixture
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenComparisonArrows
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenComparisonCarriers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenFixedComparisonExamples
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
@@ -401,6 +406,30 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_readout,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_not_evaluation,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_not_compatible,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.carrier_eq,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.FixesCarriers,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.mk,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.modelHom,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.fixes,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.ext,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.modelHom_id,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.Hom.modelHom_comp,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.forget,
+  SHIGURE.SemanticChanges.CopyingTheory.fixedPullbackEndpoint,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedPrimitiveModelMap,
+  SHIGURE.SemanticChanges.CopyingTheory.fixedPrimitiveHomEquiv,
+  SHIGURE.SemanticChanges.CopyingTheory.fixedPrimitiveHomEquiv_onSort,
+  SHIGURE.SemanticChanges.CopyingTheory.fixedPrimitiveHomEquiv_raw_roundtrip,
+  SHIGURE.SemanticChanges.CopyingTheory.fixedPrimitiveHomEquiv_hom_roundtrip,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.valueSignature,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.valueNames,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.valueData,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.fixedSource,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.fixed_copying_positive_noninjective,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.valueEndpoint,
+  SHIGURE.SemanticChanges.CopyingTheory.FixedExamples.lawful_value_collapse_not_fixed,
   SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.modelEq_onSort,
   SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.fixes_modelEq,
   SHIGURE.SemanticChanges.CopyingTheory.FixedCopyingModel.eq_of_model_eq,
@@ -533,21 +562,72 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.CopyingCompatible,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.copyingState_eq,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.copyingReduct_pullback,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedHom,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedPrimitive,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedTarget,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedSource,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copyingPrimitive,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedTarget_observation,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedSource_observation,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copied_wrongDesignation_not_compatible,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.copyingTargetState,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.CopyingEvaluationCompatible,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.copyingEvaluation_of_compatible,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedHom_of_evaluation,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedPrimitive_of_evaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedHom,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.readCopying_fixedPrimitive,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedTarget,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copied_designated_evaluation,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copied_wrongDesignation_not_evaluation
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedSource,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copyingPrimitive,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedTarget_observation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copiedSource_observation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copied_wrongDesignation_not_evaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.copied_wrongDesignation_not_compatible,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.Index,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.point,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.presentation,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.chosen,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.declarations,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.ctx,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.selectedTheory,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.row,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.toOriginal,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.valueSort,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.names,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.realize,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.includeFiber,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.realizeTotal,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.sourceFixed,
+  SHIGURE.SemanticChanges.CopyingFixedChosenComparisonFixture.targetFixed,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.sourceModel,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.targetModel,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.source,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.target,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.sourceReduct,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.targetReduct,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.originalNativeMap,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveNativeSource,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveNativeTarget,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negativeNativeSource,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.wholeHom,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveIso,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negativeIso,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.pullId,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.sourcePullback,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.targetPullback,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveIso_source_state,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveIso_target_state,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negativeIso_source_state,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveIso_source_base,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveIso_target_base,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.originalH,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.originalH_noninjective,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveData,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negativeData,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveSource,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveTarget,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negativeSource,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveSourceTheory,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveTargetTheory,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_allEndpointsFixShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_not_allEndpointsFixShared,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positiveReadback,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.positive_roundtrip,
+  SHIGURE.SemanticChanges.NativeCopyingChosenFixedComparisonExamples.negative_has_no_fixed_preimage
 ]
 
 end SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons

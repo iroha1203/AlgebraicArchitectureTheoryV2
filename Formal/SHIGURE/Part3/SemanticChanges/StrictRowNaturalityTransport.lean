@@ -16,8 +16,6 @@ theorem TheoryRows.change_naturality_eqTransport
     (rows : TheoryRows.{cu,cv,iu,iv,u,v} C I)
     {R S : C} (b : R ⟶ S) {i l : LocallyDiscrete I} (f : i ⟶ l) :
     (rows.change b).naturality f = eqToIso (rows.square b f.as) := by
-  let p := rows.square b f.as
-  change Cat.Hom.isoMk (eqToIso (congrArg Cat.Hom.toFunctor p)) = eqToIso p
-  rw [← TheoryRows.natIso_transport p, Cat.Hom.isoMk_toNatIso]
+  rfl
 
 end SHIGURE.SemanticChanges

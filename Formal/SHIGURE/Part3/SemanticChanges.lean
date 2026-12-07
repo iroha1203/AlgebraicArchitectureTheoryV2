@@ -420,5 +420,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingWholeFixedComparisonExa
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingWholeFixedComparisonReadbackExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.CopyingFixedChosenComparisonFixture
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenComparisonArrows
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenComparisonCarriers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingChosenFixedComparisonExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

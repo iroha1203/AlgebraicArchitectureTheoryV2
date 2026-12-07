@@ -59,7 +59,6 @@ theorem TheoryRows.change_preservesFiber
     P A.base ((Pseudofunctor.CoGrothendieck.map (rows.change b)).map f).fiber := by
   let p := rows.square b f.base.op.toLoc.as
   refine strictTotalMap_preservesFiber (rows.change b) P append f p ?_ hf
-  change Cat.Hom.isoMk (eqToIso (congrArg Cat.Hom.toFunctor p)) = eqToIso p
-  rw [← TheoryRows.natIso_transport p, Cat.Hom.isoMk_toNatIso]
+  rfl
 
 end SHIGURE.SemanticChanges

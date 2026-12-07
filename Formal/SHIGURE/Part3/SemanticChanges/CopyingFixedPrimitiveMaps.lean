@@ -157,7 +157,7 @@ namespace FixedExamples
 open CopyingPrimitiveExamples
 
 /-- The actual fixed vocabulary contains the value carrier once and no variable primitives. -/
-private def valueSignature : Signature.{0} where
+def valueSignature : Signature.{0} where
   SortType := PUnit
   Total := Empty
   Rel := Empty
@@ -169,7 +169,7 @@ private def valueSignature : Signature.{0} where
   quantityArity e := nomatch e
 
 /-- Include the single shared value carrier in the original two-sort vocabulary. -/
-private def valueNames : Subsignature valueSignature PrimitiveComparisonExamples.signature :=
+def valueNames : Subsignature valueSignature PrimitiveComparisonExamples.signature :=
   ⟨{ onSort := fun _ => true
      onTotal := fun e => nomatch e
      onRel := fun e => nomatch e
@@ -207,10 +207,10 @@ private theorem value_reduct_ext
       rfl
 
 /-- The fixed data is a native sheaf structure, not a selected isomorphism class. -/
-private def valueData := restrictDeclarations valueNames.val (endpoint false false).obj
+def valueData := restrictDeclarations valueNames.val (endpoint false false).obj
 
 /-- The independently chosen source has exactly the same shared primitive reduct. -/
-private def fixedSource :
+def fixedSource :
     FixedCopyingModel (S := PrimitiveComparisonExamples.theory) valueNames valueData :=
   ⟨endpoint true true, value_reduct_ext _ _ rfl⟩
 
@@ -260,7 +260,7 @@ private def valueCollapse :
   quantity_comm _ _ := rfl
 
 /-- The original target has exactly the same literal prescribed value reduct. -/
-private def valueEndpoint :
+def valueEndpoint :
     FixedCopyingModel (S := PrimitiveComparisonExamples.theory) valueNames valueData :=
   ⟨endpoint false false, rfl⟩
 
