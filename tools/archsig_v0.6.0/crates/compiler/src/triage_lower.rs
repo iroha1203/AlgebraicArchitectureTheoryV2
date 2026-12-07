@@ -323,15 +323,19 @@ fn enumerate_with_expansion(
     const MAX_EXPAND_ROUNDS: usize = 16;
     let mut seen: BTreeSet<String> = active_coords.iter().map(|(c, _, _)| c.clone()).collect();
     for _ in 0..MAX_EXPAND_ROUNDS {
+        let mut round_missing = BTreeSet::new();
         match enumerate_allowed_tuples(
             lc,
             inv,
             active_coords,
             bindings,
             pin_non_candidate_known,
-            missing_slots,
+            &mut round_missing,
         )? {
-            Ok(res) if res.extra_coords.is_empty() => return Ok(Ok(res)),
+            Ok(res) if res.extra_coords.is_empty() => {
+                missing_slots.extend(round_missing);
+                return Ok(Ok(res));
+            }
             Ok(res) => {
                 let mut added = false;
                 for extra in res.extra_coords {

@@ -580,3 +580,239 @@ archmap R13F5Map using R13F5Sch {
         "{d_mix:?}"
     );
 }
+
+#[test]
+fn rerun13_pr6892_outer_match_and_when_guard_quant_triage_and_diff() {
+    let schema = r#"
+schema R13OuterMatchSch version 1 {
+  entity Parent "pa" {
+    mode: Z "mode";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R13OuterMatchLaw using R13OuterMatchSch {
+  invariant required outer_match(p: Parent) {
+    match p.mode {
+      0 => true;
+      _ => forall c: Child . c.k <= p.cap;
+    }
+  }
+  invariant required guarded_quant(p: Parent)
+    when p.mode == 1
+  {
+    forall c: Child . c.k <= p.cap
+  }
+}
+"#;
+    let map_triage = r#"
+archmap R13OuterMatchTriMap using R13OuterMatchSch {
+  origin o_parent observed via runtime_observation @ "r13m.rs:1";
+  origin o2 proposed via llm_candidate @ "r13m.rs:2";
+  origin o3 proposed via static_analysis @ "r13m.rs:3";
+  origin o4 proposed via human_adopted @ "r13m.rs:4";
+  origin o5 proposed via llm_candidate @ "r13m.rs:5";
+  origin o6 proposed via static_analysis @ "r13m.rs:6";
+
+  snapshot s1 by o_parent {
+    subject p1: Parent { cap = 10; }
+    subject p2: Parent { mode = 0; cap = 1000; }
+    subject ch2: Child { parent = @s1/p2; }
+    candidate p1.cap = 30 by o4;
+    candidate p1.mode = 0 by o5;
+    candidate p1.mode = 1 by o2;
+    candidate ch2.k = 5 by o6;
+    candidate ch2.k = 20 by o3;
+  }
+}
+"#;
+    let ir_t = compile_inline(schema, law, map_triage);
+    let ctx_t = CompileCtx {
+        ir: &ir_t,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    let (e_match, ev_match) = compile_and_run_triage(
+        &ctx_t,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R13OuterMatchLaw.outer_match".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_match.verdict, Verdict::Refuted, "{e_match:?}");
+    let ms = ev_match.certificates["multisource"]
+        .as_obj("multisource")
+        .unwrap();
+    let conflicts = ms
+        .get("minimal_conflict_sets")
+        .and_then(|v| v.as_arr("minimal_conflict_sets").ok())
+        .unwrap();
+    assert!(!conflicts.is_empty(), "expected conflict sets: {ms:?}");
+    let has_3_source_mus = conflicts.iter().any(|cset| {
+        let items: Vec<&str> = cset
+            .as_arr("set")
+            .unwrap()
+            .iter()
+            .filter_map(|x| x.as_str("sid").ok())
+            .collect();
+        items.iter().any(|s| s.contains("o_parent"))
+            && items.iter().any(|s| s.contains("o2"))
+            && items.iter().any(|s| s.contains("o3"))
+    });
+    assert!(has_3_source_mus, "missing [o_parent, o2, o3] MUS: {ms:?}");
+
+    let (e_guard, _) = compile_and_run_triage(
+        &ctx_t,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R13OuterMatchLaw.guarded_quant".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_guard.verdict, Verdict::Refuted, "{e_guard:?}");
+
+    let map_diff = r#"
+archmap R13OuterMatchDiffMap using R13OuterMatchSch {
+  origin o1 observed via runtime_observation @ "r13m.rs:20";
+
+  snapshot v1 by o1 {
+    subject p1: Parent { mode = 0; cap = 10; }
+    subject p2: Parent { mode = 0; cap = 1000; }
+    subject ch2: Child { parent = @v1/p2; k = 5; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { mode = 1; cap = 20; }
+    subject p2: Parent { mode = 0; cap = 1000; }
+    subject ch2: Child { parent = @v2/p2; k = 15; }
+  }
+}
+"#;
+    let ir_d = compile_inline(schema, law, map_diff);
+    let ctx_d = CompileCtx {
+        ir: &ir_d,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (d_match, ev_diff) = compile_and_run_diff(
+        &ctx_d,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R13OuterMatchLaw.outer_match".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(d_match.verdict, Verdict::Established, "{d_match:?}");
+    let cone = cone_strs(&ev_diff);
+    for req_coord in ["ch2.k", "p1.cap", "p1.mode"] {
+        assert!(
+            cone.contains(&req_coord.to_owned()),
+            "missing `{req_coord}` in outer_match diff cone: {cone:?}"
+        );
+    }
+}
+
+#[test]
+fn rerun13_f3_triage_lower_fail_closed_and_candidate_satisfied_missing() {
+    let schema = r#"
+schema R13F3Sch version 1 {
+  entity Helper "hp" {
+    limit_k: Z "limit";
+  }
+  entity Item "it" {
+    flag: Bool "flag";
+    x: Z "x";
+    h: Option<Ref<Helper>> "h";
+  }
+}
+"#;
+    let law = r#"
+law R13F3Law using R13F3Sch {
+  invariant required check_flag_and_x(it: Item) {
+    match it.h {
+      none => it.flag and (it.x <= 10);
+      some(hp) => it.x <= hp.limit_k;
+    }
+  }
+  invariant required check_x_only(it: Item) {
+    it.x <= 10
+  }
+}
+"#;
+    let map = r#"
+archmap R13F3Map using R13F3Sch {
+  origin o1 observed via runtime_observation @ "r13_f3.rs:1";
+  origin o2 proposed via llm_candidate @ "r13_f3.rs:2";
+
+  snapshot s_nonscalar_miss by o1 {
+    subject it1: Item { flag = true; }
+    candidate it1.x = 5 by o2;
+  }
+
+  snapshot s_cand_ok by o1 {
+    subject it1: Item { flag = true; h = none; }
+    candidate it1.x = 5 by o2;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    let (e_miss, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_nonscalar_miss".to_owned()),
+            targets: vec!["R13F3Law.check_flag_and_x".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_miss.verdict, Verdict::Undetermined, "{e_miss:?}");
+    assert!(
+        e_miss
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str()),
+        "{e_miss:?}"
+    );
+    assert!(
+        !e_miss.missing_slots.is_empty(),
+        "expected uncovered missing slot retained: {e_miss:?}"
+    );
+
+    let (e_ok, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_cand_ok".to_owned()),
+            targets: vec!["R13F3Law.check_x_only".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_ok.verdict, Verdict::Established, "{e_ok:?}");
+    assert!(
+        e_ok.missing_slots.is_empty(),
+        "expected empty missing_slots once candidate satisfied: {e_ok:?}"
+    );
+}
