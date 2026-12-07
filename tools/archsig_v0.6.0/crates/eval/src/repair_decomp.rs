@@ -20,7 +20,7 @@ use archsig_ir::{
 };
 use archsig_lang::ast::law::InvariantRole;
 use num_bigint::BigInt;
-use std::cmp::Reverse;
+use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 pub(crate) struct DecomposedRepairArgs<'a> {
@@ -37,11 +37,41 @@ pub(crate) struct DecomposedRepairArgs<'a> {
     pub control: Option<&'a Control>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct OrdRat(IrRat);
+
+impl PartialOrd for OrdRat {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for OrdRat {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.cmp_math(&other.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct ComponentSolution {
     cost: IrRat,
     changed_count: usize,
     assignments: BTreeMap<(String, String), (IrValue, IrRat, bool)>,
+}
+
+impl PartialOrd for ComponentSolution {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ComponentSolution {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.cost
+            .cmp_math(&other.cost)
+            .then_with(|| self.changed_count.cmp(&other.changed_count))
+            .then_with(|| self.assignments.cmp(&other.assignments))
+    }
 }
 
 type UndeterminedInfo = (UndeterminedCode, String, BTreeSet<SlotKey>);
@@ -86,7 +116,7 @@ fn evaluate_component_candidate(
             };
             for rid in roots {
                 let mut sub_binds = args.bindings.clone();
-                sub_binds.insert(pname.clone(), (args.snap_id.to_owned(), rid));
+                sub_binds.insert((*pname).clone(), (args.snap_id.to_owned(), rid));
                 let opts = VerifyEvalOptions {
                     snapshot: Some(args.snap_id.to_owned()),
                     targets: vec![inv.qname.clone()],
@@ -162,51 +192,44 @@ fn evaluate_component_candidate(
                     .cloned()
                     .collect()
             });
-        if args.ch.params.len() == 1
-            && args.ch.params[0]
-                .1
-                .is_entity_or_arrow()
-            && local_when.is_none()
-        {
-            let (pname, pty) = &args.ch.params[0];
-            if let Some(tq) = type_qname(pty) {
-                let roots: Vec<String> = snap
-                    .subjects_by_type
-                    .get(&tq)
-                    .map(|ids| {
-                        ids.iter()
-                            .filter(|id| comp_subjects.contains(*id))
-                            .cloned()
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                for rid in roots {
-                    let mut sub_binds = args.bindings.clone();
-                    sub_binds.insert(pname.clone(), (args.snap_id.to_owned(), rid));
-                    let gopts = VerifyEvalOptions {
-                        snapshot: Some(args.snap_id.to_owned()),
-                        targets: args.effective_targets.to_vec(),
-                        bindings: sub_binds,
-                        overlay: overlay.cloned(),
-                        excluded_subjects: None,
-                    };
-                    match check_goal_exprs(
-                        args.ir,
-                        args.snap_id,
-                        args.ch,
-                        &gopts,
-                        None,
-                        args.control,
-                    )? {
-                        GoalCheck::True => {}
-                        GoalCheck::False => return Ok(Err(None)),
-                        GoalCheck::Unknown(ms) => {
-                            return Ok(Err(Some((
-                                UndeterminedCode::UnobservedDependency,
-                                format!("change `{}` goal depends on unobserved slot(s)", args.ch.qname),
-                                ms,
-                            ))));
-                        }
+        let ch_entity_params: Vec<_> = args
+            .ch
+            .params
+            .iter()
+            .filter_map(|(pname, pty)| type_qname(pty).map(|tq| (pname, tq)))
+            .collect();
+        if ch_entity_params.len() == 1 && local_when.is_none() {
+            let (pname, tq) = &ch_entity_params[0];
+            let roots: Vec<String> = snap
+                .subjects_by_type
+                .get(tq)
+                .map(|ids| {
+                    ids.iter()
+                        .filter(|id| comp_subjects.contains(*id))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            for rid in roots {
+                let mut sub_binds = args.bindings.clone();
+                sub_binds.insert((*pname).clone(), (args.snap_id.to_owned(), rid));
+                let gopts = VerifyEvalOptions {
+                    snapshot: Some(args.snap_id.to_owned()),
+                    targets: args.effective_targets.to_vec(),
+                    bindings: sub_binds,
+                    overlay: overlay.cloned(),
+                    excluded_subjects: None,
+                };
+                match check_goal_exprs(args.ir, args.snap_id, args.ch, &gopts, None, args.control)?
+                {
+                    GoalCheck::True => {}
+                    GoalCheck::False => return Ok(Err(None)),
+                    GoalCheck::Unknown(ms) => {
+                        return Ok(Err(Some((
+                            UndeterminedCode::UnobservedDependency,
+                            format!("change `{}` goal depends on unobserved slot(s)", args.ch.qname),
+                            ms,
+                        ))));
                     }
                 }
             }
@@ -256,19 +279,6 @@ fn evaluate_component_candidate(
             ),
             ms,
         )))),
-    }
-}
-
-trait IsEntityOrArrow {
-    fn is_entity_or_arrow(&self) -> bool;
-}
-
-impl IsEntityOrArrow for archsig_lang::check::schema::ResolvedType {
-    fn is_entity_or_arrow(&self) -> bool {
-        matches!(
-            self,
-            Self::Entity(_) | Self::Ref(_) | Self::Owned { .. } | Self::Arrow(_)
-        )
     }
 }
 
@@ -399,30 +409,33 @@ pub(crate) fn solve_decomposed_finite_repair(
 
     let mut healthy_assignments: BTreeMap<(String, String), IrValue> = BTreeMap::new();
     let mut unhealthy_comp_sols: Vec<Vec<ComponentSolution>> = Vec::new();
-    let check_global_goals = args.ch.params.len() == 1 || args.ch.goal_exprs.is_empty();
+    let mut first_comp_undet: Option<UndeterminedInfo> = None;
+    let check_global_goals = !args.ch.goal_exprs.is_empty();
 
     for slot_indices in &components {
         let rep = dsu.find(subj_to_idx[&args.slots[slot_indices[0]].subject_id]);
         let comp_subjs = &comp_subjects_map[&rep];
-        let baseline_ok = matches!(
-            evaluate_component_candidate(
-                &args,
-                snap,
-                &invs,
-                comp_subjs,
-                None,
-                check_global_goals
-            )?,
-            Ok(())
-        );
+        let all_have_baseline = slot_indices
+            .iter()
+            .all(|&si| args.slots[si].baseline.is_some());
+        let baseline_ok = all_have_baseline
+            && matches!(
+                evaluate_component_candidate(
+                    &args,
+                    snap,
+                    &invs,
+                    comp_subjs,
+                    None,
+                    check_global_goals
+                )?,
+                Ok(())
+            );
         if baseline_ok {
             for &si in slot_indices {
                 let sl = &args.slots[si];
                 if let Some(b) = &sl.baseline {
-                    healthy_assignments.insert((sl.subject_id.clone(), sl.field_name.clone()), b.clone());
-                } else if let Some((first_v, _)) = sl.choices.first() {
                     healthy_assignments
-                        .insert((sl.subject_id.clone(), sl.field_name.clone()), first_v.clone());
+                        .insert((sl.subject_id.clone(), sl.field_name.clone()), b.clone());
                 }
             }
             continue;
@@ -461,6 +474,11 @@ pub(crate) fn solve_decomposed_finite_repair(
                 },
             });
         }
+        if first_comp_undet.is_none()
+            && let Some(undet) = cctx.saw_undet
+        {
+            first_comp_undet = Some(undet);
+        }
         cctx.valid.sort();
         unhealthy_comp_sols.push(cctx.valid);
     }
@@ -468,6 +486,7 @@ pub(crate) fn solve_decomposed_finite_repair(
     let emit_limit = args.max_candidates.unwrap_or(16).max(2).min(args.max_pts);
     let mut verified_solutions: Vec<FiniteRepairSolution> = Vec::new();
     let mut last_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
+    let mut budget_hit = false;
 
     if unhealthy_comp_sols.is_empty() {
         let candidate = build_merged_candidate(&args, &healthy_assignments, &[])?;
@@ -483,10 +502,10 @@ pub(crate) fn solve_decomposed_finite_repair(
             .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
                 add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
             });
-        let mut heap: BinaryHeap<Reverse<(IrRat, Vec<usize>)>> = BinaryHeap::new();
+        let mut heap: BinaryHeap<Reverse<(OrdRat, Vec<usize>)>> = BinaryHeap::new();
         let mut seen_idx: BTreeSet<Vec<usize>> = BTreeSet::new();
         seen_idx.insert(init_idx.clone());
-        heap.push(Reverse((init_cost, init_idx)));
+        heap.push(Reverse((OrdRat(init_cost), init_idx)));
 
         let max_attempts = emit_limit.saturating_mul(8).max(64).min(args.max_pts.max(64));
         let mut attempts = 0usize;
@@ -504,7 +523,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                             IrRat::new(0.into(), 1.into()),
                             |acc, (i, &j)| add_rat(&acc, &unhealthy_comp_sols[i][j].cost),
                         );
-                        heap.push(Reverse((nxt_cost, nxt)));
+                        heap.push(Reverse((OrdRat(nxt_cost), nxt)));
                     }
                 }
             }
@@ -521,14 +540,15 @@ pub(crate) fn solve_decomposed_finite_repair(
                     break;
                 }
             }
-            if attempts >= max_attempts {
+            if attempts >= max_attempts && !heap.is_empty() {
+                budget_hit = true;
                 break;
             }
         }
     }
 
     if verified_solutions.is_empty() {
-        if let Some((code, detail, missing_slots)) = last_undet {
+        if let Some((code, detail, missing_slots)) = last_undet.or(first_comp_undet) {
             return Ok(FiniteRepairOutcome {
                 change_qname: args.ch.qname.clone(),
                 snapshot_id: args.snap_id.to_owned(),
@@ -536,6 +556,15 @@ pub(crate) fn solve_decomposed_finite_repair(
                     code,
                     detail,
                     missing_slots,
+                },
+            });
+        }
+        if !budget_hit {
+            return Ok(FiniteRepairOutcome {
+                change_qname: args.ch.qname.clone(),
+                snapshot_id: args.snap_id.to_owned(),
+                status: FiniteRepairStatus::Refuted {
+                    detail: format!("no finite repair satisfies targets for `{}`", args.ch.qname),
                 },
             });
         }
@@ -549,7 +578,7 @@ pub(crate) fn solve_decomposed_finite_repair(
         });
     }
 
-    verified_solutions.sort_by(|a, b| a.total_cost.cmp(&b.total_cost));
+    verified_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
     let mut minimal_scopes = compute_minimal_scopes(&verified_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();

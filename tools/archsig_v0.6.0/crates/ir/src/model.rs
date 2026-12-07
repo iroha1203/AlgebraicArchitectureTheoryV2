@@ -69,6 +69,21 @@ impl IrRat {
             format!("{}/{}", self.num, self.den)
         }
     }
+
+    /// 数学的順序で有理数を比較する（既約・分母正 `den > 0` を基本とし、負分母も正規化比較）。
+    pub fn cmp_math(&self, other: &Self) -> std::cmp::Ordering {
+        let (ln, ld) = if self.den < BigInt::zero() {
+            (-&self.num, -&self.den)
+        } else {
+            (self.num.clone(), self.den.clone())
+        };
+        let (rn, rd) = if other.den < BigInt::zero() {
+            (-&other.num, -&other.den)
+        } else {
+            (other.num.clone(), other.den.clone())
+        };
+        (ln * rd).cmp(&(rn * ld))
+    }
 }
 
 /// IR 内の正規化済み観測値（`Missing` とは型レベルで分離）。

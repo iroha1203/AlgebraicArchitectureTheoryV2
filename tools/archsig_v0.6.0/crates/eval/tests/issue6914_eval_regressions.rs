@@ -5,7 +5,7 @@ use archsig_eval::{
     EvalVal, FiniteRepairOptions, FiniteRepairStatus, InvariantStatus, VerifyEvalOptions,
     eval_expr, evaluate_invariants_with_jobs, solve_finite_repair_with_options,
 };
-use archsig_ir::{IrValue, lower_bundle};
+use archsig_ir::{IrRat, IrValue, lower_bundle};
 use archsig_lang::check::check_bundle;
 use archsig_lang::parser::{
     archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
@@ -296,4 +296,193 @@ law L using S {
         other => panic!("expected first counterexample it_350, got {other:?}"),
     }
     assert!(matches!(s4[2].status, InvariantStatus::Undetermined { .. }));
+}
+
+#[test]
+fn decomposed_finite_repair_checks_goal_with_scalar_param_and_missing_slot() {
+    let schema = r#"
+schema S version 1 {
+  entity Endpoint "ep" {
+    mode: Z "m";
+    ok: Bool "ok";
+    opt: Z "opt";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required ep_ok(e: Endpoint) {
+    (e.mode == 1) or e.ok
+  }
+  change repair_ep(e: Endpoint, flag: Bool) {
+    allow e.ok = true cost 1;
+    allow e.opt = 1 cost 1;
+    allow e.opt = 2 cost 2;
+    goal e.ok' and (e.opt' == 2);
+  }
+}
+"#;
+    // e_0..e_9: 10 endpoints -> 2 * 3 per endpoint => > 16 cartesian points.
+    // e_0 fails invariant (mode=0, ok=false, opt=2);
+    // e_1 satisfies invariant via mode=1 (ok=false, opt=2) -> must NOT be pruned because goal needs ok=true;
+    // e_2 satisfies invariant (mode=0, ok=true) with MISSING opt -> must NOT be pruned & choices[1]=2 must be picked with cost+scope!
+    let mut map = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n",
+    );
+    for idx in 0..10usize {
+        if idx == 0 {
+            map.push_str("    subject e_0: Endpoint { mode = 0; ok = false; opt = 2; }\n");
+        } else if idx == 1 {
+            map.push_str("    subject e_1: Endpoint { mode = 1; ok = false; opt = 2; }\n");
+        } else if idx == 2 {
+            map.push_str("    subject e_2: Endpoint { mode = 0; ok = true; }\n");
+        } else {
+            map.push_str(&format!(
+                "    subject e_{idx}: Endpoint {{ mode = 0; ok = true; opt = 2; }}\n"
+            ));
+        }
+    }
+    map.push_str("  }\n}\n");
+
+    let mut bundle = check_inline(schema, law, &map);
+    bundle.workspace.limits.max_enum_points = 16;
+    let ir = lower_bundle(&bundle, None).unwrap();
+    let outcome = solve_finite_repair_with_options(
+        &ir,
+        "L.repair_ep",
+        Some("v0"),
+        &["L.ep_ok".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions {
+            max_candidates: Some(2),
+        },
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    let FiniteRepairStatus::Established { solutions, .. } = outcome.status else {
+        panic!("expected Established, got {:?}", outcome.status);
+    };
+    let best = &solutions[0];
+    assert!(best.reevaluation_verified);
+    assert!(
+        best.changed_scope
+            .contains(&("e_1".to_owned(), "ok".to_owned())),
+        "expected e_1.ok in changed_scope: {:?}",
+        best.changed_scope
+    );
+    assert!(
+        best.changed_scope
+            .contains(&("e_2".to_owned(), "opt".to_owned())),
+        "expected Missing slot e_2.opt in changed_scope: {:?}",
+        best.changed_scope
+    );
+    assert_eq!(best.total_cost, IrRat::new(4.into(), 1.into()));
+    assert_eq!(
+        best.assignments.get(&("e_2".to_owned(), "opt".to_owned())),
+        Some(&IrValue::Int(2.into()))
+    );
+}
+
+#[test]
+fn decomposed_finite_repair_returns_refuted_on_immutable_violation() {
+    let schema = r#"
+schema S version 1 {
+  entity Endpoint "ep" {
+    kind: Z "k";
+    ok: Bool "ok";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required ep_ok(e: Endpoint) { e.ok }
+  change repair_ep(e: Endpoint)
+    when e.kind == 1
+  {
+    allow e.ok = true cost 1;
+  }
+}
+"#;
+    // e_0..e_7 are mutable (`kind = 1`), e_0 has `ok = false`; e_8 is immutable (`kind = 0`) and violates `ok = false`.
+    let mut map = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n",
+    );
+    for idx in 0..8usize {
+        let ok = if idx == 0 { "false" } else { "true" };
+        map.push_str(&format!(
+            "    subject e_{idx}: Endpoint {{ kind = 1; ok = {ok}; }}\n"
+        ));
+    }
+    map.push_str("    subject e_8: Endpoint { kind = 0; ok = false; }\n  }\n}\n");
+
+    let mut bundle = check_inline(schema, law, &map);
+    bundle.workspace.limits.max_enum_points = 16;
+    let ir = lower_bundle(&bundle, None).unwrap();
+    let outcome = solve_finite_repair_with_options(
+        &ir,
+        "L.repair_ep",
+        Some("v0"),
+        &["L.ep_ok".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions::default(),
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    assert!(
+        matches!(outcome.status, FiniteRepairStatus::Refuted { .. }),
+        "expected Refuted on immutable violation, got {:?}",
+        outcome.status
+    );
+}
+
+#[test]
+fn decomposed_finite_repair_orders_rational_costs_mathematically() {
+    let schema = r#"
+schema S version 1 {
+  entity Endpoint "ep" {
+    tier: Z "t";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required tier_ok(e: Endpoint) { e.tier >= 1 }
+  change upgrade(e: Endpoint) {
+    allow e.tier = 2 cost 1/2;
+    allow e.tier = 1 cost 1/3;
+  }
+}
+"#;
+    let mut map = String::from(
+        "archmap M using S {\n  origin o0 observed via static_analysis @ \"a.rs:1-1\";\n  snapshot v0 by o0 {\n",
+    );
+    for idx in 0..6usize {
+        let tier = if idx < 2 { 0 } else { 1 };
+        map.push_str(&format!("    subject e_{idx}: Endpoint {{ tier = {tier}; }}\n"));
+    }
+    map.push_str("  }\n}\n");
+
+    let mut bundle = check_inline(schema, law, &map);
+    bundle.workspace.limits.max_enum_points = 16;
+    let ir = lower_bundle(&bundle, None).unwrap();
+    let outcome = solve_finite_repair_with_options(
+        &ir,
+        "L.upgrade",
+        Some("v0"),
+        &["L.tier_ok".to_owned()],
+        &BTreeMap::new(),
+        FiniteRepairOptions {
+            max_candidates: Some(1),
+        },
+        Some(&Control::unlimited()),
+    )
+    .unwrap();
+    let FiniteRepairStatus::Established { solutions, .. } = outcome.status else {
+        panic!("expected Established, got {:?}", outcome.status);
+    };
+    assert_eq!(
+        solutions[0].total_cost,
+        IrRat::new(2.into(), 3.into()),
+        "1/3 + 1/3 = 2/3 must beat 1/2 + 1/2 = 1"
+    );
 }

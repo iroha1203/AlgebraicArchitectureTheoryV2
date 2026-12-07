@@ -267,14 +267,8 @@ fn collect_coupled_type_groups(
         .iter()
         .filter_map(|(_, ty)| type_qname(ty))
         .collect();
-    if !ch.goal_exprs.is_empty() && ch.params.len() != 1 {
-        let mut group = ch_param_types.clone();
-        group.extend(ch_quant_types.iter().cloned());
-        if group.is_empty() {
-            merge_all_mutable = true;
-        } else {
-            type_groups.push(group);
-        }
+    if !ch.goal_exprs.is_empty() && ch_param_types.len() != 1 {
+        merge_all_mutable = true;
     }
     for qt in ch_quant_types {
         let mut group = vec![qt];
