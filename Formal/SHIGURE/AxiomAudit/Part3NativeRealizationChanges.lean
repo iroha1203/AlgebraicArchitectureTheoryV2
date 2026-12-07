@@ -19,6 +19,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
 
 /-! # Kernel audit for original native changes in all realization modes -/
 
+namespace SHIGURE.AxiomAudit.Part3NativeRealizationChanges
+
+/-- The audit namespace contains a local declaration for its whole-module check. -/
+theorem auditNonempty : True := True.intro
+
 #shigure_assert_standard_axioms_of [
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.RawChange,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.toArrow,
@@ -488,3 +493,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
   SHIGURE.SemanticChanges.TotalModificationTransport.mapModificationIso_state,
   SHIGURE.SemanticChanges.TotalModificationTransport.mapModificationIso_native_recovered
 ]
+
+end SHIGURE.AxiomAudit.Part3NativeRealizationChanges
+
+#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3NativeRealizationChanges

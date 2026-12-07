@@ -33,11 +33,20 @@ abbrev actualSemantics (C : D.ClosedContextFamily) (R : CommRingCat.{u}) : Theor
   (ContextFamilies.chosenCoefficientFamily D C).obj ⟨R⟩
 
 /-- Independent original indices, whole rank-and-model endpoints and all natural linear primitive data. -/
-abbrev OriginalData (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :=
-  Σ i : J, Σ t : J, Σ v : i ⟶ t,
-    Σ A : NaturalModels R (DeclarationContext.Selected.theory (C.val i)),
-      Σ B : NaturalModels R (DeclarationContext.Selected.theory (C.val t)),
-        NaturalLinearPrimitiveChange (C.property.representative v).restrictedInterpretation A.2 B.2
+structure OriginalData (C : D.ClosedContextFamily) (R : CommRingCat.{u}) where
+  /-- The independently supplied original source index. -/
+  source : J
+  /-- The independently supplied original target index. -/
+  target : J
+  /-- The entire original quotient theory arrow between the two indices. -/
+  theoryArrow : source ⟶ target
+  /-- The original source rank family and complete all-algebra natural model. -/
+  sourceModel : NaturalModels R (DeclarationContext.Selected.theory (C.val source))
+  /-- The original target rank family and complete all-algebra natural model. -/
+  targetModel : NaturalModels R (DeclarationContext.Selected.theory (C.val target))
+  /-- Every original natural linear primitive-preserving state, with no invertibility restriction. -/
+  state : NaturalLinearPrimitiveChange
+    (C.property.representative theoryArrow).restrictedInterpretation sourceModel.2 targetModel.2
 
 /-- The existing all-natural-Hom equivalence is transported along the completed native pullback equality. -/
 def actualHomEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u})
@@ -86,16 +95,16 @@ theorem actualHomEquiv_family (C : D.ClosedContextFamily) (R : CommRingCat.{u})
 /-- Fix the actual family target before supplying the independent original raw state. -/
 def originalState (C : D.ClosedContextFamily) (R : CommRingCat.{u})
     (X : OriginalData D C R) :
-    X.2.2.2.1 ⟶ ((ContextFamilies.chosenCoefficientFamily D C).theoryPullback R X.2.2.1).obj
-      X.2.2.2.2.1 :=
-  (actualHomEquiv D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1).toFun X.2.2.2.2.2
+    X.sourceModel ⟶ ((ContextFamilies.chosenCoefficientFamily D C).theoryPullback R X.theoryArrow).obj
+      X.targetModel :=
+  (actualHomEquiv D C R X.theoryArrow X.sourceModel X.targetModel).toFun X.state
 
 /-- Generate the actual original total edge using the completed all-natural-map correspondence. -/
 def originalEdge (C : D.ClosedContextFamily) (R : CommRingCat.{u})
     (X : OriginalData D C R) :
-    (⟨X.1, X.2.2.2.1⟩ : TotalCategory (actualSemantics D C R)) ⟶
-      ⟨X.2.1, X.2.2.2.2.1⟩ :=
-  ⟨X.2.2.1, originalState D C R X⟩
+    (⟨X.source, X.sourceModel⟩ : TotalCategory (actualSemantics D C R)) ⟶
+      ⟨X.target, X.targetModel⟩ :=
+  ⟨X.theoryArrow, originalState D C R X⟩
 
 /-- Keep the two independently supplied endpoints in the actual total arrow. -/
 def toArrow (C : D.ClosedContextFamily) (R : CommRingCat.{u})
@@ -140,8 +149,8 @@ def originalArrowEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :
 
 /-- The actual total state retains the complete original family on every coefficient algebra. -/
 theorem originalEdge_family (C : D.ClosedContextFamily) (R : CommRingCat.{u})
-    (X : OriginalData D C R) : (originalEdge D C R X).fiber.val = X.2.2.2.2.2.val :=
-  actualHomEquiv_family D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1 X.2.2.2.2.2
+    (X : OriginalData D C R) : (originalEdge D C R X).fiber.val = X.state.val :=
+  actualHomEquiv_family D C R X.theoryArrow X.sourceModel X.targetModel X.state
 
 /-- Independent original polynomial data are all actual total change objects, retaining both whole inverse laws. -/
 def originalChangeObjectEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :
@@ -194,8 +203,8 @@ private theorem familyState {K : Type cb} [Category.{cbh} K]
 theorem originalEdge_literal (C : D.ClosedContextFamily) (R : CommRingCat.{u})
     (X : OriginalData D C R) :
     originalEdge D C R X =
-      (show (⟨X.1, X.2.2.2.1⟩ : TotalCategory (actualSemantics D C R)) ⟶ ⟨X.2.1, X.2.2.2.2.1⟩ from
-        ⟨X.2.2.1, (originalEdge D C R X).fiber⟩) := rfl
+      (show (⟨X.source, X.sourceModel⟩ : TotalCategory (actualSemantics D C R)) ⟶ ⟨X.target, X.targetModel⟩ from
+        ⟨X.theoryArrow, (originalEdge D C R X).fiber⟩) := rfl
 
 section Transport
 /-- The actual native coefficient transformation acts on the original polynomial total category. -/
@@ -220,12 +229,12 @@ theorem coefficientTransport_state (C : D.ClosedContextFamily) {R S : CommRingCa
 /-- Before χ, coefficient change retains exactly the whole original family restricted to target algebras. -/
 theorem coefficientTransport_family (C : D.ClosedContextFamily) {R S : CommRingCat.{u}} (b : R ⟶ S)
     (X : OriginalData D C R) :
-    ((NaturalModels.coefficientChange (DeclarationContext.Selected.theory (C.val X.1)) b.hom).map
-      (originalState D C R X)).val = X.2.2.2.2.2.val.semanticBaseChange b.hom :=
+    ((NaturalModels.coefficientChange (DeclarationContext.Selected.theory (C.val X.source)) b.hom).map
+      (originalState D C R X)).val = X.state.val.semanticBaseChange b.hom :=
   congrArg
-    (fun H : NaturalLinearStateFamily R (C.property.representative X.2.2.1).restrictedInterpretation.onSort
-      X.2.2.2.1.1 X.2.2.2.2.1.1 => H.semanticBaseChange b.hom)
-    (actualHomEquiv_family D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1 X.2.2.2.2.2)
+    (fun H : NaturalLinearStateFamily R (C.property.representative X.theoryArrow).restrictedInterpretation.onSort
+      X.sourceModel.1 X.targetModel.1 => H.semanticBaseChange b.hom)
+    (actualHomEquiv_family D C R X.theoryArrow X.sourceModel X.targetModel X.state)
 
 /-- Actual supported-context transport uses the completed native context family and every original map. -/
 def contextTransport {C E : D.ClosedContextFamily} (inside : C ≤ E) (R : CommRingCat.{u}) :

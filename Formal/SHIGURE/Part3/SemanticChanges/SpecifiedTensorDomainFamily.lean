@@ -514,7 +514,7 @@ private theorem inputs_identity {R : Type u} [CommRing R] {S : Signature.{u}}
   exact DFunLike.congr_fun maps x
 
 /-- Reindexing an input tensor through two lists equals reindexing through their composite. -/
-private theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
+theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
     (A : TensorStructure R W) (j : Substitution R T W) (f : S.SortType → T.SortType)
     {Γ : List S.SortType} {Δ : List T.SortType} {Θ : List W.SortType}
     (e : Γ.map f = Δ) (h : Δ.map j.onSort = Θ) (c : Γ.map (j.onSort ∘ f) = Θ)
@@ -547,7 +547,7 @@ private theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
   exact DFunLike.congr_fun maps x
 
 /-- The two output transports collapse to the transport along the composite equality. -/
-private theorem output_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → ModuleCat.{u} R)
+theorem output_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → ModuleCat.{u} R)
     (g : K → L) {s t : K} {u : L} (h : s = t) (h' : g t = u) (x : M u) :
     (eqToIso (congrArg (M ∘ g) h.symm)).hom ((eqToIso (congrArg M h'.symm)).hom x) =
       (eqToIso (congrArg M ((congrArg g h).trans h').symm)).hom x := by

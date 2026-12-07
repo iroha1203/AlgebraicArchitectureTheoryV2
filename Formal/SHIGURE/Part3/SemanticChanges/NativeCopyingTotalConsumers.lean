@@ -40,15 +40,22 @@ private theorem change_state {F G : TheorySemantics.{j,h,u+1,u+1} J} (α : F ⟶
         ((Cat.Hom.toNatIso (α.naturality f.base.op.toLoc)).hom.app Y.fiber)) := HEq.rfl
 
 /-- Original indices and the existing independent native primitive-change record. -/
-abbrev RawChange (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :=
-  Σ i : J, Σ l : J, Σ v : i ⟶ l,
-    CopyingTheory.PrimitiveChange (B₀ := R.unop) (U.property.representative v).restrictedInterpretation
+structure RawChange (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) where
+  /-- The independently supplied original source index. -/
+  source : J
+  /-- The independently supplied original target index. -/
+  target : J
+  /-- The entire original quotient theory arrow between the two indices. -/
+  theoryArrow : source ⟶ target
+  /-- The existing independent locally split endpoint models and every primitive-preserving sheaf map. -/
+  change : CopyingTheory.PrimitiveChange (B₀ := R.unop)
+    (U.property.representative theoryArrow).restrictedInterpretation
 
 /-- Primitive translated equations generate the actual original total arrow. -/
 def toArrow (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X : RawChange D U R) :
     Arrow (TotalCategory (D.copyingModels U R).toPseudoFunctor') :=
-  Arrow.mk (show (⟨X.1, X.2.2.2.source⟩ : TotalCategory (D.copyingModels U R).toPseudoFunctor') ⟶
-    ⟨X.2.1, X.2.2.2.target⟩ from ⟨X.2.2.1, X.2.2.2.comparison.toModelHom⟩)
+  Arrow.mk (show (⟨X.source, X.change.source⟩ : TotalCategory (D.copyingModels U R).toPseudoFunctor') ⟶
+    ⟨X.target, X.change.target⟩ from ⟨X.theoryArrow, X.change.comparison.toModelHom⟩)
 
 /-- Every actual total arrow supplies the whole original independent sheaf models and H. -/
 def ofArrow (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
@@ -84,8 +91,8 @@ def arrowEquiv (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :
 
 /-- The whole carrier sheaf arrow, and hence every section at every test object, is unchanged. -/
 theorem toArrow_carrier (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X : RawChange D U R)
-    (s : (DeclarationContext.Selected.theory (U.val X.1)).signature.SortType) :
-    (toArrow D U R X).hom.fiber.hom.onSort s = X.2.2.2.comparison.val s := rfl
+    (s : (DeclarationContext.Selected.theory (U.val X.source)).signature.SortType) :
+    (toArrow D U R X).hom.fiber.hom.onSort s = X.change.comparison.val s := rfl
 
 /-- All α,β and native state isomorphisms use the existing complete κ-square comparison API. -/
 def comparisonEquiv (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X Y : RawChange D U R) :
@@ -347,21 +354,21 @@ private theorem family_original_state (U : D.ClosedContextFamily)
 private theorem toArrow_literal (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
     (X : RawChange D U R) :
     toArrow D U R X = literalArrow (D.copyingModels U R).toPseudoFunctor'
-      X.1 X.2.1 X.2.2.1 X.2.2.2.source X.2.2.2.target X.2.2.2.comparison.toModelHom := rfl
+      X.source X.target X.theoryArrow X.change.source X.change.target X.change.comparison.toModelHom := rfl
 
 /-- The whole native state projection is the original primitive model arrow. -/
 private theorem toArrow_state (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
     (X : RawChange D U R) :
-    (toArrow D U R X).hom.fiber = X.2.2.2.comparison.toModelHom := rfl
+    (toArrow D U R X).hom.fiber = X.change.comparison.toModelHom := rfl
 
 /-- The original whole native state map changes by Bb(H) followed by the actual χ. -/
 theorem coefficientRaw_state (U : D.ClosedContextFamily) {R S : Scheme.{u}ᵒᵖ} (b : R ⟶ S)
     (X : RawChange D U R) :
     HEq (toArrow D U S (coefficientRaw D U b X)).hom.fiber
-      (@CategoryStruct.comp ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.1)))
-        ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.1))).str.toCategoryStruct _ _ _
-        (((D.copyingContextFamily U).coefficientChange b X.1).map (toArrow D U R X).hom.fiber)
-        (((D.copyingContextFamily U).interchange b X.2.2.1).hom.app X.2.2.2.target)) := by
+      (@CategoryStruct.comp ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.source)))
+        ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.source))).str.toCategoryStruct _ _ _
+        (((D.copyingContextFamily U).coefficientChange b X.source).map (toArrow D U R X).hom.fiber)
+        (((D.copyingContextFamily U).interchange b X.theoryArrow).hom.app X.change.target)) := by
   rw [toArrow_state D U R X]
   have recovered := arrow_state_heq (coefficientRaw_arrow D U b X)
   have nativeWhole := arrow_state_heq (whole_mapped_arrow_eq
@@ -370,11 +377,11 @@ theorem coefficientRaw_state (U : D.ClosedContextFamily) {R S : Scheme.{u}ᵒᵖ
   have wholeFamily := mappedArrow_semantics_heq
     (familySemantics_eq D U R) (familySemantics_eq D U S)
     (nativeFamily_transform_heq D U b)
-    (nativeFamily_arrow_heq D U R X.1 X.2.1 X.2.2.1
-      X.2.2.2.source X.2.2.2.target X.2.2.2.comparison)
+    (nativeFamily_arrow_heq D U R X.source X.target X.theoryArrow
+      X.change.source X.change.target X.change.comparison)
   have familyState := arrow_state_semantics_heq (familySemantics_eq D U S) wholeFamily
-  have actual := family_original_state D U b X.1 X.2.1 X.2.2.1
-    X.2.2.2.source X.2.2.2.target X.2.2.2.comparison
+  have actual := family_original_state D U b X.source X.target X.theoryArrow
+    X.change.source X.change.target X.change.comparison
   have finished := recovered.trans (nativeWhole.trans (familyState.trans actual))
   exact finished
 
@@ -465,18 +472,18 @@ private theorem context_original_state {U V : D.ClosedContextFamily}
 theorem contextRaw_state {U V : D.ClosedContextFamily} (inside : U ≤ V) (R : Scheme.{u}ᵒᵖ)
     (X : RawChange D V R) :
     HEq (toArrow D U R (contextRaw D inside R X)).hom.fiber
-      (@CategoryStruct.comp ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.1)))
-        ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.1))).str.toCategoryStruct _ _ _
-        (((D.copyingContextChange inside R).app (.mk (op X.1))).toFunctor.map (toArrow D V R X).hom.fiber)
-        ((Cat.Hom.toNatIso ((D.copyingContextChange inside R).naturality X.2.2.1.op.toLoc)).hom.app
-          X.2.2.2.target)) := by
+      (@CategoryStruct.comp ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.source)))
+        ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.source))).str.toCategoryStruct _ _ _
+        (((D.copyingContextChange inside R).app (.mk (op X.source))).toFunctor.map (toArrow D V R X).hom.fiber)
+        ((Cat.Hom.toNatIso ((D.copyingContextChange inside R).naturality X.theoryArrow.op.toLoc)).hom.app
+          X.change.target)) := by
   rw [toArrow_state D V R X]
   have recovered := arrow_state_heq (contextRaw_arrow D inside R X)
   have nativeWhole := arrow_state_heq (whole_mapped_arrow_eq
     (D.copyingContextModelRestriction inside R) (D.copyingContextModelRestriction inside R)
     rfl (toArrow_literal D V R X))
-  have actual := context_original_state D inside R X.1 X.2.1 X.2.2.1
-    X.2.2.2.source X.2.2.2.target X.2.2.2.comparison
+  have actual := context_original_state D inside R X.source X.target X.theoryArrow
+    X.change.source X.change.target X.change.comparison
   have finished := recovered.trans (nativeWhole.trans actual)
   exact finished
 
