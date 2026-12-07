@@ -1,0 +1,762 @@
+//! `archsig.lock` 生成・鮮度検証・行移動追従（`--relocate`）・再ハッシュ（`inputs.md §4.1–§4.2`）。
+
+use crate::ast::archmap::{ArchMapFile, ArchMapItem, SourceAnchor};
+use crate::ast::lock::{LockAnchorEntry, LockFile, LockSchemaEntry, LockSourceEntry};
+use crate::check::{CheckedBundle, resolve_rel_path, resolve_ws_root};
+use crate::digest::compute_schema_digests;
+use crate::error::{LangError, LangResult};
+use crate::fmt::archmap::format_archmap_file;
+use crate::fmt::lock::format_lock_file;
+use crate::parser::archmap::parse_archmap_file;
+use crate::parser::lock::parse_lock_file;
+use crate::span::SourceFile;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::io::Write as _;
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AnchorStatus {
+    Fresh,
+    LineShifted {
+        new_start_line: usize,
+        new_end_line: usize,
+        new_byte_start: usize,
+        new_byte_end: usize,
+    },
+    StaleContent {
+        ambiguous_matches: usize,
+    },
+    MissingFile,
+    Unlocked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchorCheckEntry {
+    pub origin_id: String,
+    pub path: String,
+    pub range_label: String,
+    pub line_start: Option<usize>,
+    pub line_end: Option<usize>,
+    pub status: AnchorStatus,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LockCheckReport {
+    pub lock_present: bool,
+    pub schema_mismatches: Vec<String>,
+    pub anchors: Vec<AnchorCheckEntry>,
+    pub stale_lock_only_anchors: Vec<(String, String)>,
+}
+
+impl LockCheckReport {
+    pub fn is_all_fresh(&self) -> bool {
+        self.lock_present
+            && self.schema_mismatches.is_empty()
+            && self.stale_lock_only_anchors.is_empty()
+            && self
+                .anchors
+                .iter()
+                .all(|a| matches!(a.status, AnchorStatus::Fresh))
+    }
+
+    pub fn has_drift_on_locked(&self) -> bool {
+        !self.schema_mismatches.is_empty()
+            || !self.stale_lock_only_anchors.is_empty()
+            || self.anchors.iter().any(|a| {
+                matches!(
+                    a.status,
+                    AnchorStatus::LineShifted { .. }
+                        | AnchorStatus::StaleContent { .. }
+                        | AnchorStatus::MissingFile
+                )
+            })
+    }
+}
+
+/// バイト列に対する `"sha256:<64hex>"` ダイジェストを算出する。
+pub fn digest_bytes(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let raw = hasher.finalize();
+    let mut hex = String::with_capacity(64);
+    for b in raw {
+        let _ = write!(&mut hex, "{b:02x}");
+    }
+    format!("sha256:{hex}")
+}
+
+pub(crate) fn anchor_label(anc: &SourceAnchor) -> String {
+    match (anc.line_start, anc.line_end) {
+        (Some(l1), Some(l2)) => format!("{l1}-{l2}"),
+        (Some(l1), None) => format!("{l1}-{l1}"),
+        (None, _) => "file".to_owned(),
+    }
+}
+
+/// ワークスペースの `archsig.lock` を読取専用で鮮度検査する。
+pub fn check_lock(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<LockCheckReport> {
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    check_lock_with_root(&root_dir, bundle)
+}
+
+pub(crate) fn check_lock_with_root(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+) -> LangResult<LockCheckReport> {
+    let digests = compute_schema_digests(&bundle.schemas);
+    let lock_opt = &bundle.lock;
+
+    let mut schema_mismatches = Vec::new();
+    if let Some(lock) = lock_opt {
+        let lock_schemas: BTreeMap<&str, &LockSchemaEntry> =
+            lock.schemas.iter().map(|s| (s.name.as_str(), s)).collect();
+        for (name, dig) in &digests {
+            let ver = bundle.schemas.schemas[name].version;
+            match lock_schemas.get(name.as_str()) {
+                Some(e) if e.version == ver && &e.digest == dig => {}
+                _ => schema_mismatches.push(name.clone()),
+            }
+        }
+        for s in &lock.schemas {
+            if !digests.contains_key(&s.name) {
+                schema_mismatches.push(s.name.clone());
+            }
+        }
+    }
+
+    let lock_map = index_lock_anchors(lock_opt.as_ref());
+    let origins = collect_origin_anchors(root_dir, bundle)?;
+
+    let mut anchors = Vec::new();
+    let mut seen_lock_keys = BTreeSet::new();
+    for (origin_id, anc) in origins {
+        let label = anchor_label(&anc);
+        let key = (anc.path.clone(), label.clone());
+        let locked = lock_map.get(&key).copied();
+        if locked.is_some() {
+            seen_lock_keys.insert(key.clone());
+        }
+        let status = classify_anchor(root_dir, &anc, locked)?;
+        anchors.push(AnchorCheckEntry {
+            origin_id,
+            path: anc.path,
+            range_label: label,
+            line_start: anc.line_start,
+            line_end: anc.line_end,
+            status,
+        });
+    }
+
+    let mut stale_lock_only_anchors = Vec::new();
+    for key in lock_map.keys() {
+        if !seen_lock_keys.contains(key) {
+            stale_lock_only_anchors.push(key.clone());
+        }
+    }
+
+    Ok(LockCheckReport {
+        lock_present: lock_opt.is_some(),
+        schema_mismatches,
+        anchors,
+        stale_lock_only_anchors,
+    })
+}
+
+/// `--locked` モード検証: 未ロック・1 バイトでも鮮度不一致・スキーマ差分があれば exit `65` (`lock_stale`)。
+pub fn verify_locked(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<()> {
+    let report = check_lock(workspace_path, bundle)?;
+    if !report.lock_present {
+        return Err(LangError::invalid(
+            "lock_stale",
+            "`--locked` requires an existing `archsig.lock`",
+        ));
+    }
+    if !report.schema_mismatches.is_empty() {
+        return Err(LangError::invalid(
+            "lock_stale",
+            format!(
+                "schema digest mismatch under `--locked`: {}",
+                report.schema_mismatches.join(", ")
+            ),
+        ));
+    }
+    if let Some(bad) = report
+        .anchors
+        .iter()
+        .find(|a| !matches!(a.status, AnchorStatus::Fresh))
+    {
+        return Err(LangError::invalid(
+            "lock_stale",
+            format!(
+                "source anchor `{}:{}` is not fresh ({:?})",
+                bad.path, bad.range_label, bad.status
+            ),
+        ));
+    }
+    if let Some((p, r)) = report.stale_lock_only_anchors.first() {
+        return Err(LangError::invalid(
+            "lock_stale",
+            format!("orphaned anchor `{p}:{r}` in `archsig.lock` under `--locked`"),
+        ));
+    }
+    Ok(())
+}
+
+/// 既定の安全ロック更新（`archsig lock`）: 既存ロック済みアンカーが 1 件でも不一致なら exit `1` (`refuted`) で停止。
+pub fn update_lock_safe(workspace_path: &Path) -> LangResult<LockFile> {
+    let bundle = crate::check::load_workspace(workspace_path)?;
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    let report = check_lock_with_root(&root_dir, &bundle)?;
+
+    if report.has_drift_on_locked() {
+        return Err(LangError::refuted(
+            "lock_mismatch",
+            "existing locked anchor or schema digest drifted; refusing to overwrite (use `archsig lock --relocate` or `--rehash`)",
+        ));
+    }
+
+    let lock = build_full_lock(&root_dir, &bundle)?;
+    write_lock_atomic(&ws_dir.join("archsig.lock"), &lock)?;
+    Ok(lock)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RelocateReport {
+    pub relocated: Vec<(String, String, String)>,
+    pub skipped: Vec<(String, String, AnchorStatus)>,
+}
+
+/// `archsig lock --relocate`: 元の `excerpt_digest` が同一ファイル内で一意に 1 箇所だけ移動した場合のみ原子的に更新。
+pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
+    let bundle = crate::check::load_workspace(workspace_path)?;
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    let report = check_lock_with_root(&root_dir, &bundle)?;
+
+    if !report.lock_present || !report.schema_mismatches.is_empty() {
+        return Err(LangError::refuted(
+            "lock_schema_mismatch",
+            "cannot run `--relocate` when `archsig.lock` is missing or has schema digest drift",
+        ));
+    }
+
+    struct RelocTarget {
+        new_l1: usize,
+        new_l2: usize,
+        new_byte_start: usize,
+        new_byte_end: usize,
+    }
+
+    let mut relocations: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+    let mut reloc_details: BTreeMap<(String, String), RelocTarget> = BTreeMap::new();
+    let mut out_rep = RelocateReport {
+        relocated: Vec::new(),
+        skipped: Vec::new(),
+    };
+
+    for entry in &report.anchors {
+        match &entry.status {
+            AnchorStatus::LineShifted {
+                new_start_line,
+                new_end_line,
+                new_byte_start,
+                new_byte_end,
+            } => {
+                let key = (entry.path.clone(), entry.range_label.clone());
+                relocations.insert(key.clone(), (*new_start_line, *new_end_line));
+                reloc_details.insert(
+                    key,
+                    RelocTarget {
+                        new_l1: *new_start_line,
+                        new_l2: *new_end_line,
+                        new_byte_start: *new_byte_start,
+                        new_byte_end: *new_byte_end,
+                    },
+                );
+                out_rep.relocated.push((
+                    entry.path.clone(),
+                    entry.range_label.clone(),
+                    format!("{new_start_line}-{new_end_line}"),
+                ));
+            }
+            AnchorStatus::StaleContent { .. }
+            | AnchorStatus::MissingFile
+            | AnchorStatus::Unlocked => {
+                out_rep.skipped.push((
+                    entry.path.clone(),
+                    entry.range_label.clone(),
+                    entry.status.clone(),
+                ));
+            }
+            AnchorStatus::Fresh => {}
+        }
+    }
+
+    if !out_rep.skipped.is_empty() && relocations.is_empty() {
+        return Err(LangError::refuted(
+            "relocate_failed",
+            "could not uniquely relocate drifted anchors",
+        ));
+    }
+
+    // 先にメモリ上で全 `.archmap` と `archsig.lock` を組み立て・検証（他アンカー欠損でも失敗しない）
+    let mut pending_maps: Vec<(String, PathBuf, String)> = Vec::new();
+    if !relocations.is_empty() {
+        for map_rel in &bundle.workspace.maps {
+            let map_path = resolve_rel_path(ws_dir, map_rel)?;
+            reject_symlink_rel(ws_dir, map_rel)?;
+            let src_text = read_no_symlink(&map_path)?;
+            let src = SourceFile::new(0, map_path.display().to_string(), src_text);
+            let mut ast = parse_archmap_file(&src)?;
+            if rewrite_archmap_anchors(&mut ast, &relocations) {
+                let formatted = format_archmap_file(&ast);
+                pending_maps.push((map_rel.clone(), map_path, formatted));
+            }
+        }
+    }
+
+    let mut next_lock = bundle.lock.clone().expect("lock_present verified above");
+
+    for ((path, old_label), detail) in &reloc_details {
+        let new_label = format!("{}-{}", detail.new_l1, detail.new_l2);
+        let text = read_rel_no_symlink(&root_dir, path)?;
+        let fbytes = text.as_bytes();
+        let fdig = digest_bytes(fbytes);
+        let fsize = u64::try_from(fbytes.len()).unwrap_or(u64::MAX);
+        if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| &s.path == path) {
+            src_entry.digest = fdig;
+            src_entry.bytes = fsize;
+            if let Some(anc) = src_entry
+                .anchors
+                .iter_mut()
+                .find(|a| &a.range_label == old_label)
+            {
+                anc.range_label = new_label;
+                anc.start = detail.new_byte_start;
+                anc.end = detail.new_byte_end;
+            }
+            src_entry
+                .anchors
+                .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+        }
+    }
+    let lock_path = ws_dir.join("archsig.lock");
+    reject_symlink_if_exists(&lock_path)?;
+    let lock_bytes = format_lock_file(&next_lock);
+
+    for (rel, map_path, formatted) in &pending_maps {
+        reject_symlink_rel(ws_dir, rel)?;
+        write_atomic_no_symlink(map_path, formatted.as_bytes())?;
+    }
+    write_atomic_no_symlink(&lock_path, lock_bytes.as_bytes())?;
+    Ok(out_rep)
+}
+
+/// `archsig lock --rehash`: 対象（または全）アンカー・スキーマのダイジェストを現在の実ファイルで更新する。
+pub fn rehash_lock(workspace_path: &Path, anchor_filter: Option<&str>) -> LangResult<LockFile> {
+    let bundle = crate::check::load_workspace(workspace_path)?;
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+
+    let next_lock = if let Some(filter) = anchor_filter {
+        let Some(mut cur) = bundle.lock.clone() else {
+            return Err(LangError::invalid(
+                "missing_lock",
+                "`archsig lock --rehash --anchor ...` requires an existing `archsig.lock`",
+            ));
+        };
+        let (fpath, flabel) = parse_anchor_filter(filter)?;
+        let origins = collect_origin_anchors(&root_dir, &bundle)?;
+        let matching_anchors: Vec<&SourceAnchor> = origins
+            .iter()
+            .filter_map(|(_, anc)| {
+                if anc.path == fpath && flabel.as_deref().is_none_or(|lbl| anchor_label(anc) == lbl)
+                {
+                    Some(anc)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if matching_anchors.is_empty() {
+            return Err(LangError::invalid(
+                "unknown_anchor",
+                format!("anchor `{filter}` not found in workspace"),
+            ));
+        }
+        let mut fdig = String::new();
+        let mut fbytes = 0u64;
+        let mut updated_entries = Vec::new();
+        for anc in matching_anchors {
+            let (d, b, e) = compute_anchor_entry(&root_dir, anc)?;
+            fdig = d;
+            fbytes = b;
+            updated_entries.push(e);
+        }
+        if let Some(src_entry) = cur.sources.iter_mut().find(|s| s.path == fpath) {
+            src_entry.digest = fdig;
+            src_entry.bytes = fbytes;
+            for fresh_anc in updated_entries {
+                if let Some(anc) = src_entry
+                    .anchors
+                    .iter_mut()
+                    .find(|a| a.range_label == fresh_anc.range_label)
+                {
+                    *anc = fresh_anc;
+                } else {
+                    src_entry.anchors.push(fresh_anc);
+                }
+            }
+            src_entry
+                .anchors
+                .sort_by(|a, b| a.range_label.cmp(&b.range_label));
+        } else {
+            cur.sources.push(LockSourceEntry {
+                path: fpath,
+                digest: fdig,
+                bytes: fbytes,
+                anchors: updated_entries,
+                span: crate::span::Span::new(0, 0, 0),
+            });
+            cur.sources.sort_by(|a, b| a.path.cmp(&b.path));
+        }
+        cur.schemas = compute_schema_lock_entries(&bundle.schemas);
+        cur
+    } else {
+        build_full_lock(&root_dir, &bundle)?
+    };
+
+    write_lock_atomic(&ws_dir.join("archsig.lock"), &next_lock)?;
+    Ok(next_lock)
+}
+
+fn parse_anchor_filter(raw: &str) -> LangResult<(String, Option<String>)> {
+    if let Some((path, range)) = raw.rsplit_once(':') {
+        let lbl = if range.contains('-') {
+            range.to_owned()
+        } else {
+            format!("{range}-{range}")
+        };
+        Ok((path.to_owned(), Some(lbl)))
+    } else {
+        Ok((raw.to_owned(), None))
+    }
+}
+
+pub(crate) fn compute_anchor_entry(
+    root_dir: &Path,
+    anc: &SourceAnchor,
+) -> LangResult<(String, u64, LockAnchorEntry)> {
+    let text = read_rel_no_symlink(root_dir, &anc.path)?;
+    let bytes = text.as_bytes();
+    let file_digest = digest_bytes(bytes);
+    let file_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let sf = SourceFile::new(0, anc.path.clone(), text.clone());
+    let (start, end) = match (anc.line_start, anc.line_end) {
+        (Some(l1), Some(l2)) => sf
+            .line_range_byte_span(l1, l2)
+            .map_err(|msg| LangError::invalid("invalid_source_anchor", msg))?,
+        (Some(l1), None) => sf
+            .line_range_byte_span(l1, l1)
+            .map_err(|msg| LangError::invalid("invalid_source_anchor", msg))?,
+        (None, _) => (0, bytes.len()),
+    };
+    let excerpt_digest = digest_bytes(&bytes[start..end]);
+    Ok((
+        file_digest,
+        file_bytes,
+        LockAnchorEntry {
+            range_label: anchor_label(anc),
+            start,
+            end,
+            excerpt_digest,
+            span: anc.span,
+        },
+    ))
+}
+
+pub(crate) fn compute_schema_lock_entries(
+    schemas: &crate::check::schema::CheckedSchemaCatalog,
+) -> Vec<LockSchemaEntry> {
+    let digests = compute_schema_digests(schemas);
+    let fallback_span = schemas
+        .schemas
+        .values()
+        .next()
+        .map_or(crate::span::Span::new(0, 0, 0), |s| s.span);
+    digests
+        .into_iter()
+        .map(|(name, digest)| {
+            let version = schemas.schemas[&name].version;
+            LockSchemaEntry {
+                name,
+                version,
+                digest,
+                span: fallback_span,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
+    let schemas = compute_schema_lock_entries(&bundle.schemas);
+
+    let anchors = collect_origin_anchors(root_dir, bundle)?;
+    let mut by_path: BTreeMap<String, Vec<SourceAnchor>> = BTreeMap::new();
+    for (_, anc) in anchors {
+        by_path.entry(anc.path.clone()).or_default().push(anc);
+    }
+
+    let mut sources = Vec::new();
+    for (path, anc_list) in by_path {
+        let mut fdig = String::new();
+        let mut fbytes = 0;
+        let mut seen_labels = BTreeSet::new();
+        let mut entries = Vec::new();
+        for anc in anc_list {
+            let (d, b, e) = compute_anchor_entry(root_dir, &anc)?;
+            fdig = d;
+            fbytes = b;
+            if seen_labels.insert(e.range_label.clone()) {
+                entries.push(e);
+            }
+        }
+        entries.sort_by(|a, b| a.range_label.cmp(&b.range_label));
+        sources.push(LockSourceEntry {
+            path,
+            digest: fdig,
+            bytes: fbytes,
+            anchors: entries,
+            span: crate::span::Span::new(0, 0, 0),
+        });
+    }
+
+    Ok(LockFile {
+        version: 1,
+        schemas,
+        sources,
+        span: crate::span::Span::new(0, 0, 0),
+    })
+}
+
+fn classify_anchor(
+    root_dir: &Path,
+    anc: &SourceAnchor,
+    locked: Option<&LockAnchorEntry>,
+) -> LangResult<AnchorStatus> {
+    let _ = resolve_rel_path(root_dir, &anc.path)?;
+    let text = match read_rel_no_symlink(root_dir, &anc.path) {
+        Ok(t) => t,
+        Err(e) if e.code == "symlink_forbidden" => return Err(e),
+        Err(_) => return Ok(AnchorStatus::MissingFile),
+    };
+    let Some(locked) = locked else {
+        return Ok(AnchorStatus::Unlocked);
+    };
+    let sf = SourceFile::new(0, anc.path.clone(), text.clone());
+    let bytes = text.as_bytes();
+    let curr_span = match (anc.line_start, anc.line_end) {
+        (Some(l1), Some(l2)) => sf.line_range_byte_span(l1, l2).ok(),
+        (Some(l1), None) => sf.line_range_byte_span(l1, l1).ok(),
+        (None, _) => Some((0, bytes.len())),
+    };
+    if let Some((s, e)) = curr_span
+        && digest_bytes(&bytes[s..e]) == locked.excerpt_digest
+    {
+        return Ok(AnchorStatus::Fresh);
+    }
+
+    let line_count = sf.line_count();
+    let window_lines = match (anc.line_start, anc.line_end) {
+        (Some(l1), Some(l2)) => l2.saturating_sub(l1) + 1,
+        (Some(_), None) => 1,
+        (None, _) => {
+            return Ok(AnchorStatus::StaleContent {
+                ambiguous_matches: 0,
+            });
+        }
+    };
+    if window_lines == 0 || window_lines > line_count {
+        return Ok(AnchorStatus::StaleContent {
+            ambiguous_matches: 0,
+        });
+    }
+    let mut matches = Vec::new();
+    for l1 in 1..=(line_count - window_lines + 1) {
+        let l2 = l1 + window_lines - 1;
+        if let Ok((s, e)) = sf.line_range_byte_span(l1, l2)
+            && digest_bytes(&bytes[s..e]) == locked.excerpt_digest
+        {
+            matches.push((l1, l2, s, e));
+        }
+    }
+    if matches.len() == 1 {
+        let (nl1, nl2, nbs, nbe) = matches[0];
+        Ok(AnchorStatus::LineShifted {
+            new_start_line: nl1,
+            new_end_line: nl2,
+            new_byte_start: nbs,
+            new_byte_end: nbe,
+        })
+    } else {
+        Ok(AnchorStatus::StaleContent {
+            ambiguous_matches: matches.len(),
+        })
+    }
+}
+
+fn index_lock_anchors(lock: Option<&LockFile>) -> BTreeMap<(String, String), &LockAnchorEntry> {
+    let mut map = BTreeMap::new();
+    if let Some(lf) = lock {
+        for s in &lf.sources {
+            for a in &s.anchors {
+                map.insert((s.path.clone(), a.range_label.clone()), a);
+            }
+        }
+    }
+    map
+}
+
+fn collect_origin_anchors(
+    root_dir: &Path,
+    bundle: &CheckedBundle,
+) -> LangResult<Vec<(String, SourceAnchor)>> {
+    let mut out = Vec::new();
+    for (id, orig) in &bundle.archmap.origins {
+        if let Some(anc) = &orig.anchor {
+            let _ = resolve_rel_path(root_dir, &anc.path)?;
+            out.push((id.clone(), anc.clone()));
+        }
+    }
+    Ok(out)
+}
+
+fn rewrite_archmap_anchors(
+    ast: &mut ArchMapFile,
+    relocations: &BTreeMap<(String, String), (usize, usize)>,
+) -> bool {
+    let mut changed = false;
+    for m in &mut ast.modules {
+        for item in &mut m.items {
+            if let ArchMapItem::Origin(orig) = item
+                && let Some(anc) = &mut orig.anchor
+            {
+                let key = (anc.path.clone(), anchor_label(anc));
+                if let Some(&(nl1, nl2)) = relocations.get(&key) {
+                    anc.line_start = Some(nl1);
+                    anc.line_end = Some(nl2);
+                    anc.raw = format!("{}:{nl1}-{nl2}", anc.path);
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
+}
+
+pub fn read_no_symlink(path: &Path) -> LangResult<String> {
+    reject_symlink_if_exists(path)?;
+    fs::read_to_string(path).map_err(|e| {
+        LangError::invalid(
+            "invalid_source_file",
+            format!("failed to read `{}` as UTF-8: {e}", path.display()),
+        )
+    })
+}
+
+pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
+    let full = resolve_rel_path(base, rel)?;
+    reject_symlink_rel(base, rel)?;
+    read_no_symlink(&full)
+}
+
+pub(crate) fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {
+    let text = format_lock_file(lock);
+    write_atomic_no_symlink(path, text.as_bytes())
+}
+
+pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
+    reject_symlink_if_exists(path)?;
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let tmp = temp_sibling_path(path);
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|e| {
+            LangError::error(
+                "io_write_failed",
+                format!("cannot create temp `{}`: {e}", tmp.display()),
+            )
+        })?;
+    let write_res = file.write_all(bytes).and_then(|()| file.sync_all());
+    if let Err(e) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(LangError::error(
+            "io_write_failed",
+            format!(
+                "failed writing `{}` in `{}`: {e}",
+                path.display(),
+                parent.display()
+            ),
+        ));
+    }
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(LangError::error(
+            "io_write_failed",
+            format!("failed renaming `{}`: {e}", path.display()),
+        ));
+    }
+    Ok(())
+}
+
+pub fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err(LangError::invalid(
+            "symlink_forbidden",
+            format!("symlink `{}` is forbidden", path.display()),
+        )),
+        _ => Ok(()),
+    }
+}
+
+pub fn reject_symlink_rel(base: &Path, rel: &str) -> LangResult<()> {
+    let mut cur = base.to_path_buf();
+    for comp in Path::new(rel).components() {
+        match comp {
+            Component::CurDir => {}
+            Component::Normal(seg) => {
+                cur.push(seg);
+                reject_symlink_if_exists(&cur)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn temp_sibling_path(target: &Path) -> PathBuf {
+    let pid = std::process::id();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let file_name = target
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("archsig");
+    target.with_file_name(format!(".{file_name}.tmp.{pid}.{nanos}"))
+}
+
+/// 既存の `LockFile` パース用公開ラッパ（診断・テスト用）。
+pub fn parse_lock_path(path: &Path) -> LangResult<LockFile> {
+    let text = read_no_symlink(path)?;
+    let src = SourceFile::new(0, path.display().to_string(), text);
+    parse_lock_file(&src)
+}

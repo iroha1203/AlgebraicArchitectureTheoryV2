@@ -4,6 +4,7 @@ use crate::algebra::scalar::Rat;
 use crate::ir::provenance::{OriginKind, Provenance, SourceRef};
 use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
+use crate::ir::visibility::VisibilitySupportKind;
 use crate::ir::visibility::{
     CheckedVisibilityTask, VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec,
     VisibilityAffinePatchSpec, VisibilityAffineSharedSpec, VisibilityAffineSpec,
@@ -13,7 +14,6 @@ use crate::ir::visibility::{
 };
 use crate::limits::{ShigureLimits, with_active_limits};
 use crate::solver::solve_visibility_task;
-use archsig_input::law::shigure::ast_ch20::VisibilitySupportKind;
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
 

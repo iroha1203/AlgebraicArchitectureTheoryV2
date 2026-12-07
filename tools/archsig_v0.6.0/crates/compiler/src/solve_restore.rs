@@ -1,0 +1,523 @@
+//! `solve` 候補復元・独立再評価検算・`CandidateEntry` 構築。
+
+use crate::shigure_bridge::CompileCtx;
+use crate::solve_lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
+use archsig_eval::repair::resolve_change_decl;
+use archsig_eval::{
+    EvalCtx, EvalError, EvalTrace, EvalVal, InvariantStatus, SnapshotOverlay, VerifyEvalOptions,
+    encode_ir_value, evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
+};
+use archsig_ir::{CandidateEntry, IrRat, IrValue, WireJson};
+use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::Zero;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) struct RestoredCandidate {
+    pub(crate) entry: CandidateEntry,
+    pub(crate) reeval_ok: bool,
+    pub(crate) detail_msg: String,
+}
+
+pub(crate) fn eval_poly_expr_at(
+    poly: &PolyExpr,
+    params: &BTreeMap<String, ScalarLit>,
+    domain: &CoeffDomain,
+) -> Result<ScalarLit, String> {
+    match poly {
+        PolyExpr::Const(s) => Ok(s.clone()),
+        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => params
+            .get(v)
+            .cloned()
+            .ok_or_else(|| format!("missing assignment for `{v}`")),
+        PolyExpr::Unobserved { slot, .. } => Err(format!("unobserved slot `{slot}`")),
+        PolyExpr::Neg(a) => scalar_neg(&eval_poly_expr_at(a, params, domain)?, domain),
+        PolyExpr::Add(a, b) => scalar_add(
+            &eval_poly_expr_at(a, params, domain)?,
+            &eval_poly_expr_at(b, params, domain)?,
+            domain,
+        ),
+        PolyExpr::Sub(a, b) => {
+            let av = eval_poly_expr_at(a, params, domain)?;
+            let bv = scalar_neg(&eval_poly_expr_at(b, params, domain)?, domain)?;
+            scalar_add(&av, &bv, domain)
+        }
+        PolyExpr::Mul(a, b) => scalar_mul(
+            &eval_poly_expr_at(a, params, domain)?,
+            &eval_poly_expr_at(b, params, domain)?,
+            domain,
+        ),
+        PolyExpr::Pow(a, e) => {
+            let base = eval_poly_expr_at(a, params, domain)?;
+            let mut acc = one_scalar(domain)?;
+            for _ in 0..*e {
+                acc = scalar_mul(&acc, &base, domain)?;
+            }
+            Ok(acc)
+        }
+    }
+}
+
+pub(crate) fn restore_and_reeval_candidate(
+    ctx: &CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    idx: usize,
+    param_lits: &BTreeMap<String, ScalarLit>,
+) -> Result<RestoredCandidate, EvalError> {
+    let mut overlay = SnapshotOverlay {
+        snapshot_id: Some(prob.snapshot_id.clone()),
+        ..Default::default()
+    };
+    let mut assignments = BTreeMap::new();
+    let mut changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
+
+    for slot in &prob.allow_slots {
+        let post_lit = eval_poly_expr_at(&slot.post_poly, param_lits, &prob.domain)
+            .map_err(EvalError::invalid)?;
+        let ir_val = scalar_to_typed_ir_value(&post_lit, &slot.field_ty);
+        let key = (slot.subject_id.clone(), slot.field_name.clone());
+        overlay.overrides.insert(key.clone(), ir_val.clone());
+        assignments.insert(key.clone(), ir_val.clone());
+        let is_changed = !slot
+            .baseline
+            .as_ref()
+            .is_some_and(|b| values_equal(b, &ir_val));
+        if is_changed {
+            changed_scope.insert(key);
+            total_cost = add_rat(&total_cost, &slot.cost);
+        }
+    }
+
+    let (reeval_ok, detail_msg) = independent_reevaluate(ctx, prob, param_lits, &overlay)?;
+
+    let assign_json: Vec<WireJson> = assignments
+        .iter()
+        .map(|((subj, field), val)| {
+            WireJson::obj([
+                ("subject", WireJson::Str(subj.clone())),
+                ("field", WireJson::Str(field.clone())),
+                ("value", encode_ir_value(val)),
+            ])
+        })
+        .collect();
+    let scope_json: Vec<WireJson> = changed_scope
+        .iter()
+        .map(|(s, f)| WireJson::Str(format!("{s}.{f}")))
+        .collect();
+    let param_json: BTreeMap<String, WireJson> = param_lits
+        .iter()
+        .map(|(k, v)| (k.clone(), WireJson::Str(v.to_string())))
+        .collect();
+
+    let label = if !param_lits.is_empty() {
+        param_lits
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    } else if !assignments.is_empty() {
+        assignments
+            .iter()
+            .map(|((s, f), v)| format!("{s}.{f}={}", format_ir_value(v)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    } else {
+        "noop".to_owned()
+    };
+
+    let entry = CandidateEntry {
+        index: idx,
+        kind: "repair".to_owned(),
+        label,
+        cost: Some(total_cost.to_display_string()),
+        payload: WireJson::obj([
+            ("snapshot", WireJson::Str(prob.snapshot_id.clone())),
+            ("assignments", WireJson::Arr(assign_json)),
+            ("param_assignments", WireJson::Obj(param_json)),
+            ("changed_scope", WireJson::Arr(scope_json)),
+            ("total_cost", WireJson::Str(total_cost.to_display_string())),
+            ("reevaluation_verified", WireJson::Bool(reeval_ok)),
+        ]),
+    };
+
+    Ok(RestoredCandidate {
+        entry,
+        reeval_ok,
+        detail_msg,
+    })
+}
+
+fn independent_reevaluate(
+    ctx: &CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    param_lits: &BTreeMap<String, ScalarLit>,
+    overlay: &SnapshotOverlay,
+) -> Result<(bool, String), EvalError> {
+    let mut inv_targets = prob.active_targets.clone();
+    inv_targets.sort();
+    inv_targets.dedup();
+    if !inv_targets.is_empty() {
+        let eval_res = evaluate_invariants(
+            ctx.ir,
+            &VerifyEvalOptions {
+                snapshot: Some(prob.snapshot_id.clone()),
+                targets: inv_targets,
+                bindings: prob.explicit_bindings.clone(),
+                overlay: Some(overlay.clone()),
+            },
+            Some(ctx.control),
+        )?;
+        for out in &eval_res {
+            match &out.status {
+                InvariantStatus::Established { .. } => {}
+                InvariantStatus::Refuted { detail, .. } => {
+                    return Ok((
+                        false,
+                        format!("invariant `{}` refuted: {detail}", out.qname),
+                    ));
+                }
+                InvariantStatus::Undetermined { detail, .. } => {
+                    return Ok((
+                        false,
+                        format!("invariant `{}` undetermined: {detail}", out.qname),
+                    ));
+                }
+            }
+        }
+    }
+
+    let ch = resolve_change_decl(ctx.ir, &prob.change_qname)?;
+    if !ch.goal_exprs.is_empty() {
+        let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
+        let ent_params: Vec<(String, ResolvedType)> = ch
+            .params
+            .iter()
+            .filter(|(_, ty)| {
+                matches!(
+                    ty,
+                    ResolvedType::Entity(_)
+                        | ResolvedType::Ref(_)
+                        | ResolvedType::Owned { .. }
+                        | ResolvedType::Arrow(_)
+                )
+            })
+            .cloned()
+            .collect();
+        let tuples = resolve_entity_tuples(
+            &prob.snapshot_id,
+            snap,
+            &ent_params,
+            &prob.explicit_bindings,
+            ctx.ir.limits.max_enum_points,
+        )
+        .map_err(|e| match e {
+            EntityTupleError::Usage(ir) => EvalError::invalid(ir.message),
+            EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::Undetermined {
+                code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                detail: format!("entity tuple count {actual} exceeds max_enum_points={max_pts}"),
+                missing_slots: BTreeSet::new(),
+            },
+        })?;
+        let pre_ctx = EvalCtx {
+            ir: ctx.ir,
+            snapshot_id: &prob.snapshot_id,
+            overlay: None,
+            post_overlay: None,
+            module_name: &ch.module,
+            using_schemas: &snap.using_schemas,
+            control: Some(ctx.control),
+        };
+        let ectx = EvalCtx {
+            ir: ctx.ir,
+            snapshot_id: &prob.snapshot_id,
+            overlay: None,
+            post_overlay: Some(overlay),
+            module_name: &ch.module,
+            using_schemas: &snap.using_schemas,
+            control: Some(ctx.control),
+        };
+        for tup in tuples {
+            let mut env = BTreeMap::new();
+            for (pn, sid) in &tup {
+                env.insert(
+                    pn.clone(),
+                    EvalVal::Known(IrValue::SubjectRef {
+                        snapshot: prob.snapshot_id.clone(),
+                        subject: sid.clone(),
+                    }),
+                );
+            }
+            if let Some(wexpr) = &ch.raw_ast.when_expr {
+                let mut wtrace = EvalTrace::default();
+                if let EvalVal::Known(IrValue::Bool(false)) =
+                    archsig_eval::eval_expr(&pre_ctx, wexpr, &env, &mut wtrace, 0)?
+                {
+                    continue;
+                }
+            }
+            for (pname, lit) in param_lits {
+                let pty = ch
+                    .params
+                    .iter()
+                    .find(|(n, _)| n == pname)
+                    .map(|(_, t)| t.clone())
+                    .unwrap_or(ResolvedType::Q);
+                env.insert(
+                    pname.clone(),
+                    EvalVal::Known(scalar_to_typed_ir_value(lit, &pty)),
+                );
+            }
+            let mut trace = EvalTrace::default();
+            for g in &ch.goal_exprs {
+                match archsig_eval::eval_expr(&ectx, g, &env, &mut trace, 0)? {
+                    EvalVal::Known(IrValue::Bool(true)) => {}
+                    _ => return Ok((false, "goal expression failed reevaluation".to_owned())),
+                }
+            }
+        }
+    }
+
+    for inv_c in &prob.invertibles {
+        let val =
+            eval_poly_expr_at(&inv_c.poly, param_lits, &prob.domain).map_err(EvalError::invalid)?;
+        if !is_unit_scalar(&val, &prob.domain) {
+            return Ok((
+                false,
+                format!("invertible `{}` is not a ring unit", inv_c.label),
+            ));
+        }
+    }
+
+    Ok((true, "independent model reevaluation matched".to_owned()))
+}
+
+pub(crate) fn sort_and_reindex_candidates(items: &mut [RestoredCandidate]) {
+    items.sort_by(|a, b| {
+        let ca = a.entry.cost.as_deref().unwrap_or("0");
+        let cb = b.entry.cost.as_deref().unwrap_or("0");
+        parse_rat_str(ca)
+            .cmp(&parse_rat_str(cb))
+            .then_with(|| a.entry.label.cmp(&b.entry.label))
+    });
+    for (idx, item) in items.iter_mut().enumerate() {
+        item.entry.index = idx;
+    }
+}
+
+pub(crate) fn is_unit_scalar(s: &ScalarLit, domain: &CoeffDomain) -> bool {
+    match (s, domain) {
+        (ScalarLit::Z(n), CoeffDomain::Z) => *n == BigInt::from(1) || *n == BigInt::from(-1),
+        (ScalarLit::Q { num, .. }, CoeffDomain::Q) => !num.is_zero(),
+        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) if modulus == p => {
+            !BigInt::from(value.clone()).is_zero()
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn sample_affine_points_q(
+    particular: &[Rat],
+    kernel_basis: &[Vec<Rat>],
+    invs_q: &[Poly<Rat>],
+    max_candidates: usize,
+) -> Vec<Vec<Rat>> {
+    let mut samples = Vec::new();
+    let satisfies_invs = |pt: &[Rat]| -> bool {
+        invs_q
+            .iter()
+            .all(|g| g.eval_at(pt).is_ok_and(|v| !v.coeff_is_zero()))
+    };
+    if satisfies_invs(particular) {
+        samples.push(particular.to_vec());
+    }
+    if kernel_basis.is_empty() {
+        return samples;
+    }
+    let shifts = [1i64, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6];
+    'outer: for vec in kernel_basis {
+        for &k in &shifts {
+            if samples.len() >= max_candidates {
+                break 'outer;
+            }
+            let cand: Vec<Rat> = particular
+                .iter()
+                .zip(vec)
+                .map(|(a, b)| a.clone() + Rat::from_int(BigInt::from(k)) * b.clone())
+                .collect();
+            if satisfies_invs(&cand) && !samples.iter().any(|p| p == &cand) {
+                samples.push(cand);
+            }
+        }
+    }
+    samples
+}
+
+pub(crate) fn sample_affine_points_z(
+    particular: &[BigInt],
+    kernel_basis: &[Vec<BigInt>],
+    max_candidates: usize,
+) -> Vec<Vec<BigInt>> {
+    let mut samples = vec![particular.to_vec()];
+    let shifts = [1i64, -1, 2, -2];
+    'outer: for vec in kernel_basis {
+        for &k in &shifts {
+            if samples.len() >= max_candidates {
+                break 'outer;
+            }
+            let cand: Vec<BigInt> = particular
+                .iter()
+                .zip(vec)
+                .map(|(a, b)| a + BigInt::from(k) * b)
+                .collect();
+            if !samples.iter().any(|p| p == &cand) {
+                samples.push(cand);
+            }
+        }
+    }
+    samples
+}
+
+pub(crate) fn fp_elems_to_param_map(
+    var_names: &[String],
+    vals: &[FpElem],
+) -> BTreeMap<String, ScalarLit> {
+    var_names
+        .iter()
+        .zip(vals)
+        .filter_map(|(name, v)| {
+            ScalarLit::fp(BigInt::from(v.value().clone()), v.modulus().clone())
+                .map(|lit| (name.clone(), lit))
+        })
+        .collect()
+}
+
+pub(crate) fn rat_slice_to_param_map(
+    var_names: &[String],
+    vals: &[Rat],
+) -> BTreeMap<String, ScalarLit> {
+    var_names
+        .iter()
+        .zip(vals)
+        .filter_map(|(name, v)| {
+            ScalarLit::rat(v.num().clone(), v.den().clone()).map(|lit| (name.clone(), lit))
+        })
+        .collect()
+}
+
+pub(crate) fn bigint_slice_to_param_map(
+    var_names: &[String],
+    vals: &[BigInt],
+) -> BTreeMap<String, ScalarLit> {
+    var_names
+        .iter()
+        .zip(vals)
+        .map(|(name, v)| (name.clone(), ScalarLit::int(v.clone())))
+        .collect()
+}
+
+fn scalar_to_typed_ir_value(s: &ScalarLit, ty: &ResolvedType) -> IrValue {
+    let raw = match s {
+        ScalarLit::Z(n) => IrValue::Int(n.clone()),
+        ScalarLit::Q { num, den } => IrValue::Rat(IrRat::new(num.clone(), den.clone())),
+        ScalarLit::Fp { value, modulus } => IrValue::Fp {
+            value: BigInt::from(value.clone()),
+            modulus: modulus.clone(),
+        },
+    };
+    normalize_value_for_type(&raw, ty)
+}
+
+fn parse_rat_str(s: &str) -> IrRat {
+    if let Some((a, b)) = s.split_once('/')
+        && let (Ok(n), Ok(d)) = (a.parse::<BigInt>(), b.parse::<BigInt>())
+    {
+        return IrRat::new(n, d);
+    }
+    s.parse::<BigInt>()
+        .map(|n| IrRat::new(n, BigInt::from(1)))
+        .unwrap_or_else(|_| IrRat::from_i64(0))
+}
+
+fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
+    IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
+}
+
+fn one_scalar(domain: &CoeffDomain) -> Result<ScalarLit, String> {
+    match domain {
+        CoeffDomain::Z => Ok(ScalarLit::int(BigInt::from(1))),
+        CoeffDomain::Q => {
+            ScalarLit::rat(BigInt::from(1), BigInt::from(1)).ok_or_else(|| "bad 1/1".to_owned())
+        }
+        CoeffDomain::Fp(p) => {
+            ScalarLit::fp(BigInt::from(1), p.clone()).ok_or_else(|| "bad 1 mod p".to_owned())
+        }
+    }
+}
+
+fn scalar_neg(s: &ScalarLit, domain: &CoeffDomain) -> Result<ScalarLit, String> {
+    match (s, domain) {
+        (ScalarLit::Z(n), CoeffDomain::Z) => Ok(ScalarLit::int(-n)),
+        (ScalarLit::Q { num, den }, CoeffDomain::Q) => {
+            ScalarLit::rat(-num, den.clone()).ok_or_else(|| "bad rat neg".to_owned())
+        }
+        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) if modulus == p => {
+            let m = BigInt::from(p.clone());
+            let v = (-BigInt::from(value.clone())).mod_floor(&m);
+            ScalarLit::fp(v, p.clone()).ok_or_else(|| "bad fp neg".to_owned())
+        }
+        _ => Err("scalar domain mismatch".to_owned()),
+    }
+}
+
+fn scalar_add(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Result<ScalarLit, String> {
+    match (a, b, domain) {
+        (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z) => Ok(ScalarLit::int(x + y)),
+        (ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }, CoeffDomain::Q) => {
+            ScalarLit::rat(an * bd + bn * ad, ad * bd).ok_or_else(|| "bad rat add".to_owned())
+        }
+        (
+            ScalarLit::Fp {
+                value: x,
+                modulus: xm,
+            },
+            ScalarLit::Fp {
+                value: y,
+                modulus: ym,
+            },
+            CoeffDomain::Fp(p),
+        ) if xm == p && ym == p => {
+            let sum = BigInt::from(x.clone()) + BigInt::from(y.clone());
+            ScalarLit::fp(sum, p.clone()).ok_or_else(|| "bad fp add".to_owned())
+        }
+        _ => Err("scalar domain mismatch".to_owned()),
+    }
+}
+
+fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Result<ScalarLit, String> {
+    match (a, b, domain) {
+        (ScalarLit::Z(x), ScalarLit::Z(y), CoeffDomain::Z) => Ok(ScalarLit::int(x * y)),
+        (ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }, CoeffDomain::Q) => {
+            ScalarLit::rat(an * bn, ad * bd).ok_or_else(|| "bad rat mul".to_owned())
+        }
+        (
+            ScalarLit::Fp {
+                value: x,
+                modulus: xm,
+            },
+            ScalarLit::Fp {
+                value: y,
+                modulus: ym,
+            },
+            CoeffDomain::Fp(p),
+        ) if xm == p && ym == p => {
+            let prod = BigInt::from(x.clone()) * BigInt::from(y.clone());
+            ScalarLit::fp(prod, p.clone()).ok_or_else(|| "bad fp mul".to_owned())
+        }
+        _ => Err("scalar domain mismatch".to_owned()),
+    }
+}

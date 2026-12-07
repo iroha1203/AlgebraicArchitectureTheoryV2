@@ -3,6 +3,7 @@
 //! Raw source/evaluation/evidence Nodes never serve as successful receipts; their
 //! native/$answer/needed consumers keep the full observation route.
 use super::*;
+mod family;
 use crate::observed::owned_scope::{
     ActivationId, BodyScopeRetention, Identities, OwnedDomain, OwnedScope, ProducerId,
 };
@@ -278,17 +279,30 @@ fn closed_request_reads<'a>(
         return Ok(None);
     };
     let declaration = &law.declarations()[name];
-    let (params, body) = match &declaration.signature {
-        Signature::View { params, body, .. }
-        | Signature::Law {
+    let (params, guard, body) = match &declaration.signature {
+        Signature::View { params, body, .. } => (params, None, *body),
+        Signature::Law {
             params,
-            guard: None,
+            guard,
             body,
             ..
-        } => (params, *body),
+        } => (params, *guard, *body),
         _ => return Ok(None),
     };
     if params.len() != request.arguments.len() {
+        if request.kind == QuestionKind::Check
+            && matches!(declaration.signature, Signature::Law { .. })
+        {
+            return family::closed_family_request_reads(
+                prepared,
+                request,
+                declaration,
+                control,
+            );
+        }
+        return Ok(None);
+    }
+    if guard.is_some() {
         return Ok(None);
     }
     let ExprKind::Quant {
@@ -944,7 +958,13 @@ impl RegionOwnership {
             scalar: Arc::new(scalar),
         })
     }
-    fn value(&mut self, graph: &Graph, reference: NodeRef) -> Result<OwnedValue, InternalError> {
+    fn value(&mut self, graph: &Graph, mut reference: NodeRef) -> Result<OwnedValue, InternalError> {
+        while let Some(Payload::Evaluation {
+            value: Some(next), ..
+        }) = &graph.get(reference)?.payload
+        {
+            reference = *next;
+        }
         let scalar = match &graph.get(reference)?.payload {
             Some(Payload::Scalar(scalar)) => scalar.clone(),
             // Native projections own Scalar data too. Only a selected value is
@@ -1083,6 +1103,48 @@ impl RegionOwnership {
                 .collect::<Result<_, _>>()?,
             missing: reason.missing.clone(),
             location: reason.location.clone(),
+        })
+    }
+    fn counterexample_with_operator(
+        &mut self,
+        law: &archsig_input::law::CheckedLaw,
+        graph: &Graph,
+        reference: NodeRef,
+    ) -> Result<Counterexample, InternalError> {
+        let node = graph.get(reference)?;
+        let Some(Payload::Counterexample {
+            bindings,
+            left,
+            right,
+            facts,
+        }) = &node.payload
+        else {
+            return Err(internal!("閉包対象がCounterexampleでない"));
+        };
+        let mut operator = None;
+        for argument in &node.arguments {
+            if let Some(Payload::LawInstance {
+                name, guard: None, ..
+            }) = &graph.get(*argument)?.payload
+                && let Some(declaration) = law.declarations().get(name)
+                && let Signature::Law {
+                    body, guard: None, ..
+                } = &declaration.signature
+                && let ExprKind::Binary { op, .. } = law.exprs()[*body].kind
+                && crate::observed::summary::operator_text(op).is_some()
+            {
+                operator = Some(op);
+            }
+        }
+        Ok(Counterexample {
+            bindings: bindings
+                .iter()
+                .map(|b| self.binding(graph, b))
+                .collect::<Result<_, _>>()?,
+            left: self.value(graph, *left)?,
+            right: self.value(graph, *right)?,
+            facts: facts.clone(),
+            operator,
         })
     }
     fn counterexample(

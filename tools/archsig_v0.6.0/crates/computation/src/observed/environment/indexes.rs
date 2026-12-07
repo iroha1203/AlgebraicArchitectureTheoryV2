@@ -41,6 +41,7 @@ pub(crate) struct FixedInputIndexes<'a> {
     pub(super) snapshot_origins: BTreeMap<String, String>,
     pub(super) completion: CompletionPreparation<'a>,
     pub(super) reference_rosters: RefCell<HashMap<String, crate::observed::finite::Enumeration>>,
+    pub(super) law_index: super::law_index::LawIndex,
 }
 impl<'a> std::ops::Deref for InputIndexes<'a> {
     type Target = FixedInputIndexes<'a>;
@@ -267,6 +268,7 @@ impl<'a> InputIndexes<'a> {
                     Checkpoint::FiniteIteration,
                 )?,
                 reference_rosters: RefCell::default(),
+                law_index: super::law_index::LawIndex::new(inputs.law(), control)?,
             }),
             observed_maps: RefCell::default(),
             original_requests: None,

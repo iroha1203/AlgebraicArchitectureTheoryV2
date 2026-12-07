@@ -1,0 +1,537 @@
+//! 型厳格な値表現（`EvalVal`）・トレース・環演算・比較・パターン照合。
+
+use crate::error::{EvalError, EvalResult};
+use archsig_ir::{
+    IrRat, IrValue, ProvenanceRef, SourceLocation, UnifiedIr, provenance_to_location,
+};
+use archsig_lang::ast::expr::{BinaryOp, Pattern, PatternKind, UnaryOp};
+use archsig_lang::check::schema::ResolvedType;
+use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
+use num_traits::Zero;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Missing スロットキー: `(snapshot_id, subject_id, field_name)`。
+pub type SlotKey = (String, String, String);
+
+/// 三値・欠測分離評価値。`LitInt` は AST 上の型未確定整数リテラル（`Z` / `Q` 文脈型付け用）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EvalVal {
+    Known(IrValue),
+    LitInt(BigInt),
+    Unknown { missing_slots: BTreeSet<SlotKey> },
+}
+
+impl EvalVal {
+    pub fn into_ir_value(self) -> Option<IrValue> {
+        match self {
+            EvalVal::Known(v) => Some(v),
+            EvalVal::LitInt(n) => Some(IrValue::Int(n)),
+            EvalVal::Unknown { .. } => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            EvalVal::Known(IrValue::Bool(b)) => Some(*b),
+            _ => None,
+        }
+    }
+
+    pub fn missing_slots(&self) -> BTreeSet<SlotKey> {
+        match self {
+            EvalVal::Unknown { missing_slots } => missing_slots.clone(),
+            _ => BTreeSet::new(),
+        }
+    }
+}
+
+/// 評価時に参照した実績の由来追跡。
+#[derive(Clone, Debug, Default)]
+pub struct EvalTrace {
+    pub accessed_provenances: BTreeSet<ProvenanceRef>,
+}
+
+impl EvalTrace {
+    pub fn record(&mut self, prov: &ProvenanceRef) {
+        self.accessed_provenances.insert(prov.clone());
+    }
+
+    pub fn to_locations(&self) -> Vec<SourceLocation> {
+        self.accessed_provenances
+            .iter()
+            .filter_map(provenance_to_location)
+            .collect()
+    }
+}
+
+/// スキーマ型に従って `ArchMap` 側の整数リテラルを `Q`（または構造内）へ正規化する。
+pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
+    match (val, ty) {
+        (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::new(n.clone(), 1.into())),
+        (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
+            IrValue::Some(Box::new(normalize_value_for_type(inner, inner_ty)))
+        }
+        (IrValue::Tuple(vs), ResolvedType::Tuple(ts)) if vs.len() == ts.len() => IrValue::Tuple(
+            vs.iter()
+                .zip(ts.iter())
+                .map(|(v, t)| normalize_value_for_type(v, t))
+                .collect(),
+        ),
+        (IrValue::List(vs), ResolvedType::List(t)) => {
+            IrValue::List(vs.iter().map(|v| normalize_value_for_type(v, t)).collect())
+        }
+        (IrValue::Set(vs), ResolvedType::Set(t)) => {
+            let mut norm: Vec<IrValue> =
+                vs.iter().map(|v| normalize_value_for_type(v, t)).collect();
+            norm.sort();
+            norm.dedup();
+            IrValue::Set(norm)
+        }
+        (IrValue::Map(ps), ResolvedType::Map(kt, vt)) => {
+            let mut norm: Vec<(IrValue, IrValue)> = ps
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        normalize_value_for_type(k, kt),
+                        normalize_value_for_type(v, vt),
+                    )
+                })
+                .collect();
+            norm.sort();
+            IrValue::Map(norm)
+        }
+        _ => val.clone(),
+    }
+}
+
+/// 短縮コンストラクタ名（`InvoiceStatus.Cancelled`）を完全修飾名へ正規化する。
+pub fn canonical_ctor_path(path: &str, using_schemas: &[String], ir: &UnifiedIr) -> String {
+    let segs: Vec<&str> = path.split('.').collect();
+    if segs.len() == 2 {
+        for s in using_schemas {
+            let cand_data = format!("{s}.{}", segs[0]);
+            if let Some(dt) = ir.object_model.data_types.get(&cand_data)
+                && dt.ctors.iter().any(|c| c.name == segs[1])
+            {
+                return format!("{cand_data}.{}", segs[1]);
+            }
+        }
+    }
+    path.to_owned()
+}
+
+pub fn eval_unary(op: UnaryOp, val: EvalVal) -> EvalResult<EvalVal> {
+    let v = match val {
+        EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
+        EvalVal::Known(v) => v,
+        EvalVal::LitInt(n) => {
+            return match op {
+                UnaryOp::Neg => Ok(EvalVal::LitInt(-n)),
+                UnaryOp::Not => Err(EvalError::invalid("cannot apply `not` to integer literal")),
+            };
+        }
+    };
+    match (op, v) {
+        (UnaryOp::Not, IrValue::Bool(b)) => Ok(EvalVal::Known(IrValue::Bool(!b))),
+        (UnaryOp::Neg, IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(-n))),
+        (UnaryOp::Neg, IrValue::Rat(r)) => {
+            Ok(EvalVal::Known(IrValue::Rat(IrRat::new(-r.num, r.den))))
+        }
+        (UnaryOp::Neg, IrValue::Fp { value, modulus }) => {
+            let neg = (-value).mod_floor(&BigInt::from(modulus.clone()));
+            Ok(EvalVal::Known(IrValue::Fp {
+                value: neg,
+                modulus,
+            }))
+        }
+        _ => Err(EvalError::invalid("type error in unary op")),
+    }
+}
+
+pub fn eval_pow(val: EvalVal, exp: u32) -> EvalResult<EvalVal> {
+    match val {
+        EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
+        EvalVal::LitInt(n) => Ok(EvalVal::LitInt(n.pow(exp))),
+        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(n.pow(exp)))),
+        EvalVal::Known(IrValue::Rat(r)) => Ok(EvalVal::Known(IrValue::Rat(IrRat::new(
+            r.num.pow(exp),
+            r.den.pow(exp),
+        )))),
+        EvalVal::Known(IrValue::Fp { value, modulus }) => {
+            let m = BigInt::from(modulus.clone());
+            let mut acc = BigInt::from(1);
+            let mut base = value.mod_floor(&m);
+            let mut e = exp;
+            while e > 0 {
+                if e & 1 == 1 {
+                    acc = (acc * &base).mod_floor(&m);
+                }
+                base = (&base * &base).mod_floor(&m);
+                e >>= 1;
+            }
+            Ok(EvalVal::Known(IrValue::Fp {
+                value: acc,
+                modulus,
+            }))
+        }
+        _ => Err(EvalError::invalid("type error in pow")),
+    }
+}
+
+pub fn eval_rem(val: EvalVal, modulus: &BigUint) -> EvalResult<EvalVal> {
+    let m = BigInt::from(modulus.clone());
+    match val {
+        EvalVal::Unknown { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
+        EvalVal::LitInt(n) => Ok(EvalVal::Known(IrValue::Int(n.mod_floor(&m)))),
+        EvalVal::Known(IrValue::Int(n)) => Ok(EvalVal::Known(IrValue::Int(n.mod_floor(&m)))),
+        _ => Err(EvalError::invalid("`rem` requires Z value")),
+    }
+}
+
+pub fn eval_sum(val: EvalVal) -> EvalResult<EvalVal> {
+    let items = match val {
+        EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
+        EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
+        _ => return Err(EvalError::invalid("`sum` requires List or Set")),
+    };
+    if items.is_empty() {
+        return Ok(EvalVal::LitInt(BigInt::zero()));
+    }
+    let mut iter = items.into_iter();
+    let first = iter
+        .next()
+        .ok_or_else(|| EvalError::invalid("empty sum iterator"))?;
+    let mut acc = first;
+    for item in iter {
+        acc = match (acc, item) {
+            (IrValue::Int(a), IrValue::Int(b)) => IrValue::Int(a + b),
+            (IrValue::Rat(a), IrValue::Rat(b)) => {
+                IrValue::Rat(IrRat::new(a.num * &b.den + b.num * &a.den, a.den * b.den))
+            }
+            (
+                IrValue::Fp {
+                    value: a,
+                    modulus: ma,
+                },
+                IrValue::Fp {
+                    value: b,
+                    modulus: mb,
+                },
+            ) if ma == mb => {
+                let v = (a + b).mod_floor(&BigInt::from(ma.clone()));
+                IrValue::Fp {
+                    value: v,
+                    modulus: ma,
+                }
+            }
+            _ => return Err(EvalError::invalid("mismatched scalar domains inside `sum`")),
+        };
+    }
+    Ok(EvalVal::Known(acc))
+}
+
+fn align_known_pair(lhs: EvalVal, rhs: EvalVal) -> Result<(IrValue, IrValue), BTreeSet<SlotKey>> {
+    match (lhs, rhs) {
+        (
+            EvalVal::Unknown {
+                missing_slots: mut a,
+            },
+            EvalVal::Unknown { missing_slots: b },
+        ) => {
+            a.extend(b);
+            Err(a)
+        }
+        (EvalVal::Unknown { missing_slots }, _) | (_, EvalVal::Unknown { missing_slots }) => {
+            Err(missing_slots)
+        }
+        (EvalVal::LitInt(n), EvalVal::Known(IrValue::Rat(r))) => {
+            Ok((IrValue::Rat(IrRat::new(n, 1.into())), IrValue::Rat(r)))
+        }
+        (EvalVal::Known(IrValue::Rat(r)), EvalVal::LitInt(n)) => {
+            Ok((IrValue::Rat(r), IrValue::Rat(IrRat::new(n, 1.into()))))
+        }
+        (EvalVal::LitInt(n), EvalVal::Known(IrValue::Fp { value, modulus })) => {
+            let v = n.mod_floor(&BigInt::from(modulus.clone()));
+            Ok((
+                IrValue::Fp {
+                    value: v,
+                    modulus: modulus.clone(),
+                },
+                IrValue::Fp { value, modulus },
+            ))
+        }
+        (EvalVal::Known(IrValue::Fp { value, modulus }), EvalVal::LitInt(n)) => {
+            let v = n.mod_floor(&BigInt::from(modulus.clone()));
+            Ok((
+                IrValue::Fp {
+                    value,
+                    modulus: modulus.clone(),
+                },
+                IrValue::Fp { value: v, modulus },
+            ))
+        }
+        (EvalVal::LitInt(a), EvalVal::LitInt(b)) => Ok((IrValue::Int(a), IrValue::Int(b))),
+        (EvalVal::LitInt(n), EvalVal::Known(r)) => Ok((IrValue::Int(n), r)),
+        (EvalVal::Known(l), EvalVal::LitInt(n)) => Ok((l, IrValue::Int(n))),
+        (EvalVal::Known(l), EvalVal::Known(r)) => Ok((l, r)),
+    }
+}
+
+pub fn eval_binary_eager(op: BinaryOp, lhs: EvalVal, rhs: EvalVal) -> EvalResult<EvalVal> {
+    let (l, r) = match align_known_pair(lhs, rhs) {
+        Ok(pair) => pair,
+        Err(missing_slots) => return Ok(EvalVal::Unknown { missing_slots }),
+    };
+    match op {
+        BinaryOp::Eq => Ok(EvalVal::Known(IrValue::Bool(values_equal(&l, &r)))),
+        BinaryOp::NotEq => Ok(EvalVal::Known(IrValue::Bool(!values_equal(&l, &r)))),
+        BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq => {
+            let ord = compare_scalars(&l, &r)?;
+            let b = match op {
+                BinaryOp::Lt => ord.is_lt(),
+                BinaryOp::LtEq => ord.is_le(),
+                BinaryOp::Gt => ord.is_gt(),
+                BinaryOp::GtEq => ord.is_ge(),
+                _ => false,
+            };
+            Ok(EvalVal::Known(IrValue::Bool(b)))
+        }
+        BinaryOp::In => {
+            let found = match r {
+                IrValue::List(xs) | IrValue::Set(xs) => xs.iter().any(|x| values_equal(&l, x)),
+                IrValue::Map(ps) => ps.iter().any(|(k, _)| values_equal(&l, k)),
+                _ => {
+                    return Err(EvalError::invalid(
+                        "right-hand side of `in` must be collection",
+                    ));
+                }
+            };
+            Ok(EvalVal::Known(IrValue::Bool(found)))
+        }
+        BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => arith_binary(op, l, r),
+        BinaryOp::And | BinaryOp::Or | BinaryOp::Implies => Err(EvalError::invalid(
+            "boolean ops must use short-circuit helper",
+        )),
+    }
+}
+
+fn arith_binary(op: BinaryOp, l: IrValue, r: IrValue) -> EvalResult<EvalVal> {
+    match (l, r) {
+        (IrValue::Int(a), IrValue::Int(b)) => {
+            let v = match op {
+                BinaryOp::Add => a + b,
+                BinaryOp::Sub => a - b,
+                BinaryOp::Mul => a * b,
+                _ => return Err(EvalError::invalid("unexpected arith op")),
+            };
+            Ok(EvalVal::Known(IrValue::Int(v)))
+        }
+        (IrValue::Rat(a), IrValue::Rat(b)) => {
+            let res = match op {
+                BinaryOp::Add => IrRat::new(a.num * &b.den + b.num * &a.den, a.den * b.den),
+                BinaryOp::Sub => IrRat::new(a.num * &b.den - b.num * &a.den, a.den * b.den),
+                BinaryOp::Mul => IrRat::new(a.num * b.num, a.den * b.den),
+                _ => return Err(EvalError::invalid("unexpected arith op")),
+            };
+            Ok(EvalVal::Known(IrValue::Rat(res)))
+        }
+        (
+            IrValue::Fp {
+                value: a,
+                modulus: ma,
+            },
+            IrValue::Fp {
+                value: b,
+                modulus: mb,
+            },
+        ) if ma == mb => {
+            let m = BigInt::from(ma.clone());
+            let v = match op {
+                BinaryOp::Add => (a + b).mod_floor(&m),
+                BinaryOp::Sub => (a - b).mod_floor(&m),
+                BinaryOp::Mul => (a * b).mod_floor(&m),
+                _ => return Err(EvalError::invalid("unexpected arith op")),
+            };
+            Ok(EvalVal::Known(IrValue::Fp {
+                value: v,
+                modulus: ma,
+            }))
+        }
+        (a, b) => Err(EvalError::invalid(format!(
+            "scalar ring mismatch in arithmetic: `{a:?}` vs `{b:?}`"
+        ))),
+    }
+}
+
+fn compare_scalars(l: &IrValue, r: &IrValue) -> EvalResult<std::cmp::Ordering> {
+    match (l, r) {
+        (IrValue::Int(a), IrValue::Int(b)) => Ok(a.cmp(b)),
+        (IrValue::Rat(a), IrValue::Rat(b)) => {
+            let lhs = &a.num * &b.den;
+            let rhs = &b.num * &a.den;
+            Ok(lhs.cmp(&rhs))
+        }
+        (a, b) => Err(EvalError::invalid(format!(
+            "ordered comparison requires matching Z or Q, found `{a:?}` vs `{b:?}`"
+        ))),
+    }
+}
+
+pub fn values_equal(l: &IrValue, r: &IrValue) -> bool {
+    match (l, r) {
+        (IrValue::Some(a), IrValue::Some(b)) => values_equal(a, b),
+        (IrValue::Tuple(a), IrValue::Tuple(b)) | (IrValue::List(a), IrValue::List(b)) => {
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| values_equal(x, y))
+        }
+        (IrValue::Set(a), IrValue::Set(b)) => {
+            a.len() == b.len() && a.iter().all(|x| b.iter().any(|y| values_equal(x, y)))
+        }
+        (IrValue::Map(a), IrValue::Map(b)) => {
+            a.len() == b.len()
+                && a.iter().all(|(ka, va)| {
+                    b.iter()
+                        .any(|(kb, vb)| values_equal(ka, kb) && values_equal(va, vb))
+                })
+        }
+        (IrValue::Ctor { path: pa, args: aa }, IrValue::Ctor { path: pb, args: ab }) => {
+            let same_path =
+                pa == pb || pa.ends_with(&format!(".{pb}")) || pb.ends_with(&format!(".{pa}"));
+            same_path
+                && aa.len() == ab.len()
+                && aa.iter().zip(ab.iter()).all(|(x, y)| values_equal(x, y))
+        }
+        (
+            IrValue::Fp {
+                value: a,
+                modulus: ma,
+            },
+            IrValue::Fp {
+                value: b,
+                modulus: mb,
+            },
+        ) if ma == mb => {
+            let m = BigInt::from(ma.clone());
+            a.mod_floor(&m) == b.mod_floor(&m)
+        }
+        _ => l == r,
+    }
+}
+
+pub fn match_pattern(pat: &Pattern, val: &IrValue, binds: &mut BTreeMap<String, EvalVal>) -> bool {
+    match &pat.kind {
+        PatternKind::Wildcard => true,
+        PatternKind::Var(name) => {
+            binds.insert(name.clone(), EvalVal::Known(val.clone()));
+            true
+        }
+        PatternKind::Unit => matches!(val, IrValue::Unit),
+        PatternKind::Bool(b) => matches!(val, IrValue::Bool(v) if v == b),
+        PatternKind::String(s) => matches!(val, IrValue::Str(v) if v == s),
+        PatternKind::Int(n) => match val {
+            IrValue::Int(v) => v == n,
+            IrValue::Rat(r) => r.den == BigInt::from(1) && &r.num == n,
+            _ => false,
+        },
+        PatternKind::Rat { num, den } => {
+            let target = IrRat::new(num.clone(), den.clone());
+            matches!(val, IrValue::Rat(r) if r == &target)
+        }
+        PatternKind::Fp(fp) => {
+            let m = BigInt::from(fp.modulus.clone());
+            matches!(
+                val,
+                IrValue::Fp { value, modulus }
+                    if modulus == &fp.modulus && value.mod_floor(&m) == fp.value.mod_floor(&m)
+            )
+        }
+        PatternKind::None => matches!(val, IrValue::None),
+        PatternKind::Some(inner_pat) => match val {
+            IrValue::Some(inner_val) => match_pattern(inner_pat, inner_val, binds),
+            _ => false,
+        },
+        PatternKind::Tuple(ps) => match val {
+            IrValue::Tuple(vs) if ps.len() == vs.len() => ps
+                .iter()
+                .zip(vs.iter())
+                .all(|(p, v)| match_pattern(p, v, binds)),
+            _ => false,
+        },
+        PatternKind::Ctor { path, args } => match val {
+            IrValue::Ctor {
+                path: vpath,
+                args: vargs,
+            } => {
+                let p_joined = path.joined();
+                let same_path = vpath == &p_joined
+                    || vpath.ends_with(&format!(".{p_joined}"))
+                    || p_joined.ends_with(&format!(".{vpath}"));
+                same_path
+                    && args.len() == vargs.len()
+                    && args
+                        .iter()
+                        .zip(vargs.iter())
+                        .all(|(p, v)| match_pattern(p, v, binds))
+            }
+            _ => false,
+        },
+    }
+}
+
+/// デバッグ・報告用の決定論的 `IrValue` 文字列表現。
+pub fn format_ir_value(val: &IrValue) -> String {
+    match val {
+        IrValue::Missing => "missing".to_owned(),
+        IrValue::Unit => "unit".to_owned(),
+        IrValue::Bool(b) => b.to_string(),
+        IrValue::Str(s) => format!("{s:?}"),
+        IrValue::Int(n) => n.to_string(),
+        IrValue::Rat(r) => r.to_display_string(),
+        IrValue::Fp { value, modulus } => format!("{value} mod {modulus}"),
+        IrValue::SubjectRef { snapshot, subject } => format!("@{snapshot}/{subject}"),
+        IrValue::Ident(s) => s.clone(),
+        IrValue::None => "none".to_owned(),
+        IrValue::Some(inner) => format!("some({})", format_ir_value(inner)),
+        IrValue::Tuple(xs) => format!(
+            "({})",
+            xs.iter()
+                .map(format_ir_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::List(xs) => format!(
+            "[{}]",
+            xs.iter()
+                .map(format_ir_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Set(xs) => format!(
+            "{{{}}}",
+            xs.iter()
+                .map(format_ir_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Map(ps) => format!(
+            "{{{}}}",
+            ps.iter()
+                .map(|(k, v)| format!("{}: {}", format_ir_value(k), format_ir_value(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Ctor { path, args } if args.is_empty() => path.clone(),
+        IrValue::Ctor { path, args } => format!(
+            "{path}({})",
+            args.iter()
+                .map(format_ir_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        IrValue::Fn { params, body_repr } => format!("fn({}) => {body_repr}", params.join(", ")),
+    }
+}
+
+pub fn check_not_signed_zero(n: &BigInt) -> bool {
+    n.is_zero()
+}

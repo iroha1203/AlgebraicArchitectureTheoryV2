@@ -1,0 +1,217 @@
+//! 由来の正規参照・1-based 行番号逆写像・統一 `Location[]` 型（`results.md §2.3` / `computations.md §1`）。
+
+use crate::error::IrResult;
+use crate::json_wire::{WireJson, req_field};
+use archsig_lang::ast::archmap::{OriginKind, OriginMode};
+use archsig_lang::ast::lock::{LockAnchorEntry, LockFile};
+use archsig_lang::check::archmap::CheckedOrigin;
+use archsig_lang::lock::read_rel_no_symlink;
+use archsig_lang::span::SourceFile;
+use std::path::Path;
+
+/// IR 内の要素に紐づくソース参照・ロック済みバイト範囲・行範囲。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProvenanceRef {
+    pub origin_id: String,
+    pub origin_mode: OriginMode,
+    pub origin_kind: OriginKind,
+    pub anchor_path: Option<String>,
+    pub byte_span: Option<(usize, usize)>,
+    pub line_start: Option<usize>,
+    pub line_end: Option<usize>,
+}
+
+/// 出力封筒 `findings[].locations[]` 用の 1-based 実コード位置（`results.md §1, §2.3`）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceLocation {
+    pub path: String,
+    pub line_start: usize,
+    pub line_end: usize,
+    pub origin_id: String,
+    pub origin_mode: OriginMode,
+    pub origin_kind: OriginKind,
+}
+
+impl SourceLocation {
+    pub fn to_wire_json(&self) -> WireJson {
+        WireJson::obj([
+            ("path", WireJson::Str(self.path.clone())),
+            ("line_start", WireJson::Nat(self.line_start as u64)),
+            ("line_end", WireJson::Nat(self.line_end as u64)),
+            ("origin_id", WireJson::Str(self.origin_id.clone())),
+            (
+                "origin_mode",
+                WireJson::Str(self.origin_mode.as_str().to_owned()),
+            ),
+            (
+                "origin_kind",
+                WireJson::Str(self.origin_kind.as_str().to_owned()),
+            ),
+        ])
+    }
+
+    pub fn from_wire_json(v: &WireJson) -> IrResult<Self> {
+        let obj = v.as_obj("SourceLocation")?;
+        let path = req_field(obj, "path", "SourceLocation")?
+            .as_str("SourceLocation.path")?
+            .to_owned();
+        let line_start = req_field(obj, "line_start", "SourceLocation")?
+            .as_usize("SourceLocation.line_start")?;
+        let line_end =
+            req_field(obj, "line_end", "SourceLocation")?.as_usize("SourceLocation.line_end")?;
+        let origin_id = req_field(obj, "origin_id", "SourceLocation")?
+            .as_str("SourceLocation.origin_id")?
+            .to_owned();
+        let mode_s = req_field(obj, "origin_mode", "SourceLocation")?
+            .as_str("SourceLocation.origin_mode")?;
+        let kind_s = req_field(obj, "origin_kind", "SourceLocation")?
+            .as_str("SourceLocation.origin_kind")?;
+        let origin_mode = parse_origin_mode(mode_s)?;
+        let origin_kind = parse_origin_kind(kind_s)?;
+        Ok(Self {
+            path,
+            line_start,
+            line_end,
+            origin_id,
+            origin_mode,
+            origin_kind,
+        })
+    }
+}
+
+/// `[start, end)` 半開バイト範囲を 1-based 両端包含 `(line_start, line_end)` へ逆写像する。
+pub fn byte_span_to_line_range(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+    let bytes = text.as_bytes();
+    if start > end
+        || end > bytes.len()
+        || !text.is_char_boundary(start)
+        || !text.is_char_boundary(end)
+    {
+        return None;
+    }
+    let sf = SourceFile::new(0, "<mem>".to_owned(), text.to_owned());
+    let total_lines = sf.line_count();
+    if total_lines == 0 {
+        return Some((1, 1));
+    }
+    let ls = sf.line_col(start).line.min(total_lines);
+    let mut end_probe = if end > start { end - 1 } else { start };
+    while end_probe > start && !text.is_char_boundary(end_probe) {
+        end_probe -= 1;
+    }
+    let le = sf.line_col(end_probe).line.max(ls).min(total_lines);
+    Some((ls, le))
+}
+
+/// `CheckedOrigin`・任意の `LockFile`・任意のワークスペース `root_dir` から `ProvenanceRef` を解決する。
+pub fn resolve_provenance(
+    origin: &CheckedOrigin,
+    lock: Option<&LockFile>,
+    root_dir: Option<&Path>,
+) -> IrResult<ProvenanceRef> {
+    let Some(anc) = &origin.anchor else {
+        return Ok(ProvenanceRef {
+            origin_id: origin.id.clone(),
+            origin_mode: origin.mode,
+            origin_kind: origin.kind,
+            anchor_path: None,
+            byte_span: None,
+            line_start: None,
+            line_end: None,
+        });
+    };
+    let locked_entry =
+        lock.and_then(|l| find_locked_anchor(l, &anc.path, anc.line_start, anc.line_end));
+    let mut byte_span = locked_entry.map(|e| (e.start, e.end));
+    let mut line_start = anc.line_start;
+    let mut line_end = anc.line_end.or(anc.line_start);
+
+    if let Some(root) = root_dir {
+        match read_rel_no_symlink(root, &anc.path) {
+            Ok(text) => {
+                let sf = SourceFile::new(0, anc.path.clone(), text.clone());
+                if let Some((bs, be)) = byte_span {
+                    if let Some((ls, le)) = byte_span_to_line_range(&text, bs, be) {
+                        line_start = Some(ls);
+                        line_end = Some(le);
+                    }
+                } else if let (Some(ls), Some(le)) = (line_start, line_end) {
+                    if let Ok((bs, be)) = sf.line_range_byte_span(ls, le) {
+                        byte_span = Some((bs, be));
+                    }
+                } else {
+                    let lc = sf.line_count().max(1);
+                    line_start = Some(1);
+                    line_end = Some(lc);
+                    byte_span = Some((0, text.len()));
+                }
+            }
+            Err(err) if err.code == "symlink_forbidden" => return Err(err.into()),
+            Err(_) => {}
+        }
+    }
+
+    Ok(ProvenanceRef {
+        origin_id: origin.id.clone(),
+        origin_mode: origin.mode,
+        origin_kind: origin.kind,
+        anchor_path: Some(anc.path.clone()),
+        byte_span,
+        line_start,
+        line_end,
+    })
+}
+
+pub fn provenance_to_location(p: &ProvenanceRef) -> Option<SourceLocation> {
+    let path = p.anchor_path.as_ref()?;
+    let line_start = p.line_start?;
+    let line_end = p.line_end.unwrap_or(line_start);
+    Some(SourceLocation {
+        path: path.clone(),
+        line_start,
+        line_end,
+        origin_id: p.origin_id.clone(),
+        origin_mode: p.origin_mode,
+        origin_kind: p.origin_kind,
+    })
+}
+
+fn find_locked_anchor<'a>(
+    lock: &'a LockFile,
+    path: &str,
+    line_start: Option<usize>,
+    line_end: Option<usize>,
+) -> Option<&'a LockAnchorEntry> {
+    let range_label = match (line_start, line_end) {
+        (Some(s), Some(e)) => format!("{s}-{e}"),
+        (Some(s), None) => format!("{s}-{s}"),
+        (None, _) => "*".to_owned(),
+    };
+    let src = lock.sources.iter().find(|s| s.path == path)?;
+    src.anchors.iter().find(|a| a.range_label == range_label)
+}
+
+fn parse_origin_mode(s: &str) -> IrResult<OriginMode> {
+    match s {
+        "observed" => Ok(OriginMode::Observed),
+        "proposed" => Ok(OriginMode::Proposed),
+        "specification" => Ok(OriginMode::Specification),
+        _ => Err(crate::error::IrError::invalid(
+            "invalid_json",
+            format!("unknown origin_mode `{s}`"),
+        )),
+    }
+}
+
+fn parse_origin_kind(s: &str) -> IrResult<OriginKind> {
+    match s {
+        "static_analysis" => Ok(OriginKind::StaticAnalysis),
+        "runtime_observation" => Ok(OriginKind::RuntimeObservation),
+        "llm_candidate" => Ok(OriginKind::LlmCandidate),
+        "human_adopted" => Ok(OriginKind::HumanAdopted),
+        _ => Err(crate::error::IrError::invalid(
+            "invalid_json",
+            format!("unknown origin_kind `{s}`"),
+        )),
+    }
+}

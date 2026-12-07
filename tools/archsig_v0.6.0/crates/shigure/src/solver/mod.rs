@@ -32,6 +32,7 @@ mod diagram;
 mod domain_solve;
 mod family_direct;
 mod family_eval;
+mod family_eval_scheme;
 mod family_existential;
 mod hankel;
 mod hankel_field;

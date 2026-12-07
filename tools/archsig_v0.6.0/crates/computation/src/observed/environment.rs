@@ -44,6 +44,7 @@ mod family_cache;
 pub(super) mod field_change;
 pub(super) mod finite_law_valuations;
 mod internal_path;
+mod law_index;
 pub(super) mod local_read;
 mod map_application;
 mod numeric_guard;
@@ -413,7 +414,8 @@ struct ValidationCache {
     family_aggregates: BTreeMap<NodeRef, std::rc::Rc<family_cache::Aggregate>>,
     family_domain_elements: BTreeMap<NodeRef, std::rc::Rc<std::collections::HashSet<NodeRef>>>,
     family_values: BTreeMap<(Option<NodeRef>, String), std::rc::Rc<family_cache::FamilyEnumerationCache>>,
-    family_plans: Vec<(Request, Option<family::Plan>)>,
+    family_plans: Vec<(Request, Option<std::rc::Rc<family::Plan>>)>,
+    family_instances: BTreeMap<usize, family_cache::CachedFamilyInstance>,
 }
 #[derive(Default)]
 struct SourceCache {
@@ -4426,17 +4428,28 @@ impl<'a> Environment<'a> {
                     {
                         return Err(internal!("残差の 数値等号 Source の型・出所が違う").into());
                     }
-                    let mut arguments = Vec::new();
                     for binding in bindings {
                         self.tick()?;
                         if binding.value.0 >= source_index {
                             return Err(internal!("数値等号 Source の束縛が既出でない").into());
                         }
-                        arguments.push(binding.value);
-                        self.tick()?;
+                    }
+                    // 軽量フィルタ: 実際の左右オペランド評価が一致する Source のみ厳密検査へ進む。
+                    if !self.has_operand_evaluation(graph, limit, lhs, bindings, node.arguments[0])?
+                        || !self.has_operand_evaluation(
+                            graph,
+                            limit,
+                            rhs,
+                            bindings,
+                            node.arguments[1],
+                        )?
+                    {
+                        return Err(
+                            internal!("残差の左右に同じ束縛・値 Ref の元子評価がない").into()
+                        );
                     }
                     if source.arguments != self.source_arguments(graph, *span, bindings)? {
-                        return Err(internal!("数値等号 Source の引数と束縛が違う").into());
+                        return Err(internal!("残差の 数値等号 Source の引数と束縛が違う").into());
                     }
                     self.validate_at(graph, source, source_index)?;
                     let analysis = self.resolve_analysis(
@@ -4458,11 +4471,7 @@ impl<'a> Environment<'a> {
                         self.tick()?;
                         let expected =
                             self.analyze_source(graph, law.exprs()[operand].span, bindings)?;
-                        if expected.known_value.as_ref() != Some(graph.scalar(*argument)?)
-                            || !self.has_operand_evaluation(
-                                graph, limit, operand, bindings, *argument,
-                            )?
-                        {
+                        if expected.known_value.as_ref() != Some(graph.scalar(*argument)?) {
                             return Err(
                                 internal!("残差の左右に同じ束縛・値 Ref の元子評価がない").into()
                             );
@@ -4500,13 +4509,16 @@ impl<'a> Environment<'a> {
     ) -> Result<bool, ValidationFailure> {
         self.tick()?;
         let span = self.indexes.inputs.law().exprs()[operand].span;
-        let ty = self
-            .indexes
-            .inputs
-            .law()
-            .expr_type(operand)
-            .ok_or(internal!("元子評価の型がない"))?;
-        for index in self.context_candidates(graph, limit)? {
+        let expected_ty = NodeType::Evaluation(
+            self.indexes
+                .inputs
+                .law()
+                .expr_type(operand)
+                .ok_or(internal!("元子評価の型がない"))?
+                .clone(),
+        );
+        let current = self.current_context(graph);
+        for index in self.context_candidates_range(graph, argument.0 + 1, limit)? {
             let node = &graph.nodes[index];
             self.tick()?;
             let Some(Payload::Evaluation {
@@ -4519,8 +4531,8 @@ impl<'a> Environment<'a> {
                 self.tick()?;
                 continue;
             };
-            if graph.context_at(index) != self.current_context(graph)
-                || node.ty != NodeType::Evaluation(ty.clone())
+            if graph.context_at(index) != current
+                || node.ty != expected_ty
                 || actual_bindings != bindings
                 || *value != Some(argument)
                 || expression.0 >= index
@@ -5615,6 +5627,14 @@ impl<'a> Environment<'a> {
         &self,
         span: (usize, usize),
     ) -> Result<Vec<(usize, usize)>, ValidationFailure> {
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_index = self.control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_index = false;
+        if !skip_index {
+            self.tick()?;
+            return Ok(self.indexes.law_index.enclosing_matches(span));
+        }
         let law = self.indexes.inputs.law();
         let mut result = Vec::new();
         for (id, expr) in law.exprs().iter().enumerate() {
@@ -5895,6 +5915,13 @@ impl<'a> Environment<'a> {
         &self,
         span: (usize, usize),
     ) -> Result<Vec<(String, LexicalOrigin)>, ValidationFailure> {
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_index = self.control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_index = false;
+        if !skip_index {
+            return self.lexical_context_indexed(span);
+        }
         let mut enclosing = Vec::new();
         let law = self.indexes.inputs.law();
         for (id, expression) in law.exprs().iter().enumerate() {
@@ -7784,18 +7811,29 @@ impl<'a> Environment<'a> {
         forms: Option<&mut Option<Vec<super::affine::Form>>>,
         inputs_only: bool,
     ) -> Result<SourceAnalysis, ValidationFailure> {
-        let mut declaration = None;
-        for d in self.indexes.inputs.law().declarations().values() {
+        #[cfg(any(test, feature = "test-support"))]
+        let skip_index = self.control.has_probe();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let skip_index = false;
+        let declaration = if !skip_index {
             self.tick()?;
-            if d.span.0 <= span.0 && span.1 <= d.span.1 {
-                if declaration.is_some() {
-                    return Err(internal!("原式を所有する宣言が一意でない").into());
+            self.indexes
+                .law_index
+                .owning_declaration(span, self.indexes.inputs.law())?
+        } else {
+            let mut declaration = None;
+            for d in self.indexes.inputs.law().declarations().values() {
+                self.tick()?;
+                if d.span.0 <= span.0 && span.1 <= d.span.1 {
+                    if declaration.is_some() {
+                        return Err(internal!("原式を所有する宣言が一意でない").into());
+                    }
+                    declaration = Some(d);
                 }
-                declaration = Some(d);
+                self.tick()?;
             }
-            self.tick()?;
-        }
-        let declaration = declaration.ok_or(internal!("原式を所有する宣言がない"))?;
+            declaration.ok_or(internal!("原式を所有する宣言がない"))?
+        };
         if let Some(index) = self.current_context(graph).instance {
             if !self.native_law_source_allowed(graph, index, span)? {
                 if let Some(source) =
@@ -7879,11 +7917,16 @@ impl<'a> Environment<'a> {
             {
                 return Err(internal!("instance Sourceが別宣言").into());
             }
-            let (expected, variables, base) = self.family_instance_inputs(graph, index)?;
+            let inputs = self.family_instance_inputs_shared(graph, index)?;
+            let (expected, cached_variables, base) = inputs.as_ref();
             if expected != bindings {
                 return Err(internal!("Sourceの実instance bindingsが元直積と違う").into());
             }
-            (base, variables)
+            if inputs_only {
+                (base.clone(), BTreeMap::new())
+            } else {
+                (base.clone(), cached_variables.clone())
+            }
         } else {
             if params.len() != bindings.len() && self.state.universal_context.borrow().is_none() {
                 return Err(internal!("評価範囲のparameter束縛数が違う").into());

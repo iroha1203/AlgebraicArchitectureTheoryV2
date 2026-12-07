@@ -41,10 +41,23 @@ fn lower_nonneg_rat_lit(lit: &ShigureScalarLit, context: &str) -> Result<Rat, Va
     }
 }
 
+fn lower_support_kind(
+    kind: archsig_input::law::shigure::ast_ch20::VisibilitySupportKind,
+) -> crate::ir::visibility::VisibilitySupportKind {
+    match kind {
+        archsig_input::law::shigure::ast_ch20::VisibilitySupportKind::PrimitiveCondition => {
+            crate::ir::visibility::VisibilitySupportKind::PrimitiveCondition
+        }
+        archsig_input::law::shigure::ast_ch20::VisibilitySupportKind::LawSupport => {
+            crate::ir::visibility::VisibilitySupportKind::LawSupport
+        }
+    }
+}
+
 fn lower_supports(raw: &[ShigureVisibilitySupportDecl]) -> Vec<VisibilitySupportSpec> {
     raw.iter()
         .map(|s| VisibilitySupportSpec {
-            kind: s.kind,
+            kind: lower_support_kind(s.kind),
             id: s.id.clone(),
             support: s.support.clone(),
             patch: s.patch.clone(),

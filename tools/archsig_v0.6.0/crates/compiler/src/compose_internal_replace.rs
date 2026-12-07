@@ -1,0 +1,767 @@
+//! `compose --internal-replace`（モード 4: 境界固定 `--expose`＋`--before-law`/`--after-law` 内部置換検証）。
+
+use crate::compose::{
+    ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, collect_module_required_invs,
+    eval_err_to_compose_interrupted_or_ir, extend_inv_params, finalize_compose_undet,
+    handle_compose_shigure_outcome, polyexpr_to_affine_row, resolve_change_ir,
+    resolve_correspondence_ir, resolve_expose,
+};
+use crate::poly_lower::{
+    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, expr_to_poly,
+    formula_to_poly_equations,
+};
+use crate::shigure_bridge::{
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded, shigure_json_to_wire,
+};
+use archsig_ir::store::CommandCacheKey;
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, IrError, IrInvariant, IrResult, IrSnapshot,
+    ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
+};
+use archsig_lang::ast::law::CorrClause;
+use archsig_shigure::algebra::ExprBindings;
+use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::ir::open_repair::{
+    InternalReplaceSpec, InternalSideSpec, OpenRepairLawSpec, OpenRepairScopeSpec,
+    OpenRepairTaskSpec, StrictIsoWitnessSpec, validate_open_repair_task,
+};
+use archsig_shigure::ir::provenance::MathClause;
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::solve_open_repair_task;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub fn run_internal_replace(
+    ctx: &CompileCtx<'_>,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &ComposeRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let backends = vec![BackendKind::OpenRepair];
+    let inputs_doc = WireJson::obj([
+        ("mode", WireJson::Str("internal_replace".to_owned())),
+        (
+            "exposes",
+            WireJson::Arr(req.exposes.iter().cloned().map(WireJson::Str).collect()),
+        ),
+        (
+            "before_law",
+            req.before_law
+                .as_ref()
+                .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+        ),
+        (
+            "after_law",
+            req.after_law
+                .as_ref()
+                .map_or(WireJson::Null, |s| WireJson::Str(s.clone())),
+        ),
+    ]);
+
+    if req.exposes.is_empty() {
+        return Err(IrError::usage(
+            "missing_flag",
+            "`compose --internal-replace` requires `--expose <ExposeDecl>`",
+        ));
+    }
+    let before_mod = req.before_law.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_flag",
+            "`compose --internal-replace` requires `--before-law <LawModule>`",
+        )
+    })?;
+    let after_mod = req.after_law.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_flag",
+            "`compose --internal-replace` requires `--after-law <LawModule>`",
+        )
+    })?;
+
+    let mut exposes = Vec::with_capacity(req.exposes.len());
+    let mut shared_type_fields = BTreeSet::new();
+    for en in &req.exposes {
+        let ex = resolve_expose(ctx.ir, en)?;
+        shared_type_fields.extend(ex.reads_fields.iter().cloned());
+        exposes.push(ex);
+    }
+
+    let before_invs = resolve_law_side(ctx.ir, before_mod)?;
+    let after_invs = resolve_law_side(ctx.ir, after_mod)?;
+    if before_invs.is_empty() || after_invs.is_empty() {
+        return finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "internal-replace requires non-empty required invariants on both sides (`{before_mod}`, `{after_mod}`)"
+                ),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
+    let snap_opt = if let Some(explicit) = req.snapshots.first() {
+        let sid = archsig_eval::verify_eval::resolve_target_snapshot(ctx.ir, Some(explicit))
+            .map_err(eval_err_to_ir)?;
+        ctx.ir.object_model.snapshots.get(&sid)
+    } else if ctx.ir.object_model.snapshots.len() == 1 {
+        ctx.ir.object_model.snapshots.values().next()
+    } else {
+        None
+    };
+
+    let all_exprs: Vec<_> = before_invs
+        .iter()
+        .chain(after_invs.iter())
+        .map(|i| &i.raw_ast.body)
+        .collect();
+    let mut dom_params = Vec::new();
+    extend_inv_params(&before_invs, &mut dom_params);
+    extend_inv_params(&after_invs, &mut dom_params);
+    let domain = match detect_coeff_domain(&all_exprs, &dom_params, ctx.ir, before_mod) {
+        Ok(d) => d,
+        Err(e) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail: e.message(),
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+    if matches!(domain, CoeffDomain::Z) {
+        return finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::UnsupportedCoeffRing,
+                detail:
+                    "internal_replace elimination requires field coefficients (Q or Fp(p)), got Z"
+                        .to_owned(),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
+    let before_fields: BTreeSet<(String, String)> = before_invs
+        .iter()
+        .flat_map(|i| i.support_fields.iter().cloned())
+        .collect();
+    let after_fields: BTreeSet<(String, String)> = after_invs
+        .iter()
+        .flat_map(|i| i.support_fields.iter().cloned())
+        .collect();
+    // 境界外漏れ変数: expose 共有境界になく、かつ before と after の両方が直接参照する非共有スロット
+    let leaked_type_fields: BTreeSet<(String, String)> = before_fields
+        .intersection(&after_fields)
+        .filter(|tf| !shared_type_fields.contains(*tf))
+        .cloned()
+        .collect();
+
+    let mut shared_vars = Vec::new();
+    let mut before_internal = Vec::new();
+    let mut after_internal = Vec::new();
+    let mut external_vars = Vec::new();
+    for tf in &leaked_type_fields {
+        let ev = ir_slot_var("ext", &tf.0, &tf.1);
+        if !external_vars.contains(&ev) {
+            external_vars.push(ev);
+        }
+    }
+    let mut unobserved_slots = Vec::new();
+    let mut slot_var_map: BTreeMap<(String, String), String> = BTreeMap::new();
+
+    let snaps_to_scan: Vec<&IrSnapshot> = if let Some(s) = snap_opt {
+        vec![s]
+    } else {
+        ctx.ir.object_model.snapshots.values().collect()
+    };
+    for snap in snaps_to_scan {
+        for (sid, subj) in &snap.subjects {
+            for (fld, fs) in &subj.fields {
+                let tf = (subj.type_qname.clone(), fld.clone());
+                let is_missing = fs.is_missing()
+                    || matches!(
+                        fs,
+                        archsig_ir::FieldState::Known {
+                            value: archsig_ir::IrValue::Missing,
+                            ..
+                        }
+                    );
+                if is_missing
+                    && (shared_type_fields.contains(&tf)
+                        || before_fields.contains(&tf)
+                        || after_fields.contains(&tf))
+                {
+                    unobserved_slots.push(format!("{}.{sid}.{fld}", snap.id));
+                }
+            }
+        }
+    }
+
+    let mut nonlinear = false;
+    let before_laws = match lower_side_laws(LowerSideArgs {
+        ir: ctx.ir,
+        snap_opt,
+        invs: &before_invs,
+        domain: &domain,
+        shared_type_fields: &shared_type_fields,
+        leaked_type_fields: &leaked_type_fields,
+        side_prefix: "b",
+        shared_vars: &mut shared_vars,
+        internal_vars: &mut before_internal,
+        slot_var_map: &mut slot_var_map,
+        nonlinear: &mut nonlinear,
+    }) {
+        Ok(v) => v,
+        Err((code, detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+    let after_laws = match lower_side_laws(LowerSideArgs {
+        ir: ctx.ir,
+        snap_opt,
+        invs: &after_invs,
+        domain: &domain,
+        shared_type_fields: &shared_type_fields,
+        leaked_type_fields: &leaked_type_fields,
+        side_prefix: "a",
+        shared_vars: &mut shared_vars,
+        internal_vars: &mut after_internal,
+        slot_var_map: &mut slot_var_map,
+        nonlinear: &mut nonlinear,
+    }) {
+        Ok(v) => v,
+        Err((code, detail)) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+
+    if shared_vars.is_empty() && external_vars.is_empty() {
+        return finalize_compose_undet(
+            ctx,
+            ComposeUndetArgs {
+                canon,
+                cache_key,
+                backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                code: UndeterminedCode::VisibilityInsufficient,
+                detail: "exposed boundary has no shared variables with before/after laws"
+                    .to_owned(),
+                locations: Vec::new(),
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+
+    let scopes = if let Some(ch_name) = &req.change {
+        let ch = resolve_change_ir(ctx.ir, ch_name)?;
+        let mut allowed_b = Vec::new();
+        let mut allowed_a = Vec::new();
+        let mut allowed_s = Vec::new();
+        for al in &ch.allows {
+            for (k, vname) in &slot_var_map {
+                if k == &al.type_field {
+                    if shared_vars.contains(vname) && !allowed_s.contains(vname) {
+                        allowed_s.push(vname.clone());
+                    }
+                    if before_internal.contains(vname) && !allowed_b.contains(vname) {
+                        allowed_b.push(vname.clone());
+                    }
+                    if after_internal.contains(vname) && !allowed_a.contains(vname) {
+                        allowed_a.push(vname.clone());
+                    }
+                }
+            }
+        }
+        vec![OpenRepairScopeSpec {
+            name: ch.qname.clone(),
+            shared_allowed: allowed_s,
+            before_allowed: allowed_b,
+            after_allowed: allowed_a,
+        }]
+    } else {
+        vec![OpenRepairScopeSpec {
+            name: "internal_only".to_owned(),
+            shared_allowed: Vec::new(),
+            before_allowed: before_internal.clone(),
+            after_allowed: after_internal.clone(),
+        }]
+    };
+
+    let strict_iso = match build_strict_iso_from_corrs(
+        ctx.ir,
+        req,
+        &domain,
+        &shared_type_fields,
+        &leaked_type_fields,
+        &before_internal,
+        &after_internal,
+    )? {
+        Ok(s) => s,
+        Err(detail) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+
+    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh11Cor11Dot25]);
+    if prov.origins.is_empty() {
+        prov = archsig_shigure::ir::provenance::Provenance::default();
+    }
+    let spec = OpenRepairTaskSpec {
+        name: format!("replace:{before_mod}->{after_mod}"),
+        coeff_domain: domain,
+        provenance: prov,
+        closed_impossibility: None,
+        internal_replace: Some(InternalReplaceSpec {
+            shared_vars,
+            shared_candidates: Vec::new(),
+            external_vars,
+            nonlinear_out_of_scope: nonlinear,
+            before_side: InternalSideSpec {
+                internal_vars: before_internal,
+                internal_candidates: Vec::new(),
+                laws: before_laws,
+            },
+            after_side: InternalSideSpec {
+                internal_vars: after_internal,
+                internal_candidates: Vec::new(),
+                laws: after_laws,
+            },
+            scopes,
+            subdivision: None,
+            strict_iso,
+        }),
+        unobserved_slots,
+    };
+
+    let checked = validate_open_repair_task(spec)
+        .map_err(|e| IrError::invalid("internal_replace_validation", e.to_string()))?;
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_open_repair_task(&checked))
+    {
+        Ok(o) => o,
+        Err(e) => {
+            return eval_err_to_compose_interrupted_or_ir(ctx, canon, backends, inputs_doc, e);
+        }
+    };
+
+    let mut certs = BTreeMap::new();
+    let mut cands = Vec::new();
+    if let Some(or_detail) = &sh_out.open_repair {
+        certs.insert(
+            "internal_replace".to_owned(),
+            shigure_json_to_wire(&or_detail.to_json()),
+        );
+        if matches!(
+            sh_out.verdict,
+            archsig_shigure::ir::result::Verdict::Established
+        ) {
+            cands.push(CandidateEntry {
+                index: 0,
+                kind: "internal_replace_equivalence".to_owned(),
+                label: format!("shared relations match between `{before_mod}` and `{after_mod}`"),
+                cost: None,
+                payload: shigure_json_to_wire(&or_detail.to_json()),
+            });
+        }
+    }
+
+    handle_compose_shigure_outcome(
+        ctx,
+        ShigureComposeArgs {
+            canon,
+            cache_key,
+            backends,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            summary: format!(
+                "internal-replace `{before_mod}` -> `{after_mod}`: {:?}",
+                sh_out.verdict
+            ),
+            candidates: cands,
+            findings: Vec::new(),
+            next_actions: Vec::new(),
+            extra_certs: certs,
+            inputs_doc,
+            snap_id: snap_opt.map(|s| s.id.as_str()),
+            bounded: true,
+            reevaluation_verified: matches!(
+                sh_out.verdict,
+                archsig_shigure::ir::result::Verdict::Established
+            ),
+        },
+        &sh_out,
+    )
+}
+
+fn resolve_law_side<'a>(ir: &'a UnifiedIr, target: &str) -> IrResult<Vec<&'a IrInvariant>> {
+    if let Some(inv) = ir.constraint_system.invariants.get(target) {
+        return Ok(vec![inv]);
+    }
+    let mod_invs = collect_module_required_invs(ir, target);
+    if mod_invs.is_empty() {
+        let short_matches: Vec<&IrInvariant> = ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.name == target)
+            .collect();
+        if !short_matches.is_empty() {
+            return Ok(short_matches);
+        }
+    }
+    Ok(mod_invs)
+}
+
+fn ir_slot_var(prefix: &str, tq: &str, fname: &str) -> String {
+    let safe_tq = tq.replace(['.', '-', ':', ' '], "_");
+    format!("{prefix}_{safe_tq}_{fname}")
+}
+
+struct LowerSideArgs<'a> {
+    ir: &'a UnifiedIr,
+    snap_opt: Option<&'a IrSnapshot>,
+    invs: &'a [&'a IrInvariant],
+    domain: &'a CoeffDomain,
+    shared_type_fields: &'a BTreeSet<(String, String)>,
+    leaked_type_fields: &'a BTreeSet<(String, String)>,
+    side_prefix: &'a str,
+    shared_vars: &'a mut Vec<String>,
+    internal_vars: &'a mut Vec<String>,
+    slot_var_map: &'a mut BTreeMap<(String, String), String>,
+    nonlinear: &'a mut bool,
+}
+
+fn lower_side_laws(
+    args: LowerSideArgs<'_>,
+) -> Result<Vec<OpenRepairLawSpec>, (UndeterminedCode, String)> {
+    let LowerSideArgs {
+        ir,
+        snap_opt,
+        invs,
+        domain,
+        shared_type_fields,
+        leaked_type_fields,
+        side_prefix,
+        shared_vars,
+        internal_vars,
+        slot_var_map,
+        nonlinear,
+    } = args;
+    let mut out = Vec::new();
+    for inv in invs {
+        if inv.raw_ast.when_expr.is_some() {
+            return Err((
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                format!(
+                    "internal-replace does not support conditional `when` guard on invariant `{}`",
+                    inv.qname
+                ),
+            ));
+        }
+        let mut field_vars = BTreeMap::new();
+        for (pname, pty) in &inv.entity_params {
+            let Some(tq) = entity_or_arrow_qname(pty) else {
+                continue;
+            };
+            let Some(ent) = ir.object_model.entities.get(tq) else {
+                continue;
+            };
+            for fdecl in &ent.fields {
+                let fname = &fdecl.name;
+                let tf = (tq.to_owned(), fname.clone());
+                let is_shared = shared_type_fields.contains(&tf);
+                let is_leaked = leaked_type_fields.contains(&tf);
+                if !is_shared && !inv.support_fields.contains(&tf) {
+                    continue;
+                }
+                let vname = if is_shared {
+                    let sv = ir_slot_var("s", tq, fname);
+                    if !shared_vars.contains(&sv) {
+                        shared_vars.push(sv.clone());
+                    }
+                    sv
+                } else if is_leaked {
+                    ir_slot_var("ext", tq, fname)
+                } else {
+                    let iv = ir_slot_var(side_prefix, tq, fname);
+                    if !internal_vars.contains(&iv) {
+                        internal_vars.push(iv.clone());
+                    }
+                    iv
+                };
+                slot_var_map.insert(tf, vname.clone());
+                field_vars.insert((pname.clone(), fname.clone()), PolyExpr::state(&vname));
+            }
+        }
+        let env = PolyLowerEnv {
+            ir,
+            snapshot_id: snap_opt.map(|s| s.id.as_str()),
+            module_name: &inv.module,
+            domain: domain.clone(),
+            var_polys: BTreeMap::new(),
+            entity_params: inv.entity_params.iter().map(|(p, _)| p.clone()).collect(),
+            field_vars,
+            post_field_vars: BTreeMap::new(),
+            arg_vars: BTreeMap::new(),
+        };
+        match formula_to_poly_equations(&inv.raw_ast.body, &env) {
+            Ok(polys) => {
+                for (ei, poly) in polys.into_iter().enumerate() {
+                    if is_nonlinear_poly_expr(&poly) {
+                        *nonlinear = true;
+                    }
+                    out.push(OpenRepairLawSpec {
+                        name: format!("{}_{ei}", inv.qname),
+                        poly,
+                    });
+                }
+            }
+            Err(_) => {
+                *nonlinear = true;
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn is_nonlinear_poly_expr(pe: &PolyExpr) -> bool {
+    fn degree(e: &PolyExpr) -> usize {
+        match e {
+            PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => 0,
+            PolyExpr::StateVar(_) | PolyExpr::ArgVar(_) | PolyExpr::ParamVar(_) => 1,
+            PolyExpr::Neg(a) => degree(a),
+            PolyExpr::Add(a, b) | PolyExpr::Sub(a, b) => degree(a).max(degree(b)),
+            PolyExpr::Mul(a, b) => degree(a) + degree(b),
+            PolyExpr::Pow(a, k) => degree(a) * (*k as usize),
+        }
+    }
+    degree(pe) > 1
+}
+
+fn build_strict_iso_from_corrs(
+    ir: &UnifiedIr,
+    req: &ComposeRequest,
+    domain: &CoeffDomain,
+    shared_type_fields: &BTreeSet<(String, String)>,
+    leaked_type_fields: &BTreeSet<(String, String)>,
+    before_internal: &[String],
+    after_internal: &[String],
+) -> IrResult<Result<Option<StrictIsoWitnessSpec>, String>> {
+    if req.correspondences.is_empty() {
+        return Ok(Ok(None));
+    }
+    let corr = resolve_correspondence_ir(ir, &req.correspondences[0])?;
+    let Some(lp) = corr.raw_ast.left_params.first() else {
+        return Ok(Ok(None));
+    };
+    let Some(ltq) = corr
+        .params
+        .first()
+        .and_then(|(_, t)| entity_or_arrow_qname(t))
+    else {
+        return Ok(Ok(None));
+    };
+    let Some(rtq) = corr
+        .params
+        .get(1)
+        .and_then(|(_, t)| entity_or_arrow_qname(t))
+    else {
+        return Ok(Ok(None));
+    };
+
+    let mut fvars = BTreeMap::new();
+    if let Some(ent) = ir.object_model.entities.get(ltq) {
+        for fdecl in &ent.fields {
+            let tf = (ltq.to_owned(), fdecl.name.clone());
+            let vn = if shared_type_fields.contains(&tf) {
+                ir_slot_var("s", ltq, &fdecl.name)
+            } else if leaked_type_fields.contains(&tf) {
+                ir_slot_var("ext", ltq, &fdecl.name)
+            } else {
+                ir_slot_var("b", ltq, &fdecl.name)
+            };
+            fvars.insert((lp.name.clone(), fdecl.name.clone()), PolyExpr::state(&vn));
+        }
+    }
+    let penv = PolyLowerEnv {
+        ir,
+        snapshot_id: None,
+        module_name: &corr.module,
+        domain: domain.clone(),
+        var_polys: BTreeMap::new(),
+        entity_params: BTreeSet::from([lp.name.clone()]),
+        field_vars: fvars,
+        post_field_vars: BTreeMap::new(),
+        arg_vars: BTreeMap::new(),
+    };
+
+    let mut forward = BTreeMap::new();
+    let mut backward = BTreeMap::new();
+    for cl in &corr.raw_ast.clauses {
+        if let CorrClause::Lift { field, expr, .. } = cl {
+            let av = ir_slot_var("a", rtq, field);
+            if !after_internal.contains(&av) {
+                continue;
+            }
+            let pe = match expr_to_poly(expr, &penv, 0) {
+                Ok(p) => p,
+                Err(e) => {
+                    return Ok(Err(format!(
+                        "correspondence `{}` lift `{field}` lowering failed: {}",
+                        corr.qname,
+                        e.message()
+                    )));
+                }
+            };
+            forward.insert(av.clone(), pe.clone());
+
+            // 1 変数アフィン逆変換: av = alpha * bv + beta => bv = alpha^-1 * (av - beta)
+            let mut dep_vars = BTreeSet::new();
+            crate::poly_lower::collect_poly_state_vars(&pe, &mut dep_vars);
+            let b_deps: Vec<String> = dep_vars
+                .into_iter()
+                .filter(|v| before_internal.contains(v))
+                .collect();
+            if b_deps.len() == 1 {
+                let bv = &b_deps[0];
+                if let Ok((vo, eb)) = ExprBindings::from_slices(std::slice::from_ref(bv), &[], &[])
+                    && let Some((coeffs, neg_beta)) = polyexpr_to_affine_row(&pe, &eb, &vo, domain)
+                    && let Some(inv_pe) = invert_1d_affine(domain, &coeffs[0], &neg_beta, &av)
+                {
+                    backward.insert(bv.clone(), inv_pe);
+                }
+            }
+        }
+    }
+    if forward.is_empty() {
+        return Ok(Ok(None));
+    }
+    if backward.is_empty() {
+        return Ok(Err(format!(
+            "correspondence `{}` lift mapping cannot be inverted onto before internal variables",
+            corr.qname
+        )));
+    }
+    Ok(Ok(Some(StrictIsoWitnessSpec { forward, backward })))
+}
+
+fn invert_1d_affine(
+    domain: &CoeffDomain,
+    alpha: &ScalarLit,
+    neg_beta: &ScalarLit,
+    av: &str,
+) -> Option<PolyExpr> {
+    match (domain, alpha, neg_beta) {
+        (CoeffDomain::Q, ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }) => {
+            let a = Rat::new(an.clone(), ad.clone())?;
+            if a.num().clone() == BigInt::from(0) {
+                return None;
+            }
+            // neg_beta = -beta => beta = -neg_beta
+            let neg_b = Rat::new(bn.clone(), bd.clone())?;
+            let beta = -neg_b;
+            let inv_a = a.inv()?;
+            let c0 = -(&beta * &inv_a);
+            let a_lit = ScalarLit::rat(inv_a.num().clone(), inv_a.den().clone())?;
+            let c0_lit = ScalarLit::rat(c0.num().clone(), c0.den().clone())?;
+            Some(PolyExpr::Const(a_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+        }
+        (
+            CoeffDomain::Fp(m),
+            ScalarLit::Fp { value: av_n, .. },
+            ScalarLit::Fp { value: nb_n, .. },
+        ) => {
+            let p_i = BigInt::from(m.clone());
+            let a_i = BigInt::from(av_n.clone());
+            if a_i == BigInt::from(0) {
+                return None;
+            }
+            let inv_a = mod_inv(&a_i, &p_i)?;
+            let c0 = (BigInt::from(nb_n.clone()) * &inv_a).mod_floor(&p_i);
+            let inv_lit = ScalarLit::fp(inv_a, m.clone())?;
+            let c0_lit = ScalarLit::fp(c0, m.clone())?;
+            Some(PolyExpr::Const(inv_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+        }
+        _ => None,
+    }
+}
+
+fn mod_inv(a: &BigInt, m: &BigInt) -> Option<BigInt> {
+    let mut t = BigInt::from(0);
+    let mut newt = BigInt::from(1);
+    let mut r = m.clone();
+    let mut newr = a.mod_floor(m);
+    while newr != BigInt::from(0) {
+        let q = &r / &newr;
+        let next_t = &t - &q * &newt;
+        t = newt;
+        newt = next_t;
+        let next_r = &r - &q * &newr;
+        r = newr;
+        newr = next_r;
+    }
+    if r != BigInt::from(1) {
+        return None;
+    }
+    Some(t.mod_floor(m))
+}

@@ -61,7 +61,9 @@ impl Environment<'_> {
             return Ok(None);
         }
         Ok(match &self.indexes.inputs.law().exprs()[id].kind {
-            ExprKind::Int(_) | ExprKind::Bool(_) | ExprKind::None(_) => Some(vec![]),
+            ExprKind::Int(_) | ExprKind::Bool(_) | ExprKind::Str(_) | ExprKind::None(_) => {
+                Some(vec![])
+            }
             ExprKind::Some(child) => Some(vec![*child]),
             ExprKind::Group(child) => Some(vec![*child]),
             ExprKind::Let { value, body, .. } => Some(vec![*value, *body]),
@@ -117,7 +119,10 @@ impl Environment<'_> {
         graph: &Graph,
     ) -> Result<bool, ValidationFailure> {
         let context = self.current_context(graph);
-        if context.instance.is_some() || self.state.universal_context.borrow().is_some() {
+        if self.state.universal_context.borrow().is_some() {
+            return Ok(false);
+        }
+        if context.instance.is_some() && !self.ordinary_family_instance(graph, context)? {
             return Ok(false);
         }
         let mut current = context.iteration;
@@ -922,7 +927,7 @@ impl Environment<'_> {
         let law = self.indexes.inputs.law();
         let span = law.exprs()[id].span;
         let arity = match &law.exprs()[id].kind {
-            ExprKind::Int(_) | ExprKind::Bool(_) | ExprKind::None(_) => 0,
+            ExprKind::Int(_) | ExprKind::Bool(_) | ExprKind::Str(_) | ExprKind::None(_) => 0,
             ExprKind::Group(_) | ExprKind::Some(_) | ExprKind::Unary { op: UnOp::Not, .. } => 1,
             ExprKind::Let { .. } | ExprKind::Call { .. } | ExprKind::Binary { .. } => 2,
             ExprKind::If { .. } => 3,
@@ -941,6 +946,7 @@ impl Environment<'_> {
                 &self.control,
             )?),
             ExprKind::Bool(b) => Some(Scalar::Bool(*b)),
+            ExprKind::Str(text) => Some(Scalar::Text(text.clone())),
             ExprKind::None(_) => self.composite_value(id, &[])?,
             ExprKind::Some(_) => scalar(0)?
                 .map(|value| self.composite_value(id, &[value.clone()]))
@@ -985,7 +991,7 @@ impl Environment<'_> {
                 }
             }
             ExprKind::Binary { op, .. } => {
-                if matches!(op, BinOp::Eq | BinOp::Ne) {
+                if is_comparison(*op) {
                     comparison = scalar(0)?.zip(scalar(1)?).is_some();
                     legacy = !comparison;
                 }
@@ -1269,6 +1275,7 @@ impl Environment<'_> {
 // In collection's one-shot normalization and positional coverage share the
 // ordinary private construction / independent raw-validation boundary.
 mod domain;
+mod family_row;
 pub(in crate::observed) use domain::InDomain;
 
 #[cfg(test)]

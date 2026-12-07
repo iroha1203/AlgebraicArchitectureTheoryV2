@@ -4,10 +4,15 @@ use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::validate::{ValidationError, validate_coeff_domain, validate_nonempty_provenance};
-use archsig_input::law::shigure::ast_ch20::VisibilitySupportKind;
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 use std::collections::{BTreeMap, HashMap, HashSet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisibilitySupportKind {
+    PrimitiveCondition,
+    LawSupport,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VisibilitySupportSpec {

@@ -1,0 +1,644 @@
+//! `verify` パス 2（`partial`）用のタスク低下・`SnapshotOverlay`・`when` ガード正規化ヘルパ。
+
+use crate::poly_lower::{
+    PolyLowerEnv, detect_coeff_domain, formula_to_poly_equations, poly_to_affine_row,
+    scalar_from_typed_ir_value,
+};
+use crate::shigure_bridge::{CompileCtx, build_shigure_provenance};
+use archsig_eval::{
+    EvalCtx, EvalTrace, EvalVal, SlotKey, VerifyEvalOptions, enumerate_domain_values, eval_expr,
+    eval_guarded_formula, slot_key_to_ir_type,
+};
+use archsig_ir::{
+    ExprClass, FieldState, IrInvariant, IrSnapshot, IrSubject, IrValue, MissingSlot, UnifiedIr,
+    provenance_to_location,
+};
+use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
+use archsig_lang::ast::law::InvariantRole;
+use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::partial::{
+    AffinePartialPresentation, FinitePartialPresentation, PartialEvalLawSpec, PartialFormula,
+    PartialRepresentation, PartialSlotDecl, PartialTaskSpec, PartialTerm,
+};
+use archsig_shigure::ir::provenance::MathClause;
+use archsig_shigure::ir::term::ScalarLit;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// 個体・フィールドに対する `SnapshotOverlay` 適用後の実効状態。
+pub(crate) enum EffectiveField<'a> {
+    Missing {
+        ty: &'a ResolvedType,
+    },
+    Known {
+        value: &'a IrValue,
+        ty: &'a ResolvedType,
+    },
+}
+
+/// 単一対象 `(inv, subject_bind)` に対する事前評価結果。
+pub(crate) enum PartialSubjectPrep {
+    VacuousTrue,
+    AlreadyTrue,
+    AlreadyFalse { detail: String },
+    MissingInWhen { missing_slots: BTreeSet<SlotKey> },
+    Compiled(Box<PartialTaskSpec>),
+}
+
+pub(crate) fn effective_field_state<'a>(
+    snap_id: &str,
+    subj: &'a IrSubject,
+    field: &str,
+    opts: &'a VerifyEvalOptions,
+) -> Option<EffectiveField<'a>> {
+    let ty = match subj.fields.get(field)? {
+        FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+    };
+    if let Some(ov) = &opts.overlay
+        && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id))
+        && let Some(val) = ov.overrides.get(&(subj.id.clone(), field.to_owned()))
+    {
+        return match val {
+            IrValue::Missing => Some(EffectiveField::Missing { ty }),
+            other => Some(EffectiveField::Known { value: other, ty }),
+        };
+    }
+    match subj.fields.get(field)? {
+        FieldState::Known {
+            value: IrValue::Missing,
+            ty,
+            ..
+        }
+        | FieldState::Missing { ty } => Some(EffectiveField::Missing { ty }),
+        FieldState::Known { value, ty, .. } => Some(EffectiveField::Known { value, ty }),
+    }
+}
+
+/// 対象不変条件が参照し得る個体割り当てリスト（全対象個体を走査、複数パラメータ等は `None`）を返す。
+pub(crate) fn resolve_subject_bindings(
+    snap: &IrSnapshot,
+    inv: &IrInvariant,
+    opts: &VerifyEvalOptions,
+    max_pts: usize,
+) -> Result<Vec<Option<(String, String)>>, String> {
+    if inv.entity_params.is_empty() {
+        return Ok(vec![None]);
+    }
+    if inv.entity_params.len() != 1 {
+        return Ok(vec![None]);
+    }
+    let (pname, pty) = &inv.entity_params[0];
+    if let Some((_, sid)) = opts.bindings.get(pname) {
+        return Ok(vec![Some((pname.clone(), sid.clone()))]);
+    }
+    let tq = match pty {
+        ResolvedType::Entity(q)
+        | ResolvedType::Ref(q)
+        | ResolvedType::Owned { target: q, .. }
+        | ResolvedType::Arrow(q) => q.as_str(),
+        _ => return Ok(vec![None]),
+    };
+    let matching: Vec<Option<(String, String)>> = snap
+        .subjects
+        .iter()
+        .filter(|(_, s)| s.type_qname == tq)
+        .map(|(k, _)| Some((pname.clone(), k.clone())))
+        .collect();
+    if matching.is_empty() {
+        return Ok(vec![]);
+    }
+    if matching.len() > max_pts {
+        return Err(format!(
+            "subject count {} exceeds max_enum_points={max_pts} in partial solver",
+            matching.len()
+        ));
+    }
+    Ok(matching)
+}
+
+pub(crate) fn prepare_invariant_for_subject(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    inv: &IrInvariant,
+    subject_bind: Option<&(String, String)>,
+    opts: &VerifyEvalOptions,
+) -> Result<PartialSubjectPrep, String> {
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let eval_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: snap_id,
+        overlay: opts.overlay.as_ref(),
+        post_overlay: None,
+        module_name: &inv.module,
+        using_schemas: &snap.using_schemas,
+        control: Some(ctx.control),
+    };
+    let mut env = BTreeMap::new();
+    if let Some((pname, sid)) = subject_bind {
+        env.insert(
+            pname.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: sid.clone(),
+            }),
+        );
+    }
+    let mut trace = EvalTrace::default();
+    if let Some(w) = &inv.raw_ast.when_expr {
+        match eval_expr(&eval_ctx, w, &env, &mut trace, 0).map_err(|e| e.to_string())? {
+            EvalVal::Known(IrValue::Bool(false)) => return Ok(PartialSubjectPrep::VacuousTrue),
+            EvalVal::Known(IrValue::Bool(true)) => {}
+            EvalVal::Unknown { missing_slots } => {
+                // body も確定で真か（Strong Kleene インプリケーション `false or body`）だけ先に確認
+                if let Ok(EvalVal::Known(IrValue::Bool(true))) =
+                    eval_expr(&eval_ctx, &inv.raw_ast.body, &env, &mut trace, 0)
+                {
+                    return Ok(PartialSubjectPrep::AlreadyTrue);
+                }
+                if !matches!(inv.expr_class, ExprClass::Finite) {
+                    return Ok(PartialSubjectPrep::MissingInWhen { missing_slots });
+                }
+            }
+            _ => {}
+        }
+    }
+    if subject_bind.is_some() || inv.entity_params.is_empty() {
+        let mut gtrace = EvalTrace::default();
+        match eval_guarded_formula(
+            &eval_ctx,
+            inv.raw_ast.when_expr.as_ref(),
+            &inv.raw_ast.body,
+            &env,
+            &mut gtrace,
+        )
+        .map_err(|e| e.to_string())?
+        {
+            EvalVal::Known(IrValue::Bool(true)) => return Ok(PartialSubjectPrep::AlreadyTrue),
+            EvalVal::Known(IrValue::Bool(false)) => {
+                let target_desc = subject_bind
+                    .map(|(p, s)| format!("{p}={s}"))
+                    .unwrap_or_else(|| "ground".to_owned());
+                return Ok(PartialSubjectPrep::AlreadyFalse {
+                    detail: format!("invariant `{}` falsified at ({target_desc})", inv.qname),
+                });
+            }
+            EvalVal::Unknown { .. } | EvalVal::Known(_) | EvalVal::LitInt(_) => {}
+        }
+    }
+
+    let spec = compile_subject_spec(ctx, snap_id, inv, subject_bind, opts)?;
+    Ok(PartialSubjectPrep::Compiled(Box::new(spec)))
+}
+
+fn compile_subject_spec(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    inv: &IrInvariant,
+    subject_bind: Option<&(String, String)>,
+    opts: &VerifyEvalOptions,
+) -> Result<PartialTaskSpec, String> {
+    let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Def18Dot1]);
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+
+    match &inv.expr_class {
+        ExprClass::Finite => {
+            let mut sorts: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            sorts.insert(
+                "Bool".to_owned(),
+                vec!["false".to_owned(), "true".to_owned()],
+            );
+            let mut slots = Vec::new();
+            let mut slot_names: BTreeMap<(String, String), String> = BTreeMap::new();
+
+            if let Some((pname, sid)) = subject_bind
+                && let Some(subj) = snap.subjects.get(sid)
+            {
+                for fname in subj.fields.keys() {
+                    if !inv
+                        .support_fields
+                        .contains(&(subj.type_qname.clone(), fname.clone()))
+                    {
+                        continue;
+                    }
+                    if let Some(EffectiveField::Missing { ty }) =
+                        effective_field_state(snap_id, subj, fname, opts)
+                    {
+                        let vals = enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control))
+                            .map_err(|e| e.to_string())?;
+                        let sort_name = format!("{pname}_{fname}_sort");
+                        let str_vals: Vec<String> =
+                            vals.iter().map(archsig_eval::format_ir_value).collect();
+                        sorts.insert(sort_name.clone(), str_vals.clone());
+                        let slot_id = format!("{sid}.{fname}");
+                        slots.push(PartialSlotDecl {
+                            name: slot_id.clone(),
+                            sort: sort_name,
+                            domain_values: str_vals,
+                        });
+                        slot_names.insert((pname.clone(), fname.clone()), slot_id);
+                    }
+                }
+            }
+            // 未確認 candidate を確定事実レコードとして混入させない（candidate は `triage` 専用）。
+            let eval_law = lower_finite_law(ctx, snap_id, inv, subject_bind, &slot_names, opts)?;
+            Ok(PartialTaskSpec {
+                name: inv.qname.clone(),
+                representation: PartialRepresentation::FiniteTable(FinitePartialPresentation {
+                    sorts,
+                    operations: Vec::new(),
+                    relations: Vec::new(),
+                    slots,
+                    background_constraints: Vec::new(),
+                    records: Vec::new(),
+                    max_completions: ctx.ir.limits.max_enum_points,
+                }),
+                eval_laws: vec![eval_law],
+                quantifier_spec: None,
+                open_domain: None,
+                provenance: prov,
+                undeclared_unobserved_slots: Vec::new(),
+            })
+        }
+        ExprClass::AffineZ | ExprClass::AffineQ | ExprClass::AffineFp(_) => {
+            let all_params: Vec<(String, ResolvedType)> = inv
+                .entity_params
+                .iter()
+                .chain(inv.scalar_params.iter())
+                .cloned()
+                .collect();
+            let domain =
+                detect_coeff_domain(&[&inv.raw_ast.body], &all_params, ctx.ir, &inv.module)
+                    .map_err(|e| e.message())?;
+            let Some((pname, sid)) = subject_bind else {
+                return Err("affine partial requires concrete entity subject".to_owned());
+            };
+            let subj = snap
+                .subjects
+                .get(sid)
+                .ok_or_else(|| format!("unknown subject `{sid}` in `{snap_id}`"))?;
+
+            let mut coord_names = Vec::new();
+            let mut field_vars = BTreeMap::new();
+            let mut known_facts: Vec<(String, ScalarLit)> = Vec::new();
+            let zero_lit =
+                crate::poly_lower::int_to_scalar(&0.into(), &domain).map_err(|e| e.message())?;
+
+            for fname in subj.fields.keys() {
+                let Some(eff) = effective_field_state(snap_id, subj, fname, opts) else {
+                    continue;
+                };
+                let fty = match eff {
+                    EffectiveField::Missing { ty } | EffectiveField::Known { ty, .. } => ty,
+                };
+                if !matches!(fty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)) {
+                    continue;
+                }
+                let vname = format!("{sid}.{fname}");
+                coord_names.push(vname.clone());
+                field_vars.insert(
+                    (pname.to_owned(), fname.clone()),
+                    archsig_shigure::ir::term::PolyExpr::state(vname.clone()),
+                );
+                if let EffectiveField::Known { value, ty } = eff
+                    && let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain)
+                {
+                    known_facts.push((vname, lit));
+                }
+            }
+            if coord_names.is_empty() {
+                return Err("no affine coordinates found".to_owned());
+            }
+
+            let one_lit =
+                crate::poly_lower::int_to_scalar(&1.into(), &domain).map_err(|e| e.message())?;
+            let mut record_rows = Vec::new();
+            // 例 18.2: 補完レコードには確定済みの観測値のみを入れ、評価対象 Law は絶対に入れない
+            for (var_name, lit) in known_facts {
+                if let Some(col_idx) = coord_names.iter().position(|c| c == &var_name) {
+                    let mut row = vec![zero_lit.clone(); coord_names.len()];
+                    row[col_idx] = one_lit.clone();
+                    record_rows.push((format!("obs_{var_name}"), row, lit));
+                }
+            }
+
+            let p_env = PolyLowerEnv {
+                ir: ctx.ir,
+                snapshot_id: Some(snap_id),
+                module_name: &inv.module,
+                domain: domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: BTreeSet::new(),
+                field_vars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+            let polys =
+                formula_to_poly_equations(&inv.raw_ast.body, &p_env).map_err(|e| e.message())?;
+            let mut eval_equations = Vec::new();
+            for (ei, p) in polys.iter().enumerate() {
+                let (coeffs, rhs) =
+                    poly_to_affine_row(p, &coord_names, &domain).map_err(|e| e.message())?;
+                eval_equations.push((format!("eval_{ei}"), coeffs, rhs));
+            }
+            Ok(PartialTaskSpec {
+                name: inv.qname.clone(),
+                representation: PartialRepresentation::Affine(AffinePartialPresentation {
+                    coeff_domain: domain,
+                    coord_names: coord_names.clone(),
+                    x0: vec![zero_lit; coord_names.len()],
+                    direction_t: vec![Vec::new(); coord_names.len()],
+                    background_rows: Vec::new(),
+                    record_rows,
+                    eval_equations,
+                }),
+                eval_laws: Vec::new(),
+                quantifier_spec: None,
+                open_domain: None,
+                provenance: prov,
+                undeclared_unobserved_slots: Vec::new(),
+            })
+        }
+        other => Ok(PartialTaskSpec {
+            name: inv.qname.clone(),
+            representation: PartialRepresentation::UnsupportedClass {
+                description: format!(
+                    "expression class `{}` is not finite or affine",
+                    other.label()
+                ),
+            },
+            eval_laws: Vec::new(),
+            quantifier_spec: None,
+            open_domain: None,
+            provenance: prov,
+            undeclared_unobserved_slots: Vec::new(),
+        }),
+    }
+}
+
+fn lower_finite_law(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    inv: &IrInvariant,
+    subject_bind: Option<&(String, String)>,
+    slot_names: &BTreeMap<(String, String), String>,
+    opts: &VerifyEvalOptions,
+) -> Result<PartialEvalLawSpec, String> {
+    let ant = match &inv.raw_ast.when_expr {
+        Some(w) => Some(expr_to_partial_formula(
+            ctx,
+            snap_id,
+            &inv.module,
+            w,
+            subject_bind,
+            slot_names,
+            opts,
+        )?),
+        None => None,
+    };
+    let conc = expr_to_partial_formula(
+        ctx,
+        snap_id,
+        &inv.module,
+        &inv.raw_ast.body,
+        subject_bind,
+        slot_names,
+        opts,
+    )?;
+    Ok(PartialEvalLawSpec {
+        name: inv.qname.clone(),
+        antecedent: ant,
+        conclusion: conc,
+        is_required_law: inv.role == InvariantRole::Required,
+    })
+}
+
+fn expr_to_partial_formula(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    module_name: &str,
+    expr: &Expr,
+    subject_bind: Option<&(String, String)>,
+    slot_names: &BTreeMap<(String, String), String>,
+    opts: &VerifyEvalOptions,
+) -> Result<PartialFormula, String> {
+    match &expr.kind {
+        ExprKind::Unary {
+            op: UnaryOp::Not,
+            expr: inner,
+        } => Ok(PartialFormula::Not(Box::new(expr_to_partial_formula(
+            ctx,
+            snap_id,
+            module_name,
+            inner,
+            subject_bind,
+            slot_names,
+            opts,
+        )?))),
+        ExprKind::Binary { op, lhs, rhs } => match op {
+            BinaryOp::And => Ok(PartialFormula::And(vec![
+                expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    lhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+                expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    rhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+            ])),
+            BinaryOp::Or => Ok(PartialFormula::Or(vec![
+                expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    lhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+                expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    rhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+            ])),
+            BinaryOp::Implies => Ok(PartialFormula::Or(vec![
+                PartialFormula::Not(Box::new(expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    lhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?)),
+                expr_to_partial_formula(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    rhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+            ])),
+            BinaryOp::Eq => Ok(PartialFormula::Eq(
+                expr_to_partial_term(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    lhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+                expr_to_partial_term(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    rhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+            )),
+            BinaryOp::NotEq => Ok(PartialFormula::Not(Box::new(PartialFormula::Eq(
+                expr_to_partial_term(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    lhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+                expr_to_partial_term(
+                    ctx,
+                    snap_id,
+                    module_name,
+                    rhs,
+                    subject_bind,
+                    slot_names,
+                    opts,
+                )?,
+            )))),
+            _ => Err("unsupported binary op in finite partial formula".to_owned()),
+        },
+        other => {
+            let t = expr_to_partial_term(
+                ctx,
+                snap_id,
+                module_name,
+                &Expr {
+                    kind: other.clone(),
+                    span: expr.span,
+                },
+                subject_bind,
+                slot_names,
+                opts,
+            )?;
+            Ok(PartialFormula::Eq(t, PartialTerm::Const("true".to_owned())))
+        }
+    }
+}
+
+fn expr_to_partial_term(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    module_name: &str,
+    expr: &Expr,
+    subject_bind: Option<&(String, String)>,
+    slot_names: &BTreeMap<(String, String), String>,
+    opts: &VerifyEvalOptions,
+) -> Result<PartialTerm, String> {
+    if let ExprKind::FieldAccess { target, field, .. } = &expr.kind
+        && let ExprKind::Var(pname) = &target.kind
+    {
+        if let Some(slot_id) = slot_names.get(&(pname.clone(), field.clone())) {
+            return Ok(PartialTerm::Slot(slot_id.clone()));
+        }
+        if let Some((bp, sid)) = subject_bind
+            && bp == pname
+            && let Some(subj) = ctx.ir.object_model.snapshots[snap_id].subjects.get(sid)
+            && let Some(EffectiveField::Known { value, .. }) =
+                effective_field_state(snap_id, subj, field, opts)
+        {
+            return Ok(PartialTerm::Const(archsig_eval::format_ir_value(value)));
+        }
+    }
+    let snap = &ctx.ir.object_model.snapshots[snap_id];
+    let eval_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: snap_id,
+        overlay: opts.overlay.as_ref(),
+        post_overlay: None,
+        module_name,
+        using_schemas: &snap.using_schemas,
+        control: Some(ctx.control),
+    };
+    let mut env = BTreeMap::new();
+    if let Some((bp, sid)) = subject_bind {
+        env.insert(
+            bp.clone(),
+            EvalVal::Known(IrValue::SubjectRef {
+                snapshot: snap_id.to_owned(),
+                subject: sid.clone(),
+            }),
+        );
+    }
+    let mut trace = EvalTrace::default();
+    let val = eval_expr(&eval_ctx, expr, &env, &mut trace, 0).map_err(|e| e.to_string())?;
+    match val.into_ir_value() {
+        Some(iv) => Ok(PartialTerm::Const(archsig_eval::format_ir_value(&iv))),
+        None => Err("expression resolved to unknown without slot mapping".to_owned()),
+    }
+}
+
+pub(crate) fn build_missing_slot_entries(
+    ir: &UnifiedIr,
+    missing: &BTreeSet<SlotKey>,
+) -> Vec<MissingSlot> {
+    missing
+        .iter()
+        .map(|key| {
+            let locs = ir
+                .object_model
+                .snapshots
+                .get(&key.0)
+                .and_then(|s| s.subjects.get(&key.1))
+                .and_then(|subj| provenance_to_location(&subj.provenance))
+                .into_iter()
+                .collect();
+            MissingSlot {
+                snapshot: key.0.clone(),
+                subject: key.1.clone(),
+                field: key.2.clone(),
+                field_type: slot_key_to_ir_type(ir, key),
+                suggested_locations: locs,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn collect_snapshot_locations(
+    ir: &UnifiedIr,
+    missing: &BTreeSet<SlotKey>,
+) -> Vec<archsig_ir::SourceLocation> {
+    missing
+        .iter()
+        .filter_map(|k| ir.object_model.snapshots.get(&k.0)?.subjects.get(&k.1))
+        .filter_map(|subj| provenance_to_location(&subj.provenance))
+        .collect()
+}

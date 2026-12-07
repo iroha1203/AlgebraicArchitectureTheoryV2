@@ -248,7 +248,7 @@ impl Environment<'_> {
         &self,
         graph: &'g Graph,
         source: NodeRef,
-    ) -> Result<(&'g Request, Plan), ValidationFailure> {
+    ) -> Result<(&'g Request, Rc<Plan>), ValidationFailure> {
         let context = graph.context_at(source.0);
         if context.frame.is_some() || context.iteration.is_some() || context.instance.is_some() {
             return Err(internal!("族Sourceがroot以外にある").into());
@@ -268,7 +268,7 @@ impl Environment<'_> {
         graph: &Graph,
         node: &Node,
         context: super::super::call::Context,
-    ) -> Result<Plan, ValidationFailure> {
+    ) -> Result<Rc<Plan>, ValidationFailure> {
         let request = graph
             .requests
             .get(context.request)
@@ -476,7 +476,7 @@ impl Environment<'_> {
         &self,
         graph: &Graph,
         domain: NodeRef,
-    ) -> Result<(NodeRef, Vec<NodeRef>, Plan), ValidationFailure> {
+    ) -> Result<(NodeRef, Vec<NodeRef>, Rc<Plan>), ValidationFailure> {
         let node = graph.get(domain)?;
         let source = *node
             .arguments
@@ -484,7 +484,9 @@ impl Environment<'_> {
             .ok_or(internal!("直積の元Sourceがない"))?;
         let (_, plan) = self.family_request(graph, source)?;
         if plan.dependent {
-            return self.dependent_family_domain_parts(graph, domain, source, plan);
+            return self
+                .dependent_family_domain_parts(graph, domain, source, (*plan).clone())
+                .map(|(source, domains, plan)| (source, domains, Rc::new(plan)));
         }
         let count = plan.unbound.len();
         let domains = if count == 1 {
@@ -503,14 +505,29 @@ impl Environment<'_> {
         graph: &Graph,
         index: usize,
     ) -> Result<FrameInputs, ValidationFailure> {
-        if let Some(inputs) = self.native_view_source_inputs(graph, index)? {
+        self.family_instance_inputs_shared(graph, index)
+            .map(|inputs| (*inputs).clone())
+    }
+    pub(super) fn family_instance_inputs_shared(
+        &self,
+        graph: &Graph,
+        index: usize,
+    ) -> Result<Rc<FrameInputs>, ValidationFailure> {
+        let use_cache = self.family_instance_cache_enabled(graph);
+        let limit = self.state.cutoff.get().min(graph.nodes.len());
+        if use_cache
+            && let Some(inputs) = self.lookup_cached_family_instance(graph, index, limit)?
+        {
             return Ok(inputs);
+        }
+        if let Some(inputs) = self.native_view_source_inputs(graph, index)? {
+            return Ok(Rc::new(inputs));
         }
         if let Some(inputs) = self.native_law_source_inputs(graph, index)? {
-            return Ok(inputs);
+            return Ok(Rc::new(inputs));
         }
         if let Some(inputs) = self.relation_source_inputs(graph, index)? {
-            return Ok(inputs);
+            return Ok(Rc::new(inputs));
         }
         let record = graph
             .instances
@@ -536,6 +553,7 @@ impl Environment<'_> {
         let base = self.family_domains(graph, source, &domains, &plan)?;
         let mut bindings = Vec::new();
         let mut variables = BTreeMap::new();
+        let mut checked_root_count = 0usize;
         for p in &plan.parameters {
             self.tick()?;
             if plan
@@ -554,8 +572,9 @@ impl Environment<'_> {
             let value = if let Some(i) = plan.unbound.iter().position(|u| u.name == p.name) {
                 let expected = items.get(i).ok_or(internal!("instance tuple位置がない"))?;
                 let mut found = None;
-                let limit = self.state.cutoff.get().min(graph.nodes.len());
+                let mut count = 0usize;
                 for id in self.instance_root_candidates(graph, index, limit)? {
+                    count += 1;
                     self.tick()?;
                     let node = graph.get(NodeRef(id))?;
                     let c = graph.context_at(id);
@@ -572,6 +591,7 @@ impl Environment<'_> {
                         found = Some(NodeRef(id));
                     }
                 }
+                checked_root_count = count;
                 found.ok_or(internal!("実instance parameter producerがない"))?
             } else {
                 fixed
@@ -608,7 +628,20 @@ impl Environment<'_> {
             );
             bindings.push(b);
         }
-        Ok((bindings, variables, base))
+        let inputs = Rc::new((bindings, variables, base));
+        if use_cache {
+            self.store_cached_family_instance(
+                index,
+                &inputs,
+                source,
+                record.domain,
+                record.member,
+                &plan,
+                limit,
+                checked_root_count,
+            );
+        }
+        Ok(inputs)
     }
     /// 特別扱いするのは実族の既出辺を持つnodeだけ。通常式は既存の厳密照合へ進む。
     pub(super) fn validate_family_node(

@@ -210,7 +210,7 @@ pub(super) fn bounded_counterexample_value(value: Json) -> Json {
     }
 }
 
-fn operator_text(op: archsig_input::law::ast::BinOp) -> Option<&'static str> {
+pub(in crate::observed) fn operator_text(op: archsig_input::law::ast::BinOp) -> Option<&'static str> {
     use archsig_input::law::ast::BinOp;
     match op {
         BinOp::Eq => Some("="),
