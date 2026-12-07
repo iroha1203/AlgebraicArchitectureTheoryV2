@@ -78,6 +78,7 @@ pub(crate) fn analyze_invariant_support(
         root_param,
         in_view: false,
         in_type_quant: false,
+        tq_vars: BTreeSet::new(),
     };
     visit_expr(&mut vctx, &inv.module, &inv.raw_ast.body, &mut vars);
     if let Some(w) = &inv.raw_ast.when_expr {
@@ -113,6 +114,7 @@ pub(crate) fn analyze_expose_support(
         root_param: None,
         in_view: false,
         in_type_quant: false,
+        tq_vars: BTreeSet::new(),
     };
     for clause in &exp.raw_ast.clauses {
         match clause {
@@ -129,15 +131,18 @@ pub(crate) fn analyze_expose_support(
     info.support_fields
 }
 
+type ViewVisitKey = (String, bool, Vec<bool>);
+
 struct SupportWalkCtx<'a> {
     ir: &'a UnifiedIr,
     using_schemas: &'a [String],
-    visited_views: &'a mut BTreeSet<(String, bool)>,
-    view_has_type_quant: &'a mut BTreeMap<String, bool>,
+    visited_views: &'a mut BTreeSet<ViewVisitKey>,
+    view_has_type_quant: &'a mut BTreeMap<ViewVisitKey, bool>,
     info: &'a mut InvSupportInfo,
     root_param: Option<(&'a str, &'a str)>,
     in_view: bool,
     in_type_quant: bool,
+    tq_vars: BTreeSet<String>,
 }
 
 fn resolve_entity_or_data_qname(
@@ -612,35 +617,41 @@ fn restore_var(vars: &mut BTreeMap<String, ResolvedType>, name: &str, prev: Opti
     }
 }
 
-fn visit_view_if_new(vctx: &mut SupportWalkCtx<'_>, vw: &IrView) -> bool {
-    if !vctx
-        .visited_views
-        .insert((vw.qname.clone(), vctx.in_type_quant))
-    {
-        return vctx
-            .view_has_type_quant
-            .get(&vw.qname)
-            .copied()
-            .unwrap_or(false);
+fn restore_tq_var(tq_vars: &mut BTreeSet<String>, name: &str, was_tq: bool) {
+    if was_tq {
+        tq_vars.insert(name.to_owned());
+    } else {
+        tq_vars.remove(name);
     }
-    vctx.view_has_type_quant
-        .entry(vw.qname.clone())
-        .or_insert(false);
+}
+
+fn set_tq_var(tq_vars: &mut BTreeSet<String>, name: &str, tainted: bool) -> bool {
+    let was_tq = tq_vars.contains(name);
+    restore_tq_var(tq_vars, name, tainted);
+    was_tq
+}
+
+fn visit_view_if_new(vctx: &mut SupportWalkCtx<'_>, vw: &IrView, arg_tq_mask: Vec<bool>) -> bool {
+    let key = (vw.qname.clone(), vctx.in_type_quant, arg_tq_mask);
+    if !vctx.visited_views.insert(key.clone()) {
+        return vctx.view_has_type_quant.get(&key).copied().unwrap_or(false);
+    }
+    vctx.view_has_type_quant.entry(key.clone()).or_insert(false);
     let saved_in_view = vctx.in_view;
+    let saved_tq = std::mem::take(&mut vctx.tq_vars);
     vctx.in_view = true;
     let mut sub_vars = BTreeMap::new();
-    for (p, pty) in &vw.params {
+    for (idx, (p, pty)) in vw.params.iter().enumerate() {
         sub_vars.insert(p.clone(), pty.clone());
+        if key.2.get(idx).copied().unwrap_or(false) {
+            vctx.tq_vars.insert(p.clone());
+        }
     }
     let has_tq = visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
-    let prev = vctx
-        .view_has_type_quant
-        .get(&vw.qname)
-        .copied()
-        .unwrap_or(false);
-    vctx.view_has_type_quant
-        .insert(vw.qname.clone(), prev || has_tq);
+    let prev = vctx.view_has_type_quant.get(&key).copied().unwrap_or(false);
+    vctx.view_has_type_quant.insert(key, prev || has_tq);
     vctx.in_view = saved_in_view;
+    vctx.tq_vars = saved_tq;
     prev || has_tq
 }
 
@@ -660,10 +671,10 @@ fn visit_expr(
         | ExprKind::None
         | ExprKind::Ctor(_) => false,
         ExprKind::Var(name) => {
-            if !vars.contains_key(name)
-                && let Some(vw) = resolve_view_ir(vctx.ir, module_name, None, name)
-            {
-                visit_view_if_new(vctx, vw)
+            if vars.contains_key(name) {
+                vctx.tq_vars.contains(name)
+            } else if let Some(vw) = resolve_view_ir(vctx.ir, module_name, None, name) {
+                visit_view_if_new(vctx, vw, Vec::new())
             } else {
                 false
             }
@@ -671,7 +682,7 @@ fn visit_expr(
         ExprKind::QualDecl(dr) => {
             if let Some(vw) = resolve_view_ir(vctx.ir, module_name, dr.module.as_deref(), &dr.name)
             {
-                visit_view_if_new(vctx, vw)
+                visit_view_if_new(vctx, vw, Vec::new())
             } else {
                 false
             }
@@ -739,10 +750,12 @@ fn visit_expr(
                 _ => None,
             };
             bind_var_opt(vars, var.clone(), item_ty);
+            let was_tq = set_tq_var(&mut vctx.tq_vars, var, i_has);
             let f_has = filter
                 .as_ref()
                 .is_some_and(|f| visit_expr(vctx, module_name, f, vars));
             let e_has = visit_expr(vctx, module_name, elem, vars);
+            restore_tq_var(&mut vctx.tq_vars, var, was_tq);
             restore_var(vars, var, saved);
             if vctx.in_type_quant || f_has || e_has {
                 vctx.info.has_branch_in_quant = true;
@@ -750,9 +763,9 @@ fn visit_expr(
             i_has || f_has || e_has
         }
         ExprKind::Call { callee, args } => {
-            let mut has_tq = false;
+            let mut arg_mask = Vec::with_capacity(args.len());
             for a in args {
-                has_tq |= visit_expr(vctx, module_name, a, vars);
+                arg_mask.push(visit_expr(vctx, module_name, a, vars));
             }
             let view_opt = match &callee.kind {
                 ExprKind::Var(name) if !vars.contains_key(name) => {
@@ -764,28 +777,37 @@ fn visit_expr(
                 _ => None,
             };
             if let Some(vw) = view_opt {
-                has_tq |= visit_view_if_new(vctx, vw);
+                visit_view_if_new(vctx, vw, arg_mask)
             } else {
-                has_tq |= visit_expr(vctx, module_name, callee, vars);
+                let any_arg = arg_mask.into_iter().any(|b| b);
+                visit_expr(vctx, module_name, callee, vars) || any_arg
             }
-            has_tq
         }
         ExprKind::Index { target, index } => {
             let t_has = visit_expr(vctx, module_name, target, vars);
             let i_has = visit_expr(vctx, module_name, index, vars);
             t_has || i_has
         }
-        ExprKind::Binary { lhs, rhs, .. } => {
+        ExprKind::Binary { op, lhs, rhs } => {
             let l_has = visit_expr(vctx, module_name, lhs, vars);
             let r_has = visit_expr(vctx, module_name, rhs, vars);
-            l_has || r_has
+            let combined = l_has || r_has;
+            if matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies)
+                && !vctx.in_type_quant
+                && combined
+            {
+                vctx.info.has_branch_in_quant = true;
+            }
+            combined
         }
         ExprKind::Let { name, value, body } => {
             let v_has = visit_expr(vctx, module_name, value, vars);
             let saved = vars.get(name).cloned();
             let vt = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, value, vars);
             bind_var_opt(vars, name.clone(), vt);
+            let was_tq = set_tq_var(&mut vctx.tq_vars, name, v_has);
             let b_has = visit_expr(vctx, module_name, body, vars);
+            restore_tq_var(&mut vctx.tq_vars, name, was_tq);
             restore_var(vars, name, saved);
             v_has || b_has
         }
@@ -794,12 +816,12 @@ fn visit_expr(
             then_branch,
             else_branch,
         } => {
-            if vctx.in_type_quant {
-                vctx.info.has_branch_in_quant = true;
-            }
             let c_has = visit_expr(vctx, module_name, cond, vars);
             let t_has = visit_expr(vctx, module_name, then_branch, vars);
             let e_has = visit_expr(vctx, module_name, else_branch, vars);
+            if vctx.in_type_quant || t_has || e_has {
+                vctx.info.has_branch_in_quant = true;
+            }
             c_has || t_has || e_has
         }
         ExprKind::Match { scrutinee, arms } => {
@@ -811,11 +833,13 @@ fn visit_expr(
                 collect_pattern_vars(vctx.ir, &arm.pattern, scr_ty.as_ref(), &mut bound);
                 let mut saved = Vec::new();
                 for (k, t) in bound {
-                    saved.push((k.clone(), vars.get(&k).cloned()));
+                    let prev_tq = set_tq_var(&mut vctx.tq_vars, &k, s_has);
+                    saved.push((k.clone(), vars.get(&k).cloned(), prev_tq));
                     bind_var_opt(vars, k, t);
                 }
                 arms_has |= visit_expr(vctx, module_name, &arm.body, vars);
-                for (k, prev) in saved {
+                for (k, prev, prev_tq) in saved {
+                    restore_tq_var(&mut vctx.tq_vars, &k, prev_tq);
                     restore_var(vars, &k, prev);
                 }
             }
@@ -852,7 +876,9 @@ fn visit_expr(
             };
             let saved = vars.get(var).cloned();
             bind_var_opt(vars, var.clone(), elem_ty);
+            let was_tq = set_tq_var(&mut vctx.tq_vars, var, !is_type_q && col_has);
             let body_has = visit_expr(vctx, module_name, body, vars);
+            restore_tq_var(&mut vctx.tq_vars, var, was_tq);
             restore_var(vars, var, saved);
             vctx.in_type_quant = saved_in_quant;
             if !is_type_q && (saved_in_quant || body_has) {

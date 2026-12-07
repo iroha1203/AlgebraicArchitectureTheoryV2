@@ -758,3 +758,109 @@ pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> IrValue 
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn enumerate_with_expansion_discards_intermediate_round_missing() -> Result<(), String> {
+        let ws = "workspace U {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned();
+        let sch = "schema S version 1 {\n  entity Item \"it\" {\n    a: Z \"a\";\n    b: Z \"b\";\n    c: Z \"c\";\n  }\n}\n".to_owned();
+        let law = "law L using S {\n  invariant required ok(it: Item) {\n    if it.c == 5 then (it.a <= 10) else (it.b <= 10)\n  }\n}\n".to_owned();
+        let map = "archmap M using S {\n  origin o1 observed via runtime_observation @ \"u.rs:1\";\n  origin o2 proposed via llm_candidate @ \"u.rs:2\";\n  snapshot s1 by o1 {\n    subject it1: Item { a = 3; }\n    candidate it1.c = 5 by o2;\n  }\n}\n".to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let pw = parse_workspace_file(&f0).map_err(|e| format!("{e:?}"))?;
+        let ps = parse_schema_file(&f1).map_err(|e| format!("{e:?}"))?;
+        let pl = parse_law_file(&f2).map_err(|e| format!("{e:?}"))?;
+        let pm = parse_archmap_file(&f3).map_err(|e| format!("{e:?}"))?;
+        let checked = check_bundle(vec![f0, f1, f2, f3], &pw, &[ps], &[pl], &[pm], None)
+            .map_err(|e| format!("{e:?}"))?;
+        let ir = archsig_ir::lower_bundle(&checked, None).map_err(|e| format!("{e:?}"))?;
+        let snap = ir
+            .object_model
+            .snapshots
+            .get("s1")
+            .ok_or_else(|| "missing s1".to_owned())?;
+        let inv = ir
+            .constraint_system
+            .invariants
+            .get("L.ok")
+            .ok_or_else(|| "missing L.ok".to_owned())?;
+        let field_types = BTreeMap::from([
+            ("it1.a".to_owned(), ResolvedType::Z),
+            ("it1.c".to_owned(), ResolvedType::Z),
+        ]);
+        let covered = BTreeSet::from(["it1.c".to_owned()]);
+        let ctrl = Control::unlimited();
+
+        let coord_domains_ok = BTreeMap::from([
+            ("it1.a".to_owned(), BTreeSet::from([ScalarLit::Z(3.into())])),
+            ("it1.c".to_owned(), BTreeSet::from([ScalarLit::Z(5.into())])),
+        ]);
+        let lc_ok = TriageLowerCtx {
+            ir: &ir,
+            snap_id: "s1",
+            snap,
+            selected_invs: &[inv],
+            coeff_domain: &CoeffDomain::Z,
+            coord_domains: &coord_domains_ok,
+            field_types: &field_types,
+            covered_missing_coords: &covered,
+            control: &ctrl,
+        };
+        let bindings = BTreeMap::from([("it".to_owned(), ("s1".to_owned(), "it1".to_owned()))]);
+        let mut active_ok = vec![("it1.a".to_owned(), "it1".to_owned(), "a".to_owned())];
+        let mut miss_ok = BTreeSet::new();
+        let res_ok =
+            enumerate_with_expansion(&lc_ok, inv, &mut active_ok, &bindings, true, &mut miss_ok)
+                .map_err(|e| format!("{e:?}"))?
+                .map_err(|e| e.detail)?;
+        if !active_ok.iter().any(|(c, _, _)| c == "it1.c") {
+            return Err(format!("expected it1.c expansion, got {active_ok:?}"));
+        }
+        if res_ok.valid_tuples.is_empty() || !miss_ok.is_empty() {
+            return Err(format!(
+                "expected clean convergence without stale round_missing: {miss_ok:?}"
+            ));
+        }
+
+        let coord_domains_miss = BTreeMap::from([
+            ("it1.a".to_owned(), BTreeSet::from([ScalarLit::Z(3.into())])),
+            (
+                "it1.c".to_owned(),
+                BTreeSet::from([ScalarLit::Z(99.into())]),
+            ),
+        ]);
+        let lc_miss = TriageLowerCtx {
+            coord_domains: &coord_domains_miss,
+            ..lc_ok
+        };
+        let mut active_miss = vec![("it1.a".to_owned(), "it1".to_owned(), "a".to_owned())];
+        let mut miss_fail = BTreeSet::new();
+        let _ = enumerate_with_expansion(
+            &lc_miss,
+            inv,
+            &mut active_miss,
+            &bindings,
+            true,
+            &mut miss_fail,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        if !miss_fail.contains(&("s1".to_owned(), "it1".to_owned(), "b".to_owned())) {
+            return Err(format!(
+                "expected it1.b retained fail-closed: {miss_fail:?}"
+            ));
+        }
+        Ok(())
+    }
+}
