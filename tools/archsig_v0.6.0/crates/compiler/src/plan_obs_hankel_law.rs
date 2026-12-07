@@ -11,6 +11,7 @@ use archsig_common::control::Signal;
 use archsig_ir::model::{FieldState, IrTrace};
 use archsig_ir::{IrError, MissingSlot, NextAction, UndeterminedCode};
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
+use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::hankel::{
     HankelRealizationBodySpec, HankelSortSpec, validate_hankel_task,
@@ -359,25 +360,36 @@ pub(crate) fn build_law_module_realization(
             read_snapshot_initial_state(ctx.ir, snap, trace, ent_qname, &state_fields, domain)?;
         let n = state_fields.len();
         let inputs_m: Vec<Vec<ScalarLit>> = b_vec.into_iter().map(|v| vec![v]).collect();
-        let outputs_m = build_law_output_matrix(
+        let outputs_m = build_law_output_matrix(LawOutputMatrixArgs {
             ctx,
             req,
             ent_qname,
-            &state_fields,
-            sort_spec.output_dim,
-            &zero,
-            &one,
-        )?;
+            state_fields: &state_fields,
+            output_dim: sort_spec.output_dim,
+            domain,
+            zero: &zero,
+            one: &one,
+        })?;
 
         inputs.insert(ent_qname.clone(), inputs_m);
         outputs.insert(ent_qname.clone(), outputs_m);
 
         for op in mod_ops {
-            let Some((_, param_ty)) = op.raw_ast.params.first().and(op.params.first()) else {
+            let matches_this_sort = op
+                .params
+                .iter()
+                .any(|(_, t)| param_matches_sort(t, ent_qname));
+            if !matches_this_sort {
                 continue;
-            };
-            if !param_matches_sort(param_ty, ent_qname) {
-                continue;
+            }
+            if op.params.len() != 1 || op.raw_ast.params.is_empty() {
+                return Err(CompareTargetErr::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "multi-parameter operation `{}` cannot be lowered to a unary linear Hankel operator",
+                        op.qname
+                    ),
+                ));
             }
             let ent_param = &op.raw_ast.params[0].name;
             let mut field_vars = BTreeMap::new();
@@ -406,8 +418,23 @@ pub(crate) fn build_law_module_realization(
                 row[i] = one.clone();
             }
             for pa in &op.raw_ast.post_assigns {
+                if &pa.target != ent_param {
+                    return Err(CompareTargetErr::undetermined(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        format!(
+                            "operation `{}` mutates unexpected target `{}` != `{ent_param}`",
+                            op.qname, pa.target
+                        ),
+                    ));
+                }
                 let Some(pos) = state_fields.iter().position(|f| f == &pa.field) else {
-                    continue;
+                    return Err(CompareTargetErr::undetermined(
+                        UndeterminedCode::ApplicabilityConditionNotMet,
+                        format!(
+                            "operation `{}` mutates non-scalar field `{}.{}` unsupported in linear Hankel comparison",
+                            op.qname, pa.target, pa.field
+                        ),
+                    ));
                 };
                 let poly = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
                     CompareTargetErr::undetermined(
@@ -557,36 +584,126 @@ fn read_snapshot_initial_state(
     Ok(out)
 }
 
-fn build_law_output_matrix(
-    ctx: &CompileCtx<'_>,
-    req: &PlanObsRequest,
-    ent_qname: &str,
-    state_fields: &[String],
+struct LawOutputMatrixArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    req: &'a PlanObsRequest,
+    ent_qname: &'a str,
+    state_fields: &'a [String],
     output_dim: usize,
-    zero: &ScalarLit,
-    one: &ScalarLit,
+    domain: &'a CoeffDomain,
+    zero: &'a ScalarLit,
+    one: &'a ScalarLit,
+}
+
+fn build_law_output_matrix(
+    args: LawOutputMatrixArgs<'_>,
 ) -> Result<Vec<Vec<ScalarLit>>, CompareTargetErr> {
+    let LawOutputMatrixArgs {
+        ctx,
+        req,
+        ent_qname,
+        state_fields,
+        output_dim,
+        domain,
+        zero,
+        one,
+    } = args;
     let n = state_fields.len();
     if !req.exposes.is_empty() {
         let mut rows = Vec::new();
         for ex_name in &req.exposes {
             let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, ex_name, "expose")
                 .map_err(CompareTargetErr::Fatal)?;
-            for (ent, fld) in &exp.reads_fields {
-                if !sort_matches_type(ent_qname, ent) {
-                    continue;
+            if exp.raw_ast.when_expr.is_some() {
+                return Err(CompareTargetErr::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "guarded expose `{}` cannot be lowered to a static linear Hankel output matrix",
+                        exp.qname
+                    ),
+                ));
+            }
+            if exp.params.len() != 1 || exp.raw_ast.params.is_empty() {
+                return Err(CompareTargetErr::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "multi-parameter expose `{}` unsupported for single-sort Hankel output projection",
+                        exp.qname
+                    ),
+                ));
+            }
+            if !param_matches_sort(&exp.params[0].1, ent_qname) {
+                continue;
+            }
+            let ent_param = &exp.raw_ast.params[0].name;
+            let mut field_vars = BTreeMap::new();
+            for f in state_fields {
+                field_vars.insert(
+                    (ent_param.clone(), f.clone()),
+                    PolyExpr::StateVar(f.clone()),
+                );
+            }
+            let mut ep = BTreeSet::new();
+            ep.insert(ent_param.clone());
+            let env = PolyLowerEnv {
+                ir: ctx.ir,
+                snapshot_id: None,
+                module_name: &exp.module,
+                domain: domain.clone(),
+                var_polys: BTreeMap::new(),
+                entity_params: ep,
+                field_vars,
+                post_field_vars: BTreeMap::new(),
+                arg_vars: BTreeMap::new(),
+            };
+            for clause in &exp.raw_ast.clauses {
+                match clause {
+                    ExposeClause::Reads { exprs, .. } => {
+                        for expr in exprs {
+                            let poly = expr_to_poly(expr, &env, 0).map_err(|e| {
+                                CompareTargetErr::undetermined(
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    format!(
+                                        "non-polynomial `reads` in expose `{}`: {}",
+                                        exp.qname,
+                                        e.message()
+                                    ),
+                                )
+                            })?;
+                            let (coeffs, const_neg) =
+                                poly_to_affine_row(&poly, state_fields, domain).map_err(|e| {
+                                    CompareTargetErr::undetermined(
+                                        UndeterminedCode::ApplicabilityConditionNotMet,
+                                        format!(
+                                            "non-linear `reads` in expose `{}`: {}",
+                                            exp.qname,
+                                            e.message()
+                                        ),
+                                    )
+                                })?;
+                            if const_neg != *zero {
+                                return Err(CompareTargetErr::undetermined(
+                                    UndeterminedCode::ApplicabilityConditionNotMet,
+                                    format!(
+                                        "affine constant offset in expose `{}` `reads` unsupported for linear Hankel output projection",
+                                        exp.qname
+                                    ),
+                                ));
+                            }
+                            rows.push(coeffs);
+                        }
+                    }
+                    ExposeClause::OptionalReads { .. } => {
+                        return Err(CompareTargetErr::undetermined(
+                            UndeterminedCode::ApplicabilityConditionNotMet,
+                            format!(
+                                "`optional reads` in expose `{}` unsupported for static linear Hankel output projection",
+                                exp.qname
+                            ),
+                        ));
+                    }
+                    ExposeClause::ObserveCost { .. } => {}
                 }
-                let Some(pos) = state_fields.iter().position(|f| f == fld) else {
-                    return Err(CompareTargetErr::undetermined(
-                        UndeterminedCode::ApplicabilityConditionNotMet,
-                        format!(
-                            "exposed field `{ent}.{fld}` is not a scalar state field of `{ent_qname}`"
-                        ),
-                    ));
-                };
-                let mut row = vec![zero.clone(); n];
-                row[pos] = one.clone();
-                rows.push(row);
             }
         }
         if rows.len() != output_dim {

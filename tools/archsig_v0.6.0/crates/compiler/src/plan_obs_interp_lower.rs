@@ -131,7 +131,7 @@ pub(crate) fn resolve_interp_targets<'a>(
         .constraint_system
         .invariants
         .values()
-        .filter(|inv| inv.role == InvariantRole::Required && inv.scalar_params.is_empty())
+        .filter(|inv| inv.role == InvariantRole::Required)
         .collect())
 }
 
@@ -276,10 +276,20 @@ pub(crate) fn build_interp_family_spec(
         u_vars.push("__target_ok".to_owned());
     }
     if u_vars.is_empty() {
-        return Err(InterpLowerStop::EmptyFiber(format!(
-            "interpretation `{}` has zero scalar coordinates",
-            inp.interp.id
-        )));
+        if inp.interp.branches.is_empty() {
+            return Err(InterpLowerStop::EmptyFiber(format!(
+                "interpretation `{}` has zero branches and zero scalar coordinates",
+                inp.interp.id
+            )));
+        }
+        return Err(InterpLowerStop::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            missing_slots: BTreeSet::new(),
+            detail: format!(
+                "interpretation `{}` has zero scalar coordinates",
+                inp.interp.id
+            ),
+        });
     }
     for cv in &c_vars {
         if u_vars.contains(cv) {

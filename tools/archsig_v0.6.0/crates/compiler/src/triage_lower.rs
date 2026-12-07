@@ -27,7 +27,6 @@ pub(crate) struct TriageLowerCtx<'a> {
     pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
     pub field_types: &'a BTreeMap<String, ResolvedType>,
     pub covered_missing_coords: &'a BTreeSet<String>,
-    pub explicit_targets: bool,
     pub control: &'a Control,
 }
 
@@ -53,22 +52,19 @@ pub(crate) fn lower_triage_constraints(
 
     for inv in lc.selected_invs {
         if !inv.scalar_params.is_empty() {
-            if lc.explicit_targets {
-                return Ok(LoweredTriageConstraints {
-                    constraints,
-                    missing_slots,
-                    non_scalar_violations,
-                    stop: Some(TriageEvalUndetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        missing_slots: BTreeSet::new(),
-                        detail: format!(
-                            "explicit triage target `{}` has scalar parameters",
-                            inv.qname
-                        ),
-                    }),
-                });
-            }
-            continue;
+            return Ok(LoweredTriageConstraints {
+                constraints,
+                missing_slots,
+                non_scalar_violations,
+                stop: Some(TriageEvalUndetermined {
+                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    missing_slots: BTreeSet::new(),
+                    detail: format!(
+                        "triage target `{}` has free scalar parameters requiring finite bounds",
+                        inv.qname
+                    ),
+                }),
+            });
         }
 
         let mut related_coords = Vec::new();

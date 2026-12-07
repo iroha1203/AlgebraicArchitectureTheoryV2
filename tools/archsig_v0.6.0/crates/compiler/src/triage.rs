@@ -317,7 +317,6 @@ fn run_triage_multisource(
         coord_domains: &coord_domains,
         field_types: &field_types,
         covered_missing_coords: &covered_missing_coords,
-        explicit_targets: !req.targets.is_empty(),
         control: ctx.control,
     }) {
         Ok(l) => l,
@@ -766,6 +765,6 @@ fn collect_triage_invariants<'a>(
         .constraint_system
         .invariants
         .values()
-        .filter(|inv| inv.role == InvariantRole::Required && inv.scalar_params.is_empty())
+        .filter(|inv| inv.role == InvariantRole::Required)
         .collect())
 }

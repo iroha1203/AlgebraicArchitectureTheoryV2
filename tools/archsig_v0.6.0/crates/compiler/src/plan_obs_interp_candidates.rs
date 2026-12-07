@@ -73,22 +73,27 @@ pub(crate) fn build_base_and_candidates(
     };
 
     if let Some(ch) = inp.change {
-        if ch.raw_ast.when_expr.is_some() || ch.has_goal || ch.has_invertible {
+        if ch.raw_ast.when_expr.is_some()
+            || ch.has_goal
+            || ch.has_invertible
+            || !ch.fixed_decls.is_empty()
+            || !ch.fixed_fields.is_empty()
+        {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
-                    "change `{}` uses `when`/`goal`/`invertible` clauses unsupported in finite interpretation candidate lowering",
+                    "change `{}` uses `when`/`fix`/`goal`/`invertible` clauses unsupported in finite interpretation candidate lowering",
                     ch.qname
                 ),
             });
         }
-        if !ch.params.iter().all(|(_, ty)| is_change_param_entity(ty)) {
+        if ch.params.len() != 1 || !is_change_param_entity(&ch.params[0].1) {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 missing_slots: BTreeSet::new(),
                 detail: format!(
-                    "change `{}` has free scalar parameters; evaluate finite choices or solve directly",
+                    "change `{}` must bind a single entity parameter in finite interpretation lowering",
                     ch.qname
                 ),
             });

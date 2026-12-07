@@ -532,3 +532,362 @@ archmap R2F456Map using R2F456Sch {
         .unwrap();
     assert!(!ns_finding.locations.is_empty(), "{ns_finding:?}");
 }
+
+#[test]
+fn r3_f1_to_f5_expose_order_compound_op_guard_scalar_param_change_fix_and_zero_scalar() {
+    // 1. Finding 1 & 2: Law module --compare の expose 順序・複合式・when ガード、及び多引数/非スカラー op 拒否
+    let schema_h = r#"
+schema R3HSch version 1 {
+  entity Pair "pr" {
+    x: Z "x";
+    y: Z "y";
+    flag: Bool "flag";
+  }
+}
+"#;
+    let law_h = r#"
+law FibLaw using R3HSch {
+  expose rev_xy(p: Pair) {
+    reads p.y, p.x;
+    observe_cost p.x = 2;
+  }
+  expose lin_xy(p: Pair) {
+    reads p.x + p.y, p.x - p.y;
+  }
+  expose guarded_xy(p: Pair) when p.x >= 0 {
+    reads p.x;
+  }
+  operation tick(p: Pair) {
+    p.x' = p.x + p.y;
+    p.y' = p.x;
+  }
+}
+law MultiOpLaw using R3HSch {
+  expose xy(p: Pair) {
+    reads p.x, p.y;
+  }
+  operation transfer(src: Pair, dst: Pair) {
+    src.x' = src.x;
+    dst.x' = 0;
+  }
+}
+law BoolMutLaw using R3HSch {
+  expose xy(p: Pair) {
+    reads p.x, p.y;
+  }
+  operation touch_flag(p: Pair) {
+    p.flag' = true;
+  }
+}
+"#;
+    let map_h = r#"
+archmap R3HMap using R3HSch {
+  origin o observed via runtime_observation @ "r3h.rs:10";
+
+  snapshot s0 by o {
+    subject p1: Pair { x = 0; y = 1; flag = false; }
+  }
+
+  // Fib (x=0,y=1) -> tick: (1,0) -> (1,1) -> (2,1).
+  // (p.y, p.x) 順: []=>(1,0), [tick]=>(0,1), [tick^2]=>(1,1), [tick^3]=>(1,2)
+  trace tr_yx on Pair observing (Z, Z) by o {
+    [ ] => (1, 0);
+    [ tick(1) ] => (0, 1);
+    [ tick(1), tick(1) ] => (1, 1);
+    [ tick(1), tick(1), tick(1) ] => (1, 2);
+  }
+  // (p.x, p.y) 逆順: rev_xy に対して non_isomorphic (Refuted) になること
+  trace tr_xy on Pair observing (Z, Z) by o {
+    [ ] => (0, 1);
+    [ tick(1) ] => (1, 0);
+    [ tick(1), tick(1) ] => (1, 1);
+    [ tick(1), tick(1), tick(1) ] => (2, 1);
+  }
+  // 複合 (x+y, x-y): (1, -1), (1, 1), (2, 0), (3, 1)
+  trace tr_lin on Pair observing (Z, Z) by o {
+    [ ] => (1, -1);
+    [ tick(1) ] => (1, 1);
+    [ tick(1), tick(1) ] => (2, 0);
+    [ tick(1), tick(1), tick(1) ] => (3, 1);
+  }
+  trace tr_multi_op on Pair observing (Z, Z) by o {
+    [ ] => (0, 1);
+    [ transfer(1) ] => (1, 0);
+    [ transfer(1), transfer(1) ] => (1, 1);
+    [ transfer(1), transfer(1), transfer(1) ] => (2, 1);
+  }
+  trace tr_bool_mut on Pair observing (Z, Z) by o {
+    [ ] => (0, 1);
+    [ touch_flag(1) ] => (1, 0);
+    [ touch_flag(1), touch_flag(1) ] => (1, 1);
+    [ touch_flag(1), touch_flag(1), touch_flag(1) ] => (2, 1);
+  }
+}
+"#;
+    let ir_h = compile_inline(schema_h, law_h, map_h);
+    let ctx_h = CompileCtx {
+        ir: &ir_h,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // (y, x) トレースは rev_xy と一致し Established
+    let (e_rev_ok, _) = compile_and_run_plan_obs(
+        &ctx_h,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromTrace,
+            trace: Some("tr_yx".to_owned()),
+            compare: Some("FibLaw".to_owned()),
+            exposes: vec!["FibLaw.rev_xy".to_owned()],
+            max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_rev_ok.verdict, Verdict::Established, "{e_rev_ok:?}");
+
+    // (x, y) トレースを rev_xy と比較すると座標順反転を検出して Refuted
+    let (e_rev_bad, _) = compile_and_run_plan_obs(
+        &ctx_h,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromTrace,
+            trace: Some("tr_xy".to_owned()),
+            compare: Some("FibLaw".to_owned()),
+            exposes: vec!["FibLaw.rev_xy".to_owned()],
+            max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_rev_bad.verdict, Verdict::Refuted, "{e_rev_bad:?}");
+
+    // 複合線形 reads (p.x + p.y, p.x - p.y) は正対して Established、素の (x,y) は Refuted
+    let (e_lin_ok, _) = compile_and_run_plan_obs(
+        &ctx_h,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromTrace,
+            trace: Some("tr_lin".to_owned()),
+            compare: Some("FibLaw".to_owned()),
+            exposes: vec!["FibLaw.lin_xy".to_owned()],
+            max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_lin_ok.verdict, Verdict::Established, "{e_lin_ok:?}");
+
+    let (e_lin_bad, _) = compile_and_run_plan_obs(
+        &ctx_h,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromTrace,
+            trace: Some("tr_xy".to_owned()),
+            compare: Some("FibLaw".to_owned()),
+            exposes: vec!["FibLaw.lin_xy".to_owned()],
+            max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_lin_bad.verdict, Verdict::Refuted, "{e_lin_bad:?}");
+
+    // when ガード付き expose はフェイルクローズ (exit 2)
+    let (e_guard_ex, _) = compile_and_run_plan_obs(
+        &ctx_h,
+        &PlanObsRequest {
+            mode: PlanObsMode::FromTrace,
+            trace: Some("tr_xy".to_owned()),
+            compare: Some("FibLaw".to_owned()),
+            exposes: vec!["FibLaw.guarded_xy".to_owned()],
+            max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_guard_ex.verdict, Verdict::Undetermined);
+    assert_eq!(e_guard_ex.exit_code, 2);
+
+    // 多引数 operation と 非スカラー post_assign はフェイルクローズ (exit 2)
+    for (tr_id, mod_id) in [("tr_multi_op", "MultiOpLaw"), ("tr_bool_mut", "BoolMutLaw")] {
+        let (e_op, _) = compile_and_run_plan_obs(
+            &ctx_h,
+            &PlanObsRequest {
+                mode: PlanObsMode::FromTrace,
+                trace: Some(tr_id.to_owned()),
+                compare: Some(mod_id.to_owned()),
+                exposes: vec![format!("{mod_id}.xy")],
+                max_state_dims: BTreeMap::from([("Pair".to_owned(), 2)]),
+                ..PlanObsRequest::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(e_op.verdict, Verdict::Undetermined, "{e_op:?}");
+        assert_eq!(e_op.exit_code, 2);
+    }
+
+    // 2. Finding 3, 4, 5: --target 省略時 scalar_params、--change fix/多エンティティ、及びゼロスカラー解釈
+    let schema_i = r#"
+schema R3ISch version 1 {
+  entity Cfg "cfg" {
+    a: Z "a";
+    b: Z "b";
+  }
+  entity TxtOnly "tx" {
+    label: Text "label";
+  }
+}
+"#;
+    let law_i = r#"
+law R3ILaw using R3ISch {
+  invariant optional opt_a(c: Cfg) {
+    c.a >= 0
+  }
+  invariant required bound_k(c: Cfg, k: Z) {
+    c.a >= k
+  }
+  change fix_inv_ch(c: Cfg) {
+    fix opt_a;
+    allow c.b = 10 cost 1;
+  }
+  change move_ab(a: Cfg, b: Cfg) {
+    allow a.b = b.b cost 1;
+  }
+}
+"#;
+    let map_i = r#"
+archmap R3IMap using R3ISch {
+  origin o observed via static_analysis @ "r3i.rs:10";
+
+  snapshot s_cfg by o {
+    subject c1: Cfg { a = 5; b = 1; }
+    subject c2: Cfg { a = 5; b = 2; }
+  }
+  snapshot s_txt by o {
+    subject t1: TxtOnly { label = "ok"; }
+  }
+
+  interpretation ip_cfg on s_cfg {
+    branch b1 by o { c1.a = 5; }
+  }
+  interpretation ip_txt on s_txt {
+    branch b1 by o { }
+  }
+}
+"#;
+    let ir_i = compile_inline(schema_i, law_i, map_i);
+    let ctx_i = CompileCtx {
+        ir: &ir_i,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // Finding 3: --target 省略時でも required + scalar_params を黙って捨てず Undetermined (exit 2)
+    let (e_sc_po, _) = compile_and_run_plan_obs(
+        &ctx_i,
+        &PlanObsRequest {
+            mode: PlanObsMode::Interpretation,
+            interpretation: Some("ip_cfg".to_owned()),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_sc_po.verdict, Verdict::Undetermined);
+    assert_eq!(e_sc_po.exit_code, 2);
+
+    let (e_sc_tr, _) = compile_and_run_triage(
+        &ctx_i,
+        &TriageRequest {
+            snapshot: Some("s_cfg".to_owned()),
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_sc_tr.verdict, Verdict::Undetermined);
+    assert_eq!(e_sc_tr.exit_code, 2);
+    assert!(
+        e_sc_tr
+            .findings
+            .iter()
+            .any(|f| f.code == "finite_enumeration_out_of_scope")
+    );
+
+    // Finding 4: --change の fix 句および多エンティティ参照は exit 65 でなく Undetermined (exit 2)
+    for ch_name in ["R3ILaw.fix_inv_ch", "R3ILaw.move_ab"] {
+        let (e_ch, _) = compile_and_run_plan_obs(
+            &ctx_i,
+            &PlanObsRequest {
+                mode: PlanObsMode::Interpretation,
+                interpretation: Some("ip_cfg".to_owned()),
+                targets: vec!["R3ILaw.opt_a".to_owned()],
+                change: Some(ch_name.to_owned()),
+                ..PlanObsRequest::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(e_ch.verdict, Verdict::Undetermined, "{ch_name}: {e_ch:?}");
+        assert_eq!(e_ch.exit_code, 2);
+    }
+
+    // Finding 5: ゼロスカラー座標・ターゲットなし・非空分岐で vacuously_true_empty_fiber = false
+    let schema_txt = r#"
+schema R3TxtSch version 1 {
+  entity TxtOnly "tx" {
+    label: Text "label";
+  }
+}
+"#;
+    let law_txt = r#"
+law R3TxtLaw using R3TxtSch {
+  invariant optional label_ok(t: TxtOnly) {
+    t.label == "ok"
+  }
+}
+"#;
+    let map_txt = r#"
+archmap R3TxtMap using R3TxtSch {
+  origin o observed via static_analysis @ "r3txt.rs:10";
+  snapshot s_txt by o {
+    subject t1: TxtOnly { label = "ok"; }
+  }
+  interpretation ip_txt on s_txt {
+    branch b1 by o { }
+  }
+}
+"#;
+    let ir_txt = compile_inline(schema_txt, law_txt, map_txt);
+    let ctx_txt = CompileCtx {
+        ir: &ir_txt,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (e_zero_sc, _) = compile_and_run_plan_obs(
+        &ctx_txt,
+        &PlanObsRequest {
+            mode: PlanObsMode::Interpretation,
+            interpretation: Some("ip_txt".to_owned()),
+            ..PlanObsRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_zero_sc.verdict, Verdict::Undetermined);
+    assert_eq!(e_zero_sc.exit_code, 2);
+    assert!(
+        e_zero_sc
+            .findings
+            .iter()
+            .any(|f| f.code == "applicability_condition_not_met"),
+        "{e_zero_sc:?}"
+    );
+    assert!(
+        !e_zero_sc
+            .proof_scope
+            .as_ref()
+            .unwrap()
+            .vacuously_true_empty_fiber
+    );
+}
