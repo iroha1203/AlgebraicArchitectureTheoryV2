@@ -197,7 +197,8 @@ def signEndpoint :
 though it is rejected as an internal shared-sort comparison. -/
 def signIdentification : endpoint.obj sourceDiagram ≅ fixed := Core.isoMk signEndpoint
 
-private theorem sign_value :
+/-- The sign-identified source reads the actual parameter carrier of its external map. -/
+theorem sign_value :
     value (endpointFiberObj endpoint fixed sourceDiagram signIdentification) =
       (⟨SortName.parameter,parameterSignIso.hom.app ℤ SortName.parameter (fun _ => 1)⟩ :
         PolynomialIndexedPoints.Points ℤ fixed.of) :=

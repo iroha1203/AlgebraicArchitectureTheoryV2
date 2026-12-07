@@ -1,5 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointAffineEquivalence
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialCandidateChartNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointRelativePoints
 import Mathlib.CategoryTheory.HomCongr
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalCandidates
 import Mathlib.Logic.Equiv.Sum
@@ -16,97 +15,6 @@ its chosen endpoint with the fixed model over R after extension to S.
 universe u
 
 noncomputable section
-
-namespace SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
-
-open CategoryTheory PolynomialRealizations SemanticChanges
-  SemanticChanges.CompletionCandidates FinitePolynomialCandidateBaseChange
-  FinitePolynomialEndpointAffine
-
-/-- Reindex fixed-rank model isomorphisms on abstract original models
-before substituting a concrete universal diagram. This is equality transport
-in the existing category, with no additional mathematical premise. -/
-private def modelIsoReindex {S : Type u} [CommRing S] {T : Theory.{u}}
-    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {m n : T.signature.SortType → ℕ}
-    (A A' : NaturalModel S T m) (B B' : NaturalModel S T n)
-    (sourceSame : A = A') (targetSame : B = B') :
-    ((⟨m,A⟩ : NaturalModels S T) ≅ ⟨n,B⟩) ≃
-      ((⟨m,A'⟩ : NaturalModels S T) ≅ ⟨n,B'⟩) := by
-  cases sourceSame
-  cases targetSame
-  exact Equiv.refl _
-
-variable {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
-  [Algebra k R] [Algebra R S] [Algebra k S] [IsScalarTower k R S]
-  (P : PolynomialDiagramSpec k) (v : P.shape.Vertex)
-  (n : (P.signature v).SortType → ℕ) (B : NaturalModel R (P.theory v) n)
-
-/-- The original endpoint theory uses its original absence of relation symbols. -/
-local instance endpointRelationEmpty : IsEmpty (P.theory v).signature.Rel := P.relationEmpty v
-
-/-- The original endpoint theory uses its original absence of partial symbols. -/
-local instance endpointPartialEmpty : IsEmpty (P.theory v).signature.Partial := P.partialEmpty v
-
-/-- All native isomorphisms use the existing owning category dictionary. -/
-local instance endpointNaturalCategory : Category.{u+1,u+1} (NaturalModels S (P.theory v)) :=
-  @NaturalModels.instCategory S inferInstance (P.theory v) (P.relationEmpty v) (P.partialEmpty v)
-
-/-- The coordinate ring point and all matrix entries belong to the same
-tuple. The coefficient algebra on S is induced by that original ring point. -/
-abbrev RelativePoint (f : BaseRing (R := R) P →ₐ[R] S) :=
-  letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
-  (chart (R := R) P v n B).Point (R := S)
-
-/-- Every original whole-candidate coefficient point is retained, together
-with the full rectangular endpoint-identification coordinates over it. -/
-abbrev AbsolutePoint := Σ f : BaseRing (R := R) P →ₐ[R] S, RelativePoint P v n B f
-
-/-- The whole original endpoint isomorphism at an independent semantic
-diagram is typed before inserting any concrete coordinate-ring point. -/
-abbrev SemanticEndpointIso (D : SemanticDiagram P S) :=
-  ((⟨P.rank v,D.models v⟩ : NaturalModels S (P.theory v)) ≅
-    ⟨n,B.baseChange (algebraMap R S)⟩)
-
-/-- The independent semantic endpoint data uses every original P diagram
-and its full native endpoint isomorphism with the same fixed model over R. -/
-abbrev SemanticEndpointObject :=
-  Σ D : SemanticDiagram P S, SemanticEndpointIso P v n B D
-
-/-- Both source and fixed-target equalities are derived internally from the
-actual original coefficient maps; they are not supplied endpoint premises. -/
-def relativePointEquiv (f : BaseRing (R := R) P →ₐ[R] S) :
-    RelativePoint P v n B f ≃
-      SemanticEndpointIso P v n B (semanticPointEquiv (R := R) P f) := by
-  letI : Algebra (BaseRing (R := R) P) S := f.toRingHom.toAlgebra
-  have natural := @ringPointSemanticEquiv_models_natural
-    k (BaseRing (R := R) P) S inferInstance inferInstance inferInstance
-    inferInstance inferInstance P (f.restrictScalars k)
-    (Algebra.TensorProduct.includeRight : P.chart.CoordinateRing →ₐ[k] BaseRing (R := R) P) v
-  have sourceSame : pointSourceModel (R := R) (S := S) P v =
-      (semanticPointEquiv (R := R) P f).models v := natural.symm
-  have targetSame : pointTargetModel (S := S) P v n B = B.baseChange (algebraMap R S) := by
-    change (B.baseChange (R' := BaseRing (R := R) P)
-      (algebraMap R (BaseRing (R := R) P))).baseChange f.toRingHom = _
-    rw [NaturalModel.baseChange_comp]
-    apply congrArg B.baseChange
-    exact RingHom.ext (fun r => f.commutes r)
-  exact (pointIsoEquiv P v n B).trans
-    (modelIsoReindex
-      (pointSourceModel (R := R) (S := S) P v)
-      ((semanticPointEquiv (R := R) P f).models v)
-      (pointTargetModel (S := S) P v n B) (B.baseChange (algebraMap R S))
-      sourceSame targetSame)
-
-
-/-- The coefficient point and matrix point recover every independent
-whole P diagram and every full native endpoint identification, with both
-round trips inherited from the two proved original point equivalences. -/
-def absolutePointEquiv :
-    AbsolutePoint (R := R) (S := S) P v n B ≃ SemanticEndpointObject (S := S) P v n B :=
-  Equiv.sigmaCongr (semanticPointEquiv (R := R) P) (relativePointEquiv P v n B)
-
-end SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
 
 namespace SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
 

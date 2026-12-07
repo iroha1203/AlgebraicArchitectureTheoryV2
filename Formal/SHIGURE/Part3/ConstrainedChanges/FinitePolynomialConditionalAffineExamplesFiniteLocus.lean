@@ -24,17 +24,17 @@ private abbrev locusEndpoint :=
 
 /-- Read the single actual shared parameter coordinate. Points on the other
 sorts cannot satisfy the condition that this coordinate be one. -/
-private def parameterScalar (p : PolynomialIndexedPoints.Points ℤ fixed.of) : Fin 1 → ℤ :=
+def parameterScalar (p : PolynomialIndexedPoints.Points ℤ fixed.of) : Fin 1 → ℤ :=
   fun _ => match p with
   | ⟨SortName.parameter, x⟩ => x (0 : Fin 1)
   | ⟨SortName.state, _⟩ | ⟨SortName.value, _⟩ => 0
 
 /-- The marked coordinate is required to equal one. -/
-private def parameterEquation : Fin 1 → MvPolynomial (Fin 1) ℤ :=
+def parameterEquation : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0 - 1
 
 /-- The same coordinate is required to be invertible. -/
-private def parameterUnit : Fin 1 → MvPolynomial (Fin 1) ℤ :=
+def parameterUnit : Fin 1 → MvPolynomial (Fin 1) ℤ :=
   fun _ => MvPolynomial.X 0
 
 /-- The same finite equation and unit used by the affine chart API cut out
@@ -77,6 +77,14 @@ theorem marked_target_in_finite_locus :
     parameterScalar (value (endpointFiberObj locusEndpoint fixed targetDiagram (Iso.refl _))) ∈
       PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit ℤ :=
   (parameter_locus_iff _).mpr target_accepted
+
+/-- The marked value of the actual identity endpoint is the constant vector one. -/
+theorem marked_target_value_locus :
+    (fun _ : Fin 1 => (1 : ℤ)) ∈ PolynomialEvaluationChart.valueLocus
+      parameterEquation parameterUnit ℤ := by
+  have h := marked_target_in_finite_locus
+  rw [target_accepted] at h
+  exact h
 
 /-- The same finite conditions exclude the original source paired with the
 genuine external sign identification. -/

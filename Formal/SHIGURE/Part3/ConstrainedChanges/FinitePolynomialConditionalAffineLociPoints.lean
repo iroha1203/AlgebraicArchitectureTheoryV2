@@ -39,20 +39,6 @@ private theorem scalar_valueLocus {R A S : Type u}
     ((∀ j, MvPolynomial.aeval y (equations j) = 0) ∧ ∀ j, IsUnit (MvPolynomial.aeval y (units j)))
   simp only [aeval_map_coefficients commutes]
 
-private def scalarValueEquiv {R A S : Type u} {X : Type*}
-    [ringR : CommRing R] [ringA : CommRing A] [ringS : CommRing S]
-    [algRA : Algebra R A] [algAS : Algebra A S] [algRS : Algebra R S] {q s t : ℕ}
-    (commutes : (algebraMap A S).comp (algebraMap R A) = algebraMap R S)
-    (equations : Fin s → MvPolynomial (Fin q) R)
-    (units : Fin t → MvPolynomial (Fin q) R) (value : X → Fin q → S) :
-    {z : X // value z ∈ @PolynomialEvaluationChart.valueLocus A ringA q s t
-      (fun j => MvPolynomial.map (algebraMap R A) (equations j))
-      (fun j => MvPolynomial.map (algebraMap R A) (units j)) S ringS algAS} ≃
-    {z : X // value z ∈ @PolynomialEvaluationChart.valueLocus R ringR q s t equations units S ringS algRS} :=
-  Equiv.subtypeEquivRight (fun z =>
-    @scalar_valueLocus R A S ringR ringA ringS algRA algAS algRS q s t
-      commutes equations units (value z))
-
 private def scalarPullbackPointEquiv {R A S : Type u}
     [ringR : CommRing R] [ringA : CommRing A] [ringS : CommRing S]
     [algRA : Algebra R A] [algRS : Algebra R S] {q s t : ℕ}
