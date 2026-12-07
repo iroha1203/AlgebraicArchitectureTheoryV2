@@ -12,6 +12,14 @@ import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedInterpretationRea
 import Formal.SHIGURE.Part3.SemanticChanges.PrimitiveTotalFixedSquareReadout
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonOperations
 import Formal.SHIGURE.Part3.SemanticChanges.TotalComparisonReversal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetTotalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalRecovery
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalFixedExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStates
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRestriction
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
@@ -230,7 +238,79 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TotalComparison.trans_assoc,
   SHIGURE.SemanticChanges.TotalComparison.symm_symm,
   SHIGURE.SemanticChanges.TotalComparison.trans_symm,
-  SHIGURE.SemanticChanges.TotalComparison.symm_trans
+  SHIGURE.SemanticChanges.TotalComparison.symm_trans,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.RawChange,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.toArrow,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.ofArrow,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.toArrow_ofArrow,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.ofArrow_toArrow,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.arrowEquiv,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.toArrow_value,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrict,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrict_arrow,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrict_state,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.comparisonEquiv,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.recoverComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.recoverComparison_actual,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.coefficient_native,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalRaw,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotal_value,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalCore_total_recovery,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalFiberTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalFiberTotal_value,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalFiberTotal_all_hom,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.wrong_domain_no_primitive,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalPrimitive,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.fixedPrimitiveObject_literalPrimitive,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalPrimitive_square_iff,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalPrimitiveComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalRawComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalComparison_readback,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalRawComparison_data,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalReadback,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.IsLiteralFixedComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalComparison_isFixed,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalReadSource,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalReadTarget,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalEndpointPairOfTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalComparisonOfTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalComparisonOfTotal_shared,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalComparison_ofTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalComparisonOfTotal_toTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalFixedHomEquiv,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetComparisonIso,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetTotalComparison,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetTotalComparison_isFixed,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetTotalComparison_recovered,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetTotalComparison_shared,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalFixedExamples.fixedTargetTotalComparison_nonidentity,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalFixedStateTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalStateAt,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.IsLiteralFixedState,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalStateHomEquiv,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalFiberTotal_comparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setLiteralCoefficientTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setLiteralCoefficientTotal_eq,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setLiteralCoefficientComparisonIso,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.literalTotalComparison_coefficient,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setContextCoefficientTotal,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setContextCoefficientTotal_eq,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.setContextCoefficientTotal_context,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrictComparison,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrictComparison_whole,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrictComparison_source_state,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.restrictComparison_target_state,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextNames,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextModel,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextModelHom,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_forget,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_obj,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.nativeSetContextRestriction_vertical,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_map,
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_iso
 ]
 
 end SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons
