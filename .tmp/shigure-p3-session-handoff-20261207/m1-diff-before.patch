@@ -1,0 +1,252 @@
+diff --git a/Formal/SHIGURE/AxiomAudit/Part3NativeRealizationChanges.lean b/Formal/SHIGURE/AxiomAudit/Part3NativeRealizationChanges.lean
+index 73141c36a..7dca76a69 100644
+--- a/Formal/SHIGURE/AxiomAudit/Part3NativeRealizationChanges.lean
++++ b/Formal/SHIGURE/AxiomAudit/Part3NativeRealizationChanges.lean
+@@ -19,6 +19,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
+ 
+ /-! # Kernel audit for original native changes in all realization modes -/
+ 
++namespace SHIGURE.AxiomAudit.Part3NativeRealizationChanges
++
++/-- The audit namespace contains a local declaration for its whole-module check. -/
++theorem auditNonempty : True := True.intro
++
+ #shigure_assert_standard_axioms_of [
+   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.RawChange,
+   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.toArrow,
+@@ -488,3 +493,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
+   SHIGURE.SemanticChanges.TotalModificationTransport.mapModificationIso_state,
+   SHIGURE.SemanticChanges.TotalModificationTransport.mapModificationIso_native_recovered
+ ]
++
++end SHIGURE.AxiomAudit.Part3NativeRealizationChanges
++
++#shigure_assert_standard_axioms_only SHIGURE.AxiomAudit.Part3NativeRealizationChanges
+diff --git a/Formal/SHIGURE/Part3/SemanticChanges/NativeCopyingTotalConsumers.lean b/Formal/SHIGURE/Part3/SemanticChanges/NativeCopyingTotalConsumers.lean
+index ae6f64bd0..516c2fac6 100644
+--- a/Formal/SHIGURE/Part3/SemanticChanges/NativeCopyingTotalConsumers.lean
++++ b/Formal/SHIGURE/Part3/SemanticChanges/NativeCopyingTotalConsumers.lean
+@@ -40,15 +40,22 @@ private theorem change_state {F G : TheorySemantics.{j,h,u+1,u+1} J} (α : F ⟶
+         ((Cat.Hom.toNatIso (α.naturality f.base.op.toLoc)).hom.app Y.fiber)) := HEq.rfl
+ 
+ /-- Original indices and the existing independent native primitive-change record. -/
+-abbrev RawChange (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :=
+-  Σ i : J, Σ l : J, Σ v : i ⟶ l,
+-    CopyingTheory.PrimitiveChange (B₀ := R.unop) (U.property.representative v).restrictedInterpretation
++structure RawChange (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) where
++  /-- The independently supplied original source index. -/
++  source : J
++  /-- The independently supplied original target index. -/
++  target : J
++  /-- The entire original quotient theory arrow between the two indices. -/
++  theoryArrow : source ⟶ target
++  /-- The existing independent locally split endpoint models and every primitive-preserving sheaf map. -/
++  change : CopyingTheory.PrimitiveChange (B₀ := R.unop)
++    (U.property.representative theoryArrow).restrictedInterpretation
+ 
+ /-- Primitive translated equations generate the actual original total arrow. -/
+ def toArrow (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X : RawChange D U R) :
+     Arrow (TotalCategory (D.copyingModels U R).toPseudoFunctor') :=
+-  Arrow.mk (show (⟨X.1, X.2.2.2.source⟩ : TotalCategory (D.copyingModels U R).toPseudoFunctor') ⟶
+-    ⟨X.2.1, X.2.2.2.target⟩ from ⟨X.2.2.1, X.2.2.2.comparison.toModelHom⟩)
++  Arrow.mk (show (⟨X.source, X.change.source⟩ : TotalCategory (D.copyingModels U R).toPseudoFunctor') ⟶
++    ⟨X.target, X.change.target⟩ from ⟨X.theoryArrow, X.change.comparison.toModelHom⟩)
+ 
+ /-- Every actual total arrow supplies the whole original independent sheaf models and H. -/
+ def ofArrow (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
+@@ -84,8 +91,8 @@ def arrowEquiv (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :
+ 
+ /-- The whole carrier sheaf arrow, and hence every section at every test object, is unchanged. -/
+ theorem toArrow_carrier (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X : RawChange D U R)
+-    (s : (DeclarationContext.Selected.theory (U.val X.1)).signature.SortType) :
+-    (toArrow D U R X).hom.fiber.hom.onSort s = X.2.2.2.comparison.val s := rfl
++    (s : (DeclarationContext.Selected.theory (U.val X.source)).signature.SortType) :
++    (toArrow D U R X).hom.fiber.hom.onSort s = X.change.comparison.val s := rfl
+ 
+ /-- All α,β and native state isomorphisms use the existing complete κ-square comparison API. -/
+ def comparisonEquiv (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) (X Y : RawChange D U R) :
+@@ -347,21 +354,21 @@ private theorem family_original_state (U : D.ClosedContextFamily)
+ private theorem toArrow_literal (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
+     (X : RawChange D U R) :
+     toArrow D U R X = literalArrow (D.copyingModels U R).toPseudoFunctor'
+-      X.1 X.2.1 X.2.2.1 X.2.2.2.source X.2.2.2.target X.2.2.2.comparison.toModelHom := rfl
++      X.source X.target X.theoryArrow X.change.source X.change.target X.change.comparison.toModelHom := rfl
+ 
+ /-- The whole native state projection is the original primitive model arrow. -/
+ private theorem toArrow_state (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ)
+     (X : RawChange D U R) :
+-    (toArrow D U R X).hom.fiber = X.2.2.2.comparison.toModelHom := rfl
++    (toArrow D U R X).hom.fiber = X.change.comparison.toModelHom := rfl
+ 
+ /-- The original whole native state map changes by Bb(H) followed by the actual χ. -/
+ theorem coefficientRaw_state (U : D.ClosedContextFamily) {R S : Scheme.{u}ᵒᵖ} (b : R ⟶ S)
+     (X : RawChange D U R) :
+     HEq (toArrow D U S (coefficientRaw D U b X)).hom.fiber
+-      (@CategoryStruct.comp ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.1)))
+-        ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.1))).str.toCategoryStruct _ _ _
+-        (((D.copyingContextFamily U).coefficientChange b X.1).map (toArrow D U R X).hom.fiber)
+-        (((D.copyingContextFamily U).interchange b X.2.2.1).hom.app X.2.2.2.target)) := by
++      (@CategoryStruct.comp ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.source)))
++        ((D.copyingModels U S).toPseudoFunctor'.obj (.mk (op X.source))).str.toCategoryStruct _ _ _
++        (((D.copyingContextFamily U).coefficientChange b X.source).map (toArrow D U R X).hom.fiber)
++        (((D.copyingContextFamily U).interchange b X.theoryArrow).hom.app X.change.target)) := by
+   rw [toArrow_state D U R X]
+   have recovered := arrow_state_heq (coefficientRaw_arrow D U b X)
+   have nativeWhole := arrow_state_heq (whole_mapped_arrow_eq
+@@ -370,11 +377,11 @@ theorem coefficientRaw_state (U : D.ClosedContextFamily) {R S : Scheme.{u}ᵒᵖ
+   have wholeFamily := mappedArrow_semantics_heq
+     (familySemantics_eq D U R) (familySemantics_eq D U S)
+     (nativeFamily_transform_heq D U b)
+-    (nativeFamily_arrow_heq D U R X.1 X.2.1 X.2.2.1
+-      X.2.2.2.source X.2.2.2.target X.2.2.2.comparison)
++    (nativeFamily_arrow_heq D U R X.source X.target X.theoryArrow
++      X.change.source X.change.target X.change.comparison)
+   have familyState := arrow_state_semantics_heq (familySemantics_eq D U S) wholeFamily
+-  have actual := family_original_state D U b X.1 X.2.1 X.2.2.1
+-    X.2.2.2.source X.2.2.2.target X.2.2.2.comparison
++  have actual := family_original_state D U b X.source X.target X.theoryArrow
++    X.change.source X.change.target X.change.comparison
+   have finished := recovered.trans (nativeWhole.trans (familyState.trans actual))
+   exact finished
+ 
+@@ -465,18 +472,18 @@ private theorem context_original_state {U V : D.ClosedContextFamily}
+ theorem contextRaw_state {U V : D.ClosedContextFamily} (inside : U ≤ V) (R : Scheme.{u}ᵒᵖ)
+     (X : RawChange D V R) :
+     HEq (toArrow D U R (contextRaw D inside R X)).hom.fiber
+-      (@CategoryStruct.comp ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.1)))
+-        ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.1))).str.toCategoryStruct _ _ _
+-        (((D.copyingContextChange inside R).app (.mk (op X.1))).toFunctor.map (toArrow D V R X).hom.fiber)
+-        ((Cat.Hom.toNatIso ((D.copyingContextChange inside R).naturality X.2.2.1.op.toLoc)).hom.app
+-          X.2.2.2.target)) := by
++      (@CategoryStruct.comp ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.source)))
++        ((D.copyingModels U R).toPseudoFunctor'.obj (.mk (op X.source))).str.toCategoryStruct _ _ _
++        (((D.copyingContextChange inside R).app (.mk (op X.source))).toFunctor.map (toArrow D V R X).hom.fiber)
++        ((Cat.Hom.toNatIso ((D.copyingContextChange inside R).naturality X.theoryArrow.op.toLoc)).hom.app
++          X.change.target)) := by
+   rw [toArrow_state D V R X]
+   have recovered := arrow_state_heq (contextRaw_arrow D inside R X)
+   have nativeWhole := arrow_state_heq (whole_mapped_arrow_eq
+     (D.copyingContextModelRestriction inside R) (D.copyingContextModelRestriction inside R)
+     rfl (toArrow_literal D V R X))
+-  have actual := context_original_state D inside R X.1 X.2.1 X.2.2.1
+-    X.2.2.2.source X.2.2.2.target X.2.2.2.comparison
++  have actual := context_original_state D inside R X.source X.target X.theoryArrow
++    X.change.source X.change.target X.change.comparison
+   have finished := recovered.trans (nativeWhole.trans actual)
+   exact finished
+ 
+diff --git a/Formal/SHIGURE/Part3/SemanticChanges/NativePolynomialTotalConsumers.lean b/Formal/SHIGURE/Part3/SemanticChanges/NativePolynomialTotalConsumers.lean
+index e720bc7ee..f4e7b0f0e 100644
+--- a/Formal/SHIGURE/Part3/SemanticChanges/NativePolynomialTotalConsumers.lean
++++ b/Formal/SHIGURE/Part3/SemanticChanges/NativePolynomialTotalConsumers.lean
+@@ -33,11 +33,20 @@ abbrev actualSemantics (C : D.ClosedContextFamily) (R : CommRingCat.{u}) : Theor
+   (ContextFamilies.chosenCoefficientFamily D C).obj ⟨R⟩
+ 
+ /-- Independent original indices, whole rank-and-model endpoints and all natural linear primitive data. -/
+-abbrev OriginalData (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :=
+-  Σ i : J, Σ t : J, Σ v : i ⟶ t,
+-    Σ A : NaturalModels R (DeclarationContext.Selected.theory (C.val i)),
+-      Σ B : NaturalModels R (DeclarationContext.Selected.theory (C.val t)),
+-        NaturalLinearPrimitiveChange (C.property.representative v).restrictedInterpretation A.2 B.2
++structure OriginalData (C : D.ClosedContextFamily) (R : CommRingCat.{u}) where
++  /-- The independently supplied original source index. -/
++  source : J
++  /-- The independently supplied original target index. -/
++  target : J
++  /-- The entire original quotient theory arrow between the two indices. -/
++  theoryArrow : source ⟶ target
++  /-- The original source rank family and complete all-algebra natural model. -/
++  sourceModel : NaturalModels R (DeclarationContext.Selected.theory (C.val source))
++  /-- The original target rank family and complete all-algebra natural model. -/
++  targetModel : NaturalModels R (DeclarationContext.Selected.theory (C.val target))
++  /-- Every original natural linear primitive-preserving state, with no invertibility restriction. -/
++  state : NaturalLinearPrimitiveChange
++    (C.property.representative theoryArrow).restrictedInterpretation sourceModel.2 targetModel.2
+ 
+ /-- The existing all-natural-Hom equivalence is transported along the completed native pullback equality. -/
+ def actualHomEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+@@ -86,16 +95,16 @@ theorem actualHomEquiv_family (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+ /-- Fix the actual family target before supplying the independent original raw state. -/
+ def originalState (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+     (X : OriginalData D C R) :
+-    X.2.2.2.1 ⟶ ((ContextFamilies.chosenCoefficientFamily D C).theoryPullback R X.2.2.1).obj
+-      X.2.2.2.2.1 :=
+-  (actualHomEquiv D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1).toFun X.2.2.2.2.2
++    X.sourceModel ⟶ ((ContextFamilies.chosenCoefficientFamily D C).theoryPullback R X.theoryArrow).obj
++      X.targetModel :=
++  (actualHomEquiv D C R X.theoryArrow X.sourceModel X.targetModel).toFun X.state
+ 
+ /-- Generate the actual original total edge using the completed all-natural-map correspondence. -/
+ def originalEdge (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+     (X : OriginalData D C R) :
+-    (⟨X.1, X.2.2.2.1⟩ : TotalCategory (actualSemantics D C R)) ⟶
+-      ⟨X.2.1, X.2.2.2.2.1⟩ :=
+-  ⟨X.2.2.1, originalState D C R X⟩
++    (⟨X.source, X.sourceModel⟩ : TotalCategory (actualSemantics D C R)) ⟶
++      ⟨X.target, X.targetModel⟩ :=
++  ⟨X.theoryArrow, originalState D C R X⟩
+ 
+ /-- Keep the two independently supplied endpoints in the actual total arrow. -/
+ def toArrow (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+@@ -140,8 +149,8 @@ def originalArrowEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :
+ 
+ /-- The actual total state retains the complete original family on every coefficient algebra. -/
+ theorem originalEdge_family (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+-    (X : OriginalData D C R) : (originalEdge D C R X).fiber.val = X.2.2.2.2.2.val :=
+-  actualHomEquiv_family D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1 X.2.2.2.2.2
++    (X : OriginalData D C R) : (originalEdge D C R X).fiber.val = X.state.val :=
++  actualHomEquiv_family D C R X.theoryArrow X.sourceModel X.targetModel X.state
+ 
+ /-- Independent original polynomial data are all actual total change objects, retaining both whole inverse laws. -/
+ def originalChangeObjectEquiv (C : D.ClosedContextFamily) (R : CommRingCat.{u}) :
+@@ -194,8 +203,8 @@ private theorem familyState {K : Type cb} [Category.{cbh} K]
+ theorem originalEdge_literal (C : D.ClosedContextFamily) (R : CommRingCat.{u})
+     (X : OriginalData D C R) :
+     originalEdge D C R X =
+-      (show (⟨X.1, X.2.2.2.1⟩ : TotalCategory (actualSemantics D C R)) ⟶ ⟨X.2.1, X.2.2.2.2.1⟩ from
+-        ⟨X.2.2.1, (originalEdge D C R X).fiber⟩) := rfl
++      (show (⟨X.source, X.sourceModel⟩ : TotalCategory (actualSemantics D C R)) ⟶ ⟨X.target, X.targetModel⟩ from
++        ⟨X.theoryArrow, (originalEdge D C R X).fiber⟩) := rfl
+ 
+ section Transport
+ /-- The actual native coefficient transformation acts on the original polynomial total category. -/
+@@ -220,12 +229,12 @@ theorem coefficientTransport_state (C : D.ClosedContextFamily) {R S : CommRingCa
+ /-- Before χ, coefficient change retains exactly the whole original family restricted to target algebras. -/
+ theorem coefficientTransport_family (C : D.ClosedContextFamily) {R S : CommRingCat.{u}} (b : R ⟶ S)
+     (X : OriginalData D C R) :
+-    ((NaturalModels.coefficientChange (DeclarationContext.Selected.theory (C.val X.1)) b.hom).map
+-      (originalState D C R X)).val = X.2.2.2.2.2.val.semanticBaseChange b.hom :=
++    ((NaturalModels.coefficientChange (DeclarationContext.Selected.theory (C.val X.source)) b.hom).map
++      (originalState D C R X)).val = X.state.val.semanticBaseChange b.hom :=
+   congrArg
+-    (fun H : NaturalLinearStateFamily R (C.property.representative X.2.2.1).restrictedInterpretation.onSort
+-      X.2.2.2.1.1 X.2.2.2.2.1.1 => H.semanticBaseChange b.hom)
+-    (actualHomEquiv_family D C R X.2.2.1 X.2.2.2.1 X.2.2.2.2.1 X.2.2.2.2.2)
++    (fun H : NaturalLinearStateFamily R (C.property.representative X.theoryArrow).restrictedInterpretation.onSort
++      X.sourceModel.1 X.targetModel.1 => H.semanticBaseChange b.hom)
++    (actualHomEquiv_family D C R X.theoryArrow X.sourceModel X.targetModel X.state)
+ 
+ /-- Actual supported-context transport uses the completed native context family and every original map. -/
+ def contextTransport {C E : D.ClosedContextFamily} (inside : C ≤ E) (R : CommRingCat.{u}) :
+diff --git a/Formal/SHIGURE/Part3/SemanticChanges/SpecifiedTensorDomainFamily.lean b/Formal/SHIGURE/Part3/SemanticChanges/SpecifiedTensorDomainFamily.lean
+index 50e994823..4c2dad481 100644
+--- a/Formal/SHIGURE/Part3/SemanticChanges/SpecifiedTensorDomainFamily.lean
++++ b/Formal/SHIGURE/Part3/SemanticChanges/SpecifiedTensorDomainFamily.lean
+@@ -514,7 +514,7 @@ private theorem inputs_identity {R : Type u} [CommRing R] {S : Signature.{u}}
+   exact DFunLike.congr_fun maps x
+ 
+ /-- Reindexing an input tensor through two lists equals reindexing through their composite. -/
+-private theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
++theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
+     (A : TensorStructure R W) (j : Substitution R T W) (f : S.SortType → T.SortType)
+     {Γ : List S.SortType} {Δ : List T.SortType} {Θ : List W.SortType}
+     (e : Γ.map f = Δ) (h : Δ.map j.onSort = Θ) (c : Γ.map (j.onSort ∘ f) = Θ)
+@@ -547,7 +547,7 @@ private theorem inputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
+   exact DFunLike.congr_fun maps x
+ 
+ /-- The two output transports collapse to the transport along the composite equality. -/
+-private theorem output_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → ModuleCat.{u} R)
++theorem output_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → ModuleCat.{u} R)
+     (g : K → L) {s t : K} {u : L} (h : s = t) (h' : g t = u) (x : M u) :
+     (eqToIso (congrArg (M ∘ g) h.symm)).hom ((eqToIso (congrArg M h'.symm)).hom x) =
+       (eqToIso (congrArg M ((congrArg g h).trans h').symm)).hom x := by
