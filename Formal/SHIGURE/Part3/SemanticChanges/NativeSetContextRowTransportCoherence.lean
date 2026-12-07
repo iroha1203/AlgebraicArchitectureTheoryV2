@@ -8,7 +8,7 @@ Mathlib's CoGrothendieck maps. The arrow-core operation has the same strict
 equalities, read from its existing identity and composition isomorphisms.
 -/
 
-universe u j h
+universe u v j h
 
 noncomputable section
 
@@ -20,7 +20,7 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 variable {J : Type j} [Category.{h} J]
 
-private theorem strong_ext {F G : LocallyDiscrete Jᵒᵖ ⥤ᵖ Cat.{u,u+1}}
+private theorem strong_ext {F G : LocallyDiscrete Jᵒᵖ ⥤ᵖ Cat.{v,u}}
     {a b : F ⟶ G} (same : a.app = b.app)
     (cells : ∀ {i k} (v : i ⟶ k), HEq (a.naturality v) (b.naturality v)) :
     a = b := by
@@ -35,7 +35,7 @@ private theorem strong_ext {F G : LocallyDiscrete Jᵒᵖ ⥤ᵖ Cat.{u,u+1}}
   rfl
 
 /-- The identity Cat row gives the actual identity strong transformation. -/
-theorem promote_id (F : Jᵒᵖ ⥤ Cat.{u,u+1}) :
+theorem promote_id (F : Jᵒᵖ ⥤ Cat.{v,u}) :
     promote (𝟙 F) = 𝟙 F.toPseudoFunctor' := by
   refine strong_ext (by rfl) ?_
   intro i k v
@@ -47,7 +47,7 @@ theorem promote_id (F : Jᵒᵖ ⥤ Cat.{u,u+1}) :
     eqToIso.hom, eqToIso.inv, eqToHom_trans]
 
 /-- Composing the original naturality equalities is the actual strong composition. -/
-theorem promote_comp {F G H : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G) (b : G ⟶ H) :
+theorem promote_comp {F G H : Jᵒᵖ ⥤ Cat.{v,u}} (a : F ⟶ G) (b : G ⟶ H) :
     promote (a ≫ b) = promote a ≫ promote b := by
   refine strong_ext (by rfl) ?_
   intro i k v
@@ -63,13 +63,13 @@ theorem promote_comp {F G H : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G) (b : G ⟶ 
     eqToHom_whiskerRight, eqToHom_trans]
 
 /-- The original identity row transport induces the identity entire total functor. -/
-theorem total_id (F : Jᵒᵖ ⥤ Cat.{u,u+1}) :
+theorem total_id (F : Jᵒᵖ ⥤ Cat.{v,u}) :
     total (𝟙 F) = 𝟭 (TotalCategory F.toPseudoFunctor') := by
   unfold total
   rw [promote_id, Pseudofunctor.CoGrothendieck.map_id_eq]
 
 /-- Whole total functors compose exactly, retaining all transported states. -/
-theorem total_comp {F G H : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G) (b : G ⟶ H) :
+theorem total_comp {F G H : Jᵒᵖ ⥤ Cat.{v,u}} (a : F ⟶ G) (b : G ⟶ H) :
     total (a ≫ b) = total a ⋙ total b := by
   unfold total
   rw [promote_comp, Pseudofunctor.CoGrothendieck.map_comp_eq]
@@ -105,7 +105,7 @@ namespace StrictSetRowTransport
 variable {J : Type j} [Category.{h} J]
 
 /-- Strict Cat row diagrams act on the actual change groupoid with all arrows included. -/
-def changeRows : (Jᵒᵖ ⥤ Cat.{u,u+1}) ⥤ Cat where
+def changeRows : (Jᵒᵖ ⥤ Cat.{v,u}) ⥤ Cat where
   obj F := Cat.of (ChangeGroupoid (TotalCategory F.toPseudoFunctor'))
   map a := (mapChanges (total a)).toCatHom
   map_id F := by

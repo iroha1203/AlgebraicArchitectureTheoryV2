@@ -213,6 +213,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCove
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointExactRecovery
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNativeRecovery
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeEndpointNoRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingContextChiCompatibility
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2279,7 +2280,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.PolynomialRealizations.originalCoverEndpoint_eq_of_normalizedRecovery,
   SHIGURE.PolynomialRealizations.originalCoverEndpoint_existsUnique_native,
   SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.originalFixedEndpoint_recovers_native,
-  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.wrongFixedEndpoint_no_original_recovery
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.wrongFixedEndpoint_no_original_recovery,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.coefficientContextIso_eq_copyingContextScalarChi
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

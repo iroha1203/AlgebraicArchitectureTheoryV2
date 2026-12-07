@@ -7,7 +7,7 @@ Its total state is the component map followed by the equality transport
 of the original naturality square.
 -/
 
-universe u j h
+universe u v j h
 
 noncomputable section
 
@@ -20,7 +20,7 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 variable {J : Type j} [Category.{h} J]
 
 /-- Promote an ordinary natural transformation to its coherent strong transformation. -/
-def promote {F G : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G) :
+def promote {F G : Jᵒᵖ ⥤ Cat.{v,u}} (a : F ⟶ G) :
     F.toPseudoFunctor' ⟶ G.toPseudoFunctor' where
   app X := a.app X.as
   naturality v := eqToIso (a.naturality v.as)
@@ -37,7 +37,7 @@ def promote {F G : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G) :
     simp only [Functor.toPseudoFunctor'_mapComp, Strict.associator_eqToIso,
       eqToIso.hom, eqToIso.inv, whiskerLeft_eqToHom, eqToHom_whiskerRight, eqToHom_trans]
 
-variable {F G : Jᵒᵖ ⥤ Cat.{u,u+1}} (a : F ⟶ G)
+variable {F G : Jᵒᵖ ⥤ Cat.{v,u}} (a : F ⟶ G)
 
 /-- The actual total functor determined by the original components and naturality squares. -/
 def total : TotalCategory F.toPseudoFunctor' ⥤ TotalCategory G.toPseudoFunctor' :=
