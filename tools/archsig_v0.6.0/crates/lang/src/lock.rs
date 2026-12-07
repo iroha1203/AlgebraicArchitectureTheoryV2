@@ -448,7 +448,7 @@ fn parse_anchor_filter(raw: &str) -> LangResult<(String, Option<String>)> {
     }
 }
 
-pub(crate) fn compute_anchor_entry(
+pub fn compute_anchor_entry(
     root_dir: &Path,
     anc: &SourceAnchor,
 ) -> LangResult<(String, u64, LockAnchorEntry)> {
@@ -480,7 +480,7 @@ pub(crate) fn compute_anchor_entry(
     ))
 }
 
-pub(crate) fn compute_schema_lock_entries(
+pub fn compute_schema_lock_entries(
     schemas: &crate::check::schema::CheckedSchemaCatalog,
 ) -> Vec<LockSchemaEntry> {
     let digests = compute_schema_digests(schemas);
@@ -503,7 +503,7 @@ pub(crate) fn compute_schema_lock_entries(
         .collect()
 }
 
-pub(crate) fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
+pub fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
     let schemas = compute_schema_lock_entries(&bundle.schemas);
 
     let anchors = collect_origin_anchors(root_dir, bundle)?;
@@ -675,12 +675,20 @@ pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
     read_no_symlink(&full)
 }
 
-pub(crate) fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {
+pub fn write_lock_atomic(path: &Path, lock: &LockFile) -> LangResult<()> {
+    write_lock_atomic_opts(path, lock, false)
+}
+
+pub fn write_lock_atomic_opts(path: &Path, lock: &LockFile, no_fsync: bool) -> LangResult<()> {
     let text = format_lock_file(lock);
-    write_atomic_no_symlink(path, text.as_bytes())
+    write_atomic_no_symlink_opts(path, text.as_bytes(), no_fsync)
 }
 
 pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
+    write_atomic_no_symlink_opts(path, bytes, false)
+}
+
+pub fn write_atomic_no_symlink_opts(path: &Path, bytes: &[u8], no_fsync: bool) -> LangResult<()> {
     reject_symlink_if_exists(path)?;
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let tmp = temp_sibling_path(path);
@@ -694,7 +702,11 @@ pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
                 format!("cannot create temp `{}`: {e}", tmp.display()),
             )
         })?;
-    let write_res = file.write_all(bytes).and_then(|()| file.sync_all());
+    let write_res = if no_fsync {
+        file.write_all(bytes)
+    } else {
+        file.write_all(bytes).and_then(|()| file.sync_all())
+    };
     if let Err(e) = write_res {
         let _ = fs::remove_file(&tmp);
         return Err(LangError::error(

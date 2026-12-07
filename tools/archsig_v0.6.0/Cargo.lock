@@ -120,6 +120,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "archsig-tla"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "archsig-compiler",
+ "archsig-eval",
+ "archsig-ir",
+ "archsig-lang",
+ "num-bigint",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

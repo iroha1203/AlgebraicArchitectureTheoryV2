@@ -79,12 +79,12 @@ pub struct RecordOutcome {
     pub warnings: Vec<RecordWarning>,
 }
 
-struct WriteLockGuard {
+pub struct WriteLockGuard {
     path: PathBuf,
 }
 
 impl WriteLockGuard {
-    fn acquire(root_dir: &Path) -> LangResult<Self> {
+    pub fn acquire(root_dir: &Path) -> LangResult<Self> {
         let lock_dir = root_dir.join(".archsig");
         reject_symlink_if_exists(&lock_dir)?;
         fs::create_dir_all(&lock_dir).map_err(|e| {
