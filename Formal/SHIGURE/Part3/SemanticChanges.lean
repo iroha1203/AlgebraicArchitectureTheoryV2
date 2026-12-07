@@ -387,5 +387,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricQuad
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientAffineEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricCoefficientSplitExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SymmetricSheafDegreeExamples
+import Formal.SHIGURE.Part3.SemanticChanges.TotalModificationTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingTotalConsumers
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
