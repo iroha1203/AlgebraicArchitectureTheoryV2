@@ -192,6 +192,19 @@ pub(crate) fn synthesize_compare_target(
         prov,
     } = args;
     if let Some(cmp_trace) = ctx.ir.operation_system.traces.get(cmp_id) {
+        let cmp_domain =
+            crate::plan_obs_hankel::infer_trace_coeff_domain(&cmp_trace.observing, cmp_trace)
+                .map_err(|d| {
+                    CompareTargetErr::undetermined(UndeterminedCode::UnsupportedCoeffRing, d)
+                })?;
+        if cmp_domain != *domain {
+            return Err(CompareTargetErr::undetermined(
+                UndeterminedCode::UnsupportedCoeffRing,
+                format!(
+                    "comparison trace `{cmp_id}` has coefficient domain `{cmp_domain}`, incompatible with primary trace domain `{domain}`"
+                ),
+            ));
+        }
         let built = build_hankel_from_trace(ctx.ir, cmp_trace, domain, req).map_err(|d| {
             CompareTargetErr::undetermined(UndeterminedCode::ApplicabilityConditionNotMet, d)
         })?;

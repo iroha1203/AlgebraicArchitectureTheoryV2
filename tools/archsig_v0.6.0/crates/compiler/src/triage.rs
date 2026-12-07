@@ -590,15 +590,28 @@ fn run_triage_multisource(
             });
         }
         for (i, item) in detail.triage_items.iter().enumerate() {
-            let mut locs: Vec<SourceLocation> = item
-                .source_ids
-                .iter()
-                .filter_map(|sid| source_locs.get(sid).cloned())
-                .collect();
+            let mut locs: Vec<SourceLocation> = Vec::new();
+            for sid in &item.source_ids {
+                if let Some(sl) = source_locs.get(sid).cloned().or_else(|| {
+                    ctx.ir
+                        .object_model
+                        .origins
+                        .get(sid)
+                        .and_then(provenance_to_location)
+                }) && !locs.contains(&sl)
+                {
+                    locs.push(sl);
+                }
+            }
             if locs.is_empty() {
                 for tl in &item.locations {
-                    if let Some(orig) = ctx.ir.object_model.origins.get(&tl.source)
-                        && let Some(sl) = provenance_to_location(orig)
+                    if let Some(sl) = source_locs.get(&tl.source).cloned().or_else(|| {
+                        ctx.ir
+                            .object_model
+                            .origins
+                            .get(&tl.source)
+                            .and_then(provenance_to_location)
+                    }) && !locs.contains(&sl)
                     {
                         locs.push(sl);
                     }

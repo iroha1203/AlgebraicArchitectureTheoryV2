@@ -23,6 +23,7 @@ pub mod plan_obs_hankel_law;
 pub mod plan_obs_interp;
 pub mod plan_obs_interp_candidates;
 pub mod plan_obs_interp_lower;
+pub mod plan_obs_interp_scheme;
 pub mod poly_lower;
 pub mod shigure_bridge;
 pub mod solve;

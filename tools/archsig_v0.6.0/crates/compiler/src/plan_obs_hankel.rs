@@ -583,7 +583,8 @@ fn collect_observing_ty_domain(
 ) {
     match ty {
         ResolvedType::Q => *obs_q = true,
-        ResolvedType::Z | ResolvedType::Bool => *obs_z = true,
+        ResolvedType::Z => *obs_z = true,
+        ResolvedType::Bool => {}
         ResolvedType::Fp(p) => {
             obs_fps.insert(p.clone());
         }
@@ -599,7 +600,7 @@ fn collect_observing_ty_domain(
     }
 }
 
-fn infer_trace_coeff_domain(
+pub(crate) fn infer_trace_coeff_domain(
     observing: &ResolvedType,
     trace: &IrTrace,
 ) -> Result<CoeffDomain, String> {

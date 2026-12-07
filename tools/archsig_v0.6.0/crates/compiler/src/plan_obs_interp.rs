@@ -12,6 +12,7 @@ use crate::shigure_bridge::{
     shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
+use archsig_ir::model::FieldState;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
@@ -27,7 +28,7 @@ use archsig_shigure::ir::term::CoeffDomain;
 use archsig_shigure::solver::{
     solve_chevalley_task, solve_observation_task, solve_repair_obs_task, solve_robustness_task,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) fn run_plan_obs_interpretation(
     ctx: &CompileCtx<'_>,
@@ -211,11 +212,18 @@ pub(crate) fn run_plan_obs_interpretation(
     let base_value = built.base_value;
     let obs_decls = built.obs_decls;
     let provenance = built.provenance;
+    let is_polynomial_scheme = built.is_polynomial_scheme;
+    let rob_point_domain =
+        if is_polynomial_scheme && matches!(coeff_domain, CoeffDomain::Q | CoeffDomain::Z) {
+            PointDomain::AlgebraicClosure
+        } else {
+            point_domain.clone()
+        };
 
     let rob_spec = RobustnessTaskSpec {
         name: format!("robustness_{interp_id}"),
         family: family.clone(),
-        point_domain: point_domain.clone(),
+        point_domain: rob_point_domain.clone(),
         base_value: base_value.clone(),
         designated_candidate: None,
         check_universal_ring: false,
@@ -377,7 +385,7 @@ pub(crate) fn run_plan_obs_interpretation(
     let obs_spec = ObservationTaskSpec {
         name: format!("observations_{interp_id}"),
         family,
-        point_domain,
+        point_domain: rob_point_domain.clone(),
         base_value,
         observations: obs_decls,
         law_readout: None,
@@ -406,74 +414,149 @@ pub(crate) fn run_plan_obs_interpretation(
             }
             Err(e) => return Err(eval_err_to_ir(e)),
         };
-    backends_used.push(BackendKind::Observations);
-    app_checks.extend(shigure_checks_to_ir(&obs_out.applicability));
 
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
     let mut next_actions = Vec::new();
 
-    if let Some(od) = &obs_out.observations {
-        certificates.insert(
-            "observations".to_owned(),
-            shigure_json_to_wire(&od.to_json()),
+    let skip_non_finite_obs = is_polynomial_scheme
+        && !req.adaptive
+        && matches!(
+            &obs_out.verdict,
+            archsig_shigure::ir::result::Verdict::Undetermined(
+                archsig_shigure::ir::result::SilenceReason::FiniteEnumerationOutOfScope { .. }
+            )
         );
-        for (i, pair) in od.distinguishing_pairs.iter().enumerate() {
-            findings.push(Finding {
-                id: format!("plan-obs.interp.pair.{i}"),
-                kind: FindingKind::VisibilityGap,
-                severity: Severity::Warning,
-                code: "interpretation_branch_ambiguity".to_owned(),
-                title: format!(
-                    "interpretation ambiguity pair #{i} (separating: {})",
-                    pair.separating_observations.join(", ")
-                ),
-                detail: shigure_json_to_wire(&pair.to_json()),
-                locations: Vec::new(),
-            });
-        }
-        for set in &od.minimal_sufficient_sets {
-            candidates.push(CandidateEntry {
-                index: candidates.len(),
-                kind: "minimal_observation_set".to_owned(),
-                label: set.observations.join(", "),
-                cost: set.total_cost.clone(),
-                payload: shigure_json_to_wire(&set.to_json()),
-            });
-            for slot in &set.observations {
-                if let Some((subj, fld)) = slot.split_once('.') {
-                    next_actions.push(NextAction::RecordObservation {
-                        snapshot: snap_id.to_owned(),
-                        subject: subj.to_owned(),
-                        field: fld.to_owned(),
-                        suggested_locations: Vec::new(),
-                        reason: format!(
-                            "distinguish interpretation `{interp_id}` branches via `{slot}`"
-                        ),
-                    });
+
+    let obs_enumerated;
+    if skip_non_finite_obs {
+        obs_enumerated = false;
+        findings.push(Finding {
+            id: "plan-obs.interp.observations_non_finite".to_owned(),
+            kind: FindingKind::VisibilityGap,
+            severity: Severity::Info,
+            code: "observations_non_finite_scheme".to_owned(),
+            title: "finite observation enumeration skipped for positive-dimensional parametric scheme; exact symbolic robustness and Chevalley 4-region classification computed over algebraic closure".to_owned(),
+            detail: WireJson::obj([(
+                "point_domain",
+                WireJson::Str("algebraic_closure".to_owned()),
+            )]),
+            locations: Vec::new(),
+        });
+    } else {
+        obs_enumerated = true;
+        backends_used.push(BackendKind::Observations);
+        app_checks.extend(shigure_checks_to_ir(&obs_out.applicability));
+
+        if let Some(od) = &obs_out.observations {
+            certificates.insert(
+                "observations".to_owned(),
+                shigure_json_to_wire(&od.to_json()),
+            );
+            for (i, pair) in od.distinguishing_pairs.iter().enumerate() {
+                findings.push(Finding {
+                    id: format!("plan-obs.interp.pair.{i}"),
+                    kind: FindingKind::VisibilityGap,
+                    severity: Severity::Warning,
+                    code: "interpretation_branch_ambiguity".to_owned(),
+                    title: format!(
+                        "interpretation ambiguity pair #{i} (separating: {})",
+                        pair.separating_observations.join(", ")
+                    ),
+                    detail: shigure_json_to_wire(&pair.to_json()),
+                    locations: Vec::new(),
+                });
+            }
+            let mut seen_rec_obs: BTreeSet<(String, String)> = BTreeSet::new();
+            let mut seen_view_obs: BTreeSet<String> = BTreeSet::new();
+            for set in &od.minimal_sufficient_sets {
+                candidates.push(CandidateEntry {
+                    index: candidates.len(),
+                    kind: "minimal_observation_set".to_owned(),
+                    label: set.observations.join(", "),
+                    cost: set.total_cost.clone(),
+                    payload: shigure_json_to_wire(&set.to_json()),
+                });
+                for slot in &set.observations {
+                    if let Some(rest) = slot.strip_prefix("view:") {
+                        if let Some((view_qname, subj_id)) = rest.rsplit_once(':') {
+                            let mut expanded = false;
+                            if let (Some(view), Some(subj)) = (
+                                ctx.ir.visibility_cover.views.get(view_qname),
+                                snap.subjects.get(subj_id),
+                            ) {
+                                for (_tq, fname) in &view.support_fields {
+                                    if subj.fields.get(fname).is_some_and(FieldState::is_missing) {
+                                        expanded = true;
+                                        if seen_rec_obs.insert((subj_id.to_owned(), fname.clone()))
+                                        {
+                                            next_actions.push(NextAction::RecordObservation {
+                                                snapshot: snap_id.to_owned(),
+                                                subject: subj_id.to_owned(),
+                                                field: fname.clone(),
+                                                suggested_locations: Vec::new(),
+                                                reason: format!(
+                                                    "record `{subj_id}.{fname}` supporting view `{view_qname}` to distinguish interpretation `{interp_id}` branches"
+                                                ),
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                            if !expanded && seen_view_obs.insert(slot.clone()) {
+                                next_actions.push(NextAction::AskHuman {
+                                    gate: HumanGate::ConfirmObservation,
+                                    options: vec![slot.clone()],
+                                    reason: format!(
+                                        "observe view `{view_qname}` on `{subj_id}` to distinguish interpretation `{interp_id}` branches"
+                                    ),
+                                });
+                            }
+                        } else if seen_view_obs.insert(slot.clone()) {
+                            next_actions.push(NextAction::AskHuman {
+                                gate: HumanGate::ConfirmObservation,
+                                options: vec![slot.clone()],
+                                reason: format!(
+                                    "observe view `{slot}` to distinguish interpretation `{interp_id}` branches"
+                                ),
+                            });
+                        }
+                    } else if let Some((subj, fld)) = slot.split_once('.')
+                        && seen_rec_obs.insert((subj.to_owned(), fld.to_owned()))
+                    {
+                        next_actions.push(NextAction::RecordObservation {
+                            snapshot: snap_id.to_owned(),
+                            subject: subj.to_owned(),
+                            field: fld.to_owned(),
+                            suggested_locations: Vec::new(),
+                            reason: format!(
+                                "distinguish interpretation `{interp_id}` branches via `{slot}`"
+                            ),
+                        });
+                    }
                 }
             }
         }
-    }
 
-    if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
-        let (code, detail, acts) = map_silence_reason(reason);
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "plan-obs",
-                canonical_args,
-                code,
-                detail,
-                backends_used,
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots: Vec::new(),
-                next_actions: if acts.is_empty() { next_actions } else { acts },
-                inputs_doc,
-            },
-        );
+        if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &obs_out.verdict {
+            let (code, detail, acts) = map_silence_reason(reason);
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code,
+                    detail,
+                    backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: if acts.is_empty() { next_actions } else { acts },
+                    inputs_doc,
+                },
+            );
+        }
     }
 
     let mut adaptive_refuted = false;
@@ -574,13 +657,19 @@ pub(crate) fn run_plan_obs_interpretation(
         }
     }
 
-    let obs_suff = obs_out.observations.as_ref().is_none_or(|od| od.sufficient);
+    let obs_suff = !obs_enumerated || obs_out.observations.as_ref().is_none_or(|od| od.sufficient);
     let verdict = if adaptive_refuted || !obs_suff {
         Verdict::Refuted
     } else {
         map_shigure_verdict(&rob_out.verdict)
     };
     let reeval_ok = adaptive_verified && obs_suff && verdict == Verdict::Established;
+    let is_algebraic_closure = rob_point_domain == PointDomain::AlgebraicClosure;
+    let caveat = if is_algebraic_closure {
+        "symbolic robustness and Chevalley 4-region classification over algebraic closure (distinct from Q/Z rational/integer point existence)".to_owned()
+    } else {
+        "fiber robustness, Chevalley stratification, and observation sufficiency".to_owned()
+    };
 
     if verdict == Verdict::Refuted && next_actions.is_empty() {
         next_actions.push(NextAction::AskHuman {
@@ -616,13 +705,14 @@ pub(crate) fn run_plan_obs_interpretation(
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: reeval_ok,
-            caveat: "fiber robustness, Chevalley stratification, and observation sufficiency"
-                .to_owned(),
+            caveat,
             applicability_checks: app_checks,
             certificates,
             reevaluation_doc: WireJson::obj([
                 ("adaptive_verified", WireJson::Bool(adaptive_verified)),
                 ("observations_sufficient", WireJson::Bool(obs_suff)),
+                ("observations_enumerated", WireJson::Bool(obs_enumerated)),
+                ("algebraic_closure", WireJson::Bool(is_algebraic_closure)),
                 ("checked", WireJson::Bool(reeval_ok)),
             ]),
             inputs_doc,

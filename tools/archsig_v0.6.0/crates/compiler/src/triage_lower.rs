@@ -376,8 +376,7 @@ pub(crate) fn ir_rat_to_cost_lit(rat: &IrRat, domain: &CoeffDomain) -> Option<Sc
         } else {
             (rat.num.clone() + rat.den.clone() - BigInt::from(1)) / rat.den.clone()
         })),
-        CoeffDomain::Q => ScalarLit::rat(rat.num.clone(), rat.den.clone()),
-        CoeffDomain::Fp(_) => None,
+        CoeffDomain::Q | CoeffDomain::Fp(_) => ScalarLit::rat(rat.num.clone(), rat.den.clone()),
     }
 }
 

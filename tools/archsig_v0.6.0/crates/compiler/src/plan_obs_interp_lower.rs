@@ -39,6 +39,7 @@ pub(crate) struct BuiltInterpFamily {
     pub obs_decls: Vec<CandidateObservationDecl>,
     pub provenance: Provenance,
     pub empty_fiber: bool,
+    pub is_polynomial_scheme: bool,
 }
 
 pub(crate) enum InterpLowerStop {
@@ -205,6 +206,27 @@ pub(crate) fn build_interp_family_spec(
         .unwrap_or_else(|| provenance_to_source_ref(&inp.snap.provenance));
 
     let zero = int_to_scalar(&BigInt::zero(), inp.domain).unwrap_or_else(|_| ScalarLit::int(0));
+    let has_scalar_change = inp.change.is_some_and(|ch| {
+        ch.params
+            .iter()
+            .any(|(_, ty)| matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)))
+    });
+    if has_parametric || has_scalar_change {
+        return crate::plan_obs_interp_scheme::build_scheme_interp_family(
+            crate::plan_obs_interp_scheme::SchemeFamilyArgs {
+                inp,
+                b_coords: &b_coords,
+                known_map: &known_map,
+                missing_in_snap: &missing_in_snap,
+                field_types: &field_types,
+                branch_coords: &branch_coords,
+                allowed_change_coords: &allowed_change_coords,
+                zero: &zero,
+                default_origin: &default_origin,
+            },
+        );
+    }
+
     let base_cands = build_base_and_candidates(
         inp,
         &b_coords,
@@ -220,17 +242,6 @@ pub(crate) fn build_interp_family_spec(
     let mut c_vars = base_cands.c_vars;
     let pi = base_cands.pi;
     let cand_members = base_cands.cand_members;
-
-    if has_parametric {
-        return Err(InterpLowerStop::Undetermined {
-            code: UndeterminedCode::ApplicabilityConditionNotMet,
-            missing_slots: BTreeSet::new(),
-            detail: format!(
-                "parametric interpretation branches in `{}` require symbolic scheme bounds beyond finite branch enumeration",
-                inp.interp.id
-            ),
-        });
-    }
 
     let has_real_change = inp.change.is_some_and(|ch| {
         ch.raw_ast
@@ -461,6 +472,7 @@ pub(crate) fn build_interp_family_spec(
         obs_decls,
         provenance: prov,
         empty_fiber: false,
+        is_polynomial_scheme: false,
     })
 }
 
@@ -662,7 +674,7 @@ fn check_branch_satisfies_targets(
         .all(|o| matches!(o.status, InvariantStatus::Established { .. })))
 }
 
-fn value_expr_to_scalar(ve: &ValueExpr, domain: &CoeffDomain) -> Option<ScalarLit> {
+pub(crate) fn value_expr_to_scalar(ve: &ValueExpr, domain: &CoeffDomain) -> Option<ScalarLit> {
     match &ve.kind {
         ValueExprKind::Int(n) => int_to_scalar(n, domain).ok(),
         ValueExprKind::Bool(b) => int_to_scalar(&i64::from(*b).into(), domain).ok(),
