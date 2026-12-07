@@ -4,7 +4,7 @@ use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
 use crate::json_wire::{WireJson, parse_wire_json, req_field};
 use archsig_lang::lock::{
-    digest_bytes, read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink,
+    digest_bytes, read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -183,13 +183,21 @@ fn ensure_dir_no_symlink(dir: &Path) -> IrResult<()> {
 }
 
 pub fn save_handle(state_dir: &Path, stored: &StoredHandle) -> IrResult<PathBuf> {
+    save_handle_opts(state_dir, stored, false)
+}
+
+pub fn save_handle_opts(
+    state_dir: &Path,
+    stored: &StoredHandle,
+    no_fsync: bool,
+) -> IrResult<PathBuf> {
     validate_handle_id(&stored.handle)?;
     ensure_dir_no_symlink(state_dir)?;
     let store_dir = state_dir.join("store");
     ensure_dir_no_symlink(&store_dir)?;
     let path = store_dir.join(format!("{}.json", stored.handle));
     let content = stored.to_wire_json().to_pretty_json();
-    write_atomic_no_symlink(&path, content.as_bytes())?;
+    write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
 
@@ -252,13 +260,22 @@ pub fn load_handle_checked(
 }
 
 pub fn save_evidence(state_dir: &Path, handle: &str, doc: &EvidenceDoc) -> IrResult<PathBuf> {
+    save_evidence_opts(state_dir, handle, doc, false)
+}
+
+pub fn save_evidence_opts(
+    state_dir: &Path,
+    handle: &str,
+    doc: &EvidenceDoc,
+    no_fsync: bool,
+) -> IrResult<PathBuf> {
     validate_handle_id(handle)?;
     ensure_dir_no_symlink(state_dir)?;
     let ev_dir = state_dir.join("evidence");
     ensure_dir_no_symlink(&ev_dir)?;
     let path = ev_dir.join(format!("{handle}.json"));
     let content = doc.to_pretty_json();
-    write_atomic_no_symlink(&path, content.as_bytes())?;
+    write_atomic_no_symlink_opts(&path, content.as_bytes(), no_fsync)?;
     Ok(path)
 }
 
@@ -319,7 +336,7 @@ pub fn save_cached_response(
         ("ir_digest", WireJson::Str(key.ir_digest.clone())),
         ("envelope", envelope.to_wire_json()),
     ]);
-    write_atomic_no_symlink(&path, doc.to_canonical_json_line().as_bytes())?;
+    write_atomic_no_symlink_opts(&path, doc.to_canonical_json_line().as_bytes(), true)?;
     Ok(path)
 }
 

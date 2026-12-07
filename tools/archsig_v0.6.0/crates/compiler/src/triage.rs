@@ -14,11 +14,11 @@ use crate::shigure_bridge::{
 };
 use crate::triage_aliases::run_triage_aliases;
 use crate::triage_lower::{
-    TriageLowerCtx, ir_rat_to_cost_lit, is_scalar_coord_ty, lower_triage_constraints,
+    TriageLowerCtx, ir_rat_to_cost_lit, is_scalar_coord_ty, lower_triage_constraints_with_jobs,
     scalar_from_value_or_bool,
 };
 use archsig_eval::resolve_target_snapshot;
-use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot};
+use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError,
     IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef, ResponseEnvelope, Severity,
@@ -75,6 +75,57 @@ impl TriageRequest {
     }
 }
 
+pub(crate) fn collect_triage_violation_locations(
+    snap: &IrSnapshot,
+    inv: &IrInvariant,
+    subj_opt: Option<&IrSubject>,
+) -> Vec<archsig_ir::SourceLocation> {
+    let mut locs: Vec<_> = provenance_to_location(&snap.provenance)
+        .into_iter()
+        .collect();
+    if let Some(subj) = subj_opt {
+        if let Some(sl) = provenance_to_location(&subj.provenance)
+            && !locs.contains(&sl)
+        {
+            locs.push(sl);
+        }
+    } else {
+        for subj in snap.subjects.values() {
+            if inv
+                .support_fields
+                .iter()
+                .any(|(ent, _)| crate::inv_support::entity_matches_qname(&subj.type_qname, ent))
+                && let Some(sl) = provenance_to_location(&subj.provenance)
+                && !locs.contains(&sl)
+            {
+                locs.push(sl);
+            }
+        }
+    }
+    locs
+}
+
+pub(crate) fn push_triage_non_scalar_violation(
+    snap: &IrSnapshot,
+    inv: &IrInvariant,
+    subj_opt: Option<&IrSubject>,
+    non_scalar_violations: &mut Vec<Finding>,
+) {
+    let suffix = subj_opt.map(|s| format!(".{}", s.id)).unwrap_or_default();
+    non_scalar_violations.push(Finding {
+        id: format!("triage.non_scalar_violation.{}{}", inv.qname, suffix),
+        kind: FindingKind::Conflict,
+        severity: Severity::Blocking,
+        code: "non_scalar_invariant_violation".to_owned(),
+        title: format!(
+            "invariant `{}` violated on non-scalar snapshot state",
+            inv.qname
+        ),
+        detail: WireJson::obj([("invariant", WireJson::Str(inv.qname.clone()))]),
+        locations: collect_triage_violation_locations(snap, inv, subj_opt),
+    });
+}
+
 /// 名前または `.name` 接尾辞から一意の宣言を引く。
 pub(crate) fn resolve_named_decl<'a, T>(
     map: &'a BTreeMap<String, T>,
@@ -106,6 +157,15 @@ pub fn compile_and_run_triage(
     ctx: &CompileCtx<'_>,
     req: &TriageRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_triage_with_jobs(ctx, req, 1)
+}
+
+/// `--jobs` 指定対応の `triage` エントリポイント。
+pub fn compile_and_run_triage_with_jobs(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let snap_id =
         resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
     for t in &req.targets {
@@ -131,7 +191,7 @@ pub fn compile_and_run_triage(
     if req.aliases {
         return run_triage_aliases(ctx, &snap_id, req, &cache_key, &canonical_args);
     }
-    run_triage_multisource(ctx, &snap_id, req, &cache_key, &canonical_args)
+    run_triage_multisource(ctx, &snap_id, req, &cache_key, &canonical_args, jobs.max(1))
 }
 
 fn run_triage_multisource(
@@ -140,6 +200,7 @@ fn run_triage_multisource(
     req: &TriageRequest,
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
+    jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let inputs_doc = WireJson::obj([
         ("snapshot", WireJson::Str(snap_id.to_owned())),
@@ -306,17 +367,20 @@ fn run_triage_multisource(
         true
     });
 
-    let lowered = match lower_triage_constraints(&TriageLowerCtx {
-        ir: ctx.ir,
-        snap_id,
-        snap,
-        selected_invs: &selected_invs,
-        coeff_domain: &coeff_domain,
-        coord_domains: &coord_domains,
-        field_types: &field_types,
-        covered_missing_coords: &covered_missing_coords,
-        control: ctx.control,
-    }) {
+    let lowered = match lower_triage_constraints_with_jobs(
+        &TriageLowerCtx {
+            ir: ctx.ir,
+            snap_id,
+            snap,
+            selected_invs: &selected_invs,
+            coeff_domain: &coeff_domain,
+            coord_domains: &coord_domains,
+            field_types: &field_types,
+            covered_missing_coords: &covered_missing_coords,
+            control: ctx.control,
+        },
+        jobs,
+    ) {
         Ok(l) => l,
         Err(e) => {
             return handle_eval_error(

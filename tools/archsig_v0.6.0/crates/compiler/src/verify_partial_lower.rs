@@ -131,6 +131,7 @@ pub(crate) fn prepare_invariant_for_subject(
         module_name: &inv.module,
         using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
+        excluded_subjects: None,
     };
     let mut env = BTreeMap::new();
     if let Some((pname, sid)) = subject_bind {
@@ -579,6 +580,7 @@ fn expr_to_partial_term(
         module_name,
         using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
+        excluded_subjects: None,
     };
     let mut env = BTreeMap::new();
     if let Some((bp, sid)) = subject_bind {

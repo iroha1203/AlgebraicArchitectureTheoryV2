@@ -32,6 +32,29 @@ pub fn run_verify_partial(
     opts: &VerifyEvalOptions,
     non_missing_undet: &[Finding],
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    run_verify_partial_with_jobs(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        eval_outcomes,
+        opts,
+        non_missing_undet,
+        1,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_verify_partial_with_jobs(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    eval_outcomes: &[InvariantEvalOutcome],
+    opts: &VerifyEvalOptions,
+    non_missing_undet: &[Finding],
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
     let mut target_invs: Vec<&IrInvariant> = Vec::new();
     let mut prior_not_applicable = 0usize;
@@ -78,31 +101,127 @@ pub fn run_verify_partial(
         return finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc);
     }
 
-    let mut task_counter = 0usize;
+    enum PreparedSubject<'a> {
+        BindingLimit {
+            inv: &'a IrInvariant,
+            detail: String,
+        },
+        Item {
+            inv: &'a IrInvariant,
+            subj_bind: Option<(String, String)>,
+            outcome: Result<PartialSubjectPrep, String>,
+        },
+    }
+
+    let mut prepared_items: Vec<PreparedSubject<'_>> = Vec::new();
     for inv in target_invs {
         let bindings =
             match resolve_subject_bindings(snap, inv, opts, ctx.ir.limits.max_enum_points) {
                 Ok(bs) => bs,
                 Err(detail) => {
-                    acc.next_actions.extend(build_limit_actions_from_code(
-                        ctx.ir,
-                        UndeterminedCode::ResourceLimitExceeded,
-                        &detail,
-                    ));
-                    acc.push_non_contingent(
-                        inv,
-                        UndeterminedCode::ResourceLimitExceeded,
-                        detail,
-                        snap_id,
-                        None,
-                        ctx,
-                    );
+                    prepared_items.push(PreparedSubject::BindingLimit { inv, detail });
                     continue;
                 }
             };
         for subj_bind in bindings {
-            let prep =
-                match prepare_invariant_for_subject(ctx, snap_id, inv, subj_bind.as_ref(), opts) {
+            let prep = prepare_invariant_for_subject(ctx, snap_id, inv, subj_bind.as_ref(), opts);
+            prepared_items.push(PreparedSubject::Item {
+                inv,
+                subj_bind,
+                outcome: prep,
+            });
+        }
+    }
+
+    let mut compiled_indices = Vec::new();
+    let mut checked_specs = Vec::new();
+    for (idx, item) in prepared_items.iter().enumerate() {
+        if let PreparedSubject::Item {
+            outcome: Ok(PartialSubjectPrep::Compiled(spec)),
+            ..
+        } = item
+        {
+            let checked = validate_partial_task((**spec).clone()).map_err(|e| {
+                archsig_ir::IrError::invalid("partial_validation_error", format!("{e:?}"))
+            })?;
+            compiled_indices.push(idx);
+            checked_specs.push(checked);
+        }
+    }
+
+    let mut solved_map: BTreeMap<usize, Result<archsig_shigure::ir::result::SolverOutcome, EvalError>> =
+        BTreeMap::new();
+    if jobs > 1 && checked_specs.len() > 1 {
+        let worker_count = jobs.min(checked_specs.len());
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let results_buf: Vec<
+            std::sync::Mutex<Option<Result<archsig_shigure::ir::result::SolverOutcome, EvalError>>>,
+        > = (0..checked_specs.len())
+            .map(|_| std::sync::Mutex::new(None))
+            .collect();
+        let shared_ctrl = ctx.control.shared();
+        std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                let next_ref = &next_idx;
+                let specs_ref = &checked_specs;
+                let out_ref = &results_buf;
+                let worker_shared = shared_ctrl.clone();
+                let ir = ctx.ir;
+                scope.spawn(move || {
+                    let worker_ctrl = worker_shared.into_control();
+                    loop {
+                        let i = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(checked) = specs_ref.get(i) else {
+                            break;
+                        };
+                        let res =
+                            run_shigure_guarded(ir, &worker_ctrl, || solve_partial_task(checked));
+                        if let Ok(mut slot) = out_ref[i].lock() {
+                            *slot = Some(res);
+                        }
+                    }
+                });
+            }
+        });
+        for (i, cell) in results_buf.into_iter().enumerate() {
+            let res = cell
+                .into_inner()
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| Err(EvalError::Ir("partial worker panicked".to_owned())));
+            solved_map.insert(compiled_indices[i], res);
+        }
+    } else {
+        for (i, checked) in checked_specs.iter().enumerate() {
+            let res = run_shigure_guarded(ctx.ir, ctx.control, || solve_partial_task(checked));
+            solved_map.insert(compiled_indices[i], res);
+        }
+    }
+
+    let mut task_counter = 0usize;
+    for (idx, item) in prepared_items.into_iter().enumerate() {
+        match item {
+            PreparedSubject::BindingLimit { inv, detail } => {
+                acc.next_actions.extend(build_limit_actions_from_code(
+                    ctx.ir,
+                    UndeterminedCode::ResourceLimitExceeded,
+                    &detail,
+                ));
+                acc.push_non_contingent(
+                    inv,
+                    UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    snap_id,
+                    None,
+                    ctx,
+                );
+            }
+            PreparedSubject::Item {
+                inv,
+                subj_bind,
+                outcome,
+            } => {
+                let prep = match outcome {
                     Ok(p) => p,
                     Err(detail) => {
                         acc.push_non_contingent(
@@ -116,39 +235,40 @@ pub fn run_verify_partial(
                         continue;
                     }
                 };
-            match prep {
-                PartialSubjectPrep::VacuousTrue => {
-                    acc.not_applicable_tuples += 1;
-                }
-                PartialSubjectPrep::AlreadyTrue => {}
-                PartialSubjectPrep::AlreadyFalse { detail } => {
-                    acc.push_refuted_ground(inv, detail, snap_id, subj_bind.as_ref(), ctx);
-                }
-                PartialSubjectPrep::MissingInWhen { missing_slots } => {
-                    acc.has_contingent = true;
-                    acc.missing_all.extend(missing_slots);
-                }
-                PartialSubjectPrep::Compiled(spec) => {
-                    let checked = validate_partial_task(*spec).map_err(|e| {
-                        archsig_ir::IrError::invalid("partial_validation_error", format!("{e:?}"))
-                    })?;
-                    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
-                        solve_partial_task(&checked)
-                    }) {
-                        Ok(o) => o,
-                        Err(EvalError::Interrupted { signal, detail }) => {
-                            return finalize_interrupted(
-                                ctx,
-                                "verify",
-                                canonical_args,
-                                signal,
-                                detail,
-                                vec![BackendKind::Partial],
-                                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-                            );
-                        }
-                        Err(e) => return Err(eval_err_to_ir(e)),
-                    };
+                match prep {
+                    PartialSubjectPrep::VacuousTrue => {
+                        acc.not_applicable_tuples += 1;
+                    }
+                    PartialSubjectPrep::AlreadyTrue => {}
+                    PartialSubjectPrep::AlreadyFalse { detail } => {
+                        acc.push_refuted_ground(inv, detail, snap_id, subj_bind.as_ref(), ctx);
+                    }
+                    PartialSubjectPrep::MissingInWhen { missing_slots } => {
+                        acc.has_contingent = true;
+                        acc.missing_all.extend(missing_slots);
+                    }
+                    PartialSubjectPrep::Compiled(_) => {
+                        let sh_res = solved_map.remove(&idx).unwrap_or_else(|| {
+                            Err(EvalError::Ir("missing solved partial task".to_owned()))
+                        });
+                        let sh_out = match sh_res {
+                            Ok(o) => o,
+                            Err(EvalError::Interrupted { signal, detail }) => {
+                                return finalize_interrupted(
+                                    ctx,
+                                    "verify",
+                                    canonical_args,
+                                    signal,
+                                    detail,
+                                    vec![BackendKind::Partial],
+                                    WireJson::obj([(
+                                        "snapshot",
+                                        WireJson::Str(snap_id.to_owned()),
+                                    )]),
+                                );
+                            }
+                            Err(e) => return Err(eval_err_to_ir(e)),
+                        };
 
                     task_counter += 1;
                     let t_checks = shigure_checks_to_ir(&sh_out.applicability);
@@ -248,6 +368,7 @@ pub fn run_verify_partial(
                 }
             }
         }
+    }
     }
 
     finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc)

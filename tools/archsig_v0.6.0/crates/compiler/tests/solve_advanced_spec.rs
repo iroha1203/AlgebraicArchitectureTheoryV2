@@ -78,6 +78,7 @@ fn run_solve(
         state_dir,
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_solve(&ctx, req).unwrap()
@@ -410,6 +411,7 @@ archmap BindMap using BindS {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (venv, _) = compile_and_run_verify(

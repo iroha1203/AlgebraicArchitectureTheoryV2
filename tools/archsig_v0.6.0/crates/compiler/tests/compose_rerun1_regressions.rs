@@ -79,6 +79,7 @@ fn run_compose(
         state_dir,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_compose(&ctx, req).unwrap()
@@ -488,6 +489,7 @@ archmap F5MissMap using F5MissSch {
             state_dir: Some(&tmp.path),
             control: &Control::unlimited(),
             no_cache: true,
+            no_fsync: false,
             source_freshness: SourceFreshness::Fresh,
         };
         let (env, _) = archsig_compiler::compile_and_run_solve(
@@ -882,6 +884,7 @@ archmap CRZMap using CRZSch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let err_unk = compile_and_run_compose(

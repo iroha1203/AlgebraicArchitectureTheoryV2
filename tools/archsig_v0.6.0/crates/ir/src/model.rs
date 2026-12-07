@@ -69,6 +69,21 @@ impl IrRat {
             format!("{}/{}", self.num, self.den)
         }
     }
+
+    /// 数学的順序で有理数を比較する（既約・分母正 `den > 0` を基本とし、負分母も正規化比較）。
+    pub fn cmp_math(&self, other: &Self) -> std::cmp::Ordering {
+        let (ln, ld) = if self.den < BigInt::zero() {
+            (-&self.num, -&self.den)
+        } else {
+            (self.num.clone(), self.den.clone())
+        };
+        let (rn, rd) = if other.den < BigInt::zero() {
+            (-&other.num, -&other.den)
+        } else {
+            (other.num.clone(), other.den.clone())
+        };
+        (ln * rd).cmp(&(rn * ld))
+    }
 }
 
 /// IR 内の正規化済み観測値（`Missing` とは型レベルで分離）。
@@ -197,6 +212,23 @@ pub struct IrSnapshot {
     pub provenance: ProvenanceRef,
     pub using_schemas: Vec<String>,
     pub subjects: BTreeMap<String, IrSubject>,
+    pub subjects_by_type: BTreeMap<String, Vec<String>>,
+}
+
+impl IrSnapshot {
+    /// `subjects`（ソート済みキー順）から型別 subject ID インデックスを構築する。
+    pub fn build_subjects_by_type(
+        subjects: &BTreeMap<String, IrSubject>,
+    ) -> BTreeMap<String, Vec<String>> {
+        let mut by_type: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (id, subj) in subjects {
+            by_type
+                .entry(subj.type_qname.clone())
+                .or_default()
+                .push(id.clone());
+        }
+        by_type
+    }
 }
 
 /// 1. `ObjectModel`（`.atoms` + `.archmap` の確定対象・所有階層・矢印・欠測/既知状態）。

@@ -67,6 +67,7 @@ fn run_compose(
         state_dir,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_compose(&ctx, req).unwrap()
@@ -78,6 +79,7 @@ fn run_solve_handle(ir: &UnifiedIr, state_dir: &Path, change: &str, snapshot: &s
         state_dir: Some(state_dir),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, _) = compile_and_run_solve(

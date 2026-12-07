@@ -2,17 +2,20 @@
 
 use crate::args::GlobalOpts;
 use archsig_common::limits::read_regular_file_bounded;
-use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle};
+use archsig_ir::{
+    IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache,
+};
 use archsig_lang::ast::workspace::{LimitDecl, WorkspaceFile};
 use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
-    LockCheckReport, check_lock_with_root, reject_symlink_if_exists, reject_symlink_rel,
-    verify_locked_with_root,
+    LockCheckMode, LockCheckReport, check_lock_with_root_opts, reject_symlink_if_exists,
+    reject_symlink_rel, verify_locked_report,
 };
 use archsig_lang::parser::{
     archmap::parse_archmap_file, law::parse_law_file, lock::parse_lock_file,
     schema::parse_schema_file, workspace::parse_workspace_file,
 };
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::{SourceFile, Span};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,11 +27,12 @@ pub(crate) struct LoadedContext {
     pub(crate) bundle: CheckedBundle,
     pub(crate) lock_report: Option<LockCheckReport>,
     pub(crate) source_freshness: SourceFreshness,
+    pub(crate) source_cache: SourceFileCache,
 }
 
 impl LoadedContext {
-    pub(crate) fn lower_ir(&self) -> IrResult<UnifiedIr> {
-        lower_bundle(&self.bundle, Some(&self.root_dir))
+    pub(crate) fn lower_ir(&mut self) -> IrResult<UnifiedIr> {
+        lower_bundle_with_cache(&self.bundle, Some(&self.root_dir), &mut self.source_cache)
     }
 }
 
@@ -93,6 +97,15 @@ pub(crate) fn load_workspace_context(
     global: &GlobalOpts,
     cwd: &Path,
     stderr_buf: &mut String,
+) -> IrResult<LoadedContext> {
+    load_workspace_context_with_mode(global, cwd, stderr_buf, LockCheckMode::Full)
+}
+
+pub(crate) fn load_workspace_context_with_mode(
+    global: &GlobalOpts,
+    cwd: &Path,
+    stderr_buf: &mut String,
+    lock_mode: LockCheckMode,
 ) -> IrResult<LoadedContext> {
     if global.locked && global.no_root {
         return Err(IrError::usage(
@@ -204,13 +217,14 @@ pub(crate) fn load_workspace_context(
 
     let bundle = check_bundle(files, &ws_ast, &schema_asts, &law_asts, &map_asts, lock_ast)?;
 
+    let mut source_cache = SourceFileCache::default();
     let (lock_report, source_freshness) = if global.no_root {
         (None, SourceFreshness::Unchecked)
     } else {
+        let rep = check_lock_with_root_opts(&root_dir, &bundle, lock_mode, &mut source_cache)?;
         if global.locked {
-            verify_locked_with_root(&root_dir, &bundle)?;
+            verify_locked_report(&rep)?;
         }
-        let rep = check_lock_with_root(&root_dir, &bundle)?;
         let freshness = classify_source_freshness(&rep);
         (Some(rep), freshness)
     };
@@ -233,6 +247,7 @@ pub(crate) fn load_workspace_context(
         bundle,
         lock_report,
         source_freshness,
+        source_cache,
     })
 }
 

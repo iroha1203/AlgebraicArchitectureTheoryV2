@@ -2,11 +2,15 @@
 
 use crate::args::{ComposeOpts, GlobalOpts, TlaExportOpts, TlaIngestOpts};
 use crate::cmd_maint::CmdResult;
-use crate::loader::{classify_source_freshness, load_workspace_context, resolve_cli_path};
+use crate::loader::{
+    classify_source_freshness, load_workspace_context_with_mode, resolve_cli_path,
+};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
 use archsig_ir::{IrError, SourceFreshness};
+use archsig_lang::lock::{LockCheckMode, check_lock_with_root_opts};
+use archsig_lang::source_cache::SourceFileCache;
 use archsig_tla::{
     IntBound, TlaExportCtx, TlaExportRequest, TlaIngestRequest, TlaOutOptions, run_tla_export,
     run_tla_ingest,
@@ -73,7 +77,8 @@ pub(crate) fn run_compose(
         coeff_target: opts.coeff_target.clone(),
     };
 
-    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("compose", sig), None, true));
     }
@@ -83,6 +88,7 @@ pub(crate) fn run_compose(
         state_dir: Some(&ctx_loaded.state_dir),
         control,
         no_cache: global.no_cache,
+        no_fsync: global.no_fsync,
         source_freshness: ctx_loaded.source_freshness,
     };
     let (env, ev) = compile_and_run_compose(&cctx, &req)?;
@@ -96,7 +102,8 @@ pub(crate) fn run_tla_export_cmd(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("tla export", sig), None, false));
     }
@@ -267,7 +274,13 @@ pub(crate) fn run_tla_ingest_cmd(
             Some(r) => r.clone(),
             None => archsig_lang::check::resolve_ws_root(ws_base, &bundle.workspace.root)?,
         };
-        let rep = archsig_lang::lock::check_lock_with_root(&eff_root, &bundle)?;
+        let mut source_cache = SourceFileCache::default();
+        let rep = check_lock_with_root_opts(
+            &eff_root,
+            &bundle,
+            LockCheckMode::FastFreshness,
+            &mut source_cache,
+        )?;
         classify_source_freshness(&rep)
     } else {
         SourceFreshness::Unchecked

@@ -74,11 +74,18 @@ pub fn resolve_change_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'
     }
 }
 
-struct AllowedSlotChoice {
-    subject_id: String,
-    field_name: String,
-    choices: Vec<(IrValue, IrRat)>,
-    baseline: Option<IrValue>,
+/// 有限修復探索オプション。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FiniteRepairOptions {
+    pub max_candidates: Option<usize>,
+}
+
+/// 変更可能スロット定義。
+pub(crate) struct AllowedSlotChoice {
+    pub(crate) subject_id: String,
+    pub(crate) field_name: String,
+    pub(crate) choices: Vec<(IrValue, IrRat)>,
+    pub(crate) baseline: Option<IrValue>,
 }
 
 /// 有限域の `change` に対して包含極小変更範囲 `scopes`・全解・独立再評価検算を計算する。
@@ -106,6 +113,27 @@ pub fn solve_finite_repair_with_bindings(
     snapshot_opt: Option<&str>,
     targets: &[String],
     bindings: &BTreeMap<String, (String, String)>,
+    control: Option<&Control>,
+) -> EvalResult<FiniteRepairOutcome> {
+    solve_finite_repair_with_options(
+        ir,
+        change_target,
+        snapshot_opt,
+        targets,
+        bindings,
+        FiniteRepairOptions::default(),
+        control,
+    )
+}
+
+/// 候補上限等の探索オプション付きで有限修復を計算する。
+pub fn solve_finite_repair_with_options(
+    ir: &UnifiedIr,
+    change_target: &str,
+    snapshot_opt: Option<&str>,
+    targets: &[String],
+    bindings: &BTreeMap<String, (String, String)>,
+    options: FiniteRepairOptions,
     control: Option<&Control>,
 ) -> EvalResult<FiniteRepairOutcome> {
     let snap_id = resolve_target_snapshot(ir, snapshot_opt)?;
@@ -244,6 +272,27 @@ pub fn solve_finite_repair_with_bindings(
     }
 
     let max_pts = ir.limits.max_enum_points;
+    let total_cartesian = slots
+        .iter()
+        .try_fold(1usize, |acc, s| acc.checked_mul(s.choices.len()))
+        .unwrap_or(usize::MAX);
+    if total_cartesian > max_pts {
+        return crate::repair_decomp::solve_decomposed_finite_repair(
+            crate::repair_decomp::DecomposedRepairArgs {
+                ir,
+                snap_id: &snap_id,
+                ch,
+                effective_targets: &effective_targets,
+                bindings,
+                when_active_tuples: when_active_tuples.as_deref(),
+                fixed_views: &fixed_views,
+                slots: &slots,
+                max_pts,
+                max_candidates: options.max_candidates,
+                control,
+            },
+        );
+    }
     let mut rctx = RepairSearchCtx {
         ir,
         snap_id: &snap_id,
@@ -284,7 +333,7 @@ pub fn solve_finite_repair_with_bindings(
         });
     }
 
-    valid_solutions.sort_by(|a, b| a.total_cost.cmp(&b.total_cost));
+    valid_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
     let mut minimal_scopes = compute_minimal_scopes(&valid_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();
@@ -364,6 +413,7 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlots
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: None,
     };
 
     for cl in &ch.raw_ast.clauses {
@@ -531,6 +581,7 @@ fn enumerate_repairs(
             targets: rctx.targets.to_vec(),
             bindings: rctx.bindings.clone(),
             overlay: Some(overlay),
+            excluded_subjects: None,
         };
         let inv_outcomes = evaluate_invariants(rctx.ir, &opts, rctx.control)?;
         if inv_outcomes
@@ -639,7 +690,7 @@ pub(crate) enum GoalCheck {
     Unknown(BTreeSet<SlotKey>),
 }
 
-fn check_goal_exprs(
+pub(crate) fn check_goal_exprs(
     ir: &UnifiedIr,
     snap_id: &str,
     ch: &IrChange,
@@ -659,6 +710,7 @@ fn check_goal_exprs(
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: None,
     };
     if let Some(active) = when_active_tuples {
         let mut agg_unknown = BTreeSet::new();
@@ -785,7 +837,7 @@ fn check_goal_tuples(
     }
 }
 
-fn compute_minimal_scopes(solutions: &[FiniteRepairSolution]) -> Vec<BTreeSet<(String, String)>> {
+pub(crate) fn compute_minimal_scopes(solutions: &[FiniteRepairSolution]) -> Vec<BTreeSet<(String, String)>> {
     let mut minimal = Vec::new();
     for (i, si) in solutions.iter().enumerate() {
         let strictly_subsumed = solutions.iter().enumerate().any(|(j, sj)| {

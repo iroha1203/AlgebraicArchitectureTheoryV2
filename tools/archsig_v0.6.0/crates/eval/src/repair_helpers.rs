@@ -142,6 +142,7 @@ pub(crate) fn evaluate_change_when(
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: None,
     };
     let mut acc = WhenTupleAcc {
         ctx: &ctx,
@@ -251,6 +252,7 @@ pub(crate) fn collect_fixed_views<'a>(
         module_name: &ch.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: None,
     };
     let mut out = Vec::new();
     let mut missing = BTreeSet::new();
@@ -357,6 +359,7 @@ pub(crate) fn check_fixed_views_preserved(
             module_name: &fv.view.module,
             using_schemas: &snap.using_schemas,
             control,
+            excluded_subjects: None,
         };
         for (arg_vals, base_val) in &fv.tuples {
             let args: Vec<EvalVal> = arg_vals.iter().cloned().map(EvalVal::Known).collect();

@@ -485,6 +485,7 @@ fn eval_ground_collection(
         module_name,
         using_schemas: &snap.using_schemas,
         control: Some(control),
+        excluded_subjects: None,
     };
     let env = BTreeMap::new();
     let mut trace = EvalTrace::default();
@@ -630,6 +631,7 @@ pub(crate) fn eval_fixed_when(
         module_name,
         using_schemas: &snap.using_schemas,
         control: Some(control),
+        excluded_subjects: None,
     };
     let mut env = BTreeMap::new();
     for (pname, sid) in tup {

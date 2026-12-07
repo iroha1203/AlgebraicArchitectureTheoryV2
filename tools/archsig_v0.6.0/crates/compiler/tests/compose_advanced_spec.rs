@@ -85,6 +85,7 @@ fn run_compose_ctl(
         state_dir,
         control,
         no_cache,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_compose(&ctx, req).unwrap()

@@ -534,6 +534,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             module_name: &ch.module,
             using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
+            excluded_subjects: None,
         };
         for cl in &ch.raw_ast.clauses {
             if let ChangeClause::Allow {
@@ -865,6 +866,7 @@ fn eval_expose_exprs(
         module_name: &ex.module,
         using_schemas: &snap.using_schemas,
         control: Some(control),
+        excluded_subjects: None,
     };
     let (pname, pty) = ex.params.first().ok_or_else(|| {
         FiniteEvalErr::Undet(
