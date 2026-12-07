@@ -9,7 +9,7 @@ use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_
 use crate::triage::scalar_to_ir_value;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
-use archsig_ir::model::{FieldState, IrSnapshot};
+use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
@@ -433,6 +433,39 @@ fn lower_allowed_tuples_for_snap(
     }
 }
 
+fn ir_values_eq_mod_snap(a: &IrValue, b: &IrValue) -> bool {
+    match (a, b) {
+        (IrValue::SubjectRef { subject: s1, .. }, IrValue::SubjectRef { subject: s2, .. }) => {
+            s1 == s2
+        }
+        (IrValue::Some(x), IrValue::Some(y)) => ir_values_eq_mod_snap(x, y),
+        (IrValue::Tuple(xs), IrValue::Tuple(ys))
+        | (IrValue::List(xs), IrValue::List(ys))
+        | (IrValue::Set(xs), IrValue::Set(ys)) => {
+            xs.len() == ys.len()
+                && xs
+                    .iter()
+                    .zip(ys.iter())
+                    .all(|(x, y)| ir_values_eq_mod_snap(x, y))
+        }
+        (IrValue::Map(xs), IrValue::Map(ys)) => {
+            xs.len() == ys.len()
+                && xs.iter().zip(ys.iter()).all(|((kx, vx), (ky, vy))| {
+                    ir_values_eq_mod_snap(kx, ky) && ir_values_eq_mod_snap(vx, vy)
+                })
+        }
+        (IrValue::Ctor { path: p1, args: a1 }, IrValue::Ctor { path: p2, args: a2 }) => {
+            p1 == p2
+                && a1.len() == a2.len()
+                && a1
+                    .iter()
+                    .zip(a2.iter())
+                    .all(|(x, y)| ir_values_eq_mod_snap(x, y))
+        }
+        _ => a == b,
+    }
+}
+
 fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
     let mut varying = BTreeSet::new();
     for (coord, dom) in inp.coord_domains {
@@ -445,6 +478,65 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
             for (fname, fstate) in &subj.fields {
                 if matches!(fstate, FieldState::Missing { .. }) {
                     varying.insert(format!("{sid}.{fname}"));
+                }
+            }
+        }
+    }
+    if inp.after_snap_opt.is_some() || inp.after_overlay_opt.is_some() {
+        for (sid, base_subj) in &inp.base_snap.subjects {
+            for (fname, base_fs) in &base_subj.fields {
+                let FieldState::Known { value: v1, .. } = base_fs else {
+                    continue;
+                };
+                if let Some(ov_val) = inp
+                    .after_overlay_opt
+                    .and_then(|ov| ov.get_field(inp.ir, inp.base_id, sid, fname))
+                {
+                    if !ir_values_eq_mod_snap(v1, ov_val) {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                    continue;
+                }
+                let Some(after_s) = inp.after_snap_opt else {
+                    continue;
+                };
+                match after_s.subjects.get(sid).and_then(|s| s.fields.get(fname)) {
+                    Some(FieldState::Known { value: v2, .. }) => {
+                        if !ir_values_eq_mod_snap(v1, v2) {
+                            varying.insert(format!("{sid}.{fname}"));
+                        }
+                    }
+                    Some(FieldState::Missing { .. }) | None => {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                }
+            }
+        }
+        if let Some(after_s) = inp.after_snap_opt {
+            for (sid, after_subj) in &after_s.subjects {
+                for fname in after_subj.fields.keys() {
+                    let in_base = inp
+                        .base_snap
+                        .subjects
+                        .get(sid)
+                        .is_some_and(|s| s.fields.contains_key(fname));
+                    if !in_base {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                }
+            }
+        }
+        if let Some(ov) = inp.after_overlay_opt {
+            for (sid, fname) in ov.overrides.keys() {
+                if ov.get_field(inp.ir, inp.base_id, sid, fname).is_some() {
+                    let in_base = inp
+                        .base_snap
+                        .subjects
+                        .get(sid)
+                        .is_some_and(|s| s.fields.contains_key(fname));
+                    if !in_base {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
                 }
             }
         }

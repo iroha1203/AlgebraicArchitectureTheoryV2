@@ -1,5 +1,6 @@
 //! Typed cross-entity invariant support analysis and expose support collection.
 
+use crate::inv_subject_collect::{expr_mentions_any_var, peel_option_ty};
 use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use archsig_ir::model::{IrExpose, IrSubject, IrView};
 use archsig_ir::{IrInvariant, UnifiedIr};
@@ -79,6 +80,7 @@ pub(crate) fn analyze_invariant_support(
         in_view: false,
         in_type_quant: false,
         tq_vars: BTreeSet::new(),
+        type_quant_vars: BTreeSet::new(),
     };
     visit_expr(&mut vctx, &inv.module, &inv.raw_ast.body, &mut vars);
     if let Some(w) = &inv.raw_ast.when_expr {
@@ -115,6 +117,7 @@ pub(crate) fn analyze_expose_support(
         in_view: false,
         in_type_quant: false,
         tq_vars: BTreeSet::new(),
+        type_quant_vars: BTreeSet::new(),
     };
     for clause in &exp.raw_ast.clauses {
         match clause {
@@ -143,6 +146,7 @@ struct SupportWalkCtx<'a> {
     in_view: bool,
     in_type_quant: bool,
     tq_vars: BTreeSet<String>,
+    type_quant_vars: BTreeSet<String>,
 }
 
 fn resolve_entity_or_data_qname(
@@ -639,6 +643,7 @@ fn visit_view_if_new(vctx: &mut SupportWalkCtx<'_>, vw: &IrView, arg_tq_mask: Ve
     vctx.view_has_type_quant.entry(key.clone()).or_insert(false);
     let saved_in_view = vctx.in_view;
     let saved_tq = std::mem::take(&mut vctx.tq_vars);
+    let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
     vctx.in_view = true;
     let mut sub_vars = BTreeMap::new();
     for (idx, (p, pty)) in vw.params.iter().enumerate() {
@@ -652,6 +657,7 @@ fn visit_view_if_new(vctx: &mut SupportWalkCtx<'_>, vw: &IrView, arg_tq_mask: Ve
     vctx.view_has_type_quant.insert(key, prev || has_tq);
     vctx.in_view = saved_in_view;
     vctx.tq_vars = saved_tq;
+    vctx.type_quant_vars = saved_tqv;
     prev || has_tq
 }
 
@@ -671,8 +677,10 @@ fn visit_expr(
         | ExprKind::None
         | ExprKind::Ctor(_) => false,
         ExprKind::Var(name) => {
-            if vars.contains_key(name) {
-                vctx.tq_vars.contains(name)
+            if vctx.tq_vars.contains(name) {
+                true
+            } else if vars.contains_key(name) {
+                false
             } else if let Some(vw) = resolve_view_ir(vctx.ir, module_name, None, name) {
                 visit_view_if_new(vctx, vw, Vec::new())
             } else {
@@ -792,10 +800,22 @@ fn visit_expr(
             let l_has = visit_expr(vctx, module_name, lhs, vars);
             let r_has = visit_expr(vctx, module_name, rhs, vars);
             let combined = l_has || r_has;
-            if matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies)
-                && !vctx.in_type_quant
+            let outer_short_circuit = !vctx.in_type_quant
                 && combined
-            {
+                && matches!(
+                    op,
+                    BinaryOp::And
+                        | BinaryOp::Or
+                        | BinaryOp::Implies
+                        | BinaryOp::Eq
+                        | BinaryOp::NotEq
+                );
+            let inner_unguarded_branch = vctx.in_type_quant
+                && matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Implies)
+                && !vctx.type_quant_vars.is_empty()
+                && (!expr_mentions_any_var(lhs, &vctx.type_quant_vars)
+                    || !expr_mentions_any_var(rhs, &vctx.type_quant_vars));
+            if outer_short_circuit || inner_unguarded_branch {
                 vctx.info.has_branch_in_quant = true;
             }
             combined
@@ -858,7 +878,7 @@ fn visit_expr(
                     vctx.in_type_quant = true;
                     let resolved = resolve_type_expr_ir(vctx.ir, vctx.using_schemas, te);
                     if let Some(rt) = &resolved
-                        && let Some(eq) = resolve_entity_type_name(rt)
+                        && let Some(eq) = resolve_entity_type_name(peel_option_ty(rt))
                     {
                         vctx.info.quant_domain_entities.insert(eq.to_owned());
                     }
@@ -877,7 +897,9 @@ fn visit_expr(
             let saved = vars.get(var).cloned();
             bind_var_opt(vars, var.clone(), elem_ty);
             let was_tq = set_tq_var(&mut vctx.tq_vars, var, !is_type_q && col_has);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_type_q);
             let body_has = visit_expr(vctx, module_name, body, vars);
+            restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
             restore_tq_var(&mut vctx.tq_vars, var, was_tq);
             restore_var(vars, var, saved);
             vctx.in_type_quant = saved_in_quant;
