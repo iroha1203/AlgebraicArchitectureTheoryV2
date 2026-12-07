@@ -9,6 +9,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictification
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictificationExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletion
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramShapeCoefficientComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramRecordEquivalence
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialExecutionExamples
 
 /-! # General fixed-diagram completions and their comparisons -/
 
@@ -100,7 +103,43 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.StrictDiagramCompletion,
   SHIGURE.ConstrainedChanges.strictDiagramCompletionObj,
   SHIGURE.ConstrainedChanges.bool_identity_completion_strict,
-  SHIGURE.ConstrainedChanges.bool_twisted_completion_not_strict
+  SHIGURE.ConstrainedChanges.bool_twisted_completion_not_strict,
+  SHIGURE.ConstrainedChanges.ordinaryPolynomialPathDiagram_generator,
+  SHIGURE.ConstrainedChanges.ordinaryPolynomialPathDiagram_points,
+  SHIGURE.ConstrainedChanges.originalPolynomialPathRelation,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionDiagram,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionDiagram_generator,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionComparison_component,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionRecords,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionRecords_generator,
+  SHIGURE.ConstrainedChanges.originalPolynomialExecutionGenerator_edgeAtShape,
+  SHIGURE.ConstrainedChanges.originalPolynomialSyntaxRecords_quote,
+  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.quadraticExecution_quote,
+  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.quadraticExecutionComparison_forward,
+  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.quadraticExecution_original_relation,
+  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.quadraticExecution_rejects_doubled_state,
+  SHIGURE.ConstrainedChanges.expandedDiagramStrictificationEquivalence,
+  SHIGURE.ConstrainedChanges.evaluatedExpandedDiagramStrictificationEquivalence,
+  SHIGURE.ConstrainedChanges.evaluatedExpandedDiagramStrictification_witness,
+  SHIGURE.ConstrainedChanges.expandedDiagramRecordEquivalence,
+  SHIGURE.ConstrainedChanges.expandedDiagramRecordHomEquiv,
+  SHIGURE.ConstrainedChanges.originalEvaluatedDiagramStrictificationEquivalence,
+  SHIGURE.ConstrainedChanges.originalEvaluatedDiagramStrictification_witness,
+  SHIGURE.ConstrainedChanges.originalEvaluatedDiagramStrictification_map_record,
+  SHIGURE.ConstrainedChanges.originalEvaluatedDiagramComparisonEquiv,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.plain_strict,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.twisted_not_strict,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.twisted_not_allowed,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.originalAllowed_loop_nonidentity,
+  SHIGURE.ConstrainedChanges.diagramGroupoidFamily,
+  SHIGURE.ConstrainedChanges.coefficientDiagramCompletionFamily,
+  SHIGURE.ConstrainedChanges.diagramFamilyComparison,
+  SHIGURE.ConstrainedChanges.diagramFamilyModification,
+  SHIGURE.ConstrainedChanges.nativeSetContextDiagramComparison,
+  SHIGURE.ConstrainedChanges.coefficientDiagramShapeNaturality,
+  SHIGURE.ConstrainedChanges.coefficientDiagramShapeFamilyComparison,
+  SHIGURE.ConstrainedChanges.coefficientDiagramShapeIdentity,
+  SHIGURE.ConstrainedChanges.coefficientDiagramShapeComposition
 ]
 
 end SHIGURE.AxiomAudit.Part3GeneralDiagramCompletions
