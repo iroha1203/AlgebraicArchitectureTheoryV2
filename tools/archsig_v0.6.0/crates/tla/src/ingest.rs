@@ -16,6 +16,7 @@ use archsig_ir::provenance::byte_span_to_line_range;
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult,
     NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceFreshness, Verdict, WireJson,
+    WireJsonExt,
 };
 use archsig_lang::ast::archmap::{OriginMode, SourceAnchor};
 use archsig_lang::check::conclusion_injection::detect_conclusion_injection;
@@ -510,7 +511,7 @@ fn build_ingest_outcome(
         cert.insert("record_subject".to_owned(), WireJson::Str(rec.clone()));
     }
 
-    let detail_wire = WireJson::Obj(cert.clone());
+    let detail_wire = WireJson::Obj(cert.clone().into());
     let mut findings = Vec::new();
     let mut next_actions = Vec::new();
     let (verdict, scope_kind, applicability_satisfied, bounded, summary, caveat) = match &parsed_log

@@ -3,7 +3,7 @@
 use crate::algebra::scalar::Rat;
 use crate::ir::migration_plan::{TreeGroupoidAlgoSpec, TreeGroupoidSpec};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_app_e::{
+use crate::ir::result::migration::{
     GroupoidCompositionEntry, GroupoidMorphismEntry, OptimalGroupoidResult,
 };
 use crate::solver::migration_tree_groupoid::{advance_tuple, verify_global_assignment};

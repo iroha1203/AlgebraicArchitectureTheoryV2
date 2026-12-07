@@ -1,42 +1,26 @@
 //! 実バイナリ起動・一時ワークスペース RAII・`archsig.response/1` エンベロープ検証ヘルパ。
 
 use archsig_common::json::{JNode, JValue, parse};
-use std::fs;
+use archsig_common::test_support::TempDir;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type TRes<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-static SEQ: AtomicU64 = AtomicU64::new(0);
-
 pub struct TempWs {
+    _dir: TempDir,
     pub root: PathBuf,
 }
 
 impl TempWs {
     pub fn new(prefix: &str) -> TRes<Self> {
-        let id = SEQ.fetch_add(1, Ordering::Relaxed);
-        let ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let root = std::env::temp_dir().join(format!(
-            "archsig_bin_e2e_{prefix}_{}_{}_{}",
-            std::process::id(),
-            id,
-            ts
-        ));
-        fs::create_dir_all(&root)?;
-        Ok(Self { root })
+        let dir = TempDir::try_new(&format!("bin_e2e_{prefix}"))?;
+        let root = dir.path.clone();
+        Ok(Self { _dir: dir, root })
     }
 
     pub fn write(&self, rel: &str, body: &str) -> TRes {
-        let path = self.root.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(path, body)?;
+        self._dir.try_write(rel, body)?;
         Ok(())
     }
 
@@ -55,12 +39,6 @@ impl TempWs {
             )?;
         }
         Ok(())
-    }
-}
-
-impl Drop for TempWs {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

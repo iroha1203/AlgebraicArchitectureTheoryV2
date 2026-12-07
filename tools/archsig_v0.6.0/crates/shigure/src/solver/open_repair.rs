@@ -10,7 +10,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::open_repair::CheckedOpenRepairTask;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_ch11::OpenRepairOutcomeDetail;
+use crate::ir::result::open_repair::OpenRepairOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
 
@@ -129,7 +129,7 @@ pub(super) fn push_clause_unique(clauses: &mut Vec<MathClause>, c: MathClause) {
 }
 
 pub(super) struct ReplaceOutcome {
-    pub(super) detail: crate::ir::result_ch11::InternalReplaceDetail,
+    pub(super) detail: crate::ir::result::open_repair::InternalReplaceDetail,
     pub(super) closed_cover_failure: Option<SilenceReason>,
 }
 

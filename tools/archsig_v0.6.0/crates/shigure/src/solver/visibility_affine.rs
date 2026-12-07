@@ -11,7 +11,7 @@ use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
-use crate::ir::result_ch20::{
+use crate::ir::result::visibility::{
     FalseMatchCounterexample, PatchVisibilityResult, UnresolvedVisibilityCounterexample,
     VisibilityCounterexample, VisibilityOutcomeDetail, WeightedCompletionEntry,
 };

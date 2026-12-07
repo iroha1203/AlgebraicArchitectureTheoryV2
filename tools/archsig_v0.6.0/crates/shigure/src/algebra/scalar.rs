@@ -171,8 +171,69 @@ impl Rat {
     pub fn inv(&self) -> Option<Self> {
         if self.num.is_zero() {
             None
+        } else if self.num.is_negative() {
+            Some(Self {
+                num: -&self.den,
+                den: -&self.num,
+            })
         } else {
-            Self::new(self.den.clone(), self.num.clone())
+            Some(Self {
+                num: self.den.clone(),
+                den: self.num.clone(),
+            })
+        }
+    }
+
+    fn add_sub_impl(&self, rhs: &Rat, sub: bool) -> Rat {
+        if rhs.is_zero() {
+            return self.clone();
+        }
+        if self.is_zero() {
+            return if sub { -rhs } else { rhs.clone() };
+        }
+        if self.den.is_one() && rhs.den.is_one() {
+            let num = if sub {
+                &self.num - &rhs.num
+            } else {
+                &self.num + &rhs.num
+            };
+            return Rat {
+                num,
+                den: BigInt::one(),
+            };
+        }
+        let g = self.den.gcd(&rhs.den);
+        if g.is_one() {
+            let lhs = &self.num * &rhs.den;
+            let rhs_term = &rhs.num * &self.den;
+            let num = if sub { lhs - rhs_term } else { lhs + rhs_term };
+            if num.is_zero() {
+                return Rat::zero();
+            }
+            return Rat {
+                num,
+                den: &self.den * &rhs.den,
+            };
+        }
+        let lhs_scale = &rhs.den / &g;
+        let rhs_scale = &self.den / &g;
+        let lhs = &self.num * &lhs_scale;
+        let rhs_term = &rhs.num * &rhs_scale;
+        let num = if sub { lhs - rhs_term } else { lhs + rhs_term };
+        if num.is_zero() {
+            return Rat::zero();
+        }
+        let g2 = num.gcd(&g);
+        if g2.is_one() {
+            Rat {
+                num,
+                den: &self.den * &lhs_scale,
+            }
+        } else {
+            Rat {
+                num: num / &g2,
+                den: (&self.den / &g2) * &lhs_scale,
+            }
         }
     }
 
@@ -207,18 +268,7 @@ impl Neg for &Rat {
 impl Add for &Rat {
     type Output = Rat;
     fn add(self, rhs: &Rat) -> Rat {
-        if self.is_zero() {
-            return rhs.clone();
-        }
-        if rhs.is_zero() {
-            return self.clone();
-        }
-        let g = self.den.gcd(&rhs.den);
-        let lhs_scale = &rhs.den / &g;
-        let rhs_scale = &self.den / &g;
-        let num = &self.num * &lhs_scale + &rhs.num * &rhs_scale;
-        let den = &self.den * &lhs_scale;
-        Rat::new(num, den).expect("product of positive denominators is positive")
+        self.add_sub_impl(rhs, false)
     }
 }
 
@@ -232,7 +282,7 @@ impl Add for Rat {
 impl Sub for &Rat {
     type Output = Rat;
     fn sub(self, rhs: &Rat) -> Rat {
-        self + &(-rhs)
+        self.add_sub_impl(rhs, true)
     }
 }
 
@@ -249,11 +299,27 @@ impl Mul for &Rat {
         if self.is_zero() || rhs.is_zero() {
             return Rat::zero();
         }
+        if self.is_one() {
+            return rhs.clone();
+        }
+        if rhs.is_one() {
+            return self.clone();
+        }
+        if self.den.is_one() && rhs.den.is_one() {
+            return Rat {
+                num: &self.num * &rhs.num,
+                den: BigInt::one(),
+            };
+        }
         let g1 = self.num.gcd(&rhs.den);
         let g2 = rhs.num.gcd(&self.den);
+        let n1 = (!g1.is_one()).then(|| &self.num / &g1);
+        let d2 = (!g1.is_one()).then(|| &rhs.den / &g1);
+        let n2 = (!g2.is_one()).then(|| &rhs.num / &g2);
+        let d1 = (!g2.is_one()).then(|| &self.den / &g2);
         Rat {
-            num: (&self.num / &g1) * (&rhs.num / &g2),
-            den: (&self.den / &g2) * (&rhs.den / &g1),
+            num: n1.as_ref().unwrap_or(&self.num) * n2.as_ref().unwrap_or(&rhs.num),
+            den: d1.as_ref().unwrap_or(&self.den) * d2.as_ref().unwrap_or(&rhs.den),
         }
     }
 }

@@ -3,7 +3,7 @@
 use crate::algebra::cochain::mat_vec;
 use crate::algebra::scalar::RingCoeff;
 use crate::ir::result::{ReevalCheck, SilenceReason};
-use crate::ir::result_phase4::ConstrainedRepairSummary;
+use crate::ir::result::deformation_artin::ConstrainedRepairSummary;
 use crate::solver::atlas::{
     AtlasRingBackend, EvaluatedGraph, SpanningTreeData, apply_spanning_tree_phi,
     reevaluate_adapter_commutativity, vec_to_named_map,

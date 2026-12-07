@@ -3,6 +3,7 @@
 //! - Area 2: フィールド位置の文脈キーワード許容（`.atoms`/`.archmap`/`.law`）と予約境界
 //! - Area 3: 結論注入判定の単語トークン精度化・`.archmap` 拡張・`.law` 適用外
 
+use archsig_common::test_support::TempDir;
 use archsig_lang::check::{check_bundle, load_workspace};
 use archsig_lang::error::{LangError, LangExitKind};
 use archsig_lang::fmt::archmap::format_archmap_file;
@@ -16,41 +17,6 @@ use archsig_lang::parser::workspace::parse_workspace_file;
 use archsig_lang::span::SourceFile;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static TEST_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(prefix: &str) -> Self {
-        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let p = std::env::temp_dir().join(format!(
-            "archsig_lang_6913_{prefix}_{}_{id}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).expect("create temp dir");
-        Self { path: p }
-    }
-
-    fn write(&self, rel: &str, contents: &str) -> PathBuf {
-        let p = self.path.join(rel);
-        if let Some(parent) = p.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(&p, contents).expect("write test file");
-        p
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
 
 fn check_inline_in(
     td: &TempDir,

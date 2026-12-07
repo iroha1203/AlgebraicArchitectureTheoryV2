@@ -6,7 +6,7 @@ use super::visibility_table::solve_finite_table;
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_ch20::VisibilityOutcomeDetail;
+use crate::ir::result::visibility::VisibilityOutcomeDetail;
 use crate::ir::term::CoeffDomain;
 use crate::ir::visibility::CheckedVisibilityTask;
 

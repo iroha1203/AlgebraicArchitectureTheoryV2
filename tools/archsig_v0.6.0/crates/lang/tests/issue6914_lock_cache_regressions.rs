@@ -1,5 +1,6 @@
 //! Issue #6914 言語層・ロックキャッシュ回帰テスト。
 
+use archsig_common::test_support::TempDir;
 use archsig_lang::check::load_workspace;
 use archsig_lang::lock::{
     AnchorStatus, LockCheckMode, check_lock, check_lock_with_root_opts, relocate_lock,
@@ -7,42 +8,6 @@ use archsig_lang::lock::{
 };
 use archsig_lang::source_cache::SourceFileCache;
 use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static TEST_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(prefix: &str) -> Self {
-        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let p = std::env::temp_dir().join(format!(
-            "archsig_lang_6914_{prefix}_{}_{id}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).expect("create temp dir");
-        Self { path: p }
-    }
-
-    fn write(&self, rel: &str, contents: &str) -> PathBuf {
-        let p = self.path.join(rel);
-        if let Some(parent) = p.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(&p, contents).expect("write test file");
-        p
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
 
 #[test]
 fn lock_modes_full_window_index_and_relocate_scale_cleanly() {

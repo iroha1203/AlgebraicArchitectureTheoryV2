@@ -10,7 +10,7 @@ use crate::algebra::poly_expr::{ExprBindings, VarOrder};
 use crate::algebra::scalar::RingCoeff;
 use crate::ir::atlas::{ExtendedLanguageCheckSpec, ExtendedOperationCheckSpec};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::{ExtendedCheckOutcome, ExtendedLanguageResult};
+use crate::ir::result::deformation_artin::{ExtendedCheckOutcome, ExtendedLanguageResult};
 use crate::ir::term::PolyExpr;
 use crate::solver::atlas::{eval_const_expr, map_atlas_alg_err};
 use std::collections::BTreeMap;

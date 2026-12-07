@@ -11,4 +11,5 @@ archsig-ir = { path = "../ir" }
 num-bigint = "0.4"
 
 [dev-dependencies]
+archsig-common = { path = "../common", features = ["test-support"] }
 archsig-compiler = { path = "../compiler" }

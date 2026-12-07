@@ -7,7 +7,7 @@ use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::provenance::MathClause;
 use crate::ir::repair_obs::{IntegerQueryKind, IntegerQuerySpec, IntegerSufficiencySpec};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_ch21::{IntegerRefutationPair, IntegerSufficiencyResult};
+use crate::ir::result::repair_obs::{IntegerRefutationPair, IntegerSufficiencyResult};
 use crate::solver::preservation::map_algebra_silence;
 use num_bigint::BigInt;
 use num_integer::Integer;

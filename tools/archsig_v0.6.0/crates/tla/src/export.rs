@@ -17,7 +17,7 @@ use archsig_ir::model::{IrInvariant, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     ApplicabilityCheck, EvidenceDoc, InvariantRole, IrError, IrResult, NextAction, OriginMode,
-    ProofScopeKind, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson,
+    ProofScopeKind, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson, WireJsonExt,
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
@@ -104,10 +104,7 @@ impl TlaExportRequest {
     }
 }
 
-struct HandleOverlay {
-    snapshot_id: Option<String>,
-    raw_overrides: BTreeMap<(String, String), WireJson>,
-}
+use archsig_ir::overlay::{HandleAssignments, extract_handle_assignments};
 
 pub fn run_tla_export(
     ctx: TlaExportCtx<'_>,
@@ -155,7 +152,7 @@ pub fn run_tla_export(
         };
         let href = HandleRef::parse(raw_href)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        Some(decode_handle_overlay(&loaded, &href)?)
+        Some(extract_handle_assignments(&loaded, &href)?)
     } else {
         None
     };
@@ -421,55 +418,12 @@ pub fn run_tla_export(
     })
 }
 
-fn decode_handle_overlay(
-    loaded: &archsig_ir::store::LoadedHandle,
-    href: &HandleRef,
-) -> IrResult<HandleOverlay> {
-    let idx = href.candidate_index.unwrap_or(0);
-    let cand = loaded.stored.envelope.candidates.get(idx).ok_or_else(|| {
-        IrError::usage(
-            "out_of_range_candidate",
-            format!("candidate #{idx} not present in `{}`", href.handle),
-        )
-    })?;
-    let mut ov = HandleOverlay {
-        snapshot_id: None,
-        raw_overrides: BTreeMap::new(),
-    };
-    let WireJson::Obj(map) = &cand.payload else {
-        return Ok(ov);
-    };
-    if let Some(WireJson::Str(sid)) = map.get("snapshot") {
-        ov.snapshot_id = Some(sid.clone());
-    }
-    if let Some(WireJson::Arr(items)) = map.get("assignments") {
-        for item in items {
-            let obj = item.as_obj("CandidateEntry.assignments[]")?;
-            let subject = obj
-                .get("subject")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "assignment missing `subject`"))?
-                .as_str("subject")?
-                .to_owned();
-            let field = obj
-                .get("field")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "assignment missing `field`"))?
-                .as_str("field")?
-                .to_owned();
-            let raw_val = obj
-                .get("value")
-                .ok_or_else(|| IrError::invalid("invalid_handle", "assignment missing `value`"))?;
-            ov.raw_overrides.insert((subject, field), raw_val.clone());
-        }
-    }
-    Ok(ov)
-}
-
 fn decode_subject_overrides(
-    ov: &HandleOverlay,
+    ov: &HandleAssignments,
     target_subject: &str,
 ) -> IrResult<BTreeMap<(String, String), Option<IrValue>>> {
     let mut decoded = BTreeMap::new();
-    for ((sub, field), raw_val) in &ov.raw_overrides {
+    for (sub, field, raw_val) in &ov.raw_assignments {
         if sub == target_subject {
             decoded.insert(
                 (sub.clone(), field.clone()),

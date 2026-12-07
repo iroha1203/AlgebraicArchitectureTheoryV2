@@ -13,7 +13,7 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{
     ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result_phase5_rev::{MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail};
+use crate::ir::result::revision_multisource::{MultisourceOutcomeDetail, SupportCostEntry, SupportGoalDetail};
 use crate::ir::revision::{RevisionConstraintSpec, RevisionCoordSpec};
 use crate::ir::term::CoeffDomain;
 use crate::solver::coord_completions::{

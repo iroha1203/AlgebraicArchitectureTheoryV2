@@ -5,7 +5,9 @@ use crate::codes::{
     UndeterminedCode, Verdict, resolve_exit_code,
 };
 use crate::error::{IrError, IrResult};
-use crate::json_wire::{WireJson, opt_str_field, opt_u64_field, parse_wire_json, req_field};
+use crate::json_wire::{
+    WireJson, WireJsonExt, opt_str_field, opt_u64_field, parse_wire_json, req_field,
+};
 use crate::provenance::SourceLocation;
 use std::collections::BTreeMap;
 
@@ -800,7 +802,7 @@ impl EvidenceDoc {
                         .collect(),
                 ),
             ),
-            ("certificates", WireJson::Obj(self.certificates.clone())),
+            ("certificates", WireJson::Obj(self.certificates.clone().into())),
             ("reevaluation", self.reevaluation.clone()),
         ])
     }
@@ -819,7 +821,9 @@ impl EvidenceDoc {
         }
         let certificates = req_field(obj, "certificates", "EvidenceDoc")?
             .as_obj("EvidenceDoc.certificates")?
-            .clone();
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         let reevaluation = req_field(obj, "reevaluation", "EvidenceDoc")?.clone();
         Ok(Self {
             inputs,

@@ -1,7 +1,8 @@
 //! 統一ワークスペース／単独ファイル読込・上限検査・symlink 拒否・`--locked`・IR ローワリング。
 
 use crate::args::GlobalOpts;
-use archsig_common::limits::read_regular_file_bounded;
+use archsig_common::fs::{FsErrorKind, read_bounded_no_symlink};
+use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::{
     IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache,
 };
@@ -17,7 +18,6 @@ use archsig_lang::parser::{
 };
 use archsig_lang::source_cache::SourceFileCache;
 use archsig_lang::span::{SourceFile, Span};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 pub(crate) struct LoadedContext {
@@ -45,35 +45,12 @@ pub(crate) fn resolve_cli_path(cwd: &Path, raw: &Path) -> PathBuf {
 }
 
 pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String> {
-    reject_symlink_if_exists(path)?;
-    let meta = fs::symlink_metadata(path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            IrError::invalid(
-                "missing_input_file",
-                format!("input file `{}` not found", path.display()),
-            )
-        } else {
-            IrError::io_error(format!("failed inspecting `{}`: {e}", path.display()))
-        }
-    })?;
-    if !meta.is_file() {
-        return Err(IrError::invalid(
-            "invalid_input_file",
-            format!("input path `{}` is not a regular file", path.display()),
-        ));
-    }
-    let bytes = read_regular_file_bounded(path, max_bytes).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::InvalidData {
-            IrError::invalid(
-                "file_too_large",
-                format!(
-                    "`{}` exceeds --max-file-bytes ({max_bytes}): {e}",
-                    path.display()
-                ),
-            )
-        } else {
-            IrError::io_error(format!("failed reading `{}`: {e}", path.display()))
-        }
+    let bytes = read_bounded_no_symlink(path, max_bytes).map_err(|e| match e.kind {
+        FsErrorKind::TooLarge => IrError::invalid(
+            "file_too_large",
+            format!("`{}` exceeds --max-file-bytes ({max_bytes})", path.display()),
+        ),
+        _ => fs_err_to_ir(e),
     })?;
     String::from_utf8(bytes).map_err(|e| {
         IrError::invalid(

@@ -4,7 +4,7 @@ use crate::args::{DiffOpts, GlobalOpts, PlanObsOpts, SolveOpts, TriageOpts, Veri
 use crate::cmd_maint::CmdResult;
 use crate::loader::load_workspace_context_with_mode;
 use archsig_common::control::{Checkpoint, Control};
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
     compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,

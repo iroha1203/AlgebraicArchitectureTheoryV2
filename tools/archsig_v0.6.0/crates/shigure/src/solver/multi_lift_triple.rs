@@ -3,6 +3,7 @@
 //! 標数 2・3 を含め $2$・$6$ による除算を一切使わず単項式展開（$R_2, R_3, k[\epsilon]/(\epsilon^3)$）のみで厳密計算する。
 
 use super::multi_lift::map_algebra_err;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::MonomialOrder;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use crate::algebra::poly::{Poly, VarOrder};
@@ -12,7 +13,7 @@ use crate::algebra::syzygy::{FieldCoeff, compute_syzygies_field_with_limits, jac
 use crate::ir::multi_lift::MultiLiftTripleSpec;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
-use crate::ir::result_ch12::{
+use crate::ir::result::multi_lift::{
     PairLiftEntry, SingleParamOrder2Entry, TripleLiftDetail, TripleLiftEntry,
 };
 use crate::ir::term::ScalarLit;

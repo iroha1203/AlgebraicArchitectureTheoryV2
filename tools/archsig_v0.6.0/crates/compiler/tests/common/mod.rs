@@ -1,4 +1,6 @@
-use archsig_ir::UnifiedIr;
+#[allow(unused_imports)]
+pub use archsig_common::test_support::TempDir;
+use archsig_ir::{EvidenceDoc, UnifiedIr, WireJsonExt};
 use archsig_lang::check::check_bundle;
 use archsig_lang::parser::{
     archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
@@ -6,23 +8,57 @@ use archsig_lang::parser::{
 };
 use archsig_lang::span::SourceFile;
 
+#[allow(dead_code)]
 pub fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
-        .to_owned();
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let parsed_ws = parse_workspace_file(&f0).unwrap();
-    let parsed_s = parse_schema_file(&f1).unwrap();
-    let parsed_l = parse_law_file(&f2).unwrap();
-    let parsed_m = parse_archmap_file(&f3).unwrap();
+    compile_multi_schemas(&[("a.atoms", schema)], &[("a.law", law)], map)
+}
+
+#[allow(dead_code)]
+pub fn compile_multi(schema: &str, laws: &[(&str, &str)], map: &str) -> UnifiedIr {
+    compile_multi_schemas(&[("a.atoms", schema)], laws, map)
+}
+
+#[allow(dead_code)]
+pub fn compile_multi_schemas(
+    schemas: &[(&str, &str)],
+    laws: &[(&str, &str)],
+    map: &str,
+) -> UnifiedIr {
+    let schema_list: Vec<String> = schemas.iter().map(|(n, _)| format!("\"{n}\"")).collect();
+    let law_list: Vec<String> = laws.iter().map(|(n, _)| format!("\"{n}\"")).collect();
+    let ws = format!(
+        "workspace T {{\n  root \".\";\n  schemas [{}];\n  laws [{}];\n  maps [\"a.archmap\"];\n}}\n",
+        schema_list.join(", "),
+        law_list.join(", ")
+    );
+    let mut files = Vec::with_capacity(2 + schemas.len() + laws.len());
+    let f_ws = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+    files.push(f_ws.clone());
+    let mut next_id = 1usize;
+    let mut parsed_schemas = Vec::with_capacity(schemas.len());
+    for (name, body) in schemas {
+        let sf = SourceFile::new(next_id, (*name).to_owned(), (*body).to_owned());
+        next_id += 1;
+        parsed_schemas.push(parse_schema_file(&sf).unwrap());
+        files.push(sf);
+    }
+    let mut parsed_laws = Vec::with_capacity(laws.len());
+    for (name, body) in laws {
+        let sf = SourceFile::new(next_id, (*name).to_owned(), (*body).to_owned());
+        next_id += 1;
+        parsed_laws.push(parse_law_file(&sf).unwrap());
+        files.push(sf);
+    }
+    let f_map = SourceFile::new(next_id, "a.archmap".to_owned(), map.to_owned());
+    let parsed_map = parse_archmap_file(&f_map).unwrap();
+    files.push(f_map);
+    let parsed_ws = parse_workspace_file(&f_ws).unwrap();
     let checked = check_bundle(
-        vec![f0, f1, f2, f3],
+        files,
         &parsed_ws,
-        &[parsed_s],
-        &[parsed_l],
-        &[parsed_m],
+        &parsed_schemas,
+        &parsed_laws,
+        &[parsed_map],
         None,
     )
     .unwrap();
@@ -30,7 +66,7 @@ pub fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
 }
 
 #[allow(dead_code)]
-pub fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
+pub fn cone_strs(ev: &EvidenceDoc) -> Vec<String> {
     let rev = ev.certificates["revision"].as_obj("revision").unwrap();
     rev.get("invalidation_cone")
         .and_then(|v| v.as_arr("invalidation_cone").ok())
@@ -41,7 +77,7 @@ pub fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
 }
 
 #[allow(dead_code)]
-pub fn mus_sets(ev: &archsig_ir::EvidenceDoc) -> Vec<Vec<String>> {
+pub fn mus_sets(ev: &EvidenceDoc) -> Vec<Vec<String>> {
     let ms = ev.certificates["multisource"]
         .as_obj("multisource")
         .unwrap();

@@ -3,8 +3,11 @@
 extern crate self as archsig_common;
 pub mod canonical;
 pub mod control;
+pub mod fs;
 pub mod issue;
 pub mod json;
 pub mod limits;
 pub mod prime;
 pub mod shigure_limits;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;

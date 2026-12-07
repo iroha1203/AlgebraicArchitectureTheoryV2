@@ -3,12 +3,12 @@
 mod common;
 
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DepAnalysisMode, DiffMode, DiffRequest, TriageRequest, compile_and_run_diff_with_dep_mode,
     compile_and_run_triage_with_dep_mode,
 };
-use archsig_ir::{EvidenceDoc, ResponseEnvelope, SourceFreshness, Verdict};
+use archsig_ir::{EvidenceDoc, ResponseEnvelope, SourceFreshness, Verdict, WireJsonExt};
 use common::compile_inline;
 use std::collections::BTreeSet;
 
@@ -260,9 +260,7 @@ fn normalized_mus_sets(ev: &EvidenceDoc) -> BTreeSet<Vec<String>> {
         .collect()
 }
 
-fn rev_obj(
-    ev: &EvidenceDoc,
-) -> Option<&std::collections::BTreeMap<String, archsig_ir::WireJson>> {
+fn rev_obj(ev: &EvidenceDoc) -> Option<&archsig_ir::WireJsonObject> {
     ev.certificates
         .get("revision")
         .and_then(|v| v.as_obj("revision").ok())

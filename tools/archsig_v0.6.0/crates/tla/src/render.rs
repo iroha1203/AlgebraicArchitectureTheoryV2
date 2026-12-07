@@ -214,7 +214,7 @@ pub fn build_mapping_wire(input: MappingBuildInput<'_>) -> WireJson {
                     ]),
                 );
             }
-            WireJson::Obj(obj)
+            WireJson::Obj(obj.into())
         })
         .collect();
 
@@ -318,7 +318,7 @@ pub fn build_mapping_wire(input: MappingBuildInput<'_>) -> WireJson {
     if let Some(h) = meta.source_handle {
         root.insert("source_handle".to_owned(), WireJson::Str(h.to_owned()));
     }
-    WireJson::Obj(root)
+    WireJson::Obj(root.into())
 }
 
 pub struct TlaOutcomeArgs<'a> {
