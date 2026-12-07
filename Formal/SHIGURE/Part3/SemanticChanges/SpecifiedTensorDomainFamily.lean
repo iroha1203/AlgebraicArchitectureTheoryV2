@@ -229,6 +229,12 @@ private theorem admits_extended {R : Type u} [CommRing R] [Algebra k R] {K : Typ
     (congrArg (TensorRealization.scalarTower (k := k) (R := R) (S := S)) hin)).trans
       (DFunLike.congr_fun (scalarTower_natural D.subtype) y)
 
+/-- Scalar extension preserves universal injectivity of each entire specified native domain. -/
+theorem specifiedDomain_admits_extended {R : Type u} [CommRing R] [Algebra k R] {K : Type u}
+    {M : K → ModuleCat.{u} k} {Γ : List K} (D : Submodule k (InputTensor k M Γ))
+    (hD : UniversallyInjective D.subtype) : UniversallyInjective (extendedDomain R D.subtype).subtype :=
+  admits_extended (R := R) D hD
+
 /-- The actual coefficient extension on partial values, including every compatible linear map. -/
 def coefficientChange (P : Presentation k) {R S : CommAlgCat.{u} k} (f : R ⟶ S) : Models P R ⥤ Models P S := by
   letI := f.hom.toRingHom.toAlgebra
@@ -547,6 +553,23 @@ private theorem output_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → 
       (eqToIso (congrArg M ((congrArg g h).trans h').symm)).hom x := by
   subst t u
   rfl
+
+/-- Native specified-domain input reindexing composes along the original names. -/
+theorem domainInputs_comp {R : Type u} [CommRing R] {S T W : Signature.{u}}
+    (A : TensorStructure R W) (j : Substitution R T W) (f : S.SortType → T.SortType)
+    {Γ : List S.SortType} {Δ : List T.SortType} {Θ : List W.SortType}
+    (e : Γ.map f = Δ) (h : Δ.map j.onSort = Θ) (c : Γ.map (j.onSort ∘ f) = Θ)
+    (x : InputTensor R (A.carrier ∘ j.onSort ∘ f) Γ) :
+    domainInputs (S := T) A j.onSort Δ Θ h (domainInputs (S := S) (structurePullback j A) f Γ Δ e x) =
+      domainInputs (S := S) A (j.onSort ∘ f) Γ Θ c x :=
+  inputs_comp A j f e h c x
+
+/-- The original specified value transports agree with the composite carrier equality. -/
+theorem domainOutputTransport_comp {R : Type u} [CommRing R] {K L : Type u} (M : L → ModuleCat.{u} R)
+    (g : K → L) {s t : K} {u : L} (h : s = t) (h' : g t = u) (x : M u) :
+    (eqToIso (congrArg (M ∘ g) h.symm)).hom ((eqToIso (congrArg M h'.symm)).hom x) =
+      (eqToIso (congrArg M ((congrArg g h).trans h').symm)).hom x :=
+  output_comp M g h h' x
 
 /-- The identity interpretation preserves relation submodules, partial domains and values pointwise. -/
 theorem theory_identity (P : Presentation k) (R : CommAlgCat.{u} k) :
