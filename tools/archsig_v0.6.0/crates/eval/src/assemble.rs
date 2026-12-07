@@ -5,10 +5,9 @@ use crate::expr::{EvalCtx, eval_expr};
 use crate::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    FieldState, IrCorrespondence, IrValue, ProvenanceRef, SourceLocation, UndeterminedCode,
-    UnifiedIr, provenance_to_location,
+    FieldState, IrCorrClause, IrCorrespondence, IrValue, ProvenanceRef, SourceLocation,
+    UndeterminedCode, UnifiedIr, provenance_to_location,
 };
-use archsig_lang::ast::law::CorrClause;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 統合された全体モデルの等価クラスとフィールド状態。
@@ -156,9 +155,6 @@ pub fn assemble_snapshots(
                 else {
                     continue;
                 };
-                if *value == IrValue::Missing {
-                    continue;
-                }
                 if let Some((prev_val, prev_prov)) = merged_fields.get(fname) {
                     if !values_equal(prev_val, value) {
                         conflicts.push(format!(
@@ -240,8 +236,8 @@ fn apply_correspondence_maps(
 ) -> EvalResult<()> {
     let snap1 = &ir.object_model.snapshots[s1];
     let snap2 = &ir.object_model.snapshots[s2];
-    let left_p = corr.raw_ast.left_params.first().map(|p| p.name.as_str());
-    let right_p = corr.raw_ast.right_params.first().map(|p| p.name.as_str());
+    let left_p = corr.left_params.first().map(|(n, _)| n.as_str());
+    let right_p = corr.right_params.first().map(|(n, _)| n.as_str());
     let (Some(lp), Some(rp)) = (left_p, right_p) else {
         return Ok(());
     };
@@ -281,8 +277,8 @@ fn apply_correspondence_maps(
         );
         let mut trace = EvalTrace::default();
         let mut ok = true;
-        for cl in &corr.raw_ast.clauses {
-            if let CorrClause::Map { left, .. } = cl {
+        for cl in &corr.clauses {
+            if let IrCorrClause::Map { left, .. } = cl {
                 if let Ok(v) = eval_expr(&ctx1, left, &env, &mut trace, 0)
                     && let Some(iv) = v.into_ir_value()
                 {
@@ -309,8 +305,8 @@ fn apply_correspondence_maps(
         );
         let mut trace = EvalTrace::default();
         let mut ok = true;
-        for cl in &corr.raw_ast.clauses {
-            if let CorrClause::Map { right, .. } = cl {
+        for cl in &corr.clauses {
+            if let IrCorrClause::Map { right, .. } = cl {
                 if let Ok(v) = eval_expr(&ctx2, right, &env, &mut trace, 0)
                     && let Some(iv) = v.into_ir_value()
                 {

@@ -16,12 +16,10 @@ use archsig_eval::{EvalVal, SlotKey, format_ir_value};
 use archsig_ir::model::{FieldState, IrExpose, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
-    Verdict, WireJson, provenance_to_location,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrExposeClause,
+    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, TypedExpr,
+    TypedExprKind, UndeterminedCode, Verdict, WireJson, provenance_to_location,
 };
-use archsig_lang::ast::expr::{Expr, ExprKind};
-use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::congruence::{OpOutputRecord, PredicateRecord};
 use archsig_shigure::ir::occurrence::{
@@ -65,7 +63,7 @@ pub(crate) fn run_triage_aliases(
     let mut filter_fields: BTreeSet<(String, String)> = BTreeSet::new();
     let has_explicit_filter =
         !req.exposes.is_empty() || req.correspondence.is_some() || !req.targets.is_empty();
-    let mut compound_expose_reads: Vec<(&IrExpose, usize, &Expr, &str, &str)> = Vec::new();
+    let mut compound_expose_reads: Vec<(&IrExpose, usize, &TypedExpr, &str, &str)> = Vec::new();
 
     let mut seen_exposes: BTreeSet<String> = BTreeSet::new();
     for e in &req.exposes {
@@ -73,7 +71,7 @@ pub(crate) fn run_triage_aliases(
         if !seen_exposes.insert(exp.qname.clone()) {
             continue;
         }
-        if exp.raw_ast.when_expr.is_some() {
+        if exp.when_expr.is_some() {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -138,11 +136,11 @@ pub(crate) fn run_triage_aliases(
             );
         };
         let mut compound_idx = 0usize;
-        for cl in &exp.raw_ast.clauses {
-            if let ExposeClause::Reads { exprs, .. } = cl {
+        for cl in &exp.clauses {
+            if let IrExposeClause::Reads(exprs) = cl {
                 for expr in exprs {
-                    if let ExprKind::FieldAccess { target, field, .. } = &expr.kind
-                        && matches!(&target.kind, ExprKind::Var(v) if v == param_name)
+                    if let TypedExprKind::FieldAccess { target, field, .. } = &expr.kind
+                        && matches!(&target.kind, TypedExprKind::Var(v) if v == param_name)
                     {
                         filter_fields.insert((param_tq.to_owned(), field.clone()));
                     } else {
@@ -730,7 +728,7 @@ fn collect_occurrence_signature(
 struct CompoundReadTarget<'a> {
     exp: &'a IrExpose,
     e_idx: usize,
-    expr: &'a Expr,
+    expr: &'a TypedExpr,
     param_name: &'a str,
     param_tq: &'a str,
 }

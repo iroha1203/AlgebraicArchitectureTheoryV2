@@ -99,7 +99,6 @@ fn regression_finding1_utf8_provenance_and_eof_line_clamp() {
 
 #[test]
 fn regression_finding2_missing_vs_unit_value_separation() {
-    assert_ne!(IrValue::Missing, IrValue::Unit);
     let schema = r#"schema MV version 1 {
   entity E "e" {
     x: Z "x";
@@ -138,18 +137,22 @@ fn regression_finding2_missing_vs_unit_value_separation() {
 
     assert_ne!(ir_u.ir_digest, ir_m.ir_digest);
     match &ir_m.object_model.snapshots["s"].subjects["e1"].fields["opt"] {
+        FieldState::Missing { .. } => {}
+        other => panic!("expected Missing when opt = some(missing), got {other:?}"),
+    }
+    match &ir_u.object_model.snapshots["s"].subjects["e1"].fields["opt"] {
         FieldState::Known { value, .. } => {
-            assert_eq!(*value, IrValue::Some(Box::new(IrValue::Missing)));
+            assert_eq!(*value, IrValue::Some(Box::new(IrValue::Unit)));
         }
-        other => panic!("expected Known(Some(Missing)), got {other:?}"),
+        other => panic!("expected Known(Some(Unit)), got {other:?}"),
     }
     assert_eq!(
         ir_m.candidate_family.candidates_by_snapshot["s"][0].value,
-        IrValue::Missing
+        None
     );
     assert_eq!(
         ir_u.candidate_family.candidates_by_snapshot["s"][0].value,
-        IrValue::Unit
+        Some(IrValue::Unit)
     );
 }
 

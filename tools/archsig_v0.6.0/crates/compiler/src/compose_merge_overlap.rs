@@ -11,10 +11,9 @@ use archsig_common::control::Checkpoint;
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, IrCorrespondence, IrResult, ProofScopeKind, ResponseEnvelope,
-    UndeterminedCode, WireJson,
+    BackendKind, CandidateEntry, IrCorrClause, IrCorrespondence, IrResult, ProofScopeKind,
+    ResponseEnvelope, UndeterminedCode, WireJson,
 };
-use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::ir::multi_lift::{
     MultiLiftOverlapSpec, MultiLiftTaskSpec, validate_multi_lift_task,
 };
@@ -79,9 +78,9 @@ pub fn run_merge_nonabelian_overlap(
     for c in &corrs {
         let mut tr_opt: Option<String> = None;
         let mut allow_vec: Vec<String> = Vec::new();
-        for cl in &c.raw_ast.clauses {
+        for cl in &c.clauses {
             match cl {
-                CorrClause::Symmetry { name, rules, .. } => {
+                IrCorrClause::Symmetry { name, rules, .. } => {
                     let mut map = BTreeMap::new();
                     for r in rules {
                         carrier_set.insert(r.lhs.clone());
@@ -90,8 +89,8 @@ pub fn run_merge_nonabelian_overlap(
                     }
                     gen_maps.push((name.clone(), map));
                 }
-                CorrClause::Transition { name, .. } => tr_opt = Some(name.clone()),
-                CorrClause::AllowSymmetry { names, .. } => {
+                IrCorrClause::Transition { name, .. } => tr_opt = Some(name.clone()),
+                IrCorrClause::AllowSymmetry { names, .. } => {
                     allow_vec.extend(names.iter().cloned());
                 }
                 _ => {}

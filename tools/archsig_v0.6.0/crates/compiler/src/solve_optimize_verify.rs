@@ -3,7 +3,7 @@
 use crate::poly_lower::{PolyLowerEnv, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir, run_shigure_guarded};
 use crate::solve_lower::{EntityTupleError, LoweredSolveProblem, resolve_entity_tuples};
-use crate::solve_lower_expr::{entity_or_arrow_qname, lower_rat_or_int};
+use crate::solve_lower_expr::entity_or_arrow_qname;
 use crate::solve_optimize_lower::{
     OptimizeLowerErr, SymbolicOptimizeModel, add_lits, div_lit, is_zero_lit, lit_to_fp_lossless,
     lit_to_rat_lossless, lit_to_z_lossless, mul_lits_pub, sanitize_ident, sub_lit, subst_map_lits,
@@ -12,9 +12,10 @@ use crate::solve_optimize_lower::{
 use crate::solve_restore::restore_and_reeval_candidate;
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey};
-use archsig_ir::{IrChange, IrRat, UndeterminedCode, WireJson};
-use archsig_lang::ast::expr::{Expr, ExprKind};
-use archsig_lang::ast::law::{ChangeClause, ExposeClause};
+use archsig_ir::{
+    IrChange, IrChangeClause, IrExposeClause, IrRat, TypedExpr, TypedExprKind, UndeterminedCode,
+    WireJson,
+};
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, solve_affine_q, solve_affine_z,
@@ -50,18 +51,18 @@ pub(crate) fn collect_optimize_queries(
 
     enum ObsQuerySource<'a> {
         Expr(
-            &'a Expr,
+            &'a TypedExpr,
             Vec<(String, archsig_lang::check::schema::ResolvedType)>,
         ),
         View(&'a archsig_ir::IrView),
     }
 
     let mut raw_obs: Vec<(ObsQuerySource<'_>, IrRat, String)> = Vec::new();
-    for cl in &qc.ch.raw_ast.clauses {
-        if let ChangeClause::ObserveCost { expr, cost, .. } = cl {
+    for cl in &qc.ch.clauses {
+        if let IrChangeClause::ObserveCost { expr, cost } = cl {
             raw_obs.push((
                 ObsQuerySource::Expr(expr, qc.ch.params.clone()),
-                lower_rat_or_int(cost),
+                cost.clone(),
                 qc.ch.module.clone(),
             ));
         }
@@ -70,11 +71,11 @@ pub(crate) fn collect_optimize_queries(
         if ex.module != qc.ch.module {
             continue;
         }
-        for ec in &ex.raw_ast.clauses {
-            if let ExposeClause::ObserveCost { expr, cost, .. } = ec {
+        for ec in &ex.clauses {
+            if let IrExposeClause::ObserveCost { expr, cost } = ec {
                 raw_obs.push((
                     ObsQuerySource::Expr(expr, ex.params.clone()),
-                    lower_rat_or_int(cost),
+                    cost.clone(),
                     ex.module.clone(),
                 ));
             }
@@ -94,7 +95,7 @@ pub(crate) fn collect_optimize_queries(
             Rat::new(cost_rat.num, cost_rat.den).unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
         let (body_expr, params, qkind_prefix) = match src {
             ObsQuerySource::Expr(e, ps) => (e, ps, "obs"),
-            ObsQuerySource::View(vw) => (&vw.raw_ast.body, vw.params.clone(), "obs_view"),
+            ObsQuerySource::View(vw) => (&vw.body, vw.params.clone(), "obs_view"),
         };
         let ent_params: Vec<_> = params
             .into_iter()
@@ -147,7 +148,7 @@ pub(crate) fn collect_optimize_queries(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            if let ExprKind::Rem {
+            if let TypedExprKind::Rem {
                 expr: inner,
                 modulus,
             } = &body_expr.kind

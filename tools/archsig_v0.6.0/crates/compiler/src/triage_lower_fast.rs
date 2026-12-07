@@ -156,6 +156,7 @@ pub(crate) fn eval_singleton_triage_subject(
                         varying_rev_reachable: None,
                         coord_domains: lc.coord_domains,
                         field_types: lc.field_types,
+                        dep_mode: lc.dep_mode,
                     })?;
                     unsat_coord =
                         find_first_singleton_coord(lc, &full_ids, &env.inv_info.support_fields)

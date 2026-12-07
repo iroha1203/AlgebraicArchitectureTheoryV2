@@ -1,22 +1,23 @@
 //! Observation DSL（`*.archmap`）静的検査・スナップショット継承展開（`inputs.md §3`）。
 
 use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, BranchVal, CandidateDecl, OriginKind, OriginMode, RemoveDecl,
-    SnapshotDecl, SnapshotItem, SourceAnchor, ValueExpr,
+    ArchMapFile, ArchMapItem, CandidateDecl, OriginKind, OriginMode, RemoveDecl, SnapshotDecl,
+    SnapshotItem, SourceAnchor, ValueExpr,
 };
 use crate::check::archmap_anchor::{check_fact_origin_anchor, verify_origin_anchor_coverage};
 use crate::check::archmap_branch::{
-    ArchMapSharedCtx, AssignApplyCtx, apply_assigns, check_interpretation, check_trace,
-    compute_default_snapshot, resolve_subject_field_type, subject_expected_owner,
-    transport_self_snap_ref,
+    ArchMapSharedCtx, AssignApplyCtx, VctxBase, apply_assigns, check_interpretation, check_trace,
+    compute_default_snapshot, populate_extends_missing_map_keys, resolve_subject_field_type,
+    subject_expected_owner, transport_self_snap_ref,
 };
 use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_ref_in_schemas, span_err,
 };
-use crate::check::value_type::{ValueTypeCtx, check_value_expr};
+use crate::check::value_type::check_value_expr;
 use crate::error::{LangError, LangResult};
 use crate::span::{SourceFile, Span};
+use crate::typed::TypedExpr;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,13 +87,19 @@ pub struct MaterializedSnapshot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckedBranchVal {
+    Value(ValueExpr),
+    Expr(TypedExpr),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBranch {
     pub id: String,
     pub params: Vec<(String, ResolvedType)>,
-    pub where_expr: Option<crate::ast::expr::Expr>,
+    pub where_expr: Option<TypedExpr>,
     pub by_origin: String,
     pub anchor: Option<SourceAnchor>,
-    pub assigns: Vec<(String, String, BranchVal, Option<SourceAnchor>, Span)>,
+    pub assigns: Vec<(String, String, CheckedBranchVal, Option<SourceAnchor>, Span)>,
     pub span: Span,
 }
 
@@ -422,9 +429,9 @@ pub(super) fn check_observed_snapshot_origin(
     Ok(())
 }
 
-struct SnapshotCrossRefs<'a> {
-    subjects: &'a mut HashMap<(String, String), String>,
-    owners: &'a mut HashMap<(String, String), Option<String>>,
+pub(crate) struct SnapshotCrossRefs<'a> {
+    pub(crate) subjects: &'a mut HashMap<(String, String), String>,
+    pub(crate) owners: &'a mut HashMap<(String, String), Option<String>>,
 }
 
 #[derive(Clone, Copy)]
@@ -917,40 +924,12 @@ fn materialize_snapshot(
 
     // `extends` で新規 subject が追加された場合、継承された Map<Ref<E>/Owned<E, owner>, V> の未更新キーを missing 追跡
     if decl.extends.is_some() && !newly_added_subjects.is_empty() {
-        for (subj_id, subj) in &mut subjects {
-            let subj_exp_owner = subject_expected_owner(subj, catalog);
-            for (fname, mf) in &mut subj.fields {
-                if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
-                    continue;
-                }
-                if let ResolvedType::Map(k, _) = &mf.ty {
-                    match k.as_ref() {
-                        ResolvedType::Ref(kq) => {
-                            for (new_id, new_ty, _) in &newly_added_subjects {
-                                if new_ty == kq {
-                                    subj.missing_map_keys
-                                        .entry(fname.clone())
-                                        .or_default()
-                                        .insert(new_id.clone());
-                                }
-                            }
-                        }
-                        ResolvedType::Owned { target: kq, .. } => {
-                            for (new_id, new_ty, new_owner) in &newly_added_subjects {
-                                if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref()
-                                {
-                                    subj.missing_map_keys
-                                        .entry(fname.clone())
-                                        .or_default()
-                                        .insert(new_id.clone());
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
+        populate_extends_missing_map_keys(
+            &mut subjects,
+            &newly_added_subjects,
+            &updated_map_fields,
+            catalog,
+        );
     }
 
     Ok(MaterializedSnapshot {
@@ -964,31 +943,4 @@ fn materialize_snapshot(
         aliases,
         span: decl.span,
     })
-}
-
-struct VctxBase<'a> {
-    using_schemas: &'a [String],
-    catalog: &'a CheckedSchemaCatalog,
-    cross_refs: &'a SnapshotCrossRefs<'a>,
-    branch_params: &'a HashMap<String, ResolvedType>,
-}
-
-impl<'a> VctxBase<'a> {
-    fn at<'b>(
-        &'b self,
-        snapshot_subjects: &'b BTreeMap<String, String>,
-        subject_owners: &'b BTreeMap<String, Option<String>>,
-        expected_owner_subject: Option<&'b str>,
-    ) -> ValueTypeCtx<'b> {
-        ValueTypeCtx {
-            using_schemas: self.using_schemas,
-            catalog: self.catalog,
-            snapshot_subjects,
-            all_snapshot_subjects: self.cross_refs.subjects,
-            branch_params: self.branch_params,
-            subject_owners,
-            all_snapshot_owners: self.cross_refs.owners,
-            expected_owner_subject,
-        }
-    }
 }

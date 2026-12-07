@@ -81,7 +81,7 @@ pub(crate) fn restore_and_reeval_candidate(
             .map_err(EvalError::invalid)?;
         let ir_val = scalar_to_typed_ir_value(&post_lit, &slot.field_ty);
         let key = (slot.subject_id.clone(), slot.field_name.clone());
-        overlay.overrides.insert(key.clone(), ir_val.clone());
+        overlay.insert_known(key.clone(), ir_val.clone());
         assignments.insert(key.clone(), ir_val.clone());
         let is_changed = !slot
             .baseline
@@ -255,7 +255,7 @@ fn independent_reevaluate(
                     }),
                 );
             }
-            if let Some(wexpr) = &ch.raw_ast.when_expr {
+            if let Some(wexpr) = &ch.when_expr {
                 let mut wtrace = EvalTrace::default();
                 if let EvalVal::Known(IrValue::Bool(false)) =
                     archsig_eval::eval_expr(&pre_ctx, wexpr, &env, &mut wtrace, 0)?

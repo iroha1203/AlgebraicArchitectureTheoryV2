@@ -17,10 +17,8 @@ pub mod compose_visibility_affine;
 pub mod diff;
 pub mod diff_revision;
 pub mod diff_revision_lower;
-pub mod inv_mixed_guard;
 pub mod inv_subject_collect;
 pub mod inv_support;
-pub mod inv_type_infer;
 pub mod plan_obs;
 pub mod plan_obs_fibers;
 pub mod plan_obs_hankel;
@@ -60,10 +58,14 @@ pub mod verify_safe_scheme;
 
 pub use compose::{ComposeMode, ComposeRequest, compile_and_run_compose};
 pub use diff::{
-    DiffMode, DiffRequest, compile_and_run_diff, stale_anchor_keys_from_lock_report,
-    stale_anchors_from_lock_report,
+    DiffMode, DiffRequest, compile_and_run_diff, compile_and_run_diff_with_dep_mode,
+    stale_anchor_keys_from_lock_report, stale_anchors_from_lock_report,
 };
+pub use inv_support::DepAnalysisMode;
 pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use solve::{SolveRequest, compile_and_run_solve};
-pub use triage::{TriageRequest, compile_and_run_triage, compile_and_run_triage_with_jobs};
+pub use triage::{
+    TriageRequest, compile_and_run_triage, compile_and_run_triage_with_dep_mode,
+    compile_and_run_triage_with_jobs,
+};
 pub use verify::{VerifyRequest, compile_and_run_verify, compile_and_run_verify_with_jobs};

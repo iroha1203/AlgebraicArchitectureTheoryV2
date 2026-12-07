@@ -133,7 +133,7 @@ pub fn run_compare_reading(
     let all_exprs: Vec<_> = fine_invs
         .iter()
         .chain(coarse_invs.iter())
-        .map(|i| &i.raw_ast.body)
+        .map(|i| &i.body)
         .collect();
     let mut dom_params = Vec::new();
     extend_inv_params(&fine_invs, &mut dom_params);

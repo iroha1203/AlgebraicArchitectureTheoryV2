@@ -13,9 +13,9 @@ use crate::solve_lower_expr::{
 use archsig_common::control::Signal;
 use archsig_eval::{SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode, UnifiedIr,
+    FieldState, IrChange, IrChangeClause, IrInvariant, IrSnapshot, IrView, UndeterminedCode,
+    UnifiedIr,
 };
-use archsig_lang::ast::law::ChangeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::provenance::SourceRef;
@@ -118,7 +118,6 @@ where
         if slot.baseline.is_some()
             && let Some(subj) = snap.subjects.get(&slot.subject_id)
             && let Some(FieldState::Known { value, ty, .. }) = subj.fields.get(&slot.field_name)
-            && *value != IrValue::Missing
             && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
         {
             input_slots_set.insert(key.clone());
@@ -170,7 +169,7 @@ where
         )?;
         let mut kept = Vec::new();
         for tup in raw_tuples {
-            if let Some(wexpr) = &inv.raw_ast.when_expr {
+            if let Some(wexpr) = &inv.when_expr {
                 if expr_touches_mutable_or_search(
                     wexpr,
                     &MutableScanCtx {
@@ -293,7 +292,7 @@ where
     )?;
     let mut ch_tuples = Vec::new();
     for tup in ch_raw_tuples {
-        if let Some(wexpr) = &ch.raw_ast.when_expr {
+        if let Some(wexpr) = &ch.when_expr {
             match eval_fixed_when(
                 ctx.ir,
                 &prob.snapshot_id,
@@ -753,7 +752,6 @@ fn collect_tuple_numeric_slots(
         };
         for (fname, fstate) in &subj.fields {
             if let FieldState::Known { value, ty, .. } = fstate
-                && *value != IrValue::Missing
                 && let Some(lit) = scalar_from_typed_ir_value(value, ty, domain)
             {
                 let key = (sid.clone(), fname.clone());
@@ -781,8 +779,8 @@ fn lower_sym_allow_posts(
             &BTreeMap::new(),
             false,
         );
-        for cl in &base.ch.raw_ast.clauses {
-            if let ChangeClause::Allow {
+        for cl in &base.ch.clauses {
+            if let IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -847,7 +845,7 @@ fn lower_constraints_symbolic(
     for (inv, tuples) in base.inv_tuples_list {
         for tup in tuples {
             let env = build_sym_poly_env(base, &inv.module, tup, &arg_vars, post_overrides, false);
-            let ps = formula_to_poly_equations(&inv.raw_ast.body, &env)
+            let ps = formula_to_poly_equations(&inv.body, &env)
                 .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
             eqs.extend(ps);
         }
@@ -858,9 +856,9 @@ fn lower_constraints_symbolic(
                 build_sym_poly_env(base, &vw.module, tup, &arg_vars, &BTreeMap::new(), false);
             let post_env =
                 build_sym_poly_env(base, &vw.module, tup, &arg_vars, post_overrides, false);
-            let p_post = expr_to_poly(&vw.raw_ast.body, &post_env, 0)
+            let p_post = expr_to_poly(&vw.body, &post_env, 0)
                 .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
-            let p_pre = expr_to_poly(&vw.raw_ast.body, &pre_env, 0)
+            let p_pre = expr_to_poly(&vw.body, &pre_env, 0)
                 .map_err(|e| (UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
             eqs.push(PolyExpr::diff(p_post, p_pre));
         }
@@ -904,14 +902,6 @@ fn build_sym_poly_env<'a>(
                 .get(&key)
                 .map(|&c| PolyExpr::param(&base.input_vars[c]))
                 .or_else(|| match fstate {
-                    FieldState::Known {
-                        value: IrValue::Missing,
-                        provenance,
-                        ..
-                    } => Some(PolyExpr::unobserved(
-                        format!("{sid}.{fname}"),
-                        Some(provenance_to_source_ref(provenance)),
-                    )),
                     FieldState::Missing { .. } => Some(PolyExpr::unobserved(
                         format!("{sid}.{fname}"),
                         Some(provenance_to_source_ref(&subj.provenance)),

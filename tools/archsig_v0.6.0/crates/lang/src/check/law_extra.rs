@@ -3,16 +3,21 @@
 use crate::ast::expr::{Expr, ExprKind, Pattern, PatternKind};
 use crate::ast::law::{
     ChangeClause, ChangeDecl, CorrClause, CorrespondenceDecl, FixTarget, LawDecl, LawModule,
-    MigrationClause, MigrationDecl, ViewDecl,
+    ViewDecl,
 };
+pub(crate) use crate::check::law_migration::check_migration_decl;
 use crate::check::expr_type::check_expr;
 use crate::check::law::{
-    CheckedView, LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref,
+    LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref,
     check_param_field, make_expr_env, resolve_decl_ref, resolve_params,
 };
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
 use crate::error::LangResult;
-use crate::span::{SourceFile, Span};
+use crate::span::SourceFile;
+use crate::typed::{
+    CheckedChange, CheckedChangeClause, CheckedCorrClause, CheckedCorrespondence, CheckedParam,
+    CheckedSymRule, CheckedWordStep,
+};
 use std::collections::{HashMap, HashSet};
 
 pub(crate) fn check_view_recursion_graph(
@@ -194,12 +199,12 @@ fn collect_pattern_vars(pat: &Pattern, out: &mut HashSet<String>) {
 
 pub(crate) fn check_structural_self_recursion(
     v: &ViewDecl,
-    cv: &CheckedView,
+    params: &[CheckedParam],
     mod_name: &str,
     view_aliases: &HashMap<String, String>,
     files: &[SourceFile],
 ) -> LangResult<()> {
-    let first_param = cv.params.first().map(|p| (&p.name, &p.ty));
+    let first_param = params.first().map(|p| (&p.name, &p.ty));
     let can_struct_rec = matches!(first_param, Some((_, ResolvedType::Data(_))));
     let rec_param_name = first_param.map(|(n, _)| n.as_str());
     let ctx = SelfRecCtx {
@@ -324,28 +329,32 @@ fn check_expr_self_recursion(
 
 pub(crate) fn check_change_decl(
     ch: &ChangeDecl,
+    mod_name: &str,
     using_schemas: &[String],
     schemas: &CheckedSchemaCatalog,
     scope: &ModuleScope,
     files: &[SourceFile],
-) -> LangResult<()> {
+) -> LangResult<CheckedChange> {
     let params = resolve_params(&ch.params, using_schemas, schemas, files)?;
     if let Some(cost) = &ch.default_cost {
         check_nonneg_cost(cost, ch.span, files)?;
     }
     let mut base_env = make_expr_env(&params, using_schemas, schemas, scope, false);
-    if let Some(w) = &ch.when_expr {
-        check_bool_expr(w, &mut base_env, "`change` `when` guard", files)?;
-    }
+    let when_expr = ch
+        .when_expr
+        .as_ref()
+        .map(|w| check_bool_expr(w, &mut base_env, "`change` `when` guard", files))
+        .transpose()?;
 
     let mut fixed_fields: HashSet<(String, String)> = HashSet::new();
     let mut allowed_fields: HashSet<(String, String)> = HashSet::new();
+    let mut checked_clauses = Vec::with_capacity(ch.clauses.len());
 
     for clause in &ch.clauses {
         match clause {
             ChangeClause::Fix { target, span } => match target {
                 FixTarget::Decl(dref) => {
-                    let kind = resolve_decl_ref(dref, scope, *span, files)?;
+                    let (decl_qname, kind) = resolve_decl_ref(dref, scope, *span, files)?;
                     if !matches!(kind, LawDeclKind::Invariant | LawDeclKind::View) {
                         return Err(span_err(
                             files,
@@ -357,9 +366,11 @@ pub(crate) fn check_change_decl(
                             ),
                         ));
                     }
+                    checked_clauses.push(CheckedChangeClause::FixDecl(decl_qname));
                 }
                 FixTarget::Field { target, field } => {
-                    let _ = check_param_field(target, field, *span, &base_env, schemas, files)?;
+                    let (owner_type_qname, _) =
+                        check_param_field(target, field, *span, &base_env, schemas, files)?;
                     let key = (target.clone(), field.clone());
                     if allowed_fields.contains(&key) {
                         return Err(span_err(
@@ -370,6 +381,11 @@ pub(crate) fn check_change_decl(
                         ));
                     }
                     fixed_fields.insert(key);
+                    checked_clauses.push(CheckedChangeClause::FixField {
+                        target: target.clone(),
+                        owner_type_qname,
+                        field: field.clone(),
+                    });
                 }
             },
             ChangeClause::Allow {
@@ -379,7 +395,8 @@ pub(crate) fn check_change_decl(
                 cost,
                 span,
             } => {
-                let fty = check_param_field(target, field, *span, &base_env, schemas, files)?;
+                let (owner_type_qname, fty) =
+                    check_param_field(target, field, *span, &base_env, schemas, files)?;
                 let key = (target.clone(), field.clone());
                 if fixed_fields.contains(&key) {
                     return Err(span_err(
@@ -393,53 +410,84 @@ pub(crate) fn check_change_decl(
                 if let Some(c) = cost {
                     check_nonneg_cost(c, *span, files)?;
                 }
-                let vty = check_expr(value, Some(&fty), &mut base_env, files)?;
-                if vty != fty {
+                let typed_val = check_expr(value, Some(&fty), &mut base_env, files)?;
+                if typed_val.ty != fty {
                     return Err(span_err(
                         files,
                         value.span,
                         "type_mismatch",
-                        format!("`allow {target}.{field}` expects `{fty:?}`, got `{vty:?}`"),
+                        format!(
+                            "`allow {target}.{field}` expects `{fty:?}`, got `{:?}`",
+                            typed_val.ty
+                        ),
                     ));
                 }
+                checked_clauses.push(CheckedChangeClause::Allow {
+                    target: target.clone(),
+                    owner_type_qname,
+                    field: field.clone(),
+                    value: typed_val,
+                    cost: cost.clone(),
+                });
             }
             ChangeClause::ObserveCost { expr, cost, span } => {
-                let _ = check_expr(expr, None, &mut base_env, files)?;
+                let typed_expr = check_expr(expr, None, &mut base_env, files)?;
                 check_nonneg_cost(cost, *span, files)?;
+                checked_clauses.push(CheckedChangeClause::ObserveCost {
+                    expr: typed_expr,
+                    cost: cost.clone(),
+                });
             }
             ChangeClause::Goal { expr, .. } => {
                 let mut goal_env = make_expr_env(&params, using_schemas, schemas, scope, true);
-                check_bool_expr(expr, &mut goal_env, "`change` `goal`", files)?;
+                let typed_goal =
+                    check_bool_expr(expr, &mut goal_env, "`change` `goal`", files)?;
+                checked_clauses.push(CheckedChangeClause::Goal(typed_goal));
             }
             ChangeClause::Invertible { expr, span } => {
                 let mut inv_env = make_expr_env(&params, using_schemas, schemas, scope, true);
-                let ty = check_expr(expr, None, &mut inv_env, files)?;
-                if !matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)) {
+                let typed_inv = check_expr(expr, None, &mut inv_env, files)?;
+                if !matches!(
+                    typed_inv.ty,
+                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
+                ) {
                     return Err(span_err(
                         files,
                         *span,
                         "invertible_non_ring_type",
                         format!(
-                            "`invertible` expression must have ring type `Z`, `Q`, or `Fp(p)`, found `{ty:?}`"
+                            "`invertible` expression must have ring type `Z`, `Q`, or `Fp(p)`, found `{:?}`",
+                            typed_inv.ty
                         ),
                     ));
                 }
+                checked_clauses.push(CheckedChangeClause::Invertible(typed_inv));
             }
         }
     }
-    Ok(())
+    Ok(CheckedChange {
+        qname: format!("{mod_name}.{}", ch.name),
+        short_name: ch.name.clone(),
+        params,
+        default_cost: ch.default_cost.clone(),
+        when_expr,
+        clauses: checked_clauses,
+    })
 }
 
 pub(crate) fn check_correspondence_decl(
     corr: &CorrespondenceDecl,
+    mod_name: &str,
     using_schemas: &[String],
     schemas: &CheckedSchemaCatalog,
     scope: &ModuleScope,
     files: &[SourceFile],
-) -> LangResult<()> {
+) -> LangResult<CheckedCorrespondence> {
+    let left_checked = resolve_params(&corr.left_params, using_schemas, schemas, files)?;
     let mut combined_ast_params = corr.left_params.clone();
     combined_ast_params.extend(corr.right_params.iter().cloned());
     let params = resolve_params(&combined_ast_params, using_schemas, schemas, files)?;
+    let right_checked = params[left_checked.len()..].to_vec();
     let mut env = make_expr_env(&params, using_schemas, schemas, scope, false);
 
     let mut symmetries = HashSet::new();
@@ -449,26 +497,34 @@ pub(crate) fn check_correspondence_decl(
         }
     }
 
+    let mut checked_clauses = Vec::with_capacity(corr.clauses.len());
     for clause in &corr.clauses {
         match clause {
             CorrClause::Map { left, right, span } => {
-                let lty = check_expr(left, None, &mut env, files);
-                let rty = match &lty {
-                    Ok(lt) => check_expr(right, Some(lt), &mut env, files)?,
+                let lty_res = check_expr(left, None, &mut env, files);
+                let typed_right = match &lty_res {
+                    Ok(lt) => check_expr(right, Some(&lt.ty), &mut env, files)?,
                     Err(_) => check_expr(right, None, &mut env, files)?,
                 };
-                let lt = match lty {
+                let typed_left = match lty_res {
                     Ok(lt) => lt,
-                    Err(_) => check_expr(left, Some(&rty), &mut env, files)?,
+                    Err(_) => check_expr(left, Some(&typed_right.ty), &mut env, files)?,
                 };
-                if lt != rty {
+                if typed_left.ty != typed_right.ty {
                     return Err(span_err(
                         files,
                         *span,
                         "type_mismatch",
-                        format!("`correspondence` `map` types differ: `{lt:?}` vs `{rty:?}`"),
+                        format!(
+                            "`correspondence` `map` types differ: `{:?}` vs `{:?}`",
+                            typed_left.ty, typed_right.ty
+                        ),
                     ));
                 }
+                checked_clauses.push(CheckedCorrClause::Map {
+                    left: typed_left,
+                    right: typed_right,
+                });
             }
             CorrClause::Lift {
                 target,
@@ -476,22 +532,34 @@ pub(crate) fn check_correspondence_decl(
                 expr,
                 span,
             } => {
-                let fty = check_param_field(target, field, *span, &env, schemas, files)?;
-                let ety = check_expr(expr, Some(&fty), &mut env, files)?;
-                if ety != fty {
+                let (owner_type_qname, fty) =
+                    check_param_field(target, field, *span, &env, schemas, files)?;
+                let typed_expr = check_expr(expr, Some(&fty), &mut env, files)?;
+                if typed_expr.ty != fty {
                     return Err(span_err(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("`lift {target}.{field}` expects `{fty:?}`, got `{ety:?}`"),
+                        format!(
+                            "`lift {target}.{field}` expects `{fty:?}`, got `{:?}`",
+                            typed_expr.ty
+                        ),
                     ));
                 }
+                checked_clauses.push(CheckedCorrClause::Lift {
+                    target: target.clone(),
+                    owner_type_qname,
+                    field: field.clone(),
+                    expr: typed_expr,
+                });
             }
             CorrClause::Domain { expr, .. } => {
-                check_bool_expr(expr, &mut env, "`correspondence` `domain`", files)?;
+                let typed_dom =
+                    check_bool_expr(expr, &mut env, "`correspondence` `domain`", files)?;
+                checked_clauses.push(CheckedCorrClause::Domain(typed_dom));
             }
             CorrClause::Preserve { target, span } => {
-                let kind = resolve_decl_ref(target, scope, *span, files)?;
+                let (target_qname, kind) = resolve_decl_ref(target, scope, *span, files)?;
                 if !matches!(kind, LawDeclKind::Invariant | LawDeclKind::View) {
                     return Err(span_err(
                         files,
@@ -503,6 +571,7 @@ pub(crate) fn check_correspondence_decl(
                         ),
                     ));
                 }
+                checked_clauses.push(CheckedCorrClause::Preserve(target_qname));
             }
             CorrClause::Translate {
                 from_op,
@@ -513,56 +582,67 @@ pub(crate) fn check_correspondence_decl(
                 for to in to_ops {
                     check_op_ref(to, scope, *span, files)?;
                 }
+                checked_clauses.push(CheckedCorrClause::Translate {
+                    from_op: from_op.clone(),
+                    to_ops: to_ops.clone(),
+                });
             }
             CorrClause::CheckWord {
-                name: _,
+                name,
                 params: wparams,
                 steps,
                 span: _,
-            }
-            | CorrClause::LiftWord {
-                name: _,
-                params: wparams,
-                steps,
-                span: _,
-                ..
             } => {
-                let mut combined = combined_ast_params.clone();
-                combined.extend(wparams.iter().cloned());
-                let resolved = resolve_params(&combined, using_schemas, schemas, files)?;
-                let mut w_env = make_expr_env(&resolved, using_schemas, schemas, scope, false);
-                for step in steps {
-                    let ptys = check_op_ref(&step.op, scope, step.span, files)?;
-                    if ptys.len() != step.args.len() {
-                        return Err(span_err(
-                            files,
-                            step.span,
-                            "arity_mismatch",
-                            format!(
-                                "operation `{}` expects {} args, got {}",
-                                step.op,
-                                ptys.len(),
-                                step.args.len()
-                            ),
-                        ));
-                    }
-                    for (arg, exp) in step.args.iter().zip(ptys.iter()) {
-                        let act = check_expr(arg, Some(exp), &mut w_env, files)?;
-                        if &act != exp {
-                            return Err(span_err(
-                                files,
-                                arg.span,
-                                "type_mismatch",
-                                format!(
-                                    "word step `{}` arg expects `{exp:?}`, got `{act:?}`",
-                                    step.op
-                                ),
-                            ));
-                        }
-                    }
-                }
+                let (checked_wparams, checked_steps) = check_word_steps(
+                    &combined_ast_params,
+                    wparams,
+                    steps,
+                    using_schemas,
+                    schemas,
+                    scope,
+                    files,
+                )?;
+                checked_clauses.push(CheckedCorrClause::CheckWord {
+                    name: name.clone(),
+                    params: checked_wparams,
+                    steps: checked_steps,
+                });
             }
-            CorrClause::Symmetry { .. } => {}
+            CorrClause::LiftWord {
+                name,
+                params: wparams,
+                steps,
+                max_length,
+                span: _,
+            } => {
+                let (checked_wparams, checked_steps) = check_word_steps(
+                    &combined_ast_params,
+                    wparams,
+                    steps,
+                    using_schemas,
+                    schemas,
+                    scope,
+                    files,
+                )?;
+                checked_clauses.push(CheckedCorrClause::LiftWord {
+                    name: name.clone(),
+                    params: checked_wparams,
+                    steps: checked_steps,
+                    max_length: *max_length,
+                });
+            }
+            CorrClause::Symmetry { name, rules, .. } => {
+                checked_clauses.push(CheckedCorrClause::Symmetry {
+                    name: name.clone(),
+                    rules: rules
+                        .iter()
+                        .map(|r| CheckedSymRule {
+                            lhs: r.lhs.clone(),
+                            rhs: r.rhs.clone(),
+                        })
+                        .collect(),
+                });
+            }
             CorrClause::Transition { name, span } => {
                 if !symmetries.contains(name) && !scope.op_params.contains_key(name) {
                     return Err(span_err(
@@ -572,6 +652,7 @@ pub(crate) fn check_correspondence_decl(
                         format!("unknown symmetry/operation `{name}` in `transition`"),
                     ));
                 }
+                checked_clauses.push(CheckedCorrClause::Transition { name: name.clone() });
             }
             CorrClause::AllowSymmetry { names, span } => {
                 for n in names {
@@ -584,173 +665,73 @@ pub(crate) fn check_correspondence_decl(
                         ));
                     }
                 }
+                checked_clauses.push(CheckedCorrClause::AllowSymmetry {
+                    names: names.clone(),
+                });
             }
         }
     }
-    Ok(())
+    Ok(CheckedCorrespondence {
+        qname: format!("{mod_name}.{}", corr.name),
+        short_name: corr.name.clone(),
+        left_params: left_checked,
+        right_params: right_checked,
+        clauses: checked_clauses,
+    })
 }
 
-pub(crate) fn check_migration_decl(
-    mig: &MigrationDecl,
+fn check_word_steps(
+    combined_ast_params: &[crate::ast::types::Param],
+    wparams: &[crate::ast::types::Param],
+    steps: &[crate::ast::law::WordStep],
     using_schemas: &[String],
     schemas: &CheckedSchemaCatalog,
     scope: &ModuleScope,
     files: &[SourceFile],
-) -> LangResult<()> {
-    let params = resolve_params(&mig.params, using_schemas, schemas, files)?;
-    let mut env = make_expr_env(&params, using_schemas, schemas, scope, false);
-
-    let mut bridge_ids = HashSet::new();
-    let mut phases = HashSet::new();
-    let mut step_ids = HashSet::new();
-    let mut step_edges: HashMap<String, (Span, Vec<String>)> = HashMap::new();
-
-    for clause in &mig.clauses {
-        match clause {
-            MigrationClause::Bridge { id, span, .. } => {
-                if !bridge_ids.insert(id.clone()) {
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "duplicate_bridge",
-                        format!("duplicate bridge `{id}` in migration `{}`", mig.name),
-                    ));
-                }
-            }
-            MigrationClause::Phase {
-                id,
-                when_expr,
-                span,
-                ..
-            } => {
-                if !phases.insert(id.clone()) {
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "duplicate_phase",
-                        format!("duplicate phase `{id}` in migration `{}`", mig.name),
-                    ));
-                }
-                if let Some(w) = when_expr {
-                    check_bool_expr(w, &mut env, "`migration` `phase` `when`", files)?;
-                }
-            }
-            MigrationClause::Step {
-                id, span, after, ..
-            } => {
-                if !step_ids.insert(id.clone()) {
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "duplicate_step",
-                        format!("duplicate step `{id}` in migration `{}`", mig.name),
-                    ));
-                }
-                step_edges.insert(id.clone(), (*span, after.clone()));
-            }
-            _ => {}
+) -> LangResult<(Vec<CheckedParam>, Vec<CheckedWordStep>)> {
+    let mut combined = combined_ast_params.to_vec();
+    combined.extend(wparams.iter().cloned());
+    let resolved = resolve_params(&combined, using_schemas, schemas, files)?;
+    let checked_wparams = resolved[combined_ast_params.len()..].to_vec();
+    let mut w_env = make_expr_env(&resolved, using_schemas, schemas, scope, false);
+    let mut checked_steps = Vec::with_capacity(steps.len());
+    for step in steps {
+        let ptys = check_op_ref(&step.op, scope, step.span, files)?;
+        if ptys.len() != step.args.len() {
+            return Err(span_err(
+                files,
+                step.span,
+                "arity_mismatch",
+                format!(
+                    "operation `{}` expects {} args, got {}",
+                    step.op,
+                    ptys.len(),
+                    step.args.len()
+                ),
+            ));
         }
-    }
-
-    for clause in &mig.clauses {
-        if let MigrationClause::Step {
-            id,
-            from_phase,
-            to_phase,
-            via,
-            changes,
-            cost,
-            after,
-            span,
-            ..
-        } = clause
-        {
-            for p in from_phase.iter().chain(to_phase.iter()) {
-                if !phases.contains(p) {
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "unknown_phase",
-                        format!("unknown phase `{p}` referenced by step `{id}`"),
-                    ));
-                }
-            }
-            if let Some(dref) = via {
-                let kind = resolve_decl_ref(dref, scope, dref.span, files)?;
-                if !matches!(kind, LawDeclKind::Operation | LawDeclKind::Change) {
-                    return Err(span_err(
-                        files,
-                        dref.span,
-                        "invalid_step_via",
-                        format!(
-                            "`via {}` must reference an `operation` or `change`",
-                            dref.joined()
-                        ),
-                    ));
-                }
-            }
-            for fref in changes {
-                let _ =
-                    check_param_field(&fref.target, &fref.field, fref.span, &env, schemas, files)?;
-            }
-            if let Some(c) = cost {
-                check_nonneg_cost(c, *span, files)?;
-            }
-            for dep in after {
-                if !step_ids.contains(dep) {
-                    return Err(span_err(
-                        files,
-                        *span,
-                        "unknown_step",
-                        format!("step `{id}` depends on unknown step `{dep}`"),
-                    ));
-                }
-            }
-        }
-    }
-
-    check_step_dag(&step_edges, files)
-}
-
-fn check_step_dag(
-    edges: &HashMap<String, (Span, Vec<String>)>,
-    files: &[SourceFile],
-) -> LangResult<()> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mark {
-        Visiting,
-        Visited,
-    }
-    fn dfs(
-        id: &str,
-        edges: &HashMap<String, (Span, Vec<String>)>,
-        marks: &mut HashMap<String, Mark>,
-        files: &[SourceFile],
-    ) -> LangResult<()> {
-        match marks.get(id) {
-            Some(Mark::Visited) => return Ok(()),
-            Some(Mark::Visiting) => {
+        let mut typed_args = Vec::with_capacity(step.args.len());
+        for (arg, exp) in step.args.iter().zip(ptys.iter()) {
+            let act = check_expr(arg, Some(exp), &mut w_env, files)?;
+            if &act.ty != exp {
                 return Err(span_err(
                     files,
-                    edges[id].0,
-                    "migration_step_cycle",
-                    format!("cyclic `after` dependency involving step `{id}`"),
+                    arg.span,
+                    "type_mismatch",
+                    format!(
+                        "word step `{}` arg expects `{exp:?}`, got `{:?}`",
+                        step.op, act.ty
+                    ),
                 ));
             }
-            None => {}
+            typed_args.push(act);
         }
-        marks.insert(id.to_owned(), Mark::Visiting);
-        for dep in &edges[id].1 {
-            dfs(dep, edges, marks, files)?;
-        }
-        marks.insert(id.to_owned(), Mark::Visited);
-        Ok(())
+        checked_steps.push(CheckedWordStep {
+            op: step.op.clone(),
+            args: typed_args,
+        });
     }
-    let mut marks = HashMap::new();
-    for id in edges.keys() {
-        dfs(id, edges, &mut marks, files)?;
-    }
-    Ok(())
+    Ok((checked_wparams, checked_steps))
 }
 
 fn visit_expr_children(expr: &Expr, mut f: impl FnMut(&Expr)) {

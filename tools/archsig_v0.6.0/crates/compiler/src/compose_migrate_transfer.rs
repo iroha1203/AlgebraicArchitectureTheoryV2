@@ -11,10 +11,10 @@ use crate::shigure_bridge::{
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::{
-    IrCorrespondence, IrError, IrInvariant, IrOperation, IrResult, UndeterminedCode, UnifiedIr,
+    IrCorrClause, IrCorrespondence, IrError, IrInvariant, IrOperation, IrResult, TypedExpr,
+    TypedExprKind, UndeterminedCode, UnifiedIr, visit_typed_expr,
 };
-use archsig_lang::ast::expr::{Expr, ExprKind};
-use archsig_lang::ast::law::CorrClause;
+use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
 use archsig_shigure::ir::morphism::{MorphismDirection, StateMorphism};
 use archsig_shigure::ir::path::{ModelEndpoint, OneStepRule, PathKind, PathQueryMode, PathSpec};
@@ -53,8 +53,8 @@ pub(crate) fn run_transfer_and_path(
     }
 
     for c in &corrs {
-        for cl in &c.raw_ast.clauses {
-            if let CorrClause::LiftWord {
+        for cl in &c.clauses {
+            if let IrCorrClause::LiftWord {
                 name, max_length, ..
             } = cl
                 && max_length.is_none()
@@ -92,23 +92,21 @@ pub(crate) fn run_transfer_and_path(
 
     for (idx, c) in corrs.iter().enumerate() {
         let lp = c
-            .raw_ast
             .left_params
             .first()
-            .map_or("before", |p| p.name.as_str());
+            .map_or("before", |(name, _)| name.as_str());
         let rp = c
-            .raw_ast
             .right_params
             .first()
-            .map_or("after", |p| p.name.as_str());
+            .map_or("after", |(name, _)| name.as_str());
 
         let mut has_map_or_lift = false;
         let mut mapped_left = BTreeSet::new();
         let mut target_after = BTreeSet::new();
         let mut explicit_maps: Vec<(String, String)> = Vec::new();
-        for cl in &c.raw_ast.clauses {
+        for cl in &c.clauses {
             match cl {
-                CorrClause::Map { left, right, .. } => {
+                IrCorrClause::Map { left, right } => {
                     has_map_or_lift = true;
                     if let (Some(lf), Some(rf)) = (extract_field(left), extract_field(right)) {
                         mapped_left.insert(lf.clone());
@@ -116,12 +114,12 @@ pub(crate) fn run_transfer_and_path(
                         explicit_maps.push((lf, rf));
                     }
                 }
-                CorrClause::Lift { field, expr, .. } => {
+                IrCorrClause::Lift { field, expr, .. } => {
                     has_map_or_lift = true;
                     target_after.insert(field.clone());
                     collect_expr_fields(expr, lp, &mut mapped_left);
                 }
-                CorrClause::Domain { expr, .. } => {
+                IrCorrClause::Domain(expr) => {
                     collect_expr_fields(expr, lp, &mut mapped_left);
                 }
                 _ => {}
@@ -132,7 +130,7 @@ pub(crate) fn run_transfer_and_path(
             if !mapped_left.is_empty() {
                 mapped_left
             } else {
-                collect_param_fields(ctx.ir, c.raw_ast.left_params.first(), &BTreeSet::new())
+                collect_param_fields(ctx.ir, c.left_params.first(), &BTreeSet::new())
             }
         } else {
             prev_coords.clone()
@@ -140,7 +138,7 @@ pub(crate) fn run_transfer_and_path(
         let mut after_coords = if has_map_or_lift && !target_after.is_empty() {
             target_after
         } else {
-            collect_param_fields(ctx.ir, c.raw_ast.right_params.first(), &before_coords)
+            collect_param_fields(ctx.ir, c.right_params.first(), &before_coords)
         };
         if before_coords.is_empty() {
             before_coords.insert("x".to_owned());
@@ -156,9 +154,9 @@ pub(crate) fn run_transfer_and_path(
         let mut left_ops_seen = BTreeSet::new();
         let mut right_ops_seen = BTreeSet::new();
 
-        for cl in &c.raw_ast.clauses {
+        for cl in &c.clauses {
             match cl {
-                CorrClause::Lift { field, expr, .. } => {
+                IrCorrClause::Lift { field, expr, .. } => {
                     after_coords.insert(field.clone());
                     let env = make_corr_env(ctx.ir, &c.module, &domain, lp, &before_coords);
                     match expr_to_poly(expr, &env, 0) {
@@ -177,7 +175,7 @@ pub(crate) fn run_transfer_and_path(
                         }
                     }
                 }
-                CorrClause::Domain { expr, .. } => {
+                IrCorrClause::Domain(expr) => {
                     let env = make_corr_env(ctx.ir, &c.module, &domain, lp, &before_coords);
                     match formula_to_poly_equations(expr, &env) {
                         Ok(polys) => {
@@ -202,9 +200,8 @@ pub(crate) fn run_transfer_and_path(
                         }
                     }
                 }
-                CorrClause::Preserve { target, .. } => {
-                    let tname = target.joined();
-                    if let Some(inv) = resolve_invariant_for_preserve(ctx.ir, &c.module, &tname) {
+                IrCorrClause::Preserve(tname) => {
+                    if let Some(inv) = resolve_invariant_for_preserve(ctx.ir, &c.module, tname) {
                         preserved_invs.push(inv);
                     } else {
                         return Ok(Some(MigrateCorrOutcome::Undetermined(
@@ -216,9 +213,7 @@ pub(crate) fn run_transfer_and_path(
                         )));
                     }
                 }
-                CorrClause::Translate {
-                    from_op, to_ops, ..
-                } => {
+                IrCorrClause::Translate { from_op, to_ops } => {
                     right_ops_seen.insert(from_op.clone());
                     let from_scalar: Vec<String> = resolve_operation_ir(ctx.ir, &c.module, from_op)
                         .map(|op| {
@@ -267,11 +262,10 @@ pub(crate) fn run_transfer_and_path(
                         provenance: sref.clone(),
                     });
                 }
-                CorrClause::CheckWord {
+                IrCorrClause::CheckWord {
                     name,
                     params: wparams,
                     steps: ws,
-                    ..
                 } if idx + 1 == corrs.len() => {
                     let scalar_args = word_scalar_args(c, wparams);
                     let mut w_env = make_corr_env(ctx.ir, &c.module, &domain, rp, &after_coords);
@@ -312,12 +306,11 @@ pub(crate) fn run_transfer_and_path(
                         provenance: sref.clone(),
                     });
                 }
-                CorrClause::LiftWord {
+                IrCorrClause::LiftWord {
                     name,
                     params: wparams,
                     steps: ws,
                     max_length,
-                    ..
                 } if idx == 0 => {
                     let scalar_args = word_scalar_args(c, wparams);
                     let mut w_env = make_corr_env(ctx.ir, &c.module, &domain, lp, &before_coords);
@@ -629,7 +622,7 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
                 inv.qname
             ));
         }
-        if inv.raw_ast.when_expr.is_some() {
+        if inv.when_expr.is_some() {
             return Err(format!(
                 "migrate does not support conditional `when` guard on preserved invariant `{}`",
                 inv.qname
@@ -644,7 +637,7 @@ fn build_stage_pres(args: StagePresArgs<'_>) -> Result<Presentation, String> {
         let (ep, _) = &inv.entity_params[0];
         if inv.support_fields.iter().all(|(_, f)| coords.contains(f)) {
             let env = make_corr_env(ir, &inv.module, domain, ep, coords);
-            let polys = formula_to_poly_equations(&inv.raw_ast.body, &env).map_err(|e| {
+            let polys = formula_to_poly_equations(&inv.body, &env).map_err(|e| {
                 format!(
                     "preserve invariant `{}` lowering failed: {}",
                     inv.qname,
@@ -728,7 +721,7 @@ fn lower_ir_operation(
     };
 
     let mut updates = id_updates.clone();
-    for pa in &ir_op.raw_ast.post_assigns {
+    for pa in &ir_op.post_assigns {
         if stage_coords.contains(&pa.field) {
             let pe = expr_to_poly(&pa.value, &env, 0).map_err(|e| {
                 format!(
@@ -743,7 +736,7 @@ fn lower_ir_operation(
     }
 
     let mut domain_laws = Vec::new();
-    if let Some(w) = &ir_op.raw_ast.when_expr {
+    if let Some(w) = &ir_op.when_expr {
         let polys = formula_to_poly_equations(w, &env).map_err(|e| {
             format!(
                 "operation `{}` guard lowering failed: {}",
@@ -831,9 +824,9 @@ fn infer_corr_domain(ir: &UnifiedIr, corrs: &[&IrCorrespondence]) -> Result<Coef
                 params.push(p.clone());
             }
         }
-        for cl in &c.raw_ast.clauses {
+        for cl in &c.clauses {
             match cl {
-                CorrClause::Lift { expr, .. } | CorrClause::Domain { expr, .. } => {
+                IrCorrClause::Lift { expr, .. } | IrCorrClause::Domain(expr) => {
                     exprs.push(expr);
                 }
                 _ => {}
@@ -847,81 +840,63 @@ fn infer_corr_domain(ir: &UnifiedIr, corrs: &[&IrCorrespondence]) -> Result<Coef
     detect_coeff_domain(&exprs, &params, ir, mod_name).map_err(|e| e.message())
 }
 
-fn extract_field(e: &Expr) -> Option<String> {
+fn extract_field(e: &TypedExpr) -> Option<String> {
     match &e.kind {
-        ExprKind::FieldAccess { field, .. } => Some(field.clone()),
+        TypedExprKind::FieldAccess { field, .. } => Some(field.clone()),
         _ => None,
     }
 }
 
-fn collect_expr_fields(e: &Expr, param_name: &str, out: &mut BTreeSet<String>) {
-    match &e.kind {
-        ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(v) = &target.kind
-                && v == param_name
-            {
-                out.insert(field.clone());
-            }
-            collect_expr_fields(target, param_name, out);
+fn collect_expr_fields(e: &TypedExpr, param_name: &str, out: &mut BTreeSet<String>) {
+    visit_typed_expr(e, &mut |node| {
+        if let TypedExprKind::FieldAccess { target, field, .. } = &node.kind
+            && let TypedExprKind::Var(v) = &target.kind
+            && v == param_name
+        {
+            out.insert(field.clone());
         }
-        ExprKind::Unary { expr, .. } | ExprKind::Pow { base: expr, .. } => {
-            collect_expr_fields(expr, param_name, out);
-        }
-        ExprKind::Binary { lhs, rhs, .. } => {
-            collect_expr_fields(lhs, param_name, out);
-            collect_expr_fields(rhs, param_name, out);
-        }
-        _ => {}
-    }
+    });
 }
 
-fn word_scalar_args(
-    corr: &IrCorrespondence,
-    wparams: &[archsig_lang::ast::types::Param],
-) -> Vec<String> {
+fn word_scalar_args(corr: &IrCorrespondence, wparams: &[(String, ResolvedType)]) -> Vec<String> {
     wparams
         .iter()
-        .filter(|p| {
-            !corr.raw_ast.left_params.iter().any(|lp| lp.name == p.name)
-                && !corr.raw_ast.right_params.iter().any(|rp| rp.name == p.name)
-                && !matches!(p.ty.kind, archsig_lang::ast::types::TypeExprKind::Named(_))
+        .filter(|(name, ty)| {
+            !corr.left_params.iter().any(|(lp, _)| lp == name)
+                && !corr.right_params.iter().any(|(rp, _)| rp == name)
+                && entity_or_arrow_qname(ty).is_none()
         })
-        .map(|p| p.name.clone())
+        .map(|(name, _)| name.clone())
         .collect()
 }
 
 fn is_entity_arg_expr(
-    e: &Expr,
+    e: &TypedExpr,
     corr: &IrCorrespondence,
-    wparams: &[archsig_lang::ast::types::Param],
+    wparams: &[(String, ResolvedType)],
 ) -> bool {
-    if let ExprKind::Var(v) = &e.kind {
-        return corr.raw_ast.left_params.iter().any(|p| p.name == *v)
-            || corr.raw_ast.right_params.iter().any(|p| p.name == *v)
-            || wparams.iter().any(|p| {
-                p.name == *v
-                    && matches!(p.ty.kind, archsig_lang::ast::types::TypeExprKind::Named(_))
-            });
+    if let TypedExprKind::Var(v) = &e.kind {
+        return corr.left_params.iter().any(|(p, _)| p == v)
+            || corr.right_params.iter().any(|(p, _)| p == v)
+            || wparams
+                .iter()
+                .any(|(p, ty)| p == v && entity_or_arrow_qname(ty).is_some());
     }
     false
 }
 
 fn collect_param_fields(
     ir: &UnifiedIr,
-    param: Option<&archsig_lang::ast::types::Param>,
+    param: Option<&(String, ResolvedType)>,
     fallback: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    if let Some(p) = param
-        && let archsig_lang::ast::types::TypeExprKind::Named(ref_t) = &p.ty.kind
+    if let Some((_, ty)) = param
+        && let Some(tname) = entity_or_arrow_qname(ty)
+        && let Some(ent) = ir.object_model.entities.get(tname)
     {
-        let tname = ref_t.joined();
-        for (qname, ent) in &ir.object_model.entities {
-            if qname == &tname || qname.ends_with(&format!(".{tname}")) {
-                for fdecl in &ent.fields {
-                    out.insert(fdecl.name.clone());
-                }
-            }
+        for fdecl in &ent.fields {
+            out.insert(fdecl.name.clone());
         }
     }
     if out.is_empty() {

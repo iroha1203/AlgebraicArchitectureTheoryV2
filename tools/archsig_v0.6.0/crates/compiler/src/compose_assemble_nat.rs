@@ -6,10 +6,9 @@ use archsig_eval::assemble::AssembledSubject;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, format_ir_value, values_equal};
 use archsig_ir::{
-    FieldState, IrCorrespondence, IrOperation, IrSnapshot, IrSubject, IrValue, UndeterminedCode,
-    UnifiedIr,
+    FieldState, IrCorrClause, IrCorrespondence, IrOperation, IrSnapshot, IrSubject, IrValue,
+    UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::law::CorrClause;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) enum NaturalityOutcome {
@@ -82,11 +81,11 @@ fn eval_op_sequence(
             }),
         )]);
         let mut tr = EvalTrace::default();
-        if let Some(w) = &op.raw_ast.when_expr {
+        if let Some(w) = &op.when_expr {
             match eval_expr(&ectx, w, &env, &mut tr, 0)? {
                 EvalVal::Known(IrValue::Bool(true)) => {}
                 EvalVal::Known(IrValue::Bool(false)) => continue,
-                EvalVal::Known(IrValue::Missing) | EvalVal::Unknown { .. } => {
+                EvalVal::Unknown { .. } => {
                     return Ok(Err((
                         UndeterminedCode::UnobservedDependency,
                         format!("guard on `{}` observed missing slot", op.qname),
@@ -96,15 +95,13 @@ fn eval_op_sequence(
             }
         }
         let mut next_ov = cur_ov.clone();
-        for pa in &op.raw_ast.post_assigns {
+        for pa in &op.post_assigns {
             let val = eval_expr(&ectx, &pa.value, &env, &mut tr, 0)?;
             match val.into_ir_value() {
-                Some(v) if v != IrValue::Missing => {
-                    next_ov
-                        .overrides
-                        .insert((oid.to_owned(), pa.field.clone()), v);
+                Some(v) => {
+                    next_ov.insert_known((oid.to_owned(), pa.field.clone()), v);
                 }
-                _ => {
+                None => {
                     return Ok(Err((
                         UndeterminedCode::UnobservedDependency,
                         format!(
@@ -129,20 +126,18 @@ pub(crate) fn check_translate_naturality(
     for c in corrs {
         let mut map_clauses = Vec::new();
         let mut translates = Vec::new();
-        for cl in &c.raw_ast.clauses {
+        for cl in &c.clauses {
             match cl {
-                CorrClause::Map { left, right, .. } => map_clauses.push((left, right)),
-                CorrClause::Translate {
-                    from_op, to_ops, ..
-                } => translates.push((from_op, to_ops)),
+                IrCorrClause::Map { left, right } => map_clauses.push((left, right)),
+                IrCorrClause::Translate { from_op, to_ops } => translates.push((from_op, to_ops)),
                 _ => {}
             }
         }
         if translates.is_empty() {
             continue;
         }
-        let lp_name = c.raw_ast.left_params.first().map(|p| p.name.as_str());
-        let rp_name = c.raw_ast.right_params.first().map(|p| p.name.as_str());
+        let lp_name = c.left_params.first().map(|(n, _)| n.as_str());
+        let rp_name = c.right_params.first().map(|(n, _)| n.as_str());
         let ltq = c
             .params
             .first()
@@ -266,9 +261,7 @@ pub(crate) fn check_translate_naturality(
                             let vr =
                                 eval_expr(&ectx_r, rexpr, &env_r, &mut tr_r, 0)?.into_ir_value();
                             match (vl, vr) {
-                                (Some(a), Some(b))
-                                    if a != IrValue::Missing && b != IrValue::Missing =>
-                                {
+                                (Some(a), Some(b)) => {
                                     if !values_equal(&a, &b) {
                                         return Ok(Some(NaturalityOutcome::Refuted(format!(
                                             "operation `{}` naturality mismatch against `[{}]` between `{sl}.{ol}` ({}) and `{sr}.{or_id}` ({})",

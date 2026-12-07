@@ -13,11 +13,10 @@ use crate::verify::VerifyRequest;
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, FieldState, Finding, FindingKind, IrError, IrInvariant, IrOperation,
-    IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+    BackendKind, EvidenceDoc, FieldState, Finding, FindingKind, InvariantRole, IrError,
+    IrInvariant, IrOperation, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
+    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
@@ -136,7 +135,7 @@ pub fn run_verify_safe_scheme(
     }
 
     let target_invs = collect_target_entity_invariants(ctx.ir, &entity_qname, &req.targets)?;
-    if let Some(guarded_inv) = target_invs.iter().find(|i| i.raw_ast.when_expr.is_some()) {
+    if let Some(guarded_inv) = target_invs.iter().find(|i| i.when_expr.is_some()) {
         return finalize_applicability_undet(
             ctx,
             snap_id,
@@ -196,7 +195,7 @@ pub fn run_verify_safe_scheme(
             post_field_vars: BTreeMap::new(),
             arg_vars: BTreeMap::new(),
         };
-        let eqs = match formula_to_poly_equations(&inv.raw_ast.body, &p_env) {
+        let eqs = match formula_to_poly_equations(&inv.body, &p_env) {
             Ok(eqs) => eqs,
             Err(e) => {
                 return finalize_applicability_undet(
@@ -272,7 +271,7 @@ pub fn run_verify_safe_scheme(
             .iter()
             .map(|v| (v.clone(), PolyExpr::state(v)))
             .collect();
-        for pa in &op.raw_ast.post_assigns {
+        for pa in &op.post_assigns {
             if vars.contains(&pa.field) {
                 let poly = match expr_to_poly(&pa.value, &p_env, 0) {
                     Ok(p) => p,
@@ -312,7 +311,7 @@ pub fn run_verify_safe_scheme(
         let mut missing_this = false;
         for v in &vars {
             match subj.fields.get(v) {
-                Some(FieldState::Known { value, ty, .. }) if *value != IrValue::Missing => {
+                Some(FieldState::Known { value, ty, .. }) => {
                     if let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) {
                         values.insert(v.clone(), lit);
                     }
@@ -737,14 +736,14 @@ fn infer_safe_scheme_domain(
     let mut params = Vec::new();
     for op in ops {
         params.extend(op.params.iter().cloned());
-        for pa in &op.raw_ast.post_assigns {
+        for pa in &op.post_assigns {
             exprs.push(&pa.value);
         }
     }
     for inv in invs {
         params.extend(inv.entity_params.iter().cloned());
         params.extend(inv.scalar_params.iter().cloned());
-        exprs.push(&inv.raw_ast.body);
+        exprs.push(&inv.body);
     }
     let mod_name = invs
         .first()

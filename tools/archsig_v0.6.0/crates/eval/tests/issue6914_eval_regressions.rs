@@ -100,18 +100,15 @@ archmap M using S {
     let mut trace = archsig_eval::EvalTrace::default();
     let v = eval_expr(
         &ctx_excl,
-        &archsig_lang::ast::expr::Expr {
-            kind: archsig_lang::ast::expr::ExprKind::Call {
-                callee: Box::new(archsig_lang::ast::expr::Expr {
-                    kind: archsig_lang::ast::expr::ExprKind::Var("test_shadow".to_owned()),
-                    span: archsig_lang::span::Span::default(),
-                }),
-                args: vec![archsig_lang::ast::expr::Expr {
-                    kind: archsig_lang::ast::expr::ExprKind::Var("p".to_owned()),
-                    span: archsig_lang::span::Span::default(),
+        &archsig_ir::TypedExpr {
+            kind: archsig_ir::TypedExprKind::ViewCall {
+                view_qname: view.qname.clone(),
+                args: vec![archsig_ir::TypedExpr {
+                    kind: archsig_ir::TypedExprKind::Var("p".to_owned()),
+                    ty: view.params[0].1.clone(),
                 }],
             },
-            span: archsig_lang::span::Span::default(),
+            ty: view.ret_ty.clone(),
         },
         &env,
         &mut trace,

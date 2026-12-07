@@ -2,9 +2,9 @@
 
 use crate::error::{EvalError, EvalResult};
 use archsig_ir::{
-    IrRat, IrValue, ProvenanceRef, SourceLocation, UnifiedIr, provenance_to_location,
+    BinaryOp, IrRat, IrValue, ProvenanceRef, SourceLocation, TypedPattern, TypedPatternKind,
+    UnaryOp, UnifiedIr, provenance_to_location,
 };
-use archsig_lang::ast::expr::{BinaryOp, Pattern, PatternKind, UnaryOp};
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -418,54 +418,64 @@ pub fn values_equal(l: &IrValue, r: &IrValue) -> bool {
     }
 }
 
-pub fn match_pattern(pat: &Pattern, val: &IrValue, binds: &mut BTreeMap<String, EvalVal>) -> bool {
+pub fn match_pattern(
+    pat: &TypedPattern,
+    val: &IrValue,
+    binds: &mut BTreeMap<String, EvalVal>,
+) -> bool {
     match &pat.kind {
-        PatternKind::Wildcard => true,
-        PatternKind::Var(name) => {
+        TypedPatternKind::Wildcard => true,
+        TypedPatternKind::Var(name) => {
             binds.insert(name.clone(), EvalVal::Known(val.clone()));
             true
         }
-        PatternKind::Unit => matches!(val, IrValue::Unit),
-        PatternKind::Bool(b) => matches!(val, IrValue::Bool(v) if v == b),
-        PatternKind::String(s) => matches!(val, IrValue::Str(v) if v == s),
-        PatternKind::Int(n) => match val {
+        TypedPatternKind::Unit => matches!(val, IrValue::Unit),
+        TypedPatternKind::Bool(b) => matches!(val, IrValue::Bool(v) if v == b),
+        TypedPatternKind::String(s) => matches!(val, IrValue::Str(v) if v == s),
+        TypedPatternKind::Int(n) => match val {
             IrValue::Int(v) => v == n,
             IrValue::Rat(r) => r.den == BigInt::from(1) && &r.num == n,
             _ => false,
         },
-        PatternKind::Rat { num, den } => {
+        TypedPatternKind::Rat { num, den } => {
             let target = IrRat::new(num.clone(), den.clone());
             matches!(val, IrValue::Rat(r) if r == &target)
         }
-        PatternKind::Fp(fp) => {
-            let m = BigInt::from(fp.modulus.clone());
+        TypedPatternKind::Fp { value, modulus } => {
+            let m = BigInt::from(modulus.clone());
             matches!(
                 val,
-                IrValue::Fp { value, modulus }
-                    if modulus == &fp.modulus && value.mod_floor(&m) == fp.value.mod_floor(&m)
+                IrValue::Fp {
+                    value: vval,
+                    modulus: vmod
+                } if vmod == modulus && vval.mod_floor(&m) == value.mod_floor(&m)
             )
         }
-        PatternKind::None => matches!(val, IrValue::None),
-        PatternKind::Some(inner_pat) => match val {
+        TypedPatternKind::None => matches!(val, IrValue::None),
+        TypedPatternKind::Some(inner_pat) => match val {
             IrValue::Some(inner_val) => match_pattern(inner_pat, inner_val, binds),
             _ => false,
         },
-        PatternKind::Tuple(ps) => match val {
+        TypedPatternKind::Tuple(ps) => match val {
             IrValue::Tuple(vs) if ps.len() == vs.len() => ps
                 .iter()
                 .zip(vs.iter())
                 .all(|(p, v)| match_pattern(p, v, binds)),
             _ => false,
         },
-        PatternKind::Ctor { path, args } => match val {
+        TypedPatternKind::Ctor {
+            ctor_qname,
+            ctor_short,
+            args,
+            ..
+        } => match val {
             IrValue::Ctor {
                 path: vpath,
                 args: vargs,
             } => {
-                let p_joined = path.joined();
-                let same_path = vpath == &p_joined
-                    || vpath.ends_with(&format!(".{p_joined}"))
-                    || p_joined.ends_with(&format!(".{vpath}"));
+                let same_path = vpath == ctor_qname
+                    || vpath.ends_with(&format!(".{ctor_short}"))
+                    || ctor_qname.ends_with(&format!(".{vpath}"));
                 same_path
                     && args.len() == vargs.len()
                     && args
@@ -481,7 +491,6 @@ pub fn match_pattern(pat: &Pattern, val: &IrValue, binds: &mut BTreeMap<String, 
 /// デバッグ・報告用の決定論的 `IrValue` 文字列表現。
 pub fn format_ir_value(val: &IrValue) -> String {
     match val {
-        IrValue::Missing => "missing".to_owned(),
         IrValue::Unit => "unit".to_owned(),
         IrValue::Bool(b) => b.to_string(),
         IrValue::Str(s) => format!("{s:?}"),

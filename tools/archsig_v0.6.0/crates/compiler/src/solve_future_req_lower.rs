@@ -1,8 +1,8 @@
 //! `solve --future-req` 用の IR 低下・比較理論・基点・方向解析ヘルパー。
 
 use crate::poly_lower::{
-    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, provenance_to_source_ref,
-    scalar_from_typed_ir_value,
+    PolyLowerEnv, expr_to_poly, formula_to_poly_equations, polys_to_affine_rows,
+    provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::shigure_bridge::{CompileCtx, build_shigure_provenance, run_shigure_guarded};
 use crate::solve::SolveRequest;
@@ -14,15 +14,14 @@ use crate::solve_lower_expr::{
 use archsig_common::control::Signal;
 use archsig_eval::{EvalError, SlotKey, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrError, IrInvariant, IrSnapshot, IrValue, IrView, UndeterminedCode,
-    UnifiedIr,
+    FieldState, IrChange, IrChangeClause, IrError, IrInvariant, IrSnapshot, IrView,
+    UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::law::ChangeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::poly::{AlgebraError, Poly};
-use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
+use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec,
     MultiLiftTheoryCompSpec,
@@ -266,7 +265,7 @@ fn solve_base_point_candidates(
                     polys.push(Poly::from_expr_q(p, &bind)?);
                 }
                 if polys.iter().all(Poly::is_affine) {
-                    let (mat, rhs) = polys_to_affine_field(&polys, vord.len(), &Rat::zero());
+                    let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &Rat::zero());
                     if let AffineSolutionField::Consistent { particular, .. } =
                         solve_affine_field(&mat, &rhs, vord.len(), &Rat::zero())?
                     {
@@ -288,7 +287,7 @@ fn solve_base_point_candidates(
                             polys.push(Poly::from_expr_fp(pe, &bind, p)?);
                         }
                         if polys.iter().all(Poly::is_affine) {
-                            let (mat, rhs) = polys_to_affine_field(&polys, vord.len(), &z);
+                            let (mat, rhs) = polys_to_affine_rows(&polys, vord.len(), &z);
                             if let AffineSolutionField::Consistent { particular, .. } =
                                 solve_affine_field(&mat, &rhs, vord.len(), &z)?
                             {
@@ -358,29 +357,6 @@ fn subst_zero_req_vars(p: &PolyExpr, req_vars: &[String], zero: &ScalarLit) -> P
     }
 }
 
-fn polys_to_affine_field<C: RingCoeff>(
-    polys: &[Poly<C>],
-    n: usize,
-    zero: &C,
-) -> (Vec<Vec<C>>, Vec<C>) {
-    let mut mat = Vec::with_capacity(polys.len());
-    let mut rhs = Vec::with_capacity(polys.len());
-    for poly in polys {
-        let mut row = vec![zero.clone(); n];
-        let mut constant = zero.clone();
-        for (mono, coeff) in poly.terms() {
-            if mono.is_one() {
-                constant = coeff.clone();
-            } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
-                row[idx] = coeff.clone();
-            }
-        }
-        mat.push(row);
-        rhs.push(constant.neg_ref());
-    }
-    (mat, rhs)
-}
-
 struct AllowPostsCtx<'a> {
     ctx: &'a CompileCtx<'a>,
     snap_id: &'a str,
@@ -427,7 +403,7 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
     }
 
     let mut active_tuples = Vec::new();
-    if let Some(wexpr) = &ac.ch.raw_ast.when_expr {
+    if let Some(wexpr) = &ac.ch.when_expr {
         if expr_touches_mutable_or_search(
             wexpr,
             &MutableScanCtx {
@@ -512,8 +488,8 @@ fn lower_change_allow_posts(ac: &AllowPostsCtx<'_>) -> Result<ActivePostsResult,
             post_field_vars: BTreeMap::new(),
             arg_vars: ac.arg_vars.clone(),
         };
-        for cl in &ac.ch.raw_ast.clauses {
-            if let ChangeClause::Allow {
+        for cl in &ac.ch.clauses {
+            if let IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -683,13 +659,13 @@ fn lower_one_fixed_view(
             post_overrides: inv_ctx.slot_post_map,
             separate_pre_post: false,
         });
-        let p_post = expr_to_poly(&vw.raw_ast.body, &post_env, 0).map_err(|e| {
+        let p_post = expr_to_poly(&vw.body, &post_env, 0).map_err(|e| {
             freq_undet(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!("fixed view `{}`: {}", vw.qname, e.message()),
             )
         })?;
-        let p_pre = expr_to_poly(&vw.raw_ast.body, &pre_env, 0).map_err(|e| {
+        let p_pre = expr_to_poly(&vw.body, &pre_env, 0).map_err(|e| {
             freq_undet(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!("fixed view `{}`: {}", vw.qname, e.message()),
@@ -738,7 +714,7 @@ fn lower_inv_into_laws(
         &inv.qname,
     )?;
     for (ti, tup) in tuples.iter().enumerate() {
-        if let Some(wexpr) = &inv.raw_ast.when_expr {
+        if let Some(wexpr) = &inv.when_expr {
             if expr_touches_mutable_or_search(
                 wexpr,
                 &MutableScanCtx {
@@ -811,7 +787,7 @@ fn lower_inv_into_laws(
             post_field_vars: BTreeMap::new(),
             arg_vars: inv_ctx.arg_vars.clone(),
         };
-        let polys = formula_to_poly_equations(&inv.raw_ast.body, &env)
+        let polys = formula_to_poly_equations(&inv.body, &env)
             .map_err(|e| freq_undet(UndeterminedCode::ApplicabilityConditionNotMet, e.message()))?;
         for (ei, p) in polys.into_iter().enumerate() {
             let mut missing = BTreeSet::new();
@@ -859,20 +835,8 @@ fn insert_tuple_field_polys(
                 continue;
             }
             match fstate {
-                FieldState::Known {
-                    value,
-                    ty,
-                    provenance,
-                } => {
-                    if matches!(value, IrValue::Missing) {
-                        field_vars.insert(
-                            (pname.clone(), fname.clone()),
-                            PolyExpr::unobserved(
-                                format!("{sid}.{fname}"),
-                                Some(provenance_to_source_ref(provenance)),
-                            ),
-                        );
-                    } else if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
+                FieldState::Known { value, ty, .. } => {
+                    if let Some(lit) = scalar_from_typed_ir_value(value, ty, domain) {
                         field_vars.insert((pname.clone(), fname.clone()), PolyExpr::constant(lit));
                     }
                 }

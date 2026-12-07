@@ -24,7 +24,8 @@ pub use observe::{
     plan_needed_observations,
 };
 pub use overlay::{
-    SnapshotOverlay, decode_wire_ir_value, encode_ir_value, extract_overlay_from_handle,
+    SnapshotOverlay, decode_wire_ir_value, decode_wire_opt_ir_value, encode_ir_value,
+    encode_opt_ir_value, extract_overlay_from_handle,
 };
 pub use repair::{
     FiniteRepairOptions, FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus,

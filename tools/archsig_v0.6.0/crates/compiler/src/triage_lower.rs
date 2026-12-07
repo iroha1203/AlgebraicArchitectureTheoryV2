@@ -36,6 +36,7 @@ pub(crate) struct TriageLowerCtx<'a> {
     pub field_types: &'a BTreeMap<String, ResolvedType>,
     pub covered_missing_coords: &'a BTreeSet<String>,
     pub control: &'a Control,
+    pub dep_mode: crate::inv_support::DepAnalysisMode,
 }
 
 pub(crate) struct TriageEvalUndetermined {
@@ -212,7 +213,7 @@ fn enumerate_allowed_tuples(
                 .unwrap_or(ResolvedType::Z);
             overrides.insert(
                 (subj_id.clone(), fname.clone()),
-                scalar_to_ir_value(lit, &ty),
+                Some(scalar_to_ir_value(lit, &ty)),
             );
         }
         let overlay = SnapshotOverlay {
@@ -480,6 +481,7 @@ fn lower_single_triage_subject(
         varying_rev_reachable: Some(&env.varying_idx.varying_rev_reachable),
         coord_domains: lc.coord_domains,
         field_types: lc.field_types,
+        dep_mode: lc.dep_mode,
     })?;
     let mut seen_coords = BTreeSet::new();
     let mut subj_related_coords = Vec::new();
@@ -622,6 +624,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                 let coord_domains_ref = lc.coord_domains;
                 let field_types_ref = lc.field_types;
                 let covered_ref = lc.covered_missing_coords;
+                let dep_mode_val = lc.dep_mode;
                 let env_ref = &inv_env;
                 std::thread::scope(|scope| {
                     for _ in 0..worker_count {
@@ -641,6 +644,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                                 field_types: field_types_ref,
                                 covered_missing_coords: covered_ref,
                                 control: &worker_ctrl,
+                                dep_mode: dep_mode_val,
                             };
                             loop {
                                 let idx =
@@ -749,7 +753,7 @@ fn try_lower_homogeneous_linear_for_subject(
     subj: &IrSubject,
     inv_info: &InvSupportInfo,
 ) -> Option<Vec<RevisionConstraintSpec>> {
-    if inv.raw_ast.when_expr.is_some()
+    if inv.when_expr.is_some()
         || inv.entity_params.len() != 1
         || inv_info.has_quant
         || inv_info
@@ -785,7 +789,7 @@ fn try_lower_homogeneous_linear_for_subject(
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
     };
-    let eqs = formula_to_poly_equations(&inv.raw_ast.body, &env).ok()?;
+    let eqs = formula_to_poly_equations(&inv.body, &env).ok()?;
     let mut out = Vec::with_capacity(eqs.len());
     for (idx, poly) in eqs.iter().enumerate() {
         let (coeffs, rhs) = poly_to_affine_row(poly, &var_names, lc.coeff_domain).ok()?;
@@ -915,6 +919,7 @@ mod tests {
             field_types: &field_types,
             covered_missing_coords: &covered,
             control: &ctrl,
+            dep_mode: crate::inv_support::DepAnalysisMode::Pruned,
         };
         let bindings = BTreeMap::from([("it".to_owned(), ("s1".to_owned(), "it1".to_owned()))]);
         let mut active_ok = vec![("it1.a".to_owned(), "it1".to_owned(), "a".to_owned())];

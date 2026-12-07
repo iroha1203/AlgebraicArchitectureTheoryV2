@@ -9,8 +9,10 @@ use crate::verify_eval::{
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::model::IrExpose;
-use archsig_ir::{FieldState, IrRat, IrValue, SourceLocation, UnifiedIr, provenance_to_location};
-use archsig_lang::ast::law::ExposeClause;
+use archsig_ir::{
+    FieldState, IrChangeClause, IrExposeClause, IrRat, IrValue, SourceLocation, TypedExpr,
+    TypedExprKind, UnifiedIr, provenance_to_location, visit_typed_expr,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 追加観測候補（費用順・由来付き）。
@@ -155,75 +157,23 @@ impl FieldObserveCosts {
     }
 }
 
-fn rat_lit_to_ir_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat {
-    match r {
-        archsig_lang::ast::types::RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
-        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
-            IrRat::new(num.clone(), den.clone())
+fn record_expr_cost(expr: &TypedExpr, cost: &IrRat, out: &mut FieldObserveCosts) {
+    visit_typed_expr(expr, &mut |node| {
+        if let TypedExprKind::FieldAccess {
+            owner_type_qname,
+            field,
+            ..
+        } = &node.kind
+        {
+            out.by_type_field
+                .entry((owner_type_qname.clone(), field.clone()))
+                .or_insert_with(|| cost.clone());
         }
-    }
-}
-
-fn record_expr_cost(
-    expr: &archsig_lang::ast::expr::Expr,
-    param_types: &BTreeMap<String, String>,
-    cost: IrRat,
-    out: &mut FieldObserveCosts,
-) {
-    use archsig_lang::ast::expr::ExprKind;
-    match &expr.kind {
-        ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(v) = &target.kind
-                && let Some(tq) = param_types.get(v)
-            {
-                out.by_type_field
-                    .entry((tq.clone(), field.clone()))
-                    .or_insert_with(|| cost.clone());
-            }
-        }
-        ExprKind::Rem { expr: inner, .. }
-        | ExprKind::Unary { expr: inner, .. }
-        | ExprKind::Annotated { expr: inner, .. }
-        | ExprKind::TupleIndex { target: inner, .. } => {
-            record_expr_cost(inner, param_types, cost, out);
-        }
-        ExprKind::Binary { lhs, rhs, .. } => {
-            record_expr_cost(lhs, param_types, cost.clone(), out);
-            record_expr_cost(rhs, param_types, cost, out);
-        }
-        ExprKind::Tuple(items) | ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
-            for it in items {
-                record_expr_cost(it, param_types, cost.clone(), out);
-            }
-        }
-        ExprKind::Call { args, .. } => {
-            for a in args {
-                record_expr_cost(a, param_types, cost.clone(), out);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn param_entity_types(
-    params: &[(String, archsig_lang::check::schema::ResolvedType)],
-) -> BTreeMap<String, String> {
-    use archsig_lang::check::schema::ResolvedType;
-    params
-        .iter()
-        .filter_map(|(name, ty)| match ty {
-            ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Arrow(q) => {
-                Some((name.clone(), q.clone()))
-            }
-            ResolvedType::Owned { target, .. } => Some((name.clone(), target.clone())),
-            _ => None,
-        })
-        .collect()
+    });
 }
 
 /// `view` / `expose` / `change` に宣言された `observe_cost` を統合収集する。
 pub fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
-    use archsig_lang::ast::law::ChangeClause;
     let mut out = FieldObserveCosts::default();
 
     for v in ir.visibility_cover.views.values() {
@@ -236,28 +186,25 @@ pub fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
         }
     }
     for ex in ir.visibility_cover.exposes.values() {
-        let pt = param_entity_types(&ex.params);
-        for cl in &ex.raw_ast.clauses {
+        for cl in &ex.clauses {
             match cl {
-                ExposeClause::ObserveCost { expr, cost, .. } => {
-                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+                IrExposeClause::ObserveCost { expr, cost } => {
+                    record_expr_cost(expr, cost, &mut out);
                 }
-                ExposeClause::OptionalReads {
+                IrExposeClause::OptionalReads {
                     expr,
                     cost: Some(c),
-                    ..
                 } => {
-                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(c), &mut out);
+                    record_expr_cost(expr, c, &mut out);
                 }
                 _ => {}
             }
         }
     }
     for ch in ir.change_model.changes.values() {
-        let pt = param_entity_types(&ch.params);
-        for cl in &ch.raw_ast.clauses {
-            if let ChangeClause::ObserveCost { expr, cost, .. } = cl {
-                record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+        for cl in &ch.clauses {
+            if let IrChangeClause::ObserveCost { expr, cost } = cl {
+                record_expr_cost(expr, cost, &mut out);
             }
         }
     }
@@ -350,7 +297,7 @@ pub fn check_fiber_sufficiency(
                         subject: sid.clone(),
                     }),
                 );
-                let val = eval_expr(&ctx, &v.raw_ast.body, &env, &mut trace, 0)?;
+                let val = eval_expr(&ctx, &v.body, &env, &mut trace, 0)?;
                 if let Some(iv) = val.into_ir_value() {
                     key.push(iv);
                 } else {
@@ -446,8 +393,8 @@ fn eval_expose_for_subject(
         }),
     );
     let mut vals = Vec::new();
-    for cl in &ex.raw_ast.clauses {
-        if let ExposeClause::Reads { exprs, .. } = cl {
+    for cl in &ex.clauses {
+        if let IrExposeClause::Reads(exprs) = cl {
             for e in exprs {
                 let v = eval_expr(&ctx, e, &env, trace, 0)?;
                 let Some(iv) = v.into_ir_value() else {

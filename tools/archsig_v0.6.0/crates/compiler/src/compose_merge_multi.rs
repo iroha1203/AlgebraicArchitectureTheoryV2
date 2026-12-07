@@ -8,21 +8,21 @@ use crate::compose::{
     zero_lit_domain,
 };
 use crate::compose_merge::load_overlays_from_handles;
-use crate::poly_lower::{PolyLowerEnv, detect_coeff_domain, scalar_from_typed_ir_value};
+use crate::poly_lower::{
+    PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
+};
 use crate::shigure_bridge::{
     CompileCtx, build_shigure_provenance, eval_err_to_ir, run_shigure_guarded,
 };
 use crate::solve_lower_expr::{
-    MutableScanCtx, WhenEvalResult, entity_or_arrow_qname, eval_fixed_when,
-    expr_touches_mutable_or_search,
+    MutableScanCtx, WhenEvalResult, eval_fixed_when, expr_touches_mutable_or_search,
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, IrResult, IrValue, ProofScopeKind,
-    ResponseEnvelope, UndeterminedCode, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrResult,
+    ProofScopeKind, ResponseEnvelope, UndeterminedCode, WireJson,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_shigure::ir::multi_lift::{
     MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec, MultiLiftTripleSpec,
     validate_multi_lift_task,
@@ -124,7 +124,7 @@ pub fn run_merge_triple_lift(
             );
         }
     }
-    let inv_bodies: Vec<_> = req_invs.iter().map(|i| &i.raw_ast.body).collect();
+    let inv_bodies: Vec<_> = req_invs.iter().map(|i| &i.body).collect();
     let mut inv_params = Vec::new();
     extend_inv_params(&req_invs, &mut inv_params);
     let mod_name = req_invs.first().map_or("", |i| i.module.as_str());
@@ -183,7 +183,7 @@ pub fn run_merge_triple_lift(
             continue;
         };
         match fstate {
-            FieldState::Known { value, ty, .. } if *value != IrValue::Missing => {
+            FieldState::Known { value, ty, .. } => {
                 let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) else {
                     return finalize_compose_undet(
                         ctx,
@@ -307,7 +307,7 @@ pub fn run_merge_triple_lift(
             if subj.type_qname != tq {
                 continue;
             }
-            if let Some(wexpr) = &inv.raw_ast.when_expr {
+            if let Some(wexpr) = &inv.when_expr {
                 let tup = BTreeMap::from([(ep_name.clone(), sid.clone())]);
                 if expr_touches_mutable_or_search(
                     wexpr,
@@ -383,14 +383,7 @@ pub fn run_merge_triple_lift(
                 if let Some(vn) = slot_to_var.get(&(sid.clone(), fname.clone())) {
                     field_vars.insert((ep_name.clone(), fname.clone()), PolyExpr::state(vn));
                 } else {
-                    let is_missing = fstate.is_missing()
-                        || matches!(
-                            fstate,
-                            FieldState::Known {
-                                value: IrValue::Missing,
-                                ..
-                            }
-                        );
+                    let is_missing = fstate.is_missing();
                     if is_missing {
                         if inv.support_fields.contains(&(tq.to_owned(), fname.clone())) {
                             let full = format!("{snap_id}.{sid}.{fname}");
@@ -424,7 +417,7 @@ pub fn run_merge_triple_lift(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let eqs = match crate::poly_lower::formula_to_poly_equations(&inv.raw_ast.body, &env) {
+            let eqs = match crate::poly_lower::formula_to_poly_equations(&inv.body, &env) {
                 Ok(v) => v,
                 Err(_) => {
                     return finalize_compose_undet(
@@ -460,7 +453,7 @@ pub fn run_merge_triple_lift(
         let mut values = BTreeMap::new();
         for (slot_key, vname) in &slot_to_var {
             let b = base_point[vname].clone();
-            let diff = if let Some(val) = ov.overrides.get(slot_key)
+            let diff = if let Some(Some(val)) = ov.overrides.get(slot_key)
                 && let Some(ty) = slot_tys.get(slot_key)
                 && let Some(lit) = scalar_from_typed_ir_value(val, ty, &domain)
             {

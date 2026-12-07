@@ -16,9 +16,8 @@ use crate::verify_eval::{
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr,
+    InvariantRole, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::law::InvariantRole;
 use num_bigint::BigInt;
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
@@ -332,7 +331,7 @@ fn enumerate_component(
         let mut changed_count = 0usize;
         let mut cost = IrRat::new(BigInt::from(0), BigInt::from(1));
         for (k, (val, c, chg)) in current.iter() {
-            ov.overrides.insert(k.clone(), val.clone());
+            ov.insert_known(k.clone(), val.clone());
             if *chg {
                 changed_count += 1;
                 cost = add_rat(&cost, c);
@@ -762,7 +761,11 @@ fn verify_global_candidate(
 ) -> EvalResult<Option<FiniteRepairSolution>> {
     let overlay = SnapshotOverlay {
         snapshot_id: Some(args.snap_id.to_owned()),
-        overrides: cand.assignments.clone(),
+        overrides: cand
+            .assignments
+            .iter()
+            .map(|(k, v)| (k.clone(), Some(v.clone())))
+            .collect(),
         ..Default::default()
     };
     let opts = VerifyEvalOptions {

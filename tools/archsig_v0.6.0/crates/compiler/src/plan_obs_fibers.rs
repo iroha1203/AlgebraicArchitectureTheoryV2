@@ -16,11 +16,10 @@ use archsig_eval::{EvalError, EvalVal, SlotKey, format_ir_value, resolve_target_
 use archsig_ir::model::{IrExpose, IrSnapshot, IrValue, IrView};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrResult, NextAction,
-    ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict,
-    WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingKind, HumanGate, IrError, IrExposeClause, IrResult,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
+    Verdict, WireJson,
 };
-use archsig_lang::ast::law::ExposeClause;
 use std::collections::{BTreeMap, BTreeSet};
 
 enum ResolvedObserver<'a> {
@@ -119,7 +118,7 @@ pub(crate) fn run_plan_obs_check_fibers(
 
     for obs in &resolved_observers {
         if let ResolvedObserver::Expose(ex) = obs
-            && ex.raw_ast.when_expr.is_some()
+            && ex.when_expr.is_some()
         {
             return finalize_undetermined_outcome(
                 ctx,
@@ -225,7 +224,7 @@ pub(crate) fn run_plan_obs_check_fibers(
             )]);
             let mut inv_trace = EvalTrace::default();
 
-            if let Some(w) = &inv.raw_ast.when_expr {
+            if let Some(w) = &inv.when_expr {
                 let wval = match eval_expr(&ev_ctx, w, &env, &mut inv_trace, 0) {
                     Ok(v) => v,
                     Err(e) => {
@@ -262,7 +261,7 @@ pub(crate) fn run_plan_obs_check_fibers(
                 }
             }
 
-            let bval = match eval_expr(&ev_ctx, &inv.raw_ast.body, &env, &mut inv_trace, 0) {
+            let bval = match eval_expr(&ev_ctx, &inv.body, &env, &mut inv_trace, 0) {
                 Ok(v) => v,
                 Err(e) => {
                     return handle_eval_error(
@@ -573,8 +572,8 @@ fn eval_observers_for_subject(
                         subject: sid.to_owned(),
                     }),
                 )]);
-                for cl in &ex.raw_ast.clauses {
-                    if let ExposeClause::Reads { exprs, .. } = cl {
+                for cl in &ex.clauses {
+                    if let IrExposeClause::Reads(exprs) = cl {
                         for e in exprs {
                             match eval_expr(&ev_ctx, e, &env, &mut trace, 0)? {
                                 EvalVal::Unknown { missing_slots } => {
@@ -614,7 +613,7 @@ fn eval_observers_for_subject(
                         subject: sid.to_owned(),
                     }),
                 )]);
-                match eval_expr(&ev_ctx, &v.raw_ast.body, &env, &mut trace, 0)? {
+                match eval_expr(&ev_ctx, &v.body, &env, &mut trace, 0)? {
                     EvalVal::Unknown { missing_slots } => {
                         missing_slot_keys.extend(missing_slots);
                         all_known = false;
