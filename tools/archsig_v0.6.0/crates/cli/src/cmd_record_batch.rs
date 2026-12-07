@@ -278,15 +278,29 @@ struct ParsedSetEntry {
     anchor: Option<SourceAnchor>,
 }
 
+fn parse_batch_value_or_expr(raw: &str, allow_expr: bool) -> IrResult<ValueExpr> {
+    match parse_value_expr_str(raw) {
+        Ok(v) => Ok(v),
+        Err(_) if allow_expr => {
+            let _ = parse_expr_str(raw)?;
+            Ok(ValueExpr {
+                kind: archsig_lang::ast::archmap::ValueExprKind::Missing,
+                span: Span::new(0, 0, 0),
+            })
+        }
+        Err(err) => Err(err),
+    }
+}
+
 fn parse_batch_sets(
     m: &BTreeMap<String, WireJson>,
     item_no: usize,
     has_subject: bool,
+    allow_expr: bool,
 ) -> IrResult<Vec<ParsedSetEntry>> {
     let Some(raw_set) = m.get("set") else {
         return Ok(Vec::new());
     };
-    let sp = Span::new(0, 0, 0);
     match raw_set {
         WireJson::Null => Ok(Vec::new()),
         WireJson::Arr(arr) => {
@@ -312,10 +326,11 @@ fn parse_batch_sets(
                     let (lhs, rhs) = s.split_once('=').ok_or_else(|| {
                         IrError::usage("invalid_set", format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"))
                     })?;
+                    let rhs_trimmed = rhs.trim();
                     out.push(ParsedSetEntry {
                         field: lhs.trim().to_owned(),
-                        value_raw: rhs.trim().to_owned(),
-                        value: parse_value_expr_str(rhs.trim())?,
+                        value_raw: rhs_trimmed.to_owned(),
+                        value: parse_batch_value_or_expr(rhs_trimmed, allow_expr)?,
                         by_origin: None,
                         anchor: None,
                     });
@@ -328,10 +343,7 @@ fn parse_batch_sets(
             for (k, v) in obj {
                 match v {
                     WireJson::Str(vraw) => {
-                        let value = parse_value_expr_str(vraw).unwrap_or(ValueExpr {
-                            kind: archsig_lang::ast::archmap::ValueExprKind::Missing,
-                            span: sp,
-                        });
+                        let value = parse_batch_value_or_expr(vraw, allow_expr)?;
                         out.push(ParsedSetEntry {
                             field: k.clone(),
                             value_raw: vraw.clone(),
@@ -351,7 +363,7 @@ fn parse_batch_sets(
                             .map(parse_source_anchor_cli)
                             .transpose()?;
                         let by_o = opt_str(fobj, "origin", item_no)?.map(str::to_owned);
-                        let value = parse_value_expr_str(vraw)?;
+                        let value = parse_batch_value_or_expr(vraw, allow_expr)?;
                         out.push(ParsedSetEntry {
                             field: k.clone(),
                             value_raw: vraw.to_owned(),
@@ -466,7 +478,7 @@ fn lower_batch_item(
         let where_expr = opt_str(item, "where", item_no)?
             .map(parse_expr_str)
             .transpose()?;
-        let sets = parse_batch_sets(item, item_no, false)?;
+        let sets = parse_batch_sets(item, item_no, false, true)?;
         let mut assigns = Vec::with_capacity(sets.len());
         for s in sets {
             let (subj, field) = s.field.split_once('.').ok_or_else(|| {
@@ -566,7 +578,7 @@ fn lower_batch_item(
     });
 
     if is_cand {
-        let sets = parse_batch_sets(item, item_no, subject_opt.is_some())?;
+        let sets = parse_batch_sets(item, item_no, subject_opt.is_some(), false)?;
         if let Some(subj_arg) = subject_opt {
             let sid = subj_arg
                 .split_once(':')
@@ -627,7 +639,7 @@ fn lower_batch_item(
         }
     } else if let Some(subj_arg) = subject_opt {
         let (sid, ty) = split_subject_type(subj_arg)?;
-        let sets = parse_batch_sets(item, item_no, true)?;
+        let sets = parse_batch_sets(item, item_no, true, false)?;
         let assigns = sets
             .into_iter()
             .map(|s| FieldAssign {
@@ -651,7 +663,7 @@ fn lower_batch_item(
             },
         });
     } else if item.contains_key("set") {
-        let sets = parse_batch_sets(item, item_no, false)?;
+        let sets = parse_batch_sets(item, item_no, false, false)?;
         let mut per_subj: BTreeMap<String, Vec<FieldAssign>> = BTreeMap::new();
         for s in sets {
             let (sid, field) = s.field.split_once('.').ok_or_else(|| {

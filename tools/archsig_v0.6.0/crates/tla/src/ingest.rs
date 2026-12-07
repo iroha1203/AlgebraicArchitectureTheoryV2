@@ -153,7 +153,13 @@ pub fn run_tla_ingest(
         .workspace_path
         .as_deref()
         .and_then(|p| p.parent())
-        .filter(|p| !p.as_os_str().is_empty());
+        .map(|p| {
+            if p.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                p
+            }
+        });
     let (log_rel_path, log_base) =
         relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)?;
     let (map_rel_path, _) =

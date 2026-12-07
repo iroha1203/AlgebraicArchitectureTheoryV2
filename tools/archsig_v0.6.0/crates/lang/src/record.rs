@@ -294,9 +294,9 @@ pub fn record_batch_opts(
         }
     }
 
-    let existing_snap_subjects = collect_existing_snap_subjects(&map_asts);
+    let mut existing_snap_subjects = collect_existing_snap_subjects(&map_asts);
     // AST へ変更を適用し、フォーマット後の再パースで型・仕様検査を通す
-    apply_record_batch_to_file(&mut map_asts[target_idx], req, &existing_snap_subjects)?;
+    apply_record_batch_to_file(&mut map_asts[target_idx], req, &mut existing_snap_subjects)?;
     let formatted_map = format_archmap_file(&map_asts[target_idx]);
     let target_map_path = resolve_rel_path(ws_dir, &ws_ast.maps[target_idx])?;
     let reparsed_src = SourceFile::new(
@@ -527,7 +527,7 @@ fn type_refs_compatible(a: &crate::ast::types::TypeRef, b: &crate::ast::types::T
 fn apply_record_batch_to_file(
     file: &mut ArchMapFile,
     req: RecordBatchRequest,
-    existing_snaps: &SnapshotSubjectIndex,
+    existing_snaps: &mut SnapshotSubjectIndex,
 ) -> LangResult<()> {
     let module = match req.module_name.as_deref() {
         Some(name) => file
@@ -567,7 +567,7 @@ fn apply_record_batch_to_file(
 fn apply_single_action(
     module: &mut crate::ast::archmap::ArchMapModule,
     action: RecordAction,
-    existing_snaps: &SnapshotSubjectIndex,
+    existing_snaps: &mut SnapshotSubjectIndex,
 ) -> LangResult<()> {
     match action {
         RecordAction::AddOrigin(orig) => {
@@ -592,6 +592,9 @@ fn apply_single_action(
                     ));
                 }
             } else {
+                existing_snaps
+                    .entry(snapshot_id.clone())
+                    .or_insert_with(|| (extends.clone(), std::collections::BTreeMap::new()));
                 module.items.push(ArchMapItem::Snapshot(SnapshotDecl {
                     doc_comments: Vec::new(),
                     id: snapshot_id,
@@ -684,6 +687,14 @@ fn apply_single_action(
                     span: subject.span,
                 }));
             } else {
+                existing_snaps
+                    .entry(snapshot_id.clone())
+                    .or_insert_with(|| (snap.extends.clone(), std::collections::BTreeMap::new()))
+                    .1
+                    .insert(
+                        subject.id.clone(),
+                        (subject.ty.clone(), subject.owned_by.clone()),
+                    );
                 snap.items.push(SnapshotItem::Subject(subject));
             }
         }
@@ -698,6 +709,11 @@ fn apply_single_action(
             snapshot_id,
             remove,
         } => {
+            if let RemoveDecl::Subject { ref subject, .. } = remove
+                && let Some((_, subjs)) = existing_snaps.get_mut(&snapshot_id)
+            {
+                subjs.remove(subject);
+            }
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
             snap.items.push(SnapshotItem::Remove(remove));
         }

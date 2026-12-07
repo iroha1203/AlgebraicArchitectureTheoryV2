@@ -695,13 +695,14 @@ fn materialize_snapshot(
                     files,
                 };
                 apply_assigns(&subj.assigns, &mut actx)?;
-                if let Some(ms) = subjects.get_mut(&subj.id) {
-                    if ms.anchor.is_none() {
-                        ms.anchor = ms.fields.values().find_map(|f| f.anchor.clone());
-                    }
+                if let Some(ms) = subjects.get(&subj.id) {
+                    let eff_subj_anchor = ms
+                        .anchor
+                        .as_ref()
+                        .or_else(|| ms.fields.values().find_map(|f| f.anchor.as_ref()));
                     check_fact_origin_anchor(
                         orig,
-                        ms.anchor.as_ref(),
+                        eff_subj_anchor,
                         subj.span,
                         anchored_origins,
                         files,

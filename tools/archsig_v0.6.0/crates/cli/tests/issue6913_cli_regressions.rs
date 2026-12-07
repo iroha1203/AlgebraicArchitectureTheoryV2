@@ -291,6 +291,28 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     assert_eq!(fail.exit_code, 65, "invalid line range should exit 65");
     assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
     assert_eq!(fs::read_to_string(ws.root.join("archsig.lock"))?, before_lock);
+
+    // 4. Finding [1] 回帰: set 文字列に不正な値式（浮動小数点 "1.5" / 構文エラー）を渡しても Missing に変換せず exit 65 で拒否
+    let bad_val_batch = "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:4-4\",\"subject\":\"inv3:Invoice\",\"set\":{\"amount\":\"1.5\"}}\n";
+    let bad_val_path = ws.write("bad_val.jsonl", bad_val_batch)?;
+    let fail_val = cli(&ws, &["record", "--batch", bad_val_path.to_str().unwrap()]);
+    assert_eq!(fail_val.exit_code, 65, "invalid float in batch set must exit 65: {}", fail_val.stdout);
+    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
+
+    let bad_syn_batch = "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:4-4\",\"subject\":\"inv3:Invoice\",\"set\":{\"amount\":\"bad + syntax\"}}\n";
+    let bad_syn_path = ws.write("bad_syn.jsonl", bad_syn_batch)?;
+    let fail_syn = cli(&ws, &["record", "--batch", bad_syn_path.to_str().unwrap()]);
+    assert_eq!(fail_syn.exit_code, 65, "invalid expr syntax in batch set must exit 65: {}", fail_syn.stdout);
+    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
+
+    // 5. Finding [3] 回帰: 同一 --batch 内で親スナップショット作成＋ extends 子スナップショットへの同一 subject 再指定
+    let ext_batch = concat!(
+        "{\"snapshot\":\"s_parent\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:1-1\",\"subject\":\"inv4:Invoice\",\"set\":{\"amount\":\"500\"}}\n",
+        "{\"snapshot\":\"s_child\",\"extends\":\"s_parent\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:2-2\",\"subject\":\"inv4:Invoice\",\"set\":{\"discount\":\"10\"}}\n"
+    );
+    let ext_path = ws.write("same_batch_extends.jsonl", ext_batch)?;
+    let ok_ext = cli(&ws, &["record", "--batch", ext_path.to_str().unwrap()]);
+    assert_eq!(ok_ext.exit_code, 0, "same-batch parent+extends upsert failed: {}", ok_ext.stdout);
     Ok(())
 }
 
@@ -442,5 +464,50 @@ fn tla_export_no_check_deadlock_and_conflict_flag() -> TRes {
         ],
     );
     assert_eq!(conflict.exit_code, 64);
+    Ok(())
+}
+
+#[test]
+fn field_only_anchors_do_not_leak_unrelated_field_location_into_verify() -> TRes {
+    let ws = TempWs::new("field_only_no_leak")?;
+    ws.setup_ws(
+        r#"schema S version 1 {
+  entity Pair {
+    a_unrelated: Z "first";
+    b_checked: Z "second";
+  }
+}
+"#,
+        r#"law L using S {
+  invariant required positive_b(p: Pair) { p.b_checked >= 0 }
+}
+"#,
+        r#"archmap M using S {
+  origin sa observed via static_analysis;
+  snapshot s1 by sa {
+    subject p1: Pair by sa {
+      a_unrelated = 1 @ "src/main.rs:1-1";
+      b_checked = -5 @ "src/main.rs:3-3";
+    }
+  }
+}
+"#,
+    )?;
+    let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
+    assert_eq!(ver.exit_code, 1, "verify should refute b_checked < 0: {}", ver.stdout);
+    let env = parse_env(&ver)?;
+    assert!(
+        env.findings.iter().any(|f| {
+            f.locations
+                .iter()
+                .any(|loc| loc.path == "src/main.rs" && loc.line_start == 3)
+                && !f
+                    .locations
+                    .iter()
+                    .any(|loc| loc.path == "src/main.rs" && loc.line_start == 1)
+        }),
+        "unrelated field line 1 should not leak into verify locations: {:?}",
+        env.findings
+    );
     Ok(())
 }

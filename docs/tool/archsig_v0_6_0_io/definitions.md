@@ -30,7 +30,7 @@ TypeRef     ::= (UpperIdent ".")* UpperIdent ;          (* entity / arrow / data
 CtorRef     ::= (UpperIdent ".")* UpperIdent ;          (* data コンストラクタ参照 *)
 DeclRef     ::= (UpperIdent ".")? LowerIdent ;          (* 宣言名参照: Law / invariant / change 等 *)
 QualDeclRef ::= UpperIdent "." LowerIdent ;             (* モジュール修飾済み宣言参照: 式内専用 *)
-FieldPath   ::= TypeRef "." LowerIdent ;                (* align 用の型付きフィールド指定 *)
+FieldPath   ::= TypeRef "." FieldKey ;                  (* align 用の型付きフィールド指定 *)
 FieldKey    ::= LowerIdent | FieldKeyword | "from" | "to" ;  (* フィールド位置では一部キーワードも許可。from/to は arrow 端点専用 *)
 ```
 
