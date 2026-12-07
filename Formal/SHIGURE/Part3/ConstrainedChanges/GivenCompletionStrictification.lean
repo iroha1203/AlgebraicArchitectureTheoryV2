@@ -1,7 +1,13 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictification
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictConditionalFamily
 
-/-! # Strictification of a record with its original fixed identification -/
+/-! # Strictification of a record with its original fixed identification
+
+The original admitted record is the first coordinate of a categorical pullback.
+The second coordinate is a strict completion, identified with the completion
+carried by that same record. Evaluation reads the first coordinate so that it
+can use the original identification and any witness retained by the record.
+-/
 
 universe u v w c hc hj hk ha e
 
@@ -11,6 +17,7 @@ namespace SHIGURE.ConstrainedChanges
 
 open CategoryTheory CategoryTheory.Limits
 
+/-- The first projection of a pullback along an equivalence is an equivalence. -/
 private theorem pullbackProjection_isEquivalence
     {C : Type*} {D : Type*} {M : Type*}
     [Category* C] [Category* D] [Category* M]
@@ -32,6 +39,7 @@ private theorem pullbackProjection_isEquivalence
     exact ⟨⟨x, G.objPreimage (F.obj x), (G.objObjPreimageIso (F.obj x)).symm⟩,
       ⟨Iso.refl _⟩⟩
 
+/-- Choose the pullback lift with the original record as its first coordinate. -/
 private def liftAlongEquivalence {C D M : Type*} [Category* C] [Category* D] [Category* M]
     (F : C ⥤ M) (e : D ≌ M) : C ⥤ CategoricalPullback F e.functor where
   obj x := ⟨x, e.inverse.obj (F.obj x), (e.counitIso.app (F.obj x)).symm⟩
@@ -39,6 +47,7 @@ private def liftAlongEquivalence {C D M : Type*} [Category* C] [Category* D] [Ca
   map_id x := CategoricalPullback.hom_ext rfl (by simp)
   map_comp f g := CategoricalPullback.hom_ext rfl (by simp)
 
+/-- Package the projection with a lift that preserves the record definitionally. -/
 private def pullbackProjectionEquivalence {C D M : Type*} [Category* C] [Category* D] [Category* M]
     (F : C ⥤ M) (e : D ≌ M) : CategoricalPullback F e.functor ≌ C := by
   let π := CategoricalPullback.π₁ F e.functor
@@ -78,9 +87,11 @@ completion, including its fixed identification, with a strict completion. -/
 abbrev GivenCompletionStrictDisplay :=
   CategoricalPullback records (IsStrictDiagramCompletion ι fixed).ι
 
+/-- The strict completions inherit the original completion groupoid. -/
 local instance givenStrictCompletionGroupoid : Groupoid (StrictDiagramCompletion ι fixed) :=
   fullSubcategoryGroupoid (IsStrictDiagramCompletion ι fixed)
 
+/-- Both legs of the display pullback are groupoids. -/
 local instance givenCompletionDisplayGroupoid : Groupoid (GivenCompletionStrictDisplay ι fixed records) :=
   categoricalPullbackGroupoid records (IsStrictDiagramCompletion ι fixed).ι
 

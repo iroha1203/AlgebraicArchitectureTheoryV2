@@ -29,14 +29,17 @@ theorem ledgerSwapComparison_split_value :
   funext j
   fin_cases j <;> rfl
 
+/-- The actual ledger theory has no relational primitives. -/
 private local instance ledgerComparisonRelEmpty :
     IsEmpty ((ledgerSpec ℤ).theory PUnit.unit).signature.Rel :=
   (ledgerSpec ℤ).relationEmpty PUnit.unit
 
+/-- The actual ledger theory has no partial primitives. -/
 private local instance ledgerComparisonPartialEmpty :
     IsEmpty ((ledgerSpec ℤ).theory PUnit.unit).signature.Partial :=
   (ledgerSpec ℤ).partialEmpty PUnit.unit
 
+/-- Use the native model category for the original ledger vertex. -/
 private local instance ledgerComparisonModelCategory :
     Category (NaturalModels ℤ (equationTheory ledgerEquation)) :=
   @NaturalModels.instCategory ℤ inferInstance (equationTheory ledgerEquation)

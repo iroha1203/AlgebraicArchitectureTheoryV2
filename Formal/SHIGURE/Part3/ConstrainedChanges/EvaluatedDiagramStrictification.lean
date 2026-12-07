@@ -25,6 +25,21 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges
 open CategoryTheory CategoryTheory.Limits
 
+/-- Collapse the inner pullback after mapping the outer identification along its first leg. -/
+def collapseNestedDiagramRecords {C A M D : Type*}
+    [Category* C] [Category* A] [Category* M] [Category* D]
+    (Φ : C ⥤ A) (P : A ⥤ M) (Q : D ⥤ M) :
+    CategoricalPullback Φ (CategoricalPullback.π₁ P Q) ⥤ CategoricalPullback (Φ ⋙ P) Q where
+  obj x := ⟨x.fst, x.snd.snd, P.mapIso x.iso ≪≫ x.snd.iso⟩
+  map {X Y} f := ⟨f.fst, f.snd.snd, by
+    change P.map (Φ.map f.fst) ≫ (P.map _ ≫ _) = (P.map _ ≫ _) ≫ _
+    rw [← CategoryTheory.Category.assoc, ← P.map_comp, f.w, P.map_comp, CategoryTheory.Category.assoc]
+    change P.map X.iso.hom ≫ (P.map f.snd.fst ≫ Y.snd.iso.hom) =
+      (P.map X.iso.hom ≫ X.snd.iso.hom) ≫ Q.map f.snd.snd
+    rw [f.snd.w, ← CategoryTheory.Category.assoc]⟩
+  map_id _ := CategoricalPullback.hom_ext rfl rfl
+  map_comp _ _ := CategoricalPullback.hom_ext rfl rfl
+
 variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
   {A : Type a} [Category.{ha} A] {C : Type c} [Groupoid.{hc} C]
   (ι : K ⥤ J) (fixed : K ⥤ A) (records : C ⥤ Core (J ⥤ A))
@@ -39,23 +54,10 @@ abbrev ExpandedDiagramRecords := CategoricalPullback records (diagramCompletionU
 /-- The original record fiber retains its independently specified fixed identification before evaluation. -/
 abbrev OriginalDiagramRecordFiber := EndpointFiber (records ⋙ diagramRestriction ι) (Core.mk fixed)
 
-/-- Transport the original comparison equation through restriction before attaching the displayed α. -/
-private theorem restricted_record_square {B : Type*} [Category* B] {M : Type*} [Category* M]
-    (R : B ⥤ M) {x x' y y' : B} {z : M}
-    (f : x ⟶ x') (g : y ⟶ y') (θ : x ⟶ y) (θ' : x' ⟶ y')
-    (α : R.obj y ⟶ z) (α' : R.obj y' ⟶ z)
-    (square : f ≫ θ' = θ ≫ g) (fixedSquare : R.map g ≫ α' = α) :
-    R.map f ≫ (R.map θ' ≫ α') = R.map θ ≫ α := by
-  rw [← Category.assoc, ← R.map_comp, square, R.map_comp, Category.assoc, fixedSquare]
-
 /-- Read the original record with the composite identification θ restricted to K followed by the displayed α. -/
-def collapseExpandedDiagramRecords : ExpandedDiagramRecords ι fixed records ⥤ OriginalDiagramRecordFiber ι fixed records where
-  obj x := ⟨x.fst, x.snd.snd, (diagramRestriction ι).mapIso x.iso ≪≫ x.snd.iso⟩
-  map f := endpointFiberHom (records ⋙ diagramRestriction ι) (Core.mk fixed) f.fst
-    (restricted_record_square (diagramRestriction ι) (records.map f.fst) f.snd.fst
-      _ _ _ _ f.w (endpointFiber_hom_condition (diagramRestriction ι) (Core.mk fixed) f.snd))
-  map_id _ := CategoricalPullback.hom_ext rfl (Subsingleton.elim _ _)
-  map_comp _ _ := CategoricalPullback.hom_ext rfl (Subsingleton.elim _ _)
+def collapseExpandedDiagramRecords :
+    ExpandedDiagramRecords ι fixed records ⥤ OriginalDiagramRecordFiber ι fixed records :=
+  collapseNestedDiagramRecords records (diagramRestriction ι) (Functor.fromPUnit (Core.mk fixed))
 
 /-- Hatted evaluation is the given original record evaluation at the actual composite fixed identification. -/
 def expandedDiagramEvaluation {E : Type e}

@@ -16,13 +16,17 @@ private def admitsFlip : ObjectProperty (DiagramCompletion inclusion fixedSquare
     fixedIdentification inclusion fixedSquare x =
       eqToIso (congrArg (fun D => inclusion ⋙ D) h) ≪≫ flip
 
+/-- The admitted completions use their full original comparison groupoid. -/
 local instance : Groupoid admitsFlip.FullSubcategory := fullSubcategoryGroupoid admitsFlip
 
+/-- The original nonidentity identification is admitted by the rule. -/
 private def admittedTwist : admitsFlip.FullSubcategory := ⟨twisted.snd, ⟨rfl, (Iso.refl_trans _).symm⟩⟩
 
+/-- Assign the positive value to each admitted record. -/
 private def evaluationOfAdmitted : admitsFlip.FullSubcategory ⥤ Discrete Bool :=
   (Functor.const admitsFlip.FullSubcategory).obj (Discrete.mk true)
 
+/-- The original record together with the witness for its positive value. -/
 private def acceptedTwist : EvaluatedFiber evaluationOfAdmitted ({true} : Set Bool) :=
   ⟨admittedTwist, Discrete.mk ⟨true, rfl⟩, Iso.refl _⟩
 

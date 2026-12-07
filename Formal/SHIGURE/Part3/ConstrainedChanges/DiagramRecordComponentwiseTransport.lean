@@ -13,27 +13,11 @@ original family variables; the actual coefficient families are substituted only
 at the public boundary. No completed strict equivalence or χ is an input.
 -/
 
-universe b hb r j hj k hk u v c hc m hm ca hca aa haa ma hma da hda evu
+universe b hb r j hj k hk u v c hc m hm evu
 noncomputable section
 namespace SHIGURE.ConstrainedChanges
 open CategoryTheory CategoryTheory.Limits CategoryTheory.Bicategory
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
-
-/-- Compose the retained two gluing isomorphisms in abstract categories, preserving both original comparison coordinates. -/
-private def recordPullbackCollapse {C : Type ca} [CategoryTheory.Category.{hca} C]
-    {A : Type aa} [CategoryTheory.Category.{haa} A] {M : Type ma} [CategoryTheory.Category.{hma} M]
-    {D : Type da} [CategoryTheory.Category.{hda} D]
-    (Φ : C ⥤ A) (P : A ⥤ M) (Q : D ⥤ M) :
-    CategoricalPullback Φ (CategoricalPullback.π₁ P Q) ⥤ CategoricalPullback (Φ ⋙ P) Q where
-  obj x := ⟨x.fst, x.snd.snd, P.mapIso x.iso ≪≫ x.snd.iso⟩
-  map {X Y} f := ⟨f.fst, f.snd.snd, by
-    change P.map (Φ.map f.fst) ≫ (P.map _ ≫ _) = (P.map _ ≫ _) ≫ _
-    rw [← CategoryTheory.Category.assoc, ← P.map_comp, f.w, P.map_comp, CategoryTheory.Category.assoc]
-    change P.map X.iso.hom ≫ (P.map f.snd.fst ≫ Y.snd.iso.hom) =
-      (P.map X.iso.hom ≫ X.snd.iso.hom) ≫ Q.map f.snd.snd
-    rw [f.snd.w, ← CategoryTheory.Category.assoc]⟩
-  map_id _ := CategoricalPullback.hom_ext rfl rfl
-  map_comp _ _ := CategoricalPullback.hom_ext rfl rfl
 
 section AbstractFamilies
 variable {B : Type b} [CategoryTheory.Category.{hb} B]
@@ -54,7 +38,7 @@ private theorem recordPullbackCollapse_gluing {S T : B} (f : S ⟶ T)
     let y := ((expandedRecordPullbackFamily F G H Φ P q).map f.toLoc).toFunctor.obj x
     ((P.app T).mapIso y.iso ≪≫ y.snd.iso).hom =
       (((endpointChangeFamily F H (Φ.comp P) q).map f.toLoc).toFunctor.obj
-        ((recordPullbackCollapse (Φ.app S) (P.app S) (q.app S)).obj x)).iso.hom := by
+        ((collapseNestedDiagramRecords (Φ.app S) (P.app S) (q.app S)).obj x)).iso.hom := by
   have n := (P.naturality f).hom.naturality x.iso.hom
   dsimp only [CategoryTheory.Functor.comp_map] at n
   change (P.app T).map
@@ -73,7 +57,7 @@ private theorem recordPullbackCollapse_gluing {S T : B} (f : S ⟶ T)
 private def recordPullbackCollapseComparison :
     FamilyComparison (expandedRecordPullbackFamily F G H Φ P q)
       (endpointChangeFamily F H (Φ.comp P) q) where
-  app S := recordPullbackCollapse (Φ.app S) (P.app S) (q.app S)
+  app S := collapseNestedDiagramRecords (Φ.app S) (P.app S) (q.app S)
   naturality {S T} f := NatIso.ofComponents (fun x =>
     CategoricalPullback.mkIso (Iso.refl _) (Iso.refl _) (by
       simp only [CategoryTheory.Functor.map_id, Iso.refl_hom, CategoryTheory.Category.id_comp, CategoryTheory.Category.comp_id]

@@ -29,6 +29,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialLedgerSwapState
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialLedgerPrimitiveReadouts
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialLedgerSwapModel
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialLedgerSwapExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramStrictification
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientExecutionPoints
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientVerticalPoints
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordIsoTools
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordData
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordReadouts
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordsNaturality
 
 /-! # General fixed-diagram completions and their comparisons -/
 
@@ -322,7 +330,53 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.ledgerSwapModelIso,
   SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.ledgerSwapComparison,
   SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.ledgerSwapComparison_split_value,
-  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.ledgerSwapExecutionComparison_component
+  SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples.ledgerSwapExecutionComparison_component,
+  SHIGURE.ConstrainedChanges.collapseNestedDiagramRecords,
+  SHIGURE.ConstrainedChanges.diagramCompletionUnderlying,
+  SHIGURE.ConstrainedChanges.ExpandedDiagramRecords,
+  SHIGURE.ConstrainedChanges.OriginalDiagramRecordFiber,
+  SHIGURE.ConstrainedChanges.collapseExpandedDiagramRecords,
+  SHIGURE.ConstrainedChanges.expandedDiagramEvaluation,
+  SHIGURE.ConstrainedChanges.IsStrictExpandedDiagram,
+  SHIGURE.ConstrainedChanges.StrictExpandedDiagramRecords,
+  SHIGURE.ConstrainedChanges.strictExpandedDiagramObject,
+  SHIGURE.ConstrainedChanges.strictExpandedDiagramIso,
+  SHIGURE.ConstrainedChanges.strictExpandedDiagramObject_strict,
+  SHIGURE.ConstrainedChanges.strictifyExpandedDiagramRecords,
+  SHIGURE.ConstrainedChanges.strictifyExpandedDiagramRecords_map,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.squareShape,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.inclusion,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.square,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.fixedSquare,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.WitnessRecords,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.squareRecords,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.flip,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.plain,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.twisted,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.identificationEvaluation,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.witnessLoop,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecution_points,
+  SHIGURE.ConstrainedChanges.polynomialRowInclusion_points,
+  SHIGURE.ConstrainedChanges.originalPolynomialVertexComparison_base,
+  SHIGURE.ConstrainedChanges.originalPolynomialVertexComparison_points,
+  SHIGURE.ConstrainedChanges.diagramSquare_of_heq,
+  SHIGURE.ConstrainedChanges.CoreDiagramCoefficientSquare,
+  SHIGURE.ConstrainedChanges.CoreDiagramCoefficientSquare.Commutes,
+  SHIGURE.ConstrainedChanges.CoreDiagramCoefficientReadouts,
+  SHIGURE.ConstrainedChanges.coreDiagramCoefficientRecordIso,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecutionIso_component,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientSourceModel,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientTargetModel,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientSourceMap,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientTargetMap,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientVertexMap,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientSourceMap_readout,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientTargetMap_readout,
+  SHIGURE.ConstrainedChanges.polynomialCoefficientVertexMap_readout,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordSquare,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordReadouts,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordSquare_commutes,
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecutionRecordsIso
 ]
 
 end SHIGURE.AxiomAudit.Part3GeneralDiagramCompletions
