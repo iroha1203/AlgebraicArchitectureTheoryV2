@@ -188,8 +188,8 @@ def model (r : cover.I₀) (v : P.shape.Vertex) :
     SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
   exact (Realization.model (native P (D.point r)) v).pullback (cover.X r).toSpecΓ
 
-/-- The original vertex uses one canonical actual free frame for all its
-incident generators, fixed marks and retained parameters. -/
+/-- Use the same original vertex frame for every incident generator
+and for reading the geometric overlap isomorphism. -/
 def frame (r : cover.I₀) (v : P.shape.Vertex) (s : (P.signature v).SortType) :
     RealizationFamilies.Marked.freeModuleSheaf (cover.X r) (P.rank v s) ≅
       (D.model r v).str.carrier s := by
