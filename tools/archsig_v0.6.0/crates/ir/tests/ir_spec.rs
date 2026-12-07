@@ -596,13 +596,14 @@ fn store_handles_stale_detection_evidence_and_stage1_cache() {
     save_evidence(&state_dir, &hid, &ev).unwrap();
     assert_eq!(load_evidence(&state_dir, &hid).unwrap(), ev);
 
-    // Stage-1 command cache hit and miss on IR change
+    // Stage-1 command cache hit and miss on IR or freshness change
     let key = CommandCacheKey {
         ir_digest: "sha256:ir1".to_owned(),
         command: "solve".to_owned(),
         canonical_args: "--target=t".to_owned(),
         limits_digest: "sha256:lim".to_owned(),
         backend_version: "0.6.0".to_owned(),
+        source_freshness: SourceFreshness::Fresh,
     };
     assert!(load_cached_response(&state_dir, &key).unwrap().is_none());
     save_cached_response(&state_dir, &key, &env).unwrap();
@@ -610,6 +611,16 @@ fn store_handles_stale_detection_evidence_and_stage1_cache() {
         load_cached_response(&state_dir, &key).unwrap().as_ref(),
         Some(&env)
     );
+    for freshness in [SourceFreshness::Stale, SourceFreshness::Unchecked] {
+        let mut alt_key = key.clone();
+        alt_key.source_freshness = freshness;
+        assert_ne!(alt_key.cache_digest_hex(), key.cache_digest_hex());
+        assert!(
+            load_cached_response(&state_dir, &alt_key)
+                .unwrap()
+                .is_none()
+        );
+    }
     let mut changed_key = key;
     changed_key.ir_digest = "sha256:ir2".to_owned();
     assert!(

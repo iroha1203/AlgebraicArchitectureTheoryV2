@@ -283,7 +283,7 @@ archmap M using S12 {
     assert_eq!(str_field(&e_n12, "verdict")?, "undetermined");
     assert!(n12.stdout.contains("\"vacuously_true_empty_fiber\":true"));
 
-    // CLI usage errors (exit 64), duplicate --bound (exit 65), missing --via (exit 65), non-UTF-8 arg (exit 64 stdout JSON)
+    // CLI usage errors (exit 64), duplicate --bound (exit 65), unknown_subject (exit 65), new origin missing --via (exit 64), non-UTF-8 arg (exit 64 stdout JSON)
     assert_eq!(run_bin(&ws8, &["unknown-cmd"])?.exit_code, 64);
     assert_eq!(run_bin(&ws8, &["--jobs", "0", "version"])?.exit_code, 64);
     assert_eq!(run_bin(&ws8, &["version", "--human=true"])?.exit_code, 64);
@@ -327,6 +327,28 @@ archmap M using S12 {
         )?
         .exit_code,
         65
+    );
+    assert_eq!(
+        run_bin(
+            &ws8,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "v1",
+                "--origin",
+                "o_new_no_via",
+                "--mode",
+                "proposed",
+                "--note",
+                "missing via",
+                "--set",
+                "a1.bal=6",
+            ],
+        )?
+        .exit_code,
+        64
     );
     #[cfg(unix)]
     {
@@ -451,7 +473,8 @@ law R using S {
     assert_eq!(j1.exit_code, 0);
     assert_eq!(j1.stdout, j4.stdout);
 
-    // 3. cache write vs cache hit vs `--no-cache`
+    // 3. cache write vs cache hit vs `--no-cache` (including Fresh -> Stale and `--no-root` Unchecked)
+    assert_eq!(run_bin(&ws, &["lock"])?.exit_code, 0);
     let c1 = run_bin(&ws, &["solve", "--change", "R.fix_bal", "--snapshot", "v0"])?;
     let c2 = run_bin(&ws, &["solve", "--change", "R.fix_bal", "--snapshot", "v0"])?;
     let nc = run_bin(
@@ -468,6 +491,34 @@ law R using S {
     assert_eq!(c1.exit_code, 0);
     assert_eq!(c1.stdout, c2.stdout);
     assert_eq!(c1.stdout, nc.stdout);
+    assert!(c1.stdout.contains("\"source_freshness\":\"fresh\""));
     assert_eq!(num_field(&parse_envelope(&c2)?, "exit_code")?, 0);
+
+    // After source modification with unchanged line span, cached verify must match `--no-cache` (`stale`).
+    let vf1 = run_bin(&ws, &["verify", "--snapshot", "v0"])?;
+    assert_eq!(vf1.exit_code, 0);
+    assert!(vf1.stdout.contains("\"source_freshness\":\"fresh\""));
+    ws.write(
+        "src/main.rs",
+        "fn modified_body() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
+    )?;
+    let vs_cached = run_bin(&ws, &["verify", "--snapshot", "v0"])?;
+    let vs_nocache = run_bin(&ws, &["verify", "--snapshot", "v0", "--no-cache"])?;
+    assert_eq!(vs_cached.exit_code, 0);
+    assert_eq!(vs_cached.stdout, vs_nocache.stdout);
+    assert!(vs_cached.stdout.contains("\"source_freshness\":\"stale\""));
+
+    let vu_cached = run_bin(&ws, &["verify", "--snapshot", "v0", "--no-root"])?;
+    let vu_nocache = run_bin(
+        &ws,
+        &["verify", "--snapshot", "v0", "--no-root", "--no-cache"],
+    )?;
+    assert_eq!(vu_cached.exit_code, 0);
+    assert_eq!(vu_cached.stdout, vu_nocache.stdout);
+    assert!(
+        vu_cached
+            .stdout
+            .contains("\"source_freshness\":\"unchecked\"")
+    );
     Ok(())
 }

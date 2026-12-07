@@ -182,6 +182,7 @@ pub fn make_cache_key(
             ctx.ir.limits.to_json().canonical().as_bytes(),
         ),
         backend_version: COMPILER_BACKEND_VERSION.to_owned(),
+        source_freshness: ctx.source_freshness,
     }
 }
 
