@@ -71,20 +71,12 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 open PolynomialCandidatePointLocal
 
-/-- The actual affine realization satisfies the relations of the original
-candidate through the all-algebra affine path readout. -/
-private theorem originalAffineChartRelations (r : cover.I₀) :
-    P.shape.RespectsRelations (realizedPaths P (D.chartNativeData r)) := by
-  letI : Algebra k Γ(cover.X r, ⊤) :=
-    SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
-  exact realizedPaths_relations P (P.chartPointCandidateEquiv (D.point r)).toSemantic
-
 /-- Each original chart has its explicit affine realization on the original
 execution category. -/
 def originalAffineChartDiagram (r : cover.I₀) :
     P.shape.Execution ⥤
       TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of Γ(cover.X r, ⊤)))) :=
-  P.shape.descend (realizedPaths P (D.chartNativeData r)) (D.originalAffineChartRelations r)
+  P.shape.descend (realizedPaths P (D.chartNativeData r)) (D.chartAffine_respectsRelations r)
 
 /-- The Γ–Spec pullback comparison holds on the whole execution quotient,
 including the original named relations and both directions of the endpoint maps. -/
@@ -93,26 +85,13 @@ def originalLocalChartRecovery (r : cover.I₀) :
       D.localDiagram.localDiagram D.originalPointLocalLaws r :=
   Quotient.natIsoLift P.shape.NamedRelation (D.chartPathRecovery r)
 
-/-- Restriction of the actual global execution recovers the whole original
-affine candidate on the original cover member. -/
+/-- Restriction of the actual global execution recovers the original affine
+execution functor on the original cover member. -/
 def originalDescendedChartRecovery (r : cover.I₀) :
     D.originalDescendedDiagram ⋙ nativePolynomialPullback (cover.f r) ≅
       D.originalAffineChartDiagram r ⋙ nativePolynomialPullback (cover.X r).toSpecΓ :=
   D.localDiagram.nativeDiagramRecovery D.originalPointLocalLaws r ≪≫
     (D.originalLocalChartRecovery r).symm
-
-/-- The affine diagram used by the actual chart recovery has the original
-point's complete raw coefficient, rectangular matrix, and parameter arrays. -/
-theorem originalChartRaw_recovers (r : cover.I₀) :
-    letI : Algebra k Γ(cover.X r, ⊤) :=
-      SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
-    PolynomialCandidateFullObject.rawData (R := Γ(cover.X r, ⊤)) P
-      (Realization.model (D.chartNativeData r)) (Realization.edge (D.chartNativeData r))
-      (Realization.frame (D.chartNativeData r)) (Realization.parameter (D.chartNativeData r)) =
-      (P.chartPointCandidateEquiv (D.point r)).data := by
-  letI : Algebra k Γ(cover.X r, ⊤) :=
-    SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
-  exact PolynomialCandidatePointLocal.raw_recovers P (D.point r)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL
 

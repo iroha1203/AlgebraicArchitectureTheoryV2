@@ -44,7 +44,7 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 /-- Each original local candidate point supplies the affine path relations
 through its own independently evaluated typed relation equations. -/
-private theorem chartAffine_respectsRelations (r : cover.I₀) :
+theorem chartAffine_respectsRelations (r : cover.I₀) :
     P.shape.RespectsRelations (realizedPaths P (D.chartNativeData r)) := by
   letI : Algebra k Γ(cover.X r, ⊤) :=
     SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)

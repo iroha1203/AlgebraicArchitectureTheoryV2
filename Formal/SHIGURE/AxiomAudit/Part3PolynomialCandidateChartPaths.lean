@@ -203,12 +203,9 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalCoverComparison,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.ofIdentityComparisons,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.originalFixedSource,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.model,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.frame,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.edge,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.parameter,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.fixedMark,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlap,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlap_onSort,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.pullHom_framed,
@@ -256,7 +253,6 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.originalAffineChartDiagram,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.originalLocalChartRecovery,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.originalDescendedChartRecovery,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.originalChartRaw_recovers,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.integralTest,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.overlapTest,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.OverlapSections,
@@ -273,7 +269,8 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverRecovery,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution_vertex,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution_generator
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution_generator,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.chartAffine_respectsRelations
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialCandidateChartPaths
