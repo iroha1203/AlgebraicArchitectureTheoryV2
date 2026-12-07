@@ -448,7 +448,11 @@ fn regression_finding7_and_notes_1_2_validation() {
                 .as_str()
                 .to_owned(),
             title: "empty fiber".to_owned(),
-            detail: WireJson::obj([("branches", WireJson::Nat(0))]),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                UndeterminedCode::EmptyInterpretationFiber,
+                "empty fiber",
+                &[("branches", WireJson::Nat(0))],
+            ),
             locations: Vec::new(),
         }],
         candidates: vec![CandidateEntry {

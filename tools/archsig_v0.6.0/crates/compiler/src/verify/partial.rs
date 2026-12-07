@@ -301,11 +301,10 @@ pub fn run_verify_partial_with_jobs(
                                     "`{}` が全補完または整合条件下で反証されました",
                                     inv.qname
                                 ),
-                                detail: WireJson::obj([
-                                    ("invariant", WireJson::Str(inv.qname.clone())),
-                                    ("target_kind", WireJson::Str("invariant".to_owned())),
-                                    ("detail", WireJson::Str(detail)),
-                                ]),
+                                detail: archsig_ir::finding_detail::partial_refuted_detail(
+                                    &inv.qname,
+                                    detail,
+                                ),
                                 locations: locs,
                             });
                         }
@@ -337,7 +336,10 @@ pub fn run_verify_partial_with_jobs(
                                 severity: Severity::Blocking,
                                 code: code.as_str().to_owned(),
                                 title: detail,
-                                detail: reason.to_json(),
+                                detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                                    reason,
+                                    &[],
+                                ),
                                 locations: locs,
                             });
                         }
@@ -410,11 +412,14 @@ impl PartialAgg {
             severity: Severity::Blocking,
             code: code.as_str().to_owned(),
             title: format!("`{}` の部分補完は未決定です", inv.qname),
-            detail: WireJson::obj([
-                ("invariant", WireJson::Str(inv.qname.clone())),
-                ("target_kind", WireJson::Str("invariant".to_owned())),
-                ("detail", WireJson::Str(detail)),
-            ]),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                code,
+                detail,
+                &[
+                    ("invariant", WireJson::Str(inv.qname.clone())),
+                    ("target_kind", WireJson::Str("invariant".to_owned())),
+                ],
+            ),
             locations: locs,
         });
     }
@@ -435,11 +440,11 @@ impl PartialAgg {
             severity: Severity::Blocking,
             code: "invariant_violated".to_owned(),
             title: detail.clone(),
-            detail: WireJson::obj([
-                ("invariant", WireJson::Str(inv.qname.clone())),
-                ("target_kind", WireJson::Str("invariant".to_owned())),
-                ("detail", WireJson::Str(detail)),
-            ]),
+            detail: archsig_ir::finding_detail::invariant_violated_detail(
+                &inv.qname,
+                &BTreeMap::new(),
+                detail,
+            ),
             locations: locs,
         });
     }
@@ -519,10 +524,8 @@ fn finalize_partial_result(
     {
         if acc.has_contingent || (acc.undet_findings.is_empty() && !missing_slot_entries.is_empty())
         {
-            let slot_names: Vec<String> = missing_slot_entries
-                .iter()
-                .map(|m| format!("{}.{}.{}", m.snapshot, m.subject, m.field))
-                .collect();
+            let msg = format!("unobserved slot(s) prevent definitive verification on `{snap_id}`");
+            let slot_names = crate::shigure_bridge::missing_slot_labels(&missing_slot_entries);
             let locs = missing_slot_entries
                 .iter()
                 .flat_map(|m| m.suggested_locations.clone())
@@ -532,11 +535,12 @@ fn finalize_partial_result(
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                title: format!("unobserved slot(s) prevent definitive verification on `{snap_id}`"),
-                detail: WireJson::obj([(
-                    "slots",
-                    WireJson::Arr(slot_names.into_iter().map(WireJson::Str).collect()),
-                )]),
+                title: msg.clone(),
+                detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                    msg,
+                    slot_names,
+                    &[],
+                ),
                 locations: locs,
             });
         }

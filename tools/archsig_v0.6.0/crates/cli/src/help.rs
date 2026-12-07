@@ -1,4 +1,4 @@
-//! `help` サブコマンド実装（全 15 コマンド・サブコマンドモード一覧）。
+//! `help` サブコマンド実装（全 16 コマンド・サブコマンドモード一覧）。
 
 use crate::args::{GlobalOpts, HelpOpts};
 use crate::cmd_maint::{CmdResult, noncompute_envelope};
@@ -63,11 +63,12 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         },
         CmdHelp {
             name: "solve",
-            usage: "archsig solve --change DECL [--snapshot ID] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]",
+            usage: "archsig solve --change DECL [--snapshot ID] [--diagnose] [--optimize ...] [--future-req DECL] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
             modes: &[
                 ("default", "--change DECL [--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]"),
                 ("optimize", "--change DECL --optimize scope|cost [--snapshot ID] [--target DECL]... [--bind ...]"),
                 ("future-req", "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--target DECL]..."),
+                ("why-not", "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--target DECL]... [--bind ...]"),
             ],
         },
         CmdHelp {
@@ -116,6 +117,11 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             modes: &[("default", "<HANDLE>[#<IDX>] [--evidence] [--candidate IDX]")],
         },
         CmdHelp {
+            name: "explain",
+            usage: "archsig explain <HANDLE>[#<IDX>] [--candidate IDX]",
+            modes: &[("default", "<HANDLE>[#<IDX>] [--candidate IDX]")],
+        },
+        CmdHelp {
             name: "tla",
             usage: "archsig tla (export --law-module MOD --out DIR ... | ingest --mapping PATH --tlc-log PATH --map PATH ...)",
             modes: &[
@@ -160,7 +166,7 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        None => "ArchSig v0.6.0 unified AI-native architecture CLI (15 commands)".to_owned(),
+        None => "ArchSig v0.6.0 unified AI-native architecture CLI (16 commands)".to_owned(),
     };
     let list_json: Vec<WireJson> = match selected {
         Some(c) => vec![WireJson::obj([

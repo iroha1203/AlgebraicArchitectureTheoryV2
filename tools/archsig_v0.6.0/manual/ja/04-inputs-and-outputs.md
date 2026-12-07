@@ -23,9 +23,9 @@
 主なトップレベル欄:
 - `format` (`"archsig.response/1"`), `semantics` (`"archsig/0.6.0"`), `command`
 - `verdict`（`"established"`, `"refuted"`, `"undetermined"`, `"usage"`, `"invalid"`, `"unsupported"`, `"error"`, `"interrupted"`）, `exit_code`, `interrupt_kind`
-- `handle`: `.archsig/store/<handle>.json` に保存された結果ハンドル（非計算コマンドや開始前エラーでは `null`）
+- `handle`: `.archsig/store/<handle>.json` に保存された結果ハンドル（非計算コマンドや開始前エラーでは `null`、`show` と `explain` は参照元の `handle`/`evidence_ref`/`proof_scope` を保持）
 - `summary`: 1 行要約文
-- `findings[]`: `id`, `kind`（11 種）, `severity`, `code`, `title`, `detail`, `locations[]`（1-based 行範囲・`origin_id`・`origin_mode`・`origin_kind`）
+- `findings[]`: `id`, `kind`（11 種）, `severity`, `code`, `title`, `detail`（種別ごとの厳格な `Object` スキーマを強制検証）, `locations[]`（1-based 行範囲・`origin_id`・`origin_mode`・`origin_kind`）
 - `candidates[]`: 複数候補・最小根拠・移行ステップ等（`<handle>#0`, `<handle>#1` で次段参照可能）
 - `missing_slots[]`: 欠測スロット一覧（`snapshot`, `subject`, `field`, `field_type`, `suggested_locations`）
 - `next_actions[]`: 次の一手（`run_command` / `record_observation` / `run_tla` / `adjust_limit` / `ask_human`）
@@ -49,6 +49,8 @@
 | `143` | `interrupted` | `SIGTERM` 中断（`interrupt_kind: "SIGTERM"`） |
 
 ## 4. 人間向け整形出力（`-H` / `--human`）と監査証跡（`evidence.json`）
+
+`archsig explain <handle> -H` は判定根拠を `Observed Facts & Sources` / `Applicability Checks` / `Backends & Evidence Summary` / `Re-evaluation & Verification` の 4 セクションで整形表示します。その他のコマンドも含め、`-H` / `--human` は共通フォーマッタで以下を出力します:
 
 ```text
 [REFUTED] solve (h_sol_9f2a4c) — exit 1

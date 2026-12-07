@@ -488,10 +488,9 @@ pub(crate) fn run_diff_revision(
             .iter()
             .any(|f| f.severity == archsig_ir::Severity::Blocking)
     {
-        let rev_detail = certificates
-            .get("revision")
-            .cloned()
-            .unwrap_or_else(|| WireJson::Obj(Default::default()));
+        let rev_detail = certificates.get("revision").cloned().unwrap_or_else(|| {
+            archsig_ir::finding_detail::detail_text("revision backend refuted snapshot transition")
+        });
         findings.push(archsig_ir::Finding {
             id: "diff.revision.refuted".to_owned(),
             kind: archsig_ir::FindingKind::Regression,

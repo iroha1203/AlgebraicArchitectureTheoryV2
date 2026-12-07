@@ -43,7 +43,8 @@ private def shape : FiniteDiagramPresentation.{0} where
   left r := nomatch r
   right r := nomatch r
 
-private abbrev spec : PolynomialDiagramSpec ℤ where
+/-- The original two-vertex specification used in the comparison examples. -/
+abbrev spec : PolynomialDiagramSpec ℤ where
   shape := shape
   signature _ := signature
   sortFinite _ := inferInstanceAs (Finite Unit)
@@ -85,8 +86,10 @@ private abbrev spec : PolynomialDiagramSpec ℤ where
   extraEquation _ := X (.inr (.inr ⟨false, 0⟩)) - X (.inr (.inr ⟨true, 0⟩))
   unitValue _ := 1
 
-private abbrev edge : spec.shape.Edge := ⟨false, true, ⟨(), rfl, rfl⟩⟩
-private abbrev two : localCover.I₀ := (0 : Fin 2)
+/-- The original rank-one generator from the first vertex to the second. -/
+abbrev edge : spec.shape.Edge := ⟨false, true, ⟨(), rfl, rfl⟩⟩
+/-- The member of the cover obtained by inverting two. -/
+abbrev two : localCover.I₀ := (0 : Fin 2)
 private abbrev three : localCover.I₀ := (1 : Fin 2)
 private abbrev chartTest (r : localCover.I₀) := PolynomialEvaluationChart.coverTest integralTest localCover r
 private abbrev R (r : localCover.I₀) : Type := Γ(localCover.X r, ⊤)
@@ -194,10 +197,12 @@ private theorem transition_one (r l : localCover.I₀) (v : spec.shape.Vertex) :
     (originalPairwise.comparison r l).matrices v () = 1 :=
   congrFun ((overlapIdentity r l).property v) ()
 
-private abbrev a (v : spec.shape.Vertex) : Interpretation (spec.theory v) (spec.theory v) :=
+/-- The identity representative at each original vertex. -/
+abbrev a (v : spec.shape.Vertex) : Interpretation (spec.theory v) (spec.theory v) :=
   Interpretation.identity (spec.theory v)
 
-private def sign (neg : Bool) (r : localCover.I₀) (v : spec.shape.Vertex) :
+/-- The preserving GL with the given sign in the actual original chart frame. -/
+def sign (neg : Bool) (r : localCover.I₀) (v : spec.shape.Vertex) :
     ChartVertexGL originalPairwise originalPairwise r v v (a v) (fun _ => rfl) where
   matrices _ := if neg then -1 else 1
   total_comm _ _ _ i := nomatch i
@@ -237,7 +242,8 @@ theorem sign_overlap_positive (r l : localCover.I₀) (v : spec.shape.Vertex) :
   dsimp only [rankCastGL, sign]
   simp only [if_true, transition_one r l v, mapNegOne, one_mul, mul_one]
 
-private abbrev mixedSign (r : localCover.I₀) (v : spec.shape.Vertex) :=
+/-- The chart GL obtained by changing the target sign on the first cover member. -/
+abbrev mixedSign (r : localCover.I₀) (v : spec.shape.Vertex) :=
   sign (match v with
     | false => true
     | true => (show Fin 2 from r) == (1 : Fin 2)) r v
@@ -272,10 +278,13 @@ private theorem generator_one (r : localCover.I₀) :
   fin_cases j
   simp [originalData]
 
-private abbrev α (v : spec.shape.Vertex) : spec.theory v ≅ spec.theory v := Iso.refl _
-private theorem ha (v : spec.shape.Vertex) : Theory.ofInterpretation (a v) = (α v).hom :=
+/-- The identity theory isomorphism at each original vertex. -/
+abbrev α (v : spec.shape.Vertex) : spec.theory v ≅ spec.theory v := Iso.refl _
+/-- The representative induces the prescribed theory isomorphism. -/
+theorem ha (v : spec.shape.Vertex) : Theory.ofInterpretation (a v) = (α v).hom :=
   Theory.ofInterpretation_id _
-private theorem q :
+/-- The original theory square for the rank-one generator. -/
+theorem q :
     Theory.ofInterpretation (spec.interpretation edge) ≫ (α true).hom =
       (α false).hom ≫ Theory.ofInterpretation (spec.interpretation edge) :=
   (Category.comp_id _).trans (Category.id_comp _).symm

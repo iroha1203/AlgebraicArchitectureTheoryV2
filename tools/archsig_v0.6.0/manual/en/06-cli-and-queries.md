@@ -1,8 +1,8 @@
-# Chapter 6: CLI Command Reference (All 15 Commands)
+# Chapter 6: CLI Command Reference (All 16 Commands)
 
 [<- Chapter 5: Practical Use Cases](05-use-cases.md) | [Back to Contents](README.md) | [Next: Troubleshooting ->](07-troubleshooting.md)
 
-## 1. All 15 Commands
+## 1. All 16 Commands
 
 All flags support both `--flag value` and `--flag=value`. Run `archsig help <COMMAND>` for command-specific synopsis.
 
@@ -14,12 +14,13 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Setup & Maintenance | `record` | Atomically update `.archmap` and `archsig.lock` under `.archsig/write.lock`: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | Setup & Maintenance | `status` | Run static checks, list declarations/missing slots, check lock freshness: `archsig status [--freshness]` |
 | Core Compute | `verify` | Verify invariants, evaluate views, run partial/all-word/closed-scope checks: `archsig verify [--snapshot S] [--target DECL]... [--eval VIEW \| --on H \| --all-words \| --closed-scope]` |
-| Core Compute | `solve` | Search repairs, minimal edit scopes, Pareto frontiers, diagnostics, future-req: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]` |
+| Core Compute | `solve` | Search repairs, minimal edit scopes, Pareto frontiers, diagnostics, future-req, why-not: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | Core Compute | `compose` | Assemble, merge PR handles, complete visibility, swap internals, migrate, compare reading resolutions: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | Core Compute | `triage` | Triage conflicting source candidates and contextual aliases: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
 | Core Compute | `plan-obs` | Track missing dependencies, multi-interpretation plans, linear realization, fiber sufficiency: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | Core Compute | `diff` | Compute dependency impact and compare snapshots/candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | Inspection & Bridge | `show` | Inspect saved handle details, candidate assignments, and `evidence.json`: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
+| Inspection & Bridge | `explain` | Explain verdict grounds offline (observed facts, scope, backends/certificates, `ir_sync`): `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]` (`-H` renders 4 sections) |
 | Inspection & Bridge | `tla` (`export` / `ingest`) | Bidirectional TLA+/TLC bridge from Unified IR: `archsig tla export ...` / `archsig tla ingest ...` |
 | Info | `version` | Emit binary version and `semantics: "archsig/0.6.0"`: `archsig version` |
 | Info | `help` | List commands and global flags: `archsig help [COMMAND]` |

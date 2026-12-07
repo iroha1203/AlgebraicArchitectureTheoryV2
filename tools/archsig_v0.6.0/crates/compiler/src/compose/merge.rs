@@ -9,7 +9,7 @@ use crate::poly_lower::{
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, run_shigure_guarded,
+    finalize_compute_outcome, finalize_interrupted, make_undetermined_finding, run_shigure_guarded,
     slot_keys_to_missing_slots,
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
@@ -195,15 +195,13 @@ fn run_merge_two_diagram(
                 verdict: Verdict::Undetermined,
                 interrupt_kind: None,
                 summary: "PR merge depends on missing base snapshot slot(s)".to_owned(),
-                findings: vec![Finding {
-                    id: "f_merge_missing".to_owned(),
-                    kind: FindingKind::UndeterminedReason,
-                    severity: Severity::Blocking,
-                    code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                    title: "base snapshot missing slot(s) prevent deterministic merge".to_owned(),
-                    detail: WireJson::Obj(Default::default()),
-                    locations: Vec::new(),
-                }],
+                findings: vec![make_undetermined_finding(
+                    "f_merge_missing",
+                    UndeterminedCode::UnobservedDependency,
+                    "base snapshot missing slot(s) prevent deterministic merge",
+                    "PR merge depends on missing base snapshot slot(s)",
+                    &mslots,
+                )],
                 candidates: Vec::new(),
                 missing_slots: mslots,
                 next_actions: vec![NextAction::RunCommand {
@@ -431,16 +429,13 @@ fn run_merge_two_diagram(
                             interrupt_kind: None,
                             summary: "merged invariant re-evaluation depends on missing slot(s)"
                                 .to_owned(),
-                            findings: vec![Finding {
-                                id: "f_merge_reeval_missing".to_owned(),
-                                kind: FindingKind::UndeterminedReason,
-                                severity: Severity::Blocking,
-                                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                                title: "missing slot(s) in merged invariant re-evaluation"
-                                    .to_owned(),
-                                detail: WireJson::Obj(Default::default()),
-                                locations: Vec::new(),
-                            }],
+                            findings: vec![make_undetermined_finding(
+                                "f_merge_reeval_missing",
+                                UndeterminedCode::UnobservedDependency,
+                                "missing slot(s) in merged invariant re-evaluation",
+                                "merged invariant re-evaluation depends on missing slot(s)",
+                                &mslots,
+                            )],
                             candidates: Vec::new(),
                             missing_slots: mslots,
                             next_actions: vec![NextAction::RunCommand {
