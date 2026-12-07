@@ -8,6 +8,10 @@ law OrgRules using OrgSchema {
     i.total == 5
   }
 
+  invariant required pos_shadow(i: Inv) {
+    i.shadow == 5
+  }
+
   correspondence link_map(o: Order -> i: Inv) {
     map o.id -> i.oid;
     map o.amt -> i.total;
@@ -15,6 +19,10 @@ law OrgRules using OrgSchema {
 
   change chg_inv(i: Inv, dt: Q) {
     allow i.total = i.total + dt;
+  }
+
+  change chg_shadow(i: Inv, ds: Q) {
+    allow i.shadow = i.shadow + ds;
   }
 
   migration rollout(i: Inv) {

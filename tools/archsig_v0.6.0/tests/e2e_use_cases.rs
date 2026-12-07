@@ -687,3 +687,277 @@ archmap WorkspaceMap using ArchSigCrates {
     );
     Ok(())
 }
+
+#[test]
+fn nfr6_self_model_type_ast_lowering_preservation_and_non_circularity() -> TRes {
+    // NFR 6: ArchSig 自身の型・構文木・IR 変換規則の自己表現、保存検査、独立再評価検算、非循環性。
+    let ws = TempWs::new("self_model_lowering")?;
+    ws.write(
+        "crates/compiler/src/lib.rs",
+        "pub fn lower_ast_to_ir() {}\n",
+    )?;
+    let schema = r#"
+schema ArchSigSelfModel version 1 {
+  data TySort "ArchSig expression type" {
+    TyBool "boolean type";
+    TyIntZ "integer Z type";
+    TyRatQ "rational Q type";
+    TyData "algebraic data type";
+    TyRecord "entity record type";
+  }
+
+  data AstKind "ArchSig surface AST node kind" {
+    AstLiteral "literal expression";
+    AstFieldRef "entity field access";
+    AstLinearCmp "linear comparison";
+    AstChangeAllow "change allow clause";
+    AstInvariant "invariant declaration";
+  }
+
+  data IrTarget "ArchSig lowered IR family" {
+    IrLinearPoly "linear polynomial IR";
+    IrBoolFormula "boolean formula IR";
+    IrAffineUpdate "affine transition IR";
+  }
+
+  entity LoweringStep "ArchSig AST-to-IR lowering rule" {
+    ast_kind: AstKind "source AST construct";
+    input_ty: TySort "source expression type";
+    target_ir: IrTarget "lowered IR family";
+    output_ty: TySort "lowered IR expression type";
+    arity_before: Q "surface term arity";
+    arity_after: Q "lowered IR term arity";
+    ring_tag: Z "scalar ring tag";
+    ir_ring_tag: Z "lowered IR ring tag";
+  }
+}
+"#;
+    let law = r#"
+law ArchSigLoweringLaw using ArchSigSelfModel {
+  invariant required type_preserved(r: LoweringStep) {
+    r.input_ty == r.output_ty
+  }
+
+  invariant required ring_preserved(r: LoweringStep) {
+    r.ring_tag == r.ir_ring_tag
+  }
+
+  invariant required arity_preserved(r: LoweringStep) {
+    r.arity_before == r.arity_after
+  }
+
+  invariant required linear_cmp_targets_poly(r: LoweringStep) when r.ast_kind == AstLinearCmp {
+    r.target_ir == IrLinearPoly
+  }
+
+  operation lower_retag(r: LoweringStep, d: Q) {
+    r.arity_before' = r.arity_before + d;
+    r.arity_after' = r.arity_after + d;
+  }
+
+  change repair_lowering_arity(r: LoweringStep, da: Q) {
+    allow r.arity_after = r.arity_after + da;
+  }
+}
+"#;
+    let map = r#"
+archmap ArchSigCompilerMap using ArchSigSelfModel {
+  origin compiler_src observed via static_analysis @ "crates/compiler/src/lib.rs:1-1";
+
+  snapshot clean_lowering by compiler_src {
+    subject lit_bool: LoweringStep {
+      ast_kind = AstLiteral;
+      input_ty = TyBool;
+      target_ir = IrBoolFormula;
+      output_ty = TyBool;
+      arity_before = 1;
+      arity_after = 1;
+      ring_tag = 0;
+      ir_ring_tag = 0;
+    }
+
+    subject field_q: LoweringStep {
+      ast_kind = AstFieldRef;
+      input_ty = TyRatQ;
+      target_ir = IrLinearPoly;
+      output_ty = TyRatQ;
+      arity_before = 1;
+      arity_after = 1;
+      ring_tag = 2;
+      ir_ring_tag = 2;
+    }
+
+    subject lin_cmp_q: LoweringStep {
+      ast_kind = AstLinearCmp;
+      input_ty = TyRatQ;
+      target_ir = IrLinearPoly;
+      output_ty = TyRatQ;
+      arity_before = 2;
+      arity_after = 2;
+      ring_tag = 2;
+      ir_ring_tag = 2;
+    }
+
+    subject chg_allow_q: LoweringStep {
+      ast_kind = AstChangeAllow;
+      input_ty = TyRatQ;
+      target_ir = IrAffineUpdate;
+      output_ty = TyRatQ;
+      arity_before = 2;
+      arity_after = 2;
+      ring_tag = 2;
+      ir_ring_tag = 2;
+    }
+
+    subject inv_z: LoweringStep {
+      ast_kind = AstInvariant;
+      input_ty = TyIntZ;
+      target_ir = IrLinearPoly;
+      output_ty = TyIntZ;
+      arity_before = 2;
+      arity_after = 2;
+      ring_tag = 1;
+      ir_ring_tag = 1;
+    }
+  }
+
+  snapshot drifted_lowering extends clean_lowering by compiler_src {
+    subject drifted_cmp: LoweringStep {
+      ast_kind = AstLinearCmp;
+      input_ty = TyRatQ;
+      target_ir = IrLinearPoly;
+      output_ty = TyRatQ;
+      arity_before = 3;
+      arity_after = 1;
+      ring_tag = 2;
+      ir_ring_tag = 2;
+    }
+  }
+
+  snapshot drifted_single by compiler_src {
+    subject drifted_cmp: LoweringStep {
+      ast_kind = AstLinearCmp;
+      input_ty = TyRatQ;
+      target_ir = IrLinearPoly;
+      output_ty = TyRatQ;
+      arity_before = 3;
+      arity_after = 1;
+      ring_tag = 2;
+      ir_ring_tag = 2;
+    }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+
+    let fmt_out = run_bin(&ws, &["fmt"])?;
+    assert_eq!(fmt_out.exit_code, 0, "stdout={}", fmt_out.stdout);
+    let fmt_chk = run_bin(&ws, &["fmt", "--check"])?;
+    assert_eq!(fmt_chk.exit_code, 0, "stdout={}", fmt_chk.stdout);
+
+    // 1. 正常な自己モデル（型・構文木・IR 変換規則）の検査成立
+    let clean = parse_envelope(&run_bin(&ws, &["verify", "--snapshot", "clean_lowering"])?)?;
+    assert_eq!(str_field(&clean, "verdict")?, "established");
+    assert_eq!(num_field(&clean, "exit_code")?, 0);
+
+    // 2. 全語（任意ステップ長）にわたる保存性検査（--all-words）
+    let pres = run_bin(
+        &ws,
+        &[
+            "verify",
+            "--snapshot",
+            "clean_lowering",
+            "--target",
+            "ArchSigLoweringLaw.arity_preserved",
+            "--all-words",
+            "--entity",
+            "ArchSigSelfModel.LoweringStep",
+            "--param-val",
+            "d=1",
+        ],
+    )?;
+    assert_eq!(pres.exit_code, 0, "stdout={}", pres.stdout);
+    let pres_env = parse_envelope(&pres)?;
+    assert_eq!(str_field(&pres_env, "verdict")?, "established");
+    let pres_scope = field(&pres_env, "proof_scope")?;
+    assert_eq!(
+        field(pres_scope, "reevaluation_verified")?.value,
+        archsig_common::json::JValue::Bool(true)
+    );
+
+    // 3. 変換後 arity 乖離の反証と solve → verify --on 独立再評価検算
+    let bad = run_bin(&ws, &["verify", "--snapshot", "drifted_lowering"])?;
+    assert_eq!(bad.exit_code, 1, "stdout={}", bad.stdout);
+    let bad_env = parse_envelope(&bad)?;
+    assert_eq!(str_field(&bad_env, "verdict")?, "refuted");
+    assert!(bad.stdout.contains("drifted_cmp"), "stdout={}", bad.stdout);
+    assert!(
+        bad.stdout.contains("arity_preserved"),
+        "stdout={}",
+        bad.stdout
+    );
+
+    let slv = run_bin(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "ArchSigLoweringLaw.repair_lowering_arity",
+            "--target",
+            "ArchSigLoweringLaw.arity_preserved",
+            "--snapshot",
+            "drifted_single",
+        ],
+    )?;
+    assert_eq!(slv.exit_code, 0, "stdout={}", slv.stdout);
+    let slv_env = parse_envelope(&slv)?;
+    assert_eq!(str_field(&slv_env, "verdict")?, "established");
+    assert!(!arr_field(&slv_env, "candidates")?.is_empty());
+    let slv_scope = field(&slv_env, "proof_scope")?;
+    assert_eq!(
+        field(slv_scope, "reevaluation_verified")?.value,
+        archsig_common::json::JValue::Bool(true)
+    );
+    let handle = str_field(&slv_env, "handle")?;
+
+    let reeval = run_bin(&ws, &["verify", "--on", &format!("{handle}#0")])?;
+    assert_eq!(reeval.exit_code, 0, "stdout={}", reeval.stdout);
+    let reeval_env = parse_envelope(&reeval)?;
+    assert_eq!(str_field(&reeval_env, "verdict")?, "established");
+
+    // 4. 非循環性: 自己検査結果の識別子を入力事実へ再投入する循環を conclusion_injection (exit 65) で拒否
+    let ws_circ = TempWs::new("self_model_circular")?;
+    let circ_schema = r#"
+schema CircularSelfModel version 1 {
+  entity LoweringStep "circular self-check injection" {
+    is_established: Bool "forbidden self-check verdict injected into input";
+  }
+}
+"#;
+    let circ_law = r#"
+law CircularLaw using CircularSelfModel {
+  invariant required self_ok(r: LoweringStep) {
+    r.is_established
+  }
+}
+"#;
+    let circ_map = r#"
+archmap CircularMap using CircularSelfModel {
+  origin compiler_src observed via static_analysis @ "src/main.rs:1-1";
+  snapshot v0 by compiler_src {
+    subject s0: LoweringStep { is_established = true; }
+  }
+}
+"#;
+    ws_circ.setup_ws(circ_schema, circ_law, circ_map)?;
+    let circ_out = run_bin(&ws_circ, &["verify"])?;
+    assert_eq!(circ_out.exit_code, 65, "stdout={}", circ_out.stdout);
+    let circ_env = parse_envelope(&circ_out)?;
+    assert_eq!(str_field(&circ_env, "verdict")?, "invalid");
+    assert!(
+        circ_out.stdout.contains("conclusion_injection"),
+        "stdout={}",
+        circ_out.stdout
+    );
+    Ok(())
+}

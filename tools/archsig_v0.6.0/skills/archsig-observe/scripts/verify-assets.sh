@@ -235,9 +235,15 @@ run_expect "uc6_visibility" 0 "$ws" "$cli" compose --visibility --expose OrgRule
 assert_contains "uc6_visibility" '"verdict":"established"'
 run_expect "uc6_migrate" 0 "$ws" "$cli" compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2 --snapshots v_inv
 assert_contains "uc6_migrate" '"verdict":"established"'
-run_expect "uc6_solve_a" 0 "$ws" "$cli" solve --change OrgRules.chg_inv --snapshot v_low
+run_expect "uc6_solve_a" 0 "$ws" "$cli" solve --change OrgRules.chg_inv --target OrgRules.pos_total --snapshot v_low
 h6a=$(extract_handle "$work/uc6_solve_a.stdout")
-run_expect "uc6_merge" 0 "$ws" "$cli" compose --merge "${h6a}#0" "${h6a}#0"
+run_expect "uc6_solve_b" 0 "$ws" "$cli" solve --change OrgRules.chg_shadow --target OrgRules.pos_shadow --snapshot v_low
+h6b=$(extract_handle "$work/uc6_solve_b.stdout")
+if [ -z "$h6a" ] || [ -z "$h6b" ] || [ "$h6a" = "$h6b" ]; then
+    echo "FAIL [uc6_merge_distinct_handles]: expected non-empty distinct handles (h6a='$h6a', h6b='$h6b')" >&2
+    exit 1
+fi
+run_expect "uc6_merge" 0 "$ws" "$cli" compose --merge "${h6a}#0" "${h6b}#0"
 assert_contains "uc6_merge" '"verdict":"established"'
 pass_case "uc6"
 
