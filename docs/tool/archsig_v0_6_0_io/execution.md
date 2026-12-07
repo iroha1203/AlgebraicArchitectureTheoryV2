@@ -117,7 +117,7 @@ archsig record --map maps/billing.archmap --trace legacy_fsm --on Invoice \
 ```
 
 * 主要フラグ: `--map`, `--batch <FILE|->`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--candidate`, `--alias S1==S2`, `--remove subject|field|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
-* `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は `--origin ID` による由来絞り込みを受け付ける。
+* `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は単独除去時に `--origin ID` で由来絞り込みでき、`--extends` や `--set` との併用時は `TARGET@origin` で由来を指定できる（省略時は全由来を対象とする）。
 * `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。
 * 既存ロック済みアンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
 

@@ -200,6 +200,79 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
         "expected subject_type_mismatch, got {:?}",
         env.issues
     );
+
+    // `--set` なしで既存非空 subject に新しい `--at` だけを付ける再指定は
+    // 孤立アンカーを `archsig.lock` に残さず exit 65 (`subject_anchor_without_fields`) で拒否し、
+    // 一方 `--set` なしの空 subject に新しい `--at` を付ける場合は `subject` 本体へ書き込まれる
+    let lock_before = fs::read_to_string(ws.root.join("archsig.lock"))?;
+    let no_fields_new_at = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:4-4",
+            "--subject",
+            "inv1:Invoice",
+        ],
+    );
+    assert_eq!(no_fields_new_at.exit_code, 65, "{}", no_fields_new_at.stdout);
+    let nf_env = parse_env(&no_fields_new_at)?;
+    assert!(
+        nf_env
+            .issues
+            .iter()
+            .any(|i| i.code == "subject_anchor_without_fields")
+    );
+    assert_eq!(fs::read_to_string(ws.root.join("archsig.lock"))?, lock_before);
+
+    let add_empty_subj = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--subject",
+            "inv_empty:Invoice",
+        ],
+    );
+    assert_eq!(add_empty_subj.exit_code, 0, "{}", add_empty_subj.stdout);
+    let attach_empty_at = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:4-4",
+            "--subject",
+            "inv_empty:Invoice",
+        ],
+    );
+    assert_eq!(attach_empty_at.exit_code, 0, "{}", attach_empty_at.stdout);
+    let map_after = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(map_after.contains("subject inv_empty: Invoice by sa @ \"src/main.rs:4-4\""));
+    let locked_cli = cli(&ws, &["lock", "--check"]);
+    assert_eq!(locked_cli.exit_code, 0, "lock --check: {}", locked_cli.stdout);
     Ok(())
 }
 
@@ -246,6 +319,26 @@ fn remove_candidate_with_origin_filter_preserves_other_origins() -> TRes {
     let cands = &checked.archmap.snapshots["s1"].candidates;
     assert_eq!(cands.len(), 1);
     assert_eq!(cands[0].origin_id, "llm_two");
+
+    // `--extends` 併用時は明示 `@origin`（`TARGET@origin`）で特定由来のみ除去できること
+    let rem_ext = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "s2",
+            "--extends",
+            "s1",
+            "--origin",
+            "sa_one",
+            "--remove",
+            "candidate",
+            "inv1.discount@llm_two",
+        ],
+    );
+    assert_eq!(rem_ext.exit_code, 0, "extends remove failed: {}", rem_ext.stdout);
+    let updated_ext = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(updated_ext.contains("remove candidate inv1.discount by llm_two;"));
     Ok(())
 }
 
@@ -507,6 +600,59 @@ fn field_only_anchors_do_not_leak_unrelated_field_location_into_verify() -> TRes
                     .any(|loc| loc.path == "src/main.rs" && loc.line_start == 1)
         }),
         "unrelated field line 1 should not leak into verify locations: {:?}",
+        env.findings
+    );
+    Ok(())
+}
+
+#[test]
+fn upsert_subject_cross_origin_uses_new_origin_anchor_instead_of_first_container_anchor() -> TRes {
+    let ws = TempWs::new("cross_origin_upsert")?;
+    ws.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        r#"archmap M using Billing {
+  origin o1 observed via static_analysis @ "src/main.rs:1-1";
+  origin o2 observed via static_analysis @ "src/main.rs:4-4";
+  snapshot s1 by o1 {
+    subject inv1: Invoice by o1 @ "src/main.rs:1-1" {
+      amount = 10;
+    }
+  }
+}
+"#,
+    )?;
+    let out = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "o2",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=50",
+        ],
+    );
+    assert_eq!(out.exit_code, 0, "cross-origin upsert failed: {}", out.stdout);
+
+    let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
+    assert_eq!(ver.exit_code, 1);
+    let env = parse_env(&ver)?;
+    let has_o2_anchor = env.findings.iter().any(|f| {
+        f.locations
+            .iter()
+            .any(|loc| loc.origin_id == "o2" && loc.line_start == 4)
+    });
+    assert!(
+        has_o2_anchor,
+        "expected o2 field to resolve o2 anchor at line 4, got: {:?}",
         env.findings
     );
     Ok(())

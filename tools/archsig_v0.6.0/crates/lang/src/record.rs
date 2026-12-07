@@ -637,8 +637,22 @@ fn apply_single_action(
                     }
                     let origin_differs =
                         subject.by_origin.is_some() && existing.by_origin != subject.by_origin;
-                    let anchor_differs =
-                        subject.anchor.is_some() && existing.anchor.as_ref().map(|a| &a.raw) != subject.anchor.as_ref().map(|a| &a.raw);
+                    let anchor_differs = subject.anchor.is_some()
+                        && existing.anchor.as_ref().map(|a| &a.raw)
+                            != subject.anchor.as_ref().map(|a| &a.raw);
+                    if subject.assigns.is_empty() && anchor_differs {
+                        if existing.anchor.is_none() && existing.assigns.is_empty() {
+                            existing.anchor = subject.anchor.take();
+                        } else {
+                            return Err(LangError::invalid(
+                                "subject_anchor_without_fields",
+                                format!(
+                                    "cannot attach a new `--at` anchor to existing subject `{}` without `--set` field assignments",
+                                    subject.id
+                                ),
+                            ));
+                        }
+                    }
                     for mut fa in subject.assigns {
                         if origin_differs && fa.by_origin.is_none() {
                             fa.by_origin = subject.by_origin.clone();
@@ -651,9 +665,6 @@ fn apply_single_action(
                         } else {
                             existing.assigns.push(fa);
                         }
-                    }
-                    if existing.anchor.is_none() && !anchor_differs {
-                        existing.anchor = subject.anchor.take();
                     }
                 }
             } else if let Some((anc_ty, anc_owner)) =

@@ -696,10 +696,11 @@ fn materialize_snapshot(
                 };
                 apply_assigns(&subj.assigns, &mut actx)?;
                 if let Some(ms) = subjects.get(&subj.id) {
-                    let eff_subj_anchor = ms
-                        .anchor
-                        .as_ref()
-                        .or_else(|| ms.fields.values().find_map(|f| f.anchor.as_ref()));
+                    let eff_subj_anchor = ms.anchor.as_ref().or_else(|| {
+                        ms.fields
+                            .values()
+                            .find_map(|f| (f.origin_id == orig.id).then_some(f.anchor.as_ref()).flatten())
+                    });
                     check_fact_origin_anchor(
                         orig,
                         eff_subj_anchor,

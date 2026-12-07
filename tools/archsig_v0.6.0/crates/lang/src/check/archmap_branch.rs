@@ -524,10 +524,15 @@ pub(super) fn apply_assigns(
         let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
         let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
         check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
+        let field_uses_container_anchor = a.by_origin.as_deref().is_none_or(|id| id == ctx.def_orig);
         let eff_anchor = a
             .anchor
             .clone()
-            .or_else(|| ctx.container_anchor.cloned())
+            .or_else(|| {
+                field_uses_container_anchor
+                    .then(|| ctx.container_anchor.cloned())
+                    .flatten()
+            })
             .or_else(|| orig.anchor.clone());
         if !matches!(a.value.kind, ValueExprKind::Missing) || a.anchor.is_some() {
             check_fact_origin_anchor(

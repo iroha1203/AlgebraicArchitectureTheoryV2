@@ -218,6 +218,21 @@ fn fact_level_anchors_parse_fmt_check_and_relocate() {
 "#;
     let err_unused = check_inline_in(&td, schema, law, unused_unanchored_map).unwrap_err();
     assert_eq!(err_unused.code, "observed_requires_anchor");
+
+    // 5. 異種 origin のフィールドアンカーが subject 側の unanchored observed を救済しないこと
+    let cross_origin_leak_map = r#"archmap M using S {
+  origin o_a observed via static_analysis;
+  origin o_b observed via static_analysis @ "src/app.rs:1-1";
+  origin seed_o observed via static_analysis @ "src/app.rs:2-2";
+  snapshot s1 by seed_o {
+    subject a: Item by o_a {
+      state = State.Open by o_b @ "src/app.rs:1-1";
+    }
+  }
+}
+"#;
+    let err_cross = check_inline_in(&td, schema, law, cross_origin_leak_map).unwrap_err();
+    assert_eq!(err_cross.code, "observed_requires_anchor");
 }
 
 #[test]
