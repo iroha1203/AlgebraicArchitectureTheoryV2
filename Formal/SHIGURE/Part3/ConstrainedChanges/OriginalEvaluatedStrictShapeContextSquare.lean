@@ -13,6 +13,10 @@ variable {B : Type b} [Category.{hb} B]
   {P : Pseudofunctor (LocallyDiscrete B) Cat.{hp,p}}
   {Q : Pseudofunctor (LocallyDiscrete B) Cat.{hq,q}}
 
+/-- The source and target display categories can live in different
+universes. The existing conversion to a mathlib strong transformation
+requires one shared target Cat. This pointwise cell uses the existing
+diagram-cell whiskering, vertical composition and inverse laws. -/
 private structure DisplayCell (L R : FamilyComparison P Q) where
   iso : ∀ S, L.app S ≅ R.app S
   naturality : ∀ {S T : B} (f : S ⟶ T) (x : P.obj (.mk S)),

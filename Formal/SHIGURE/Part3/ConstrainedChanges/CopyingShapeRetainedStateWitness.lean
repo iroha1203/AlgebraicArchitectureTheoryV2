@@ -26,6 +26,7 @@ selector, now justified by the state that remains in the proper reduct. -/
 def originalRetainedStateGamma : originalRetainedState ⟶ flippedRetainedState :=
   ⟨basedOriginalGamma, 𝟙 _, Subsingleton.elim _ _⟩
 
+/-- Forgetting the evaluation reads the same original record arrow. -/
 theorem originalRetainedStateGamma_original :
     originalRetainedStateGamma.fst = anchorGamma.fst := rfl
 
@@ -60,6 +61,7 @@ private def restoreRetainedState : AnchorRetainedState ⥤ AnchorRetainedStrict 
 def stateStrictPositive : sourceFiber jointRetainedStateFamily.2 anchor.base :=
   restoreRetainedState.obj originalRetainedState
 
+/-- Restore the flipped original record with the same retained-state value. -/
 def stateStrictFlipped : sourceFiber jointRetainedStateFamily.2 anchor.base :=
   restoreRetainedState.obj flippedRetainedState
 

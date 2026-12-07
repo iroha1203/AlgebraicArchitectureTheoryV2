@@ -6,6 +6,7 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture
 open AlgebraicGeometry CategoryTheory Opposite SemanticChanges DeclarationContext
 
+/-- The same original state name in the retained declaration context. -/
 abbrev retainedStateSort := CopyingBooleanRelationContext.stateName
 
 /-- The smaller declaration context keeps this very same state sort. -/
@@ -53,9 +54,11 @@ def retainedStateValue (S : Coefficients) : Bool :=
 def restrictedStateValue (S : Coefficients) : Bool :=
   @decide (Nonempty (RestrictedStateSections S.hom.unop)) (Classical.propDecidable _)
 
+/-- The actual source state sheaf has a section in every test. -/
 theorem retainedStateValue_true (S : Coefficients) : retainedStateValue S = true :=
   @decide_eq_true _ (Classical.propDecidable _) (retainedStateSection S.hom.unop)
 
+/-- The actual proper reduct retains a section in every test. -/
 theorem restrictedStateValue_true (S : Coefficients) : restrictedStateValue S = true :=
   @decide_eq_true _ (Classical.propDecidable _) (restrictedStateSection S.hom.unop)
 
