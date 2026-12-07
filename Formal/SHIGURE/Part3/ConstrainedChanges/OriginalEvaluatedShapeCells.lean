@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedCompletionShapeFamily
-import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapePasting
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
 
 /-! # Identity, composition and presentation of original evaluated shape restriction -/
 

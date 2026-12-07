@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedShapeLiteralGraph
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedPresentationCounit
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedStrictShapeContextSquare
 
 /-! # The mixed shape square on the original conditional strict pair -/

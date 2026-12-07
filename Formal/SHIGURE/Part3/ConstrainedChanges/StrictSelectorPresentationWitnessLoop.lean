@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapePasting
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalCompletionRecordSelector
 
 /-! # The original square's cyclic witness under strict shape and presentation comparison -/
