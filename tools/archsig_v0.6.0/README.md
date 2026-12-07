@@ -18,6 +18,11 @@ For example, consider the design convention **"the domain layer must not directl
 
 Source code is the single source of truth for the current implementation. ArchSig computes results on the observed model; after applying a chosen change to your code, you re-observe and re-verify against the updated source.
 
+ArchSig also connects with tools you already use:
+
+- **Static analysis intake**: Import facts from existing compilers, type checkers, or linters into `*.archmap` with `static_analysis` provenance, and triage conflicts against specifications or LLM candidates (`archsig triage`).
+- **TLA+ (TLC) round-trip integration**: Export guarded state transitions to TLA+ (`archsig tla export`) for bounded model checking with TLC, and ingest pass results or counterexample traces back into your workspace (`archsig tla ingest`).
+
 ## Getting Started
 
 ### Status and Compatibility
@@ -162,59 +167,6 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [Chapter 6: CLI Command Reference (All 15 Commands)](manual/en/06-cli-and-queries.md)
 - [Chapter 7: Troubleshooting, Boundaries & Glossary](manual/en/07-troubleshooting.md)
 
-### Bundled SKILL and Specifications
+### Bundled SKILL
 
 - [Bundled `archsig-observe` SKILL](skills/archsig-observe/SKILL.md) (references, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-9 and negatives; no Python or `jq` required)
-- [Product Concept](../../docs/tool/archsig_v0_6_0_concept.md) (Japanese)
-- [Public Terminology](../../docs/tool/archsig_terminology.md) (Japanese)
-- [Unified I/O Specification](../../docs/tool/archsig_v0_6_0_io/README.md) (Japanese): Schema (`.atoms`), Observation (`.archmap` / `.workspace` / `archsig.lock`), Law (`.law`), Unified IR, CLI, and output envelope
-- [Execution Specification](../../docs/tool/archsig_v0_6_0_io/execution.md) (Japanese): All 15 commands, global flags, and 10 exit codes
-- [Output Envelope Specification](../../docs/tool/archsig_v0_6_0_io/results.md) (Japanese): `archsig.response/1`, `findings[]`, `next_actions[]`, `proof_scope`, and `evidence.json`
-- [TLA+ (TLC) Bridge Specification](../../docs/tool/archsig_tla_bridge.md) (Japanese): `archsig tla export` / `archsig tla ingest`
-
-## For Developers
-
-### Workspace Architecture (8 Crates + Root Binary)
-
-The Cargo workspace follows a strict acyclic hierarchy from lower to upper layers. ArchSig embeds the **SHIGURE** algebraic and constraint solver engine and exposes all 15 CLI commands through a single binary.
-
-| Package | Responsibility | Entry point |
-| --- | --- | --- |
-| `archsig-common` | Deterministic JSON (depth limit `256`), file read limit (default `64 MiB`), 50 SHIGURE resource limits (`shigure_limits.rs`), cooperative interruption (`Control` / `SharedControl`) | `crates/common/src/lib.rs` |
-| `archsig-lang` | Unified DSL lexer, parser, strict type checker (`Z`/`Q`/`Fp(p)`/`Owned`/`arrow`), conclusion-injection checks, `archsig fmt`, `archsig.lock` (`byte_span` / `--relocate` / `--rehash`) | `crates/lang/src/lib.rs` |
-| `archsig-shigure` | SHIGURE algebraic & constraint solver core (SNF, Gröbner, syzygy, Artin, Chevalley, preservation, integer prime-power obstruction, discrete Hodge, Hankel minimal realization, contextual equivalence refinement, conflict triage, tree-decomposition migration) | `crates/shigure/src/lib.rs` |
-| `archsig-ir` | 8-part `UnifiedIR`, 7-primitive bidirectional `DependencyGraph`, typed result store (`<handle>#<idx>`), per-command cache with freshness keys, `archsig.response/1` & `evidence.json`, 26 `UndeterminedCode` variants | `crates/ir/src/lib.rs` |
-| `archsig-eval` | Unified evaluator, three-valued partial evaluation (strong Kleene + MUS), snapshot diffing and invariant delta | `crates/eval/src/lib.rs` |
-| `archsig-tla` | TLA+ / `.cfg` / `tla-mapping.json` export from Unified IR (`tla export`) and TLC log ingestion (`tla ingest`, `proof_scope.bounded`) | `crates/tla/src/lib.rs` |
-| `archsig-compiler` | Problem compiler (automatic backend selection from command, options, and IR), shared 1-based line reverse-mapping, independent re-evaluation check | `crates/compiler/src/lib.rs` |
-| `archsig-cli` | All 15 commands, global flags, `.archsig/write.lock` exclusion, `-H`/`--human` renderer, deterministic parallelism | `crates/cli/src/lib.rs` |
-| `archsig` | OS signal handling (`src/platform/`), binary entrypoint (`src/main.rs`), end-to-end integration tests (`tests/`) | `src/lib.rs`, `src/main.rs` |
-
-### Testing and Asset Verification
-
-```bash
-# Workspace unit, integration, and doc tests
-cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --workspace --locked
-cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --doc --workspace --locked
-cargo clippy --manifest-path tools/archsig_v0.6.0/Cargo.toml --workspace --all-targets --locked -- -D warnings
-
-# Bundled SKILL asset verification (25 cases, pure POSIX sh)
-sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh \
-  tools/archsig_v0.6.0/target/release/archsig /tmp/archsig-verify
-```
-
-### Representative Benchmarks
-
-Measured on Apple Silicon Mac (`macOS 27.2.1`, build `26B131`, `arm64`, `rustc 1.92.0`) using a `--release --locked` binary via `/usr/bin/time -l` (median of 3 runs) and the `--release` integration test suite. Single-asset timings copy the corresponding `skills/archsig-observe/assets/uc*` directory into a temporary working directory.
-
-| Benchmark | Command / Condition | Measured Result |
-| --- | --- | --- |
-| Bundled asset suite (25 cases: UC-1..UC-9, negatives, parallel determinism) | `sh skills/archsig-observe/scripts/verify-assets.sh <release-cli> /tmp/va` (median of 3) | **`1.24s real`** / max RSS `9.25 MiB` (25 cases PASS) |
-| `--release` integration test suite (240 subjects / 1,200 atoms scale test + UC-1..UC-9 + negatives + self-model DAG) | `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --test integration --locked` | **`1.24s`** (8 passed / 0 failed / 0 ignored) |
-| `uc2-partial-safety-closed`: `verify --all-words` / `verify --closed-scope` | `--no-cache` (median of 3) | **`0.01s real`** each / max RSS `6.83 MiB` / `6.56 MiB` |
-| `uc3-solve-optimize-future`: `solve --optimize` / `solve --future-req` | `--no-cache` (median of 3) | **`0.01s real`** each / max RSS `7.44 MiB` / `7.05 MiB` |
-| `uc6-compose-migrate`: `compose --assemble` / `compose --migrate --max-steps 2` | `--no-cache` (median of 3) | **`0.01s real`** each / max RSS `5.89 MiB` / `8.12 MiB` |
-| `uc8-tla-bridge`: `tla export --law-module SafeRules --bound bal=0..12 --param inc.d=1..4` | `--no-cache` (median of 3) | **`0.03s real`** / max RSS `4.78 MiB` |
-| `uc9-plan-obs-trace-int`: `plan-obs --interpretation --adaptive` / `--from-trace` / `solve` (`Z` obstruction) | `--no-cache` (median of 3) | **`0.01s real`** each / max RSS `9.30 MiB` / `6.77 MiB` / `7.14 MiB` |
-
-> **Large-scale stress reference**: On the same machine with a generated Unified DSL workspace, `verify` on 1,500 subjects / 15,000 atoms (`--limit max_enum_points=2048`) took `0.08s real` (`--no-cache --jobs 1` and `--jobs 4`, max RSS `90.4 MiB`, cached `0.06s`), and `status --freshness` on 200 files x 512 KiB (100 MiB) took `0.16s real` (`--jobs 1` / `4`, max RSS `~13.2 MiB`, identical stdout SHA-256). Because the default `max_enum_points` is `256`, pass `--limit max_enum_points=...` when verifying 257 or more subjects at once.

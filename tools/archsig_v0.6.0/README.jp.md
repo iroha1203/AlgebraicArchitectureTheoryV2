@@ -18,6 +18,11 @@ ArchSigは、ソフトウェアにおいて守りたいことをLawとしてコ�
 
 現在の実装の唯一の基準はソースコードです。ArchSig の計算結果は観測モデル上の検証であり、選んだ変更を実コードへ反映したあとは、再観測して整合性を確認します。
 
+また、単体での検証・変更探索に加えて、既存のツールとも連携できます。
+
+- **既存の静的解析ツールとの連携**: コンパイラ・型チェッカ・Linter などの静的解析ツールから得た事実を `static_analysis` として `*.archmap` へ取り込み、仕様書や LLM 読解候補との食い違いを優先順位付け（`archsig triage`）できます。
+- **TLA+（TLC）との双方向連携**: ガード付きの状態遷移を TLA+ 仕様へ導出し（`archsig tla export`）、TLC によるモデル検査の通過結果や反例トレースを根拠付きで取り込めます（`archsig tla ingest`）。
+
 ## どう試すか
 
 ### 提供状況と互換性
@@ -162,59 +167,6 @@ archsig solve --change LayerRules.redirect_target --snapshot v1 -H
 - [第 6 章: CLI コマンドリファレンス（全 15 コマンド）](manual/ja/06-cli-and-queries.md)
 - [第 7 章: トラブルシューティング・制約・用語集](manual/ja/07-troubleshooting.md)
 
-### 同梱 SKILL・仕様書
+### 同梱 SKILL
 
 - [同梱 `archsig-observe` SKILL](skills/archsig-observe/SKILL.md)（参照文書・資産検証スクリプト `verify-assets.sh`・UC-1〜UC-9 および負例の最小統一 DSL 資産。Python・`jq` 不要）
-- [ArchSig v0.6.0 製品コンセプト](../../docs/tool/archsig_v0_6_0_concept.md)
-- [ArchSig 公開用語集](../../docs/tool/archsig_terminology.md): 外向け標準語彙・最小核概念 6 語・由来 3 分離ルール
-- [統一 I/O 仕様全体](../../docs/tool/archsig_v0_6_0_io/README.md): スキーマ（`.atoms`）・観測データ（`.archmap` / `.workspace` / `archsig.lock`）・設計ルール（`.law`）・統一 IR・CLI・出力封筒
-- [実行仕様](../../docs/tool/archsig_v0_6_0_io/execution.md): 全 15 コマンド、共通フラグ、終了コード 10 種
-- [統一出力封筒](../../docs/tool/archsig_v0_6_0_io/results.md): `archsig.response/1`、`findings[]`、`next_actions[]`、`proof_scope`、`evidence.json`
-- [TLA+（TLC）双方向連携仕様](../../docs/tool/archsig_tla_bridge.md): `archsig tla export` / `archsig tla ingest`
-
-## 開発者向け情報
-
-### クレート構成（全 8 クレート＋ルートバイナリ）
-
-Cargo workspace は下位から上位への単方向 DAG に従って構成されています。代数・制約ソルバエンジン **SHIGURE** を内蔵し、全 15 コマンドを単一バイナリとして提供します。
-
-| package | 担当 | entry point |
-| --- | --- | --- |
-| `archsig-common` | 決定的 JSON（ネスト深度 `256` 上限）・ファイル読込上限（既定 `64 MiB`）・50 項目の SHIGURE 計算上限（`shigure_limits.rs`）・協調中断制御（`Control` / `SharedControl`） | `crates/common/src/lib.rs` |
-| `archsig-lang` | 統一 DSL 字句・構文解析・厳密型検査（`Z`/`Q`/`Fp(p)`/`Owned`/`arrow`）・結論注入検査・`archsig fmt`・`archsig.lock`（`byte_span` / `--relocate` / `--rehash`） | `crates/lang/src/lib.rs` |
-| `archsig-shigure` | SHIGURE 代数・制約ソルバ核（SNF・Gröbner・syzygy・Artin・Chevalley・保存則・整数素数冪障害・離散 Hodge・Hankel 最小実現・文脈同値細分・競合トリアージ・木分解段階移行・協調中断対応） | `crates/shigure/src/lib.rs` |
-| `archsig-ir` | 8 要素 `UnifiedIR`・7 プリミティブ双方向 `DependencyGraph`・型付き結果ストア（`<handle>#<idx>`）・コマンド単位キャッシュ（鮮度キー含む）・`archsig.response/1` と `evidence.json`・全 26 種 `UndeterminedCode` | `crates/ir/src/lib.rs` |
-| `archsig-eval` | 統一評価器・三値部分評価（強 Kleene＋MUS）・スナップショット比較と不変作用素差分 | `crates/eval/src/lib.rs` |
-| `archsig-tla` | 統一 IR からの TLA+ / `.cfg` / `tla-mapping.json` 導出（`tla export`）と TLC ログ還流（`tla ingest`、`proof_scope.bounded` 管理） | `crates/tla/src/lib.rs` |
-| `archsig-compiler` | 問題コンパイラ（コマンド×オプション×IR から最適バックエンドを自動選択）・全コマンド共通 1-based 行番号逆写像・独立再評価検算 | `crates/compiler/src/lib.rs` |
-| `archsig-cli` | 全 15 コマンド・共通グローバルフラグ・`.archsig/write.lock` 排他制御・`-H`/`--human` 単一レンダラ・決定論的並列制御 | `crates/cli/src/lib.rs` |
-| `archsig` | OS 依存中断シグナル分離（`src/platform/`）・バイナリ入口（`src/main.rs`）・結合テスト（`tests/`） | `src/lib.rs`、`src/main.rs` |
-
-### テストと資産検証
-
-```bash
-# workspace 単体テスト・結合テスト・doctest・clippy
-cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --workspace --locked
-cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --doc --workspace --locked
-cargo clippy --manifest-path tools/archsig_v0.6.0/Cargo.toml --workspace --all-targets --locked -- -D warnings
-
-# 同梱 SKILL 資産一括検証（25 ケース、POSIX sh のみ）
-sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh \
-  tools/archsig_v0.6.0/target/release/archsig /tmp/archsig-verify
-```
-
-### 代表規模ベンチマーク（実測条件と再現手順）
-
-Apple Silicon Mac（`macOS 27.2.1`, build `26B131`, `arm64`, `rustc 1.92.0`）上、`--release --locked` でビルドした実バイナリを `/usr/bin/time -l`（3 回中央値）および `--release` 結合テストで実測しています。単体資産計測は対応する `skills/archsig-observe/assets/uc*` を一時作業ディレクトリへコピーしたうえで実行しています。
-
-| ベンチマーク（リポジトリ内再現可能手順） | 条件 | 実測結果 |
-| --- | --- | --- |
-| 同梱資産全 25 ケース一括検証（UC-1〜UC-9・負例・並列決定性） | `sh skills/archsig-observe/scripts/verify-assets.sh <release-cli> /tmp/va`（3 回中央値） | **`1.24s real`** / 最大 RSS `9.25 MiB`（25 cases PASS） |
-| `--release` 実バイナリ結合テスト一式（240 subjects / 1,200 atoms の規模テスト＋UC-1〜UC-9＋負例＋自己モデル DAG 適合） | `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --test integration --locked` | **`1.24s`**（8 passed / 0 failed / 0 ignored） |
-| `uc2-partial-safety-closed`: `verify --all-words` / `verify --closed-scope` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `6.83 MiB` / `6.56 MiB` |
-| `uc3-solve-optimize-future`: `solve --optimize` / `solve --future-req` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `7.44 MiB` / `7.05 MiB` |
-| `uc6-compose-migrate`: `compose --assemble` / `compose --migrate --max-steps 2` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `5.89 MiB` / `8.12 MiB` |
-| `uc8-tla-bridge`: `tla export --law-module SafeRules --bound bal=0..12 --param inc.d=1..4` | `--no-cache`（3 回中央値） | **`0.03s real`** / 最大 RSS `4.78 MiB` |
-| `uc9-plan-obs-trace-int`: `plan-obs --interpretation --adaptive` / `--from-trace` / `solve`（`Z` 障害） | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `9.30 MiB` / `6.77 MiB` / `7.14 MiB` |
-
-> **大規模ストレス計測参考**: 同環境にて統一 DSL ワークスペースを自動生成したストレス計測では、`verify` 1,500 subjects / 15,000 atoms（`--limit max_enum_points=2048`）が `0.08s real`（`--no-cache --jobs 1` および `--jobs 4`、最大 RSS `90.4 MiB`、cached `0.06s`）、`status --freshness` 200 files × 512 KiB（100 MiB）が `0.16s real`（`--jobs 1` / `4` とも最大 RSS `~13.2 MiB`、stdout SHA-256 完全一致）でした。既定の `max_enum_points` は `256` のため、257 対象以上を一括検証する場合は `--limit max_enum_points=...` を指定します。
