@@ -135,7 +135,7 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 /-- The scheme-indexed family uses precisely this original fixed copying diagram. -/
 def overIntegerSchemes :=
-  copyingOverSchemeOriginalDiagramConditionalStrictTransport choices empty_le_retained
+  copyingOverSchemeOriginalDiagramConditionalStrictTransport choices restricted_le_retained
     (𝟭 WalkingParallelPair) Function.injective_id CopyingPrimitiveExamples.base diagram
 
 /-- Select the original nonflat structural map in the family's genuine test category. -/
@@ -151,13 +151,13 @@ theorem reductionTest_arrow :
 
 /-- The same family uses the native copying interchange at the original reduction. -/
 theorem reductionTest_interchange :
-    type_of% (copyingContextJointComparison_naturality choices empty_le_retained reduction.op) :=
-  copyingContextJointComparison_naturality choices empty_le_retained reduction.op
+    type_of% (copyingContextJointComparison_naturality choices restricted_le_retained reduction.op) :=
+  copyingContextJointComparison_naturality choices restricted_le_retained reduction.op
 
 abbrev Coefficients := CopyingSchemeCoefficientsAt CopyingPrimitiveExamples.base
 abbrev tests : Coefficients ⥤ Schemeᵒᵖ := Under.forget _
 abbrev anchor := copyingSchemeCompletionAnchor CopyingPrimitiveExamples.base
-abbrev actualContext := copyingJointSchemeContext choices tests empty_le_retained
+abbrev actualContext := copyingJointSchemeContext choices tests restricted_le_retained
 
 abbrev retainedRecords :=
   nativeTestedPrimitiveDiagramRecordFamily
@@ -165,11 +165,11 @@ abbrev retainedRecords :=
 
 abbrev restrictedRecords :=
   nativeTestedPrimitiveDiagramRecordFamily
-    (choices.copyingContextFamily empty) tests WalkingParallelPair
+    (choices.copyingContextFamily restricted) tests WalkingParallelPair
 
 abbrev originalContext :=
   originalTestedPrimitiveContext (choices.copyingContextFamily retained)
-    (choices.copyingContextFamily empty) tests WalkingParallelPair actualContext
+    (choices.copyingContextFamily restricted) tests WalkingParallelPair actualContext
 
 /-- Both sides admit every well-formed primitive copying diagram with the singleton parameter. -/
 def retainedAdmitted (S : Coefficients) :

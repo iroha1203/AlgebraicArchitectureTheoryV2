@@ -11,8 +11,8 @@ open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 abbrev choices := CopyingBooleanRelationContext.choices
 abbrev retained := CopyingBooleanRelationContext.retained
-abbrev empty := CopyingBooleanRelationContext.restricted
-theorem empty_le_retained : empty ≤ retained :=
+abbrev restricted := CopyingBooleanRelationContext.restricted
+theorem restricted_le_retained : restricted ≤ retained :=
   CopyingBooleanRelationContext.restricted_le_retained
 
 /-- The source is the actual selected copying row above the integer scheme. -/
