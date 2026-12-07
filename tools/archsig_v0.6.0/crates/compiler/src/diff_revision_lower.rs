@@ -369,6 +369,8 @@ fn lower_allowed_tuples_for_snap(
                 info,
                 overlay: base_overlay,
                 varying_coords,
+                coord_domains: inp.coord_domains,
+                field_types: inp.field_types,
             })?;
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();

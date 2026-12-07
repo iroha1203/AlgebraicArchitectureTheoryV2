@@ -1,6 +1,7 @@
 //! Connected-component subject collection and 1-shot dependency probing for 1-param invariants.
 
 use crate::inv_support::{InvSupportInfo, entity_matches_qname, field_matches_support_set};
+use crate::triage::scalar_to_ir_value;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, VerifyEvalOptions, evaluate_invariants};
@@ -8,6 +9,7 @@ use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
 use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::ast::expr::{Expr, ExprKind, Pattern, PatternKind, QuantDomain};
 use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) fn peel_option_ty(mut ty: &ResolvedType) -> &ResolvedType {
@@ -146,6 +148,8 @@ pub(crate) struct SubjectCollectCtx<'a> {
     pub info: &'a InvSupportInfo,
     pub overlay: Option<&'a SnapshotOverlay>,
     pub varying_coords: &'a BTreeSet<String>,
+    pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
+    pub field_types: &'a BTreeMap<String, ResolvedType>,
 }
 
 fn extract_subject_refs_from_value(val: &IrValue, snap_id: &str, out: &mut VecDeque<String>) {
@@ -501,8 +505,8 @@ fn probe_deferred_quant_subjects(
                 probe_ov.overrides.insert((sid, fname), IrValue::Missing);
             }
             let opts2 = VerifyEvalOptions {
-                overlay: Some(probe_ov),
-                ..opts
+                overlay: Some(probe_ov.clone()),
+                ..opts.clone()
             };
             let outcomes2 = evaluate_invariants(sctx.ir, &opts2, Some(sctx.control))?;
             let Some(second) = outcomes2.first() else {
@@ -516,26 +520,158 @@ fn probe_deferred_quant_subjects(
             else {
                 return Ok(Vec::new());
             };
-            Ok(handle_probe_undetermined(
+            handle_probe_undetermined(
                 sctx,
                 deferred,
                 penv,
                 *code,
                 missing_slots,
-            ))
+                &probe_ov,
+                &opts2,
+            )
         }
         InvariantStatus::Undetermined {
             code,
             missing_slots,
             ..
-        } => Ok(handle_probe_undetermined(
-            sctx,
-            deferred,
-            penv,
-            *code,
-            missing_slots,
-        )),
+        } => {
+            handle_probe_undetermined(sctx, deferred, penv, *code, missing_slots, &probe_ov, &opts)
+        }
     }
+}
+
+fn collect_root_forward_closure(
+    snap: &IrSnapshot,
+    root_id: &str,
+    penv: &ProbeEnv<'_>,
+    overlay: Option<&SnapshotOverlay>,
+) -> BTreeSet<String> {
+    let mut closure = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    queue.push_back(root_id.to_owned());
+    while let Some(cur_id) = queue.pop_front() {
+        if !closure.insert(cur_id.clone()) {
+            continue;
+        }
+        let Some(subj) = snap.subjects.get(&cur_id) else {
+            continue;
+        };
+        let cur_is_other_root = cur_id != root_id
+            && penv
+                .root_tq
+                .is_some_and(|rtq| entity_matches_qname(&subj.type_qname, rtq));
+        if !cur_is_other_root || penv.has_nested_root_owned_all {
+            for child_id in &subj.children {
+                if snap.subjects.contains_key(child_id) && !closure.contains(child_id) {
+                    queue.push_back(child_id.clone());
+                }
+            }
+            if let Some(children) = penv.owned_by_map.get(&cur_id) {
+                for child_id in children {
+                    if snap.subjects.contains_key(child_id) && !closure.contains(child_id) {
+                        queue.push_back(child_id.clone());
+                    }
+                }
+            }
+        }
+        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
+            if snap.subjects.contains_key(&target) && !closure.contains(&target) {
+                queue.push_back(target);
+            }
+        }
+    }
+    closure
+}
+
+fn certify_pruned_deferred_sound(
+    sctx: &SubjectCollectCtx<'_>,
+    pruned: &[String],
+    penv: &ProbeEnv<'_>,
+    probe_ov: &SnapshotOverlay,
+    opts: &VerifyEvalOptions,
+) -> archsig_eval::EvalResult<bool> {
+    if sctx.info.type_quant_count != 1 || sctx.info.has_non_positive_type_quant {
+        return Ok(false);
+    }
+    let pruned_keep = collect_deferred_probe_closure(sctx.snap, pruned, penv, sctx.overlay);
+    let root_fwd = collect_root_forward_closure(sctx.snap, sctx.root_id, penv, sctx.overlay);
+    let mut ir_pruned = sctx.ir.clone();
+    if let Some(snap_mut) = ir_pruned.object_model.snapshots.get_mut(sctx.snap_id) {
+        snap_mut.subjects.retain(|sid, subj| {
+            let drop_subject = sid != sctx.root_id
+                && sctx
+                    .info
+                    .quant_domain_entities
+                    .iter()
+                    .any(|qe| entity_matches_qname(&subj.type_qname, qe))
+                && !pruned_keep.contains(sid)
+                && !root_fwd.contains(sid);
+            !drop_subject
+        });
+    }
+    let opts_p = VerifyEvalOptions {
+        overlay: Some(probe_ov.clone()),
+        ..opts.clone()
+    };
+    let outcomes_p = evaluate_invariants(&ir_pruned, &opts_p, Some(sctx.control))?;
+    let Some(first_p) = outcomes_p.first() else {
+        return Ok(false);
+    };
+    let ms2 = match &first_p.status {
+        InvariantStatus::Established { .. } => return Ok(true),
+        InvariantStatus::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            missing_slots,
+            ..
+        } if !missing_slots.is_empty() => missing_slots,
+        _ => return Ok(false),
+    };
+    let mut unique_coords = BTreeSet::new();
+    for (_, sid, fname) in ms2 {
+        unique_coords.insert((sid.clone(), fname.clone()));
+    }
+    let mut coord_axes: Vec<(String, String, Vec<IrValue>)> = Vec::new();
+    let mut total: usize = 1;
+    for (sid, fname) in unique_coords {
+        if !penv.visited.contains(&sid) {
+            return Ok(false);
+        }
+        let coord = format!("{sid}.{fname}");
+        let Some(dom) = sctx.coord_domains.get(&coord).filter(|d| !d.is_empty()) else {
+            return Ok(false);
+        };
+        let Some(ty) = sctx.field_types.get(&coord) else {
+            return Ok(false);
+        };
+        total = total.saturating_mul(dom.len());
+        if total > 16 {
+            return Ok(false);
+        }
+        let vals: Vec<IrValue> = dom.iter().map(|lit| scalar_to_ir_value(lit, ty)).collect();
+        coord_axes.push((sid, fname, vals));
+    }
+    for combo_idx in 0..total {
+        let mut ov_c = probe_ov.clone();
+        let mut rem = combo_idx;
+        for (sid, fname, vals) in &coord_axes {
+            let v = &vals[rem % vals.len()];
+            rem /= vals.len();
+            ov_c.overrides
+                .insert((sid.clone(), fname.clone()), v.clone());
+        }
+        let opts_c = VerifyEvalOptions {
+            overlay: Some(ov_c),
+            ..opts.clone()
+        };
+        let outcomes_c = evaluate_invariants(&ir_pruned, &opts_c, Some(sctx.control))?;
+        if !matches!(
+            outcomes_c.first().map(|o| &o.status),
+            Some(InvariantStatus::Established { .. })
+        ) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn handle_probe_undetermined(
@@ -544,7 +680,9 @@ fn handle_probe_undetermined(
     penv: &ProbeEnv<'_>,
     code: UndeterminedCode,
     missing_slots: &BTreeSet<(String, String, String)>,
-) -> Vec<String> {
+    probe_ov: &SnapshotOverlay,
+    opts: &VerifyEvalOptions,
+) -> archsig_eval::EvalResult<Vec<String>> {
     let missing_hits_branch_guard = missing_slots.iter().any(|(_, sid, fname)| {
         penv.visited.contains(sid)
             && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
@@ -553,9 +691,25 @@ fn handle_probe_undetermined(
         || (sctx.info.has_unscoped_branch_in_quant && !missing_slots.is_empty())
         || missing_hits_branch_guard
     {
-        return deferred.to_vec();
+        return Ok(deferred.to_vec());
     }
-    filter_deferred_reaching_missing(sctx, deferred, penv, missing_slots)
+    let kept = filter_deferred_reaching_missing(sctx, deferred, penv, missing_slots);
+    let kept_set: BTreeSet<&str> = kept.iter().map(String::as_str).collect();
+    let pruned: Vec<String> = deferred
+        .iter()
+        .filter(|sid| !kept_set.contains(sid.as_str()))
+        .cloned()
+        .collect();
+    let has_visited_missing = missing_slots
+        .iter()
+        .any(|(_, sid, _)| penv.visited.contains(sid));
+    if !pruned.is_empty()
+        && has_visited_missing
+        && !certify_pruned_deferred_sound(sctx, &pruned, penv, probe_ov, opts)?
+    {
+        return Ok(deferred.to_vec());
+    }
+    Ok(kept)
 }
 
 fn filter_deferred_reaching_missing(

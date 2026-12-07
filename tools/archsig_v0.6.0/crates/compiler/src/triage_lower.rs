@@ -544,6 +544,8 @@ pub(crate) fn lower_triage_constraints(
                     info: &inv_info,
                     overlay: None,
                     varying_coords: &varying_coords,
+                    coord_domains: lc.coord_domains,
+                    field_types: lc.field_types,
                 })?;
                 let mut seen_coords = BTreeSet::new();
                 let mut subj_related_coords = Vec::new();
