@@ -388,8 +388,23 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: code.as_str().to_owned(),
-                title: detail,
-                detail: WireJson::obj([("change", WireJson::Str(change_qname.to_owned()))]),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    code,
+                    detail,
+                    &[
+                        ("change", WireJson::Str(change_qname.to_owned())),
+                        (
+                            "missing_slots",
+                            WireJson::Arr(
+                                crate::shigure_bridge::missing_slot_labels(&mslots)
+                                    .into_iter()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                    ],
+                ),
                 locations,
             }],
             candidates: Vec::new(),
@@ -436,8 +451,12 @@ pub(crate) fn finalize_silence(args: SilenceArgs<'_>) -> IrResultAlias {
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: code.as_str().to_owned(),
-                title: detail,
-                detail: WireJson::obj([("change", WireJson::Str(change_qname.to_owned()))]),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    code,
+                    detail,
+                    &[("change", WireJson::Str(change_qname.to_owned()))],
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),

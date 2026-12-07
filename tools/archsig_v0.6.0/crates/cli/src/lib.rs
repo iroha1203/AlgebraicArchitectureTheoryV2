@@ -1,9 +1,10 @@
-//! `archsig-cli`: ArchSig v0.6.0 統一 CLI ライブラリ（全 15 コマンド・出力封筒・排他制御・並列実行・協調中断）。
+//! `archsig-cli`: ArchSig v0.6.0 統一 CLI ライブラリ（全 16 コマンド・出力封筒・排他制御・並列実行・協調中断）。
 
 pub mod args;
 mod args_sub;
 mod cmd_compute;
 mod cmd_compute_extra;
+mod cmd_explain;
 mod cmd_maint;
 mod cmd_record;
 mod cmd_record_batch;
@@ -95,6 +96,9 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
             cmd_maint::run_status(opts, global, cwd, &control, &mut stderr_buf)
         }
         args::Command::Show(opts) => cmd_maint::run_show(opts, global, cwd, &mut stderr_buf),
+        args::Command::Explain(opts) => {
+            cmd_explain::run_explain(opts, global, cwd, &mut stderr_buf)
+        }
         args::Command::Record(opts) => {
             cmd_record::run_record(opts, global, cwd, &control, &mut stderr_buf)
         }

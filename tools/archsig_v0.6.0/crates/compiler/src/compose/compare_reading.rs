@@ -14,8 +14,8 @@ use crate::compose::compare_reading_nerve::{
 use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, slot_keys_to_missing_slots,
+    finalize_compute_outcome, finalize_interrupted, make_undetermined_finding, map_silence_reason,
+    run_shigure_guarded, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
@@ -287,15 +287,13 @@ pub fn run_compare_reading(
                     verdict: Verdict::Undetermined,
                     interrupt_kind: None,
                     summary: detail.clone(),
-                    findings: vec![Finding {
-                        id: "f_cmp_undet".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Blocking,
-                        code: code.as_str().to_owned(),
-                        title: detail.clone(),
-                        detail: WireJson::Null,
-                        locations: Vec::new(),
-                    }],
+                    findings: vec![make_undetermined_finding(
+                        "f_cmp_undet",
+                        code,
+                        detail.clone(),
+                        detail.clone(),
+                        &missing_slots,
+                    )],
                     candidates: Vec::new(),
                     missing_slots,
                     next_actions: Vec::new(),

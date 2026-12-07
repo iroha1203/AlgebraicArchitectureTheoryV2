@@ -1,8 +1,8 @@
-# 第 6 章: CLI コマンドリファレンス（全 15 コマンド）
+# 第 6 章: CLI コマンドリファレンス（全 16 コマンド）
 
 [← 第 5 章: 実践利用ケース集](05-use-cases.md) | [目次へ戻る](README.md) | [第 7 章: トラブルシューティングへ進む →](07-troubleshooting.md)
 
-## 1. 全 15 コマンド一覧
+## 1. 全 16 コマンド一覧
 
 すべてのコマンドは `--flag value` と `--flag=value` の両形式を受理します。詳細は `archsig help <COMMAND>` でも取得できます。
 
@@ -14,12 +14,13 @@
 | 準備・保守 | `record` | `.archmap` と `archsig.lock` の排他型安全更新: `archsig record --map PATH (--snapshot ID ... \| --batch <FILE\|->)` |
 | 準備・保守 | `status` | 入力一括静的検査・宣言一覧・欠測一覧・鮮度照合: `archsig status [--freshness]` |
 | 中核計算 | `verify` | 設計ルール検証・値評価・部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot S] [--target DECL]... [--eval V \| --on H \| --all-words \| --closed-scope]` |
-| 中核計算 | `solve` | 修復案・最小範囲・パレート・障害診断・将来要求耐性: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]` |
+| 中核計算 | `solve` | 修復案・最小範囲・パレート・障害診断・将来要求耐性・却下理由照会: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax] [--why-not ASSIGN]` |
 | 中核計算 | `compose` | 分担統合・並行合流・公開境界補完・内部置換・段階移行・解像度比較: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | 中核計算 | `triage` | 複数情報源競合トリアージ・別名文脈同値性: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
 | 中核計算 | `plan-obs` | 未決ハンドル欠測追跡・複数解釈・最小線形実現・対応表十分性: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | 中核計算 | `diff` | 影響範囲算出・スナップショット／候補間比較: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | 照会・連携 | `show` | 保存済みハンドル・候補割当て・`evidence.json` 抽出: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
+| 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・バックエンド/証明証跡・`ir_sync`）のオフライン照会: `archsig explain <HANDLE>`（`-H` で 4 セクション表示） |
 | 照会・連携 | `tla` (`export` / `ingest`) | TLA+/`.cfg`/`tla-mapping.json` 導出と TLC ログ還流: `archsig tla export ...` / `archsig tla ingest ...` |
 | 情報 | `version` | バージョン・出力形式・仕様識別子返却: `archsig version` |
 | 情報 | `help` | コマンド一覧と共通フラグ返却: `archsig help [COMMAND]` |

@@ -2,7 +2,7 @@
 
 For layer separation, provenance discipline, and freshness recovery rules, see [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules).
 
-## 1. All 15 CLI Commands
+## 1. All 16 CLI Commands
 
 Every option accepts both `--flag value` and `--flag=value`. Unknown flags or conflicting options return `usage` (exit `64`).
 
@@ -14,12 +14,13 @@ Every option accepts both `--flag value` and `--flag=value`. Unknown flags or co
 | Maintenance | `record` | Atomically update `.archmap` and `archsig.lock` under `.archsig/write.lock` (single fact or bulk `--batch <FILE\|->` JSON/JSONL, with `--origin` reuse; disallowed under `--locked`): `archsig record [--map PATH] (--batch <FILE\|-> \| --origin ID [--mode M --via K] [--at path:L1-L2] [--note TEXT] (--snapshot ID [--extends ID] (--subject ID:TypeRef [--owned-by ID] --set K=V ... \| --candidate [--alias A==B] \| --remove KIND TARGET) \| --interpretation ID --on SNAP --branch ID ... \| --trace ID --on TypeRef[,@s] --observing TypeExpr --entry ...))` |
 | Maintenance | `status` | Static validation, IR digest, missing slots, and lock freshness report: `archsig status [--freshness]` |
 | Compute | `verify` | Check rules, evaluate `view`s, partial evaluation, all-words safety, or closed-scope infeasibility: `archsig verify [--snapshot ID] [--target DECL]... [--bind P=@snap/subj] [--eval VIEW \| --on HANDLE \| --all-words [--entity E] [--param-val K=V] [--dual-probe] \| --closed-scope --expose E... [--change C]]` |
-| Compute | `solve` | Search repair candidates, Pareto optimization, diagnosis, future-requirement resilience: `archsig solve --change DECL [--snapshot ID] [--target DECL]... [--bind ...] [--diagnose] [--optimize scope,cost] [--future-req DECL [--req-dir K=V] [--compare-law LAW]] [--rational-relax] [--max-candidates N]` |
+| Compute | `solve` | Search repair candidates, Pareto optimization, diagnosis, future-requirement resilience, why-not assignment check: `archsig solve --change DECL [--snapshot ID] [--target DECL]... [--bind ...] [--diagnose] [--optimize scope,cost] [--future-req DECL [--req-dir K=V] [--compare-law LAW]] [--rational-relax] [--max-candidates N] [--why-not S.F=V[,...]]` |
 | Compute | `compose` | 6 mutually exclusive modes: `archsig compose (--assemble \| --merge H... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading) ...` |
 | Compute | `triage` | Multi-source conflict triage & contextual alias equivalence: `archsig triage [--snapshot ID] [--target DECL]... [--aliases [--correspondence C] [--expose E] [--context-closed]]` |
 | Compute | `plan-obs` | Observation planning, multi-interpretation trees, minimal linear realization, fiber check: `archsig plan-obs (--from H \| --interpretation ID [--change C] [--adaptive] \| --from-trace ID [--max-state-dim N\|E=N]... [--compare ID] [--check-minimality] \| --check-fibers --expose E... [--target T])` |
 | Compute | `diff` | Impact extraction (`--impact`), revision diffing, or candidate vs snapshot comparison: `archsig diff (--impact [--changed PATH]... \| <SNAP1> <SNAP2> \| <SNAP1> --on HANDLE) [--target DECL]... [--snf-reuse]` |
 | Inspect | `show` | Inspect saved handle, candidate `#IDX`, or evidence artifact: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
+| Inspect | `explain` | Explain verdict grounds offline (observed facts, scope, backends/certificates, `ir_sync`): `archsig explain <HANDLE>` (`-H` renders 4 sections) |
 | Bridge | `tla` (`export` / `ingest`) | Export finite state subset to TLA+/`.cfg`/`tla-mapping.json` and ingest TLC logs: `archsig tla export --law-module MOD --out DIR [--snapshot S \| --on H] [--bound K=A..B] [--param OP.ARG=A..B] [--check-deadlock [true\|false] \| --no-check-deadlock]` / `archsig tla ingest --mapping PATH --tlc-log PATH --map PATH [--snapshot S] [--record-entity E] [--record-subject ID]` |
 | Info | `version` | Return version (`0.6.0`), format (`archsig.response/1`), and semantics (`archsig/0.6.0`): `archsig version` |
 | Info | `help` | Return command usage (`[COMMAND \| tla export \| tla ingest]`): `archsig help [COMMAND]` |

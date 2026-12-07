@@ -83,7 +83,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope`・`findings[]`・`summary` および選択候補の元の連番 `index` を保持して返す。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` および `archsig explain <handle>` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope` を保持して返す（`explain` は `verdict: "established"` で根拠 4 要素を返す）。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。
@@ -100,8 +100,21 @@
 | `severity` | enum | `"blocking"` \| `"warning"` \| `"info"` |
 | `code` | `String` | 機械判定用コード（例: `invariant_violated`, `unobserved_dependency`, `empty_interpretation_fiber`, `integer_prime_power_unsolvable`, `false_match_counterexample`, `high_llm_candidate` 等） |
 | `title` | `String` | 平易な 1 行見出し（独自造語禁止・[公開用語集](../archsig_terminology.md)準拠） |
-| `detail` | `Object` | 種別固有の厳密値（反例割当、最小衝突集合、安定語長 $m_0$、パレート座標、最短分離語、最小追加公開項目等） |
+| `detail` | `Object` | 種別固有の厳密値（必ず `WireJson::Obj` とし、全種別共通で機械検証される） |
 | `locations[]` | `Location[]` | 関連する全実コード位置。**`--root` が有効なすべてのコマンドで 1-based `line_start`/`line_end`、`origin_id`、`origin_mode`、`origin_kind` を自動付与する** |
+
+#### `findings[].detail` スキーマ契約（`ResponseEnvelope::validate` で fail-closed 検証）
+
+* すべての `findings[].detail` は `Object`（非 `Null`）を必須とし、未知の `code` や必須キー欠落はシリアライズ前検証で拒否する。
+
+| `findings[].code` 群 | 必須キー（抜粋） | 用途 |
+| --- | --- | --- |
+| 26 種の `UndeterminedCode` 共通 | `code`（`findings[].code` と一致）、`detail` | 判定不能理由の構造化 |
+| `unobserved_dependency` | 上記 ＋ `missing_slots: String[]` | 欠測スロット特定 |
+| `guarded_operation_requires_model_check` | 上記 ＋ `guarded_operations: String[]` | TLA+ 要導出 `operation` 特定 |
+| `invariant_violated` / `partial_refuted` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `modulus`, `candidate`, `candidates` 等） | 反証・競合・障害・候補証明 |
+| `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`facts`, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
+| `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`, `goal_kind`/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
 
 ### 2.4 `next_actions[]`（AI 自律ループの機械可読ガイド）
 AI エージェントが次の 1 手を推測で誤らないよう、状態に応じて具体的な次アクションを返す。
@@ -168,3 +181,5 @@ Next Actions (1):
 Scope: exact_algebraic_model | backends=[snf, integer_obstruction] | freshness=fresh | verified=true
 Evidence: .archsig/evidence/h_sol_9f2a4c.json (inspect via `archsig show h_sol_9f2a4c --evidence`)
 ```
+
+* `archsig explain <handle> -H` 指定時は 4 セクション（`1. Observed Facts & Sources`、`2. Applicability Checks`、`3. Backends & Evidence Summary`、`4. Re-evaluation & Verification`）で根拠を展開表示する。

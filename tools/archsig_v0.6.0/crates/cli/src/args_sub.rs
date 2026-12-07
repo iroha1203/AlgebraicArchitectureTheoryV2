@@ -1,9 +1,9 @@
 //! サブコマンド固有の引数パーサ補助。
 
 use crate::args::{
-    ComposeOpts, DiffOpts, FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts, PlanObsOpts,
-    RecordOpts, ShowOpts, SolveOpts, StatusOpts, TlaExportOpts, TlaIngestOpts, TriageOpts,
-    VerifyOpts,
+    ComposeOpts, DiffOpts, ExplainOpts, FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts,
+    PlanObsOpts, RecordOpts, ShowOpts, SolveOpts, StatusOpts, TlaExportOpts, TlaIngestOpts,
+    TriageOpts, VerifyOpts,
 };
 use archsig_ir::{IrError, IrResult};
 use std::path::PathBuf;
@@ -46,6 +46,42 @@ pub(crate) fn next_val(
     let val = args[*idx + 1].clone();
     *idx += 2;
     Ok(val)
+}
+
+fn push_csv_balanced(dst: &mut Vec<String>, raw: &str) {
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut escaped = false;
+    let mut start = 0usize;
+    for (idx, ch) in raw.char_indices() {
+        if in_str {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_str = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                let t = raw[start..idx].trim();
+                if !t.is_empty() {
+                    dst.push(t.to_owned());
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = raw[start..].trim();
+    if !tail.is_empty() {
+        dst.push(tail.to_owned());
+    }
 }
 
 fn push_csv(dst: &mut Vec<String>, raw: &str) {
@@ -181,12 +217,28 @@ pub(crate) fn parse_status_args(args: &[String]) -> IrResult<StatusOpts> {
 }
 
 pub(crate) fn parse_show_args(args: &[String]) -> IrResult<ShowOpts> {
+    parse_handle_inspect_args(args, "show", true)
+}
+
+pub(crate) fn parse_explain_args(args: &[String]) -> IrResult<ExplainOpts> {
+    let parsed = parse_handle_inspect_args(args, "explain", false)?;
+    Ok(ExplainOpts {
+        handle: parsed.handle,
+        candidate: parsed.candidate,
+    })
+}
+
+fn parse_handle_inspect_args(
+    args: &[String],
+    cmd_name: &str,
+    allow_evidence: bool,
+) -> IrResult<ShowOpts> {
     let mut out = ShowOpts::default();
     let mut i = 0;
     while i < args.len() {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
-            "--evidence" => {
+            "--evidence" if allow_evidence => {
                 reject_inline_val(k, iv)?;
                 out.evidence = true;
                 i += 1;
@@ -210,13 +262,13 @@ pub(crate) fn parse_show_args(args: &[String]) -> IrResult<ShowOpts> {
                 }
                 i += 1;
             }
-            other => return Err(unknown_flag_or_pos(other, "show")),
+            other => return Err(unknown_flag_or_pos(other, cmd_name)),
         }
     }
     if out.handle.is_empty() {
         return Err(IrError::usage(
             "missing_handle",
-            "`archsig show <handle>` requires a handle id",
+            format!("`archsig {cmd_name} <handle>` requires a handle id"),
         ));
     }
     Ok(out)
@@ -377,6 +429,7 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
                 })?;
                 out.max_candidates = Some(n);
             }
+            "--why-not" => push_csv_balanced(&mut out.why_not, &next_val(args, &mut i, iv, k)?),
             other => return Err(unknown_flag_or_pos(other, "solve")),
         }
     }
@@ -384,6 +437,17 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
         return Err(IrError::usage(
             "missing_change",
             "`archsig solve` requires `--change <ChangeQName>`",
+        ));
+    }
+    if !out.why_not.is_empty()
+        && (out.diagnose
+            || !out.optimize.is_empty()
+            || out.future_req.is_some()
+            || out.rational_relax)
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig solve --why-not` cannot combine with `--diagnose`, `--optimize`, `--future-req`, or `--rational-relax`",
         ));
     }
     if out.future_req.is_some() && !out.optimize.is_empty() {

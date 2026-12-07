@@ -3,11 +3,17 @@
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, eval_expr, eval_view_call};
 use crate::overlay::SnapshotOverlay;
-use crate::repair::GoalCheck;
+use crate::repair::{
+    AllowSlotsArgs, AllowSlotsResult, GoalCheck, check_goal_tuples, collect_finite_allow_slots,
+    collect_fixed_slots,
+};
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, normalize_value_for_type, values_equal};
 use crate::verify_eval::{enumerate_domain_values, resolve_invariant, resolve_view_decl};
 use archsig_common::control::{Checkpoint, Control};
-use archsig_ir::{InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr};
+use archsig_ir::{
+    InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr,
+    format_typed_expr,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct FixedViewBaseline<'a> {
@@ -194,6 +200,260 @@ fn eval_when_tuples(
     }
     env.remove(pname);
     Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FiniteChangeSlotInfo {
+    pub fixed_slots: BTreeSet<(String, String)>,
+    pub effective_targets: Vec<String>,
+    pub allow_domains: BTreeMap<(String, String), Vec<IrValue>>,
+    pub when_active_tuples: Option<Vec<BTreeMap<String, IrValue>>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FiniteOverlayCheckOutcome {
+    Ready {
+        failed_views: Vec<String>,
+        failed_goals: Vec<String>,
+    },
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeSlotInfoOutcome {
+    Ready(Box<FiniteChangeSlotInfo>),
+    Undetermined {
+        code: UndeterminedCode,
+        detail: String,
+        missing_slots: BTreeSet<SlotKey>,
+    },
+}
+
+pub struct OverlayGoalCheckArgs<'a> {
+    pub ir: &'a UnifiedIr,
+    pub snap_id: &'a str,
+    pub ch: &'a IrChange,
+    pub bindings: &'a BTreeMap<String, (String, String)>,
+    pub overlay: &'a SnapshotOverlay,
+    pub when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    pub extra_scalar_env: &'a BTreeMap<String, IrValue>,
+    pub control: Option<&'a Control>,
+}
+
+pub fn collect_change_slot_info(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    targets: &[String],
+    bindings: &BTreeMap<String, (String, String)>,
+    allow_finite_enum: bool,
+    control: Option<&Control>,
+) -> EvalResult<ChangeSlotInfoOutcome> {
+    let snap = &ir.object_model.snapshots[snap_id];
+    for (pname, (bsnap, bsubj)) in bindings {
+        if let Some((_, pty)) = ch.params.iter().find(|(n, _)| n == pname)
+            && let Some(expected_tq) = type_qname(pty)
+        {
+            if bsnap != snap_id {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` does not match snapshot `{snap_id}`"
+                )));
+            }
+            let subj = snap.subjects.get(bsubj).ok_or_else(|| {
+                EvalError::usage(format!("unknown bound subject `{bsubj}` in `{snap_id}`"))
+            })?;
+            if subj.type_qname != expected_tq {
+                return Err(EvalError::usage(format!(
+                    "`--bind {pname}=@{bsnap}/{bsubj}` has type `{}`, expected `{expected_tq}`",
+                    subj.type_qname
+                )));
+            }
+        }
+    }
+
+    let (when_active_tuples, when_missing) =
+        evaluate_change_when(ir, snap_id, ch, bindings, control)?;
+    if !when_missing.is_empty() {
+        return Ok(ChangeSlotInfoOutcome::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!("change `{}` `when` guard depends on unobserved slot(s)", ch.qname),
+            missing_slots: when_missing,
+        });
+    }
+    if let Some(active) = &when_active_tuples
+        && active.is_empty()
+    {
+        return Ok(ChangeSlotInfoOutcome::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "change `{}` `when` guard does not hold for any subject tuple in `{snap_id}`",
+                ch.qname
+            ),
+            missing_slots: BTreeSet::new(),
+        });
+    }
+
+    let effective_targets = collect_effective_targets(ir, ch, targets)?;
+    let fixed_slots = collect_fixed_slots(snap, ch);
+    let mut allow_domains = BTreeMap::new();
+    if allow_finite_enum {
+        let default_cost = ch
+            .default_cost
+            .clone()
+            .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
+        match collect_finite_allow_slots(AllowSlotsArgs {
+            ir,
+            snap_id,
+            ch,
+            fixed_slots: &fixed_slots,
+            active_when_tuples: when_active_tuples.as_deref(),
+            bindings,
+            default_cost: &default_cost,
+            control,
+        })? {
+            AllowSlotsResult::Ready(slots) => {
+                for slot in slots {
+                    allow_domains.insert(
+                        (slot.subject_id, slot.field_name),
+                        slot.choices.into_iter().map(|(v, _)| v).collect(),
+                    );
+                }
+            }
+            AllowSlotsResult::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            } => {
+                return Ok(ChangeSlotInfoOutcome::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                });
+            }
+        }
+    }
+
+    Ok(ChangeSlotInfoOutcome::Ready(Box::new(FiniteChangeSlotInfo {
+        fixed_slots,
+        effective_targets,
+        allow_domains,
+        when_active_tuples,
+    })))
+}
+
+pub fn check_fixed_views_and_goals_on_overlay(
+    args: OverlayGoalCheckArgs<'_>,
+) -> EvalResult<FiniteOverlayCheckOutcome> {
+    let OverlayGoalCheckArgs {
+        ir,
+        snap_id,
+        ch,
+        bindings,
+        overlay,
+        when_active_tuples,
+        extra_scalar_env,
+        control,
+    } = args;
+    let (fixed_views, view_missing) = collect_fixed_views(ir, snap_id, ch, control)?;
+    if !view_missing.is_empty() {
+        return Ok(FiniteOverlayCheckOutcome::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!("change `{}` fixed view depends on unobserved slot(s)", ch.qname),
+            missing_slots: view_missing,
+        });
+    }
+
+    let mut failed_views = Vec::new();
+    let mut unknown = BTreeSet::new();
+    for fv in &fixed_views {
+        match check_fixed_views_preserved(ir, snap_id, std::slice::from_ref(fv), Some(overlay), control)?
+        {
+            GoalCheck::True => {}
+            GoalCheck::False => failed_views.push(fv.view.qname.clone()),
+            GoalCheck::Unknown(ms) => unknown.extend(ms),
+        }
+    }
+
+    let mut failed_goals = Vec::new();
+    if !ch.goal_exprs.is_empty() {
+        let snap = &ir.object_model.snapshots[snap_id];
+        let ctx = EvalCtx {
+            ir,
+            snapshot_id: snap_id,
+            overlay: None,
+            post_overlay: Some(overlay),
+            module_name: &ch.module,
+            using_schemas: &snap.using_schemas,
+            control,
+            excluded_subjects: None,
+        };
+        if let Some(active) = when_active_tuples {
+            for g in &ch.goal_exprs {
+                let mut refuted = false;
+                for tup in active {
+                    if let Some(ctl) = control {
+                        ctl.checkpoint(Checkpoint::FiniteIteration)
+                            .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
+                    }
+                    let mut env: BTreeMap<String, EvalVal> = tup
+                        .iter()
+                        .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+                        .collect();
+                    for (k, v) in extra_scalar_env {
+                        env.insert(k.clone(), EvalVal::Known(v.clone()));
+                    }
+                    let mut trace = EvalTrace::default();
+                    match eval_expr(&ctx, g, &env, &mut trace, 0)? {
+                        EvalVal::Known(IrValue::Bool(true)) => {}
+                        EvalVal::Known(IrValue::Bool(false)) => {
+                            failed_goals.push(format_typed_expr(g));
+                            refuted = true;
+                            break;
+                        }
+                        EvalVal::Unknown { missing_slots } => unknown.extend(missing_slots),
+                        _ => {
+                            return Err(EvalError::invalid(
+                                "`goal` expression must evaluate to Bool",
+                            ));
+                        }
+                    }
+                }
+                let _ = refuted;
+            }
+        } else {
+            let domains =
+                collect_change_entity_domains(ir, snap_id, ch, bindings, control, "why-not goal")?;
+            for g in &ch.goal_exprs {
+                let mut env: BTreeMap<String, EvalVal> = extra_scalar_env
+                    .iter()
+                    .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+                    .collect();
+                match check_goal_tuples(&ctx, &domains, 0, std::slice::from_ref(g), &mut env, control)?
+                {
+                    GoalCheck::True => {}
+                    GoalCheck::False => failed_goals.push(format_typed_expr(g)),
+                    GoalCheck::Unknown(ms) => unknown.extend(ms),
+                }
+            }
+        }
+    }
+
+    if failed_views.is_empty() && failed_goals.is_empty() && !unknown.is_empty() {
+        return Ok(FiniteOverlayCheckOutcome::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!("change `{}` fix/goal check depends on unobserved slot(s)", ch.qname),
+            missing_slots: unknown,
+        });
+    }
+
+    Ok(FiniteOverlayCheckOutcome::Ready {
+        failed_views,
+        failed_goals,
+    })
 }
 
 pub(crate) fn collect_effective_targets(

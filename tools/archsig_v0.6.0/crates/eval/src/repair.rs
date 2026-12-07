@@ -351,7 +351,10 @@ pub fn solve_finite_repair_with_options(
     })
 }
 
-fn collect_fixed_slots(snap: &archsig_ir::IrSnapshot, ch: &IrChange) -> BTreeSet<(String, String)> {
+pub(crate) fn collect_fixed_slots(
+    snap: &archsig_ir::IrSnapshot,
+    ch: &IrChange,
+) -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
     for (sid, subj) in &snap.subjects {
         for (tq, fname) in &ch.fixed_fields {
@@ -363,18 +366,18 @@ fn collect_fixed_slots(snap: &archsig_ir::IrSnapshot, ch: &IrChange) -> BTreeSet
     out
 }
 
-struct AllowSlotsArgs<'a> {
-    ir: &'a UnifiedIr,
-    snap_id: &'a str,
-    ch: &'a IrChange,
-    fixed_slots: &'a BTreeSet<(String, String)>,
-    active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
-    bindings: &'a BTreeMap<String, (String, String)>,
-    default_cost: &'a IrRat,
-    control: Option<&'a Control>,
+pub(crate) struct AllowSlotsArgs<'a> {
+    pub(crate) ir: &'a UnifiedIr,
+    pub(crate) snap_id: &'a str,
+    pub(crate) ch: &'a IrChange,
+    pub(crate) fixed_slots: &'a BTreeSet<(String, String)>,
+    pub(crate) active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    pub(crate) bindings: &'a BTreeMap<String, (String, String)>,
+    pub(crate) default_cost: &'a IrRat,
+    pub(crate) control: Option<&'a Control>,
 }
 
-enum AllowSlotsResult {
+pub(crate) enum AllowSlotsResult {
     Ready(Vec<AllowedSlotChoice>),
     Undetermined {
         code: UndeterminedCode,
@@ -383,7 +386,9 @@ enum AllowSlotsResult {
     },
 }
 
-fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlotsResult> {
+pub(crate) fn collect_finite_allow_slots(
+    args: AllowSlotsArgs<'_>,
+) -> EvalResult<AllowSlotsResult> {
     let AllowSlotsArgs {
         ir,
         snap_id,
@@ -782,7 +787,7 @@ pub(crate) fn check_goal_exprs(
     check_goal_tuples(&ctx, &domains, 0, &ch.goal_exprs, &mut env, control)
 }
 
-fn check_goal_tuples(
+pub(crate) fn check_goal_tuples(
     ctx: &EvalCtx<'_>,
     domains: &[(String, Vec<IrValue>)],
     idx: usize,

@@ -31,6 +31,10 @@ pub use repair::{
     FiniteRepairOptions, FiniteRepairOutcome, FiniteRepairSolution, FiniteRepairStatus,
     solve_finite_repair, solve_finite_repair_with_bindings, solve_finite_repair_with_options,
 };
+pub use repair_helpers::{
+    ChangeSlotInfoOutcome, FiniteChangeSlotInfo, FiniteOverlayCheckOutcome, OverlayGoalCheckArgs,
+    check_fixed_views_and_goals_on_overlay, collect_change_slot_info,
+};
 pub use value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
 };

@@ -230,7 +230,10 @@ pub fn run_verify_open_repair(
                         severity: Severity::Blocking,
                         code: code.as_str().to_owned(),
                         title: detail,
-                        detail: reason.to_json(),
+                        detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                            reason,
+                            &[],
+                        ),
                         locations: Vec::new(),
                     }],
                     candidates: Vec::new(),
@@ -313,8 +316,12 @@ fn finalize_empty_fiber(
                 code: UndeterminedCode::EmptyInterpretationFiber
                     .as_str()
                     .to_owned(),
-                title: msg,
-                detail: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                title: msg.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    UndeterminedCode::EmptyInterpretationFiber,
+                    msg,
+                    &[("snapshot", WireJson::Str(snap_id.to_owned()))],
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
@@ -363,7 +370,10 @@ fn finalize_inapplicable(
                     .as_str()
                     .to_owned(),
                 title: reason.clone(),
-                detail: WireJson::obj([("reason", WireJson::Str(reason))]),
+                detail: archsig_ir::finding_detail::undetermined_detail(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    reason,
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
@@ -422,10 +432,8 @@ fn finalize_unobserved(
         .iter()
         .flat_map(|m| m.suggested_locations.clone())
         .collect();
-    let slot_names: Vec<String> = entries
-        .iter()
-        .map(|m| format!("{}.{}.{}", m.snapshot, m.subject, m.field))
-        .collect();
+    let slot_names = crate::shigure_bridge::missing_slot_labels(&entries);
+    let summary = format!("unobserved slot(s) prevent defect computation on `{snap_id}`");
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -434,17 +442,18 @@ fn finalize_unobserved(
             canonical_args,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: format!("unobserved slot(s) prevent defect computation on `{snap_id}`"),
+            summary: summary.clone(),
             findings: vec![Finding {
                 id: "f_open_unobserved".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
                 title: "閉部分観測下の欠陥評価に未観測スロットが存在します".to_owned(),
-                detail: WireJson::obj([(
-                    "slots",
-                    WireJson::Arr(slot_names.into_iter().map(WireJson::Str).collect()),
-                )]),
+                detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                    summary,
+                    slot_names,
+                    &[],
+                ),
                 locations: locs,
             }],
             candidates: Vec::new(),
