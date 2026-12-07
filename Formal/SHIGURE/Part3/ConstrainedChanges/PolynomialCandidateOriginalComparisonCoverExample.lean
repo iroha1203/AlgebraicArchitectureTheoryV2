@@ -83,7 +83,7 @@ private abbrev spec : PolynomialDiagramSpec ℤ where
   UnitName := Unit
   unitFinite := inferInstanceAs (Finite Unit)
   extraEquation _ := X (.inr (.inr ⟨false, 0⟩)) - X (.inr (.inr ⟨true, 0⟩))
-  unitValue _ := 1 + X (.inr (.inr ⟨false, 0⟩))
+  unitValue _ := 1
 
 private abbrev edge : spec.shape.Edge := ⟨false, true, ⟨(), rfl, rfl⟩⟩
 private abbrev two : localCover.I₀ := (0 : Fin 2)
@@ -119,9 +119,8 @@ private theorem equationEval (i : spec.EquationName) :
 
 private theorem unitEval (i : spec.UnitName) :
     (1 : ℤ) * aeval originalData.coordinates (spec.unitValue i) = 1 := by
-  change (1 : ℤ) *
-    MvPolynomial.aeval (R := ℤ) originalData.coordinates (1 + parameterPolynomial false) = 1
-  rw [map_add, map_one, parameterEval, add_zero, one_mul]
+  change (1 : ℤ) * MvPolynomial.aeval (R := ℤ) originalData.coordinates 1 = 1
+  rw [map_one, one_mul]
 
 private def originalCandidate : CandidateDiagram spec ℤ where
   data := originalData
