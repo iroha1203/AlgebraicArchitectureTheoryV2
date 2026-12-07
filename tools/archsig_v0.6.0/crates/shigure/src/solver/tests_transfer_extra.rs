@@ -6,7 +6,7 @@ use crate::ir::presentation::{
 };
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{SilenceReason, Verdict};
-use crate::ir::result_ext::DomainRelation;
+use crate::ir::result::morphism_flow::DomainRelation;
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::transfer::{
     CheckedTransferTask, OldWordLiftSpec, TransferSpec, TransferStepSpec, WordCheckSpec,

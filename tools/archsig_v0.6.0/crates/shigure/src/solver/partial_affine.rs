@@ -8,7 +8,7 @@ use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::partial::AffinePartialPresentation;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_phase5_obs::PartialLawEvalSummary;
+use crate::ir::result::occurrence_partial::PartialLawEvalSummary;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::partial_completions::CompletionEvalOutput;
 use num_bigint::{BigInt, BigUint};

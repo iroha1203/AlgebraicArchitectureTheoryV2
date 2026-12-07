@@ -4,7 +4,7 @@
 use crate::ir::migration_plan::NamedBridgesSpec;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_app_e::{NamedBridgeStageEntry, NamedBridgesResult};
+use crate::ir::result::migration::{NamedBridgeStageEntry, NamedBridgesResult};
 use std::collections::{HashMap, HashSet};
 
 const HARD_VERTEX_CAP: usize = 20;

@@ -7,7 +7,7 @@ use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::morphism::{StateMorphism, compose_state_order};
 use crate::ir::presentation::{ComparisonPair, CoordValue, PhaseDecl, StateLaw};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_ext::{DomainRelation, TransferStepDiagnostic};
+use crate::ir::result::morphism_flow::{DomainRelation, TransferStepDiagnostic};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::transfer::TransferStepSpec;
 use crate::solver::common_format::{
@@ -467,12 +467,14 @@ fn classify_domain_relation(
         let extra_q = to_q(extra_pb_laws)?;
         let mut all_in_d0 = true;
         for ep in &extra_q {
-            if !ep.is_zero() {
-                let mem = d0_gb.membership(ep).map_err(map_algebra_silence)?;
-                if !mem.is_member {
-                    all_in_d0 = false;
-                    break;
-                }
+            if !ep.is_zero()
+                && !d0_gb
+                    .normal_form(ep)
+                    .map_err(map_algebra_silence)?
+                    .is_zero()
+            {
+                all_in_d0 = false;
+                break;
             }
         }
         return Ok((

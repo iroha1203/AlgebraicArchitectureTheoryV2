@@ -4,12 +4,13 @@ use super::int_obs_math::{
     charpoly_faddeev_leverrier, dot_z, gram_det_z, invert_unimodular_z,
     lemma_c4_eliminate_and_project, mat_mul_z, mat_vec_z, norm_sq_z, transpose_z, zero_mat_z,
 };
+use crate::limits::ShigureLimitsExt;
 use super::open_repair::map_algebra_err;
 use crate::ShigureLimits;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_ch16::{IntObsPeriodBoundDetail, LaplacianDegreeInvariant};
+use crate::ir::result::int_obs::{IntObsPeriodBoundDetail, LaplacianDegreeInvariant};
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use std::collections::BTreeMap;

@@ -5,7 +5,7 @@ use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::morphism::StateMorphism;
 use crate::ir::presentation::{CoordValue, OperationDecl, Presentation};
 use crate::ir::result::{SilenceReason, Verdict};
-use crate::ir::result_ext::{OldWordLiftResult, WordPreservationCheck};
+use crate::ir::result::morphism_flow::{OldWordLiftResult, WordPreservationCheck};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::ir::transfer::{OldWordLiftSpec, TransferStepSpec, WordStepExpr};
 use crate::solver::common_solve::ParamWitness;

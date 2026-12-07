@@ -8,7 +8,7 @@ use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field}
 use crate::algebra::scalar::RingCoeff;
 use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_ch20::{
+use crate::ir::result::visibility::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
     VisibilityCounterexample,
 };

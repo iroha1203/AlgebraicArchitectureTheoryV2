@@ -1,7 +1,7 @@
 //! 由来の正規参照・1-based 行番号逆写像・統一 `Location[]` 型（`results.md §2.3` / `computations.md §1`）。
 
 use crate::error::IrResult;
-use crate::json_wire::{WireJson, req_field};
+use crate::json_wire::{WireJson, WireJsonExt, req_field};
 use archsig_lang::ast::archmap::{OriginKind, OriginMode};
 use archsig_lang::ast::lock::{LockAnchorEntry, LockFile};
 use archsig_lang::check::archmap::CheckedOrigin;

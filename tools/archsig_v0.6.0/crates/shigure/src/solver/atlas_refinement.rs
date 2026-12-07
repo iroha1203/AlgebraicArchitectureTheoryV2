@@ -10,7 +10,7 @@ use crate::ir::atlas::{
     AtlasEvalConditionSpec, AtlasRefinementSpec, AtlasTaskSpec, ForgetfulReadingSpec,
 };
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::{AtlasRefinementResult, ForgetfulReadingResult};
+use crate::ir::result::deformation_artin::{AtlasRefinementResult, ForgetfulReadingResult};
 use crate::solver::atlas::{
     AtlasRingBackend, EvaluatedGraph, apply_spanning_tree_phi, build_evaluated_graph,
     build_spanning_tree, eval_const_expr, is_graph_connected, map_atlas_alg_err,

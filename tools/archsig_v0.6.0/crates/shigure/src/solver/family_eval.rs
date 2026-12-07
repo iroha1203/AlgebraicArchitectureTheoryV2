@@ -6,7 +6,7 @@ use crate::ir::family::{CandidateSpace, CheckedFamilySpec, RealizationSpace};
 use crate::ir::presentation::{CoordValue, Presentation};
 use crate::ir::provenance::SourceRef;
 use crate::ir::result::{EmptyWitness, SilenceReason};
-use crate::ir::result_phase3::RealizationWitness;
+use crate::ir::result::family_robustness::RealizationWitness;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::family_eval_scheme::{SchemeEnumInput, enumerate_scheme_realizations};
 use crate::solver::preservation::map_algebra_silence;

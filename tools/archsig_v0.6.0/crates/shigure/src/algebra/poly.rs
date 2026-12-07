@@ -1,6 +1,7 @@
 //! 単項式 `Monomial`・多変数多項式 `Poly<C>`（偏微分・多項式代入・次数打ち切り含む）。
 
 use crate::algebra::MonomialOrder;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,23 +12,26 @@ pub use crate::algebra::poly_expr::{AlgebraError, ExprBindings, VarOrder};
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Monomial {
     exps: Vec<u32>,
+    total_deg: u64,
 }
 
 impl Monomial {
     pub fn one(num_vars: usize) -> Self {
         Self {
             exps: vec![0; num_vars],
+            total_deg: 0,
         }
     }
 
     pub fn var(num_vars: usize, idx: usize) -> Self {
         let mut exps = vec![0; num_vars];
         exps[idx] = 1;
-        Self { exps }
+        Self { exps, total_deg: 1 }
     }
 
     pub fn from_exps(exps: Vec<u32>) -> Self {
-        Self { exps }
+        let total_deg = exps.iter().map(|&e| u64::from(e)).sum();
+        Self { exps, total_deg }
     }
 
     pub fn exps(&self) -> &[u32] {
@@ -38,12 +42,14 @@ impl Monomial {
         self.exps.len()
     }
 
+    #[inline]
     pub fn total_degree(&self) -> u64 {
-        self.exps.iter().map(|&e| u64::from(e)).sum()
+        self.total_deg
     }
 
+    #[inline]
     pub fn is_one(&self) -> bool {
-        self.exps.iter().all(|&e| e == 0)
+        self.total_deg == 0
     }
 
     /// 指数 > 0 の変数インデックス集合（G-141 F11–F12 の支持）。
@@ -61,7 +67,8 @@ impl Monomial {
         for (&a, &b) in self.exps.iter().zip(&other.exps) {
             exps.push(a.checked_add(b)?);
         }
-        Some(Self { exps })
+        let total_deg = self.total_deg.checked_add(other.total_deg)?;
+        Some(Self { exps, total_deg })
     }
 
     pub fn mul(&self, other: &Self) -> Self {
@@ -69,13 +76,15 @@ impl Monomial {
             .expect("monomial exponent addition overflowed u32")
     }
 
+    #[inline]
     pub fn divides(&self, target: &Self) -> bool {
         assert_eq!(
             self.exps.len(),
             target.exps.len(),
             "monomial arity mismatch"
         );
-        self.exps.iter().zip(&target.exps).all(|(&a, &b)| a <= b)
+        self.total_deg <= target.total_deg
+            && self.exps.iter().zip(&target.exps).all(|(&a, &b)| a <= b)
     }
 
     pub fn div_exact(&self, divisor: &Self) -> Option<Self> {
@@ -88,18 +97,26 @@ impl Monomial {
             .zip(&divisor.exps)
             .map(|(&a, &b)| a - b)
             .collect();
-        Some(Self { exps })
+        Some(Self {
+            exps,
+            total_deg: self.total_deg - divisor.total_deg,
+        })
     }
 
     pub fn lcm(&self, other: &Self) -> Self {
         assert_eq!(self.exps.len(), other.exps.len(), "monomial arity mismatch");
+        let mut total_deg = 0u64;
         let exps = self
             .exps
             .iter()
             .zip(&other.exps)
-            .map(|(&a, &b)| a.max(b))
+            .map(|(&a, &b)| {
+                let m = a.max(b);
+                total_deg += u64::from(m);
+                m
+            })
             .collect();
-        Self { exps }
+        Self { exps, total_deg }
     }
 
     /// Buchberger 第 1 基準（互いに素判定: `gcd(m1, m2) == 1`）。
@@ -274,19 +291,24 @@ impl<C: RingCoeff> Poly<C> {
 
     /// 変数数・係数環（`FpElem` の法を含む）を検査した上で単項式項を加算する。
     pub fn try_add_term(&mut self, mono: Monomial, coeff: C) -> Result<(), AlgebraError> {
+        use std::collections::btree_map::Entry;
         self.check_arity(mono.num_vars())?;
         self.check_ring(&coeff)?;
         if coeff.coeff_is_zero() {
             return Ok(());
         }
-        let next = match self.terms.get(&mono) {
-            Some(existing) => existing.add_ref(&coeff),
-            None => coeff,
-        };
-        if next.coeff_is_zero() {
-            self.terms.remove(&mono);
-        } else {
-            self.terms.insert(mono, next);
+        match self.terms.entry(mono) {
+            Entry::Vacant(v) => {
+                v.insert(coeff);
+            }
+            Entry::Occupied(mut o) => {
+                let next = o.get().add_ref(&coeff);
+                if next.coeff_is_zero() {
+                    o.remove();
+                } else {
+                    o.insert(next);
+                }
+            }
         }
         Ok(())
     }
@@ -318,7 +340,8 @@ impl<C: RingCoeff> Poly<C> {
         if scalar.coeff_is_zero() || other.is_zero() {
             return Ok(());
         }
-        let mut updates = Vec::with_capacity(other.terms.len());
+        limits.check_poly_terms(self.terms.len(), context)?;
+        let mut updates: Vec<(Monomial, Option<C>)> = Vec::with_capacity(other.terms.len());
         let mut predicted_terms = self.terms.len();
         for (m, c) in &other.terms {
             let prod = c.mul_ref(scalar).neg_ref();
@@ -332,21 +355,29 @@ impl<C: RingCoeff> Poly<C> {
                     let combined = existing.add_ref(&prod);
                     if combined.coeff_is_zero() {
                         predicted_terms = predicted_terms.saturating_sub(1);
+                        updates.push((shifted, None));
                     } else {
                         limits.check_coeff(&combined, context)?;
+                        updates.push((shifted, Some(combined)));
                     }
                 } else {
                     limits.check_coeff(&prod, context)?;
                     predicted_terms += 1;
                     limits.check_poly_terms(predicted_terms, context)?;
+                    updates.push((shifted, Some(prod)));
                 }
-                updates.push((shifted, prod));
             }
         }
-        for (shifted, prod) in updates {
-            self.add_term(shifted, prod);
+        for (shifted, next) in updates {
+            match next {
+                None => {
+                    self.terms.remove(&shifted);
+                }
+                Some(val) => {
+                    self.terms.insert(shifted, val);
+                }
+            }
         }
-        limits.check_poly(self, context)?;
         Ok(())
     }
 
@@ -690,9 +721,34 @@ impl<C: RingCoeff> Poly<C> {
     }
 
     pub fn leading_term(&self, order: MonomialOrder) -> Option<(&Monomial, &C)> {
-        self.terms
-            .iter()
-            .max_by(|(m1, _), (m2, _)| m1.cmp_order(m2, order))
+        match order {
+            // BTreeMap は Monomial::Ord (= Lex) 順でソートされているため最大元は常に末尾。
+            MonomialOrder::Lex => self.terms.last_key_value(),
+            MonomialOrder::Grevlex => {
+                let mut iter = self.terms.iter();
+                let (mut best_m, mut best_c) = iter.next()?;
+                for (m, c) in iter {
+                    let ord = match m.total_deg.cmp(&best_m.total_deg) {
+                        Ordering::Equal => {
+                            let mut tie = Ordering::Equal;
+                            for (&a, &b) in m.exps.iter().rev().zip(best_m.exps.iter().rev()) {
+                                if a != b {
+                                    tie = b.cmp(&a);
+                                    break;
+                                }
+                            }
+                            tie
+                        }
+                        ord => ord,
+                    };
+                    if ord == Ordering::Greater {
+                        best_m = m;
+                        best_c = c;
+                    }
+                }
+                Some((best_m, best_c))
+            }
+        }
     }
 
     /// 変数へのスカラー代入による評価。

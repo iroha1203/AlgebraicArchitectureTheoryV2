@@ -1,0 +1,536 @@
+//! 経路 6: `solve --optimize scope,cost` → `repair_obs`（保存則・整数十分性・パレート前線）。
+
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
+    build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    slot_keys_to_missing_slots,
+};
+use crate::solve::SolveRequest;
+use crate::solve::lower::lower_solve_problem;
+use crate::solve::optimize_lower::{OptimizeLowerErr, build_symbolic_optimize_model};
+use crate::solve::optimize_verify::{
+    ParetoVerifyOutcome, QueryCollectCtx, collect_optimize_queries, verify_pareto_front_at_v0,
+};
+use archsig_eval::EvalError;
+use archsig_ir::store::CommandCacheKey;
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrChange, IrResult,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+};
+use archsig_shigure::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
+use archsig_shigure::ir::repair_obs::{CheckedRepairObsTask, RepairObsTaskSpec};
+use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::solver::solve_repair_obs_task;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub fn run_solve_optimize(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    ch: &IrChange,
+    canon: &str,
+    cache_key: Option<&CommandCacheKey>,
+    req: &SolveRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let inputs_doc = WireJson::obj([
+        ("change", WireJson::Str(ch.qname.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        (
+            "optimize",
+            WireJson::Arr(req.optimize.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+
+    let prob = match lower_solve_problem(
+        ctx.ir,
+        snap_id,
+        ch,
+        &req.targets,
+        &req.bindings,
+        ctx.control,
+    )? {
+        crate::solve::lower::SolveLowerOutcome::Ready(p) => p,
+        crate::solve::lower::SolveLowerOutcome::Interrupted { signal, detail } => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::RepairObs],
+                inputs_doc,
+            );
+        }
+        crate::solve::lower::SolveLowerOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            ..
+        } => {
+            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, None);
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code,
+                detail,
+                missing_slots,
+                acts,
+                inputs_doc,
+            });
+        }
+    };
+
+    if prob.allow_slots.is_empty() {
+        return finalize_opt_undet(OptUndetArgs {
+            ctx,
+            snap_id,
+            canon,
+            cache_key,
+            ch,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: format!(
+                "change `{}` has no mutable `allow` slots for `--optimize`",
+                ch.qname
+            ),
+            missing_slots: BTreeSet::new(),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
+    if !prob.inequalities_le_zero.is_empty() || !prob.invertibles.is_empty() {
+        return finalize_opt_undet(OptUndetArgs {
+            ctx,
+            snap_id,
+            canon,
+            cache_key,
+            ch,
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: "`--optimize` requires closed affine equalities without inequalities or `invertible`"
+                .to_owned(),
+            missing_slots: BTreeSet::new(),
+            acts: Vec::new(),
+            inputs_doc,
+        });
+    }
+
+    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh21Thm21Dot34]);
+    let default_origin = prov
+        .origins
+        .first()
+        .cloned()
+        .unwrap_or_else(|| SourceRef::new("solve_optimize", OriginKind::StaticAnalysis));
+    if prov.origins.is_empty() {
+        prov = Provenance::new(
+            vec![default_origin.clone()],
+            vec![MathClause::AatCh21Thm21Dot34],
+        );
+    }
+
+    let model = match build_symbolic_optimize_model(
+        ctx,
+        ch,
+        &prob,
+        &default_origin,
+        |input_slots, input_idx_map, input_vars, orig| {
+            collect_optimize_queries(&QueryCollectCtx {
+                ctx,
+                ch,
+                prob: &prob,
+                input_slots,
+                input_idx_map,
+                input_vars,
+                default_origin: orig,
+            })
+        },
+    ) {
+        Ok(m) => m,
+        Err(OptimizeLowerErr::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::RepairObs],
+                inputs_doc,
+            );
+        }
+        Err(OptimizeLowerErr::Undetermined {
+            code,
+            detail,
+            missing_slots,
+            limit_hint,
+        }) => {
+            let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, limit_hint);
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code,
+                detail,
+                missing_slots,
+                acts,
+                inputs_doc,
+            });
+        }
+    };
+
+    let task = RepairObsTaskSpec {
+        name: format!("opt:{}", ch.qname),
+        coeff_domain: prob.domain.clone(),
+        adaptive: None,
+        conservation: model.conservation.clone(),
+        integer_sufficiency: model.integer_sufficiency.clone(),
+        overwrite_pareto: Some(model.pareto.clone()),
+        provenance: prov,
+        undeclared_unobserved_slots: Vec::new(),
+    };
+
+    let checked = match CheckedRepairObsTask::validate(task) {
+        Ok(c) => c,
+        Err(e) => {
+            return finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!("repair_obs spec validation failed: {e:?}"),
+                missing_slots: BTreeSet::new(),
+                acts: Vec::new(),
+                inputs_doc,
+            });
+        }
+    };
+
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || solve_repair_obs_task(&checked))
+    {
+        Ok(o) => o,
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return finalize_interrupted(
+                ctx,
+                "solve",
+                canon,
+                signal,
+                detail,
+                vec![BackendKind::RepairObs],
+                inputs_doc,
+            );
+        }
+        Err(e) => return Err(eval_err_to_ir(e)),
+    };
+
+    let checks = shigure_checks_to_ir(&sh_out.applicability);
+    let mut certs = BTreeMap::new();
+    let mut candidates = Vec::new();
+    let mut findings = Vec::new();
+    let mut internal_ok = true;
+    let mut pareto_scope_edges: Vec<(String, Vec<String>)> = Vec::new();
+
+    if let Some(ro) = &sh_out.repair_obs() {
+        certs.insert("repair_obs".to_owned(), ro.to_json());
+        if let Some(cons) = &ro.conservation {
+            let c_ok = cons.complex_condition_verified
+                && cons.scopes.iter().all(|s| {
+                    s.field_identity_verified != Some(false)
+                        && s.group_identity_verified != Some(false)
+                });
+            if !c_ok {
+                internal_ok = false;
+            }
+        }
+        if let Some(isuf) = &ro.integer_sufficiency {
+            if !isuf.snf_verified {
+                internal_ok = false;
+            }
+            if !isuf.decidability_sufficient || !isuf.concrete_output_sufficient {
+                findings.push(Finding {
+                    id: "f_opt_int_suf".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Warning,
+                    code: "integer_observation_insufficient".to_owned(),
+                    title: format!(
+                        "整数観測十分性: 可解性判定={} / 具体出力={}",
+                        isuf.decidability_sufficient, isuf.concrete_output_sufficient
+                    ),
+                    detail: isuf.to_json(),
+                    locations: Vec::new(),
+                });
+            }
+        }
+        if let Some(pareto) = &ro.overwrite_pareto {
+            if !pareto.linear_invertibility_verified
+                || !pareto.face_linear_compatibility_verified
+                || !pareto.scope_evaluations.iter().all(|s| s.reeval_verified)
+            {
+                internal_ok = false;
+            }
+            for (idx, pt) in pareto.pareto_front.iter().enumerate() {
+                let s_edges = model
+                    .pareto
+                    .scopes
+                    .iter()
+                    .find(|s| s.id == pt.scope_id)
+                    .map(|s| s.edges.clone())
+                    .unwrap_or_default();
+                pareto_scope_edges.push((pt.scope_id.clone(), s_edges));
+                let query_set: Vec<WireJson> = pt
+                    .optimal_query_set
+                    .iter()
+                    .cloned()
+                    .map(WireJson::Str)
+                    .collect();
+                candidates.push(CandidateEntry {
+                    index: idx,
+                    kind: "pareto_point".to_owned(),
+                    label: format!(
+                        "{} (scope_cost={}, obs_cost={})",
+                        pt.scope_id, pt.scope_cost, pt.min_observation_cost
+                    ),
+                    cost: Some(format!("{}+{}", pt.scope_cost, pt.min_observation_cost)),
+                    payload: WireJson::obj([
+                        ("scope_id", WireJson::Str(pt.scope_id.clone())),
+                        ("scope_cost", WireJson::Str(pt.scope_cost.clone())),
+                        (
+                            "min_observation_cost",
+                            WireJson::Str(pt.min_observation_cost.clone()),
+                        ),
+                        (
+                            "supported_by_positive_weights",
+                            WireJson::Bool(pt.supported_by_positive_weights),
+                        ),
+                        ("optimal_query_set", WireJson::Arr(query_set)),
+                    ]),
+                });
+            }
+        }
+    }
+
+    let (concrete_ok, reeval_doc) =
+        match verify_pareto_front_at_v0(ctx, &prob, &model, &pareto_scope_edges) {
+            ParetoVerifyOutcome::Done { all_ok, doc } => (all_ok, doc),
+            ParetoVerifyOutcome::Interrupted { signal, detail } => {
+                return finalize_interrupted(
+                    ctx,
+                    "solve",
+                    canon,
+                    signal,
+                    detail,
+                    vec![BackendKind::RepairObs],
+                    inputs_doc,
+                );
+            }
+            ParetoVerifyOutcome::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            } => {
+                let acts = undet_actions_for_opt(ctx.ir, snap_id, code, &detail, None);
+                return finalize_opt_undet(OptUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    ch,
+                    code,
+                    detail,
+                    missing_slots,
+                    acts,
+                    inputs_doc,
+                });
+            }
+        };
+    let reeval_verified = internal_ok && concrete_ok;
+
+    match &sh_out.verdict {
+        ShVerdict::Established => {
+            if !reeval_verified {
+                return finalize_opt_undet(OptUndetArgs {
+                    ctx,
+                    snap_id,
+                    canon,
+                    cache_key,
+                    ch,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "{}: Pareto candidate failed internal check or concrete v0 reevaluation",
+                        ch.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                    acts: Vec::new(),
+                    inputs_doc,
+                });
+            }
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "solve",
+                    canonical_args: canon,
+                    verdict: Verdict::Established,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "{}: computed {} Pareto-optimal repair scope(s) × observation plan(s)",
+                        ch.qname,
+                        candidates.len()
+                    ),
+                    findings,
+                    candidates,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::RepairObs],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: true,
+                    caveat:
+                        "exact scope × observation cost Pareto frontier (conservation/SNF/overwrite)"
+                            .to_owned(),
+                    applicability_checks: checks,
+                    certificates: certs,
+                    reevaluation_doc: reeval_doc,
+                    inputs_doc,
+                },
+            )
+        }
+        ShVerdict::Refuted => finalize_compute_outcome(
+            ctx,
+            cache_key,
+            ComputeOutcomeArgs {
+                command: "solve",
+                canonical_args: canon,
+                verdict: Verdict::Refuted,
+                interrupt_kind: None,
+                summary: format!(
+                    "{}: provided observations are insufficient for concrete repair optimization",
+                    ch.qname
+                ),
+                findings,
+                candidates,
+                missing_slots: Vec::new(),
+                next_actions: vec![NextAction::AskHuman {
+                    gate: HumanGate::ReviewConstraintsOrScope,
+                    options: vec!["add_observe_cost".to_owned(), "widen_allow".to_owned()],
+                    reason: "add integer/linear observation queries or widen allowed repair scope"
+                        .to_owned(),
+                }],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::RepairObs],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: reeval_verified,
+                caveat: "verified observation-sufficiency refutation pair extracted".to_owned(),
+                applicability_checks: checks,
+                certificates: certs,
+                reevaluation_doc: reeval_doc,
+                inputs_doc,
+            },
+        ),
+        ShVerdict::Undetermined(reason) => {
+            let (code, detail, acts) = map_silence_reason(reason);
+            finalize_opt_undet(OptUndetArgs {
+                ctx,
+                snap_id,
+                canon,
+                cache_key,
+                ch,
+                code,
+                detail,
+                missing_slots: BTreeSet::new(),
+                acts,
+                inputs_doc,
+            })
+        }
+    }
+}
+
+struct OptUndetArgs<'a> {
+    ctx: &'a CompileCtx<'a>,
+    snap_id: &'a str,
+    canon: &'a str,
+    cache_key: Option<&'a CommandCacheKey>,
+    ch: &'a IrChange,
+    code: UndeterminedCode,
+    detail: String,
+    missing_slots: BTreeSet<archsig_eval::SlotKey>,
+    acts: Vec<NextAction>,
+    inputs_doc: WireJson,
+}
+
+fn undet_actions_for_opt(
+    ir: &archsig_ir::UnifiedIr,
+    _snap_id: &str,
+    code: UndeterminedCode,
+    detail: &str,
+    limit_hint: Option<(&'static str, u64, u64)>,
+) -> Vec<NextAction> {
+    if code == UndeterminedCode::UnobservedDependency {
+        return vec![NextAction::RunCommand {
+            command: "archsig plan-obs --from <handle>".to_owned(),
+            reason: "unobserved slots block optimization".to_owned(),
+        }];
+    }
+    if let Some((name, cur, obs)) = limit_hint {
+        return vec![build_adjust_limit_action(name, cur, obs)];
+    }
+    build_limit_actions_from_code(ir, code, detail)
+}
+
+fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let OptUndetArgs {
+        ctx,
+        snap_id,
+        canon,
+        cache_key,
+        ch,
+        code,
+        detail,
+        missing_slots,
+        acts,
+        inputs_doc,
+    } = args;
+    let mslots = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+    finalize_compute_outcome(
+        ctx,
+        cache_key,
+        ComputeOutcomeArgs {
+            command: "solve",
+            canonical_args: canon,
+            verdict: Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![Finding {
+                id: "f_opt_undet".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: code.as_str().to_owned(),
+                title: detail,
+                detail: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                locations: Vec::new(),
+            }],
+            candidates: Vec::new(),
+            missing_slots: mslots,
+            next_actions: acts,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::RepairObs],
+            applicability_satisfied: false,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: "repair optimization applicability condition failed".to_owned(),
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc,
+        },
+    )
+}

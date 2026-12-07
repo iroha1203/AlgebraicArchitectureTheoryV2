@@ -1,3 +1,4 @@
+use archsig_common::test_support::TempDir;
 use archsig_lang::ast::archmap::{
     CandidateDecl, FieldAssign, OriginDecl, OriginKind, OriginMode, SourceAnchor, UpdateDecl,
     ValueExpr, ValueExprKind,
@@ -28,41 +29,6 @@ use num_bigint::BigInt;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static TEST_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(prefix: &str) -> Self {
-        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let p = std::env::temp_dir().join(format!(
-            "archsig_lang_test_{prefix}_{}_{id}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).expect("create temp test dir");
-        Self { path: p }
-    }
-
-    fn write(&self, rel: &str, contents: &str) -> PathBuf {
-        let p = self.path.join(rel);
-        if let Some(parent) = p.parent() {
-            fs::create_dir_all(parent).expect("create parent");
-        }
-        fs::write(&p, contents).expect("write test file");
-        p
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
 
 fn examples_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../docs/tool/archsig_v0_6_0_io/examples")

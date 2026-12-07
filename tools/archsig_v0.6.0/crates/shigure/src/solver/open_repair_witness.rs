@@ -1,6 +1,7 @@
 //! AAT 第11章 §11.6–11.8・§11.12 内部辺分割（定理 11.12）および厳密表示同型（定理 11.9）の検算。
 
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
+use crate::limits::ShigureLimitsExt;
 use super::open_repair_replace::{canonical_rref_aug, extract_affine_linear};
 use crate::ShigureLimits;
 use crate::ir::open_repair::{InternalReplaceSpec, StrictIsoWitnessSpec, SubdivisionWitnessSpec};

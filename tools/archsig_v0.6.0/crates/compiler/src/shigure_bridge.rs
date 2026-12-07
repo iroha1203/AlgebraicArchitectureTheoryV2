@@ -1,7 +1,6 @@
 //! SHIGURE 共通ブリッジ：計算資源上限・協調中断 `Control`・JSON 変換・封筒/証跡/キャッシュ確定。
 
 use crate::poly_lower::provenance_to_source_ref;
-use archsig_common::canonical::Json as ShJson;
 use archsig_common::control::Control;
 pub(crate) use archsig_eval::{
     EvalError, FieldObserveCosts, SlotKey, collect_field_observe_costs, slot_key_to_ir_type,
@@ -14,15 +13,13 @@ use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate,
     InterruptKind, IrError, IrResult, MissingSlot, NextAction, ProofScope, ProofScopeKind,
     RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SourceFreshness, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson, provenance_to_location, resolve_exit_code,
+    UnifiedIr, Verdict, WireJson, WireJsonExt, provenance_to_location, resolve_exit_code,
 };
-use archsig_shigure::ShigureLimits;
-use archsig_shigure::control::with_active_control;
+use archsig_shigure::control::run_with_context;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::result::{
     ApplicabilityCheck as ShApplicabilityCheck, SilenceReason, Verdict as ShVerdict,
 };
-use archsig_shigure::limits::with_active_limits;
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -51,8 +48,7 @@ where
             "cancelled before solver dispatch",
         ));
     }
-    let sh_limits = ShigureLimits::from(ir.limits.clone());
-    let out = with_active_limits(&sh_limits, || with_active_control(control, f));
+    let out = run_with_context(&ir.limits, control, f);
     if let Err(sig) = control.checkpoint(archsig_common::control::Checkpoint::Work) {
         return Err(EvalError::interrupted(
             sig,
@@ -71,26 +67,6 @@ pub fn build_shigure_provenance(ir: &UnifiedIr, clauses: Vec<MathClause>) -> Pro
         .map(provenance_to_source_ref)
         .collect();
     Provenance::new(origins, clauses)
-}
-
-/// SHIGURE 内部 `Json` を `archsig-ir` の厳格 `WireJson` へロスレス変換する。
-pub fn shigure_json_to_wire(j: &ShJson) -> WireJson {
-    match j {
-        ShJson::Bool(b) => WireJson::Bool(*b),
-        ShJson::Nat(n) => WireJson::Nat(*n),
-        ShJson::Str(s) => WireJson::Str(s.clone()),
-        ShJson::Arr(xs) => WireJson::Arr(xs.iter().map(shigure_json_to_wire).collect()),
-        ShJson::NodeReferences(refs) => WireJson::Arr(
-            refs.iter()
-                .map(|r| WireJson::Str(format!("n{r}")))
-                .collect(),
-        ),
-        ShJson::Obj(map) => WireJson::Obj(
-            map.iter()
-                .map(|(k, v)| (k.clone(), shigure_json_to_wire(v)))
-                .collect(),
-        ),
-    }
 }
 
 pub fn shigure_checks_to_ir(checks: &[ShApplicabilityCheck]) -> Vec<ApplicabilityCheck> {
@@ -161,7 +137,7 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             let detail = format!(
                 "{} ({})",
                 other.code(),
-                shigure_json_to_wire(&other.to_json()).to_canonical_json_line()
+                other.to_json().to_canonical_json_line()
             );
             let acts = default_next_actions_for_undetermined(code, &detail);
             (code, detail, acts)
@@ -872,5 +848,105 @@ pub(crate) fn handle_eval_error(
             )
         }
         other => Err(eval_err_to_ir(other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn undetermined_codes_all_have_next_actions_and_exit_2_envelopes() {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
+            .to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(
+            1,
+            "a.atoms".to_owned(),
+            "schema S version 1 { entity E \"e\" { a: Z \"a\"; } }\n".to_owned(),
+        );
+        let f2 = SourceFile::new(
+            2,
+            "a.law".to_owned(),
+            "law L using S { invariant required ok(x: E) { x.a == 0 } }\n".to_owned(),
+        );
+        let f3 = SourceFile::new(
+            3,
+            "a.archmap".to_owned(),
+            "archmap M using S {\n  origin o1 observed via static_analysis @ \"a.rs:1\";\n  snapshot s1 by o1 { subject e1: E { a = 0; } }\n}\n"
+                .to_owned(),
+        );
+        let bundle = check_bundle(
+            vec![f0.clone(), f1.clone(), f2.clone(), f3.clone()],
+            &parse_workspace_file(&f0).unwrap(),
+            &[parse_schema_file(&f1).unwrap()],
+            &[parse_law_file(&f2).unwrap()],
+            &[parse_archmap_file(&f3).unwrap()],
+            None,
+        )
+        .unwrap();
+        let base_ir = archsig_ir::lower_bundle(&bundle, None).unwrap();
+        let ctl = Control::unlimited();
+        let base_ctx = CompileCtx {
+            ir: &base_ir,
+            state_dir: None,
+            control: &ctl,
+            no_cache: true,
+            no_fsync: false,
+            source_freshness: SourceFreshness::Fresh,
+        };
+        for code in UndeterminedCode::ALL {
+            let acts = default_next_actions_for_undetermined(code, "test_detail");
+            assert!(
+                !acts.is_empty(),
+                "missing NextAction for UndeterminedCode `{}`",
+                code.as_str()
+            );
+            let (env, _) = finalize_undetermined_outcome(
+                &base_ctx,
+                None,
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args: &format!("{{\"code\":\"{}\"}}", code.as_str()),
+                    code,
+                    detail: "synthetic check".to_owned(),
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: code
+                        == UndeterminedCode::EmptyInterpretationFiber,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc: WireJson::obj([(
+                        "code",
+                        WireJson::Str(code.as_str().to_owned()),
+                    )]),
+                },
+            )
+            .unwrap();
+            assert_eq!(env.exit_code, 2);
+            assert!(env.findings.iter().any(|f| f.code == code.as_str()));
+            assert!(!env.next_actions.is_empty());
+        }
+
+        let vis_acts =
+            default_next_actions_for_undetermined(UndeterminedCode::VisibilityInsufficient, "gap");
+        assert!(vis_acts.iter().any(|a| matches!(
+            a,
+            NextAction::RunCommand { command, .. } if command == "archsig compose --visibility"
+        )));
+        let snf_acts = default_next_actions_for_undetermined(
+            UndeterminedCode::OperatorRevisionReuseRejected,
+            "snf",
+        );
+        assert!(snf_acts.iter().any(|a| matches!(
+            a,
+            NextAction::RunCommand { command, .. } if command == "archsig diff <base> <current>"
+        )));
     }
 }

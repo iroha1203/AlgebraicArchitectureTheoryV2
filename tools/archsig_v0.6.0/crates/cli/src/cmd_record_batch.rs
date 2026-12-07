@@ -10,7 +10,7 @@ use crate::cmd_record::{
 use crate::loader::{read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::json_wire::parse_wire_json;
-use archsig_ir::{IrError, IrResult, WireJson};
+use archsig_ir::{IrError, IrResult, WireJson, WireJsonExt, WireJsonObject};
 use archsig_lang::ast::archmap::{
     BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, RemoveDecl, SourceAnchor,
     SubjectDecl, UpdateDecl, ValueExpr,
@@ -141,41 +141,48 @@ fn read_batch_text(src: &str, cwd: &Path, max_file_bytes: u64) -> IrResult<Strin
     }
 }
 
-fn parse_batch_items(raw: &str) -> IrResult<Vec<BTreeMap<String, WireJson>>> {
+fn parse_batch_items(raw: &str) -> IrResult<Vec<WireJsonObject>> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(Vec::new());
     }
-    if let Ok(wire) = parse_wire_json(trimmed.as_bytes()) {
-        return match wire {
-            WireJson::Arr(arr) => arr
+    if let Ok(mut wire) = parse_wire_json(trimmed.as_bytes()) {
+        return match &mut wire {
+            WireJson::Arr(arr) => std::mem::take(arr)
                 .into_iter()
                 .enumerate()
-                .map(|(i, v)| match v {
-                    WireJson::Obj(m) => Ok(m),
-                    _ => Err(IrError::invalid(
-                        "invalid_batch_item",
-                        format!("batch item #{} must be a JSON object", i + 1),
-                    )),
-                })
-                .collect(),
-            WireJson::Obj(mut map) => {
-                if let Some(arr_v) = map.remove("items").or_else(|| map.remove("records")) {
-                    let WireJson::Arr(arr) = arr_v else {
-                        return Err(IrError::invalid(
-                            "invalid_batch",
-                            "batch `items`/`records` field must be a JSON array",
-                        ));
-                    };
-                    return arr
-                        .into_iter()
-                        .enumerate()
-                        .map(|(i, v)| match v {
-                            WireJson::Obj(m) => Ok(m),
-                            _ => Err(IrError::invalid(
+                .map(|(i, v)| {
+                    v.as_obj(&format!("batch item #{}", i + 1))
+                        .cloned()
+                        .map_err(|_| {
+                            IrError::invalid(
                                 "invalid_batch_item",
                                 format!("batch item #{} must be a JSON object", i + 1),
-                            )),
+                            )
+                        })
+                })
+                .collect(),
+            WireJson::Obj(map) => {
+                let mut map = std::mem::take(map);
+                if let Some(arr_v) = map.remove("items").or_else(|| map.remove("records")) {
+                    let arr = arr_v.as_arr("batch items").map_err(|_| {
+                        IrError::invalid(
+                            "invalid_batch",
+                            "batch `items`/`records` field must be a JSON array",
+                        )
+                    })?;
+                    return arr
+                        .iter()
+                        .enumerate()
+                        .map(|(i, v)| {
+                            v.as_obj(&format!("batch item #{}", i + 1))
+                                .cloned()
+                                .map_err(|_| {
+                                    IrError::invalid(
+                                        "invalid_batch_item",
+                                        format!("batch item #{} must be a JSON object", i + 1),
+                                    )
+                                })
                         })
                         .collect();
                 }
@@ -200,19 +207,19 @@ fn parse_batch_items(raw: &str) -> IrResult<Vec<BTreeMap<String, WireJson>>> {
                 format!("batch line {}: {}", line_no + 1, e.message),
             )
         })?;
-        let WireJson::Obj(m) = wire else {
+        let Ok(m) = wire.as_obj("batch line") else {
             return Err(IrError::invalid(
                 "invalid_batch_item",
                 format!("batch line {} must be a JSON object", line_no + 1),
             ));
         };
-        out.push(m);
+        out.push(m.clone());
     }
     Ok(out)
 }
 
 fn opt_str<'a>(
-    m: &'a BTreeMap<String, WireJson>,
+    m: &'a WireJsonObject,
     key: &str,
     item_no: usize,
 ) -> IrResult<Option<&'a str>> {
@@ -226,7 +233,7 @@ fn opt_str<'a>(
     }
 }
 
-fn opt_bool(m: &BTreeMap<String, WireJson>, key: &str, item_no: usize) -> IrResult<bool> {
+fn opt_bool(m: &WireJsonObject, key: &str, item_no: usize) -> IrResult<bool> {
     match m.get(key) {
         None | Some(WireJson::Null) => Ok(false),
         Some(WireJson::Bool(b)) => Ok(*b),
@@ -238,7 +245,7 @@ fn opt_bool(m: &BTreeMap<String, WireJson>, key: &str, item_no: usize) -> IrResu
 }
 
 fn opt_str_list(
-    m: &BTreeMap<String, WireJson>,
+    m: &WireJsonObject,
     singular: &str,
     plural: &str,
     item_no: usize,
@@ -293,7 +300,7 @@ fn parse_batch_value_or_expr(raw: &str, allow_expr: bool) -> IrResult<ValueExpr>
 }
 
 fn parse_batch_sets(
-    m: &BTreeMap<String, WireJson>,
+    m: &WireJsonObject,
     item_no: usize,
     has_subject: bool,
     allow_expr: bool,
@@ -396,7 +403,7 @@ fn parse_batch_sets(
 
 fn lower_batch_item(
     item_no: usize,
-    item: &BTreeMap<String, WireJson>,
+    item: &WireJsonObject,
     opts: &RecordOpts,
     actions: &mut Vec<RecordAction>,
 ) -> IrResult<()> {
@@ -713,7 +720,7 @@ fn lower_batch_item(
 }
 
 fn parse_batch_removes(
-    m: &BTreeMap<String, WireJson>,
+    m: &WireJsonObject,
     item_no: usize,
     origin_opt: Option<&str>,
 ) -> IrResult<Vec<RemoveDecl>> {
@@ -749,7 +756,7 @@ fn parse_batch_removes(
 }
 
 fn parse_remove_obj(
-    obj: &BTreeMap<String, WireJson>,
+    obj: &WireJsonObject,
     item_no: usize,
     origin_opt: Option<&str>,
 ) -> IrResult<RemoveDecl> {

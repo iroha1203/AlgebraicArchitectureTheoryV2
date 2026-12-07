@@ -1,57 +1,13 @@
 //! Stage B-4 統合テスト: `triage`（多源統合 `multisource` ＋ 別名/文脈同値 `occurrence`）＆キャッシュ等価性。
 
+mod common;
+
+use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{TriageRequest, compile_and_run_triage};
-use archsig_ir::{BackendKind, FindingKind, SourceFreshness, UnifiedIr, Verdict};
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
-use std::fs;
-use std::path::{Path, PathBuf};
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_triage_spec_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned();
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    let bundle = check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap();
-    archsig_ir::lower_bundle(&bundle, None).unwrap()
-}
+use archsig_ir::{BackendKind, FindingKind, SourceFreshness, UnifiedIr, Verdict, WireJsonExt};
+use std::path::Path;
 
 fn run_triage(
     ir: &UnifiedIr,

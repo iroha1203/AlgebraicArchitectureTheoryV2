@@ -9,4 +9,6 @@ archsig-common = { path = "../common" }
 num-bigint = "0.4"
 num-integer = "0.1"
 num-traits = "0.2"
-sha2 = "0.10"
+
+[dev-dependencies]
+archsig-common = { path = "../common", features = ["test-support"] }
