@@ -12,9 +12,9 @@
 | `*.archmap` | `origin`, `snapshot` (`subject`/`update`/`remove`/`candidate`), `interpretation`, `trace` | AI (`record`) / Human |
 | `archsig.lock` | Schema canonical digests, file SHA-256, 0-based `byte_span start..end`, `excerpt_digest` | **CLI-managed only** |
 
-- **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. Source provenance uses 1-based anchors `@ "rel/path:L1-L2"` while `archsig lock` and `archsig record` maintain `archsig.lock` without silently overwriting drifted anchors.
+- **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. 1-based source provenance anchors `@ "rel/path:L1-L2"` may be placed on `origin` declarations or directly on individual facts (`subject` / `update` / field assignments / `candidate` / `branch` / `trace`), while `archsig lock` and `archsig record` maintain `archsig.lock` without silently overwriting drifted anchors.
 - **Exact numeric domains**: Arbitrary-precision integers `Z`, exact rationals `Q` (`3/2`; integer literals adapt in `Q` context), and prime finite fields `Fp(p)` (`2 mod 7`). Floating-point literals (`1.5`), `-0`, `1/0`, and composite `mod` are rejected with exit `65`.
-- **Conclusion-injection guard**: Identifiers such as `is_violation`, `obstruction`, `residual_ideal`, or updating a `fix`ed field inside `allow` trigger `conclusion_injection` (exit `65`).
+- **Conclusion-injection guard**: Identifiers such as `is_violation`, `has_mismatch`, `verdict`, `obstruction`, or `residual_ideal` in `.atoms`/`.archmap` (while domain identifiers like `is_valid` are permitted), or updating a `fix`ed field inside `allow`, trigger `conclusion_injection` (exit `65`).
 
 ## 2. Unified Response Envelope (`archsig.response/1`)
 

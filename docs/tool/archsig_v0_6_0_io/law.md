@@ -95,7 +95,7 @@ OperationDecl ::= "operation" LowerIdent "(" ParamList? ")" ("when" Expr)? "{"
                     PostAssign+
                   "}" ;
 
-PostAssign    ::= LowerIdent "." LowerIdent "'" "=" Expr ";" ;
+PostAssign    ::= LowerIdent "." FieldKey "'" "=" Expr ";" ;
 ```
 
 * エンティティ引数に対し、操作実行後のフィールド値 `target.field'` を定める。記載のないフィールドは不変（`target.f' = target.f`）として扱う。
@@ -113,7 +113,7 @@ ChangeDecl    ::= "change" LowerIdent "(" ParamList? ")"
                   "}" ;
 
 ChangeClause  ::= "fix" FixTarget ";"
-                | "allow" LowerIdent "." LowerIdent "=" Expr ("cost" NonNegRatLit)? ";"
+                | "allow" LowerIdent "." FieldKey "=" Expr ("cost" NonNegRatLit)? ";"
                 | "observe_cost" Expr "=" NonNegRatLit ";"
                 | "goal" Expr ";"
                 | "invertible" Expr ";" ;
@@ -283,5 +283,5 @@ ExprFpLit     ::= NonNegIntLit "mod" PosIntLit ;
 1. **観測値の直書き禁止**: Law 内に `@snapshot/subject` 参照やファイルパス・SHA-256 を記述してはならない（対象選択は CLI 実行時に `--snapshot` / `--bind` で与える）。
 2. **スコープと非巡回性**: `law` モジュール間の `use` グラフは非巡回でなければならず、同一スコープ内での変数 shadowing を禁止する。
 3. **係数域の混在禁止と整定数の有理数文脈型付け**: 変数・式どうしの `Z`・`Q`・`Fp(p)` 間の暗黙の型昇格は行わない（型が異なる数値変数の比較・算術は型検査エラー、exit `65`）。ただし整定数リテラル（`0`, `1000`, `-5` 等）は期待型が `Q` の文脈で厳密有理数 `n/1 : Q` として型付けする。
-4. **結論注入の禁止**: [definitions.md §1.5](definitions.md#15-結論注入禁止識別子全入力共通決定論的規則) の禁止語に加え、`fix` 済みフィールドや `required invariant` の保存義務を無効化する指定、および計算結果ハンドルを Law 内へ埋め込む構文を禁止する。
+4. **結論注入の禁止**: Law 内で `fix` 済みフィールドや `required invariant` の保存義務を無効化する指定、および計算結果ハンドルを埋め込む構文を禁止する（`.atoms` / `.archmap` の識別子検査は [definitions.md §1.5](definitions.md#15-結論注入禁止識別子schema--observation決定論的規則) を参照）。
 5. **非対応式の扱い**: 構文・型が正当だが現行バックエンドの決定可能範囲を超える式（例: `Z` 上の非線形多項式に対する整数点存在、`Z` の不等式修復等）は、静的検査エラー（exit `65`）にはせず、計算時に理由付き `undetermined`（exit `2`）を返す。

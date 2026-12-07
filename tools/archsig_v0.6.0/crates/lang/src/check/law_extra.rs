@@ -5,7 +5,6 @@ use crate::ast::law::{
     ChangeClause, ChangeDecl, CorrClause, CorrespondenceDecl, FixTarget, LawDecl, LawModule,
     MigrationClause, MigrationDecl, ViewDecl,
 };
-use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::expr_type::check_expr;
 use crate::check::law::{
     CheckedView, LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref,
@@ -445,8 +444,7 @@ pub(crate) fn check_correspondence_decl(
 
     let mut symmetries = HashSet::new();
     for clause in &corr.clauses {
-        if let CorrClause::Symmetry { name, span, .. } = clause {
-            reject_conclusion_injection(name, "symmetry", *span, files)?;
+        if let CorrClause::Symmetry { name, .. } = clause {
             symmetries.insert(name.clone());
         }
     }
@@ -517,19 +515,18 @@ pub(crate) fn check_correspondence_decl(
                 }
             }
             CorrClause::CheckWord {
-                name,
+                name: _,
                 params: wparams,
                 steps,
-                span,
+                span: _,
             }
             | CorrClause::LiftWord {
-                name,
+                name: _,
                 params: wparams,
                 steps,
-                span,
+                span: _,
                 ..
             } => {
-                reject_conclusion_injection(name, "word", *span, files)?;
                 let mut combined = combined_ast_params.clone();
                 combined.extend(wparams.iter().cloned());
                 let resolved = resolve_params(&combined, using_schemas, schemas, files)?;
@@ -611,7 +608,6 @@ pub(crate) fn check_migration_decl(
     for clause in &mig.clauses {
         match clause {
             MigrationClause::Bridge { id, span, .. } => {
-                reject_conclusion_injection(id, "bridge", *span, files)?;
                 if !bridge_ids.insert(id.clone()) {
                     return Err(span_err(
                         files,
@@ -627,7 +623,6 @@ pub(crate) fn check_migration_decl(
                 span,
                 ..
             } => {
-                reject_conclusion_injection(id, "phase", *span, files)?;
                 if !phases.insert(id.clone()) {
                     return Err(span_err(
                         files,
@@ -643,7 +638,6 @@ pub(crate) fn check_migration_decl(
             MigrationClause::Step {
                 id, span, after, ..
             } => {
-                reject_conclusion_injection(id, "step", *span, files)?;
                 if !step_ids.insert(id.clone()) {
                     return Err(span_err(
                         files,

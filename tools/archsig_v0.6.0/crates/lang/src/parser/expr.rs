@@ -5,7 +5,7 @@ use crate::ast::expr::{
 };
 use crate::ast::types::{DeclRef, FpLit};
 use crate::error::LangResult;
-use crate::lexer::TokenKind;
+use crate::lexer::{TokenKind, is_valid_field_key};
 use crate::parser::Parser;
 use crate::parser::types::{
     parse_field_key, parse_fp_lit_after_signed_int, parse_nonneg_u32, parse_pos_int_bigint,
@@ -436,7 +436,7 @@ fn parse_postfix_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
             let next = p.peek_n(1);
             let next_is_member =
                 matches!(next.kind, TokenKind::IntLit(_) | TokenKind::LowerIdent(_))
-                    || matches!(&next.kind, TokenKind::Keyword(k) if k == "from" || k == "to");
+                    || matches!(&next.kind, TokenKind::Keyword(k) if is_valid_field_key(k));
             if p.in_quant_domain && (!next_is_member || p.peek().span.end < next.span.start) {
                 break;
             }

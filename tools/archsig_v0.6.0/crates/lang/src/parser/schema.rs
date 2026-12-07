@@ -7,7 +7,9 @@ use crate::ast::schema::{
 use crate::error::LangResult;
 use crate::lexer::{TokenKind, lex_source};
 use crate::parser::Parser;
-use crate::parser::types::{parse_field_path, parse_pos_u64, parse_type_expr, parse_type_ref};
+use crate::parser::types::{
+    parse_field_decl_name, parse_field_path, parse_pos_u64, parse_type_expr, parse_type_ref,
+};
 use crate::span::SourceFile;
 
 pub fn parse_schema_file(file: &SourceFile) -> LangResult<SchemaFile> {
@@ -116,7 +118,7 @@ fn parse_opt_meaning(p: &mut Parser<'_>) -> LangResult<Option<String>> {
 fn parse_field_decl(p: &mut Parser<'_>) -> LangResult<FieldDecl> {
     let doc_comments = p.take_doc_comments();
     let start = p.peek().span.start;
-    let (name, _) = p.expect_lower()?;
+    let (name, _) = parse_field_decl_name(p)?;
     p.expect(&TokenKind::Colon)?;
     let ty = parse_type_expr(p)?;
     let (meaning, _) = p.expect_string()?;

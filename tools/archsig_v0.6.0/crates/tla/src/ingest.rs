@@ -1,6 +1,8 @@
 //! `archsig tla ingest`: TLC2 実行ログと `tla-mapping.json` から `.archmap` へ差分スナップショット還流を行う（`archsig_tla_bridge.md §3`）。
 
-use crate::fs_atomic::{TlaOutOptions, read_bounded_no_symlink, relative_slash_path};
+use crate::fs_atomic::{
+    PathOriginBase, TlaOutOptions, read_bounded_no_symlink, relative_slash_path_in_root_or_ws,
+};
 use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
 use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot, validate_and_prepare_lock};
 use crate::mapping::{ParsedMapping, parse_mapping_bytes};
@@ -147,8 +149,15 @@ pub fn run_tla_ingest(
     validate_ingest_ids(&snap_id, req, &mapping, &parsed_log)?;
 
     let eff_root = resolve_effective_root(req)?;
-    let log_rel_path = relative_slash_path(&req.tlc_log_path, eff_root.as_deref())?;
-    let map_rel_path = relative_slash_path(&req.mapping_path, eff_root.as_deref())?;
+    let ws_dir = req
+        .workspace_path
+        .as_deref()
+        .and_then(|p| p.parent())
+        .filter(|p| !p.as_os_str().is_empty());
+    let (log_rel_path, log_base) =
+        relative_slash_path_in_root_or_ws(&req.tlc_log_path, eff_root.as_deref(), ws_dir)?;
+    let (map_rel_path, _) =
+        relative_slash_path_in_root_or_ws(&req.mapping_path, eff_root.as_deref(), ws_dir)?;
 
     let lock_base = req
         .workspace_path
@@ -170,7 +179,7 @@ pub fn run_tla_ingest(
     let mut map_ast = parse_archmap_file(&map_src)?;
 
     let id_tag = sanitize_id(&snap_id);
-    let orig_verdict_id = format!("o_tlc_verdict_{id_tag}");
+    let orig_verdict_id = format!("o_tlc_run_{id_tag}");
     let orig_trace_id = format!("o_tlc_trace_{id_tag}");
     for reserved_id in [&snap_id, &orig_verdict_id, &orig_trace_id] {
         if let Some(reason) = detect_conclusion_injection(reserved_id) {
@@ -193,25 +202,35 @@ pub fn run_tla_ingest(
     } else {
         OriginMode::Proposed
     };
-    let note = format!(
-        "correspondence={effective_corr}; verdict={}; bounded_vars={}; assumptions=[{}]; mapping={map_rel_path}",
-        parsed_log.outcome.verdict_str(),
-        mapping.bounded_variable_count,
-        mapping.assumptions.join(", ")
-    );
+    let note = if log_base == PathOriginBase::Root {
+        format!(
+            "correspondence={effective_corr}; verdict={}; bounded_vars={}; assumptions=[{}]; mapping={map_rel_path}",
+            parsed_log.outcome.verdict_str(),
+            mapping.bounded_variable_count,
+            mapping.assumptions.join(", ")
+        )
+    } else {
+        format!(
+            "correspondence={effective_corr}; verdict={}; bounded_vars={}; assumptions=[{}]; mapping={map_rel_path}; tlc_log={log_rel_path}",
+            parsed_log.outcome.verdict_str(),
+            mapping.bounded_variable_count,
+            mapping.assumptions.join(", ")
+        )
+    };
 
-    let verdict_anc = eff_root
-        .as_ref()
-        .map(|_| make_log_anchor(log_text, &log_rel_path, parsed_log.verdict_span));
-    let trace_anc = eff_root.as_ref().and_then(|_| {
-        parsed_log
-            .final_state_span
-            .or(parsed_log
-                .outcome
-                .has_trace_state()
-                .then_some(parsed_log.verdict_span))
-            .map(|sp| make_log_anchor(log_text, &log_rel_path, sp))
-    });
+    let verdict_anc = (eff_root.is_some() && log_base == PathOriginBase::Root)
+        .then(|| make_log_anchor(log_text, &log_rel_path, parsed_log.verdict_span));
+    let trace_anc = (eff_root.is_some() && log_base == PathOriginBase::Root)
+        .then(|| {
+            parsed_log
+                .final_state_span
+                .or(parsed_log
+                    .outcome
+                    .has_trace_state()
+                    .then_some(parsed_log.verdict_span))
+                .map(|sp| make_log_anchor(log_text, &log_rel_path, sp))
+        })
+        .flatten();
 
     let (ce_subject_id, rec_subject_id) = append_ingest_snapshot(
         &mut map_ast,
@@ -580,7 +599,10 @@ fn build_ingest_outcome(
                 locations: Vec::new(),
             });
             next_actions.push(NextAction::RunTla {
-                command: "archsig tla export".to_owned(),
+                command: format!(
+                    "archsig tla export --law-module {} --snapshot {} --out .archsig/tla/run1 --create-parents",
+                    mapping.law_module, mapping.snapshot
+                ),
                 reason: "widen `--bound` range and rerun TLC to explore beyond TypeOK limit"
                     .to_owned(),
             });

@@ -107,6 +107,7 @@ pub struct SubjectDecl {
     pub ty: TypeRef,
     pub owned_by: Option<String>,
     pub by_origin: Option<String>,
+    pub anchor: Option<SourceAnchor>,
     pub assigns: Vec<FieldAssign>,
     pub span: Span,
 }
@@ -115,6 +116,7 @@ pub struct SubjectDecl {
 pub struct UpdateDecl {
     pub subject: String,
     pub by_origin: Option<String>,
+    pub anchor: Option<SourceAnchor>,
     pub assigns: Vec<FieldAssign>,
     pub span: Span,
 }
@@ -149,6 +151,7 @@ pub struct FieldAssign {
     pub field: String,
     pub value: ValueExpr,
     pub by_origin: Option<String>,
+    pub anchor: Option<SourceAnchor>,
     pub span: Span,
 }
 
@@ -159,12 +162,14 @@ pub enum CandidateDecl {
         field: String,
         value: Box<ValueExpr>,
         by_origin: String,
+        anchor: Option<SourceAnchor>,
         span: Span,
     },
     Alias {
         lhs: String,
         rhs: String,
         by_origin: String,
+        anchor: Option<SourceAnchor>,
         span: Span,
     },
 }
@@ -184,6 +189,7 @@ pub struct BranchDecl {
     pub params: Vec<Param>,
     pub where_expr: Option<Expr>,
     pub by_origin: String,
+    pub anchor: Option<SourceAnchor>,
     pub assigns: Vec<BranchAssign>,
     pub span: Span,
 }
@@ -193,6 +199,7 @@ pub struct BranchAssign {
     pub subject: String,
     pub field: String,
     pub value: BranchVal,
+    pub anchor: Option<SourceAnchor>,
     pub span: Span,
 }
 
@@ -210,6 +217,7 @@ pub struct TraceDecl {
     pub subject: Option<String>,
     pub observing: TypeExpr,
     pub by_origin: String,
+    pub anchor: Option<SourceAnchor>,
     pub entries: Vec<TraceEntry>,
     pub span: Span,
 }

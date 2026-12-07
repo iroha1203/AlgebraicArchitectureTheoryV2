@@ -106,7 +106,7 @@ pub fn run_verify_safe_scheme(
                 missing_slots: Vec::new(),
                 next_actions: vec![NextAction::RunTla {
                     command: format!(
-                        "archsig tla export --snapshot {snap_id} --law-module {}",
+                        "archsig tla export --snapshot {snap_id} --law-module {} --out .archsig/tla/run1 --create-parents",
                         ops[0].module
                     ),
                     reason: "guarded operation requires TLA+ bounded model checking".to_owned(),
@@ -622,7 +622,7 @@ fn finalize_applicability_undet(
             missing_slots: Vec::new(),
             next_actions: vec![NextAction::RunTla {
                 command: format!(
-                    "archsig tla export --snapshot {snap_id} --law-module {law_module}"
+                    "archsig tla export --snapshot {snap_id} --law-module {law_module} --out .archsig/tla/run1 --create-parents"
                 ),
                 reason: "non-polynomial or guarded invariant requires TLA+ bounded model checking"
                     .to_owned(),

@@ -72,7 +72,7 @@ pub(crate) fn infer_interp_coeff_domain(
         for (_, ty) in &br.params {
             record_resolved_ty(ty, &mut has_q, &mut has_z, &mut fps);
         }
-        for (_, _, bv, _) in &br.assigns {
+        for (_, _, bv, _, _) in &br.assigns {
             if let BranchVal::Value(ve) = bv {
                 match &ve.kind {
                     ValueExprKind::Rat { .. } => has_q = true,
@@ -191,7 +191,7 @@ pub(crate) fn build_interp_family_spec(
         if !br.params.is_empty() {
             has_parametric = true;
         }
-        for (s, f, _, _) in &br.assigns {
+        for (s, f, _, _, _) in &br.assigns {
             branch_coords.insert(format!("{s}.{f}"));
         }
     }
@@ -331,7 +331,7 @@ pub(crate) fn build_interp_family_spec(
         }
         let mut overlay_overrides = BTreeMap::new();
         let mut conflicts_with_known = false;
-        for (s, f, bv, _) in &br.assigns {
+        for (s, f, bv, _, _) in &br.assigns {
             let coord = format!("{s}.{f}");
             let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
             let lit = eval_ground_branch_val(inp, bv, &ty, &overlay_overrides)?;

@@ -297,7 +297,7 @@ fn finding3_unified_dsl_lexical_ident_rejections() -> TRes {
     // Finding B: workspace_path: None 経路での mapping.subject / <subject>_ce の結論注入拒否
     let inj_m = ws.write(
         "out/inj_sub.json",
-        &orig_m.replace("\"subject\": \"s_a\"", "\"subject\": \"is_valid_item\""),
+        &orig_m.replace("\"subject\": \"s_a\"", "\"subject\": \"is_violation_item\""),
     )?;
     let mut r_inj = base_ingest_req(&ws, &out, log, Some("ok_inj"));
     r_inj.workspace_path = None;

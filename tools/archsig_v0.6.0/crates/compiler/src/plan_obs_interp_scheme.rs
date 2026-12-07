@@ -343,7 +343,7 @@ fn build_realization_scheme(args: &RealSchemeArgs<'_>) -> Result<BuiltRealScheme
             arg_vars: BTreeMap::new(),
         };
 
-        for (a_idx, (s, f, bv, _)) in br.assigns.iter().enumerate() {
+        for (a_idx, (s, f, bv, _, _)) in br.assigns.iter().enumerate() {
             let coord = format!("{s}.{f}");
             if !field_types.contains_key(&coord) {
                 return Err(stop_app(format!(

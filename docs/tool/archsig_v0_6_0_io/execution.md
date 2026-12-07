@@ -72,14 +72,21 @@
 AI エージェントが JSON や byte offset を手書きせず、排他ロック（`.archsig/write.lock`）の下で安全かつ 1 コマンドで `.archmap` 更新と新規アンカーの `archsig.lock` 登録を完結させる。
 
 ```sh
-# 1. 確定事実の記録（--origin / --owned-by 指定可）
+# 1. 確定事実の記録（同一 --origin を再利用し、今回指定した --at は事実単位アンカーとして付与）
 archsig record --map maps/billing.archmap --snapshot v1 \
   --origin sa_billing --at services/billing/invoice.rs:18-45 --via static_analysis \
   --subject inv_cancel:Invoice \
   --set status=InvoiceStatus.Cancelled \
   --set subtotal=1000 --set discount=200
 
-# 2. 複数情報源の未確認競合候補・別名候補の記録（確認コストは Law 側 observe_cost で管理）
+# 2. JSON / JSONL による一括記録（--batch FILE | -）
+#    ファイルパスまたは `-`（stdin）から複数操作を 1 排他トランザクションで原子適用・ロック更新する
+archsig record --map maps/billing.archmap --batch - <<'EOF'
+{"snapshot":"v1","origin":"sa_billing","via":"static_analysis","mode":"observed","at":"services/billing/invoice.rs:18-45","subject":"inv_cancel:Invoice","set":{"amount":"1000"}}
+{"snapshot":"v1","origin":"sa_billing","via":"static_analysis","mode":"observed","at":"services/billing/invoice.rs:60-72","subject":"inv_cancel:Invoice","set":{"discount":"200"}}
+EOF
+
+# 3. 複数情報源の未確認競合候補・別名候補の記録（確認コストは Law 側 observe_cost で管理）
 archsig record --map maps/billing.archmap --snapshot v1 \
   --candidate --origin llm_wrapper --at services/billing/wrapper.rs:10-28 \
   --mode proposed --via llm_candidate \
@@ -90,7 +97,7 @@ archsig record --map maps/billing.archmap --snapshot v1 \
   --note "請求 ID と注文側参照の同一視候補" \
   --alias inv_cancel==order_ref_1
 
-# 3. 差分スナップショット・削除・解釈分岐・操作トレースの記録
+# 4. 差分スナップショット・削除・解釈分岐・操作トレースの記録
 archsig record --map maps/billing.archmap --snapshot v2 --extends v1 \
   --origin sa_billing --at services/billing/invoice.rs:20-35 --via static_analysis \
   --set inv_cancel.discount_cap=300
@@ -109,8 +116,9 @@ archsig record --map maps/billing.archmap --trace legacy_fsm --on Invoice \
   --entry '[]=0' --entry '[apply_discount(1)]=1' --entry '[apply_discount(1),apply_discount(1)]=2'
 ```
 
-* 主要フラグ: `--map`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--candidate`, `--alias S1==S2`, `--remove subject|field|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
-* `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され、ファイルは一切汚れない（exit `65`）。
+* 主要フラグ: `--map`, `--batch <FILE|->`, `--snapshot`, `--extends`, `--origin ID`, `--mode observed|proposed|specification`, `--via KIND`, `--at PATH:L1-L2`, `--note TEXT`, `--subject ID:TypeRef`, `--owned-by SUBJ_ID`, `--set FIELD=VAL`（複数可）, `--candidate`, `--alias S1==S2`, `--remove subject|field|candidate ...`, `--interpretation ID --on SNAP --branch ID`, `--trace ID --on TypeRef[,...] --observing TypeExpr --entry '...'`。
+* `--origin` の再利用と `--subject` の冪等 upsert: 既存 `origin` と `(mode, kind)` が一致する場合は新しい `origin` を重複生成せず、`--at` を各事実・対象ノードへ付与する。同一スナップショット（または `extends` 親チェーン上）の既存 `subject` への同じ型・所有者での再指定は既存定義に統合され、型不一致のみ `subject_type_mismatch`（exit `65`）で拒否する。`--remove candidate` は `--origin ID` による由来絞り込みを受け付ける。
+* `--set` の値は統一 DSL の `ValueExpr` 構文でパースされ、Schema に対して即時型検査される。型不一致・存在しない行範囲・結論注入・由来 `mode` 違反は書込み前に拒否され（`--batch` では 1 件でも失敗すると `.archmap` と `archsig.lock` をロールバック）、ファイルは一切汚れない（exit `65`）。
 * 既存ロック済みアンカーの `excerpt_digest` は無断上書きしない（ずれ検知時は警告と `lock --relocate` 案内を返す）。
 
 #### `archsig status [--freshness]`
@@ -232,17 +240,20 @@ archsig diff v1 v2 --target BillingRules.non_negative_total
 
 ```sh
 # 1. 統一 IR（スナップショットまたは solve 候補ハンドル）から .tla / .cfg / tla-mapping.json を導出
+#    既定でデッドロック検査を有効（CHECK_DEADLOCK TRUE）とし、無効化時は --no-check-deadlock または --check-deadlock false を指定する
 archsig tla export --law-module ClaimRules \
   --snapshot cand_a --subject state_a \
   --bound w1_phase=0..2 --bound w2_phase=0..2 --bound claimed=0..2 --bound capacity=1..1 \
   --param claim_step.worker=1..2 \
-  --check-deadlock true --out .archsig/tla/cand_a --overwrite
+  --out .archsig/tla/cand_a --create-parents --overwrite
 
-# 候補ハンドルから直接 TLA+ 仕様を導出する例
+# 候補ハンドルから直接 TLA+ 仕様を導出する例（デッドロック検査無効の例）
 archsig tla export --law-module ClaimRules --on h_sol_7f3a#0 \
-  --bound w1_phase=0..2 --bound claimed=0..2 --out .archsig/tla/cand_h0 --overwrite
+  --bound w1_phase=0..2 --bound claimed=0..2 --no-check-deadlock \
+  --out .archsig/tla/cand_h0 --create-parents --overwrite
 
 # 2. TLC 実行ログを .archmap の差分スナップショット（proposed / specification）として還流
+#    workspace.root が別ディレクトリでも、ワークスペース dir 配下の .archsig/tla/ 等を読み取れる
 archsig tla ingest --mapping .archsig/tla/cand_a/tla-mapping.json \
   --tlc-log .archsig/tla/cand_a/tlc.log \
   --map maps/claim.archmap --snapshot tla_cand_a \

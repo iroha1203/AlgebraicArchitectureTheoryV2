@@ -75,7 +75,7 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 
 ## 4. Common Diagnostics & Remedies
 
-- **`conclusion_injection` (exit `65`)**: Remove forbidden conclusion identifiers (`is_violation`, `obstruction`, `residual_ideal`, etc.) from `.atoms`/`.archmap`, and do not modify `fix`ed fields inside `allow`.
+- **`conclusion_injection` (exit `65`)**: Remove forbidden conclusion identifiers (`is_violation`, `has_mismatch`, `verdict`, `obstruction`, `residual_ideal`, etc. per `definitions.md §1.5`) from `.atoms`/`.archmap` (not `.law`; `is_valid` is allowed), and do not modify `fix`ed fields inside `allow`.
 - **`lock_stale` (exit `65`) / `lock` exit `1`**: Inspect changes via `archsig status --freshness` and `diff --impact`; run `lock --relocate` for pure line shifts or `lock --rehash` after verifying edited source excerpts.
 - **`ambiguous_default_snapshot` (exit `64`)**: Pass `--snapshot <ID>` or declare `default_snapshot <ID>;` inside `archsig.workspace`.
 - **`stale_handle` (exit `65`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.

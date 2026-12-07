@@ -1,0 +1,446 @@
+//! Issue #6913 CLI 回帰テスト:
+//! - Area 1: 同一 `--origin` 再利用時の事実単位 `--at`・`lock --relocate` 後の `verify` 1-based 位置・
+//!   冪等 `--subject` upsert・`--remove --origin`・`--batch <FILE>` の原子的適用
+//! - Area 2: 文脈キーワードを含むワークスペースでの `fmt --check` / `lock` / `verify` / `solve`
+//! - Area 4: `tla export` の `--no-check-deadlock` と `--check-deadlock true --no-check-deadlock` 競合 exit 64
+
+mod common;
+
+use archsig_ir::{NextAction, Verdict};
+use common::{TRes, TempWs, cli, parse_env};
+use std::fs;
+
+const SCHEMA_BILLING: &str = r#"schema Billing version 1 {
+  entity Invoice {
+    amount: Z "invoice total";
+    discount: Z "discount amount";
+  }
+}
+"#;
+
+const LAW_BILLING: &str = r#"law BillingLaw using Billing {
+  invariant required discount_cap(i: Invoice) { i.discount <= i.amount }
+}
+"#;
+
+#[test]
+fn sequential_record_reuses_origin_relocates_fact_anchors_and_shifts_verify_location() -> TRes {
+    let ws = TempWs::new("record_relocate_verify")?;
+    ws.setup_ws(SCHEMA_BILLING, LAW_BILLING, "archmap M using Billing {\n}\n")?;
+    ws.write(
+        "src/main.rs",
+        "fn line1() {}\nfn line2_amount() {}\nfn line3_discount() {}\nfn line4_other() {}\n",
+    )?;
+
+    // 1 回目: sa_billing (src/main.rs:2-2) で amount を記録
+    let out1 = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_billing",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:2-2",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "amount=100",
+        ],
+    );
+    assert_eq!(out1.exit_code, 0, "record 1 failed: {}", out1.stdout);
+
+    // 2 回目: 同じ --origin sa_billing と別の --at (src/main.rs:3-3) で discount を違反値で記録
+    let out2 = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_billing",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:3-3",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=150",
+        ],
+    );
+    assert_eq!(out2.exit_code, 0, "record 2 failed: {}", out2.stdout);
+
+    let map_text = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert_eq!(map_text.matches("origin sa_billing ").count(), 1);
+    assert!(map_text.contains("subject inv1: Invoice by sa_billing @ \"src/main.rs:2-2\""));
+    assert!(map_text.contains("amount = 100;"));
+    assert!(map_text.contains("discount = 150 @ \"src/main.rs:3-3\";"));
+
+    let lock_text = fs::read_to_string(ws.root.join("archsig.lock"))?;
+    assert!(lock_text.contains("2-2"));
+    assert!(lock_text.contains("3-3"));
+
+    // ソース先頭に 3 行挿入 -> `lock --relocate` -> `verify` が移動後の 1-based 行 (6) を報告
+    ws.write(
+        "src/main.rs",
+        "// pad1\n// pad2\n// pad3\nfn line1() {}\nfn line2_amount() {}\nfn line3_discount() {}\nfn line4_other() {}\n",
+    )?;
+    let reloc = cli(&ws, &["lock", "--relocate"]);
+    assert_eq!(reloc.exit_code, 0, "relocate failed: {}", reloc.stdout);
+
+    let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
+    assert_eq!(ver.exit_code, 1, "verify should refute: {}", ver.stdout);
+    let env = parse_env(&ver)?;
+    assert_eq!(env.verdict, Verdict::Refuted);
+    let has_shifted_loc = env.findings.iter().any(|f| {
+        f.locations
+            .iter()
+            .any(|loc| loc.path == "src/main.rs" && loc.line_start == 6)
+    });
+    assert!(
+        has_shifted_loc,
+        "expected verify finding at shifted line 6, got: {:?}",
+        env.findings
+    );
+    Ok(())
+}
+
+#[test]
+fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
+    let ws = TempWs::new("idempotent_subject")?;
+    ws.setup_ws(
+        "schema Billing version 1 {\n  entity Invoice {\n    amount: Z \"a\";\n    discount: Z \"d\";\n  }\n  entity Order {\n    amount: Z \"a\";\n  }\n}\n",
+        LAW_BILLING,
+        "archmap M using Billing {\n  origin sa observed via static_analysis @ \"src/main.rs:1-1\";\n  snapshot base by sa {\n    subject inv1: Invoice by sa {\n      amount = 50;\n    }\n  }\n}\n",
+    )?;
+
+    // 同一スナップショットへ同一型/型省略での --subject 追記は冪等統合
+    let same = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:2-2",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=10",
+        ],
+    );
+    assert_eq!(same.exit_code, 0, "same snapshot upsert: {}", same.stdout);
+
+    // 親スナップショットの subject に対する extends 子スナップショットでも同名 subject の型が一致すれば通る
+    let child_ok = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "child",
+            "--extends",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:3-3",
+            "--subject",
+            "inv1:Invoice",
+            "--set",
+            "discount=20",
+        ],
+    );
+    assert_eq!(child_ok.exit_code, 0, "extends child upsert: {}", child_ok.stdout);
+
+    // 別型を同名 subject に指定すると exit 65 (`subject_type_mismatch`)
+    let mismatch = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "base",
+            "--origin",
+            "sa",
+            "--via",
+            "static_analysis",
+            "--mode",
+            "observed",
+            "--at",
+            "src/main.rs:4-4",
+            "--subject",
+            "inv1:Order",
+            "--set",
+            "amount=99",
+        ],
+    );
+    assert_eq!(mismatch.exit_code, 65, "mismatch out={}", mismatch.stdout);
+    let env = parse_env(&mismatch)?;
+    assert!(
+        env.issues
+            .iter()
+            .any(|i| i.code == "subject_type_mismatch"),
+        "expected subject_type_mismatch, got {:?}",
+        env.issues
+    );
+    Ok(())
+}
+
+#[test]
+fn remove_candidate_with_origin_filter_preserves_other_origins() -> TRes {
+    let ws = TempWs::new("remove_origin")?;
+    ws.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        r#"archmap M using Billing {
+  origin sa_one proposed via static_analysis note "one";
+  origin llm_two proposed via llm_candidate note "two";
+  snapshot s1 by sa_one {
+    subject inv1: Invoice by sa_one {
+      amount = 100;
+    }
+    candidate inv1.discount = 20 by sa_one;
+    candidate inv1.discount = 30 by llm_two;
+  }
+}
+"#,
+    )?;
+
+    let rem = cli(
+        &ws,
+        &[
+            "record",
+            "--snapshot",
+            "s1",
+            "--origin",
+            "sa_one",
+            "--remove",
+            "candidate",
+            "inv1.discount",
+        ],
+    );
+    assert_eq!(rem.exit_code, 0, "remove failed: {}", rem.stdout);
+
+    let updated = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(updated.contains("remove candidate inv1.discount by sa_one;"));
+    assert!(updated.contains("candidate inv1.discount = 30 by llm_two;"));
+
+    let checked = archsig_lang::check::load_workspace(&ws.root.join("archsig.workspace"))?;
+    let cands = &checked.archmap.snapshots["s1"].candidates;
+    assert_eq!(cands.len(), 1);
+    assert_eq!(cands[0].origin_id, "llm_two");
+    Ok(())
+}
+
+#[test]
+fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
+    let ws = TempWs::new("record_batch_file")?;
+    ws.setup_ws(SCHEMA_BILLING, LAW_BILLING, "archmap M using Billing {\n}\n")?;
+    ws.write(
+        "src/main.rs",
+        "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
+    )?;
+
+    // 1. JSONL 形式での一括記録
+    let jsonl = concat!(
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:1-1\",\"subject\":\"inv1:Invoice\",\"set\":{\"amount\":\"100\"}}\n",
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:2-2\",\"subject\":\"inv1:Invoice\",\"set\":{\"discount\":\"10\"}}\n"
+    );
+    let batch_jsonl = ws.write("batch.jsonl", jsonl)?;
+    let out1 = cli(&ws, &["record", "--batch", batch_jsonl.to_str().unwrap()]);
+    assert_eq!(out1.exit_code, 0, "batch jsonl failed: {}", out1.stdout);
+    let map1 = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    assert!(map1.contains("subject inv1: Invoice by sa_batch @ \"src/main.rs:1-1\""));
+    assert!(map1.contains("amount = 100;"));
+    assert!(map1.contains("discount = 10 @ \"src/main.rs:2-2\";"));
+
+    // 2. JSON 配列形式での一括記録
+    let json_arr = r#"[
+      {"snapshot":"s1","origin":"sa_batch","via":"static_analysis","mode":"observed","at":"src/main.rs:3-3","subject":"inv2:Invoice","set":{"amount":"200","discount":"20"}}
+    ]"#;
+    let batch_json = ws.write("batch.json", json_arr)?;
+    let out2 = cli(&ws, &["record", "--batch", batch_json.to_str().unwrap()]);
+    assert_eq!(out2.exit_code, 0, "batch json array failed: {}", out2.stdout);
+
+    // 3. 2 件目が失敗する場合、1 件目も含めてロールバック（原子的不変）
+    let before_map = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
+    let before_lock = fs::read_to_string(ws.root.join("archsig.lock"))?;
+    let bad_batch = concat!(
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:4-4\",\"subject\":\"inv3:Invoice\",\"set\":{\"amount\":\"300\"}}\n",
+        "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:999-999\",\"subject\":\"inv3:Invoice\",\"set\":{\"discount\":\"50\"}}\n"
+    );
+    let bad_path = ws.write("bad.jsonl", bad_batch)?;
+    let fail = cli(&ws, &["record", "--batch", bad_path.to_str().unwrap()]);
+    assert_eq!(fail.exit_code, 65, "invalid line range should exit 65");
+    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
+    assert_eq!(fs::read_to_string(ws.root.join("archsig.lock"))?, before_lock);
+    Ok(())
+}
+
+#[test]
+fn contextual_keywords_cli_end_to_end_fmt_lock_verify_solve() -> TRes {
+    let ws = TempWs::new("ctx_cli_e2e")?;
+    ws.setup_ws(
+        r#"schema CtxCli version 1 {
+  entity Config {
+    version: Z "cfg version";
+    count: Z "active count";
+    limit: Z "upper bound";
+  }
+}
+"#,
+        r#"law CtxCliLaw using CtxCli {
+  invariant required bounded(c: Config) { c.count <= c.limit and c.version >= 1 }
+  change relax(c: Config) {
+    fix c.version;
+    fix c.limit;
+    allow c.count = 3 cost 1;
+    goal c.count' <= c.limit;
+  }
+}
+"#,
+        r#"archmap CtxCliMap using CtxCli {
+  origin sa observed via static_analysis @ "src/main.rs:1-1";
+
+  snapshot s1 by sa {
+    subject c1: Config by sa {
+      version = 1;
+      count = 5;
+      limit = 3;
+    }
+  }
+}
+"#,
+    )?;
+
+    let fmt_rewrite = cli(&ws, &["fmt"]);
+    assert_eq!(fmt_rewrite.exit_code, 0, "fmt failed: {}", fmt_rewrite.stdout);
+    let fmt = cli(&ws, &["fmt", "--check"]);
+    assert_eq!(fmt.exit_code, 0, "fmt --check failed: {}", fmt.stdout);
+
+    let lock = cli(&ws, &["lock"]);
+    assert_eq!(lock.exit_code, 0, "lock failed: {}", lock.stdout);
+
+    let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
+    assert_eq!(ver.exit_code, 1, "verify should refute count > limit");
+
+    let solve = cli(&ws, &["solve", "--snapshot", "s1", "--change", "CtxCliLaw.relax"]);
+    assert_eq!(solve.exit_code, 0, "solve failed: {}", solve.stdout);
+    let env = parse_env(&solve)?;
+    assert_eq!(env.verdict, Verdict::Established);
+    Ok(())
+}
+
+#[test]
+fn tla_export_no_check_deadlock_and_conflict_flag() -> TRes {
+    let ws = TempWs::new("tla_deadlock_cli")?;
+    ws.setup_ws(
+        r#"schema Counter version 1 {
+  entity Box {
+    count: Z "counter";
+  }
+}
+"#,
+        r#"law CounterLaw using Counter {
+  invariant required nonneg(b: Box) { b.count >= 0 }
+  operation inc(b: Box) when b.count < 2 {
+    b.count' = b.count + 1;
+  }
+}
+"#,
+        "archmap M using Counter {\n  origin o proposed via human_adopted note \"seed\";\n  snapshot s1 by o {\n    subject b: Box by o {\n      count = 0;\n    }\n  }\n}\n",
+    )?;
+
+    // デフォルトは CHECK_DEADLOCK TRUE
+    let out_def = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CounterLaw",
+            "--bound",
+            "count=0..2",
+            "--out",
+            "tla_default",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(out_def.exit_code, 0, "default export: {}", out_def.stdout);
+    let cfg_def = fs::read_to_string(ws.root.join("tla_default/CounterLaw_s1.cfg"))?;
+    assert!(cfg_def.contains("CHECK_DEADLOCK TRUE"), "cfg={cfg_def}");
+
+    // `--no-check-deadlock` は CHECK_DEADLOCK FALSE
+    let out_no = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CounterLaw",
+            "--bound",
+            "count=0..2",
+            "--no-check-deadlock",
+            "--out",
+            "tla_no_dl",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(out_no.exit_code, 0, "no-deadlock export: {}", out_no.stdout);
+    let cfg_no = fs::read_to_string(ws.root.join("tla_no_dl/CounterLaw_s1.cfg"))?;
+    assert!(cfg_no.contains("CHECK_DEADLOCK FALSE"), "cfg={cfg_no}");
+
+    // CLI next_actions が runnable な `--map` と `--out .archsig/tla/run1 --create-parents` を含む
+    let env_def = parse_env(&out_def)?;
+    let has_map_hint = env_def.next_actions.iter().any(|na| match na {
+        NextAction::RunTla { command, .. } | NextAction::RunCommand { command, .. } => {
+            command.contains("tla ingest")
+                && command.contains("--map")
+                && command.contains("maps/m.archmap")
+        }
+        _ => false,
+    });
+    assert!(
+        has_map_hint,
+        "expected tla ingest --map in next_actions: {:?}",
+        env_def.next_actions
+    );
+
+    // 競合指定 `--check-deadlock true --no-check-deadlock` は exit 64
+    let conflict = cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "CounterLaw",
+            "--bound",
+            "count=0..2",
+            "--check-deadlock",
+            "true",
+            "--no-check-deadlock",
+            "--out",
+            "tla_bad",
+            "--create-parents",
+        ],
+    );
+    assert_eq!(conflict.exit_code, 64);
+    Ok(())
+}

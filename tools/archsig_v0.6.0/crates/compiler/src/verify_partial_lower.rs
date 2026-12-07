@@ -644,27 +644,45 @@ pub(crate) fn collect_subject_locations(
     let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
         return Vec::new();
     };
+    let push_subj_locs = |subj: &archsig_ir::IrSubject,
+                          seen: &mut BTreeSet<(String, usize, usize)>,
+                          locs: &mut Vec<archsig_ir::SourceLocation>| {
+        let mut added = false;
+        for (tq, fname) in &inv.support_fields {
+            if tq == &subj.type_qname
+                && let Some(archsig_ir::FieldState::Known { provenance, .. }) =
+                    subj.fields.get(fname)
+                && let Some(loc) = provenance_to_location(provenance)
+            {
+                if seen.insert((loc.path.clone(), loc.line_start, loc.line_end)) {
+                    locs.push(loc);
+                }
+                added = true;
+            }
+        }
+        if (!added || subj.provenance.anchor_path.is_some())
+            && let Some(loc) = provenance_to_location(&subj.provenance)
+            && seen.insert((loc.path.clone(), loc.line_start, loc.line_end))
+        {
+            locs.push(loc);
+        }
+    };
+    let mut seen = BTreeSet::new();
+    let mut locs = Vec::new();
     if let Some((_, sid)) = subject_bind {
-        return snap
-            .subjects
-            .get(sid)
-            .and_then(|subj| provenance_to_location(&subj.provenance))
-            .into_iter()
-            .collect();
+        if let Some(subj) = snap.subjects.get(sid) {
+            push_subj_locs(subj, &mut seen, &mut locs);
+        }
+        return locs;
     }
     let support_types: BTreeSet<&str> = inv
         .support_fields
         .iter()
         .map(|(tq, _)| tq.as_str())
         .collect();
-    let mut seen = BTreeSet::new();
-    let mut locs = Vec::new();
     for subj in snap.subjects.values() {
-        if (support_types.is_empty() || support_types.contains(subj.type_qname.as_str()))
-            && let Some(loc) = provenance_to_location(&subj.provenance)
-            && seen.insert((loc.path.clone(), loc.line_start, loc.line_end))
-        {
-            locs.push(loc);
+        if support_types.is_empty() || support_types.contains(subj.type_qname.as_str()) {
+            push_subj_locs(subj, &mut seen, &mut locs);
         }
     }
     locs

@@ -178,6 +178,7 @@ pub struct HelpOpts {
 
 #[derive(Clone, Debug, Default)]
 pub struct RecordOpts {
+    pub batch: Option<String>,
     pub map_path: Option<PathBuf>,
     pub snapshot: Option<String>,
     pub extends: Option<String>,
@@ -294,7 +295,7 @@ pub struct DiffOpts {
     pub snf_reuse: bool,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct TlaExportOpts {
     pub law_module: Option<String>,
     pub snapshot: Option<String>,
@@ -304,6 +305,25 @@ pub struct TlaExportOpts {
     pub bounds: Vec<(String, i64, i64)>,
     pub param_bounds: Vec<(String, i64, i64)>,
     pub check_deadlock: bool,
+    pub check_deadlock_set: bool,
+    pub no_check_deadlock_set: bool,
+}
+
+impl Default for TlaExportOpts {
+    fn default() -> Self {
+        Self {
+            law_module: None,
+            snapshot: None,
+            subject: None,
+            on_handle: None,
+            module: None,
+            bounds: Vec::new(),
+            param_bounds: Vec::new(),
+            check_deadlock: true,
+            check_deadlock_set: false,
+            no_check_deadlock_set: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]

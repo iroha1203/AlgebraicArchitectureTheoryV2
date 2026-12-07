@@ -110,7 +110,17 @@ pub fn resolve_provenance(
     lock: Option<&LockFile>,
     root_dir: Option<&Path>,
 ) -> IrResult<ProvenanceRef> {
-    let Some(anc) = &origin.anchor else {
+    resolve_provenance_with_anchor(origin, None, lock, root_dir)
+}
+
+/// `CheckedOrigin` と任意の事実側 `@ SourceAnchor` 上書きから `ProvenanceRef` を解決する。
+pub fn resolve_provenance_with_anchor(
+    origin: &CheckedOrigin,
+    anchor_override: Option<&archsig_lang::ast::archmap::SourceAnchor>,
+    lock: Option<&LockFile>,
+    root_dir: Option<&Path>,
+) -> IrResult<ProvenanceRef> {
+    let Some(anc) = anchor_override.or(origin.anchor.as_ref()) else {
         return Ok(ProvenanceRef {
             origin_id: origin.id.clone(),
             origin_mode: origin.mode,
