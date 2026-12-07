@@ -27,7 +27,7 @@ archsig tla export \
   --create-parents --overwrite
 ```
 
-- Pass `--law-module MOD` (not the global `--law PATH` file flag). Use `--on <solve_handle>#0` to export from a `solve` candidate instead of `--snapshot`.
+- Pass `--law-module MOD` (not the global `--law PATH` file flag). Use `--subject ID` when the snapshot has multiple subjects of the target entity, or `--on <solve_handle>#0` to export from a `solve` candidate instead of `--snapshot`.
 - Deadlock checking (`CHECK_DEADLOCK TRUE`) defaults to `true`; disable with `--no-check-deadlock` or `--check-deadlock false` (combining both returns exit `64`).
 - Writes `<Module>_<snap>.tla`, `<Module>_<snap>.cfg`, and `tla-mapping.json` (`format: "archsig.tla-mapping/1"`) atomically into `--out`. Missing parent dirs fail (`64`) unless `--create-parents` is given; existing `--out` fails (`64`) unless `--overwrite` is set; symlinks are always rejected.
 
@@ -85,7 +85,6 @@ archsig tla ingest \
   --tlc-log "$tlc_dir/tlc.log" \
   --map maps/claim.archmap \
   --snapshot tla_run1 \
-  --create-parents \
   --record-entity ClaimSchema.TlcCheckRecord \
   [--record-subject rec_run1]
 ```

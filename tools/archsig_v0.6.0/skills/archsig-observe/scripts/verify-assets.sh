@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify all bundled archsig-observe Unified DSL assets (UC-1..UC-9 and negative contracts)
+# Verify all bundled archsig-observe Unified DSL assets (UC-1..UC-10 and negative contracts)
 # against a real archsig 0.6.0 binary in an isolated working directory.
 # Usage: sh scripts/verify-assets.sh /absolute/path/to/archsig /absolute/path/to/isolated-work-dir
 # POSIX sh + awk + grep only; no Python or jq dependency.
@@ -12,35 +12,82 @@ fi
 
 cli=$1
 work=$2
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-skill_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
+script_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)
+skill_dir=$(CDPATH= cd -P -- "$script_dir/.." && pwd -P)
 assets="$skill_dir/assets"
 
 if [ -z "$work" ] || [ "$work" = "/" ]; then
     echo "unsafe work directory rejected: $work" >&2
     exit 64
 fi
-mkdir -p "$work"
-work=$(CDPATH= cd -- "$work" && pwd)
-
-guard_fail=0
-case "$work" in
-    /|"$skill_dir"|"$skill_dir"/*) guard_fail=1 ;;
-esac
-case "$skill_dir" in
-    "$work"/*) guard_fail=1 ;;
-esac
-if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
-    home_dir=$(CDPATH= cd -- "$HOME" && pwd)
-    [ "$work" = "$home_dir" ] && guard_fail=1
+if [ -e "$work" ] && [ ! -d "$work" ]; then
+    echo "unsafe work path (not a directory) rejected: $work" >&2
+    exit 64
 fi
-if [ "$guard_fail" -ne 0 ]; then
+
+resolve_candidate_real() {
+    cand=$1
+    while [ "$cand" != "/" ] && [ "${cand%/}" != "$cand" ]; do
+        cand=${cand%/}
+    done
+    if [ -d "$cand" ]; then
+        CDPATH= cd -P -- "$cand" && pwd -P
+        return 0
+    fi
+    probe=$cand
+    tail=""
+    while [ ! -d "$probe" ]; do
+        if [ -e "$probe" ]; then
+            return 1
+        fi
+        base=$(basename -- "$probe")
+        parent=$(dirname -- "$probe")
+        if [ "$probe" = "$parent" ]; then
+            break
+        fi
+        tail="/$base$tail"
+        probe=$parent
+    done
+    base_real=$(CDPATH= cd -P -- "$probe" && pwd -P) || return 1
+    if [ "$base_real" = "/" ]; then
+        printf '%s\n' "$tail"
+    else
+        printf '%s%s\n' "$base_real" "$tail"
+    fi
+}
+
+check_safe_work() {
+    cand_real=$1
+    [ -z "$cand_real" ] && return 1
+    case "$cand_real" in
+        /|"$skill_dir"|"$skill_dir"/*) return 1 ;;
+    esac
+    case "$skill_dir" in
+        "$cand_real"/*) return 1 ;;
+    esac
+    if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+        home_dir=$(CDPATH= cd -P -- "$HOME" && pwd -P)
+        [ "$cand_real" = "$home_dir" ] && return 1
+    fi
+    return 0
+}
+
+work_real=$(resolve_candidate_real "$work" || true)
+if ! check_safe_work "$work_real"; then
+    echo "unsafe work directory rejected: $work (resolved: $work_real)" >&2
+    exit 64
+fi
+
+mkdir -p "$work_real"
+work=$(CDPATH= cd -P -- "$work_real" && pwd -P)
+if ! check_safe_work "$work"; then
     echo "unsafe work directory rejected: $work" >&2
     exit 64
 fi
+
 case "$cli" in
     /*) ;;
-    */*) cli="$(CDPATH= cd -- "$(dirname -- "$cli")" && pwd)/$(basename -- "$cli")" ;;
+    */*) cli="$(CDPATH= cd -P -- "$(dirname -- "$cli")" && pwd -P)/$(basename -- "$cli")" ;;
     *)
         resolved_cli=$(command -v "$cli" 2>/dev/null || true)
         if [ -n "$resolved_cli" ]; then

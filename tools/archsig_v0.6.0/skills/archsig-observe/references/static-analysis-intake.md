@@ -27,8 +27,10 @@ cargo clippy --message-format=json > "$work/rust-clippy.jsonl" || true
 Map crate `manifest_path:L1-L2` or span lines (`spans[0].line_start..line_end` in `clippy` JSON) directly to `@ "src/lib.rs:10-24"`. Example batch JSONL line (consumed by `archsig record --batch - --map maps/arch.archmap --snapshot v1`):
 
 ```json
-{"origin":"sa_rust","mode":"observed","via":"static_analysis","at":"crates/api/src/routes.rs:14-42","subject":"api_edge:Dependency","owned_by":"sys_main","set":{"layer":"Layer.Api","limit":2}}
+{"origin":"sa_rust","mode":"observed","via":"static_analysis","at":"crates/api/src/routes.rs:14-42","snapshot":"v1","subject":"api_mod:Module","owned_by":"sys_main","set":{"layer":"Layer.Api","limit":2}}
 ```
+
+For `Text` fields in `record --batch` JSON `set` maps, wrap the value as a DSL string literal (`"\"pkg\""`, e.g. `json.dumps(text_val)`); unquoted JSON strings are parsed as DSL expressions (identifiers, `@snap/subj`, or enum variants like `"Layer.Api"`).
 
 ### 2.2 TypeScript / JavaScript (`tsc` / `depcruise` / `eslint --format json`)
 
@@ -56,8 +58,9 @@ for p in sorted(pathlib.Path("src").rglob("*.py")):
             rec = {
                 "origin": "sa_py", "mode": "observed", "via": "static_analysis",
                 "at": f"{p}:{node.lineno}-{node.end_lineno or node.lineno}",
+                "snapshot": "v1",
                 "subject": f"imp_{p.stem}_{node.lineno}:ImportEdge",
-                "set": {"src_mod": p.stem, "dst_mod": node.module}
+                "set": {"src_mod": json.dumps(p.stem), "dst_mod": json.dumps(node.module)}
             }
             print(json.dumps(rec))
 PY

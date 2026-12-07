@@ -7,7 +7,7 @@ Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conc
 - ArchSig v0.6.0 rejects legacy JSON inputs completely and uses UTF-8 (no BOM) Unified DSL files: `archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, plus CLI-managed `archsig.lock`.
 - Invisible/bidirectional Unicode characters trigger exit `65`. Only `//` and `///` comments are valid.
 - **Case-separated identifiers**: `UpperIdent` (`[A-Z][A-Za-z0-9_]*`) for modules, `entity`, `arrow`, `data`, constructors; `LowerIdent` (`[a-z][A-Za-z0-9_]*`) for fields, variables, declarations, `snapshot`, `subject`, `origin`, `interpretation`, `branch`, `trace`.
-- **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, `change`, `schema`, `law`, `update`, `note`, `root`, `subject`, `alias`, `candidate`, `operation`, `invariant`, `expose`, `migration`, `correspondence`, etc.) are valid entity field names directly without renaming. Reserve only expression/value keywords (`true`, `false`, `unit`, `none`, `some`, `missing`, `self`, `and`, `or`, `not`, `implies`, `in`, `mod`, `rem`, `if`, `then`, `else`, `let`, `match`, `fn`, `forall`, `exists`) and `arrow` endpoint names (`from`, `to`).
+- **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, `change`, `schema`, `law`, `update`, `note`, `root`, `subject`, `alias`, `candidate`, `operation`, `invariant`, `expose`, `migration`, `correspondence`, etc.) are valid **entity and arrow field names** directly without renaming (note: declaration parameters such as op/invariant args still avoid `LOWER_KEYWORDS` like `step`). Reserve only expression/value keywords (`true`, `false`, `unit`, `none`, `some`, `missing`, `self`, `and`, `or`, `not`, `implies`, `in`, `mod`, `rem`, `if`, `then`, `else`, `let`, `match`, `fn`, `forall`, `exists`) and `arrow` endpoint names (`from`, `to`).
 - **Strict exact types (no floats)**: `Z` (`0`, `-42`; `-0` rejected exit `65`), `Q` (`3/2`, `-5/4`; integer literals coerce to `n/1 : Q`, variable division `/` and `1/0` rejected), `Fp(p)` (`2 mod 7` for prime `p >= 2`), `Unit`, `Bool`, `Text`, `Ref<E>`, `Owned<E, owner>`, tuples `(T0, T1)` (`t.0`), `List<T>`, `Set<T>`, `Option<T>`, `Map<K, V>` (`K` finite: `Bool`, `Fp(p)`, finite `data`, `Ref`, `Owned`, or tuples thereof), `Fn<(Args) -> Ret>`. Implicit mixing between `Z`, `Q`, and `Fp(p)` is rejected.
 
 ## 2. Complete Workspace (`archsig.workspace`) and Schema (`*.atoms`) Examples
@@ -60,61 +60,48 @@ Use `==` for equality and `=` for binding/definition; `x.f'` denotes post-change
 
 ```archsig
 law ArchitectureRules using Layered {
-  // 1. view: pure derived value (also supports rem(e, m), let, match, quantifiers)
-  view layer_rank(l: Layer): Z =
-    match l {
-      Layer.Api => 0;
-      Layer.App => 1;
-      Layer.Domain => 2;
-      Layer.Infra => 3;
-    };
+  view layer_rank(l: Layer): Z = match l {
+    Layer.Api => 0;
+    Layer.App => 1;
+    Layer.Domain => 2;
+    Layer.Infra => 3;
+  };
 
-  // 2. expose: public observation boundary and per-slot confirmation costs
   expose pub_contract(s: System) {
     reads s.version;
     observe_cost s.max_rank = 1;
   }
 
-  // 3. invariant (required | optional): structural + collection/quantifier rules
   invariant required no_upward_or_domain_to_infra(s: System) {
-    forall d in owned<Dependency>(s) .
-      let src_r = layer_rank(d.from.layer) in
-      let dst_r = layer_rank(d.to.layer) in
-      (src_r <= dst_r) and not (d.from.layer == Layer.Domain and d.to.layer == Layer.Infra)
+    forall d in owned<Dependency>(s). let src_r = layer_rank(d.from.layer) in let dst_r = layer_rank(d.to.layer) in src_r <= dst_r and not (d.from.layer == Layer.Domain and d.to.layer == Layer.Infra)
   }
 
   invariant required mod_within_ceiling(s: System, m: Owned<Module, s>) {
-    exists d in owned<Dependency>(s) . (d.from == m or true) and m.limit <= s.max_rank[m.layer]
+    (exists d in owned<Dependency>(s). d.from == m or d.to == m) and m.limit <= s.max_rank[m.layer]
   }
 
-  // 4. operation: guarded (tla export) or unguarded polynomial transitions (--all-words)
-  operation bump_limit(s: System, m: Owned<Module, s>, step: Z)
-    when step > 0 and m.limit + step <= s.max_rank[m.layer]
-  {
-    m.limit' = m.limit + step;
+  operation bump_limit(s: System, m: Owned<Module, s>, delta: Z) when delta > 0 and m.limit + delta <= s.max_rank[m.layer] {
+    m.limit' = m.limit + delta;
   }
 
-  // 5. change: permitted repair space, fixed fields, and post-repair goals
-  change reroute(d: Dependency, target: Ref<Module>) {
+  change reroute(s: System, d: Owned<Dependency, s>, target: Owned<Module, s>) {
     fix d.from;
     allow d.to = target cost 1;
     goal not (d.from.layer == Layer.Domain and d.to'.layer == Layer.Infra);
   }
 
-  // 6. correspondence: cross-service, cross-language, or cross-version alignment
   correspondence tier_equiv(a: System -> b: System) {
     map a.version -> b.version;
-    preserve a.version == b.version;
+    preserve no_upward_or_domain_to_infra;
   }
 
-  // 7. migration: bounded staged transition plan
   migration rollout(s: System) {
     max_concurrent_changes 1;
     max_temporary_bridges 1;
     max_steps 2;
     phase p0;
     phase p1;
-    step decouple from p0 to p1 via ArchitectureRules.bump_limit changes [System.version] cost 1 width 1;
+    step decouple from p0 to p1 via ArchitectureRules.bump_limit changes [s.version] cost 1 width 1;
   }
 }
 ```
@@ -126,33 +113,38 @@ Anchors use `@ "rel/path:L1-L2"` (`observed` inherits only from `observed`; `pro
 ```archsig
 archmap LayeredObs using Layered {
   origin sa_deps observed via static_analysis @ "src/domain.rs:1-4";
+
   origin llm_hint proposed via llm_candidate @ "src/api.rs:2-5" note "unverified cap";
 
   snapshot v1 by sa_deps {
     subject sys: System {
       version = 1;
-      max_rank = map { Layer.Api => 4, Layer.App => 4, Layer.Domain => 2, Layer.Infra => 4 };
+      max_rank = map {Layer.Api => 4, Layer.App => 4, Layer.Domain => 2, Layer.Infra => 4};
     }
+
     subject m_domain: Module owned by sys {
       layer = Layer.Domain;
       limit = 2;
       notes = none;
     }
+
     subject m_app: Module owned by sys {
       layer = Layer.App;
       limit = 3;
       notes = some("coordinator");
     }
+
     subject edge_1: Dependency owned by sys {
       from = @v1/m_app;
       to = @v1/m_domain;
     }
+
     candidate m_domain.limit = 1 by llm_hint;
   }
 
   snapshot v2 extends v1 by sa_deps {
     update m_domain {
-      limit = 2; // resolves inherited candidate on m_domain.limit
+      limit = 2;
     }
   }
 }

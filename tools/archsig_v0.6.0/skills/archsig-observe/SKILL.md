@@ -69,7 +69,8 @@ Strict rules and the **5 Non-Confusion Rules**:
 3. **Model-level solution != point on nonlinear `Q`/`Z`**: Nonlinear existence outside supported algebraic kernels returns `undetermined` (`nonlinear_point_existence_out_of_scope`), never heuristic guessing.
 4. **Multiple solutions != `refuted`, and empty interpretation fiber != universal truth**: Multiple feasible candidates return `established` (`h#0, h#1, ...`); 0 consistent interpretation branches return `undetermined` (`empty_interpretation_fiber`, `vacuously_true_empty_fiber: true`).
 5. **Model re-evaluation (`exact_algebraic_model` / `bounded_model_check`) != real-code proof**: Always apply approved edits to real source, `record` a new snapshot (`v2 extends v1`), `diff`, and run real tests.
-6. **Clean identifiers without workarounds**: Reject conclusion identifiers (`conclusion_injection`, exit `65`) and putting `fix`ed fields in `allow`. Exclude test code from `observed` facts. Contextual keywords (`version`, `count`, `cost`, `phase`, `limit`, `origin`, etc.) are valid entity field names directly—do not rename them artificially.
+
+- **Clean identifiers without workarounds**: Reject conclusion identifiers (`conclusion_injection`, exit `65`) and putting `fix`ed fields in `allow`. Exclude test code from `observed` facts. Contextual keywords (`version`, `count`, `cost`, `phase`, `limit`, `origin`, etc.) are valid entity/arrow field names directly—do not rename them artificially.
 
 ## 4. Standard Workflow
 
