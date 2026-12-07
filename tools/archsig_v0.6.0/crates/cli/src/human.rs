@@ -20,7 +20,7 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
         );
     }
     let _ = writeln!(out, "Summary: {}", env.summary);
-    if env.command == "explain" {
+    if env.command == "explain" && env.verdict == archsig_ir::Verdict::Established {
         return render_explain_human(&mut out, env);
     }
     if let Some(ik) = env.interrupt_kind {

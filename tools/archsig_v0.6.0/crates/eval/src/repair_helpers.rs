@@ -456,7 +456,7 @@ pub fn check_fixed_views_and_goals_on_overlay(
     })
 }
 
-pub(crate) fn collect_effective_targets(
+pub fn collect_effective_targets(
     ir: &UnifiedIr,
     ch: &IrChange,
     explicit: &[String],

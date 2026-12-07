@@ -351,7 +351,7 @@ pub fn solve_finite_repair_with_options(
     })
 }
 
-pub(crate) fn collect_fixed_slots(
+pub fn collect_fixed_slots(
     snap: &archsig_ir::IrSnapshot,
     ch: &IrChange,
 ) -> BTreeSet<(String, String)> {

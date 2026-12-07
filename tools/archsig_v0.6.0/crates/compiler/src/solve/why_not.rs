@@ -13,8 +13,9 @@ use archsig_eval::repair::{format_repair_assignments, format_repair_scope};
 use archsig_eval::{
     ChangeSlotInfoOutcome, EvalError, FiniteOverlayCheckOutcome, InvariantStatus,
     OverlayGoalCheckArgs, SlotKey, SnapshotOverlay, VerifyEvalOptions,
-    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, encode_opt_ir_value,
-    evaluate_invariants, format_ir_value, normalize_value_for_type, values_equal,
+    check_fixed_views_and_goals_on_overlay, collect_change_slot_info, collect_effective_targets,
+    collect_fixed_slots, encode_opt_ir_value, evaluate_invariants, format_ir_value,
+    normalize_value_for_type, values_equal,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -176,91 +177,96 @@ pub(crate) fn run_solve_why_not(
     let mut extra_scalar_env: BTreeMap<String, IrValue> = BTreeMap::new();
     let mut lowered_prob: Option<LoweredSolveProblem> = None;
 
-    if let Some(info) = &slot_info_opt {
-        for (i, a) in norm_assigns.iter().enumerate() {
-            let key = (a.subject.clone(), a.field.clone());
-            if info.fixed_slots.contains(&key) {
-                if a.changed_from_baseline {
-                    let msg = format!(
-                        "`{}` modifies `fix` field `{}.{}` to {}",
-                        ch.qname,
-                        a.subject,
-                        a.field,
-                        display_opt_val(a.value.as_ref())
-                    );
-                    violation_findings.push(Finding {
-                        id: format!("f_whynot_fix_fld_{i}"),
-                        kind: FindingKind::Violation,
-                        severity: Severity::Blocking,
-                        code: "why_not_fix_violated".to_owned(),
-                        title: msg.clone(),
-                        detail: archsig_ir::finding_detail::why_not_fix_detail(
-                            "field",
-                            format!("{}.{}", a.subject, a.field),
-                            msg,
-                        ),
-                        locations: Vec::new(),
-                    });
-                }
-                continue;
+    let fixed_slots_set = slot_info_opt
+        .as_ref()
+        .map(|info| info.fixed_slots.clone())
+        .unwrap_or_else(|| collect_fixed_slots(snap, ch));
+
+    for (i, a) in norm_assigns.iter().enumerate() {
+        let key = (a.subject.clone(), a.field.clone());
+        if fixed_slots_set.contains(&key) {
+            if a.changed_from_baseline {
+                let msg = format!(
+                    "`{}` modifies `fix` field `{}.{}` to {}",
+                    ch.qname,
+                    a.subject,
+                    a.field,
+                    display_opt_val(a.value.as_ref())
+                );
+                violation_findings.push(Finding {
+                    id: format!("f_whynot_fix_fld_{i}"),
+                    kind: FindingKind::Violation,
+                    severity: Severity::Blocking,
+                    code: "why_not_fix_violated".to_owned(),
+                    title: msg.clone(),
+                    detail: archsig_ir::finding_detail::why_not_fix_detail(
+                        "field",
+                        format!("{}.{}", a.subject, a.field),
+                        msg,
+                    ),
+                    locations: Vec::new(),
+                });
             }
-            if !is_alg {
-                if let Some(allowed) = info.allow_domains.get(&key) {
-                    let in_range = a
-                        .value
-                        .as_ref()
-                        .is_some_and(|v| allowed.iter().any(|av| values_equal(av, v)));
-                    if !in_range {
-                        let allowed_strs: Vec<String> =
-                            allowed.iter().map(format_ir_value).collect();
-                        let assigned_s = display_opt_val(a.value.as_ref());
-                        let msg = format!(
-                            "assignment `{}.{}` = {} is outside finite `allow` domain [{}]",
-                            a.subject,
-                            a.field,
-                            assigned_s,
-                            allowed_strs.join(", ")
-                        );
-                        violation_findings.push(Finding {
-                            id: format!("f_whynot_allow_range_{i}"),
-                            kind: FindingKind::Obstruction,
-                            severity: Severity::Blocking,
-                            code: "why_not_allow_out_of_scope".to_owned(),
-                            title: msg.clone(),
-                            detail: archsig_ir::finding_detail::why_not_allow_detail(
-                                "value_out_of_range",
-                                &a.subject,
-                                &a.field,
-                                assigned_s,
-                                Some(allowed_strs),
-                                msg,
-                            ),
-                            locations: Vec::new(),
-                        });
-                    }
-                } else if a.changed_from_baseline {
+            continue;
+        }
+        if !is_alg
+            && let Some(info) = &slot_info_opt
+        {
+            if let Some(allowed) = info.allow_domains.get(&key) {
+                let in_range = a
+                    .value
+                    .as_ref()
+                    .is_some_and(|v| allowed.iter().any(|av| values_equal(av, v)));
+                if !in_range {
+                    let allowed_strs: Vec<String> =
+                        allowed.iter().map(format_ir_value).collect();
                     let assigned_s = display_opt_val(a.value.as_ref());
                     let msg = format!(
-                        "slot `{}.{}` (={}) is not permitted by any active `allow` clause in `{}`",
-                        a.subject, a.field, assigned_s, ch.qname
+                        "assignment `{}.{}` = {} is outside finite `allow` domain [{}]",
+                        a.subject,
+                        a.field,
+                        assigned_s,
+                        allowed_strs.join(", ")
                     );
                     violation_findings.push(Finding {
-                        id: format!("f_whynot_allow_slot_{i}"),
+                        id: format!("f_whynot_allow_range_{i}"),
                         kind: FindingKind::Obstruction,
                         severity: Severity::Blocking,
                         code: "why_not_allow_out_of_scope".to_owned(),
                         title: msg.clone(),
                         detail: archsig_ir::finding_detail::why_not_allow_detail(
-                            "slot_not_allowed",
+                            "value_out_of_range",
                             &a.subject,
                             &a.field,
                             assigned_s,
-                            None,
+                            Some(allowed_strs),
                             msg,
                         ),
                         locations: Vec::new(),
                     });
                 }
+            } else if a.changed_from_baseline {
+                let assigned_s = display_opt_val(a.value.as_ref());
+                let msg = format!(
+                    "slot `{}.{}` (={}) is not permitted by any active `allow` clause in `{}`",
+                    a.subject, a.field, assigned_s, ch.qname
+                );
+                violation_findings.push(Finding {
+                    id: format!("f_whynot_allow_slot_{i}"),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: "why_not_allow_out_of_scope".to_owned(),
+                    title: msg.clone(),
+                    detail: archsig_ir::finding_detail::why_not_allow_detail(
+                        "slot_not_allowed",
+                        &a.subject,
+                        &a.field,
+                        assigned_s,
+                        None,
+                        msg,
+                    ),
+                    locations: Vec::new(),
+                });
             }
         }
     }
@@ -324,31 +330,48 @@ pub(crate) fn run_solve_why_not(
                                 .insert(pname.clone(), scalar_to_typed_ir_value(lit, &pty));
                         }
                         for (idx, inv_c) in prob.invertibles.iter().enumerate() {
-                            if let Ok(val) = eval_poly_expr_at(&inv_c.poly, &param_lits, &prob.domain)
-                                && !is_unit_scalar(&val, &prob.domain)
-                            {
-                                let msg = format!(
-                                    "assignment violates invertible unit constraint `{}`",
-                                    inv_c.label
-                                );
-                                violation_findings.push(Finding {
-                                    id: format!("f_whynot_invertible_{idx}"),
-                                    kind: FindingKind::Obstruction,
-                                    severity: Severity::Blocking,
-                                    code: "why_not_goal_violated".to_owned(),
-                                    title: msg.clone(),
-                                    detail: archsig_ir::finding_detail::why_not_goal_detail(
-                                        "invertible",
-                                        &inv_c.label,
-                                        msg,
-                                    ),
-                                    locations: inv_c.locations.clone(),
-                                });
+                            match eval_poly_expr_at(&inv_c.poly, &param_lits, &prob.domain) {
+                                Ok(val) if !is_unit_scalar(&val, &prob.domain) => {
+                                    let msg = format!(
+                                        "assignment violates invertible unit constraint `{}`",
+                                        inv_c.label
+                                    );
+                                    violation_findings.push(Finding {
+                                        id: format!("f_whynot_invertible_{idx}"),
+                                        kind: FindingKind::Obstruction,
+                                        severity: Severity::Blocking,
+                                        code: "why_not_goal_violated".to_owned(),
+                                        title: msg.clone(),
+                                        detail: archsig_ir::finding_detail::why_not_goal_detail(
+                                            "invertible",
+                                            &inv_c.label,
+                                            msg,
+                                        ),
+                                        locations: inv_c.locations.clone(),
+                                    });
+                                }
+                                Ok(_) => {}
+                                Err(err_msg) => {
+                                    undet_findings.push(make_undetermined_finding(
+                                        format!("f_whynot_invertible_undet_{idx}"),
+                                        UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                                        err_msg.clone(),
+                                        err_msg,
+                                        &[],
+                                    ));
+                                }
                             }
                         }
                     }
                     AlgReachability::Unreachable(detail) => {
-                        let first = &norm_assigns[0];
+                        let rep = norm_assigns
+                            .iter()
+                            .find(|a| {
+                                prob.allow_slots
+                                    .iter()
+                                    .any(|s| s.subject_id == a.subject && s.field_name == a.field)
+                            })
+                            .unwrap_or(&norm_assigns[0]);
                         violation_findings.push(Finding {
                             id: "f_whynot_alg_unreach".to_owned(),
                             kind: FindingKind::Obstruction,
@@ -357,9 +380,9 @@ pub(crate) fn run_solve_why_not(
                             title: detail.clone(),
                             detail: archsig_ir::finding_detail::why_not_allow_detail(
                                 "algebraic_allow_unreachable",
-                                &first.subject,
-                                &first.field,
-                                display_opt_val(first.value.as_ref()),
+                                &rep.subject,
+                                &rep.field,
+                                display_opt_val(rep.value.as_ref()),
                                 None,
                                 detail,
                             ),
@@ -422,9 +445,10 @@ pub(crate) fn run_solve_why_not(
         }
     }
 
-    let when_tuples = slot_info_opt
-        .as_ref()
-        .and_then(|info| info.when_active_tuples.as_deref());
+    let when_tuples = match &slot_info_opt {
+        Some(info) => info.when_active_tuples.as_deref(),
+        None => Some(&[][..]),
+    };
     match check_fixed_views_and_goals_on_overlay(OverlayGoalCheckArgs {
         ir: ctx.ir,
         snap_id,
@@ -485,11 +509,13 @@ pub(crate) fn run_solve_why_not(
         Err(e) => return Err(eval_err_to_ir(e)),
     }
 
-    let eff_targets = slot_info_opt
-        .as_ref()
-        .map(|i| i.effective_targets.clone())
-        .or_else(|| lowered_prob.as_ref().map(|p| p.active_targets.clone()))
-        .unwrap_or_else(|| req.targets.clone());
+    let eff_targets = match (
+        slot_info_opt.as_ref().map(|i| i.effective_targets.clone()),
+        lowered_prob.as_ref().map(|p| p.active_targets.clone()),
+    ) {
+        (Some(t), _) | (None, Some(t)) => t,
+        (None, None) => collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?,
+    };
 
     let eval_res = evaluate_invariants(
         ctx.ir,

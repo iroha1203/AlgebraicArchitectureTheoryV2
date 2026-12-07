@@ -443,11 +443,12 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
         && (out.diagnose
             || !out.optimize.is_empty()
             || out.future_req.is_some()
-            || out.rational_relax)
+            || out.rational_relax
+            || out.max_candidates.is_some())
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`archsig solve --why-not` cannot combine with `--diagnose`, `--optimize`, `--future-req`, or `--rational-relax`",
+            "`archsig solve --why-not` cannot combine with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
         ));
     }
     if out.future_req.is_some() && !out.optimize.is_empty() {

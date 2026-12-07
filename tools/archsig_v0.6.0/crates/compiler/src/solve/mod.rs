@@ -176,11 +176,15 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
         ));
     }
     if !req.why_not.is_empty()
-        && (req.diagnose || !req.optimize.is_empty() || req.future_req.is_some() || req.rational_relax)
+        && (req.diagnose
+            || !req.optimize.is_empty()
+            || req.future_req.is_some()
+            || req.rational_relax
+            || req.max_candidates.is_some())
     {
         return Err(IrError::usage(
             "conflicting_flags",
-            "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, or `--rational-relax`",
+            "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
         ));
     }
     if req.future_req.is_some() && !req.optimize.is_empty() {

@@ -177,6 +177,14 @@ fn domain_finding_builders_and_negative_validations() {
     );
     assert!(validate_finding_detail(&unknown).is_err());
 
+    // 空オブジェクト `{}` は非空規約により fail-closed で拒否される。
+    let empty_obj = mk_finding(
+        FindingKind::Counterexample,
+        "interpretation_robustness_refuted",
+        WireJson::Obj(archsig_ir::WireJsonObject::new()),
+    );
+    assert!(validate_finding_detail(&empty_obj).is_err());
+
     // `ResponseEnvelope::validate` が不正 Finding を JSON シリアライズ前に拒否する。
     let bad_env = minimal_envelope(
         "verify",

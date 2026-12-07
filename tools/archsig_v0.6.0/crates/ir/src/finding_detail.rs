@@ -274,6 +274,11 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
     let obj = finding
         .detail
         .as_obj(&format!("Finding({code}).detail"))?;
+    if obj.is_empty() {
+        return Err(IrError::invalid_envelope(format!(
+            "finding `{code}` detail object must not be empty"
+        )));
+    }
 
     if let Some(uc) = UndeterminedCode::parse(code) {
         let inner_code = req_str(obj, "code", code)?;

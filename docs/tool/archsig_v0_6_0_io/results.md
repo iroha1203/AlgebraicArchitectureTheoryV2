@@ -103,7 +103,7 @@
 | `detail` | `Object` | 種別固有の厳密値（必ず `WireJson::Obj` とし、全種別共通で機械検証される） |
 | `locations[]` | `Location[]` | 関連する全実コード位置。**`--root` が有効なすべてのコマンドで 1-based `line_start`/`line_end`、`origin_id`、`origin_mode`、`origin_kind` を自動付与する** |
 
-#### `findings[].detail` スキーマ契約（`ResponseEnvelope::validate` で fail-closed 検証）
+#### `findings[].detail` スキーマ仕様（`ResponseEnvelope::validate` で fail-closed 検証）
 
 * すべての `findings[].detail` は `Object`（非 `Null`）を必須とし、未知の `code` や必須キー欠落はシリアライズ前検証で拒否する。
 

@@ -263,11 +263,15 @@ pub(crate) fn silence_reason_to_finding_detail(
             )
         }
         SilenceReason::ApplicabilityConditionNotMet { condition, .. } => {
-            archsig_ir::finding_detail::undetermined_detail_with_extras(
-                code,
-                detail,
-                &[("condition", WireJson::Str(condition.clone()))],
-            )
+            if code == UndeterminedCode::GuardedOperationRequiresModelCheck {
+                archsig_ir::finding_detail::guarded_ops_detail(detail, Vec::new(), None)
+            } else {
+                archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    code,
+                    detail,
+                    &[("condition", WireJson::Str(condition.clone()))],
+                )
+            }
         }
         _ => archsig_ir::finding_detail::undetermined_detail(code, detail),
     }

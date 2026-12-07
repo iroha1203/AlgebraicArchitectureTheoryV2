@@ -74,13 +74,20 @@ pub(super) fn check_algebraic_allow_reachability(
     if prob.search_vars.is_empty() {
         let empty = BTreeMap::new();
         for eq in &eq_exprs {
-            if let Ok(val) = eval_poly_expr_at(eq, &empty, &prob.domain)
-                && !is_zero_scalar(&val)
-            {
-                return AlgReachability::Unreachable(format!(
-                    "assignment violates fixed algebraic allow relation in `{}`",
-                    prob.change_qname
-                ));
+            match eval_poly_expr_at(eq, &empty, &prob.domain) {
+                Ok(val) if !is_zero_scalar(&val) => {
+                    return AlgReachability::Unreachable(format!(
+                        "assignment violates fixed algebraic allow relation in `{}`",
+                        prob.change_qname
+                    ));
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    return AlgReachability::Undetermined {
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: e,
+                    };
+                }
             }
         }
         return AlgReachability::Reachable(empty);
@@ -134,17 +141,52 @@ fn check_z(
         }
     };
 
-    if invs_q.is_empty() && eqs_z.iter().all(Poly::is_affine) {
+    if eqs_z.iter().all(Poly::is_affine) {
         let (mat, rhs) =
             crate::poly_lower::polys_to_affine_rows(&eqs_z, var_order.len(), &0.into());
         match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_affine_z(&mat, &rhs, var_order.len())
         }) {
-            Ok(Ok(AffineSolutionZ::Consistent { particular, .. })) => {
-                return AlgReachability::Reachable(bigint_slice_to_param_map(
-                    var_order.vars(),
-                    &particular,
-                ));
+            Ok(Ok(AffineSolutionZ::Consistent {
+                particular,
+                kernel_basis,
+                ..
+            })) => {
+                if invs_q.is_empty() || kernel_basis.is_empty() {
+                    return AlgReachability::Reachable(bigint_slice_to_param_map(
+                        var_order.vars(),
+                        &particular,
+                    ));
+                }
+                match run_shigure_guarded(ctx.ir, ctx.control, || {
+                    rabinowitsch_solve(&eqs_q, &invs_q, var_order)
+                }) {
+                    Ok(Ok(rab)) if rab.is_empty_over_closure => {
+                        return AlgReachability::Unreachable(format!(
+                            "assignment is unreachable in Z `allow` image of `{}`",
+                            prob.change_qname
+                        ));
+                    }
+                    Ok(Err(e)) => return map_algebra_err(e),
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return AlgReachability::Interrupted { signal, detail };
+                    }
+                    Ok(Ok(_)) => {
+                        return AlgReachability::Undetermined {
+                            code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                            detail: format!(
+                                "cannot decide Z `allow` reachability with `invertible` constraints and free parameters in `{}`",
+                                prob.change_qname
+                            ),
+                        };
+                    }
+                    Err(e) => {
+                        return AlgReachability::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: e.to_string(),
+                        };
+                    }
+                }
             }
             Ok(Ok(AffineSolutionZ::Inconsistent { .. })) => {
                 return AlgReachability::Unreachable(format!(
@@ -152,19 +194,59 @@ fn check_z(
                     prob.change_qname
                 ));
             }
-            _ => {}
+            Ok(Err(e)) => return map_algebra_err(e),
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return AlgReachability::Interrupted { signal, detail };
+            }
+            Err(e) => {
+                return AlgReachability::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: e.to_string(),
+                };
+            }
         }
     }
-    if let Ok(Ok(rab)) =
-        run_shigure_guarded(ctx.ir, ctx.control, || rabinowitsch_solve(&eqs_q, &invs_q, var_order))
-        && rab.is_empty_over_closure
-    {
-        return AlgReachability::Unreachable(format!(
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
+        rabinowitsch_solve(&eqs_q, &invs_q, var_order)
+    }) {
+        Ok(Ok(rab)) if rab.is_empty_over_closure => AlgReachability::Unreachable(format!(
             "assignment is unreachable in `allow` image of `{}`",
             prob.change_qname
-        ));
+        )),
+        Ok(Ok(_)) => AlgReachability::Undetermined {
+            code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+            detail: format!(
+                "nonlinear Z `allow` reachability in `{}` is out of exact integer scope",
+                prob.change_qname
+            ),
+        },
+        Ok(Err(e)) => map_algebra_err(e),
+        Err(EvalError::Interrupted { signal, detail }) => {
+            AlgReachability::Interrupted { signal, detail }
+        }
+        Err(e) => AlgReachability::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: e.to_string(),
+        },
     }
-    AlgReachability::Reachable(BTreeMap::new())
+}
+
+fn map_algebra_err(err: AlgebraError) -> AlgReachability {
+    match err {
+        AlgebraError::Cancelled { signal, detail } => AlgReachability::Interrupted { signal, detail },
+        AlgebraError::ResourceLimitExceeded { detail, .. } => AlgReachability::Undetermined {
+            code: UndeterminedCode::ResourceLimitExceeded,
+            detail,
+        },
+        AlgebraError::UnobservedDependency { slots } => AlgReachability::Undetermined {
+            code: UndeterminedCode::UnobservedDependency,
+            detail: format!("unobserved algebraic dependency: {}", slots.join(", ")),
+        },
+        other => AlgReachability::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: other.to_string(),
+        },
+    }
 }
 
 fn check_q(
@@ -205,8 +287,22 @@ fn check_q(
         solve_polynomial_system_q(&eqs_q, &invs_q, var_order, &PointDomain::RationalPoints)
     });
     match outcome {
-        Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent { particular, .. })) => {
-            AlgReachability::Reachable(rat_slice_to_param_map(var_order.vars(), &particular))
+        Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
+            particular,
+            kernel_basis,
+            ..
+        })) => {
+            if invs_q.is_empty() || kernel_basis.is_empty() {
+                AlgReachability::Reachable(rat_slice_to_param_map(var_order.vars(), &particular))
+            } else {
+                AlgReachability::Undetermined {
+                    code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                    detail: format!(
+                        "cannot decide Q `allow` reachability with `invertible` constraints and free parameters in `{}`",
+                        prob.change_qname
+                    ),
+                }
+            }
         }
         Ok(
             SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent { .. })
@@ -215,10 +311,30 @@ fn check_q(
             "assignment is unreachable in Q `allow` image of `{}`",
             prob.change_qname
         )),
+        Ok(SystemPointOutcome::Undetermined(reason)) => {
+            let (code, detail, _) = map_silence_reason(&reason);
+            AlgReachability::Undetermined { code, detail }
+        }
+        Ok(
+            SystemPointOutcome::NonEmptyOverClosure { .. }
+            | SystemPointOutcome::AffineZ(_)
+            | SystemPointOutcome::FiniteField(_),
+        ) => {
+            AlgReachability::Undetermined {
+                code: UndeterminedCode::NonlinearPointExistenceOutOfScope,
+                detail: format!(
+                    "nonlinear Q `allow` reachability in `{}` is out of rational point existence scope",
+                    prob.change_qname
+                ),
+            }
+        }
         Err(EvalError::Interrupted { signal, detail }) => {
             AlgReachability::Interrupted { signal, detail }
         }
-        _ => AlgReachability::Reachable(BTreeMap::new()),
+        Err(e) => AlgReachability::Undetermined {
+            code: UndeterminedCode::ApplicabilityConditionNotMet,
+            detail: e.to_string(),
+        },
     }
 }
 

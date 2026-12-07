@@ -162,7 +162,11 @@ pub fn run_verify_open_repair(
                     detail: certs
                         .get("open_repair")
                         .cloned()
-                        .unwrap_or_else(|| WireJson::Obj(Default::default())),
+                        .unwrap_or_else(|| {
+                            archsig_ir::finding_detail::detail_text(
+                                "closed-scope repair proved impossible",
+                            )
+                        }),
                     locations: Vec::new(),
                 }],
                 candidates: Vec::new(),

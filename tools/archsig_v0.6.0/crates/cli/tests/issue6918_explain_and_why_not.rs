@@ -191,6 +191,10 @@ fn explain_covers_verify_solve_triage_diff_tla_offline_and_drift() -> TRes {
     assert_eq!(missing.exit_code, 65);
     assert_eq!(parse_env(&missing)?.verdict, Verdict::Invalid);
 
+    let missing_h = cli(&ws, &["explain", "h_ver_deadbeef0000", "-H"]);
+    assert_eq!(missing_h.exit_code, 65);
+    assert!(missing_h.stdout.contains("Issues ("));
+
     let bad = cli(&ws, &["explain", "not-a-handle"]);
     assert_eq!(bad.exit_code, 64);
     assert_eq!(parse_env(&bad)?.verdict, Verdict::Usage);
@@ -216,7 +220,7 @@ fn solve_why_not_cli_validation_and_human_output() -> TRes {
     );
     assert_eq!(bad_syn.exit_code, 64);
 
-    // 競合フラグ (`--diagnose`) -> exit 64
+    // 競合フラグ (`--diagnose` / `--max-candidates`) -> exit 64
     let conflict = cli(
         &ws,
         &[
@@ -231,6 +235,22 @@ fn solve_why_not_cli_validation_and_human_output() -> TRes {
         ],
     );
     assert_eq!(conflict.exit_code, 64);
+
+    let conflict_mc = cli(
+        &ws,
+        &[
+            "solve",
+            "--change",
+            "FinLaw.fix_node",
+            "--snapshot",
+            "s0",
+            "--max-candidates",
+            "1",
+            "--why-not",
+            "n1.mode=Mode.B",
+        ],
+    );
+    assert_eq!(conflict_mc.exit_code, 64);
 
     // 型不整合 (`score = true`) -> exit 65
     let bad_ty = cli(

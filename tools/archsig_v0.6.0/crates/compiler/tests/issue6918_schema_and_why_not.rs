@@ -483,4 +483,116 @@ archmap AlgMap using Alg {
     .unwrap();
     assert_eq!(undet.verdict, Verdict::Undetermined);
     assert_all_details_valid(&undet);
+
+    // 5. レビュー F-1/F-2/F-4 回帰検証:
+    //    (a) Z + invertible の非単元 (`2 * p = 2, invertible a.x'` で `a1.x = 2`) は `why_not_goal_violated` (`invertible`)
+    //    (b) Z + invertible で Z 上不能 (`a1.x = 1`) は `algebraic_allow_unreachable`
+    //    (c) Q 非線形 (`allow a.qval = r * r` で `a1.qval = -1`) は `undetermined`（偽 `established` にしない）
+    //    (d) `when` ガード不成立時は `goal` へ誤落下せず `undetermined` を維持しつつ `fix` 違反は検査
+    let law_extra = r#"
+law ExtraLaw using Alg {
+  change z_inv(a: Pair, p: Z) {
+    allow a.x = 2 * p;
+    invertible a.x';
+  }
+  change q_nl(a: Pair, r: Q) {
+    allow a.qval = r * r;
+  }
+  change guarded_chg(a: Pair) when a.x > 100 {
+    fix a.y;
+    allow a.x = 5;
+    goal a.x' == 99;
+  }
+}
+"#;
+    let ir_ext = compile_multi(schema, &[("ext.law", law_extra)], map);
+    let ctx_ext = make_ctx(&ir_ext, Some(&tmp.path), &ctrl);
+
+    let (z_non_unit, _) = compile_and_run_solve(
+        &ctx_ext,
+        &SolveRequest {
+            change: "ExtraLaw.z_inv".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(2.into())),
+                raw_repr: "a1.x=2".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(z_non_unit.verdict, Verdict::Refuted);
+    assert!(
+        z_non_unit
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_goal_violated")
+    );
+
+    let (z_inv_unreach, _) = compile_and_run_solve(
+        &ctx_ext,
+        &SolveRequest {
+            change: "ExtraLaw.z_inv".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(1.into())),
+                raw_repr: "a1.x=1".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(z_inv_unreach.verdict, Verdict::Refuted);
+    assert!(
+        z_inv_unreach
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_allow_out_of_scope")
+    );
+
+    let (q_nonlin, _) = compile_and_run_solve(
+        &ctx_ext,
+        &SolveRequest {
+            change: "ExtraLaw.q_nl".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "qval".to_owned(),
+                value: Some(IrValue::Rat(archsig_ir::IrRat::new((-1).into(), 1.into()))),
+                raw_repr: "a1.qval=-1".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(q_nonlin.verdict, Verdict::Undetermined);
+    assert_all_details_valid(&q_nonlin);
+
+    // `when a.x > 100` が偽（`s0` で `x=0`）のとき `goal` は誤発火せず、かつ `fix a.y` は検査される。
+    let (when_undet, _) = compile_and_run_solve(
+        &ctx_ext,
+        &SolveRequest {
+            change: "ExtraLaw.guarded_chg".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "x".to_owned(),
+                value: Some(IrValue::Int(5.into())),
+                raw_repr: "a1.x=5".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(when_undet.verdict, Verdict::Undetermined);
+    assert!(
+        !when_undet
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_goal_violated")
+    );
 }

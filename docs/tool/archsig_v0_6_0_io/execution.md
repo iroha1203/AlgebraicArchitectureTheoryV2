@@ -238,9 +238,9 @@ archsig diff v1 v2 --target BillingRules.non_negative_total
 #### `archsig show <handle> [--evidence] [--candidate INDEX]`
 * `.archsig/store/` に保存されたハンドル（`h_...`）の詳細・候補割当て・監査証跡（`evidence.json`）を抽出・表示する。
 
-#### `archsig explain <handle>`
+#### `archsig explain <handle>[#<IDX>] [--candidate IDX]`
 * 保存済みハンドル（`h_...`）の根拠を `.archsig/store/` と `.archsig/evidence/` からオフライン照会する（ストア／証跡は変更しない）。
-* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（由来・アンカー・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline"`）・`explain_applicability`・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（未知・破損・不正ハンドルは exit `65`）。
+* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（由来・アンカー・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline"`）・`explain_applicability`・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルは exit `65`）。
 * `-H` / `--human` 指定時は 4 セクション構造（Observed Facts & Sources / Applicability Checks / Backends & Evidence Summary / Re-evaluation & Verification）で整形表示する。
 
 #### `archsig tla export` / `archsig tla ingest`
