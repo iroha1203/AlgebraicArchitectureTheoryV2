@@ -1,6 +1,12 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialMixedDescent
 
-/-! # Constructed carrier and readout for the original fixed mark -/
+/-! # Constructed carrier and readout for the original fixed mark ## Implementation notes
+
+The opaque construction keeps downstream elaboration on the recovered
+isomorphism and its locality equation. Both fields are instantiated by the
+existing mixed fixed-mark descent.
+
+-/
 
 universe u v
 

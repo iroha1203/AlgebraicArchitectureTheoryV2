@@ -53,7 +53,7 @@ endpoint, with the original local witnesses recovered everywhere. -/
 theorem endpointOfFppfCarriers_existsUnique :
     ∃! c : SheafPolynomialEndpointIso a A B, ∀ r, c.pullback (cover.f r) = L r :=
   ⟨endpointOfFppfCarriers cover L maps recovery,
-    endpointOfFppfCarriers_recovers cover L maps recovery, fun c hc =>
+    endpointOfFppfCarriers_recovers cover L maps recovery, fun _ hc =>
       endpoint_eq_of_wholePullback cover (fun r => (hc r).trans
         (endpointOfFppfCarriers_recovers cover L maps recovery r).symm)⟩
 
