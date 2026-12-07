@@ -1,21 +1,27 @@
 //! Stage B-4 `triage --aliases`: 別名候補・使用文脈同値性解析（SHIGURE `occurrence` バックエンド、Finding 5 対応）。
 
+use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    shigure_json_to_wire, slot_keys_to_missing_slots,
+    handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
+    shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
-use archsig_eval::{SlotKey, format_ir_value};
-use archsig_ir::model::{FieldState, IrValue};
+use crate::triage_lower::entity_matches_qname;
+use archsig_eval::expr::{EvalCtx, eval_expr};
+use archsig_eval::value_ops::EvalTrace;
+use archsig_eval::{EvalVal, SlotKey, format_ir_value};
+use archsig_ir::model::{FieldState, IrExpose, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, Verdict, WireJson,
-    provenance_to_location,
+    NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation, UndeterminedCode,
+    Verdict, WireJson, provenance_to_location,
 };
+use archsig_lang::ast::expr::{Expr, ExprKind};
+use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::algebra::congruence::{OpOutputRecord, PredicateRecord};
 use archsig_shigure::ir::occurrence::{
@@ -59,10 +65,93 @@ pub(crate) fn run_triage_aliases(
     let mut filter_fields: BTreeSet<(String, String)> = BTreeSet::new();
     let has_explicit_filter =
         !req.exposes.is_empty() || req.correspondence.is_some() || !req.targets.is_empty();
+    let mut compound_expose_reads: Vec<(&IrExpose, usize, &Expr, &str, &str)> = Vec::new();
 
     for e in &req.exposes {
         let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose")?;
-        filter_fields.extend(exp.reads_fields.iter().cloned());
+        if exp.raw_ast.when_expr.is_some() {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "guarded expose `{}` is not supported in `triage --aliases`",
+                        exp.qname
+                    ),
+                    backends_used: vec![BackendKind::Occurrence],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        if exp.params.len() != 1 {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "`triage --aliases` expose `{}` must take 1 entity parameter",
+                        exp.qname
+                    ),
+                    backends_used: vec![BackendKind::Occurrence],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        let (param_name, param_ty) = &exp.params[0];
+        let Some(param_tq) = resolve_entity_type_name(param_ty) else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "`triage --aliases` expose `{}` parameter must be an entity/arrow type",
+                        exp.qname
+                    ),
+                    backends_used: vec![BackendKind::Occurrence],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        };
+        for cl in &exp.raw_ast.clauses {
+            if let ExposeClause::Reads { exprs, .. } = cl {
+                for (e_idx, expr) in exprs.iter().enumerate() {
+                    if let ExprKind::FieldAccess { target, field, .. } = &expr.kind
+                        && matches!(&target.kind, ExprKind::Var(v) if v == param_name)
+                    {
+                        filter_fields.insert((param_tq.to_owned(), field.clone()));
+                    } else {
+                        compound_expose_reads.push((
+                            exp,
+                            e_idx,
+                            expr,
+                            param_name.as_str(),
+                            param_tq,
+                        ));
+                    }
+                }
+            }
+        }
     }
     if let Some(c) = req.correspondence.as_deref() {
         let (_, cor) = resolve_named_decl(
@@ -233,7 +322,36 @@ pub(crate) fn run_triage_aliases(
         );
     }
 
-    let sig = collect_occurrence_signature(snap, &sort_map, &filter_fields, has_explicit_filter);
+    let mut sig =
+        collect_occurrence_signature(snap, &sort_map, &filter_fields, has_explicit_filter);
+    for (exp, e_idx, expr, param_name, param_tq) in compound_expose_reads {
+        if let Err(err) = append_compound_expose_read(
+            ctx,
+            snap,
+            &sort_map,
+            CompoundReadTarget {
+                exp,
+                e_idx,
+                expr,
+                param_name,
+                param_tq,
+            },
+            &mut sig,
+        ) {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "triage",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(snap_id),
+                    backends_used: vec![BackendKind::Occurrence],
+                    inputs_doc,
+                },
+                err,
+            );
+        }
+    }
     let missing_slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &sig.missing_slots);
     let undeclared_slots: Vec<String> = sig
         .missing_slots
@@ -600,6 +718,126 @@ fn collect_occurrence_signature(
         base_readings,
         missing_slots,
     }
+}
+
+struct CompoundReadTarget<'a> {
+    exp: &'a IrExpose,
+    e_idx: usize,
+    expr: &'a Expr,
+    param_name: &'a str,
+    param_tq: &'a str,
+}
+
+fn append_compound_expose_read(
+    ctx: &CompileCtx<'_>,
+    snap: &IrSnapshot,
+    sort_map: &BTreeMap<String, Vec<String>>,
+    tgt: CompoundReadTarget<'_>,
+    sig: &mut OccurrenceSignature,
+) -> archsig_eval::EvalResult<()> {
+    let CompoundReadTarget {
+        exp,
+        e_idx,
+        expr,
+        param_name,
+        param_tq,
+    } = tgt;
+    let obs_name = format!("{}#reads_{e_idx}", exp.qname);
+    let ev_ctx = EvalCtx {
+        ir: ctx.ir,
+        snapshot_id: &snap.id,
+        overlay: None,
+        post_overlay: None,
+        module_name: &exp.module,
+        using_schemas: &snap.using_schemas,
+        control: Some(ctx.control),
+    };
+    let mut trace = EvalTrace::default();
+    for (sort, elems) in sort_map {
+        if !entity_matches_qname(sort, param_tq) || elems.is_empty() {
+            continue;
+        }
+        let mut evaluated: BTreeMap<String, Option<IrValue>> = BTreeMap::new();
+        for sid in elems {
+            let env = BTreeMap::from([(
+                param_name.to_owned(),
+                EvalVal::Known(IrValue::SubjectRef {
+                    snapshot: snap.id.clone(),
+                    subject: sid.clone(),
+                }),
+            )]);
+            match eval_expr(&ev_ctx, expr, &env, &mut trace, 0)? {
+                EvalVal::Unknown { missing_slots } => {
+                    sig.missing_slots.extend(missing_slots);
+                    evaluated.insert(sid.clone(), None);
+                }
+                other => {
+                    evaluated.insert(sid.clone(), other.into_ir_value());
+                }
+            }
+        }
+        let mut local_targets: Vec<(String, String, String)> = Vec::new();
+        let mut all_local_same_sort = evaluated.values().flatten().next().is_some();
+        let mut out_sort_opt: Option<String> = None;
+        for (sid, val_opt) in &evaluated {
+            let Some(val) = val_opt else {
+                continue;
+            };
+            if let IrValue::SubjectRef { snapshot, subject } = val
+                && snapshot == &snap.id
+                && let Some(target_subj) = snap.subjects.get(subject)
+            {
+                if let Some(prev) = &out_sort_opt {
+                    if prev != &target_subj.type_qname {
+                        all_local_same_sort = false;
+                        break;
+                    }
+                } else {
+                    out_sort_opt = Some(target_subj.type_qname.clone());
+                }
+                local_targets.push((sid.clone(), subject.clone(), target_subj.type_qname.clone()));
+            } else {
+                all_local_same_sort = false;
+                break;
+            }
+        }
+        if all_local_same_sort && let Some(out_sort) = out_sort_opt {
+            sig.operations.push(OccurrenceOpSpec {
+                name: obs_name.clone(),
+                arg_sorts: vec![sort.clone()],
+                out_sort: out_sort.clone(),
+                is_total: false,
+            });
+            for (sid, target_id, _) in local_targets {
+                sig.op_records.push(OpOutputRecord {
+                    op_name: obs_name.clone(),
+                    arg_sorts: vec![sort.clone()],
+                    out_sort: out_sort.clone(),
+                    args: vec![sid],
+                    output: target_id,
+                    positive: true,
+                });
+            }
+            continue;
+        }
+        let mut reading_vals = BTreeMap::new();
+        for sid in elems {
+            let mapped = match evaluated.get(sid).and_then(|o| o.as_ref()) {
+                None | Some(IrValue::None) => None,
+                Some(IrValue::SubjectRef { snapshot, subject }) => {
+                    Some(format!("@{snapshot}/{subject}"))
+                }
+                Some(other) => Some(format_ir_value(other)),
+            };
+            reading_vals.insert(sid.clone(), mapped);
+        }
+        sig.base_readings.push(OccurrenceReadingSpec {
+            name: obs_name.clone(),
+            sort: sort.clone(),
+            values: reading_vals,
+        });
+    }
+    Ok(())
 }
 
 fn build_initial_readouts(

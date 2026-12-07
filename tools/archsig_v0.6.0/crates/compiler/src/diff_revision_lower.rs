@@ -2,6 +2,7 @@
 
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
 use crate::triage::scalar_to_ir_value;
+use crate::triage_lower::{collect_reachable_subjects, entity_matches_qname, subject_matches_inv};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::IrSnapshot;
@@ -63,13 +64,18 @@ fn lower_linear_rows_for_snap(
         let mut all_homog_linear = true;
 
         for subj in snap.subjects.values() {
-            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
-                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
-            });
-            if !matches_ent {
+            if !subject_matches_inv(subj, inv) {
                 continue;
             }
             matched_any = true;
+            if inv
+                .support_fields
+                .iter()
+                .any(|(ent, _)| !entity_matches_qname(&subj.type_qname, ent))
+            {
+                all_homog_linear = false;
+                continue;
+            }
             let mut field_vars = BTreeMap::new();
             let mut all_fields_in_vars = true;
             for (ent, fname) in &inv.support_fields {
@@ -217,6 +223,32 @@ fn lower_subject_or_snap_tuples(
         }
         tuples = next;
     }
+    let mut actual_ov = base_overlay.cloned();
+    if let Some(ov) = actual_ov.as_mut() {
+        ov.snapshot_id = Some(snap_id.to_owned());
+    }
+    let actual_opts = VerifyEvalOptions {
+        snapshot: Some(snap_id.to_owned()),
+        targets: vec![inv.qname.clone()],
+        bindings: bindings.clone(),
+        overlay: actual_ov,
+    };
+    if let Some(first) = evaluate_invariants(inp.ir, &actual_opts, Some(inp.control))?
+        .into_iter()
+        .next()
+        && let InvariantStatus::Undetermined {
+            code,
+            missing_slots,
+            detail,
+            ..
+        } = first.status
+    {
+        if is_before || inp.after_has_refuted {
+            return Ok(Ok(None));
+        }
+        return Ok(Err((code, missing_slots, detail)));
+    }
+
     let mut valid_tuples = Vec::new();
     for tup in tuples {
         let mut ov = base_overlay.cloned().unwrap_or_default();
@@ -250,6 +282,10 @@ fn lower_subject_or_snap_tuples(
                     detail,
                     ..
                 } => {
+                    if *code == UndeterminedCode::UnobservedDependency || !missing_slots.is_empty()
+                    {
+                        continue;
+                    }
                     if is_before || inp.after_has_refuted {
                         return Ok(Ok(None));
                     }
@@ -300,13 +336,22 @@ fn lower_allowed_tuples_for_snap(
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
         for (subj_id, subj) in &snap.subjects {
-            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
-                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
-            });
-            if !matches_ent {
+            if !subject_matches_inv(subj, inv) {
                 continue;
             }
-            let rel_coords = collect_rel_coords_for_subj(subj_id, subj, inv, inp.coord_domains);
+            let reachable_ids = collect_reachable_subjects(snap, subj_id, base_overlay);
+            let mut seen_coords = BTreeSet::new();
+            let mut rel_coords = Vec::new();
+            for rid in &reachable_ids {
+                let Some(rsubj) = snap.subjects.get(rid) else {
+                    continue;
+                };
+                for c in collect_rel_coords_for_subj(rid, rsubj, inv, inp.coord_domains) {
+                    if seen_coords.insert(c.0.clone()) {
+                        rel_coords.push(c);
+                    }
+                }
+            }
             let bindings =
                 BTreeMap::from([(param_name.clone(), (snap_id.to_owned(), subj_id.clone()))]);
             match lower_subject_or_snap_tuples(

@@ -408,3 +408,360 @@ archmap R8F5Map using R8F5Sch {
         env.findings
     );
 }
+
+#[test]
+fn rerun9_f1_cross_entity_1param_triage_and_diff() {
+    let schema = r#"
+schema R9F1Sch version 1 {
+  entity Child "ch" {
+    k: Z "k";
+  }
+  entity Parent "pa" {
+    child_ref: Ref<Child> "child_ref";
+    cap: Z "cap";
+  }
+}
+"#;
+    let law = r#"
+law R9F1Law using R9F1Sch {
+  invariant required ok(p: Parent) {
+    p.child_ref.k <= p.cap
+  }
+}
+"#;
+    let map = r#"
+archmap R9F1Map using R9F1Sch {
+  origin o1 observed via runtime_observation @ "r9f1.rs:10";
+
+  snapshot v_bad by o1 {
+    subject ch1: Child { k = 10; }
+    subject p1: Parent { child_ref = @v_bad/ch1; cap = 5; }
+  }
+  snapshot v_ok by o1 {
+    subject ch1: Child { k = 3; }
+    subject p1: Parent { child_ref = @v_ok/ch1; cap = 5; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (t_bad, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("v_bad".to_owned()),
+            targets: vec!["R9F1Law.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(t_bad.verdict, Verdict::Refuted, "{t_bad:?}");
+    assert_eq!(t_bad.exit_code, 1);
+
+    let (t_ok, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("v_ok".to_owned()),
+            targets: vec!["R9F1Law.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(t_ok.verdict, Verdict::Established, "{t_ok:?}");
+
+    let (d_env, d_ev) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v_bad".to_owned()),
+            target_snapshot: Some("v_ok".to_owned()),
+            targets: vec!["R9F1Law.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(d_env.verdict, Verdict::Established, "{d_env:?}");
+    let rev = d_ev.certificates["revision"].as_obj("revision").unwrap();
+    assert_eq!(
+        rev.get("before_consistent"),
+        Some(&WireJson::Bool(false)),
+        "{rev:?}"
+    );
+    assert_eq!(
+        rev.get("after_consistent"),
+        Some(&WireJson::Bool(true)),
+        "{rev:?}"
+    );
+    let delta_coords = rev
+        .get("delta_coords")
+        .and_then(|v| v.as_arr("delta_coords").ok())
+        .expect("delta_coords");
+    assert!(
+        delta_coords.contains(&WireJson::Str("ch1.k".to_owned())),
+        "{rev:?}"
+    );
+}
+
+#[test]
+fn rerun9_f2_triage_strong_kleene_refutation_with_candidate_and_missing() {
+    let schema = r#"
+schema R9F2Sch version 1 {
+  entity Pair "pr" {
+    m: Z "m";
+    a: Z "a";
+    b: Z "b";
+  }
+}
+"#;
+    let law = r#"
+law R9F2Law using R9F2Sch {
+  invariant required conj(p: Pair) {
+    p.m >= 0 and p.a == p.b
+  }
+}
+"#;
+    let map = r#"
+archmap R9F2Map using R9F2Sch {
+  origin o1 observed via runtime_observation @ "r9f2_obs.rs:10";
+  origin llm proposed via llm_candidate @ "r9f2_cand.rs:20";
+
+  snapshot s1 by o1 {
+    subject p1: Pair { m = missing; a = 1; b = missing; }
+    candidate p1.b = 2 by llm;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (env, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R9F2Law.conj".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Refuted, "{env:?}");
+    assert_eq!(env.exit_code, 1);
+    assert!(
+        env.findings
+            .iter()
+            .any(|f| f.severity == Severity::Blocking),
+        "{:?}",
+        env.findings
+    );
+    assert!(
+        !env.missing_slots.iter().any(|ms| ms.field == "b"),
+        "candidate-covered field `b` must not appear in missing_slots: {:?}",
+        env.missing_slots
+    );
+}
+
+#[test]
+fn rerun9_f3_diff_after_when_false_with_missing_field_established() {
+    let schema = r#"
+schema R9F3Sch version 1 {
+  entity Ledger "led" {
+    active: Bool "active";
+    x: Z "x";
+    m: Z "m";
+  }
+}
+"#;
+    let law = r#"
+law R9F3Law using R9F3Sch {
+  invariant required guarded(l: Ledger)
+    when l.active == true
+  {
+    l.x >= 0 and l.m >= 0
+  }
+}
+"#;
+    let map = r#"
+archmap R9F3Map using R9F3Sch {
+  origin o1 observed via runtime_observation @ "r9f3.rs:10";
+
+  snapshot v1 by o1 {
+    subject l1: Ledger { active = true; x = 1; m = missing; }
+  }
+  snapshot v2 by o1 {
+    subject l1: Ledger { active = false; x = 1; m = missing; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (d_to_false, _) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R9F3Law.guarded".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(d_to_false.verdict, Verdict::Established, "{d_to_false:?}");
+    assert_eq!(d_to_false.exit_code, 0);
+
+    // 逆向き（after が active=true かつ m=missing）は引き続き fail-closed Undetermined
+    let (d_to_true, _) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v2".to_owned()),
+            target_snapshot: Some("v1".to_owned()),
+            targets: vec!["R9F3Law.guarded".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(d_to_true.verdict, Verdict::Undetermined, "{d_to_true:?}");
+    assert_eq!(d_to_true.exit_code, 2);
+}
+
+#[test]
+fn rerun9_f4_triage_aliases_compound_expose_reads_and_guarded_expose() {
+    let schema = r#"
+schema R9F4Sch version 1 {
+  entity Svc "svc" {
+    a: Z "a";
+    b: Z "b";
+  }
+}
+"#;
+    let law = r#"
+law R9F4Law using R9F4Sch {
+  expose sum_only(s: Svc) {
+    reads s.a + s.b;
+  }
+  expose guarded_ex(s: Svc)
+    when s.a > 0
+  {
+    reads s.b;
+  }
+}
+"#;
+    let map = r#"
+archmap R9F4Map using R9F4Sch {
+  origin o1 observed via runtime_observation @ "r9f4.rs:10";
+  origin llm proposed via llm_candidate @ "r9f4.rs:20";
+
+  snapshot s_same_sum by o1 {
+    subject s1: Svc { a = 1; b = 4; }
+    subject s2: Svc { a = 2; b = 3; }
+    candidate alias s1 == s2 by llm;
+  }
+  snapshot s_diff_sum by o1 {
+    subject s1: Svc { a = 1; b = 4; }
+    subject s2: Svc { a = 2; b = 4; }
+    candidate alias s1 == s2 by llm;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (e_eq, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_same_sum".to_owned()),
+            aliases: true,
+            exposes: vec!["R9F4Law.sum_only".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_eq.verdict, Verdict::Established, "{e_eq:?}");
+
+    let (e_neq, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_diff_sum".to_owned()),
+            aliases: true,
+            exposes: vec!["R9F4Law.sum_only".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_neq.verdict, Verdict::Refuted, "{e_neq:?}");
+
+    let (e_guard, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_same_sum".to_owned()),
+            aliases: true,
+            exposes: vec!["R9F4Law.guarded_ex".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_guard.verdict, Verdict::Undetermined, "{e_guard:?}");
+    assert_eq!(e_guard.exit_code, 2);
+}
+
+#[test]
+fn rerun9_f5_observe_cost_does_not_leak_across_entities() {
+    let schema = r#"
+schema R9F5Sch version 1 {
+  entity Alpha "alpha" {
+    x: Z "x";
+  }
+  entity Beta "beta" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#;
+    let law = r#"
+law R9F5Law using R9F5Sch {
+  expose ex_a(a: Alpha) {
+    reads a.x;
+    observe_cost a.x = 10;
+  }
+  invariant required beta_eq(b: Beta) {
+    b.x == b.y
+  }
+}
+"#;
+    let map = r#"
+archmap R9F5Map using R9F5Sch {
+  origin obs_o observed via runtime_observation @ "r9f5_obs.rs:5";
+  origin c1 proposed via llm_candidate @ "r9f5_c1.rs:10";
+  origin c2 proposed via llm_candidate @ "r9f5_c2.rs:15";
+
+  snapshot s_beta by obs_o {
+    subject b1: Beta { x = missing; y = 4; }
+    candidate b1.x = 4 by c1;
+    candidate b1.x = 99 by c2;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (env, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_beta".to_owned()),
+            targets: vec!["R9F5Law.beta_eq".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    let min_sup = env
+        .candidates
+        .iter()
+        .find(|c| c.kind == "minimal_support")
+        .expect("expected minimal_support candidate");
+    assert_eq!(min_sup.cost.as_deref(), Some("1"), "{min_sup:?}");
+}

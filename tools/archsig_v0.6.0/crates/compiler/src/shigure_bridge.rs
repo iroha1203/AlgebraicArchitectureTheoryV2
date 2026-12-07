@@ -759,11 +759,13 @@ pub(crate) fn handle_eval_error(
 #[derive(Clone, Debug, Default)]
 pub(crate) struct FieldObserveCosts {
     pub by_type_field: BTreeMap<(String, String), archsig_ir::model::IrRat>,
-    pub by_field: BTreeMap<String, archsig_ir::model::IrRat>,
 }
 
 impl FieldObserveCosts {
     pub fn lookup(&self, type_qname: &str, field: &str) -> Option<&archsig_ir::model::IrRat> {
+        if type_qname.is_empty() {
+            return None;
+        }
         if let Some(c) = self
             .by_type_field
             .get(&(type_qname.to_owned(), field.to_owned()))
@@ -771,13 +773,8 @@ impl FieldObserveCosts {
             return Some(c);
         }
         let short = type_qname.rsplit('.').next().unwrap_or(type_qname);
-        if let Some(c) = self
-            .by_type_field
+        self.by_type_field
             .get(&(short.to_owned(), field.to_owned()))
-        {
-            return Some(c);
-        }
-        self.by_field.get(field)
     }
 }
 
@@ -808,7 +805,6 @@ fn record_expr_cost(
                     .entry((tq.clone(), field.clone()))
                     .or_insert_with(|| cost.clone());
             }
-            out.by_field.entry(field.clone()).or_insert(cost);
         }
         ExprKind::Rem { expr: inner, .. }
         | ExprKind::Unary { expr: inner, .. }
@@ -839,12 +835,9 @@ fn param_entity_types(
 ) -> BTreeMap<String, String> {
     params
         .iter()
-        .filter_map(|(name, ty)| match ty {
-            archsig_lang::check::schema::ResolvedType::Entity(q)
-            | archsig_lang::check::schema::ResolvedType::Arrow(q) => {
-                Some((name.clone(), q.clone()))
-            }
-            _ => None,
+        .filter_map(|(name, ty)| {
+            crate::plan_obs_interp_lower::resolve_entity_type_name(ty)
+                .map(|tq| (name.clone(), tq.to_owned()))
         })
         .collect()
 }
@@ -859,9 +852,6 @@ pub(crate) fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
             for (ent, fld) in &v.support_fields {
                 out.by_type_field
                     .entry((ent.clone(), fld.clone()))
-                    .or_insert_with(|| cost.clone());
-                out.by_field
-                    .entry(fld.clone())
                     .or_insert_with(|| cost.clone());
             }
         }
