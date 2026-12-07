@@ -1,161 +1,162 @@
 ---
 name: archsig-observe
-description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 unified DSL inputs (archsig.workspace, .atoms, .law, .archmap) with provenance anchors, then drive all 15 ArchSig CLI commands (init, fmt, lock, status, record, verify, solve, compose, triage, plan-obs, diff, show, tla export/ingest, version/help) using the built-in SHIGURE solver engine for architecture verification, repair search, multi-PR composition, source triage, freshness checks, impact analysis, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design rules against code, explore repairs or staged migrations, triage conflicting sources, or re-verify changes with ArchSig.
-compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python or external runtime required.
+description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Unified DSL inputs (archsig.workspace, .atoms, .law, .archmap) with provenance anchors, bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 15 ArchSig CLI commands (including `tla export`/`ingest`), and structural assets. Use when asked to model architecture semantics, verify design rules against code, explore repairs or staged migrations, triage conflicting sources, check TLA+ reachability, or re-verify changes with ArchSig.
+compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python runtime required for core operation.
 ---
 
 # ArchSig Observe
 
-Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and run the `archsig` 0.6.0 binary (with the built-in **SHIGURE** algebraic and constraint solver engine) for rule verification, repair search, multi-change composition, conflict triage, source freshness checks, impact analysis, and revision diffing.
+Read a target repository's implementation in usage context together with what the user wants to understand or change. Create or update Unified DSL inputs—workspace (`archsig.workspace`), schema (`*.atoms`), design rules (`*.law`), and observations (`*.archmap`)—and drive `archsig` 0.6.0 (with the built-in **SHIGURE** algebraic and constraint solver engine) for rule verification, repair search, multi-change composition, conflict triage, freshness tracking, impact analysis, revision diffing, and TLA+ bridging.
 
-## 1. Verify the Bundle and CLI
+## 1. Resolve the CLI Binary and Separate Workspace Paths
 
-Anchor `skill` to this file's directory, `cli` to the user-supplied binary, and `work` to a writable output directory kept separate from the target source tree.
+Anchor `skill` to the directory containing this `SKILL.md`, keep `work` outside the target source tree (`--root`), and resolve `cli` in strictly three steps:
+
+1. **Explicit path / env**: user-supplied path or `$ARCHSIG_BIN`
+2. **Bundle-relative**: `"$skill/../../bin/archsig"` (or `"$bundle/bin/archsig"`; `.exe` on Windows)
+3. **`$PATH` lookup**: `command -v archsig`
 
 ```sh
-bundle='/path/to/extracted-bundle'
+skill='/path/to/skills/archsig-observe'
+repo='/path/to/target-repo'
 work='/path/to/observation-output'
-skill="$bundle/skills/archsig-observe"
-cli="$bundle/bin/archsig"
-"$cli" version
+
+if [ -n "${ARCHSIG_BIN:-}" ] && [ -x "$ARCHSIG_BIN" ]; then
+  cli=$ARCHSIG_BIN
+elif [ -x "$skill/../../bin/archsig" ]; then
+  cli="$skill/../../bin/archsig"
+else
+  cli=$(command -v archsig 2>/dev/null || true)
+fi
+
+[ -n "$cli" ] && "$cli" version
 ```
 
-- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.0"` (`archsig.exe` on Windows).
-- When using a local build, point `cli` directly to the specified `archsig` binary.
-- If the binary is missing or incompatible, report it as unverified; do not search other paths or build a binary on your own.
-- Resolve relative links from this file and bundled assets from `$skill/assets/`. Do not use Python.
+- Confirm `format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`, and `"version": "0.6.0"`.
+- If the binary is missing or incompatible across all three steps, report it as unverified; never build the binary from source on your own.
+- Resolve relative Markdown links from this file and bundled examples from `$skill/assets/`. Keep verification scripts pure POSIX `sh`/`awk`/`grep` (no Python).
 
-## 2. When to Read Reference Guides
+## 2. Reference Map
 
 Load only the reference guide needed for the current step:
 
 | Task | Reference |
 | --- | --- |
-| All 15 CLI commands, global flags, handle chaining, `archsig.response/1`, 10 exit codes, 26 `UndeterminedCode` values, and 50 SHIGURE limits | [CLI Workflow](references/cli-workflow.md) |
-| The 5 Unified DSL file types (`.workspace`/`.atoms`/`.law`/`.archmap`/`archsig.lock`), 7 Law primitives, `Origin` modes/methods, `candidate`/`interpretation`/`trace`, and `archsig fmt` | [Unified Inputs and DSL](references/inputs-and-dsl.md) |
-| Choosing among the 6 compute commands (`verify`/`solve`/`compose`/`triage`/`plan-obs`/`diff`), automatic backend selection, and applicability boundaries | [Goal Routing and SHIGURE Operation](references/shigure-routing.md) |
-| Reading code in usage context, `archsig lock` freshness (`--relocate`/`--rehash`/`--locked`), `diff --impact`, alias analysis, and the 5 non-confusion rules | [Observation Discipline](references/observation-discipline.md) |
-| Importing facts from existing static analysis tools (`static_analysis`), preventing conclusion injection, and triaging `candidate` conflicts | [Static Analysis Intake and Conflict Triage](references/static-analysis-intake.md) |
-| Exporting guarded operations to TLA+ (TLC) (`tla export`) and ingesting counterexample/pass logs (`tla ingest`) | [TLA+ (TLC) Bridge](references/tla-bridge.md) |
-| Iterative `init` -> `record` -> `lock` -> `status` -> `verify` -> `solve` -> `verify --on` -> `diff` loop and multi-owner model assembly | [Common Loop and Model Assembly](references/common-loop.md) |
+| All 15 CLI commands, flags, `archsig.response/1`, 10 exit codes, 4-category recovery playbook for all 26 `UndeterminedCode`s, `--limit KEY=N` | [CLI Workflow](references/cli-workflow.md) |
+| Unified DSL grammar & complete `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` examples, 7 Law primitives, contextual field names, `fmt` | [Unified Inputs and DSL](references/inputs-and-dsl.md) |
+| Natural-language goal -> DSL & command chain routing across the 6 compute commands | [Goal Routing and SHIGURE Operation](references/shigure-routing.md) |
+| Usage-context observation, 4-stage `lock` recovery (`--relocate` vs `--anchor` `--rehash`), `diff --impact` / `diff s1 s2` | [Observation Discipline](references/observation-discipline.md) |
+| Mechanical static-analyzer extraction recipes (Rust, TS/JS, Python, Go, OpenAPI/SQL) & `record --candidate` -> `triage` | [Static Analysis Intake and Conflict Triage](references/static-analysis-intake.md) |
+| Guarded operations, exportable subset, TLC command line, `TlcCheckRecord`, 4 ingestion outcomes (`tla export`/`ingest`) | [TLA+ (TLC) Bridge](references/tla-bridge.md) |
+| Post-`init` bootstrap, scale-based capture (`record --batch` vs single `record`), `compose` workflows | [Common Loop and Model Assembly](references/common-loop.md) |
 
 ## 3. Layer Boundaries and Non-Negotiable Rules
 
-Respect what belongs in each layer:
+Keep inputs strictly separated by layer (referenced across all guides without duplication):
 
 | Layer | Put Here | Never Put Here |
 | --- | --- | --- |
-| **Schema / Atom Definitions** (`*.atoms`) | Code-independent vocabulary, types, `StringLit` descriptions, ownership, alignments | Observed values, verdicts, hand-written SHA-256 hashes, conclusion identifiers |
-| **Design Rules / Law** (`*.law`) | The 7 primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`) | Hard-coded snapshot measurements, result handles, internal solver matrices |
-| **Observations / ArchMap** (`*.archmap`) | Primitive facts with 1-based line anchors (`@ "rel/path:L1-L2"`), mode, and acquisition method; `candidate`, `interpretation`, `trace` | Conclusion identifiers (`is_violation`, etc.), confirmation costs, SHA-256, byte offsets, test code |
-| **Reproducibility Lock** (`archsig.lock`) | CLI-managed schema digest, file SHA-256, resolved `byte_span`, excerpt digest | Manual edits, silent overwrites of drifted anchors |
-| **Compute Engine** (`archsig` binary) | Unified IR construction, automatic backend selection & re-evaluation, typed `handle`s, `archsig.response/1` & `evidence.json` | Unconditional code-fidelity claims, silent completion of `missing` with `0`/`false`/`[]`/`none` |
-| **Restoration & Re-Verification** (SKILL + human) | Applying chosen repair candidates to real code, recording a new snapshot (`record`/`diff`), running tests | Treating model re-evaluation (`exact_algebraic_model`) as proof of real-code correctness |
+| **Schema (`*.atoms`)** | Code-independent vocabulary, types, doc strings, `owned by`, `align` | Observed values, verdicts, SHA-256 digests, conclusion identifiers |
+| **Design Rules (`*.law`)** | The 7 primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`) | Hard-coded snapshot measurements, solver handles, raw matrices |
+| **Observations (`*.archmap`)** | Facts with 1-based line anchors (`@ "rel/path:L1-L2"`), `mode`, `via`; `candidate`, `interpretation`, `trace` | Conclusion identifiers (`is_violation`, etc.), confirmation costs, SHA-256, byte offsets, test files |
+| **Lock (`archsig.lock`)** | CLI-managed schema digest, file SHA-256, `byte_span`, excerpt digest | Manual edits or blind overwrites of drifted anchors |
+| **Compute Engine (`archsig`)** | Unified IR, automatic backend selection & re-evaluation, typed handles, evidence JSON | Treating model checks (`exact_algebraic_model`) as runtime code proof; silent `missing` fill |
 
-Strict rules:
+Strict rules and the **5 Non-Confusion Rules**:
 
-- **Separate fact mode from acquisition method**: Never conflate `Origin` mode (`observed`/`proposed`/`specification`) with method (`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`). Any value read directly from source without actually running a static analyzer—even a simple constant—must use `via llm_candidate`, never `via static_analysis` or unconfirmed `via human_adopted`. Keep unverified conflicting values in `candidate`.
-- **Preserve missing values and candidate spaces**: Never replace `missing` or omitted fields with `0`/`false`/`[]`/`none`. Never mix `required` target laws into unobserved candidates.
-- **Keep multiple interpretations and solutions**: Never collapse multiple consistent interpretations or minimal sets to a single point. Treat an empty fiber (0 consistent branches) as `undetermined` (`empty_interpretation_fiber`), not `established`.
-- **No conclusion injection**: Never place forbidden identifiers (`is_violation`, `residual_ideal`, `obstruction`, etc.) in `.atoms` or `.archmap` (exit `65`). Never put a `fix`ed field in `allow`.
-- **Exclude test code**: Never mix test code or temporary test logs into `observed` facts.
+1. **Separate `Origin.mode` (`observed`/`proposed`/`specification`) from `Origin.kind` (`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`)**: Use `via static_analysis` only for parsed AST/compiler/linter/type-checker outputs with exact source spans; use `via llm_candidate` for direct code reading or grep/regex searches (never label unexecuted inspection `static_analysis` or unconfirmed `human_adopted`).
+2. **Unobserved (`missing` / omitted) != `0` / `false` / `[]` / `none`**: Never synthesize defaults for unread fields; never mix unconfirmed `required` target laws into candidates.
+3. **Model-level solution != point on nonlinear `Q`/`Z`**: Nonlinear existence outside supported algebraic kernels returns `undetermined` (`nonlinear_point_existence_out_of_scope`), never heuristic guessing.
+4. **Multiple solutions != `refuted`, and empty interpretation fiber != universal truth**: Multiple feasible candidates return `established` (`h#0, h#1, ...`); 0 consistent interpretation branches return `undetermined` (`empty_interpretation_fiber`, `vacuously_true_empty_fiber: true`).
+5. **Model re-evaluation (`exact_algebraic_model` / `bounded_model_check`) != real-code proof**: Always apply approved edits to real source, `record` a new snapshot (`v2 extends v1`), `diff`, and run real tests.
+
+- **Clean identifiers without workarounds**: Reject conclusion identifiers (`conclusion_injection`, exit `65`) and putting `fix`ed fields in `allow`. Exclude test code from `observed` facts. Contextual keywords (`version`, `count`, `cost`, `phase`, `limit`, `origin`, etc.) are valid entity/arrow field names directly—do not rename them artificially.
 
 ## 4. Standard Workflow
 
-### Step 1: Frame the Request in 4 Parts and Prepare the Workspace
+### Step 1: Frame the Request and Bootstrap the Workspace
 
-Structure the task into four items:
+Structure the task into four explicit parts:
 
-1. **Current implementation**: Operations, shared state, and structure to observe at a fixed revision.
-2. **Design rules to preserve**: Invariants to hold across changes (`required` laws should trace to specs or human adoption).
-3. **Permitted changes**: Fields/parameters allowed to change (lock everything else with `fix`).
-4. **Target condition**: Desired `goal`, staged migration, concurrent merge, or diagnostic question.
+1. **Current implementation**: Operations, shared state, and structural edges (`Ref`, `Owned`, `arrow`) at a fixed revision.
+2. **Preserved design rules (`invariant required`)**: Behavioral invariants (`required` laws trace to specifications or human adoption).
+3. **Permitted changes (`change`)**: Modifiable slots/parameters (`fix` everything else).
+4. **Target condition**: Verification, minimal repair/optimization, concurrent merge, triage, or staged migration.
 
-Use `archsig init` for a new workspace, or `archsig status` and `archsig fmt --check` for an existing one.
+For a new workspace, run `archsig init`. Because `archsig init` creates an empty `archsig.workspace` (`schemas []; laws []; maps [];`), create and register your initial `*.atoms`, `*.law`, and `*.archmap` files in `archsig.workspace` before running `archsig record` or compute commands (otherwise `missing_inputs`, exit `65`).
 
 ```sh
-"$cli" init --name ServiceAudit --root /path/to/repo --dir "$work/ws"
+"$cli" init --name ServiceAudit --root "$repo" --dir "$work/ws"
+# Create schemas/service.atoms, laws/service.law, maps/service.archmap and list them in "$work/ws/archsig.workspace"
 ```
 
-### Step 2: Observe Usage Context and Build Unified DSL Inputs
+### Step 2: Choose Scale-Appropriate Observation Capture
 
-- Record facts actually produced by static analyzers (type checkers, linters, compilers) as `via static_analysis`, direct LLM source readings as `via llm_candidate`, and specification rules as `specification via human_adopted` (see [Static Analysis Intake and Conflict Triage](references/static-analysis-intake.md)).
-- Prefer `archsig record` over hand-editing `.archmap`. `record` performs immediate type checking and atomic `.archmap` / `archsig.lock` updates under an exclusive lock.
+- **Small / incremental updates (< ~20 facts or delta edits)**: use single `archsig record` (with atomic schema type-checking and `archsig.lock` updates).
+- **Large initial capture (50–100+ subjects / static-analyzer bulk output)**: generate `maps/*.archmap` directly from structured analyzer output OR stream JSON/JSONL records in one transaction via `archsig record --batch <FILE|->`, then run `"$cli" fmt`, `"$cli" lock`, and `"$cli" status --freshness`.
 
 ```sh
+# Incremental single record
 "$cli" record --workspace "$work/ws/archsig.workspace" \
   --map maps/service.archmap --snapshot v1 \
   --origin sa_core --mode observed --via static_analysis \
   --at src/service.rs:10-28 \
-  --subject svc_main:Service --set enabled=true --set limit_cap=100
+  --subject svc_main:Service --set enabled=true --set limit=100
+
+# Bulk JSONL batch record from stdin (`--locked` not allowed with record)
+"$cli" record --workspace "$work/ws/archsig.workspace" \
+  --map maps/service.archmap --snapshot v1 --batch - < facts.jsonl
 ```
 
-### Step 3: Check Formatting, Lock Freshness, Compute, and Chain Handles
-
-Every command outputs deterministic single-line JSON (`archsig.response/1`) on `stdout` by default; add `-H` / `--human` for readable summaries. Inspect large proof artifacts via `.archsig/evidence/<handle>.json`, `--full-evidence`, or `archsig show <handle> --evidence`.
+### Step 3: Validate, Compute, and Chain Handles
 
 ```sh
-# 1. Check formatting, syntax, types, and freshness
 "$cli" fmt --workspace "$work/ws/archsig.workspace" --check
 "$cli" status --workspace "$work/ws/archsig.workspace" --freshness
-
-# 2. Verify invariants (-H for human-readable output)
 "$cli" verify --workspace "$work/ws/archsig.workspace" --snapshot v1 -H
-
-# 3. Search for repair candidates and independently re-verify a candidate handle
 "$cli" solve --workspace "$work/ws/archsig.workspace" --change Rules.adjust --snapshot v1
 "$cli" verify --workspace "$work/ws/archsig.workspace" --on h_sol_XXXXXX#0
 ```
 
-Follow [CLI Workflow](references/cli-workflow.md) for the 10 exit codes, 26 `UndeterminedCode` values, 50 SHIGURE limits (`--limit KEY=N`), `--timeout`, and `--jobs`.
+- Every command emits deterministic single-line JSON (`archsig.response/1`) on `stdout` (`--jobs N` stays byte-identical to `N=1`). Follow `next_actions[]` and `proof_scope`; see [CLI Workflow](references/cli-workflow.md) for exit codes and `UndeterminedCode` recovery.
 
-### Step 4: Interpret Results, Apply Changes, and Re-Observe
+### Step 4: 4-Stage Freshness Recovery and Post-Edit Diff
 
-- **Always read `next_actions[]` and `proof_scope`**: On `exit_code == 2` (`undetermined`), follow `missing_slots[]` and `next_actions[]` (e.g., `plan-obs --from <h>`, `tla export`). Do not confuse `proof_scope.bounded == true` (bounded model check) with an unbounded proof.
-- **Check freshness and diff after code edits**: Run `archsig status --freshness` and `archsig diff --impact`. Use `archsig lock --relocate` when only line numbers shifted, or `archsig lock --rehash` after confirming intentional code changes (`archsig lock` alone stops safely without overwriting drifted anchors). Record the updated state as `v2 extends v1` and compare with `archsig diff v1 v2`.
+After source files change, follow this strict 4-stage discipline (never overwrite `stale_content` anchors blindly):
 
-```sh
-"$cli" status --workspace "$work/ws/archsig.workspace" --freshness
-"$cli" diff --workspace "$work/ws/archsig.workspace" --impact
-"$cli" diff --workspace "$work/ws/archsig.workspace" v1 v2
-```
+1. Detect drift and impact: `archsig status --freshness` and `archsig diff --impact`.
+2. Relocate pure line shifts: run `archsig lock --relocate` when anchors are `line_shifted`.
+3. Inspect each `stale_content` anchor in source code:
+   - If observed semantics/values changed -> record `v2 extends v1` (`archsig record --snapshot v2 --extends v1 ...`).
+   - Only if verified unchanged semantically -> rehash that exact anchor: `archsig lock --rehash --anchor "rel/path:L1-L2"`.
+   - **Do not run bare `archsig lock --rehash` without `--anchor`** unless a human explicitly reviewed and approved all drifted anchors.
+4. Compare revisions: `archsig diff v1 v2`.
 
 ## 5. Known Boundaries and the 4 Human Decision Gates
 
-### Applicability Boundaries (v0.6.0)
+- **Boundaries returning `undetermined` (exit `2`) instead of approximating**: linear `Z` inequalities (`integer_inequality_out_of_scope`), nonlinear `Q`/`Z` point existence (`nonlinear_point_existence_out_of_scope`), `verify --all-words` on `when`-guarded `operation`s (`guarded_operation_requires_model_check` -> run `tla export`), unbounded migration (`unbounded_search_out_of_scope`), SHIGURE resource limits (`resource_limit_exceeded` -> `--limit KEY=N` or decompose).
+- **Pause for human approval at the 4 `HumanGate`s (`next_actions[].gate`)**:
+  1. `adopt_required_law`: promote an observed rule/convention into an enforced `invariant required`.
+  2. `confirm_observation`: confirm a `via llm_candidate` reading or adjudicate conflicting `candidate`s.
+  3. `review_constraints_or_scope`: relax invariants, change scope, or resource limits on `refuted`/`undetermined`.
+  4. `choose_among_solutions`: select among valid repair candidates (`h#0, h#1, ...`), minimal scopes, or observation plans.
 
-These cases return `undetermined` (exit `2`) with a reason code instead of approximating:
+## 6. Bundled Unified DSL Assets and Smoke Verification
 
-- Linear inequality repair over `Z` (`integer_inequality_out_of_scope`)
-- General nonlinear point existence over `Q` / `Z` (`nonlinear_point_existence_out_of_scope`)
-- `verify --all-words` on `operation`s with `when` guards (`guarded_operation_requires_model_check` -> suggests `tla export`)
-- Unbounded migration search without `max_steps` / `max_length` (`unbounded_search_out_of_scope`)
-- Exceeding any of the 50 SHIGURE resource limits (`resource_limit_exceeded` -> tunable via `--limit KEY=N`)
-
-### 4 Human Decision Gates (`HumanGate`)
-
-Pause and ask the user at these four gates:
-
-1. **`adopt_required_law`**: Whether to adopt an observed convention or hypothesis as a `required invariant`.
-2. **`confirm_observation`**: Whether to confirm a `via llm_candidate` reading or resolve conflicting candidates as fact.
-3. **`review_constraints_or_scope`**: Which constraints or permitted change scope to relax when `refuted` or at a resource limit.
-4. **`choose_among_solutions`**: Which valid repair candidate (`h#0, h#1, ...`), minimal scope, or observation plan to select.
-
-## 6. Bundled Unified DSL Assets and Verification Script
-
-The assets below are minimal synthetic examples for verifying CLI syntax and behavior (not real project observations). Run [verify-assets.sh](scripts/verify-assets.sh) in an isolated temp directory to verify all 9 use cases and negative cases:
+Run [verify-assets.sh](scripts/verify-assets.sh) in an isolated temp directory (never inside `$skill`) to verify all 10 use-case fixtures, separated `--root`/`--dir` `init`/`record --batch`/`tla export`+`ingest`, targeted `--rehash --anchor`, negative contracts, and Markdown relative links:
 
 ```sh
 sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 ```
 
-- **UC-1 Basic rule verification and `record`/`lock`**: [uc1-basic-rules](assets/uc1-basic-rules/archsig.workspace) ([billing.atoms](assets/uc1-basic-rules/schemas/billing.atoms) / [billing.law](assets/uc1-basic-rules/laws/billing.law) / [billing.archmap](assets/uc1-basic-rules/maps/billing.archmap))
-- **UC-2 Missing slots, partial evaluation, all-words safety, closed-scope infeasibility**: [uc2-partial-safety-closed](assets/uc2-partial-safety-closed/archsig.workspace)
-- **UC-3 Repair search, `verify --on`, optimization, future requirements**: [uc3-solve-optimize-future](assets/uc3-solve-optimize-future/archsig.workspace)
-- **UC-4 Freshness relocation, `diff --impact`, snapshot diff, internal replacement**: [uc4-freshness-diff-replace](assets/uc4-freshness-diff-replace/archsig.workspace)
-- **UC-5 Conflict triage, candidate removal, before/after comparison**: [uc5-triage-conflicts](assets/uc5-triage-conflicts/archsig.workspace)
-- **UC-6 Multi-owner assembly, concurrent merge, visibility completion, staged migration**: [uc6-compose-migrate](assets/uc6-compose-migrate/archsig.workspace)
+- **UC-1 Basic rules & `record`/`lock`**: [uc1-basic-rules](assets/uc1-basic-rules/archsig.workspace) ([billing.atoms](assets/uc1-basic-rules/schemas/billing.atoms) / [billing.law](assets/uc1-basic-rules/laws/billing.law) / [billing.archmap](assets/uc1-basic-rules/maps/billing.archmap))
+- **UC-2 Missing slots, partial eval, `--all-words`, `--closed-scope`**: [uc2-partial-safety-closed](assets/uc2-partial-safety-closed/archsig.workspace)
+- **UC-3 Repair search, `verify --on`, `--optimize`, `--future-req`**: [uc3-solve-optimize-future](assets/uc3-solve-optimize-future/archsig.workspace)
+- **UC-4 Line shift, `--rehash --anchor`, `diff --impact`, non-trivial `--internal-replace`**: [uc4-freshness-diff-replace](assets/uc4-freshness-diff-replace/archsig.workspace)
+- **UC-5 Conflict triage, candidate removal, before/after diff**: [uc5-triage-conflicts](assets/uc5-triage-conflicts/archsig.workspace)
+- **UC-6 Multi-owner assembly, PR merge, visibility, migration**: [uc6-compose-migrate](assets/uc6-compose-migrate/archsig.workspace)
 - **UC-7 Polyglot anchor invariance and alias analysis**: [uc7-multilang-aliases](assets/uc7-multilang-aliases/archsig.workspace)
-- **UC-8 Guarded transitions TLA+ export and counterexample/pass log ingestion**: [uc8-tla-bridge](assets/uc8-tla-bridge/archsig.workspace)
-- **UC-9 Adaptive observation planning, empty fiber `undetermined`, minimal linear realization, integer obstructions**: [uc9-plan-obs-trace-int](assets/uc9-plan-obs-trace-int/archsig.workspace)
-- **Required negatives (JSON rejection, legacy syntax rejection, conclusion injection rejection)**: [invalid-json-input.atoms](assets/negatives/invalid-json-input.atoms) / [legacy-invalid.law](assets/negatives/legacy-invalid.law) / [conclusion-injection.atoms](assets/negatives/conclusion-injection.atoms)
+- **UC-8 Guarded transitions, TLA+ export, TLC log ingest**: [uc8-tla-bridge](assets/uc8-tla-bridge/archsig.workspace)
+- **UC-9 Adaptive observation, empty fiber, minimal realization, integer obstructions**: [uc9-plan-obs-trace-int](assets/uc9-plan-obs-trace-int/archsig.workspace)
+- **UC-10 Layered architecture (`Ref`, `Owned`, `arrow`, `Set`, `Map`, `forall`/`exists`, `match`)**: [uc10-layered-architecture](assets/uc10-layered-architecture/archsig.workspace)
+- **Negative contracts (JSON / legacy DSL / conclusion injection)**: [invalid-json-input.atoms](assets/negatives/invalid-json-input.atoms) / [legacy-invalid.law](assets/negatives/legacy-invalid.law) / [conclusion-injection.atoms](assets/negatives/conclusion-injection.atoms)
