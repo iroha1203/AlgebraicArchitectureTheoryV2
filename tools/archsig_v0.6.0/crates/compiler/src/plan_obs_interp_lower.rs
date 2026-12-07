@@ -306,12 +306,22 @@ pub(crate) fn build_interp_family_spec(
             }
         }
         let mut overlay_overrides = BTreeMap::new();
+        let mut conflicts_with_known = false;
         for (s, f, bv, _) in &br.assigns {
             let coord = format!("{s}.{f}");
             let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
             let lit = eval_ground_branch_val(inp, bv, &ty, &overlay_overrides)?;
+            if let Some(known_lit) = known_map.get(&coord)
+                && known_lit != &lit
+            {
+                conflicts_with_known = true;
+                break;
+            }
             assignments.insert(coord.clone(), CoordValue::Observed(lit.clone()));
             overlay_overrides.insert((s.clone(), f.clone()), scalar_to_ir_value(&lit, &ty));
+        }
+        if conflicts_with_known {
+            continue;
         }
 
         if let Some(where_expr) = &br.where_expr {

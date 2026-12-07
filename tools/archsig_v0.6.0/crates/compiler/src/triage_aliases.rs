@@ -436,6 +436,14 @@ pub(crate) fn run_triage_aliases(
         Vec::new()
     };
 
+    let reeval_ok = outcome.occurrence.as_ref().is_some_and(|d| {
+        d.derivation_verified
+            && d.attribute_realization
+                .as_ref()
+                .and_then(|ar| ar.reevaluation.as_ref())
+                .is_none_or(|r| r.matched)
+    });
+
     finalize_compute_outcome(
         ctx,
         Some(cache_key),
@@ -458,23 +466,12 @@ pub(crate) fn run_triage_aliases(
             applicability_satisfied: true,
             bounded: false,
             vacuously_true_empty_fiber: false,
-            reevaluation_verified: outcome
-                .occurrence
-                .as_ref()
-                .is_some_and(|d| d.derivation_verified),
+            reevaluation_verified: reeval_ok,
             caveat: "congruence closure and context equivalence over snapshot observations"
                 .to_owned(),
             applicability_checks: shigure_checks_to_ir(&outcome.applicability),
             certificates,
-            reevaluation_doc: WireJson::obj([(
-                "checked",
-                WireJson::Bool(
-                    outcome
-                        .occurrence
-                        .as_ref()
-                        .is_some_and(|d| d.derivation_verified),
-                ),
-            )]),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(reeval_ok))]),
             inputs_doc,
         },
     )
@@ -532,27 +529,39 @@ fn collect_occurrence_signature(
                 }
                 FieldState::Known { value, .. } if is_ref_ty => {
                     if let IrValue::SubjectRef {
-                        subject: target_id, ..
+                        snapshot: target_snap,
+                        subject: target_id,
                     } = value
-                        && let Some(target_subj) = snap.subjects.get(target_id)
                     {
-                        let op_name = format!("{sort}.{fname}");
-                        ops_by_key
-                            .entry(op_name.clone())
-                            .or_insert_with(|| OccurrenceOpSpec {
-                                name: op_name.clone(),
+                        if target_snap == &snap.id
+                            && let Some(target_subj) = snap.subjects.get(target_id)
+                        {
+                            let op_name = format!("{sort}.{fname}");
+                            ops_by_key
+                                .entry(op_name.clone())
+                                .or_insert_with(|| OccurrenceOpSpec {
+                                    name: op_name.clone(),
+                                    arg_sorts: vec![sort.clone()],
+                                    out_sort: target_subj.type_qname.clone(),
+                                    is_total: false,
+                                });
+                            op_records.push(OpOutputRecord {
+                                op_name,
                                 arg_sorts: vec![sort.clone()],
                                 out_sort: target_subj.type_qname.clone(),
-                                is_total: false,
+                                args: vec![subj_id.clone()],
+                                output: target_id.clone(),
+                                positive: true,
                             });
-                        op_records.push(OpOutputRecord {
-                            op_name,
-                            arg_sorts: vec![sort.clone()],
-                            out_sort: target_subj.type_qname.clone(),
-                            args: vec![subj_id.clone()],
-                            output: target_id.clone(),
-                            positive: true,
-                        });
+                        } else if target_snap != &snap.id {
+                            readings_map
+                                .entry((sort.clone(), fname.clone()))
+                                .or_default()
+                                .insert(
+                                    subj_id.clone(),
+                                    Some(format!("@{target_snap}/{target_id}")),
+                                );
+                        }
                     }
                 }
                 FieldState::Known { value, .. } => {

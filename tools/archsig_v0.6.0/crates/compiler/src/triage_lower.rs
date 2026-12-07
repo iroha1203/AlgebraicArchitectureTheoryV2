@@ -9,6 +9,7 @@ use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invaria
 use archsig_ir::model::{FieldState, IrRat, IrSnapshot, IrValue};
 use archsig_ir::{
     Finding, FindingKind, IrInvariant, Severity, UndeterminedCode, UnifiedIr, WireJson,
+    provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate};
@@ -109,6 +110,21 @@ pub(crate) fn lower_triage_constraints(
                 match &first.status {
                     InvariantStatus::Established { .. } => {}
                     InvariantStatus::Refuted { .. } => {
+                        let mut locs: Vec<_> = provenance_to_location(&lc.snap.provenance)
+                            .into_iter()
+                            .collect();
+                        for subj in lc.snap.subjects.values() {
+                            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
+                                ent == &subj.type_qname
+                                    || subj.type_qname.ends_with(&format!(".{ent}"))
+                            });
+                            if matches_ent
+                                && let Some(sl) = provenance_to_location(&subj.provenance)
+                                && !locs.contains(&sl)
+                            {
+                                locs.push(sl);
+                            }
+                        }
                         non_scalar_violations.push(Finding {
                             id: format!("triage.non_scalar_violation.{}", inv.qname),
                             kind: FindingKind::Conflict,
@@ -122,7 +138,7 @@ pub(crate) fn lower_triage_constraints(
                                 "invariant",
                                 WireJson::Str(inv.qname.clone()),
                             )]),
-                            locations: Vec::new(),
+                            locations: locs,
                         });
                     }
                     InvariantStatus::Undetermined {
@@ -380,6 +396,8 @@ fn scalar_is_zero(lit: &ScalarLit) -> bool {
 pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> IrValue {
     match (lit, ty) {
         (ScalarLit::Z(n), ResolvedType::Bool) => IrValue::Bool(!n.is_zero()),
+        (ScalarLit::Q { num, .. }, ResolvedType::Bool) => IrValue::Bool(!num.is_zero()),
+        (ScalarLit::Fp { value, .. }, ResolvedType::Bool) => IrValue::Bool(!value.is_zero()),
         (ScalarLit::Z(n), _) => IrValue::Int(n.clone()),
         (ScalarLit::Q { num, den }, _) => IrValue::Rat(IrRat::new(num.clone(), den.clone())),
         (ScalarLit::Fp { value, modulus }, _) => IrValue::Fp {

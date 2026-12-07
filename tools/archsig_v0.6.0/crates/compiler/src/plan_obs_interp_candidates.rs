@@ -73,6 +73,16 @@ pub(crate) fn build_base_and_candidates(
     };
 
     if let Some(ch) = inp.change {
+        if ch.raw_ast.when_expr.is_some() || ch.has_goal || ch.has_invertible {
+            return Err(InterpLowerStop::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                missing_slots: BTreeSet::new(),
+                detail: format!(
+                    "change `{}` uses `when`/`goal`/`invertible` clauses unsupported in finite interpretation candidate lowering",
+                    ch.qname
+                ),
+            });
+        }
         if !ch.params.iter().all(|(_, ty)| is_change_param_entity(ty)) {
             return Err(InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,

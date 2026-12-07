@@ -167,15 +167,29 @@ impl CompareTargetErr {
     }
 }
 
+pub(crate) struct CompareTargetArgs<'a> {
+    pub cmp_id: &'a str,
+    pub sorts: &'a [HankelSortSpec],
+    pub required_op_names: &'a BTreeSet<String>,
+    pub trace: &'a IrTrace,
+    pub domain: &'a CoeffDomain,
+    pub req: &'a PlanObsRequest,
+    pub prov: &'a Provenance,
+}
+
 pub(crate) fn synthesize_compare_target(
     ctx: &CompileCtx<'_>,
-    cmp_id: &str,
-    sorts: &[HankelSortSpec],
-    trace: &IrTrace,
-    domain: &CoeffDomain,
-    req: &PlanObsRequest,
-    prov: &Provenance,
+    args: CompareTargetArgs<'_>,
 ) -> Result<HankelRealizationBodySpec, CompareTargetErr> {
+    let CompareTargetArgs {
+        cmp_id,
+        sorts,
+        required_op_names,
+        trace,
+        domain,
+        req,
+        prov,
+    } = args;
     if let Some(cmp_trace) = ctx.ir.operation_system.traces.get(cmp_id) {
         let built = build_hankel_from_trace(ctx.ir, cmp_trace, domain, req).map_err(|d| {
             CompareTargetErr::undetermined(UndeterminedCode::ApplicabilityConditionNotMet, d)
@@ -225,12 +239,26 @@ pub(crate) fn synthesize_compare_target(
                     format!("comparison trace `{cmp_id}` did not yield a realization"),
                 )
             })?;
-        return synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
+        let right_body = synthesis_to_body_spec(&synth, domain).ok_or_else(|| {
             CompareTargetErr::undetermined(
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!("failed to parse realization matrices for `{cmp_id}`"),
             )
-        });
+        })?;
+        for (sort_name, fwd_ops, expected_vec) in &built.extra_long_entries {
+            let matched = eval_body_path(&right_body, sort_name, fwd_ops, domain)
+                .is_some_and(|pred| pred == *expected_vec);
+            if !matched {
+                return Err(CompareTargetErr::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    format!(
+                        "comparison trace `{cmp_id}` word [{}] > 2N-1 refutes bounded realization",
+                        fwd_ops.join(", ")
+                    ),
+                ));
+            }
+        }
+        return Ok(right_body);
     }
 
     let mod_ops: Vec<_> = ctx
@@ -247,13 +275,14 @@ pub(crate) fn synthesize_compare_target(
         ));
     }
 
-    build_law_module_realization(ctx, &mod_ops, sorts, trace, req, domain)
+    build_law_module_realization(ctx, &mod_ops, sorts, required_op_names, trace, req, domain)
 }
 
 pub(crate) fn build_law_module_realization(
     ctx: &CompileCtx<'_>,
     mod_ops: &[&archsig_ir::model::IrOperation],
     sorts: &[HankelSortSpec],
+    required_op_names: &BTreeSet<String>,
     trace: &IrTrace,
     req: &PlanObsRequest,
     domain: &CoeffDomain,
@@ -408,7 +437,12 @@ pub(crate) fn build_law_module_realization(
                 }
                 rows[pos] = coeffs;
             }
-            op_matrices.insert(op.name.clone(), rows);
+            let op_key = if required_op_names.contains(&op.qname) {
+                op.qname.clone()
+            } else {
+                op.name.clone()
+            };
+            op_matrices.insert(op_key, rows);
         }
     }
 

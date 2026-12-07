@@ -353,7 +353,7 @@ fn run_diff_snapshots(
         })?;
         let href = HandleRef::parse(hraw)?;
         let loaded = load_handle_checked(sd, &href, &ctx.ir.ir_digest)?;
-        let ov = match extract_overlay_from_handle(&loaded, &href) {
+        let mut ov = match extract_overlay_from_handle(&loaded, &href) {
             Ok(v) => v,
             Err(e) => {
                 return handle_eval_error(
@@ -370,6 +370,20 @@ fn run_diff_snapshots(
                 );
             }
         };
+        if ov.snapshot_id.as_deref().is_some_and(|sid| sid != base_id) {
+            for (subj, _) in ov.overrides.keys() {
+                if !base_snap.subjects.contains_key(subj) {
+                    return Err(IrError::usage(
+                        "snapshot_mismatch",
+                        format!(
+                            "handle `{hraw}` targets snapshot `{}` whose subject `{subj}` is absent from base snapshot `{base_id}`",
+                            ov.snapshot_id.as_deref().unwrap_or("")
+                        ),
+                    ));
+                }
+            }
+        }
+        ov.snapshot_id = Some(base_id.to_owned());
         (hraw.clone(), None, Some(ov))
     } else {
         let tid = req.target_snapshot.as_deref().ok_or_else(|| {

@@ -2,7 +2,8 @@
 
 use crate::plan_obs::PlanObsRequest;
 use crate::plan_obs_hankel_law::{
-    CompareTargetErr, eval_body_path, synthesize_compare_target, value_expr_canonical_key,
+    CompareTargetArgs, CompareTargetErr, eval_body_path, synthesize_compare_target,
+    value_expr_canonical_key,
 };
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
@@ -262,15 +263,20 @@ pub(crate) fn run_plan_obs_hankel(
                     s.state_dim = sr.input_matrix.len();
                 }
             }
+            let required_op_names: BTreeSet<String> =
+                built.spec.ops.iter().map(|o| o.name.clone()).collect();
             let compare_body = if let Some(cmp_id) = &req.compare {
                 match synthesize_compare_target(
                     ctx,
-                    cmp_id,
-                    &verify_sorts,
-                    trace,
-                    &coeff_domain,
-                    req,
-                    &prov,
+                    CompareTargetArgs {
+                        cmp_id,
+                        sorts: &verify_sorts,
+                        required_op_names: &required_op_names,
+                        trace,
+                        domain: &coeff_domain,
+                        req,
+                        prov: &prov,
+                    },
                 ) {
                     Ok(right_body) => Some(HankelCompareSpec {
                         left: left_body.clone(),

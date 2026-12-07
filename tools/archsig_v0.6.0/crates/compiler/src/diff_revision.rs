@@ -4,10 +4,10 @@ use crate::diff::DiffRequest;
 use crate::diff_revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_limit_actions_from_code,
-    eval_err_to_ir, finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
-    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    shigure_json_to_wire, slot_keys_to_missing_slots,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
+    build_limit_actions_from_code, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    finalize_undetermined_outcome, handle_eval_error, map_shigure_verdict, map_silence_reason,
+    run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::overlay::SnapshotOverlay;
@@ -268,18 +268,20 @@ pub(crate) fn run_diff_revision(
     };
     let built_snf = match build_revision_constraints_and_snf(&snf_input) {
         Ok(v) => v,
-        Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
+        Err(e) => {
+            return handle_eval_error(
                 ctx,
-                "diff",
-                canonical_args,
-                signal,
-                detail,
-                vec![BackendKind::Revision],
-                inputs_doc,
+                EvalErrorHandleArgs {
+                    command: "diff",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(summary_in.after_eval_snap),
+                    backends_used: vec![BackendKind::Revision],
+                    inputs_doc,
+                },
+                e,
             );
         }
-        Err(e) => return Err(eval_err_to_ir(e)),
     };
 
     if let Some((code, stop_slots, detail)) = built_snf.stop {
