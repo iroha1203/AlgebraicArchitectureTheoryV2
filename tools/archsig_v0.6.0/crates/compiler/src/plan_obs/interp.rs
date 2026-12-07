@@ -683,7 +683,11 @@ pub(crate) fn run_plan_obs_interpretation(
                 detail: certificates
                     .get("robustness")
                     .cloned()
-                    .unwrap_or_else(|| WireJson::Obj(Default::default())),
+                    .unwrap_or_else(|| {
+                        archsig_ir::finding_detail::detail_text(format!(
+                            "interpretation `{interp_id}` failed robustness or observation sufficiency"
+                        ))
+                    }),
                 locations: Vec::new(),
             });
         }

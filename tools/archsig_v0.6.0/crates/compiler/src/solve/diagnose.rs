@@ -114,7 +114,7 @@ fn run_interaction_diagnosis(
                     code: reason.code().to_owned(),
                     title: "開条件（invertible）を含むため閉条件相互作用解析へ丸めません"
                         .to_owned(),
-                    detail: reason.to_json(),
+                    detail: crate::shigure_bridge::silence_reason_to_finding_detail(&reason, &[]),
                     locations: Vec::new(),
                 });
             }
@@ -406,18 +406,11 @@ fn run_lift_and_artin_diagnosis(
                     out.backends.push(BackendKind::Lift);
                     let wire = ld.to_json();
                     out.certificates.insert("lift".to_owned(), wire.clone());
-                    let detail = if vanishing_laws.len() < total_laws {
-                        WireJson::obj([
-                            (
-                                "diagnosed_subset_len",
-                                WireJson::Nat(vanishing_laws.len() as u64),
-                            ),
-                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
-                            ("certificate", wire),
-                        ])
-                    } else {
-                        wire
-                    };
+                    let detail = archsig_ir::finding_detail::subset_certificate_detail(
+                        vanishing_laws.len(),
+                        total_laws,
+                        wire,
+                    );
                     out.findings.push(Finding {
                         id: "f_diag_lift".to_owned(),
                         kind: FindingKind::Obstruction,
@@ -460,18 +453,11 @@ fn run_lift_and_artin_diagnosis(
                     out.backends.push(BackendKind::Artin);
                     let wire = ad.to_json();
                     out.certificates.insert("artin".to_owned(), wire.clone());
-                    let detail = if vanishing_laws.len() < total_laws {
-                        WireJson::obj([
-                            (
-                                "diagnosed_subset_len",
-                                WireJson::Nat(vanishing_laws.len() as u64),
-                            ),
-                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
-                            ("certificate", wire),
-                        ])
-                    } else {
-                        wire
-                    };
+                    let detail = archsig_ir::finding_detail::subset_certificate_detail(
+                        vanishing_laws.len(),
+                        total_laws,
+                        wire,
+                    );
                     out.findings.push(Finding {
                         id: "f_diag_artin".to_owned(),
                         kind: FindingKind::Obstruction,

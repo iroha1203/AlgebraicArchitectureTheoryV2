@@ -322,25 +322,21 @@ pub fn compile_and_run_verify_with_jobs(
                 detail,
                 locations,
             } => {
+                let formatted_bindings: BTreeMap<String, String> = bindings
+                    .iter()
+                    .map(|(k, v)| (k.clone(), format_ir_value(v)))
+                    .collect();
                 violation_findings.push(Finding {
                     id: format!("f_viol_{idx}"),
                     kind: FindingKind::Violation,
                     severity: Severity::Blocking,
                     code: "invariant_violated".to_owned(),
                     title: detail.clone(),
-                    detail: WireJson::obj([
-                        ("invariant", WireJson::Str(out.qname.clone())),
-                        ("target_kind", WireJson::Str("invariant".to_owned())),
-                        (
-                            "bindings",
-                            WireJson::Obj(
-                                bindings
-                                    .iter()
-                                    .map(|(k, v)| (k.clone(), WireJson::Str(format_ir_value(v))))
-                                    .collect(),
-                            ),
-                        ),
-                    ]),
+                    detail: archsig_ir::finding_detail::invariant_violated_detail(
+                        &out.qname,
+                        &formatted_bindings,
+                        detail,
+                    ),
                     locations: locations.clone(),
                 });
             }
@@ -361,10 +357,11 @@ pub fn compile_and_run_verify_with_jobs(
                         severity: Severity::Blocking,
                         code: code.as_str().to_owned(),
                         title: detail.clone(),
-                        detail: WireJson::obj([
-                            ("invariant", WireJson::Str(out.qname.clone())),
-                            ("detail", WireJson::Str(detail.clone())),
-                        ]),
+                        detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                            *code,
+                            detail,
+                            &[("invariant", WireJson::Str(out.qname.clone()))],
+                        ),
                         locations: locations.clone(),
                     });
                 }
@@ -627,10 +624,14 @@ fn run_verify_eval_view(
                             .as_str()
                             .to_owned(),
                         title: format!("view `{}` 評価に未観測スロットが必要です", out.view_qname),
-                        detail: WireJson::obj([
-                            ("view", WireJson::Str(out.view_qname.clone())),
-                            ("target_kind", WireJson::Str("view".to_owned())),
-                        ]),
+                        detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                            format!("view `{}` depends on unobserved slot(s)", out.view_qname),
+                            crate::shigure_bridge::missing_slot_labels(&mslots),
+                            &[
+                                ("view", WireJson::Str(out.view_qname.clone())),
+                                ("target_kind", WireJson::Str("view".to_owned())),
+                            ],
+                        ),
                         locations: out.locations,
                     }],
                     candidates: Vec::new(),

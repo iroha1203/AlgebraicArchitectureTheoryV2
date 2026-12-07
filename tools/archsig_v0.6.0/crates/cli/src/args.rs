@@ -1,10 +1,10 @@
-//! 全 15 コマンドの決定論的 CLI 引数パーサ・共通フラグ定義。
+//! 全 16 コマンドの決定論的 CLI 引数パーサ・共通フラグ定義。
 
 use crate::args_sub::{
-    next_val, parse_compose_args, parse_diff_args, parse_fmt_args, parse_init_args,
-    parse_lock_args, parse_plan_obs_args, parse_record_args, parse_show_args, parse_solve_args,
-    parse_status_args, parse_tla_export_args, parse_tla_ingest_args, parse_triage_args,
-    parse_verify_args, split_flag_token,
+    next_val, parse_compose_args, parse_diff_args, parse_explain_args, parse_fmt_args,
+    parse_init_args, parse_lock_args, parse_plan_obs_args, parse_record_args, parse_show_args,
+    parse_solve_args, parse_status_args, parse_tla_export_args, parse_tla_ingest_args,
+    parse_triage_args, parse_verify_args, split_flag_token,
 };
 use archsig_common::limits::SHIGURE_LIMIT_KEYS;
 use archsig_ir::{IrError, IrResult};
@@ -88,6 +88,7 @@ pub enum Command {
     PlanObs(PlanObsOpts),
     Diff(DiffOpts),
     Show(ShowOpts),
+    Explain(ExplainOpts),
     TlaExport(TlaExportOpts),
     TlaIngest(TlaIngestOpts),
     Version,
@@ -109,6 +110,7 @@ impl Command {
             Self::PlanObs(_) => "plan-obs",
             Self::Diff(_) => "diff",
             Self::Show(_) => "show",
+            Self::Explain(_) => "explain",
             Self::TlaExport(_) => "tla export",
             Self::TlaIngest(_) => "tla ingest",
             Self::Version => "version",
@@ -168,6 +170,12 @@ pub struct StatusOpts {
 pub struct ShowOpts {
     pub handle: String,
     pub evidence: bool,
+    pub candidate: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ExplainOpts {
+    pub handle: String,
     pub candidate: Option<usize>,
 }
 
@@ -232,6 +240,7 @@ pub struct SolveOpts {
     pub compare_laws: Vec<String>,
     pub rational_relax: bool,
     pub max_candidates: Option<usize>,
+    pub why_not: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -442,8 +451,8 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
             };
             Command::Help(HelpOpts { topic })
         }
-        "init" | "fmt" | "lock" | "status" | "show" | "record" | "verify" | "solve" | "compose"
-        | "triage" | "plan-obs" | "diff"
+        "init" | "fmt" | "lock" | "status" | "show" | "explain" | "record" | "verify" | "solve"
+        | "compose" | "triage" | "plan-obs" | "diff"
             if has_help =>
         {
             Command::Help(HelpOpts {
@@ -455,6 +464,7 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
         "lock" => Command::Lock(parse_lock_args(rest)?),
         "status" => Command::Status(parse_status_args(rest)?),
         "show" => Command::Show(parse_show_args(rest)?),
+        "explain" => Command::Explain(parse_explain_args(rest)?),
         "record" => Command::Record(parse_record_args(rest)?),
         "verify" => Command::Verify(parse_verify_args(rest)?),
         "solve" => Command::Solve(parse_solve_args(rest)?),

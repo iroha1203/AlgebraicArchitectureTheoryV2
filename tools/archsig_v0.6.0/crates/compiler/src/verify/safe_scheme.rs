@@ -94,11 +94,12 @@ pub fn run_verify_safe_scheme(
                     code: UndeterminedCode::GuardedOperationRequiresModelCheck
                         .as_str()
                         .to_owned(),
-                    title: msg,
-                    detail: WireJson::obj([(
-                        "guarded_operations",
-                        WireJson::Arr(guarded.into_iter().map(WireJson::Str).collect()),
-                    )]),
+                    title: msg.clone(),
+                    detail: archsig_ir::finding_detail::guarded_ops_detail(
+                        msg,
+                        guarded,
+                        Some(snap_id),
+                    ),
                     locations: locs,
                 }],
                 candidates: Vec::new(),
@@ -554,7 +555,10 @@ pub fn run_verify_safe_scheme(
                 severity: Severity::Blocking,
                 code: code.as_str().to_owned(),
                 title: detail.clone(),
-                detail: reason.to_json(),
+                detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                    reason,
+                    &missing_entries,
+                ),
                 locations: Vec::new(),
             });
             finalize_compute_outcome(
@@ -613,7 +617,10 @@ fn finalize_applicability_undet(
                     .as_str()
                     .to_owned(),
                 title: reason.clone(),
-                detail: WireJson::obj([("reason", WireJson::Str(reason))]),
+                detail: archsig_ir::finding_detail::undetermined_detail(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    reason,
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),

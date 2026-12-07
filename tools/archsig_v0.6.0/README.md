@@ -159,7 +159,7 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 - [Chapter 3: Using the Bundled SKILL (`archsig-observe`)](manual/en/03-bundled-skill.md)
 - [Chapter 4: Inputs, Outputs & How to Read Results](manual/en/04-inputs-and-outputs.md)
 - [Chapter 5: Practical Use Cases (9 Workflows)](manual/en/05-use-cases.md)
-- [Chapter 6: CLI Command Reference (All 15 Commands)](manual/en/06-cli-and-queries.md)
+- [Chapter 6: CLI Command Reference (All 16 Commands)](manual/en/06-cli-and-queries.md)
 - [Chapter 7: Troubleshooting, Boundaries & Glossary](manual/en/07-troubleshooting.md)
 
 ### Bundled SKILL

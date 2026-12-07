@@ -405,7 +405,11 @@ fn verifies_26_undetermined_codes_8_verdicts_and_envelope_roundtrip() {
                 .as_str()
                 .to_owned(),
             title: "解釈ファイバーが空です".to_owned(),
-            detail: WireJson::obj([("branches", WireJson::Nat(0))]),
+            detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                UndeterminedCode::EmptyInterpretationFiber,
+                "empty fiber",
+                &[("branches", WireJson::Nat(0))],
+            ),
             locations: vec![SourceLocation {
                 path: "src/a.rs".to_owned(),
                 line_start: 10,

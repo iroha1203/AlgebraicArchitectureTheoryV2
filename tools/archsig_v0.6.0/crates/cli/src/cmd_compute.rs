@@ -7,13 +7,14 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
-    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    WhyNotAssignment, compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
     compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
     stale_anchor_keys_from_lock_report,
 };
-use archsig_ir::{IrError, IrResult, UnifiedIr};
+use archsig_ir::{FieldState, IrError, IrResult, UnifiedIr, lower_value_expr};
+use archsig_lang::check::value_type::{ValueTypeCtx, check_value_expr};
 use archsig_lang::lock::LockCheckMode;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 pub(crate) fn parse_kv_pair(raw: &str, flag: &str) -> IrResult<(String, String)> {
@@ -126,7 +127,7 @@ pub(crate) fn run_solve(
         let (k, v) = parse_kv_pair(rd, "--req-dir")?;
         req_dirs.insert(k, v);
     }
-    let req = SolveRequest {
+    let mut req = SolveRequest {
         change,
         snapshot: opts.snapshot.clone(),
         targets: opts.targets.clone(),
@@ -138,10 +139,162 @@ pub(crate) fn run_solve(
         compare_laws: opts.compare_laws.clone(),
         rational_relax: opts.rational_relax,
         max_candidates: opts.max_candidates,
+        why_not: Vec::new(),
     };
-    run_ir_compute("solve", global, cwd, control, stderr, |_ir, cctx| {
-        compile_and_run_solve(cctx, &req)
-    })
+    if opts.why_not.is_empty() {
+        return run_ir_compute("solve", global, cwd, control, stderr, |_ir, cctx| {
+            compile_and_run_solve(cctx, &req)
+        });
+    }
+
+    let parsed_raw = parse_why_not_raw(&opts.why_not)?;
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("solve", sig), None, true));
+    }
+    let ir = ctx_loaded.lower_ir()?;
+    req.why_not = typecheck_why_not_assignments(&parsed_raw, opts.snapshot.as_deref(), &ir, &ctx_loaded.bundle.schemas)?;
+    let cctx = CompileCtx {
+        ir: &ir,
+        state_dir: Some(&ctx_loaded.state_dir),
+        control,
+        no_cache: global.no_cache,
+        no_fsync: global.no_fsync,
+        source_freshness: ctx_loaded.source_freshness,
+    };
+    let (env, ev) = compile_and_run_solve(&cctx, &req)?;
+    Ok((env, Some(ev), true))
+}
+
+fn parse_why_not_raw(
+    raws: &[String],
+) -> IrResult<Vec<(String, String, archsig_lang::ast::archmap::ValueExpr, String)>> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::with_capacity(raws.len());
+    for raw in raws {
+        let (lhs, val_raw) = raw.split_once('=').ok_or_else(|| {
+            IrError::usage(
+                "invalid_why_not",
+                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
+            )
+        })?;
+        let (subj, field) = lhs.trim().split_once('.').ok_or_else(|| {
+            IrError::usage(
+                "invalid_why_not",
+                format!("`--why-not` expects <subject>.<field>=<value>, got `{raw}`"),
+            )
+        })?;
+        let subj = subj.trim();
+        let field = field.trim();
+        if subj.is_empty() || field.is_empty() || field.contains('.') {
+            return Err(IrError::usage(
+                "invalid_why_not",
+                format!("invalid slot `{lhs}` in `--why-not`; expected `<subject>.<field>`"),
+            ));
+        }
+        if !seen.insert((subj.to_owned(), field.to_owned())) {
+            return Err(IrError::usage(
+                "duplicate_why_not_slot",
+                format!("duplicate `--why-not` assignment for `{subj}.{field}`"),
+            ));
+        }
+        let vexpr = crate::cmd_record::parse_value_expr_str(val_raw.trim())?;
+        let canon_repr = format!("{subj}.{field}={}", val_raw.trim());
+        out.push((subj.to_owned(), field.to_owned(), vexpr, canon_repr));
+    }
+    Ok(out)
+}
+
+fn typecheck_why_not_assignments(
+    parsed: &[(String, String, archsig_lang::ast::archmap::ValueExpr, String)],
+    snap_opt: Option<&str>,
+    ir: &UnifiedIr,
+    catalog: &archsig_lang::check::schema::CheckedSchemaCatalog,
+) -> IrResult<Vec<WhyNotAssignment>> {
+    let snap_id = archsig_compiler::resolve_target_snapshot_for_ir(ir, snap_opt)?;
+    let snap = ir.object_model.snapshots.get(&snap_id).ok_or_else(|| {
+        IrError::invalid(
+            "unknown_snapshot",
+            format!("unknown snapshot `{snap_id}`"),
+        )
+    })?;
+
+    let snapshot_subjects: BTreeMap<String, String> = snap
+        .subjects
+        .iter()
+        .map(|(k, s)| (k.clone(), s.type_qname.clone()))
+        .collect();
+    let subject_owners: BTreeMap<String, Option<String>> = snap
+        .subjects
+        .iter()
+        .map(|(k, s)| (k.clone(), s.owned_by.clone()))
+        .collect();
+    let mut all_snapshot_subjects = HashMap::new();
+    let mut all_snapshot_owners = HashMap::new();
+    for (sid, s) in &ir.object_model.snapshots {
+        for (sub_id, subj) in &s.subjects {
+            all_snapshot_subjects.insert((sid.clone(), sub_id.clone()), subj.type_qname.clone());
+            all_snapshot_owners.insert((sid.clone(), sub_id.clone()), subj.owned_by.clone());
+        }
+    }
+    let empty_branch_params = HashMap::new();
+    let vctx = ValueTypeCtx {
+        using_schemas: &snap.using_schemas,
+        catalog,
+        snapshot_subjects: &snapshot_subjects,
+        all_snapshot_subjects: &all_snapshot_subjects,
+        branch_params: &empty_branch_params,
+        subject_owners: &subject_owners,
+        all_snapshot_owners: &all_snapshot_owners,
+        expected_owner_subject: None,
+    };
+
+    let mut out = Vec::with_capacity(parsed.len());
+    for (subj_id, field_name, vexpr, raw_repr) in parsed {
+        let subj = snap.subjects.get(subj_id).ok_or_else(|| {
+            IrError::invalid(
+                "unknown_subject",
+                format!("unknown subject `{subj_id}` in snapshot `{snap_id}`"),
+            )
+        })?;
+        let field_ty = subj
+            .fields
+            .get(field_name)
+            .map(|fs| match fs {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
+            })
+            .or_else(|| {
+                catalog
+                    .entities
+                    .get(&subj.type_qname)
+                    .and_then(|e| e.fields.iter().find(|f| &f.name == field_name).map(|f| f.ty.clone()))
+                    .or_else(|| {
+                        catalog
+                            .arrows
+                            .get(&subj.type_qname)
+                            .and_then(|a| a.fields.iter().find(|f| &f.name == field_name).map(|f| f.ty.clone()))
+                    })
+            })
+            .ok_or_else(|| {
+                IrError::invalid(
+                    "unknown_field",
+                    format!(
+                        "unknown field `{field_name}` on `{}` (`{subj_id}`)",
+                        subj.type_qname
+                    ),
+                )
+            })?;
+        check_value_expr(vexpr, &field_ty, &vctx, &[])?;
+        let lowered = lower_value_expr(vexpr);
+        out.push(WhyNotAssignment {
+            subject: subj_id.clone(),
+            field: field_name.clone(),
+            value: lowered,
+            raw_repr: raw_repr.clone(),
+        });
+    }
+    Ok(out)
 }
 
 pub(crate) fn run_triage(

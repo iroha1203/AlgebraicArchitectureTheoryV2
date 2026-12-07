@@ -487,10 +487,7 @@ pub(crate) fn run_lock(
                             severity: Severity::Warning,
                             code: "relocate_skipped".to_owned(),
                             title: format!("skipped `{p}:{rng}` ({st:?})"),
-                            detail: WireJson::obj([
-                                ("path", WireJson::Str(p.clone())),
-                                ("range", WireJson::Str(rng.clone())),
-                            ]),
+                            detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
                             locations: Vec::new(),
                         })
                         .collect();
@@ -730,7 +727,13 @@ pub(crate) fn run_show(
             severity: Severity::Info,
             code: "handle_candidate".to_owned(),
             title: format!("{}#{idx}: {}", stored.handle, c.label),
-            detail: c.payload.clone(),
+            detail: archsig_ir::finding_detail::handle_candidate_detail(
+                c.index,
+                &c.kind,
+                &c.label,
+                c.cost.as_deref(),
+                c.payload.clone(),
+            ),
             locations: Vec::new(),
         });
     } else {
@@ -852,11 +855,11 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             severity: sev,
             code: code.to_owned(),
             title,
-            detail: WireJson::obj([
-                ("origin_id", WireJson::Str(anc.origin_id.clone())),
-                ("path", WireJson::Str(anc.path.clone())),
-                ("range_label", WireJson::Str(anc.range_label.clone())),
-            ]),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(
+                &anc.path,
+                &anc.range_label,
+                Some(&anc.origin_id),
+            ),
             locations: Vec::new(),
         });
     }
@@ -867,10 +870,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             severity: Severity::Blocking,
             code: "orphaned_lock_anchor".to_owned(),
             title: format!("orphaned anchor `{p}:{rng}` in `archsig.lock`"),
-            detail: WireJson::obj([
-                ("path", WireJson::Str(p.clone())),
-                ("range", WireJson::Str(rng.clone())),
-            ]),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(p, rng, None),
             locations: Vec::new(),
         });
     }

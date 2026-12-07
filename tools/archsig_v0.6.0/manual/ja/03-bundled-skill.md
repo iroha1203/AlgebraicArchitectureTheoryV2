@@ -4,7 +4,7 @@
 
 ## 1. SKILL を主入口として使う理由と配置手順
 
-実コードから設計モデルを作る作業では、型の抜け漏れ、テストコードの誤混入、推測値の確定扱い（`0`/`false` 埋め）、結論識別子の混入、ソース行移動による陳腐化見落としが起きやすくなります。同梱 SKILL（`skills/archsig-observe/SKILL.md`）はこれらを標準ワークフローと禁止規律で防止し、`archsig` の 15 コマンドを安全に自動駆動します。
+実コードから設計モデルを作る作業では、型の抜け漏れ、テストコードの誤混入、推測値の確定扱い（`0`/`false` 埋め）、結論識別子の混入、ソース行移動による陳腐化見落としが起きやすくなります。同梱 SKILL（`skills/archsig-observe/SKILL.md`）はこれらを標準ワークフローと禁止規律で防止し、`archsig` の 16 コマンドを安全に自動駆動します。
 
 ### 主要 AI エージェント別の配置方法
 
@@ -44,7 +44,7 @@ $archsig-observe を使い、repo=<対象リポジトリパス>（--root）、wo
 
 必要に応じて `skills/archsig-observe/references/` 配下の 7 本を参照します。
 
-- `cli-workflow.md`（全 15 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順） / `inputs-and-dsl.md`（統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本） / `shigure-routing.md`（自然言語の課題別ルーティング表） / `static-analysis-intake.md`（言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`） / `observation-discipline.md`（使用文脈読解と 4 段階ロック鮮度回復） / `tla-bridge.md`（導出可能条件・TLC 実行・`TlcCheckRecord`・還流 4 分岐） / `common-loop.md`（規模別反復と `compose` 連携）
+- `cli-workflow.md`（全 16 コマンド・終了コード 10 種・`UndeterminedCode` 26 種の 4 分類回復手順） / `inputs-and-dsl.md`（統一 DSL 構文・7 プリミティブ・`Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` 見本） / `shigure-routing.md`（自然言語の課題別ルーティング表） / `static-analysis-intake.md`（言語・OpenAPI/SQL 別の静的解析抽出レシピと `triage`） / `observation-discipline.md`（使用文脈読解と 4 段階ロック鮮度回復） / `tla-bridge.md`（導出可能条件・TLC 実行・`TlcCheckRecord`・還流 4 分岐） / `common-loop.md`（規模別反復と `compose` 連携）
 
 環境導入後はソースディレクトリと分離した作業領域で次を実行し、全ケース合格を確認できます（Python・`jq` 不要）。
 

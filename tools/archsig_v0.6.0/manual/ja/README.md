@@ -1,6 +1,6 @@
 # ArchSig 日本語マニュアル
 
-ArchSig v0.6.0 の利用者向けマニュアルです。同梱 SKILL（`skills/archsig-observe/`）を通じた AI エージェント運用から、統一 DSL による入力作成・全 15 CLI コマンドの実行・`archsig.response/1` 出力の読み方・9 つの実践利用ケース・トラブルシューティングまでを体系的に解説します。
+ArchSig v0.6.0 の利用者向けマニュアルです。同梱 SKILL（`skills/archsig-observe/`）を通じた AI エージェント運用から、統一 DSL による入力作成・全 16 CLI コマンドの実行・`archsig.response/1` 出力の読み方・9 つの実践利用ケース・トラブルシューティングまでを体系的に解説します。
 
 [English Manual](../en/README.md) | [言語選択へ戻る](../README.md)
 
@@ -13,7 +13,7 @@ ArchSig v0.6.0 の利用者向けマニュアルです。同梱 SKILL（`skills/
 | 3 | [同梱 SKILL（`archsig-observe`）ガイド](03-bundled-skill.md) | SKILL を主入口とする運用、4 つ組での依頼整理、標準 4 ステップ、人間へ返される 4 つの判断関門 |
 | 4 | [入出力の仕組みと読み方](04-inputs-and-outputs.md) | `archsig.workspace`・`.atoms`・`.law`・`.archmap`・`archsig.lock` の構造、`archsig.response/1` 封筒・10 終了コード・`evidence.json`・`-H` 表示 |
 | 5 | [実践利用ケース集](05-use-cases.md) | 基本ルールチェックから、欠測・全語安全、修復探索・最適化、鮮度追従、競合トリアージ、分担統合、多言語別名解析、TLA+ 連携、適応的観測・整数障害まで 9 つの実践シナリオ |
-| 6 | [CLI コマンドリファレンス](06-cli-and-queries.md) | 全 15 コマンド、共通グローバルフラグ、ハンドル連鎖（`h_...#0`）、利用目的別の SHIGURE 自動選択ルーティング |
+| 6 | [CLI コマンドリファレンス](06-cli-and-queries.md) | 全 16 コマンド、共通グローバルフラグ、ハンドル連鎖（`h_...#0`）、利用目的別の SHIGURE 自動選択ルーティング |
 | 7 | [トラブルシューティング・制約・用語集](07-troubleshooting.md) | 全 26 種の判定不能理由（`UndeterminedCode`）と対処、5 つの混同禁止ルール、全 50 項目の計算上限、日英用語対応表 |
 
 ## 目的別の読み方

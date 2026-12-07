@@ -14,6 +14,8 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod restore;
+pub(crate) mod why_not;
+pub(crate) mod why_not_alg;
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
@@ -32,11 +34,20 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate,
-    IrChange, IrError, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
+    IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
     Severity, UndeterminedCode, Verdict, WireJson, WireJsonExt, provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// `--why-not` で検査する単一割当（`subject.field = value | missing`）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WhyNotAssignment {
+    pub subject: String,
+    pub field: String,
+    pub value: Option<IrValue>,
+    pub raw_repr: String,
+}
 
 /// `archsig solve` 実行要求。
 #[derive(Clone, Debug, Default)]
@@ -52,11 +63,12 @@ pub struct SolveRequest {
     pub compare_laws: Vec<String>,
     pub rational_relax: bool,
     pub max_candidates: Option<usize>,
+    pub why_not: Vec<WhyNotAssignment>,
 }
 
 impl SolveRequest {
     pub fn canonical_args(&self, snap_id: &str, change_qname: &str) -> String {
-        let wire = WireJson::obj([
+        let mut pairs = vec![
             ("change", WireJson::Str(change_qname.to_owned())),
             ("snapshot", WireJson::Str(snap_id.to_owned())),
             (
@@ -108,8 +120,19 @@ impl SolveRequest {
                 self.max_candidates
                     .map_or(WireJson::Null, |n| WireJson::Nat(n as u64)),
             ),
-        ]);
-        wire.to_canonical_json_line()
+        ];
+        if !self.why_not.is_empty() {
+            pairs.push((
+                "why_not",
+                WireJson::Arr(
+                    self.why_not
+                        .iter()
+                        .map(|a| WireJson::Str(a.raw_repr.clone()))
+                        .collect(),
+                ),
+            ));
+        }
+        WireJson::obj(pairs).to_canonical_json_line()
     }
 }
 
@@ -129,6 +152,9 @@ pub fn compile_and_run_solve(
         return Ok(hit);
     }
 
+    if !req.why_not.is_empty() {
+        return why_not::run_solve_why_not(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
+    }
     if req.future_req.is_some() {
         return run_solve_future_req(ctx, &snap_id, ch, &canon, Some(&cache_key), req);
     }
@@ -147,6 +173,18 @@ fn validate_solve_flags(req: &SolveRequest) -> IrResult<()> {
         return Err(IrError::usage(
             "missing_flag",
             "`solve` requires `--change <name>`",
+        ));
+    }
+    if !req.why_not.is_empty()
+        && (req.diagnose
+            || !req.optimize.is_empty()
+            || req.future_req.is_some()
+            || req.rational_relax
+            || req.max_candidates.is_some())
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--why-not` cannot be combined with `--diagnose`, `--optimize`, `--future-req`, `--rational-relax`, or `--max-candidates`",
         ));
     }
     if req.future_req.is_some() && !req.optimize.is_empty() {
@@ -511,8 +549,23 @@ fn finalize_finite_undetermined(
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: code.as_str().to_owned(),
-                title: detail,
-                detail: WireJson::obj([("change", WireJson::Str(change_qname.to_owned()))]),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    code,
+                    detail,
+                    &[
+                        ("change", WireJson::Str(change_qname.to_owned())),
+                        (
+                            "missing_slots",
+                            WireJson::Arr(
+                                crate::shigure_bridge::missing_slot_labels(&mslots)
+                                    .into_iter()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                    ],
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
