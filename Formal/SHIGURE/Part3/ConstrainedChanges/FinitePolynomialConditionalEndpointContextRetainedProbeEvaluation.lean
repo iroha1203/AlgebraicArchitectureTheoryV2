@@ -56,15 +56,21 @@ variable (support : IndexedEndpointQuotientSupport (I := I) P Q same T U A (Sigm
   (show Q.Vertex from selectedVertex Q edge side))
   {K : Type u} [CommRing K] [Algebra R K] {q : ℕ}
   (original : IndexedEndpointPolynomialProbes (S := R) P Q same
-    (selectedVertex Q edge side) (Sigma.fst E) K q)
+    (selectedVertex Q edge side) (Sigma.fst E) q)
   (retained : IndexedEndpointPolynomialProbes (S := R)
     (indexedDiagramContextSpecs P U trees closed fixedSorts fixedTotals fixedQuantities
-      extraSupport unitSupport) Q same (selectedVertex Q edge side) (Sigma.fst E) K q)
+      extraSupport unitSupport) Q same (selectedVertex Q edge side) (Sigma.fst E) q)
 
 local notation "ξ" => indexedContextRelativeChartMap (R := R) P U trees closed
   fixedSorts fixedTotals fixedQuantities extraSupport unitSupport
 local notation "keep" => fun i => contextRankPointsForget (P i) (U i) (trees i) (closed i)
   (fixedSorts i) (fixedTotals i) (fixedQuantities i) (extraSupport i) (unitSupport i) Q (same i) K vertex
+local notation "sortKeep" => fun i => contextSortForget (P i) (U i) (trees i) (closed i)
+  (fixedSorts i) (fixedTotals i) (fixedQuantities i) (extraSupport i) (unitSupport i) Q (same i) vertex
+local notation "rankKeep" => fun i => congrFun (contextRankAtShape
+  (P i) (U i) (trees i) (closed i) (fixedSorts i) (fixedTotals i) (fixedQuantities i)
+  (extraSupport i) (unitSupport i) Q (same i) vertex)
+local notation "indexKeep" => fun i => endpointProbeCoordinateForget ((sortKeep) i) ((rankKeep) i)
 local notation "selected" => supportedEndpointContextFunctor P Q same T edge side U trees closed
   fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A E support
 local notation "oldAlpha" => fixedEndpointAlphaAtShape P Q same T edge side E
@@ -72,17 +78,16 @@ local notation "newAlpha" => supportedEndpointContextAlpha P Q same T edge side 
   fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A E
 
 /-- The authored variable renaming and coefficient lift of one retained
-polynomial presentation. The support conditions concern basis vectors,
-output coordinates, and polynomial syntax at the original indices. -/
+polynomial presentation. The support conditions concern input and output coordinate indices, and polynomial syntax at the original indices. -/
 structure IndexedEndpointPolynomialProbeSupport where
   forwardSlot (i : I) : retained.ForwardSlot i → original.ForwardSlot i
   reverseSlot (i : I) : retained.ReverseSlot i → original.ReverseSlot i
   forward_retained (i : I) (j : retained.ForwardSlot i) :
-    (original.forward i (forwardSlot i j)).1 = (keep) i (retained.forward i j).1 ∧
-      (retained.forward i j).2 = (original.forward i (forwardSlot i j)).2 ∘ (keep) E.1
+    original.forward i (forwardSlot i j) =
+      ((indexKeep) i (retained.forward i j).1, (indexKeep) E.1 (retained.forward i j).2)
   reverse_retained (i : I) (j : retained.ReverseSlot i) :
-    (original.reverse i (reverseSlot i j)).1 = (keep) E.1 (retained.reverse i j).1 ∧
-      (retained.reverse i j).2 = (original.reverse i (reverseSlot i j)).2 ∘ (keep) i
+    original.reverse i (reverseSlot i j) =
+      ((indexKeep) E.1 (retained.reverse i j).1, (indexKeep) i (retained.reverse i j).2)
   polynomial_lift (i : I) (j : Fin q) :
     original.polynomial i j = MvPolynomial.rename (Sum.map (forwardSlot i) (reverseSlot i))
       (MvPolynomial.map ((ξ) i).toRingHom (retained.polynomial i j))
@@ -106,15 +111,17 @@ private theorem contextProbeCoefficient (D : IndexedSemanticDiagram P (R := R)) 
 
 /-- The two prescribed polynomial evaluations have equal values on the same
 original marked record and its actual supported transport. The support data
-only identifies the retained slots and the original polynomial lift. -/
+identifies the retained matrix coordinates and the original polynomial lift.
+The chosen representative of the external identification also carries its
+quotient support, including the supported derivations used in its transport. -/
 theorem supportedEndpointContext_probeValue
     (slots : IndexedEndpointPolynomialProbeSupport P Q same edge side U trees closed
       fixedSorts fixedTotals fixedQuantities extraSupport unitSupport E original retained)
     (x : MarkedIndexedEndpoint P Q same T edge side E) :
     letI := indexedSemanticGroupoid (R := R) P Q same T
     letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
-    fixedEndpointProbeValue TCctx edge side (ctx E) retained ((selected).obj x) =
-      fixedEndpointProbeValue T edge side E original x.1 := by
+    fixedEndpointProbeValue TCctx edge side (ctx E) (K := K) retained ((selected).obj x) =
+      fixedEndpointProbeValue T edge side E (K := K) original x.1 := by
   letI := indexedSemanticGroupoid (R := R) P Q same T
   letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
   let D := x.1.fst
@@ -130,10 +137,32 @@ theorem supportedEndpointContext_probeValue
   unfold IndexedEndpointPolynomialProbes.value
   rw [contextProbeCoefficient P U trees closed fixedSorts fixedTotals fixedQuantities
     extraSupport unitSupport D, ← AlgHom.comp_assoc, slots.polynomial_lift]
+  have sortInjective (i : I) : Function.Injective ((sortKeep) i) :=
+    contextSortForget_injective (P i) (U i) (trees i) (closed i) (fixedSorts i)
+      (fixedTotals i) (fixedQuantities i) (extraSupport i) (unitSupport i) Q (same i) vertex
+  have forwardRetained (j : retained.ForwardSlot D.1) :
+      (original.forwardProbe (K := K) D.1 (slots.forwardSlot D.1 j)).1 =
+        (keep) D.1 (retained.forwardProbe (K := K) D.1 j).1 ∧
+      (retained.forwardProbe (K := K) D.1 j).2 =
+        (original.forwardProbe (K := K) D.1 (slots.forwardSlot D.1 j)).2 ∘ (keep) E.1 := by
+    simp only [IndexedEndpointPolynomialProbes.forwardProbe, slots.forward_retained D.1 j]
+    exact ⟨(endpointProbeBasis_forget ((sortKeep) D.1) ((rankKeep) D.1) K _).symm,
+      funext fun x => (endpointProbeCoordinate_forget ((sortKeep) E.1) ((rankKeep) E.1) K
+        (sortInjective E.1) _ x).symm⟩
+  have reverseRetained (j : retained.ReverseSlot D.1) :
+      (original.reverseProbe (K := K) D.1 (slots.reverseSlot D.1 j)).1 =
+        (keep) E.1 (retained.reverseProbe (K := K) D.1 j).1 ∧
+      (retained.reverseProbe (K := K) D.1 j).2 =
+        (original.reverseProbe (K := K) D.1 (slots.reverseSlot D.1 j)).2 ∘ (keep) D.1 := by
+    simp only [IndexedEndpointPolynomialProbes.reverseProbe, slots.reverse_retained D.1 j]
+    exact ⟨(endpointProbeBasis_forget ((sortKeep) E.1) ((rankKeep) E.1) K _).symm,
+      funext fun x => (endpointProbeCoordinate_forget ((sortKeep) D.1) ((rankKeep) D.1) K
+        (sortInjective D.1) _ x).symm⟩
   exact indexedContextExternalEndpoint_retained_evaluation P Q same T U trees closed
     fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A x.2.val vertex (oldAlpha x.1)
-    x.2.property K (slots.forwardSlot D.1) (slots.reverseSlot D.1) (original.forward D.1)
-    (original.reverse D.1) (retained.forward D.1) (retained.reverse D.1)
-    (slots.forward_retained D.1) (slots.reverse_retained D.1) _ (retained.polynomial D.1 l)
+    x.2.property K (slots.forwardSlot D.1) (slots.reverseSlot D.1)
+    (original.forwardProbe (K := K) D.1) (original.reverseProbe (K := K) D.1)
+    (retained.forwardProbe (K := K) D.1) (retained.reverseProbe (K := K) D.1)
+    forwardRetained reverseRetained _ (retained.polynomial D.1 l)
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine

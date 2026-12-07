@@ -60,10 +60,10 @@ variable (support : IndexedEndpointQuotientSupport (I := I) P Q same T U A (Sigm
   (show Q.Vertex from selectedVertex Q edge side))
   {K : Type u} [CommRing K] [Algebra R K] {q : ℕ}
   (original : IndexedEndpointPolynomialProbes (S := R) P Q same
-    (selectedVertex Q edge side) (Sigma.fst E) K q)
+    (selectedVertex Q edge side) (Sigma.fst E) q)
   (retained : IndexedEndpointPolynomialProbes (S := R)
     (indexedDiagramContextSpecs P U trees closed fixedSorts fixedTotals fixedQuantities
-      extraSupport unitSupport) Q same (selectedVertex Q edge side) (Sigma.fst E) K q)
+      extraSupport unitSupport) Q same (selectedVertex Q edge side) (Sigma.fst E) q)
 
 local notation "oldFiber" => EndpointFiber endpoint (Functor.obj endpoint E)
 local notation "newFiber" => EndpointFiber ctxEndpoint (Functor.obj ctxEndpoint (ctx E))
@@ -72,7 +72,7 @@ local notation "selected" => supportedEndpointContextFunctor P Q same T edge sid
 
 /-- Forget the chosen supported representative while retaining the
 original complete endpoint record and arrow. -/
-private def forgetEndpointRepresentative :
+def forgetEndpointRepresentative :
     letI := indexedSemanticGroupoid (R := R) P Q same T
     MarkedIndexedEndpoint P Q same T edge side E ⥤ oldFiber := by
   letI := indexedSemanticGroupoid (R := R) P Q same T
@@ -87,23 +87,23 @@ fixed-endpoint comparison groupoid. -/
 private abbrev originalProbeInvariant : Prop :=
   letI := indexedSemanticGroupoid (R := R) P Q same T
   ∀ {x y : oldFiber}, (x ⟶ y) →
-    fixedEndpointProbeValue T edge side E original x = fixedEndpointProbeValue T edge side E original y
+    fixedEndpointProbeValue T edge side E (K := K) original x = fixedEndpointProbeValue T edge side E (K := K) original y
 
 /-- The retained evaluation is invariant on the complete restricted
 fixed-endpoint comparison groupoid. -/
 private abbrev retainedProbeInvariant : Prop :=
   letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
   ∀ {x y : newFiber}, (x ⟶ y) →
-    fixedEndpointProbeValue TCctx edge side (ctx E) retained x =
-      fixedEndpointProbeValue TCctx edge side (ctx E) retained y
+    fixedEndpointProbeValue TCctx edge side (ctx E) (K := K) retained x =
+      fixedEndpointProbeValue TCctx edge side (ctx E) (K := K) retained y
 
-variable (originalInvariant : originalProbeInvariant P Q same T edge side E original)
+variable (originalInvariant : originalProbeInvariant P Q same T edge side E (K := K) original)
   (retainedInvariant : retainedProbeInvariant P Q same T edge side U trees closed fixedSorts fixedTotals
-    fixedQuantities extraSupport unitSupport A E retained)
+    fixedQuantities extraSupport unitSupport A E (K := K) retained)
 
-local notation "oldEvaluation" => fixedEndpointProbeEvaluation T edge side E original originalInvariant
+local notation "oldEvaluation" => fixedEndpointProbeEvaluation T edge side E (K := K) original originalInvariant
 local notation "newEvaluation" =>
-  fixedEndpointProbeEvaluation TCctx edge side (ctx E) retained retainedInvariant
+  fixedEndpointProbeEvaluation TCctx edge side (ctx E) (K := K) retained retainedInvariant
 local notation "markedEvaluation" => Functor.comp
   (forgetEndpointRepresentative P Q same T edge side E) oldEvaluation
 local notation "targetEdge" => FinitePolynomialConditional.edgeReadout (R := R) Cctx Q same TCctx edge
@@ -118,11 +118,13 @@ def supportedEndpointContextRetainedConditionalMap
   letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
   evaluatedPullbackTransport markedEvaluation newEvaluation V selected (fun x =>
     supportedEndpointContext_probeValue P Q same T edge side U trees closed fixedSorts fixedTotals
-      fixedQuantities extraSupport unitSupport A E support original retained slots x)
+      fixedQuantities extraSupport unitSupport A E support (K := K) original retained slots x)
 
 /-- Apply the same retained evaluation on the strict displayed target,
-using the existing equivalence to restore the independent original record
-and its fixed identification. -/
+using the existing equivalence to present the retained restriction of the
+whole record with its retained fixed identification. The input record has
+a supported quotient representative, and both evaluation invariance proofs
+are required on their respective full fixed-endpoint comparison groupoids. -/
 def supportedEndpointContextRetainedStrictMap
     (slots : IndexedEndpointPolynomialProbeSupport P Q same edge side U trees closed
       fixedSorts fixedTotals fixedQuantities extraSupport unitSupport E original retained)
@@ -130,7 +132,7 @@ def supportedEndpointContextRetainedStrictMap
   letI := indexedSemanticGroupoid (R := R) P Q same T
   letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
   supportedEndpointContextRetainedConditionalMap P Q same T edge side U trees closed fixedSorts
-      fixedTotals fixedQuantities extraSupport unitSupport A E support original retained
+      fixedTotals fixedQuantities extraSupport unitSupport A E support (K := K) original retained
       originalInvariant retainedInvariant slots V ⋙
     (evaluatedPresentation
       (strictEndpointPresentation targetEdge side ((ctxEndpoint).obj (ctx E))) newEvaluation V).inverse

@@ -27,9 +27,9 @@ variable {P Q : PrimitivePresentation.{u}}
 same original translated formula at each primitive. -/
 private def endpointRepresentativeRefl : ComparisonWitness J J where
   sorts := rfl
-  operation op := ⟨Derivation.refl _, Derivation.refl _⟩
-  relation r := ⟨Derivation.refl _, Derivation.refl _⟩
-  partialDomain p := ⟨Derivation.refl _, Derivation.refl _⟩
+  operation _op := ⟨Derivation.refl _, Derivation.refl _⟩
+  relation _r := ⟨Derivation.refl _, Derivation.refl _⟩
+  partialDomain _p := ⟨Derivation.refl _, Derivation.refl _⟩
 
 /-- A reflexive derivation uses the declarations of its original formula. -/
 private theorem endpointReflDerivation_supported {Γ : List Q.signature.SortType}

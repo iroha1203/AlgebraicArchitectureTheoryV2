@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalEndpointShape
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointEvaluation
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointMatrixCoordinates
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialCandidateBaseChange
 
 /-! # Evaluation on the actual fixed-endpoint records
@@ -29,25 +29,55 @@ polynomials in the original forward and inverse matrix entries. -/
 structure IndexedEndpointPolynomialProbes where
   ForwardSlot : I → Type u
   ReverseSlot : I → Type u
-  forward (i : I) : ForwardSlot i → (Σ s, Fin (rankAtShape (P i) Q (same i) v s) → K) ×
-    ((Σ s, Fin (rankAtShape (P j) Q (same j) v s) → K) → K)
-  reverse (i : I) : ReverseSlot i → (Σ s, Fin (rankAtShape (P j) Q (same j) v s) → K) ×
-    ((Σ s, Fin (rankAtShape (P i) Q (same i) v s) → K) → K)
+  forward (i : I) : ForwardSlot i →
+    (Σ s, Fin (rankAtShape (P i) Q (same i) v s)) ×
+      (Σ s, Fin (rankAtShape (P j) Q (same j) v s))
+  reverse (i : I) : ReverseSlot i →
+    (Σ s, Fin (rankAtShape (P j) Q (same j) v s)) ×
+      (Σ s, Fin (rankAtShape (P i) Q (same i) v s))
   polynomial (i : I) : Fin q → MvPolynomial (ForwardSlot i ⊕ ReverseSlot i)
     (BaseRing (R := S) (P i))
 
 variable {P Q same v j K q} [Algebra S K]
 
+/-- The prescribed forward basis and output coordinate of each authored
+slot, on the actual two original native rank charts. -/
+def IndexedEndpointPolynomialProbes.forwardProbe
+    (data : IndexedEndpointPolynomialProbes (S := S) P Q same v j q) (i : I)
+    (s : data.ForwardSlot i) :=
+  (endpointProbeBasis K (data.forward i s).1, endpointProbeCoordinate K (data.forward i s).2)
+
+/-- The prescribed inverse basis and output coordinate use the same
+endpoint isomorphism in its opposite direction. -/
+def IndexedEndpointPolynomialProbes.reverseProbe
+    (data : IndexedEndpointPolynomialProbes (S := S) P Q same v j q) (i : I)
+    (s : data.ReverseSlot i) :=
+  (endpointProbeBasis K (data.reverse i s).1, endpointProbeCoordinate K (data.reverse i s).2)
+
 /-- Evaluate the same polynomial list at the canonical coefficient point of
 the whole diagram and at the forward and inverse matrix probes. -/
 def IndexedEndpointPolynomialProbes.value
-    (data : IndexedEndpointPolynomialProbes (S := S) P Q same v j K q)
+    (data : IndexedEndpointPolynomialProbes (S := S) P Q same v j q)
     {i : I} (D : SemanticDiagram (P i) S)
     (α : (Σ s, Fin (rankAtShape (P i) Q (same i) v s) → K) ≃
       (Σ s, Fin (rankAtShape (P j) Q (same j) v s) → K)) : Fin q → K :=
   let coeff := (Algebra.ofId S K).comp ((semanticPointEquiv (R := S) (S := S) (P i)).symm D)
   fun l => MvPolynomial.eval₂ coeff.toRingHom
-    (endpointProbeValues α (data.forward i) (data.reverse i)) (data.polynomial i l)
+    (endpointProbeValues α (data.forwardProbe (K := K) i) (data.reverseProbe (K := K) i))
+    (data.polynomial i l)
+
+/-- Two authored observations at one fixed prescribed coordinate. The
+first polynomial selects the forward entry and the second the inverse entry. -/
+def fixedEndpointTwoEntryProbes (spec : PolynomialDiagramSpec k) (v₀ : spec.shape.Vertex)
+    (j₀ : I) (e : Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s)) :
+    IndexedEndpointPolynomialProbes (S := S) (fun _ : I => spec) spec.shape
+      (fun _ => rfl) v₀ j₀ 2 where
+  ForwardSlot _ := PUnit
+  ReverseSlot _ := PUnit
+  forward _ _ := (e, e)
+  reverse _ _ := (e, e)
+  polynomial _ l := if l = 0 then MvPolynomial.X (Sum.inl PUnit.unit)
+    else MvPolynomial.X (Sum.inr PUnit.unit)
 
 variable [Groupoid.{u} I] (T : OriginalDiagramIndex P Q same)
   (edge : Q.Edge) (side : EndpointChoice) (E : IndexedSemanticDiagram P (R := S))
@@ -55,7 +85,7 @@ variable [Groupoid.{u} I] (T : OriginalDiagramIndex P Q same)
 local notation "F" => FinitePolynomialConditional.endpoint (R := S) P Q same T edge side
 local notation "Fiber" => EndpointFiber F (Functor.obj F E)
 local notation "dataV" => IndexedEndpointPolynomialProbes (S := S) P Q same
-  (selectedVertex Q edge side) (Sigma.fst E) K q
+  (selectedVertex Q edge side) (Sigma.fst E) q
 
 /-- Evaluate on the original record and its actual whole fixed-endpoint
 identification. Both native state maps are read by the prescribed-rank charts. -/
@@ -71,7 +101,7 @@ def fixedEndpointProbeValue (data : dataV) :
 point and the actual identification, prior to using comparison invariance. -/
 theorem fixedEndpointProbeValue_formula (data : dataV) :
     letI := indexedSemanticGroupoid (R := S) P Q same T
-    ∀ x : Fiber, fixedEndpointProbeValue T edge side E data x =
+    ∀ x : Fiber, fixedEndpointProbeValue T edge side E (K := K) data x =
       data.value x.fst.2 (externalEndpointPointEquiv P Q same (selectedVertex Q edge side)
         (fixedEndpointAlphaAtShape P Q same T edge side E x) K) := by
   letI := indexedSemanticGroupoid (R := S) P Q same T
@@ -83,12 +113,12 @@ evaluation on original records with its discrete comparison action. -/
 def fixedEndpointProbeEvaluation (data : dataV)
     (invariant : letI := indexedSemanticGroupoid (R := S) P Q same T
       ∀ {x y : Fiber}, (x ⟶ y) →
-        fixedEndpointProbeValue T edge side E data x = fixedEndpointProbeValue T edge side E data y) :
+        fixedEndpointProbeValue T edge side E (K := K) data x = fixedEndpointProbeValue T edge side E (K := K) data y) :
     letI := indexedSemanticGroupoid (R := S) P Q same T
     Fiber ⥤ Discrete (Fin q → K) := by
   letI := indexedSemanticGroupoid (R := S) P Q same T
   exact {
-    obj := fun x => Discrete.mk (fixedEndpointProbeValue T edge side E data x)
+    obj := fun x => Discrete.mk (fixedEndpointProbeValue T edge side E (K := K) data x)
     map := fun f => eqToHom (congrArg Discrete.mk (invariant f)) }
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
