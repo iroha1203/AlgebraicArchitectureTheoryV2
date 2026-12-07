@@ -6,7 +6,7 @@ use crate::ir::family::CheckedFamilySpec;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_phase3::{
+use crate::ir::result::family_robustness::{
     CostRankedObservationSet, DistinguishingPairSummary, InsufficiencyWitness,
     LawReadoutAdequacyComparison, MinimalObservationSet, ObservationOutcomeDetail,
     RemovalCounterexample,

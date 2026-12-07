@@ -6,7 +6,7 @@ use crate::algebra::poly_expr::AlgebraError;
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_ch24::SafeSchemeOutcomeDetail;
+use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
 use crate::ir::safe_scheme::CheckedSafeSchemeTask;
 use crate::ir::term::CoeffDomain;
 

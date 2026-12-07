@@ -11,7 +11,7 @@ use crate::algebra::scalar::{FpElem, Rat};
 use crate::algebra::syzygy::compute_syzygies_z;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::NilpotentBaseChangeResult;
+use crate::ir::result::deformation_artin::NilpotentBaseChangeResult;
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::artin::{
     ArtinBaseChangeInput, ArtinRingBackend, OrderDetection, detect_order_field, detection_nu,

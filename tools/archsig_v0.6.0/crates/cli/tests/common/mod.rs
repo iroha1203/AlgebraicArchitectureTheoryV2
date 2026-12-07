@@ -1,39 +1,27 @@
 //! `archsig-cli` E2E テスト共通ヘルパ。
 
 use archsig_cli::{CliOutput, run_cli};
+use archsig_common::test_support::TempDir;
 use archsig_ir::{RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope};
 use std::error::Error;
-use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub type TRes<T = ()> = Result<T, Box<dyn Error>>;
 
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-
 pub struct TempWs {
+    _dir: TempDir,
     pub root: PathBuf,
 }
 
 impl TempWs {
     pub fn new(tag: &str) -> TRes<Self> {
-        let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_cli_test_{tag}_{}_{}",
-            std::process::id(),
-            seq
-        ));
-        fs::create_dir_all(&dir)?;
-        Ok(Self { root: dir })
+        let dir = TempDir::try_new(&format!("cli_test_{tag}"))?;
+        let root = dir.path.clone();
+        Ok(Self { _dir: dir, root })
     }
 
     pub fn write(&self, rel: &str, content: &str) -> TRes<PathBuf> {
-        let p = self.root.join(rel);
-        if let Some(parent) = p.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&p, content)?;
-        Ok(p)
+        Ok(self._dir.try_write(rel, content)?)
     }
 
     #[allow(dead_code)]
@@ -57,12 +45,6 @@ impl TempWs {
         self.write("laws/l.law", law)?;
         self.write("maps/m.archmap", map)?;
         Ok(())
-    }
-}
-
-impl Drop for TempWs {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

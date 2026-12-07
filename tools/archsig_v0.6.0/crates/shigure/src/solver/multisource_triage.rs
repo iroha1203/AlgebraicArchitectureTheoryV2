@@ -2,7 +2,7 @@
 
 use crate::ir::multisource::CheckedMultisourceTask;
 use crate::ir::provenance::OriginKind;
-use crate::ir::result_phase5_rev::{MultisourceTriageItem, SupportGoalDetail};
+use crate::ir::result::revision_multisource::{MultisourceTriageItem, SupportGoalDetail};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn build_triage_items(

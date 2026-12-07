@@ -6,7 +6,7 @@ use crate::loader::{
     classify_source_freshness, load_workspace_context_with_mode, resolve_cli_path,
 };
 use archsig_common::control::{Checkpoint, Control};
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
 use archsig_ir::{IrError, SourceFreshness};
 use archsig_lang::lock::{LockCheckMode, check_lock_with_root_opts};

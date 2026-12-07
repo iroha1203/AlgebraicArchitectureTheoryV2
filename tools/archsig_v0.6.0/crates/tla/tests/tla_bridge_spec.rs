@@ -3,7 +3,7 @@
 mod common;
 
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };

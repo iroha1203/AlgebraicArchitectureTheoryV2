@@ -2,7 +2,8 @@
 
 use archsig::platform::{self, PlatformError, ProcessSignals};
 use archsig_ir::{
-    IssueItem, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict, resolve_exit_code,
+    IssueItem, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, Verdict, WireJsonExt,
+    resolve_exit_code,
 };
 use std::ffi::OsString;
 use std::path::PathBuf;

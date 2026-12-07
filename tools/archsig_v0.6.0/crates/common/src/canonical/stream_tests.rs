@@ -38,7 +38,11 @@ fn streaming_keeps_canonical_bytes_for_short_writes_and_utf8_escapes() {
             ("é", Json::str(text)),
             (
                 "a",
-                Json::Arr(vec![Json::Bool(true), Json::Nat(u64::MAX), Json::obj([])]),
+                Json::Arr(vec![
+                    Json::Bool(true),
+                    Json::Nat(u64::MAX),
+                    Json::Obj(JsonObject::new()),
+                ]),
             ),
         ]);
         let expected = value.canonical();

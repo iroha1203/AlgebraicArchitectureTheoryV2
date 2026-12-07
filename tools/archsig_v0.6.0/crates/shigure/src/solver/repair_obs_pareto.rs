@@ -12,7 +12,7 @@ use crate::ir::repair_obs::{
     OverwriteMode, OverwriteParetoSpec, OverwriteQueryKind, OverwriteQuerySpec,
 };
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_ch21::{
+use crate::ir::result::repair_obs::{
     OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry, ScopeEvaluationEntry,
     WeightedMinimumEntry,
 };

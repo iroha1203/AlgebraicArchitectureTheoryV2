@@ -12,7 +12,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::lift::{CheckedLiftTask, LiftTaskSpec, SquareZeroSpec};
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason, SolverOutcome};
-use crate::ir::result_phase4::{LiftOutcomeDetail, RedundantComparisonResult};
+use crate::ir::result::deformation_artin::{LiftOutcomeDetail, RedundantComparisonResult};
 use crate::ir::term::CoeffDomain;
 use crate::solver::lift_affine::compute_affine_repair;
 use crate::solver::lift_backend::{

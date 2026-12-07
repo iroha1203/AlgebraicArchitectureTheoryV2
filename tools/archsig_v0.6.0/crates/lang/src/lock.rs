@@ -11,12 +11,9 @@ use crate::parser::archmap::parse_archmap_file;
 use crate::parser::lock::parse_lock_file;
 use crate::source_cache::SourceFileCache;
 use crate::span::SourceFile;
-use sha2::{Digest, Sha256};
+use archsig_common::fs::{self as cfs, FsError, FsErrorKind};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
-use std::fs;
-use std::io::Write as _;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AnchorStatus {
@@ -79,14 +76,7 @@ impl LockCheckReport {
 
 /// バイト列に対する `"sha256:<64hex>"` ダイジェストを算出する。
 pub fn digest_bytes(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    let raw = hasher.finalize();
-    let mut hex = String::with_capacity(64);
-    for b in raw {
-        let _ = write!(&mut hex, "{b:02x}");
-    }
-    format!("sha256:{hex}")
+    archsig_common::canonical::sha256_digest(bytes)
 }
 
 pub(crate) fn anchor_label(anc: &SourceAnchor) -> String {
@@ -837,14 +827,19 @@ fn rewrite_archmap_anchors(
     changed
 }
 
+fn fs_err_to_lang(err: FsError) -> LangError {
+    match err.kind {
+        FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
+        FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
+            LangError::invalid("invalid_source_file", err.message)
+        }
+        FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),
+        _ => LangError::error("io_write_failed", err.message),
+    }
+}
+
 pub fn read_no_symlink(path: &Path) -> LangResult<String> {
-    reject_symlink_if_exists(path)?;
-    fs::read_to_string(path).map_err(|e| {
-        LangError::invalid(
-            "invalid_source_file",
-            format!("failed to read `{}` as UTF-8: {e}", path.display()),
-        )
-    })
+    cfs::read_no_symlink(path).map_err(fs_err_to_lang)
 }
 
 pub fn read_rel_no_symlink(base: &Path, rel: &str) -> LangResult<String> {
@@ -867,81 +862,15 @@ pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> LangResult<()> {
 }
 
 pub fn write_atomic_no_symlink_opts(path: &Path, bytes: &[u8], no_fsync: bool) -> LangResult<()> {
-    reject_symlink_if_exists(path)?;
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    let tmp = temp_sibling_path(path);
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)
-        .map_err(|e| {
-            LangError::error(
-                "io_write_failed",
-                format!("cannot create temp `{}`: {e}", tmp.display()),
-            )
-        })?;
-    let write_res = if no_fsync {
-        file.write_all(bytes)
-    } else {
-        file.write_all(bytes).and_then(|()| file.sync_all())
-    };
-    if let Err(e) = write_res {
-        let _ = fs::remove_file(&tmp);
-        return Err(LangError::error(
-            "io_write_failed",
-            format!(
-                "failed writing `{}` in `{}`: {e}",
-                path.display(),
-                parent.display()
-            ),
-        ));
-    }
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(LangError::error(
-            "io_write_failed",
-            format!("failed renaming `{}`: {e}", path.display()),
-        ));
-    }
-    Ok(())
+    cfs::write_atomic_no_symlink_opts(path, bytes, no_fsync).map_err(fs_err_to_lang)
 }
 
 pub fn reject_symlink_if_exists(path: &Path) -> LangResult<()> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() => Err(LangError::invalid(
-            "symlink_forbidden",
-            format!("symlink `{}` is forbidden", path.display()),
-        )),
-        _ => Ok(()),
-    }
+    cfs::reject_symlink_if_exists(path).map_err(fs_err_to_lang)
 }
 
 pub fn reject_symlink_rel(base: &Path, rel: &str) -> LangResult<()> {
-    let mut cur = base.to_path_buf();
-    for comp in Path::new(rel).components() {
-        match comp {
-            Component::CurDir => {}
-            Component::Normal(seg) => {
-                cur.push(seg);
-                reject_symlink_if_exists(&cur)?;
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-fn temp_sibling_path(target: &Path) -> PathBuf {
-    let pid = std::process::id();
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let file_name = target
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("archsig");
-    target.with_file_name(format!(".{file_name}.tmp.{pid}.{nanos}"))
+    cfs::reject_symlink_rel(base, rel).map_err(fs_err_to_lang)
 }
 
 /// 既存の `LockFile` パース用公開ラッパ（診断・テスト用）。

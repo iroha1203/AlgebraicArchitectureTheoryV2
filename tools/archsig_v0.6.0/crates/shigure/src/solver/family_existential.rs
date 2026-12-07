@@ -8,7 +8,7 @@ use crate::algebra::{
 use crate::ir::change::{EvalCondition, NamedPoly, PointDomain};
 use crate::ir::family::PreservationGoodnessSource;
 use crate::ir::result::{EmptyWitness, ReevalCheck, RestoredArtifact, SilenceReason, Verdict};
-use crate::ir::result_phase3::{PairEvaluationWitness, RestoredCompletionWitness};
+use crate::ir::result::family_robustness::{PairEvaluationWitness, RestoredCompletionWitness};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_solve::{
     ParamWitness, collect_eval_and_extra, solve_affine_or_nonlinear_z,

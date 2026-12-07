@@ -1,11 +1,12 @@
 //! `archsig-ir` 総合仕様テスト（`computations.md §1–§4` / `results.md §1–§3`）。
 
+use archsig_common::test_support::TempDir;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CommandCacheKey, EvidenceDoc, ExprClass, FieldState, Finding,
     FindingKind, HandleRef, HumanGate, InterruptKind, IrDeclKind, IrNode, IrValue, MissingSlot,
     NextAction, OperationClass, ProofScope, ProofScopeKind, ProvenanceRef, RESPONSE_FORMAT,
     RESPONSE_SEMANTICS, ResponseEnvelope, Severity, SourceFreshness, SourceLocation, StoredHandle,
-    UndeterminedCode, Verdict, WireJson, byte_span_to_line_range, compute_handle_id,
+    UndeterminedCode, Verdict, WireJson, WireJsonExt, byte_span_to_line_range, compute_handle_id,
     load_cached_response, load_evidence, load_handle_checked, lower_bundle, parse_wire_json,
     provenance_to_location, resolve_exit_code, save_cached_response, save_evidence, save_handle,
 };
@@ -19,33 +20,7 @@ use archsig_lang::span::SourceFile;
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_ir_test_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
+use std::path::Path;
 
 fn check_inline(schema: &str, law: &str, map: &str) -> archsig_lang::check::CheckedBundle {
     let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";

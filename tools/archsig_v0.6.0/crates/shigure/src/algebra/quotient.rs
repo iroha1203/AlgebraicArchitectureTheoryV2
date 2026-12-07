@@ -5,6 +5,7 @@
 //! 先頭 `y` 係数の零化／可逆分岐によって局所閉層 `⋃ (V(eqs) ∩ D(invs))` を計算する。
 
 use crate::algebra::MonomialOrder;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::groebner::{GroebnerBasis, rabinowitsch_solve};
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::scalar::Rat;

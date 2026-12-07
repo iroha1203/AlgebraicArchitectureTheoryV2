@@ -213,7 +213,7 @@ mod tests {
             Json::Obj(object).canonical(),
             "{\"a\":3,\"z\":true,\"é\":\"line\\u000a\\\"\"}"
         );
-        assert_eq!(Json::obj([]).canonical(), "{}");
+        assert_eq!(Json::Obj(JsonObject::new()).canonical(), "{}");
     }
     #[test]
     fn updates_removals_retention_and_iteration_change_values_only() {

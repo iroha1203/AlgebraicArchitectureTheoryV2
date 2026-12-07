@@ -10,7 +10,9 @@ pub use object::JsonObject;
 /// UTF-8 の byte 順は Unicode scalar 順と一致する。
 #[derive(Debug, Eq)]
 pub enum Json {
+    Null,
     Bool(bool),
+    Int(i64),
     Nat(u64),
     Str(String),
     Arr(Vec<Json>),
@@ -19,16 +21,18 @@ pub enum Json {
     Obj(JsonObject),
 }
 
+const _: () = assert!(std::mem::size_of::<Json>() == 32);
+
 impl Json {
     pub fn str(s: impl Into<String>) -> Json {
         Json::Str(s.into())
     }
 
-    pub fn obj<const N: usize>(entries: [(&str, Json); N]) -> Json {
+    pub fn obj(entries: impl IntoIterator<Item = (impl Into<String>, Json)>) -> Json {
         Json::Obj(
             entries
                 .into_iter()
-                .map(|(k, v)| (k.to_owned(), v))
+                .map(|(k, v)| (k.into(), v))
                 .collect(),
         )
     }
@@ -222,7 +226,9 @@ impl Json {
         stacker::maybe_grow(64 * 1024, 1024 * 1024, || {
             checkpoint()?;
             match self {
+                Json::Null => emit("null")?,
                 Json::Bool(b) => emit(if *b { "true" } else { "false" })?,
+                Json::Int(n) => emit(&n.to_string())?,
                 Json::Nat(n) => emit(&n.to_string())?,
                 Json::Str(s) => emit_string(s, emit, checkpoint)?,
                 Json::Arr(items) => {
@@ -323,7 +329,9 @@ impl Json {
         stacker::maybe_grow(64 * 1024, 1024 * 1024, || {
             checkpoint()?;
             match self {
+                Json::Null => emit("null")?,
                 Json::Bool(b) => emit(if *b { "true" } else { "false" })?,
+                Json::Int(n) => emit(&n.to_string())?,
                 Json::Nat(n) => emit(&n.to_string())?,
                 Json::Str(s) => emit_string(s, emit, checkpoint)?,
                 Json::Arr(items) => {
@@ -465,10 +473,12 @@ fn write_string_controlled<E: InputError>(
 
 /// `sha256:` と小文字16進64桁。
 pub fn sha256_digest(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
     let hash = Sha256::digest(bytes);
-    let mut out = String::from("sha256:");
+    let mut out = String::with_capacity(7 + 64);
+    out.push_str("sha256:");
     for b in hash {
-        out.push_str(&format!("{b:02x}"));
+        let _ = write!(&mut out, "{b:02x}");
     }
     out
 }
@@ -497,7 +507,9 @@ fn take_children(j: &mut Json, stack: &mut Vec<Json>) {
 impl Clone for Json {
     fn clone(&self) -> Json {
         stacker::maybe_grow(64 * 1024, 1024 * 1024, || match self {
+            Json::Null => Json::Null,
             Json::Bool(b) => Json::Bool(*b),
+            Json::Int(n) => Json::Int(*n),
             Json::Nat(n) => Json::Nat(*n),
             Json::Str(s) => Json::Str(s.clone()),
             Json::Arr(items) => Json::Arr(items.clone()),
@@ -510,7 +522,9 @@ impl Clone for Json {
 impl PartialEq for Json {
     fn eq(&self, other: &Json) -> bool {
         stacker::maybe_grow(64 * 1024, 1024 * 1024, || match (self, other) {
+            (Json::Null, Json::Null) => true,
             (Json::Bool(a), Json::Bool(b)) => a == b,
+            (Json::Int(a), Json::Int(b)) => a == b,
             (Json::Nat(a), Json::Nat(b)) => a == b,
             (Json::Str(a), Json::Str(b)) => a == b,
             (Json::Arr(a), Json::Arr(b)) => a == b,

@@ -4,10 +4,12 @@ use crate::algebra::MonomialOrder;
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::scalar::Rat;
 use crate::ir::result::EmptyWitness;
-use crate::limits::ShigureLimits;
-use std::collections::BTreeSet;
+use crate::limits::{ShigureLimits, ShigureLimitsExt};
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+use std::sync::OnceLock;
 
-/// Buchberger 反復の安全上限（超過時は誤判定せず `AlgebraError::OutOfScope` を返す）。
+/// Buchberger 反復の安全上限（超過時は誤判定せず `AlgebraError::ResourceLimitExceeded` を返す）。
 pub use crate::limits::DEFAULT_MAX_BUCHBERGER_PAIRS;
 
 /// 元の生成元列 `F = [f_0, ..., f_{k-1}]` に対する表現 `poly = sum_i cofactors[i] * f_i` を保持する元。
@@ -17,13 +19,15 @@ pub struct TrackedPoly {
     pub cofactors: Vec<Poly<Rat>>,
 }
 
-/// Q 上の cofactor 追跡付き Gröbner 基底。
+/// Q 上の簡約 Gröbner 基底（membership / witness 要求時のみ cofactor を遅延追跡する）。
 #[derive(Clone, Debug)]
 pub struct GroebnerBasis {
     vars: VarOrder,
     order: MonomialOrder,
     originals: Vec<Poly<Rat>>,
-    basis: Vec<TrackedPoly>,
+    basis_polys: Vec<Poly<Rat>>,
+    basis_lms: Vec<Monomial>,
+    tracked: OnceLock<Vec<TrackedPoly>>,
 }
 
 /// ideal 所属判定の結果と検算済み witness（`target = sum_i cofactors[i] * originals[i] + remainder`）。
@@ -50,8 +54,124 @@ pub struct RabinowitschResult {
     pub basis: GroebnerBasis,
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+struct PairEntry {
+    lcm_deg: u64,
+    i: usize,
+    j: usize,
+    pair_idx: usize,
+}
+
+impl Ord for PairEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .lcm_deg
+            .cmp(&self.lcm_deg)
+            .then_with(|| other.i.cmp(&self.i))
+            .then_with(|| other.j.cmp(&self.j))
+            .then_with(|| other.pair_idx.cmp(&self.pair_idx))
+    }
+}
+
+impl PartialOrd for PairEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+struct ActivePair {
+    i: usize,
+    j: usize,
+    lcm: Monomial,
+    active: bool,
+}
+
+struct PairQueue {
+    all: Vec<ActivePair>,
+    heap: BinaryHeap<PairEntry>,
+}
+
+impl PairQueue {
+    fn new() -> Self {
+        Self {
+            all: Vec::new(),
+            heap: BinaryHeap::new(),
+        }
+    }
+
+    /// Gebauer-Möller 更新則（基準 B・M・F + 互いに素判定）で新基底元 `t` の臨界対を追加する。
+    fn update_gm(&mut self, basis_lms: &[Monomial], t: usize) {
+        let lm_t = &basis_lms[t];
+        let mut cands: Vec<(usize, Monomial)> = Vec::with_capacity(t);
+        for (i, lm_i) in basis_lms.iter().enumerate().take(t) {
+            cands.push((i, lm_i.lcm(lm_t)));
+        }
+
+        // 基準 M & F: 他の `(k, t)` の lcm が `(i, t)` の lcm を真に割り切るか、
+        // 同値で `k < i` ならば `(i, t)` は冗長なので除外する。
+        let mut keep_pair = vec![true; t];
+        for i in 0..t {
+            let lcm_it = &cands[i].1;
+            for (k, _) in cands.iter().enumerate().take(t) {
+                if k == i {
+                    continue;
+                }
+                let lcm_kt = &cands[k].1;
+                if lcm_kt.divides(lcm_it) && (lcm_kt != lcm_it || k < i) {
+                    keep_pair[i] = false;
+                    break;
+                }
+            }
+        }
+
+        // 基準 B: 既存ペア `(i, j)` を `lm_t` が割り切り、かつ `(i, t)`・`(j, t)` の lcm と異なれば除去。
+        for pair in &mut self.all {
+            if !pair.active {
+                continue;
+            }
+            if lm_t.divides(&pair.lcm)
+                && cands[pair.i].1 != pair.lcm
+                && cands[pair.j].1 != pair.lcm
+            {
+                pair.active = false;
+            }
+        }
+
+        // 基準 M/F 通過後に第 1 基準（先頭単項式が互いに素）を除外し優先度キューへ積む。
+        for (i, lcm) in cands {
+            if !keep_pair[i] || basis_lms[i].gcd_is_one(lm_t) {
+                continue;
+            }
+            let lcm_deg = lcm.total_degree();
+            let pair_idx = self.all.len();
+            self.all.push(ActivePair {
+                i,
+                j: t,
+                lcm,
+                active: true,
+            });
+            self.heap.push(PairEntry {
+                lcm_deg,
+                i,
+                j: t,
+                pair_idx,
+            });
+        }
+    }
+
+    fn pop_next(&mut self) -> Option<(usize, usize)> {
+        while let Some(entry) = self.heap.pop() {
+            if self.all[entry.pair_idx].active {
+                self.all[entry.pair_idx].active = false;
+                return Some((entry.i, entry.j));
+            }
+        }
+        None
+    }
+}
+
 impl GroebnerBasis {
-    /// 与えられた生成元列から cofactor 追跡付きの簡約 Gröbner 基底を構成する。
+    /// 与えられた生成元列から簡約 Gröbner 基底を構成する。
     pub fn compute(
         generators: &[Poly<Rat>],
         vars: VarOrder,
@@ -89,27 +209,16 @@ impl GroebnerBasis {
             limits.check_poly(g, "groebner_input")?;
         }
         let max_pairs = limits.max_buchberger_pairs;
-        let k = generators.len();
-        let zero_p = Poly::zero(n, Rat::zero());
-        let one_p = Poly::one(n, Rat::zero());
 
-        let mut basis: Vec<TrackedPoly> = Vec::new();
+        let mut basis_polys: Vec<Poly<Rat>> = Vec::new();
         let mut basis_lms: Vec<Monomial> = Vec::new();
-        for (i, g) in generators.iter().enumerate() {
+        let mut pairs = PairQueue::new();
+        for g in generators {
             if g.is_zero() {
                 continue;
             }
-            let mut cofactors = vec![zero_p.clone(); k];
-            cofactors[i] = one_p.clone();
-            let tracked = make_monic(
-                TrackedPoly {
-                    poly: g.clone(),
-                    cofactors,
-                },
-                order,
-                limits,
-            )?;
-            let Some((lm, _)) = tracked.poly.leading_term(order) else {
+            let monic = make_monic_poly(g.clone(), order, limits)?;
+            let Some((lm, _)) = monic.leading_term(order) else {
                 continue;
             };
             let lm = lm.clone();
@@ -118,24 +227,19 @@ impl GroebnerBasis {
                     vars,
                     order,
                     originals: generators.to_vec(),
-                    basis: vec![tracked],
+                    basis_polys: vec![monic],
+                    basis_lms: vec![lm],
+                    tracked: OnceLock::new(),
                 });
             }
-            basis.push(tracked);
+            let t = basis_polys.len();
+            basis_polys.push(monic);
             basis_lms.push(lm);
+            pairs.update_gm(&basis_lms, t);
         }
-
-        let mut pairs: Vec<(usize, usize, u64)> = Vec::new();
-        for i in 0..basis.len() {
-            for j in (i + 1)..basis.len() {
-                let deg = basis_lms[i].lcm(&basis_lms[j]).total_degree();
-                pairs.push((i, j, deg));
-            }
-        }
-        let mut handled: BTreeSet<(usize, usize)> = BTreeSet::new();
 
         let mut processed = 0usize;
-        while let Some((i, j)) = pop_min_degree_pair(&mut pairs) {
+        while let Some((i, j)) = pairs.pop_next() {
             crate::control::check_cancelled("groebner")?;
             processed += 1;
             if processed > max_pairs {
@@ -146,56 +250,47 @@ impl GroebnerBasis {
                     detail: format!("Groebner basis computation exceeded pair limit ({max_pairs})"),
                 });
             }
-            let pair_key = if i < j { (i, j) } else { (j, i) };
-            let lm_i = &basis_lms[i];
-            let lm_j = &basis_lms[j];
-            // Buchberger 第 1 基準（先頭単項式が互いに素なら S 多項式は 0 へ簡約される）。
-            if lm_i.gcd_is_one(lm_j) {
-                handled.insert(pair_key);
-                continue;
-            }
-            // Buchberger 第 2 基準（既処理ペアのみを参照するため循環スキップ不能）。
-            let lcm_ij = lm_i.lcm(lm_j);
-            if chain_criterion_applies(&basis_lms, i, j, &lcm_ij, &handled) {
-                handled.insert(pair_key);
-                continue;
-            }
 
-            let s_poly = s_polynomial(&basis[i], &basis[j], order, limits)?;
-            let reduced = reduce_tracked(&s_poly, &basis, order, limits)?;
-            handled.insert(pair_key);
-            if !reduced.poly.is_zero() {
-                let monic = make_monic(reduced, order, limits)?;
-                let Some((new_lm, _)) = monic.poly.leading_term(order) else {
+            let s_poly = s_polynomial_poly(
+                &basis_polys[i],
+                &basis_lms[i],
+                &basis_polys[j],
+                &basis_lms[j],
+                order,
+                limits,
+            )?;
+            let reduced = reduce_poly_only(&s_poly, &basis_polys, &basis_lms, order, limits)?;
+            if !reduced.is_zero() {
+                let monic = make_monic_poly(reduced, order, limits)?;
+                let Some((new_lm, _)) = monic.leading_term(order) else {
                     continue;
                 };
                 let new_lm = new_lm.clone();
-                let is_unit = new_lm.is_one();
-                let new_idx = basis.len();
-                for (prev, prev_lm) in basis_lms.iter().enumerate() {
-                    let deg = prev_lm.lcm(&new_lm).total_degree();
-                    pairs.push((prev, new_idx, deg));
-                }
-                basis.push(monic);
-                basis_lms.push(new_lm);
-                if is_unit {
-                    let unit = basis.pop().expect("unit polynomial was just pushed");
+                if new_lm.is_one() {
                     return Ok(Self {
                         vars,
                         order,
                         originals: generators.to_vec(),
-                        basis: vec![unit],
+                        basis_polys: vec![monic],
+                        basis_lms: vec![new_lm],
+                        tracked: OnceLock::new(),
                     });
                 }
+                let new_idx = basis_polys.len();
+                basis_polys.push(monic);
+                basis_lms.push(new_lm);
+                pairs.update_gm(&basis_lms, new_idx);
             }
         }
 
-        let reduced_basis = inter_reduce(basis, order, limits)?;
+        let (reduced_polys, reduced_lms) = inter_reduce_polys(basis_polys, basis_lms, order, limits)?;
         Ok(Self {
             vars,
             order,
             originals: generators.to_vec(),
-            basis: reduced_basis,
+            basis_polys: reduced_polys,
+            basis_lms: reduced_lms,
+            tracked: OnceLock::new(),
         })
     }
 
@@ -212,15 +307,20 @@ impl GroebnerBasis {
     }
 
     pub fn basis_polys(&self) -> Vec<&Poly<Rat>> {
-        self.basis.iter().map(|t| &t.poly).collect()
+        self.basis_polys.iter().collect()
     }
 
     pub fn contains_one(&self) -> bool {
-        self.basis.iter().any(|t| {
-            t.poly
-                .leading_term(self.order)
-                .is_some_and(|(m, _)| m.is_one())
-        })
+        self.basis_lms.iter().any(Monomial::is_one)
+    }
+
+    fn ensure_tracked(&self, limits: &ShigureLimits) -> Result<&[TrackedPoly], AlgebraError> {
+        if let Some(cached) = self.tracked.get() {
+            return Ok(cached.as_slice());
+        }
+        let built = compute_tracked_basis(&self.originals, &self.vars, self.order, limits)?;
+        let _ = self.tracked.set(built);
+        Ok(self.tracked.get().expect("tracked basis was just populated"))
     }
 
     /// 対象多項式 `target` の ideal 所属を判定し、元の生成元に対する witness
@@ -242,14 +342,15 @@ impl GroebnerBasis {
             });
         }
         limits.check_poly(target, "groebner_membership_target")?;
+        let tracked_basis = self.ensure_tracked(limits)?;
         let n = self.vars.len();
         let k = self.originals.len();
         let zero_p = Poly::zero(n, Rat::zero());
         let (remainder, quotients) =
-            divide_with_quotients(target, &self.basis, self.order, limits)?;
+            divide_with_quotients(target, tracked_basis, self.order, limits)?;
 
         let mut cofactors = vec![zero_p; k];
-        for (q, g) in quotients.iter().zip(&self.basis) {
+        for (q, g) in quotients.iter().zip(tracked_basis) {
             if q.is_zero() {
                 continue;
             }
@@ -324,9 +425,85 @@ impl GroebnerBasis {
             });
         }
         limits.check_poly(target, "groebner_normal_form")?;
-        let (rem, _) = divide_with_quotients(target, &self.basis, self.order, limits)?;
-        Ok(rem)
+        reduce_poly_only(target, &self.basis_polys, &self.basis_lms, self.order, limits)
     }
+}
+
+/// cofactor 追跡付きの Gröbner 基底計算（membership / empty_witness 要求時のみ遅延実行）。
+fn compute_tracked_basis(
+    generators: &[Poly<Rat>],
+    vars: &VarOrder,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<Vec<TrackedPoly>, AlgebraError> {
+    let n = vars.len();
+    let max_pairs = limits.max_buchberger_pairs;
+    let k = generators.len();
+    let zero_p = Poly::zero(n, Rat::zero());
+    let one_p = Poly::one(n, Rat::zero());
+
+    let mut basis: Vec<TrackedPoly> = Vec::new();
+    let mut basis_lms: Vec<Monomial> = Vec::new();
+    let mut pairs = PairQueue::new();
+    for (i, g) in generators.iter().enumerate() {
+        if g.is_zero() {
+            continue;
+        }
+        let mut cofactors = vec![zero_p.clone(); k];
+        cofactors[i] = one_p.clone();
+        let tracked = make_monic(
+            TrackedPoly {
+                poly: g.clone(),
+                cofactors,
+            },
+            order,
+            limits,
+        )?;
+        let Some((lm, _)) = tracked.poly.leading_term(order) else {
+            continue;
+        };
+        let lm = lm.clone();
+        if lm.is_one() {
+            return Ok(vec![tracked]);
+        }
+        let t = basis.len();
+        basis.push(tracked);
+        basis_lms.push(lm);
+        pairs.update_gm(&basis_lms, t);
+    }
+
+    let mut processed = 0usize;
+    while let Some((i, j)) = pairs.pop_next() {
+        crate::control::check_cancelled("groebner")?;
+        processed += 1;
+        if processed > max_pairs {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_buchberger_pairs".to_owned(),
+                limit: max_pairs as u64,
+                observed: processed as u64,
+                detail: format!("Groebner basis computation exceeded pair limit ({max_pairs})"),
+            });
+        }
+
+        let s_poly = s_polynomial_tracked(&basis[i], &basis_lms[i], &basis[j], &basis_lms[j], order, limits)?;
+        let reduced = reduce_tracked(&s_poly, &basis, &basis_lms, None, order, limits)?;
+        if !reduced.poly.is_zero() {
+            let monic = make_monic(reduced, order, limits)?;
+            let Some((new_lm, _)) = monic.poly.leading_term(order) else {
+                continue;
+            };
+            let new_lm = new_lm.clone();
+            if new_lm.is_one() {
+                return Ok(vec![monic]);
+            }
+            let new_idx = basis.len();
+            basis.push(monic);
+            basis_lms.push(new_lm);
+            pairs.update_gm(&basis_lms, new_idx);
+        }
+    }
+
+    inter_reduce_tracked(basis, basis_lms, order, limits)
 }
 
 /// Rabinowitsch 補助変数 `u_j` と式 `u_j * g_j - 1 = 0` を用いて
@@ -432,6 +609,23 @@ fn fresh_aux_name(vars: &VarOrder, idx: usize) -> String {
     candidate
 }
 
+fn make_monic_poly(
+    mut poly: Poly<Rat>,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    let Some((_, lc)) = poly.leading_term(order) else {
+        return Ok(poly);
+    };
+    if lc.is_one() {
+        return Ok(poly);
+    }
+    let inv = lc.inv().expect("leading coefficient is nonzero");
+    poly = poly.scale(&inv);
+    limits.check_poly(&poly, "groebner_make_monic")?;
+    Ok(poly)
+}
+
 fn make_monic(
     mut tracked: TrackedPoly,
     order: MonomialOrder,
@@ -453,45 +647,154 @@ fn make_monic(
     Ok(tracked)
 }
 
-fn s_polynomial(
+/// monic な正規化済み多項式ペアに対する S-多項式（逆数除算を省略する）。
+fn s_polynomial_poly(
+    a: &Poly<Rat>,
+    lm_a: &Monomial,
+    b: &Poly<Rat>,
+    lm_b: &Monomial,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    let lcm = lm_a.lcm(lm_b);
+    let m_a = lcm.div_exact(lm_a).expect("lcm divisible by lm_a");
+    let m_b = lcm.div_exact(lm_b).expect("lcm divisible by lm_b");
+    let (_, lc_a) = a.leading_term(order).expect("S-poly a nonzero");
+    let (_, lc_b) = b.leading_term(order).expect("S-poly b nonzero");
+    let mut out = if lc_a.is_one() {
+        a.checked_mul_term(&m_a, lc_a)?
+    } else {
+        let inv_a = lc_a.inv().expect("lc_a nonzero");
+        a.checked_mul_term(&m_a, &inv_a)?
+    };
+    let factor_b = if lc_b.is_one() {
+        lc_b.clone()
+    } else {
+        lc_b.inv().expect("lc_b nonzero")
+    };
+    out.checked_sub_mul_term_assign_bounded(b, &m_b, &factor_b, limits, "groebner_s_poly")?;
+    Ok(out)
+}
+
+fn s_polynomial_tracked(
     a: &TrackedPoly,
+    lm_a: &Monomial,
     b: &TrackedPoly,
+    lm_b: &Monomial,
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<TrackedPoly, AlgebraError> {
-    let (lm_a, lc_a) = a
+    let (_, lc_a) = a
         .poly
         .leading_term(order)
         .expect("S-polynomial requires nonzero polynomials");
-    let (lm_b, lc_b) = b
+    let (_, lc_b) = b
         .poly
         .leading_term(order)
         .expect("S-polynomial requires nonzero polynomials");
     let lcm = lm_a.lcm(lm_b);
     let m_a = lcm.div_exact(lm_a).expect("lcm divisible by lm_a");
     let m_b = lcm.div_exact(lm_b).expect("lcm divisible by lm_b");
-    let inv_a = lc_a.inv().expect("lc_a nonzero");
-    let inv_b = lc_b.inv().expect("lc_b nonzero");
+    let inv_a = if lc_a.is_one() {
+        lc_a.clone()
+    } else {
+        lc_a.inv().expect("lc_a nonzero")
+    };
+    let inv_b = if lc_b.is_one() {
+        lc_b.clone()
+    } else {
+        lc_b.inv().expect("lc_b nonzero")
+    };
 
-    let poly = a
-        .poly
-        .checked_mul_term(&m_a, &inv_a)?
-        .sub(&b.poly.checked_mul_term(&m_b, &inv_b)?);
-    limits.check_poly(&poly, "groebner_s_poly")?;
+    let mut poly = a.poly.checked_mul_term(&m_a, &inv_a)?;
+    poly.checked_sub_mul_term_assign_bounded(&b.poly, &m_b, &inv_b, limits, "groebner_s_poly")?;
     let mut cofactors = Vec::with_capacity(a.cofactors.len());
     for (ca, cb) in a.cofactors.iter().zip(&b.cofactors) {
-        let left = ca.checked_mul_term(&m_a, &inv_a)?;
-        let right = cb.checked_mul_term(&m_b, &inv_b)?;
-        let diff = left.sub(&right);
-        limits.check_poly(&diff, "groebner_s_poly_cofactor")?;
+        let mut diff = ca.checked_mul_term(&m_a, &inv_a)?;
+        diff.checked_sub_mul_term_assign_bounded(
+            cb,
+            &m_b,
+            &inv_b,
+            limits,
+            "groebner_s_poly_cofactor",
+        )?;
         cofactors.push(diff);
     }
     Ok(TrackedPoly { poly, cofactors })
 }
 
+fn reduce_poly_only(
+    target: &Poly<Rat>,
+    basis: &[Poly<Rat>],
+    basis_lms: &[Monomial],
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    reduce_poly_only_skip(target, basis, basis_lms, None, order, limits)
+}
+
+fn reduce_poly_only_skip(
+    target: &Poly<Rat>,
+    basis: &[Poly<Rat>],
+    basis_lms: &[Monomial],
+    skip_idx: Option<usize>,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<Poly<Rat>, AlgebraError> {
+    let n = target.num_vars();
+    let mut p = target.clone();
+    let mut rem = Poly::zero(n, Rat::zero());
+    let mut red_steps = 0usize;
+
+    while let Some((lm_p, lc_p)) = p.leading_term(order) {
+        red_steps += 1;
+        if red_steps & 63 == 0 {
+            crate::control::check_cancelled("groebner_reduce")?;
+        }
+        let lm_p = lm_p.clone();
+        let lc_p = lc_p.clone();
+        let mut divided = false;
+        for (idx, (g, lm_g)) in basis.iter().zip(basis_lms).enumerate() {
+            if skip_idx == Some(idx) {
+                continue;
+            }
+            if let Some(q_mono) = lm_p.div_exact(lm_g) {
+                let lc_g = g
+                    .leading_term(order)
+                    .map(|(_, c)| c)
+                    .expect("divisor in basis is nonzero");
+                let q_coeff = if lc_g.is_one() {
+                    lc_p.clone()
+                } else {
+                    let q = (&lc_p / lc_g).expect("divisor leading coeff nonzero");
+                    limits.check_rat_bits(&q, "groebner_reduce_quotient")?;
+                    q
+                };
+                p.checked_sub_mul_term_assign_bounded(
+                    g,
+                    &q_mono,
+                    &q_coeff,
+                    limits,
+                    "groebner_reduce",
+                )?;
+                divided = true;
+                break;
+            }
+        }
+        if !divided {
+            p.remove_term(&lm_p);
+            rem.add_term(lm_p, lc_p);
+            limits.check_poly(&rem, "groebner_reduce_rem")?;
+        }
+    }
+    Ok(rem)
+}
+
 fn reduce_tracked(
     target: &TrackedPoly,
     basis: &[TrackedPoly],
+    basis_lms: &[Monomial],
+    skip_idx: Option<usize>,
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<TrackedPoly, AlgebraError> {
@@ -509,12 +812,23 @@ fn reduce_tracked(
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
         let mut divided = false;
-        for g in basis {
-            if let Some((lm_g, lc_g)) = g.poly.leading_term(order)
-                && let Some(q_mono) = lm_p.div_exact(lm_g)
-            {
-                let q_coeff = (&lc_p / lc_g).expect("divisor leading coeff nonzero");
-                limits.check_rat_bits(&q_coeff, "groebner_reduce_quotient")?;
+        for (idx, (g, lm_g)) in basis.iter().zip(basis_lms).enumerate() {
+            if skip_idx == Some(idx) {
+                continue;
+            }
+            if let Some(q_mono) = lm_p.div_exact(lm_g) {
+                let lc_g = g
+                    .poly
+                    .leading_term(order)
+                    .map(|(_, c)| c)
+                    .expect("divisor in basis is nonzero");
+                let q_coeff = if lc_g.is_one() {
+                    lc_p.clone()
+                } else {
+                    let q = (&lc_p / lc_g).expect("divisor leading coeff nonzero");
+                    limits.check_rat_bits(&q, "groebner_reduce_quotient")?;
+                    q
+                };
                 p.checked_sub_mul_term_assign_bounded(
                     &g.poly,
                     &q_mono,
@@ -574,8 +888,13 @@ fn divide_with_quotients(
             if let Some((lm_g, lc_g)) = g.poly.leading_term(order)
                 && let Some(q_mono) = lm_p.div_exact(lm_g)
             {
-                let q_coeff = (&lc_p / lc_g).expect("divisor leading coeff nonzero");
-                limits.check_rat_bits(&q_coeff, "groebner_divide_quotient")?;
+                let q_coeff = if lc_g.is_one() {
+                    lc_p.clone()
+                } else {
+                    let q = (&lc_p / lc_g).expect("divisor leading coeff nonzero");
+                    limits.check_rat_bits(&q, "groebner_divide_quotient")?;
+                    q
+                };
                 p.checked_sub_mul_term_assign_bounded(
                     &g.poly,
                     &q_mono,
@@ -599,91 +918,80 @@ fn divide_with_quotients(
     Ok((rem, quotients))
 }
 
-fn pop_min_degree_pair(pairs: &mut Vec<(usize, usize, u64)>) -> Option<(usize, usize)> {
-    if pairs.is_empty() {
-        return None;
-    }
-    let mut best_pos = 0usize;
-    let mut best_deg = pairs[0].2;
-    for (pos, &(_, _, deg)) in pairs.iter().enumerate().skip(1) {
-        if deg < best_deg {
-            best_deg = deg;
-            best_pos = pos;
-        }
-    }
-    let (i, j, _) = pairs.swap_remove(best_pos);
-    Some((i, j))
-}
-
-fn chain_criterion_applies(
-    basis_lms: &[Monomial],
-    i: usize,
-    j: usize,
-    lcm_ij: &Monomial,
-    handled: &BTreeSet<(usize, usize)>,
-) -> bool {
-    for (k, lm_k) in basis_lms.iter().enumerate() {
-        if k == i || k == j {
+fn inter_reduce_polys(
+    basis: Vec<Poly<Rat>>,
+    basis_lms: Vec<Monomial>,
+    order: MonomialOrder,
+    limits: &ShigureLimits,
+) -> Result<(Vec<Poly<Rat>>, Vec<Monomial>), AlgebraError> {
+    let mut minimal: Vec<(Poly<Rat>, Monomial)> = Vec::new();
+    for (i, (candidate, lm_i)) in basis.into_iter().zip(&basis_lms).enumerate() {
+        if candidate.is_zero() {
             continue;
         }
-        if lm_k.divides(lcm_ij) {
-            let pair_ik = if i < k { (i, k) } else { (k, i) };
-            let pair_jk = if j < k { (j, k) } else { (k, j) };
-            if handled.contains(&pair_ik) && handled.contains(&pair_jk) {
-                return true;
-            }
+        let redundant = basis_lms.iter().enumerate().any(|(j, lm_j)| {
+            i != j && lm_j.divides(lm_i) && (lm_j != lm_i || j < i)
+        });
+        if !redundant {
+            minimal.push((make_monic_poly(candidate, order, limits)?, lm_i.clone()));
         }
     }
-    false
+
+    let (mut polys, mut lms): (Vec<_>, Vec<_>) = minimal.into_iter().unzip();
+    let len = polys.len();
+    for i in 0..len {
+        let reduced = reduce_poly_only_skip(&polys[i], &polys, &lms, Some(i), order, limits)?;
+        let next = make_monic_poly(reduced, order, limits)?;
+        if let Some((lm, _)) = next.leading_term(order) {
+            lms[i] = lm.clone();
+        }
+        polys[i] = next;
+    }
+
+    let mut pairs: Vec<(Poly<Rat>, Monomial)> = polys
+        .into_iter()
+        .zip(lms)
+        .filter(|(p, _)| !p.is_zero())
+        .collect();
+    pairs.sort_by(|a, b| a.1.cmp_order(&b.1, order));
+    Ok(pairs.into_iter().unzip())
 }
 
-fn inter_reduce(
+fn inter_reduce_tracked(
     basis: Vec<TrackedPoly>,
+    basis_lms: Vec<Monomial>,
     order: MonomialOrder,
     limits: &ShigureLimits,
 ) -> Result<Vec<TrackedPoly>, AlgebraError> {
-    let mut minimal: Vec<TrackedPoly> = Vec::new();
-    for (i, candidate) in basis.iter().enumerate() {
-        let Some((lm_i, _)) = candidate.poly.leading_term(order) else {
+    let mut minimal: Vec<(TrackedPoly, Monomial)> = Vec::new();
+    for (i, (candidate, lm_i)) in basis.into_iter().zip(&basis_lms).enumerate() {
+        if candidate.poly.is_zero() {
             continue;
-        };
-        let redundant = basis.iter().enumerate().any(|(j, other)| {
-            if i == j {
-                return false;
-            }
-            let Some((lm_j, _)) = other.poly.leading_term(order) else {
-                return false;
-            };
-            lm_j.divides(lm_i) && (lm_j != lm_i || j < i)
+        }
+        let redundant = basis_lms.iter().enumerate().any(|(j, lm_j)| {
+            i != j && lm_j.divides(lm_i) && (lm_j != lm_i || j < i)
         });
         if !redundant {
-            minimal.push(make_monic(candidate.clone(), order, limits)?);
+            minimal.push((make_monic(candidate, order, limits)?, lm_i.clone()));
         }
     }
 
-    let mut reduced = minimal;
-    for i in 0..reduced.len() {
-        let others: Vec<TrackedPoly> = reduced
-            .iter()
-            .enumerate()
-            .filter(|&(j, _)| j != i)
-            .map(|(_, g)| g.clone())
-            .collect();
-        let next = make_monic(
-            reduce_tracked(&reduced[i], &others, order, limits)?,
-            order,
-            limits,
-        )?;
+    let (mut reduced, mut lms): (Vec<_>, Vec<_>) = minimal.into_iter().unzip();
+    let len = reduced.len();
+    for i in 0..len {
+        let step = reduce_tracked(&reduced[i], &reduced, &lms, Some(i), order, limits)?;
+        let next = make_monic(step, order, limits)?;
+        if let Some((lm, _)) = next.poly.leading_term(order) {
+            lms[i] = lm.clone();
+        }
         reduced[i] = next;
     }
-    reduced.retain(|g| !g.poly.is_zero());
-    reduced.sort_by(|a, b| {
-        let ma = a.poly.leading_term(order).map(|(m, _)| m);
-        let mb = b.poly.leading_term(order).map(|(m, _)| m);
-        match (ma, mb) {
-            (Some(x), Some(y)) => x.cmp_order(y, order),
-            _ => std::cmp::Ordering::Equal,
-        }
-    });
-    Ok(reduced)
+
+    let mut pairs: Vec<(TrackedPoly, Monomial)> = reduced
+        .into_iter()
+        .zip(lms)
+        .filter(|(g, _)| !g.poly.is_zero())
+        .collect();
+    pairs.sort_by(|a, b| a.1.cmp_order(&b.1, order));
+    Ok(pairs.into_iter().map(|(g, _)| g).collect())
 }

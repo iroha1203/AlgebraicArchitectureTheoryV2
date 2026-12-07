@@ -1,77 +1,18 @@
 //! Stage B-3 統合テスト（後半）: `compose` モード 4 (`--internal-replace`)・
 //! モード 5 (`--migrate`)・モード 6 (`--compare-reading`)・中断・決定論性・キャッシュ。
 
+mod common;
+
+use common::{TempDir, compile_multi};
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
 use archsig_ir::{
-    NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, resolve_exit_code,
+    NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt,
+    resolve_exit_code,
 };
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_compose_adv_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-fn compile_multi(schema: &str, laws: &[(&str, &str)], map: &str) -> UnifiedIr {
-    let law_list = laws
-        .iter()
-        .map(|(n, _)| format!("\"{n}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let ws = format!(
-        "workspace T {{\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [{law_list}];\n  maps [\"a.archmap\"];\n}}\n"
-    );
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let mut files = vec![f0.clone(), f1.clone()];
-    let mut next_id = 2usize;
-    let mut law_asts = Vec::new();
-    for (name, src) in laws {
-        let f = SourceFile::new(next_id, (*name).to_owned(), (*src).to_owned());
-        next_id += 1;
-        files.push(f.clone());
-        law_asts.push(parse_law_file(&f).unwrap());
-    }
-    let fm = SourceFile::new(next_id, "a.archmap".to_owned(), map.to_owned());
-    files.push(fm.clone());
-
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let m = parse_archmap_file(&fm).unwrap();
-    let bundle = check_bundle(files, &w, &[s], &law_asts, &[m], None).unwrap();
-    archsig_ir::lower_bundle(&bundle, None).unwrap()
-}
 
 fn run_compose_ctl(
     ir: &UnifiedIr,

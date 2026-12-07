@@ -12,7 +12,7 @@ use crate::ir::diagnostics::{
     NerveFaceSpec, SupportedNerveSpec,
 };
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::{
+use crate::ir::result::deformation_artin::{
     CollisionMayerVietorisResult, DimensionProbePointResult, DimensionRealizationResult,
 };
 use crate::ir::term::{CoeffDomain, PolyExpr};

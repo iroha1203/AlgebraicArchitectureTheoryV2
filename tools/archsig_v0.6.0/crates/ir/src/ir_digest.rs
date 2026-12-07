@@ -1,6 +1,6 @@
 //! 8 コンポーネント `UnifiedIr` の正規 SHA-256 ダイジェスト算出（`Span` 非依存・`Debug` 書式非依存）。
 
-use crate::json_wire::WireJson;
+use crate::json_wire::{WireJson, WireJsonExt};
 use crate::lower::lower_value_expr;
 use crate::model::{FieldState, IrValue, UnifiedIr};
 use crate::typed::{

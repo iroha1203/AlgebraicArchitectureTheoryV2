@@ -6,7 +6,7 @@ use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::diagnostics::{CoeffChangeComparisonSpec, ExplicitZComplexSpec};
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_phase4::{CoeffChangeResult, ExplicitComplexChangeResult};
+use crate::ir::result::deformation_artin::{CoeffChangeResult, ExplicitComplexChangeResult};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::diagnostics::{
     ComputedNerve, DiagnosticComplexData, build_diagnostic_complex, evaluate_complex_over_domain,

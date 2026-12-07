@@ -1,6 +1,7 @@
 //! 変数順序 `VarOrder`・名前空間束縛 `ExprBindings`・`PolyExpr` 展開・多項式エラー型。
 
 use crate::algebra::poly::Poly;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::term::{PolyExpr, ScalarLit};
 use archsig_common::prime::is_prime;

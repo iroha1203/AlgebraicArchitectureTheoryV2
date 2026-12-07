@@ -1,0 +1,568 @@
+//! 経路 5: `solve` が `Refuted` 時の自動診断＋`--diagnose`（`interaction` / `integer_obstruction` / `lift` / `artin`）。
+
+use crate::shigure_bridge::{build_shigure_provenance, run_shigure_guarded};
+use crate::solve::algebraic_finalize::affine_row_from_poly_q;
+use crate::solve::lower::LoweredSolveProblem;
+use archsig_common::control::Signal;
+use archsig_eval::EvalError;
+use archsig_ir::{BackendKind, Finding, FindingKind, IrResult, Severity, WireJson};
+use archsig_shigure::algebra::interaction::{
+    analyze_coordinate_interaction, require_closed_for_interaction,
+};
+use archsig_shigure::algebra::linear::{AffineSolutionQ, solve_affine_q};
+use archsig_shigure::algebra::poly::{AlgebraError, Poly, VarOrder};
+use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::algebra::snf::SnfFactorizationZ;
+use archsig_shigure::ir::artin::{ArtinTaskSpec, validate_artin_task};
+use archsig_shigure::ir::change::NamedPoly;
+use archsig_shigure::ir::int_obs::{
+    IntObsComplexSpec, IntObsPeriodBoundSpec, IntObsRepairCheckSpec, IntObsTaskSpec,
+    validate_int_obs_task,
+};
+use archsig_shigure::ir::lift::{LiftTaskSpec, SquareZeroSpec, validate_lift_task};
+use archsig_shigure::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
+use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
+use archsig_shigure::{solve_artin_task, solve_integer_obstruction_task, solve_lift_task};
+use num_bigint::BigInt;
+use std::collections::BTreeMap;
+
+pub(crate) struct DiagnoseInput<'a> {
+    pub(crate) prob: &'a LoweredSolveProblem,
+    pub(crate) var_order: &'a VarOrder,
+    pub(crate) eqs_q: &'a [Poly<Rat>],
+    pub(crate) z_affine: Option<(Vec<Vec<BigInt>>, Vec<BigInt>)>,
+    pub(crate) has_open_conditions: bool,
+    pub(crate) has_ineq: bool,
+    pub(crate) explicit_diagnose: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct DiagnoseOutput {
+    pub(crate) backends: Vec<BackendKind>,
+    pub(crate) findings: Vec<Finding>,
+    pub(crate) certificates: BTreeMap<String, WireJson>,
+}
+
+pub(crate) enum DiagnoseOutcome {
+    Done(DiagnoseOutput),
+    Interrupted { signal: Signal, detail: String },
+}
+
+pub(crate) fn diagnose_refuted(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    input: DiagnoseInput<'_>,
+) -> IrResult<DiagnoseOutcome> {
+    let mut out = DiagnoseOutput::default();
+    let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::G141F10F12]);
+    if prov.origins.is_empty() {
+        prov = Provenance::new(
+            vec![SourceRef::new("solve_diagnose", OriginKind::StaticAnalysis)],
+            vec![MathClause::G141F10F12],
+        );
+    }
+
+    // 1. `interaction`（開条件や不等式を含む場合は閉条件へ丸めず非混同記録）
+    if let Err(EvalError::Interrupted { signal, detail }) = run_interaction_diagnosis(
+        ctx,
+        input.prob,
+        input.var_order,
+        input.eqs_q,
+        &input,
+        &mut out,
+    ) {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+    }
+
+    // 2. `integer_obstruction`（Z 上で有理可解・整数不可解な場合）
+    if let Some((mat, rhs)) = &input.z_affine
+        && let Err(EvalError::Interrupted { signal, detail }) =
+            run_integer_obstruction_diagnosis(ctx, input.prob, mat, rhs, &prov, &mut out)
+    {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+    }
+
+    // 3. `--diagnose` 指定時は `lift` と `artin` による高次/接障害診断も実行
+    if input.explicit_diagnose
+        && let Err(EvalError::Interrupted { signal, detail }) =
+            run_lift_and_artin_diagnosis(ctx, &input, &prov, &mut out)
+    {
+        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+    }
+
+    Ok(DiagnoseOutcome::Done(out))
+}
+
+fn run_interaction_diagnosis(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    var_order: &VarOrder,
+    eqs_q: &[Poly<Rat>],
+    input: &DiagnoseInput<'_>,
+    out: &mut DiagnoseOutput,
+) -> Result<(), EvalError> {
+    if input.has_open_conditions {
+        if let Err(reason) = require_closed_for_interaction(true) {
+            out.certificates.insert(
+                "interaction".to_owned(),
+                reason.to_json());
+            if input.explicit_diagnose {
+                out.findings.push(Finding {
+                    id: "f_diag_open_inter".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Info,
+                    code: reason.code().to_owned(),
+                    title: "開条件（invertible）を含むため閉条件相互作用解析へ丸めません"
+                        .to_owned(),
+                    detail: reason.to_json(),
+                    locations: Vec::new(),
+                });
+            }
+        }
+        return Ok(());
+    }
+
+    if !eqs_q.is_empty()
+        && !input.has_ineq
+        && let Ok(summary) = analyze_coordinate_interaction(eqs_q, var_order)
+    {
+        out.backends.push(BackendKind::Interaction);
+        let wire = summary.to_json();
+        out.certificates
+            .insert("interaction".to_owned(), wire.clone());
+        let min_sub = summary
+            .minimal_failing_subsets
+            .iter()
+            .map(|s| format!("[{}]", s.join(", ")))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let title = if summary.minimal_failing_subsets.is_empty() {
+            format!(
+                "{}: 座標面相互作用解析（r={:?}）",
+                prob.change_qname, summary.max_vanishing_subset_size
+            )
+        } else {
+            format!("極小不成立変数部分族: {min_sub}")
+        };
+        out.findings.push(Finding {
+            id: "f_diag_interaction".to_owned(),
+            kind: FindingKind::Obstruction,
+            severity: Severity::Info,
+            code: "interaction_analysis".to_owned(),
+            title,
+            detail: wire,
+            locations: Vec::new(),
+        });
+    }
+
+    // 等式制約ラベル単位の極小不整合部分族（線形矛盾時）
+    if !input.has_ineq && eqs_q.len() > 1 && eqs_q.iter().all(Poly::is_affine) {
+        let mus_labels = compute_affine_mus_labels(ctx, prob, eqs_q, var_order.len())?;
+        if !mus_labels.is_empty() {
+            out.certificates.insert(
+                "minimal_unsatisfiable_constraints".to_owned(),
+                WireJson::Arr(mus_labels.iter().cloned().map(WireJson::Str).collect()),
+            );
+            if !out.backends.contains(&BackendKind::Interaction) {
+                out.backends.push(BackendKind::Interaction);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn run_integer_obstruction_diagnosis(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    mat: &[Vec<BigInt>],
+    rhs: &[BigInt],
+    prov: &Provenance,
+    out: &mut DiagnoseOutput,
+) -> Result<(), EvalError> {
+    let m = mat.len();
+    let n = mat.first().map_or(0, Vec::len);
+    if m == 0 || n == 0 || m > ctx.ir.limits.max_int_obs_dim || n > ctx.ir.limits.max_int_obs_dim {
+        return Ok(());
+    }
+
+    // 有理可解かつ整数不可解の判定
+    let mat_q: Vec<Vec<Rat>> = mat
+        .iter()
+        .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
+        .collect();
+    let rhs_q: Vec<Rat> = rhs.iter().map(|v| Rat::from_int(v.clone())).collect();
+    match run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat_q, &rhs_q, n)) {
+        Ok(Ok(AffineSolutionQ::Consistent { .. })) => {}
+        Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+            return Err(EvalError::interrupted(signal, detail));
+        }
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        _ => return Ok(()),
+    }
+
+    let mut dims = vec![n, m];
+    let mut diffs = BTreeMap::from([(
+        0usize,
+        mat.iter()
+            .map(|r| r.iter().map(|v| ScalarLit::int(v.clone())).collect())
+            .collect(),
+    )]);
+
+    // m >= 2 の場合は ker(mat^T) から忠実な d^1 (d^1 d^0 = 0 かつ d^1 rhs = 0) を導出し 2 段鎖複体を構成
+    if m >= 2 {
+        let mut mat_t = vec![vec![BigInt::from(0); m]; n];
+        for (i, row) in mat.iter().enumerate() {
+            for (j, val) in row.iter().enumerate() {
+                mat_t[j][i] = val.clone();
+            }
+        }
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            SnfFactorizationZ::compute(&mat_t, m)
+        }) {
+            Ok(Ok(snf_t))
+                if !snf_t.kernel_basis.is_empty()
+                    && snf_t.kernel_basis.len() <= ctx.ir.limits.max_int_obs_dim =>
+            {
+                let d1: Vec<Vec<ScalarLit>> = snf_t
+                    .kernel_basis
+                    .iter()
+                    .map(|row| row.iter().map(|v| ScalarLit::int(v.clone())).collect())
+                    .collect();
+                dims.push(d1.len());
+                diffs.insert(1usize, d1);
+            }
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Err(EvalError::interrupted(signal, detail));
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
+    }
+
+    let expose_patch_count = ctx
+        .ir
+        .visibility_cover
+        .exposes
+        .values()
+        .filter(|ex| ex.module == prob.change_module)
+        .count();
+    let cocycle: Vec<ScalarLit> = rhs.iter().map(|v| ScalarLit::int(v.clone())).collect();
+    let spec = IntObsTaskSpec {
+        name: format!("solve_z_patches_{expose_patch_count}:{}", prob.change_qname),
+        coeff_domain: CoeffDomain::Z,
+        unobserved_slots: Vec::new(),
+        complex: IntObsComplexSpec {
+            name: format!("solve_z_complex_{expose_patch_count}_exposes"),
+            dims,
+            diffs,
+        },
+        target_complex: None,
+        repair_check: Some(IntObsRepairCheckSpec {
+            degree: 1,
+            cocycle: cocycle.clone(),
+        }),
+        zero_reflection: None,
+        period_bound: Some(IntObsPeriodBoundSpec {
+            degree: 1,
+            cocycle: Some(cocycle),
+            cycle_basis: None,
+        }),
+    };
+    let Ok(checked) = validate_int_obs_task(spec, prov.clone()) else {
+        return Ok(());
+    };
+    let sh_out = match run_shigure_guarded(ctx.ir, ctx.control, || {
+        solve_integer_obstruction_task(&checked)
+    }) {
+        Ok(o) => o,
+        Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+        Err(_) => return Ok(()),
+    };
+
+    if let Some(detail) = &sh_out.integer_obstruction() {
+        out.backends.push(BackendKind::IntegerObstruction);
+        let wire = detail.to_json();
+        out.certificates
+            .insert("integer_obstruction".to_owned(), wire.clone());
+
+        let title = if let Some(rc) = &detail.repair_check {
+            if let Some(pp) = rc.prime_power_checks.iter().find(|p| !p.solvable) {
+                format!(
+                    "有理可解・整数不可解障害（mod {}^{} = {} で局所非可解、SNF合意={}）",
+                    pp.prime, pp.exponent, pp.modulus, rc.crt_agrees_with_snf
+                )
+            } else {
+                format!(
+                    "整数障害解析（g_n={}, 調和ノルム二乗={}）",
+                    rc.g_n, rc.harmonic_norm_sq
+                )
+            }
+        } else {
+            "整数鎖複体障害解析".to_owned()
+        };
+        out.findings.push(Finding {
+            id: "f_diag_int_obs".to_owned(),
+            kind: FindingKind::Obstruction,
+            severity: Severity::Blocking,
+            code: "integer_prime_power_unsolvable".to_owned(),
+            title,
+            detail: wire,
+            locations: Vec::new(),
+        });
+    }
+    Ok(())
+}
+
+fn run_lift_and_artin_diagnosis(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    input: &DiagnoseInput<'_>,
+    prov: &Provenance,
+    out: &mut DiagnoseOutput,
+) -> Result<(), EvalError> {
+    let prob = input.prob;
+    if prob.search_vars.is_empty() || prob.equalities.is_empty() {
+        return Ok(());
+    }
+    let lift_dom = match &prob.domain {
+        CoeffDomain::Z => CoeffDomain::Q,
+        d => d.clone(),
+    };
+    let laws: Vec<NamedPoly> = prob
+        .equalities
+        .iter()
+        .map(|c| {
+            let mut n = c.label.clone();
+            if n.trim().is_empty() {
+                n = "law".to_owned();
+            }
+            NamedPoly::new(n, lift_poly_expr_domain(&c.poly, &lift_dom))
+        })
+        .collect();
+    let zero_lit = match &lift_dom {
+        CoeffDomain::Fp(p) => match ScalarLit::fp(BigInt::from(0), p.clone()) {
+            Some(s) => s,
+            None => return Ok(()),
+        },
+        _ => match ScalarLit::rat(BigInt::from(0), BigInt::from(1)) {
+            Some(s) => s,
+            None => return Ok(()),
+        },
+    };
+    let zero_poly = PolyExpr::constant(zero_lit.clone());
+    let zero_params: BTreeMap<String, ScalarLit> = prob
+        .search_vars
+        .iter()
+        .map(|v| (v.clone(), zero_lit.clone()))
+        .collect();
+    let total_laws = laws.len();
+    let vanishing_laws: Vec<NamedPoly> = laws
+        .into_iter()
+        .filter(|np| {
+            crate::solve::restore::eval_poly_expr_at(&np.expr, &zero_params, &lift_dom)
+                .is_ok_and(|v| v == zero_lit)
+        })
+        .collect();
+    if vanishing_laws.is_empty() {
+        return Ok(());
+    }
+    let subset_note = if vanishing_laws.len() < total_laws {
+        format!(
+            "（原点零化部分族 {}/{} 式のみ）",
+            vanishing_laws.len(),
+            total_laws
+        )
+    } else {
+        String::new()
+    };
+
+    let lift_spec = LiftTaskSpec {
+        name: format!("diag_lift:{}", prob.change_qname),
+        coeff_domain: lift_dom.clone(),
+        variables: prob.search_vars.clone(),
+        ring_params: Vec::new(),
+        laws: vanishing_laws.clone(),
+        extension: SquareZeroSpec::TruncatedPoly {
+            var_name: "eps".to_owned(),
+            base_degree: 0,
+        },
+        base_point: prob
+            .search_vars
+            .iter()
+            .map(|v| (v.clone(), vec![zero_poly.clone()]))
+            .collect(),
+        ambient_lift: None,
+        relative_reading: None,
+        declaration_cover: None,
+        affine_allowed: None,
+        redundant_comparison: None,
+        etale_descent: None,
+        max_syzygy_pairs: None,
+        provenance: prov.clone(),
+    };
+    if let Ok(checked) = validate_lift_task(lift_spec) {
+        match run_shigure_guarded(ctx.ir, ctx.control, || solve_lift_task(&checked)) {
+            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+                if let Some(ld) = &sh_out.lift() {
+                    out.backends.push(BackendKind::Lift);
+                    let wire = ld.to_json();
+                    out.certificates.insert("lift".to_owned(), wire.clone());
+                    let detail = if vanishing_laws.len() < total_laws {
+                        WireJson::obj([
+                            (
+                                "diagnosed_subset_len",
+                                WireJson::Nat(vanishing_laws.len() as u64),
+                            ),
+                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
+                            ("certificate", wire),
+                        ])
+                    } else {
+                        wire
+                    };
+                    out.findings.push(Finding {
+                        id: "f_diag_lift".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Info,
+                        code: "syzygy_lift_diagnosis".to_owned(),
+                        title: format!("平方零拡大全 syzygy 持ち上げ診断を実行{subset_note}"),
+                        detail,
+                        locations: Vec::new(),
+                    });
+                }
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
+    }
+
+    let artin_spec = ArtinTaskSpec {
+        name: format!("diag_artin:{}", prob.change_qname),
+        coeff_domain: lift_dom,
+        obs_vars: prob.search_vars.clone(),
+        obs_relations: Vec::new(),
+        aux_defs: Vec::new(),
+        extra_laws: vanishing_laws.clone(),
+        base_point: prob
+            .search_vars
+            .iter()
+            .map(|v| (v.clone(), zero_poly.clone()))
+            .collect(),
+        max_order: 3,
+        max_artin_dim: None,
+        composite_stage: None,
+        base_change: None,
+        non_noetherian_infinite: false,
+        provenance: prov.clone(),
+    };
+    if let Ok(checked) = validate_artin_task(artin_spec) {
+        match run_shigure_guarded(ctx.ir, ctx.control, || solve_artin_task(&checked)) {
+            Ok(sh_out) if !matches!(sh_out.verdict, ShVerdict::Undetermined(_)) => {
+                if let Some(ad) = &sh_out.artin() {
+                    out.backends.push(BackendKind::Artin);
+                    let wire = ad.to_json();
+                    out.certificates.insert("artin".to_owned(), wire.clone());
+                    let detail = if vanishing_laws.len() < total_laws {
+                        WireJson::obj([
+                            (
+                                "diagnosed_subset_len",
+                                WireJson::Nat(vanishing_laws.len() as u64),
+                            ),
+                            ("total_laws_len", WireJson::Nat(total_laws as u64)),
+                            ("certificate", wire),
+                        ])
+                    } else {
+                        wire
+                    };
+                    out.findings.push(Finding {
+                        id: "f_diag_artin".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Info,
+                        code: "artin_detection_order".to_owned(),
+                        title: format!(
+                            "普遍 Artin 試験初回検出次数 ν={:?}{subset_note}",
+                            ad.detection_order_nu
+                        ),
+                        detail,
+                        locations: Vec::new(),
+                    });
+                }
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn lift_poly_expr_domain(p: &PolyExpr, target: &CoeffDomain) -> PolyExpr {
+    match p {
+        PolyExpr::Const(ScalarLit::Z(n)) if matches!(target, CoeffDomain::Q) => PolyExpr::Const(
+            ScalarLit::rat(n.clone(), BigInt::from(1)).unwrap_or_else(|| ScalarLit::Z(n.clone())),
+        ),
+        PolyExpr::ParamVar(v) | PolyExpr::ArgVar(v) | PolyExpr::StateVar(v) => {
+            PolyExpr::StateVar(v.clone())
+        }
+        PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(lift_poly_expr_domain(a, target))),
+        PolyExpr::Add(a, b) => PolyExpr::Add(
+            Box::new(lift_poly_expr_domain(a, target)),
+            Box::new(lift_poly_expr_domain(b, target)),
+        ),
+        PolyExpr::Sub(a, b) => PolyExpr::Sub(
+            Box::new(lift_poly_expr_domain(a, target)),
+            Box::new(lift_poly_expr_domain(b, target)),
+        ),
+        PolyExpr::Mul(a, b) => PolyExpr::Mul(
+            Box::new(lift_poly_expr_domain(a, target)),
+            Box::new(lift_poly_expr_domain(b, target)),
+        ),
+        PolyExpr::Pow(a, e) => PolyExpr::Pow(Box::new(lift_poly_expr_domain(a, target)), *e),
+        other => other.clone(),
+    }
+}
+
+fn compute_affine_mus_labels(
+    ctx: &crate::shigure_bridge::CompileCtx<'_>,
+    prob: &LoweredSolveProblem,
+    eqs_q: &[Poly<Rat>],
+    num_vars: usize,
+) -> Result<Vec<String>, EvalError> {
+    let rows: Vec<(Vec<Rat>, Rat)> = eqs_q
+        .iter()
+        .map(|poly| affine_row_from_poly_q(poly, num_vars))
+        .collect();
+
+    let mut keep = vec![true; rows.len()];
+    for i in 0..rows.len() {
+        keep[i] = false;
+        let sub_m: Vec<Vec<Rat>> = rows
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| keep[*j])
+            .map(|(_, (r, _))| r.clone())
+            .collect();
+        let sub_b: Vec<Rat> = rows
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| keep[*j])
+            .map(|(_, (_, b))| b.clone())
+            .collect();
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
+            solve_affine_q(&sub_m, &sub_b, num_vars)
+        }) {
+            Ok(Ok(AffineSolutionQ::Consistent { .. })) => {
+                keep[i] = true;
+            }
+            Ok(Ok(AffineSolutionQ::Inconsistent { .. })) => {}
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Err(EvalError::interrupted(signal, detail));
+            }
+            Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+            Ok(Err(_)) | Err(_) => return Ok(Vec::new()),
+        }
+    }
+    Ok(keep
+        .iter()
+        .enumerate()
+        .filter(|(_, k)| **k)
+        .filter_map(|(i, _)| prob.equalities.get(i).map(|c| c.label.clone()))
+        .collect())
+}

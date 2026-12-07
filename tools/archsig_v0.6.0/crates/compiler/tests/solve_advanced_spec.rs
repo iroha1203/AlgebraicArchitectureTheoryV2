@@ -1,72 +1,18 @@
 //! `archsig-compiler` `solve` 経路 5〜7（診断・最適化・将来要求持ち上げ）＋ N-10・`--bind` 総合テスト。
 
+mod common;
+
+use common::{TempDir, compile_multi};
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
 use archsig_ir::{
-    BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, lower_bundle,
+    BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict,
 };
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_solve_adv_test_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-fn compile_inline_extra(schema: &str, laws: &[(&str, &str)], map: &str) -> UnifiedIr {
-    let law_list: Vec<String> = laws.iter().map(|(n, _)| format!("\"{n}\"")).collect();
-    let ws = format!(
-        "workspace T {{\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [{}];\n  maps [\"a.archmap\"];\n}}\n",
-        law_list.join(", ")
-    );
-    let mut files = vec![
-        SourceFile::new(0, "archsig.workspace".to_owned(), ws.clone()),
-        SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned()),
-        SourceFile::new(2, "a.archmap".to_owned(), map.to_owned()),
-    ];
-    let w = parse_workspace_file(&files[0]).unwrap();
-    let s = parse_schema_file(&files[1]).unwrap();
-    let m = parse_archmap_file(&files[2]).unwrap();
-    let mut parsed_laws = Vec::with_capacity(laws.len());
-    for (idx, (lname, lsrc)) in laws.iter().enumerate() {
-        let sf = SourceFile::new(10 + idx, (*lname).to_owned(), (*lsrc).to_owned());
-        parsed_laws.push(parse_law_file(&sf).unwrap());
-        files.push(sf);
-    }
-    let bundle = check_bundle(files, &w, &[s], &parsed_laws, &[m], None).unwrap();
-    lower_bundle(&bundle, None).unwrap()
-}
+use std::path::Path;
 
 fn run_solve(
     ir: &UnifiedIr,
@@ -109,7 +55,7 @@ archmap DiagMap using DiagS {
   }
 }
 "#;
-    let ir = compile_inline_extra(schema, &[("a.law", law)], map);
+    let ir = compile_multi(schema, &[("a.law", law)], map);
     let (env, ev) = run_solve(
         &ir,
         Some(&tmp.path),
@@ -187,7 +133,7 @@ archmap OptQMap using OptQ {
   }
 }
 "#;
-    let ir_q = compile_inline_extra(schema_q, &[("a.law", law_q)], map_q);
+    let ir_q = compile_multi(schema_q, &[("a.law", law_q)], map_q);
     let (env_q, ev_q) = run_solve(
         &ir_q,
         Some(&tmp.path),
@@ -233,7 +179,7 @@ archmap OptZMap using OptZ {
   }
 }
 "#;
-    let ir_z = compile_inline_extra(schema_z, &[("a.law", law_z)], map_z);
+    let ir_z = compile_multi(schema_z, &[("a.law", law_z)], map_z);
     let (env_z, ev_z) = run_solve(
         &ir_z,
         Some(&tmp.path),
@@ -290,7 +236,7 @@ archmap LiftMap using LiftS {
   }
 }
 "#;
-    let ir = compile_inline_extra(schema, &[("a.law", main_law), ("b.law", extra_law)], map);
+    let ir = compile_multi(schema, &[("a.law", main_law), ("b.law", extra_law)], map);
 
     // Smooth lift: BaseLaw.smooth_req with --compare-law TightLaw -> Established + future_req cert
     let (env_ok, ev_ok) = run_solve(
@@ -342,7 +288,7 @@ law ZFreq using LiftS {
   }
 }
 "#;
-    let ir_z = compile_inline_extra(schema, &[("a.law", law_z)], map);
+    let ir_z = compile_multi(schema, &[("a.law", law_z)], map);
     let (env_z, _) = run_solve(
         &ir_z,
         Some(&tmp.path),
@@ -387,7 +333,7 @@ archmap BindMap using BindS {
   }
 }
 "#;
-    let ir = compile_inline_extra(schema, &[("a.law", law)], map);
+    let ir = compile_multi(schema, &[("a.law", law)], map);
     let mut bindings = BTreeMap::new();
     bindings.insert("a".to_owned(), ("s1".to_owned(), "a2".to_owned()));
     let (env, _) = run_solve(
