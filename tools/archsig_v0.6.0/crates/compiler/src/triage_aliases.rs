@@ -133,14 +133,17 @@ pub(crate) fn run_triage_aliases(
                 },
             );
         };
+        let mut compound_idx = 0usize;
         for cl in &exp.raw_ast.clauses {
             if let ExposeClause::Reads { exprs, .. } = cl {
-                for (e_idx, expr) in exprs.iter().enumerate() {
+                for expr in exprs {
                     if let ExprKind::FieldAccess { target, field, .. } = &expr.kind
                         && matches!(&target.kind, ExprKind::Var(v) if v == param_name)
                     {
                         filter_fields.insert((param_tq.to_owned(), field.clone()));
                     } else {
+                        let e_idx = compound_idx;
+                        compound_idx += 1;
                         compound_expose_reads.push((
                             exp,
                             e_idx,

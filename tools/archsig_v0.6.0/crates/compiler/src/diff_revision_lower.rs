@@ -2,7 +2,10 @@
 
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
 use crate::triage::scalar_to_ir_value;
-use crate::triage_lower::{collect_reachable_subjects, entity_matches_qname, subject_matches_inv};
+use crate::triage_lower::{
+    collect_subjects_for_1param_inv, effective_support_fields, entity_matches_qname,
+    field_matches_support_set, inv_has_quantifier, subject_matches_inv,
+};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::IrSnapshot;
@@ -56,6 +59,7 @@ fn lower_linear_rows_for_snap(
         if inv.raw_ast.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
+            || inv_has_quantifier(inp.ir, inv)
         {
             continue;
         }
@@ -79,7 +83,7 @@ fn lower_linear_rows_for_snap(
             let mut field_vars = BTreeMap::new();
             let mut all_fields_in_vars = true;
             for (ent, fname) in &inv.support_fields {
-                if ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")) {
+                if entity_matches_qname(&subj.type_qname, ent) {
                     let coord = format!("{}.{fname}", subj.id);
                     if inp.var_names.contains(&coord) {
                         field_vars
@@ -307,17 +311,15 @@ fn lower_subject_or_snap_tuples(
 fn collect_rel_coords_for_subj(
     subj_id: &str,
     subj: &archsig_ir::model::IrSubject,
-    inv: &IrInvariant,
+    support_fields: &BTreeSet<(String, String)>,
     coord_domains: &BTreeMap<String, BTreeSet<ScalarLit>>,
 ) -> Vec<(String, String, String)> {
     let mut rel_coords = Vec::new();
     for fname in subj.fields.keys() {
         let coord = format!("{subj_id}.{fname}");
-        let matched = inv.support_fields.iter().any(|(ent, fld)| {
-            fld == fname
-                && (ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")))
-        });
-        if matched && coord_domains.contains_key(&coord) {
+        if field_matches_support_set(subj, fname, support_fields)
+            && coord_domains.contains_key(&coord)
+        {
             rel_coords.push((coord, subj_id.to_owned(), fname.clone()));
         }
     }
@@ -332,6 +334,8 @@ fn lower_allowed_tuples_for_snap(
     base_overlay: Option<&SnapshotOverlay>,
     is_before: bool,
 ) -> archsig_eval::EvalResult<Result<Vec<RevisionConstraintSpec>, StopTuple>> {
+    let eff_support = effective_support_fields(inp.ir, snap, inv);
+    let has_quant = inv_has_quantifier(inp.ir, inv);
     if inv.entity_params.len() == 1 {
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
@@ -339,14 +343,21 @@ fn lower_allowed_tuples_for_snap(
             if !subject_matches_inv(subj, inv) {
                 continue;
             }
-            let reachable_ids = collect_reachable_subjects(snap, subj_id, base_overlay);
+            let reachable_ids = collect_subjects_for_1param_inv(
+                inp.ir,
+                snap,
+                subj_id,
+                &eff_support,
+                has_quant,
+                base_overlay,
+            );
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();
             for rid in &reachable_ids {
                 let Some(rsubj) = snap.subjects.get(rid) else {
                     continue;
                 };
-                for c in collect_rel_coords_for_subj(rid, rsubj, inv, inp.coord_domains) {
+                for c in collect_rel_coords_for_subj(rid, rsubj, &eff_support, inp.coord_domains) {
                     if seen_coords.insert(c.0.clone()) {
                         rel_coords.push(c);
                     }
@@ -379,7 +390,7 @@ fn lower_allowed_tuples_for_snap(
         rel_coords.extend(collect_rel_coords_for_subj(
             subj_id,
             subj,
-            inv,
+            &eff_support,
             inp.coord_domains,
         ));
     }

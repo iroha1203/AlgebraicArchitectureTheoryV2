@@ -765,3 +765,151 @@ archmap R9F5Map using R9F5Sch {
         .expect("expected minimal_support candidate");
     assert_eq!(min_sup.cost.as_deref(), Some("1"), "{min_sup:?}");
 }
+
+#[test]
+fn rerun10_f1_1param_quantified_reverse_ref_triage_and_diff() {
+    let schema = r#"
+schema R10F1Sch version 1 {
+  entity Parent "pa" {
+    tag: Z "tag";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R10F1Law using R10F1Sch {
+  invariant required children_ok(p: Parent) {
+    forall c: Child . (c.parent.tag == p.tag) implies (c.k <= p.cap)
+  }
+}
+"#;
+    let map = r#"
+archmap R10F1Map using R10F1Sch {
+  origin o1 observed via runtime_observation @ "r10f1_obs.rs:10";
+  origin llm proposed via llm_candidate @ "r10f1_llm.rs:20";
+
+  snapshot s_cand_viol by o1 {
+    subject p1: Parent { tag = 1; cap = 5; }
+    subject ch1: Child { parent = @s_cand_viol/p1; k = missing; }
+    candidate ch1.k = 100 by llm;
+  }
+
+  snapshot v1 by o1 {
+    subject p1: Parent { tag = 1; cap = 5; }
+    subject ch1: Child { parent = @v1/p1; k = 3; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { tag = 1; cap = 5; }
+    subject ch1: Child { parent = @v2/p1; k = 4; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (t_bad, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_cand_viol".to_owned()),
+            targets: vec!["R10F1Law.children_ok".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(t_bad.verdict, Verdict::Refuted, "{t_bad:?}");
+    assert_eq!(t_bad.exit_code, 1);
+
+    let (d_env, d_ev) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R10F1Law.children_ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(d_env.verdict, Verdict::Established, "{d_env:?}");
+    let rev = d_ev.certificates["revision"].as_obj("revision").unwrap();
+    let cone_coords = rev
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    assert!(
+        cone_coords.contains(&WireJson::Str("ch1.k".to_owned()))
+            && cone_coords.contains(&WireJson::Str("p1.cap".to_owned())),
+        "coupled p1.cap and ch1.k must both be in invalidation_cone: {rev:?}"
+    );
+}
+
+#[test]
+fn rerun10_f2_triage_aliases_multiple_compound_reads_clauses() {
+    let schema = r#"
+schema R10F2Sch version 1 {
+  entity Svc "svc" {
+    a: Z "a";
+    b: Z "b";
+  }
+}
+"#;
+    let law = r#"
+law R10F2Law using R10F2Sch {
+  expose stats(s: Svc) {
+    reads s.a + s.b;
+    reads s.a - s.b;
+  }
+}
+"#;
+    let map = r#"
+archmap R10F2Map using R10F2Sch {
+  origin o1 observed via runtime_observation @ "r10f2.rs:10";
+  origin llm proposed via llm_candidate @ "r10f2.rs:20";
+
+  snapshot s_diff by o1 {
+    subject s1: Svc { a = 3; b = 2; }
+    subject s2: Svc { a = 4; b = 1; }
+    candidate alias s1 == s2 by llm;
+  }
+  snapshot s_eq by o1 {
+    subject s1: Svc { a = 3; b = 2; }
+    subject s2: Svc { a = 3; b = 2; }
+    candidate alias s1 == s2 by llm;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    let (e_diff, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_diff".to_owned()),
+            aliases: true,
+            exposes: vec!["R10F2Law.stats".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_diff.verdict, Verdict::Refuted, "{e_diff:?}");
+    assert_eq!(e_diff.exit_code, 1);
+
+    let (e_eq, _) = compile_and_run_triage(
+        &ctx,
+        &TriageRequest {
+            snapshot: Some("s_eq".to_owned()),
+            aliases: true,
+            exposes: vec!["R10F2Law.stats".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_eq.verdict, Verdict::Established, "{e_eq:?}");
+    assert_eq!(e_eq.exit_code, 0);
+}
