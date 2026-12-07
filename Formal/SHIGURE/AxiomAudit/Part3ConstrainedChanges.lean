@@ -55,6 +55,20 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerFinishLocalization
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartIFibers
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerPartICoefficientOperations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerSingleLedgerOperations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointLocalMark
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointCarrierQC
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointTargetModule
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointTargetMark
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointMarkInput
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointTargetMarkCompatibility
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointMarkRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointCarrierPackage
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointCarrier
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointCarrierLocality
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointNormalization
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointCarrierReadout
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointCarrierRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFixedEndpointDescent
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -1427,7 +1441,31 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerSource_path_apply,
   SHIGURE.ConstrainedChanges.PhaseLedger.singleLedgerUnitEquivalence,
   SHIGURE.ConstrainedChanges.PhaseLedger.torusAlgebra,
-  SHIGURE.ConstrainedChanges.PhaseLedger.unitCandidateAlgebra
+  SHIGURE.ConstrainedChanges.PhaseLedger.unitCandidateAlgebra,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointLocalMark,
+  SHIGURE.PolynomialRealizations.polynomialEndpointTargetQC,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointTargetModule,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointTargetModuleQC,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointTargetMark,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointTargetMark_eq,
+  SHIGURE.PolynomialRealizations.PolynomialFixedEndpointCompatible,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointTargetMarkCompatible,
+  SHIGURE.PolynomialRealizations.PolynomialEndpointMarkRecovery,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointCarrierRecovery,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointCarrier,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointCarrier_mark_recovers,
+  SHIGURE.PolynomialRealizations.conjugateFixedEndpointSource,
+  SHIGURE.PolynomialRealizations.conjugateFixedEndpointSource_hom,
+  SHIGURE.PolynomialRealizations.conjugateFixedEndpointSource_inverse,
+  SHIGURE.PolynomialRealizations.polynomialNormalizedFixedEndpoint,
+  SHIGURE.PolynomialRealizations.polynomialNormalizedFixedEndpoint_hom,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpoint_recovers,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpointCarrier_recovers,
+  SHIGURE.PolynomialRealizations.endpointOfFppfCarriers,
+  SHIGURE.PolynomialRealizations.endpointOfFppfCarriers_recovers,
+  SHIGURE.PolynomialRealizations.endpoint_eq_of_wholePullback,
+  SHIGURE.PolynomialRealizations.endpointOfFppfCarriers_existsUnique,
+  SHIGURE.PolynomialRealizations.polynomialFixedEndpoint_existsUnique
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
