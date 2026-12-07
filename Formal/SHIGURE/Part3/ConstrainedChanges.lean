@@ -154,5 +154,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffine
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineSchemePoints
 import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerConditionalAffineSpecExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAffineSchemeLoopExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramShapeCoefficientComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.EvaluatedDiagramRecordEquivalence
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialExecutionExamples
 
 /-! # Admissible rules and conditional changes with fixed identification -/
