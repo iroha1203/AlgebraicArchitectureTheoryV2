@@ -11,3 +11,4 @@ pub mod parser;
 pub mod record;
 pub mod source_cache;
 pub mod span;
+pub mod typed;

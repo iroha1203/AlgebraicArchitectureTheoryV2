@@ -219,14 +219,15 @@ fn build_object_model(
                         fact_cache,
                         source_cache,
                     )?;
-                    fields.insert(
-                        fname,
-                        FieldState::Known {
-                            value: lower_value_expr(&mf.value),
+                    let state = match lower_value_expr(&mf.value) {
+                        Some(value) => FieldState::Known {
+                            value,
                             ty: mf.ty.clone(),
                             provenance: prov,
                         },
-                    );
+                        None => FieldState::Missing { ty: mf.ty.clone() },
+                    };
+                    fields.insert(fname, state);
                 } else {
                     fields.insert(fname, FieldState::Missing { ty: fty });
                 }
@@ -407,50 +408,73 @@ fn build_candidate_family(
     })
 }
 
-/// `ValueExpr` を決定論的かつ `Missing` と分離された `IrValue` へ変換する。
-pub fn lower_value_expr(val: &ValueExpr) -> IrValue {
+/// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する。
+pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
     match &val.kind {
-        ValueExprKind::Missing => IrValue::Missing,
-        ValueExprKind::Unit => IrValue::Unit,
-        ValueExprKind::Bool(b) => IrValue::Bool(*b),
-        ValueExprKind::String(s) => IrValue::Str(s.clone()),
-        ValueExprKind::Int(n) => IrValue::Int(n.clone()),
-        ValueExprKind::Rat { num, den } => IrValue::Rat(IrRat::new(num.clone(), den.clone())),
-        ValueExprKind::Fp(fp) => IrValue::Fp {
+        ValueExprKind::Missing => None,
+        ValueExprKind::Unit => Some(IrValue::Unit),
+        ValueExprKind::Bool(b) => Some(IrValue::Bool(*b)),
+        ValueExprKind::String(s) => Some(IrValue::Str(s.clone())),
+        ValueExprKind::Int(n) => Some(IrValue::Int(n.clone())),
+        ValueExprKind::Rat { num, den } => {
+            Some(IrValue::Rat(IrRat::new(num.clone(), den.clone())))
+        }
+        ValueExprKind::Fp(fp) => Some(IrValue::Fp {
             value: fp.value.clone(),
             modulus: fp.modulus.clone(),
-        },
-        ValueExprKind::SnapRef { snapshot, subject } => IrValue::SubjectRef {
+        }),
+        ValueExprKind::SnapRef { snapshot, subject } => Some(IrValue::SubjectRef {
             snapshot: snapshot.clone(),
             subject: subject.clone(),
-        },
-        ValueExprKind::Ident(s) => IrValue::Ident(s.clone()),
-        ValueExprKind::None => IrValue::None,
-        ValueExprKind::Some(inner) => IrValue::Some(Box::new(lower_value_expr(inner))),
+        }),
+        ValueExprKind::Ident(s) => Some(IrValue::Ident(s.clone())),
+        ValueExprKind::None => Some(IrValue::None),
+        ValueExprKind::Some(inner) => lower_value_expr(inner).map(|v| IrValue::Some(Box::new(v))),
         ValueExprKind::Annotated { expr, .. } => lower_value_expr(expr),
-        ValueExprKind::Tuple(items) => IrValue::Tuple(items.iter().map(lower_value_expr).collect()),
-        ValueExprKind::List(items) => IrValue::List(items.iter().map(lower_value_expr).collect()),
+        ValueExprKind::Tuple(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(lower_value_expr(item)?);
+            }
+            Some(IrValue::Tuple(out))
+        }
+        ValueExprKind::List(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(lower_value_expr(item)?);
+            }
+            Some(IrValue::List(out))
+        }
         ValueExprKind::Set(items) => {
-            let mut vals: Vec<IrValue> = items.iter().map(lower_value_expr).collect();
+            let mut vals = Vec::with_capacity(items.len());
+            for item in items {
+                vals.push(lower_value_expr(item)?);
+            }
             vals.sort();
             vals.dedup();
-            IrValue::Set(vals)
+            Some(IrValue::Set(vals))
         }
         ValueExprKind::Map(entries) => {
-            let mut pairs: Vec<(IrValue, IrValue)> = entries
-                .iter()
-                .map(|(k, v)| (lower_value_expr(k), lower_value_expr(v)))
-                .collect();
+            let mut pairs = Vec::with_capacity(entries.len());
+            for (k, v) in entries {
+                pairs.push((lower_value_expr(k)?, lower_value_expr(v)?));
+            }
             pairs.sort();
-            IrValue::Map(pairs)
+            Some(IrValue::Map(pairs))
         }
-        ValueExprKind::Ctor { path, args } => IrValue::Ctor {
-            path: path.joined(),
-            args: args.iter().map(lower_value_expr).collect(),
-        },
-        ValueExprKind::Fn { params, body } => IrValue::Fn {
+        ValueExprKind::Ctor { path, args } => {
+            let mut out = Vec::with_capacity(args.len());
+            for a in args {
+                out.push(lower_value_expr(a)?);
+            }
+            Some(IrValue::Ctor {
+                path: path.joined(),
+                args: out,
+            })
+        }
+        ValueExprKind::Fn { params, body } => Some(IrValue::Fn {
             params: params.iter().map(|p| p.name.clone()).collect(),
             body_repr: format_expr(body),
-        },
+        }),
     }
 }

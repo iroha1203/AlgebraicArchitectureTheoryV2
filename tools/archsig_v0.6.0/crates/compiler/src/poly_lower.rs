@@ -1,16 +1,19 @@
 //! 統一 IR 式・不変条件 → SHIGURE `PolyExpr` / `ScalarLit` / アフィン行変換器。
 
-use archsig_ir::{FieldState, IrValue, IrView, ProvenanceRef, UnifiedIr};
-use archsig_lang::ast::archmap::{OriginKind, OriginMode};
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
-use archsig_lang::ast::types::{DeclRef, PrimitiveType, TypeExprKind};
+use archsig_ir::{
+    BinaryOp, CoeffDomainStats, FieldState, IrValue, IrView, OriginKind, OriginMode, ProvenanceRef,
+    TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, collect_typed_coeff_stats,
+};
 use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::algebra::poly::Poly;
+use archsig_shigure::algebra::poly_expr::{ExprBindings, VarOrder};
+use archsig_shigure::algebra::scalar::{FpElem, Rat, RingCoeff};
 use archsig_shigure::ir::provenance::{OriginKind as ShOriginKind, SourceRef};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::Zero;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 const MAX_VIEW_INLINE_DEPTH: usize = 64;
 
@@ -73,58 +76,49 @@ pub fn provenance_to_source_ref(p: &ProvenanceRef) -> SourceRef {
     sr
 }
 
-/// 式集合から単一の数値係数域（`Z` / `Q` / `Fp(p)`）を推論する。
-///
-/// エンティティ／矢印型については、全フィールドを無差別に走査するのではなく、
-/// 式および展開された `view` 内で実際に参照されたフィールドのみを走査する。
-pub fn detect_coeff_domain(
-    exprs: &[&Expr],
-    params: &[(String, ResolvedType)],
-    ir: &UnifiedIr,
-    module_name: &str,
-) -> Result<CoeffDomain, PolyLowerError> {
-    let mut has_z = false;
-    let mut has_int_lit = false;
-    let mut has_q = false;
-    let mut fp_mods = BTreeSet::new();
-    let mut param_entities: BTreeMap<String, String> = BTreeMap::new();
-
-    for (pn, ty) in params {
-        record_scalar_type_domain(ty, &mut has_z, &mut has_q, &mut fp_mods);
-        if let Some(tq) = entity_or_arrow_qname(ty) {
-            param_entities.insert(pn.clone(), tq.to_owned());
-        }
-    }
-    let mut dom_acc = DomainScanAcc {
-        has_z: &mut has_z,
-        has_int_lit: &mut has_int_lit,
-        has_q: &mut has_q,
-        fp_mods: &mut fp_mods,
-    };
-    for e in exprs {
-        scan_expr_domain(e, ir, module_name, &param_entities, &mut dom_acc, 0);
-    }
-    let has_eff_z = has_z || (has_int_lit && !has_q && fp_mods.is_empty());
-    let ring_count = usize::from(has_eff_z) + usize::from(has_q) + fp_mods.len();
-    if ring_count > 1 {
-        return Err(PolyLowerError::UnsupportedCoeffDomain(
-            "mixed numeric rings inside polynomial task".to_owned(),
+/// `CoeffDomainStats` を検査し単一係数環（`Z` / `Q` / `Fp(p)`）へ解決する。
+pub(crate) fn coeff_domain_from_stats(
+    stats: &CoeffDomainStats,
+    err_ctx: &str,
+) -> Result<CoeffDomain, String> {
+    if stats.fp_moduli.len() > 1
+        || (!stats.fp_moduli.is_empty() && (stats.has_q || stats.effective_has_z()))
+    {
+        return Err(format!(
+            "mixed finite-field and integer/rational types in {err_ctx}"
         ));
     }
-    if has_q {
+    if stats.has_q && stats.effective_has_z() {
+        return Err(format!("mixed Z and Q scalar types in {err_ctx}"));
+    }
+    if let Some(p) = stats.fp_moduli.iter().next() {
+        Ok(CoeffDomain::Fp(p.clone()))
+    } else if stats.has_q {
         Ok(CoeffDomain::Q)
-    } else if let Some(p) = fp_mods.into_iter().next() {
-        Ok(CoeffDomain::Fp(p))
     } else {
         Ok(CoeffDomain::Z)
     }
 }
 
-struct DomainScanAcc<'a> {
-    has_z: &'a mut bool,
-    has_int_lit: &'a mut bool,
-    has_q: &'a mut bool,
-    fp_mods: &'a mut BTreeSet<num_bigint::BigUint>,
+/// 式集合から単一の数値係数域（`Z` / `Q` / `Fp(p)`）を推論する。
+///
+/// エンティティ／矢印型については、全フィールドを無差別に走査するのではなく、
+/// 式および展開された `view` 内で実際に参照されたフィールドのみを走査する。
+pub fn detect_coeff_domain(
+    exprs: &[&TypedExpr],
+    params: &[(String, ResolvedType)],
+    ir: &UnifiedIr,
+    _module_name: &str,
+) -> Result<CoeffDomain, PolyLowerError> {
+    let mut stats = CoeffDomainStats::default();
+    for (_, ty) in params {
+        stats.record_ty(ty);
+    }
+    let mut visited_views = HashSet::new();
+    for e in exprs {
+        collect_typed_coeff_stats(e, &ir.visibility_cover.views, &mut stats, &mut visited_views);
+    }
+    coeff_domain_from_stats(&stats, "polynomial task").map_err(PolyLowerError::UnsupportedCoeffDomain)
 }
 
 pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
@@ -135,158 +129,6 @@ pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
         | ResolvedType::Arrow(q) => Some(q.as_str()),
         _ => None,
     }
-}
-
-fn record_scalar_type_domain(
-    ty: &ResolvedType,
-    has_z: &mut bool,
-    has_q: &mut bool,
-    fp_mods: &mut BTreeSet<num_bigint::BigUint>,
-) {
-    match ty {
-        ResolvedType::Z => *has_z = true,
-        ResolvedType::Q => *has_q = true,
-        ResolvedType::Fp(p) => {
-            fp_mods.insert(p.clone());
-        }
-        _ => {}
-    }
-}
-
-fn record_type_expr_domain(kind: &TypeExprKind, acc: &mut DomainScanAcc<'_>) {
-    match kind {
-        TypeExprKind::Primitive(PrimitiveType::Z) => *acc.has_z = true,
-        TypeExprKind::Primitive(PrimitiveType::Q) => *acc.has_q = true,
-        TypeExprKind::Primitive(PrimitiveType::Fp(p)) => {
-            acc.fp_mods.insert(p.clone());
-        }
-        TypeExprKind::Option(inner) | TypeExprKind::List(inner) | TypeExprKind::Set(inner) => {
-            record_type_expr_domain(&inner.kind, acc);
-        }
-        TypeExprKind::Tuple(ts) => {
-            for t in ts {
-                record_type_expr_domain(&t.kind, acc);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn lookup_field_resolved_type<'a>(
-    ir: &'a UnifiedIr,
-    type_qname: &str,
-    field: &str,
-) -> Option<&'a ResolvedType> {
-    if let Some(ent) = ir.object_model.entities.get(type_qname) {
-        return ent.fields.iter().find(|f| f.name == field).map(|f| &f.ty);
-    }
-    if let Some(arr) = ir.object_model.arrows.get(type_qname) {
-        return arr.fields.iter().find(|f| f.name == field).map(|f| &f.ty);
-    }
-    None
-}
-
-fn scan_expr_domain(
-    expr: &Expr,
-    ir: &UnifiedIr,
-    module_name: &str,
-    param_entities: &BTreeMap<String, String>,
-    acc: &mut DomainScanAcc<'_>,
-    depth: usize,
-) {
-    if depth >= MAX_VIEW_INLINE_DEPTH {
-        return;
-    }
-    match &expr.kind {
-        ExprKind::Int(_) => *acc.has_int_lit = true,
-        ExprKind::Rat { .. } => *acc.has_q = true,
-        ExprKind::Fp(fp) => {
-            acc.fp_mods.insert(fp.modulus.clone());
-        }
-        ExprKind::Var(name) => {
-            if let Some(v) = resolve_view(ir, module_name, name, None) {
-                scan_view_domain(v, ir, acc, depth + 1);
-            }
-        }
-        ExprKind::QualDecl(dref) => {
-            if let Some(v) = resolve_view_declref(ir, module_name, dref) {
-                scan_view_domain(v, ir, acc, depth + 1);
-            }
-        }
-        ExprKind::Annotated { expr: inner, ty } => {
-            record_type_expr_domain(&ty.kind, acc);
-            scan_expr_domain(inner, ir, module_name, param_entities, acc, depth);
-        }
-        ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(pn) = &target.kind
-                && let Some(tq) = param_entities.get(pn)
-                && let Some(fty) = lookup_field_resolved_type(ir, tq, field)
-            {
-                record_scalar_type_domain(fty, acc.has_z, acc.has_q, acc.fp_mods);
-            }
-            scan_expr_domain(target, ir, module_name, param_entities, acc, depth);
-        }
-        ExprKind::Some(inner)
-        | ExprKind::Unary { expr: inner, .. }
-        | ExprKind::Pow { base: inner, .. }
-        | ExprKind::TupleIndex { target: inner, .. } => {
-            scan_expr_domain(inner, ir, module_name, param_entities, acc, depth);
-        }
-        ExprKind::Binary { lhs, rhs, .. }
-        | ExprKind::Let {
-            value: lhs,
-            body: rhs,
-            ..
-        } => {
-            scan_expr_domain(lhs, ir, module_name, param_entities, acc, depth);
-            scan_expr_domain(rhs, ir, module_name, param_entities, acc, depth);
-        }
-        ExprKind::Call { callee, args } => {
-            match &callee.kind {
-                ExprKind::Var(name) => {
-                    if let Some(v) = resolve_view(ir, module_name, name, None) {
-                        scan_view_domain(v, ir, acc, depth + 1);
-                    }
-                }
-                ExprKind::QualDecl(dref) => {
-                    if let Some(v) = resolve_view_declref(ir, module_name, dref) {
-                        scan_view_domain(v, ir, acc, depth + 1);
-                    }
-                }
-                _ => scan_expr_domain(callee, ir, module_name, param_entities, acc, depth),
-            }
-            for a in args {
-                scan_expr_domain(a, ir, module_name, param_entities, acc, depth);
-            }
-        }
-        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
-            for x in xs {
-                scan_expr_domain(x, ir, module_name, param_entities, acc, depth);
-            }
-        }
-        ExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            scan_expr_domain(cond, ir, module_name, param_entities, acc, depth);
-            scan_expr_domain(then_branch, ir, module_name, param_entities, acc, depth);
-            scan_expr_domain(else_branch, ir, module_name, param_entities, acc, depth);
-        }
-        _ => {}
-    }
-}
-
-fn scan_view_domain(v: &IrView, ir: &UnifiedIr, acc: &mut DomainScanAcc<'_>, depth: usize) {
-    record_scalar_type_domain(&v.ret_ty, acc.has_z, acc.has_q, acc.fp_mods);
-    let mut sub_entities = BTreeMap::new();
-    for (pn, pt) in &v.params {
-        record_scalar_type_domain(pt, acc.has_z, acc.has_q, acc.fp_mods);
-        if let Some(tq) = entity_or_arrow_qname(pt) {
-            sub_entities.insert(pn.clone(), tq.to_owned());
-        }
-    }
-    scan_expr_domain(&v.raw_ast.body, ir, &v.module, &sub_entities, acc, depth);
 }
 
 /// スキーマ型 `field_ty` と計算係数環 `domain` の双方を検証した上で `IrValue` を `ScalarLit` へ変換する。
@@ -335,11 +177,11 @@ pub fn collect_poly_state_vars(poly: &PolyExpr, out: &mut BTreeSet<String>) {
 
 /// 論理式（等式の連言 `a == b and ...`）を `p_i = 0` 多項式残差列へ分解する。
 pub fn formula_to_poly_equations(
-    expr: &Expr,
+    expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
 ) -> Result<Vec<PolyExpr>, PolyLowerError> {
     match &expr.kind {
-        ExprKind::Binary {
+        TypedExprKind::Binary {
             op: BinaryOp::And,
             lhs,
             rhs,
@@ -348,7 +190,7 @@ pub fn formula_to_poly_equations(
             out.extend(formula_to_poly_equations(rhs, env)?);
             Ok(out)
         }
-        ExprKind::Binary {
+        TypedExprKind::Binary {
             op: BinaryOp::Eq,
             lhs,
             rhs,
@@ -376,7 +218,7 @@ pub fn int_to_scalar(n: &BigInt, domain: &CoeffDomain) -> Result<ScalarLit, Poly
 }
 
 pub fn expr_to_poly(
-    expr: &Expr,
+    expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     depth: usize,
 ) -> Result<PolyExpr, PolyLowerError> {
@@ -386,8 +228,8 @@ pub fn expr_to_poly(
         ));
     }
     match &expr.kind {
-        ExprKind::Int(n) => Ok(PolyExpr::constant(int_to_scalar(n, &env.domain)?)),
-        ExprKind::Rat { num, den } => {
+        TypedExprKind::Int(n) => Ok(PolyExpr::constant(int_to_scalar(n, &env.domain)?)),
+        TypedExprKind::Rat { num, den } => {
             if !matches!(env.domain, CoeffDomain::Q) {
                 return Err(PolyLowerError::UnsupportedCoeffDomain(format!(
                     "rational literal requires Q domain, found {}",
@@ -398,46 +240,43 @@ pub fn expr_to_poly(
                 .map(PolyExpr::constant)
                 .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero denominator".into()))
         }
-        ExprKind::Fp(fp) => {
-            if env.domain != CoeffDomain::Fp(fp.modulus.clone()) {
+        TypedExprKind::Fp { value, modulus } => {
+            if env.domain != CoeffDomain::Fp(modulus.clone()) {
                 return Err(PolyLowerError::UnsupportedCoeffDomain(format!(
                     "Fp({}) literal mismatches {}",
-                    fp.modulus, env.domain
+                    modulus, env.domain
                 )));
             }
-            ScalarLit::fp(fp.value.clone(), fp.modulus.clone())
+            ScalarLit::fp(value.clone(), modulus.clone())
                 .map(PolyExpr::constant)
                 .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("invalid Fp literal".into()))
         }
-        ExprKind::Var(name) => {
+        TypedExprKind::Var(name) => {
             if let Some(p) = env.var_polys.get(name) {
                 return Ok(p.clone());
             }
             if let Some(p) = env.arg_vars.get(name) {
                 return Ok(p.clone());
             }
-            if let Some(v) = resolve_view(env.ir, env.module_name, name, None) {
-                return inline_view_poly(v, &[], env, depth);
-            }
             Err(PolyLowerError::NonPolynomial(format!(
                 "unknown variable `{name}` in polynomial lowering"
             )))
         }
-        ExprKind::QualDecl(dref) => {
-            let Some(v) = resolve_view_declref(env.ir, env.module_name, dref) else {
+        TypedExprKind::ViewCall { view_qname, args } => {
+            let Some(v) = env.ir.visibility_cover.views.get(view_qname) else {
                 return Err(PolyLowerError::NonPolynomial(format!(
-                    "unknown qualified decl `{}`",
-                    dref.joined()
+                    "unknown view `{view_qname}` in polynomial lowering"
                 )));
             };
-            inline_view_poly(v, &[], env, depth)
+            inline_view_typed_call(v, args, env, depth)
         }
-        ExprKind::FieldAccess {
+        TypedExprKind::FieldAccess {
             target,
             field,
             primed,
+            ..
         } => {
-            if let ExprKind::Var(param) = &target.kind {
+            if let TypedExprKind::Var(param) = &target.kind {
                 if *primed
                     && let Some(pv) = env.post_field_vars.get(&(param.clone(), field.clone()))
                 {
@@ -457,24 +296,12 @@ pub fn expr_to_poly(
                 "unsupported field access `.{field}` in polynomial lowering"
             )))
         }
-        ExprKind::Call { callee, args } => {
-            let v = match &callee.kind {
-                ExprKind::Var(name) => resolve_view(env.ir, env.module_name, name, None),
-                ExprKind::QualDecl(dref) => resolve_view_declref(env.ir, env.module_name, dref),
-                _ => None,
-            }
-            .ok_or_else(|| {
-                PolyLowerError::NonPolynomial("non-view call in polynomial lowering".to_owned())
-            })?;
-            inline_view_ast_call(v, args, env, depth)
-        }
-        ExprKind::Annotated { expr: inner, .. } => expr_to_poly(inner, env, depth),
-        ExprKind::Unary {
+        TypedExprKind::Unary {
             op: UnaryOp::Neg,
             expr: inner,
         } => Ok(PolyExpr::negate(expr_to_poly(inner, env, depth)?)),
-        ExprKind::Pow { base, exp } => Ok(PolyExpr::pow(expr_to_poly(base, env, depth)?, *exp)),
-        ExprKind::Binary { op, lhs, rhs } => {
+        TypedExprKind::Pow { base, exp } => Ok(PolyExpr::pow(expr_to_poly(base, env, depth)?, *exp)),
+        TypedExprKind::Binary { op, lhs, rhs } => {
             let lp = expr_to_poly(lhs, env, depth)?;
             let rp = expr_to_poly(rhs, env, depth)?;
             match op {
@@ -486,7 +313,7 @@ pub fn expr_to_poly(
                 ))),
             }
         }
-        ExprKind::Let { name, value, body } => {
+        TypedExprKind::Let { name, value, body } => {
             let vp = expr_to_poly(value, env, depth)?;
             let mut next = env.clone();
             next.var_polys.insert(name.clone(), vp);
@@ -504,24 +331,14 @@ fn subject_field_to_poly(
     domain: &CoeffDomain,
 ) -> Result<PolyExpr, PolyLowerError> {
     match subj.fields.get(field) {
-        Some(FieldState::Known {
-            value,
-            ty,
-            provenance,
-        }) => match value {
-            IrValue::Missing => Ok(PolyExpr::unobserved(
-                format!("{}.{field}", subj.id),
-                Some(provenance_to_source_ref(provenance)),
-            )),
-            other => scalar_from_typed_ir_value(other, ty, domain)
-                .map(PolyExpr::constant)
-                .ok_or_else(|| {
-                    PolyLowerError::UnsupportedCoeffDomain(format!(
-                        "field `{}.{field}` type `{ty:?}` does not match {domain}",
-                        subj.id
-                    ))
-                }),
-        },
+        Some(FieldState::Known { value, ty, .. }) => scalar_from_typed_ir_value(value, ty, domain)
+            .map(PolyExpr::constant)
+            .ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain(format!(
+                    "field `{}.{field}` type `{ty:?}` does not match {domain}",
+                    subj.id
+                ))
+            }),
         Some(FieldState::Missing { .. }) => Ok(PolyExpr::unobserved(
             format!("{}.{field}", subj.id),
             Some(provenance_to_source_ref(&subj.provenance)),
@@ -533,9 +350,9 @@ fn subject_field_to_poly(
     }
 }
 
-fn inline_view_ast_call(
+fn inline_view_typed_call(
     v: &IrView,
-    args: &[Expr],
+    args: &[TypedExpr],
     env: &PolyLowerEnv<'_>,
     depth: usize,
 ) -> Result<PolyExpr, PolyLowerError> {
@@ -548,15 +365,8 @@ fn inline_view_ast_call(
     let mut sub = env.clone();
     sub.module_name = &v.module;
     for ((pname, pty), arg_expr) in v.params.iter().zip(args.iter()) {
-        let is_entity_param = matches!(
-            pty,
-            ResolvedType::Entity(_)
-                | ResolvedType::Ref(_)
-                | ResolvedType::Owned { .. }
-                | ResolvedType::Arrow(_)
-        );
-        if is_entity_param {
-            if let ExprKind::Var(caller_name) = &arg_expr.kind {
+        if entity_or_arrow_qname(pty).is_some() {
+            if let TypedExprKind::Var(caller_name) = &arg_expr.kind {
                 let mut copied = Vec::new();
                 for ((ep, f), poly) in &env.field_vars {
                     if ep == caller_name {
@@ -572,51 +382,88 @@ fn inline_view_ast_call(
             sub.var_polys.insert(pname.clone(), ap);
         }
     }
-    expr_to_poly(&v.raw_ast.body, &sub, depth + 1)
+    expr_to_poly(&v.body, &sub, depth + 1)
 }
 
-fn inline_view_poly(
-    v: &IrView,
-    arg_polys: &[PolyExpr],
-    env: &PolyLowerEnv<'_>,
-    depth: usize,
-) -> Result<PolyExpr, PolyLowerError> {
-    let mut sub = env.clone();
-    sub.module_name = &v.module;
-    if v.params.len() != arg_polys.len() {
-        return Err(PolyLowerError::NonPolynomial(format!(
-            "view `{}` arity mismatch",
-            v.qname
-        )));
+/// 展開済み `Poly<C>` をアフィン形式 `(coeffs, rhs)`（`coeffs · x = rhs`）へ変換する。
+pub(crate) fn affine_row_from_poly<C: RingCoeff>(
+    poly: &Poly<C>,
+    num_vars: usize,
+    zero: &C,
+) -> (Vec<C>, C) {
+    let mut row = vec![zero.zero_like(); num_vars];
+    let mut constant = zero.zero_like();
+    for (mono, coeff) in poly.terms() {
+        if mono.is_one() {
+            constant = coeff.clone();
+        } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
+            row[idx] = coeff.clone();
+        }
     }
-    for ((pname, _), ap) in v.params.iter().zip(arg_polys.iter()) {
-        sub.var_polys.insert(pname.clone(), ap.clone());
-    }
-    expr_to_poly(&v.raw_ast.body, &sub, depth + 1)
+    (row, constant.neg_ref())
 }
 
-pub(crate) fn resolve_view<'a>(
-    ir: &'a UnifiedIr,
-    module_name: &str,
-    name: &str,
-    module_opt: Option<&str>,
-) -> Option<&'a IrView> {
-    if let Some(m) = module_opt {
-        return ir.visibility_cover.views.get(&format!("{m}.{name}"));
+/// 展開済み `Poly<C>` 列を一括でアフィン行列と RHS ベクトルへ変換する。
+pub(crate) fn polys_to_affine_rows<C: RingCoeff>(
+    polys: &[Poly<C>],
+    num_vars: usize,
+    zero: &C,
+) -> (Vec<Vec<C>>, Vec<C>) {
+    let mut mat = Vec::with_capacity(polys.len());
+    let mut rhs = Vec::with_capacity(polys.len());
+    for poly in polys {
+        let (row, r) = affine_row_from_poly(poly, num_vars, zero);
+        mat.push(row);
+        rhs.push(r);
     }
-    let local = format!("{module_name}.{name}");
-    if let Some(v) = ir.visibility_cover.views.get(&local) {
-        return Some(v);
-    }
-    ir.visibility_cover.views.values().find(|v| v.name == name)
+    (mat, rhs)
 }
 
-pub(crate) fn resolve_view_declref<'a>(
-    ir: &'a UnifiedIr,
-    module_name: &str,
-    dref: &DeclRef,
-) -> Option<&'a IrView> {
-    resolve_view(ir, module_name, &dref.name, dref.module.as_deref())
+/// `ExprBindings` を用いて `PolyExpr` を `Poly` 経由でアフィン形式へ変換する。
+pub(crate) fn polyexpr_to_affine_row(
+    pe: &PolyExpr,
+    bindings: &ExprBindings,
+    var_order: &VarOrder,
+    domain: &CoeffDomain,
+) -> Option<(Vec<ScalarLit>, ScalarLit)> {
+    let n = var_order.len();
+    match domain {
+        CoeffDomain::Q => {
+            let poly = Poly::from_expr_q(pe, bindings).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let (row, c) = affine_row_from_poly(&poly, n, &Rat::zero());
+            let row_lits = row
+                .into_iter()
+                .map(|r| ScalarLit::rat(r.num().clone(), r.den().clone()))
+                .collect::<Option<Vec<_>>>()?;
+            let c_lit = ScalarLit::rat(c.num().clone(), c.den().clone())?;
+            Some((row_lits, c_lit))
+        }
+        CoeffDomain::Z => {
+            let poly = Poly::from_expr_z(pe, bindings).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let (row, c) = affine_row_from_poly(&poly, n, &BigInt::zero());
+            Some((row.into_iter().map(ScalarLit::Z).collect(), ScalarLit::Z(c)))
+        }
+        CoeffDomain::Fp(m) => {
+            let poly = Poly::from_expr_fp(pe, bindings, m).ok()?;
+            if !poly.is_affine() {
+                return None;
+            }
+            let zero_fp = FpElem::zero(m.clone())?;
+            let (row, c) = affine_row_from_poly(&poly, n, &zero_fp);
+            let row_lits = row
+                .into_iter()
+                .map(|fp| ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone()))
+                .collect::<Option<Vec<_>>>()?;
+            let c_lit = ScalarLit::fp(BigInt::from(c.value().clone()), m.clone())?;
+            Some((row_lits, c_lit))
+        }
+    }
 }
 
 /// アフィン形式 `a_0*x_0 + ... + a_{n-1}*x_{n-1} = rhs`（`poly = 0`）を抽出する。
@@ -625,221 +472,166 @@ pub fn poly_to_affine_row(
     var_names: &[String],
     domain: &CoeffDomain,
 ) -> Result<(Vec<ScalarLit>, ScalarLit), PolyLowerError> {
-    let affine = eval_affine_poly(poly, var_names.len(), var_names, domain)?;
-    let mut row = Vec::with_capacity(var_names.len());
-    for c in &affine.coeffs {
-        row.push(bigint_or_q_to_scalar(c, domain)?);
-    }
-    let rhs = bigint_or_q_to_scalar(&neg_coeff(&affine.constant), domain)?;
-    Ok((row, rhs))
-}
-
-#[derive(Clone)]
-enum AffCoeff {
-    Z(BigInt),
-    Q { num: BigInt, den: BigInt },
-    Fp { val: BigInt, m: num_bigint::BigUint },
-}
-
-#[derive(Clone)]
-struct AffForm {
-    coeffs: Vec<AffCoeff>,
-    constant: AffCoeff,
-}
-
-fn zero_coeff(domain: &CoeffDomain) -> AffCoeff {
-    match domain {
-        CoeffDomain::Z => AffCoeff::Z(BigInt::zero()),
-        CoeffDomain::Q => AffCoeff::Q {
-            num: BigInt::zero(),
-            den: 1.into(),
-        },
-        CoeffDomain::Fp(m) => AffCoeff::Fp {
-            val: BigInt::zero(),
-            m: m.clone(),
-        },
-    }
-}
-
-fn add_coeff(a: &AffCoeff, b: &AffCoeff) -> AffCoeff {
-    use num_integer::Integer;
-    match (a, b) {
-        (AffCoeff::Z(x), AffCoeff::Z(y)) => AffCoeff::Z(x + y),
-        (AffCoeff::Q { num: an, den: ad }, AffCoeff::Q { num: bn, den: bd }) => {
-            let n = an * bd + bn * ad;
-            let d = ad * bd;
-            let g = n.gcd(&d);
-            AffCoeff::Q {
-                num: n / &g,
-                den: d / g,
-            }
-        }
-        (AffCoeff::Fp { val: x, m }, AffCoeff::Fp { val: y, .. }) => AffCoeff::Fp {
-            val: (x + y).mod_floor(&BigInt::from(m.clone())),
-            m: m.clone(),
-        },
-        _ => a.clone(),
-    }
-}
-
-fn mul_coeff(a: &AffCoeff, b: &AffCoeff) -> AffCoeff {
-    use num_integer::Integer;
-    match (a, b) {
-        (AffCoeff::Z(x), AffCoeff::Z(y)) => AffCoeff::Z(x * y),
-        (AffCoeff::Q { num: an, den: ad }, AffCoeff::Q { num: bn, den: bd }) => {
-            let n = an * bn;
-            let d = ad * bd;
-            let g = n.gcd(&d);
-            AffCoeff::Q {
-                num: n / &g,
-                den: d / g,
-            }
-        }
-        (AffCoeff::Fp { val: x, m }, AffCoeff::Fp { val: y, .. }) => AffCoeff::Fp {
-            val: (x * y).mod_floor(&BigInt::from(m.clone())),
-            m: m.clone(),
-        },
-        _ => a.clone(),
-    }
-}
-
-fn neg_coeff(a: &AffCoeff) -> AffCoeff {
-    use num_integer::Integer;
-    match a {
-        AffCoeff::Z(x) => AffCoeff::Z(-x),
-        AffCoeff::Q { num, den } => AffCoeff::Q {
-            num: -num,
-            den: den.clone(),
-        },
-        AffCoeff::Fp { val, m } => AffCoeff::Fp {
-            val: (-val).mod_floor(&BigInt::from(m.clone())),
-            m: m.clone(),
-        },
-    }
-}
-
-fn is_zero_coeff(a: &AffCoeff) -> bool {
-    match a {
-        AffCoeff::Z(x) | AffCoeff::Q { num: x, .. } | AffCoeff::Fp { val: x, .. } => x.is_zero(),
-    }
-}
-
-fn scalar_to_aff(s: &ScalarLit, domain: &CoeffDomain) -> Result<AffCoeff, PolyLowerError> {
-    match (s, domain) {
-        (ScalarLit::Z(n), CoeffDomain::Z) => Ok(AffCoeff::Z(n.clone())),
-        (ScalarLit::Q { num, den }, CoeffDomain::Q) => Ok(AffCoeff::Q {
-            num: num.clone(),
-            den: den.clone(),
-        }),
-        (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(m)) if modulus == m => {
-            Ok(AffCoeff::Fp {
-                val: BigInt::from(value.clone()),
-                m: m.clone(),
-            })
-        }
-        _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
-            "scalar `{s}` does not match {domain}"
-        ))),
-    }
-}
-
-fn bigint_or_q_to_scalar(c: &AffCoeff, domain: &CoeffDomain) -> Result<ScalarLit, PolyLowerError> {
-    match (c, domain) {
-        (AffCoeff::Z(n), CoeffDomain::Z) => Ok(ScalarLit::int(n.clone())),
-        (AffCoeff::Q { num, den }, CoeffDomain::Q) => ScalarLit::rat(num.clone(), den.clone())
-            .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero den".into())),
-        (AffCoeff::Fp { val, m }, CoeffDomain::Fp(exp)) if m == exp => {
-            ScalarLit::fp(val.clone(), m.clone())
-                .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("bad Fp".into()))
-        }
-        _ => Err(PolyLowerError::UnsupportedCoeffDomain(
-            "coeff mismatch".into(),
-        )),
-    }
-}
-
-fn eval_affine_poly(
-    poly: &PolyExpr,
-    nvars: usize,
-    var_names: &[String],
-    domain: &CoeffDomain,
-) -> Result<AffForm, PolyLowerError> {
     let mut unobserved = BTreeSet::new();
     poly.collect_unobserved(&mut unobserved);
     if !unobserved.is_empty() {
         return Err(PolyLowerError::Unobserved(unobserved));
     }
+    match domain {
+        CoeffDomain::Z => eval_affine_to_lits(
+            poly,
+            var_names,
+            &BigInt::zero(),
+            |s| match s {
+                ScalarLit::Z(n) => Ok(n.clone()),
+                _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
+                    "scalar `{s}` does not match {domain}"
+                ))),
+            },
+            |c| Ok(ScalarLit::int(c.clone())),
+        ),
+        CoeffDomain::Q => eval_affine_to_lits(
+            poly,
+            var_names,
+            &Rat::zero(),
+            |s| match s {
+                ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone())
+                    .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero denominator".into())),
+                _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
+                    "scalar `{s}` does not match {domain}"
+                ))),
+            },
+            |c| {
+                ScalarLit::rat(c.num().clone(), c.den().clone())
+                    .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero den".into()))
+            },
+        ),
+        CoeffDomain::Fp(m) => {
+            let zero_fp = FpElem::zero(m.clone()).ok_or_else(|| {
+                PolyLowerError::UnsupportedCoeffDomain(format!("invalid Fp({m}) modulus"))
+            })?;
+            eval_affine_to_lits(
+                poly,
+                var_names,
+                &zero_fp,
+                |s| match s {
+                    ScalarLit::Fp { value, modulus } if modulus == m => {
+                        FpElem::new(BigInt::from(value.clone()), m.clone()).ok_or_else(|| {
+                            PolyLowerError::UnsupportedCoeffDomain("invalid Fp literal".into())
+                        })
+                    }
+                    _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
+                        "scalar `{s}` does not match {domain}"
+                    ))),
+                },
+                |c: &FpElem| {
+                    ScalarLit::fp(BigInt::from(c.value().clone()), m.clone())
+                        .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("bad Fp".into()))
+                },
+            )
+        }
+    }
+}
+
+fn eval_affine_to_lits<C: RingCoeff>(
+    poly: &PolyExpr,
+    var_names: &[String],
+    zero: &C,
+    lit_to_c: impl Fn(&ScalarLit) -> Result<C, PolyLowerError>,
+    c_to_lit: impl Fn(&C) -> Result<ScalarLit, PolyLowerError>,
+) -> Result<(Vec<ScalarLit>, ScalarLit), PolyLowerError> {
+    let affine = eval_affine_poly_ring(poly, var_names, zero, &lit_to_c)?;
+    let row = affine
+        .coeffs
+        .iter()
+        .map(&c_to_lit)
+        .collect::<Result<Vec<_>, _>>()?;
+    let rhs = c_to_lit(&affine.constant.neg_ref())?;
+    Ok((row, rhs))
+}
+
+#[derive(Clone)]
+struct RingAffForm<C> {
+    coeffs: Vec<C>,
+    constant: C,
+}
+
+fn eval_affine_poly_ring<C: RingCoeff>(
+    poly: &PolyExpr,
+    var_names: &[String],
+    zero: &C,
+    lit_to_c: &impl Fn(&ScalarLit) -> Result<C, PolyLowerError>,
+) -> Result<RingAffForm<C>, PolyLowerError> {
+    let nvars = var_names.len();
     match poly {
-        PolyExpr::Const(s) => Ok(AffForm {
-            coeffs: vec![zero_coeff(domain); nvars],
-            constant: scalar_to_aff(s, domain)?,
+        PolyExpr::Const(s) => Ok(RingAffForm {
+            coeffs: vec![zero.zero_like(); nvars],
+            constant: lit_to_c(s)?,
         }),
         PolyExpr::StateVar(v) | PolyExpr::ArgVar(v) | PolyExpr::ParamVar(v) => {
             let idx = var_names.iter().position(|n| n == v).ok_or_else(|| {
                 PolyLowerError::NonPolynomial(format!("undeclared linear variable `{v}`"))
             })?;
-            let mut coeffs = vec![zero_coeff(domain); nvars];
-            coeffs[idx] = scalar_to_aff(&int_to_scalar(&1.into(), domain)?, domain)?;
-            Ok(AffForm {
+            let mut coeffs = vec![zero.zero_like(); nvars];
+            coeffs[idx] = zero.one_like();
+            Ok(RingAffForm {
                 coeffs,
-                constant: zero_coeff(domain),
+                constant: zero.zero_like(),
             })
         }
         PolyExpr::Neg(inner) => {
-            let f = eval_affine_poly(inner, nvars, var_names, domain)?;
-            Ok(AffForm {
-                coeffs: f.coeffs.iter().map(neg_coeff).collect(),
-                constant: neg_coeff(&f.constant),
+            let f = eval_affine_poly_ring(inner, var_names, zero, lit_to_c)?;
+            Ok(RingAffForm {
+                coeffs: f.coeffs.iter().map(RingCoeff::neg_ref).collect(),
+                constant: f.constant.neg_ref(),
             })
         }
         PolyExpr::Add(a, b) => {
-            let fa = eval_affine_poly(a, nvars, var_names, domain)?;
-            let fb = eval_affine_poly(b, nvars, var_names, domain)?;
-            Ok(AffForm {
+            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
+            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
+            Ok(RingAffForm {
                 coeffs: fa
                     .coeffs
                     .iter()
                     .zip(fb.coeffs.iter())
-                    .map(|(x, y)| add_coeff(x, y))
+                    .map(|(x, y)| x.add_ref(y))
                     .collect(),
-                constant: add_coeff(&fa.constant, &fb.constant),
+                constant: fa.constant.add_ref(&fb.constant),
             })
         }
         PolyExpr::Sub(a, b) => {
-            let fa = eval_affine_poly(a, nvars, var_names, domain)?;
-            let fb = eval_affine_poly(b, nvars, var_names, domain)?;
-            Ok(AffForm {
+            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
+            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
+            Ok(RingAffForm {
                 coeffs: fa
                     .coeffs
                     .iter()
                     .zip(fb.coeffs.iter())
-                    .map(|(x, y)| add_coeff(x, &neg_coeff(y)))
+                    .map(|(x, y)| x.sub_ref(y))
                     .collect(),
-                constant: add_coeff(&fa.constant, &neg_coeff(&fb.constant)),
+                constant: fa.constant.sub_ref(&fb.constant),
             })
         }
         PolyExpr::Mul(a, b) => {
-            let fa = eval_affine_poly(a, nvars, var_names, domain)?;
-            let fb = eval_affine_poly(b, nvars, var_names, domain)?;
-            let a_const = fa.coeffs.iter().all(is_zero_coeff);
-            let b_const = fb.coeffs.iter().all(is_zero_coeff);
-            if a_const {
-                Ok(AffForm {
+            let fa = eval_affine_poly_ring(a, var_names, zero, lit_to_c)?;
+            let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
+            if fa.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                Ok(RingAffForm {
                     coeffs: fb
                         .coeffs
                         .iter()
-                        .map(|c| mul_coeff(&fa.constant, c))
+                        .map(|c| fa.constant.mul_ref(c))
                         .collect(),
-                    constant: mul_coeff(&fa.constant, &fb.constant),
+                    constant: fa.constant.mul_ref(&fb.constant),
                 })
-            } else if b_const {
-                Ok(AffForm {
+            } else if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                Ok(RingAffForm {
                     coeffs: fa
                         .coeffs
                         .iter()
-                        .map(|c| mul_coeff(c, &fb.constant))
+                        .map(|c| c.mul_ref(&fb.constant))
                         .collect(),
-                    constant: mul_coeff(&fa.constant, &fb.constant),
+                    constant: fa.constant.mul_ref(&fb.constant),
                 })
             } else {
                 Err(PolyLowerError::Nonlinear(
@@ -849,21 +641,21 @@ fn eval_affine_poly(
         }
         PolyExpr::Pow(base, exp) => {
             if *exp == 0 {
-                Ok(AffForm {
-                    coeffs: vec![zero_coeff(domain); nvars],
-                    constant: scalar_to_aff(&int_to_scalar(&1.into(), domain)?, domain)?,
+                Ok(RingAffForm {
+                    coeffs: vec![zero.zero_like(); nvars],
+                    constant: zero.one_like(),
                 })
             } else if *exp == 1 {
-                eval_affine_poly(base, nvars, var_names, domain)
+                eval_affine_poly_ring(base, var_names, zero, lit_to_c)
             } else {
-                let fb = eval_affine_poly(base, nvars, var_names, domain)?;
-                if fb.coeffs.iter().all(is_zero_coeff) {
-                    let mut c = scalar_to_aff(&int_to_scalar(&1.into(), domain)?, domain)?;
+                let fb = eval_affine_poly_ring(base, var_names, zero, lit_to_c)?;
+                if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
+                    let mut c = zero.one_like();
                     for _ in 0..*exp {
-                        c = mul_coeff(&c, &fb.constant);
+                        c = c.mul_ref(&fb.constant);
                     }
-                    Ok(AffForm {
-                        coeffs: vec![zero_coeff(domain); nvars],
+                    Ok(RingAffForm {
+                        coeffs: vec![zero.zero_like(); nvars],
                         constant: c,
                     })
                 } else {
@@ -873,10 +665,8 @@ fn eval_affine_poly(
                 }
             }
         }
-        PolyExpr::Unobserved { slot, .. } => {
-            let mut s = BTreeSet::new();
-            s.insert(slot.clone());
-            Err(PolyLowerError::Unobserved(s))
-        }
+        PolyExpr::Unobserved { slot, .. } => Err(PolyLowerError::Unobserved(BTreeSet::from([
+            slot.clone(),
+        ]))),
     }
 }

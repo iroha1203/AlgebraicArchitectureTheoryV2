@@ -11,12 +11,10 @@ use crate::solve_future_req_lower::{FreqErrKind, FutureReqSpecArgs, build_future
 use archsig_eval::{EvalError, SlotKey, resolve_invariant};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrChange, IrError,
-    IrInvariant, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
-    UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, InvariantRole,
+    IrChange, IrChangeClause, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, TypedExpr, UndeterminedCode, Verdict, WireJson,
 };
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{ChangeClause, InvariantRole};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::multi_lift::{MultiLiftNamedVecSpec, validate_multi_lift_task};
 use archsig_shigure::ir::result::Verdict as ShVerdict;
@@ -164,24 +162,25 @@ pub fn run_solve_future_req(
         }
     }
 
-    let mut dom_exprs: Vec<&Expr> = vec![&freq_inv.raw_ast.body];
+    let mut dom_exprs: Vec<&TypedExpr> = vec![&freq_inv.body];
     let mut dom_params = freq_inv.entity_params.clone();
     dom_params.extend(freq_inv.scalar_params.iter().cloned());
     dom_params.extend(ch.params.iter().cloned());
-    for cl in &ch.raw_ast.clauses {
+    for cl in &ch.clauses {
         match cl {
-            ChangeClause::Allow { value, .. } => dom_exprs.push(value),
-            ChangeClause::Goal { expr, .. } => dom_exprs.push(expr),
+            IrChangeClause::Allow { value, .. } | IrChangeClause::Goal(value) => {
+                dom_exprs.push(value);
+            }
             _ => {}
         }
     }
     for inv in &base_invs {
-        dom_exprs.push(&inv.raw_ast.body);
+        dom_exprs.push(&inv.body);
         dom_params.extend(inv.entity_params.iter().cloned());
     }
     for (_, cinvs) in &comp_invs {
         for inv in cinvs {
-            dom_exprs.push(&inv.raw_ast.body);
+            dom_exprs.push(&inv.body);
             dom_params.extend(inv.entity_params.iter().cloned());
             dom_params.extend(inv.scalar_params.iter().cloned());
         }

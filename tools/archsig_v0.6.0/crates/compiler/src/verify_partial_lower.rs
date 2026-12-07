@@ -10,11 +10,9 @@ use archsig_eval::{
     eval_guarded_formula, slot_key_to_ir_type,
 };
 use archsig_ir::{
-    ExprClass, FieldState, IrInvariant, IrSnapshot, IrSubject, IrValue, MissingSlot, UnifiedIr,
-    provenance_to_location,
+    BinaryOp, ExprClass, FieldState, InvariantRole, IrInvariant, IrSnapshot, IrSubject, IrValue,
+    MissingSlot, TypedExpr, TypedExprKind, UnaryOp, UnifiedIr, provenance_to_location,
 };
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
-use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::partial::{
     AffinePartialPresentation, FinitePartialPresentation, PartialEvalLawSpec, PartialFormula,
@@ -55,20 +53,15 @@ pub(crate) fn effective_field_state<'a>(
     };
     if let Some(ov) = &opts.overlay
         && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id))
-        && let Some(val) = ov.overrides.get(&(subj.id.clone(), field.to_owned()))
+        && let Some(val_opt) = ov.overrides.get(&(subj.id.clone(), field.to_owned()))
     {
-        return match val {
-            IrValue::Missing => Some(EffectiveField::Missing { ty }),
-            other => Some(EffectiveField::Known { value: other, ty }),
+        return match val_opt {
+            None => Some(EffectiveField::Missing { ty }),
+            Some(other) => Some(EffectiveField::Known { value: other, ty }),
         };
     }
     match subj.fields.get(field)? {
-        FieldState::Known {
-            value: IrValue::Missing,
-            ty,
-            ..
-        }
-        | FieldState::Missing { ty } => Some(EffectiveField::Missing { ty }),
+        FieldState::Missing { ty } => Some(EffectiveField::Missing { ty }),
         FieldState::Known { value, ty, .. } => Some(EffectiveField::Known { value, ty }),
     }
 }
@@ -144,7 +137,7 @@ pub(crate) fn prepare_invariant_for_subject(
         );
     }
     let mut trace = EvalTrace::default();
-    if let Some(w) = &inv.raw_ast.when_expr {
+    if let Some(w) = &inv.when_expr {
         match eval_expr(&eval_ctx, w, &env, &mut trace, 0).map_err(|e| e.to_string())? {
             EvalVal::Known(IrValue::Bool(false)) => return Ok(PartialSubjectPrep::VacuousTrue),
             EvalVal::Known(IrValue::Bool(true)) => {}
@@ -158,8 +151,8 @@ pub(crate) fn prepare_invariant_for_subject(
         let mut gtrace = EvalTrace::default();
         match eval_guarded_formula(
             &eval_ctx,
-            inv.raw_ast.when_expr.as_ref(),
-            &inv.raw_ast.body,
+            inv.when_expr.as_ref(),
+            &inv.body,
             &env,
             &mut gtrace,
         )
@@ -258,9 +251,8 @@ fn compile_subject_spec(
                 .chain(inv.scalar_params.iter())
                 .cloned()
                 .collect();
-            let domain =
-                detect_coeff_domain(&[&inv.raw_ast.body], &all_params, ctx.ir, &inv.module)
-                    .map_err(|e| e.message())?;
+            let domain = detect_coeff_domain(&[&inv.body], &all_params, ctx.ir, &inv.module)
+                .map_err(|e| e.message())?;
             let Some((pname, sid)) = subject_bind else {
                 return Err("affine partial requires concrete entity subject".to_owned());
             };
@@ -324,8 +316,7 @@ fn compile_subject_spec(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys =
-                formula_to_poly_equations(&inv.raw_ast.body, &p_env).map_err(|e| e.message())?;
+            let polys = formula_to_poly_equations(&inv.body, &p_env).map_err(|e| e.message())?;
             let mut eval_equations = Vec::new();
             for (ei, p) in polys.iter().enumerate() {
                 let (coeffs, rhs) =
@@ -375,7 +366,7 @@ fn lower_finite_law(
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
 ) -> Result<PartialEvalLawSpec, String> {
-    let ant = match &inv.raw_ast.when_expr {
+    let ant = match &inv.when_expr {
         Some(w) => Some(expr_to_partial_formula(
             ctx,
             snap_id,
@@ -391,7 +382,7 @@ fn lower_finite_law(
         ctx,
         snap_id,
         &inv.module,
-        &inv.raw_ast.body,
+        &inv.body,
         subject_bind,
         slot_names,
         opts,
@@ -408,13 +399,13 @@ fn expr_to_partial_formula(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     module_name: &str,
-    expr: &Expr,
+    expr: &TypedExpr,
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
 ) -> Result<PartialFormula, String> {
     match &expr.kind {
-        ExprKind::Unary {
+        TypedExprKind::Unary {
             op: UnaryOp::Not,
             expr: inner,
         } => Ok(PartialFormula::Not(Box::new(expr_to_partial_formula(
@@ -426,7 +417,7 @@ fn expr_to_partial_formula(
             slot_names,
             opts,
         )?))),
-        ExprKind::Binary { op, lhs, rhs } => match op {
+        TypedExprKind::Binary { op, lhs, rhs } => match op {
             BinaryOp::And => Ok(PartialFormula::And(vec![
                 expr_to_partial_formula(
                     ctx,
@@ -529,15 +520,12 @@ fn expr_to_partial_formula(
             )))),
             _ => Err("unsupported binary op in finite partial formula".to_owned()),
         },
-        other => {
+        _ => {
             let t = expr_to_partial_term(
                 ctx,
                 snap_id,
                 module_name,
-                &Expr {
-                    kind: other.clone(),
-                    span: expr.span,
-                },
+                expr,
                 subject_bind,
                 slot_names,
                 opts,
@@ -551,13 +539,13 @@ fn expr_to_partial_term(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     module_name: &str,
-    expr: &Expr,
+    expr: &TypedExpr,
     subject_bind: Option<&(String, String)>,
     slot_names: &BTreeMap<(String, String), String>,
     opts: &VerifyEvalOptions,
 ) -> Result<PartialTerm, String> {
-    if let ExprKind::FieldAccess { target, field, .. } = &expr.kind
-        && let ExprKind::Var(pname) = &target.kind
+    if let TypedExprKind::FieldAccess { target, field, .. } = &expr.kind
+        && let TypedExprKind::Var(pname) = &target.kind
     {
         if let Some(slot_id) = slot_names.get(&(pname.clone(), field.clone())) {
             return Ok(PartialTerm::Slot(slot_id.clone()));

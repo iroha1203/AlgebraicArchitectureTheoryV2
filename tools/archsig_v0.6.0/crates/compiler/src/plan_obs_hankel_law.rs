@@ -9,9 +9,8 @@ use crate::shigure_bridge::{
 use crate::triage::resolve_named_decl;
 use archsig_common::control::Signal;
 use archsig_ir::model::{FieldState, IrTrace};
-use archsig_ir::{IrError, MissingSlot, NextAction, UndeterminedCode};
+use archsig_ir::{IrError, IrExposeClause, MissingSlot, NextAction, UndeterminedCode};
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
-use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::hankel::{
     HankelRealizationBodySpec, HankelSortSpec, validate_hankel_task,
@@ -395,7 +394,7 @@ pub(crate) fn build_law_module_realization(
             if !matches_this_sort {
                 continue;
             }
-            if op.params.len() != 1 || op.raw_ast.params.is_empty() {
+            if op.params.len() != 1 {
                 return Err(CompareTargetErr::undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!(
@@ -404,7 +403,7 @@ pub(crate) fn build_law_module_realization(
                     ),
                 ));
             }
-            let ent_param = &op.raw_ast.params[0].name;
+            let ent_param = &op.params[0].0;
             let mut field_vars = BTreeMap::new();
             for f in &state_fields {
                 field_vars.insert(
@@ -430,7 +429,7 @@ pub(crate) fn build_law_module_realization(
             for (i, row) in rows.iter_mut().enumerate() {
                 row[i] = one.clone();
             }
-            for pa in &op.raw_ast.post_assigns {
+            for pa in &op.post_assigns {
                 if &pa.target != ent_param {
                     return Err(CompareTargetErr::undetermined(
                         UndeterminedCode::ApplicabilityConditionNotMet,
@@ -627,7 +626,7 @@ fn build_law_output_matrix(
         for ex_name in &req.exposes {
             let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, ex_name, "expose")
                 .map_err(CompareTargetErr::Fatal)?;
-            if exp.raw_ast.when_expr.is_some() {
+            if exp.when_expr.is_some() {
                 return Err(CompareTargetErr::undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!(
@@ -636,7 +635,7 @@ fn build_law_output_matrix(
                     ),
                 ));
             }
-            if exp.params.len() != 1 || exp.raw_ast.params.is_empty() {
+            if exp.params.len() != 1 {
                 return Err(CompareTargetErr::undetermined(
                     UndeterminedCode::ApplicabilityConditionNotMet,
                     format!(
@@ -648,7 +647,7 @@ fn build_law_output_matrix(
             if !param_matches_sort(&exp.params[0].1, ent_qname) {
                 continue;
             }
-            let ent_param = &exp.raw_ast.params[0].name;
+            let ent_param = &exp.params[0].0;
             let mut field_vars = BTreeMap::new();
             for f in state_fields {
                 field_vars.insert(
@@ -669,9 +668,9 @@ fn build_law_output_matrix(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            for clause in &exp.raw_ast.clauses {
+            for clause in &exp.clauses {
                 match clause {
-                    ExposeClause::Reads { exprs, .. } => {
+                    IrExposeClause::Reads(exprs) => {
                         for expr in exprs {
                             let poly = expr_to_poly(expr, &env, 0).map_err(|e| {
                                 CompareTargetErr::undetermined(
@@ -706,7 +705,7 @@ fn build_law_output_matrix(
                             rows.push(coeffs);
                         }
                     }
-                    ExposeClause::OptionalReads { .. } => {
+                    IrExposeClause::OptionalReads { .. } => {
                         return Err(CompareTargetErr::undetermined(
                             UndeterminedCode::ApplicabilityConditionNotMet,
                             format!(
@@ -715,7 +714,7 @@ fn build_law_output_matrix(
                             ),
                         ));
                     }
-                    ExposeClause::ObserveCost { .. } => {}
+                    IrExposeClause::ObserveCost { .. } => {}
                 }
             }
         }

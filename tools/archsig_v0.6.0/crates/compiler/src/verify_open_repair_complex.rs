@@ -6,9 +6,10 @@ use crate::poly_lower::{
 use crate::shigure_bridge::{CompileCtx, eval_err_to_ir};
 use archsig_common::control::Checkpoint;
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr};
-use archsig_ir::{FieldState, IrChange, IrInvariant, IrResult, IrValue, IrView, UnifiedIr};
-use archsig_lang::ast::expr::{Expr, ExprKind, QuantDomain};
-use archsig_lang::ast::types::TypeExprKind;
+use archsig_ir::{
+    FieldState, IrChange, IrInvariant, IrResult, IrValue, IrView, TypedExpr, TypedExprKind,
+    UnifiedIr, visit_typed_expr,
+};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::open_repair::{
     ClosedImpossibilitySpec, OpenRepairEdgeRole, OpenRepairEdgeSpec, OpenRepairFaceSpec,
@@ -261,15 +262,9 @@ pub(crate) fn build_closed_complex(
     for inv in invs {
         // `when g` が変更可能フィールド（`allow \ fix`）に依存する場合、無ガード多項式を要する
         // 代数バックエンドの適用条件違反（`law.md §2.5.3`）として `ApplicabilityConditionNotMet` を返す。
-        if let Some(w) = &inv.raw_ast.when_expr {
-            let mut param_entities = BTreeMap::new();
-            for (pn, pt) in &inv.entity_params {
-                if let Some(tq) = type_qname(pt) {
-                    param_entities.insert(pn.clone(), tq.to_owned());
-                }
-            }
+        if let Some(w) = &inv.when_expr {
             let mut when_fields = BTreeSet::new();
-            collect_expr_field_refs(w, ctx.ir, &inv.module, &param_entities, &mut when_fields, 0);
+            collect_expr_field_refs(w, ctx.ir, &mut when_fields, 0);
             if when_fields
                 .iter()
                 .any(|tf| allow_fields.contains(tf) && !ch.fixed_fields.contains(tf))
@@ -313,7 +308,7 @@ pub(crate) fn build_closed_complex(
                 ));
             }
 
-            if let Some(w) = &inv.raw_ast.when_expr {
+            if let Some(w) = &inv.when_expr {
                 let ectx = EvalCtx {
                     ir: ctx.ir,
                     snapshot_id: snap_id,
@@ -434,41 +429,6 @@ fn type_qname(ty: &ResolvedType) -> Option<&str> {
     }
 }
 
-fn resolve_view_ref<'a>(
-    ir: &'a UnifiedIr,
-    module_name: &str,
-    name: &str,
-    explicit_mod: Option<&str>,
-) -> Option<&'a IrView> {
-    if let Some(m) = explicit_mod {
-        return ir.visibility_cover.views.get(&format!("{m}.{name}"));
-    }
-    let local = format!("{module_name}.{name}");
-    if let Some(v) = ir.visibility_cover.views.get(&local) {
-        return Some(v);
-    }
-    ir.visibility_cover.views.values().find(|v| v.name == name)
-}
-
-fn resolve_named_entity_qname(ir: &UnifiedIr, ty_kind: &TypeExprKind) -> Option<String> {
-    let raw = match ty_kind {
-        TypeExprKind::Named(tr)
-        | TypeExprKind::Ref(tr)
-        | TypeExprKind::Owned { target: tr, .. } => tr.joined(),
-        _ => return None,
-    };
-    if ir.object_model.entities.contains_key(&raw) || ir.object_model.arrows.contains_key(&raw) {
-        return Some(raw);
-    }
-    let suffix = format!(".{raw}");
-    ir.object_model
-        .entities
-        .keys()
-        .chain(ir.object_model.arrows.keys())
-        .find(|q| q.ends_with(&suffix))
-        .cloned()
-}
-
 fn collect_view_field_refs(
     view: &IrView,
     ir: &UnifiedIr,
@@ -478,157 +438,38 @@ fn collect_view_field_refs(
     if depth >= 32 {
         return;
     }
-    let mut sub_entities = BTreeMap::new();
-    for (pn, pt) in &view.params {
-        if let Some(tq) = type_qname(pt) {
-            sub_entities.insert(pn.clone(), tq.to_owned());
-        }
-    }
-    collect_expr_field_refs(
-        &view.raw_ast.body,
-        ir,
-        &view.module,
-        &sub_entities,
-        out,
-        depth + 1,
-    );
+    collect_expr_field_refs(&view.body, ir, out, depth + 1);
 }
 
 fn collect_expr_field_refs(
-    expr: &Expr,
+    expr: &TypedExpr,
     ir: &UnifiedIr,
-    module_name: &str,
-    param_entities: &BTreeMap<String, String>,
     out: &mut BTreeSet<(String, String)>,
     depth: usize,
 ) {
     if depth >= 32 {
         return;
     }
-    match &expr.kind {
-        ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(pn) = &target.kind
-                && let Some(tq) = param_entities.get(pn)
-            {
-                out.insert((tq.clone(), field.clone()));
-            }
-            collect_expr_field_refs(target, ir, module_name, param_entities, out, depth);
-        }
-        ExprKind::Var(name) => {
-            if let Some(v) = resolve_view_ref(ir, module_name, name, None) {
-                collect_view_field_refs(v, ir, out, depth);
-            }
-        }
-        ExprKind::QualDecl(dref) => {
-            if let Some(v) = resolve_view_ref(ir, module_name, &dref.name, dref.module.as_deref()) {
-                collect_view_field_refs(v, ir, out, depth);
-            }
-        }
-        ExprKind::Call { callee, args } => {
-            match &callee.kind {
-                ExprKind::Var(name) => {
-                    if let Some(v) = resolve_view_ref(ir, module_name, name, None) {
-                        collect_view_field_refs(v, ir, out, depth);
-                    }
-                }
-                ExprKind::QualDecl(dref) => {
-                    if let Some(v) =
-                        resolve_view_ref(ir, module_name, &dref.name, dref.module.as_deref())
-                    {
-                        collect_view_field_refs(v, ir, out, depth);
-                    }
-                }
-                _ => collect_expr_field_refs(callee, ir, module_name, param_entities, out, depth),
-            }
-            for a in args {
-                collect_expr_field_refs(a, ir, module_name, param_entities, out, depth);
-            }
-        }
-        ExprKind::Some(inner)
-        | ExprKind::Annotated { expr: inner, .. }
-        | ExprKind::Unary { expr: inner, .. }
-        | ExprKind::Pow { base: inner, .. }
-        | ExprKind::TupleIndex { target: inner, .. }
-        | ExprKind::OwnedAll { owner: inner, .. }
-        | ExprKind::Count(inner)
-        | ExprKind::Sum(inner)
-        | ExprKind::Rem { expr: inner, .. } => {
-            collect_expr_field_refs(inner, ir, module_name, param_entities, out, depth);
-        }
-        ExprKind::Binary { lhs, rhs, .. }
-        | ExprKind::Index {
-            target: lhs,
-            index: rhs,
+    let mut called_views = Vec::new();
+    visit_typed_expr(expr, &mut |node| match &node.kind {
+        TypedExprKind::FieldAccess {
+            owner_type_qname,
+            field,
+            ..
         } => {
-            collect_expr_field_refs(lhs, ir, module_name, param_entities, out, depth);
-            collect_expr_field_refs(rhs, ir, module_name, param_entities, out, depth);
-        }
-        ExprKind::Let { name, value, body } => {
-            collect_expr_field_refs(value, ir, module_name, param_entities, out, depth);
-            let mut next_env = param_entities.clone();
-            if let ExprKind::Var(src) = &value.kind
-                && let Some(tq) = param_entities.get(src)
-            {
-                next_env.insert(name.clone(), tq.clone());
-            }
-            collect_expr_field_refs(body, ir, module_name, &next_env, out, depth);
-        }
-        ExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            collect_expr_field_refs(cond, ir, module_name, param_entities, out, depth);
-            collect_expr_field_refs(then_branch, ir, module_name, param_entities, out, depth);
-            collect_expr_field_refs(else_branch, ir, module_name, param_entities, out, depth);
-        }
-        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
-            for x in xs {
-                collect_expr_field_refs(x, ir, module_name, param_entities, out, depth);
+            if !owner_type_qname.is_empty() {
+                out.insert((owner_type_qname.clone(), field.clone()));
             }
         }
-        ExprKind::ListComp {
-            elem, iter, filter, ..
+        TypedExprKind::ViewCall { view_qname, .. } => {
+            called_views.push(view_qname.clone());
         }
-        | ExprKind::SetComp {
-            elem, iter, filter, ..
-        } => {
-            collect_expr_field_refs(elem, ir, module_name, param_entities, out, depth);
-            collect_expr_field_refs(iter, ir, module_name, param_entities, out, depth);
-            if let Some(f) = filter {
-                collect_expr_field_refs(f, ir, module_name, param_entities, out, depth);
-            }
+        _ => {}
+    });
+    for vq in called_views {
+        if let Some(v) = ir.visibility_cover.views.get(&vq) {
+            collect_view_field_refs(v, ir, out, depth);
         }
-        ExprKind::Match { scrutinee, arms } => {
-            collect_expr_field_refs(scrutinee, ir, module_name, param_entities, out, depth);
-            for arm in arms {
-                collect_expr_field_refs(&arm.body, ir, module_name, param_entities, out, depth);
-            }
-        }
-        ExprKind::Quant {
-            var, domain, body, ..
-        } => {
-            let mut next_env = param_entities.clone();
-            match domain {
-                QuantDomain::Collection(e) => {
-                    collect_expr_field_refs(e, ir, module_name, param_entities, out, depth);
-                }
-                QuantDomain::Type(ty) => {
-                    if let Some(tq) = resolve_named_entity_qname(ir, &ty.kind) {
-                        next_env.insert(var.clone(), tq);
-                    }
-                }
-            }
-            collect_expr_field_refs(body, ir, module_name, &next_env, out, depth);
-        }
-        ExprKind::Unit
-        | ExprKind::Bool(_)
-        | ExprKind::String(_)
-        | ExprKind::Int(_)
-        | ExprKind::Rat { .. }
-        | ExprKind::Fp(_)
-        | ExprKind::None
-        | ExprKind::Ctor(_) => {}
     }
 }
 
@@ -657,7 +498,7 @@ fn append_subject_equation_faces(
             }
             let vname = format!("{sid}::{fname}");
             let cur_val = match fstate {
-                FieldState::Known { value, .. } if *value != IrValue::Missing => {
+                FieldState::Known { value, .. } => {
                     match scalar_from_typed_ir_value(value, fty, b.domain) {
                         Some(lit) => Some(
                             FieldScalar::from_lit(&lit, b.domain)
@@ -697,7 +538,7 @@ fn append_subject_equation_faces(
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
     };
-    let polys = formula_to_poly_equations(&b.inv.raw_ast.body, &p_env)
+    let polys = formula_to_poly_equations(&b.inv.body, &p_env)
         .map_err(|e| DefectErr::Inapplicable(e.message()))?;
 
     let subj_label = subj_opt.map(|(_, sid, _)| sid).unwrap_or("ground");

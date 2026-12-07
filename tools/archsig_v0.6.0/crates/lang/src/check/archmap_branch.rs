@@ -5,9 +5,9 @@ use crate::ast::archmap::{
     ValueExprKind,
 };
 use crate::check::archmap::{
-    CheckedBranch, CheckedInterpretation, CheckedOrigin, CheckedTrace, DefaultSnapshotResolution,
-    MaterializedCandidateField, MaterializedField, MaterializedSnapshot, MaterializedSubject,
-    check_observed_snapshot_origin, require_origin,
+    CheckedBranch, CheckedBranchVal, CheckedInterpretation, CheckedOrigin, CheckedTrace,
+    DefaultSnapshotResolution, MaterializedCandidateField, MaterializedField, MaterializedSnapshot,
+    MaterializedSubject, SnapshotCrossRefs, check_observed_snapshot_origin, require_origin,
 };
 use crate::check::archmap_anchor::check_fact_origin_anchor;
 use crate::check::expr_type::{ExprCheckEnv, check_expr, rebind_owner_pairs};
@@ -307,7 +307,7 @@ pub(crate) fn check_interpretation(
         }
         let empty_views = HashMap::new();
         let empty_aliases = HashMap::new();
-        if let Some(w) = &b.where_expr {
+        let where_expr = if let Some(w) = &b.where_expr {
             let mut env = ExprCheckEnv {
                 using_schemas,
                 catalog,
@@ -319,16 +319,19 @@ pub(crate) fn check_interpretation(
                 allow_views: false,
                 next_anon_owner: 0,
             };
-            let wty = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
-            if wty != ResolvedType::Bool {
+            let w_typed = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
+            if w_typed.ty != ResolvedType::Bool {
                 return Err(span_err(
                     files,
                     w.span,
                     "type_mismatch",
-                    format!("branch `where` condition must be `Bool`, found `{wty:?}`"),
+                    format!("branch `where` condition must be `Bool`, found `{:?}`", w_typed.ty),
                 ));
             }
-        }
+            Some(w_typed)
+        } else {
+            None
+        };
         let base_vctx = ValueTypeCtx {
             using_schemas,
             catalog,
@@ -358,8 +361,11 @@ pub(crate) fn check_interpretation(
                 expected_owner_subject: exp_owner.as_deref(),
                 ..base_vctx
             };
-            match &a.value {
-                BranchVal::Value(v) => check_value_expr(v, &fty, &vctx, files)?,
+            let checked_val = match &a.value {
+                BranchVal::Value(v) => {
+                    check_value_expr(v, &fty, &vctx, files)?;
+                    CheckedBranchVal::Value(v.clone())
+                }
                 BranchVal::Expr(e) => {
                     let mut env = ExprCheckEnv {
                         using_schemas,
@@ -372,17 +378,21 @@ pub(crate) fn check_interpretation(
                         allow_views: false,
                         next_anon_owner: 0,
                     };
-                    let ety = check_expr(e, Some(&fty), &mut env, files)?;
-                    if ety != fty {
+                    let e_typed = check_expr(e, Some(&fty), &mut env, files)?;
+                    if e_typed.ty != fty {
                         return Err(span_err(
                             files,
                             e.span,
                             "type_mismatch",
-                            format!("branch assignment expects `{fty:?}`, found `{ety:?}`"),
+                            format!(
+                                "branch assignment expects `{fty:?}`, found `{:?}`",
+                                e_typed.ty
+                            ),
                         ));
                     }
+                    CheckedBranchVal::Expr(e_typed)
                 }
-            }
+            };
             let assign_anc = a.anchor.clone().or_else(|| branch_eff_anc.clone());
             check_fact_origin_anchor(
                 orig,
@@ -394,7 +404,7 @@ pub(crate) fn check_interpretation(
             assigns.push((
                 a.subject.clone(),
                 a.field.clone(),
-                a.value.clone(),
+                checked_val,
                 assign_anc,
                 a.span,
             ));
@@ -402,7 +412,7 @@ pub(crate) fn check_interpretation(
         branches.push(CheckedBranch {
             id: b.id.clone(),
             params,
-            where_expr: b.where_expr.clone(),
+            where_expr,
             by_origin: b.by_origin.clone(),
             anchor: branch_eff_anc,
             assigns,
@@ -587,4 +597,72 @@ pub(super) fn apply_assigns(
         }
     }
     Ok(())
+}
+
+pub(crate) struct VctxBase<'a> {
+    pub(crate) using_schemas: &'a [String],
+    pub(crate) catalog: &'a CheckedSchemaCatalog,
+    pub(crate) cross_refs: &'a SnapshotCrossRefs<'a>,
+    pub(crate) branch_params: &'a HashMap<String, ResolvedType>,
+}
+
+impl<'a> VctxBase<'a> {
+    pub(crate) fn at<'b>(
+        &'b self,
+        snapshot_subjects: &'b BTreeMap<String, String>,
+        subject_owners: &'b BTreeMap<String, Option<String>>,
+        expected_owner_subject: Option<&'b str>,
+    ) -> ValueTypeCtx<'b> {
+        ValueTypeCtx {
+            using_schemas: self.using_schemas,
+            catalog: self.catalog,
+            snapshot_subjects,
+            all_snapshot_subjects: self.cross_refs.subjects,
+            branch_params: self.branch_params,
+            subject_owners,
+            all_snapshot_owners: self.cross_refs.owners,
+            expected_owner_subject,
+        }
+    }
+}
+
+pub(crate) fn populate_extends_missing_map_keys(
+    subjects: &mut BTreeMap<String, MaterializedSubject>,
+    newly_added_subjects: &[(String, String, Option<String>)],
+    updated_map_fields: &HashSet<(String, String)>,
+    catalog: &CheckedSchemaCatalog,
+) {
+    for (subj_id, subj) in subjects {
+        let subj_exp_owner = subject_expected_owner(subj, catalog);
+        for (fname, mf) in &mut subj.fields {
+            if updated_map_fields.contains(&(subj_id.clone(), fname.clone())) {
+                continue;
+            }
+            if let ResolvedType::Map(k, _) = &mf.ty {
+                match k.as_ref() {
+                    ResolvedType::Ref(kq) => {
+                        for (new_id, new_ty, _) in newly_added_subjects {
+                            if new_ty == kq {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    ResolvedType::Owned { target: kq, .. } => {
+                        for (new_id, new_ty, new_owner) in newly_added_subjects {
+                            if new_ty == kq && new_owner.as_deref() == subj_exp_owner.as_deref() {
+                                subj.missing_map_keys
+                                    .entry(fname.clone())
+                                    .or_default()
+                                    .insert(new_id.clone());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
 }

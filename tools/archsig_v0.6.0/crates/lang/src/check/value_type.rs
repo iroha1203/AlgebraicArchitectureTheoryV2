@@ -235,13 +235,13 @@ pub fn check_value_expr(
                 allow_views: false,
                 next_anon_owner: 0,
             };
-            let body_ty = check_expr(body, Some(ret), &mut env, files)?;
-            if &body_ty != ret.as_ref() {
+            let body_typed = check_expr(body, Some(ret), &mut env, files)?;
+            if &body_typed.ty != ret.as_ref() {
                 return Err(span_err(
                     files,
                     body.span,
                     "type_mismatch",
-                    format!("`fn` body has type `{body_ty:?}`, expected `{ret:?}`"),
+                    format!("`fn` body has type `{:?}`, expected `{ret:?}`", body_typed.ty),
                 ));
             }
             Ok(())

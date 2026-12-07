@@ -12,11 +12,11 @@ use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingKind, IrChange,
-    IrError, IrInvariant, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+    ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingKind, InvariantRole,
+    IrChange, IrError, IrInvariant, IrResult, MissingSlot, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    provenance_to_location,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_shigure::ir::open_repair::{OpenRepairTaskSpec, validate_open_repair_task};
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
@@ -487,7 +487,7 @@ fn infer_open_repair_domain(
     for inv in invs {
         params.extend(inv.entity_params.iter().cloned());
         params.extend(inv.scalar_params.iter().cloned());
-        exprs.push(&inv.raw_ast.body);
+        exprs.push(&inv.body);
     }
     detect_coeff_domain(&exprs, &params, ir, &ch.module).map_err(|e| e.message())
 }

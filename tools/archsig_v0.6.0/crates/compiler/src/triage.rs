@@ -1,9 +1,9 @@
 //! Stage B-4 パス 4 `triage`: 多源統合衝突トリアージ + 別名・文脈同値性解析（`computations.md §2.4`）。
 
 use crate::inv_support::{
-    analyze_expose_support, analyze_invariant_support, field_matches_support_set,
+    DepAnalysisMode, analyze_expose_support, analyze_invariant_support, field_matches_support_set,
 };
-use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
+use crate::poly_lower::{coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
@@ -20,11 +20,11 @@ use crate::triage_lower::{
 use archsig_eval::resolve_target_snapshot;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError,
-    IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef, ResponseEnvelope, Severity,
-    SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+    BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingKind, HumanGate,
+    InvariantRole, IrError, IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef,
+    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    provenance_to_location,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::multisource::{
     CandidateRecordSpec, CheckedMultisourceTask, MultisourceTaskSpec, SourcePresentationSpec,
@@ -34,7 +34,7 @@ use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::revision::RevisionCoordSpec;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_multisource_task;
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use crate::triage_lower::scalar_to_ir_value;
@@ -157,7 +157,7 @@ pub fn compile_and_run_triage(
     ctx: &CompileCtx<'_>,
     req: &TriageRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    compile_and_run_triage_with_jobs(ctx, req, 1)
+    compile_and_run_triage_with_dep_mode(ctx, req, 1, DepAnalysisMode::Pruned)
 }
 
 /// `--jobs` 指定対応の `triage` エントリポイント。
@@ -166,32 +166,54 @@ pub fn compile_and_run_triage_with_jobs(
     req: &TriageRequest,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_triage_with_dep_mode(ctx, req, jobs, DepAnalysisMode::Pruned)
+}
+
+/// 依存解析モード明示指定の `triage` エントリポイント（差分検証・オラクル比較用）。
+pub fn compile_and_run_triage_with_dep_mode(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+    jobs: usize,
+    dep_mode: DepAnalysisMode,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let eff_ctx = CompileCtx {
+        no_cache: ctx.no_cache || dep_mode == DepAnalysisMode::NaiveOracle,
+        ..*ctx
+    };
     let snap_id =
-        resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
+        resolve_target_snapshot(eff_ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
     for t in &req.targets {
-        resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+        resolve_named_decl(&eff_ctx.ir.constraint_system.invariants, t, "target")?;
     }
     if let Some(c) = &req.correspondence {
         resolve_named_decl(
-            &ctx.ir.correspondence_model.correspondences,
+            &eff_ctx.ir.correspondence_model.correspondences,
             c,
             "correspondence",
         )?;
     }
     for e in &req.exposes {
-        resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose")?;
+        resolve_named_decl(&eff_ctx.ir.visibility_cover.exposes, e, "expose")?;
     }
 
     let canonical_args = req.canonical_args(&snap_id);
-    let cache_key = crate::shigure_bridge::make_cache_key(ctx, "triage", &canonical_args);
-    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+    let cache_key = crate::shigure_bridge::make_cache_key(&eff_ctx, "triage", &canonical_args);
+    if let Some(hit) = try_load_cached_compute(&eff_ctx, &cache_key)? {
         return Ok(hit);
     }
 
     if req.aliases {
-        return run_triage_aliases(ctx, &snap_id, req, &cache_key, &canonical_args);
+        return run_triage_aliases(&eff_ctx, &snap_id, req, &cache_key, &canonical_args);
     }
-    run_triage_multisource(ctx, &snap_id, req, &cache_key, &canonical_args, jobs.max(1))
+    run_triage_multisource(
+        &eff_ctx,
+        &snap_id,
+        req,
+        &cache_key,
+        &canonical_args,
+        jobs.max(1),
+        dep_mode,
+    )
 }
 
 fn run_triage_multisource(
@@ -201,6 +223,7 @@ fn run_triage_multisource(
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
     jobs: usize,
+    dep_mode: DepAnalysisMode,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let inputs_doc = WireJson::obj([
         ("snapshot", WireJson::Str(snap_id.to_owned())),
@@ -296,7 +319,11 @@ fn run_triage_multisource(
     for (idx, c) in cands.iter().enumerate() {
         let coord = format!("{}.{}", c.subject, c.field);
         let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
-        let Some(lit) = scalar_from_value_or_bool(&c.value, &ty, &coeff_domain) else {
+        let Some(lit) = c
+            .value
+            .as_ref()
+            .and_then(|v| scalar_from_value_or_bool(v, &ty, &coeff_domain))
+        else {
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -378,6 +405,7 @@ fn run_triage_multisource(
             field_types: &field_types,
             covered_missing_coords: &covered_missing_coords,
             control: ctx.control,
+            dep_mode,
         },
         jobs,
     ) {
@@ -818,9 +846,7 @@ fn infer_snapshot_coeff_domain(
     snap: &IrSnapshot,
     active_support: Option<&BTreeSet<(String, String)>>,
 ) -> Result<CoeffDomain, String> {
-    let mut has_q = false;
-    let mut has_z = false;
-    let mut fps: BTreeSet<BigUint> = BTreeSet::new();
+    let mut stats = CoeffDomainStats::default();
     for subj in snap.subjects.values() {
         for (fname, fstate) in &subj.fields {
             if active_support.is_some_and(|af| !field_matches_support_set(subj, fname, af)) {
@@ -829,29 +855,10 @@ fn infer_snapshot_coeff_domain(
             let ty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };
-            match ty {
-                ResolvedType::Q => has_q = true,
-                ResolvedType::Z => has_z = true,
-                ResolvedType::Fp(p) => {
-                    fps.insert(p.clone());
-                }
-                _ => {}
-            }
+            stats.record_ty(ty);
         }
     }
-    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
-        return Err("mixed finite-field and integer/rational scalar types".to_owned());
-    }
-    if has_q && has_z {
-        return Err("mixed Z and Q scalar types across multisource coordinates".to_owned());
-    }
-    if let Some(p) = fps.into_iter().next() {
-        return Ok(CoeffDomain::Fp(p));
-    }
-    if has_q {
-        return Ok(CoeffDomain::Q);
-    }
-    Ok(CoeffDomain::Z)
+    coeff_domain_from_stats(&stats, "multisource coordinates")
 }
 
 fn insert_source_assignment(

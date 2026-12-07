@@ -2,8 +2,10 @@
 
 use crate::diff::DiffRequest;
 use crate::diff_revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
-use crate::inv_support::{analyze_invariant_support, field_matches_support_set};
-use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
+use crate::inv_support::{DepAnalysisMode, analyze_invariant_support, field_matches_support_set};
+use crate::poly_lower::{
+    coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
+};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
     build_limit_actions_from_code, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
@@ -16,10 +18,10 @@ use archsig_eval::{InvariantEvalOutcome, SlotKey};
 use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate, IrInvariant, IrResult,
-    NextAction, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, HumanGate, InvariantRole,
+    IrInvariant, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, UndeterminedCode,
+    UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::revision::{
@@ -50,6 +52,7 @@ pub(crate) struct DiffRevisionArgs<'a> {
     pub cache_key: &'a CommandCacheKey,
     pub canonical_args: &'a str,
     pub inputs_doc: WireJson,
+    pub dep_mode: DepAnalysisMode,
 }
 
 pub(crate) fn run_diff_revision(
@@ -64,6 +67,7 @@ pub(crate) fn run_diff_revision(
     let cache_key = args.cache_key;
     let canonical_args = args.canonical_args;
     let inputs_doc = args.inputs_doc;
+    let dep_mode = args.dep_mode;
 
     let invs = collect_diff_invariants(ctx.ir, req)?;
     let active_support = if invs.is_empty() {
@@ -171,7 +175,10 @@ pub(crate) fn run_diff_revision(
     }
 
     if let Some(ov) = after_overlay_opt {
-        for ((subj_id, fname), val) in &ov.overrides {
+        for ((subj_id, fname), val_opt) in &ov.overrides {
+            let Some(val) = val_opt else {
+                continue;
+            };
             let coord = format!("{subj_id}.{fname}");
             let ty = field_types
                 .get(&coord)
@@ -285,6 +292,7 @@ pub(crate) fn run_diff_revision(
         field_types: &field_types,
         force_snf_reuse: req.force_snf_reuse,
         control: ctx.control,
+        dep_mode,
     };
     let built_snf = match build_revision_constraints_and_snf(&snf_input) {
         Ok(v) => v,
@@ -642,9 +650,7 @@ fn infer_diff_coeff_domain(
     overlay_opt: Option<&SnapshotOverlay>,
     active_support: Option<&BTreeSet<(String, String)>>,
 ) -> Result<CoeffDomain, String> {
-    let mut fps = BTreeSet::new();
-    let mut has_q = false;
-    let mut has_z = false;
+    let mut stats = CoeffDomainStats::default();
     for s in std::iter::once(base).chain(after_opt) {
         for subj in s.subjects.values() {
             for (fname, fs) in &subj.fields {
@@ -654,19 +660,12 @@ fn infer_diff_coeff_domain(
                 let ty = match fs {
                     FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
                 };
-                match ty {
-                    ResolvedType::Q => has_q = true,
-                    ResolvedType::Z => has_z = true,
-                    ResolvedType::Fp(p) => {
-                        fps.insert(p.clone());
-                    }
-                    _ => {}
-                }
+                stats.record_ty(ty);
             }
         }
     }
     if let Some(ov) = overlay_opt {
-        for ((subj_id, fname), val) in &ov.overrides {
+        for ((subj_id, fname), val_opt) in &ov.overrides {
             if let Some(af) = active_support
                 && let Some(subj) = base
                     .subjects
@@ -676,29 +675,19 @@ fn infer_diff_coeff_domain(
             {
                 continue;
             }
-            match val {
-                IrValue::Rat(_) => has_q = true,
-                IrValue::Int(_) => has_z = true,
-                IrValue::Fp { modulus, .. } => {
-                    fps.insert(modulus.clone());
+            if let Some(val) = val_opt {
+                match val {
+                    IrValue::Rat(_) => stats.has_q = true,
+                    IrValue::Int(_) => stats.has_typed_z = true,
+                    IrValue::Fp { modulus, .. } => {
+                        stats.fp_moduli.insert(modulus.clone());
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
         }
     }
-    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
-        return Err("mixed finite-field and integer/rational types across snapshots".to_owned());
-    }
-    if has_q && has_z {
-        return Err("mixed Z and Q scalar types across diff snapshots".to_owned());
-    }
-    if let Some(p) = fps.into_iter().next() {
-        return Ok(CoeffDomain::Fp(p));
-    }
-    if has_q {
-        return Ok(CoeffDomain::Q);
-    }
-    Ok(CoeffDomain::Z)
+    coeff_domain_from_stats(&stats, "diff snapshots")
 }
 
 fn collect_diff_invariants<'a>(

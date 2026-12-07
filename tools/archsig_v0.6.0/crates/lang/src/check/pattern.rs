@@ -4,7 +4,9 @@ use crate::ast::expr::{MatchArm, Pattern, PatternKind};
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
+use crate::typed::{TypedPattern, TypedPatternKind};
 use archsig_common::prime::is_prime;
+use num_bigint::BigInt;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -28,14 +30,31 @@ pub fn check_pattern(
     outer_vars: &HashMap<String, ResolvedType>,
     arm_vars: &mut HashMap<String, ResolvedType>,
     files: &[SourceFile],
-) -> LangResult<()> {
+) -> LangResult<TypedPattern> {
+    let wrap = |kind: TypedPatternKind| TypedPattern {
+        kind,
+        ty: expected.clone(),
+    };
     match &pat.kind {
-        PatternKind::Wildcard => Ok(()),
-        PatternKind::Unit => expect_pat_type(expected, &ResolvedType::Unit, pat.span, files),
-        PatternKind::Bool(_) => expect_pat_type(expected, &ResolvedType::Bool, pat.span, files),
-        PatternKind::String(_) => expect_pat_type(expected, &ResolvedType::Text, pat.span, files),
-        PatternKind::Int(_) => match expected {
-            ResolvedType::Z | ResolvedType::Q => Ok(()),
+        PatternKind::Wildcard => Ok(wrap(TypedPatternKind::Wildcard)),
+        PatternKind::Unit => {
+            expect_pat_type(expected, &ResolvedType::Unit, pat.span, files)?;
+            Ok(wrap(TypedPatternKind::Unit))
+        }
+        PatternKind::Bool(b) => {
+            expect_pat_type(expected, &ResolvedType::Bool, pat.span, files)?;
+            Ok(wrap(TypedPatternKind::Bool(*b)))
+        }
+        PatternKind::String(s) => {
+            expect_pat_type(expected, &ResolvedType::Text, pat.span, files)?;
+            Ok(wrap(TypedPatternKind::String(s.clone())))
+        }
+        PatternKind::Int(n) => match expected {
+            ResolvedType::Z => Ok(wrap(TypedPatternKind::Int(n.clone()))),
+            ResolvedType::Q => Ok(wrap(TypedPatternKind::Rat {
+                num: n.clone(),
+                den: BigInt::from(1),
+            })),
             _ => Err(span_err(
                 files,
                 pat.span,
@@ -43,7 +62,13 @@ pub fn check_pattern(
                 format!("integer pattern cannot match `{expected:?}`"),
             )),
         },
-        PatternKind::Rat { .. } => expect_pat_type(expected, &ResolvedType::Q, pat.span, files),
+        PatternKind::Rat { num, den } => {
+            expect_pat_type(expected, &ResolvedType::Q, pat.span, files)?;
+            Ok(wrap(TypedPatternKind::Rat {
+                num: num.clone(),
+                den: den.clone(),
+            }))
+        }
         PatternKind::Fp(fp) => {
             if !is_prime(&fp.modulus) {
                 return Err(span_err(
@@ -58,10 +83,14 @@ pub fn check_pattern(
                 &ResolvedType::Fp(fp.modulus.clone()),
                 pat.span,
                 files,
-            )
+            )?;
+            Ok(wrap(TypedPatternKind::Fp {
+                value: fp.value.clone(),
+                modulus: fp.modulus.clone(),
+            }))
         }
         PatternKind::None => match expected {
-            ResolvedType::Option(_) => Ok(()),
+            ResolvedType::Option(_) => Ok(wrap(TypedPatternKind::None)),
             _ => Err(span_err(
                 files,
                 pat.span,
@@ -70,15 +99,18 @@ pub fn check_pattern(
             )),
         },
         PatternKind::Some(inner) => match expected {
-            ResolvedType::Option(t) => check_pattern(
-                inner,
-                t,
-                using_schemas,
-                catalog,
-                outer_vars,
-                arm_vars,
-                files,
-            ),
+            ResolvedType::Option(t) => {
+                let typed_inner = check_pattern(
+                    inner,
+                    t,
+                    using_schemas,
+                    catalog,
+                    outer_vars,
+                    arm_vars,
+                    files,
+                )?;
+                Ok(wrap(TypedPatternKind::Some(Box::new(typed_inner))))
+            }
             _ => Err(span_err(
                 files,
                 pat.span,
@@ -88,8 +120,9 @@ pub fn check_pattern(
         },
         PatternKind::Tuple(items) => match expected {
             ResolvedType::Tuple(ts) if ts.len() == items.len() => {
+                let mut typed_items = Vec::with_capacity(items.len());
                 for (sub_p, sub_t) in items.iter().zip(ts.iter()) {
-                    check_pattern(
+                    typed_items.push(check_pattern(
                         sub_p,
                         sub_t,
                         using_schemas,
@@ -97,9 +130,9 @@ pub fn check_pattern(
                         outer_vars,
                         arm_vars,
                         files,
-                    )?;
+                    )?);
                 }
-                Ok(())
+                Ok(wrap(TypedPatternKind::Tuple(typed_items)))
             }
             _ => Err(span_err(
                 files,
@@ -143,8 +176,9 @@ pub fn check_pattern(
                     ),
                 ));
             }
+            let mut typed_args = Vec::with_capacity(args.len());
             for (sub_p, sub_t) in args.iter().zip(&ctor.args) {
-                check_pattern(
+                typed_args.push(check_pattern(
                     sub_p,
                     sub_t,
                     using_schemas,
@@ -152,9 +186,14 @@ pub fn check_pattern(
                     outer_vars,
                     arm_vars,
                     files,
-                )?;
+                )?);
             }
-            Ok(())
+            Ok(wrap(TypedPatternKind::Ctor {
+                data_qname: data_q.clone(),
+                ctor_qname: ctor.qname.clone(),
+                ctor_short: ctor.name.clone(),
+                args: typed_args,
+            }))
         }
         PatternKind::Var(name) => {
             if arm_vars.contains_key(name) {
@@ -174,7 +213,7 @@ pub fn check_pattern(
                 ));
             }
             arm_vars.insert(name.clone(), expected.clone());
-            Ok(())
+            Ok(wrap(TypedPatternKind::Var(name.clone())))
         }
     }
 }

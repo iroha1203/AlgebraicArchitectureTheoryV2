@@ -1,7 +1,6 @@
 //! `compose --migrate` 用自動木分解＋最適経路 groupoid 生成（定理 E.6）。
 
-use archsig_ir::{IrMigration, IrResult};
-use archsig_lang::ast::law::MigrationClause;
+use archsig_ir::{IrMigration, IrMigrationClause, IrResult};
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
     TreeBagSpec, TreeCostEntrySpec, TreeCostFnSpec, TreeEdgeSpec, TreeGroupoidSpec,
@@ -21,19 +20,19 @@ pub(crate) fn build_auto_tree_groupoid(
     let mut step_items: Vec<(String, Vec<String>, Option<Rat>)> = Vec::new();
     let mut bridge_pairs: Vec<(String, String, String)> = Vec::new();
 
-    for cl in &mig.raw_ast.clauses {
+    for cl in &mig.clauses {
         match cl {
-            MigrationClause::Phase { id, .. } => {
+            IrMigrationClause::Phase { id, .. } => {
                 if !phase_names.contains(id) {
                     phase_names.push(id.clone());
                 }
             }
-            MigrationClause::Bridge {
+            IrMigrationClause::Bridge {
                 id, left, right, ..
             } => {
                 bridge_pairs.push((id.clone(), left.clone(), right.clone()));
             }
-            MigrationClause::Step {
+            IrMigrationClause::Step {
                 id,
                 cost,
                 after,
@@ -42,8 +41,8 @@ pub(crate) fn build_auto_tree_groupoid(
             } => {
                 let c_rat = cost.as_ref().and_then(crate::compose::rat_or_int_to_rat);
                 let mut touched = after.clone();
-                for ch in changes {
-                    let key = format!("{}.{}", ch.target, ch.field);
+                for (target, field, _) in changes {
+                    let key = format!("{target}.{field}");
                     if !touched.contains(&key) {
                         touched.push(key);
                     }

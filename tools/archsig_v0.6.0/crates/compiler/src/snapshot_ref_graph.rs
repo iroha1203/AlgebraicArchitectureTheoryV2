@@ -52,12 +52,15 @@ pub(crate) fn subject_eff_refs(
 ) -> Vec<String> {
     let mut refs = Vec::new();
     for (fname, fstate) in &subj.fields {
-        let eff_val = overlay
+        let eff_val = match overlay
             .and_then(|ov| ov.overrides.get(&(subj_id.to_owned(), fname.clone())))
-            .or(match fstate {
+        {
+            Some(opt) => opt.as_ref(),
+            None => match fstate {
                 FieldState::Known { value, .. } => Some(value),
                 FieldState::Missing { .. } => None,
-            });
+            },
+        };
         if let Some(v) = eff_val {
             extract_subject_refs_from_value(v, &snap.id, &mut refs);
         }

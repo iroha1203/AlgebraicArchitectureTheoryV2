@@ -7,16 +7,14 @@ use crate::poly_lower::{
 use crate::solve_lower_expr::{
     FormulaLowerAcc, MutableScanCtx, TupleEnvArgs, WhenEvalResult, build_tuple_poly_env,
     collect_poly_missing, entity_or_arrow_qname, eval_fixed_when, expr_touches_mutable_or_search,
-    lower_constraint_formula, lower_rat_or_int, map_poly_lower_code,
+    lower_constraint_formula, map_poly_lower_code,
 };
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{SlotKey, resolve_invariant, resolve_view_decl};
 use archsig_ir::{
-    FieldState, IrChange, IrError, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation,
-    UndeterminedCode, UnifiedIr, provenance_to_location,
+    FieldState, InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrRat, IrSnapshot,
+    IrValue, IrView, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr, provenance_to_location,
 };
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{ChangeClause, InvariantRole};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use std::collections::{BTreeMap, BTreeSet};
@@ -115,18 +113,19 @@ pub fn lower_solve_problem(
 
     let (active_invs, fixed_views) = resolve_active_targets(ir, ch, targets)?;
 
-    let mut domain_exprs: Vec<&Expr> = Vec::new();
-    for cl in &ch.raw_ast.clauses {
+    let mut domain_exprs: Vec<&TypedExpr> = Vec::new();
+    for cl in &ch.clauses {
         match cl {
-            ChangeClause::Allow { value, .. } => domain_exprs.push(value),
-            ChangeClause::Goal { expr, .. } | ChangeClause::Invertible { expr, .. } => {
-                domain_exprs.push(expr);
-            }
-            ChangeClause::Fix { .. } | ChangeClause::ObserveCost { .. } => {}
+            IrChangeClause::Allow { value, .. }
+            | IrChangeClause::Goal(value)
+            | IrChangeClause::Invertible(value) => domain_exprs.push(value),
+            IrChangeClause::FixDecl(_)
+            | IrChangeClause::FixField { .. }
+            | IrChangeClause::ObserveCost { .. } => {}
         }
     }
     for inv in &active_invs {
-        domain_exprs.push(&inv.raw_ast.body);
+        domain_exprs.push(&inv.body);
     }
     let mut all_params = ch.params.clone();
     for inv in &active_invs {
@@ -180,7 +179,7 @@ pub fn lower_solve_problem(
         .collect();
 
     let mut when_missing = BTreeSet::new();
-    let active_change_tuples = if let Some(wexpr) = &ch.raw_ast.when_expr {
+    let active_change_tuples = if let Some(wexpr) = &ch.when_expr {
         if expr_touches_mutable_or_search(
             wexpr,
             &MutableScanCtx {
@@ -277,17 +276,8 @@ pub fn lower_solve_problem(
             };
             for (fname, fstate) in &subj.fields {
                 let pe = match fstate {
-                    FieldState::Known {
-                        value,
-                        ty,
-                        provenance,
-                    } => {
-                        if matches!(value, IrValue::Missing) {
-                            PolyExpr::unobserved(
-                                format!("{sid}.{fname}"),
-                                Some(provenance_to_source_ref(provenance)),
-                            )
-                        } else if let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) {
+                    FieldState::Known { value, ty, .. } => {
+                        if let Some(lit) = scalar_from_typed_ir_value(value, ty, &domain) {
                             PolyExpr::constant(lit)
                         } else {
                             continue;
@@ -313,8 +303,8 @@ pub fn lower_solve_problem(
             arg_vars: arg_vars.clone(),
         };
 
-        for cl in &ch.raw_ast.clauses {
-            let ChangeClause::Allow {
+        for cl in &ch.clauses {
+            let IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -343,7 +333,7 @@ pub fn lower_solve_problem(
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
             };
             let baseline = match fstate {
-                FieldState::Known { value: v, .. } if *v != IrValue::Missing => Some(v.clone()),
+                FieldState::Known { value: v, .. } => Some(v.clone()),
                 _ => None,
             };
 
@@ -379,10 +369,7 @@ pub fn lower_solve_problem(
                 }
             } else {
                 slot_post_map.insert(key, post_poly.clone());
-                let eff_cost = cost
-                    .as_ref()
-                    .map(lower_rat_or_int)
-                    .unwrap_or_else(|| default_cost.clone());
+                let eff_cost = cost.clone().unwrap_or_else(|| default_cost.clone());
                 let locs: Vec<SourceLocation> = provenance_to_location(slot_prov)
                     .into_iter()
                     .collect();
@@ -495,7 +482,7 @@ pub fn lower_solve_problem(
             }
         };
         for (ti, tup) in inv_tuples.iter().enumerate() {
-            if let Some(wexpr) = &inv.raw_ast.when_expr {
+            if let Some(wexpr) = &inv.when_expr {
                 if expr_touches_mutable_or_search(
                     wexpr,
                     &MutableScanCtx {
@@ -572,8 +559,7 @@ pub fn lower_solve_problem(
                 inequalities_le_zero: &mut inequalities_le_zero,
                 missing_acc: &mut missing_acc,
             };
-            if let Some(early) =
-                lower_constraint_formula(&inv.raw_ast.body, &inv_env, &mut acc, control, 0)
+            if let Some(early) = lower_constraint_formula(&inv.body, &inv_env, &mut acc, control, 0)
             {
                 return Ok(early);
             }
@@ -642,8 +628,8 @@ pub fn lower_solve_problem(
                 separate_pre_post: false,
             });
             match (
-                expr_to_poly(&fv.raw_ast.body, &post_env, 0),
-                expr_to_poly(&fv.raw_ast.body, &pre_env, 0),
+                expr_to_poly(&fv.body, &post_env, 0),
+                expr_to_poly(&fv.body, &pre_env, 0),
             ) {
                 (Ok(p_post), Ok(p_pre)) => {
                     let diff = PolyExpr::diff(p_post, p_pre);

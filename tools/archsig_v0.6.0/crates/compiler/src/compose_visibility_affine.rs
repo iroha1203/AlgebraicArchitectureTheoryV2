@@ -10,10 +10,9 @@ use crate::solve_lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
 use archsig_common::control::{Control, Signal};
 use archsig_ir::model::IrExpose;
 use archsig_ir::{
-    FieldState, IrChange, IrInvariant, IrResult, IrSnapshot, UndeterminedCode, UnifiedIr,
+    FieldState, IrChange, IrChangeClause, IrExposeClause, IrInvariant, IrResult, IrSnapshot,
+    TypedExpr, UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{ChangeClause, ExposeClause};
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::VarOrder;
 use archsig_shigure::ir::provenance::Provenance;
@@ -121,7 +120,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 ),
             ));
         };
-        if let Some(wexpr) = &inv.raw_ast.when_expr
+        if let Some(wexpr) = &inv.when_expr
             && expr_touches_mutable_or_search(
                 wexpr,
                 &MutableScanCtx {
@@ -146,7 +145,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             if subj.type_qname != ep_tq {
                 continue;
             }
-            if let Some(wexpr) = &inv.raw_ast.when_expr {
+            if let Some(wexpr) = &inv.when_expr {
                 let tup = BTreeMap::from([(ep.clone(), sid.clone())]);
                 match eval_fixed_when(ir, &snap.id, &inv.module, snap, wexpr, &tup, control) {
                     WhenEvalResult::True => {}
@@ -189,7 +188,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = match formula_to_poly_equations(&inv.raw_ast.body, &penv) {
+            let polys = match formula_to_poly_equations(&inv.body, &penv) {
                 Ok(v) => v,
                 Err(PolyLowerError::Nonlinear(_)) => {
                     nonlinear = true;
@@ -229,15 +228,15 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
 
     for ex in exposes {
         let mut read_exprs = Vec::new();
-        let mut opt_clauses: Vec<(Option<archsig_shigure::algebra::scalar::Rat>, &Expr)> =
+        let mut opt_clauses: Vec<(Option<archsig_shigure::algebra::scalar::Rat>, &TypedExpr)> =
             Vec::new();
-        for cl in &ex.raw_ast.clauses {
+        for cl in &ex.clauses {
             match cl {
-                ExposeClause::Reads { exprs, .. } => read_exprs.extend(exprs.iter()),
-                ExposeClause::OptionalReads { expr, cost, .. } => {
+                IrExposeClause::Reads(exprs) => read_exprs.extend(exprs.iter()),
+                IrExposeClause::OptionalReads { expr, cost } => {
                     opt_clauses.push((cost.as_ref().and_then(rat_or_int_to_rat), expr));
                 }
-                ExposeClause::ObserveCost { .. } => {}
+                IrExposeClause::ObserveCost { .. } => {}
             }
         }
         let pub_mat = match lower_expose_exprs_matrix_ctx(LowerExposeArgs {
@@ -356,7 +355,7 @@ struct LowerExposeArgs<'a> {
     ir: &'a UnifiedIr,
     snap: &'a IrSnapshot,
     ex: &'a IrExpose,
-    exprs: &'a [&'a Expr],
+    exprs: &'a [&'a TypedExpr],
     slot_map: &'a BTreeMap<(String, String), PolyExpr>,
     bindings: &'a ExprBindings,
     var_order: &'a VarOrder,
@@ -461,8 +460,8 @@ fn build_coupled_direction_matrix(
         vec![vec![zero_lit_domain(domain); n]; scalar_params.len()];
     let mut nonlinear = false;
 
-    for cl in &ch.raw_ast.clauses {
-        if let ChangeClause::Allow {
+    for cl in &ch.clauses {
+        if let IrChangeClause::Allow {
             target,
             field,
             value,

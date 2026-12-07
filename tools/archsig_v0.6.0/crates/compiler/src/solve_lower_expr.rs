@@ -9,14 +9,12 @@ pub(crate) use crate::solve_lower_scan::{MutableScanCtx, expr_touches_mutable_or
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{
     EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, enumerate_domain_values, eval_expr,
-    verify_eval::resolve_quant_type,
 };
 use archsig_ir::{
-    FieldState, IrRat, IrSnapshot, IrValue, ProvenanceRef, SourceLocation, UndeterminedCode,
-    UnifiedIr,
+    BinaryOp, FieldState, IrSnapshot, IrValue, ProvenanceRef, SourceLocation, TypedExpr,
+    TypedExprKind, TypedQuantDomain, UndeterminedCode, UnifiedIr,
 };
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, QuantDomain, QuantKind};
-use archsig_lang::ast::types::{PrimitiveType, RatOrIntLit, TypeExprKind};
+use archsig_lang::ast::expr::QuantKind;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
@@ -42,7 +40,7 @@ pub(crate) struct FormulaLowerAcc<'a> {
 }
 
 pub(crate) fn lower_constraint_formula(
-    expr: &Expr,
+    expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     acc: &mut FormulaLowerAcc<'_>,
     control: &Control,
@@ -63,8 +61,8 @@ pub(crate) fn lower_constraint_formula(
         });
     }
     match &expr.kind {
-        ExprKind::Bool(true) => None,
-        ExprKind::Bool(false) => {
+        TypedExprKind::Bool(true) => None,
+        TypedExprKind::Bool(false) => {
             let one = int_to_scalar(&BigInt::from(1), acc.domain)
                 .unwrap_or_else(|_| ScalarLit::int(BigInt::from(1)));
             acc.equalities.push(LoweredConstraint {
@@ -74,7 +72,7 @@ pub(crate) fn lower_constraint_formula(
             });
             None
         }
-        ExprKind::Binary {
+        TypedExprKind::Binary {
             op: BinaryOp::And,
             lhs,
             rhs,
@@ -84,12 +82,13 @@ pub(crate) fn lower_constraint_formula(
             }
             lower_constraint_formula(rhs, env, acc, control, depth + 1)
         }
-        ExprKind::Binary { op, lhs, rhs } => lower_binary_constraint(*op, lhs, rhs, env, acc),
-        ExprKind::Quant {
+        TypedExprKind::Binary { op, lhs, rhs } => lower_binary_constraint(*op, lhs, rhs, env, acc),
+        TypedExprKind::Quant {
             kind,
             var,
             domain,
             body,
+            ..
         } => lower_quant_constraint(
             QuantParts {
                 kind: *kind,
@@ -102,7 +101,7 @@ pub(crate) fn lower_constraint_formula(
             control,
             depth,
         ),
-        ExprKind::Let { name, value, body } => match expr_to_poly(value, env, 0) {
+        TypedExprKind::Let { name, value, body } => match expr_to_poly(value, env, 0) {
             Ok(vp) => {
                 let mut sub = env.clone();
                 sub.var_polys.insert(name.clone(), vp);
@@ -115,9 +114,6 @@ pub(crate) fn lower_constraint_formula(
                 locations: acc.locs.clone(),
             }),
         },
-        ExprKind::Annotated { expr: inner, .. } => {
-            lower_constraint_formula(inner, env, acc, control, depth)
-        }
         _ => {
             if !expr_touches_mutable_or_search(
                 expr,
@@ -173,8 +169,8 @@ pub(crate) fn lower_constraint_formula(
 
 fn lower_binary_constraint(
     op: BinaryOp,
-    lhs: &Expr,
-    rhs: &Expr,
+    lhs: &TypedExpr,
+    rhs: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     acc: &mut FormulaLowerAcc<'_>,
 ) -> Option<SolveLowerOutcome> {
@@ -276,8 +272,8 @@ fn lower_binary_constraint(
 struct QuantParts<'a> {
     kind: QuantKind,
     var: &'a str,
-    domain: &'a QuantDomain,
-    body: &'a Expr,
+    domain: &'a TypedQuantDomain,
+    body: &'a TypedExpr,
 }
 
 fn check_quant_enum_limit(
@@ -318,11 +314,8 @@ fn lower_quant_constraint(
         });
     }
     match domain {
-        QuantDomain::Type(ty_ast) => {
-            if matches!(
-                ty_ast.kind,
-                TypeExprKind::Primitive(PrimitiveType::Q | PrimitiveType::Z)
-            ) {
+        TypedQuantDomain::Type(rty) => {
+            if matches!(rty, ResolvedType::Q | ResolvedType::Z) {
                 return Some(SolveLowerOutcome::Undetermined {
                     code: UndeterminedCode::RationalChangeQuantification,
                     detail: format!("unexpanded infinite quantifier over `{var}` is out of scope"),
@@ -330,15 +323,7 @@ fn lower_quant_constraint(
                     locations: acc.locs.clone(),
                 });
             }
-            let Ok(rty) = resolve_quant_type(ty_ast, &acc.snap.using_schemas, acc.ir) else {
-                return Some(SolveLowerOutcome::Undetermined {
-                    code: UndeterminedCode::RationalChangeQuantification,
-                    detail: format!("cannot finitely expand quantifier `{var}`"),
-                    missing_slots: BTreeSet::new(),
-                    locations: acc.locs.clone(),
-                });
-            };
-            let vals = match enumerate_domain_values(acc.ir, acc.snap_id, &rty, Some(control)) {
+            let vals = match enumerate_domain_values(acc.ir, acc.snap_id, rty, Some(control)) {
                 Ok(vs) => vs,
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return Some(SolveLowerOutcome::Interrupted { signal, detail });
@@ -405,7 +390,7 @@ fn lower_quant_constraint(
                         }
                     }
                     other => {
-                        if let Some(lit) = scalar_from_typed_ir_value(&other, &rty, acc.domain) {
+                        if let Some(lit) = scalar_from_typed_ir_value(&other, rty, acc.domain) {
                             sub.var_polys
                                 .insert(var.to_string(), PolyExpr::constant(lit));
                         } else {
@@ -424,7 +409,7 @@ fn lower_quant_constraint(
             }
             None
         }
-        QuantDomain::Collection(col_expr) => {
+        TypedQuantDomain::Collection(col_expr) => {
             let vals = match eval_ground_collection(
                 acc.ir,
                 acc.snap_id,
@@ -474,7 +459,7 @@ fn eval_ground_collection(
     snap_id: &str,
     module_name: &str,
     snap: &IrSnapshot,
-    col_expr: &Expr,
+    col_expr: &TypedExpr,
     control: &Control,
 ) -> Result<Vec<IrValue>, SolveLowerOutcome> {
     let ctx = EvalCtx {
@@ -582,19 +567,8 @@ fn field_state_to_poly_for_env(
         return Some(ov.clone());
     }
     match fstate {
-        FieldState::Known {
-            value,
-            ty,
-            provenance,
-        } => {
-            if matches!(value, IrValue::Missing) {
-                Some(PolyExpr::unobserved(
-                    format!("{sid}.{fname}"),
-                    Some(provenance_to_source_ref(provenance)),
-                ))
-            } else {
-                scalar_from_typed_ir_value(value, ty, domain).map(PolyExpr::constant)
-            }
+        FieldState::Known { value, ty, .. } => {
+            scalar_from_typed_ir_value(value, ty, domain).map(PolyExpr::constant)
         }
         FieldState::Missing { .. } => Some(PolyExpr::unobserved(
             format!("{sid}.{fname}"),
@@ -619,7 +593,7 @@ pub(crate) fn eval_fixed_when(
     snap_id: &str,
     module_name: &str,
     snap: &IrSnapshot,
-    wexpr: &Expr,
+    wexpr: &TypedExpr,
     tup: &BTreeMap<String, String>,
     control: &Control,
 ) -> WhenEvalResult {
@@ -686,12 +660,5 @@ pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
         | ResolvedType::Owned { target: q, .. }
         | ResolvedType::Arrow(q) => Some(q.as_str()),
         _ => None,
-    }
-}
-
-pub(crate) fn lower_rat_or_int(r: &RatOrIntLit) -> IrRat {
-    match r {
-        RatOrIntLit::Int(n) => IrRat::new(n.clone(), BigInt::from(1)),
-        RatOrIntLit::Rat { num, den } => IrRat::new(num.clone(), den.clone()),
     }
 }

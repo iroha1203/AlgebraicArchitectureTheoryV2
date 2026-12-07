@@ -10,8 +10,7 @@ use crate::poly_lower::{
 use crate::shigure_bridge::{FieldObserveCosts, collect_field_observe_costs};
 use archsig_eval::EvalVal;
 use archsig_ir::model::{IrChange, IrSnapshot, IrValue};
-use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
-use archsig_lang::ast::law::ChangeClause;
+use archsig_ir::{IrChangeClause, IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::CandidateMember;
@@ -90,7 +89,7 @@ pub(crate) fn build_base_and_candidates(
         build_base_coords_and_pi(b_coords, zero, true);
 
     if let Some(ch) = inp.change {
-        if ch.raw_ast.when_expr.is_some()
+        if ch.when_expr.is_some()
             || ch.has_goal
             || ch.has_invertible
             || !ch.fixed_decls.is_empty()
@@ -116,18 +115,17 @@ pub(crate) fn build_base_and_candidates(
             });
         }
         let has_allow_clauses = ch
-            .raw_ast
             .clauses
             .iter()
-            .any(|c| matches!(c, ChangeClause::Allow { .. }));
+            .any(|c| matches!(c, IrChangeClause::Allow { .. }));
         let mut cands = Vec::new();
         let pt: BTreeMap<String, String> = ch
             .params
             .iter()
             .filter_map(|(n, t)| resolve_entity_type_name(t).map(|q| (n.clone(), q.to_owned())))
             .collect();
-        for (cl_idx, cl) in ch.raw_ast.clauses.iter().enumerate() {
-            if let ChangeClause::Allow {
+        for (cl_idx, cl) in ch.clauses.iter().enumerate() {
+            if let IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -309,7 +307,7 @@ pub(crate) fn try_lower_target_equations_with_change(
 
     let mut out = Vec::new();
     for inv in target_invs {
-        if inv.raw_ast.when_expr.is_some()
+        if inv.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
         {
@@ -355,7 +353,7 @@ pub(crate) fn try_lower_target_equations_with_change(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = formula_to_poly_equations(&inv.raw_ast.body, &env).ok()?;
+            let polys = formula_to_poly_equations(&inv.body, &env).ok()?;
             if polys.is_empty() {
                 return None;
             }
@@ -375,7 +373,7 @@ pub(crate) fn extract_single_candidate_overrides(
     cand: &CandidateMember,
     field_types: &BTreeMap<String, ResolvedType>,
     allowed_change_coords: &BTreeSet<String>,
-) -> BTreeMap<(String, String), IrValue> {
+) -> BTreeMap<(String, String), Option<IrValue>> {
     let mut out = BTreeMap::new();
     for (k, cv) in &cand.assignments {
         let Some(coord) = k.strip_prefix("c:") else {
@@ -392,7 +390,7 @@ pub(crate) fn extract_single_candidate_overrides(
         };
         let ty = field_types.get(coord).cloned().unwrap_or(ResolvedType::Z);
         let iv = crate::triage::scalar_to_ir_value(lit, &ty);
-        out.insert((subj.to_owned(), fld.to_owned()), iv);
+        out.insert((subj.to_owned(), fld.to_owned()), Some(iv));
     }
     out
 }
@@ -473,7 +471,7 @@ pub(crate) fn build_candidate_observations(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            if let Ok(poly) = expr_to_poly(&view.raw_ast.body, &env, 0) {
+            if let Ok(poly) = expr_to_poly(&view.body, &env, 0) {
                 let id = format!("view:{}:{}", view.qname, subj.id);
                 decls.push(CandidateObservationDecl {
                     id: id.clone(),
