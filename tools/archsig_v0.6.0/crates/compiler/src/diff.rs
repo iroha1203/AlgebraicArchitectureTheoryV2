@@ -108,7 +108,7 @@ pub fn stale_anchors_from_lock_report(report: &LockCheckReport) -> Vec<String> {
             paths.insert(entry.path.clone());
         }
     }
-    for (_, path) in &report.stale_lock_only_anchors {
+    for (path, _) in &report.stale_lock_only_anchors {
         paths.insert(path.clone());
     }
     paths.into_iter().collect()

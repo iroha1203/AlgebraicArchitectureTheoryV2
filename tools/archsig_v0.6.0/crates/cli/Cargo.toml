@@ -1,0 +1,15 @@
+[package]
+name = "archsig-cli"
+version = "0.6.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+archsig-common = { path = "../common" }
+archsig-lang = { path = "../lang" }
+archsig-ir = { path = "../ir" }
+archsig-compiler = { path = "../compiler" }
+archsig-tla = { path = "../tla" }
+
+[dev-dependencies]
+archsig-common = { path = "../common", features = ["test-support"] }

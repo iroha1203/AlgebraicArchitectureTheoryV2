@@ -27,6 +27,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "archsig-cli"
+version = "0.6.0"
+dependencies = [
+ "archsig-common",
+ "archsig-compiler",
+ "archsig-ir",
+ "archsig-lang",
+ "archsig-tla",
+]
+
+[[package]]
 name = "archsig-common"
 version = "0.6.0"
 dependencies = [
