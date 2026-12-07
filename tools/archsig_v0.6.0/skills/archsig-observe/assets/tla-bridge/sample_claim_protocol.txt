@@ -1,4 +1,0 @@
-# Fictional concurrent delivery-claim protocol (not real OSS)
-# Candidate A (non-atomic): check (claimed < capacity) then commit (claimed + 1)
-# Candidate B (atomic): guard (claimed < capacity) inside commit step
-initial: w1_phase=0, w2_phase=0, claimed=0, capacity=1

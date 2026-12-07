@@ -1,0 +1,30 @@
+law Rules using AcctSchema {
+  invariant required sum_eq(x: Acct) {
+    x.a + x.b == 10
+  }
+
+  invariant optional future_tax(x: Acct, rate: Q) {
+    x.a - rate == 5
+  }
+
+  change fix_pair(x: Acct, da: Q, db: Q) {
+    allow x.a = x.a + da cost 1;
+    allow x.b = x.b + db cost 3;
+  }
+
+  change unsat_chg(x: Acct, da: Q) {
+    fix x.b;
+    allow x.a = x.a + da;
+    goal x.a' <= 0;
+  }
+}
+
+law AltRules using AcctSchema {
+  invariant required sum_eq(x: Acct) {
+    x.a + x.b == 10
+  }
+
+  invariant required alt_a(x: Acct) {
+    x.a == 6
+  }
+}

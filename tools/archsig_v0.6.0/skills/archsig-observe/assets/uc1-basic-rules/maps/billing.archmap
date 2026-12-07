@@ -1,0 +1,13 @@
+archmap BillingObs using Billing {
+  origin init_spec specification via human_adopted note "seed cancelled invoice";
+
+  snapshot v_base by init_spec {
+    subject inv_cancel: Invoice {
+      status = InvoiceStatus.Cancelled;
+      subtotal = 1000;
+      discount = 0;
+      discount_cap = 100;
+      total = 1000;
+    }
+  }
+}

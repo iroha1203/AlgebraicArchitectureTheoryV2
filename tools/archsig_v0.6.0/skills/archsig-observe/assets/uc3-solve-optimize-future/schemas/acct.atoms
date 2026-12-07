@@ -1,0 +1,6 @@
+schema AcctSchema version 1 {
+  entity Acct "ledger account" {
+    a: Q "primary balance";
+    b: Q "reserve balance";
+  }
+}

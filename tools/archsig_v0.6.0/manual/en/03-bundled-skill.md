@@ -1,115 +1,34 @@
 # Chapter 3: Using the Bundled SKILL (`archsig-observe`)
 
-This chapter explains how ArchSig's bundled AI agent SKILL (`skills/archsig-observe/`) works, how responsibilities are split between humans and AI agents, how to frame tasks, and what happens at the four human decision points.
+[<- Chapter 2: Quickstart](02-quickstart.md) | [Back to Contents](README.md) | [Next: Inputs & Outputs ->](04-inputs-and-outputs.md)
 
----
+## 1. Why Use the Bundled SKILL as the Primary Entry Point
 
-## 3.1 Why the Bundled SKILL Is the Primary Interface
+Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. `skills/archsig-observe/SKILL.md` enforces these invariants systematically across all 15 CLI commands, prevents test files or guessed defaults from polluting observations, and keeps provenance synchronized with `archsig.lock`.
 
-ArchSig's binary is a language-agnostic computation engine. Reading source code in context to author accurate ArchMaps and Laws—and translating computed solutions back into real code edits—is handled by an AI agent guided by the bundled SKILL and reviewed by humans.
+## 2. Four-Part Problem Framing
 
-The bundled `skills/archsig-observe/` package gives your AI agent an end-to-end operating discipline:
+At the start of a task, the SKILL structures the user's request into four explicit parts:
 
-- Read implementation usage context and construct well-typed Atom definitions, Laws, and ArchMaps with source provenance.
-- Leverage existing static analysis tools for mechanically verifiable facts (`static_analysis`) and pair them with LLM reading (`llm_candidate`) for design intent.
-- Select the right commands (out of 11) and queries (out of 44) for your goal and drive the `archsig` binary deterministically.
-- Verify source freshness, compute impact scopes, and run post-change re-verification.
-- Stop and return explicit options to a human whenever a specification or design decision is required.
+1. **Current implementation**: Which operations, shared state, and files belong to the target revision.
+2. **Preserved design rules (`invariant required`)**: Behavioral contracts and specifications that must remain true before and after change.
+3. **Permitted edits (`change`)**: Which fields/parameters may vary and which invariants/fields must remain `fix`ed.
+4. **Target goal**: Verification, minimal repair search, Pareto optimization, multi-PR merging, staged migration, or future-requirement robustness.
 
----
+## 3. Standard Four-Step Workflow
 
-## 3.2 Bundled SKILL Directory Layout
+1. **Pin bundle and workspace**: Confirm `archsig version` (`semantics: "archsig/0.6.0"`), separate the target repo `--root` from the writable `$work` directory, and run `archsig init` or `status`.
+2. **Read source context & author Unified DSL inputs**: Tag real static-analyzer outputs with `--via static_analysis`, direct LLM code readings with `--via llm_candidate`, and accepted specifications with `specification via human_adopted`. Write observations safely through `archsig record` with instant schema type-checking and exclusive file locking.
+3. **Verify, solve, and chain handles**: Check `fmt --check` and `status --freshness`, run `verify` / `solve` / `compose` / `triage` / `plan-obs`, inspect evidence via `show <handle> --evidence`, and chain returned candidate handles (`verify --on h_...#0`, `compose --merge h1#0 h2#0`, `plan-obs --from h_...`).
+4. **Interpret scope, apply code edits, and diff**: Respect `proof_scope` (`exact_algebraic_model` vs `bounded_model_check`), record post-edit facts in a new snapshot `v2 extends v1`, and run `archsig diff v1 v2` (or `diff --impact`) to confirm improvement without regressions.
 
-```text
-skills/archsig-observe/
-├── SKILL.md                  # Entrypoint instructions for the AI agent
-├── agents/
-│   └── openai.yaml           # Agent metadata manifest
-├── references/               # Phase-specific reference guides (7 documents)
-│   ├── cli-workflow.md       # All 11 subcommands, flags, exit codes, reason codes, limits
-│   ├── inputs-and-dsl.md     # 3 input schemas, Law DSL, SHIGURE declarations, auto-conversion
-│   ├── shigure-routing.md    # Purpose-based routing across all 44 queries & common pitfalls
-│   ├── observation-discipline.md  # Context reading, bidirectional evidence checks, partial/revision rules
-│   ├── static-analysis-intake.md  # Static analyzer integration & conflict prioritization procedure
-│   ├── tla-bridge.md         # Bidirectional TLA+ (TLC) export & ingest workflow
-│   └── common-loop.md        # Stepwise repair loop, team assembly, and reobserve --alignment
-├── scripts/
-│   ├── verify-assets.sh      # End-to-end verification script for bundled assets
-│   └── run-common-loop.sh    # Runnable repair-loop and assembly example script
-└── assets/                   # Minimal fictional examples and fixtures
-```
+## 4. Four Human Decision Gates (`HumanGate`)
 
-Point your AI agent to `SKILL.md` as its entrypoint; it loads individual files under `references/` on demand according to the task phase.
+Whenever automated computation reaches a point requiring engineering or policy judgment, ArchSig returns one of four typed gates in `next_actions[]` (`action: "ask_human"`):
 
----
-
-## 3.3 Framing Tasks with the 4-Tuple
-
-Before invoking the agent, organize your request into four items to keep modeling focused and avoid unnecessary boilerplate:
-
-| Component | What to specify | Example |
-| --- | --- | --- |
-| **1. Current implementation** | Target repository, pinned revision (commit/branch), and relevant modules or operations | Order checkout and cancellation under `services/order/` on latest `main` |
-| **2. Rules (Laws) to preserve** | Specifications, requirements, design/coding conventions, or behavior that must hold before and after changes | Cancelled orders must never be charged; inventory reservations must match order state |
-| **3. Allowed changes** | Operations, parameters, or representation rules the agent is permitted to vary (keep semantic laws fixed) | Only state-transition guards and retry-limit parameters may be changed |
-| **4. Goal condition** | What you want to verify, migrate toward, or solve | Check whether adding a tentative-hold status preserves all existing invariants |
-
----
-
-## 3.4 The Standard Four-Step SKILL Workflow
-
-```text
-Step 1: Formulate the 4-tuple and pin the target scope & revision
-    │
-    ▼
-Step 2: Read usage context and author/update the three core inputs
-  - Run available static analysis tools for mechanical facts (static_analysis)
-  - Supplement specification intent, usage context, and Laws via LLM reading (llm_candidate)
-  - Record disagreements in Snapshot.candidates instead of silently overwriting
-  - Pin schema digests with archsig digest
-    │
-    ▼
-Step 3: Run the verification, computation, and freshness loop
-  - archsig check              -> Static validation (syntax, types, digests, references)
-  - archsig inspect            -> Inspect declarations, subjects, and missing slots
-  - archsig run                -> Execute selected queries (--out saves full results)
-  - archsig inspect --result   -> Extract specific answers and full evidence
-  - archsig evidence --all     -> Verify file SHA-256 and UTF-8 byte spans against disk
-    │
-    ▼
-Step 4: Interpret results, apply changes, analyze impact, and re-verify
-  - Resolve undetermined by observing missing slots or tuning resource limits
-  - After applying code edits, run impact to identify affected rules and queries
-  - Re-observe the new revision as a separate snapshot and compare with reobserve
-```
-
----
-
-## 3.5 The Four Human Decision Points
-
-While the AI agent automates observation and CLI execution, it always escalates four kinds of decisions to a human:
-
-| Decision point | When it triggers | Human decision required |
-| --- | --- | --- |
-| **1. Adopting rules (Laws)** | An undocumented convention or implementation pattern is found | Decide whether it should become a mandatory `law required`, stay `law optional`, or remain an observation only. |
-| **2. Confirming critical readings** | Multiple code interpretations remain and change the verdict, or an `llm_candidate` decides the outcome | Check the source code and specification, then confirm the true fact (recorded as `human_adopted` in a new snapshot). |
-| **3. Revising constraints on `refuted`** | No solution exists within the current preserved rules and allowed changes | Decide which constraint, rule, or allowed-change boundary to revise (the agent must not weaken rules on its own). |
-| **4. Choosing among multiple solutions** | Multiple valid repair candidates, minimal change scopes, or observation plans exist | Pick the preferred option based on maintainability, implementation cost, and operational trade-offs. |
-
----
-
-## 3.6 Quality Checklist for Reviewing Agent Output
-
-When reviewing work produced with the bundled SKILL, verify that these non-negotiable rules were followed:
-
-1. **No conclusion injection**: Raw ArchMap values and Law identifiers do not contain pre-baked verdicts (like `is_violation = true` or `has_obstruction`).
-2. **No fabricated defaults for missing data**: Unobserved fields are omitted rather than filled with `0`, `false`, `[]`, or `none`.
-3. **Clear provenance separation**: `llm_candidate` hypotheses were not silently promoted to `human_adopted` or confirmed facts before verification.
-4. **Conflicts preserved**: Disagreements between static analysis, LLM reading, and specs were kept in `Snapshot.candidates` for prioritization rather than overwritten.
-5. **Test code excluded**: Test suites and runtime logs were not mixed into `observed` implementation snapshots.
-6. **Separate snapshots across revisions**: Post-change facts were recorded in a new snapshot (or `base` delta snapshot) and compared via `reobserve` rather than overwriting the old snapshot.
-7. **Model re-evaluation separated from code verification**: Solutions verified in the mathematical model were applied to real code, tested, and re-verified on the new revision.
-
----
-
-Previous: [Chapter 2: Quickstart](02-quickstart.md) | [Index](README.md) | Next: [Chapter 4: Inputs, Outputs & How to Read Results](04-inputs-and-outputs.md)
+| Gate | Human Decision Required |
+| --- | --- |
+| `adopt_required_law` | Whether to promote an observed convention or optional hypothesis into an enforced `required invariant`. |
+| `confirm_observation` | Which conflicting source reading or `llm_candidate` value reflects the actual code after inspecting the cited lines. |
+| `review_constraints_or_scope` | Which invariant, repair budget, or resource limit to relax when `solve` returns `refuted` or `undetermined`. |
+| `choose_among_solutions` | Which candidate solution (`#0, #1, ...`), minimal edit scope, or next observation plan to adopt. |

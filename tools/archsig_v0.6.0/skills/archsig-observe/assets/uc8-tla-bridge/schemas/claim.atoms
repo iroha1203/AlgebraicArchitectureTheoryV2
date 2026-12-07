@@ -1,0 +1,16 @@
+schema ClaimSchema version 1 {
+  entity Acct "guarded account" {
+    bal: Z "balance";
+    open: Bool "is open";
+  }
+
+  entity TlcCheckRecord "tlc check record" {
+    states_generated: Z "states generated";
+    distinct_states: Z "distinct states";
+    depth: Z "search depth";
+    counterexample_length: Z "counterexample length";
+    deadlock_found: Bool "deadlock found";
+    type_ok_violated: Bool "type invariant violated";
+    bounded_variable_count: Z "bounded variable count";
+  }
+}

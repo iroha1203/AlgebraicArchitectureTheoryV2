@@ -1,0 +1,7 @@
+workspace Uc5Triage {
+  root ".";
+  schemas ["schemas/cfg.atoms"];
+  laws ["laws/cfg.law"];
+  maps ["maps/cfg.archmap"];
+  default_snapshot v1;
+}

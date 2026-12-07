@@ -1,0 +1,6 @@
+schema PairSchema version 1 {
+  entity Pair "coupled pair" {
+    a: Q "first slot";
+    b: Q "second slot";
+  }
+}

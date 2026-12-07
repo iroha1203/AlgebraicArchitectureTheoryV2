@@ -1,0 +1,10 @@
+archmap ClaimObs using ClaimSchema {
+  origin o0 observed via static_analysis @ "src/claim.rs:1-2";
+
+  snapshot v0 by o0 {
+    subject s_a: Acct {
+      bal = 5;
+      open = true;
+    }
+  }
+}

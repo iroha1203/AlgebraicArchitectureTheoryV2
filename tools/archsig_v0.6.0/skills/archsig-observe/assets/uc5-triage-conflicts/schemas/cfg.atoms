@@ -1,0 +1,7 @@
+schema CfgSchema version 1 {
+  entity OrderCfg "order limit config" {
+    subtotal: Z "order subtotal";
+    discount: Z "applied discount";
+    total: Z "net order total";
+  }
+}

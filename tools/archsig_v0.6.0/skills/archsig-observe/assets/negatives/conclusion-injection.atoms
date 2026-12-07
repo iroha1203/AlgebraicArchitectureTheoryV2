@@ -1,0 +1,5 @@
+schema BadSchema version 1 {
+  entity Probe "p" {
+    is_violation: Bool "forbidden";
+  }
+}

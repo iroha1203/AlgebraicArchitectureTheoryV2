@@ -1,0 +1,7 @@
+schema NodeSchema version 1 {
+  entity Node "state node" {
+    x: Q "primary gauge";
+    y: Q "secondary gauge";
+    k: Q "audit counter";
+  }
+}

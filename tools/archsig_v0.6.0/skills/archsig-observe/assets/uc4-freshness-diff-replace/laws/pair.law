@@ -1,0 +1,21 @@
+law BeforeLaw using PairSchema {
+  expose pub_api(p: Pair) {
+    reads p.a;
+    observe_cost p.b = 1;
+  }
+
+  invariant required sum_eq(p: Pair) {
+    p.a + p.b == 4
+  }
+}
+
+law AfterLaw using PairSchema {
+  expose pub_api(p: Pair) {
+    reads p.a;
+    observe_cost p.b = 1;
+  }
+
+  invariant required sum_eq(p: Pair) {
+    p.a + p.b == 4
+  }
+}

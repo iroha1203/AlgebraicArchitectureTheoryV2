@@ -1,0 +1,29 @@
+law IntR using IntObsSchema {
+  view inspect_tax(c: Cfg): Z observe_cost 2 = c.secret_tax;
+
+  view inspect_mode(c: Cfg): Z observe_cost 5 = c.mode_flag;
+
+  invariant required tax_bounded(c: Cfg) {
+    c.base_rate + c.secret_tax <= 15
+  }
+}
+
+law TraceR using IntObsSchema {
+  invariant required safe(s: State) {
+    s.a + s.b == 2
+  }
+
+  operation step_a(s: State) {
+    s.a' = s.a + 1;
+  }
+}
+
+law CellZR using IntObsSchema {
+  invariant required odd_z(c: Cell) {
+    2 * c.z == 1
+  }
+
+  change fix_z(c: Cell, dz: Z) {
+    allow c.z = c.z + dz;
+  }
+}

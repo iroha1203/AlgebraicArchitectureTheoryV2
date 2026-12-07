@@ -1,0 +1,7 @@
+workspace Uc1Basic {
+  root ".";
+  schemas ["schemas/billing.atoms"];
+  laws ["laws/billing.law"];
+  maps ["maps/billing.archmap"];
+  default_snapshot v_base;
+}

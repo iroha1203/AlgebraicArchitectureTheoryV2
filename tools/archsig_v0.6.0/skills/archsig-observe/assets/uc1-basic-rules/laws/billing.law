@@ -1,0 +1,15 @@
+law BillingRules using Billing {
+  view net_amount(inv: Invoice): Q = inv.subtotal - inv.discount;
+
+  invariant required non_negative_total(inv: Invoice) {
+    net_amount(inv) >= 0 and inv.total == net_amount(inv)
+  }
+
+  invariant required discount_within_cap(inv: Invoice) when inv.status != InvoiceStatus.Cancelled {
+    inv.discount <= inv.discount_cap
+  }
+
+  invariant optional cancel_zero_discount(inv: Invoice) when inv.status == InvoiceStatus.Cancelled {
+    inv.discount == 0
+  }
+}

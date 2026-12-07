@@ -1,0 +1,14 @@
+schema SvcSchema version 1 {
+  entity Svc "auth gate" {
+    token_ok: Bool "token valid";
+    role_ok: Bool "role checked";
+  }
+
+  entity UserRef "go user id" {
+    uid: Z "user id";
+  }
+
+  entity BillingRef "ts billing id" {
+    uid: Z "user id";
+  }
+}

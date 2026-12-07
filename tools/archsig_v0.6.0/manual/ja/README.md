@@ -1,6 +1,6 @@
 # ArchSig 日本語マニュアル
 
-ArchSig の利用者向けマニュアルです。同梱 SKILL（`skills/archsig-observe/`）を通じた AI エージェント運用から、CLI の直接実行・入出力の読み方・現場での利用ケース・トラブルシューティングまでを体系的に解説します。
+ArchSig v0.6.0 の利用者向けマニュアルです。同梱 SKILL（`skills/archsig-observe/`）を通じた AI エージェント運用から、統一 DSL による入力作成・全 15 CLI コマンドの実行・`archsig.response/1` 出力の読み方・9 つの実践利用ケース・トラブルシューティングまでを体系的に解説します。
 
 [English Manual](../en/README.md) | [言語選択へ戻る](../README.md)
 
@@ -8,16 +8,16 @@ ArchSig の利用者向けマニュアルです。同梱 SKILL（`skills/archsig
 
 | 章 | ファイル | 概要 |
 | --- | --- | --- |
-| 1 | [概要と基本概念](01-overview.md) | ArchSig の役割、3 つの基本入力と 3 値判定、最小核概念 6 語、単体完結と 3 層ハブ構成、対象範囲と非対象 |
-| 2 | [クイックスタート](02-quickstart.md) | バンドル確認、動作確認、AI エージェント＋同梱 SKILL で始める手順、CLI で一周する手順 |
-| 3 | [同梱 SKILL（`archsig-observe`）ガイド](03-bundled-skill.md) | SKILL を主入口とする運用、4 つ組での依頼整理、標準 4 ステップ、人間へ返される 4 つの判断ポイント |
-| 4 | [入出力の仕組みと読み方](04-inputs-and-outputs.md) | Atom 定義・ArchMap・Law DSL・プロジェクトマニフェストの構造、出力形式・終了コード・結果の読み方 |
-| 5 | [実践利用ケース集](05-use-cases.md) | 仕様・コーディング規約チェックから、請求・台帳改修、鮮度/影響範囲、静的解析連携、並行改修、多言語横断、TLA+ 連携、レガシー調査まで 9 つの実践シナリオ |
-| 6 | [CLI コマンド・問いリファレンス](06-cli-and-queries.md) | 全 11 サブコマンド、共通オプション、目的別の全 44 問い一覧、混在実行とハンドル参照 |
-| 7 | [トラブルシューティング・制約・用語集](07-troubleshooting.md) | 21 種の判定不能理由と対処、既知の適用境界、50 種の SHIGURE 計算上限、よくある落とし穴、日英用語対応表 |
+| 1 | [概要と基本概念](01-overview.md) | ArchSig の役割、統一 DSL 入力と 3 値判定、最小核概念 6 語、単体完結と TLA+ 連携、対象範囲と非対象 |
+| 2 | [クイックスタート](02-quickstart.md) | バンドル確認、`verify-assets.sh` 動作確認、同梱 SKILL で始める手順、CLI（`init`/`record`/`verify`/`solve`/`diff`）で一周する手順 |
+| 3 | [同梱 SKILL（`archsig-observe`）ガイド](03-bundled-skill.md) | SKILL を主入口とする運用、4 つ組での依頼整理、標準 4 ステップ、人間へ返される 4 つの判断関門 |
+| 4 | [入出力の仕組みと読み方](04-inputs-and-outputs.md) | `archsig.workspace`・`.atoms`・`.law`・`.archmap`・`archsig.lock` の構造、`archsig.response/1` 封筒・10 終了コード・`evidence.json`・`-H` 表示 |
+| 5 | [実践利用ケース集](05-use-cases.md) | 基本ルールチェックから、欠測・全語安全、修復探索・最適化、鮮度追従、競合トリアージ、分担統合、多言語別名解析、TLA+ 連携、適応的観測・整数障害まで 9 つの実践シナリオ |
+| 6 | [CLI コマンドリファレンス](06-cli-and-queries.md) | 全 15 コマンド、共通グローバルフラグ、ハンドル連鎖（`h_...#0`）、利用目的別の SHIGURE 自動選択ルーティング |
+| 7 | [トラブルシューティング・制約・用語集](07-troubleshooting.md) | 全 26 種の判定不能理由（`UndeterminedCode`）と対処、5 つの混同禁止ルール、全 50 項目の計算上限、日英用語対応表 |
 
 ## 目的別の読み方
 
 - **初めて使うとき**: [第 1 章（概要）](01-overview.md) → [第 2 章（クイックスタート）](02-quickstart.md) → [第 3 章（同梱 SKILL）](03-bundled-skill.md) の順に読むと最短で運用に入れます。
-- **実際の開発タスクに当てはめたいとき**: [第 5 章（実践利用ケース集）](05-use-cases.md) から近いシナリオを選び、必要に応じて [第 4 章（入出力）](04-inputs-and-outputs.md) と [第 6 章（CLI・問い）](06-cli-and-queries.md) を参照してください。
+- **実際の開発タスクに当てはめたいとき**: [第 5 章（実践利用ケース集）](05-use-cases.md) から近いシナリオを選び、必要に応じて [第 4 章（入出力）](04-inputs-and-outputs.md) と [第 6 章（CLI）](06-cli-and-queries.md) を参照してください。
 - **`undetermined` やエラーの原因を調べたいとき**: [第 7 章（トラブルシューティング）](07-troubleshooting.md) を参照してください。

@@ -1,16 +1,16 @@
 ---
 name: archsig-observe
-description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Atom definitions, Law, and ArchMap with source provenance, then drive all 11 ArchSig CLI commands and all 44 architecture queries (standard check/repair and SHIGURE solver analysis) for architecture comprehension, change feasibility, freshness verification, change impact analysis, post-change reobservation, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design laws against code, explore repairs/migrations/multi-PR composition, triage multi-source observations, or reobserve code changes with ArchSig. Do not use for unit test fixes, runtime performance profiling, CI/build debugging, or general coding tasks that do not involve ArchSig modeling or verification.
+description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 unified DSL inputs (archsig.workspace, .atoms, .law, .archmap) with provenance anchors, then drive all 15 ArchSig CLI commands (init, fmt, lock, status, record, verify, solve, compose, triage, plan-obs, diff, show, tla export/ingest, version/help) using the built-in SHIGURE solver engine for architecture verification, repair search, multi-PR composition, source triage, freshness checks, impact analysis, and optional TLA+ (TLC) round-trip verification. Use when asked to model architecture semantics, verify design rules against code, explore repairs or staged migrations, triage conflicting sources, or re-verify changes with ArchSig.
 compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python or external runtime required.
 ---
 
 # ArchSig Observe
 
-対象リポジトリと「理解したいこと・実現したい変更」から、使用文脈を読んだ 3 つの基本入力——スキーマ（Atom 定義）・設計ルール（Law）・観測データ（ArchMap）——を作成・更新し、`archsig` 0.6.0 バイナリ（基本チェック・修復と代数・制約ソルバエンジン **SHIGURE** を内蔵）で検証・根拠鮮度照合・影響範囲分析・変更後の再検証を行う。
+対象リポジトリと「理解したいこと・実現したい変更」から、使用文脈を読んだ統一 DSL の基本入力——ワークスペース定義（`archsig.workspace`）・スキーマ（`*.atoms`）・設計ルール（`*.law`）・観測データ（`*.archmap`）——を作成・更新し、`archsig` 0.6.0 バイナリ（代数・制約ソルバエンジン **SHIGURE** 内蔵）で設計ルール検証・修復案探索・複数変更統合・競合トリアージ・根拠鮮度照合・影響範囲分析・変更後の差分比較を実行する。
 
 ## 1. バンドルと CLI の確認
 
-本ファイルの配置を基準に `skill`、利用者が指定した実行ファイルを `cli`、生成物用の書込み可能な作業領域を `work` として絶対パスで固定する。対象ソースのディレクトリと `work` は分ける。
+本ファイルの配置を基準に `skill`、利用者が指定した実行ファイルを `cli`、生成物用の書込み可能な作業領域を `work` として固定する。対象ソースのディレクトリと `work` は分ける。
 
 ```sh
 bundle='/path/to/extracted-bundle'
@@ -20,9 +20,9 @@ cli="$bundle/bin/archsig"
 "$cli" version
 ```
 
-- `product: "archsig"`、`version: "0.6.0"`、`semantics: ["archsig/0.6.0"]` を確認する（Windows では `archsig.exe`）。
+- `format: "archsig.response/1"`、`semantics: "archsig/0.6.0"`、`"version": "0.6.0"` を確認する（Windows では `archsig.exe`）。
 - 開発ビルドを使う場合は `cli` に指定済みの `archsig` バイナリをそのまま設定する。
-- バイナリが不在・非対応の場合は接続を未検証と報告し、別パスの自動探索やビルドで補わない。
+- バイナリが不在・非対応の場合は未検証と報告し、別パスの自動探索やビルドで補わない。
 - 相対リンクは本ファイル基準、同梱資産は `$skill/assets/` 基準で参照する。Python は使用しない。
 
 ## 2. 参照文書の読込条件
@@ -31,13 +31,13 @@ cli="$bundle/bin/archsig"
 
 | 場面 | 読む文書 |
 | --- | --- |
-| CLI 全 11 コマンド・フラグ・`archsig.project/1`・終了コード・21 種の判定不能理由・50 種の SHIGURE 計算上限を確認するとき | [CLI ワークフロー](references/cli-workflow.md) |
-| スキーマ（Atom 定義）・観測データ（ArchMap）・`Origin.kind`・`Snapshot.candidates`・Law DSL・SHIGURE 28 宣言・通常ルールからの自動変換を確認するとき | [入力スキーマと DSL](references/inputs-and-dsl.md) |
-| 依頼を 4 つ組へ整理し、全 44 問い（基本チェック・修復 19＋SHIGURE エンジン 25）の選択・混在実行・探索ドメイン・適用境界を決めるとき | [問いの目的別ルーティングと SHIGURE 運用](references/shigure-routing.md) |
-| コードの使用文脈読解・根拠鮮度照合・同値性/欠測/差分/競合トリアージ規律・`law-fibers`・精度評価を確認するとき | [観測規律と実践手順](references/observation-discipline.md) |
-| 既存静的解析ツールとの分業取り込み（`static_analysis`）・結論注入防止・`Snapshot.candidates` 競合トリアージ手順を確認するとき | [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md) |
-| TLA+（TLC）への仕様導出（`tla export`）とモデル検査結果・反例トレースの ArchMap 還流（`tla ingest`）を行うとき | [TLA+（TLC）との双方向連携手順](references/tla-bridge.md) |
-| 基本の修復計画ループ（`prepare`/`observe`/`scopes`/`solve`/`candidate`/`apply`）や分担モデル統合（`assemble`/`assemble_map`）を回すとき | [基本修復ループと分担モデル統合](references/common-loop.md) |
+| CLI 全 15 コマンド・共通フラグ・ハンドル連鎖・`archsig.response/1`・終了コード 10 種・判定不能理由 26 種・SHIGURE 計算上限 50 項目を確認するとき | [CLI ワークフロー](references/cli-workflow.md) |
+| 統一 DSL 5 種別（`.workspace`/`.atoms`/`.law`/`.archmap`/`archsig.lock`）・7 プリミティブ・`Origin` 区分・`candidate`/`interpretation`/`trace`・`archsig fmt` を確認するとき | [統一入力スキーマと DSL](references/inputs-and-dsl.md) |
+| 利用目的ごとに 6 つの計算コマンド（`verify`/`solve`/`compose`/`triage`/`plan-obs`/`diff`）とコンパイラの自動バックエンド選択・適用境界を決めるとき | [目的別ルーティングと SHIGURE 運用](references/shigure-routing.md) |
+| コードの使用文脈読解・`archsig lock` 鮮度管理（`--relocate`/`--rehash`/`--locked`）・`diff --impact`・同値性・5 つの混同禁止規律を確認するとき | [観測規律と実践手順](references/observation-discipline.md) |
+| 既存静的解析ツールとの分業取り込み（`static_analysis`）・結論注入防止・`candidate` 競合トリアージ手順を確認するとき | [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md) |
+| ガード付き操作の TLA+（TLC）仕様導出（`tla export`）と反例トレース還流（`tla ingest`）を行うとき | [TLA+（TLC）との双方向連携手順](references/tla-bridge.md) |
+| `init` → `record` → `lock` → `status` → `verify` → `solve` → `verify --on` → `diff` の反復手順と分担モデル統合を行うとき | [基本反復ループと分担モデル統合](references/common-loop.md) |
 
 ## 3. 責務境界と非妥協規律
 
@@ -45,125 +45,115 @@ cli="$bundle/bin/archsig"
 
 | 層 | 置くもの | 絶対に置かないもの |
 | --- | --- | --- |
-| **スキーマ / Atom 定義** (`archsig.atom-definition/1`) | コード実体から独立した共通語彙・型・`meaning`・依存 digest | 観測値、診断結果、場当たり的な語彙増殖 |
-| **設計ルール / Law** (`archsig.law/2`) | 保存ルール（`required`/`optional`）・`view`・`local`・許容変更 `change`・目的評価条件・SHIGURE 宣言 | 特定 snapshot/subject の観測値直書き、計算結論の注入 |
-| **観測データ / ArchMap** (`archsig.archmap/2`) | ソース位置（UTF-8 byte span）と事実の区分・取得手段（`mode`＋`kind`）付きの原始事実、`Snapshot.candidates` 競合候補 | `mismatch`/`violation`/`obstruction` 等の結論、cover・行列・証明書、テストコード、実行時計測値 |
-| **問い** (`--ask` / `--ask-file` / `archsig.project/1`) | 宣言・対象・係数域/探索ドメイン・計算上限の選択 | 暗黙ファイル探索、適用条件や上限の無視 |
-| **計算エンジン** (`archsig` バイナリ) | 3 つの基本入力＋問いからの決定的計算、モデル上の検算（`mathematical_model_reevaluation`）、型付き反例・`undetermined` | コード忠実性の保証、欠測の `0`/`false`/`[]`/`none` 補完 |
-| **復元・再検証**（SKILL＋人間） | 計算解の実コードへの復元（遷移原子性・前提の確認含む）、変更後コードの新 revision 再観測と再検証 | モデル上の検算の実コード適合証明へのすり替え、旧 revision 結論の流用 |
+| **スキーマ / Atom 定義** (`*.atoms`) | コード実体から独立した共通語彙・型・`StringLit` 意味説明・所有・アラインメント | 観測値、診断結果、SHA-256 手書き、結論識別子 |
+| **設計ルール / Law** (`*.law`) | 7 プリミティブ（`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`） | 特定スナップショットの実測値直書き、結果ハンドル、行列などの内部表現 |
+| **観測データ / ArchMap** (`*.archmap`) | 行範囲アンカー（`@ "rel/path:L1-L2"`）と区分・取得手段付きの原始事実、`candidate`、`interpretation`、`trace` | 結論識別子（`is_violation` 等）、確認コスト、SHA-256、byte offset、テストコード |
+| **再現性ロック** (`archsig.lock`) | `archsig lock` / `archsig record` が自動管理する語彙 digest・実ファイル SHA-256・`byte_span`・抜粋 digest | 人手編集、陳腐化アンカーの無断上書き |
+| **計算エンジン** (`archsig` バイナリ) | 統一 IR 構築、最適バックエンド自動選択・検算、型付き `handle` 発行、`archsig.response/1` と `evidence.json` 出力 | コード忠実性の無条件保証、未観測（`missing`）の `0`/`false`/`[]`/`none` 補完 |
+| **復元・再検証**（SKILL＋人間） | 解候補の実コードへの適用、変更後の新スナップショット追記（`record` / `diff`）、テスト実行 | モデル検算（`exact_algebraic_model`）の実コード適合証明へのすり替え |
 
 厳守ルール:
 
-- **事実の区分と取得手段の分離**: `Origin.mode`（`observed`/`proposed`/`specification`）と `Origin.kind`（`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`）を混同しない。SHIGURE 参照先では `Origin.kind` を必須とし、ツール未実行でコードを直接読解した値は単純な定数リテラルであっても必ず `Origin.kind = "llm_candidate"` とする。実際に静的解析ツールを実行していない読解へ `"static_analysis"` を付けず、人間の明確な確認・承認なしに `"human_adopted"` を付けない（未検証の競合解釈は `Snapshot.candidates` へ保持し、採用事実へ無断昇格させない）。
-- **欠測と候補空間の保護**: 未観測スロットを `0`/`false`/`[]`/`none` で埋めない。検査対象の要求ルールを未観測値の候補空間へ入れない。
-- **複数解釈・複数解の保持**: 観測と整合する複数解釈や複数極小集合を 1 点へ恣意的に潰さない。空の候補空間（空ファイバー）を成立扱いしない。
-- **結論注入禁止**: `residual_ideal`・`solutions`・`obstruction`・`minimal_supports` 等の計算結論を Law や ArchMap へ入力しない。`editable semantic_law` を指定しない。
-- **テストコード除外**: テストコードや実行ログを実装観測（`observed`）へ混ぜない。
+- **事実の区分と取得手段の分離**: `Origin` の区分（`observed`/`proposed`/`specification`）と取得手段（`static_analysis`/`runtime_observation`/`llm_candidate`/`human_adopted`）を混同しない。静的解析ツールを実行せずにソースを直接読解した値は、単純な定数であっても必ず `via llm_candidate` を設定し、未実行の `via static_analysis` や人間確認前の `via human_adopted` を付けない。未検証の対立値は `candidate` に保持する。
+- **未観測と候補空間の保護**: `missing` や未記載フィールドを `0`/`false`/`[]`/`none` で埋めない。検査対象の `required` ルールを未観測候補へ混ぜない。
+- **複数解釈・複数解の保持**: 整合する複数解釈や複数極小集合を 1 点へ潰さない。空ファイバー（整合分岐 0 件）は `established` にせず `undetermined`（`empty_interpretation_fiber`）として扱う。
+- **結論注入禁止**: `is_violation`・`residual_ideal`・`obstruction` 等の禁止識別子を `.atoms` / `.archmap` へ入れない（exit `65`）。`fix` 済みフィールドを `allow` へ入れない。
+- **テストコード除外**: テストコードや一時実行ログを `observed` 区分へ混ぜない。
 
 ## 4. 標準ワークフロー
 
-### ステップ 1: 4 つ組で依頼を定式化し対象範囲を固定する
+### ステップ 1: 4 つ組で依頼を整理しワークスペースを準備する
 
-依頼を次の 4 つ組へ分解し、対象業務範囲と固定 revision を決める。
+依頼を次の 4 要素に整理する。
 
-1. **現状の実装**: 対象リポジトリの固定 revision で観測する操作・共有文脈・状態。
-2. **保存する設計ルール**: 変更前後で保つべき仕様・設計規約・実装のふるまい（`required` はルールの根拠または人間採用と対応づける）。
-3. **許容変更 $H$**: 変更してよい操作・パラメータ・表現ルール（保存すべき意味ルールは `fixed` に固定する）。
-4. **目的条件 $P$**: 達成したい条件・移行先・確認したい診断や頑健性。
+1. **現状の実装**: 対象リポジトリの固定リビジョンで観測する操作・共有状態・構造。
+2. **保存する設計ルール**: 変更前後で保つべき不変条件（`required` は仕様根拠または人間採用と対応づける）。
+3. **許容変更**: 変更してよいフィールド・パラメータ（不変に保つ項目は `fix` で固定する）。
+4. **目的条件**: 達成したい目標（`goal`）・段階移行・並行合流・確認したい診断。
 
-既存の Atom 定義・Law がある場合は先に確認し、共有語彙と新規ルールセット（`reading`）を分ける。
-
-### ステップ 2: 使用文脈を読み、3 つの基本入力を作る
-
-- 既存の静的解析ツール（コンパイラ・型チェッカ・Linter・パッケージ検査等）が利用でき**実際に実行した**環境では、公開可視性・型・定数・依存関係・未使用シンボル等のツール出力に基づく機械確定事実を `Origin.kind = "static_analysis"` で取り込み、仕様意図・使用文脈・設計ルール（Law）を LLM 読解で補う（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。静的解析ツールが使えない環境（またはツールを実行せずにエージェントがソースを直接読解する場合）では、単純な定数リテラルであっても**必ず `Origin.kind = "llm_candidate"`** を設定して ArchSig 単体＋LLM 読解経路で完結させ、ツール未実行の `"static_analysis"` や人間確認前の `"human_adopted"` は絶対に使わない（`observed` スナップショットで検査を回す場合も、直接読解の根拠 `Origin` には `kind: "llm_candidate"` と正確な `locations`・SHA-256・UTF-8 byte span を記し、未確認の対立候補は `mode: "proposed"` で `Snapshot.candidates` に置く）。
-- 操作は「入力・状態の条件／作用と呼出し順／正常・例外・無作用の出口」を一単位として読む。共有文脈は「初期値・束縛／公開値と変更手段／参照元」、ルール根拠は「関係／適用範囲／根拠（仕様・設計規約・実装のふるまい）」を読む。
-- 名前一致だけで出現をまとめず、使用文脈の同値性と別名・変換の区別を確認する。複数情報源で競合する候補事実は上書きせず `Snapshot.candidates` へ保持する。
-- Atom 定義を作成または改訂したら、`archsig digest` でスキーマ manifest と canonical SHA-256 digest を取得し、Law の `use vocabulary` と ArchMap の `vocabularies` へ設定する。
+新規ワークスペースは `archsig init` で作成し、既存ワークスペースは `archsig status` と `archsig fmt --check` で現状を確認する。
 
 ```sh
-"$cli" digest --atom-definition "$work/definitions.json"
+"$cli" init --name ServiceAudit --root /path/to/repo --dir "$work/ws"
 ```
 
-### ステップ 3: 厳密な検証・計算・鮮度確認ループを実行する
+### ステップ 2: 使用文脈を読み、統一 DSL 入力を作る
 
-以下の順序で検証・実行する。`--out` 保存時は既存ディレクトリを上書きせず新しい出力先（または明示的な `--overwrite`）を使う。
+- 利用可能な静的解析ツール（型チェッカ・Linter・コンパイラ等）を実際に実行して得た確定事実は `via static_analysis`、LLM によるコード直接読解は `via llm_candidate`、仕様書の規定は `specification via human_adopted` で記録する（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。
+- 観測追記には原則として `archsig record` を用い、JSON やバイト位置を手書きしない。`record` は即時型検査・`.archmap` / `archsig.lock` 更新を排他ロック下で安全に実行する。
 
 ```sh
-# 1. 静的検査（構文・版・型・digest・参照・SHIGURE 宣言）
-"$cli" check --atom-definition "$work/definitions.json" --law "$work/laws.law" --archmap "$work/observation.json"
-
-# 2. 宣言・snapshot・subject・未観測スロットの確認
-"$cli" inspect --atom-definition "$work/definitions.json" --law "$work/laws.law" --archmap "$work/observation.json"
-
-# 3. 問いの実行（基本チェック・SHIGURE・needed を同一 run で混在実行可能。$id は単一引用符で囲む）
-"$cli" run --atom-definition "$work/definitions.json" --law "$work/laws.law" --archmap "$work/observation.json" \
-  --ask-file "$work/queries.asks" --root "/path/to/target-repo" --format human --out "$work/run-1"
-
-# 4. 保存結果から個別回答・全量証拠を抽出
-"$cli" inspect --result "$work/run-1" --answer q1 --evidence
-
-# 5. リポジトリ実ファイルとの一括鮮度検証（SHA-256・UTF-8 byte span・1-based 行範囲）
-"$cli" evidence --archmap "$work/observation.json" --root "/path/to/target-repo" --all
+"$cli" record --workspace "$work/ws/archsig.workspace" \
+  --map maps/service.archmap --snapshot v1 \
+  --origin sa_core --mode observed --via static_analysis \
+  --at src/service.rs:10-28 \
+  --subject svc_main:Service --set enabled=true --set limit_cap=100
 ```
 
-複数回実行する場合は `archsig.project/1` マニフェストを作り `--project "$work/project.json"` で入力と上限を一本化する。終了コード・判定不能理由・`--detail full`・`--shigure-limit`・`--timeout`・`--jobs` の扱いは [CLI ワークフロー](references/cli-workflow.md) に従う。
+### ステップ 3: 静的検査・鮮度ロック・計算・ハンドル連鎖を実行する
 
-### ステップ 4: 結果の解釈、復元、影響範囲分析と変更後の再検証
-
-- **終了コードだけで判定しない**: `0`（全確定・反証なし）、`1`（全確定・反証あり）、`2`（`undetermined` を含む）の別に加え、各回答の `status`・`applicability`（`not_applicable` は成立証拠に数えない）・`reasons`・`counterexamples` を確認する。
-- **`undetermined` の対処**: `unobserved_dependency` / `missing_observation` は `needed($id)` や `inspect` で欠測スロットを特定し、ソースを読み足す。`resource_limit_exceeded` は `--shigure-limit KEY=N` 調整または表現分割を検討する。適用境界外（`nonlinear_point_existence_out_of_scope` 等）は無理に近似せず理由を保って報告する。
-- **実コードへの復元と変更後の再検証**: 出力の `reevaluation.scope: "mathematical_model_reevaluation"` はモデル上の検算であり、実コード適合の証明ではない。変更をコードへ適用したら、まず `impact` で変更の影響範囲（`invalidation_cone`）を把握し、新 revision を再観測したうえで `reobserve` を実行する。
+すべてのコマンドは既定で 1 行の正規 JSON `archsig.response/1` を stdout へ返し、詳細確認時は `-H` / `--human` を付与する。長大な証明データは `.archsig/evidence/<handle>.json`（または `--full-evidence` / `archsig show <handle> --evidence`）で確認する。
 
 ```sh
-# 変更後ファイルに対する影響範囲分析
-"$cli" impact --atom-definition "$work/definitions.json" --law "$work/laws.law" \
-  --archmap "$work/observation.json" --root "/path/to/target-repo" --ask-file "$work/queries.asks"
+# 1. 書式と構文・型・鮮度の一括確認
+"$cli" fmt --workspace "$work/ws/archsig.workspace" --check
+"$cli" status --workspace "$work/ws/archsig.workspace" --freshness
 
-# 変更前後の一括再検証（基本チェック・SHIGURE 混在対応）
-"$cli" reobserve \
-  --before-archmap "$work/observation-v1.json" --before-ask-file "$work/queries.asks" \
-  --atom-definition "$work/definitions.json" --law "$work/laws.law" \
-  --archmap "$work/observation-v2.json" --ask-file "$work/queries.asks" --out "$work/reobserve-1"
+# 2. 不変条件の検証（人間確認向け -H 表示）
+"$cli" verify --workspace "$work/ws/archsig.workspace" --snapshot v1 -H
+
+# 3. 修復候補の探索と、得られた候補ハンドル上での独立再検証
+"$cli" solve --workspace "$work/ws/archsig.workspace" --change Rules.adjust --snapshot v1
+"$cli" verify --workspace "$work/ws/archsig.workspace" --on h_sol_XXXXXX#0
 ```
 
-旧値と新値を同一 snapshot へ合併せず、変更前後の別 snapshot（新 revision・新記録）として比較する。
+終了コード規約（10 種）、判定不能理由（26 種）、50 項目の SHIGURE 計算上限（`--limit KEY=N`）、タイムアウト（`--timeout`）、並列実行（`--jobs`）は [CLI ワークフロー](references/cli-workflow.md) に従う。
+
+### ステップ 4: 結果の解釈、復元、影響範囲分析と差分比較
+
+- **`next_actions[]` と `proof_scope` を必ず読む**: `exit_code == 2`（`undetermined`）では `missing_slots[]` や `next_actions[]`（例: `plan-obs --from <h>`、`tla export`）に従って不足観測や限界に対処する。`proof_scope.bounded == true` は有限境界モデル検査の結果であり、無界証明と混同しない。
+- **変更後の鮮度確認・差分比較**: 実コード変更後は `archsig status --freshness` と `archsig diff --impact` で影響範囲を確認する。行番号のみ移動した場合は `archsig lock --relocate`、意図したコード変更を再確定する場合は確認後に `archsig lock --rehash` を使う（`archsig lock` 単体は既存不一致を上書きせず停止する）。新仕様のスナップショット `v2 extends v1` を記録したら `archsig diff v1 v2` で改善・退行を比較する。
+
+```sh
+"$cli" status --workspace "$work/ws/archsig.workspace" --freshness
+"$cli" diff --workspace "$work/ws/archsig.workspace" --impact
+"$cli" diff --workspace "$work/ws/archsig.workspace" v1 v2
+```
 
 ## 5. 既知の適用境界と人間判断の 4 関門
 
 ### 適用境界（現行 v0.6.0）
 
-次の領域は `undetermined`（`partial`, exit `2`）または対象外となる。Law を弱めたり暗黙近似したりせず、理由を明示して報告する。
+次の領域は近似せず理由付きの `undetermined`（exit `2`）を返す。
 
-- 整数線形不等式（`Z` の `<`/`<=`/`>`/`>=` の修復・SHIGURE 向け自動変換）
-- `change` による `Ref` / `owner` / `Map` / subject roster の再配線（有限候補の `design.*`＋`assemble` を除く）
-- `Q_points` / `Z_points` 上の非線形点存在判定
-- 通常ルールセット（`reading`）の SHIGURE 向け自動変換におけるガード付き `change`/`law`・`if`/`match`・量化・非スカラー域・`Q` 域外等の `rat(n,d)` 定数
-- `impact` における非線形・複雑式・未展開 SHIGURE 宣言（見落とし防止のため fail-closed で影響側へ分類）
-- 50 種の SHIGURE 計算上限（`--shigure-limit`）の超過
+- `Z` 上の線形不等式修復（`integer_inequality_out_of_scope`）
+- `Q` / `Z` 上の一般非線形点存在判定（`nonlinear_point_existence_out_of_scope`）
+- ガード `when` を持つ `operation` に対する `verify --all-words`（`guarded_operation_requires_model_check` → `tla export` を案内）
+- `max_steps` / `max_length` 未指定の無界移行探索（`unbounded_search_out_of_scope`）
+- 50 項目の SHIGURE 計算上限超過（`resource_limit_exceeded` → `--limit KEY=N` で調整可）
 
-### 人間へ返す 4 つの判断関門
+### 人間へ返す 4 つの判断関門（`HumanGate`）
 
-1. **保存ルールの採否**: 実装の慣習や根拠不明なパターンを、今後も守るべき `required` Law へ採用するか。
-2. **重要な読解の確定**: 複数解釈が残り結論を左右するコード読解や `llm_candidate` 候補の採用確認。
-3. **解なし（`refuted`）のときの見直し**: どの制約・保存ルール・許容変更範囲を見直すか。
-4. **複数解・残余自由度の選択**: 複数の有効解や最小の変更範囲・追加確認項目のうちどれを採用するか。
+1. **`adopt_required_law`**: 実装上の慣習や仮説を、今後も守るべき `required invariant` に採用するか。
+2. **`confirm_observation`**: 複数候補が競合している読解や `via llm_candidate` の値を事実として確定するか。
+3. **`review_constraints_or_scope`**: 解なし（`refuted`）や上限到達時にどの制約・許容変更範囲を見直すか。
+4. **`choose_among_solutions`**: 複数の有効解（`h#0, h#1, ...`）や最小変更範囲・追加観測計画のどれを選ぶか。
 
-## 6. 同梱の最小例（架空モデル）と一括検証
+## 6. 同梱の統一 DSL サンプル資産と一括検証
 
-以下はすべて動作・入力形式を確認するための架空の最小仕様例であり、実 OSS の観測結果ではない。隔離した出力先で全資産を一括再現検証するには [資産検証スクリプト](scripts/verify-assets.sh) を実行する。
+以下はすべて動作・構文を確認するための架空の最小仕様例であり、実プロジェクトの観測結果ではない。隔離した一時ディレクトリへコピーして全資産・全 9 ユースケース・主要負例を一括検証するには [資産検証スクリプト](scripts/verify-assets.sh) を実行する。
 
 ```sh
 sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
 ```
 
-- 最小 3 入力と編集例: [operation 定義](assets/operation.atoms.json) / [Law](assets/operation.law) / [ArchMap](assets/operation.archmap.json)（改訂対照: [v2 定義](assets/operation-edited.atoms.json) / [Law](assets/operation-edited.law) / [ArchMap](assets/operation-edited.archmap.json)）
-- 別名と変換の区別: [connection 定義](assets/connection.atoms.json) / [Law](assets/connection.law) / [ArchMap](assets/connection.archmap.json)
-- 局所公開（合計 vs 成分）・`solve`/`repair`/`quotient`/`diagnose`: [local 定義](assets/local.atoms.json) / [Law](assets/local.law) / [ArchMap](assets/local.archmap.json)
-- 変更 root（`on`）と量化束縛（`bind`）の分離: [plan 定義](assets/plan.atoms.json) / [Law](assets/plan.law) / [ArchMap](assets/plan.archmap.json)
-- 読解落とし穴の対照例: [cache 分岐と callback 後の読取り](assets/callback-read.md)、[パスの由来と解釈](assets/path-interpretation.md)、[未決の map と確認済み Operation](assets/partial-operation.md)、[描画条件と表示の検証](assets/rendering-reading.md)
-- 統一 CLI・マニフェスト・混在実行・鮮度/影響・変更後再検証: [project マニフェスト](assets/cli-workflow/project.json) / [Law](assets/cli-workflow/workflow.law) / [混在問い](assets/cli-workflow/queries.asks)
-- SHIGURE 複数変更統合・段階移行・状態移行: [design-paths Law](assets/shigure-design-paths/design-paths.law) / [ArchMap](assets/shigure-design-paths/design-paths.archmap.json)
-- SHIGURE 複数解釈族・高次変形・診断・細分化: [families-diag Law](assets/shigure-families-diag/families-diag.law) / [ArchMap](assets/shigure-families-diag/families-diag.archmap.json)
-- 同値性・欠測部分評価・差分再利用・競合トリアージ: [obs-core Law](assets/shigure-observation-core/obs-core.law) / [ArchMap](assets/shigure-observation-core/obs-core.archmap.json)
-- 静的解析取り込み・結論注入拒否・`Snapshot.candidates` 競合トリアージと解消再検証: [static-analysis-intake Law](assets/static-analysis-intake/intake.law) / [ArchMap](assets/static-analysis-intake/intake.archmap.json) / [解消後 ArchMap](assets/static-analysis-intake/intake-resolved.archmap.json) / [結論注入拒否例](assets/static-analysis-intake/intake-conclusion-rejected.law)
-- TLA+（TLC）双方向連携・反例トレース還流・設計案絞り込み・過大一般化防止: [tla-bridge Law](assets/tla-bridge/claim.law) / [ArchMap](assets/tla-bridge/claim.archmap.json) / [反例 TLC ログ](assets/tla-bridge/tlc-cand-a.log) / [通過 TLC ログ](assets/tla-bridge/tlc-cand-b.log)
+- **UC-1 基本ルール検証と `record`/`lock`**: [uc1-basic-rules](assets/uc1-basic-rules/archsig.workspace)（[billing.atoms](assets/uc1-basic-rules/schemas/billing.atoms) / [billing.law](assets/uc1-basic-rules/laws/billing.law) / [billing.archmap](assets/uc1-basic-rules/maps/billing.archmap)）
+- **UC-2 欠測・部分評価・全語安全・閉部分不能証明**: [uc2-partial-safety-closed](assets/uc2-partial-safety-closed/archsig.workspace)
+- **UC-3 修復探索・`verify --on`・最適化・将来要求耐性**: [uc3-solve-optimize-future](assets/uc3-solve-optimize-future/archsig.workspace)
+- **UC-4 鮮度追従・`diff --impact`・差分比較・境界固定内部置換**: [uc4-freshness-diff-replace](assets/uc4-freshness-diff-replace/archsig.workspace)
+- **UC-5 競合トリアージ・候補削除・確定前後比較**: [uc5-triage-conflicts](assets/uc5-triage-conflicts/archsig.workspace)
+- **UC-6 分担統合・並行変更合流・公開境界補完・段階移行**: [uc6-compose-migrate](assets/uc6-compose-migrate/archsig.workspace)
+- **UC-7 多言語アンカー混在不変性・別名解析**: [uc7-multilang-aliases](assets/uc7-multilang-aliases/archsig.workspace)
+- **UC-8 ガード付き遷移の TLA+ 仕様導出と反例/通過ログ還流**: [uc8-tla-bridge](assets/uc8-tla-bridge/archsig.workspace)
+- **UC-9 複数解釈の適応的観測計画・空ファイバー判定不能・最小線形実現・整数障害**: [uc9-plan-obs-trace-int](assets/uc9-plan-obs-trace-int/archsig.workspace)
+- **必須負例（JSON 拒否・旧構文拒否・結論注入拒否）**: [invalid-json-input.atoms](assets/negatives/invalid-json-input.atoms) / [legacy-invalid.law](assets/negatives/legacy-invalid.law) / [conclusion-injection.atoms](assets/negatives/conclusion-injection.atoms)

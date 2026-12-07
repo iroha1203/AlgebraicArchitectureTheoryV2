@@ -1,0 +1,13 @@
+law SvcRules using SvcSchema {
+  expose pub(s: Svc) {
+    reads s.token_ok, s.role_ok;
+  }
+
+  invariant required authed(s: Svc) {
+    s.token_ok and s.role_ok
+  }
+
+  correspondence cross_map(u: UserRef -> b: BillingRef) {
+    map u.uid -> b.uid;
+  }
+}

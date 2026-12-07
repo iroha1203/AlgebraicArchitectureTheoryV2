@@ -1,0 +1,7 @@
+workspace Uc8TlaBridge {
+  root ".";
+  schemas ["schemas/claim.atoms"];
+  laws ["laws/claim.law"];
+  maps ["maps/claim.archmap"];
+  default_snapshot v0;
+}

@@ -1,0 +1,7 @@
+workspace Uc4FreshDiff {
+  root ".";
+  schemas ["schemas/pair.atoms"];
+  laws ["laws/pair.law"];
+  maps ["maps/pair.archmap"];
+  default_snapshot v0;
+}
