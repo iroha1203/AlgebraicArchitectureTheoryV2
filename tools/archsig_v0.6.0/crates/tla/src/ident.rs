@@ -144,29 +144,31 @@ pub fn is_valid_tla_module_name(name: &str) -> bool {
         && !TLA_STDLIB_MODULES.contains(&name)
 }
 
-/// ArchMap `Id` 規則（`[A-Za-z][A-Za-z0-9_-]*`）を満たすか検査する。
-pub fn is_valid_archmap_id(id: &str) -> bool {
+/// 統一 DSL の `LowerIdent`（`[a-z][A-Za-z0-9_]*` かつ小文字予約語でない）を満たすか検査する。
+pub fn is_valid_lower_ident(id: &str) -> bool {
     let mut bytes = id.bytes();
     let Some(first) = bytes.next() else {
         return false;
     };
-    first.is_ascii_alphabetic()
-        && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    first.is_ascii_lowercase()
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && !archsig_lang::lexer::is_lower_keyword(id)
 }
 
-fn is_valid_ident_seg(seg: &str) -> bool {
+/// 統一 DSL の `UpperIdent`（`[A-Z][A-Za-z0-9_]*`）を満たすか検査する。
+pub fn is_valid_upper_ident(seg: &str) -> bool {
     let mut bytes = seg.bytes();
     let Some(first) = bytes.next() else {
         return false;
     };
-    first.is_ascii_alphabetic() && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    first.is_ascii_uppercase() && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-/// 修飾名 `Seg.Seg...`（最低 2 セグメント）を検査する。
-pub fn is_valid_qname(qname: &str) -> bool {
+/// 統一 DSL のエンティティ修飾名 `Schema.Entity`（`UpperIdent(.UpperIdent)+`、最低 2 セグメント）を検査する。
+pub fn is_valid_entity_qname(qname: &str) -> bool {
     let mut count = 0usize;
     for seg in qname.split('.') {
-        if !is_valid_ident_seg(seg) {
+        if !is_valid_upper_ident(seg) {
             return false;
         }
         count += 1;
@@ -174,16 +176,38 @@ pub fn is_valid_qname(qname: &str) -> bool {
     count >= 2
 }
 
-/// 統一 DSL の `TypeRef`（単名 `Entity` または修飾名 `Schema.Entity`）を検査する。
+/// 統一 DSL の `TypeRef`（単名 `UpperIdent` または修飾名 `UpperIdent(.UpperIdent)+`）を検査する。
 pub fn is_valid_type_ref(tref: &str) -> bool {
     let mut count = 0usize;
     for seg in tref.split('.') {
-        if !is_valid_ident_seg(seg) {
+        if !is_valid_upper_ident(seg) {
             return false;
         }
         count += 1;
     }
     count >= 1
+}
+
+/// 統一 DSL のフィールド修飾名 `Schema.Entity.field`（`UpperIdent(.UpperIdent)+.LowerIdent`、最低 3 セグメント）を検査する。
+pub fn is_valid_field_qname(qname: &str) -> bool {
+    let segs: Vec<&str> = qname.split('.').collect();
+    let Some((last, prefix)) = segs.split_last() else {
+        return false;
+    };
+    prefix.len() >= 2
+        && prefix.iter().all(|s| is_valid_upper_ident(s))
+        && is_valid_lower_ident(last)
+}
+
+/// 統一 DSL の法宣言修飾名 `Law.decl`（`UpperIdent(.UpperIdent)*.LowerIdent`、最低 2 セグメント）を検査する。
+pub fn is_valid_member_qname(qname: &str) -> bool {
+    let segs: Vec<&str> = qname.split('.').collect();
+    let Some((last, prefix)) = segs.split_last() else {
+        return false;
+    };
+    !prefix.is_empty()
+        && prefix.iter().all(|s| is_valid_upper_ident(s))
+        && is_valid_lower_ident(last)
 }
 
 pub fn sanitize_id(raw: &str) -> String {
@@ -216,13 +240,24 @@ mod tests {
         assert!(is_valid_tla_module_name("ClaimMod_1"));
         assert!(!is_valid_tla_module_name("Integers"));
         assert!(!is_valid_tla_module_name("TypeOK"));
-        assert!(is_valid_archmap_id("tla_cand_a"));
-        assert!(is_valid_archmap_id("snap-1"));
-        assert!(!is_valid_archmap_id("bad/id"));
-        assert!(is_valid_qname("ClaimModel.TlaCheckRecord"));
-        assert!(!is_valid_qname("TlaCheckRecord"));
+        assert!(is_valid_lower_ident("tla_cand_a"));
+        assert!(!is_valid_lower_ident("snap-1"));
+        assert!(!is_valid_lower_ident("BadId"));
+        assert!(!is_valid_lower_ident("snapshot"));
+        assert!(!is_valid_lower_ident("bad/id"));
+        assert!(is_valid_upper_ident("SafeRules"));
+        assert!(!is_valid_upper_ident("safeRules"));
+        assert!(is_valid_entity_qname("S.Acct"));
+        assert!(!is_valid_entity_qname("s.acct"));
+        assert!(!is_valid_entity_qname("Acct"));
         assert!(is_valid_type_ref("TlcCheckRecord"));
-        assert!(is_valid_type_ref("ClaimModel.TlcCheckRecord"));
+        assert!(is_valid_type_ref("S.TlcCheckRecord"));
+        assert!(!is_valid_type_ref("s.acct"));
         assert!(!is_valid_type_ref("ClaimModel..Bad"));
+        assert!(is_valid_field_qname("S.Acct.bal"));
+        assert!(!is_valid_field_qname("s.acct.bal"));
+        assert!(!is_valid_field_qname("S.Acct"));
+        assert!(is_valid_member_qname("Rules.inc"));
+        assert!(!is_valid_member_qname("rules.inc"));
     }
 }

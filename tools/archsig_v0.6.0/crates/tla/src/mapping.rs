@@ -1,7 +1,10 @@
 //! `archsig.tla-mapping/1` JSON の厳格パース・バージョン先行判定・不変条件検証。
 
 use crate::TLA_MAPPING_FORMAT;
-use crate::ident::{is_valid_archmap_id, is_valid_qname, is_valid_tla_module_name};
+use crate::ident::{
+    is_valid_entity_qname, is_valid_field_qname, is_valid_lower_ident, is_valid_member_qname,
+    is_valid_tla_module_name, is_valid_upper_ident,
+};
 use archsig_ir::json_wire::{parse_wire_json, req_field};
 use archsig_ir::store::HandleRef;
 use archsig_ir::{IrError, IrResult, RESPONSE_SEMANTICS, WireJson};
@@ -123,15 +126,21 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         ));
     }
     let law_module = get_nonempty_str("law_module")?;
+    if !is_valid_upper_ident(&law_module) {
+        return Err(IrError::invalid(
+            "invalid_mapping",
+            format!("invalid tla-mapping law_module `{law_module}`"),
+        ));
+    }
     let snapshot = get_nonempty_str("snapshot")?;
-    if !is_valid_archmap_id(&snapshot) {
+    if !is_valid_lower_ident(&snapshot) {
         return Err(IrError::invalid(
             "invalid_mapping",
             format!("invalid tla-mapping snapshot `{snapshot}`"),
         ));
     }
     let subject = get_nonempty_str("subject")?;
-    if !is_valid_archmap_id(&subject) {
+    if !is_valid_lower_ident(&subject) {
         return Err(IrError::invalid(
             "invalid_mapping",
             format!("invalid tla-mapping subject `{subject}`"),
@@ -151,7 +160,7 @@ pub fn parse_mapping_bytes(bytes: &[u8]) -> IrResult<ParsedMapping> {
         }
     };
     let entity = get_nonempty_str("entity")?;
-    if !is_valid_qname(&entity) {
+    if !is_valid_entity_qname(&entity) {
         return Err(IrError::invalid(
             "invalid_mapping",
             format!("invalid tla-mapping entity `{entity}`"),
@@ -296,17 +305,17 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
             Ok(s.to_owned())
         };
         let archsig_field = req_s("archsig_field")?;
-        if !is_valid_qname(&archsig_field) || !seen_fields.insert(archsig_field.clone()) {
+        if !is_valid_field_qname(&archsig_field) || !seen_fields.insert(archsig_field.clone()) {
             return Err(IrError::invalid(
                 "invalid_mapping",
                 format!("invalid or duplicate archsig_field `{archsig_field}`"),
             ));
         }
         let short_field = req_s("short_field")?;
-        if !seen_short.insert(short_field.clone()) {
+        if !is_valid_lower_ident(&short_field) || !seen_short.insert(short_field.clone()) {
             return Err(IrError::invalid(
                 "invalid_mapping",
-                format!("duplicate short_field `{short_field}`"),
+                format!("invalid or duplicate short_field `{short_field}`"),
             ));
         }
         let tla_var = req_s("tla_var")?;
@@ -395,14 +404,15 @@ fn validate_actions(v: &WireJson) -> IrResult<()> {
     }
     for item in arr {
         let obj = item.as_obj("tla-mapping.actions[]")?;
-        for k in ["archsig_operation", "short_name", "tla_action"] {
-            let s = req_field(obj, k, "tla-mapping.actions[]")?.as_str(k)?;
-            if s.is_empty() {
-                return Err(IrError::invalid(
-                    "invalid_mapping",
-                    format!("tla-mapping.actions[].{k} must be nonempty"),
-                ));
-            }
+        let op = req_field(obj, "archsig_operation", "tla-mapping.actions[]")?
+            .as_str("archsig_operation")?;
+        let short = req_field(obj, "short_name", "tla-mapping.actions[]")?.as_str("short_name")?;
+        let act = req_field(obj, "tla_action", "tla-mapping.actions[]")?.as_str("tla_action")?;
+        if !is_valid_member_qname(op) || !is_valid_lower_ident(short) || act.is_empty() {
+            return Err(IrError::invalid(
+                "invalid_mapping",
+                format!("invalid tla-mapping.actions[] entry `{op}`"),
+            ));
         }
     }
     Ok(())
@@ -417,12 +427,12 @@ fn parse_invariants(v: &WireJson) -> IrResult<BTreeMap<String, String>> {
             req_field(obj, "tla_invariant", "tla-mapping.invariants[]")?.as_str("tla_invariant")?;
         let arch_inv = req_field(obj, "archsig_invariant", "tla-mapping.invariants[]")?
             .as_str("archsig_invariant")?;
-        let _short =
+        let short =
             req_field(obj, "short_name", "tla-mapping.invariants[]")?.as_str("short_name")?;
-        if inv.is_empty() || arch_inv.is_empty() {
+        if inv.is_empty() || !is_valid_member_qname(arch_inv) || !is_valid_lower_ident(short) {
             return Err(IrError::invalid(
                 "invalid_mapping",
-                "tla-mapping.invariants[] fields must be nonempty",
+                format!("invalid tla-mapping.invariants[] entry `{arch_inv}`"),
             ));
         }
         if inv_to_law

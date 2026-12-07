@@ -1,7 +1,7 @@
 //! `archsig tla ingest`: TLC2 実行ログと `tla-mapping.json` から `.archmap` へ差分スナップショット還流を行う（`archsig_tla_bridge.md §3`）。
 
 use crate::fs_atomic::{TlaOutOptions, read_bounded_no_symlink, relative_slash_path};
-use crate::ident::{is_valid_archmap_id, is_valid_type_ref, sanitize_id};
+use crate::ident::{is_valid_lower_ident, is_valid_type_ref, sanitize_id};
 use crate::ingest_map::{AppendSnapshotCtx, append_ingest_snapshot, validate_and_prepare_lock};
 use crate::mapping::{ParsedMapping, parse_mapping_bytes};
 use crate::render::{
@@ -154,6 +154,7 @@ pub fn run_tla_ingest(
         .workspace_path
         .as_deref()
         .and_then(|p| p.parent())
+        .or(req.root_dir.as_deref())
         .or_else(|| req.map_path.parent())
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
@@ -247,6 +248,7 @@ pub fn run_tla_ingest(
     }
     let next_lock_opt = validate_and_prepare_lock(
         req.workspace_path.as_deref(),
+        req.root_dir.as_deref(),
         &req.map_path,
         reparsed,
         &new_anchors,
@@ -295,10 +297,18 @@ fn validate_ingest_ids(
     mapping: &ParsedMapping,
     parsed_log: &ParsedTlcLog,
 ) -> IrResult<()> {
-    if !is_valid_archmap_id(snap_id) {
+    if !is_valid_lower_ident(snap_id) {
         return Err(IrError::invalid(
             "invalid_snapshot_id",
-            format!("invalid snapshot id `{snap_id}`: must match [A-Za-z][A-Za-z0-9_-]*"),
+            format!(
+                "invalid snapshot id `{snap_id}`: must match non-keyword LowerIdent [a-z][A-Za-z0-9_]*"
+            ),
+        ));
+    }
+    if req.record_entity.is_none() && req.record_subject.is_some() {
+        return Err(IrError::usage(
+            "missing_record_entity",
+            "`--record-subject` requires `--record-entity <TypeRef>`",
         ));
     }
     if let Some(ent) = &req.record_entity
@@ -315,10 +325,10 @@ fn validate_ingest_ids(
             .unwrap_or_else(|| format!("rec_{}", sanitize_id(snap_id)))
     });
     if let Some(rs) = &rec_sub_opt {
-        if !is_valid_archmap_id(rs) {
+        if !is_valid_lower_ident(rs) {
             return Err(IrError::invalid(
                 "invalid_record_subject",
-                format!("invalid --record-subject id `{rs}`"),
+                format!("invalid --record-subject LowerIdent `{rs}`"),
             ));
         }
         if let Some(reason) = detect_conclusion_injection(rs) {
@@ -330,10 +340,10 @@ fn validate_ingest_ids(
     }
     if parsed_log.outcome.has_trace_state() {
         let ce_sub = format!("{}_ce", mapping.subject);
-        if !is_valid_archmap_id(&ce_sub) {
+        if !is_valid_lower_ident(&ce_sub) {
             return Err(IrError::invalid(
                 "invalid_trace_subject",
-                format!("derived trace subject `{ce_sub}` is not a valid ArchMap Id"),
+                format!("derived trace subject `{ce_sub}` is not a valid ArchMap LowerIdent"),
             ));
         }
         if rec_sub_opt.as_deref() == Some(ce_sub.as_str()) {

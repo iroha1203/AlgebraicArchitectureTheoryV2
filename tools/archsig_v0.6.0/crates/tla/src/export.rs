@@ -89,7 +89,7 @@ impl TlaExportRequest {
 
 struct HandleOverlay {
     snapshot_id: Option<String>,
-    overrides: BTreeMap<(String, String), IrValue>,
+    raw_overrides: BTreeMap<(String, String), WireJson>,
 }
 
 pub fn run_tla_export(
@@ -167,6 +167,10 @@ pub fn run_tla_export(
         handle_ov.as_ref().and_then(|o| o.snapshot_id.as_deref()),
     )?;
     let subject = resolve_subject(snap, &entity_full, req.subject.as_deref())?;
+    let decoded_overrides = handle_ov
+        .as_ref()
+        .map(|ov| decode_subject_overrides(ov, &subject.id))
+        .transpose()?;
 
     let module_name = req
         .module
@@ -189,7 +193,7 @@ pub fn run_tla_export(
             snap,
             subject,
             entity_full: &entity_full,
-            overrides: handle_ov.as_ref().map(|ov| &ov.overrides),
+            overrides: decoded_overrides.as_ref(),
             req,
         },
         &mut used_top_idents,
@@ -391,7 +395,7 @@ fn decode_handle_overlay(
     })?;
     let mut ov = HandleOverlay {
         snapshot_id: None,
-        overrides: BTreeMap::new(),
+        raw_overrides: BTreeMap::new(),
     };
     let WireJson::Obj(map) = &cand.payload else {
         return Ok(ov);
@@ -415,11 +419,26 @@ fn decode_handle_overlay(
             let raw_val = obj
                 .get("value")
                 .ok_or_else(|| IrError::invalid("invalid_handle", "assignment missing `value`"))?;
-            ov.overrides
-                .insert((subject, field), decode_scalar_wire_value(raw_val)?);
+            ov.raw_overrides.insert((subject, field), raw_val.clone());
         }
     }
     Ok(ov)
+}
+
+fn decode_subject_overrides(
+    ov: &HandleOverlay,
+    target_subject: &str,
+) -> IrResult<BTreeMap<(String, String), IrValue>> {
+    let mut decoded = BTreeMap::new();
+    for ((sub, field), raw_val) in &ov.raw_overrides {
+        if sub == target_subject {
+            decoded.insert(
+                (sub.clone(), field.clone()),
+                decode_scalar_wire_value(raw_val)?,
+            );
+        }
+    }
+    Ok(decoded)
 }
 
 fn decode_scalar_wire_value(v: &WireJson) -> IrResult<IrValue> {

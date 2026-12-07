@@ -12,6 +12,7 @@ use archsig_lang::ast::types::TypeRef;
 use archsig_lang::check::{check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
     build_full_lock, compute_anchor_entry, read_no_symlink, reject_symlink_if_exists,
+    reject_symlink_rel,
 };
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
@@ -55,6 +56,17 @@ pub(crate) fn append_ingest_snapshot(
         record_subject,
     } = ctx;
     let sp = Span::new(0, 0, 0);
+    for m in &map_ast.modules {
+        if m.items
+            .iter()
+            .any(|it| matches!(it, ArchMapItem::Snapshot(s) if s.id == snap_id))
+        {
+            return Err(IrError::invalid(
+                "duplicate_snapshot",
+                format!("snapshot `{snap_id}` already exists in target ArchMap"),
+            ));
+        }
+    }
     let target_mod = map_ast
         .modules
         .iter_mut()
@@ -73,6 +85,55 @@ pub(crate) fn append_ingest_snapshot(
             )
         })?;
 
+    let base_origin_id = target_mod
+        .items
+        .iter()
+        .find_map(|it| match it {
+            ArchMapItem::Snapshot(s) if s.id == mapping.snapshot => Some(s.by_origin.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            IrError::invalid(
+                "unknown_base_snapshot",
+                format!(
+                    "source snapshot `{}` from tla-mapping not found in target ArchMap",
+                    mapping.snapshot
+                ),
+            )
+        })?;
+    let base_origin_mode = target_mod
+        .items
+        .iter()
+        .find_map(|it| match it {
+            ArchMapItem::Origin(o) if o.id == base_origin_id => Some(o.mode),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            IrError::invalid(
+                "unknown_base_origin",
+                format!(
+                    "base snapshot `{}` origin `{base_origin_id}` not found in target ArchMap",
+                    mapping.snapshot
+                ),
+            )
+        })?;
+    let mode_ok = match base_origin_mode {
+        OriginMode::Specification => mode == OriginMode::Specification,
+        OriginMode::Observed | OriginMode::Proposed => mode != OriginMode::Specification,
+    };
+    if !mode_ok {
+        return Err(IrError::invalid(
+            "origin_mode_mismatch",
+            format!(
+                "ingested origin mode `{}` cannot extend `{}` snapshot `{}` (`{}`)",
+                mode.as_str(),
+                base_origin_mode.as_str(),
+                mapping.snapshot,
+                base_origin_id
+            ),
+        ));
+    }
+
     for it in &target_mod.items {
         if let ArchMapItem::Origin(o) = it
             && (o.id == orig_verdict_id
@@ -81,14 +142,6 @@ pub(crate) fn append_ingest_snapshot(
             return Err(IrError::invalid(
                 "duplicate_origin",
                 format!("origin `{}` already exists in target ArchMap", o.id),
-            ));
-        }
-        if let ArchMapItem::Snapshot(s) = it
-            && s.id == snap_id
-        {
-            return Err(IrError::invalid(
-                "duplicate_snapshot",
-                format!("snapshot `{snap_id}` already exists in target ArchMap"),
             ));
         }
     }
@@ -255,6 +308,7 @@ fn ensure_subject_not_in_parent(
 
 pub(crate) fn validate_and_prepare_lock(
     ws_path_opt: Option<&Path>,
+    root_override: Option<&Path>,
     map_path: &Path,
     updated_map_ast: ArchMapFile,
     new_anchors: &[SourceAnchor],
@@ -268,11 +322,15 @@ pub(crate) fn validate_and_prepare_lock(
         .unwrap_or_else(|| Path::new("."));
     let ws_src = SourceFile::new(0, ws_path.display().to_string(), read_no_symlink(ws_path)?);
     let ws_ast = parse_workspace_file(&ws_src)?;
-    let root_dir = resolve_ws_root(ws_dir, &ws_ast.root)?;
+    let root_dir = match root_override {
+        Some(r) => r.to_path_buf(),
+        None => resolve_ws_root(ws_dir, &ws_ast.root)?,
+    };
 
     let mut files = vec![ws_src];
     let mut schema_asts = Vec::with_capacity(ws_ast.schemas.len());
     for rel in &ws_ast.schemas {
+        reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
         let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
         schema_asts.push(parse_schema_file(&src)?);
@@ -280,6 +338,7 @@ pub(crate) fn validate_and_prepare_lock(
     }
     let mut law_asts = Vec::with_capacity(ws_ast.laws.len());
     for rel in &ws_ast.laws {
+        reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
         let src = SourceFile::new(files.len(), p.display().to_string(), read_no_symlink(&p)?);
         law_asts.push(parse_law_file(&src)?);
@@ -290,6 +349,7 @@ pub(crate) fn validate_and_prepare_lock(
     let mut map_asts = Vec::with_capacity(ws_ast.maps.len());
     let mut matched = false;
     for rel in &ws_ast.maps {
+        reject_symlink_rel(ws_dir, rel)?;
         let p = resolve_rel_path(ws_dir, rel)?;
         let canon_p = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
         if canon_p == canon_target {
