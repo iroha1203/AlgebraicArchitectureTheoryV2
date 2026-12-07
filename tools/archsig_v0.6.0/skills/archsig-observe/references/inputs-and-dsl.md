@@ -1,147 +1,165 @@
 # Unified Inputs and DSL Reference
 
-## Contents
+Layer boundaries, `Origin` provenance rules, the 5 non-confusion rules, and conclusion-injection prohibitions are defined once in [SKILL.md](../SKILL.md#3-layer-boundaries-and-non-negotiable-rules). This reference documents Unified DSL grammar, strict types, contextual keywords, and formatting.
 
-1. [File Types and Three-Layer Separation](#1-file-types-and-three-layer-separation)
-2. [Lexical Rules and Strict Type System](#2-lexical-rules-and-strict-type-system)
-3. [Workspace (`archsig.workspace`) and `archsig.lock`](#3-workspace-archsigworkspace-and-archsiglock)
-4. [Schema DSL (`*.atoms`)](#4-schema-dsl-atoms)
-5. [Observation DSL (`*.archmap`) and Provenance Separation](#5-observation-dsl-archmap-and-provenance-separation)
-6. [Unified Law DSL (`*.law`): The 7 Primitives](#6-unified-law-dsl-law-the-7-primitives)
-7. [No Conclusion Injection, `archsig fmt`, and Negative Rules](#7-no-conclusion-injection-archsig-fmt-and-negative-rules)
+## 1. File Types and Anchoring
 
----
+- ArchSig v0.6.0 rejects legacy JSON inputs completely and uses UTF-8 (no BOM) Unified DSL files: `archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, plus CLI-managed `archsig.lock`.
+- Invisible/bidirectional Unicode characters trigger exit `65`. Only `//` and `///` comments are valid.
+- **Case-separated identifiers**: `UpperIdent` (`[A-Z][A-Za-z0-9_]*`) for modules, `entity`, `arrow`, `data`, constructors; `LowerIdent` (`[a-z][A-Za-z0-9_]*`) for fields, variables, declarations, `snapshot`, `subject`, `origin`, `interpretation`, `branch`, `trace`.
+- **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, `change`, `schema`, `law`, `update`, `note`, `root`, `subject`, `alias`, `candidate`, `operation`, `invariant`, `expose`, `migration`, `correspondence`, etc.) are valid entity field names directly without renaming. Reserve only expression/value keywords (`true`, `false`, `unit`, `none`, `some`, `missing`, `self`, `and`, `or`, `not`, `implies`, `in`, `mod`, `rem`, `if`, `then`, `else`, `let`, `match`, `fn`, `forall`, `exists`) and `arrow` endpoint names (`from`, `to`).
+- **Strict exact types (no floats)**: `Z` (`0`, `-42`; `-0` rejected exit `65`), `Q` (`3/2`, `-5/4`; integer literals coerce to `n/1 : Q`, variable division `/` and `1/0` rejected), `Fp(p)` (`2 mod 7` for prime `p >= 2`), `Unit`, `Bool`, `Text`, `Ref<E>`, `Owned<E, owner>`, tuples `(T0, T1)` (`t.0`), `List<T>`, `Set<T>`, `Option<T>`, `Map<K, V>` (`K` finite: `Bool`, `Fp(p)`, finite `data`, `Ref`, `Owned`, or tuples thereof), `Fn<(Args) -> Ret>`. Implicit mixing between `Z`, `Q`, and `Fp(p)` is rejected.
 
-## 1. File Types and Three-Layer Separation
+## 2. Complete Workspace (`archsig.workspace`) and Schema (`*.atoms`) Examples
 
-ArchSig v0.6.0 rejects JSON inputs completely and uses a single Unified DSL with shared lexical and type rules.
-
-| File | Role | Author | Never Include |
-| --- | --- | --- | --- |
-| `archsig.workspace` | Root, input paths, default snapshot, default limits | Human / AI (`init`) | Observed values, SHA-256, conclusions |
-| `*.atoms` | Shared vocabulary, types, doc strings, ownership, alignments | Human / AI | Observed values, verdicts, digests |
-| `*.law` | The 7 primitives (rules, boundaries, ops, changes, links, migrations) | Human / AI | Snapshot measurements, conclusions, raw matrices |
-| `*.archmap` | Provenance-backed facts, `candidate`, `interpretation`, `trace` | AI (`record`) / Human | Confirmation costs, conclusion flags, SHA-256, byte offsets |
-| `archsig.lock` | Canonical vocabulary digest, file SHA-256, resolved `byte_span` | **CLI-managed only** | Manual edits |
-
----
-
-## 2. Lexical Rules and Strict Type System
-
-- **UTF-8 (no BOM)**: Invisible/bidirectional/zero-width Unicode characters are forbidden. Only `//` line comments and `///` doc comments are allowed.
-- **Case-separated identifiers**:
-  - `UpperIdent` (`[A-Z][A-Za-z0-9_]*`): `schema`, `law`, `archmap`, `workspace`, `entity`, `arrow`, `data`, constructor names.
-  - `LowerIdent` (`[a-z][A-Za-z0-9_]*`): fields, variables, declarations, `snapshot`, `subject`, `origin`, `interpretation`, `branch`, `trace`.
-- **Exact numeric literals (no floating-point)**:
-  - `Z`: arbitrary-precision integers (`0`, `-42`); `-0` is rejected (exit `65`).
-  - `Q`: exact rationals (`3/2`, `-5/4`); integer literals coerce to `n/1 : Q` where `Q` is expected. Floats like `1.5`, `1/0`, and general variable division `/` are rejected (exit `65`).
-  - `Fp(p)`: prime field with prime `p >= 2` (`2 mod 7`); composite moduli like `2 mod 4` are rejected (exit `65`).
-  - Implicit promotion between `Z`, `Q`, and `Fp(p)` expressions is forbidden.
-- **Composite types**: `Unit`, `Bool`, `Text`, `Ref<E>`, `Owned<E, owner>`, tuples `(T0, T1)`, `List<T>`, `Set<T>`, `Option<T>`, `Map<K, V>`, `Fn<(Args) -> Ret>`.
-
----
-
-## 3. Workspace (`archsig.workspace`) and `archsig.lock`
+`archsig init` generates an empty `archsig.workspace` (`schemas []; laws []; maps [];`). Add created paths and optional default snapshot/limits:
 
 ```archsig
-workspace BillingAudit {
+workspace LayeredAudit {
   root ".";
-  schemas ["schemas/billing.atoms"];
-  laws ["laws/billing.law"];
-  maps ["maps/billing.archmap"];
+  schemas ["schemas/layered.atoms"];
+  laws ["laws/layered.law"];
+  maps ["maps/layered.archmap"];
   default_snapshot v2;
-  limit max_buchberger_pairs = 4096;
+  limit max_enum_points = 512;
 }
 ```
 
-- When `--snapshot` is omitted, ArchSig uses `default_snapshot`, or the unique maximal snapshot in the `extends` DAG (multiple maximal snapshots fail with `ambiguous_default_snapshot`, exit `64`).
-- `.archmap` stores only 1-based line anchors `@ "rel/path:L1-L2"`; `archsig lock` and `archsig record` manage `byte_span start..end`, `excerpt_digest`, and vocabulary digests in `archsig.lock`.
-
----
-
-## 4. Schema DSL (`*.atoms`)
+Schema declarations (`*.atoms`) require non-empty description `StringLit`s on every `entity` field, `data` constructor, and `align`:
 
 ```archsig
-schema Billing version 1 {
-  entity Invoice "invoice record" {
-    status: InvoiceStatus "lifecycle status";
-    subtotal: Q "gross amount";
-    discount: Q "applied discount";
-    discount_cap: Q "max discount cap";
-    total: Q "net invoice total";
+schema Layered version 1 {
+  data Layer "architectural tier" {
+    Api "HTTP handler tier";
+    App "use-case orchestration tier";
+    Domain "core domain rules";
+    Infra "persistence and I/O";
   }
 
-  data InvoiceStatus "invoice status" {
-    Draft "draft";
-    Confirmed "confirmed";
-    Cancelled "cancelled";
+  entity System "bounded system" {
+    version: Z "schema revision";
+    max_rank: Map<Layer, Z> "tier ceiling by layer";
+  }
+
+  entity Module owned by sys: System "owned module" {
+    layer: Layer "assigned architectural layer";
+    limit: Z "permitted fan-out";
+    notes: Option<Text> "optional note";
+  }
+
+  arrow Dependency owned by sys: System "module dependency edge" {
+    from: Module;
+    to: Module;
   }
 }
 ```
 
-- Every `entity` field, `data` constructor, and `align` declaration requires a non-empty description string.
-- Express single-level ownership with `entity Child owned by parent: Root` and `Owned<Child, self|parent>`, and transition edges with `arrow E owned by parent: Root { from: ...; to: ...; }`.
+## 3. Complete Unified Law DSL (`*.law`): All 7 Primitives
 
----
-
-## 5. Observation DSL (`*.archmap`) and Provenance Separation
+Use `==` for equality and `=` for binding/definition; `x.f'` denotes post-change state inside `operation`, `change` (`goal`/`invertible`). Chained comparisons (`a < b < c`) are rejected; write explicit `a < b and b < c`.
 
 ```archsig
-archmap BillingObs using Billing {
-  origin o_sa observed via static_analysis @ "src/invoice.rs:1-3";
-  origin o_llm proposed via llm_candidate @ "src/wrapper.rs:5-8" note "hypothesis";
+law ArchitectureRules using Layered {
+  // 1. view: pure derived value (also supports rem(e, m), let, match, quantifiers)
+  view layer_rank(l: Layer): Z =
+    match l {
+      Layer.Api => 0;
+      Layer.App => 1;
+      Layer.Domain => 2;
+      Layer.Infra => 3;
+    };
 
-  snapshot v1 by o_sa {
-    subject inv1: Invoice {
-      status = InvoiceStatus.Confirmed;
-      subtotal = 1000;
-      total = 800;
-    }
-    candidate inv1.discount = 200 by o_sa;
-    candidate inv1.discount = 300 by o_llm;
+  // 2. expose: public observation boundary and per-slot confirmation costs
+  expose pub_contract(s: System) {
+    reads s.version;
+    observe_cost s.max_rank = 1;
   }
 
-  snapshot v2 extends v1 by o_sa {
-    update inv1 {
-      discount = 200;
+  // 3. invariant (required | optional): structural + collection/quantifier rules
+  invariant required no_upward_or_domain_to_infra(s: System) {
+    forall d in owned<Dependency>(s) .
+      let src_r = layer_rank(d.from.layer) in
+      let dst_r = layer_rank(d.to.layer) in
+      (src_r <= dst_r) and not (d.from.layer == Layer.Domain and d.to.layer == Layer.Infra)
+  }
+
+  invariant required mod_within_ceiling(s: System, m: Owned<Module, s>) {
+    exists d in owned<Dependency>(s) . (d.from == m or true) and m.limit <= s.max_rank[m.layer]
+  }
+
+  // 4. operation: guarded (tla export) or unguarded polynomial transitions (--all-words)
+  operation bump_limit(s: System, m: Owned<Module, s>, step: Z)
+    when step > 0 and m.limit + step <= s.max_rank[m.layer]
+  {
+    m.limit' = m.limit + step;
+  }
+
+  // 5. change: permitted repair space, fixed fields, and post-repair goals
+  change reroute(d: Dependency, target: Ref<Module>) {
+    fix d.from;
+    allow d.to = target cost 1;
+    goal not (d.from.layer == Layer.Domain and d.to'.layer == Layer.Infra);
+  }
+
+  // 6. correspondence: cross-service, cross-language, or cross-version alignment
+  correspondence tier_equiv(a: System -> b: System) {
+    map a.version -> b.version;
+    preserve a.version == b.version;
+  }
+
+  // 7. migration: bounded staged transition plan
+  migration rollout(s: System) {
+    max_concurrent_changes 1;
+    max_temporary_bridges 1;
+    max_steps 2;
+    phase p0;
+    phase p1;
+    step decouple from p0 to p1 via ArchitectureRules.bump_limit changes [System.version] cost 1 width 1;
+  }
+}
+```
+
+## 4. Observation DSL (`*.archmap`) Example
+
+Anchors use `@ "rel/path:L1-L2"` (`observed` inherits only from `observed`; `proposed` may extend `observed`):
+
+```archsig
+archmap LayeredObs using Layered {
+  origin sa_deps observed via static_analysis @ "src/domain.rs:1-4";
+  origin llm_hint proposed via llm_candidate @ "src/api.rs:2-5" note "unverified cap";
+
+  snapshot v1 by sa_deps {
+    subject sys: System {
+      version = 1;
+      max_rank = map { Layer.Api => 4, Layer.App => 4, Layer.Domain => 2, Layer.Infra => 4 };
+    }
+    subject m_domain: Module owned by sys {
+      layer = Layer.Domain;
+      limit = 2;
+      notes = none;
+    }
+    subject m_app: Module owned by sys {
+      layer = Layer.App;
+      limit = 3;
+      notes = some("coordinator");
+    }
+    subject edge_1: Dependency owned by sys {
+      from = @v1/m_app;
+      to = @v1/m_domain;
+    }
+    candidate m_domain.limit = 1 by llm_hint;
+  }
+
+  snapshot v2 extends v1 by sa_deps {
+    update m_domain {
+      limit = 2; // resolves inherited candidate on m_domain.limit
     }
   }
 }
 ```
 
-- **Fact `mode` and inheritance rules**:
-  - `observed`: requires a real-code `@ "rel/path..."` anchor on the `origin` or on each referencing fact (`subject`, `update`, field assignment, `candidate`, `branch`, `trace`). Fact anchors override container/origin anchors (`fact > container > origin`). An `observed` snapshot may only `extends` another `observed` snapshot; mixing `proposed` values is rejected (exit `65`).
-  - `proposed`: for unverified hypotheses or TLA+ ingestion; may `extends` an `observed` snapshot to express deltas.
-  - `specification`: fixed requirement statements from specifications.
-- **Acquisition method (`via`)**: `static_analysis` (only from an actual tool run), `runtime_observation`, `llm_candidate` (always use this for direct agent reading), `human_adopted` (only after human confirmation).
-- **Missing vs. absent vs. zero**: omitted or `missing` means unobserved (`missing_slots`); `none` is an empty `Option`; `0`, `false`, `[]`, `{}` are observed concrete values.
-- **Candidate resolution under `extends`**: setting a concrete value in `v2 extends v1` via `update` automatically resolves inherited `candidate`s on that field. To withdraw a candidate without setting a value, use `remove candidate inv1.discount;`.
-- **Advanced observation constructs**: alias candidate `candidate alias s1 == s2 by o;`, multi-interpretation branches `interpretation id on snap { branch b1(p: Q) where ... by o { ... } }`, operation I/O trace `trace id on Entity observing Type by o { [] => ...; [op(1)] => ...; }`.
+Advanced forms: `candidate alias a == b by o;`, `interpretation id on snap { branch b1(p: Q) where ... by o { ... } }`, `trace id on Entity[,@subj] observing Type by o { [] => ...; [op(1)] => ...; }`.
 
----
+## 5. Canonical Formatting (`archsig fmt`)
 
-## 6. Unified Law DSL (`*.law`): The 7 Primitives
-
-Every Law declaration uses one of 7 orthogonal primitives:
-
-| Primitive | Syntax Summary | Purpose |
-| --- | --- | --- |
-| `view` | `view f(x: E): T observe_cost C = expr;` | Pure derived quantity (including integer remainder `rem(e, m)`) |
-| `expose` | `expose name(x: E) { reads ...; optional_reads ... cost C; observe_cost ... = C; }` | Local public boundary, optional reads, observation costs, closed-cover patches |
-| `invariant` | `invariant required\|optional r(x: E, ...) when g { pred }` | Preservation constraints, applicability guard `when`, future-requirement parameters |
-| `operation` | `operation op(x: E, ...) [when g] { x.f' = expr; }` | Unguarded total polynomial operations (`--all-words`) or guarded transitions (`tla export`) |
-| `change` | `change ch(x: E, d: T) [cost C] { fix ...; allow x.f = expr [cost C]; observe_cost ...; goal ...; invertible ...; }` | Permitted repair/change space and target goals |
-| `correspondence` | `correspondence c(a: E1 -> b: E2) { map ... -> ...; lift ...; domain ...; preserve ...; translate ...; check_word ...; lift_word ... max_length N; symmetry ...; }` | Cross-service, cross-language, cross-version, or cross-resolution mappings, symmetry, word translation |
-| `migration` | `migration m(x: E) { max_concurrent_changes N; max_temporary_bridges N; max_steps N; bridge ...; phase ...; step ... from p1 to p2 via ... changes [...] cost C width W after ...; }` | Staged migration state graph, temporary bridges, concurrency width, treewidth-optimal planning |
-
-- Use `==` for equality comparison and `=` for assignment/definition.
-- All `required invariant`s are enforced during `change` regardless of `fix` clauses.
-- Inside `goal` and `invertible`, `x.f'` refers to the post-change value and `x.f` to the pre-change value.
-
----
-
-## 7. No Conclusion Injection, `archsig fmt`, and Negative Rules
-
-- **Contextual field keywords**: Structural/command words (`version`, `count`, `cost`, `domain`, `origin`, `phase`, `step`, `limit`, `data`, `map`, `view`, etc.) are valid as field names in `.atoms`, field accesses/assignments, `allow`/`fix`/`lift`, and `.archmap` facts; core expression/literal keywords (`true`, `false`, `and`, `or`, `not`, `if`, `let`, etc.) stay reserved, and `from`/`to` remain exclusive to `arrow` endpoints.
-- **No conclusion injection**: `.atoms` and `.archmap` (including `archmap` module names and `origin` IDs, while excluding `.law` declarations) reject exact blacklisted terms (`residual_ideal`, `empty_witness`, `obstruction`, `syzygy`, `cohomology`, `cech_defect`, `invalidation_cone`, `minimal_conflict_sets`, `minimal_supports`, `law_holds`, `verdict`, `proof_scope`), standalone conclusion tokens (`verdict`, `established`, `refuted`, `undetermined`, `obstruction`, `cohomology`, `syzygy`, `violation`, `repairable`, `unrepairable`), and `is_`/`has_` + `mismatch`/`violated` (`conclusion_injection`, exit `65`). Business state identifiers such as `is_valid`, `has_valid_license`, `has_valid_token`, `has_validation`, `is_validator`, and `type_ok_violated` are allowed. Allowing a `fix`ed field in `allow` is also rejected.
-- **`archsig fmt`**: enforces 2-space indentation, no trailing whitespace, LF newlines, reduced rationals, and normalized `Fp(p)` (`0..p-1`). Use `fmt --check` in CI.
+`archsig fmt` enforces 2-space indentation, LF newlines, zero trailing whitespace, reduced fractions, and normalized `Fp(p)` (`0..p-1`). Run `archsig fmt --check` before every lock/verify step and in CI.

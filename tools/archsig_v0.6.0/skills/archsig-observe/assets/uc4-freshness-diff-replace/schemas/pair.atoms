@@ -2,5 +2,7 @@ schema PairSchema version 1 {
   entity Pair "coupled pair" {
     a: Q "first slot";
     b: Q "second slot";
+    hidden_old: Q "internal representation v1";
+    hidden_new: Q "internal representation v2";
   }
 }

@@ -16,8 +16,28 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 skill_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
 assets="$skill_dir/assets"
 
+if [ -z "$work" ] || [ "$work" = "/" ]; then
+    echo "unsafe work directory rejected: $work" >&2
+    exit 64
+fi
 mkdir -p "$work"
 work=$(CDPATH= cd -- "$work" && pwd)
+
+guard_fail=0
+case "$work" in
+    /|"$skill_dir"|"$skill_dir"/*) guard_fail=1 ;;
+esac
+case "$skill_dir" in
+    "$work"/*) guard_fail=1 ;;
+esac
+if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+    home_dir=$(CDPATH= cd -- "$HOME" && pwd)
+    [ "$work" = "$home_dir" ] && guard_fail=1
+fi
+if [ "$guard_fail" -ne 0 ]; then
+    echo "unsafe work directory rejected: $work" >&2
+    exit 64
+fi
 case "$cli" in
     /*) ;;
     */*) cli="$(CDPATH= cd -- "$(dirname -- "$cli")" && pwd)/$(basename -- "$cli")" ;;
@@ -124,7 +144,8 @@ for uc in \
     uc6-compose-migrate \
     uc7-multilang-aliases \
     uc8-tla-bridge \
-    uc9-plan-obs-trace-int
+    uc9-plan-obs-trace-int \
+    uc10-layered-architecture
 do
     copy_case "$uc"
     run_expect "${uc}_fmt_check" 0 "$work/$uc" "$cli" fmt --check
@@ -209,6 +230,17 @@ run_expect "uc4_relocate" 0 "$ws" "$cli" lock --relocate
 run_expect "uc4_status_fresh" 0 "$ws" "$cli" status --freshness
 run_expect "uc4_internal_replace" 0 "$ws" "$cli" compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw --snapshot v1
 assert_contains "uc4_internal_replace" '"verdict":"established"'
+run_expect "uc4_internal_replace_broken" 1 "$ws" "$cli" compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLawBroken --snapshot v1
+assert_contains "uc4_internal_replace_broken" '"verdict":"refuted"'
+printf '// shifted header\n// second header\npub fn pair_vals() -> (i64, i64) { (2, 1) }\npub fn footer() { /* changed */ }\n' >"$ws/src/pair.rs"
+run_expect "uc4_status_stale_both" 1 "$ws" "$cli" status --freshness
+assert_contains "uc4_status_stale_both" 'stale_content'
+run_expect "uc4_rehash_o0" 0 "$ws" "$cli" lock --rehash --anchor "src/pair.rs:3-3"
+run_expect "uc4_status_still_stale_o1" 1 "$ws" "$cli" status --freshness
+assert_contains "uc4_status_still_stale_o1" 'stale_content'
+run_expect "uc4_rehash_o1" 0 "$ws" "$cli" lock --rehash --anchor "src/pair.rs:4-4"
+run_expect "uc4_status_fresh_rehash" 0 "$ws" "$cli" status --freshness
+assert_contains "uc4_status_fresh_rehash" '"verdict":"established"'
 pass_case "uc4"
 
 # UC-5: candidate triage -> resolve in v2 -> diff v1 v2
@@ -287,6 +319,82 @@ run_expect "uc9_int_obstruction" 1 "$ws" "$cli" solve --change CellZR.fix_z --ta
 assert_contains "uc9_int_obstruction" '"verdict":"refuted"'
 pass_case "uc9"
 
+# UC-10: Ref<System>, Owned<Module, self>, arrow Dependency, Set<T>, Map<Layer, Z>, v2 extends v1, contextual keywords
+ws="$work/uc10-layered-architecture"
+run_expect "uc10_v1_pass" 0 "$ws" "$cli" verify --snapshot v1
+assert_contains "uc10_v1_pass" '"verdict":"established"'
+run_expect "uc10_v2_bad_edge" 1 "$ws" "$cli" verify --snapshot v2_bad_edge
+assert_contains "uc10_v2_bad_edge" '"verdict":"refuted"'
+assert_contains "uc10_v2_bad_edge" 'LayerRules.layered_integrity'
+run_expect "uc10_v3_solve" 0 "$ws" "$cli" solve --change LayerRules.bump_limit --snapshot v3_limit_over
+assert_contains "uc10_v3_solve" '"verdict":"established"'
+pass_case "uc10"
+
+# Separated --root / --dir workspace: init -> batch record -> lock -> status -> verify -> tla export/ingest (bound exceeded & pass)
+sep_repo="$work/sep-repo"
+sep_ws="$work/sep-ws"
+rm -rf "$sep_repo" "$sep_ws"
+mkdir -p "$sep_repo/src" "$sep_ws"
+printf 'pub fn inc_acct(bal: i64) -> i64 { bal + 1 }\n' >"$sep_repo/src/acct.rs"
+run_expect "sep_init" 0 "$work" "$cli" init --name SepClaim --root "$sep_repo" --dir "$sep_ws"
+cp "$assets/uc8-tla-bridge/schemas/claim.atoms" "$sep_ws/schemas/claim.atoms"
+cp "$assets/uc8-tla-bridge/laws/claim.law" "$sep_ws/laws/claim.law"
+cat >"$sep_ws/archsig.workspace" <<'EOF'
+workspace SepClaim {
+  root "../sep-repo";
+  schemas ["schemas/claim.atoms"];
+  laws ["laws/claim.law"];
+  maps ["maps/claim.archmap"];
+}
+EOF
+cat >"$sep_ws/maps/claim.archmap" <<'EOF'
+archmap ClaimMap using ClaimSchema {
+  origin sa0 observed via static_analysis @ "src/acct.rs:1-1";
+
+  snapshot s0 by sa0 {
+    subject a0: Acct {
+      bal = 2;
+      open = true;
+    }
+  }
+}
+EOF
+printf '{"origin":"sa_batch","mode":"observed","via":"static_analysis","at":"src/acct.rs:1-1","snapshot":"s0","subject":"a1:Acct","set":{"bal":3,"open":true}}\n' >"$work/sep-batch.jsonl"
+if ! "$cli" record --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --map "$sep_ws/maps/claim.archmap" --batch "$work/sep-batch.jsonl" >"$work/sep_batch.stdout" 2>"$work/sep_batch.stderr"; then
+    echo "FAIL [sep_batch]: record --batch failed" >&2
+    cat "$work/sep_batch.stdout" "$work/sep_batch.stderr" >&2
+    exit 1
+fi
+grep -F '"verdict":"established"' "$work/sep_batch.stdout" >/dev/null || { echo "FAIL [sep_batch]: unexpected output" >&2; cat "$work/sep_batch.stdout" >&2; exit 1; }
+run_expect "sep_fmt_check" 0 "$sep_ws" "$cli" fmt --workspace "$sep_ws/archsig.workspace" --check
+run_expect "sep_lock" 0 "$sep_ws" "$cli" lock --workspace "$sep_ws/archsig.workspace" --root "$sep_repo"
+run_expect "sep_status_fresh" 0 "$sep_ws" "$cli" status --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --freshness
+run_expect "sep_verify" 0 "$sep_ws" "$cli" verify --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --snapshot s0
+assert_contains "sep_verify" '"verdict":"established"'
+run_expect "sep_tla_export" 0 "$sep_ws" "$cli" tla export --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --snapshot s0 --subject a1 --law-module SafeRules --bound bal=0..12 --param inc.d=1..3 --create-parents --out "$sep_ws/.archsig/tla"
+cat >"$sep_ws/.archsig/tla/tlc-bound.log" <<'EOF'
+TLC2 Version 2.18 of Day Month 20??
+Parsing file SafeRules_s0.tla
+Running breadth-first search Model-Checking with fp 11 and seed 1
+Error: Invariant TypeOK is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ bal = 10
+/\ open = TRUE
+
+State 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_s0>
+/\ bal = 13
+/\ open = TRUE
+12 states generated, 8 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+EOF
+run_expect "sep_tla_ingest_bound" 2 "$sep_ws" "$cli" tla ingest --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --mapping "$sep_ws/.archsig/tla/tla-mapping.json" --tlc-log "$sep_ws/.archsig/tla/tlc-bound.log" --map "$sep_ws/maps/claim.archmap" --snapshot tlc_bound --record-entity ClaimSchema.TlcCheckRecord --record-subject tlc_bound_rec
+assert_contains "sep_tla_ingest_bound" 'tla_bound_exceeded'
+sed 's/SafeRules_v0/SafeRules_s0/g' "$assets/uc8-tla-bridge/tlc-pass.log" >"$sep_ws/.archsig/tla/tlc-pass.log"
+run_expect "sep_tla_ingest_pass" 0 "$sep_ws" "$cli" tla ingest --workspace "$sep_ws/archsig.workspace" --root "$sep_repo" --mapping "$sep_ws/.archsig/tla/tla-mapping.json" --tlc-log "$sep_ws/.archsig/tla/tlc-pass.log" --map "$sep_ws/maps/claim.archmap" --snapshot tlc_pass --record-entity ClaimSchema.TlcCheckRecord --record-subject tlc_pass_rec
+assert_contains "sep_tla_ingest_pass" '"verdict":"established"'
+pass_case "separated_root_tla_bound"
+
 # Negative contracts (N-1, N-2, N-3, N-7 --locked non-mutation) & parallel determinism (--jobs 1 vs --jobs 4)
 neg_dir="$work/negatives"
 rm -rf "$neg_dir"
@@ -314,6 +422,39 @@ run_expect "neg_n7_locked" 65 "$ws_n7" "$cli" verify --locked --snapshot v1
 assert_contains "neg_n7_locked" 'lock_stale'
 assert_files_equal "neg_n7_lock_unmodified" "$ws_n7/archsig.lock" "$work/uc4.lock.pinned"
 pass_case "neg_n7"
+
+run_expect "neg_usage_conflict_64" 64 "$ws_n7" "$cli" lock --relocate --anchor "src/pair.rs:3-3"
+assert_contains "neg_usage_conflict_64" 'conflicting_flags'
+pass_case "neg_usage_64"
+
+# Pure POSIX awk Markdown relative-link verification across SKILL.md and references/*.md
+link_err=0
+for md in "$skill_dir/SKILL.md" "$skill_dir"/references/*.md; do
+    md_dir=$(dirname -- "$md")
+    links=$(awk '
+        {
+            s = $0
+            while (match(s, /\[[^]]+\]\([^)# \t]+(#[^)]*)?\)/)) {
+                tok = substr(s, RSTART, RLENGTH)
+                sub(/^\[[^]]+\]\(/, "", tok)
+                sub(/\)$/, "", tok)
+                sub(/#.*$/, "", tok)
+                if (tok != "" && tok !~ /^(https?:|mailto:)/) {
+                    print tok
+                }
+                s = substr(s, RSTART + RLENGTH)
+            }
+        }
+    ' "$md")
+    for rel in $links; do
+        if [ ! -e "$md_dir/$rel" ]; then
+            echo "FAIL [md_links]: broken relative link in $md -> $rel" >&2
+            link_err=1
+        fi
+    done
+done
+[ "$link_err" -eq 0 ] || exit 1
+pass_case "md_relative_links"
 
 ws_det="$work/uc1-basic-rules"
 run_expect "det_jobs1" 1 "$ws_det" "$cli" verify --snapshot v2 --jobs 1 --no-cache

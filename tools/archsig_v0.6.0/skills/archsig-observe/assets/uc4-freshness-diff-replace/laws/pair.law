@@ -1,21 +1,32 @@
 law BeforeLaw using PairSchema {
   expose pub_api(p: Pair) {
-    reads p.a;
+    reads p.a, p.b;
     observe_cost p.b = 1;
   }
 
   invariant required sum_eq(p: Pair) {
-    p.a + p.b == 4
+    p.a - p.hidden_old == 0 and p.hidden_old + p.b == 4
   }
 }
 
 law AfterLaw using PairSchema {
   expose pub_api(p: Pair) {
-    reads p.a;
+    reads p.a, p.b;
     observe_cost p.b = 1;
   }
 
   invariant required sum_eq(p: Pair) {
-    p.a + p.b == 4
+    p.a - 2 * p.hidden_new == 0 and 2 * p.hidden_new + p.b == 4
+  }
+}
+
+law AfterLawBroken using PairSchema {
+  expose pub_api(p: Pair) {
+    reads p.a, p.b;
+    observe_cost p.b = 1;
+  }
+
+  invariant required sum_eq(p: Pair) {
+    p.a - p.hidden_new == 0 and p.hidden_new + p.b == 5
   }
 }

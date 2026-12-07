@@ -1,0 +1,65 @@
+archmap LayeredObs using LayeredSchema {
+  origin sa_api observed via static_analysis @ "src/api.rs:1-2";
+
+  origin sa_app observed via static_analysis @ "src/app.rs:1-2";
+
+  origin sa_domain observed via static_analysis @ "src/domain.rs:1-2";
+
+  origin sa_infra observed via static_analysis @ "src/infra.rs:1-2";
+
+  snapshot v1 by sa_api {
+    subject sys: System {
+      version = 1;
+      modules = {@v1/m_api, @v1/m_app, @v1/m_domain, @v1/m_infra};
+      tags = {"core", "strict"};
+      max_fanout = map {Layer.Api => 4, Layer.App => 4, Layer.Domain => 2, Layer.Infra => 4};
+    }
+
+    subject m_api: Module owned by sys by sa_api {
+      layer = Layer.Api;
+      limit = 2;
+      host = @v1/sys;
+    }
+
+    subject m_app: Module owned by sys by sa_app {
+      layer = Layer.App;
+      limit = 3;
+      host = @v1/sys;
+    }
+
+    subject m_domain: Module owned by sys by sa_domain {
+      layer = Layer.Domain;
+      limit = 2;
+      host = @v1/sys;
+    }
+
+    subject m_infra: Module owned by sys by sa_infra {
+      layer = Layer.Infra;
+      limit = 2;
+      host = @v1/sys;
+    }
+
+    subject e_api_app: Dependency owned by sys by sa_api {
+      from = @v1/m_api;
+      to = @v1/m_app;
+    }
+
+    subject e_app_domain: Dependency owned by sys by sa_app {
+      from = @v1/m_app;
+      to = @v1/m_domain;
+    }
+  }
+
+  snapshot v2_bad_edge extends v1 by sa_domain {
+    subject e_leak: Dependency owned by sys {
+      from = @v2_bad_edge/m_domain;
+      to = @v2_bad_edge/m_infra;
+    }
+  }
+
+  snapshot v3_limit_over extends v1 by sa_domain {
+    update m_domain {
+      limit = 5;
+    }
+  }
+}

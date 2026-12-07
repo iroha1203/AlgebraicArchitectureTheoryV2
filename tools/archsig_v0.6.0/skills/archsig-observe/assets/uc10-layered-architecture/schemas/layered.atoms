@@ -1,0 +1,26 @@
+schema LayeredSchema version 1 {
+  data Layer "architectural tier" {
+    Api "HTTP boundary tier";
+    App "application orchestration tier";
+    Domain "core domain tier";
+    Infra "persistence adapter tier";
+  }
+
+  entity System "layered application system" {
+    version: Z "schema revision";
+    modules: Set<Owned<Module, self>> "owned modules";
+    tags: Set<Text> "active capability tags";
+    max_fanout: Map<Layer, Z> "fanout ceiling per layer";
+  }
+
+  entity Module owned by sys: System "owned application module" {
+    layer: Layer "assigned architectural layer";
+    limit: Z "configured fanout limit";
+    host: Ref<System> "owning system back-reference";
+  }
+
+  arrow Dependency owned by sys: System "directed dependency between modules" {
+    from: Module;
+    to: Module;
+  }
+}

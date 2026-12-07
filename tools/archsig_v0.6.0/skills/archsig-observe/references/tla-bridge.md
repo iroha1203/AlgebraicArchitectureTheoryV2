@@ -1,61 +1,100 @@
 # TLA+ (TLC) Round-Trip Bridge
 
-## 1. Role of the Bridge
+For `when`-guarded state transitions (`operation`) and concurrent interleaving reachability, export a TLA+ specification from the Unified IR with `archsig tla export`, run TLC externally, and ingest TLC results back into `.archmap` with `archsig tla ingest`. The `archsig` binary itself requires no Java runtime.
 
-For `when`-guarded state transitions (`operation`) and concurrent interleaving reachability, export a TLA+ specification directly from the Unified IR with `archsig tla export`, then ingest TLC model-checking logs back into `.archmap` with `archsig tla ingest`.
+## 1. Detecting Guarded Transitions and Exportable Subset
 
-- If TLA+ / Java / TLC is not installed locally, you can still run `tla export` to generate specifications or validate `tla ingest` against existing TLC logs (the `archsig` binary itself requires no Java runtime).
+Running `verify --all-words` on a `when`-guarded `operation` fails closed with `undetermined` (exit `2`, code `guarded_operation_requires_model_check`) and suggests `run_tla` (`tla export`). Before exporting, confirm your target module satisfies the exportable subset (violations stop cleanly with exit `65` or `69`):
 
----
+| Item | Exportable Requirement | Failure Code / Exit |
+| --- | --- | --- |
+| Operations & target entity | `--law-module` must define `>= 1` `operation`; all ops and `invariant required` declarations must target **one entity type** with 1 entity arg (`invariant optional` is logged in `excluded_optional_invariants`) | `missing_operations` (`65`), `ambiguous_target_entity` / `unsupported_operation` / `unsupported_invariant` (`69`) |
+| Field & op parameter types | Only `Z`, `Bool`, and nullary finite `data` enums. Disallowed: `Q`, `Fp`, `Text`, `Option`, `List`, `Set`, `Map`, `Ref`, `Owned`, `Tuple`, `Fn`, parameterized `data` | `unsupported_field_type` / `unsupported_param_type` (`69`) |
+| Initial snapshot state | Every field of the target subject (or `--on HANDLE#IDX`) must be `Known` (`missing` is never defaulted) | `unobserved_field` (`65`) |
+| Finite bounds | Every `Z` field requires `--bound FIELD=MIN..MAX` (with init inside `[MIN, MAX]`); every `Z` op param requires strict `--param op.arg=MIN..MAX` (`--bound`/`--param` on `Bool`/enum rejected) | `missing_bound` / `init_out_of_bound` / `missing_param_bound` (`65`) |
+| Expressions | `Bool`/`Z`/nullary enum literals, `(expr : Type)`, `x.field`, op params, non-recursive `view`, unary `not`/`-`, binary `implies`/`or`/`and`/`==`/`!=`/`<`/`<=`/`>`/`>=`/`+`/`-`/`*`, `if ... then ... else ...` | Rejected (`69`): `forall`/`exists`/`match`/`let`/`rem`/`in`/`owned`/comprehensions/nested field access |
 
-## 2. Detecting Guarded Transitions (`verify --all-words` -> `tla export`)
-
-Running `--all-words` on a guarded `operation` does not silently apply polynomial closure; it returns `undetermined` (exit `2`) with `next_actions: [{action: "run_tla", ...}]`:
-
-```sh
-archsig verify --snapshot v0 --target SafeRules.safe_cap --all-words --entity ClaimSchema.Acct
-# -> exit 2, code: "guarded_operation_requires_model_check"
-```
-
----
-
-## 3. Exporting TLA+ Specifications (`archsig tla export`)
-
-Specify the target Law module with **`--law-module MODULE`** (distinct from the global `--law PATH` file flag). Bound the finite state space with `--bound FIELD=MIN..MAX` and `--param OP.ARG=MIN..MAX`.
+## 2. Exporting (`archsig tla export`)
 
 ```sh
 archsig tla export \
+  --workspace "$work/ws/archsig.workspace" \
   --law-module SafeRules \
   --snapshot v0 \
   --bound bal=0..12 \
   --param inc.d=1..4 \
-  --out .archsig/tla/run1 \
+  --out "$work/ws/.archsig/tla/run1" \
   --create-parents --overwrite
 ```
 
-- Deadlock checking (`CHECK_DEADLOCK TRUE`) is enabled by default; pass `--no-check-deadlock` (or `--check-deadlock false`) to disable it.
-- Atomically writes `<Module>_<snap>.tla`, `<Module>_<snap>.cfg`, and `tla-mapping.json` under `--out DIR` (never overwrites symlinks).
-- Supports `Z`, `Bool`, nullary finite `data` enums, `(expr : Type)` annotations, and non-recursive `view` expansions. Pass `--on h_sol_XXXXXX#0` to export from a `solve` candidate handle.
-- Inputs containing unsupported constructs (e.g., parameterized `data`, recursive `view`, quantifiers, collections) return `unsupported` (exit `69`).
+- Pass `--law-module MOD` (not the global `--law PATH` file flag). Use `--on <solve_handle>#0` to export from a `solve` candidate instead of `--snapshot`.
+- Deadlock checking (`CHECK_DEADLOCK TRUE`) defaults to `true`; disable with `--no-check-deadlock` or `--check-deadlock false` (combining both returns exit `64`).
+- Writes `<Module>_<snap>.tla`, `<Module>_<snap>.cfg`, and `tla-mapping.json` (`format: "archsig.tla-mapping/1"`) atomically into `--out`. Missing parent dirs fail (`64`) unless `--create-parents` is given; existing `--out` fails (`64`) unless `--overwrite` is set; symlinks are always rejected.
 
----
+## 3. Running TLC Correctly
 
-## 4. Ingesting TLC Logs (`archsig tla ingest`) and Preventing Over-Generalization
-
-`archsig tla ingest` appends a `proposed` delta snapshot to `.archmap` containing the counterexample final state and (when `--record-entity` is set) 7 search metrics: `states_generated`, `distinct_states`, `depth`, `counterexample_length`, `deadlock_found`, `type_ok_violated`, and `bounded_variable_count`.
+Run standalone TLC without `-tool`, without `-continue`, and **never** append with `>>` (concatenated logs are rejected as `invalid_tlc_log`, exit `65`):
 
 ```sh
-# Ingest a counterexample log (exit 1 / refuted)
-archsig tla ingest \
-  --mapping .archsig/tla/run1/tla-mapping.json \
-  --tlc-log tlc-ce.log \
-  --map maps/claim.archmap \
-  --snapshot tla_ce \
-  --record-entity ClaimSchema.TlcCheckRecord
-
-# Re-verify the counterexample state
-archsig verify --snapshot tla_ce --target SafeRules.safe_cap
+tlc_dir="$work/ws/.archsig/tla/run1"
+# Standard Java JAR invocation (or `tlc` wrapper on PATH)
+set +e
+java -cp /path/to/tla2tools.jar tlc2.TLC \
+  -config "$tlc_dir/SafeRules_v0.cfg" \
+  "$tlc_dir/SafeRules_v0.tla" > "$tlc_dir/tlc.log"
+tlc_rc=$?
+set -e
 ```
 
-- **Preventing over-generalization (`proof_scope.bounded`)**: When TLC passes under finite `--bound` / `--param` (`Model checking completed. No error has been found.`), `tla ingest` returns `verdict: "established"` (exit `0`) with **`proof_scope.scope_kind = "bounded_model_check"`** and **`proof_scope.bounded = true`**. Never treat a bounded pass as an unbounded proof.
-- **Rejecting mismatched logs**: Logs that disagree with `tla-mapping.json` (`ir_digest` or variable mapping) are rejected before writing (exit `65`; unsupported format exit `69`).
+- TLC exits non-zero when it discovers an invariant counterexample, deadlock, or `TypeOK` bound violation. Always proceed to `archsig tla ingest` afterward so ArchSig parses and classifies the log formally.
+
+## 4. `TlcCheckRecord` Schema & Ingest Provenance
+
+To record structured TLC metrics alongside traces, declare the 7 exact raw fields below (no conclusion injection allowed) and Law predicates separating bounded checks from unbounded exhaustion:
+
+```archsig
+schema ClaimSchema version 1 {
+  entity Acct "bounded account" {
+    bal: Z "current balance";
+  }
+  entity TlcCheckRecord "raw TLC search metrics" {
+    states_generated: Z "total generated states";
+    distinct_states: Z "distinct reachable states";
+    depth: Z "explored diameter depth";
+    counterexample_length: Z "counterexample length (0 if none)";
+    deadlock_found: Bool "whether TLC reached deadlock";
+    type_ok_violated: Bool "whether TypeOK bound was exceeded";
+    bounded_variable_count: Z "number of bounded Z variables";
+  }
+}
+```
+
+In your `.law` file, evaluate:
+`view candidate_survives_bounded_check(r: TlcCheckRecord): Bool = r.distinct_states > 0 and r.counterexample_length == 0 and not r.deadlock_found and not r.type_ok_violated;`
+and `view unbounded_domain_exhausted(r: TlcCheckRecord): Bool = candidate_survives_bounded_check(r) and r.bounded_variable_count == 0;`.
+
+- **Separated `--root` and `--dir` paths**: `tla ingest` accepts `--mapping` and `--tlc-log` inside either `workspace.root` or the separated workspace directory (paths outside both or symlinks fail with exit `65`). Files under `workspace.root` receive `@ "rel/path:L1-L2"` anchors tracked by `archsig.lock`; files under the separated workspace dir (e.g., `$work/ws/.archsig/tla/run1/`) omit `@` and record metadata in the `origin` `note` field (`tlc_log=...`).
+- **Origin provenance**: If the exported source snapshot was `specification`, ingested facts get `Origin.mode = specification`; otherwise (`observed` / `proposed`) they get `Origin.mode = proposed` (`via runtime_observation`). `observed` snapshots are never polluted.
+
+## 5. Ingesting Results and Handling All 4 Outcome Branches (`archsig tla ingest`)
+
+```sh
+archsig tla ingest \
+  --workspace "$work/ws/archsig.workspace" \
+  --mapping "$tlc_dir/tla-mapping.json" \
+  --tlc-log "$tlc_dir/tlc.log" \
+  --map maps/claim.archmap \
+  --snapshot tla_run1 \
+  --create-parents \
+  --record-entity ClaimSchema.TlcCheckRecord \
+  [--record-subject rec_run1]
+```
+
+(`tla ingest` is disallowed under `--locked`.) Handle all 4 outcome branches deterministically:
+
+| Outcome Branch | Trigger in TLC Log | Exit / Verdict | Appended Fact & Next Action |
+| --- | --- | --- | --- |
+| **1. Pass (`exact_finite_domain` or `bounded_pass`)** | `Model checking completed. No error has been found.` | `0` / `established` | Appends `extends <base>` (+ `TlcCheckRecord` if requested). If `bounded_variable_count > 0`, `proof_scope.scope_kind = "bounded_model_check"`, `bounded: true` + `ask_human(review_constraints_or_scope)`—**never** treat as an unbounded proof; if `0`, `exact_algebraic_model`, `bounded: false`. |
+| **2. Invariant counterexample (`counterexample_refutation`)** | `Invariant Inv_<name> is violated.` | `1` / `refuted` | `finding.code = "tla_invariant_violated"`. Appends final state `<subj>_ce` (`proposed`) and suggests `archsig verify --snapshot <snap>` to independently verify violation against original Law. |
+| **3. Deadlock (`deadlock_counterexample`)** | `Error: Deadlock reached.` | `1` / `refuted` | `finding.code = "tla_deadlock_reached"`. Appends `<subj>_ce` as deadlock trace state (kept distinct from single-state invariant violation). |
+| **4. Bound exceeded (`bound_exceeded`)** | `Error: Invariant TypeOK is violated.` | `2` / `undetermined` | `finding.code = "tla_bound_exceeded"` (`applicability_satisfied: false`, `bounded: true`). Widen `--bound FIELD=MIN..MAX` and re-export—**not** a design-rule refutation. |
