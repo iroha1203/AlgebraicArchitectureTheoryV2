@@ -13,15 +13,18 @@ open ActualModelExamples SheafPolynomialQuadraticExamples
 local notation "A" => polynomialDescendedModel actualEquations (fun _ => 1) quadraticBounds localCover localData
 local notation "a" => Interpretation.identity theory
 
+/-- Read the whole model isomorphism underlying a hypothetical global endpoint. -/
 private def recoveredModelIso (c : SheafPolynomialEndpointIso a A globalModel) :
     A ≅ globalModel :=
   SheafPolynomialHom.isoOfCarrierIso (SheafPolynomialHom.ofIdentityChange c.toChange) c.onSort (fun _ => rfl)
 
+/-- Read that same underlying model isomorphism on the original cover member. -/
 private def recoveredMemberModelIso (c : SheafPolynomialEndpointIso a A globalModel) (r : Fin 2) :
     localData.obj r ≅ globalModel.pullback (localCover.f r) :=
   (polynomialDescendedLocalModelIso actualEquations (fun _ => 1) quadraticBounds localCover localData r).symm ≪≫
     (sheafPolynomialModelPullback (localCover.f r)).mapIso (recoveredModelIso c)
 
+/-- The underlying pulled-back model isomorphism is the one read by the original endpoint API. -/
 private theorem recoveredMemberEndpoint (c : SheafPolynomialEndpointIso a A globalModel) (r : Fin 2) :
     originalCoverEndpoint actualEquations (fun _ => 1) quadraticBounds localCover localData globalModel a c r =
       polynomialOrdinaryEndpoint (recoveredMemberModelIso c r) := by

@@ -22,6 +22,7 @@ variable {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial]
 
 local notation "A" => polynomialDescendedModel E rank d cover D
 
+/-- An identity in a composite of isomorphisms can be removed before evaluating it in a concrete category. -/
 private theorem compose_iso_refl {C : Type*} [Category C] {P Q R : C}
     (x : P ≅ Q) (y : Q ≅ R) :
     x ≪≫ Iso.refl Q ≪≫ y = x ≪≫ y :=
@@ -38,7 +39,9 @@ def originalCoverLocalNativeEndpoint (r : cover.I₀)
     eqToIso (polynomialRepresentativeModelEq τ.hom a hτ (F.toModel Y (g ≫ cover.f r)))
 
 /-- The descended comparison recovers the complete original native
-isomorphism on every further test of each original cover member. -/
+isomorphism on every further test of each original cover member.
+
+This is the original-cover readout used for Corollary 8.9. The input recovery equation is provided by effective descent and the theory equality identifies the chosen interpretation with the native isomorphism. -/
 theorem originalCoverEndpoint_native_recovers
     (L : ∀ r, SheafPolynomialEndpointIso a (D.obj r) (F.pullback (cover.f r)))
     (c : SheafPolynomialEndpointIso a A F)

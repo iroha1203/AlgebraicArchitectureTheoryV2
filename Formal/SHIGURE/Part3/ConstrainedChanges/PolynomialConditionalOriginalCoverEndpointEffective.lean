@@ -25,7 +25,9 @@ local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- The original compatible local identifications descend uniquely. Reading
 that same descended endpoint gives the original whole native isomorphism on
-all further tests of the original members, retaining their actual test comparisons. -/
+all further tests of the original members, retaining their actual test comparisons.
+
+This supports Corollary 8.9 by applying the fppf effective descent of Proposition 7.9. The two signatures have only total polynomial primitives, and the chosen native theory isomorphism represents the given interpretation. -/
 theorem polynomialFixedEndpoint_existsUnique_native
     (L : ∀ r, SheafPolynomialEndpointIso a (D.obj r) (F.pullback (cover.f r)))
     (compatible : PolynomialFixedEndpointCompatible E rank d cover D F a L) :

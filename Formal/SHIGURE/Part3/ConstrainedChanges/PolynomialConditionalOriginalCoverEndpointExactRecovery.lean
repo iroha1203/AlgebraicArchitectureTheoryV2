@@ -25,7 +25,9 @@ local notation "A" => polynomialDescendedModel E rank d cover D
 
 /-- Compatible original local isomorphisms determine a unique global endpoint
 with literal recovery on the given cover and whole native recovery on every
-test of those same members, keeping the original theory isomorphism. -/
+test of those same members, keeping the original theory isomorphism.
+
+This supports Corollary 8.9 by combining effective descent from Proposition 7.9 with the two original cover readouts. Compatibility is the original overlap comparison of the local endpoint isomorphisms. -/
 theorem originalCoverEndpoint_existsUnique_native
     (L : ∀ r, SheafPolynomialEndpointIso a (D.obj r) (F.pullback (cover.f r)))
     (compatible : PolynomialFixedEndpointCompatible E rank d cover D F a L) :
