@@ -12,12 +12,16 @@ open AlgebraicGeometry CategoryTheory Opposite CopyingTheory
 open NativeCopyingTotalConsumers CopyingTheory.FixedExamples
 open PrimitiveComparisonExamples CopyingPrimitiveExamples CopyingFixedChosenComparisonFixture
 
+/-- The source model with its prescribed fixed-value reduct. -/
 abbrev fixedSourceObj : FixedTotal chosen names valueData := ⟨source, sourceReduct⟩
 
+/-- The target model with the same prescribed fixed-value reduct. -/
 abbrev fixedTargetObj : FixedTotal chosen names valueData := ⟨target, targetReduct⟩
 
+/-- The identity test of the original integer base scheme. -/
 abbrev nerveTest := Over.mk (𝟙 base)
 
+/-- The variable state sort on which both original arrows collapse sections. -/
 abbrev stateSort : selectedTheory.signature.SortType := ⟨false, Set.mem_univ _⟩
 
 private def restrictCollapse : model false false ⟶ model false false :=

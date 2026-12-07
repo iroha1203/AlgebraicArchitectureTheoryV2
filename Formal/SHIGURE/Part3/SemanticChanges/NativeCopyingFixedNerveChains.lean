@@ -25,6 +25,7 @@ def fixedNerveRawEdge (X : FixedNerve D names data n)
     (i l : Fin (n + 1)) (hil : i ≤ l) : FixedRawChange D names data :=
   (fixedRawArrowCategoryEquiv D names data).symm (Arrow.mk (changeNerveEdge X i l hil))
 
+/-- Evaluating the recovered original raw edge gives the whole nerve edge. -/
 theorem fixedNerveRawEdge_arrow (X : FixedNerve D names data n)
     (i l : Fin (n + 1)) (hil : i ≤ l) :
     fixedArrow D names data (fixedNerveRawEdge X i l hil) = Arrow.mk (changeNerveEdge X i l hil) :=

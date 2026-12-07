@@ -12,9 +12,12 @@ open NativeSetFixedTheory (DesignatedObservation ObservationSort)
 open NativeSetFixedTheory.ObservationExamples
   (ambient values theory copiedTarget observation copiedTarget_observation)
 
+/-- The singleton category indexing the original selected observation theory. -/
 abbrev Index := Discrete PUnit.{1}
+/-- The original selected theory index of the unary observation fixture. -/
 abbrev point : Index := Discrete.mk PUnit.unit
 
+/-- The primitive presentation of the original unary observation fixture. -/
 def presentation : PrimitivePresentation where
   signature := ambient
   laws := ⟨Empty, Empty.elim, Empty.elim⟩
@@ -44,6 +47,7 @@ def chosen : ChosenInterpretations Index where
   identificationRight n := nomatch n
   identification n := nomatch n
 
+/-- Retain all declarations of the original unary observation presentation. -/
 abbrev declarations := DeclarationContext.full presentation
 
 private theorem witnessSupported {a b : Interpretation presentation.theory presentation.theory}
@@ -53,6 +57,7 @@ private theorem witnessSupported {a b : Interpretation presentation.theory prese
   relation n _ := nomatch n
   partialDomain n _ := nomatch n
 
+/-- The closed declaration context over the chosen original interpretations. -/
 def ctx : chosen.ClosedContextFamily :=
   ⟨fun _ => declarations, {
     representative := fun _ => representativeSupported_full _ _
@@ -62,6 +67,7 @@ def ctx : chosen.ClosedContextFamily :=
     identificationRight := fun n => nomatch n
     identification := fun n => nomatch n }⟩
 
+/-- The original theory on the selected unary observation context. -/
 abbrev selectedTheory := Selected.theory declarations
 
 private def selectedNames : Subsignature values selectedTheory.signature where
@@ -84,6 +90,7 @@ private def selectedNames : Subsignature values selectedTheory.signature where
     all_goals intro n
     all_goals exact PEmpty.elim n
 
+/-- The same original fixed value names at every selected theory index. -/
 abbrev names : SharedNames chosen ctx values := fun _ => selectedNames
 
 /-- The two original unary observations lifted to their actual full declaration names. -/
@@ -160,6 +167,7 @@ private theorem selected_shared :
   all_goals funext n
   all_goals exact PEmpty.elim n
 
+/-- The selected observation names read back the two original unary observations. -/
 theorem selected_designated (b : Bool) :
     (selectedObservation b).CopyingCompatible (observation b) toOriginal := by
   change (selectedObservation b).names.ambientHom ≫ Theory.ofInterpretation toOriginal =
@@ -176,9 +184,12 @@ theorem selected_designated (b : Bool) :
   all_goals funext n
   all_goals exact PEmpty.elim n
 
+/-- The integer scheme of the original unary observation model. -/
 abbrev base := Spec (CommRingCat.of ℤ)
+/-- The identity test on the original integer scheme. -/
 abbrev test := Over.mk (𝟙 base)
 
+/-- The fixed value sheaf structure of the original unary observation fixture. -/
 abbrev data : SheafStructure values (Scheme.zariskiTopology.over base) :=
   Copying.restrictDeclarations theory.names.val copiedTarget.model.obj
 

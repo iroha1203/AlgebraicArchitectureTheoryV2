@@ -17,11 +17,13 @@ abbrev horizontalSort {i l : J} (f : i ⟶ l) :
     (Selected.theory (U.val i)).signature.SortType → (Selected.theory (U.val l)).signature.SortType :=
   Theory.sortMap ((D.restrictedTheoryFunctor U.val U.property).map f)
 
+/-- The original identity interpretation retains the input sort. -/
 theorem horizontalSort_id (i : J) (s : (Selected.theory (U.val i)).signature.SortType) :
     horizontalSort D (𝟙 i) s = s :=
   congrFun ((congrArg Theory.sortMap ((D.restrictedTheoryFunctor U.val U.property).map_id i)).trans
     (Theory.sortMap_id _)) s
 
+/-- The original composite interpretation acts by successive translation of its sort. -/
 theorem horizontalSort_comp {i l m : J} (f : i ⟶ l) (g : l ⟶ m)
     (s : (Selected.theory (U.val i)).signature.SortType) :
     horizontalSort D (f ≫ g) s = horizontalSort D g (horizontalSort D f s) :=

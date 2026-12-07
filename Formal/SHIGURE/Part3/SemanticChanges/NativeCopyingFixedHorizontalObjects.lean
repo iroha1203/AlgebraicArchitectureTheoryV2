@@ -57,6 +57,7 @@ def sourceObj (X : FixedRawChange D names data) :
     TotalCategory (D.copyingModels U R).toPseudoFunctor' :=
   ⟨X.source, X.sourceModel.model⟩
 
+/-- The independently selected native target of the original change. -/
 def targetObj (X : FixedRawChange D names data) :
     TotalCategory (D.copyingModels U R).toPseudoFunctor' :=
   ⟨X.target, X.targetModel.model⟩
@@ -76,6 +77,7 @@ def fixedState (X : FixedRawChange D names data) :
 def totalHom (X : FixedRawChange D names data) : X.sourceObj ⟶ X.targetObj :=
   ⟨X.theoryArrow, X.fixedState.modelHom⟩
 
+/-- Evaluation gives the whole native arrow with its original fixed conditions. -/
 theorem totalHom_fixed (X : FixedRawChange D names data) : FixedHorizontal D names X.totalHom :=
   ⟨X.shared, (HasSharedIdentity.iff_fixes X.sourceModel X.pulledTarget X.fixedState.modelHom).2
     X.fixedState.fixes⟩
@@ -93,9 +95,11 @@ end FixedRawChange
 
 namespace FixedArrow
 
+/-- Read the original source model and its fixed reduct from the whole arrow. -/
 def sourceModel (A : FixedArrow D names data) : FixedCopyingModel (names A.arrow.left.base) data :=
   ⟨A.arrow.left.fiber, A.leftFixed⟩
 
+/-- Read the original target model and its fixed reduct from the whole arrow. -/
 def targetModel (A : FixedArrow D names data) : FixedCopyingModel (names A.arrow.right.base) data :=
   ⟨A.arrow.right.fiber, A.rightFixed⟩
 

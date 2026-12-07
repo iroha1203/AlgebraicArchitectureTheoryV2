@@ -51,6 +51,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationFixture
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationOneEdge
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingSharedTheoryArrowExamples
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1001,7 +1002,15 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.original_observes,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.original_rejects_wrong_designation,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.oneEdgePath,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.oneEdgePath_observes
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationFixture.oneEdgePath_observes,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.Index,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.chosen,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.ctx,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.jump,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.matched,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.jump_fixes_shared,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.mismatched,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.jump_rejects_shared
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

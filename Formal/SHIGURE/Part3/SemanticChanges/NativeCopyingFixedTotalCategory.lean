@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHorizontalInverses
 
-/-! # The actual total category with the prescribed original Copying reduct -/
+/-! # The actual total category with the prescribed original Copying reduct
+
+## Implementation notes
+
+The induced category retains the original fixed objects and their whole
+native morphisms. A wide subcategory then selects the arrows preserving
+the original shared names and carrier identities.
+-/
 
 universe u j h
 noncomputable section
@@ -54,9 +61,11 @@ def homMk {A B : FixedTotal D names data} (f : A.val ⟶ B.val)
     (kept : FixedHorizontal D names f) : A ⟶ B :=
   ⟨InducedCategory.homMk f, kept⟩
 
+/-- A morphism of the fixed category satisfies the original horizontal conditions. -/
 theorem fixed {A B : FixedTotal D names data} (f : A ⟶ B) :
     FixedHorizontal D names ((forget D names data).map f) := f.property
 
+/-- The original whole native arrow determines the fixed category morphism. -/
 theorem hom_ext {A B : FixedTotal D names data} {f g : A ⟶ B}
     (same : (forget D names data).map f = (forget D names data).map g) : f = g :=
   Subtype.ext (InducedCategory.hom_ext same)
@@ -73,6 +82,7 @@ def liftIso {A B : FixedTotal D names data} (e : A.val ≅ B.val)
   hom_inv_id := hom_ext e.hom_inv_id
   inv_hom_id := hom_ext e.inv_hom_id
 
+/-- Forgetting the lifted isomorphism recovers the whole original isomorphism. -/
 @[simp] theorem forget_mapIso_liftIso {A B : FixedTotal D names data} (e : A.val ≅ B.val)
     (kept : FixedHorizontal D names e.hom) :
     (forget D names data).mapIso (liftIso e kept) = e := by

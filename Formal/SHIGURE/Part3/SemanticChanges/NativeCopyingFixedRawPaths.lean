@@ -48,6 +48,7 @@ specified isomorphisms identifying their intermediate endpoints. -/
 abbrev FixedRawPaths (n : ℕ) :=
   GeneralChangePath (fixedRawEvaluation D names data) n
 
+/-- Read the whole native comparison along the given original raw path. -/
 abbrev fixedRawPathsEvaluation (n : ℕ) :
     FixedRawPaths D names data n ⥤ ChangeNervePaths (FixedTotal D names data) n :=
   changePathsReindex (fixedRawEvaluation D names data) n

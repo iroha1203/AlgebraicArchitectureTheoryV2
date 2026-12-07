@@ -490,5 +490,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationFixture
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationOneEdge
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingSharedTheoryArrowExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

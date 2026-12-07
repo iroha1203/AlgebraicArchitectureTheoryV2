@@ -24,7 +24,7 @@ private theorem endpointFixes_ofIso_iff
   rw [forward]
 
 /-- The tested full comparison predicate is exactly fixedness of the two
-original total horizontal legs of the actual Arrow isomorphism. -/
+original total vertical comparison legs of the actual Arrow isomorphism. -/
 theorem allEndpointsFixShared_iff
     {A B A' B' : TotalCategory (D.copyingModels U R).toPseudoFunctor'}
     {f : A ⟶ B} {g : A' ⟶ B'} (e : Arrow.mk f ≅ Arrow.mk g) :
