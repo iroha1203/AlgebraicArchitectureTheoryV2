@@ -15,7 +15,7 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Setup & Maintenance | `status` | Run static checks, list declarations/missing slots, check lock freshness: `archsig status [--freshness]` |
 | Core Compute | `verify` | Verify invariants, evaluate views, run partial/all-word/closed-scope checks: `archsig verify [--snapshot S] [--target DECL]... [--eval VIEW \| --on H \| --all-words \| --closed-scope]` |
 | Core Compute | `solve` | Search repairs, minimal edit scopes, Pareto frontiers, diagnostics, future-req: `archsig solve --change DECL [--snapshot S] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]` |
-| Core Compute | `compose` | Assemble, merge PR handles, complete visibility, swap internals, migrate, compare readings: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
+| Core Compute | `compose` | Assemble, merge PR handles, complete visibility, swap internals, migrate, compare reading resolutions: `archsig compose (--assemble \| --merge ... \| --visibility \| --internal-replace \| --migrate DECL \| --compare-reading)` |
 | Core Compute | `triage` | Triage conflicting source candidates and contextual aliases: `archsig triage [--snapshot S] [--target DECL]... [--aliases ...]` |
 | Core Compute | `plan-obs` | Track missing dependencies, multi-interpretation plans, linear realization, fiber sufficiency: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | Core Compute | `diff` | Compute dependency impact and compare snapshots/candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |

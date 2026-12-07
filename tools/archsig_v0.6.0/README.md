@@ -36,9 +36,9 @@ Cargo workspace は次の階層 DAG に従って依存します。下位から�
 
 workspace のテストは `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --workspace --locked`、clippy は `--all-targets -- -D warnings`、doctest は `cargo test --doc --workspace --locked` で検証できます。実バイナリの結合テスト（`tests/integration.rs`）は `CARGO_BIN_EXE_archsig` 経由で全 15 コマンド・全 9 実践ユースケース・負例 N-1〜N-12・表現不変性・自己モデル DAG 適合を自動検証します。
 
-## 実行例（統一 DSL ＋全 15 コマンド）
+## 主要コマンド構文例（全 15 コマンド）
 
-`archsig help` および `archsig help <COMMAND>` でコマンド別構文を確認できます。
+以下は全 15 コマンドの代表的な呼び出し形式です。単体でゼロから試せる実行可能なチュートリアルは [日本語マニュアル 第 2 章（クイックスタート）](manual/ja/02-quickstart.md) / [English Manual Chapter 2 (Quickstart)](manual/en/02-quickstart.md) を、`archsig help [COMMAND]` でコマンド別構文を確認してください。
 
 ```bash
 # 1. 新規ワークスペースの初期化・書式確認・観測追記（archsig.lock 自動管理）
@@ -96,20 +96,18 @@ sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh \
   tools/archsig_v0.6.0/target/release/archsig /tmp/archsig-verify
 ```
 
-## 代表規模ベンチマーク（実測条件と結果）
+## 代表規模ベンチマーク（実測条件と再現手順）
 
-- **測定環境・条件**: Apple Silicon Mac（`macOS 27.2.1`, build `26B131`, `arm64`, `rustc 1.92.0`）上、commit `337c47dac` で `cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --locked` したバイナリ（SHA-256 `fa696ca8...`）を `/usr/bin/time -l` で各 3 回計測（`tla ingest` は 1 回）。出力は `--jobs 1` / `--jobs 4` / キャッシュあり間で stdout SHA-256 のバイト完全一致を確認しています。
-- なお `verify` の全称展開上限 `max_enum_points` の既定値は `256` のため、300 subjects 以上を一括検証する場合は `--limit max_enum_points=...` を明示します。
+- **測定環境・再現コマンド**: Apple Silicon Mac（`macOS 27.2.1`, build `26B131`, `arm64`, `rustc 1.92.0`）上、`cargo build --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --locked` でビルドした実バイナリを `/usr/bin/time -l`（3 回中央値）および `--release` 結合テストで実測しています。下表の単体資産計測は、対応する `skills/archsig-observe/assets/uc*` を一時作業ディレクトリへコピーしたうえで実行し、リポジトリ単体から再現できます。
 
-| ベンチマーク | 条件 | 実測結果（中央値 real / 最大 RSS / stdout SHA-256） |
+| ベンチマーク（リポジトリ内再現可能手順） | 条件 | 実測結果 |
 | --- | --- | --- |
-| `verify` 300 subjects / 3,000 atoms | `--limit max_enum_points=512 --jobs 1 --no-cache` vs `--jobs 4 --no-cache` vs cached | `0.02s` (`21.91 MiB`) / `0.02s` (`21.98 MiB`) / `0.01s` (`21.25 MiB`)、SHA-256 `fb794ba5ae32ff90` 一致 |
-| `verify` 1,500 subjects / 15,000 atoms | `--limit max_enum_points=2048 --jobs 1 --no-cache` vs `--jobs 4 --no-cache` vs cached | `0.08s` (`90.44 MiB`) / `0.08s` (`90.41 MiB`) / `0.06s` (`89.73 MiB`)、SHA-256 `d246a9251b062049` 一致 |
-| `status --freshness` 200 files × 512 KiB (100 MiB) | `--jobs 1 --no-cache` vs `--jobs 4 --no-cache` | `0.16s` (`13.25 MiB`) / `0.16s` (`13.23 MiB`)、SHA-256 `e61155caba4b2e18` 一致 |
-| `verify --all-words` / `verify --closed-scope` | `--no-cache`（3 回中央値） | 各 `0.01s`、`6.72 MiB` / `6.27 MiB` |
-| `solve`（`Z` 整数障害 / `--optimize` / `--future-req`） | `--no-cache`（3 回中央値） | 各 `0.01s`、`6.83 MiB` / `7.34 MiB` / `7.17 MiB` |
-| `compose`（`--assemble` / `--merge` / `--visibility` / `--internal-replace` / `--migrate` / `--compare-reading`） | `--no-cache`（3 回中央値） | 各 `0.01s`、`5.91–8.05 MiB` |
-| `triage`（複数情報源の競合 / `--aliases`） | `--no-cache`（3 回中央値） | 各 `0.01s`、`7.20 MiB` / `5.06 MiB` |
-| `plan-obs`（`--interpretation --adaptive` / `--from-trace --check-minimality`） | `--no-cache`（3 回中央値） | 各 `0.01s`、`8.59 MiB` / `6.44 MiB` |
-| `diff`（`--impact` / `--snf-reuse`） | `--no-cache`（3 回中央値） | 各 `0.01s`、`4.66 MiB` / `7.06 MiB` |
-| `tla export` / `tla ingest` | `--no-cache`（3 回中央値 / 1 回） | `0.03s` (`4.70 MiB`) / `0.02s` (`4.52 MiB`) |
+| 同梱資産全 25 ケース一括検証（UC-1〜UC-9・負例・並列決定性） | `sh skills/archsig-observe/scripts/verify-assets.sh <release-cli> /tmp/va`（3 回中央値） | **`1.30s real`** / 最大 RSS `9.33 MiB`（25 cases PASS） |
+| `--release` 実バイナリ結合テスト一式（240 subjects / 1,200 atoms の `tests/e2e_scale.rs`＋UC-1〜UC-9＋N-1〜N-12 全 7 テスト） | `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --test integration --locked` | **`1.18s`**（7 passed / 0 failed / 0 ignored） |
+| `uc2-partial-safety-closed`: `verify --all-words` / `verify --closed-scope` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `6.83 MiB` / `6.56 MiB` |
+| `uc3-solve-optimize-future`: `solve --optimize` / `solve --future-req` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `7.44 MiB` / `7.05 MiB` |
+| `uc6-compose-migrate`: `compose --assemble` / `compose --migrate --max-steps 2` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `5.89 MiB` / `8.12 MiB` |
+| `uc8-tla-bridge`: `tla export --law-module SafeRules --bound bal=0..12 --param inc.d=1..4` | `--no-cache`（3 回中央値） | **`0.03s real`** / 最大 RSS `4.78 MiB` |
+| `uc9-plan-obs-trace-int`: `plan-obs --interpretation --adaptive` / `plan-obs --from-trace` / `solve`（`Z` 障害） | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `9.30 MiB` / `6.77 MiB` / `7.14 MiB` |
+
+> **大規模ストレス計測参考（Milestone QA Loop 1）**: 同環境にて統一 DSL ワークスペースを自動生成したストレス計測では、`verify` 1,500 subjects / 15,000 atoms（`--limit max_enum_points=2048`）が `0.08s real`（`--no-cache --jobs 1` および `--jobs 4`、最大 RSS `90.4 MiB`、cached `0.06s`）、`status --freshness` 200 files × 512 KiB（100 MiB）が `0.16s real`（`--jobs 1` / `4` とも最大 RSS `~13.2 MiB`、stdout SHA-256 完全一致）でした。既定の `max_enum_points` は `256` のため、257 対象以上を一括検証する場合は `--limit max_enum_points=...` を指定します。

@@ -14,7 +14,7 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 | `integer_inequality_out_of_scope` | Linear inequality repair over `Z`; model over `Fp(p)`/`Q`, discretize candidates, or review constraints |
 | `rational_change_quantification` | Unexpandable quantifier inside rational halfspace repair; bound finite domains explicitly |
 | `infinite_presentation_not_finitely_reducible` | Infinite presentation cannot be reduced finitely |
-| `unsupported_coeff_ring` | Requested operation does not support the inferred ring (e.g. non-field `Z` in `--closed-scope` or 3-PR `triple_lift`) |
+| `unsupported_coeff_ring` | Requested operation does not support the inferred ring (e.g. non-field `Z` in `--closed-scope` or 3-PR merge) |
 | `quotient_ideal_out_of_scope` | Parametric quotient ideal membership over `Z` is out of scope |
 | `open_condition_in_interaction` | Open condition $D(g)$ interacts essentially with minimal conflict analysis |
 | `unbounded_search_out_of_scope` | Unbounded search without step bound; pass `max_steps` / `--max-steps N` |
@@ -78,7 +78,7 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 - **`conclusion_injection` (exit `65`)**: Remove forbidden conclusion identifiers (`is_violation`, `obstruction`, `residual_ideal`, etc.) from `.atoms`/`.archmap`, and do not modify `fix`ed fields inside `allow`.
 - **`lock_stale` (exit `65`) / `lock` exit `1`**: Inspect changes via `archsig status --freshness` and `diff --impact`; run `lock --relocate` for pure line shifts or `lock --rehash` after verifying edited source excerpts.
 - **`ambiguous_default_snapshot` (exit `64`)**: Pass `--snapshot <ID>` or declare `default_snapshot <ID>;` inside `archsig.workspace`.
-- **`stale_handle` (exit `64`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.
+- **`stale_handle` (exit `65`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.
 
 ## 5. EN / JA Quick Glossary
 

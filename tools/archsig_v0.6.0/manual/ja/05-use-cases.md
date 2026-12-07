@@ -39,7 +39,7 @@
 ## ケース 5: 静的解析＋LLM＋仕様書の競合トリアージと解消比較
 - **サンプル資産**: `skills/archsig-observe/assets/uc5-triage-conflicts/`
 - **流れ**:
-  1. `archsig record --candidate --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 --set o1.discount=10`
+  1. `archsig record --map maps/cfg.archmap --snapshot v1 --candidate --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 --set o1.discount=10`
   2. `archsig triage --snapshot v1` → `refuted`（exit `1`）、極小衝突集合 MUS・最小根拠候補・確認優先度（`high_llm_candidate` 最優先）と 1-based 行範囲付き `findings[]` を返却
   3. 人間確認後に `record --remove candidate` または `v2 extends v1` で確定値を記録すると候補が自動解消され、`archsig diff v1 v2` が `established` への改善を示す
 

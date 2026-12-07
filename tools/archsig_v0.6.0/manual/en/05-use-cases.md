@@ -39,7 +39,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 ## Use Case 5: Multi-Source Conflict Triage & Resolution Diff
 - **Assets**: `skills/archsig-observe/assets/uc5-triage-conflicts/`
 - **Flow**:
-  1. `archsig record --candidate --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 --set o1.discount=10`.
+  1. `archsig record --map maps/cfg.archmap --snapshot v1 --candidate --origin o_llm --mode proposed --via llm_candidate --at src/cfg.rs:2-2 --set o1.discount=10`.
   2. `archsig triage --snapshot v1` returns `refuted` (exit `1`), ranking conflicts (`high_llm_candidate` first) with 1-based source locations and minimal support sets.
   3. After human inspection, `--remove candidate` or `record --snapshot v2 --extends v1` resolves inherited candidates, and `archsig diff v1 v2` confirms improvement to `established`.
 

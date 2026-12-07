@@ -20,7 +20,7 @@
 | 準備・保守 | `init` | ワークスペース初期化: `archsig init [--name NAME] [--root PATH] [--dir PATH]` |
 | 準備・保守 | `fmt` | 統一 DSL の正規整形・検査: `archsig fmt [--check] [PATHS...]` |
 | 準備・保守 | `lock` | `archsig.lock` 管理（既存ズレ時は無断上書きせず停止）: `archsig lock [--check \| --relocate \| --rehash [--anchor "path:L1-L2"]]` |
-| 準備・保守 | `record` | 排他ロック＋型検査付きで `.archmap` と `archsig.lock` を原子更新: `archsig record --map PATH --snapshot ID [--extends ID] --origin ID [--mode M --via K] [--at path:L1-L2] [--note TEXT] (--subject ID:TypeRef --set K=V ... \| --candidate [--alias A==B] \| --remove KIND TARGET \| --interpretation ID --on SNAP --branch ID ... \| --trace ID --on Types --observing Type --entry ...)` |
+| 準備・保守 | `record` | 排他ロック＋型検査付きで `.archmap` と `archsig.lock` を原子更新: `archsig record [--map PATH] --origin ID [--mode M --via K] [--at path:L1-L2] [--note TEXT] (--snapshot ID [--extends ID] (--subject ID:TypeRef --set K=V ... \| --candidate [--alias A==B] \| --remove KIND TARGET) \| --interpretation ID --on SNAP --branch ID ... \| --trace ID --on TypeRef[,...] --observing TypeExpr --entry ...)` |
 | 準備・保守 | `status` | 入力静的検査・宣言一覧・欠測一覧・鮮度照合を一括実行: `archsig status [--freshness]` |
 | 中核計算 | `verify` | ルール検証・値評価・欠測下部分評価・全語安全・閉部分不能証明: `archsig verify [--snapshot ID] [--target DECL]... [--eval VIEW \| --on HANDLE \| --all-words [--entity E] [--param-val K=V] [--dual-probe] \| --closed-scope --expose E... --change C] [--bind P=@snap/subj]` |
 | 中核計算 | `solve` | 修復案・最小変更範囲・パレート・障害診断・将来要求耐性探索: `archsig solve --change DECL [--snapshot ID] [--target DECL]... [--bind ...] [--diagnose] [--optimize scope,cost] [--future-req DECL [--req-dir K=V] [--compare-law LAW]] [--rational-relax] [--max-candidates N]` |
@@ -69,7 +69,7 @@
 すべてのコマンドは標準出力へ単一構造 `archsig.response/1` を返す（`semantics: "archsig/0.6.0"`）。
 
 - **`verdict`（8 種）**: `"established"`, `"refuted"`, `"undetermined"`, `"usage"`, `"invalid"`, `"unsupported"`, `"error"`, `"interrupted"`。
-- **計算結果と `null` 規則**: 非計算コマンド（`init` / `fmt` / `lock` / `status` / `show` / `version` / `help`）や計算開始前エラー（`usage` / `invalid` / `unsupported` / `error`）では `handle`・`evidence_ref`・`proof_scope` は `null`。計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla export` / `tla ingest`）は結果を `.archsig/store/<handle>.json` と `.archsig/evidence/<handle>.json` へ保存し、`handle`（例: `h_sol_7f3a`）を返す。
+- **計算結果と `null` 規則**: 非計算コマンド（`init` / `fmt` / `lock` / `record` / `status` / `show` / `version` / `help`）や計算開始前エラー（`usage` / `invalid` / `unsupported` / `error`）では `handle`・`evidence_ref`・`proof_scope` は `null`。計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla export` / `tla ingest`）は結果を `.archsig/store/<handle>.json` と `.archsig/evidence/<handle>.json` へ保存し、`handle`（例: `h_sol_7f3a`）を返す。
 - **候補選択とハンドル連鎖**: `candidates[]` を持つハンドルは `h_sol_7f3a#0` のようにインデックス指定でき、`verify --on h#0` / `compose --merge h1#0 h2#0` / `diff v1 --on h#0` / `tla export --on h#0` / `plan-obs --from h` で直接参照できる。入力ファイル変更後に古いハンドルを使うと `stale_handle` として拒否される。
 - **`findings[]` の種別（11 種）**: `violation`, `counterexample`, `obstruction`, `conflict`, `missing`, `candidate_solution`, `migration_step`, `visibility_gap`, `regression`, `realization`, `undetermined_reason`。実コードアンカーがある対象には `--root` 有効時に 1-based の `locations[].{path, line_start, line_end, origin_id, origin_mode, origin_kind}` が自動付与される。
 - **`next_actions[]`**: `"run_command"`, `"record_observation"`, `"run_tla"`, `"adjust_limit"`, `"ask_human"`（4 関門: `adopt_required_law` / `confirm_observation` / `review_constraints_or_scope` / `choose_among_solutions`）。
@@ -106,7 +106,7 @@
 4. `integer_inequality_out_of_scope` — `Z` 上の線形不等式修復
 5. `rational_change_quantification` — 有理半空間核で展開不能な無限量化
 6. `infinite_presentation_not_finitely_reducible` — 有限還元できない無限表示
-7. `unsupported_coeff_ring` — 当該演算が非対応の係数環（例: 非体係数の `open_repair` / `triple_lift`、非単項 `Z` 補因子）
+7. `unsupported_coeff_ring` — 当該演算が非対応の係数環（例: 非体係数の `open_repair` / 3 本 PR 合流、非単項 `Z` 補因子）
 8. `quotient_ideal_out_of_scope` — `Z` 上のパラメトリック状態ルール商環所属判定
 9. `open_condition_in_interaction` — 開条件 $D(g)$ が本質的に絡む極小不整合解析
 10. `unbounded_search_out_of_scope` — `max_steps` / `max_length` 未指定の無界探索

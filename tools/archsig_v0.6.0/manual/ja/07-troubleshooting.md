@@ -29,7 +29,7 @@
 | `disconnected_graph_out_of_scope` | 非連結または非単純グラフ |
 | `unsupported_completion_class` | 有限表でもアフィンでもない補完式クラス |
 | `operator_not_uniquely_determined` | 変更前後の操作作用素が一意に定まらない |
-| `operator_revision_reuse_rejected` | 作用素変化により SNF 再利用条件を満たさない（`--no-cache` や全体再比較へ切り替える） |
+| `operator_revision_reuse_rejected` | 作用素変化により SNF 再利用条件を満たさない（`--snf-reuse` を外して再比較する） |
 | `empty_interpretation_fiber` | 観測と整合する解釈分岐が 0 件（`proof_scope.vacuously_true_empty_fiber: true`）。前提または観測の矛盾を見直す |
 | `visibility_insufficient` | `expose` 公開値が Law 判定に不十分。`archsig compose --visibility` で最小追加公開を求める |
 | `resource_limit_exceeded` | 下表 50 項目の計算上限超過（例: 300 対象以上の全称 `verify` で `max_enum_points=256` 超過時は `--limit max_enum_points=512` を指定） |
@@ -78,7 +78,7 @@
 - **`conclusion_injection`（exit `65`）**: `is_violation`, `obstruction`, `residual_ideal` 等の禁止語が `.atoms` / `.archmap` に含まれています。生の観測状態・パラメータ名へ変更してください。
 - **`lock_stale`（exit `65`） / `archsig lock` の exit `1`**: 参照ファイルが編集・行移動されています。`archsig status --freshness` と `archsig diff --impact` で変更内容を確認し、行移動だけなら `archsig lock --relocate`、内容変更を再確定するなら人間確認後に `archsig lock --rehash` を実行してください。
 - **`ambiguous_default_snapshot`（exit `64`）**: 枝分かれしたスナップショット DAG があります。`--snapshot <ID>` を明示するか、`archsig.workspace` に `default_snapshot <ID>;` を設定してください。
-- **`stale_handle`（exit `64`）**: 入力ファイル変更後に古いハンドル `h_...` を参照しています。現在の入力で再計算してください。
+- **`stale_handle`（exit `65`）**: 入力ファイル変更後に古いハンドル `h_...` を参照しています。現在の入力で再計算してください。
 
 ## 5. 日英用語対応表
 

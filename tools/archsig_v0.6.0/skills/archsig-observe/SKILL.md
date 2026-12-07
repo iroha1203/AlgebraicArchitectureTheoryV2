@@ -80,7 +80,7 @@ cli="$bundle/bin/archsig"
 ### ステップ 2: 使用文脈を読み、統一 DSL 入力を作る
 
 - 利用可能な静的解析ツール（型チェッカ・Linter・コンパイラ等）を実際に実行して得た確定事実は `via static_analysis`、LLM によるコード直接読解は `via llm_candidate`、仕様書の規定は `specification via human_adopted` で記録する（手順は [既存静的解析ツールとの連携・競合トリアージ手順](references/static-analysis-intake.md)）。
-- 観測追記には原則として `archsig record` を用い、JSON やバイト位置を手書きしない。`record` は即時型検査・`archsig.workspace` / `archsig.lock` 更新を排他ロック下で安全に実行する。
+- 観測追記には原則として `archsig record` を用い、JSON やバイト位置を手書きしない。`record` は即時型検査・`.archmap` / `archsig.lock` 更新を排他ロック下で安全に実行する。
 
 ```sh
 "$cli" record --workspace "$work/ws/archsig.workspace" \

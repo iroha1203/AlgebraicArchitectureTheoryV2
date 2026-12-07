@@ -22,7 +22,7 @@ All commands emit one deterministic JSON line on `stdout` (`format: "archsig.res
 
 - `verdict` (8 variants): `"established"`, `"refuted"`, `"undetermined"`, `"usage"`, `"invalid"`, `"unsupported"`, `"error"`, `"interrupted"`.
 - `exit_code` & `interrupt_kind` (`null`, `"timeout"`, `"SIGINT"`, or `"SIGTERM"`).
-- `handle` & `evidence_ref`: Populated for compute commands (`null` for `init`, `fmt`, `lock`, `status`, `show`, `version`, `help`, and pre-compute failures); references `.archsig/store/<handle>.json` and `.archsig/evidence/<handle>.json`.
+- `handle` & `evidence_ref`: Populated for compute commands (`null` for `init`, `fmt`, `lock`, `record`, `status`, `show`, `version`, `help`, and pre-compute failures); references `.archsig/store/<handle>.json` and `.archsig/evidence/<handle>.json`.
 - `findings[]`: Each finding carries `id`, `kind` (11 kinds), `severity`, `code`, `title`, `detail`, and `locations[]` (1-based `line_start`/`line_end` + `origin_id`/`origin_mode`/`origin_kind`).
 - `candidates[]`: Indexed candidate items selectable via `<handle>#<index>`.
 - `missing_slots[]` & `next_actions[]`: Exact unobserved slots and typed next commands or human gates.
@@ -35,8 +35,8 @@ All commands emit one deterministic JSON line on `stdout` (`format: "archsig.res
 | `0` | `established` | Rules hold, solution found, or maintenance/info command succeeded |
 | `1` | `refuted` | Rule violation, conflict, unsolvable obstruction, freshness drift, or `fmt --check` diff |
 | `2` | `undetermined` | Unobserved dependency, empty fiber, out-of-scope boundary, or limit exceeded |
-| `64` | `usage` | Bad CLI arguments/flags, ambiguous snapshot DAG, or stale handle |
-| `65` | `invalid` | DSL syntax/type/reference/conclusion-injection error, or `--locked` drift |
+| `64` | `usage` | Bad CLI arguments/flags or ambiguous snapshot DAG |
+| `65` | `invalid` | DSL syntax/type/reference/conclusion-injection error, stale handle, or `--locked` drift |
 | `69` | `unsupported` | Unsupported external feature (e.g. non-scalar TLA+ export type) |
 | `70` | `error` | I/O failure, write lock contention, or internal error |
 | `124` | `interrupted` | `--timeout` exceeded (`interrupt_kind: "timeout"`) |

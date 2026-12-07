@@ -201,7 +201,9 @@ run_expect "uc4_status_shifted" 1 "$ws" "$cli" status --freshness
 assert_contains "uc4_status_shifted" 'line_shifted'
 run_expect "uc4_lock_no_clobber" 1 "$ws" "$cli" lock
 assert_files_equal "uc4_lock_preserved" "$ws/archsig.lock" "$work/uc4.lock.before"
-run_expect "uc4_diff_impact" 0 "$ws" "$cli" diff --impact
+run_expect "uc4_diff_impact" 0 "$ws" "$cli" diff --impact --changed src/pair.rs
+assert_contains "uc4_diff_impact" 'impacted_law_decl'
+assert_contains "uc4_diff_impact" 'BeforeLaw.sum_eq'
 run_expect "uc4_relocate" 0 "$ws" "$cli" lock --relocate
 run_expect "uc4_status_fresh" 0 "$ws" "$cli" status --freshness
 run_expect "uc4_internal_replace" 0 "$ws" "$cli" compose --internal-replace --expose BeforeLaw.pub_api --before-law BeforeLaw --after-law AfterLaw --snapshot v1

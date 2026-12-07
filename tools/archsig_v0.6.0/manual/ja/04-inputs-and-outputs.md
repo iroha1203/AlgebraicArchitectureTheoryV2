@@ -57,8 +57,10 @@ Findings (1):
   1. [blocking] ... (code)
      at path/to/file.rs:42-58 [observed / static_analysis]
 Next Actions (1):
-  - [ask_human: review_constraints_or_scope] ...
-Scope: exact_algebraic_model | backends=[snf, integer_obstruction] | freshness=fresh | verified=true
+  - [ask_human: review_constraints_or_scope] options=[relax_constraints, expand_change_scope]
+    ...
+
+Scope: exact_algebraic_model | backends=[snf, integer_obstruction] | freshness=fresh | bounded=false | verified=true
 Evidence: .archsig/evidence/h_sol_9f2a4c.json (inspect via `archsig show h_sol_9f2a4c --evidence`)
 ```
 

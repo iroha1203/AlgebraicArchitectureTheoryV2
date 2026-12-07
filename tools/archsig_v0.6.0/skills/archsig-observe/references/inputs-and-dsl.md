@@ -7,7 +7,7 @@
 3. [ワークスペース定義（`archsig.workspace`）と `archsig.lock`](#3-ワークスペース定義archsigworkspaceと-archsiglock)
 4. [Schema DSL（`*.atoms`）](#4-schema-dslatoms)
 5. [Observation DSL（`*.archmap`）と由来 3 分離](#5-observation-dslarchmapと由来-3-分離)
-6. [統一 Law DSL（`*.law`）の 7 プリミティブ](#6-統一-law-dsl-lawの-7-プリミティブ)
+6. [統一 Law DSL（`*.law`）の 7 プリミティブ](#6-統一-law-dsllawの-7-プリミティブ)
 7. [結論注入禁止・`archsig fmt`・負例ルール](#7-結論注入禁止archsig-fmt負例ルール)
 
 ---

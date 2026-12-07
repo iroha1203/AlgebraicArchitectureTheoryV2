@@ -62,8 +62,8 @@ law BillingRules using Billing {
 
   change adjust_discount(i: Invoice, dd: Q) {
     fix i.subtotal;
+    fix i.total;
     allow i.discount = i.discount + dd;
-    allow i.total = i.total - dd;
   }
 }
 EOF
