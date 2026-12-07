@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointEvaluation
 
-/-! # Intrinsic finite matrix coordinates and their retained basis vectors -/
+/-! # Intrinsic finite matrix coordinates and their retained basis vectors
+
+## Implementation notes
+
+Prescribed output coordinates live in the sort-indexed union of typed state
+vectors. Reading a different summand gives zero, while reading the
+prescribed summand gives the specified vector component.
+-/
 
 universe u
 

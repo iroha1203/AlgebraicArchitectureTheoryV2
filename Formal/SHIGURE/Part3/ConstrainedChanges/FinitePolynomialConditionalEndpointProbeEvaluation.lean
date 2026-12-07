@@ -7,6 +7,13 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialCandidateBaseChan
 The matrix probes refer to the prescribed-rank charts of the complete
 native identification. The coefficients are read from the original whole
 diagram point by its existing relative chart equivalence.
+
+
+## Implementation notes
+
+Forward and inverse slots have different sources and outputs. The type
+stores them separately so each variable uses the prescribed input basis
+and output coordinate of its own matrix direction.
 -/
 
 universe u
@@ -91,6 +98,28 @@ def fixedEndpointTwoEntryProbes (spec : PolynomialDiagramSpec k) (v₀ : spec.sh
   reverse _ _ := (e, e)
   polynomial _ l := if l = 0 then MvPolynomial.X (Sum.inl PUnit.unit)
     else MvPolynomial.X (Sum.inr PUnit.unit)
+
+/-- The first authored slot is exactly the forward matrix entry. -/
+theorem fixedEndpointTwoEntryProbes_value_zero
+    (spec : PolynomialDiagramSpec k) (v₀ : spec.shape.Vertex) (i j₀ : I)
+    (e : Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s)) (D : SemanticDiagram spec S)
+    (α : (Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s) → K) ≃
+      (Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s) → K)) :
+    (fixedEndpointTwoEntryProbes (S := S) spec v₀ j₀ e).value (i := i) D α 0 =
+      endpointProbeCoordinate K e (α (endpointProbeBasis K e)) := by
+  simp only [IndexedEndpointPolynomialProbes.value_apply, fixedEndpointTwoEntryProbes, if_true,
+    MvPolynomial.eval₂_X, endpointProbeValues, IndexedEndpointPolynomialProbes.forwardProbe]
+
+/-- The nonzero slot in the two-entry list reads the inverse matrix entry. -/
+theorem fixedEndpointTwoEntryProbes_value_ne_zero
+    (spec : PolynomialDiagramSpec k) (v₀ : spec.shape.Vertex) (i j₀ : I)
+    (e : Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s)) (D : SemanticDiagram spec S)
+    (α : (Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s) → K) ≃
+      (Σ s, Fin (rankAtShape spec spec.shape rfl v₀ s) → K)) (l : Fin 2) (nonzero : l ≠ 0) :
+    (fixedEndpointTwoEntryProbes (S := S) spec v₀ j₀ e).value (i := i) D α l =
+      endpointProbeCoordinate K e (α.symm (endpointProbeBasis K e)) := by
+  simp only [IndexedEndpointPolynomialProbes.value_apply, fixedEndpointTwoEntryProbes, if_neg nonzero,
+    MvPolynomial.eval₂_X, endpointProbeValues, IndexedEndpointPolynomialProbes.reverseProbe]
 
 variable [Groupoid.{u} I] (T : OriginalDiagramIndex P Q same)
   (edge : Q.Edge) (side : EndpointChoice) (E : IndexedSemanticDiagram P (R := S))

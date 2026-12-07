@@ -205,20 +205,4 @@ theorem properModFourIdentification_mark :
         PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 4) :=
   properModFourMark_identity_and_sign
 
-/-- Read the original parameter coordinate after forgetting only declaration retention
-at the actual proper fixed source. -/
-def properModFourContextMarkReadout
-    (p : PolynomialIndexedPoints.Points (ZMod 4)
-      (totalAtShape (properContextFamily markIndexPoint) finiteSpec.shape rfl (ctx markDiagram).2 false)) :
-    Fin 1 → ZMod 4 :=
-  properModFourParameterMark (ctxForget markDiagram (ZMod 4) false p)
-
-/-- The original finite mark reads the selected vector in the actual retained model. -/
-theorem properModFourMarkValue_readout
-    (α : diagramTotalModel diagramModFour false ≅ diagramTotalModel diagramModFour false)
-    (base : α.hom.base = 𝟙 _) :
-    properModFourMarkValue α base =
-      properModFourContextMarkReadout (PolynomialIndexedPoints.map (ZMod 4)
-        (ctxIso diagramModFour diagramModFour α base).hom contextMark) := rfl
-
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture

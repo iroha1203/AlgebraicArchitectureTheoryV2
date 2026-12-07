@@ -34,6 +34,20 @@ theorem fixedEndpointAlphaAtShape_of_shape (D E : IndexedSemanticDiagram P (R :=
     (endpointAtShapeIso P Q same T edge side D)
     (endpointAtShapeIso P Q same T edge side E) α
 
+/-- Restoring after reading an arbitrary original endpoint retains its complete
+external isomorphism, including the original theory and native state maps. -/
+theorem endpointIsoOfShape_of_fixedEndpointAlphaAtShape (E : IndexedSemanticDiagram P (R := R)) :
+    letI := indexedSemanticGroupoid (R := R) P Q same T
+    ∀ x : EndpointFiber endpoint ((endpoint).obj E),
+      endpointIsoOfShape P Q same T edge side x.fst E (shapeAlpha E x) = x.iso := by
+  letI := indexedSemanticGroupoid (R := R) P Q same T
+  intro x
+  apply Iso.ext
+  apply Core.hom_ext
+  exact congrArg Iso.hom (endpointIsoRetyping_roundTrip
+    (endpointAtShapeIso P Q same T edge side x.fst).symm
+    (endpointAtShapeIso P Q same T edge side E).symm x.iso.hom.iso)
+
 /-- A square among the original common-shape identifications gives the same
 square at actual endpoint objects, with a possibly different fixed target. -/
 theorem fixedEndpointAlphaAtShape_square (E₀ E₁ : IndexedSemanticDiagram P (R := R)) :

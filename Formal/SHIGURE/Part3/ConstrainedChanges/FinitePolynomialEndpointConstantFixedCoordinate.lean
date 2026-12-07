@@ -167,11 +167,8 @@ theorem constantFixedEndpointTwoEntry_comparison
   rw [fixedEndpointProbeValue_formula, fixedEndpointProbeValue_formula]
   funext l
   by_cases h : l = 0
-  · simpa only [IndexedEndpointPolynomialProbes.value, fixedEndpointTwoEntryProbes, if_pos h,
-      MvPolynomial.eval₂_X, endpointProbeValues, IndexedEndpointPolynomialProbes.forwardProbe]
-      using values.1
-  · simpa only [IndexedEndpointPolynomialProbes.value, fixedEndpointTwoEntryProbes, if_neg h,
-      MvPolynomial.eval₂_X, endpointProbeValues, IndexedEndpointPolynomialProbes.reverseProbe]
-      using values.2
+  · subst l
+    simpa only [fixedEndpointTwoEntryProbes_value_zero] using values.1
+  · simpa only [fixedEndpointTwoEntryProbes_value_ne_zero _ _ _ _ _ _ _ _ h] using values.2
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
