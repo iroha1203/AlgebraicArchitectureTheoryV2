@@ -163,4 +163,26 @@ def supportedEndpointContextFunctor
       · exact (ctxFunctor).map_comp γ.hom.fst δ.hom.fst
       · apply Subsingleton.elim }
 
+/-- The supported functor acts on the marked source and its original external identification. -/
+theorem supportedEndpointContextFunctor_obj
+    (support : IndexedEndpointQuotientSupport (I := I) P Q same T U A (Sigma.fst E)
+      (show Q.Vertex from selectedVertex Q edge side))
+    (x : MarkedIndexedEndpoint P Q same T edge side E) :
+    (supportedEndpointContextFunctor P Q same T edge side U trees closed fixedSorts
+      fixedTotals fixedQuantities extraSupport unitSupport A E support).obj x = newObject x :=
+  rfl
+
+/-- The first component of the transported comparison is the original
+diagram comparison acted on by the supported native context functor. -/
+theorem supportedEndpointContextFunctor_map_fst
+    (support : IndexedEndpointQuotientSupport (I := I) P Q same T U A (Sigma.fst E)
+      (show Q.Vertex from selectedVertex Q edge side))
+    {x y : MarkedIndexedEndpoint P Q same T edge side E} (γ : x ⟶ y) :
+    letI := indexedSemanticGroupoid (R := R) P Q same T
+    letI := indexedSemanticGroupoid (R := R) Cctx Q same TCctx
+    ((supportedEndpointContextFunctor P Q same T edge side U trees closed fixedSorts
+      fixedTotals fixedQuantities extraSupport unitSupport A E support).map γ).fst =
+      (ctxFunctor).map γ.hom.fst :=
+  rfl
+
 end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine

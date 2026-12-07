@@ -26,7 +26,8 @@ private abbrev interpretedAtRank {R : Type u} [CommRing R] {S U : Theory.{u}}
     (B : NaturalModel R U n) : NaturalModel R S m :=
   modelAtRank ((interpretationPullbackFunctor a).obj ⟨n, B⟩) m (funext ranks)
 
-private def reindexModelBasis {R : Type u} [CommRing R] {S U : Theory.{u}}
+/-- Transport a whole preserving basis family through both actual model equalities. -/
+def reindexModelBasis {R : Type u} [CommRing R] {S U : Theory.{u}}
     [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
     {m : S.signature.SortType → ℕ} {n : U.signature.SortType → ℕ}
@@ -38,7 +39,8 @@ private def reindexModelBasis {R : Type u} [CommRing R] {S U : Theory.{u}}
   cases hB
   exact G
 
-private theorem reindexModelBasis_matrices {R : Type u} [CommRing R] {S U : Theory.{u}}
+/-- Transporting the two model indices retains every full matrix entry. -/
+theorem reindexModelBasis_matrices {R : Type u} [CommRing R] {S U : Theory.{u}}
     [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     [IsEmpty U.signature.Rel] [IsEmpty U.signature.Partial]
     {m : S.signature.SortType → ℕ} {n : U.signature.SortType → ℕ}
