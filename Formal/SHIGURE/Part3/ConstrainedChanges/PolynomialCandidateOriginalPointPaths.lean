@@ -12,5 +12,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbac
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAffinePathRelations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbackState
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbackRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalPointExamples
 
 /-! # Affine chart paths and their native pullback comparisons -/

@@ -13,6 +13,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
+/-- The carrier of a theory pullback is indexed by the induced sort map. This identifies
+the target carrier used by the point action for an arrow in the theory quotient. -/
 private theorem sheaf_pullback_carrier {X : Scheme.{u}} {T U : PolynomialTheory.{u}}
     (f : T ⟶ U) (B : LocallyFreePolynomialModels X U.obj) :
     (((sheafPolynomialDiagramSemantics X).map f.op.toLoc).toFunctor.obj B).str.carrier =
@@ -25,10 +27,14 @@ private theorem sheaf_pullback_carrier {X : Scheme.{u}} {T U : PolynomialTheory.
           B.str.carrier ∘ Theory.sortMap q)
     f.hom (fun _ => rfl)
 
+/-- The points of a total model at the scheme test `g`, with each point labelled by its
+theory sort. The sort label records the theory component of a point action. -/
 private abbrev SheafPoints {X Y : Scheme.{u}} (g : Y ⟶ X)
     (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :=
   Σ s : A.base.obj.signature.SortType, ModulePoint (A.fiber.str.carrier s) g
 
+/-- Act on a labelled point by the arrow's sort map and the pullback of its carrier map.
+The carrier identification for theory pullback types the output at the target sort. -/
 private def sheafPointMap {X Y : Scheme.{u}} (g : Y ⟶ X)
     {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (f : A ⟶ B) :
     SheafPoints g A → SheafPoints g B
@@ -37,6 +43,8 @@ private def sheafPointMap {X Y : Scheme.{u}} (g : Y ⟶ X)
         (congrFun (sheaf_pullback_carrier f.base B.fiber) s))
         (x ≫ (Scheme.Modules.pullback g).map (f.fiber.onSort s))⟩
 
+/-- Identify the state of a total identity using the identity law of theory pullback.
+This lets the point action compute that identity on each carrier. -/
 private theorem sheaf_total_state_id {X : Scheme.{u}}
     (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :
     (𝟙 A : A ⟶ A).fiber =
@@ -47,6 +55,8 @@ private theorem sheaf_total_state_id {X : Scheme.{u}}
   rw [Pseudofunctor.CoGrothendieck.categoryStruct_id_fiber]
   simp only [Functor.toPseudoFunctor'_mapId, eqToIso.inv, Cat.eqToHom_app]
 
+/-- Read total composition in a single source theory fiber, using the functorial composition
+law for theory pullback. This is the state formula used to compose point actions. -/
 private theorem sheaf_total_state_comp {X : Scheme.{u}}
     {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
     (f : A ⟶ B) (h : B ⟶ C) :
@@ -60,6 +70,8 @@ private theorem sheaf_total_state_comp {X : Scheme.{u}}
   simp only [Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app]
   rfl
 
+/-- Compute composition in a fixed model fiber on a carrier. This reads the two state maps
+after they have been placed in the same theory fiber. -/
 private theorem sheaf_row_comp_onSort {X : Scheme.{u}} (T : PolynomialTheory.{u})
     {A B C : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩}
     (f : A ⟶ B) (h : B ⟶ C) (s : T.obj.signature.SortType) :
@@ -67,6 +79,8 @@ private theorem sheaf_row_comp_onSort {X : Scheme.{u}} (T : PolynomialTheory.{u}
       ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩).str.toCategoryStruct
       A B C f h).onSort s = f.onSort s ≫ h.onSort s := rfl
 
+/-- Read transport between equal models as transport of their carrier at each sort. This
+accounts for the comparison maps in the total category's identity and composition laws. -/
 private theorem sheaf_row_eqToHom_onSort {X : Scheme.{u}} (T : PolynomialTheory.{u})
     {A B : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩} (same : A = B)
     (s : T.obj.signature.SortType) :
@@ -77,6 +91,8 @@ private theorem sheaf_row_eqToHom_onSort {X : Scheme.{u}} (T : PolynomialTheory.
   cases same
   rfl
 
+/-- The identity law for the point functor follows from the identity comparison in the
+total category and the identity law of module pullback. -/
 private theorem sheafPointMap_id {X Y : Scheme.{u}} (g : Y ⟶ X)
     (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :
     sheafPointMap g (𝟙 A) = id := by
@@ -91,6 +107,8 @@ private theorem sheafPointMap_id {X Y : Scheme.{u}} (g : Y ⟶ X)
       (Scheme.Modules.pullback g).obj (A.fiber.str.carrier s) => x ≫ h)
     ((Scheme.Modules.pullback g).map_id (A.fiber.str.carrier s))).trans (Category.comp_id x)
 
+/-- The composition law for the point functor combines the sort map of a composite theory
+interpretation with composition under module pullback on its carrier. -/
 private theorem sheafPointMap_comp {X Y : Scheme.{u}} (g : Y ⟶ X)
     {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
     (f : A ⟶ B) (h : B ⟶ C) :
@@ -114,6 +132,8 @@ private theorem sheafPointMap_comp {X Y : Scheme.{u}} (g : Y ⟶ X)
       Category.comp_id, Category.assoc, cast_eq]
     rfl
 
+/-- Package the labelled carrier points and their functorial action at a fixed scheme test.
+The affine path comparison evaluates the realized path functor through this functor. -/
 private def sheafPointFunctor {X Y : Scheme.{u}} (g : Y ⟶ X) :
     TotalCategory (sheafPolynomialDiagramSemantics X) ⥤ Type u where
   obj := SheafPoints g
@@ -130,6 +150,8 @@ open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
 open PolynomialCandidatePointLocal
 
+/-- Read labelled carrier points as coordinate vectors at an affine algebra test. The
+given free frames supply the sortwise point equivalences. -/
 private def framedCoordinates {R : Type u} [CommRing R] {sig : Signature.{u}}
     (rank : sig.SortType → ℕ) (E : sig.SortType → (Spec (.of R)).Modules)
     (frame : ∀ s, RealizationFamilies.Marked.freeModuleSheaf (Spec (.of R)) (rank s) ≅ E s)
@@ -142,6 +164,9 @@ private def framedCoordinates {R : Type u} [CommRing R] {sig : Signature.{u}}
     (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
   exact Equiv.sigmaCongrRight (fun s => freeChartCarrierPointEquiv rank E frame S s)
 
+/-- Read a bounded mixed edge on points using the two given free frames. The hypothesis
+`reading` identifies its carrier maps with the natural linear family via the affine
+free-chart equivalence. -/
 private theorem framedRepresentative_points {R : Type u} [CommRing R]
     {T U : PolynomialTheory.{u}} {m : T.obj.signature.SortType → ℕ}
     {n : U.obj.signature.SortType → ℕ}
@@ -176,6 +201,8 @@ private theorem framedRepresentative_points {R : Type u} [CommRing R]
   rw [reading] at h
   exact h.symm
 
+/-- Extend a coordinate comparison from generators to all finite paths. The supplied
+identity and append laws are the induction rules for the raw coordinate action. -/
 private theorem pathCoordinates_readout {V : Type u} [Quiver V]
     (F : Paths V ⥤ Type u) (state : V → Type u) (coordinates : ∀ v, F.obj v → state v)
     (edge : ∀ {a b : V}, (a ⟶ b) → state a → state b)
@@ -199,6 +226,8 @@ private theorem pathCoordinates_readout {V : Type u} [Quiver V]
       change coordinates c (F.map e.toPath (F.map p y)) = _
       rw [generator, append, Function.comp_apply, ih]
 
+/-- Extend a functor's generator comparison to each whole path arrow, using the identity
+and append laws for the proposed arrow assignment. -/
 private theorem pathHom_readout {V : Type u} [Quiver V] {C : Type*} [Category* C]
     (F : Paths V ⥤ C) (edge : ∀ {a b : V}, (a ⟶ b) → (F.obj a ⟶ F.obj b))
     (raw : ∀ {a b : V}, Quiver.Path a b → (F.obj a ⟶ F.obj b))
@@ -224,6 +253,8 @@ def realizedPaths : Paths P.shape.Vertex ⥤
     TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of R))) :=
   Paths.lift (realizedEdges P D)
 
+/-- The free path lift evaluates a one-edge path as its bounded sheaf edge in Definition
+8.5. This is the arrow used in the generator comparison on affine points. -/
 private theorem realizedPaths_generator (e : P.shape.Edge) :
     (realizedPaths P D).map e.2.2.toPath =
       boundedSheafPolynomialPrimitiveEdge
@@ -246,15 +277,21 @@ private def rawEdgeValue {a b : P.shape.Vertex} (e : a ⟶ b)
     (z : Σ s, Fin (P.rank a s) → S) : Σ s, Fin (P.rank b s) → S :=
   ⟨(P.interpretation ⟨a, b, e⟩).onSort z.1, (D.edge ⟨a, b, e⟩).val.app S z.1 z.2⟩
 
+/-- Evaluate a labelled coordinate state along a path using the composite interpretation
+and the original `pathFamily` at the chosen coefficient algebra. -/
 private def rawPathValue {a b : P.shape.Vertex} (p : Quiver.Path a b) :
     (Σ s, Fin (P.rank a s) → S) → (Σ s, Fin (P.rank b s) → S)
   | ⟨s, x⟩ => ⟨(P.pathInterpretation p).onSort s, (D.pathFamily p).app S s x⟩
 
+/-- The empty-path rule for the raw coordinate action comes from the identity cases of
+`pathInterpretation` and `pathFamily`. -/
 private theorem rawPathValue_nil (a : P.shape.Vertex) :
     rawPathValue P D S (Quiver.Path.nil : Quiver.Path a a) = id := by
   funext ⟨s, x⟩
   rfl
 
+/-- The append rule for the raw coordinate action uses composition of the original natural
+linear families at the chosen coefficient algebra. -/
 private theorem rawPathValue_cons {a b c : P.shape.Vertex} (p : Quiver.Path a b) (e : b ⟶ c) :
     rawPathValue P D S (p.cons e) =
       rawEdgeValue P D S e ∘ rawPathValue P D S p := by
@@ -263,6 +300,8 @@ private theorem rawPathValue_cons {a b c : P.shape.Vertex} (p : Quiver.Path a b)
     ((P.pathInterpretation p).onSort s), z⟩ : Σ s, Fin (P.rank c s) → S))
   exact NaturalLinearStateFamily.comp_app (D.edge ⟨b, c, e⟩).val (D.pathFamily p) S s x
 
+/-- Use the reconstructed vertex's free frame to compare its affine test points with the
+original coordinate states at that vertex. -/
 private def realizedPointCoordinates (v : P.shape.Vertex) :
     (specPointDiagram P D S).obj v ≃ (Σ s, Fin (P.rank v s) → S) :=
   framedCoordinates (P.rank v) (Realization.model D v).str.carrier (Realization.frame D v) S
@@ -301,6 +340,8 @@ private theorem realizedPath_points {a b : P.shape.Vertex} (p : Quiver.Path a b)
     (rawPathValue P D S) (rawPathValue_nil P D S) (rawPathValue_cons P D S)
     (fun {a b} e => realizedGenerator_points P D S e) p
 
+/-- The theory component of a realized path is its composite interpretation in Definition
+8.5. The path comparison uses the generator interpretations and the forgetful functor. -/
 private theorem realizedPath_base {a b : P.shape.Vertex} (p : Quiver.Path a b) :
     ((realizedPaths P D).map p).base =
       (ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation p)) :
@@ -334,6 +375,9 @@ section PointReflection
 variable {k R : Type u} [CommRing k] [CommRing R]
     (P : PolynomialDiagramSpec k) (D : NaturalDiagramData P R)
 
+/-- Detect equality of realized arrows with a common theory component by testing their
+points over all coefficient algebras. The vertex frames let the free-chart equivalence
+recover the original carrier maps from those tests. -/
 private theorem realized_hom_ext {a b : P.shape.Vertex}
     {f h : (realizedPaths P D).obj a ⟶ (realizedPaths P D).obj b}
     (hb : f.base = h.base)
@@ -396,6 +440,9 @@ section OriginalRelations
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
     (P : PolynomialDiagramSpec k) (D : SemanticDiagram P R)
 
+/-- Convert a named relation's coordinate conditions into equality on labelled states.
+`relationTyping` identifies the sort maps and `D.relations` supplies the coordinate
+equalities after that identification. -/
 private theorem rawPathValue_relation (r : P.shape.RelationName)
     (S : Type u) [CommRing S] [Algebra R S] :
     rawPathValue P D.toNaturalDiagramData S (P.shape.left r) =

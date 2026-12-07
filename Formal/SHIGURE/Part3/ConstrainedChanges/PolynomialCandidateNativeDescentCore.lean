@@ -384,14 +384,6 @@ private theorem nativeTotalFixedSquare {B : Type*} [Category* B] (F : TheorySema
   rw [(F.map i.op.toLoc).toFunctor.map_id]
   exact congrArg (fun z => a ≫ K ≫ z) (CategoryTheory.Category.id_comp _)
 
-/-- Equality transport has its original identity carrier value before specializing actual models. -/
-private theorem nativeEqToHom_onSort_heq {X : Scheme.{u}} {T : Theory.{u}}
-    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {A B : LocallyFreePolynomialModels X T} (h : A = B) (s : T.signature.SortType) :
-    HEq ((eqToHom h : A ⟶ B).onSort s) (𝟙 (A.str.carrier s)) := by
-  cases h
-  rfl
-
 /-- A functor equality's actual comparison changes no carrier map after a whole native Hom. -/
 private theorem nativeFunctorTransportComp_onSort_heq
     {C : Type*} [Category* C] {X : Scheme.{u}} {T : Theory.{u}}
@@ -487,58 +479,13 @@ private theorem nativeRowRecoverySquare {Y : Scheme.{u}}
     (((sheafPolynomialDiagramSemantics Y).map H.base.op.toLoc).toFunctor.map b.hom).onSort s)
       (recovery s)).trans (cancel.trans right.symm))
 
-/-- Raw carrier recovery produces the whole square in the actual native row, preserving its original objects and witnesses. -/
-private theorem nativeTotalRecoverySquare {X Y : Scheme.{u}} (f : Y ⟶ X)
-    {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (H : A ⟶ B)
-    (A' : (sheafPolynomialDiagramSemantics Y).obj ⟨op A.base⟩)
-    (B' : (sheafPolynomialDiagramSemantics Y).obj ⟨op B.base⟩)
-    (K : A' ⟶ ((sheafPolynomialDiagramSemantics Y).map H.base.op.toLoc).toFunctor.obj B')
-    (a : ((nativePolynomialPullback f).obj A).fiber ≅ A')
-    (b : ((nativePolynomialPullback f).obj B).fiber ≅ B')
-    (recovery : ∀ s, ((nativePolynomialPullback f).map H).fiber.onSort s =
-      a.hom.onSort s ≫ K.onSort s ≫
-        (((sheafPolynomialDiagramSemantics Y).map H.base.op.toLoc).toFunctor.map b.inv).onSort s) :
-    (nativePolynomialPullback f).map H ≫
-        ((Pseudofunctor.CoGrothendieck.ι (sheafPolynomialDiagramSemantics Y) B.base).mapIso b).hom =
-      ((Pseudofunctor.CoGrothendieck.ι (sheafPolynomialDiagramSemantics Y) A.base).mapIso a).hom ≫
-        (⟨H.base, K⟩ : (⟨A.base, A'⟩ : TotalCategory (sheafPolynomialDiagramSemantics Y)) ⟶ ⟨B.base, B'⟩) :=
-  nativeRowRecoverySquare
-    (U := (nativePolynomialPullback f).obj A) (V := (nativePolynomialPullback f).obj B)
-    ((nativePolynomialPullback f).map H) A' B' K a b recovery
-
 section NativeBoundedRecoveryInputs
 variable {X Y : Scheme.{u}} (f : Y ⟶ X)
-    {S T : PolynomialTheory.{u}} {m : S.obj.signature.SortType → ℕ}
-    {n : T.obj.signature.SortType → ℕ}
-    {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
+    {S T : PolynomialTheory.{u}} {n : T.obj.signature.SortType → ℕ}
+    {e : SheafPolynomialDegreeBounds T.obj.signature}
     (i : Interpretation S.obj T.obj)
-    (A : SheafPolynomialModel X S.obj m d) (B : SheafPolynomialModel X T.obj n e)
-    (A' : SheafPolynomialModel Y S.obj m d) (B' : SheafPolynomialModel Y T.obj n e)
-    (H : SheafPolynomialChange i A B) (K : SheafPolynomialChange i A' B')
-    (a : (LocallyFreePolynomialModels.ofBounded A).pullback f ≅ LocallyFreePolynomialModels.ofBounded A')
+    (B : SheafPolynomialModel X T.obj n e) (B' : SheafPolynomialModel Y T.obj n e)
     (b : (LocallyFreePolynomialModels.ofBounded B).pullback f ≅ LocallyFreePolynomialModels.ofBounded B')
-    (recovery : ∀ s, (Scheme.Modules.pullback f).map (H.onSort s) =
-      a.hom.onSort s ≫ K.onSort s ≫ b.inv.onSort (i.onSort s))
-
-/-- The original source counit with the precise native row object and witness. -/
-private def nativeBoundedEndpointARow :
-    ((nativePolynomialPullback f).obj
-      (⟨S, LocallyFreePolynomialModels.ofBounded A⟩ : TotalCategory (sheafPolynomialDiagramSemantics X))).fiber ≅
-      (show (sheafPolynomialDiagramSemantics Y).obj ⟨op S⟩ from LocallyFreePolynomialModels.ofBounded A') := a
-
-/-- The original target counit with the precise native row object and witness. -/
-private def nativeBoundedEndpointBRow :
-    ((nativePolynomialPullback f).obj
-      (⟨T, LocallyFreePolynomialModels.ofBounded B⟩ : TotalCategory (sheafPolynomialDiagramSemantics X))).fiber ≅
-      (show (sheafPolynomialDiagramSemantics Y).obj ⟨op T⟩ from LocallyFreePolynomialModels.ofBounded B') := b
-
-/-- The original D2 change with the precise native row interpretation type. -/
-private def nativeBoundedStateRow :
-    (show (sheafPolynomialDiagramSemantics Y).obj ⟨op S⟩ from LocallyFreePolynomialModels.ofBounded A') ⟶
-      ((sheafPolynomialDiagramSemantics Y).map
-        (ObjectProperty.homMk (Theory.ofInterpretation i) : S ⟶ T).op.toLoc).toFunctor.obj
-          (show (sheafPolynomialDiagramSemantics Y).obj ⟨op T⟩ from LocallyFreePolynomialModels.ofBounded B') :=
-  LocallyFreePolynomialModels.boundedChangeHomEquiv i A' B' K
 
 /-- Interpretation pullback reads the original target inverse at the original interpreted sort. -/
 private theorem nativeBoundedTargetReadout (s : S.obj.signature.SortType) :
@@ -548,58 +495,7 @@ private theorem nativeBoundedTargetReadout (s : S.obj.signature.SortType) :
   LocallyFreePolynomialModels.interpretationPullbackFunctor_map_onSort
     (X := Y) (S := S.obj) (T := T.obj) i b.inv s
 
-/-- The existing D2 classifier retains every original state component. -/
-private theorem nativeBoundedStateReadout (s : S.obj.signature.SortType) :
-    (LocallyFreePolynomialModels.boundedChangeHomEquiv i A' B' K).onSort s = K.onSort s :=
-  congrFun (LocallyFreePolynomialModels.boundedChangeHomEquiv_onSort i A' B' K) s
-
-/-- The original scalar recovery and the two native readouts give the actual row recovery. -/
-private theorem nativeBoundedRawRecovery
-    (recovery : ∀ s, (Scheme.Modules.pullback f).map (H.onSort s) =
-      a.hom.onSort s ≫ K.onSort s ≫ b.inv.onSort (i.onSort s))
-    (s : S.obj.signature.SortType) :
-    ((nativePolynomialPullback f).map
-      (boundedSheafPolynomialPrimitiveEdge (S := S) (T := T) i A B H)).fiber.onSort s =
-      a.hom.onSort s ≫ (LocallyFreePolynomialModels.boundedChangeHomEquiv i A' B' K).onSort s ≫
-        (((sheafPolynomialDiagramSemantics Y).map
-          (ObjectProperty.homMk (Theory.ofInterpretation i) : S ⟶ T).op.toLoc).toFunctor.map b.inv).onSort s :=
-  (nativePolynomialPullback_state_onSort f (S := S) (T := T) i A B H s).trans
-    ((recovery s).trans (congrArg₂ (fun x y => a.hom.onSort s ≫ x ≫ y)
-      (nativeBoundedStateReadout (i := i) (A' := A') (B' := B') (K := K) s).symm
-      (nativeBoundedTargetReadout (f := f) (i := i) (B := B) (B' := B') (b := b) s).symm))
-
 end NativeBoundedRecoveryInputs
-
-/-- Original pulled sheaf maps and counits supply the actual whole native generator square. -/
-private theorem nativeBoundedRecoverySquare {X Y : Scheme.{u}} (f : Y ⟶ X)
-    {S T : PolynomialTheory.{u}} {m : S.obj.signature.SortType → ℕ}
-    {n : T.obj.signature.SortType → ℕ}
-    {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
-    (i : Interpretation S.obj T.obj)
-    (A : SheafPolynomialModel X S.obj m d) (B : SheafPolynomialModel X T.obj n e)
-    (A' : SheafPolynomialModel Y S.obj m d) (B' : SheafPolynomialModel Y T.obj n e)
-    (H : SheafPolynomialChange i A B) (K : SheafPolynomialChange i A' B')
-    (a : (LocallyFreePolynomialModels.ofBounded A).pullback f ≅ LocallyFreePolynomialModels.ofBounded A')
-    (b : (LocallyFreePolynomialModels.ofBounded B).pullback f ≅ LocallyFreePolynomialModels.ofBounded B')
-    (recovery : ∀ s, (Scheme.Modules.pullback f).map (H.onSort s) =
-      a.hom.onSort s ≫ K.onSort s ≫ b.inv.onSort (i.onSort s)) :
-    (fun {p : Prop} (_ : p) => p) (
-      nativeTotalRecoverySquare f
-          (boundedSheafPolynomialPrimitiveEdge (S := S) (T := T) i A B H)
-          (LocallyFreePolynomialModels.ofBounded A') (LocallyFreePolynomialModels.ofBounded B')
-          (nativeBoundedStateRow (i := i) (A' := A') (B' := B') (K := K))
-          (nativeBoundedEndpointARow (f := f) (A := A) (A' := A') (a := a))
-          (nativeBoundedEndpointBRow (f := f) (B := B) (B' := B') (b := b))
-          (fun s => nativeBoundedRawRecovery (f := f) (i := i) (A := A) (B := B)
-            (A' := A') (B' := B') (H := H) (K := K) (a := a) (b := b) (recovery := recovery) s)) :=
-  nativeTotalRecoverySquare f
-    (boundedSheafPolynomialPrimitiveEdge (S := S) (T := T) i A B H)
-    (LocallyFreePolynomialModels.ofBounded A') (LocallyFreePolynomialModels.ofBounded B')
-    (nativeBoundedStateRow (i := i) (A' := A') (B' := B') (K := K))
-    (nativeBoundedEndpointARow (f := f) (A := A) (A' := A') (a := a))
-    (nativeBoundedEndpointBRow (f := f) (B := B) (B' := B') (b := b))
-    (fun s => nativeBoundedRawRecovery (f := f) (i := i) (A := A) (B := B)
-      (A' := A') (B' := B') (H := H) (K := K) (a := a) (b := b) (recovery := recovery) s)
 
 /-- Forgetting the bound and the model pullback equality retain the entire original counit hom component. -/
 theorem nativeBoundedPullbackCounit_hom_onSort {X Y : Scheme.{u}}
@@ -641,26 +537,6 @@ private theorem nativeHom_onSort_proofArgs {X : Scheme.{u}} {T : Theory.{u}}
   cases sameRel
   cases samePartial
   rfl
-
-/-- The original whole local Hom is retained, using its original base equality before the accepted scalar recovery API. -/
-private theorem nativeWholeRecoverySquare {X Y : Scheme.{u}} (f : Y ⟶ X)
-    {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (H : A ⟶ B)
-    (A' : (sheafPolynomialDiagramSemantics Y).obj ⟨op A.base⟩)
-    (B' : (sheafPolynomialDiagramSemantics Y).obj ⟨op B.base⟩)
-    (K : (⟨A.base, A'⟩ : TotalCategory (sheafPolynomialDiagramSemantics Y)) ⟶ ⟨B.base, B'⟩)
-    (sameBase : K.base = H.base)
-    (a : ((nativePolynomialPullback f).obj A).fiber ≅ A')
-    (b : ((nativePolynomialPullback f).obj B).fiber ≅ B')
-    (recovery : ∀ s, HEq (((nativePolynomialPullback f).map H).fiber.onSort s)
-      (a.hom.onSort s ≫ K.fiber.onSort s ≫
-        (((sheafPolynomialDiagramSemantics Y).map K.base.op.toLoc).toFunctor.map b.inv).onSort s)) :
-    (nativePolynomialPullback f).map H ≫
-        ((Pseudofunctor.CoGrothendieck.ι (sheafPolynomialDiagramSemantics Y) B.base).mapIso b).hom =
-      ((Pseudofunctor.CoGrothendieck.ι (sheafPolynomialDiagramSemantics Y) A.base).mapIso a).hom ≫ K := by
-  rcases K with ⟨base, state⟩
-  dsimp only at sameBase
-  subst base
-  exact nativeTotalRecoverySquare f H A' B' state a b (fun s => eq_of_heq (recovery s))
 
 /-- The complete original whole square, with the same two actual endpoint isomorphisms. -/
 def nativeWholeRecoveryFormula {Y : Scheme.{u}}

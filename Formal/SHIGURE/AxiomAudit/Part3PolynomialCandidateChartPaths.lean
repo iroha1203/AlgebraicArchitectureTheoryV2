@@ -5,6 +5,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalPointP
 
 namespace SHIGURE.AxiomAudit.Part3PolynomialCandidateChartPaths
 
+/-- Mark the nonempty audit scope of the original polynomial chart paths. -/
 theorem scope_nonempty : True := True.intro
 
 #shigure_assert_standard_axioms_of [
@@ -149,7 +150,13 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.realizedPaths,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.realizedPaths_relations,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointOverlap.boundedGeneratorPullbackScalar,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointOverlap.boundedGeneratorPullbackSquare
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointOverlap.boundedGeneratorPullbackSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalSemantic_recovers,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalPoint_recovers,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalPointNamedRelations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalPointGenerator_readout,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalPointGeneratorSquare,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointLocal.OriginalPiExamples.originalBadRaw_rejected
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialCandidateChartPaths
