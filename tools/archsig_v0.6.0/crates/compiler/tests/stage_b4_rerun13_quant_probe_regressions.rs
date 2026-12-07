@@ -28,6 +28,7 @@ fn rerun13_r2_f1_fixed_cap_strong_kleene_absorption_diff_and_triage() {
     let schema = r#"
 schema R13R2F1Sch version 1 {
   entity Parent "pa" {
+    tag: Z "tag";
     mode: Z "mode";
     cap: Z "cap";
   }
@@ -678,8 +679,16 @@ law R5CompLaw using R5CompSch {
     let mut v2_lines = Vec::new();
     for i in 1..=12 {
         let cap_after = if i == 1 { 12 } else { 10 };
-        let w_after = if i >= 3 { 5 } else { 3 };
-        let ctag = if i == 1 { 1 } else { 2 };
+        let w_after = if i == 1 || i >= 3 { 5 } else { 3 };
+        let ctag_before = if i == 1 { 0 } else { 2 };
+        let ctag_after = if i == 1 { 1 } else { 2 };
+        let ck_val = if i == 1 {
+            11
+        } else if i == 2 {
+            4
+        } else {
+            3
+        };
         v1_lines.push(format!(
             "    subject p{i}: Parent {{ mode = 0; tag = {i}; cap = 10; }}"
         ));
@@ -687,7 +696,7 @@ law R5CompLaw using R5CompSch {
             "    subject s{i}: Sub owned by p{i} {{ from = @v1/p{i}; to = @v1/p{i}; tag = {i}; w = 3; }}"
         ));
         v1_lines.push(format!(
-            "    subject ch{i}: Child {{ parent = @v1/p{i}; tag = {ctag}; k = 3; }}"
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; tag = {ctag_before}; k = {ck_val}; }}"
         ));
         v2_lines.push(format!(
             "    subject p{i}: Parent {{ mode = {}; tag = {i}; cap = {cap_after}; }}",
@@ -697,8 +706,14 @@ law R5CompLaw using R5CompSch {
             "    subject s{i}: Sub owned by p{i} {{ from = @v2/p{i}; to = @v2/p{i}; tag = {i}; w = {w_after}; }}"
         ));
         v2_lines.push(format!(
-            "    subject ch{i}: Child {{ parent = @v2/p{i}; tag = {ctag}; k = {}; }}",
-            if i == 2 { 4 } else { 3 }
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; tag = {ctag_after}; k = {}; }}",
+            if i == 1 {
+                11
+            } else if i == 2 {
+                4
+            } else {
+                3
+            }
         ));
     }
     let map = format!(
@@ -760,11 +775,23 @@ archmap R5CompModeMap using R5CompSch {
         source_freshness: SourceFreshness::Fresh,
     };
 
-    // comp_tag / view_if_isol / nested_col: all must finish under max_enum_points=64 and isolate unrelated subtrees
-    for (target, unexpected) in [
-        ("R5CompLaw.comp_tag", &["p2.cap", "s2.w"][..]),
-        ("R5CompLaw.nested_col", &["p2.cap", "s2.w"][..]),
-        ("R5CompLaw.view_if_isol", &["p3.cap", "ch3.k"][..]),
+    // comp_tag / view_if_isol / nested_col: all must finish under max_enum_points=64, include positive subtree witnesses, and isolate unrelated subtrees
+    for (target, expected, unexpected) in [
+        (
+            "R5CompLaw.comp_tag",
+            &["p1.cap", "s1.w"][..],
+            &["p2.cap", "s2.w"][..],
+        ),
+        (
+            "R5CompLaw.nested_col",
+            &["p1.cap", "s1.w"][..],
+            &["p2.cap", "s2.w"][..],
+        ),
+        (
+            "R5CompLaw.view_if_isol",
+            &["p1.cap", "ch1.tag"][..],
+            &["p3.cap", "ch3.k"][..],
+        ),
     ] {
         let (env, ev) = compile_and_run_diff(
             &ctx,
@@ -779,6 +806,12 @@ archmap R5CompModeMap using R5CompSch {
         .unwrap();
         assert_eq!(env.verdict, Verdict::Established, "{target}: {env:?}");
         let cone = cone_strs(&ev);
+        for e in expected {
+            assert!(
+                cone.iter().any(|s| s == e),
+                "{target} missing expected `{e}`: {cone:?}"
+            );
+        }
         for u in unexpected {
             assert!(
                 !cone.iter().any(|s| s == u),
@@ -786,4 +819,181 @@ archmap R5CompModeMap using R5CompSch {
             );
         }
     }
+}
+
+#[test]
+fn r6_f1_f2_let_mixed_guard_and_recursive_mixed_view_args() {
+    let schema = r#"
+schema R6MixedSch version 1 {
+  data Depth "depth" {
+    Zero "z";
+    Succ(Depth) "s";
+  }
+  entity Parent "pa" {
+    tag: Z "tag";
+    mode: Z "mode";
+    cap1: Z "cap1";
+    cap2: Z "cap2";
+    unused: Z "unused";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    flag: Bool "flag";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R6MixedLaw using R6MixedSch {
+  view is_eligible_x(c: Child, unused: Z): Bool = c.flag;
+  view check_cond(cond: Bool, c: Child, cap: Z): Bool =
+    match cond {
+      false => true;
+      true => c.k <= cap;
+    };
+  view rec_mix(d: Depth, m1: Z, m2: Z, c: Child): Bool =
+    match d {
+      Zero => c.k <= m1;
+      Succ(sub) => rec_mix(sub, m2, 0, c);
+    };
+  invariant required let_mixed_match(p: Parent) {
+    forall c: Child .
+      let cond = (if c.flag then (p.mode == 1) else false) in
+      match cond {
+        false => true;
+        true => c.k <= p.cap1;
+      }
+  }
+  invariant required view_arg_mixed_match(p: Parent) {
+    forall c: Child . check_cond(if c.flag then (p.mode == 1) else false, c, p.cap1)
+  }
+  invariant required unused_view_arg(p: Parent) {
+    forall c: Child .
+      if (c.parent.tag == p.tag) and is_eligible_x(c, p.unused) then c.k <= 20 else true
+  }
+  invariant required rec_mix_guard(p: Parent) {
+    forall c: Child .
+      if rec_mix(Succ(Zero), p.cap1, p.cap2, c) then c.k <= p.cap1 else true
+  }
+}
+"#;
+    let mut v1_small = Vec::new();
+    let mut v2_small = Vec::new();
+    for i in 1..=3 {
+        let mode_after = if i == 2 { 1 } else { 0 };
+        let cap1_after = if i == 2 { 20 } else { 5 };
+        let cap2_after = if i == 2 { 20 } else { 10 };
+        let k_val = if i == 2 { 15 } else { 4 };
+        v1_small.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; mode = 0; cap1 = 5; cap2 = 10; unused = 0; }}"
+        ));
+        v1_small.push(format!(
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; flag = true; k = {k_val}; }}"
+        ));
+        v2_small.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; mode = {mode_after}; cap1 = {cap1_after}; cap2 = {cap2_after}; unused = {i}; }}"
+        ));
+        v2_small.push(format!(
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; flag = true; k = {k_val}; }}"
+        ));
+    }
+    let map_small = format!(
+        "archmap R6MixedSmallMap using R6MixedSch {{\n  origin o1 observed via runtime_observation @ \"r6s.rs:1\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_small.join("\n"),
+        v2_small.join("\n")
+    );
+    let ir_small = compile_inline(schema, law, &map_small);
+    let ctx_small = CompileCtx {
+        ir: &ir_small,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    let mut v1_lines = Vec::new();
+    let mut v2_lines = Vec::new();
+    for i in 1..=12 {
+        let unused_after = if i == 3 { 0 } else { i };
+        let k_after = if i == 3 { 4 } else { 5 };
+        v1_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; mode = 0; cap1 = 5; cap2 = 10; unused = 0; }}"
+        ));
+        v1_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; flag = true; k = 4; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; mode = 0; cap1 = 5; cap2 = 10; unused = {unused_after}; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; flag = true; k = {k_after}; }}"
+        ));
+    }
+    let map = format!(
+        "archmap R6MixedMap using R6MixedSch {{\n  origin o1 observed via runtime_observation @ \"r6m.rs:1\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_lines.join("\n"),
+        v2_lines.join("\n")
+    );
+    let mut ir = compile_inline(schema, law, &map);
+    ir.limits.max_enum_points = 64;
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // F1 + F2b: mixed let, mixed view-arg match, and recursive arg-swap view guard
+    for (target, expected) in [
+        ("R6MixedLaw.let_mixed_match", &["p2.mode", "p2.cap1"][..]),
+        (
+            "R6MixedLaw.view_arg_mixed_match",
+            &["p2.mode", "p2.cap1"][..],
+        ),
+        ("R6MixedLaw.rec_mix_guard", &["p2.cap2", "p2.cap1"][..]),
+    ] {
+        let (env, ev) = compile_and_run_diff(
+            &ctx_small,
+            &DiffRequest {
+                mode: DiffMode::Snapshots,
+                base_snapshot: Some("v1".to_owned()),
+                target_snapshot: Some("v2".to_owned()),
+                targets: vec![target.to_owned()],
+                ..DiffRequest::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(env.verdict, Verdict::Established, "{target}: {env:?}");
+        let cone = cone_strs(&ev);
+        for e in expected {
+            assert!(
+                cone.iter().any(|s| s == e),
+                "{target} expected `{e}` in cone: {cone:?}"
+            );
+        }
+    }
+
+    // F2a: unused_view_arg ignores p{i}.unused, isolating all 11 varying subtrees under max_enum_points=64 and excluding unchanged p3/ch3
+    let (e2, ev2) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R6MixedLaw.unused_view_arg".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e2.verdict, Verdict::Established, "{e2:?}");
+    let c2 = cone_strs(&ev2);
+    assert!(
+        c2.iter().any(|s| s == "p1.unused") && c2.iter().any(|s| s == "ch1.k"),
+        "unused_view_arg missing p1.unused/ch1.k: {c2:?}"
+    );
+    assert!(
+        !c2.iter().any(|s| s == "p3.unused" || s == "ch3.k"),
+        "unused_view_arg leaked unchanged p3/ch3: {c2:?}"
+    );
 }

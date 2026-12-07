@@ -508,13 +508,19 @@ fn probe_deferred_quant_subjects(
             let Some(second) = outcomes2.first() else {
                 return Ok(Vec::new());
             };
-            let InvariantStatus::Undetermined { missing_slots, .. } = &second.status else {
+            let InvariantStatus::Undetermined {
+                code,
+                missing_slots,
+                ..
+            } = &second.status
+            else {
                 return Ok(Vec::new());
             };
-            Ok(filter_deferred_reaching_missing(
+            Ok(handle_probe_undetermined(
                 sctx,
                 deferred,
                 penv,
+                *code,
                 missing_slots,
             ))
         }
@@ -522,25 +528,34 @@ fn probe_deferred_quant_subjects(
             code,
             missing_slots,
             ..
-        } => {
-            let missing_hits_branch_guard = missing_slots.iter().any(|(_, sid, fname)| {
-                penv.visited.contains(sid)
-                    && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
-            });
-            if (*code != UndeterminedCode::UnobservedDependency && missing_slots.is_empty())
-                || (sctx.info.has_unscoped_branch_in_quant && !missing_slots.is_empty())
-                || missing_hits_branch_guard
-            {
-                return Ok(deferred.to_vec());
-            }
-            Ok(filter_deferred_reaching_missing(
-                sctx,
-                deferred,
-                penv,
-                missing_slots,
-            ))
-        }
+        } => Ok(handle_probe_undetermined(
+            sctx,
+            deferred,
+            penv,
+            *code,
+            missing_slots,
+        )),
     }
+}
+
+fn handle_probe_undetermined(
+    sctx: &SubjectCollectCtx<'_>,
+    deferred: &[String],
+    penv: &ProbeEnv<'_>,
+    code: UndeterminedCode,
+    missing_slots: &BTreeSet<(String, String, String)>,
+) -> Vec<String> {
+    let missing_hits_branch_guard = missing_slots.iter().any(|(_, sid, fname)| {
+        penv.visited.contains(sid)
+            && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
+    });
+    if (code != UndeterminedCode::UnobservedDependency && missing_slots.is_empty())
+        || (sctx.info.has_unscoped_branch_in_quant && !missing_slots.is_empty())
+        || missing_hits_branch_guard
+    {
+        return deferred.to_vec();
+    }
+    filter_deferred_reaching_missing(sctx, deferred, penv, missing_slots)
 }
 
 fn filter_deferred_reaching_missing(
