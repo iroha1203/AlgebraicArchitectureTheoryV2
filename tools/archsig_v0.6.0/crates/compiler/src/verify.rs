@@ -20,10 +20,9 @@ use archsig_eval::{
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrResult, MissingSlot, ProofScopeKind,
-    ResponseEnvelope, Severity, Verdict, WireJson,
+    BackendKind, EvidenceDoc, Finding, FindingKind, InvariantRole, IrError, IrResult, MissingSlot,
+    ProofScopeKind, ResponseEnvelope, Severity, Verdict, WireJson,
 };
-use archsig_lang::ast::law::InvariantRole;
 use std::collections::BTreeMap;
 
 /// `archsig verify` 実行要求。

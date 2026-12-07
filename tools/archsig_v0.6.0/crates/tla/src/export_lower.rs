@@ -16,7 +16,7 @@ pub(crate) struct CollectFieldsInput<'a> {
     pub(crate) snap: &'a IrSnapshot,
     pub(crate) subject: &'a IrSubject,
     pub(crate) entity_full: &'a str,
-    pub(crate) overrides: Option<&'a BTreeMap<(String, String), IrValue>>,
+    pub(crate) overrides: Option<&'a BTreeMap<(String, String), Option<IrValue>>>,
     pub(crate) req: &'a TlaExportRequest,
 }
 
@@ -75,11 +75,14 @@ pub(crate) fn collect_export_fields(
     for (short_name, fstate) in &subject.fields {
         let full_name = format!("{entity_full}.{short_name}");
         let ov_val = overrides.and_then(|ov| ov.get(&(subject.id.clone(), short_name.clone())));
-        let eff = ov_val.or(match fstate {
-            FieldState::Known { value, .. } => Some(value),
-            FieldState::Missing { .. } => None,
-        });
-        let Some(val) = eff.filter(|v| !matches!(v, IrValue::Missing)) else {
+        let eff = match ov_val {
+            Some(opt) => opt.as_ref(),
+            None => match fstate {
+                FieldState::Known { value, .. } => Some(value),
+                FieldState::Missing { .. } => None,
+            },
+        };
+        let Some(val) = eff else {
             return Err(IrError::invalid(
                 "unobserved_field",
                 format!(
@@ -336,7 +339,7 @@ pub(crate) fn translate_operations(
             data_types: &ir.object_model.data_types,
         };
         let mut conjuncts = Vec::new();
-        if let Some(g) = &op.raw_ast.when_expr {
+        if let Some(g) = &op.when_expr {
             collect_called_view_qnames(g, &op.module, &ir.visibility_cover.views, used_views);
             conjuncts.push(
                 translate_expr(&ctx, g)
@@ -344,7 +347,7 @@ pub(crate) fn translate_operations(
             );
         }
         let mut updated_vars = BTreeSet::new();
-        for pa in &op.raw_ast.post_assigns {
+        for pa in &op.post_assigns {
             if &pa.target != entity_param {
                 return Err(IrError::unsupported(
                     "unsupported_post_assign",
@@ -461,14 +464,14 @@ pub(crate) fn translate_invariants(
             data_types: &ir.object_model.data_types,
         };
         collect_called_view_qnames(
-            &inv.raw_ast.body,
+            &inv.body,
             &inv.module,
             &ir.visibility_cover.views,
             used_views,
         );
-        let body_tla = translate_expr(&ctx, &inv.raw_ast.body)
+        let body_tla = translate_expr(&ctx, &inv.body)
             .map_err(|msg| IrError::unsupported("unsupported_expr", msg))?;
-        let full_tla = if let Some(g) = &inv.raw_ast.when_expr {
+        let full_tla = if let Some(g) = &inv.when_expr {
             collect_called_view_qnames(g, &inv.module, &ir.visibility_cover.views, used_views);
             let g_tla = translate_expr(&ctx, g)
                 .map_err(|msg| IrError::unsupported("unsupported_expr", msg))?;

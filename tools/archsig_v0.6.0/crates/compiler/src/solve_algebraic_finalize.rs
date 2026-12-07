@@ -479,35 +479,11 @@ pub(crate) fn extract_affine_z(
     eqs: &[Poly<BigInt>],
     num_vars: usize,
 ) -> (Vec<Vec<BigInt>>, Vec<BigInt>) {
-    let mut matrix = Vec::with_capacity(eqs.len());
-    let mut rhs = Vec::with_capacity(eqs.len());
-    for poly in eqs {
-        let mut row = vec![BigInt::zero(); num_vars];
-        let mut constant = BigInt::zero();
-        for (mono, coeff) in poly.terms() {
-            if mono.is_one() {
-                constant = coeff.clone();
-            } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
-                row[idx] = coeff.clone();
-            }
-        }
-        matrix.push(row);
-        rhs.push(-constant);
-    }
-    (matrix, rhs)
+    crate::poly_lower::polys_to_affine_rows(eqs, num_vars, &BigInt::zero())
 }
 
 pub(crate) fn affine_row_from_poly_q(poly: &Poly<Rat>, num_vars: usize) -> (Vec<Rat>, Rat) {
-    let mut row = vec![Rat::zero(); num_vars];
-    let mut constant = Rat::zero();
-    for (mono, coeff) in poly.terms() {
-        if mono.is_one() {
-            constant = coeff.clone();
-        } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
-            row[idx] = coeff.clone();
-        }
-    }
-    (row, -constant)
+    crate::poly_lower::affine_row_from_poly(poly, num_vars, &Rat::zero())
 }
 
 pub(crate) fn lift_poly_z_to_q(poly: &Poly<BigInt>) -> Poly<Rat> {

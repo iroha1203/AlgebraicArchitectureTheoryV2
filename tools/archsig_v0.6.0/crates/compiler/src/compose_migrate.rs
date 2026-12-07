@@ -13,10 +13,10 @@ use crate::shigure_bridge::{
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, NextAction,
-    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrMigrationClause,
+    IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict,
+    WireJson,
 };
-use archsig_lang::ast::law::MigrationClause;
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::migration_plan::{
     MigrationPlanTaskSpec, NamedBridgeEdgeSpec, NamedBridgesSpec, StateGraphEdgeSpec,
@@ -97,17 +97,17 @@ pub fn run_migrate(
     let mut phases: Vec<(String, u64)> = Vec::new();
     let mut bridges = Vec::new();
     let mut steps = Vec::new();
-    for cl in &mig.raw_ast.clauses {
+    for cl in &mig.clauses {
         match cl {
-            MigrationClause::Phase { id, resource, .. } => {
+            IrMigrationClause::Phase { id, resource, .. } => {
                 phases.push((id.clone(), resource.unwrap_or(0)));
             }
-            MigrationClause::Bridge {
+            IrMigrationClause::Bridge {
                 id, left, right, ..
             } => {
                 bridges.push((id.clone(), left.clone(), right.clone()));
             }
-            MigrationClause::Step {
+            IrMigrationClause::Step {
                 id,
                 from_phase,
                 to_phase,

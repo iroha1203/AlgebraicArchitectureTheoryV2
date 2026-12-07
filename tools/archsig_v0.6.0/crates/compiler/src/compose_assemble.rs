@@ -18,10 +18,9 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind,
-    IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson,
+    InvariantRole, IrError, IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::law::InvariantRole;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn run_assemble(

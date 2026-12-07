@@ -10,13 +10,21 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SnapshotOverlay {
     pub snapshot_id: Option<String>,
-    pub overrides: BTreeMap<(String, String), IrValue>,
+    pub overrides: BTreeMap<(String, String), Option<IrValue>>,
     pub override_provenance: BTreeMap<(String, String), ProvenanceRef>,
     pub source_handle: Option<String>,
     pub candidate_index: Option<usize>,
 }
 
 impl SnapshotOverlay {
+    pub fn insert_known(&mut self, key: (String, String), val: IrValue) {
+        self.overrides.insert(key, Some(val));
+    }
+
+    pub fn insert_missing(&mut self, key: (String, String)) {
+        self.overrides.insert(key, None);
+    }
+
     pub fn get_field<'a>(
         &'a self,
         ir: &'a UnifiedIr,
@@ -24,22 +32,16 @@ impl SnapshotOverlay {
         subject_id: &str,
         field_name: &str,
     ) -> Option<&'a IrValue> {
-        if let Some(v) = self
+        if let Some(opt_v) = self
             .overrides
             .get(&(subject_id.to_owned(), field_name.to_owned()))
         {
-            return match v {
-                IrValue::Missing => None,
-                other => Some(other),
-            };
+            return opt_v.as_ref();
         }
         let snap = ir.object_model.snapshots.get(snapshot_id)?;
         let subj = snap.subjects.get(subject_id)?;
         match subj.fields.get(field_name)? {
-            FieldState::Known { value, .. } => match value {
-                IrValue::Missing => None,
-                other => Some(other),
-            },
+            FieldState::Known { value, .. } => Some(value),
             FieldState::Missing { .. } => None,
         }
     }
@@ -90,17 +92,24 @@ pub fn extract_overlay_from_handle(
             let raw_val = obj
                 .get("value")
                 .ok_or_else(|| EvalError::invalid("assignment missing `value`"))?;
-            let ir_val = decode_wire_ir_value(raw_val)?;
+            let ir_val = decode_wire_opt_ir_value(raw_val)?;
             overlay.overrides.insert((subject, field), ir_val);
         }
     }
     Ok(overlay)
 }
 
-/// `IrValue` を型・タグを失わずに `WireJson` へ直列化する（`Missing` / `Unit` / `0` / `None` 分離）。
+/// 候補オーバーレイ値 (`Option<IrValue>`) を `WireJson` へ直列化する (`None` = `"missing"`)。
+pub fn encode_opt_ir_value(val: Option<&IrValue>) -> WireJson {
+    match val {
+        Some(v) => encode_ir_value(v),
+        None => WireJson::obj([("kind", WireJson::Str("missing".to_owned()))]),
+    }
+}
+
+/// `IrValue` を型・タグを失わずに `WireJson` へ直列化する（`Unit` / `0` / `None` 分離）。
 pub fn encode_ir_value(val: &IrValue) -> WireJson {
     match val {
-        IrValue::Missing => WireJson::obj([("kind", WireJson::Str("missing".to_owned()))]),
         IrValue::Unit => WireJson::obj([("kind", WireJson::Str("unit".to_owned()))]),
         IrValue::Bool(b) => WireJson::obj([
             ("kind", WireJson::Str("bool".into())),
@@ -183,6 +192,22 @@ pub fn encode_ir_value(val: &IrValue) -> WireJson {
     }
 }
 
+/// タグ付き `WireJson` から `Option<IrValue>` を厳密復元する (`"missing"` は `None`)。
+pub fn decode_wire_opt_ir_value(v: &WireJson) -> EvalResult<Option<IrValue>> {
+    let obj = v
+        .as_obj("IrValue")
+        .map_err(|e| EvalError::invalid(e.message))?;
+    let kind = obj
+        .get("kind")
+        .and_then(|x| x.as_str("IrValue.kind").ok())
+        .ok_or_else(|| EvalError::invalid("IrValue missing `kind`"))?;
+    if kind == "missing" {
+        Ok(None)
+    } else {
+        decode_wire_ir_value(v).map(Some)
+    }
+}
+
 /// タグ付き `WireJson` から `IrValue` を厳密復元する。
 pub fn decode_wire_ir_value(v: &WireJson) -> EvalResult<IrValue> {
     let obj = v
@@ -193,7 +218,9 @@ pub fn decode_wire_ir_value(v: &WireJson) -> EvalResult<IrValue> {
         .and_then(|x| x.as_str("IrValue.kind").ok())
         .ok_or_else(|| EvalError::invalid("IrValue missing `kind`"))?;
     match kind {
-        "missing" => Ok(IrValue::Missing),
+        "missing" => Err(EvalError::invalid(
+            "unexpected `missing` where concrete IrValue was required",
+        )),
         "unit" => Ok(IrValue::Unit),
         "none" => Ok(IrValue::None),
         "bool" => Ok(IrValue::Bool(

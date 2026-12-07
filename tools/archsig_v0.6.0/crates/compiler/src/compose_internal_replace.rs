@@ -15,10 +15,9 @@ use crate::shigure_bridge::{
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, IrError, IrInvariant, IrResult, IrSnapshot,
-    ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, IrCorrClause, IrError, IrInvariant, IrResult,
+    IrSnapshot, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
 };
-use archsig_lang::ast::law::CorrClause;
 use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::scalar::Rat;
 use archsig_shigure::ir::open_repair::{
@@ -120,7 +119,7 @@ pub fn run_internal_replace(
     let all_exprs: Vec<_> = before_invs
         .iter()
         .chain(after_invs.iter())
-        .map(|i| &i.raw_ast.body)
+        .map(|i| &i.body)
         .collect();
     let mut dom_params = Vec::new();
     extend_inv_params(&before_invs, &mut dom_params);
@@ -200,14 +199,7 @@ pub fn run_internal_replace(
         for (sid, subj) in &snap.subjects {
             for (fld, fs) in &subj.fields {
                 let tf = (subj.type_qname.clone(), fld.clone());
-                let is_missing = fs.is_missing()
-                    || matches!(
-                        fs,
-                        archsig_ir::FieldState::Known {
-                            value: archsig_ir::IrValue::Missing,
-                            ..
-                        }
-                    );
+                let is_missing = fs.is_missing();
                 if is_missing
                     && (shared_type_fields.contains(&tf)
                         || before_fields.contains(&tf)
@@ -509,7 +501,7 @@ fn lower_side_laws(
     } = args;
     let mut out = Vec::new();
     for inv in invs {
-        if inv.raw_ast.when_expr.is_some() {
+        if inv.when_expr.is_some() {
             return Err((
                 UndeterminedCode::ApplicabilityConditionNotMet,
                 format!(
@@ -564,7 +556,7 @@ fn lower_side_laws(
             post_field_vars: BTreeMap::new(),
             arg_vars: BTreeMap::new(),
         };
-        match formula_to_poly_equations(&inv.raw_ast.body, &env) {
+        match formula_to_poly_equations(&inv.body, &env) {
             Ok(polys) => {
                 for (ei, poly) in polys.into_iter().enumerate() {
                     if is_nonlinear_poly_expr(&poly) {
@@ -611,7 +603,7 @@ fn build_strict_iso_from_corrs(
         return Ok(Ok(None));
     }
     let corr = resolve_correspondence_ir(ir, &req.correspondences[0])?;
-    let Some(lp) = corr.raw_ast.left_params.first() else {
+    let Some((lp_name, _)) = corr.left_params.first() else {
         return Ok(Ok(None));
     };
     let Some(ltq) = corr
@@ -640,7 +632,7 @@ fn build_strict_iso_from_corrs(
             } else {
                 ir_slot_var("b", ltq, &fdecl.name)
             };
-            fvars.insert((lp.name.clone(), fdecl.name.clone()), PolyExpr::state(&vn));
+            fvars.insert((lp_name.clone(), fdecl.name.clone()), PolyExpr::state(&vn));
         }
     }
     let penv = PolyLowerEnv {
@@ -649,7 +641,7 @@ fn build_strict_iso_from_corrs(
         module_name: &corr.module,
         domain: domain.clone(),
         var_polys: BTreeMap::new(),
-        entity_params: BTreeSet::from([lp.name.clone()]),
+        entity_params: BTreeSet::from([lp_name.clone()]),
         field_vars: fvars,
         post_field_vars: BTreeMap::new(),
         arg_vars: BTreeMap::new(),
@@ -657,8 +649,8 @@ fn build_strict_iso_from_corrs(
 
     let mut forward = BTreeMap::new();
     let mut backward = BTreeMap::new();
-    for cl in &corr.raw_ast.clauses {
-        if let CorrClause::Lift { field, expr, .. } = cl {
+    for cl in &corr.clauses {
+        if let IrCorrClause::Lift { field, expr, .. } = cl {
             let av = ir_slot_var("a", rtq, field);
             if !after_internal.contains(&av) {
                 continue;

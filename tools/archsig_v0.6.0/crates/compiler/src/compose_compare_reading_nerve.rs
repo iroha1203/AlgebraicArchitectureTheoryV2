@@ -1,13 +1,16 @@
 //! `compose --compare-reading` 用 Čech 神経構成・対応写像・Law 整合検査ヘルパ。
 
-use crate::poly_lower::{PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations};
+use crate::poly_lower::{
+    PolyLowerEnv, entity_or_arrow_qname, formula_to_poly_equations, polys_to_affine_rows,
+};
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_eval::expr::{EvalCtx, eval_guarded_formula};
 use archsig_eval::value_ops::{EvalTrace, EvalVal, SlotKey};
-use archsig_ir::{IrCorrespondence, IrInvariant, IrSnapshot, IrValue, UndeterminedCode, UnifiedIr};
-use archsig_lang::ast::expr::ExprKind;
-use archsig_lang::ast::law::CorrClause;
+use archsig_ir::{
+    IrCorrClause, IrCorrespondence, IrInvariant, IrSnapshot, IrValue, TypedExprKind,
+    UndeterminedCode, UnifiedIr,
+};
 use archsig_shigure::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use archsig_shigure::algebra::linear::{AffineSolutionZ, solve_affine_z};
 use archsig_shigure::algebra::poly::Poly;
@@ -230,23 +233,23 @@ pub(crate) fn build_reading_graphs_and_maps(
             .get(1)
             .and_then(|(_, t)| entity_or_arrow_qname(t))
             .map(ToOwned::to_owned);
-        let lp_name = c.raw_ast.left_params.first().map(|p| p.name.as_str());
-        let rp_name = c.raw_ast.right_params.first().map(|p| p.name.as_str());
-        for cl in &c.raw_ast.clauses {
-            if let CorrClause::Map { left, right, .. } = cl
+        let lp_name = c.left_params.first().map(|(n, _)| n.as_str());
+        let rp_name = c.right_params.first().map(|(n, _)| n.as_str());
+        for cl in &c.clauses {
+            if let IrCorrClause::Map { left, right } = cl
                 && let (
-                    ExprKind::FieldAccess {
+                    TypedExprKind::FieldAccess {
                         target: lt,
                         field: lf,
                         ..
                     },
-                    ExprKind::FieldAccess {
+                    TypedExprKind::FieldAccess {
                         target: rt,
                         field: rf,
                         ..
                     },
                 ) = (&left.kind, &right.kind)
-                && let (ExprKind::Var(ln), ExprKind::Var(rn)) = (&lt.kind, &rt.kind)
+                && let (TypedExprKind::Var(ln), TypedExprKind::Var(rn)) = (&lt.kind, &rt.kind)
                 && Some(ln.as_str()) == lp_name
                 && Some(rn.as_str()) == rp_name
                 && let (Some(ltq), Some(rtq)) = (&lp_tq, &rp_tq)
@@ -429,7 +432,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
      -> Result<Vec<(String, PolyExpr)>, String> {
         let mut out = Vec::new();
         for inv in invs {
-            if inv.raw_ast.when_expr.is_some() {
+            if inv.when_expr.is_some() {
                 return Err(format!(
                     "compare-reading does not support conditional `when` guard on invariant `{}`",
                     inv.qname
@@ -470,7 +473,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            let polys = formula_to_poly_equations(&inv.raw_ast.body, &penv).map_err(|e| {
+            let polys = formula_to_poly_equations(&inv.body, &penv).map_err(|e| {
                 format!("invariant `{}` lowering failed: {}", inv.qname, e.message())
             })?;
             for pe in polys {
@@ -610,29 +613,6 @@ pub(crate) fn check_law_compatibility_and_readouts(
         law_names,
         per_law_values,
     }
-}
-
-fn polys_to_affine_rows<C: RingCoeff>(
-    polys: &[Poly<C>],
-    n: usize,
-    zero: &C,
-) -> (Vec<Vec<C>>, Vec<C>) {
-    let mut mat = Vec::with_capacity(polys.len());
-    let mut rhs = Vec::with_capacity(polys.len());
-    for poly in polys {
-        let mut row = vec![zero.zero_like(); n];
-        let mut const_term = zero.zero_like();
-        for (mono, coeff) in poly.terms() {
-            if mono.is_one() {
-                const_term = coeff.clone();
-            } else if let Some(idx) = mono.exps().iter().position(|&e| e > 0) {
-                row[idx] = coeff.clone();
-            }
-        }
-        mat.push(row);
-        rhs.push(const_term.neg_ref());
-    }
-    (mat, rhs)
 }
 
 fn check_affine_field_compat<C: FieldCoeff + Display>(
@@ -908,8 +888,8 @@ fn eval_inv_violation_on_snap(
         let mut tr = EvalTrace::default();
         match eval_guarded_formula(
             &ectx,
-            inv.raw_ast.when_expr.as_ref(),
-            &inv.raw_ast.body,
+            inv.when_expr.as_ref(),
+            &inv.body,
             &env,
             &mut tr,
         ) {
@@ -923,16 +903,6 @@ fn eval_inv_violation_on_snap(
                         inv.qname, snap.id
                     ),
                     missing_slots,
-                );
-            }
-            Ok(EvalVal::Known(IrValue::Missing)) => {
-                return SnapViolation::Undet(
-                    UndeterminedCode::UnobservedDependency,
-                    format!(
-                        "missing value encountered evaluating `{}` on `{}.{sid}`",
-                        inv.qname, snap.id
-                    ),
-                    BTreeSet::new(),
                 );
             }
             Ok(other) => {

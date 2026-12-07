@@ -2,8 +2,10 @@
 
 use crate::repair_decomp::DecomposedRepairArgs;
 use crate::repair_helpers::{FixedViewBaseline, type_qname};
-use archsig_ir::{FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, UnifiedIr};
-use archsig_lang::ast::expr::{Expr, ExprKind, QuantDomain};
+use archsig_ir::{
+    FieldState, IrChange, IrInvariant, IrSnapshot, IrValue, TypedExpr, TypedExprKind,
+    TypedQuantDomain, UnifiedIr, visit_typed_expr,
+};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub(crate) struct DisjointSet {
@@ -63,125 +65,31 @@ fn collect_subject_refs(val: &IrValue, snap_id: &str, out: &mut Vec<String>) {
 
 fn collect_quant_domain_types(
     ir: &UnifiedIr,
-    expr: &Expr,
-    using_schemas: &[String],
+    expr: &TypedExpr,
     visited_views: &mut BTreeSet<String>,
     out_types: &mut BTreeSet<String>,
 ) {
-    match &expr.kind {
-        ExprKind::Quant { domain, body, .. } => {
-            match domain {
-                QuantDomain::Collection(c) => {
-                    collect_quant_domain_types(ir, c, using_schemas, visited_views, out_types);
-                }
-                QuantDomain::Type(ty) => {
-                    if let Ok(rty) = crate::verify_eval::resolve_quant_type(ty, using_schemas, ir)
-                        && let Some(tq) = type_qname(&rty)
-                    {
-                        out_types.insert(tq);
-                    }
-                }
-            }
-            collect_quant_domain_types(ir, body, using_schemas, visited_views, out_types);
-        }
-        ExprKind::Var(name) => {
-            for (vq, view) in &ir.visibility_cover.views {
-                if view.name == *name && visited_views.insert(vq.clone()) {
-                    collect_quant_domain_types(
-                        ir,
-                        &view.raw_ast.body,
-                        using_schemas,
-                        visited_views,
-                        out_types,
-                    );
-                }
-            }
-        }
-        ExprKind::QualDecl(dref) => {
-            let joined = dref.joined();
-            if let Some(view) = ir.visibility_cover.views.get(&joined)
-                && visited_views.insert(joined)
-            {
-                collect_quant_domain_types(
-                    ir,
-                    &view.raw_ast.body,
-                    using_schemas,
-                    visited_views,
-                    out_types,
-                );
-            }
-        }
-        ExprKind::Some(inner)
-        | ExprKind::Annotated { expr: inner, .. }
-        | ExprKind::OwnedAll { owner: inner, .. }
-        | ExprKind::Count(inner)
-        | ExprKind::Sum(inner)
-        | ExprKind::Rem { expr: inner, .. }
-        | ExprKind::FieldAccess { target: inner, .. }
-        | ExprKind::TupleIndex { target: inner, .. }
-        | ExprKind::Pow { base: inner, .. }
-        | ExprKind::Unary { expr: inner, .. } => {
-            collect_quant_domain_types(ir, inner, using_schemas, visited_views, out_types);
-        }
-        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
-            for x in xs {
-                collect_quant_domain_types(ir, x, using_schemas, visited_views, out_types);
-            }
-        }
-        ExprKind::ListComp {
-            elem, iter, filter, ..
-        }
-        | ExprKind::SetComp {
-            elem, iter, filter, ..
-        } => {
-            collect_quant_domain_types(ir, iter, using_schemas, visited_views, out_types);
-            if let Some(f) = filter {
-                collect_quant_domain_types(ir, f, using_schemas, visited_views, out_types);
-            }
-            collect_quant_domain_types(ir, elem, using_schemas, visited_views, out_types);
-        }
-        ExprKind::Call { callee, args } => {
-            collect_quant_domain_types(ir, callee, using_schemas, visited_views, out_types);
-            for a in args {
-                collect_quant_domain_types(ir, a, using_schemas, visited_views, out_types);
-            }
-        }
-        ExprKind::Index { target, index }
-        | ExprKind::Binary {
-            lhs: target,
-            rhs: index,
+    let mut called_views = Vec::new();
+    visit_typed_expr(expr, &mut |node| match &node.kind {
+        TypedExprKind::Quant {
+            domain: TypedQuantDomain::Type(rty),
             ..
         } => {
-            collect_quant_domain_types(ir, target, using_schemas, visited_views, out_types);
-            collect_quant_domain_types(ir, index, using_schemas, visited_views, out_types);
-        }
-        ExprKind::Let { value, body, .. } => {
-            collect_quant_domain_types(ir, value, using_schemas, visited_views, out_types);
-            collect_quant_domain_types(ir, body, using_schemas, visited_views, out_types);
-        }
-        ExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            collect_quant_domain_types(ir, cond, using_schemas, visited_views, out_types);
-            collect_quant_domain_types(ir, then_branch, using_schemas, visited_views, out_types);
-            collect_quant_domain_types(ir, else_branch, using_schemas, visited_views, out_types);
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            collect_quant_domain_types(ir, scrutinee, using_schemas, visited_views, out_types);
-            for arm in arms {
-                collect_quant_domain_types(ir, &arm.body, using_schemas, visited_views, out_types);
+            if let Some(tq) = type_qname(rty) {
+                out_types.insert(tq);
             }
         }
-        ExprKind::Unit
-        | ExprKind::Bool(_)
-        | ExprKind::String(_)
-        | ExprKind::Int(_)
-        | ExprKind::Rat { .. }
-        | ExprKind::Fp(_)
-        | ExprKind::None
-        | ExprKind::Ctor(_) => {}
+        TypedExprKind::ViewCall { view_qname, .. } => {
+            called_views.push(view_qname.clone());
+        }
+        _ => {}
+    });
+    for vq in called_views {
+        if visited_views.insert(vq.clone())
+            && let Some(view) = ir.visibility_cover.views.get(&vq)
+        {
+            collect_quant_domain_types(ir, &view.body, visited_views, out_types);
+        }
     }
 }
 
@@ -193,21 +101,15 @@ struct CoupledConstraints {
 /// 1 つの不変条件について、パラメータ型と量化ドメイン型（`view` 展開込み・独立 `visited`）を収集する。
 pub(crate) fn invariant_support_types(
     ir: &UnifiedIr,
-    snap: &IrSnapshot,
+    _snap: &IrSnapshot,
     inv: &IrInvariant,
 ) -> (BTreeSet<String>, BTreeSet<String>) {
     let mut visited_views = BTreeSet::new();
     let mut quant_types = BTreeSet::new();
-    if let Some(w) = &inv.raw_ast.when_expr {
-        collect_quant_domain_types(ir, w, &snap.using_schemas, &mut visited_views, &mut quant_types);
+    if let Some(w) = &inv.when_expr {
+        collect_quant_domain_types(ir, w, &mut visited_views, &mut quant_types);
     }
-    collect_quant_domain_types(
-        ir,
-        &inv.raw_ast.body,
-        &snap.using_schemas,
-        &mut visited_views,
-        &mut quant_types,
-    );
+    collect_quant_domain_types(ir, &inv.body, &mut visited_views, &mut quant_types);
     let param_types: BTreeSet<String> = inv
         .entity_params
         .iter()
@@ -250,23 +152,11 @@ fn collect_coupled_type_groups(
 
     let mut ch_visited = BTreeSet::new();
     let mut ch_quant_types = BTreeSet::new();
-    if let Some(w) = &ch.raw_ast.when_expr {
-        collect_quant_domain_types(
-            ir,
-            w,
-            &snap.using_schemas,
-            &mut ch_visited,
-            &mut ch_quant_types,
-        );
+    if let Some(w) = &ch.when_expr {
+        collect_quant_domain_types(ir, w, &mut ch_visited, &mut ch_quant_types);
     }
     for g in &ch.goal_exprs {
-        collect_quant_domain_types(
-            ir,
-            g,
-            &snap.using_schemas,
-            &mut ch_visited,
-            &mut ch_quant_types,
-        );
+        collect_quant_domain_types(ir, g, &mut ch_visited, &mut ch_quant_types);
     }
     let ch_param_types: Vec<String> = ch
         .params
@@ -285,13 +175,7 @@ fn collect_coupled_type_groups(
     for fv in fixed_views {
         let mut fv_visited = BTreeSet::new();
         let mut fv_quant_types = BTreeSet::new();
-        collect_quant_domain_types(
-            ir,
-            &fv.view.raw_ast.body,
-            &snap.using_schemas,
-            &mut fv_visited,
-            &mut fv_quant_types,
-        );
+        collect_quant_domain_types(ir, &fv.view.body, &mut fv_visited, &mut fv_quant_types);
         let fv_param_types: Vec<String> = fv
             .view
             .params

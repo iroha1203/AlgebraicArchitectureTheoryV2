@@ -7,8 +7,7 @@ use crate::repair::GoalCheck;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, normalize_value_for_type, values_equal};
 use crate::verify_eval::{enumerate_domain_values, resolve_invariant, resolve_view_decl};
 use archsig_common::control::{Checkpoint, Control};
-use archsig_ir::{IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr};
-use archsig_lang::ast::law::InvariantRole;
+use archsig_ir::{InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct FixedViewBaseline<'a> {
@@ -26,15 +25,6 @@ pub(crate) fn type_qname(ty: &archsig_lang::check::schema::ResolvedType) -> Opti
 
 pub(crate) fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
     IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
-}
-
-pub(crate) fn lower_ast_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat {
-    match r {
-        archsig_lang::ast::types::RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
-        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
-            IrRat::new(num.clone(), den.clone())
-        }
-    }
 }
 
 pub(crate) type WhenTuples = Vec<BTreeMap<String, IrValue>>;
@@ -128,7 +118,7 @@ pub(crate) fn evaluate_change_when(
     bindings: &BTreeMap<String, (String, String)>,
     control: Option<&Control>,
 ) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
-    let Some(wexpr) = &ch.raw_ast.when_expr else {
+    let Some(wexpr) = &ch.when_expr else {
         return Ok((None, BTreeSet::new()));
     };
     let snap = &ir.object_model.snapshots[snap_id];
@@ -158,7 +148,7 @@ pub(crate) fn evaluate_change_when(
 
 struct WhenTupleAcc<'a> {
     ctx: &'a EvalCtx<'a>,
-    wexpr: &'a archsig_lang::ast::expr::Expr,
+    wexpr: &'a archsig_ir::TypedExpr,
     domains: &'a [(String, Vec<IrValue>)],
     active: Vec<BTreeMap<String, IrValue>>,
     missing: BTreeSet<SlotKey>,

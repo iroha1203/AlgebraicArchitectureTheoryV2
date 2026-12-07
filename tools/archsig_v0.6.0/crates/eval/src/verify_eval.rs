@@ -8,11 +8,9 @@ use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    IrInvariant, IrValue, IrView, SourceLocation, UndeterminedCode, UnifiedIr,
+    InvariantRole, IrInvariant, IrValue, IrView, SourceLocation, UndeterminedCode, UnifiedIr,
     provenance_to_location,
 };
-use archsig_lang::ast::law::InvariantRole;
-use archsig_lang::ast::types::{PrimitiveType, TypeExpr, TypeExprKind};
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::BigInt;
@@ -478,8 +476,8 @@ fn evaluate_single_invariant_parallel(
                         let mut trace = EvalTrace::default();
                         let val = match eval_guarded_formula_classified_mut(
                             &ctx,
-                            inv.raw_ast.when_expr.as_ref(),
-                            &inv.raw_ast.body,
+                            inv.when_expr.as_ref(),
+                            &inv.body,
                             &mut env,
                             &mut trace,
                         ) {
@@ -606,8 +604,8 @@ fn recurse_tuples(
         let mut trace = EvalTrace::default();
         let val = match eval_guarded_formula_classified_mut(
             acc.ctx,
-            acc.inv.raw_ast.when_expr.as_ref(),
-            &acc.inv.raw_ast.body,
+            acc.inv.when_expr.as_ref(),
+            &acc.inv.body,
             env,
             &mut trace,
         )? {
@@ -795,56 +793,5 @@ pub fn enumerate_domain_values_filtered(
             UndeterminedCode::FiniteEnumerationOutOfScope,
             format!("cannot finitely enumerate type `{other:?}`"),
         )),
-    }
-}
-
-/// AST `TypeExpr` を `UnifiedIr` 上で `ResolvedType` へ簡易解決する（`QuantDomain::Type` 用）。
-pub fn resolve_quant_type(
-    ty: &TypeExpr,
-    using_schemas: &[String],
-    ir: &UnifiedIr,
-) -> EvalResult<ResolvedType> {
-    match &ty.kind {
-        TypeExprKind::Primitive(p) => Ok(match p {
-            PrimitiveType::Unit => ResolvedType::Unit,
-            PrimitiveType::Bool => ResolvedType::Bool,
-            PrimitiveType::Text => ResolvedType::Text,
-            PrimitiveType::Z => ResolvedType::Z,
-            PrimitiveType::Q => ResolvedType::Q,
-            PrimitiveType::Fp(m) => ResolvedType::Fp(m.clone()),
-        }),
-        TypeExprKind::Option(inner) => Ok(ResolvedType::Option(Box::new(resolve_quant_type(
-            inner,
-            using_schemas,
-            ir,
-        )?))),
-        TypeExprKind::Ref(tr) | TypeExprKind::Named(tr) => {
-            let joined = tr.joined();
-            let candidates: Vec<String> = if joined.contains('.') {
-                vec![joined.clone()]
-            } else {
-                using_schemas
-                    .iter()
-                    .map(|s| format!("{s}.{joined}"))
-                    .collect()
-            };
-            for c in candidates {
-                if ir.object_model.entities.contains_key(&c) {
-                    return Ok(ResolvedType::Entity(c));
-                }
-                if ir.object_model.arrows.contains_key(&c) {
-                    return Ok(ResolvedType::Arrow(c));
-                }
-                if ir.object_model.data_types.contains_key(&c) {
-                    return Ok(ResolvedType::Data(c));
-                }
-            }
-            Err(EvalError::usage(format!(
-                "unknown type `{joined}` in quantifier"
-            )))
-        }
-        other => Err(EvalError::usage(format!(
-            "unsupported quantifier domain type `{other:?}`"
-        ))),
     }
 }

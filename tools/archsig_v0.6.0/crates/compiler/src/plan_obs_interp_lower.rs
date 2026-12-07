@@ -5,7 +5,9 @@ use crate::plan_obs_interp_candidates::{
     build_base_and_candidates, build_candidate_observations, collect_allowed_change_coords,
     extract_single_candidate_overrides, try_lower_target_equations_with_change,
 };
-use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
+use crate::poly_lower::{
+    coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
+};
 use crate::triage::resolve_named_decl;
 use crate::triage_lower::scalar_to_ir_value;
 use archsig_eval::expr::{EvalCtx, eval_expr};
@@ -15,10 +17,11 @@ use archsig_eval::{
     EvalError, EvalVal, InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants,
 };
 use archsig_ir::model::{FieldState, IrChange, IrInterpretation, IrSnapshot, IrValue};
-use archsig_ir::{IrInvariant, IrResult, UndeterminedCode, UnifiedIr};
-use archsig_lang::ast::archmap::{BranchVal, ValueExpr, ValueExprKind};
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{ChangeClause, InvariantRole};
+use archsig_ir::{
+    CheckedBranchVal, CoeffDomainStats, InvariantRole, IrChangeClause, IrInvariant, IrResult,
+    TypedExpr, UndeterminedCode, UnifiedIr,
+};
+use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::{
@@ -29,7 +32,7 @@ use archsig_shigure::ir::observation::CandidateObservationDecl;
 use archsig_shigure::ir::presentation::CoordValue;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,64 +59,32 @@ pub(crate) fn infer_interp_coeff_domain(
     snap: &IrSnapshot,
     interp: &IrInterpretation,
 ) -> Result<CoeffDomain, String> {
-    let mut has_q = false;
-    let mut has_z = false;
-    let mut fps = BTreeSet::new();
-
+    let mut stats = CoeffDomainStats::default();
     for subj in snap.subjects.values() {
         for fs in subj.fields.values() {
             let ty = match fs {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };
-            record_resolved_ty(ty, &mut has_q, &mut has_z, &mut fps);
+            stats.record_ty(ty);
         }
     }
     for br in &interp.branches {
         for (_, ty) in &br.params {
-            record_resolved_ty(ty, &mut has_q, &mut has_z, &mut fps);
+            stats.record_ty(ty);
         }
         for (_, _, bv, _, _) in &br.assigns {
-            if let BranchVal::Value(ve) = bv {
+            if let CheckedBranchVal::Value(ve) = bv {
                 match &ve.kind {
-                    ValueExprKind::Rat { .. } => has_q = true,
+                    ValueExprKind::Rat { .. } => stats.has_q = true,
                     ValueExprKind::Fp(fp) => {
-                        fps.insert(fp.modulus.clone());
+                        stats.fp_moduli.insert(fp.modulus.clone());
                     }
                     _ => {}
                 }
             }
         }
     }
-
-    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
-        return Err("mixed finite-field and integer/rational types in interpretation".to_owned());
-    }
-    if has_q && has_z {
-        return Err("mixed Z and Q scalar types across interpretation coordinates".to_owned());
-    }
-    if let Some(p) = fps.into_iter().next() {
-        return Ok(CoeffDomain::Fp(p));
-    }
-    if has_q {
-        return Ok(CoeffDomain::Q);
-    }
-    Ok(CoeffDomain::Z)
-}
-
-fn record_resolved_ty(
-    ty: &ResolvedType,
-    has_q: &mut bool,
-    has_z: &mut bool,
-    fps: &mut BTreeSet<BigUint>,
-) {
-    match ty {
-        ResolvedType::Q => *has_q = true,
-        ResolvedType::Z => *has_z = true,
-        ResolvedType::Fp(p) => {
-            fps.insert(p.clone());
-        }
-        _ => {}
-    }
+    coeff_domain_from_stats(&stats, "interpretation")
 }
 
 pub(crate) fn resolve_interp_targets<'a>(
@@ -247,10 +218,9 @@ pub(crate) fn build_interp_family_spec(
     let cand_members = base_cands.cand_members;
 
     let has_real_change = inp.change.is_some_and(|ch| {
-        ch.raw_ast
-            .clauses
+        ch.clauses
             .iter()
-            .any(|c| matches!(c, ChangeClause::Allow { .. }))
+            .any(|c| matches!(c, IrChangeClause::Allow { .. }))
     });
     let symbolic_eqs_opt = if has_real_change {
         try_lower_target_equations_with_change(
@@ -342,7 +312,10 @@ pub(crate) fn build_interp_family_spec(
                 break;
             }
             assignments.insert(coord.clone(), CoordValue::Observed(lit.clone()));
-            overlay_overrides.insert((s.clone(), f.clone()), scalar_to_ir_value(&lit, &ty));
+            overlay_overrides.insert(
+                (s.clone(), f.clone()),
+                Some(scalar_to_ir_value(&lit, &ty)),
+            );
         }
         if conflicts_with_known {
             continue;
@@ -499,12 +472,12 @@ pub(crate) fn resolve_entity_type_name(ty: &ResolvedType) -> Option<&str> {
 
 fn eval_ground_branch_val(
     inp: &BuildFamilyInput<'_>,
-    bv: &BranchVal,
+    bv: &CheckedBranchVal,
     ty: &ResolvedType,
-    overrides: &BTreeMap<(String, String), IrValue>,
+    overrides: &BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<ScalarLit, InterpLowerStop> {
     match bv {
-        BranchVal::Value(ve) => {
+        CheckedBranchVal::Value(ve) => {
             value_expr_to_scalar(ve, inp.domain).ok_or_else(|| InterpLowerStop::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
                 missing_slots: BTreeSet::new(),
@@ -512,7 +485,7 @@ fn eval_ground_branch_val(
                     .to_owned(),
             })
         }
-        BranchVal::Expr(e) => {
+        CheckedBranchVal::Expr(e) => {
             let ov = SnapshotOverlay {
                 snapshot_id: Some(inp.snap_id.to_owned()),
                 overrides: overrides.clone(),
@@ -563,7 +536,7 @@ fn eval_ground_branch_val(
 
 pub(crate) fn eval_expr_to_scalar(
     inp: &BuildFamilyInput<'_>,
-    expr: &Expr,
+    expr: &TypedExpr,
     env: &BTreeMap<String, EvalVal>,
     ty: &ResolvedType,
 ) -> Result<ScalarLit, InterpLowerStop> {
@@ -605,8 +578,8 @@ pub(crate) fn eval_expr_to_scalar(
 
 fn eval_ground_where(
     inp: &BuildFamilyInput<'_>,
-    where_expr: &Expr,
-    overrides: &BTreeMap<(String, String), IrValue>,
+    where_expr: &TypedExpr,
+    overrides: &BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<bool, InterpLowerStop> {
     let ov = SnapshotOverlay {
         snapshot_id: Some(inp.snap_id.to_owned()),
@@ -645,7 +618,7 @@ fn eval_ground_where(
 
 fn check_branch_satisfies_targets(
     inp: &BuildFamilyInput<'_>,
-    overrides: BTreeMap<(String, String), IrValue>,
+    overrides: BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<bool, InterpLowerStop> {
     let overlay = SnapshotOverlay {
         snapshot_id: Some(inp.snap_id.to_owned()),

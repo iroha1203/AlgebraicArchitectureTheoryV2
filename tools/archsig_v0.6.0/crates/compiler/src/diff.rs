@@ -1,6 +1,7 @@
 //! Stage B-4 パス 6 `diff`: 実ファイル変更の影響範囲（`--impact`）とスナップショット／候補適用前後比較・SNF 再利用（Finding 6・7 対応）。
 
 use crate::diff_revision::{DiffEvalSummary, DiffRevisionArgs, run_diff_revision};
+use crate::inv_support::DepAnalysisMode;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, finalize_compute_outcome,
     handle_eval_error, make_cache_key, try_load_cached_compute,
@@ -142,18 +143,31 @@ pub fn compile_and_run_diff(
     ctx: &CompileCtx<'_>,
     req: &DiffRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_diff_with_dep_mode(ctx, req, DepAnalysisMode::Pruned)
+}
+
+/// 依存解析モード明示指定の `diff` エントリポイント（差分検証・オラクル比較用）。
+pub fn compile_and_run_diff_with_dep_mode(
+    ctx: &CompileCtx<'_>,
+    req: &DiffRequest,
+    dep_mode: DepAnalysisMode,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let eff_ctx = CompileCtx {
+        no_cache: ctx.no_cache || dep_mode == DepAnalysisMode::NaiveOracle,
+        ..*ctx
+    };
     for t in &req.targets {
-        resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+        resolve_named_decl(&eff_ctx.ir.constraint_system.invariants, t, "target")?;
     }
 
     let resolved_base = match req.mode {
         DiffMode::Impact => None,
         DiffMode::Snapshots => Some(
-            match resolve_target_snapshot(ctx.ir, req.base_snapshot.as_deref()) {
+            match resolve_target_snapshot(eff_ctx.ir, req.base_snapshot.as_deref()) {
                 Ok(s) => s,
                 Err(e) => {
                     return handle_eval_error(
-                        ctx,
+                        &eff_ctx,
                         EvalErrorHandleArgs {
                             command: "diff",
                             canonical_args: &req.canonical_args(None),
@@ -173,19 +187,20 @@ pub fn compile_and_run_diff(
     };
 
     let canonical_args = req.canonical_args(resolved_base.as_deref());
-    let cache_key = make_cache_key(ctx, "diff", &canonical_args);
-    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+    let cache_key = make_cache_key(&eff_ctx, "diff", &canonical_args);
+    if let Some(hit) = try_load_cached_compute(&eff_ctx, &cache_key)? {
         return Ok(hit);
     }
 
     match req.mode {
-        DiffMode::Impact => run_diff_impact(ctx, req, &cache_key, &canonical_args),
+        DiffMode::Impact => run_diff_impact(&eff_ctx, req, &cache_key, &canonical_args),
         DiffMode::Snapshots => run_diff_snapshots(
-            ctx,
+            &eff_ctx,
             resolved_base.as_deref().unwrap_or_default(),
             req,
             &cache_key,
             &canonical_args,
+            dep_mode,
         ),
     }
 }
@@ -357,6 +372,7 @@ fn run_diff_snapshots(
     req: &DiffRequest,
     cache_key: &archsig_ir::store::CommandCacheKey,
     canonical_args: &str,
+    dep_mode: DepAnalysisMode,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let base_snap = ctx.ir.object_model.snapshots.get(base_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{base_id}` missing"))
@@ -510,6 +526,7 @@ fn run_diff_snapshots(
             cache_key,
             canonical_args,
             inputs_doc,
+            dep_mode,
         },
     )
 }

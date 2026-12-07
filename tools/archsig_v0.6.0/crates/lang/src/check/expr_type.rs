@@ -11,7 +11,11 @@ use crate::check::schema::{
 };
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
+use crate::typed::{
+    TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain,
+};
 use archsig_common::prime::is_prime;
+use num_bigint::BigInt;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -85,19 +89,43 @@ pub fn check_expr(
     expected: Option<&ResolvedType>,
     env: &mut ExprCheckEnv<'_>,
     files: &[SourceFile],
-) -> LangResult<ResolvedType> {
+) -> LangResult<TypedExpr> {
     match &expr.kind {
-        ExprKind::Unit => Ok(ResolvedType::Unit),
-        ExprKind::Bool(_) => Ok(ResolvedType::Bool),
-        ExprKind::String(_) => Ok(ResolvedType::Text),
-        ExprKind::Int(_) => {
+        ExprKind::Unit => Ok(TypedExpr {
+            kind: TypedExprKind::Unit,
+            ty: ResolvedType::Unit,
+        }),
+        ExprKind::Bool(b) => Ok(TypedExpr {
+            kind: TypedExprKind::Bool(*b),
+            ty: ResolvedType::Bool,
+        }),
+        ExprKind::String(s) => Ok(TypedExpr {
+            kind: TypedExprKind::String(s.clone()),
+            ty: ResolvedType::Text,
+        }),
+        ExprKind::Int(n) => {
             if matches!(expected, Some(ResolvedType::Q)) {
-                Ok(ResolvedType::Q)
+                Ok(TypedExpr {
+                    kind: TypedExprKind::Rat {
+                        num: n.clone(),
+                        den: BigInt::from(1),
+                    },
+                    ty: ResolvedType::Q,
+                })
             } else {
-                Ok(ResolvedType::Z)
+                Ok(TypedExpr {
+                    kind: TypedExprKind::Int(n.clone()),
+                    ty: ResolvedType::Z,
+                })
             }
         }
-        ExprKind::Rat { .. } => Ok(ResolvedType::Q),
+        ExprKind::Rat { num, den } => Ok(TypedExpr {
+            kind: TypedExprKind::Rat {
+                num: num.clone(),
+                den: den.clone(),
+            },
+            ty: ResolvedType::Q,
+        }),
         ExprKind::Fp(fp) => {
             if !is_prime(&fp.modulus) {
                 return Err(span_err(
@@ -107,10 +135,19 @@ pub fn check_expr(
                     format!("`Fp({})` requires a prime modulus >= 2", fp.modulus),
                 ));
             }
-            Ok(ResolvedType::Fp(fp.modulus.clone()))
+            Ok(TypedExpr {
+                kind: TypedExprKind::Fp {
+                    value: fp.value.clone(),
+                    modulus: fp.modulus.clone(),
+                },
+                ty: ResolvedType::Fp(fp.modulus.clone()),
+            })
         }
         ExprKind::None => match expected {
-            Some(ty @ ResolvedType::Option(_)) => Ok(ty.clone()),
+            Some(ty @ ResolvedType::Option(_)) => Ok(TypedExpr {
+                kind: TypedExprKind::None,
+                ty: ty.clone(),
+            }),
             _ => Err(span_err(
                 files,
                 expr.span,
@@ -123,17 +160,29 @@ pub fn check_expr(
                 Some(ResolvedType::Option(t)) => Some(t.as_ref()),
                 _ => None,
             };
-            let t = check_expr(inner, inner_exp, env, files)?;
-            Ok(ResolvedType::Option(Box::new(t)))
+            let typed_inner = check_expr(inner, inner_exp, env, files)?;
+            let ty = ResolvedType::Option(Box::new(typed_inner.ty.clone()));
+            Ok(TypedExpr {
+                kind: TypedExprKind::Some(Box::new(typed_inner)),
+                ty,
+            })
         }
-        ExprKind::Var(name) => env.vars.get(name).cloned().ok_or_else(|| {
-            span_err(
-                files,
-                expr.span,
-                "unknown_identifier",
-                format!("unknown identifier `{name}`"),
-            )
-        }),
+        ExprKind::Var(name) => env
+            .vars
+            .get(name)
+            .cloned()
+            .map(|ty| TypedExpr {
+                kind: TypedExprKind::Var(name.clone()),
+                ty,
+            })
+            .ok_or_else(|| {
+                span_err(
+                    files,
+                    expr.span,
+                    "unknown_identifier",
+                    format!("unknown identifier `{name}`"),
+                )
+            }),
         ExprKind::Ctor(tr) => check_ctor_value(tr, &[], expected, expr.span, env, files),
         ExprKind::QualDecl(dref) => {
             if !env.allow_views {
@@ -160,7 +209,13 @@ pub fn check_expr(
                     ),
                 ));
             }
-            Ok(sig.ret)
+            Ok(TypedExpr {
+                kind: TypedExprKind::ViewCall {
+                    view_qname: sig.qname,
+                    args: Vec::new(),
+                },
+                ty: sig.ret,
+            })
         }
         ExprKind::Annotated { expr: inner, ty } => {
             let resolved = resolve_type_in_schemas(
@@ -171,28 +226,34 @@ pub fn check_expr(
                 true,
                 files,
             )?;
-            let actual = check_expr(inner, Some(&resolved), env, files)?;
-            if actual != resolved {
+            let typed_inner = check_expr(inner, Some(&resolved), env, files)?;
+            if typed_inner.ty != resolved {
                 return Err(span_err(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("type annotation expects `{resolved:?}`, got `{actual:?}`"),
+                    format!("type annotation expects `{resolved:?}`, got `{:?}`", typed_inner.ty),
                 ));
             }
-            Ok(resolved)
+            Ok(typed_inner)
         }
         ExprKind::Tuple(items) => {
             let exp_items = match expected {
                 Some(ResolvedType::Tuple(ts)) if ts.len() == items.len() => Some(ts.as_slice()),
                 _ => None,
             };
-            let mut out = Vec::with_capacity(items.len());
+            let mut typed_items = Vec::with_capacity(items.len());
+            let mut item_tys = Vec::with_capacity(items.len());
             for (idx, it) in items.iter().enumerate() {
                 let e = exp_items.and_then(|s| s.get(idx));
-                out.push(check_expr(it, e, env, files)?);
+                let typed_it = check_expr(it, e, env, files)?;
+                item_tys.push(typed_it.ty.clone());
+                typed_items.push(typed_it);
             }
-            Ok(ResolvedType::Tuple(out))
+            Ok(TypedExpr {
+                kind: TypedExprKind::Tuple(typed_items),
+                ty: ResolvedType::Tuple(item_tys),
+            })
         }
         ExprKind::ListLit(items) => check_seq_lit(items, expected, false, expr.span, env, files),
         ExprKind::SetLit(items) => check_seq_lit(items, expected, true, expr.span, env, files),
@@ -227,9 +288,9 @@ pub fn check_expr(
                     format!("`owned<{target_q}>` requires an `owned by` entity or arrow"),
                 ));
             };
-            let owner_ty = check_expr(owner, None, env, files)?;
+            let typed_owner = check_expr(owner, None, env, files)?;
             let matches_root = matches!(
-                &owner_ty,
+                &typed_owner.ty,
                 ResolvedType::Entity(q) | ResolvedType::Ref(q) if q == &root_q
             );
             if !matches_root {
@@ -238,7 +299,8 @@ pub fn check_expr(
                     owner.span,
                     "owner_type_mismatch",
                     format!(
-                        "`owned<{target_q}>(...)` expects owner `{root_q}`, got `{owner_ty:?}`"
+                        "`owned<{target_q}>(...)` expects owner `{root_q}`, got `{:?}`",
+                        typed_owner.ty
                     ),
                 ));
             }
@@ -246,20 +308,29 @@ pub fn check_expr(
                 ExprKind::Var(v) => v.clone(),
                 _ => env.fresh_anon_owner(),
             };
-            Ok(ResolvedType::Set(Box::new(ResolvedType::Owned {
-                target: target_q,
-                owner: owner_var,
-            })))
+            Ok(TypedExpr {
+                kind: TypedExprKind::OwnedAll {
+                    target_qname: target_q.clone(),
+                    owner: Box::new(typed_owner),
+                },
+                ty: ResolvedType::Set(Box::new(ResolvedType::Owned {
+                    target: target_q,
+                    owner: owner_var,
+                })),
+            })
         }
         ExprKind::Count(inner) => {
-            let ty = check_expr(inner, None, env, files)?;
-            match ty {
-                ResolvedType::Set(_) | ResolvedType::List(_) => Ok(ResolvedType::Z),
-                _ => Err(span_err(
+            let typed_inner = check_expr(inner, None, env, files)?;
+            match &typed_inner.ty {
+                ResolvedType::Set(_) | ResolvedType::List(_) => Ok(TypedExpr {
+                    kind: TypedExprKind::Count(Box::new(typed_inner)),
+                    ty: ResolvedType::Z,
+                }),
+                other => Err(span_err(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("`count(...)` expects `Set<T>` or `List<T>`, found `{ty:?}`"),
+                    format!("`count(...)` expects `Set<T>` or `List<T>`, found `{other:?}`"),
                 )),
             }
         }
@@ -270,15 +341,15 @@ pub fn check_expr(
                 }
                 _ => None,
             };
-            let ty = check_expr(inner, None, env, files)?;
-            let elem_ty = match ty {
-                ResolvedType::Set(t) | ResolvedType::List(t) => *t,
-                _ => {
+            let typed_inner = check_expr(inner, None, env, files)?;
+            let elem_ty = match &typed_inner.ty {
+                ResolvedType::Set(t) | ResolvedType::List(t) => t.as_ref().clone(),
+                other => {
                     return Err(span_err(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("`sum(...)` expects `Set<T>` or `List<T>`, found `{ty:?}`"),
+                        format!("`sum(...)` expects `Set<T>` or `List<T>`, found `{other:?}`"),
                     ));
                 }
             };
@@ -294,7 +365,10 @@ pub fn check_expr(
                             format!("`sum(...)` has type `{elem_ty:?}`, expected `{exp:?}`"),
                         ));
                     }
-                    Ok(elem_ty)
+                    Ok(TypedExpr {
+                        kind: TypedExprKind::Sum(Box::new(typed_inner)),
+                        ty: elem_ty,
+                    })
                 }
                 _ => Err(span_err(
                     files,
@@ -306,17 +380,23 @@ pub fn check_expr(
                 )),
             }
         }
-        ExprKind::Rem { expr: inner, .. } => {
-            let ty = check_expr(inner, Some(&ResolvedType::Z), env, files)?;
-            if ty != ResolvedType::Z {
+        ExprKind::Rem { expr: inner, modulus } => {
+            let typed_inner = check_expr(inner, Some(&ResolvedType::Z), env, files)?;
+            if typed_inner.ty != ResolvedType::Z {
                 return Err(span_err(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("`rem(e, m)` requires `e : Z`, found `{ty:?}`"),
+                    format!("`rem(e, m)` requires `e : Z`, found `{:?}`", typed_inner.ty),
                 ));
             }
-            Ok(ResolvedType::Z)
+            Ok(TypedExpr {
+                kind: TypedExprKind::Rem {
+                    expr: Box::new(typed_inner),
+                    modulus: modulus.clone(),
+                },
+                ty: ResolvedType::Z,
+            })
         }
         ExprKind::FieldAccess {
             target,
@@ -333,7 +413,7 @@ pub fn check_expr(
                     ),
                 ));
             }
-            let target_ty = check_expr(target, None, env, files)?;
+            let typed_target = check_expr(target, None, env, files)?;
             let owned_anon;
             let target_var = match &target.kind {
                 ExprKind::Var(v) => Some(v.as_str()),
@@ -342,18 +422,27 @@ pub fn check_expr(
                     Some(owned_anon.as_str())
                 }
             };
-            resolve_field_access_with_var(
-                &target_ty,
+            let (owner_type_qname, field_ty) = resolve_field_access_with_owner(
+                &typed_target.ty,
                 target_var,
                 field,
                 expr.span,
                 env.catalog,
                 files,
-            )
+            )?;
+            Ok(TypedExpr {
+                kind: TypedExprKind::FieldAccess {
+                    target: Box::new(typed_target),
+                    owner_type_qname,
+                    field: field.clone(),
+                    primed: *primed,
+                },
+                ty: field_ty,
+            })
         }
         ExprKind::TupleIndex { target, index } => {
-            let ty = check_expr(target, None, env, files)?;
-            match ty {
+            let typed_target = check_expr(target, None, env, files)?;
+            let elem_ty = match &typed_target.ty {
                 ResolvedType::Tuple(ts) => ts.get(*index).cloned().ok_or_else(|| {
                     span_err(
                         files,
@@ -361,63 +450,96 @@ pub fn check_expr(
                         "tuple_index_out_of_bounds",
                         format!("tuple index `.{index}` out of bounds (len {})", ts.len()),
                     )
-                }),
-                _ => Err(span_err(
-                    files,
-                    expr.span,
-                    "type_mismatch",
-                    format!("tuple projection `.{index}` requires tuple, found `{ty:?}`"),
-                )),
-            }
+                })?,
+                other => {
+                    return Err(span_err(
+                        files,
+                        expr.span,
+                        "type_mismatch",
+                        format!("tuple projection `.{index}` requires tuple, found `{other:?}`"),
+                    ));
+                }
+            };
+            Ok(TypedExpr {
+                kind: TypedExprKind::TupleIndex {
+                    target: Box::new(typed_target),
+                    index: *index,
+                },
+                ty: elem_ty,
+            })
         }
         ExprKind::Call { callee, args } => {
             check_call(callee, args, expected, expr.span, env, files)
         }
         ExprKind::Index { target, index } => check_index(target, index, expr.span, env, files),
-        ExprKind::Pow { base, .. } => {
+        ExprKind::Pow { base, exp } => {
             let exp_num = match expected {
                 Some(t @ (ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))) => Some(t),
                 _ => None,
             };
-            let ty = check_expr(base, exp_num, env, files)?;
-            match ty {
-                ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) => Ok(ty),
-                _ => Err(span_err(
+            let typed_base = check_expr(base, exp_num, env, files)?;
+            match &typed_base.ty {
+                ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) => {
+                    let ty = typed_base.ty.clone();
+                    Ok(TypedExpr {
+                        kind: TypedExprKind::Pow {
+                            base: Box::new(typed_base),
+                            exp: *exp,
+                        },
+                        ty,
+                    })
+                }
+                other => Err(span_err(
                     files,
                     expr.span,
                     "type_mismatch",
                     format!(
-                        "exponentiation `^` requires numeric type (`Z`/`Q`/`Fp`), found `{ty:?}`"
+                        "exponentiation `^` requires numeric type (`Z`/`Q`/`Fp`), found `{other:?}`"
                     ),
                 )),
             }
         }
         ExprKind::Unary { op, expr: inner } => match op {
             UnaryOp::Not => {
-                let ty = check_expr(inner, Some(&ResolvedType::Bool), env, files)?;
-                if ty != ResolvedType::Bool {
+                let typed_inner = check_expr(inner, Some(&ResolvedType::Bool), env, files)?;
+                if typed_inner.ty != ResolvedType::Bool {
                     return Err(span_err(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("`not` expects `Bool`, found `{ty:?}`"),
+                        format!("`not` expects `Bool`, found `{:?}`", typed_inner.ty),
                     ));
                 }
-                Ok(ResolvedType::Bool)
+                Ok(TypedExpr {
+                    kind: TypedExprKind::Unary {
+                        op: *op,
+                        expr: Box::new(typed_inner),
+                    },
+                    ty: ResolvedType::Bool,
+                })
             }
             UnaryOp::Neg => {
                 let exp_num = match expected {
                     Some(t @ (ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))) => Some(t),
                     _ => None,
                 };
-                let ty = check_expr(inner, exp_num, env, files)?;
-                match ty {
-                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) => Ok(ty),
-                    _ => Err(span_err(
+                let typed_inner = check_expr(inner, exp_num, env, files)?;
+                match &typed_inner.ty {
+                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) => {
+                        let ty = typed_inner.ty.clone();
+                        Ok(TypedExpr {
+                            kind: TypedExprKind::Unary {
+                                op: *op,
+                                expr: Box::new(typed_inner),
+                            },
+                            ty,
+                        })
+                    }
+                    other => Err(span_err(
                         files,
                         expr.span,
                         "type_mismatch",
-                        format!("unary `-` expects `Z`, `Q`, or `Fp(p)`, found `{ty:?}`"),
+                        format!("unary `-` expects `Z`, `Q`, or `Fp(p)`, found `{other:?}`"),
                     )),
                 }
             }
@@ -426,45 +548,66 @@ pub fn check_expr(
             check_binary(*op, lhs, rhs, expected, expr.span, env, files)
         }
         ExprKind::Let { name, value, body } => {
-            let val_ty = check_expr(value, None, env, files)?;
-            env.bind_var(name, val_ty, expr.span, files)?;
+            let typed_val = check_expr(value, None, env, files)?;
+            env.bind_var(name, typed_val.ty.clone(), expr.span, files)?;
             let res = check_expr(body, expected, env, files);
             env.unbind_var(name);
-            Ok(escape_bound_owners(&res?, &[name.as_str()], env))
+            let typed_body = res?;
+            let ty = escape_bound_owners(&typed_body.ty, &[name.as_str()], env);
+            Ok(TypedExpr {
+                kind: TypedExprKind::Let {
+                    name: name.clone(),
+                    value: Box::new(typed_val),
+                    body: Box::new(typed_body),
+                },
+                ty,
+            })
         }
         ExprKind::If {
             cond,
             then_branch,
             else_branch,
         } => {
-            let cond_ty = check_expr(cond, Some(&ResolvedType::Bool), env, files)?;
-            if cond_ty != ResolvedType::Bool {
+            let typed_cond = check_expr(cond, Some(&ResolvedType::Bool), env, files)?;
+            if typed_cond.ty != ResolvedType::Bool {
                 return Err(span_err(
                     files,
                     cond.span,
                     "type_mismatch",
-                    format!("`if` condition must be `Bool`, found `{cond_ty:?}`"),
+                    format!("`if` condition must be `Bool`, found `{:?}`", typed_cond.ty),
                 ));
             }
-            let t_ty = check_expr(then_branch, expected, env, files)?;
-            let e_ty = check_expr(else_branch, Some(&t_ty), env, files)?;
-            if t_ty != e_ty {
+            let typed_then = check_expr(then_branch, expected, env, files)?;
+            let typed_else = check_expr(else_branch, Some(&typed_then.ty), env, files)?;
+            if typed_then.ty != typed_else.ty {
                 return Err(span_err(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("`if` branches have incompatible types `{t_ty:?}` vs `{e_ty:?}`"),
+                    format!(
+                        "`if` branches have incompatible types `{:?}` vs `{:?}`",
+                        typed_then.ty, typed_else.ty
+                    ),
                 ));
             }
-            Ok(t_ty)
+            let ty = typed_then.ty.clone();
+            Ok(TypedExpr {
+                kind: TypedExprKind::If {
+                    cond: Box::new(typed_cond),
+                    then_branch: Box::new(typed_then),
+                    else_branch: Box::new(typed_else),
+                },
+                ty,
+            })
         }
         ExprKind::Match { scrutinee, arms } => {
-            let scr_ty = check_expr(scrutinee, None, env, files)?;
+            let typed_scrutinee = check_expr(scrutinee, None, env, files)?;
+            let scr_ty = typed_scrutinee.ty.clone();
             let mut result_ty: Option<ResolvedType> = expected.cloned();
-            let mut arm_bindings = Vec::with_capacity(arms.len());
+            let mut arm_checks = Vec::with_capacity(arms.len());
             for arm in arms {
                 let mut arm_vars = HashMap::new();
-                check_pattern(
+                let typed_pat = check_pattern(
                     &arm.pattern,
                     &scr_ty,
                     env.using_schemas,
@@ -473,7 +616,7 @@ pub fn check_expr(
                     &mut arm_vars,
                     files,
                 )?;
-                arm_bindings.push(arm_vars);
+                arm_checks.push((typed_pat, arm_vars));
             }
             check_match_exhaustiveness_and_reachability(
                 &scr_ty,
@@ -482,17 +625,19 @@ pub fn check_expr(
                 expr.span,
                 files,
             )?;
-            for (arm, arm_vars) in arms.iter().zip(arm_bindings) {
+            let mut typed_arms = Vec::with_capacity(arms.len());
+            for (arm, (typed_pat, arm_vars)) in arms.iter().zip(arm_checks) {
                 let bound_names: Vec<String> = arm_vars.keys().cloned().collect();
                 for (k, v) in arm_vars {
                     env.bind_var(&k, v, arm.pattern.span, files)?;
                 }
-                let body_ty = check_expr(&arm.body, result_ty.as_ref(), env, files);
+                let typed_body_res = check_expr(&arm.body, result_ty.as_ref(), env, files);
                 for k in &bound_names {
                     env.unbind_var(k);
                 }
+                let typed_body = typed_body_res?;
                 let name_refs: Vec<&str> = bound_names.iter().map(String::as_str).collect();
-                let bty = escape_bound_owners(&body_ty?, &name_refs, env);
+                let bty = escape_bound_owners(&typed_body.ty, &name_refs, env);
                 if let Some(prev) = &result_ty {
                     if *prev != bty {
                         return Err(span_err(
@@ -505,51 +650,80 @@ pub fn check_expr(
                 } else {
                     result_ty = Some(bty);
                 }
+                typed_arms.push(TypedMatchArm {
+                    pattern: typed_pat,
+                    body: typed_body,
+                });
             }
-            Ok(result_ty.expect("match always has >= 1 arm"))
+            Ok(TypedExpr {
+                kind: TypedExprKind::Match {
+                    scrutinee: Box::new(typed_scrutinee),
+                    arms: typed_arms,
+                },
+                ty: result_ty.expect("match always has >= 1 arm"),
+            })
         }
         ExprKind::Quant {
-            var, domain, body, ..
+            kind,
+            var,
+            domain,
+            body,
         } => {
-            let elem_ty = match domain {
+            let (var_ty, typed_domain) = match domain {
                 QuantDomain::Collection(col) => {
-                    let cty = check_expr(col, None, env, files)?;
-                    match cty {
-                        ResolvedType::Set(t) | ResolvedType::List(t) => *t,
-                        _ => {
+                    let typed_col = check_expr(col, None, env, files)?;
+                    let elem_ty = match &typed_col.ty {
+                        ResolvedType::Set(t) | ResolvedType::List(t) => t.as_ref().clone(),
+                        other => {
                             return Err(span_err(
                                 files,
                                 col.span,
                                 "type_mismatch",
                                 format!(
-                                    "quantifier domain must be `Set<T>` or `List<T>`, found `{cty:?}`"
+                                    "quantifier domain must be `Set<T>` or `List<T>`, found `{other:?}`"
                                 ),
                             ));
                         }
-                    }
+                    };
+                    (elem_ty, TypedQuantDomain::Collection(Box::new(typed_col)))
                 }
-                QuantDomain::Type(te) => resolve_type_in_schemas(
-                    te,
-                    env.using_schemas,
-                    env.catalog,
-                    &env.bound_owners,
-                    true,
-                    files,
-                )?,
+                QuantDomain::Type(te) => {
+                    let elem_ty = resolve_type_in_schemas(
+                        te,
+                        env.using_schemas,
+                        env.catalog,
+                        &env.bound_owners,
+                        true,
+                        files,
+                    )?;
+                    (elem_ty.clone(), TypedQuantDomain::Type(elem_ty))
+                }
             };
-            env.bind_var(var, elem_ty, expr.span, files)?;
-            let bty = check_expr(body, Some(&ResolvedType::Bool), env, files);
+            env.bind_var(var, var_ty.clone(), expr.span, files)?;
+            let typed_body_res = check_expr(body, Some(&ResolvedType::Bool), env, files);
             env.unbind_var(var);
-            let bty = bty?;
-            if bty != ResolvedType::Bool {
+            let typed_body = typed_body_res?;
+            if typed_body.ty != ResolvedType::Bool {
                 return Err(span_err(
                     files,
                     body.span,
                     "type_mismatch",
-                    format!("quantifier body must be `Bool`, found `{bty:?}`"),
+                    format!(
+                        "quantifier body must be `Bool`, found `{:?}`",
+                        typed_body.ty
+                    ),
                 ));
             }
-            Ok(ResolvedType::Bool)
+            Ok(TypedExpr {
+                kind: TypedExprKind::Quant {
+                    kind: *kind,
+                    var: var.clone(),
+                    var_ty,
+                    domain: typed_domain,
+                    body: Box::new(typed_body),
+                },
+                ty: ResolvedType::Bool,
+            })
         }
     }
 }
@@ -561,7 +735,7 @@ fn check_seq_lit(
     span: Span,
     env: &mut ExprCheckEnv<'_>,
     files: &[SourceFile],
-) -> LangResult<ResolvedType> {
+) -> LangResult<TypedExpr> {
     let inner_exp = match (is_set, expected) {
         (true, Some(ResolvedType::Set(t))) => Some(t.as_ref()),
         (false, Some(ResolvedType::List(t))) => Some(t.as_ref()),
@@ -589,26 +763,37 @@ fn check_seq_lit(
             ));
         }
         return Ok(if is_set {
-            ResolvedType::Set(Box::new(t.clone()))
+            TypedExpr {
+                kind: TypedExprKind::SetLit(Vec::new()),
+                ty: ResolvedType::Set(Box::new(t.clone())),
+            }
         } else {
-            ResolvedType::List(Box::new(t.clone()))
+            TypedExpr {
+                kind: TypedExprKind::ListLit(Vec::new()),
+                ty: ResolvedType::List(Box::new(t.clone())),
+            }
         });
     }
     let mut elem_ty: Option<ResolvedType> = inner_exp.cloned();
+    let mut typed_items = Vec::with_capacity(items.len());
     for it in items {
         let actual = check_expr(it, elem_ty.as_ref(), env, files)?;
         if let Some(prev) = &elem_ty {
-            if *prev != actual {
+            if *prev != actual.ty {
                 return Err(span_err(
                     files,
                     it.span,
                     "type_mismatch",
-                    format!("collection element type `{actual:?}` differs from `{prev:?}`"),
+                    format!(
+                        "collection element type `{:?}` differs from `{prev:?}`",
+                        actual.ty
+                    ),
                 ));
             }
         } else {
-            elem_ty = Some(actual);
+            elem_ty = Some(actual.ty.clone());
         }
+        typed_items.push(actual);
     }
     let t = elem_ty.unwrap();
     if is_set && t.contains_fn() {
@@ -620,9 +805,15 @@ fn check_seq_lit(
         ));
     }
     Ok(if is_set {
-        ResolvedType::Set(Box::new(t))
+        TypedExpr {
+            kind: TypedExprKind::SetLit(typed_items),
+            ty: ResolvedType::Set(Box::new(t)),
+        }
     } else {
-        ResolvedType::List(Box::new(t))
+        TypedExpr {
+            kind: TypedExprKind::ListLit(typed_items),
+            ty: ResolvedType::List(Box::new(t)),
+        }
     })
 }
 
@@ -634,39 +825,46 @@ fn check_comp(
     is_set: bool,
     env: &mut ExprCheckEnv<'_>,
     files: &[SourceFile],
-) -> LangResult<ResolvedType> {
+) -> LangResult<TypedExpr> {
     let span = elem.span;
-    let iter_ty = check_expr(iter, None, env, files)?;
-    let var_ty = match iter_ty {
-        ResolvedType::Set(t) | ResolvedType::List(t) => *t,
-        _ => {
+    let typed_iter = check_expr(iter, None, env, files)?;
+    let var_ty = match &typed_iter.ty {
+        ResolvedType::Set(t) | ResolvedType::List(t) => t.as_ref().clone(),
+        other => {
             return Err(span_err(
                 files,
                 iter.span,
                 "type_mismatch",
-                format!("comprehension source must be `Set<T>` or `List<T>`, found `{iter_ty:?}`"),
+                format!(
+                    "comprehension source must be `Set<T>` or `List<T>`, found `{other:?}`"
+                ),
             ));
         }
     };
-    env.bind_var(var, var_ty, span, files)?;
-    let filter_res = if let Some(f) = filter {
-        let fty = check_expr(f, Some(&ResolvedType::Bool), env, files);
-        match fty {
-            Ok(ResolvedType::Bool) => Ok(()),
+    env.bind_var(var, var_ty.clone(), span, files)?;
+    let typed_filter_res = if let Some(f) = filter {
+        let ftyped = check_expr(f, Some(&ResolvedType::Bool), env, files);
+        match ftyped {
+            Ok(ft) if ft.ty == ResolvedType::Bool => Ok(Some(Box::new(ft))),
             Ok(other) => Err(span_err(
                 files,
                 f.span,
                 "type_mismatch",
-                format!("comprehension `where` filter must be `Bool`, found `{other:?}`"),
+                format!(
+                    "comprehension `where` filter must be `Bool`, found `{:?}`",
+                    other.ty
+                ),
             )),
             Err(e) => Err(e),
         }
     } else {
-        Ok(())
+        Ok(None)
     };
-    let elem_res = filter_res.and_then(|()| check_expr(elem, None, env, files));
+    let elem_and_filter =
+        typed_filter_res.and_then(|tf| check_expr(elem, None, env, files).map(|te| (tf, te)));
     env.unbind_var(var);
-    let elem_ty = escape_bound_owners(&elem_res?, &[var], env);
+    let (typed_filter, typed_elem) = elem_and_filter?;
+    let elem_ty = escape_bound_owners(&typed_elem.ty, &[var], env);
     if is_set && elem_ty.contains_fn() {
         return Err(span_err(
             files,
@@ -675,11 +873,29 @@ fn check_comp(
             "`Set<T>` element type cannot contain `Fn<...>`",
         ));
     }
-    Ok(if is_set {
+    let ty = if is_set {
         ResolvedType::Set(Box::new(elem_ty))
     } else {
         ResolvedType::List(Box::new(elem_ty))
-    })
+    };
+    let kind = if is_set {
+        TypedExprKind::SetComp {
+            elem: Box::new(typed_elem),
+            var: var.to_owned(),
+            var_ty,
+            iter: Box::new(typed_iter),
+            filter: typed_filter,
+        }
+    } else {
+        TypedExprKind::ListComp {
+            elem: Box::new(typed_elem),
+            var: var.to_owned(),
+            var_ty,
+            iter: Box::new(typed_iter),
+            filter: typed_filter,
+        }
+    };
+    Ok(TypedExpr { kind, ty })
 }
 
 pub fn resolve_field_access(
@@ -700,6 +916,17 @@ pub fn resolve_field_access_with_var(
     catalog: &CheckedSchemaCatalog,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
+    Ok(resolve_field_access_with_owner(target_ty, target_var, field, span, catalog, files)?.1)
+}
+
+pub fn resolve_field_access_with_owner(
+    target_ty: &ResolvedType,
+    target_var: Option<&str>,
+    field: &str,
+    span: Span,
+    catalog: &CheckedSchemaCatalog,
+    files: &[SourceFile],
+) -> LangResult<(String, ResolvedType)> {
     let self_subst = target_var.unwrap_or("#unknown_owner").to_owned();
     let isolated_parent = || match target_var {
         Some(v) if v.starts_with('#') => v.to_owned(),
@@ -742,7 +969,7 @@ pub fn resolve_field_access_with_var(
         if let Some((param_name, _)) = &ent.owned_by {
             subst.push((param_name.as_str(), parent_owner_subst.as_str()));
         }
-        return Ok(rebind_owner_pairs(&f.ty, &subst));
+        return Ok((type_q.to_owned(), rebind_owner_pairs(&f.ty, &subst)));
     }
     if let Some(arr) = catalog.arrows.get(type_q) {
         if field == "from" || field == "to" {
@@ -752,12 +979,15 @@ pub fn resolve_field_access_with_var(
                 &arr.to_entity
             };
             if ep_q == &arr.owned_by.1 {
-                return Ok(ResolvedType::Ref(ep_q.clone()));
+                return Ok((type_q.to_owned(), ResolvedType::Ref(ep_q.clone())));
             }
-            return Ok(ResolvedType::Owned {
-                target: ep_q.clone(),
-                owner: parent_owner_subst,
-            });
+            return Ok((
+                type_q.to_owned(),
+                ResolvedType::Owned {
+                    target: ep_q.clone(),
+                    owner: parent_owner_subst,
+                },
+            ));
         }
         let Some(f) = arr.fields.iter().find(|f| f.name == field) else {
             return Err(span_err(
@@ -771,7 +1001,7 @@ pub fn resolve_field_access_with_var(
             ("self", self_subst.as_str()),
             (arr.owned_by.0.as_str(), parent_owner_subst.as_str()),
         ];
-        return Ok(rebind_owner_pairs(&f.ty, &subst));
+        return Ok((type_q.to_owned(), rebind_owner_pairs(&f.ty, &subst)));
     }
     Err(span_err(
         files,

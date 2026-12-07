@@ -6,7 +6,7 @@ use crate::overlay::SnapshotOverlay;
 use crate::repair_helpers::{
     FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
     collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
-    evaluate_change_when, lower_ast_rat, type_qname,
+    evaluate_change_when, type_qname,
 };
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
@@ -15,8 +15,9 @@ use crate::verify_eval::{
     InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_target_snapshot,
 };
 use archsig_common::control::{Checkpoint, Control};
-use archsig_ir::{FieldState, IrChange, IrRat, IrValue, UndeterminedCode, UnifiedIr};
-use archsig_lang::ast::law::ChangeClause;
+use archsig_ir::{
+    FieldState, IrChange, IrChangeClause, IrRat, IrValue, UndeterminedCode, UnifiedIr,
+};
 use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -416,8 +417,8 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlots
         excluded_subjects: None,
     };
 
-    for cl in &ch.raw_ast.clauses {
-        let ChangeClause::Allow {
+    for cl in &ch.clauses {
+        let IrChangeClause::Allow {
             target,
             field,
             value,
@@ -433,10 +434,7 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlots
         let Some(type_q) = type_qname(param_ty) else {
             continue;
         };
-        let allow_cost = cost
-            .as_ref()
-            .map(lower_ast_rat)
-            .unwrap_or_else(|| default_cost.clone());
+        let allow_cost = cost.clone().unwrap_or_else(|| default_cost.clone());
 
         for etup in entity_tuples {
             let Some(IrValue::SubjectRef { subject: sid, .. }) = etup.get(target) else {
@@ -449,7 +447,7 @@ fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlots
                 continue;
             }
             let baseline = match subj.fields.get(field) {
-                Some(FieldState::Known { value: v, ty, .. }) if *v != IrValue::Missing => {
+                Some(FieldState::Known { value: v, ty, .. }) => {
                     Some(normalize_value_for_type(v, ty))
                 }
                 _ => None,
@@ -568,7 +566,7 @@ fn enumerate_repairs(
         let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
 
         for (k, (val, c, is_changed)) in current.iter() {
-            overlay.overrides.insert(k.clone(), val.clone());
+            overlay.insert_known(k.clone(), val.clone());
             assignments.insert(k.clone(), val.clone());
             if *is_changed {
                 changed_scope.insert(k.clone());
@@ -788,7 +786,7 @@ fn check_goal_tuples(
     ctx: &EvalCtx<'_>,
     domains: &[(String, Vec<IrValue>)],
     idx: usize,
-    goals: &[archsig_lang::ast::expr::Expr],
+    goals: &[archsig_ir::TypedExpr],
     env: &mut BTreeMap<String, EvalVal>,
     control: Option<&Control>,
 ) -> EvalResult<GoalCheck> {

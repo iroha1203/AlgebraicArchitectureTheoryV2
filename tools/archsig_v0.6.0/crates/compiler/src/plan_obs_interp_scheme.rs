@@ -10,11 +10,11 @@ use crate::poly_lower::{
     PolyLowerEnv, PolyLowerError, expr_to_poly, int_to_scalar, provenance_to_source_ref,
 };
 use archsig_eval::SlotKey;
-use archsig_ir::UndeterminedCode;
 use archsig_ir::model::FieldState;
-use archsig_lang::ast::archmap::{BranchVal, ValueExpr, ValueExprKind};
-use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, UnaryOp};
-use archsig_lang::ast::law::ChangeClause;
+use archsig_ir::{
+    BinaryOp, CheckedBranchVal, IrChangeClause, TypedExpr, TypedExprKind, UnaryOp, UndeterminedCode,
+};
+use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::change::NamedPoly;
 use archsig_shigure::ir::family::{
@@ -470,7 +470,7 @@ fn build_parametric_candidates(
     let ch = inp.change.ok_or_else(|| {
         stop_app("missing change specification for parametric candidate lowering")
     })?;
-    if ch.raw_ast.when_expr.is_some()
+    if ch.when_expr.is_some()
         || ch.has_goal
         || !ch.fixed_decls.is_empty()
         || !ch.fixed_fields.is_empty()
@@ -533,9 +533,9 @@ fn build_parametric_candidates(
     let mut seen_allow: BTreeSet<(String, String)> = BTreeSet::new();
     let mut matched_allow = 0usize;
 
-    for (cl_idx, cl) in ch.raw_ast.clauses.iter().enumerate() {
+    for (cl_idx, cl) in ch.clauses.iter().enumerate() {
         match cl {
-            ChangeClause::Allow {
+            IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -580,7 +580,7 @@ fn build_parametric_candidates(
                     ));
                 }
             }
-            ChangeClause::Invertible { expr, .. } => {
+            IrChangeClause::Invertible(expr) => {
                 for subj in &matching_subjects {
                     let field_vars =
                         build_subject_field_vars(subj, ent_param, known_map, missing_in_snap);
@@ -616,10 +616,9 @@ fn build_parametric_candidates(
     }
 
     let has_allow = ch
-        .raw_ast
         .clauses
         .iter()
-        .any(|c| matches!(c, ChangeClause::Allow { .. }));
+        .any(|c| matches!(c, IrChangeClause::Allow { .. }));
     if has_allow && matched_allow == 0 {
         return Err(stop_app(format!(
             "change `{}` allow clauses matched zero subjects in snapshot `{}`",
@@ -677,7 +676,7 @@ fn lower_target_goodness_scheme(
     let mut good_invs = Vec::new();
 
     for inv in inp.target_invs {
-        if inv.raw_ast.when_expr.is_some()
+        if inv.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
         {
@@ -729,7 +728,7 @@ fn lower_target_goodness_scheme(
             );
             let mut eqs = Vec::new();
             let mut invs = Vec::new();
-            formula_to_poly_eqs_and_invs(&inv.raw_ast.body, &env, &mut eqs, &mut invs)
+            formula_to_poly_eqs_and_invs(&inv.body, &env, &mut eqs, &mut invs)
                 .map_err(|e| poly_err_to_interp_stop(e, inp.snap_id))?;
             check_poly_unobserved(&eqs, inp.snap_id)?;
             check_poly_unobserved(&invs, inp.snap_id)?;
@@ -768,17 +767,17 @@ fn scalar_int(v: i64, domain: &CoeffDomain) -> ScalarLit {
 }
 
 fn branch_val_to_poly(
-    bv: &BranchVal,
+    bv: &CheckedBranchVal,
     domain: &CoeffDomain,
     pmap: &BTreeMap<String, String>,
     env: &PolyLowerEnv<'_>,
     snap_id: &str,
 ) -> Result<PolyExpr, InterpLowerStop> {
     match bv {
-        BranchVal::Value(ve) => value_expr_to_poly(ve, domain, pmap).ok_or_else(|| {
+        CheckedBranchVal::Value(ve) => value_expr_to_poly(ve, domain, pmap).ok_or_else(|| {
             stop_app("branch assignment value incompatible with parametric polynomial scheme")
         }),
-        BranchVal::Expr(e) => {
+        CheckedBranchVal::Expr(e) => {
             let p = expr_to_poly(e, env, 0).map_err(|err| poly_err_to_interp_stop(err, snap_id))?;
             check_poly_unobserved(std::slice::from_ref(&p), snap_id)?;
             Ok(p)
@@ -838,21 +837,18 @@ fn value_expr_to_poly(
 }
 
 fn formula_to_poly_eqs_and_invs(
-    expr: &Expr,
+    expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     eqs: &mut Vec<PolyExpr>,
     invs: &mut Vec<PolyExpr>,
 ) -> Result<(), PolyLowerError> {
     match &expr.kind {
-        ExprKind::Annotated { expr: inner, .. } => {
-            formula_to_poly_eqs_and_invs(inner, env, eqs, invs)
-        }
-        ExprKind::Bool(true) => Ok(()),
-        ExprKind::Bool(false) => {
+        TypedExprKind::Bool(true) => Ok(()),
+        TypedExprKind::Bool(false) => {
             eqs.push(PolyExpr::Const(scalar_int(1, &env.domain)));
             Ok(())
         }
-        ExprKind::Binary {
+        TypedExprKind::Binary {
             op: BinaryOp::And,
             lhs,
             rhs,
@@ -860,25 +856,25 @@ fn formula_to_poly_eqs_and_invs(
             formula_to_poly_eqs_and_invs(lhs, env, eqs, invs)?;
             formula_to_poly_eqs_and_invs(rhs, env, eqs, invs)
         }
-        ExprKind::Binary {
+        TypedExprKind::Binary {
             op: op @ (BinaryOp::Eq | BinaryOp::NotEq),
             lhs,
             rhs,
         } => push_diff(*op == BinaryOp::Eq, lhs, rhs, env, eqs, invs),
-        ExprKind::Unary {
+        TypedExprKind::Unary {
             op: UnaryOp::Not,
             expr: inner,
         } => match &inner.kind {
-            ExprKind::Binary {
+            TypedExprKind::Binary {
                 op: op @ (BinaryOp::Eq | BinaryOp::NotEq),
                 lhs,
                 rhs,
             } => push_diff(*op == BinaryOp::NotEq, lhs, rhs, env, eqs, invs),
-            ExprKind::Bool(true) => {
+            TypedExprKind::Bool(true) => {
                 eqs.push(PolyExpr::Const(scalar_int(1, &env.domain)));
                 Ok(())
             }
-            ExprKind::Bool(false) => Ok(()),
+            TypedExprKind::Bool(false) => Ok(()),
             _ => Err(PolyLowerError::NonPolynomial(
                 "unsupported negation inside parametric polynomial constraint".to_owned(),
             )),
@@ -891,8 +887,8 @@ fn formula_to_poly_eqs_and_invs(
 
 fn push_diff(
     is_eq: bool,
-    lhs: &Expr,
-    rhs: &Expr,
+    lhs: &TypedExpr,
+    rhs: &TypedExpr,
     env: &PolyLowerEnv<'_>,
     eqs: &mut Vec<PolyExpr>,
     invs: &mut Vec<PolyExpr>,
@@ -909,10 +905,12 @@ fn push_diff(
     Ok(())
 }
 
-fn expr_or_bool_to_poly(expr: &Expr, env: &PolyLowerEnv<'_>) -> Result<PolyExpr, PolyLowerError> {
+fn expr_or_bool_to_poly(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+) -> Result<PolyExpr, PolyLowerError> {
     match &expr.kind {
-        ExprKind::Annotated { expr: inner, .. } => expr_or_bool_to_poly(inner, env),
-        ExprKind::Bool(b) => Ok(PolyExpr::Const(scalar_int(i64::from(*b), &env.domain))),
+        TypedExprKind::Bool(b) => Ok(PolyExpr::Const(scalar_int(i64::from(*b), &env.domain))),
         _ => expr_to_poly(expr, env, 0),
     }
 }

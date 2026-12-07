@@ -5,9 +5,9 @@ use crate::ast::archmap::{
     ValueExprKind,
 };
 use crate::check::archmap::{
-    CheckedBranch, CheckedInterpretation, CheckedOrigin, CheckedTrace, DefaultSnapshotResolution,
-    MaterializedCandidateField, MaterializedField, MaterializedSnapshot, MaterializedSubject,
-    check_observed_snapshot_origin, require_origin,
+    CheckedBranch, CheckedBranchVal, CheckedInterpretation, CheckedOrigin, CheckedTrace,
+    DefaultSnapshotResolution, MaterializedCandidateField, MaterializedField, MaterializedSnapshot,
+    MaterializedSubject, check_observed_snapshot_origin, require_origin,
 };
 use crate::check::archmap_anchor::check_fact_origin_anchor;
 use crate::check::expr_type::{ExprCheckEnv, check_expr, rebind_owner_pairs};
@@ -307,7 +307,7 @@ pub(crate) fn check_interpretation(
         }
         let empty_views = HashMap::new();
         let empty_aliases = HashMap::new();
-        if let Some(w) = &b.where_expr {
+        let where_expr = if let Some(w) = &b.where_expr {
             let mut env = ExprCheckEnv {
                 using_schemas,
                 catalog,
@@ -319,16 +319,19 @@ pub(crate) fn check_interpretation(
                 allow_views: false,
                 next_anon_owner: 0,
             };
-            let wty = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
-            if wty != ResolvedType::Bool {
+            let w_typed = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
+            if w_typed.ty != ResolvedType::Bool {
                 return Err(span_err(
                     files,
                     w.span,
                     "type_mismatch",
-                    format!("branch `where` condition must be `Bool`, found `{wty:?}`"),
+                    format!("branch `where` condition must be `Bool`, found `{:?}`", w_typed.ty),
                 ));
             }
-        }
+            Some(w_typed)
+        } else {
+            None
+        };
         let base_vctx = ValueTypeCtx {
             using_schemas,
             catalog,
@@ -358,8 +361,11 @@ pub(crate) fn check_interpretation(
                 expected_owner_subject: exp_owner.as_deref(),
                 ..base_vctx
             };
-            match &a.value {
-                BranchVal::Value(v) => check_value_expr(v, &fty, &vctx, files)?,
+            let checked_val = match &a.value {
+                BranchVal::Value(v) => {
+                    check_value_expr(v, &fty, &vctx, files)?;
+                    CheckedBranchVal::Value(v.clone())
+                }
                 BranchVal::Expr(e) => {
                     let mut env = ExprCheckEnv {
                         using_schemas,
@@ -372,17 +378,21 @@ pub(crate) fn check_interpretation(
                         allow_views: false,
                         next_anon_owner: 0,
                     };
-                    let ety = check_expr(e, Some(&fty), &mut env, files)?;
-                    if ety != fty {
+                    let e_typed = check_expr(e, Some(&fty), &mut env, files)?;
+                    if e_typed.ty != fty {
                         return Err(span_err(
                             files,
                             e.span,
                             "type_mismatch",
-                            format!("branch assignment expects `{fty:?}`, found `{ety:?}`"),
+                            format!(
+                                "branch assignment expects `{fty:?}`, found `{:?}`",
+                                e_typed.ty
+                            ),
                         ));
                     }
+                    CheckedBranchVal::Expr(e_typed)
                 }
-            }
+            };
             let assign_anc = a.anchor.clone().or_else(|| branch_eff_anc.clone());
             check_fact_origin_anchor(
                 orig,
@@ -394,7 +404,7 @@ pub(crate) fn check_interpretation(
             assigns.push((
                 a.subject.clone(),
                 a.field.clone(),
-                a.value.clone(),
+                checked_val,
                 assign_anc,
                 a.span,
             ));
@@ -402,7 +412,7 @@ pub(crate) fn check_interpretation(
         branches.push(CheckedBranch {
             id: b.id.clone(),
             params,
-            where_expr: b.where_expr.clone(),
+            where_expr,
             by_origin: b.by_origin.clone(),
             anchor: branch_eff_anc,
             assigns,

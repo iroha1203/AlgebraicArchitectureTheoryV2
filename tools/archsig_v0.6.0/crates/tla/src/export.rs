@@ -16,11 +16,9 @@ use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::model::{IrInvariant, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
-    ApplicabilityCheck, EvidenceDoc, IrError, IrResult, NextAction, ProofScopeKind,
-    ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson,
+    ApplicabilityCheck, EvidenceDoc, InvariantRole, IrError, IrResult, NextAction, OriginMode,
+    ProofScopeKind, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::archmap::OriginMode;
-use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
 use archsig_lang::check::schema::ResolvedType;
 use archsig_lang::lock::digest_bytes;
@@ -469,7 +467,7 @@ fn decode_handle_overlay(
 fn decode_subject_overrides(
     ov: &HandleOverlay,
     target_subject: &str,
-) -> IrResult<BTreeMap<(String, String), IrValue>> {
+) -> IrResult<BTreeMap<(String, String), Option<IrValue>>> {
     let mut decoded = BTreeMap::new();
     for ((sub, field), raw_val) in &ov.raw_overrides {
         if sub == target_subject {
@@ -482,19 +480,19 @@ fn decode_subject_overrides(
     Ok(decoded)
 }
 
-fn decode_scalar_wire_value(v: &WireJson) -> IrResult<IrValue> {
+fn decode_scalar_wire_value(v: &WireJson) -> IrResult<Option<IrValue>> {
     let obj = v.as_obj("IrValue")?;
     let kind = obj
         .get("kind")
         .ok_or_else(|| IrError::invalid("invalid_handle", "IrValue missing `kind`"))?
         .as_str("IrValue.kind")?;
     match kind {
-        "missing" => Ok(IrValue::Missing),
-        "bool" => Ok(IrValue::Bool(
+        "missing" => Ok(None),
+        "bool" => Ok(Some(IrValue::Bool(
             obj.get("v")
                 .ok_or_else(|| IrError::invalid("invalid_handle", "bool IrValue missing `v`"))?
                 .as_bool("IrValue.v")?,
-        )),
+        ))),
         "z" => {
             let raw = obj
                 .get("v")
@@ -503,7 +501,7 @@ fn decode_scalar_wire_value(v: &WireJson) -> IrResult<IrValue> {
             let n = raw.parse::<BigInt>().map_err(|_| {
                 IrError::invalid("invalid_handle", format!("invalid Z value `{raw}`"))
             })?;
-            Ok(IrValue::Int(n))
+            Ok(Some(IrValue::Int(n)))
         }
         "ctor" => {
             let path_raw = obj
@@ -523,10 +521,10 @@ fn decode_scalar_wire_value(v: &WireJson) -> IrResult<IrValue> {
                     "non-nullary constructor candidate value is unsupported in TLA+ export",
                 ));
             }
-            Ok(IrValue::Ctor {
+            Ok(Some(IrValue::Ctor {
                 path: path_raw.to_owned(),
                 args: Vec::new(),
-            })
+            }))
         }
         other => Err(IrError::unsupported(
             "unsupported_handle_value",

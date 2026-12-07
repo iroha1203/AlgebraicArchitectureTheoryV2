@@ -450,7 +450,7 @@ archmap R3F3Map using R3F3Sch {
                 WireJson::obj([
                     ("subject", WireJson::Str("p1".to_owned())),
                     ("field", WireJson::Str("gate".to_owned())),
-                    ("value", encode_ir_value(&IrValue::Missing)),
+                    ("value", archsig_eval::encode_opt_ir_value(None)),
                 ]),
                 WireJson::obj([
                     ("subject", WireJson::Str("p1".to_owned())),

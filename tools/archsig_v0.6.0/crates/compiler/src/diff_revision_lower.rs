@@ -2,8 +2,8 @@
 
 use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
-    InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
-    subject_matches_inv,
+    DepAnalysisMode, InvSupportInfo, analyze_invariant_support, entity_matches_qname,
+    field_matches_support_set, subject_matches_inv,
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
@@ -33,6 +33,7 @@ pub(crate) struct SnfBuildInput<'a> {
     pub field_types: &'a BTreeMap<String, ResolvedType>,
     pub force_snf_reuse: bool,
     pub control: &'a archsig_common::control::Control,
+    pub dep_mode: DepAnalysisMode,
 }
 
 pub(crate) struct BuiltSnf {
@@ -60,7 +61,7 @@ fn lower_linear_rows_for_snap(
 
     for inv in inp.invs {
         let info = inv_infos.get(&inv.qname);
-        if inv.raw_ast.when_expr.is_some()
+        if inv.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
             || info.is_some_and(|i| i.has_quant)
@@ -114,7 +115,7 @@ fn lower_linear_rows_for_snap(
                 post_field_vars: BTreeMap::new(),
                 arg_vars: BTreeMap::new(),
             };
-            match formula_to_poly_equations(&inv.raw_ast.body, &env) {
+            match formula_to_poly_equations(&inv.body, &env) {
                 Ok(polys) if !polys.is_empty() => {
                     for (idx, poly) in polys.iter().enumerate() {
                         if let Ok((coeffs, rhs)) =
@@ -269,7 +270,7 @@ fn lower_subject_or_snap_tuples(
                 .get(&coord)
                 .cloned()
                 .unwrap_or(ResolvedType::Z);
-            ov.overrides.insert(
+            ov.insert_known(
                 (subj_id.clone(), fname.clone()),
                 scalar_to_ir_value(lit, &ty),
             );
@@ -384,6 +385,7 @@ fn lower_allowed_tuples_for_snap(
                 varying_rev_reachable: None,
                 coord_domains: inp.coord_domains,
                 field_types: inp.field_types,
+                dep_mode: inp.dep_mode,
             })?;
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();
@@ -503,11 +505,14 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
                 let FieldState::Known { value: v1, .. } = base_fs else {
                     continue;
                 };
-                if let Some(ov_raw) = inp
+                if let Some(ov_opt) = inp
                     .after_overlay_opt
                     .and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
                 {
-                    if matches!(ov_raw, IrValue::Missing) || !ir_values_eq_mod_snap(v1, ov_raw) {
+                    if ov_opt
+                        .as_ref()
+                        .is_none_or(|ov_raw| !ir_values_eq_mod_snap(v1, ov_raw))
+                    {
                         varying.insert(format!("{sid}.{fname}"));
                     }
                     continue;
@@ -542,13 +547,13 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
             }
         }
         if let Some(ov) = inp.after_overlay_opt {
-            for ((sid, fname), ov_raw) in &ov.overrides {
+            for ((sid, fname), ov_opt) in &ov.overrides {
                 let in_base = inp
                     .base_snap
                     .subjects
                     .get(sid)
                     .is_some_and(|s| s.fields.contains_key(fname));
-                if matches!(ov_raw, IrValue::Missing) || !in_base {
+                if ov_opt.is_none() || !in_base {
                     varying.insert(format!("{sid}.{fname}"));
                 }
             }

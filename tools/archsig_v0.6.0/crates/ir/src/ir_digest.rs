@@ -1,19 +1,16 @@
-//! 8 コンポーネント `UnifiedIr` の正規 SHA-256 ダイジェスト算出（`Span` 非依存・全意味要素網羅）。
+//! 8 コンポーネント `UnifiedIr` の正規 SHA-256 ダイジェスト算出（`Span` 非依存・`Debug` 書式非依存）。
 
 use crate::json_wire::WireJson;
 use crate::lower::lower_value_expr;
-use crate::model::{FieldState, IrRat, IrValue, UnifiedIr};
-use archsig_lang::ast::archmap::BranchVal;
-use archsig_lang::ast::law::{ChangeClause, CorrClause, FixTarget, MigrationClause};
-use archsig_lang::ast::types::{
-    OwnerVar, Param, PrimitiveType, RatOrIntLit, TypeExpr, TypeExprKind,
+use crate::model::{FieldState, IrValue, UnifiedIr};
+use crate::typed::{
+    InvariantRole, IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause,
+    escape_canonical_str, format_resolved_type, format_typed_expr,
 };
-use archsig_lang::check::archmap::DefaultSnapshotResolution;
+use archsig_lang::check::archmap::{CheckedBranchVal, DefaultSnapshotResolution};
 use archsig_lang::check::schema::ResolvedType;
-use archsig_lang::fmt::expr::format_expr;
 use archsig_lang::lock::digest_bytes;
-use num_bigint::Sign;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// `UnifiedIr` とスキーマダイジェストから正規 SHA-256 ダイジェストを算出する（`Span` 完全に除外）。
 pub(crate) fn compute_ir_digest(
@@ -44,6 +41,37 @@ pub(crate) fn compute_ir_digest(
         ("corrs_and_migs", digest_corr_and_mig(ir)),
     ]);
     digest_bytes(wire.to_canonical_json_line().as_bytes())
+}
+
+fn opt_str_tag(s: Option<&str>) -> String {
+    match s {
+        Some(v) => format!("some({})", escape_canonical_str(v)),
+        None => "none".to_owned(),
+    }
+}
+
+fn opt_u64_tag(v: Option<u64>) -> String {
+    match v {
+        Some(n) => format!("some({n})"),
+        None => "none".to_owned(),
+    }
+}
+
+fn opt_usize_tag(v: Option<usize>) -> String {
+    match v {
+        Some(n) => format!("some({n})"),
+        None => "none".to_owned(),
+    }
+}
+
+fn format_missing_map_keys(m: &BTreeMap<String, BTreeSet<String>>) -> String {
+    m.iter()
+        .map(|(k, vs)| {
+            let items: Vec<String> = vs.iter().map(|v| escape_canonical_str(v)).collect();
+            format!("{}:[{}]", escape_canonical_str(k), items.join(","))
+        })
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 fn digest_default_snapshot(res: &DefaultSnapshotResolution) -> WireJson {
@@ -91,7 +119,11 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                         })
                         .collect();
                     let endpoints = match &subj.arrow_endpoints {
-                        Some((f, t)) => WireJson::Str(format!("{f:?}->{t:?}")),
+                        Some((f, t)) => WireJson::Str(format!(
+                            "{}->{}",
+                            opt_str_tag(f.as_deref()),
+                            opt_str_tag(t.as_deref())
+                        )),
                         None => WireJson::Null,
                     };
                     WireJson::obj([
@@ -109,7 +141,7 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                         ("fields", WireJson::Arr(field_items)),
                         (
                             "missing_keys",
-                            WireJson::Str(format!("{:?}", subj.missing_map_keys)),
+                            WireJson::Str(format_missing_map_keys(&subj.missing_map_keys)),
                         ),
                     ])
                 })
@@ -145,7 +177,7 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                     "{sid}:{}.{}={}@{}<-{}",
                     c.subject,
                     c.field,
-                    format_ir_value(&c.value),
+                    format_opt_ir_value(c.value.as_ref()),
                     provenance_digest_tag(&c.provenance),
                     c.from_snapshot
                 ))
@@ -179,10 +211,15 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                         .iter()
                         .map(|(s, f, val, a_anc, _)| {
                             let val_s = match val {
-                                BranchVal::Value(v) => {
-                                    format!("{s}.{f}={}", format_ir_value(&lower_value_expr(v)))
+                                CheckedBranchVal::Value(v) => {
+                                    format!(
+                                        "{s}.{f}={}",
+                                        format_opt_ir_value(lower_value_expr(v).as_ref())
+                                    )
                                 }
-                                BranchVal::Expr(e) => format!("{s}.{f}={}", format_expr(e)),
+                                CheckedBranchVal::Expr(e) => {
+                                    format!("{s}.{f}={}", format_typed_expr(e))
+                                }
                             };
                             match a_anc {
                                 Some(anc) => format!("{val_s}@{}", anc.raw),
@@ -203,7 +240,7 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                             "where",
                             b.where_expr
                                 .as_ref()
-                                .map_or(WireJson::Null, |w| WireJson::Str(format_expr(w))),
+                                .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
                         ),
                         (
                             "assigns",
@@ -252,7 +289,7 @@ fn digest_views(ir: &UnifiedIr) -> WireJson {
                             .as_ref()
                             .map_or(WireJson::Null, |c| WireJson::Str(c.to_display_string())),
                     ),
-                    ("body", WireJson::Str(format_expr(&v.raw_ast.body))),
+                    ("body", WireJson::Str(format_typed_expr(&v.body))),
                 ])
             })
             .collect(),
@@ -266,33 +303,24 @@ fn digest_exposes(ir: &UnifiedIr) -> WireJson {
             .iter()
             .map(|(q, ex)| {
                 let clauses: Vec<WireJson> = ex
-                    .raw_ast
                     .clauses
                     .iter()
                     .map(|cl| {
                         let s = match cl {
-                            archsig_lang::ast::law::ExposeClause::Reads { exprs, .. } => {
-                                let es: Vec<String> = exprs.iter().map(format_expr).collect();
+                            IrExposeClause::Reads(exprs) => {
+                                let es: Vec<String> = exprs.iter().map(format_typed_expr).collect();
                                 format!("reads:[{}]", es.join(","))
                             }
-                            archsig_lang::ast::law::ExposeClause::OptionalReads {
-                                expr,
-                                cost,
-                                ..
-                            } => format!(
+                            IrExposeClause::OptionalReads { expr, cost } => format!(
                                 "opt_reads:{}@{}",
-                                format_expr(expr),
+                                format_typed_expr(expr),
                                 cost.as_ref()
-                                    .map_or_else(|| "default".to_owned(), format_rat_or_int)
+                                    .map_or_else(|| "default".to_owned(), |c| c.to_display_string())
                             ),
-                            archsig_lang::ast::law::ExposeClause::ObserveCost {
-                                expr,
-                                cost,
-                                ..
-                            } => format!(
+                            IrExposeClause::ObserveCost { expr, cost } => format!(
                                 "observe_cost:{}@{}",
-                                format_expr(expr),
-                                format_rat_or_int(cost)
+                                format_typed_expr(expr),
+                                cost.to_display_string()
                             ),
                         };
                         WireJson::Str(s)
@@ -304,10 +332,9 @@ fn digest_exposes(ir: &UnifiedIr) -> WireJson {
                     ("clauses", WireJson::Arr(clauses)),
                     (
                         "when",
-                        ex.raw_ast
-                            .when_expr
+                        ex.when_expr
                             .as_ref()
-                            .map_or(WireJson::Null, |w| WireJson::Str(format_expr(w))),
+                            .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
                     ),
                 ])
             })
@@ -321,13 +348,13 @@ fn digest_invariants(ir: &UnifiedIr) -> WireJson {
             .invariants
             .iter()
             .map(|(q, inv)| {
+                let role_s = match inv.role {
+                    InvariantRole::Required => "required",
+                    InvariantRole::Optional => "optional",
+                };
                 WireJson::obj([
                     ("qname", WireJson::Str(q.clone())),
-                    ("role", WireJson::Str(format!("{:?}", inv.role))),
-                    (
-                        "params",
-                        WireJson::Str(format_ast_params(&inv.raw_ast.params)),
-                    ),
+                    ("role", WireJson::Str(role_s.to_owned())),
                     (
                         "entity_params",
                         WireJson::Str(format_resolved_params(&inv.entity_params)),
@@ -339,12 +366,11 @@ fn digest_invariants(ir: &UnifiedIr) -> WireJson {
                     ("class", WireJson::Str(inv.expr_class.label())),
                     (
                         "when",
-                        inv.raw_ast
-                            .when_expr
+                        inv.when_expr
                             .as_ref()
-                            .map_or(WireJson::Null, |w| WireJson::Str(format_expr(w))),
+                            .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
                     ),
-                    ("body", WireJson::Str(format_expr(&inv.raw_ast.body))),
+                    ("body", WireJson::Str(format_typed_expr(&inv.body))),
                 ])
             })
             .collect(),
@@ -358,10 +384,17 @@ fn digest_operations(ir: &UnifiedIr) -> WireJson {
             .iter()
             .map(|(q, op)| {
                 let mut assigns: Vec<String> = op
-                    .raw_ast
                     .post_assigns
                     .iter()
-                    .map(|pa| format!("{}.{}:={}", pa.target, pa.field, format_expr(&pa.value)))
+                    .map(|pa| {
+                        format!(
+                            "{}.{}@{}={}",
+                            pa.target,
+                            pa.field,
+                            pa.owner_type_qname,
+                            format_typed_expr(&pa.value)
+                        )
+                    })
                     .collect();
                 assigns.sort();
                 WireJson::obj([
@@ -370,10 +403,9 @@ fn digest_operations(ir: &UnifiedIr) -> WireJson {
                     ("class", WireJson::Str(op.class.as_str().to_owned())),
                     (
                         "when",
-                        op.raw_ast
-                            .when_expr
+                        op.when_expr
                             .as_ref()
-                            .map_or(WireJson::Null, |w| WireJson::Str(format_expr(w))),
+                            .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
                     ),
                     (
                         "assigns",
@@ -402,7 +434,7 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
                                 let args: Vec<String> = s
                                     .args
                                     .iter()
-                                    .map(|a| format_ir_value(&lower_value_expr(a)))
+                                    .map(|a| format_opt_ir_value(lower_value_expr(a).as_ref()))
                                     .collect();
                                 format!("{}({})", s.op, args.join(","))
                             })
@@ -410,7 +442,7 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
                         WireJson::Str(format!(
                             "[{}]=>{}",
                             steps.join(","),
-                            format_ir_value(&lower_value_expr(&e.output))
+                            format_opt_ir_value(lower_value_expr(&e.output).as_ref())
                         ))
                     })
                     .collect();
@@ -445,39 +477,40 @@ fn digest_changes(ir: &UnifiedIr) -> WireJson {
             .iter()
             .map(|(q, ch)| {
                 let clauses: Vec<WireJson> = ch
-                    .raw_ast
                     .clauses
                     .iter()
                     .map(|cl| {
                         let s = match cl {
-                            ChangeClause::Fix { target, .. } => match target {
-                                FixTarget::Decl(d) => format!("fix:decl:{}", d.joined()),
-                                FixTarget::Field { target, field } => {
-                                    format!("fix:field:{target}.{field}")
-                                }
-                            },
-                            ChangeClause::Allow {
+                            IrChangeClause::FixDecl(d) => format!("fix:decl:{d}"),
+                            IrChangeClause::FixField {
                                 target,
+                                owner_type_qname,
+                                field,
+                            } => {
+                                format!("fix:field:{target}.{field}@{owner_type_qname}")
+                            }
+                            IrChangeClause::Allow {
+                                target,
+                                owner_type_qname,
                                 field,
                                 value,
                                 cost,
-                                ..
                             } => format!(
-                                "allow:{target}.{field}={}@{}",
-                                format_expr(value),
+                                "allow:{target}.{field}@{owner_type_qname}={}@{}",
+                                format_typed_expr(value),
                                 cost.as_ref()
-                                    .map_or_else(|| "default".to_owned(), format_rat_or_int)
+                                    .map_or_else(|| "default".to_owned(), |c| c.to_display_string())
                             ),
-                            ChangeClause::ObserveCost { expr, cost, .. } => format!(
+                            IrChangeClause::ObserveCost { expr, cost } => format!(
                                 "observe_cost:{}@{}",
-                                format_expr(expr),
-                                format_rat_or_int(cost)
+                                format_typed_expr(expr),
+                                cost.to_display_string()
                             ),
-                            ChangeClause::Goal { expr, .. } => {
-                                format!("goal:{}", format_expr(expr))
+                            IrChangeClause::Goal(expr) => {
+                                format!("goal:{}", format_typed_expr(expr))
                             }
-                            ChangeClause::Invertible { expr, .. } => {
-                                format!("invertible:{}", format_expr(expr))
+                            IrChangeClause::Invertible(expr) => {
+                                format!("invertible:{}", format_typed_expr(expr))
                             }
                         };
                         WireJson::Str(s)
@@ -494,10 +527,9 @@ fn digest_changes(ir: &UnifiedIr) -> WireJson {
                     ),
                     (
                         "when",
-                        ch.raw_ast
-                            .when_expr
+                        ch.when_expr
                             .as_ref()
-                            .map_or(WireJson::Null, |w| WireJson::Str(format_expr(w))),
+                            .map_or(WireJson::Null, |w| WireJson::Str(format_typed_expr(w))),
                     ),
                     ("clauses", WireJson::Arr(clauses)),
                     ("rem", WireJson::Bool(ch.has_rem_observation)),
@@ -514,77 +546,78 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
         .iter()
         .map(|(q, c)| {
             let clauses: Vec<WireJson> = c
-                .raw_ast
                 .clauses
                 .iter()
                 .map(|cl| {
                     let s = match cl {
-                        CorrClause::Map { left, right, .. } => {
-                            format!("map:{}->{}", format_expr(left), format_expr(right))
+                        IrCorrClause::Map { left, right } => {
+                            format!(
+                                "map:{}->{}",
+                                format_typed_expr(left),
+                                format_typed_expr(right)
+                            )
                         }
-                        CorrClause::Lift {
+                        IrCorrClause::Lift {
                             target,
+                            owner_type_qname,
                             field,
                             expr,
-                            ..
-                        } => format!("lift:{target}.{field}={}", format_expr(expr)),
-                        CorrClause::Domain { expr, .. } => format!("dom:{}", format_expr(expr)),
-                        CorrClause::Preserve { target, .. } => {
-                            format!("preserve:{}", target.joined())
+                        } => format!(
+                            "lift:{target}.{field}@{owner_type_qname}={}",
+                            format_typed_expr(expr)
+                        ),
+                        IrCorrClause::Domain(expr) => format!("dom:{}", format_typed_expr(expr)),
+                        IrCorrClause::Preserve(target) => format!("preserve:{target}"),
+                        IrCorrClause::Translate { from_op, to_ops } => {
+                            format!("translate:{from_op}->[{}]", to_ops.join(","))
                         }
-                        CorrClause::Translate {
-                            from_op, to_ops, ..
-                        } => format!("translate:{from_op}->[{}]", to_ops.join(",")),
-                        CorrClause::CheckWord {
+                        IrCorrClause::CheckWord {
                             name,
                             params,
                             steps,
-                            ..
                         } => {
                             let step_strs: Vec<String> = steps
                                 .iter()
                                 .map(|st| {
                                     let args: Vec<String> =
-                                        st.args.iter().map(format_expr).collect();
+                                        st.args.iter().map(format_typed_expr).collect();
                                     format!("{}({})", st.op, args.join(","))
                                 })
                                 .collect();
                             format!(
                                 "cw:{name}({}):[{}]",
-                                format_ast_params(params),
+                                format_resolved_params(params),
                                 step_strs.join(";")
                             )
                         }
-                        CorrClause::LiftWord {
+                        IrCorrClause::LiftWord {
                             name,
                             params,
                             steps,
                             max_length,
-                            ..
                         } => {
                             let step_strs: Vec<String> = steps
                                 .iter()
                                 .map(|st| {
                                     let args: Vec<String> =
-                                        st.args.iter().map(format_expr).collect();
+                                        st.args.iter().map(format_typed_expr).collect();
                                     format!("{}({})", st.op, args.join(","))
                                 })
                                 .collect();
                             format!(
-                                "lw:{name}({}):{max_length:?}:[{}]",
-                                format_ast_params(params),
+                                "lw:{name}({}):{}:[{}]",
+                                format_resolved_params(params),
+                                opt_u64_tag(*max_length),
                                 step_strs.join(";")
                             )
                         }
-                        CorrClause::Symmetry { name, rules, .. } => {
-                            let rule_strs: Vec<String> = rules
-                                .iter()
-                                .map(|r| format!("{}={}", r.lhs, r.rhs))
-                                .collect();
+                        IrCorrClause::Symmetry { name, rules } => {
+                            let rule_strs: Vec<String> =
+                                rules.iter().map(|r| format!("{}={}", r.lhs, r.rhs)).collect();
                             format!("sym:{name}:[{}]", rule_strs.join(";"))
                         }
-                        CorrClause::Transition { name, .. } => format!("tr:{name}"),
-                        CorrClause::AllowSymmetry { names, .. } => {
+                        IrCorrClause::Transition { name } => format!("tr:{name}"),
+                        IrCorrClause::AllowSymmetry { names } => {
                             format!("asym:[{}]", names.join(","))
                         }
                     };
@@ -595,11 +628,11 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
                 ("qname", WireJson::Str(q.clone())),
                 (
                     "left_params",
-                    WireJson::Str(format_ast_params(&c.raw_ast.left_params)),
+                    WireJson::Str(format_resolved_params(&c.left_params)),
                 ),
                 (
                     "right_params",
-                    WireJson::Str(format_ast_params(&c.raw_ast.right_params)),
+                    WireJson::Str(format_resolved_params(&c.right_params)),
                 ),
                 (
                     "resolved_params",
@@ -615,31 +648,28 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
         .iter()
         .map(|(q, m)| {
             let clauses: Vec<WireJson> = m
-                .raw_ast
                 .clauses
                 .iter()
                 .map(|cl| {
                     let s = match cl {
-                        MigrationClause::MaxConcurrentChanges { value, .. } => {
-                            format!("mcc:{value}")
+                        IrMigrationClause::MaxConcurrentChanges(value) => format!("mcc:{value}"),
+                        IrMigrationClause::MaxTemporaryBridges(value) => format!("mtb:{value}"),
+                        IrMigrationClause::MaxSteps(value) => format!("ms:{value}"),
+                        IrMigrationClause::Bridge { id, left, right } => {
+                            format!("bridge:{id}:{left}:{right}")
                         }
-                        MigrationClause::MaxTemporaryBridges { value, .. } => {
-                            format!("mtb:{value}")
-                        }
-                        MigrationClause::MaxSteps { value, .. } => format!("ms:{value}"),
-                        MigrationClause::Bridge {
-                            id, left, right, ..
-                        } => format!("bridge:{id}:{left}:{right}"),
-                        MigrationClause::Phase {
+                        IrMigrationClause::Phase {
                             id,
                             resource,
                             when_expr,
-                            ..
                         } => format!(
-                            "phase:{id}:{resource:?}:{}",
-                            when_expr.as_ref().map_or_else(String::new, format_expr)
+                            "phase:{id}:{}:{}",
+                            opt_u64_tag(*resource),
+                            when_expr
+                                .as_ref()
+                                .map_or_else(String::new, format_typed_expr)
                         ),
-                        MigrationClause::Step {
+                        IrMigrationClause::Step {
                             id,
                             from_phase,
                             to_phase,
@@ -648,17 +678,20 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
                             cost,
                             width,
                             after,
-                            ..
                         } => {
                             let ch_strs: Vec<String> = changes
                                 .iter()
-                                .map(|fr| format!("{}.{}", fr.target, fr.field))
+                                .map(|(t, oq, f)| format!("{t}.{f}@{oq}"))
                                 .collect();
                             format!(
-                                "step:{id}:{from_phase:?}:{to_phase:?}:{}:[{}]:{}:{width:?}:{}",
-                                via.as_ref().map_or_else(String::new, |d| d.joined()),
+                                "step:{id}:{}:{}:{}:[{}]:{}:{}:{}",
+                                opt_str_tag(from_phase.as_deref()),
+                                opt_str_tag(to_phase.as_deref()),
+                                via.as_deref().unwrap_or(""),
                                 ch_strs.join(","),
-                                cost.as_ref().map_or_else(String::new, format_rat_or_int),
+                                cost.as_ref()
+                                    .map_or_else(String::new, |c| c.to_display_string()),
+                                opt_u64_tag(*width),
                                 after.join(",")
                             )
                         }
@@ -668,10 +701,7 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
                 .collect();
             WireJson::obj([
                 ("qname", WireJson::Str(q.clone())),
-                (
-                    "params",
-                    WireJson::Str(format_ast_params(&m.raw_ast.params)),
-                ),
+                ("params", WireJson::Str(format_resolved_params(&m.params))),
                 ("clauses", WireJson::Arr(clauses)),
             ])
         })
@@ -690,71 +720,18 @@ fn format_resolved_params(params: &[(String, ResolvedType)]) -> String {
         .join(",")
 }
 
-fn format_ast_params(params: &[Param]) -> String {
-    params
-        .iter()
-        .map(|p| format!("{}:{}", p.name, format_type_expr(&p.ty)))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-fn format_type_expr(ty: &TypeExpr) -> String {
-    match &ty.kind {
-        TypeExprKind::Primitive(p) => match p {
-            PrimitiveType::Unit => "Unit".to_owned(),
-            PrimitiveType::Bool => "Bool".to_owned(),
-            PrimitiveType::Text => "Text".to_owned(),
-            PrimitiveType::Z => "Z".to_owned(),
-            PrimitiveType::Q => "Q".to_owned(),
-            PrimitiveType::Fp(m) => format!("Fp({m})"),
-        },
-        TypeExprKind::Ref(r) => format!("Ref({})", r.joined()),
-        TypeExprKind::Owned { target, owner } => {
-            let own = match owner {
-                OwnerVar::SelfOwner => "self".to_owned(),
-                OwnerVar::Ident(s) => s.clone(),
-            };
-            format!("Owned({},{own})", target.joined())
-        }
-        TypeExprKind::Tuple(ts) => {
-            let ss: Vec<String> = ts.iter().map(format_type_expr).collect();
-            format!("({})", ss.join(","))
-        }
-        TypeExprKind::List(t) => format!("List<{}>", format_type_expr(t)),
-        TypeExprKind::Set(t) => format!("Set<{}>", format_type_expr(t)),
-        TypeExprKind::Option(t) => format!("Option<{}>", format_type_expr(t)),
-        TypeExprKind::Map(k, v) => format!("Map<{},{}>", format_type_expr(k), format_type_expr(v)),
-        TypeExprKind::Fn { params, ret } => {
-            let ps: Vec<String> = params.iter().map(format_type_expr).collect();
-            format!("Fn({})->{}", ps.join(","), format_type_expr(ret))
-        }
-        TypeExprKind::Named(r) => r.joined(),
-    }
-}
-
-fn format_resolved_type(ty: &ResolvedType) -> String {
-    format!("{ty:?}")
-}
-
-fn format_rat_or_int(lit: &RatOrIntLit) -> String {
-    match lit {
-        RatOrIntLit::Int(n) => {
-            if n.sign() == Sign::NoSign {
-                "0".to_owned()
-            } else {
-                n.to_string()
-            }
-        }
-        RatOrIntLit::Rat { num, den } => IrRat::new(num.clone(), den.clone()).to_display_string(),
+fn format_opt_ir_value(val: Option<&IrValue>) -> String {
+    match val {
+        Some(v) => format_ir_value(v),
+        None => "missing".to_owned(),
     }
 }
 
 fn format_ir_value(val: &IrValue) -> String {
     match val {
-        IrValue::Missing => "missing".to_owned(),
         IrValue::Unit => "()".to_owned(),
         IrValue::Bool(b) => b.to_string(),
-        IrValue::Str(s) => format!("{s:?}"),
+        IrValue::Str(s) => escape_canonical_str(s),
         IrValue::Int(n) => n.to_string(),
         IrValue::Rat(r) => r.to_display_string(),
         IrValue::Fp { value, modulus } => format!("fp({value},{modulus})"),
@@ -804,6 +781,10 @@ fn digest_origins(ir: &UnifiedIr) -> Vec<WireJson> {
         .origins
         .iter()
         .map(|(oid, pr)| {
+            let byte_span_s = match pr.byte_span {
+                Some((s, e)) => format!("some({s}..{e})"),
+                None => "none".to_owned(),
+            };
             WireJson::obj([
                 ("id", WireJson::Str(oid.clone())),
                 ("mode", WireJson::Str(pr.origin_mode.as_str().to_owned())),
@@ -820,10 +801,14 @@ fn digest_origins(ir: &UnifiedIr) -> Vec<WireJson> {
                         .as_ref()
                         .map_or(WireJson::Null, |l| WireJson::Str(l.clone())),
                 ),
-                ("byte_span", WireJson::Str(format!("{:?}", pr.byte_span))),
+                ("byte_span", WireJson::Str(byte_span_s)),
                 (
                     "lines",
-                    WireJson::Str(format!("{:?}..{:?}", pr.line_start, pr.line_end)),
+                    WireJson::Str(format!(
+                        "{}..{}",
+                        opt_usize_tag(pr.line_start),
+                        opt_usize_tag(pr.line_end)
+                    )),
                 ),
             ])
         })

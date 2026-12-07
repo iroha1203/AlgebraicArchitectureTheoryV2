@@ -2,13 +2,12 @@
 
 use crate::json_wire::WireJson;
 use crate::provenance::ProvenanceRef;
+use crate::typed::{
+    IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, IrPostAssign, TypedExpr,
+};
 use archsig_common::limits::ShigureLimitConfig;
 use archsig_lang::ast::archmap::{OriginKind, OriginMode, TraceEntry};
-use archsig_lang::ast::expr::Expr;
-use archsig_lang::ast::law::{
-    ChangeDecl, CorrespondenceDecl, ExposeDecl, InvariantDecl, InvariantRole, MigrationDecl,
-    OperationDecl, ViewDecl,
-};
+use archsig_lang::ast::law::InvariantRole;
 use archsig_lang::check::archmap::{
     CheckedBranch, DefaultSnapshotResolution, MaterializedAlias, MaterializedCandidateField,
 };
@@ -86,10 +85,9 @@ impl IrRat {
     }
 }
 
-/// IR 内の正規化済み観測値（`Missing` とは型レベルで分離）。
+/// IR 内の正規化済み観測値（`Missing` バリアントを持たず、`Option<IrValue>` で欠測と厳密分離）。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IrValue {
-    Missing,
     Unit,
     Bool(bool),
     Str(String),
@@ -256,7 +254,8 @@ pub struct IrOperation {
     pub is_guarded: bool,
     pub mutated_fields: BTreeSet<(String, String)>,
     pub read_fields: BTreeSet<(String, String)>,
-    pub raw_ast: OperationDecl,
+    pub when_expr: Option<TypedExpr>,
+    pub post_assigns: Vec<IrPostAssign>,
 }
 
 /// 2. `OperationSystem` 内の観測入出力トレース。
@@ -287,7 +286,7 @@ pub struct IrView {
     pub ret_ty: ResolvedType,
     pub observe_cost: Option<IrRat>,
     pub support_fields: BTreeSet<(String, String)>,
-    pub raw_ast: ViewDecl,
+    pub body: TypedExpr,
 }
 
 /// `expose` 内の任意追加読取り候補。
@@ -307,7 +306,8 @@ pub struct IrExpose {
     pub reads_fields: BTreeSet<(String, String)>,
     pub optional_reads: Vec<IrOptionalRead>,
     pub observe_cost_count: usize,
-    pub raw_ast: ExposeDecl,
+    pub when_expr: Option<TypedExpr>,
+    pub clauses: Vec<IrExposeClause>,
 }
 
 /// Čech 被覆上の重なり辺または三重重なり面。
@@ -346,7 +346,8 @@ pub struct IrInvariant {
     pub has_guard: bool,
     pub expr_class: ExprClass,
     pub support_fields: BTreeSet<(String, String)>,
-    pub raw_ast: InvariantDecl,
+    pub when_expr: Option<TypedExpr>,
+    pub body: TypedExpr,
 }
 
 /// 4. `ConstraintSystem`（`.law invariant`）。
@@ -380,9 +381,10 @@ pub struct IrChange {
     pub has_rem_observation: bool,
     pub has_goal: bool,
     pub has_invertible: bool,
-    pub goal_exprs: Vec<Expr>,
-    pub invertible_exprs: Vec<Expr>,
-    pub raw_ast: ChangeDecl,
+    pub when_expr: Option<TypedExpr>,
+    pub clauses: Vec<IrChangeClause>,
+    pub goal_exprs: Vec<TypedExpr>,
+    pub invertible_exprs: Vec<TypedExpr>,
 }
 
 /// 5. `ChangeModel`（`.law change`）。
@@ -397,13 +399,15 @@ pub struct IrCorrespondence {
     pub qname: String,
     pub module: String,
     pub name: String,
+    pub left_params: Vec<(String, ResolvedType)>,
+    pub right_params: Vec<(String, ResolvedType)>,
     pub params: Vec<(String, ResolvedType)>,
     pub preserved_decls: BTreeSet<String>,
     pub referenced_ops: BTreeSet<String>,
     pub referenced_views: BTreeSet<String>,
     pub support_fields: BTreeSet<(String, String)>,
     pub has_symmetry: bool,
-    pub raw_ast: CorrespondenceDecl,
+    pub clauses: Vec<IrCorrClause>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -411,12 +415,13 @@ pub struct IrMigration {
     pub qname: String,
     pub module: String,
     pub name: String,
+    pub params: Vec<(String, ResolvedType)>,
     pub via_decls: BTreeSet<String>,
     pub target_fields: BTreeSet<(String, String)>,
     pub max_concurrent_changes: Option<u64>,
     pub max_temporary_bridges: Option<u64>,
     pub max_steps: Option<u64>,
-    pub raw_ast: MigrationDecl,
+    pub clauses: Vec<IrMigrationClause>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -431,7 +436,7 @@ pub struct IrCandidate {
     pub snapshot: String,
     pub subject: String,
     pub field: String,
-    pub value: IrValue,
+    pub value: Option<IrValue>,
     pub provenance: ProvenanceRef,
     pub from_snapshot: String,
     pub raw: MaterializedCandidateField,

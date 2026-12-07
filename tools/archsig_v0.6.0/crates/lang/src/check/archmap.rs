@@ -1,8 +1,8 @@
 //! Observation DSL（`*.archmap`）静的検査・スナップショット継承展開（`inputs.md §3`）。
 
 use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, BranchVal, CandidateDecl, OriginKind, OriginMode, RemoveDecl,
-    SnapshotDecl, SnapshotItem, SourceAnchor, ValueExpr,
+    ArchMapFile, ArchMapItem, CandidateDecl, OriginKind, OriginMode, RemoveDecl, SnapshotDecl,
+    SnapshotItem, SourceAnchor, ValueExpr,
 };
 use crate::check::archmap_anchor::{check_fact_origin_anchor, verify_origin_anchor_coverage};
 use crate::check::archmap_branch::{
@@ -17,6 +17,7 @@ use crate::check::schema::{
 use crate::check::value_type::{ValueTypeCtx, check_value_expr};
 use crate::error::{LangError, LangResult};
 use crate::span::{SourceFile, Span};
+use crate::typed::TypedExpr;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,13 +87,19 @@ pub struct MaterializedSnapshot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckedBranchVal {
+    Value(ValueExpr),
+    Expr(TypedExpr),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBranch {
     pub id: String,
     pub params: Vec<(String, ResolvedType)>,
-    pub where_expr: Option<crate::ast::expr::Expr>,
+    pub where_expr: Option<TypedExpr>,
     pub by_origin: String,
     pub anchor: Option<SourceAnchor>,
-    pub assigns: Vec<(String, String, BranchVal, Option<SourceAnchor>, Span)>,
+    pub assigns: Vec<(String, String, CheckedBranchVal, Option<SourceAnchor>, Span)>,
     pub span: Span,
 }
 

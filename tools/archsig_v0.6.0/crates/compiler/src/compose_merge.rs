@@ -19,11 +19,10 @@ use archsig_eval::{
 };
 use archsig_ir::store::{CommandCacheKey, HandleRef, load_handle_checked};
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind, IrError, IrResult,
-    IrSnapshot, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, Finding, FindingKind, InvariantRole,
+    IrError, IrResult, IrSnapshot, IrValue, NextAction, ProofScopeKind, ResponseEnvelope, Severity,
+    UndeterminedCode, UnifiedIr, Verdict, WireJson,
 };
-use archsig_lang::ast::law::InvariantRole;
 use archsig_shigure::ir::change::{ChangeSpec, EditableTarget, ParamDecl};
 use archsig_shigure::ir::diagram::{
     CheckedDiagramTask, DiagramEdge, DiagramRelation, DiagramSpec, DiagramVertex,
@@ -136,19 +135,29 @@ fn run_merge_two_diagram(
 
     for key @ (sid, fld) in &all_slots {
         let base_val = match snap.subjects.get(sid).and_then(|s| s.fields.get(fld)) {
-            Some(FieldState::Missing { .. })
-            | Some(FieldState::Known {
-                value: IrValue::Missing,
-                ..
-            }) => {
+            Some(FieldState::Missing { .. }) => {
                 missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
                 continue;
             }
             Some(FieldState::Known { value, .. }) => value.clone(),
             None => continue,
         };
-        let va = ov_a.overrides.get(key);
-        let vb = ov_b.overrides.get(key);
+        let va = match ov_a.overrides.get(key) {
+            Some(None) => {
+                missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
+                continue;
+            }
+            Some(Some(v)) => Some(v),
+            None => None,
+        };
+        let vb = match ov_b.overrides.get(key) {
+            Some(None) => {
+                missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
+                continue;
+            }
+            Some(Some(v)) => Some(v),
+            None => None,
+        };
         match (va, vb) {
             (Some(a), Some(b)) => {
                 let a_changed = !values_equal(a, &base_val);
@@ -240,7 +249,7 @@ fn run_merge_two_diagram(
         .values()
         .filter(|i| i.role == InvariantRole::Required)
         .collect();
-    let inv_exprs: Vec<_> = req_invs.iter().map(|i| &i.raw_ast.body).collect();
+    let inv_exprs: Vec<_> = req_invs.iter().map(|i| &i.body).collect();
     let mut inv_params = Vec::new();
     extend_inv_params(&req_invs, &mut inv_params);
     let mod_name = req_invs.first().map_or("", |i| i.module.as_str());
@@ -379,7 +388,10 @@ fn run_merge_two_diagram(
     // 合流オーバーレイ上で全 required invariant を独立再評価検算
     let merged_overlay = SnapshotOverlay {
         snapshot_id: Some(snap_id.clone()),
-        overrides: merged_overrides.clone(),
+        overrides: merged_overrides
+            .iter()
+            .map(|(k, v)| (k.clone(), Some(v.clone())))
+            .collect(),
         ..Default::default()
     };
     let eval_opts = VerifyEvalOptions {
@@ -668,8 +680,16 @@ fn try_build_merge_diagram_spec(
             return None;
         };
         let base_lit = scalar_from_typed_ir_value(base_val, ty, domain)?;
-        let va = ov_a.overrides.get(key).unwrap_or(base_val);
-        let vb = ov_b.overrides.get(key).unwrap_or(base_val);
+        let va = ov_a
+            .overrides
+            .get(key)
+            .and_then(|o| o.as_ref())
+            .unwrap_or(base_val);
+        let vb = ov_b
+            .overrides
+            .get(key)
+            .and_then(|o| o.as_ref())
+            .unwrap_or(base_val);
         let vm = merged.get(key).unwrap_or(base_val);
         let lit_a = scalar_from_typed_ir_value(va, ty, domain)?;
         let lit_b = scalar_from_typed_ir_value(vb, ty, domain)?;

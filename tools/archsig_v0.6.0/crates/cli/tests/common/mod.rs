@@ -36,10 +36,12 @@ impl TempWs {
         Ok(p)
     }
 
+    #[allow(dead_code)]
     pub fn setup_ws(&self, schema: &str, law: &str, map: &str) -> TRes {
         self.setup_ws_extra(schema, law, map, "")
     }
 
+    #[allow(dead_code)]
     pub fn setup_ws_extra(&self, schema: &str, law: &str, map: &str, extra_ws: &str) -> TRes {
         self.write(
             "src/main.rs",

@@ -21,10 +21,10 @@ use archsig_eval::verify_eval::{enumerate_domain_values, resolve_target_snapshot
 use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, IrError, IrInvariant, IrResult,
-    IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope, UndeterminedCode, UnifiedIr, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrChangeClause, IrError,
+    IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope,
+    TypedExpr, UndeterminedCode, UnifiedIr, WireJson, format_typed_expr,
 };
-use archsig_lang::ast::law::{ChangeClause, ExposeClause, InvariantRole};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::CoeffDomain;
@@ -85,15 +85,14 @@ pub fn run_visibility(
         .values()
         .filter(|i| i.role == InvariantRole::Required)
         .collect();
-    let inv_bodies: Vec<&archsig_lang::ast::expr::Expr> =
-        req_invs.iter().map(|i| &i.raw_ast.body).collect();
+    let inv_bodies: Vec<&TypedExpr> = req_invs.iter().map(|i| &i.body).collect();
     let mut read_exprs = inv_bodies;
     for ex in &exposes {
-        for cl in &ex.raw_ast.clauses {
+        for cl in &ex.clauses {
             match cl {
-                ExposeClause::Reads { exprs, .. } => read_exprs.extend(exprs.iter()),
-                ExposeClause::OptionalReads { expr, .. } => read_exprs.push(expr),
-                ExposeClause::ObserveCost { .. } => {}
+                IrExposeClause::Reads(exprs) => read_exprs.extend(exprs.iter()),
+                IrExposeClause::OptionalReads { expr, .. } => read_exprs.push(expr),
+                IrExposeClause::ObserveCost { .. } => {}
             }
         }
     }
@@ -114,11 +113,7 @@ pub fn run_visibility(
                     unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
                 }
             } else if let FieldState::Known { ty, value, .. } = fstate {
-                if *value == IrValue::Missing {
-                    if in_scope {
-                        unobserved_slots.push(format!("{}.{sid}.{fname}", snap.id));
-                    }
-                } else if matches!(
+                if matches!(
                     value,
                     IrValue::Bool(_) | IrValue::Ctor { .. } | IrValue::Unit
                 ) {
@@ -536,8 +531,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
             control: Some(ctx.control),
             excluded_subjects: None,
         };
-        for cl in &ch.raw_ast.clauses {
-            if let ChangeClause::Allow {
+        for cl in &ch.clauses {
+            if let IrChangeClause::Allow {
                 target,
                 field,
                 value,
@@ -572,10 +567,10 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
                             ));
                         }
                         Ok(v) => match v.into_ir_value() {
-                            Some(new_v) if new_v != IrValue::Missing => {
-                                ov.overrides.insert((sid.clone(), field.clone()), new_v);
+                            Some(new_v) => {
+                                ov.insert_known((sid.clone(), field.clone()), new_v);
                             }
-                            _ => {
+                            None => {
                                 return Ok(FiniteVisBuild::Undetermined(
                                     UndeterminedCode::UnobservedDependency,
                                     format!("allow rhs for `{sid}.{field}` observed missing slot"),
@@ -706,8 +701,8 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
     let mut candidates = Vec::new();
     for ex in exposes {
         let mut opt_idx = 0usize;
-        for cl in &ex.raw_ast.clauses {
-            if let ExposeClause::OptionalReads { expr, cost, .. } = cl {
+        for cl in &ex.clauses {
+            if let IrExposeClause::OptionalReads { expr, cost } = cl {
                 let mut cand_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 for (ri, r) in per_patch_rows[0].iter().enumerate() {
                     let extra = match eval_expose_exprs(
@@ -749,14 +744,14 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
 
     let mut shared_readouts = Vec::new();
     if exposes.len() >= 2 {
-        let patch_exprs: Vec<Vec<(String, &archsig_lang::ast::expr::Expr)>> = exposes
+        let patch_exprs: Vec<Vec<(String, &TypedExpr)>> = exposes
             .iter()
             .map(|ex| {
                 let mut items = Vec::new();
-                for cl in &ex.raw_ast.clauses {
-                    if let ExposeClause::Reads { exprs, .. } = cl {
+                for cl in &ex.clauses {
+                    if let IrExposeClause::Reads(exprs) = cl {
                         for e in exprs {
-                            items.push((archsig_lang::fmt::expr::format_expr(e), e));
+                            items.push((format_typed_expr(e), e));
                         }
                     }
                 }
@@ -766,7 +761,7 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
         for i in 0..exposes.len() {
             let keys_i: BTreeSet<&str> = patch_exprs[i].iter().map(|(k, _)| k.as_str()).collect();
             for j in (i + 1)..exposes.len() {
-                let common_exprs: Vec<&archsig_lang::ast::expr::Expr> = patch_exprs[j]
+                let common_exprs: Vec<&TypedExpr> = patch_exprs[j]
                     .iter()
                     .filter(|(k, _)| keys_i.contains(k.as_str()))
                     .map(|(_, e)| *e)
@@ -842,8 +837,8 @@ fn eval_expose_reads(
     control: &archsig_common::control::Control,
 ) -> Result<Vec<String>, FiniteEvalErr> {
     let mut exprs = Vec::new();
-    for cl in &ex.raw_ast.clauses {
-        if let ExposeClause::Reads { exprs: es, .. } = cl {
+    for cl in &ex.clauses {
+        if let IrExposeClause::Reads(es) = cl {
             exprs.extend(es.iter());
         }
     }
@@ -855,7 +850,7 @@ fn eval_expose_exprs(
     snap: &IrSnapshot,
     ov: &archsig_eval::SnapshotOverlay,
     ex: &IrExpose,
-    exprs: &[&archsig_lang::ast::expr::Expr],
+    exprs: &[&TypedExpr],
     control: &archsig_common::control::Control,
 ) -> Result<Vec<String>, FiniteEvalErr> {
     let ectx = EvalCtx {
@@ -903,10 +898,10 @@ fn eval_expose_exprs(
                     ));
                 }
                 Ok(v) => match v.into_ir_value() {
-                    Some(ir_v) if ir_v != IrValue::Missing => {
+                    Some(ir_v) => {
                         vals.push(format_ir_value(&ir_v));
                     }
-                    _ => {
+                    None => {
                         return Err(FiniteEvalErr::Undet(
                             UndeterminedCode::UnobservedDependency,
                             format!("expose `{}` read observed missing slot", ex.qname),
