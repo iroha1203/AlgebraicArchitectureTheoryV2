@@ -148,5 +148,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialSingleCoefficientPoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalPredicateExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalBaseChange
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalJointTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineLoci
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineExamplesFiniteLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineExamplesChart
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineSchemePoints
+import Formal.SHIGURE.Part3.ConstrainedChanges.PhaseLedgerConditionalAffineSpecExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAffineSchemeLoopExample
 
 /-! # Admissible rules and conditional changes with fixed identification -/

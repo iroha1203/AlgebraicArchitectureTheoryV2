@@ -61,6 +61,7 @@ import Formal.SHIGURE.AxiomAudit.Part3PrimitiveDiagramCompletions
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialCandidateNormalForms
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialTotalMode
 import Formal.SHIGURE.AxiomAudit.Part3NativeConditionalFamilies
+import Formal.SHIGURE.AxiomAudit.Part3FinitePolynomialConditionalAffine
 
 /-! # SHIGURE kernel audit entry point
 
