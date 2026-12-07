@@ -574,34 +574,75 @@ pub(crate) struct BuiltHankel {
     pub extra_long_entries: Vec<(String, Vec<String>, Vec<ScalarLit>)>,
 }
 
+fn collect_observing_ty_domain(
+    ty: &ResolvedType,
+    obs_q: &mut bool,
+    obs_z: &mut bool,
+    obs_fps: &mut BTreeSet<BigUint>,
+    unsupported: &mut bool,
+) {
+    match ty {
+        ResolvedType::Q => *obs_q = true,
+        ResolvedType::Z | ResolvedType::Bool => *obs_z = true,
+        ResolvedType::Fp(p) => {
+            obs_fps.insert(p.clone());
+        }
+        ResolvedType::Tuple(xs) => {
+            for x in xs {
+                collect_observing_ty_domain(x, obs_q, obs_z, obs_fps, unsupported);
+            }
+        }
+        ResolvedType::List(inner) => {
+            collect_observing_ty_domain(inner, obs_q, obs_z, obs_fps, unsupported);
+        }
+        _ => *unsupported = true,
+    }
+}
+
 fn infer_trace_coeff_domain(
     observing: &ResolvedType,
     trace: &IrTrace,
 ) -> Result<CoeffDomain, String> {
-    let mut has_q = matches!(observing, ResolvedType::Q);
-    let mut has_z = matches!(observing, ResolvedType::Z);
-    let mut fps = BTreeSet::new();
-    if let ResolvedType::Fp(p) = observing {
-        fps.insert(p.clone());
+    let mut obs_q = false;
+    let mut obs_z = false;
+    let mut obs_fps = BTreeSet::new();
+    let mut unsupported = false;
+    collect_observing_ty_domain(
+        observing,
+        &mut obs_q,
+        &mut obs_z,
+        &mut obs_fps,
+        &mut unsupported,
+    );
+    if unsupported {
+        return Err("trace observing type contains non-scalar component".to_owned());
     }
+    if obs_fps.len() > 1 || (!obs_fps.is_empty() && (obs_q || obs_z)) {
+        return Err("mixed finite-field and integer/rational observing type in trace".to_owned());
+    }
+    if obs_q && obs_z {
+        return Err("mixed Z and Q observing type in trace".to_owned());
+    }
+
+    let mut lit_q = false;
+    let mut lit_z = false;
+    let mut lit_fps = BTreeSet::new();
     for e in &trace.entries {
-        collect_vexpr_domain(&e.output, &mut has_q, &mut has_z, &mut fps);
-        for st in &e.steps {
-            for arg in &st.args {
-                collect_vexpr_domain(arg, &mut has_q, &mut has_z, &mut fps);
-            }
-        }
+        collect_vexpr_domain(&e.output, &mut lit_q, &mut lit_z, &mut lit_fps);
     }
-    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
+
+    let mut fps = obs_fps;
+    fps.extend(lit_fps);
+    if fps.len() > 1 || (!fps.is_empty() && (obs_q || obs_z || lit_q || lit_z)) {
         return Err("mixed finite-field and integer/rational types in trace".to_owned());
     }
-    if has_q && has_z && !matches!(observing, ResolvedType::Q) {
+    if lit_q && !obs_q && (obs_z || lit_z) {
         return Err("mixed Z and Q output literals on Z-typed trace".to_owned());
     }
     if let Some(p) = fps.into_iter().next() {
         return Ok(CoeffDomain::Fp(p));
     }
-    if has_q {
+    if obs_q || lit_q {
         return Ok(CoeffDomain::Q);
     }
     Ok(CoeffDomain::Z)
@@ -629,15 +670,40 @@ fn collect_vexpr_domain(
     }
 }
 
-fn lookup_sort_state_dim(req: &PlanObsRequest, sort_name: &str) -> usize {
+fn lookup_sort_state_dim(ir: &UnifiedIr, req: &PlanObsRequest, sort_name: &str) -> usize {
     let short = sort_name.rsplit('.').next().unwrap_or(sort_name);
-    req.max_state_dims
+    if let Some(explicit) = req
+        .max_state_dims
         .get(sort_name)
         .or_else(|| req.max_state_dims.get(short))
         .copied()
         .or(req.default_max_state_dim)
-        .unwrap_or(1)
-        .max(1)
+    {
+        return explicit.max(1);
+    }
+    let entity = ir.object_model.entities.get(sort_name).or_else(|| {
+        ir.object_model
+            .entities
+            .iter()
+            .find(|(k, _)| k.ends_with(&format!(".{short}")))
+            .map(|(_, v)| v)
+    });
+    if let Some(ent) = entity {
+        let count = ent
+            .fields
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.ty,
+                    ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
+                )
+            })
+            .count();
+        if count > 0 {
+            return count;
+        }
+    }
+    1
 }
 
 fn resolve_trace_op_sort(ir: &UnifiedIr, op_name: &str, sort_names: &[String]) -> Option<String> {
@@ -763,7 +829,7 @@ pub(crate) fn build_hankel_from_trace(
         .iter()
         .map(|s| HankelSortSpec {
             name: s.clone(),
-            state_dim: lookup_sort_state_dim(req, s),
+            state_dim: lookup_sort_state_dim(ir, req, s),
             input_dim: 1,
             output_dim,
         })

@@ -439,13 +439,15 @@ pub(crate) fn build_candidate_observations(
                 let coord = format!("{}.{fname}", subj.id);
                 if branch_coords.contains(&coord) {
                     field_vars.insert((pname.clone(), fname.clone()), PolyExpr::ParamVar(coord));
+                } else if let Some(lit) = known_map.get(&coord) {
+                    field_vars.insert((pname.clone(), fname.clone()), PolyExpr::Const(lit.clone()));
                 }
             }
             let mut ep = BTreeSet::new();
             ep.insert(pname.clone());
             let env = PolyLowerEnv {
                 ir,
-                snapshot_id: Some(&snap.id),
+                snapshot_id: None,
                 module_name: &view.module,
                 domain: domain.clone(),
                 var_polys: BTreeMap::new(),
