@@ -1,6 +1,19 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
 
-/-! # Fixed completion selectors over the two actual coefficient and context routes -/
+/-! # Fixed completion selectors over the two actual coefficient and context routes
+
+## Implementation notes
+
+Definition 8.11 fixes a subdiagram with its identification. Each route transports
+that identification at both steps. The associators put the two transported fixed
+diagrams in the parenthesization of the composite semantic functors. Whiskering
+`chi` with the fixed diagram then puts both records over the same fixed diagram,
+as required by the strict restoration of §8.3. The comparison of the two composed
+semantic functors is the middle isomorphism in this construction. Using it inside
+the sequential comparison also records how each intermediate identification was
+transported. The concrete Copying example uses that middle comparison directly
+after composing the semantic functors.
+-/
 
 universe j hj k hk a ha b hb d hd t ht c hc ev hev w hw
 noncomputable section
