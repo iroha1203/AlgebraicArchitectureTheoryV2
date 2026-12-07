@@ -177,6 +177,25 @@ def ofIdentityComparisons
 
 end RawPairwiseGL
 
+/-- The original fixed relation vocabulary supplies its literal empty-Law
+source dictionary without an extra assumption. -/
+local instance fixedSourceRelEmpty (f : P.FixedBlock) :
+    IsEmpty (P.fixedSignature f).emptyTheory.signature.Rel :=
+  show IsEmpty (P.fixedSignature f).Rel from inferInstance
+
+/-- The original fixed partial vocabulary supplies the same empty-Law
+source dictionary used by the generated local marks. -/
+local instance fixedSourcePartialEmpty (f : P.FixedBlock) :
+    IsEmpty (P.fixedSignature f).emptyTheory.signature.Partial :=
+  show IsEmpty (P.fixedSignature f).Partial from inferInstance
+
+/-- The global prescribed fixed source is the original P.fixedData model
+pulled along the original base k-map, independently of every descended vertex. -/
+def originalFixedSource (f : P.FixedBlock) :
+    SheafPolynomialModel T.left (P.fixedSignature f).emptyTheory (P.fixedRank f)
+      (PolynomialCandidateOriginalFixed.degree (P.fixedData f)).toSheaf :=
+  (PolynomialCandidateOriginalFixed.sheafModel (P.fixedData f)).pullback T.hom
+
 namespace RawPairwiseGL
 variable {P T cover} (D : RawPairwiseGL P T cover)
 
@@ -205,6 +224,31 @@ def edge (e : P.shape.Edge) (r : cover.I₀) :
   letI : Algebra k Γ(cover.X r, ⊤) :=
     SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
   exact (Realization.edge (native P (D.point r)) e).pullback (cover.X r).toSpecΓ
+
+/-- Each retained original parameter generates its actual local rank-one
+module map, on the same original vertex carrier as every local H and mark. -/
+def parameter (p : P.Parameter) (r : cover.I₀) :
+    RealizationFamilies.Marked.freeModuleSheaf (cover.X r) 1 ⟶
+      (D.model r (P.parameterVertex p)).str.carrier (P.parameterSort p) := by
+  letI : Algebra k Γ(cover.X r, ⊤) :=
+    SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
+  exact (freeModuleSheafPullbackIso (cover.X r).toSpecΓ 1).inv ≫
+    (Scheme.Modules.pullback (cover.X r).toSpecΓ).map
+      (Realization.parameter (native P (D.point r)) p)
+
+/-- Original point residuals generate each actual local whole fixed mark
+from the same globally prescribed P.fixedData source. All source comparison
+maps are the original base triangles and canonical pullback constraints. -/
+def fixedMark (f : P.FixedBlock) (r : cover.I₀) :
+    SheafPolynomialEndpointIso ((P.fixedNames f).val.toInterpretation (T := P.theory (P.fixedVertex f)))
+      ((originalFixedSource P T f).pullback (cover.f r)) (D.model r (P.fixedVertex f)) := by
+  letI : Algebra k Γ(cover.X r, ⊤) :=
+    SHIGURE.globalSectionsAlgebra (PolynomialEvaluationChart.coverTest T cover r)
+  let F := PolynomialCandidateOriginalFixed.sheafModel (P.fixedData f)
+  let source := F.pullbackCompIso T.hom (cover.f r) ≪≫
+    (PolynomialCandidatePointOverlap.factorModelIso F (cover.f r ≫ T.hom)).symm
+  exact SheafPolynomialEndpointIso.conjugateByModelIso source (Iso.refl _)
+    ((PolynomialCandidatePointLocal.fixedMark P (D.point r) f).pullback (cover.X r).toSpecΓ)
 
 /-- Original double-overlap GL matrices generate the entire actual model
 isomorphism, using only the existing endpoint classifier and pullback composition. -/
