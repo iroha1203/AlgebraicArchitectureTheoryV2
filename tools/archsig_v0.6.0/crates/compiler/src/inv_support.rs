@@ -34,7 +34,10 @@ pub(crate) struct InvSupportInfo {
 }
 
 pub(crate) fn entity_matches_qname(subj_tq: &str, target_ent: &str) -> bool {
-    target_ent == subj_tq || subj_tq.ends_with(&format!(".{target_ent}"))
+    target_ent == subj_tq
+        || subj_tq
+            .strip_suffix(target_ent)
+            .is_some_and(|prefix| prefix.ends_with('.'))
 }
 
 pub(crate) fn subject_matches_inv(subj: &IrSubject, inv: &IrInvariant) -> bool {

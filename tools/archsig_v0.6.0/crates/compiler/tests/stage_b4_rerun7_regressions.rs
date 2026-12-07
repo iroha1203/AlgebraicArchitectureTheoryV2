@@ -87,6 +87,7 @@ archmap R7F1Map using R7F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -213,6 +214,7 @@ archmap R7F2Map using R7F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -323,6 +325,7 @@ archmap R7F3Map using R7F3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -412,6 +415,7 @@ archmap R7M1Map using R7M1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 

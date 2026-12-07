@@ -72,6 +72,7 @@ archmap R3F1Map using R3F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, _ev) = compile_and_run_diff(
@@ -138,6 +139,7 @@ archmap R3F2RefMap using R3F2RefSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_ref, ev_ref) = compile_and_run_diff(
@@ -205,6 +207,7 @@ archmap R3F2OwnedMap using R3F2OwnedSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_owned, ev_owned) = compile_and_run_diff(
@@ -281,6 +284,7 @@ archmap R3F2TriMapA using R3F2TriSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_a, ev_a) = compile_and_run_triage(
@@ -347,6 +351,7 @@ archmap R3F2TriMapB using R3F2TriSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_b, ev_b) = compile_and_run_triage(
@@ -420,6 +425,7 @@ archmap R3F3Map using R3F3Sch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -573,6 +579,7 @@ archmap R3F4aMap using R3F4aSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, ev) = compile_and_run_diff(
@@ -646,6 +653,7 @@ law R3F4bLaw using R3F4bSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, ev) = compile_and_run_diff(
@@ -717,6 +725,7 @@ archmap R5F2DiffMap using R5F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_d, ev_d) = compile_and_run_diff(
@@ -758,6 +767,7 @@ archmap R5F2TriMap using R5F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_t, ev_t) = compile_and_run_triage(
@@ -833,6 +843,7 @@ law R5F3aLaw using R5F3aSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_a, ev_a) = compile_and_run_diff(
@@ -893,6 +904,7 @@ archmap R5F3bMap using R5F3bcSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_b, ev_b) = compile_and_run_diff(
@@ -930,6 +942,7 @@ archmap R5F3cMap using R5F3bcSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_c, ev_c) = compile_and_run_triage(

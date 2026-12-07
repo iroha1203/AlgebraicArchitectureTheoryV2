@@ -322,6 +322,7 @@ pub(crate) fn build_closed_complex(
                     module_name: &inv.module,
                     using_schemas: &snap.using_schemas,
                     control: Some(ctx.control),
+                    excluded_subjects: None,
                 };
                 let mut env_eval = BTreeMap::new();
                 if let Some((pn, sid, _)) = subj_opt {

@@ -301,6 +301,7 @@ pub fn check_fiber_sufficiency(
                 targets: vec![inv.qname.clone()],
                 bindings,
                 overlay: None,
+                excluded_subjects: None,
             },
             control,
         )?;
@@ -339,6 +340,7 @@ pub fn check_fiber_sufficiency(
                     module_name: &v.module,
                     using_schemas: &snap.using_schemas,
                     control,
+                    excluded_subjects: None,
                 };
                 let mut env = BTreeMap::new();
                 env.insert(
@@ -433,6 +435,7 @@ fn eval_expose_for_subject(
         module_name: &ex.module,
         using_schemas: &snap.using_schemas,
         control,
+        excluded_subjects: None,
     };
     let mut env = BTreeMap::new();
     env.insert(

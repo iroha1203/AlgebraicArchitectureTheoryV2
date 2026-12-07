@@ -64,6 +64,7 @@ fn run_triage(
         state_dir,
         control: &Control::unlimited(),
         no_cache,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_triage(&ctx, req).unwrap()

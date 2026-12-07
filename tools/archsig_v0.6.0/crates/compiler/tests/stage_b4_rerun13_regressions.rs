@@ -62,6 +62,7 @@ archmap R13F1aTriageMap using R13F1aSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -111,6 +112,7 @@ archmap R13F1aDiffMap using R13F1aSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (d_edge, ev_edge) = compile_and_run_diff(
@@ -204,6 +206,7 @@ archmap R13F1bMap using R13F1bSch {{
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -289,6 +292,7 @@ archmap R13F1cMap using R13F1cSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -377,6 +381,7 @@ archmap R13F2TriageMap using R13F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -413,6 +418,7 @@ archmap R13F2DiffMap using R13F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for target in ["R13F2Law.ctor_match", "R13F2Law.ctor_expr_and_if_none"] {
@@ -479,6 +485,7 @@ archmap R13F5Map using R13F5Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -621,6 +628,7 @@ archmap R13OuterMatchTriMap using R13OuterMatchSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -679,6 +687,7 @@ archmap R13OuterMatchDiffMap using R13OuterMatchSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for target in targets {
@@ -757,6 +766,7 @@ archmap R13F3Map using R13F3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 

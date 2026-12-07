@@ -11,12 +11,12 @@ use crate::shigure_bridge::{
     make_cache_key, try_load_cached_compute,
 };
 use crate::verify_open_repair::run_verify_open_repair;
-use crate::verify_partial::run_verify_partial;
+use crate::verify_partial::run_verify_partial_with_jobs;
 use crate::verify_safe_scheme::run_verify_safe_scheme;
 use archsig_eval::{
     EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
-    evaluate_invariants, evaluate_view, extract_overlay_from_handle, format_ir_value,
-    resolve_target_snapshot, slot_key_to_ir_type,
+    evaluate_invariants, evaluate_invariants_with_jobs, evaluate_view, extract_overlay_from_handle,
+    format_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
@@ -168,6 +168,7 @@ pub fn compile_and_run_verify_with_jobs(
                 targets: req.targets.clone(),
                 bindings: req.bindings.clone(),
                 overlay,
+                excluded_subjects: None,
             },
             &canon,
             Some(&cache_key),
@@ -179,6 +180,7 @@ pub fn compile_and_run_verify_with_jobs(
         targets: req.targets.clone(),
         bindings: req.bindings.clone(),
         overlay,
+        excluded_subjects: None,
     };
 
     let target_names: Vec<String> = if req.targets.is_empty() {
@@ -193,50 +195,63 @@ pub fn compile_and_run_verify_with_jobs(
         req.targets.clone()
     };
 
-    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs > 1 && target_names.len() > 1 {
+    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs <= 1 || target_names.is_empty() {
+        evaluate_invariants(ctx.ir, &opts, Some(ctx.control))
+    } else if target_names.len() == 1 {
+        evaluate_invariants_with_jobs(ctx.ir, &opts, Some(ctx.control), jobs)
+    } else {
         let worker_count = jobs.min(target_names.len());
+        let inner_jobs = (jobs / target_names.len()).max(1);
         let shared_ctrl = ctx.control.shared();
-        let ir = ctx.ir;
-        let snap_ref = &snap_id;
-        let opts_ref = &opts;
-        let mut per_target: BTreeMap<usize, EvalResult<Vec<InvariantEvalOutcome>>> =
-            BTreeMap::new();
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let results_buf: Vec<std::sync::Mutex<Option<EvalResult<Vec<InvariantEvalOutcome>>>>> =
+            (0..target_names.len())
+                .map(|_| std::sync::Mutex::new(None))
+                .collect();
         std::thread::scope(|scope| {
-            let mut handles = Vec::new();
-            for (idx, tgt) in target_names.iter().enumerate() {
+            for _ in 0..worker_count {
                 let worker_shared = shared_ctrl.clone();
-                let sub_opts = VerifyEvalOptions {
-                    snapshot: Some(snap_ref.clone()),
-                    targets: vec![tgt.clone()],
-                    bindings: opts_ref.bindings.clone(),
-                    overlay: opts_ref.overlay.clone(),
-                };
-                handles.push((
-                    idx,
-                    scope.spawn(move || {
-                        let worker_ctrl = worker_shared.into_control();
-                        evaluate_invariants(ir, &sub_opts, Some(&worker_ctrl))
-                    }),
-                ));
-                if handles.len() >= worker_count {
-                    for (i, h) in handles.drain(..) {
-                        let joined = h.join().unwrap_or_else(|_| {
-                            Err(EvalError::Ir("verify worker panicked".to_owned()))
-                        });
-                        per_target.insert(i, joined);
+                let next_ref = &next_idx;
+                let targets_ref = &target_names;
+                let out_ref = &results_buf;
+                let ir = ctx.ir;
+                let snap_ref = &snap_id;
+                let opts_ref = &opts;
+                scope.spawn(move || {
+                    let worker_ctrl = worker_shared.into_control();
+                    loop {
+                        let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(tgt) = targets_ref.get(idx) else {
+                            break;
+                        };
+                        let sub_opts = VerifyEvalOptions {
+                            snapshot: Some(snap_ref.clone()),
+                            targets: vec![tgt.clone()],
+                            bindings: opts_ref.bindings.clone(),
+                            overlay: opts_ref.overlay.clone(),
+                            excluded_subjects: opts_ref.excluded_subjects.clone(),
+                        };
+                        let r = evaluate_invariants_with_jobs(
+                            ir,
+                            &sub_opts,
+                            Some(&worker_ctrl),
+                            inner_jobs,
+                        );
+                        if let Ok(mut slot) = out_ref[idx].lock() {
+                            *slot = Some(r);
+                        }
                     }
-                }
-            }
-            for (i, h) in handles {
-                let joined = h
-                    .join()
-                    .unwrap_or_else(|_| Err(EvalError::Ir("verify worker panicked".to_owned())));
-                per_target.insert(i, joined);
+                });
             }
         });
         let mut merged = Vec::with_capacity(target_names.len());
         let mut first_err = None;
-        for (_, r) in per_target {
+        for cell in results_buf {
+            let r = cell
+                .into_inner()
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| Err(EvalError::Ir("verify worker panicked".to_owned())));
             match r {
                 Ok(outcomes) => merged.extend(outcomes),
                 Err(e) => {
@@ -249,8 +264,6 @@ pub fn compile_and_run_verify_with_jobs(
             Some(e) => Err(e),
             None => Ok(merged),
         }
-    } else {
-        evaluate_invariants(ctx.ir, &opts, Some(ctx.control))
     };
 
     let eval_res = match eval_raw {
@@ -389,7 +402,7 @@ pub fn compile_and_run_verify_with_jobs(
 
     // 2. 欠測依存が残る場合は `partial`（経路 2）へ引き継いで超評価 / MUS / UnobservedDependency 判定を行う。
     if has_missing {
-        return run_verify_partial(
+        return run_verify_partial_with_jobs(
             ctx,
             &snap_id,
             &canon,
@@ -397,6 +410,7 @@ pub fn compile_and_run_verify_with_jobs(
             &eval_res,
             &opts,
             &non_missing_undet_findings,
+            jobs,
         );
     }
 

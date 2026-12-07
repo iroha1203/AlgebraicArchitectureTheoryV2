@@ -71,6 +71,7 @@ fn run_solve(
         state_dir,
         control,
         no_cache,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_solve(&ctx, req).unwrap()
@@ -82,6 +83,7 @@ fn verify_candidate(ir: &UnifiedIr, state_dir: &Path, snap: &str, handle: &str) 
         state_dir: Some(state_dir),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, _) = compile_and_run_verify(

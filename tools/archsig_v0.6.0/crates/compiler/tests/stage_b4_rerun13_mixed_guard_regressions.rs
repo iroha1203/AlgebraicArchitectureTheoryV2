@@ -138,6 +138,7 @@ archmap R6TriMap using R6TriSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for target in [
@@ -179,6 +180,7 @@ archmap R6TriMap using R6TriSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_u, ev_u) = compile_and_run_diff(
@@ -294,6 +296,7 @@ archmap R7TriMap using R7MixedSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     assert_triage_joint_mus_excluding(
@@ -365,6 +368,7 @@ archmap R7TriMap using R7MixedSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     for target in [
@@ -520,6 +524,7 @@ archmap R8Map using R8Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -617,6 +622,7 @@ archmap R9Map using R9Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     assert_triage_joint_mus_excluding(

@@ -197,6 +197,23 @@ pub struct IrSnapshot {
     pub provenance: ProvenanceRef,
     pub using_schemas: Vec<String>,
     pub subjects: BTreeMap<String, IrSubject>,
+    pub subjects_by_type: BTreeMap<String, Vec<String>>,
+}
+
+impl IrSnapshot {
+    /// `subjects`（ソート済みキー順）から型別 subject ID インデックスを構築する。
+    pub fn build_subjects_by_type(
+        subjects: &BTreeMap<String, IrSubject>,
+    ) -> BTreeMap<String, Vec<String>> {
+        let mut by_type: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (id, subj) in subjects {
+            by_type
+                .entry(subj.type_qname.clone())
+                .or_default()
+                .push(id.clone());
+        }
+        by_type
+    }
 }
 
 /// 1. `ObjectModel`（`.atoms` + `.archmap` の確定対象・所有階層・矢印・欠測/既知状態）。

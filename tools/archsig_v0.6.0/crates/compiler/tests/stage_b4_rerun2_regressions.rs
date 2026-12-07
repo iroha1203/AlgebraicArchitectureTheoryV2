@@ -106,6 +106,7 @@ archmap R2F1Map using R2F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -196,6 +197,7 @@ archmap R2F2Map using R2F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -267,6 +269,7 @@ archmap R2F3Map using R2F3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -331,6 +334,7 @@ archmap AdLimMap using AdLimSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (ad_lim, _) = compile_and_run_plan_obs(
@@ -362,6 +366,7 @@ archmap AdLimMap using AdLimSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (tr_lim, _) = compile_and_run_triage(
@@ -458,6 +463,7 @@ archmap R2F456Map using R2F456Sch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -630,6 +636,7 @@ archmap R3HMap using R3HSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -781,6 +788,7 @@ archmap R3IMap using R3ISch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -863,6 +871,7 @@ archmap R3TxtMap using R3TxtSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_zero_sc, _) = compile_and_run_plan_obs(

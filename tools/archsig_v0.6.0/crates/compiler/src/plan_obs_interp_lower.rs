@@ -526,6 +526,7 @@ fn eval_ground_branch_val(
                 module_name: "",
                 using_schemas: &inp.snap.using_schemas,
                 control: Some(inp.control),
+                excluded_subjects: None,
             };
             let mut tr = EvalTrace {
                 accessed_provenances: BTreeSet::new(),
@@ -574,6 +575,7 @@ pub(crate) fn eval_expr_to_scalar(
         module_name: "",
         using_schemas: &inp.snap.using_schemas,
         control: Some(inp.control),
+        excluded_subjects: None,
     };
     let mut tr = EvalTrace {
         accessed_provenances: BTreeSet::new(),
@@ -619,6 +621,7 @@ fn eval_ground_where(
         module_name: "",
         using_schemas: &inp.snap.using_schemas,
         control: Some(inp.control),
+        excluded_subjects: None,
     };
     let mut tr = EvalTrace {
         accessed_provenances: BTreeSet::new(),
@@ -654,6 +657,7 @@ fn check_branch_satisfies_targets(
         targets: inp.target_invs.iter().map(|i| i.qname.clone()).collect(),
         bindings: BTreeMap::new(),
         overlay: Some(overlay),
+        excluded_subjects: None,
     };
     let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))
         .map_err(InterpLowerStop::Interrupted)?;

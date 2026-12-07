@@ -74,6 +74,7 @@ fn run_verify(
         state_dir,
         control,
         no_cache,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_verify(&ctx, req).unwrap()
@@ -204,6 +205,7 @@ fn path1_basic_eval_refuted_on_handle_overlay_and_stale_handle() {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let stale_err = compile_and_run_verify(
