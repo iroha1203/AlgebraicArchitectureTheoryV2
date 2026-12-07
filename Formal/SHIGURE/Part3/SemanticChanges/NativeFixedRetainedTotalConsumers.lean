@@ -753,7 +753,7 @@ private def rawNamedSubstitution {R : Type u} {S T : Signature.{u}}
 private theorem compose_named_programs {R : Type u} [CommRing R]
     {S T W : Signature.{u}} (f : SignatureNames S T) (g : SignatureNames T W) :
     (Substitution.ofNames (k := R) g).comp (.ofNames f) = .ofNames (g.comp f) :=
-  RetainedPointwise.named_comp g f
+  RetainedPointwise.named_composition g f
 
 /-- 任意の元diagramで、二段のtyped name restrictionは合成name restrictionに等しい。 -/
 theorem domainStructure_named_comp {R : Type u} [CommRing R]
