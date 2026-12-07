@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedCompletionShapeFamily
-import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorShapePresentation
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapePasting
 
 /-! # Identity, composition and presentation of original evaluated shape restriction -/
 
@@ -101,6 +101,22 @@ def originalBasedEvaluatedPresentationChange (hinj : Function.Injective ι.obj) 
   givenCompletionSelectorPresentation ι (originalFixedAt anchor M fixed S)
     ((basedOriginalCompletionReadout anchor M ι fixed H readout).app S)
     F delta hinj (evaluation.app S) (selector.app S)
+
+/-- Compare shape and presentation on the actual strict evaluation of the
+same original H, ev and V. The original shape/meaning cell acts on the
+strict display's identification on both routes. -/
+def originalBasedEvaluatedStrictShapePresentation :=
+  givenCompletionStrictSelectorShapePresentation ι (originalFixedAt anchor M fixed S)
+    ((basedOriginalCompletionReadout anchor M ι fixed H readout).app S)
+    (evaluation.app S) (selector.app S) ι' L l square F delta
+
+/-- The two actual strict routes agree after comparing their final fixed
+identification, while still reading the same coefficient-based H/ev/V. -/
+def originalBasedEvaluatedStrictShapePresentationPasting
+    (hinj : Function.Injective ι.obj) (hinj' : Function.Injective ι'.obj) :=
+  givenCompletionStrictSelectorShapePresentationPasting ι (originalFixedAt anchor M fixed S)
+    ((basedOriginalCompletionReadout anchor M ι fixed H readout).app S)
+    ι' L l square F delta hinj hinj' (evaluation.app S) (selector.app S)
 
 end Presentation
 end SHIGURE.ConstrainedChanges

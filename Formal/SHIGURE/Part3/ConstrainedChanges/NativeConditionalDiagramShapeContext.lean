@@ -38,7 +38,10 @@ variable {B : Type r} [Category.{hr} B]
   (coherentV : ParameterCoherence DV) (coherentU : ParameterCoherence DU)
 
 /-- Paste restriction with the native context comparison in either order,
-on the same actual coefficient graph of admitted records, evaluations and selectors. -/
+on the same actual coefficient graph of admitted records, evaluations and selectors.
+The restricted fixed inclusion is injective on objects. The caller supplies the original
+evaluation and selector squares. The endpoint comparison comes from the existing native family.
+-/
 def nativeBasedOriginalDiagramConditionalShapeContextCell :=
   fun unitFiber compositionFiber
       (extraV : ∀ S, Records (DV.decoration S) → Prop)

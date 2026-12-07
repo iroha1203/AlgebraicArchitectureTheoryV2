@@ -89,7 +89,10 @@ private abbrev targetShape :=
 include endpoint valuesNatural witnessesNatural selectVNatural selectUNatural
   evaluationSquare selectionSquare presentV presentU presentV' presentU' in
 /-- Shape before or after the actual strict native comparison gives the same
-original evaluated comparison up to its canonical presentation counits. -/
+original evaluated comparison up to its canonical presentation counits.
+The native input supplies the existing coefficient/context comparison. Both strictifications
+use the indicated fixed diagram inclusions and the same original evaluation and selector squares.
+-/
 def originalConditionalEvaluatedShapeContextCell (a : B) :
     ((sourceShape EV WV evaluationV selectV selectVNatural SV presentV SV' presentV').comp
       (originalPair endpoint EV EU WV WU evaluationV evaluationU values valuesNatural witnesses

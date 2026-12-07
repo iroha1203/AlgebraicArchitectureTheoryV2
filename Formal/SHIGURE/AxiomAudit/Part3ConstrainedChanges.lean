@@ -74,6 +74,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramShapeCont
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingDiagramShapeContextMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetTensorDiagramShapeContextModes
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialDiagramShapeContextMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorRecordComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapeCells
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapePasting
+import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeContextExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictSelectorPresentationWitnessLoop
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -1513,7 +1518,32 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.copyingAllSchemesOriginalDiagramConditionalShapeContextCell,
   SHIGURE.ConstrainedChanges.setOriginalDiagramConditionalShapeContextCell,
   SHIGURE.ConstrainedChanges.tensorOriginalDiagramConditionalShapeContextCell,
-  SHIGURE.ConstrainedChanges.polynomialOriginalDiagramConditionalShapeContextCell
+  SHIGURE.ConstrainedChanges.polynomialOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorDisplay,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison_gluing,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison_record_witness,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison_map,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison_evaluation,
+  SHIGURE.ConstrainedChanges.givenCompletionSelectorRecordComparison_restoration,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapeIdentity,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorPresentationIdentity,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapePresentation,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapeComposition,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorPresentationComposition,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapePresentationPasting,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapeUnit,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorPresentationUnit,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorShapeCompositor,
+  SHIGURE.ConstrainedChanges.givenCompletionStrictSelectorPresentationCompositor,
+  SHIGURE.ConstrainedChanges.originalBasedEvaluatedStrictShapePresentation,
+  SHIGURE.ConstrainedChanges.originalBasedEvaluatedStrictShapePresentationPasting,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.spanStrictNegative,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingSpanContextCell,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingSpanContextCell_gamma,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.strictSquareShapePresentation_witnessLoop,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.strictSquareShapePresentation_witnessLoop_nonidentity,
+  SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.strictSquareShapePresentationPasting_witnessLoop
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

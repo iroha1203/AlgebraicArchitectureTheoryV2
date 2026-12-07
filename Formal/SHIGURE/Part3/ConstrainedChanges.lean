@@ -282,5 +282,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramShapeCont
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingDiagramShapeContextMode
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetTensorDiagramShapeContextModes
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialDiagramShapeContextMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionSelectorRecordComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapeCells
+import Formal.SHIGURE.Part3.ConstrainedChanges.GivenCompletionStrictSelectorShapePasting
+import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeContextExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.StrictSelectorPresentationWitnessLoop
 
 /-! # Admissible rules and conditional changes with fixed identification -/

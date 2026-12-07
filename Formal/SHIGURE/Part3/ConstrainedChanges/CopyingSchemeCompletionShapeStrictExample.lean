@@ -93,5 +93,25 @@ def actualStrictSpanGamma :=
   spanTransportComparison jointSpanFamily.2 (anchor.arrow reductionTest)
     (x := spanStrictPositive) (y := spanStrictFlipped) spanStrictGamma
 
+private def readStrictSpanAnchor (x : sourceFiber jointSpanFamily.2 anchor.base) : SpanStrictAnchor := x
+
+private def spanEvaluation : SpanStrictAnchor ⥤ AnchorConditional :=
+  (nativeJointEvaluatedPresentation
+    (S := (spanDisplay : Type _)) (C := endpoints.obj (.mk anchor.base))
+    spanStrictification anchorEvaluation anchorSelector).functor
+
+private def originalOfStrictSpan (x : sourceFiber jointSpanFamily.2 anchor.base) :
+    sourceFiber jointStrictFamily.1 anchor.base :=
+  spanEvaluation.obj (readStrictSpanAnchor x)
+
+/-- The same original admitted record still rejects the false witness in the
+actual restricted strict display. -/
+theorem spanStrictNegative :
+    ¬ ∃ x : sourceFiber jointSpanFamily.2 anchor.base,
+      (readAnchorConditional (originalOfStrictSpan x)).fst = basedOriginalEndpoint ∧
+        (readStrictSpanAnchor x).snd = Discrete.mk false := by
+  rintro ⟨x, same, rejected⟩
+  exact actualSourceNegative ⟨originalOfStrictSpan x, same, rejected⟩
+
 end SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture
 end
