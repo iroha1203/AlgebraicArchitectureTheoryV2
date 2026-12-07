@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineEndpointCoefficientNaturality
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineMarkedEndpoint
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineMarkedScheme
 import Mathlib.Data.ZMod.Basic
 
 /-! # The original identity and sign endpoint points after reduction modulo three
@@ -17,6 +18,7 @@ open CategoryTheory CategoryTheory.Limits MvPolynomial PolynomialRealizations Se
   SemanticChanges.CompletionCandidates GeneralQuadraticExamples PolynomialTotalTerminals
   PolynomialIndexedOriginalDiagrams PolynomialSupportedTerminals FinitePolynomialDiagramComparisonExamples
   ActualModelExamples FinitePolynomialCandidateBaseChange FinitePolynomialEndpointAbsolute
+  FinitePolynomialEndpointAffine FinitePolynomialEndpointEvaluation
 
 /-- The original quadratic family indexed by its singleton translation. -/
 private abbrev family := fun _ : Discrete PUnit.{1} => quadraticSpec
@@ -179,5 +181,111 @@ theorem reduced_target_and_source :
     have h₀ := h.1 (0 : Fin 1)
     have impossible : (-1 : ZMod 3) - 1 ≠ 0 := by decide
     exact impossible (by simpa only [parameterEquation, map_sub, MvPolynomial.aeval_X, map_one] using h₀)
+
+/-- Place the same coefficient map and relative matrix tuple on the
+original identity theory component of the whole chart. -/
+private def includeReducedMarkedPoint (x : At originalFixedModel (ZMod 3)) :
+    ChartPoint (R := ℤ) (S := ZMod 3) family shape same homEdge .source fixed :=
+  ⟨chosen, theoryIdentification, reindexAbsolute chartFixedModel_eq x⟩
+
+/-- Equality on the original identity component retains the coefficient map
+and both relative matrix arrays. -/
+private theorem includeReducedMarkedPoint_injective : Function.Injective includeReducedMarkedPoint := by
+  intro x y h
+  change (⟨chosen, theoryIdentification, reindexAbsolute chartFixedModel_eq x⟩ :
+    ChartPoint (R := ℤ) (S := ZMod 3) family shape same homEdge .source fixed) =
+      ⟨chosen, theoryIdentification, reindexAbsolute chartFixedModel_eq y⟩ at h
+  have h₁ := eq_of_heq (Sigma.mk.inj h).2
+  have h₂ := eq_of_heq (Sigma.mk.inj h₁).2
+  have cancel {M N : NaturalModels ℤ (quadraticSpec.theory vertex)} (e : M = N)
+      {a b : At M (ZMod 3)} (he : reindexAbsolute e a = reindexAbsolute e b) : a = b := by
+    cases e
+    exact he
+  exact cancel chartFixedModel_eq h₂
+
+/-- A point of the existing marked condition chart over the test ring `ZMod 3`. -/
+abbrev ReducedMarkedSchemePoint :=
+  specOver (k := ℤ) (ZMod 3) ⟶ markedChart.schemeOverBase (R := ℤ)
+
+/-- The original relative tuples over each coefficient map with the marked condition imposed. -/
+private abbrev ReducedGoodPoint :=
+  Σ f : CoefficientRing →ₐ[ℤ] ZMod 3,
+    letI : Algebra CoefficientRing (ZMod 3) := f.toRingHom.toAlgebra
+    {x : (chart (R := ℤ) quadraticSpec vertex endpointRank endpointModel).Point (R := ZMod 3) //
+      (fun j => MvPolynomial.aeval x.val (parameterEvaluation j)) ∈
+        PolynomialEvaluationChart.valueLocus (k := CoefficientRing) chartEquation chartUnit (ZMod 3)}
+
+/-- A scheme point of the same affine chart recovers the original candidate
+coefficient map and the entire relative matrix tuple satisfying the condition. -/
+private def reducedSchemeGoodPointEquiv : ReducedMarkedSchemePoint ≃ ReducedGoodPoint :=
+  (markedChart.affineSchemePointEquiv (R := ℤ) (S := ZMod 3)).trans
+    (Equiv.sigmaCongrRight (fun f => by
+      letI : Algebra CoefficientRing (ZMod 3) := f.toRingHom.toAlgebra
+      exact goodPointEquiv quadraticSpec vertex endpointRank endpointModel
+        parameterEvaluation chartEquation chartUnit))
+
+/-- Read the full tuple of a mod-three scheme point in the original whole chart. -/
+def reducedSchemeChartPoint (p : ReducedMarkedSchemePoint) :
+    ChartPoint (R := ℤ) (S := ZMod 3) family shape same homEdge .source fixed :=
+  let x := reducedSchemeGoodPointEquiv p
+  includeReducedMarkedPoint ⟨x.1, x.2.val⟩
+
+/-- On the reduced test ring the same chart equations express the original
+vanishing and unit condition on the marked carrier. -/
+private theorem reduced_chart_locus_iff [Algebra CoefficientRing (ZMod 3)] (v : Fin 1 → ZMod 3) :
+    v ∈ PolynomialEvaluationChart.valueLocus (k := CoefficientRing) chartEquation chartUnit (ZMod 3) ↔
+      v ∈ PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 3) := by
+  have equation (i : Fin 1) :
+      MvPolynomial.aeval v (chartEquation i) = MvPolynomial.aeval v (parameterEquation i) := by
+    simp only [chartEquation, parameterEquation, map_sub, map_one,
+      MvPolynomial.map_X, MvPolynomial.aeval_X]
+  have unit (i : Fin 1) :
+      MvPolynomial.aeval v (chartUnit i) = MvPolynomial.aeval v (parameterUnit i) := by
+    simp only [chartUnit, parameterUnit, MvPolynomial.map_X, MvPolynomial.aeval_X]
+  change ((∀ i, MvPolynomial.aeval v (chartEquation i) = 0) ∧
+    ∀ i, IsUnit (MvPolynomial.aeval v (chartUnit i))) ↔
+    (∀ i, MvPolynomial.aeval v (parameterEquation i) = 0) ∧
+    ∀ i, IsUnit (MvPolynomial.aeval v (parameterUnit i))
+  simp only [equation, unit]
+
+/-- The coefficient-changed original endpoint tuple is recovered by a map
+from `Spec (ZMod 3)` to the original marked chart exactly when its mark
+satisfies the original finite equation and unit. -/
+theorem reducedSchemeChartPoint_exists_iff (y : OriginalEndpoint) :
+    (∃ p : ReducedMarkedSchemePoint, reducedSchemeChartPoint p =
+      chartCoefficientPoint family shape same homEdge .source fixed reduction (markedChartPoint y)) ↔
+      reducedMarkerValue y ∈ PolynomialEvaluationChart.valueLocus
+        parameterEquation parameterUnit (ZMod 3) := by
+  let x := reduceAbsolute originalFixedModel (absoluteEquiv.symm y)
+  have reduced :
+      chartCoefficientPoint family shape same homEdge .source fixed reduction (markedChartPoint y) =
+        includeReducedMarkedPoint x := markedChartPoint_reduction y
+  rw [reduced]
+  constructor
+  · rintro ⟨p, hp⟩
+    let q := reducedSchemeGoodPointEquiv p
+    have hx : (⟨q.1, q.2.val⟩ : At originalFixedModel (ZMod 3)) = x :=
+      includeReducedMarkedPoint_injective hp
+    change markerValue x ∈ _
+    rw [← hx]
+    letI : Algebra CoefficientRing (ZMod 3) := q.1.toRingHom.toAlgebra
+    exact (reduced_chart_locus_iff _).mp q.2.property
+  · intro h
+    letI : Algebra CoefficientRing (ZMod 3) := x.1.toRingHom.toAlgebra
+    let q : ReducedGoodPoint := ⟨x.1, ⟨x.2, (reduced_chart_locus_iff _).mpr h⟩⟩
+    refine ⟨reducedSchemeGoodPointEquiv.symm q, ?_⟩
+    rw [reducedSchemeChartPoint, Equiv.apply_symm_apply]
+
+/-- The original identity endpoint reduces to a point of the same marked
+chart, and the original sign endpoint reduces to a tuple outside its image. -/
+theorem reducedSchemeChartPoint_target_and_source :
+    (∃ p : ReducedMarkedSchemePoint, reducedSchemeChartPoint p =
+      chartCoefficientPoint family shape same homEdge .source fixed reduction
+        (markedChartPoint targetEndpoint)) ∧
+    ¬ (∃ p : ReducedMarkedSchemePoint, reducedSchemeChartPoint p =
+      chartCoefficientPoint family shape same homEdge .source fixed reduction
+        (markedChartPoint sourceEndpoint)) :=
+  ⟨(reducedSchemeChartPoint_exists_iff targetEndpoint).mpr reduced_target_and_source.2.2.1,
+    fun h => reduced_target_and_source.2.2.2 ((reducedSchemeChartPoint_exists_iff sourceEndpoint).mp h)⟩
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.FullOriginalExamples.MarkedEndpoint

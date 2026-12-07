@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineEndpointCoefficient
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointRelativeCoefficient
 
 /-! # Coefficient change on the original generated condition-chart points
 
@@ -33,17 +34,14 @@ def chartCoefficientPoint (b : S →ₐ[R] U)
   rcases x with ⟨i, τ, f, z⟩
   let v := originalVertexFromShape P Q same i (selectedVertex Q edge side)
   let B := theoryFixedModel (P i) v a.of τ
-  let A := BaseRing (R := R) (P i)
-  letI : Algebra A S := f.toRingHom.toAlgebra
-  letI : Algebra A U := (b.comp f).toRingHom.toAlgebra
-  let g : S →ₐ[A] U := ⟨b.toRingHom, fun _ => rfl⟩
-  exact ⟨i, τ, b.comp f, (chart (R := R) (P i) v B.1 B.2).mapPoint g z⟩
+  exact ⟨i, τ, b.comp f, relativeCoefficientPoint (P i) v B.1 B.2 b f z⟩
 
 variable {q : ℕ}
   (polynomials : (i : I) → (τ : diagramPolynomialTheory (P i)
     (originalVertexFromShape P Q same i (selectedVertex Q edge side)) ≅ a.of.base) →
       Fin q → ComponentPolynomial (R := R) P Q same edge side a i τ)
 
+omit [Algebra k S] [Algebra k U] [IsScalarTower k R S] [IsScalarTower k R U] [Groupoid I] in
 /-- The direct coefficient action on the generated whole chart transports
 every polynomial value, retaining all original theory components. -/
 theorem chartCoefficientPoint_value (b : S →ₐ[R] U)
