@@ -22,6 +22,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryChanges
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheorySwapExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStateExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisonRejection
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservationExamples
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
@@ -341,7 +343,43 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.fixture,
   SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientPrimitive,
   SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientComparison,
-  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientComparison_not_fixed
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientComparison_not_fixed,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationSort,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.observationSignature,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.Compatible,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.state_eq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.targetState,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.EvaluationCompatible,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.ofObservedShape,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read_ofObservedShape,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.restrict_pullback_eq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read_map,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.evaluation_of_compatible,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read_fixedHom_of_evaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read_fixedHom,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.DesignatedObservation.read_raw_of_evaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.arrow_observe,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.ambient,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.values,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.fixedNames,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.theory,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.prescribed,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.targetStructure,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.target,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.observation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.read_target,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.selectNames,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.select,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.compatible_select,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.evaluation_select,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.source,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.sourceState,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.source_read_true,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_readout,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_not_evaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ObservationExamples.wrong_target_not_compatible
 ]
 
 end SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons

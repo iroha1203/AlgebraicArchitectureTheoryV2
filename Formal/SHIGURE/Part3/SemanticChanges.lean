@@ -397,5 +397,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryChanges
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheorySwapExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStateExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisonRejection
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedObservationExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

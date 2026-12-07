@@ -130,7 +130,13 @@ def comparisonEquiv (X Y : RawChange I D) :
       ((⟨arrow I D X⟩ : ChangeGroupoid (TotalCategory (semantics I D))) ⟶ ⟨arrow I D Y⟩) :=
   totalComparisonChangeHomEquiv (semantics I D) _ _
 
-/-- The category of raw objects uses the existing whole comparison laws in the actual change groupoid. -/
+/-- The category of raw objects uses the existing whole comparison laws in the actual change groupoid.
+
+Implementation notes: `rawComparisonEquiv` identifies the independent
+comparison data with the entire actual Hom. An induced groupoid carries
+the actual identity, composition and inverse to those raw objects;
+defining those operations on the comparison fields would require proving
+those laws from the two comparison squares again. -/
 abbrev RawGroupoid :=
   InducedCategory (ChangeGroupoid (TotalCategory (semantics I D)))
     (fun X : RawChange I D => ⟨arrow I D X⟩)
