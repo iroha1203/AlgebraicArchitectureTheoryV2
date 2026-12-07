@@ -34,6 +34,7 @@ import Formal.SHIGURE.AxiomAudit.Part3NaturalPolynomialMaps
 import Formal.SHIGURE.AxiomAudit.Part3QuotientsSymmetry
 import Formal.SHIGURE.AxiomAudit.Part3FixedSourceCompletions
 import Formal.SHIGURE.AxiomAudit.Part3FixedQuotientCompletions
+import Formal.SHIGURE.AxiomAudit.Part3PolynomialCandidateChartPaths
 
 import Formal.SHIGURE.AxiomAudit.Part3TotalComparisonSquares
 
