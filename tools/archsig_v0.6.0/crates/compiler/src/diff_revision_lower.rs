@@ -1,11 +1,11 @@
 //! Stage B-4 `diff` 制約低下・SNF 構築ヘルパ（Finding 5・6 対応）。
 
+use crate::inv_support::{
+    InvSupportInfo, analyze_invariant_support, collect_subjects_for_1param_inv,
+    entity_matches_qname, field_matches_support_set, subject_matches_inv,
+};
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
 use crate::triage::scalar_to_ir_value;
-use crate::triage_lower::{
-    collect_subjects_for_1param_inv, effective_support_fields, entity_matches_qname,
-    field_matches_support_set, inv_has_quantifier, subject_matches_inv,
-};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::IrSnapshot;
@@ -51,18 +51,21 @@ fn lower_linear_rows_for_snap(
     inp: &SnfBuildInput<'_>,
     snap: &IrSnapshot,
     snap_id: &str,
+    inv_infos: &BTreeMap<String, InvSupportInfo>,
 ) -> LoweredLinearRows {
     let mut rows = Vec::new();
     let mut fully_linear_invs = BTreeSet::new();
 
     for inv in inp.invs {
+        let info = inv_infos.get(&inv.qname);
         if inv.raw_ast.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
-            || inv_has_quantifier(inp.ir, inv)
+            || info.is_some_and(|i| i.has_quant)
         {
             continue;
         }
+        let support_fields = info.map_or(&inv.support_fields, |i| &i.support_fields);
         let (pname, _) = &inv.entity_params[0];
         let mut matched_any = false;
         let mut all_homog_linear = true;
@@ -72,8 +75,7 @@ fn lower_linear_rows_for_snap(
                 continue;
             }
             matched_any = true;
-            if inv
-                .support_fields
+            if support_fields
                 .iter()
                 .any(|(ent, _)| !entity_matches_qname(&subj.type_qname, ent))
             {
@@ -82,7 +84,7 @@ fn lower_linear_rows_for_snap(
             }
             let mut field_vars = BTreeMap::new();
             let mut all_fields_in_vars = true;
-            for (ent, fname) in &inv.support_fields {
+            for (ent, fname) in support_fields {
                 if entity_matches_qname(&subj.type_qname, ent) {
                     let coord = format!("{}.{fname}", subj.id);
                     if inp.var_names.contains(&coord) {
@@ -331,11 +333,10 @@ fn lower_allowed_tuples_for_snap(
     snap: &IrSnapshot,
     snap_id: &str,
     inv: &IrInvariant,
+    info: &InvSupportInfo,
     base_overlay: Option<&SnapshotOverlay>,
     is_before: bool,
 ) -> archsig_eval::EvalResult<Result<Vec<RevisionConstraintSpec>, StopTuple>> {
-    let eff_support = effective_support_fields(inp.ir, snap, inv);
-    let has_quant = inv_has_quantifier(inp.ir, inv);
     if inv.entity_params.len() == 1 {
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
@@ -343,21 +344,16 @@ fn lower_allowed_tuples_for_snap(
             if !subject_matches_inv(subj, inv) {
                 continue;
             }
-            let reachable_ids = collect_subjects_for_1param_inv(
-                inp.ir,
-                snap,
-                subj_id,
-                &eff_support,
-                has_quant,
-                base_overlay,
-            );
+            let reachable_ids = collect_subjects_for_1param_inv(snap, subj_id, info, base_overlay);
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();
             for rid in &reachable_ids {
                 let Some(rsubj) = snap.subjects.get(rid) else {
                     continue;
                 };
-                for c in collect_rel_coords_for_subj(rid, rsubj, &eff_support, inp.coord_domains) {
+                for c in
+                    collect_rel_coords_for_subj(rid, rsubj, &info.support_fields, inp.coord_domains)
+                {
                     if seen_coords.insert(c.0.clone()) {
                         rel_coords.push(c);
                     }
@@ -390,7 +386,7 @@ fn lower_allowed_tuples_for_snap(
         rel_coords.extend(collect_rel_coords_for_subj(
             subj_id,
             subj,
-            &eff_support,
+            &info.support_fields,
             inp.coord_domains,
         ));
     }
@@ -419,11 +415,19 @@ pub(crate) fn build_revision_constraints_and_snf(
     let mut before_extra_constraints = Vec::new();
     let mut after_extra_constraints = Vec::new();
 
-    let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
+    let mut inv_infos = BTreeMap::new();
+    for inv in inp.invs {
+        inv_infos.insert(
+            inv.qname.clone(),
+            analyze_invariant_support(inp.ir, &inp.base_snap.using_schemas, inv),
+        );
+    }
+
+    let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id, &inv_infos);
     let before_rows = before_res.rows;
     let fully_linear_before = before_res.fully_linear_invs;
     let after_res = if let Some(after_s) = inp.after_snap_opt {
-        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap)
+        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap, &inv_infos)
     } else {
         LoweredLinearRows {
             rows: before_rows.clone(),
@@ -458,10 +462,19 @@ pub(crate) fn build_revision_constraints_and_snf(
         {
             continue;
         }
+        let info = &inv_infos[&inv.qname];
         let before_tup_cons = if fully_linear_before.contains(&inv.qname) {
             Vec::new()
         } else {
-            match lower_allowed_tuples_for_snap(inp, inp.base_snap, inp.base_id, inv, None, true)? {
+            match lower_allowed_tuples_for_snap(
+                inp,
+                inp.base_snap,
+                inp.base_id,
+                inv,
+                info,
+                None,
+                true,
+            )? {
                 Ok(v) => v,
                 Err(stop) => {
                     return Ok(BuiltSnf {
@@ -484,6 +497,7 @@ pub(crate) fn build_revision_constraints_and_snf(
                 eval_snap,
                 eval_snap_id,
                 inv,
+                info,
                 inp.after_overlay_opt,
                 false,
             )? {

@@ -1,6 +1,9 @@
 //! Stage B-4 `triage` 制約低下ヘルパ（Finding 4 対応）。
 
-use crate::plan_obs_interp_lower::resolve_entity_type_name;
+use crate::inv_support::{
+    InvSupportInfo, analyze_invariant_support, collect_subjects_for_1param_inv,
+    entity_matches_qname, field_matches_support_set, subject_matches_inv,
+};
 use crate::poly_lower::{
     PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
 };
@@ -43,340 +46,6 @@ pub(crate) struct LoweredTriageConstraints {
     pub missing_slots: BTreeSet<SlotKey>,
     pub non_scalar_violations: Vec<Finding>,
     pub stop: Option<TriageEvalUndetermined>,
-}
-
-pub(crate) fn entity_matches_qname(subj_tq: &str, target_ent: &str) -> bool {
-    target_ent == subj_tq || subj_tq.ends_with(&format!(".{target_ent}"))
-}
-
-pub(crate) fn subject_matches_inv(subj: &IrSubject, inv: &IrInvariant) -> bool {
-    if inv.entity_params.len() == 1 {
-        return resolve_entity_type_name(&inv.entity_params[0].1)
-            .is_some_and(|param_tq| entity_matches_qname(&subj.type_qname, param_tq));
-    }
-    inv.support_fields
-        .iter()
-        .any(|(ent, _)| entity_matches_qname(&subj.type_qname, ent))
-}
-
-fn extract_subject_refs_from_value(
-    val: &IrValue,
-    snap_id: &str,
-    queue: &mut std::collections::VecDeque<String>,
-) {
-    match val {
-        IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
-            queue.push_back(subject.clone());
-        }
-        IrValue::Some(inner) => extract_subject_refs_from_value(inner, snap_id, queue),
-        IrValue::Tuple(items) | IrValue::List(items) | IrValue::Set(items) => {
-            for item in items {
-                extract_subject_refs_from_value(item, snap_id, queue);
-            }
-        }
-        IrValue::Map(entries) => {
-            for (k, v) in entries {
-                extract_subject_refs_from_value(k, snap_id, queue);
-                extract_subject_refs_from_value(v, snap_id, queue);
-            }
-        }
-        IrValue::Ctor { args, .. } => {
-            for arg in args {
-                extract_subject_refs_from_value(arg, snap_id, queue);
-            }
-        }
-        _ => {}
-    }
-}
-
-pub(crate) fn collect_reachable_subjects(
-    snap: &IrSnapshot,
-    root_id: &str,
-    overlay: Option<&SnapshotOverlay>,
-) -> Vec<String> {
-    let mut visited = BTreeSet::new();
-    let mut order = Vec::new();
-    let mut queue = std::collections::VecDeque::new();
-    queue.push_back(root_id.to_owned());
-    while let Some(cur_id) = queue.pop_front() {
-        if !visited.insert(cur_id.clone()) {
-            continue;
-        }
-        let Some(subj) = snap.subjects.get(&cur_id) else {
-            continue;
-        };
-        order.push(cur_id.clone());
-        for child_id in &subj.children {
-            if snap.subjects.contains_key(child_id) && !visited.contains(child_id) {
-                queue.push_back(child_id.clone());
-            }
-        }
-        for (fname, fstate) in &subj.fields {
-            let eff_val = overlay
-                .and_then(|ov| ov.overrides.get(&(cur_id.clone(), fname.clone())))
-                .or(match fstate {
-                    FieldState::Known { value, .. } => Some(value),
-                    FieldState::Missing { .. } => None,
-                });
-            if let Some(v) = eff_val {
-                extract_subject_refs_from_value(v, &snap.id, &mut queue);
-            }
-        }
-    }
-    order
-}
-
-#[derive(Default)]
-struct InvQuantInfo {
-    has_quant: bool,
-    quant_ents: BTreeSet<String>,
-    ast_fields: BTreeSet<String>,
-}
-
-fn push_type_expr_ent(te: &archsig_lang::ast::types::TypeExpr, ents: &mut BTreeSet<String>) {
-    use archsig_lang::ast::types::TypeExprKind;
-    match &te.kind {
-        TypeExprKind::Named(tr)
-        | TypeExprKind::Ref(tr)
-        | TypeExprKind::Owned { target: tr, .. } => {
-            ents.insert(tr.segments.join("."));
-        }
-        TypeExprKind::Tuple(ts) | TypeExprKind::Fn { params: ts, .. } => {
-            for t in ts {
-                push_type_expr_ent(t, ents);
-            }
-        }
-        TypeExprKind::List(t) | TypeExprKind::Set(t) | TypeExprKind::Option(t) => {
-            push_type_expr_ent(t, ents);
-        }
-        TypeExprKind::Map(k, v) => {
-            push_type_expr_ent(k, ents);
-            push_type_expr_ent(v, ents);
-        }
-        TypeExprKind::Primitive(_) => {}
-    }
-}
-
-fn visit_expr_quant(
-    ir: &UnifiedIr,
-    module_name: &str,
-    expr: &archsig_lang::ast::expr::Expr,
-    visited_views: &mut BTreeSet<String>,
-    info: &mut InvQuantInfo,
-) {
-    use archsig_lang::ast::expr::{ExprKind, QuantDomain};
-    match &expr.kind {
-        ExprKind::Unit
-        | ExprKind::Bool(_)
-        | ExprKind::String(_)
-        | ExprKind::Int(_)
-        | ExprKind::Rat { .. }
-        | ExprKind::Fp(_)
-        | ExprKind::None
-        | ExprKind::Var(_)
-        | ExprKind::Ctor(_)
-        | ExprKind::QualDecl(_) => {}
-        ExprKind::OwnedAll { target, owner } => {
-            info.quant_ents.insert(target.segments.join("."));
-            visit_expr_quant(ir, module_name, owner, visited_views, info);
-        }
-        ExprKind::FieldAccess { target, field, .. } => {
-            info.ast_fields.insert(field.clone());
-            visit_expr_quant(ir, module_name, target, visited_views, info);
-        }
-        ExprKind::Some(x)
-        | ExprKind::Annotated { expr: x, .. }
-        | ExprKind::Count(x)
-        | ExprKind::Sum(x)
-        | ExprKind::Rem { expr: x, .. }
-        | ExprKind::TupleIndex { target: x, .. }
-        | ExprKind::Pow { base: x, .. }
-        | ExprKind::Unary { expr: x, .. } => {
-            visit_expr_quant(ir, module_name, x, visited_views, info);
-        }
-        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
-            for x in xs {
-                visit_expr_quant(ir, module_name, x, visited_views, info);
-            }
-        }
-        ExprKind::ListComp {
-            elem, iter, filter, ..
-        }
-        | ExprKind::SetComp {
-            elem, iter, filter, ..
-        } => {
-            visit_expr_quant(ir, module_name, elem, visited_views, info);
-            visit_expr_quant(ir, module_name, iter, visited_views, info);
-            if let Some(f) = filter {
-                visit_expr_quant(ir, module_name, f, visited_views, info);
-            }
-        }
-        ExprKind::Call { callee, args } => {
-            let mut try_view = |cand: &str| {
-                if let Some(v) = ir.visibility_cover.views.get(cand)
-                    && visited_views.insert(v.qname.clone())
-                {
-                    visit_expr_quant(ir, &v.module, &v.raw_ast.body, visited_views, info);
-                }
-            };
-            match &callee.kind {
-                ExprKind::Var(name) => {
-                    try_view(&format!("{module_name}.{name}"));
-                    try_view(name);
-                }
-                ExprKind::QualDecl(dr) => {
-                    try_view(&format!(
-                        "{}.{}",
-                        dr.module.as_deref().unwrap_or(module_name),
-                        dr.name
-                    ));
-                }
-                _ => {}
-            }
-            visit_expr_quant(ir, module_name, callee, visited_views, info);
-            for a in args {
-                visit_expr_quant(ir, module_name, a, visited_views, info);
-            }
-        }
-        ExprKind::Index {
-            target: a,
-            index: b,
-        }
-        | ExprKind::Binary { lhs: a, rhs: b, .. }
-        | ExprKind::Let {
-            value: a, body: b, ..
-        } => {
-            visit_expr_quant(ir, module_name, a, visited_views, info);
-            visit_expr_quant(ir, module_name, b, visited_views, info);
-        }
-        ExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            visit_expr_quant(ir, module_name, cond, visited_views, info);
-            visit_expr_quant(ir, module_name, then_branch, visited_views, info);
-            visit_expr_quant(ir, module_name, else_branch, visited_views, info);
-        }
-        ExprKind::Match { scrutinee, arms } => {
-            visit_expr_quant(ir, module_name, scrutinee, visited_views, info);
-            for arm in arms {
-                visit_expr_quant(ir, module_name, &arm.body, visited_views, info);
-            }
-        }
-        ExprKind::Quant { domain, body, .. } => {
-            info.has_quant = true;
-            match domain {
-                QuantDomain::Type(te) => push_type_expr_ent(te, &mut info.quant_ents),
-                QuantDomain::Collection(col) => {
-                    visit_expr_quant(ir, module_name, col, visited_views, info);
-                }
-            }
-            visit_expr_quant(ir, module_name, body, visited_views, info);
-        }
-    }
-}
-
-fn scan_inv_quant_info(ir: &UnifiedIr, inv: &IrInvariant) -> InvQuantInfo {
-    let mut visited = BTreeSet::new();
-    let mut info = InvQuantInfo::default();
-    visit_expr_quant(ir, &inv.module, &inv.raw_ast.body, &mut visited, &mut info);
-    if let Some(w) = &inv.raw_ast.when_expr {
-        visit_expr_quant(ir, &inv.module, w, &mut visited, &mut info);
-    }
-    info
-}
-
-pub(crate) fn inv_has_quantifier(ir: &UnifiedIr, inv: &IrInvariant) -> bool {
-    scan_inv_quant_info(ir, inv).has_quant
-}
-
-pub(crate) fn effective_support_fields(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    inv: &IrInvariant,
-) -> BTreeSet<(String, String)> {
-    let mut out = inv.support_fields.clone();
-    let info = scan_inv_quant_info(ir, inv);
-    if !info.has_quant && info.quant_ents.is_empty() {
-        return out;
-    }
-    for s in snap.subjects.values() {
-        if info
-            .quant_ents
-            .iter()
-            .any(|ent| entity_matches_qname(&s.type_qname, ent))
-        {
-            for fname in s.fields.keys() {
-                if info.ast_fields.contains(fname) {
-                    out.insert((s.type_qname.clone(), fname.clone()));
-                }
-            }
-        }
-    }
-    out
-}
-
-pub(crate) fn collect_subjects_for_1param_inv(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    root_id: &str,
-    support_fields: &BTreeSet<(String, String)>,
-    has_quant: bool,
-    overlay: Option<&SnapshotOverlay>,
-) -> Vec<String> {
-    let _ = ir;
-    let mut order = collect_reachable_subjects(snap, root_id, overlay);
-    let mut seen: BTreeSet<String> = order.iter().cloned().collect();
-    if has_quant {
-        for (sid, s) in &snap.subjects {
-            if support_fields
-                .iter()
-                .any(|(ent, _)| entity_matches_qname(&s.type_qname, ent))
-                && seen.insert(sid.clone())
-            {
-                order.push(sid.clone());
-            }
-        }
-        return order;
-    }
-    let root_tq = snap.subjects.get(root_id).map(|s| s.type_qname.as_str());
-    let mut missing_ents = BTreeSet::new();
-    for (ent, _) in support_fields {
-        if root_tq.is_some_and(|rtq| entity_matches_qname(rtq, ent)) {
-            continue;
-        }
-        let already_reached = order.iter().any(|rid| {
-            snap.subjects
-                .get(rid)
-                .is_some_and(|rs| entity_matches_qname(&rs.type_qname, ent))
-        });
-        if !already_reached {
-            missing_ents.insert(ent.as_str());
-        }
-    }
-    if !missing_ents.is_empty() {
-        for (sid, s) in &snap.subjects {
-            if missing_ents
-                .iter()
-                .any(|ent| entity_matches_qname(&s.type_qname, ent))
-                && seen.insert(sid.clone())
-            {
-                order.push(sid.clone());
-            }
-        }
-    }
-    order
-}
-
-pub(crate) fn field_matches_support_set(
-    subj: &IrSubject,
-    fname: &str,
-    support_fields: &BTreeSet<(String, String)>,
-) -> bool {
-    support_fields
-        .iter()
-        .any(|(ent, fld)| fld == fname && entity_matches_qname(&subj.type_qname, ent))
 }
 
 fn is_coord_in_candidates(lc: &TriageLowerCtx<'_>, subj_id: &str, fname: &str) -> bool {
@@ -633,6 +302,7 @@ fn push_allowed_tuples(
 
 struct MissingBranchInput<'a> {
     inv: &'a IrInvariant,
+    inv_info: &'a InvSupportInfo,
     related_coords: &'a [(String, String, String)],
     bindings: BTreeMap<String, (String, String)>,
     subj_opt: Option<&'a IrSubject>,
@@ -647,6 +317,7 @@ fn lower_target_constraints(
 ) -> archsig_eval::EvalResult<Option<TriageEvalUndetermined>> {
     let MissingBranchInput {
         inv,
+        inv_info,
         related_coords,
         bindings,
         subj_opt,
@@ -708,7 +379,7 @@ fn lower_target_constraints(
     }
 
     if let Some(subj) = subj_opt
-        && let Some(lin_con) = try_lower_homogeneous_linear_for_subject(lc, inv, subj)
+        && let Some(lin_con) = try_lower_homogeneous_linear_for_subject(lc, inv, subj, inv_info)
     {
         out.constraints.extend(lin_con);
         return Ok(None);
@@ -752,8 +423,7 @@ pub(crate) fn lower_triage_constraints(
             return Ok(out);
         }
 
-        let eff_support = effective_support_fields(lc.ir, lc.snap, inv);
-        let has_quant = inv_has_quantifier(lc.ir, inv);
+        let inv_info = analyze_invariant_support(lc.ir, &lc.snap.using_schemas, inv);
         if inv.entity_params.len() == 1 {
             let param_name = &inv.entity_params[0].0;
             let mut matched_any = false;
@@ -762,14 +432,8 @@ pub(crate) fn lower_triage_constraints(
                     continue;
                 }
                 matched_any = true;
-                let reachable_ids = collect_subjects_for_1param_inv(
-                    lc.ir,
-                    lc.snap,
-                    subj_id,
-                    &eff_support,
-                    has_quant,
-                    None,
-                );
+                let reachable_ids =
+                    collect_subjects_for_1param_inv(lc.snap, subj_id, &inv_info, None);
                 let mut seen_coords = BTreeSet::new();
                 let mut subj_related_coords = Vec::new();
                 let mut subj_has_uncovered_missing = false;
@@ -778,7 +442,7 @@ pub(crate) fn lower_triage_constraints(
                         continue;
                     };
                     for (fname, fstate) in &rsubj.fields {
-                        if !field_matches_support_set(rsubj, fname, &eff_support) {
+                        if !field_matches_support_set(rsubj, fname, &inv_info.support_fields) {
                             continue;
                         }
                         let coord = format!("{rid}.{fname}");
@@ -802,6 +466,7 @@ pub(crate) fn lower_triage_constraints(
                     lc,
                     MissingBranchInput {
                         inv,
+                        inv_info: &inv_info,
                         related_coords: &subj_related_coords,
                         bindings,
                         subj_opt: Some(subj),
@@ -834,7 +499,7 @@ pub(crate) fn lower_triage_constraints(
         let mut has_inv_missing = false;
         for (subj_id, subj) in &lc.snap.subjects {
             for (fname, fstate) in &subj.fields {
-                if !field_matches_support_set(subj, fname, &eff_support) {
+                if !field_matches_support_set(subj, fname, &inv_info.support_fields) {
                     continue;
                 }
                 let coord = format!("{subj_id}.{fname}");
@@ -852,6 +517,7 @@ pub(crate) fn lower_triage_constraints(
             lc,
             MissingBranchInput {
                 inv,
+                inv_info: &inv_info,
                 related_coords: &related_coords,
                 bindings: BTreeMap::new(),
                 subj_opt: None,
@@ -872,11 +538,12 @@ fn try_lower_homogeneous_linear_for_subject(
     lc: &TriageLowerCtx<'_>,
     inv: &IrInvariant,
     subj: &IrSubject,
+    inv_info: &InvSupportInfo,
 ) -> Option<Vec<RevisionConstraintSpec>> {
     if inv.raw_ast.when_expr.is_some()
         || inv.entity_params.len() != 1
-        || inv_has_quantifier(lc.ir, inv)
-        || inv
+        || inv_info.has_quant
+        || inv_info
             .support_fields
             .iter()
             .any(|(ent, _)| !entity_matches_qname(&subj.type_qname, ent))

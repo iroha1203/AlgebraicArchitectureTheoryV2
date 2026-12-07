@@ -263,3 +263,75 @@ archmap AliasMap using AliasSch {
             .any(|f| f.kind == FindingKind::Counterexample || f.kind == FindingKind::Conflict)
     );
 }
+
+#[test]
+fn rerun11_m1_m4_triage_unused_homonym_missing_and_duplicate_expose_args() {
+    let tmp = TempDir::new("rerun11_triage");
+    let schema = r#"
+schema R11TriageSch version 1 {
+  entity Parent "pa" {
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    k: Z "k";
+    cap: Z "cap";
+  }
+}
+"#;
+    let law = r#"
+law R11TriageLaw using R11TriageSch {
+  invariant required ok(p: Parent) {
+    forall c: Child . c.k <= p.cap
+  }
+  expose stats(c: Child) {
+    reads c.k + 1;
+  }
+}
+"#;
+    let map = r#"
+archmap R11TriageMap using R11TriageSch {
+  origin o1 observed via runtime_observation @ "r11t.rs:10";
+  origin llm proposed via llm_candidate @ "r11t.rs:20";
+
+  snapshot s_miss_homonym by o1 {
+    subject p1: Parent { cap = 10; }
+    subject ch1: Child { k = 3; cap = missing; }
+  }
+  snapshot s_alias by o1 {
+    subject ch1: Child { k = 3; cap = 1; }
+    subject ch2: Child { k = 3; cap = 2; }
+    candidate alias ch1 == ch2 by llm;
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+
+    // (a) Unused Child.cap = missing must not produce false UnobservedDependency
+    let (e_hom, _) = run_triage(
+        &ir,
+        Some(&tmp.path),
+        &TriageRequest {
+            snapshot: Some("s_miss_homonym".to_owned()),
+            targets: vec!["R11TriageLaw.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+        true,
+    );
+    assert_eq!(e_hom.verdict, Verdict::Established, "{e_hom:?}");
+    assert!(e_hom.missing_slots.is_empty(), "{:?}", e_hom.missing_slots);
+
+    // (b) Duplicate --expose arguments resolving to the same expose qname must be deduplicated
+    let (e_dup, _) = run_triage(
+        &ir,
+        Some(&tmp.path),
+        &TriageRequest {
+            snapshot: Some("s_alias".to_owned()),
+            aliases: true,
+            exposes: vec!["stats".to_owned(), "R11TriageLaw.stats".to_owned()],
+            ..TriageRequest::default()
+        },
+        true,
+    );
+    assert_eq!(e_dup.verdict, Verdict::Established, "{e_dup:?}");
+    assert_eq!(e_dup.exit_code, 0);
+}

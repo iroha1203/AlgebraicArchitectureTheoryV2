@@ -484,3 +484,150 @@ archmap LimMap using LimSch {
         assert_eq!(h.join().unwrap(), expected);
     }
 }
+
+#[test]
+fn rerun11_m1_quantified_unused_homonym_field_does_not_pollute_cone() {
+    let schema = r#"
+schema R11M1Sch version 1 {
+  entity Parent "pa" {
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    k: Z "k";
+    cap: Z "cap";
+  }
+}
+"#;
+    let law = r#"
+law R11M1Law using R11M1Sch {
+  invariant required ok(p: Parent) {
+    forall c: Child . c.k <= p.cap
+  }
+}
+"#;
+    let map = r#"
+archmap R11M1Map using R11M1Sch {
+  origin o1 observed via runtime_observation @ "r11m1.rs:10";
+
+  snapshot v1 by o1 {
+    subject p1: Parent { cap = 10; }
+    subject ch1: Child { k = 3; cap = 1; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { cap = 10; }
+    subject ch1: Child { k = 3; cap = 2; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env, ev) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R11M1Law.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Established, "{env:?}");
+    let rev = ev.certificates["revision"].as_obj("revision").unwrap();
+    let cone = rev
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    assert_eq!(
+        cone,
+        &vec![WireJson::Str("ch1.cap".to_owned())],
+        "unused Child.cap must not pull Parent.cap or Child.k into cone: {rev:?}"
+    );
+}
+
+#[test]
+fn rerun11_m2_multi_pair_quantified_subtree_isolation_and_no_blowup() {
+    let schema = r#"
+schema R11M2Sch version 1 {
+  entity Parent "pa" {
+    tag: Z "tag";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R11M2Law using R11M2Sch {
+  invariant required ok(p: Parent) {
+    forall c: Child . (c.parent.tag == p.tag) implies (c.k <= p.cap)
+  }
+}
+"#;
+    let mut v1_lines = Vec::new();
+    let mut v2_lines = Vec::new();
+    for i in 1..=8 {
+        v1_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; cap = 10; }}"
+        ));
+        v1_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; k = 3; }}"
+        ));
+        let k_after = if i == 2 { 4 } else { 3 };
+        v2_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; cap = 10; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; k = {k_after}; }}"
+        ));
+    }
+    let map = format!(
+        "archmap R11M2Map using R11M2Sch {{\n  origin o1 observed via runtime_observation @ \"r11m2.rs:10\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_lines.join("\n"),
+        v2_lines.join("\n")
+    );
+    let ir = compile_inline(schema, law, &map);
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env, ev) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R11M2Law.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Established, "{env:?}");
+    let rev = ev.certificates["revision"].as_obj("revision").unwrap();
+    let cone = rev
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    assert!(
+        cone.contains(&WireJson::Str("ch2.k".to_owned()))
+            && cone.contains(&WireJson::Str("p2.cap".to_owned())),
+        "expected ch2.k and p2.cap in cone: {rev:?}"
+    );
+    for unrelated in ["p1.cap", "ch1.k", "p8.cap", "ch8.k"] {
+        assert!(
+            !cone.contains(&WireJson::Str(unrelated.to_owned())),
+            "unrelated subtree coord `{unrelated}` leaked into cone: {rev:?}"
+        );
+    }
+}

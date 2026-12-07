@@ -1,5 +1,6 @@
 //! Stage B-4 `triage --aliases`: 別名候補・使用文脈同値性解析（SHIGURE `occurrence` バックエンド、Finding 5 対応）。
 
+use crate::inv_support::entity_matches_qname;
 use crate::plan_obs_interp_lower::resolve_entity_type_name;
 use crate::poly_lower::provenance_to_source_ref;
 use crate::shigure_bridge::{
@@ -9,7 +10,6 @@ use crate::shigure_bridge::{
     shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
 };
 use crate::triage::{TriageRequest, resolve_named_decl};
-use crate::triage_lower::entity_matches_qname;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{EvalVal, SlotKey, format_ir_value};
@@ -67,8 +67,12 @@ pub(crate) fn run_triage_aliases(
         !req.exposes.is_empty() || req.correspondence.is_some() || !req.targets.is_empty();
     let mut compound_expose_reads: Vec<(&IrExpose, usize, &Expr, &str, &str)> = Vec::new();
 
+    let mut seen_exposes: BTreeSet<String> = BTreeSet::new();
     for e in &req.exposes {
         let (_, exp) = resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose")?;
+        if !seen_exposes.insert(exp.qname.clone()) {
+            continue;
+        }
         if exp.raw_ast.when_expr.is_some() {
             return finalize_undetermined_outcome(
                 ctx,
