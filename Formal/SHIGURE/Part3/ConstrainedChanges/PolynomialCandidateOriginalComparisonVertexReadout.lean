@@ -25,7 +25,8 @@ private theorem gammaBasisIdentity {X : Scheme.{u}} {sig : Signature.{u}}
   rw [Scheme.toSpecΓ_appTop]
   exact (Scheme.ΓSpecIso (.of Γ(X, ⊤))).commRingCatIsoToRingEquiv.apply_symm_apply _
 
-private theorem specFramedGL_pullGamma {X : Scheme.{u}} {sig : Signature.{u}}
+/-- The same spectrum full GL pulls back to the corresponding actual free-frame map. -/
+theorem specFramedGL_pullGamma {X : Scheme.{u}} {sig : Signature.{u}}
     (m : sig.SortType → ℕ) (A B : sig.SortType → (Spec (.of Γ(X, ⊤))).Modules)
     (a : ∀ s, RealizationFamilies.Marked.freeModuleSheaf (Spec (.of Γ(X, ⊤))) (m s) ≅ A s)
     (b : ∀ s, RealizationFamilies.Marked.freeModuleSheaf (Spec (.of Γ(X, ⊤))) (m s) ≅ B s)
