@@ -1,3 +1,4 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonWholeChartInputRoundtrip
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonCoverExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonWhole
 
@@ -97,5 +98,11 @@ theorem noWholeComparison_with_changedSigns :
     (wholeEquiv.symm C).property edge two
   rw [source, target] at square
   exact sign_generator_actual_negative square
+
+/-- Reading the actual whole sign comparison gives the exact authored
+GL at each vertex of both original charts. -/
+theorem signWholeComparison_readOriginalGL :
+    D.originalWholeChartGL D sameShape a α ha signWholeComparison ranks = G :=
+  D.originalChartWholeComparison_readGL D sameShape a α ha qAll ranks G overlap generator
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample
