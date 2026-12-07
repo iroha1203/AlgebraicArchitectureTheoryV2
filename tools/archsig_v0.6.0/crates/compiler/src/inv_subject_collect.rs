@@ -439,9 +439,6 @@ fn probe_deferred_quant_subjects(
         let Some(subj) = sctx.snap.subjects.get(sid) else {
             continue;
         };
-        let is_sibling_root = penv
-            .root_tq
-            .is_some_and(|rtq| entity_matches_qname(&subj.type_qname, rtq));
         for (fname, fstate) in &subj.fields {
             if !field_matches_support_set(subj, fname, &sctx.info.support_fields) {
                 continue;
@@ -452,8 +449,7 @@ fn probe_deferred_quant_subjects(
             if is_ref_like_ty(fty) {
                 continue;
             }
-            if is_sibling_root
-                && field_matches_support_set(subj, fname, &sctx.info.quant_guard_fields)
+            if field_matches_support_set(subj, fname, &sctx.info.quant_guard_fields)
                 && !field_matches_support_set(subj, fname, &sctx.info.quant_non_guard_fields)
             {
                 continue;

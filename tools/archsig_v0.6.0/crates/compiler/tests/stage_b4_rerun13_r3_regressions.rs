@@ -360,18 +360,19 @@ archmap R3F2TriMapA using R3F2TriSch {
             .any(|s| s.iter().any(|x| x.contains("o_bad")) && s.iter().any(|x| x.contains("o_cfg"))),
         "expected [o_bad, o_cfg] MUS, got: {sets_a:?}"
     );
-    let has_consistent_alt = env_a.candidates.iter().any(|c| {
-        let txt = format!("{:?}", c.payload);
-        txt.contains("o_bad") || (txt.contains("5") && txt.contains("cfg2"))
-    });
     let ms_a = ev_a.certificates["multisource"]
         .as_obj("multisource")
         .unwrap();
-    let max_cons_str = format!("{ms_a:?}");
+    assert_eq!(
+        ms_a.get("minimal_conflicts_verified"),
+        Some(&WireJson::Bool(true)),
+        "expected minimal_conflicts_verified=true: {ms_a:?}"
+    );
     assert!(
-        has_consistent_alt || max_cons_str.contains("o_cfg_alt"),
-        "expected o_bad + o_cfg_alt consistent assignment: ms={ms_a:?}, cands={:?}",
-        env_a.candidates
+        sets_a.iter().all(|s| !s
+            .iter()
+            .all(|x| x.contains("o_bad") || x.contains("o_cfg_alt"))),
+        "expected {{o_bad, o_cfg_alt}} to be consistent (no subset in minimal_conflict_sets): {sets_a:?}"
     );
 
     // (b) Sibling root field directly (c.parent.bound <= p.cap): p2.bound = 10 by o_p2 + candidate 1 by o_p2_alt

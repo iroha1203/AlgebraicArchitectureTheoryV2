@@ -133,6 +133,8 @@ struct SupportWalkCtx<'a> {
     ir: &'a UnifiedIr,
     using_schemas: &'a [String],
     visited_views: &'a mut BTreeSet<ViewVisitKey>,
+    active_views: BTreeSet<ViewVisitKey>,
+    active_view_hits: BTreeSet<ViewVisitKey>,
     view_has_type_quant: &'a mut BTreeMap<ViewVisitKey, ViewOutcome>,
     info: &'a mut InvSupportInfo,
     root_param: Option<(&'a str, &'a str)>,
@@ -160,6 +162,8 @@ impl<'a> SupportWalkCtx<'a> {
             ir,
             using_schemas,
             visited_views,
+            active_views: BTreeSet::new(),
+            active_view_hits: BTreeSet::new(),
             view_has_type_quant,
             info,
             root_param,
@@ -218,6 +222,165 @@ fn visit_with_guards(
     res
 }
 
+fn visit_mixed_branch_guard(
+    vctx: &mut SupportWalkCtx<'_>,
+    module_name: &str,
+    expr: &Expr,
+    vars: &mut BTreeMap<String, ResolvedType>,
+) {
+    if !expr_mentions_any_var(expr, &vctx.type_quant_vars) {
+        visit_with_guards(vctx, module_name, expr, vars, true, vctx.in_type_quant);
+        return;
+    }
+    match &expr.kind {
+        ExprKind::Unit
+        | ExprKind::Bool(_)
+        | ExprKind::String(_)
+        | ExprKind::Int(_)
+        | ExprKind::Rat { .. }
+        | ExprKind::Fp(_)
+        | ExprKind::None
+        | ExprKind::Var(_)
+        | ExprKind::Ctor(_)
+        | ExprKind::QualDecl(_) => {}
+        ExprKind::FieldAccess { target, .. }
+        | ExprKind::OwnedAll { owner: target, .. }
+        | ExprKind::Some(target)
+        | ExprKind::Annotated { expr: target, .. }
+        | ExprKind::Count(target)
+        | ExprKind::Sum(target)
+        | ExprKind::Rem { expr: target, .. }
+        | ExprKind::TupleIndex { target, .. }
+        | ExprKind::Pow { base: target, .. }
+        | ExprKind::Unary { expr: target, .. } => {
+            visit_mixed_branch_guard(vctx, module_name, target, vars);
+        }
+        ExprKind::Tuple(xs) | ExprKind::ListLit(xs) | ExprKind::SetLit(xs) => {
+            for x in xs {
+                visit_mixed_branch_guard(vctx, module_name, x, vars);
+            }
+        }
+        ExprKind::Call { callee, args } => {
+            visit_mixed_branch_guard(vctx, module_name, callee, vars);
+            for a in args {
+                visit_mixed_branch_guard(vctx, module_name, a, vars);
+            }
+        }
+        ExprKind::Index {
+            target: a,
+            index: b,
+        }
+        | ExprKind::Binary { lhs: a, rhs: b, .. } => {
+            visit_mixed_branch_guard(vctx, module_name, a, vars);
+            visit_mixed_branch_guard(vctx, module_name, b, vars);
+        }
+        ExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
+            visit_mixed_branch_guard(vctx, module_name, cond, vars);
+            visit_mixed_branch_guard(vctx, module_name, then_branch, vars);
+            visit_mixed_branch_guard(vctx, module_name, else_branch, vars);
+        }
+        ExprKind::Let { name, value, body } => {
+            visit_mixed_branch_guard(vctx, module_name, value, vars);
+            let val_tqv = expr_mentions_any_var(value, &vctx.type_quant_vars);
+            let saved = vars.get(name).cloned();
+            let vt = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, value, vars);
+            bind_var_opt(vars, name.clone(), vt);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, name, val_tqv);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, name, !val_tqv);
+            visit_mixed_branch_guard(vctx, module_name, body, vars);
+            restore_tq_var(&mut vctx.let_bound_vars, name, was_let);
+            restore_tq_var(&mut vctx.type_quant_vars, name, was_tqv);
+            restore_var(vars, name, saved);
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            visit_mixed_branch_guard(vctx, module_name, scrutinee, vars);
+            let scr_tqv = expr_mentions_any_var(scrutinee, &vctx.type_quant_vars);
+            let scr_ty = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, scrutinee, vars);
+            for arm in arms {
+                let mut bound = Vec::new();
+                collect_pattern_vars(vctx.ir, &arm.pattern, scr_ty.as_ref(), &mut bound);
+                let mut saved = Vec::new();
+                for (k, t) in bound {
+                    let ptqv = set_tq_var(&mut vctx.type_quant_vars, &k, scr_tqv);
+                    let plet = set_tq_var(&mut vctx.let_bound_vars, &k, !scr_tqv);
+                    saved.push((k.clone(), vars.get(&k).cloned(), ptqv, plet));
+                    bind_var_opt(vars, k, t);
+                }
+                visit_mixed_branch_guard(vctx, module_name, &arm.body, vars);
+                for (k, prev, ptqv, plet) in saved {
+                    restore_tq_var(&mut vctx.let_bound_vars, &k, plet);
+                    restore_tq_var(&mut vctx.type_quant_vars, &k, ptqv);
+                    restore_var(vars, &k, prev);
+                }
+            }
+        }
+        ExprKind::ListComp {
+            elem,
+            var,
+            iter,
+            filter,
+        }
+        | ExprKind::SetComp {
+            elem,
+            var,
+            iter,
+            filter,
+        } => {
+            visit_mixed_branch_guard(vctx, module_name, iter, vars);
+            let iter_tqv = expr_mentions_any_var(iter, &vctx.type_quant_vars);
+            let saved = vars.get(var).cloned();
+            let item_ty = match infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, iter, vars)
+            {
+                Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                _ => None,
+            };
+            bind_var_opt(vars, var.clone(), item_ty);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, iter_tqv);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !iter_tqv);
+            if let Some(f) = filter {
+                visit_mixed_branch_guard(vctx, module_name, f, vars);
+            }
+            visit_mixed_branch_guard(vctx, module_name, elem, vars);
+            restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
+            restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
+            restore_var(vars, var, saved);
+        }
+        ExprKind::Quant {
+            var, domain, body, ..
+        } => {
+            let (is_tq, col_tqv, elem_ty) = match domain {
+                QuantDomain::Type(te) => (
+                    true,
+                    false,
+                    resolve_type_expr_ir(vctx.ir, vctx.using_schemas, te),
+                ),
+                QuantDomain::Collection(col) => {
+                    visit_mixed_branch_guard(vctx, module_name, col, vars);
+                    let ctqv = expr_mentions_any_var(col, &vctx.type_quant_vars);
+                    let rt =
+                        match infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, col, vars) {
+                            Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                            _ => None,
+                        };
+                    (false, ctqv, rt)
+                }
+            };
+            let saved = vars.get(var).cloned();
+            bind_var_opt(vars, var.clone(), elem_ty);
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_tq || col_tqv);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !is_tq && !col_tqv);
+            visit_mixed_branch_guard(vctx, module_name, body, vars);
+            restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
+            restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
+            restore_var(vars, var, saved);
+        }
+    }
+}
+
 fn visit_view_if_new(
     vctx: &mut SupportWalkCtx<'_>,
     vw: &IrView,
@@ -232,56 +395,69 @@ fn visit_view_if_new(
         arg_tq_mask,
         arg_tqv_mask,
     );
-    if !vctx.visited_views.insert(key.clone()) {
+    if vctx.visited_views.contains(&key) {
         return vctx
             .view_has_type_quant
             .get(&key)
             .cloned()
             .unwrap_or((false, Vec::new()));
     }
-    vctx.view_has_type_quant
-        .entry(key.clone())
-        .or_insert_with(|| (false, vec![false; vw.params.len()]));
-    let saved_in_view = vctx.in_view;
-    let saved_tq = std::mem::take(&mut vctx.tq_vars);
-    let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
-    let saved_let = std::mem::take(&mut vctx.let_bound_vars);
-    let saved_vparams = std::mem::take(&mut vctx.view_param_indices);
-    let saved_vguards =
-        std::mem::replace(&mut vctx.view_guard_params, vec![false; vw.params.len()]);
-    vctx.in_view = true;
-    let mut sub_vars = BTreeMap::new();
-    for (idx, (p, pty)) in vw.params.iter().enumerate() {
-        sub_vars.insert(p.clone(), pty.clone());
-        vctx.view_param_indices.insert(p.clone(), idx);
-        if key.4.get(idx).copied().unwrap_or(false) {
-            vctx.tq_vars.insert(p.clone());
+    if vctx.active_views.contains(&key) {
+        vctx.active_view_hits.insert(key.clone());
+        return vctx
+            .view_has_type_quant
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| (false, vec![false; vw.params.len()]));
+    }
+    vctx.active_views.insert(key.clone());
+    let mut cur = (false, vec![false; vw.params.len()]);
+    vctx.view_has_type_quant.insert(key.clone(), cur.clone());
+    for _ in 0..(vw.params.len() + 2) {
+        let saved_in_view = vctx.in_view;
+        let saved_tq = std::mem::take(&mut vctx.tq_vars);
+        let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
+        let saved_let = std::mem::take(&mut vctx.let_bound_vars);
+        let saved_vparams = std::mem::take(&mut vctx.view_param_indices);
+        let saved_vguards =
+            std::mem::replace(&mut vctx.view_guard_params, vec![false; vw.params.len()]);
+        vctx.in_view = true;
+        let mut sub_vars = BTreeMap::new();
+        for (idx, (p, pty)) in vw.params.iter().enumerate() {
+            sub_vars.insert(p.clone(), pty.clone());
+            vctx.view_param_indices.insert(p.clone(), idx);
+            if key.4.get(idx).copied().unwrap_or(false) {
+                vctx.tq_vars.insert(p.clone());
+            }
+            if key.5.get(idx).copied().unwrap_or(false) {
+                vctx.type_quant_vars.insert(p.clone());
+            }
         }
-        if key.5.get(idx).copied().unwrap_or(false) {
-            vctx.type_quant_vars.insert(p.clone());
+        let has_tq = visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
+        let guard_params = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
+        vctx.view_param_indices = saved_vparams;
+        vctx.in_view = saved_in_view;
+        vctx.tq_vars = saved_tq;
+        vctx.type_quant_vars = saved_tqv;
+        vctx.let_bound_vars = saved_let;
+        let merged_gp: Vec<bool> = (0..guard_params.len().max(cur.1.len()))
+            .map(|i| {
+                cur.1.get(i).copied().unwrap_or(false)
+                    || guard_params.get(i).copied().unwrap_or(false)
+            })
+            .collect();
+        let next = (cur.0 || has_tq, merged_gp);
+        vctx.view_has_type_quant.insert(key.clone(), next.clone());
+        let hit_cycle = vctx.active_view_hits.remove(&key);
+        let changed = next != cur;
+        cur = next;
+        if !hit_cycle || !changed {
+            break;
         }
     }
-    let has_tq = visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
-    let guard_params = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
-    vctx.view_param_indices = saved_vparams;
-    vctx.in_view = saved_in_view;
-    vctx.tq_vars = saved_tq;
-    vctx.type_quant_vars = saved_tqv;
-    vctx.let_bound_vars = saved_let;
-    let (prev_tq, prev_gp) = vctx
-        .view_has_type_quant
-        .get(&key)
-        .cloned()
-        .unwrap_or((false, Vec::new()));
-    let merged_gp: Vec<bool> = (0..guard_params.len().max(prev_gp.len()))
-        .map(|i| {
-            prev_gp.get(i).copied().unwrap_or(false)
-                || guard_params.get(i).copied().unwrap_or(false)
-        })
-        .collect();
-    let out = (prev_tq || has_tq, merged_gp);
-    vctx.view_has_type_quant.insert(key, out.clone());
-    out
+    vctx.active_views.remove(&key);
+    vctx.visited_views.insert(key);
+    cur
 }
 
 fn visit_expr(
@@ -402,21 +578,31 @@ fn visit_expr(
             bind_var_opt(vars, var.clone(), item_ty);
             let was_tq = set_tq_var(&mut vctx.tq_vars, var, i_has);
             let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, iter_tqv);
-            let was_let = set_tq_var(&mut vctx.let_bound_vars, var, true);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !iter_tqv);
             let f_has = filter
                 .as_ref()
                 .is_some_and(|f| visit_expr(vctx, module_name, f, vars));
             let e_has = visit_expr(vctx, module_name, elem, vars);
-            if (vctx.in_type_quant || f_has || e_has) && (!vctx.in_type_quant || !iter_tqv) {
-                visit_with_guards(vctx, module_name, iter, vars, true, false);
-                if let Some(f) = filter {
-                    visit_with_guards(vctx, module_name, f, vars, true, false);
+            let guard_comp = vctx.in_type_quant || f_has || e_has;
+            if guard_comp {
+                if vctx.in_type_quant {
+                    if let Some(f) = filter {
+                        visit_mixed_branch_guard(vctx, module_name, f, vars);
+                    }
+                } else {
+                    visit_with_guards(vctx, module_name, iter, vars, true, false);
+                    if let Some(f) = filter {
+                        visit_with_guards(vctx, module_name, f, vars, true, false);
+                    }
                 }
             }
             restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
             restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
             restore_tq_var(&mut vctx.tq_vars, var, was_tq);
             restore_var(vars, var, saved);
+            if guard_comp && vctx.in_type_quant {
+                visit_mixed_branch_guard(vctx, module_name, iter, vars);
+            }
             i_has || f_has || e_has
         }
         ExprKind::Call { callee, args } => {
@@ -492,7 +678,7 @@ fn visit_expr(
             bind_var_opt(vars, name.clone(), vt);
             let was_tq = set_tq_var(&mut vctx.tq_vars, name, v_has);
             let was_tqv = set_tq_var(&mut vctx.type_quant_vars, name, val_tqv);
-            let was_let = set_tq_var(&mut vctx.let_bound_vars, name, true);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, name, !val_tqv);
             let b_has = visit_expr(vctx, module_name, body, vars);
             restore_tq_var(&mut vctx.let_bound_vars, name, was_let);
             restore_tq_var(&mut vctx.type_quant_vars, name, was_tqv);
@@ -507,8 +693,7 @@ fn visit_expr(
         } => {
             let t_has = visit_expr(vctx, module_name, then_branch, vars);
             let e_has = visit_expr(vctx, module_name, else_branch, vars);
-            let cond_is_bg = (!vctx.in_type_quant && (t_has || e_has))
-                || (vctx.in_type_quant && !expr_mentions_any_var(cond, &vctx.type_quant_vars));
+            let cond_is_bg = !vctx.in_type_quant && (t_has || e_has);
             let c_has = visit_with_guards(
                 vctx,
                 module_name,
@@ -517,6 +702,9 @@ fn visit_expr(
                 cond_is_bg,
                 vctx.in_type_quant,
             );
+            if vctx.in_type_quant {
+                visit_mixed_branch_guard(vctx, module_name, cond, vars);
+            }
             c_has || t_has || e_has
         }
         ExprKind::Match { scrutinee, arms } => {
@@ -526,9 +714,12 @@ fn visit_expr(
                 module_name,
                 scrutinee,
                 vars,
-                vctx.in_type_quant && !scr_tqv,
+                false,
                 vctx.in_type_quant,
             );
+            if vctx.in_type_quant {
+                visit_mixed_branch_guard(vctx, module_name, scrutinee, vars);
+            }
             let scr_ty = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, scrutinee, vars);
             let mut arms_has = false;
             for arm in arms {
@@ -538,7 +729,7 @@ fn visit_expr(
                 for (k, t) in bound {
                     let prev_tq = set_tq_var(&mut vctx.tq_vars, &k, s_has);
                     let prev_tqv = set_tq_var(&mut vctx.type_quant_vars, &k, scr_tqv);
-                    let prev_let = set_tq_var(&mut vctx.let_bound_vars, &k, true);
+                    let prev_let = set_tq_var(&mut vctx.let_bound_vars, &k, !scr_tqv);
                     saved.push((
                         k.clone(),
                         vars.get(&k).cloned(),
@@ -591,26 +782,23 @@ fn visit_expr(
             let saved = vars.get(var).cloned();
             bind_var_opt(vars, var.clone(), elem_ty);
             let was_tq = set_tq_var(&mut vctx.tq_vars, var, !is_type_q && col_has);
-            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_type_q);
-            let was_let = if !is_type_q {
-                set_tq_var(&mut vctx.let_bound_vars, var, true)
-            } else {
-                false
-            };
+            let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, is_type_q || col_tqv);
+            let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !is_type_q && !col_tqv);
             let body_has = visit_expr(vctx, module_name, body, vars);
-            if let QuantDomain::Collection(col) = domain
-                && (saved_in_quant || body_has)
-                && (!saved_in_quant || !col_tqv)
-            {
-                visit_with_guards(vctx, module_name, col, vars, true, false);
-            }
-            if !is_type_q {
-                restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
-            }
+            restore_tq_var(&mut vctx.let_bound_vars, var, was_let);
             restore_tq_var(&mut vctx.type_quant_vars, var, was_tqv);
             restore_tq_var(&mut vctx.tq_vars, var, was_tq);
             restore_var(vars, var, saved);
             vctx.in_type_quant = saved_in_quant;
+            if let QuantDomain::Collection(col) = domain
+                && (saved_in_quant || body_has)
+            {
+                if saved_in_quant {
+                    visit_mixed_branch_guard(vctx, module_name, col, vars);
+                } else {
+                    visit_with_guards(vctx, module_name, col, vars, true, false);
+                }
+            }
             is_type_q || col_has || body_has
         }
     }
