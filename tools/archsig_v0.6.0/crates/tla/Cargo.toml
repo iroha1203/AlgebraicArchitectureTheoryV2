@@ -11,5 +11,4 @@ archsig-ir = { path = "../ir" }
 num-bigint = "0.4"
 
 [dev-dependencies]
-archsig-eval = { path = "../eval" }
 archsig-compiler = { path = "../compiler" }

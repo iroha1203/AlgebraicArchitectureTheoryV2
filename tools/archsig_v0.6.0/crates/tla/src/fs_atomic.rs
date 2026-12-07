@@ -42,7 +42,19 @@ pub fn read_bounded_no_symlink(path: &Path, max_bytes: u64) -> IrResult<Vec<u8>>
         .map_err(|e| IrError::io_error(format!("failed reading `{}`: {e}", path.display())))
 }
 
+fn normalize_dir_path(dir: &Path) -> PathBuf {
+    let raw = dir.to_string_lossy();
+    let trimmed = raw.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() && !raw.is_empty() {
+        dir.to_path_buf()
+    } else {
+        PathBuf::from(trimmed)
+    }
+}
+
 pub fn validate_output_dir(dir: &Path, opts: TlaOutOptions) -> IrResult<()> {
+    let dir_norm = normalize_dir_path(dir);
+    let dir = dir_norm.as_path();
     if dir.as_os_str().is_empty() {
         return Err(IrError::usage("invalid_out_dir", "--out path is empty"));
     }
@@ -99,6 +111,8 @@ pub fn publish_output_dir(
     files: &[(&str, &[u8])],
     opts: TlaOutOptions,
 ) -> IrResult<()> {
+    let dir_norm = normalize_dir_path(dir);
+    let dir = dir_norm.as_path();
     validate_output_dir(dir, opts)?;
     if opts.create_parents
         && let Some(parent) = dir.parent().filter(|p| !p.as_os_str().is_empty())

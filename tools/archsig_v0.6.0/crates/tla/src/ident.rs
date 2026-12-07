@@ -155,13 +155,15 @@ pub fn is_valid_lower_ident(id: &str) -> bool {
         && !archsig_lang::lexer::is_lower_keyword(id)
 }
 
-/// 統一 DSL の `UpperIdent`（`[A-Z][A-Za-z0-9_]*`）を満たすか検査する。
+/// 統一 DSL の `UpperIdent`（`[A-Z][A-Za-z0-9_]*` かつ組み込み型名でない）を満たすか検査する。
 pub fn is_valid_upper_ident(seg: &str) -> bool {
     let mut bytes = seg.bytes();
     let Some(first) = bytes.next() else {
         return false;
     };
-    first.is_ascii_uppercase() && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    first.is_ascii_uppercase()
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && !archsig_lang::lexer::is_builtin_type_name(seg)
 }
 
 /// 統一 DSL のエンティティ修飾名 `Schema.Entity`（`UpperIdent(.UpperIdent)+`、最低 2 セグメント）を検査する。
@@ -247,17 +249,25 @@ mod tests {
         assert!(!is_valid_lower_ident("bad/id"));
         assert!(is_valid_upper_ident("SafeRules"));
         assert!(!is_valid_upper_ident("safeRules"));
+        assert!(!is_valid_upper_ident("Z"));
+        assert!(!is_valid_upper_ident("Bool"));
+        assert!(!is_valid_upper_ident("Option"));
         assert!(is_valid_entity_qname("S.Acct"));
         assert!(!is_valid_entity_qname("s.acct"));
+        assert!(!is_valid_entity_qname("S.Option"));
         assert!(!is_valid_entity_qname("Acct"));
         assert!(is_valid_type_ref("TlcCheckRecord"));
         assert!(is_valid_type_ref("S.TlcCheckRecord"));
+        assert!(!is_valid_type_ref("Z"));
+        assert!(!is_valid_type_ref("S.Bool"));
         assert!(!is_valid_type_ref("s.acct"));
         assert!(!is_valid_type_ref("ClaimModel..Bad"));
         assert!(is_valid_field_qname("S.Acct.bal"));
         assert!(!is_valid_field_qname("s.acct.bal"));
+        assert!(!is_valid_field_qname("S.Z.bal"));
         assert!(!is_valid_field_qname("S.Acct"));
         assert!(is_valid_member_qname("Rules.inc"));
         assert!(!is_valid_member_qname("rules.inc"));
+        assert!(!is_valid_member_qname("Map.inc"));
     }
 }

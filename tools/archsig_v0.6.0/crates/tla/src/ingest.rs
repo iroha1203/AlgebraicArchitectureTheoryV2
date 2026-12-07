@@ -338,12 +338,24 @@ fn validate_ingest_ids(
             ));
         }
     }
+    if let Some(reason) = detect_conclusion_injection(&mapping.subject) {
+        return Err(IrError::invalid(
+            "conclusion_injection",
+            format!("mapping subject `{}` rejected: {reason}", mapping.subject),
+        ));
+    }
     if parsed_log.outcome.has_trace_state() {
         let ce_sub = format!("{}_ce", mapping.subject);
         if !is_valid_lower_ident(&ce_sub) {
             return Err(IrError::invalid(
                 "invalid_trace_subject",
                 format!("derived trace subject `{ce_sub}` is not a valid ArchMap LowerIdent"),
+            ));
+        }
+        if let Some(reason) = detect_conclusion_injection(&ce_sub) {
+            return Err(IrError::invalid(
+                "conclusion_injection",
+                format!("derived trace subject `{ce_sub}` rejected: {reason}"),
             ));
         }
         if rec_sub_opt.as_deref() == Some(ce_sub.as_str()) {

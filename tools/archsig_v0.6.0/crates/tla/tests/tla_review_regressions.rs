@@ -254,12 +254,56 @@ fn finding3_unified_dsl_lexical_ident_rejections() -> TRes {
             "\"archsig_field\": \"S.Acct.bal\"",
             "\"archsig_field\": \"s.acct.bal\"",
         ),
+        (
+            "builtin_law",
+            "\"law_module\": \"Rules\"",
+            "\"law_module\": \"Z\"",
+        ),
+        (
+            "builtin_ent",
+            "\"entity\": \"S.Acct\"",
+            "\"entity\": \"S.Option\"",
+        ),
+        (
+            "builtin_fld",
+            "\"archsig_field\": \"S.Acct.bal\"",
+            "\"archsig_field\": \"S.Z.bal\"",
+        ),
+        (
+            "builtin_op",
+            "\"archsig_operation\": \"Rules.step_p\"",
+            "\"archsig_operation\": \"Map.inc\"",
+        ),
+        (
+            "builtin_inv",
+            "\"archsig_invariant\": \"Rules.cap\"",
+            "\"archsig_invariant\": \"Bool.cap\"",
+        ),
     ] {
         let p = ws.write(&format!("out/{tag}.json"), &orig_m.replace(needle, repl))?;
         let mut r = base_ingest_req(&ws, &out, log.clone(), Some(&format!("ok_{tag}")));
         r.mapping_path = p;
         assert_exit_err(try_ingest(&r), 65, tag)?;
     }
+
+    // --record-entity で組み込み型名も拒否
+    for bad_ent in ["Z", "S.Bool"] {
+        let mut r = base_ingest_req(&ws, &out, log.clone(), Some("rec_builtin"));
+        r.record_entity = Some(bad_ent.to_owned());
+        let err = assert_exit_err(try_ingest(&r), 65, bad_ent)?;
+        assert_eq!(err.code, "invalid_record_entity");
+    }
+
+    // Finding B: workspace_path: None 経路での mapping.subject / <subject>_ce の結論注入拒否
+    let inj_m = ws.write(
+        "out/inj_sub.json",
+        &orig_m.replace("\"subject\": \"s_a\"", "\"subject\": \"is_valid_item\""),
+    )?;
+    let mut r_inj = base_ingest_req(&ws, &out, log, Some("ok_inj"));
+    r_inj.workspace_path = None;
+    r_inj.mapping_path = inj_m;
+    let err_inj = assert_exit_err(try_ingest(&r_inj), 65, "mapping conclusion injection")?;
+    assert_eq!(err_inj.code, "conclusion_injection");
     Ok(())
 }
 
@@ -337,6 +381,26 @@ fn finding4_and_residuals_symlinks_mixed_handle_and_bad_bounds_logs() -> TRes {
     let r_sym_log = base_ingest_req(&ws, &out, sym_log, Some("r_sym_log"));
     let err_sl = assert_exit_err(try_ingest(&r_sym_log), 65, "symlink --tlc-log")?;
     assert_eq!(err_sl.code, "symlink_rejected");
+
+    // 末尾スラッシュ付き `--out sym_dir/` も symlink として拒否されること
+    let real_out_dir = ws.root.join("real_out_dir");
+    fs::create_dir_all(&real_out_dir)?;
+    let sym_out_dir = ws.root.join("sym_out_dir");
+    std::os::unix::fs::symlink(&real_out_dir, &sym_out_dir)?;
+    let slash_path = std::path::PathBuf::from(format!("{}/", sym_out_dir.display()));
+    let mut r_slash = default_export_req(
+        "Rules",
+        slash_path,
+        &[("bal", 0, 12)],
+        &[("step_p.d", 1, 2)],
+    );
+    r_slash.out_opts.overwrite = true;
+    let err_slash = assert_exit_err(
+        try_export(&ir, &r_slash),
+        64,
+        "trailing slash symlink --out",
+    )?;
+    assert_eq!(err_slash.code, "invalid_out_dir");
 
     // Finding 4a: workspace 内の schemas 読込時中間 symlink ディレクトリを拒否
     let sym_ws = common::TempWs::new("f4_sym_ws")?;
@@ -477,5 +541,57 @@ archmap M using S {
     assert_eq!(exp_env.verdict, Verdict::Established);
     let tla_txt = fs::read_to_string(out.join("AcctOnly_v0.tla"))?;
     assert!(tla_txt.contains("bal = 10"), "tla={tla_txt}");
+
+    // 対象 subject `s_a` 自身が非スカラー (`q`) 割当を持つ候補は fail-closed (exit 69)
+    let mut bad_env =
+        load_handle_checked(&ws.state_dir(), &HandleRef::parse(&mixed_h)?, &ir.ir_digest)?
+            .stored
+            .envelope;
+    if let Some(cand0) = bad_env.candidates.get_mut(0)
+        && let WireJson::Obj(map_obj) = &mut cand0.payload
+        && let Some(WireJson::Arr(arr)) = map_obj.get_mut("assignments")
+    {
+        arr.clear();
+        arr.push(WireJson::obj([
+            ("subject", WireJson::Str("s_a".to_owned())),
+            ("field", WireJson::Str("bal".to_owned())),
+            (
+                "value",
+                WireJson::obj([
+                    ("kind", WireJson::Str("q".to_owned())),
+                    ("v", WireJson::Str("5/2".to_owned())),
+                ]),
+            ),
+        ]));
+    }
+    let bad_h = "h_slv_badq0001".to_owned();
+    bad_env.handle = Some(bad_h.clone());
+    save_handle(
+        &ws.state_dir(),
+        &StoredHandle {
+            handle: bad_h.clone(),
+            command: "solve".to_owned(),
+            ir_digest: ir.ir_digest.clone(),
+            envelope: bad_env,
+        },
+    )?;
+    let mut bad_req = default_export_req(
+        "AcctOnly",
+        ws.root.join("tla_bad_q"),
+        &[("bal", 0, 20)],
+        &[],
+    );
+    bad_req.on_handle = Some(format!("{bad_h}#0"));
+    let bad_res = run_tla_export(
+        TlaExportCtx {
+            ir: &ir,
+            state_dir: Some(&ws.state_dir()),
+            control: &Control::unlimited(),
+            source_freshness: SourceFreshness::Fresh,
+        },
+        &bad_req,
+    );
+    let err_q = assert_exit_err(bad_res, 69, "target subject q assignment in handle")?;
+    assert_eq!(err_q.code, "unsupported_handle_value");
     Ok(())
 }
