@@ -1,13 +1,10 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointCoefficient
 import Mathlib.Algebra.MvPolynomial.Rename
 
-/-! # Polynomial values of labelled endpoint matrix probes
+/-! # Pointwise reading of the original polynomial endpoint isomorphism
 
-A basis vector and an output coordinate read one entry of the actual
-prescribed-rank state map. Forward and inverse entries are taken from the
-same native isomorphism. Retained entries and coefficient specialization
-therefore induce a polynomial evaluation identity.
--/
+The forward and inverse coordinate probes evaluate the same native
+endpoint identification in its two directions. -/
 
 universe u u₁ u₂ u₃ u₄
 
