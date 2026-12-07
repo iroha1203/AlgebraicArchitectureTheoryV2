@@ -1,6 +1,7 @@
 //! `archsig-tla` 結合テスト用ワークスペース構築・実行ヘルパ。
 
 use archsig_common::control::Control;
+use archsig_common::test_support::TempDir;
 use archsig_ir::{
     EvidenceDoc, IrError, ResponseEnvelope, SourceFreshness, UnifiedIr, lower_bundle,
 };
@@ -11,37 +12,24 @@ use archsig_tla::{
 };
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub type TRes<T = ()> = Result<T, Box<dyn Error>>;
 
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-
 pub struct TempWs {
+    _dir: TempDir,
     pub root: PathBuf,
 }
 
 impl TempWs {
     pub fn new(tag: &str) -> TRes<Self> {
-        let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_tla_test_{tag}_{}_{}",
-            std::process::id(),
-            seq
-        ));
-        fs::create_dir_all(&dir)?;
-        Ok(Self { root: dir })
+        let dir = TempDir::try_new(&format!("tla_test_{tag}"))?;
+        let root = dir.path.clone();
+        Ok(Self { _dir: dir, root })
     }
 
     pub fn write(&self, rel: &str, content: &str) -> TRes<PathBuf> {
-        let p = self.root.join(rel);
-        if let Some(parent) = p.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&p, content)?;
-        Ok(p)
+        Ok(self._dir.try_write(rel, content)?)
     }
 
     pub fn ws_path(&self) -> PathBuf {
@@ -54,12 +42,6 @@ impl TempWs {
 
     pub fn state_dir(&self) -> PathBuf {
         self.root.join(".archsig/state")
-    }
-}
-
-impl Drop for TempWs {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

@@ -3,7 +3,7 @@
 use crate::algebra::scalar::RingCoeff;
 use crate::ir::lift::AffineAllowedSpec;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::AffineRepairResult;
+use crate::ir::result::deformation_artin::AffineRepairResult;
 use crate::solver::lift::CoreLift;
 use crate::solver::lift_backend::{LiftContext, LiftRingBackend};
 use crate::solver::lift_common::{

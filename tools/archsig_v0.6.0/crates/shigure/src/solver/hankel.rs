@@ -3,6 +3,7 @@
 use super::hankel_field::{
     check_minimality_field, compare_realizations_field, synthesize_hankel_field,
 };
+use crate::limits::ShigureLimitsExt;
 use super::hankel_z::{check_minimality_z, compare_realizations_z, synthesize_hankel_z};
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err, push_clause_unique};
 use crate::ShigureLimits;
@@ -13,7 +14,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::hankel::{CheckedHankelTask, HankelSortSpec, HankelTableEntrySpec, HankelTaskSpec};
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_ch23::HankelOutcomeDetail;
+use crate::ir::result::hankel::HankelOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
 use std::collections::BTreeMap;

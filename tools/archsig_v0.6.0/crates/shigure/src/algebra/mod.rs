@@ -25,6 +25,7 @@ pub mod poly_expr;
 pub mod quotient;
 pub mod scalar;
 pub mod snf;
+pub(crate) mod snf_inv;
 pub mod syzygy;
 
 #[cfg(test)]

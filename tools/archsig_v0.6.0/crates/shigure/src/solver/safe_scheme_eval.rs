@@ -1,12 +1,13 @@
 //! 第24章 `safe_scheme` 共通状態評価・双対環 $R[\epsilon]/(\epsilon^2)$ 評価・恒等式検算ヘルパ。
 
 use super::safe_scheme::map_algebra_err;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::MonomialOrder;
 use crate::algebra::poly::{Poly, VarOrder};
 use crate::algebra::poly_expr::ExprBindings;
 use crate::algebra::scalar::RingCoeff;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_ch24::{
+use crate::ir::result::safe_scheme::{
     SafeSchemeClosureIdentity, SafeSchemeDualStateResult, SafeSchemeStateResult,
 };
 use crate::ir::safe_scheme::SafeSchemeTaskSpec;

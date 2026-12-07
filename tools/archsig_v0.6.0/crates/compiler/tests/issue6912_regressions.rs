@@ -2,8 +2,9 @@
 
 mod common;
 
+use common::TempDir;
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest,
     TriageRequest, VerifyRequest, compile_and_run_compose, compile_and_run_diff,
@@ -12,37 +13,10 @@ use archsig_compiler::{
 };
 use archsig_eval::{SlotKey, plan_needed_observations};
 use archsig_ir::store::load_handle;
-use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict};
+use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
 use common::compile_inline;
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static NEXT_TMP: AtomicU64 = AtomicU64::new(1);
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(tag: &str) -> Self {
-        let seq = NEXT_TMP.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "archsig_comp_6912_{tag}_{}_{}",
-            std::process::id(),
-            seq
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self { path }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
 
 #[test]
 fn issue6912_when_unobserved_guard_and_not_applicable_separation() {

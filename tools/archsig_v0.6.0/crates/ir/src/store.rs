@@ -2,11 +2,11 @@
 
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
-use crate::json_wire::{WireJson, parse_wire_json, req_field};
+use crate::json_wire::{WireJson, WireJsonExt, parse_wire_json, req_field};
+use archsig_common::fs::{self as cfs, FsErrorKind};
 use archsig_lang::lock::{
     digest_bytes, read_no_symlink, reject_symlink_if_exists, write_atomic_no_symlink_opts,
 };
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// `<handle>#<idx>` パース結果。
@@ -175,11 +175,10 @@ pub struct LoadedHandle {
 }
 
 fn ensure_dir_no_symlink(dir: &Path) -> IrResult<()> {
-    reject_symlink_if_exists(dir)?;
-    fs::create_dir_all(dir)
-        .map_err(|e| IrError::io_error(format!("failed creating `{}`: {e}", dir.display())))?;
-    reject_symlink_if_exists(dir)?;
-    Ok(())
+    cfs::ensure_dir_no_symlink(dir).map_err(|e| match e.kind {
+        FsErrorKind::SymlinkRejected => IrError::symlink_rejected(&e.message),
+        _ => IrError::io_error(e.message),
+    })
 }
 
 pub fn save_handle(state_dir: &Path, stored: &StoredHandle) -> IrResult<PathBuf> {

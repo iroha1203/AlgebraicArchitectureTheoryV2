@@ -11,7 +11,7 @@ use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::algebra::syzygy::{FieldCoeff, ideal_membership_field};
 use crate::ir::diagnostics::{DiagnosticsReadoutSpec, DiagnosticsTaskSpec, RPointProbeSpec};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::{
+use crate::ir::result::deformation_artin::{
     LawValueBlockSummary, PartitionStratumSummary, RPointContrastResult,
     UpperSemicontinuityRefutation,
 };

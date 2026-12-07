@@ -1,30 +1,13 @@
 //! Rerun2 指摘 Finding [2]（`when` ガード可変フィールド依存・空パラメータ `when`）および `Fp(p)` `open_repair` 回帰テスト。
 
-use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
-use archsig_compiler::{VerifyRequest, compile_and_run_verify};
-use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, lower_bundle};
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
-use std::path::Path;
+mod common;
 
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    let bundle = check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap();
-    lower_bundle(&bundle, None).unwrap()
-}
+use common::compile_inline;
+use archsig_common::control::Control;
+use archsig_compiler::CompileCtx;
+use archsig_compiler::{VerifyRequest, compile_and_run_verify};
+use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use std::path::Path;
 
 fn run_closed(
     ir: &UnifiedIr,

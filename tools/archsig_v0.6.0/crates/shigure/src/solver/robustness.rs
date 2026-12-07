@@ -7,7 +7,7 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{
     ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result_phase3::{
+use crate::ir::result::family_robustness::{
     CommonQuantifierResult, DesignatedValidityResult, FiberNonEmptinessResult,
     PairEvaluationWitness, PointwiseQuantifierResult, RobustnessOutcomeDetail,
     UniversalRingStabilityResult,

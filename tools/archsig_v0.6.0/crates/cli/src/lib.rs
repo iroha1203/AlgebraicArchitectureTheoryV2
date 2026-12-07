@@ -63,18 +63,18 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
 
     if let Some(out_dir) = &global.out_dir {
         let resolved_out = loader::resolve_cli_path(cwd, out_dir);
-        if let Err(err) = archsig_lang::lock::reject_symlink_if_exists(&resolved_out)
-            .map_err(IrError::from)
+        if let Err(err) = archsig_common::fs::reject_symlink_if_exists(&resolved_out)
             .and_then(|()| {
-                archsig_tla::fs_atomic::validate_output_dir(
+                archsig_common::fs::validate_output_dir(
                     &resolved_out,
-                    archsig_tla::fs_atomic::TlaOutOptions {
+                    archsig_common::fs::OutDirOptions {
                         create_parents: global.create_parents,
                         overwrite: global.overwrite,
                         no_fsync: global.no_fsync,
                     },
                 )
             })
+            .map_err(archsig_ir::error::fs_err_to_ir)
         {
             let env = error_envelope(cmd_name, &err);
             return output::render_standalone_error(&env, global.format, &stderr_buf);

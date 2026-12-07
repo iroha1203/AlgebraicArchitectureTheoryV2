@@ -3,9 +3,9 @@
 use crate::CliOutput;
 use crate::args::{GlobalOpts, OutputFormat};
 use crate::human::render_human;
-use archsig_ir::{EvidenceDoc, IrError, IrResult, ResponseEnvelope, WireJson};
-use archsig_lang::lock::reject_symlink_if_exists;
-use archsig_tla::fs_atomic::{TlaOutOptions, publish_output_dir};
+use archsig_common::fs::{OutDirOptions, publish_output_dir, reject_symlink_if_exists};
+use archsig_ir::error::fs_err_to_ir;
+use archsig_ir::{EvidenceDoc, IrError, IrResult, ResponseEnvelope, WireJson, WireJsonExt};
 use std::path::Path;
 
 pub(crate) fn render_standalone_error(
@@ -100,9 +100,9 @@ fn publish_response_bundle(
     global: &GlobalOpts,
 ) -> IrResult<()> {
     let resolved_out = crate::loader::resolve_cli_path(cwd, out_dir);
-    reject_symlink_if_exists(&resolved_out)?;
+    reject_symlink_if_exists(&resolved_out).map_err(fs_err_to_ir)?;
     let resp_json = env.to_wire_json().to_pretty_json();
-    let opts = TlaOutOptions {
+    let opts = OutDirOptions {
         create_parents: global.create_parents,
         overwrite: global.overwrite,
         no_fsync: global.no_fsync,
@@ -117,11 +117,13 @@ fn publish_response_bundle(
             ],
             opts,
         )
+        .map_err(fs_err_to_ir)
     } else {
         publish_output_dir(
             &resolved_out,
             &[("response.json", resp_json.as_bytes())],
             opts,
         )
+        .map_err(fs_err_to_ir)
     }
 }

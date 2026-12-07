@@ -9,7 +9,7 @@ use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{
     ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result_phase5_rev::{RevisionOutcomeDetail, RevisionProbeResult, SnfReuseDetail};
+use crate::ir::result::revision_multisource::{RevisionOutcomeDetail, RevisionProbeResult, SnfReuseDetail};
 use crate::ir::revision::{
     CheckedRevisionTask, RevisionConstraintSpec, RevisionEvalProbe, RevisionKind,
     RevisionPredicate, SnfRevisionSpec,

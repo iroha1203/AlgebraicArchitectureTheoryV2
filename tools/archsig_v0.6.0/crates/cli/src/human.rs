@@ -1,6 +1,6 @@
 //! 全コマンド共通 `-H` / `--human` 単一レンダラ（`results.md §4`）。
 
-use archsig_ir::{EvidenceDoc, NextAction, ResponseEnvelope, WireJson};
+use archsig_ir::{EvidenceDoc, NextAction, ResponseEnvelope, WireJson, WireJsonExt};
 use std::fmt::Write;
 
 pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&EvidenceDoc>) -> String {
@@ -218,6 +218,8 @@ fn compact_wire(v: &WireJson) -> String {
         WireJson::Int(i) => i.to_string(),
         WireJson::Nat(n) => n.to_string(),
         WireJson::Str(s) => s.clone(),
-        WireJson::Arr(_) | WireJson::Obj(_) => v.to_canonical_json_line(),
+        WireJson::Arr(_) | WireJson::NodeReferences(_) | WireJson::Obj(_) => {
+            v.to_canonical_json_line()
+        }
     }
 }

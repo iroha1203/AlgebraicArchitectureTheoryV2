@@ -4,7 +4,7 @@ use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
 use crate::algebra::scalar::Rat;
 use crate::ir::atlas::AtlasRefinementSpec;
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::ConditionCResult;
+use crate::ir::result::deformation_artin::ConditionCResult;
 use crate::solver::atlas::map_atlas_alg_err;
 use crate::solver::diagnostics::{ComputedNerve, compute_nerve};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

@@ -1,6 +1,6 @@
 //! 統一アーキテクチャ IR（`UnifiedIr`）8 コンポーネント・値モデル・双方向精密依存グラフ（`computations.md §1`）。
 
-use crate::json_wire::WireJson;
+use crate::json_wire::{WireJson, WireJsonExt};
 use crate::provenance::ProvenanceRef;
 use crate::typed::{
     IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause, IrPostAssign, TypedExpr,

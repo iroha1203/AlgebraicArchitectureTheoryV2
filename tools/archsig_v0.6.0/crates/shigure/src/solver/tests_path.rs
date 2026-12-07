@@ -10,7 +10,7 @@ use crate::ir::presentation::{
 };
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
 use crate::ir::result::Verdict;
-use crate::ir::result_ext::PathOutcomeKind;
+use crate::ir::result::morphism_flow::PathOutcomeKind;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::solve_path_task;
 use std::collections::BTreeMap;

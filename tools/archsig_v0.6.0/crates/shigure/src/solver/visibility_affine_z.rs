@@ -6,7 +6,7 @@ use super::visibility_affine::{
 };
 use crate::algebra::snf::{SnfFactorizationZ, SnfRhsSolutionZ};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_ch20::{
+use crate::ir::result::visibility::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
     VisibilityCounterexample,
 };

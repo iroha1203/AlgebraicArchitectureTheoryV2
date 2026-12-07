@@ -5,6 +5,8 @@ use crate::args::{
 };
 use crate::loader::{load_workspace_context, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
+use archsig_common::fs::ensure_dir_no_symlink;
+use archsig_ir::error::fs_err_to_ir;
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode};
 use archsig_ir::store::{HandleRef, load_evidence, load_handle};
 use archsig_ir::{
@@ -26,7 +28,6 @@ use archsig_lang::parser::{
 };
 use archsig_lang::span::{SourceFile, Span};
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 pub(crate) type CmdResult = IrResult<(ResponseEnvelope, Option<EvidenceDoc>, bool)>;
@@ -109,10 +110,7 @@ pub(crate) fn run_init(
             format!("init path `{}` is not a directory", target_dir.display()),
         ));
     }
-    fs::create_dir_all(&target_dir).map_err(|e| {
-        IrError::io_error(format!("failed creating `{}`: {e}", target_dir.display()))
-    })?;
-    reject_symlink_if_exists(&target_dir)?;
+    ensure_dir_no_symlink(&target_dir).map_err(fs_err_to_ir)?;
 
     let ws_path = target_dir.join("archsig.workspace");
     reject_symlink_if_exists(&ws_path)?;
@@ -149,10 +147,7 @@ pub(crate) fn run_init(
 
     for sub in ["schemas", "laws", "maps"] {
         let sd = target_dir.join(sub);
-        reject_symlink_if_exists(&sd)?;
-        fs::create_dir_all(&sd)
-            .map_err(|e| IrError::io_error(format!("failed creating `{}`: {e}", sd.display())))?;
-        reject_symlink_if_exists(&sd)?;
+        ensure_dir_no_symlink(&sd).map_err(fs_err_to_ir)?;
     }
     write_atomic_no_symlink_opts(&ws_path, formatted.as_bytes(), global.no_fsync)?;
 
