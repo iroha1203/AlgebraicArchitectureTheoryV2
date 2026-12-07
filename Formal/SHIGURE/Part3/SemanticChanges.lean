@@ -451,5 +451,21 @@ import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRawPathCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawSegalTransport
+import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveModelMaps
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorFixedObservationRead
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorFixedObservationModels
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTotalObjects
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTotalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorMixedTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedFiberConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorGateExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTotalNerveConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorDesignatedObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTranslatedObservation
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorObservationExampleModel
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorObservationExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorObservationExample
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
