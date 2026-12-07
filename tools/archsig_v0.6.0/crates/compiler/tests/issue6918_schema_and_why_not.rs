@@ -4,9 +4,10 @@ mod common;
 
 use archsig_common::control::Control;
 use archsig_compiler::{
-    CompileCtx, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest,
-    VerifyRequest, WhyNotAssignment, compile_and_run_diff, compile_and_run_plan_obs,
-    compile_and_run_solve, compile_and_run_triage, compile_and_run_verify,
+    CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
+    SolveRequest, TriageRequest, VerifyRequest, WhyNotAssignment, compile_and_run_compose,
+    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_triage, compile_and_run_verify,
 };
 use archsig_ir::{
     IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail,
@@ -498,6 +499,10 @@ law ExtraLaw using Alg {
   change q_nl(a: Pair, r: Q) {
     allow a.qval = r * r;
   }
+  change q_inv(a: Pair, r: Q) {
+    allow a.qval = 2 * r;
+    invertible a.qval';
+  }
   change guarded_chg(a: Pair) when a.x > 100 {
     fix a.y;
     allow a.x = 5;
@@ -572,7 +577,7 @@ law ExtraLaw using Alg {
     assert_eq!(q_nonlin.verdict, Verdict::Undetermined);
     assert_all_details_valid(&q_nonlin);
 
-    // `when a.x > 100` が偽（`s0` で `x=0`）のとき `goal` は誤発火せず、かつ `fix a.y` は検査される。
+    // `when a.x > 100` が偽（`s0` で `x=0`）のとき `goal` は誤発火せず、`fix a.y` は検査される。
     let (when_undet, _) = compile_and_run_solve(
         &ctx_ext,
         &SolveRequest {
@@ -580,19 +585,92 @@ law ExtraLaw using Alg {
             snapshot: Some("s0".to_owned()),
             why_not: vec![WhyNotAssignment {
                 subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(5.into())),
-                raw_repr: "a1.x=5".to_owned(),
+                field: "y".to_owned(),
+                value: Some(IrValue::Int(99.into())),
+                raw_repr: "a1.y=99".to_owned(),
             }],
             ..SolveRequest::default()
         },
     )
     .unwrap();
-    assert_eq!(when_undet.verdict, Verdict::Undetermined);
+    assert_eq!(when_undet.verdict, Verdict::Refuted);
+    assert!(
+        when_undet
+            .findings
+            .iter()
+            .any(|f| f.code == "why_not_fix_violated")
+    );
     assert!(
         !when_undet
             .findings
             .iter()
             .any(|f| f.code == "why_not_goal_violated")
     );
+
+    // (e) Round-2 [2] 回帰: `Q + invertible` の有効割当 (`a1.qval = 4` -> `r = 2`) は `established`
+    let (q_valid, _) = compile_and_run_solve(
+        &ctx_ext,
+        &SolveRequest {
+            change: "ExtraLaw.q_inv".to_owned(),
+            snapshot: Some("s0".to_owned()),
+            why_not: vec![WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: "qval".to_owned(),
+                value: Some(IrValue::Rat(archsig_ir::IrRat::new(4.into(), 1.into()))),
+                raw_repr: "a1.qval=4".to_owned(),
+            }],
+            ..SolveRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        q_valid.verdict,
+        Verdict::Established,
+        "findings={:?}",
+        q_valid.findings
+    );
+
+    // (f) Round-2 [1] 回帰: 非線形 `compose --compare-reading` 不整合は empty `{}` で落ちず `Refuted` を返す
+    let nl_schema = r#"
+schema NlSch version 1 {
+  entity Pt "p" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let coarse_law = r#"
+law CoarseLaw using NlSch {
+  invariant required r(p: Pt) { p.x * p.x + p.y * p.y == 1 }
+}
+"#;
+    let fine_law = r#"
+law FineLaw using NlSch {
+  invariant required r(p: Pt) { p.x * p.x - p.y * p.y == 1 }
+}
+"#;
+    let nl_map = r#"
+archmap NlMap using NlSch {
+  origin o observed via static_analysis @ "src/main.rs:1";
+  snapshot s by o { subject p1: Pt { x = 1; y = 0; } }
+}
+"#;
+    let ir_cmp = compile_multi(
+        nl_schema,
+        &[("coarse.law", coarse_law), ("fine.law", fine_law)],
+        nl_map,
+    );
+    let ctx_cmp = make_ctx(&ir_cmp, Some(&tmp.path), &ctrl);
+    let (cmp_res, _) = compile_and_run_compose(
+        &ctx_cmp,
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("CoarseLaw".to_owned()),
+            fine: Some("FineLaw".to_owned()),
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(cmp_res.verdict, Verdict::Refuted);
+    assert_all_details_valid(&cmp_res);
 }

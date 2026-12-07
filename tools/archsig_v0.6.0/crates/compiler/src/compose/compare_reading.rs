@@ -312,12 +312,14 @@ pub fn run_compare_reading(
             );
         }
         LawComparisonOutcome::Incompatible { detail, witness } => {
-            let wit_wire = WireJson::Obj(
-                witness
-                    .into_iter()
-                    .map(|(k, v)| (k, WireJson::Str(v)))
-                    .collect(),
-            );
+            let mut wit_map: archsig_ir::WireJsonObject = witness
+                .into_iter()
+                .map(|(k, v)| (k, WireJson::Str(v)))
+                .collect();
+            if wit_map.is_empty() {
+                wit_map.insert("detail".to_owned(), WireJson::Str(detail.clone()));
+            }
+            let wit_wire = WireJson::Obj(wit_map);
             let mut certs = BTreeMap::new();
             certs.insert(
                 "empty_witness".to_owned(),

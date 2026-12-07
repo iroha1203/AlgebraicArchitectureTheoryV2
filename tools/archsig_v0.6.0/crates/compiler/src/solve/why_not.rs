@@ -171,6 +171,22 @@ pub(crate) fn run_solve_why_not(
                 inputs_doc,
             );
         }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+            undet_findings.push(make_undetermined_finding(
+                "f_whynot_slot_undet",
+                code,
+                detail.clone(),
+                detail,
+                &ms,
+            ));
+            None
+        }
         Err(e) => return Err(eval_err_to_ir(e)),
     };
 
@@ -282,10 +298,7 @@ pub(crate) fn run_solve_why_not(
         )? {
             SolveLowerOutcome::Ready(prob) => {
                 for (i, a) in norm_assigns.iter().enumerate() {
-                    let in_fixed = slot_info_opt
-                        .as_ref()
-                        .is_some_and(|info| info.fixed_slots.contains(&(a.subject.clone(), a.field.clone())));
-                    if in_fixed {
+                    if fixed_slots_set.contains(&(a.subject.clone(), a.field.clone())) {
                         continue;
                     }
                     let matching_slot = prob
@@ -506,6 +519,21 @@ pub(crate) fn run_solve_why_not(
         Err(EvalError::Interrupted { signal, detail }) => {
             return finalize_interrupted(ctx, "solve", canon, signal, detail, backends, inputs_doc);
         }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+            undet_findings.push(make_undetermined_finding(
+                "f_whynot_goal_eval_undet",
+                code,
+                detail.clone(),
+                detail,
+                &ms,
+            ));
+        }
         Err(e) => return Err(eval_err_to_ir(e)),
     }
 
@@ -581,6 +609,21 @@ pub(crate) fn run_solve_why_not(
         }
         Err(EvalError::Interrupted { signal, detail }) => {
             return finalize_interrupted(ctx, "solve", canon, signal, detail, backends, inputs_doc);
+        }
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            missing_all.extend(missing_slots.iter().cloned());
+            let ms = slot_keys_to_missing_slots(ctx.ir, snap_id, &missing_slots);
+            undet_findings.push(make_undetermined_finding(
+                "f_whynot_inv_eval_undet",
+                code,
+                detail.clone(),
+                detail,
+                &ms,
+            ));
         }
         Err(e) => return Err(eval_err_to_ir(e)),
     }
@@ -688,7 +731,7 @@ pub(crate) fn run_solve_why_not(
             applicability_satisfied: verdict != Verdict::Undetermined,
             bounded: false,
             vacuously_true_empty_fiber: false,
-            reevaluation_verified: true,
+            reevaluation_verified: verdict != Verdict::Undetermined,
             caveat: "why-not evaluation checks specific assigned slot(s) against fix, allow, goal, and required invariants".to_owned(),
             applicability_checks: Vec::new(),
             certificates: BTreeMap::from([(
@@ -699,7 +742,10 @@ pub(crate) fn run_solve_why_not(
                     ("verdict", WireJson::Str(verdict.as_str().to_owned())),
                 ]),
             )]),
-            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+            reevaluation_doc: WireJson::obj([(
+                "checked",
+                WireJson::Bool(verdict != Verdict::Undetermined),
+            )]),
             inputs_doc,
         },
     )

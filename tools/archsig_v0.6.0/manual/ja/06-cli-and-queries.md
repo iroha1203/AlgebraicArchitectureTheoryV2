@@ -20,7 +20,7 @@
 | 中核計算 | `plan-obs` | 未決ハンドル欠測追跡・複数解釈・最小線形実現・対応表十分性: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | 中核計算 | `diff` | 影響範囲算出・スナップショット／候補間比較: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | 照会・連携 | `show` | 保存済みハンドル・候補割当て・`evidence.json` 抽出: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
-| 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・バックエンド/証明証跡・`ir_sync`）のオフライン照会: `archsig explain <HANDLE>`（`-H` で 4 セクション表示） |
+| 照会・連携 | `explain` | 判定根拠（観測事実・適用範囲・バックエンド/証明証跡・`ir_sync`）のオフライン照会: `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]`（`-H` で 4 セクション表示） |
 | 照会・連携 | `tla` (`export` / `ingest`) | TLA+/`.cfg`/`tla-mapping.json` 導出と TLC ログ還流: `archsig tla export ...` / `archsig tla ingest ...` |
 | 情報 | `version` | バージョン・出力形式・仕様識別子返却: `archsig version` |
 | 情報 | `help` | コマンド一覧と共通フラグ返却: `archsig help [COMMAND]` |

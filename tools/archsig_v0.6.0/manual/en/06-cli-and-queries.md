@@ -20,7 +20,7 @@ All flags support both `--flag value` and `--flag=value`. Run `archsig help <COM
 | Core Compute | `plan-obs` | Track missing dependencies, multi-interpretation plans, linear realization, fiber sufficiency: `archsig plan-obs (--from H \| --interpretation ID \| --from-trace ID \| --check-fibers)` |
 | Core Compute | `diff` | Compute dependency impact and compare snapshots/candidate handles: `archsig diff (--impact [--changed PATH] \| <SNAP1> [<SNAP2> \| --on H]) [--target DECL]... [--snf-reuse]` |
 | Inspection & Bridge | `show` | Inspect saved handle details, candidate assignments, and `evidence.json`: `archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]` |
-| Inspection & Bridge | `explain` | Explain verdict grounds offline (observed facts, scope, backends/certificates, `ir_sync`): `archsig explain <HANDLE>` (`-H` renders 4 sections) |
+| Inspection & Bridge | `explain` | Explain verdict grounds offline (observed facts, scope, backends/certificates, `ir_sync`): `archsig explain <HANDLE>[#<IDX>] [--candidate IDX]` (`-H` renders 4 sections) |
 | Inspection & Bridge | `tla` (`export` / `ingest`) | Bidirectional TLA+/TLC bridge from Unified IR: `archsig tla export ...` / `archsig tla ingest ...` |
 | Info | `version` | Emit binary version and `semantics: "archsig/0.6.0"`: `archsig version` |
 | Info | `help` | List commands and global flags: `archsig help [COMMAND]` |
