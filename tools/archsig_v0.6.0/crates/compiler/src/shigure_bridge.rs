@@ -504,11 +504,25 @@ pub(crate) fn build_adjust_limit_action(
 }
 
 fn extract_observed_count_from_detail(detail: &str, cur: u64) -> u64 {
-    for tok in detail.split(|c: char| !c.is_ascii_digit()) {
-        if let Ok(n) = tok.parse::<u64>()
-            && n > cur
-        {
-            return n;
+    if let Some((before_exceeds, _)) = detail.split_once(" exceeds ")
+        && let Some(n) = before_exceeds
+            .split_whitespace()
+            .last()
+            .and_then(|tok| tok.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u64>().ok())
+        && n > cur
+    {
+        return n;
+    }
+    for (i, segment) in detail.split('`').enumerate() {
+        if i % 2 == 1 {
+            continue;
+        }
+        for tok in segment.split(|c: char| !c.is_ascii_digit()) {
+            if let Ok(n) = tok.parse::<u64>()
+                && n > cur
+            {
+                return n;
+            }
         }
     }
     cur + 1

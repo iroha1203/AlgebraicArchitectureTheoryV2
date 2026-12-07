@@ -6,6 +6,7 @@ mod cmd_compute;
 mod cmd_compute_extra;
 mod cmd_maint;
 mod cmd_record;
+mod help;
 mod human;
 mod loader;
 mod output;
@@ -81,7 +82,7 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
 
     let res = match &parsed.cmd {
         args::Command::Version => cmd_maint::run_version(global, &mut stderr_buf),
-        args::Command::Help(opts) => cmd_maint::run_help(opts, global, &mut stderr_buf),
+        args::Command::Help(opts) => help::run_help(opts, global, &mut stderr_buf),
         args::Command::Init(opts) => cmd_maint::run_init(opts, global, cwd, &mut stderr_buf),
         args::Command::Fmt(opts) => {
             cmd_maint::run_fmt(opts, global, cwd, &control, &mut stderr_buf)

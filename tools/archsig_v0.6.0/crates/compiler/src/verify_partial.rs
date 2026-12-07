@@ -1,9 +1,10 @@
 //! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, eval_err_to_ir,
-    finalize_compute_outcome, finalize_interrupted, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, shigure_json_to_wire,
+    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
+    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
+    finalize_interrupted, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    shigure_json_to_wire,
 };
 use crate::verify_partial_lower::{
     PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
@@ -60,6 +61,17 @@ pub fn run_verify_partial(
     acc.undet_findings.extend(non_missing_undet.iter().cloned());
     if !non_missing_undet.is_empty() {
         acc.applicability_all = false;
+        for f in non_missing_undet {
+            if let Some(code) = UndeterminedCode::parse(&f.code) {
+                if code == UndeterminedCode::ResourceLimitExceeded {
+                    acc.next_actions
+                        .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+                } else if acc.next_actions.is_empty() {
+                    acc.next_actions
+                        .extend(default_next_actions_for_undetermined(code, &f.title));
+                }
+            }
+        }
     }
 
     if target_invs.is_empty() {

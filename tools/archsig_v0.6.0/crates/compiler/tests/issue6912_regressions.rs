@@ -174,13 +174,14 @@ schema S version 1 {
   entity Node "Node" {
     a: Bool "a";
     b: Bool "b";
+    c: Bool "c";
   }
 }
 "#;
     let law = r#"
 law L using S {
   invariant required ok(n: Node) {
-    n.a and n.b
+    ((not n.b) or (n.a and not n.a)) and (n.b or n.c)
   }
 }
 "#;
@@ -189,8 +190,8 @@ archmap M using S {
   origin o_miss observed via static_analysis @ "src/missing_node.rs:10-12";
   origin o_bad observed via static_analysis @ "src/bad_node.rs:42-48";
   snapshot v1 by o_miss {
-    subject n_miss: Node { a = true; }
-    subject n_bad: Node by o_bad { a = false; }
+    subject n_miss: Node { a = true; b = false; }
+    subject n_bad: Node by o_bad { b = true; c = true; }
   }
 }
 "#;
@@ -212,7 +213,15 @@ archmap M using S {
     )
     .unwrap();
     assert_eq!(env.verdict, Verdict::Refuted, "{env:?}");
+    assert!(
+        env.proof_scope
+            .as_ref()
+            .is_some_and(|ps| ps.backends_used.contains(&archsig_ir::BackendKind::Partial)),
+        "expected BackendKind::Partial in proof_scope, got {:?}",
+        env.proof_scope
+    );
     assert!(!env.findings.is_empty());
+    assert_eq!(env.findings[0].code, "partial_refuted", "{:?}", env.findings);
     let locs = &env.findings[0].locations;
     assert!(
         locs.iter().any(|l| l.path == "src/bad_node.rs" && l.line_start == 42),
@@ -356,15 +365,18 @@ archmap Api using Web {
     assert_eq!(obs_filtered.missing_slots.len(), 1);
     assert_eq!(obs_filtered.missing_slots[0].field, "auth");
 
-    // 5. verify exceeding max_enum_points -> AdjustLimit in next_actions
+    // 5. verify exceeding max_enum_points -> AdjustLimit in next_actions (never fooled by `rule100` digits)
     let lim_schema = r#"
 schema LimS version 1 {
-  entity E "E" { x: Bool "x"; }
+  entity E "E" {
+    x: Bool "x";
+    y: Bool "y";
+  }
 }
 "#;
     let lim_law = r#"
 law LimL using LimS {
-  invariant required pair_eq(a: E, b: E) { a.x == b.x }
+  invariant required rule100(a: E, b: E) { a.x == b.x }
 }
 "#;
     let lim_map = r#"
@@ -411,6 +423,45 @@ archmap LimM using LimS {
         )),
         "expected AdjustLimit(max_enum_points, 4, 9) in {:?}",
         lim_env.next_actions
+    );
+
+    // 6. verify with missing slot + ResourceLimitExceeded -> verify_partial preserves AdjustLimit
+    let mixed_law = r#"
+law LimL using LimS {
+  invariant required need_obs(e: E) { e.y }
+  invariant required rule100(a: E, b: E) { a.x == b.x }
+}
+"#;
+    let mut mixed_ir = compile_inline(lim_schema, mixed_law, lim_map);
+    mixed_ir.limits.max_enum_points = 4;
+    let mixed_ctx = CompileCtx {
+        ir: &mixed_ir,
+        state_dir: Some(&tmp.path),
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (mixed_env, _) = compile_and_run_verify(
+        &mixed_ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            ..VerifyRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(mixed_env.verdict, Verdict::Undetermined);
+    assert!(
+        mixed_env.next_actions.iter().any(|a| matches!(
+            a,
+            NextAction::AdjustLimit {
+                limit_name,
+                current: 4,
+                observed: 9,
+                ..
+            } if limit_name == "max_enum_points"
+        )),
+        "expected verify_partial to preserve AdjustLimit(max_enum_points, 4, 9) in {:?}",
+        mixed_env.next_actions
     );
 }
 
