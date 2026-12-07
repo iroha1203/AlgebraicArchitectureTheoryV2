@@ -110,5 +110,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.RecordComparisonMatrixExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.RecordComparisonNormalForms
 import Formal.SHIGURE.Part3.ConstrainedChanges.RecordComparisonTransport
 import Formal.SHIGURE.Part3.ConstrainedChanges.RuleExpressionSubstitution
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedComparisons
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedNormalForms
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramIndexedContexts
 
 /-! # Admissible rules and conditional changes with fixed identification -/
