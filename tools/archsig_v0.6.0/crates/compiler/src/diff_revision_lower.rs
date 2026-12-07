@@ -1,14 +1,15 @@
 //! Stage B-4 `diff` 制約低下・SNF 構築ヘルパ（Finding 5・6 対応）。
 
+use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
-    InvSupportInfo, analyze_invariant_support, collect_subjects_for_1param_inv,
-    entity_matches_qname, field_matches_support_set, subject_matches_inv,
+    InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
+    subject_matches_inv,
 };
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
 use crate::triage::scalar_to_ir_value;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
-use archsig_ir::model::IrSnapshot;
+use archsig_ir::model::{FieldState, IrSnapshot, IrValue};
 use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::revision::{RevisionConstraintSpec, RevisionPredicate, SnfRevisionSpec};
@@ -328,15 +329,29 @@ fn collect_rel_coords_for_subj(
     rel_coords
 }
 
+struct SnapLowerArgs<'a> {
+    snap: &'a IrSnapshot,
+    snap_id: &'a str,
+    inv: &'a IrInvariant,
+    info: &'a InvSupportInfo,
+    base_overlay: Option<&'a SnapshotOverlay>,
+    varying_coords: &'a BTreeSet<String>,
+    is_before: bool,
+}
+
 fn lower_allowed_tuples_for_snap(
     inp: &SnfBuildInput<'_>,
-    snap: &IrSnapshot,
-    snap_id: &str,
-    inv: &IrInvariant,
-    info: &InvSupportInfo,
-    base_overlay: Option<&SnapshotOverlay>,
-    is_before: bool,
+    args: SnapLowerArgs<'_>,
 ) -> archsig_eval::EvalResult<Result<Vec<RevisionConstraintSpec>, StopTuple>> {
+    let SnapLowerArgs {
+        snap,
+        snap_id,
+        inv,
+        info,
+        base_overlay,
+        varying_coords,
+        is_before,
+    } = args;
     if inv.entity_params.len() == 1 {
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
@@ -344,7 +359,19 @@ fn lower_allowed_tuples_for_snap(
             if !subject_matches_inv(subj, inv) {
                 continue;
             }
-            let reachable_ids = collect_subjects_for_1param_inv(snap, subj_id, info, base_overlay);
+            let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
+                ir: inp.ir,
+                control: inp.control,
+                snap,
+                snap_id,
+                inv,
+                root_id: subj_id,
+                info,
+                overlay: base_overlay,
+                varying_coords,
+                coord_domains: inp.coord_domains,
+                field_types: inp.field_types,
+            })?;
             let mut seen_coords = BTreeSet::new();
             let mut rel_coords = Vec::new();
             for rid in &reachable_ids {
@@ -408,12 +435,122 @@ fn lower_allowed_tuples_for_snap(
     }
 }
 
+fn ir_values_eq_mod_snap(a: &IrValue, b: &IrValue) -> bool {
+    match (a, b) {
+        (IrValue::SubjectRef { subject: s1, .. }, IrValue::SubjectRef { subject: s2, .. }) => {
+            s1 == s2
+        }
+        (IrValue::Some(x), IrValue::Some(y)) => ir_values_eq_mod_snap(x, y),
+        (IrValue::Tuple(xs), IrValue::Tuple(ys))
+        | (IrValue::List(xs), IrValue::List(ys))
+        | (IrValue::Set(xs), IrValue::Set(ys)) => {
+            xs.len() == ys.len()
+                && xs
+                    .iter()
+                    .zip(ys.iter())
+                    .all(|(x, y)| ir_values_eq_mod_snap(x, y))
+        }
+        (IrValue::Map(xs), IrValue::Map(ys)) => {
+            xs.len() == ys.len()
+                && xs.iter().zip(ys.iter()).all(|((kx, vx), (ky, vy))| {
+                    ir_values_eq_mod_snap(kx, ky) && ir_values_eq_mod_snap(vx, vy)
+                })
+        }
+        (IrValue::Ctor { path: p1, args: a1 }, IrValue::Ctor { path: p2, args: a2 }) => {
+            p1 == p2
+                && a1.len() == a2.len()
+                && a1
+                    .iter()
+                    .zip(a2.iter())
+                    .all(|(x, y)| ir_values_eq_mod_snap(x, y))
+        }
+        _ => a == b,
+    }
+}
+
+fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
+    let mut varying = BTreeSet::new();
+    for (coord, dom) in inp.coord_domains {
+        if dom.len() > 1 {
+            varying.insert(coord.clone());
+        }
+    }
+    for s in std::iter::once(inp.base_snap).chain(inp.after_snap_opt) {
+        for (sid, subj) in &s.subjects {
+            for (fname, fstate) in &subj.fields {
+                if matches!(fstate, FieldState::Missing { .. }) {
+                    varying.insert(format!("{sid}.{fname}"));
+                }
+            }
+        }
+    }
+    if inp.after_snap_opt.is_some() || inp.after_overlay_opt.is_some() {
+        for (sid, base_subj) in &inp.base_snap.subjects {
+            for (fname, base_fs) in &base_subj.fields {
+                let FieldState::Known { value: v1, .. } = base_fs else {
+                    continue;
+                };
+                if let Some(ov_raw) = inp
+                    .after_overlay_opt
+                    .and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
+                {
+                    if matches!(ov_raw, IrValue::Missing) || !ir_values_eq_mod_snap(v1, ov_raw) {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                    continue;
+                }
+                let Some(after_s) = inp.after_snap_opt else {
+                    continue;
+                };
+                match after_s.subjects.get(sid).and_then(|s| s.fields.get(fname)) {
+                    Some(FieldState::Known { value: v2, .. }) => {
+                        if !ir_values_eq_mod_snap(v1, v2) {
+                            varying.insert(format!("{sid}.{fname}"));
+                        }
+                    }
+                    Some(FieldState::Missing { .. }) | None => {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                }
+            }
+        }
+        if let Some(after_s) = inp.after_snap_opt {
+            for (sid, after_subj) in &after_s.subjects {
+                for fname in after_subj.fields.keys() {
+                    let in_base = inp
+                        .base_snap
+                        .subjects
+                        .get(sid)
+                        .is_some_and(|s| s.fields.contains_key(fname));
+                    if !in_base {
+                        varying.insert(format!("{sid}.{fname}"));
+                    }
+                }
+            }
+        }
+        if let Some(ov) = inp.after_overlay_opt {
+            for ((sid, fname), ov_raw) in &ov.overrides {
+                let in_base = inp
+                    .base_snap
+                    .subjects
+                    .get(sid)
+                    .is_some_and(|s| s.fields.contains_key(fname));
+                if matches!(ov_raw, IrValue::Missing) || !in_base {
+                    varying.insert(format!("{sid}.{fname}"));
+                }
+            }
+        }
+    }
+    varying
+}
+
 pub(crate) fn build_revision_constraints_and_snf(
     inp: &SnfBuildInput<'_>,
 ) -> archsig_eval::EvalResult<BuiltSnf> {
     let mut shared_constraints = Vec::new();
     let mut before_extra_constraints = Vec::new();
     let mut after_extra_constraints = Vec::new();
+    let varying_coords = build_revision_varying_coords(inp);
 
     let mut inv_infos = BTreeMap::new();
     for inv in inp.invs {
@@ -468,12 +605,15 @@ pub(crate) fn build_revision_constraints_and_snf(
         } else {
             match lower_allowed_tuples_for_snap(
                 inp,
-                inp.base_snap,
-                inp.base_id,
-                inv,
-                info,
-                None,
-                true,
+                SnapLowerArgs {
+                    snap: inp.base_snap,
+                    snap_id: inp.base_id,
+                    inv,
+                    info,
+                    base_overlay: None,
+                    varying_coords: &varying_coords,
+                    is_before: true,
+                },
             )? {
                 Ok(v) => v,
                 Err(stop) => {
@@ -494,12 +634,15 @@ pub(crate) fn build_revision_constraints_and_snf(
         } else {
             match lower_allowed_tuples_for_snap(
                 inp,
-                eval_snap,
-                eval_snap_id,
-                inv,
-                info,
-                inp.after_overlay_opt,
-                false,
+                SnapLowerArgs {
+                    snap: eval_snap,
+                    snap_id: eval_snap_id,
+                    inv,
+                    info,
+                    base_overlay: inp.after_overlay_opt,
+                    varying_coords: &varying_coords,
+                    is_before: false,
+                },
             )? {
                 Ok(v) => v,
                 Err(stop) => {

@@ -1,8 +1,9 @@
 //! Stage B-4 `triage` 制約低下ヘルパ（Finding 4 対応）。
 
+use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
-    InvSupportInfo, analyze_invariant_support, collect_subjects_for_1param_inv,
-    entity_matches_qname, field_matches_support_set, subject_matches_inv,
+    InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
+    subject_matches_inv,
 };
 use crate::poly_lower::{
     PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
@@ -111,19 +112,6 @@ fn push_non_scalar_violation(
     });
 }
 
-fn record_uncovered_missing_slots(
-    lc: &TriageLowerCtx<'_>,
-    ms: &BTreeSet<SlotKey>,
-    missing_slots: &mut BTreeSet<SlotKey>,
-) {
-    for slot in ms {
-        let coord = format!("{}.{}", slot.1, slot.2);
-        if !lc.covered_missing_coords.contains(&coord) {
-            missing_slots.insert(slot.clone());
-        }
-    }
-}
-
 fn eval_and_record_non_scalar_or_missing(
     lc: &TriageLowerCtx<'_>,
     inv: &IrInvariant,
@@ -153,8 +141,9 @@ fn eval_and_record_non_scalar_or_missing(
             detail,
             ..
         } => {
-            if *code == UndeterminedCode::UnobservedDependency || !ms.is_empty() {
-                record_uncovered_missing_slots(lc, ms, missing_slots);
+            if (*code == UndeterminedCode::UnobservedDependency || !ms.is_empty()) && !ms.is_empty()
+            {
+                missing_slots.extend(ms.iter().cloned());
             } else {
                 return Ok(Err(TriageEvalUndetermined {
                     code: *code,
@@ -170,6 +159,29 @@ fn eval_and_record_non_scalar_or_missing(
 struct AllowedTupleEnumResult {
     valid_tuples: Vec<Vec<ScalarLit>>,
     hit_missing: bool,
+    extra_coords: Vec<(String, String, String)>,
+}
+
+fn collect_expandable_missing_coords(
+    lc: &TriageLowerCtx<'_>,
+    ms: &BTreeSet<SlotKey>,
+    related_set: &BTreeSet<String>,
+) -> Vec<(String, String, String)> {
+    let mut extras = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (slot_snap, slot_subj, slot_field) in ms {
+        if slot_snap != lc.snap_id {
+            continue;
+        }
+        let coord = format!("{slot_subj}.{slot_field}");
+        if !related_set.contains(&coord)
+            && lc.coord_domains.contains_key(&coord)
+            && seen.insert(coord.clone())
+        {
+            extras.push((coord, slot_subj.clone(), slot_field.clone()));
+        }
+    }
+    extras
 }
 
 fn enumerate_allowed_tuples(
@@ -180,6 +192,7 @@ fn enumerate_allowed_tuples(
     pin_non_candidate_known: bool,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Result<AllowedTupleEnumResult, TriageEvalUndetermined>> {
+    let related_set: BTreeSet<String> = related_coords.iter().map(|(c, _, _)| c.clone()).collect();
     let mut per_coord_vals: Vec<Vec<ScalarLit>> = Vec::with_capacity(related_coords.len());
     let mut prod = 1usize;
     for (name, subj_id, fname) in related_coords {
@@ -262,8 +275,23 @@ fn enumerate_allowed_tuples(
                     ..
                 } => {
                     if *code == UndeterminedCode::UnobservedDependency || !ms.is_empty() {
+                        let extras = collect_expandable_missing_coords(lc, ms, &related_set);
+                        if !extras.is_empty() {
+                            return Ok(Ok(AllowedTupleEnumResult {
+                                valid_tuples: Vec::new(),
+                                hit_missing: false,
+                                extra_coords: extras,
+                            }));
+                        }
+                        if ms.is_empty() {
+                            return Ok(Err(TriageEvalUndetermined {
+                                code: *code,
+                                missing_slots: BTreeSet::new(),
+                                detail: detail.clone(),
+                            }));
+                        }
                         hit_missing = true;
-                        record_uncovered_missing_slots(lc, ms, missing_slots);
+                        missing_slots.extend(ms.iter().cloned());
                         valid_tuples.push(tup);
                     } else {
                         return Ok(Err(TriageEvalUndetermined {
@@ -280,6 +308,57 @@ fn enumerate_allowed_tuples(
     Ok(Ok(AllowedTupleEnumResult {
         valid_tuples,
         hit_missing,
+        extra_coords: Vec::new(),
+    }))
+}
+
+fn enumerate_with_expansion(
+    lc: &TriageLowerCtx<'_>,
+    inv: &IrInvariant,
+    active_coords: &mut Vec<(String, String, String)>,
+    bindings: &BTreeMap<String, (String, String)>,
+    pin_non_candidate_known: bool,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Result<AllowedTupleEnumResult, TriageEvalUndetermined>> {
+    const MAX_EXPAND_ROUNDS: usize = 16;
+    let mut seen: BTreeSet<String> = active_coords.iter().map(|(c, _, _)| c.clone()).collect();
+    for _ in 0..MAX_EXPAND_ROUNDS {
+        let mut round_missing = BTreeSet::new();
+        match enumerate_allowed_tuples(
+            lc,
+            inv,
+            active_coords,
+            bindings,
+            pin_non_candidate_known,
+            &mut round_missing,
+        )? {
+            Ok(res) if res.extra_coords.is_empty() => {
+                missing_slots.extend(round_missing);
+                return Ok(Ok(res));
+            }
+            Ok(res) => {
+                let mut added = false;
+                for extra in res.extra_coords {
+                    if seen.insert(extra.0.clone()) {
+                        active_coords.push(extra);
+                        added = true;
+                    }
+                }
+                if !added {
+                    return Ok(Err(TriageEvalUndetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        missing_slots: BTreeSet::new(),
+                        detail: "unable to expand missing dependency coordinates".to_owned(),
+                    }));
+                }
+            }
+            Err(stop) => return Ok(Err(stop)),
+        }
+    }
+    Ok(Err(TriageEvalUndetermined {
+        code: UndeterminedCode::ResourceLimitExceeded,
+        missing_slots: BTreeSet::new(),
+        detail: "triage dynamic coordinate expansion exceeded iteration cap".to_owned(),
     }))
 }
 
@@ -341,10 +420,11 @@ fn lower_target_constraints(
             }
             return Ok(None);
         }
-        let enum_res = match enumerate_allowed_tuples(
+        let mut active_coords = related_coords.to_vec();
+        let enum_res = match enumerate_with_expansion(
             lc,
             inv,
-            related_coords,
+            &mut active_coords,
             &bindings,
             true,
             &mut out.missing_slots,
@@ -358,7 +438,7 @@ fn lower_target_constraints(
         push_allowed_tuples(
             &mut out.constraints,
             spec_id,
-            related_coords,
+            &active_coords,
             enum_res.valid_tuples,
         );
         return Ok(None);
@@ -385,10 +465,11 @@ fn lower_target_constraints(
         return Ok(None);
     }
 
-    let enum_res = match enumerate_allowed_tuples(
+    let mut active_coords = related_coords.to_vec();
+    let enum_res = match enumerate_with_expansion(
         lc,
         inv,
-        related_coords,
+        &mut active_coords,
         &bindings,
         false,
         &mut out.missing_slots,
@@ -399,16 +480,37 @@ fn lower_target_constraints(
     push_allowed_tuples(
         &mut out.constraints,
         spec_id,
-        related_coords,
+        &active_coords,
         enum_res.valid_tuples,
     );
     Ok(None)
+}
+
+fn build_triage_varying_coords(lc: &TriageLowerCtx<'_>) -> BTreeSet<String> {
+    let mut varying = BTreeSet::new();
+    for (coord, dom) in lc.coord_domains {
+        if dom.len() > 1 {
+            varying.insert(coord.clone());
+        }
+    }
+    for coord in lc.covered_missing_coords {
+        varying.insert(coord.clone());
+    }
+    for (sid, subj) in &lc.snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            if matches!(fstate, FieldState::Missing { .. }) {
+                varying.insert(format!("{sid}.{fname}"));
+            }
+        }
+    }
+    varying
 }
 
 pub(crate) fn lower_triage_constraints(
     lc: &TriageLowerCtx<'_>,
 ) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
     let mut out = LoweredTriageConstraints::default();
+    let varying_coords = build_triage_varying_coords(lc);
 
     for inv in lc.selected_invs {
         if !inv.scalar_params.is_empty() {
@@ -432,8 +534,19 @@ pub(crate) fn lower_triage_constraints(
                     continue;
                 }
                 matched_any = true;
-                let reachable_ids =
-                    collect_subjects_for_1param_inv(lc.snap, subj_id, &inv_info, None);
+                let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
+                    ir: lc.ir,
+                    control: lc.control,
+                    snap: lc.snap,
+                    snap_id: lc.snap_id,
+                    inv,
+                    root_id: subj_id,
+                    info: &inv_info,
+                    overlay: None,
+                    varying_coords: &varying_coords,
+                    coord_domains: lc.coord_domains,
+                    field_types: lc.field_types,
+                })?;
                 let mut seen_coords = BTreeSet::new();
                 let mut subj_related_coords = Vec::new();
                 let mut subj_has_uncovered_missing = false;
@@ -645,5 +758,111 @@ pub(crate) fn scalar_to_ir_value(lit: &ScalarLit, ty: &ResolvedType) -> IrValue 
             value: BigInt::from(value.clone()),
             modulus: modulus.clone(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    #[test]
+    fn enumerate_with_expansion_discards_intermediate_round_missing() -> Result<(), String> {
+        let ws = "workspace U {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned();
+        let sch = "schema S version 1 {\n  entity Item \"it\" {\n    a: Z \"a\";\n    b: Z \"b\";\n    c: Z \"c\";\n  }\n}\n".to_owned();
+        let law = "law L using S {\n  invariant required ok(it: Item) {\n    if it.c == 5 then (it.a <= 10) else (it.b <= 10)\n  }\n}\n".to_owned();
+        let map = "archmap M using S {\n  origin o1 observed via runtime_observation @ \"u.rs:1\";\n  origin o2 proposed via llm_candidate @ \"u.rs:2\";\n  snapshot s1 by o1 {\n    subject it1: Item { a = 3; }\n    candidate it1.c = 5 by o2;\n  }\n}\n".to_owned();
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), sch);
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law);
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map);
+        let pw = parse_workspace_file(&f0).map_err(|e| format!("{e:?}"))?;
+        let ps = parse_schema_file(&f1).map_err(|e| format!("{e:?}"))?;
+        let pl = parse_law_file(&f2).map_err(|e| format!("{e:?}"))?;
+        let pm = parse_archmap_file(&f3).map_err(|e| format!("{e:?}"))?;
+        let checked = check_bundle(vec![f0, f1, f2, f3], &pw, &[ps], &[pl], &[pm], None)
+            .map_err(|e| format!("{e:?}"))?;
+        let ir = archsig_ir::lower_bundle(&checked, None).map_err(|e| format!("{e:?}"))?;
+        let snap = ir
+            .object_model
+            .snapshots
+            .get("s1")
+            .ok_or_else(|| "missing s1".to_owned())?;
+        let inv = ir
+            .constraint_system
+            .invariants
+            .get("L.ok")
+            .ok_or_else(|| "missing L.ok".to_owned())?;
+        let field_types = BTreeMap::from([
+            ("it1.a".to_owned(), ResolvedType::Z),
+            ("it1.c".to_owned(), ResolvedType::Z),
+        ]);
+        let covered = BTreeSet::from(["it1.c".to_owned()]);
+        let ctrl = Control::unlimited();
+
+        let coord_domains_ok = BTreeMap::from([
+            ("it1.a".to_owned(), BTreeSet::from([ScalarLit::Z(3.into())])),
+            ("it1.c".to_owned(), BTreeSet::from([ScalarLit::Z(5.into())])),
+        ]);
+        let lc_ok = TriageLowerCtx {
+            ir: &ir,
+            snap_id: "s1",
+            snap,
+            selected_invs: &[inv],
+            coeff_domain: &CoeffDomain::Z,
+            coord_domains: &coord_domains_ok,
+            field_types: &field_types,
+            covered_missing_coords: &covered,
+            control: &ctrl,
+        };
+        let bindings = BTreeMap::from([("it".to_owned(), ("s1".to_owned(), "it1".to_owned()))]);
+        let mut active_ok = vec![("it1.a".to_owned(), "it1".to_owned(), "a".to_owned())];
+        let mut miss_ok = BTreeSet::new();
+        let res_ok =
+            enumerate_with_expansion(&lc_ok, inv, &mut active_ok, &bindings, true, &mut miss_ok)
+                .map_err(|e| format!("{e:?}"))?
+                .map_err(|e| e.detail)?;
+        if !active_ok.iter().any(|(c, _, _)| c == "it1.c") {
+            return Err(format!("expected it1.c expansion, got {active_ok:?}"));
+        }
+        if res_ok.valid_tuples.is_empty() || !miss_ok.is_empty() {
+            return Err(format!(
+                "expected clean convergence without stale round_missing: {miss_ok:?}"
+            ));
+        }
+
+        let coord_domains_miss = BTreeMap::from([
+            ("it1.a".to_owned(), BTreeSet::from([ScalarLit::Z(3.into())])),
+            (
+                "it1.c".to_owned(),
+                BTreeSet::from([ScalarLit::Z(99.into())]),
+            ),
+        ]);
+        let lc_miss = TriageLowerCtx {
+            coord_domains: &coord_domains_miss,
+            ..lc_ok
+        };
+        let mut active_miss = vec![("it1.a".to_owned(), "it1".to_owned(), "a".to_owned())];
+        let mut miss_fail = BTreeSet::new();
+        let _ = enumerate_with_expansion(
+            &lc_miss,
+            inv,
+            &mut active_miss,
+            &bindings,
+            true,
+            &mut miss_fail,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        if !miss_fail.contains(&("s1".to_owned(), "it1".to_owned(), "b".to_owned())) {
+            return Err(format!(
+                "expected it1.b retained fail-closed: {miss_fail:?}"
+            ));
+        }
+        Ok(())
     }
 }

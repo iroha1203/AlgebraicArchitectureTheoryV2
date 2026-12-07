@@ -826,7 +826,7 @@ archmap R12LeafMap using R12LeafSch {
         );
     }
 
-    let (e_cfg, _ev_cfg) = compile_and_run_diff(
+    let (e_cfg, ev_cfg) = compile_and_run_diff(
         &ctx_leaf,
         &DiffRequest {
             mode: DiffMode::Snapshots,
@@ -838,4 +838,15 @@ archmap R12LeafMap using R12LeafSch {
     )
     .unwrap();
     assert_eq!(e_cfg.verdict, Verdict::Established, "{e_cfg:?}");
+    let rev_cfg = ev_cfg.certificates["revision"].as_obj("revision").unwrap();
+    let cone_cfg = rev_cfg
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    for expected in ["ch2.k", "p2.cap", "cfg0.thr"] {
+        assert!(
+            cone_cfg.contains(&WireJson::Str(expected.to_owned())),
+            "expected `{expected}` in ok_with_cfg cone: {rev_cfg:?}"
+        );
+    }
 }
