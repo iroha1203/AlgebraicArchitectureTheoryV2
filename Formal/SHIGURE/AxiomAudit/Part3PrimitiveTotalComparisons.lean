@@ -20,6 +20,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalFixedExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStates
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryChanges
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContext
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRowTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextTotal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextState
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryTransportReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheorySwapExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStateExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisonRejection
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
@@ -310,7 +320,82 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_obj,
   SHIGURE.SemanticChanges.NativeSetTotalConsumers.nativeSetContextRestriction_vertical,
   SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_map,
-  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_iso
+  SHIGURE.SemanticChanges.NativeSetTotalConsumers.retainedContextFixedRestriction_total_iso,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.row,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.semantics,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.semantics_identity,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.RawChange,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.LiteralChange,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.literalRawEquiv,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.rawArrowEquiv,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.literalArrowEquiv,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.arrow,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.arrow_state,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.arrow_fixes,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.ComparisonDataOf,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Comparison,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.actualLeftState_eq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.actualRightState_eq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.comparisonEquiv,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.RawGroupoid,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.rawEvaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.rawEquivalence,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.selectedFixedTheory,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.PreservesNames,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.selectedFixedTheoryFunctor,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.large,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.small,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.atIndex,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.pullback_square,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.contextRowChange,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.promote,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.total,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.base,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.stateValue,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.state,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.contextTotal,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.contextTotal_base,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictRaw,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictRaw_arrow,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictRawGroupoid,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.restrictRawEvaluationIso,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.contextTotal_state,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.arrow_point,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientFamily,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientTotal,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientTotal_eq,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.rawCoefficientEvaluationIso,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.contextTotal_state_apply,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.Retained.coefficient_context_total,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.K,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.T,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.data,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.fixedNames,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.P,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.swapSort,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.swapInterpretation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.swapArrow,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.theorySwap,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.theorySwap_ne_id,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.model,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.stateSwap,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.idx,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.totalPoint,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.identityChange,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.inputComparison,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.originalRaw,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.rawSwapComparison,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.rawSwapComparison_roundtrip,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.comparison_readback,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.comparison_both_nonidentity,
+  SHIGURE.SemanticChanges.NativeSetFixedTheorySwapExample.comparison_shared,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalStateExample.collapseTotal,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalStateExample.collapseTotal_not_fixed,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.fixture,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientPrimitive,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientComparison,
+  SHIGURE.SemanticChanges.NativeSetLiteralTotalComparisonRejection.ambientComparison_not_fixed
 ]
 
 end SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons

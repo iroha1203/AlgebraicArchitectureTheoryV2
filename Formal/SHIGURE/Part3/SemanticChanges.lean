@@ -395,5 +395,15 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalFixedExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStates
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRestriction
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryChanges
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContext
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRowTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextTotal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextState
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryTransportReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheorySwapExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalStateExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetLiteralTotalComparisonRejection
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
