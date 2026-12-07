@@ -57,6 +57,7 @@ import Formal.SHIGURE.AxiomAudit.Part3FiniteDiagramCandidates
 
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialEffectiveDescent
 import Formal.SHIGURE.AxiomAudit.Part3PrimitiveDiagramCompletions
+import Formal.SHIGURE.AxiomAudit.Part3PolynomialCandidateNormalForms
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialTotalMode
 
 /-! # SHIGURE kernel audit entry point
