@@ -9,7 +9,9 @@ Specializing this map gives exactly the actual restricted diagram.
 
 ## Implementation notes
 
-The universal diagram is the semantic diagram at the identity ring point.
+Pointwise restriction at separately chosen test algebras gives individual
+point maps. Representing those restrictions requires one relative algebra map
+whose specializations recover every point map. The universal diagram is the semantic diagram at the identity ring point.
 Every relative ring point is a specialization of that point. Restricting the
 universal diagram therefore determines a single relative algebra map, and
 the original context/base-change equality identifies its specializations
