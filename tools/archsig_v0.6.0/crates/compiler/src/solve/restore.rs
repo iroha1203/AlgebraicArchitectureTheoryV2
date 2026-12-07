@@ -423,7 +423,7 @@ pub(crate) fn bigint_slice_to_param_map(
         .collect()
 }
 
-fn scalar_to_typed_ir_value(s: &ScalarLit, ty: &ResolvedType) -> IrValue {
+pub(crate) fn scalar_to_typed_ir_value(s: &ScalarLit, ty: &ResolvedType) -> IrValue {
     let raw = match s {
         ScalarLit::Z(n) => IrValue::Int(n.clone()),
         ScalarLit::Q { num, den } => IrValue::Rat(IrRat::new(num.clone(), den.clone())),

@@ -4,7 +4,7 @@
 
 ## 1. Why Use the Bundled SKILL and How to Install It
 
-Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. `skills/archsig-observe/SKILL.md` enforces these invariants systematically across all 15 CLI commands, prevents test files or guessed defaults from polluting observations, and guards anchor freshness with `archsig.lock`.
+Modeling real codebases demands strict separation between observed code facts, unverified hypotheses, and desired design laws. `skills/archsig-observe/SKILL.md` enforces these invariants systematically across all 16 CLI commands, prevents test files or guessed defaults from polluting observations, and guards anchor freshness with `archsig.lock`.
 
 ### Installing Into Major AI Coding Agents
 
@@ -42,7 +42,7 @@ Allow: rerouting dependency edges (`from` stays `fix`ed). Record parser/linter o
 
 Load only the reference needed from `skills/archsig-observe/references/`:
 
-- `cli-workflow.md` (all 15 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 4 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
+- `cli-workflow.md` (all 16 commands, 10 exit codes, 4-category recovery for 26 `UndeterminedCode`s) / `inputs-and-dsl.md` (Unified DSL syntax, 7 primitives, `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match`) / `shigure-routing.md` (goal-to-command routing) / `static-analysis-intake.md` (Rust/TS/Python/Go/OpenAPI/SQL recipes & `triage`) / `observation-discipline.md` (usage context & 4-stage lock recovery) / `tla-bridge.md` (exportable subset, TLC invocation, `TlcCheckRecord`, 4 ingestion outcomes) / `common-loop.md` (scale-based capture & `compose`)
 
 Run `verify-assets.sh` in an isolated temp directory to verify every fixture and contract without Python or `jq`:
 

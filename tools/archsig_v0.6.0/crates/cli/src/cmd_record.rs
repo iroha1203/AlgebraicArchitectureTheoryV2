@@ -6,7 +6,7 @@ use crate::loader::resolve_cli_path;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
     Finding, FindingKind, IrError, IrResult, NextAction, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
-    ResponseEnvelope, Severity, Verdict, WireJson,
+    ResponseEnvelope, Severity, Verdict,
 };
 use archsig_lang::ast::archmap::{
     ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl,
@@ -471,10 +471,11 @@ pub(crate) fn finish_record_outcome(
             severity: Severity::Warning,
             code: "existing_anchor_drift_preserved".to_owned(),
             title: w.message.clone(),
-            detail: WireJson::obj([
-                ("path", WireJson::Str(w.path.clone())),
-                ("range", WireJson::Str(w.range_label.clone())),
-            ]),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(
+                &w.path,
+                &w.range_label,
+                None,
+            ),
             locations: Vec::new(),
         })
         .collect();

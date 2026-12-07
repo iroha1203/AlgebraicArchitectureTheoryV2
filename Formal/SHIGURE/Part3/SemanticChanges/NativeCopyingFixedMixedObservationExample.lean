@@ -46,8 +46,29 @@ def primitiveMixed := fixedNerveLongComparison nativeMixed.hom 0 1 (by decide)
 
 /-- Evaluating the recovered primitive data gives the entire independently transported native square. -/
 theorem primitiveMixed_roundtrip :
-    type_of% (fixedNerveLongComparison_roundtrip nativeMixed.hom 0 1 (by decide)) :=
+    fixedRawVerticalIsoEquiv chosen (sharedNames true) reducedData _ _ primitiveMixed =
+      eqToIso (fixedNerveRawEdge_arrow _ 0 1 (by decide)) ≪≫
+        fixedNerveNativeLongIso nativeMixed.hom 0 1 (by decide) ≪≫
+        (eqToIso (fixedNerveRawEdge_arrow _ 0 1 (by decide))).symm :=
   fixedNerveLongComparison_roundtrip nativeMixed.hom 0 1 (by decide)
+
+/-- Two evaluations of one component, with source and target made explicit. -/
+structure ComponentEvaluation {C : Type*} [Category* C] (X Y : C) where
+  raw : X ≅ Y
+  native : X ≅ Y
+  agrees : raw = native
+
+private def evaluateComponent {C D : Type*} [Category* C] [Category* D]
+    {F G : C ⥤ D} {α β : F ≅ G} (X : C) (h : α = β) :
+    ComponentEvaluation (F.obj X) (G.obj X) :=
+  ⟨α.app X, β.app X, congrArg (fun e => e.app X) h⟩
+
+/-- Compare the mixed raw edge to the independently transported native edge
+on the same original observation path. The two whole evaluated components
+have the same source and target and agree as isomorphisms. -/
+def mixedPathsEvaluation :=
+  evaluateComponent oneEdgePath
+    (fixedCoefficientContextPaths_paste chosen support reduction.op (A := data) (B := reducedData) rfl 1)
 
 /-- The actual primitive edge cannot enter the same proper context when its fixed value name is replaced by the state. -/
 theorem rejectsWrongPathSource :

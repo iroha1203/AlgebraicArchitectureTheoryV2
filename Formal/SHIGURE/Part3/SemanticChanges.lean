@@ -505,5 +505,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCoefficientContextPaths
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingObservationSortContext
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

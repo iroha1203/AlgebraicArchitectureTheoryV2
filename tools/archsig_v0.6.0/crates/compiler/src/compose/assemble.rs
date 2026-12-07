@@ -9,7 +9,7 @@ use crate::compose::assemble_nat::{
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    slot_keys_to_missing_slots,
+    make_undetermined_finding, slot_keys_to_missing_slots,
 };
 use archsig_eval::assemble::{AssembleStatus, AssembledSubject, assemble_snapshots};
 use archsig_eval::{
@@ -243,8 +243,8 @@ pub fn run_assemble(
                                 kind: FindingKind::Obstruction,
                                 severity: Severity::Blocking,
                                 code: "operation_naturality_conflict".to_owned(),
-                                title: op_conflict,
-                                detail: WireJson::Obj(Default::default()),
+                                title: op_conflict.clone(),
+                                detail: archsig_ir::finding_detail::detail_text(op_conflict),
                                 locations: Vec::new(),
                             }],
                             candidates: Vec::new(),
@@ -432,15 +432,13 @@ pub fn run_assemble(
                         interrupt_kind: None,
                         summary: "assembled global law evaluation depends on missing slot(s)"
                             .to_owned(),
-                        findings: vec![Finding {
-                            id: "f_asm_missing".to_owned(),
-                            kind: FindingKind::UndeterminedReason,
-                            severity: Severity::Blocking,
-                            code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                            title: "missing slot(s) in assembled snapshots".to_owned(),
-                            detail: WireJson::Obj(Default::default()),
-                            locations: Vec::new(),
-                        }],
+                        findings: vec![make_undetermined_finding(
+                            "f_asm_missing",
+                            UndeterminedCode::UnobservedDependency,
+                            "missing slot(s) in assembled snapshots",
+                            "assembled global law evaluation depends on missing slot(s)",
+                            &mslots,
+                        )],
                         candidates: Vec::new(),
                         missing_slots: mslots,
                         next_actions: vec![NextAction::RunCommand {

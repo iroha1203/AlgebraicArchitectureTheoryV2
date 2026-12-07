@@ -87,7 +87,7 @@
 | [Observation DSL・Workspace・Lock 仕様](inputs.md) | `archsig.workspace`、`.archmap` 文法（EBNF）、由来 3 分離、欠測／不在／競合候補／別名候補／解釈分岐／操作トレース、`archsig.lock` 安全管理と鮮度検証 |
 | [統一 Law DSL 仕様](law.md) | `.law` 文法（EBNF）、7 つの直交プリミティブ、純粋式・パターン・組み込み演算・型規則・結論注入禁止、旧 28 種 SHIGURE 専用 DSL 廃止の整理 |
 | [統一 IR・SHIGURE 向け自動変換・計算範囲](computations.md) | 統一アーキテクチャ IR、全 25 内部バックエンドへの SHIGURE 向け自動変換規則、適用条件検査、判定不能（`undetermined`）規律、50 項目 SHIGURE 計算上限、段階的キャッシュ再利用 |
-| [AI ネイティブ CLI・実行仕様](execution.md) | 全 15 コマンド（準備・保守 5・計算 6・照会/連携 2・情報 2）の厳密な構文・フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、`tla` 双方向ハブ連携 |
+| [AI ネイティブ CLI・実行仕様](execution.md) | 全 16 コマンド（準備・保守 5・計算 6・照会/連携 3・情報 2）の厳密な構文・フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、`tla` 双方向ハブ連携 |
 | [統一出力封筒と監査証跡](results.md) | `archsig.response/1` スキーマ、型付きハンドル、`findings[]`（自動行番号解決）、`next_actions[]`、`proof_scope`、`evidence.json`、`--human` 表示形式 |
 | [全 9 ユースケース適合基準と負例](validation.md) | 実践利用 9 ケースすべての E2E 適合シナリオ、負例（結論注入・欠測・ガード分岐・非線形・鮮度ずれ・上限超過・空ファイバー）の必須挙動 |
 

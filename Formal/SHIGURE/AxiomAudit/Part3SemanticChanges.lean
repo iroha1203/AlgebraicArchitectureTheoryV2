@@ -52,6 +52,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationFix
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationExamples
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathObservationOneEdge
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingSharedTheoryArrowExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRowTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetContextRowTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedContextAction
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCoefficientAction
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingTotalCellReadout
@@ -64,10 +66,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingJointTotalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedContextCells
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCoefficientContextPaths
-import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRowTransport
-import Formal.SHIGURE.Part3.SemanticChanges.NativeSetContextRowTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingObservationSortContext
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1027,6 +1030,18 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.jump_fixes_shared,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.mismatched,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.SharedTheoryArrowExamples.jump_rejects_shared,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.promote,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.total,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.base,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.stateValue,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.state,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.promote_id,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.promote_comp,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.total_id,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.total_comp,
+  SHIGURE.SemanticChanges.mapChanges_id_eq,
+  SHIGURE.SemanticChanges.mapChanges_comp_eq,
+  SHIGURE.SemanticChanges.StrictSetRowTransport.changeRows,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedContextSupport,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedContextSupport.id,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.FixedContextSupport.comp,
@@ -1095,18 +1110,6 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextPathsUnit_paste,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedContextPathsComposition_paste,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.fixedCoefficientContextPaths_paste,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.promote,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.total,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.base,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.stateValue,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.state,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.promote_id,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.promote_comp,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.total_id,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.total_comp,
-  SHIGURE.SemanticChanges.mapChanges_id_eq,
-  SHIGURE.SemanticChanges.mapChanges_comp_eq,
-  SHIGURE.SemanticChanges.StrictSetRowTransport.changeRows,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationSortContext.sorts,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationSortContext.selected,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.ObservationSortContext.inside,
@@ -1122,7 +1125,23 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.nativeMixed,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.primitiveMixed,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.primitiveMixed_roundtrip,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.rejectsWrongPathSource
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.ComponentEvaluation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.mixedPathsEvaluation,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.rejectsWrongPathSource,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedTwoEdgeExample.reducedData,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedTwoEdgeExample.contextThenCoefficient,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedTwoEdgeExample.coefficientThenContext,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedTwoEdgeExample.mixedComparison,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_eqToIso,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_symm,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_whiskerLeft,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_whiskerRight,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_associator,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_leftUnitor,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_rightUnitor,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_unique,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExamples.boolIdentity_transport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExamples.boolSwap_notTransport
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

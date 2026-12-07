@@ -1,6 +1,6 @@
 # AI ネイティブ CLI・実行仕様
 
-本書は、ArchSig v0.6.0 の CLI コマンド体系（全 15 コマンド）、共通フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、および外部形式手法（TLA+）連携の実行規約を定める。
+本書は、ArchSig v0.6.0 の CLI コマンド体系（全 16 コマンド）、共通フラグ、ハンドル連鎖、終了コード規約、協調中断、並列実行、および外部形式手法（TLA+）連携の実行規約を定める。
 
 旧版の `--ask 'id=shigure_...(Target,...)'` 文字列埋め込み構文、44 種の問い名、手動 SHA-256 取得コマンド（`digest`）および個別補助コマンド（`evidence`, `impact`, `reobserve`, `law-fibers`）は、すべて本仕様の統一コマンド体系へ統合・刷新する。
 
@@ -51,7 +51,7 @@
 
 ---
 
-## 3. コマンド一覧と完全仕様（全 15 コマンド）
+## 3. コマンド一覧と完全仕様（全 16 コマンド）
 
 ### 3.1 準備・保守コマンド（5 種）
 
@@ -156,11 +156,14 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 --optimize sco
 archsig solve --change BillingRules.adjust_discount --snapshot v1 \
   --future-req BillingRules.new_tax_rule [--req-dir tax_rate=1] [--compare-law AltRules]
 archsig solve --change BillingRules.adjust_discount --snapshot v1 --rational-relax
+archsig solve --change BillingRules.adjust_discount --snapshot v1 \
+  --why-not order1.discount=10
 ```
 
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
 * 解がない場合は `verdict: "refuted"` とし、解なしの検算証拠（`empty_witness`）に加え、自動で極小不成立制約群（`interaction`）や素数冪障害（`integer_obstruction`）を `findings[]` へ返す。
+* `--why-not <subject>.<field>=<value>[,...]`（反復・CSV 可）を指定すると、その特定割当案に対して `fix`（フィールド・`view`）・`allow`（範囲／整数有理素体・`invertible`）・`goal`・保存 `invariant` を短絡せず一括検査し、`why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` として却下理由（または有効時 `established`）を返す。`--diagnose` / `--optimize` / `--future-req` / `--rational-relax` / `--max-candidates` とは併用不可（exit `64`）。
 
 #### `archsig compose`
 複数担当モデルの統合・複数 PR の合流・公開境界補完・内部置換安全性・段階移行・解像度比較を一貫して扱う。
@@ -230,10 +233,15 @@ archsig diff v1 v2 --target BillingRules.non_negative_total
 
 ---
 
-### 3.3 証拠照会・外部形式手法ハブ（2 種）と情報コマンド（2 種）
+### 3.3 証拠照会・外部形式手法ハブ（3 種）と情報コマンド（2 種）
 
 #### `archsig show <handle> [--evidence] [--candidate INDEX]`
 * `.archsig/store/` に保存されたハンドル（`h_...`）の詳細・候補割当て・監査証跡（`evidence.json`）を抽出・表示する。
+
+#### `archsig explain <handle>[#<IDX>] [--candidate IDX]`
+* 保存済みハンドル（`h_...`）の根拠を `.archsig/store/` と `.archsig/evidence/` からオフライン照会する（ストア／証跡は変更しない）。
+* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（由来・アンカー・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline"`）・`explain_applicability`・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルは exit `65`）。
+* `-H` / `--human` 指定時は 4 セクション構造（Observed Facts & Sources / Applicability Checks / Backends & Evidence Summary / Re-evaluation & Verification）で整形表示する。
 
 #### `archsig tla export` / `archsig tla ingest`
 統一 IR から直接 TLA+（TLC）へ双方向接続する（詳細規約は [archsig_tla_bridge.md](../archsig_tla_bridge.md) と同期する）。Law ファイル指定のグローバルフラグ `--law PATH` と衝突しないよう、対象 Law モジュール名は `--law-module MODULE` で指定する。
@@ -262,7 +270,7 @@ archsig tla ingest --mapping .archsig/tla/cand_a/tla-mapping.json \
 
 #### `archsig version` / `archsig help [COMMAND]` / `<COMMAND> --help` (`-h`)
 * バージョン（`0.6.0`・仕様識別子 `archsig/0.6.0`）と各コマンドのヘルプを返す。
-* 全 15 コマンド（`archsig tla export --help` / `archsig tla ingest --help` を含む）で `--help` / `-h` を受理し、モード別の利用可能オプションを終了コード `0` で表示する。
+* 全 16 コマンド（`archsig tla export --help` / `archsig tla ingest --help` を含む）で `--help` / `-h` を受理し、モード別の利用可能オプションを終了コード `0` で表示する。
 * 各計算コマンドで選択された実行モードと両立しないモード外フラグ（例: `--closed-scope` 無しの `--expose`/`--change`、`--all-words` 無しの `--dual-probe`、`--aliases` 無しの `--expose` 等）は黙殺せず、終了コード `64`（`conflicting_flags`）で拒否する。
 
 ---

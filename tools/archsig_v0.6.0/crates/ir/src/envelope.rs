@@ -530,14 +530,15 @@ impl ResponseEnvelope {
         }
 
         let expect_compute_fields = is_compute_command && self.verdict.is_compute_outcome();
-        let is_show = self.command == "show" && self.verdict == Verdict::Established;
+        let is_show_or_explain =
+            matches!(self.command.as_str(), "show" | "explain") && self.verdict == Verdict::Established;
         if expect_compute_fields {
             if self.handle.is_none() || self.evidence_ref.is_none() || self.proof_scope.is_none() {
                 return Err(IrError::invalid_envelope(
                     "compute outcome must populate `handle`, `evidence_ref`, and `proof_scope`",
                 ));
             }
-        } else if !is_show
+        } else if !is_show_or_explain
             && (self.handle.is_some() || self.evidence_ref.is_some() || self.proof_scope.is_some())
         {
             return Err(IrError::invalid_envelope(
@@ -545,7 +546,7 @@ impl ResponseEnvelope {
             ));
         }
 
-        if !(is_show && self.candidates.len() == 1) {
+        if !(is_show_or_explain && self.candidates.len() == 1) {
             for (idx, c) in self.candidates.iter().enumerate() {
                 if c.index != idx {
                     return Err(IrError::invalid_envelope(format!(
@@ -556,7 +557,11 @@ impl ResponseEnvelope {
             }
         }
 
-        if !is_show {
+        for f in &self.findings {
+            crate::finding_detail::validate_finding_detail(f)?;
+        }
+
+        if !is_show_or_explain {
             let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
             let has_empty_finding = self.findings.iter().any(|f| f.code == empty_code);
             if let Some(ps) = &self.proof_scope {

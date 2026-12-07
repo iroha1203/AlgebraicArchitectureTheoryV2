@@ -7,6 +7,7 @@ pub(crate) mod inv_support;
 pub(crate) mod plan_obs;
 pub(crate) mod poly_lower;
 pub(crate) mod shigure_bridge;
+pub(crate) mod shigure_silence;
 pub(crate) mod snapshot_ref_graph;
 pub(crate) mod solve;
 pub(crate) mod triage;
@@ -20,9 +21,17 @@ pub use diff::{
 pub use inv_support::DepAnalysisMode;
 pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use shigure_bridge::CompileCtx;
-pub use solve::{SolveRequest, compile_and_run_solve};
+pub use solve::{SolveRequest, WhyNotAssignment, compile_and_run_solve};
 pub use triage::{
     TriageRequest, compile_and_run_triage, compile_and_run_triage_with_dep_mode,
     compile_and_run_triage_with_jobs,
 };
 pub use verify::{VerifyRequest, compile_and_run_verify, compile_and_run_verify_with_jobs};
+
+/// 指定スナップショット名（未指定時は IR 内の単一/デフォルトスナップショット）を解決する。
+pub fn resolve_target_snapshot_for_ir(
+    ir: &archsig_ir::UnifiedIr,
+    snapshot: Option<&str>,
+) -> archsig_ir::IrResult<String> {
+    archsig_eval::resolve_target_snapshot(ir, snapshot).map_err(shigure_bridge::eval_err_to_ir)
+}

@@ -20,6 +20,9 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
         );
     }
     let _ = writeln!(out, "Summary: {}", env.summary);
+    if env.command == "explain" && env.verdict == archsig_ir::Verdict::Established {
+        return render_explain_human(&mut out, env);
+    }
     if let Some(ik) = env.interrupt_kind {
         let _ = writeln!(out, "Interrupt: {}", ik.as_str());
     }
@@ -222,4 +225,127 @@ fn compact_wire(v: &WireJson) -> String {
             v.to_canonical_json_line()
         }
     }
+}
+
+fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
+    for f in &env.findings {
+        let Ok(dmap) = f.detail.as_obj("explain.detail") else {
+            continue;
+        };
+        match f.code.as_str() {
+            "explain_observed_facts" => {
+                let sync = dmap.get("ir_sync").map(compact_wire).unwrap_or_default();
+                let count = dmap.get("fact_count").map(compact_wire).unwrap_or_default();
+                let _ = writeln!(
+                    out,
+                    "\n1. Observed Facts & Sources (count={count}, ir_sync={sync}):"
+                );
+                if let Some(WireJson::Arr(facts)) = dmap.get("facts") {
+                    for fact in facts {
+                        if let WireJson::Obj(fo) = fact {
+                            let snap = fo.get("snapshot").map(compact_wire).unwrap_or_default();
+                            let subj = fo.get("subject").map(compact_wire).unwrap_or_default();
+                            let fld = fo.get("field").map(compact_wire).unwrap_or_default();
+                            let val = fo.get("value").map(compact_wire).unwrap_or_default();
+                            let om = fo.get("origin_mode").map(compact_wire).unwrap_or_default();
+                            let ok = fo.get("origin_kind").map(compact_wire).unwrap_or_default();
+                            let oid = fo.get("origin_id").map(compact_wire).unwrap_or_default();
+                            let loc = match (fo.get("path"), fo.get("line_start"), fo.get("line_end"))
+                            {
+                                (
+                                    Some(WireJson::Str(p)),
+                                    Some(WireJson::Nat(ls)),
+                                    Some(WireJson::Nat(le)),
+                                ) => format!(" at {p}:{ls}-{le}"),
+                                (Some(WireJson::Str(p)), _, _) => format!(" at {p}"),
+                                _ => String::new(),
+                            };
+                            let _ = writeln!(
+                                out,
+                                "   - @{snap}/{subj}.{fld} = {val} [{om} / {ok}, origin={oid}]{loc}"
+                            );
+                        }
+                    }
+                }
+            }
+            "explain_applicability" => {
+                let sat = dmap
+                    .get("applicability_satisfied")
+                    .map(compact_wire)
+                    .unwrap_or_default();
+                let _ = writeln!(out, "\n2. Applicability Checks (satisfied={sat}):");
+                if let Some(WireJson::Arr(checks)) = dmap.get("checks") {
+                    for ch in checks {
+                        if let WireJson::Obj(co) = ch {
+                            let name = co.get("name").map(compact_wire).unwrap_or_default();
+                            let passed = matches!(co.get("passed"), Some(WireJson::Bool(true)));
+                            let detail = co.get("detail").map(compact_wire).unwrap_or_default();
+                            let tag = if passed { "PASS" } else { "FAIL" };
+                            let _ = writeln!(out, "   - [{tag}] {name}: {detail}");
+                        }
+                    }
+                }
+            }
+            "explain_backend_and_evidence" => {
+                let _ = writeln!(out, "\n3. Backends & Evidence Summary:");
+                if let Some(WireJson::Arr(reasons)) = dmap.get("backend_reasons") {
+                    for r in reasons {
+                        if let WireJson::Obj(ro) = r {
+                            let bk = ro.get("backend").map(compact_wire).unwrap_or_default();
+                            let rs = ro.get("reason").map(compact_wire).unwrap_or_default();
+                            let _ = writeln!(out, "   - backend `{bk}`: {rs}");
+                        }
+                    }
+                }
+                if let Some(WireJson::Obj(cs)) = dmap.get("certificate_summaries") {
+                    for (k, v) in cs {
+                        let _ = writeln!(out, "   - certificate `{k}`: {}", compact_wire(v));
+                    }
+                }
+                if let Some(WireJson::Str(cav)) = dmap.get("caveat")
+                    && !cav.is_empty()
+                {
+                    let _ = writeln!(out, "   - caveat: {cav}");
+                }
+            }
+            "explain_reevaluation" => {
+                let rv = dmap
+                    .get("reevaluation_verified")
+                    .map(compact_wire)
+                    .unwrap_or_default();
+                let sv = dmap
+                    .get("stored_verdict")
+                    .map(compact_wire)
+                    .unwrap_or_default();
+                let cc = dmap
+                    .get("candidate_count")
+                    .map(compact_wire)
+                    .unwrap_or_default();
+                let _ = writeln!(
+                    out,
+                    "\n4. Re-evaluation & Verification (verified={rv}, stored_verdict={sv}, candidates={cc}):"
+                );
+                if let Some(re) = dmap.get("reevaluation") {
+                    let _ = writeln!(out, "   - reevaluation: {}", compact_wire(re));
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(ps) = &env.proof_scope {
+        let backends: Vec<&str> = ps.backends_used.iter().map(|b| b.as_str()).collect();
+        let _ = writeln!(
+            out,
+            "\nScope: {} | backends=[{}] | freshness={} | bounded={} | verified={}",
+            ps.scope_kind.as_str(),
+            backends.join(", "),
+            ps.source_freshness.as_str(),
+            ps.bounded,
+            ps.reevaluation_verified
+        );
+    }
+    if let (Some(er), Some(h)) = (&env.evidence_ref, &env.handle) {
+        let _ = writeln!(out, "Evidence: {er} (handle={h})");
+    }
+    out.trim_end().to_owned()
 }

@@ -1,6 +1,6 @@
 # ArchSig Manual (English)
 
-This is the complete user manual for ArchSig v0.6.0. It guides you from core concepts and AI agent operation via the bundled SKILL (`skills/archsig-observe/`) to Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, `archsig.lock`), all 15 CLI commands, the `archsig.response/1` envelope, 9 practical workflows, and troubleshooting.
+This is the complete user manual for ArchSig v0.6.0. It guides you from core concepts and AI agent operation via the bundled SKILL (`skills/archsig-observe/`) to Unified DSL inputs (`archsig.workspace`, `*.atoms`, `*.law`, `*.archmap`, `archsig.lock`), all 16 CLI commands, the `archsig.response/1` envelope, 9 practical workflows, and troubleshooting.
 
 [日本語マニュアル](../ja/README.md) | [Language Selection](../README.md)
 
@@ -13,7 +13,7 @@ This is the complete user manual for ArchSig v0.6.0. It guides you from core con
 | 3 | [Using the Bundled SKILL (`archsig-observe`)](03-bundled-skill.md) | SKILL-first operation, four-part task framing, the standard four-step workflow, and the four human decision gates |
 | 4 | [Inputs, Outputs & How to Read Results](04-inputs-and-outputs.md) | Unified DSL inputs (`archsig.workspace`, `.atoms`, `.law`, `.archmap`, `archsig.lock`), `archsig.response/1`, 10 exit codes, `evidence.json`, and `-H` human rendering |
 | 5 | [Practical Use Cases](05-use-cases.md) | Nine concrete playbooks covering basic rules, partial evaluation & safe schemes, repair optimization & future requirements, freshness & impact diff, source conflict triage, multi-team & PR composition, polyglot alias analysis, TLA+ round-trip, and adaptive observation / integer obstructions |
-| 6 | [CLI Command Reference](06-cli-and-queries.md) | All 15 CLI commands, common global flags, handle chaining (`h_...#0`), and goal-driven automatic backend selection |
+| 6 | [CLI Command Reference](06-cli-and-queries.md) | All 16 CLI commands, common global flags, handle chaining (`h_...#0`), and goal-driven automatic backend selection |
 | 7 | [Troubleshooting, Boundaries & Glossary](07-troubleshooting.md) | All 26 `UndeterminedCode` reasons and remedies, 5 non-confusion rules, all 50 SHIGURE calculation limits, common errors, and EN/JA terminology |
 
 ## Suggested Reading Paths

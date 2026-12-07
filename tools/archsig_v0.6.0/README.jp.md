@@ -159,7 +159,7 @@ archsig solve --change LayerRules.redirect_target --snapshot v1 -H
 - [第 3 章: 同梱 SKILL（`archsig-observe`）ガイド](manual/ja/03-bundled-skill.md)
 - [第 4 章: 入出力の仕組みと読み方](manual/ja/04-inputs-and-outputs.md)
 - [第 5 章: 実践利用ケース集（全 9 シナリオ）](manual/ja/05-use-cases.md)
-- [第 6 章: CLI コマンドリファレンス（全 15 コマンド）](manual/ja/06-cli-and-queries.md)
+- [第 6 章: CLI コマンドリファレンス（全 16 コマンド）](manual/ja/06-cli-and-queries.md)
 - [第 7 章: トラブルシューティング・制約・用語集](manual/ja/07-troubleshooting.md)
 
 ### 同梱 SKILL

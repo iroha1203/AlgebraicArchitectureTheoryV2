@@ -1,6 +1,6 @@
 ---
 name: archsig-observe
-description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Unified DSL inputs (archsig.workspace, .atoms, .law, .archmap) with provenance anchors, bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 15 ArchSig CLI commands (including `tla export`/`ingest`), and structural assets. Use when asked to model architecture semantics, verify design rules against code, explore repairs or staged migrations, triage conflicting sources, check TLA+ reachability, or re-verify changes with ArchSig.
+description: Read a repository's implementation and requirement sources to create, reuse, or update ArchSig 0.6.0 Unified DSL inputs (archsig.workspace, .atoms, .law, .archmap) with provenance anchors, bulk or incremental `archsig record`, strict `archsig lock` freshness recovery, all 16 ArchSig CLI commands (including `explain` and `tla export`/`ingest`), and structural assets. Use when asked to model architecture semantics, verify design rules against code, explore repairs or staged migrations, triage conflicting sources, check TLA+ reachability, or re-verify changes with ArchSig.
 compatibility: Requires a single archsig 0.6.0 binary (semantics archsig/0.6.0) matching the host OS/CPU. No Python runtime required for core operation.
 ---
 
@@ -42,7 +42,7 @@ Load only the reference guide needed for the current step:
 
 | Task | Reference |
 | --- | --- |
-| All 15 CLI commands, flags, `archsig.response/1`, 10 exit codes, 4-category recovery playbook for all 26 `UndeterminedCode`s, `--limit KEY=N` | [CLI Workflow](references/cli-workflow.md) |
+| All 16 CLI commands, flags, `archsig.response/1`, 10 exit codes, 4-category recovery playbook for all 26 `UndeterminedCode`s, `--limit KEY=N` | [CLI Workflow](references/cli-workflow.md) |
 | Unified DSL grammar & complete `Ref`/`Owned`/`arrow`/`Set`/`Map`/`forall`/`match` examples, 7 Law primitives, contextual field names, `fmt` | [Unified Inputs and DSL](references/inputs-and-dsl.md) |
 | Natural-language goal -> DSL & command chain routing across the 6 compute commands | [Goal Routing and SHIGURE Operation](references/shigure-routing.md) |
 | Usage-context observation, 4-stage `lock` recovery (`--relocate` vs `--anchor` `--rehash`), `diff --impact` / `diff s1 s2` | [Observation Discipline](references/observation-discipline.md) |

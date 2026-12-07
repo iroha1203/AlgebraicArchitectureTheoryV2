@@ -18,8 +18,8 @@ pub(crate) use crate::poly_lower::polyexpr_to_affine_row;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, make_cache_key, map_shigure_verdict,
-    map_silence_reason, shigure_checks_to_ir, slot_keys_to_missing_slots,
-    try_load_cached_compute,
+    map_silence_reason, shigure_checks_to_ir, silence_reason_to_finding_detail,
+    slot_keys_to_missing_slots, try_load_cached_compute,
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
@@ -366,15 +366,6 @@ pub(crate) fn handle_compose_shigure_outcome(
         if summary.is_empty() {
             summary = detail.clone();
         }
-        findings.push(Finding {
-            id: "f_compose_undet".to_owned(),
-            kind: FindingKind::UndeterminedReason,
-            severity: Severity::Blocking,
-            code: code.as_str().to_owned(),
-            title: detail.clone(),
-            detail: reason.to_json(),
-            locations: Vec::new(),
-        });
         if let SilenceReason::UnobservedDependency { slots } = reason {
             let mut key_set = BTreeSet::new();
             let sid_default = snap_id.unwrap_or("");
@@ -392,6 +383,15 @@ pub(crate) fn handle_compose_shigure_outcome(
             }
             missing_slots = slot_keys_to_missing_slots(ctx.ir, sid_default, &key_set);
         }
+        findings.push(Finding {
+            id: "f_compose_undet".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: code.as_str().to_owned(),
+            title: detail.clone(),
+            detail: silence_reason_to_finding_detail(reason, &missing_slots),
+            locations: Vec::new(),
+        });
         next_actions.extend(acts);
         if next_actions.is_empty() && code == UndeterminedCode::ResourceLimitExceeded {
             next_actions = build_limit_actions_from_code(ctx.ir, code, &detail);
@@ -481,7 +481,7 @@ pub(crate) fn finalize_compose_undet(
                 severity: Severity::Blocking,
                 code: args.code.as_str().to_owned(),
                 title: args.detail.clone(),
-                detail: WireJson::obj([("code", WireJson::Str(args.code.as_str().to_owned()))]),
+                detail: archsig_ir::finding_detail::undetermined_detail(args.code, &args.detail),
                 locations: args.locations,
             }],
             candidates: Vec::new(),

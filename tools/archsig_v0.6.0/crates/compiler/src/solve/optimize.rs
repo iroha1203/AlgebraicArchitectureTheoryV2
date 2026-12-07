@@ -513,8 +513,23 @@ fn finalize_opt_undet(args: OptUndetArgs<'_>) -> IrResult<(ResponseEnvelope, Evi
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
                 code: code.as_str().to_owned(),
-                title: detail,
-                detail: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail_with_extras(
+                    code,
+                    detail,
+                    &[
+                        ("change", WireJson::Str(ch.qname.clone())),
+                        (
+                            "missing_slots",
+                            WireJson::Arr(
+                                crate::shigure_bridge::missing_slot_labels(&mslots)
+                                    .into_iter()
+                                    .map(WireJson::Str)
+                                    .collect(),
+                            ),
+                        ),
+                    ],
+                ),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
