@@ -1,0 +1,365 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescent
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalPointModels
+universe u
+noncomputable section
+/-! Private carrier-point readout of the same actual sheaf total arrows.
+This part is intended inside the existing global leaf, before RawPairwiseGL.
+-/
+namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
+open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
+open scoped CategoryTheory.Pseudofunctor.StrongTrans
+
+private theorem sheaf_pullback_carrier {X : Scheme.{u}} {T U : PolynomialTheory.{u}}
+    (f : T ⟶ U) (B : LocallyFreePolynomialModels X U.obj) :
+    (((sheafPolynomialDiagramSemantics X).map f.op.toLoc).toFunctor.obj B).str.carrier =
+      B.str.carrier ∘ Theory.sortMap f.hom := by
+  change ((LocallyFreePolynomialModels.PolynomialTheory.modelPullback f).obj B).str.carrier = _
+  exact Quotient.inductionOn
+    (motive := fun q : T.obj ⟶ U.obj =>
+      ((LocallyFreePolynomialModels.PolynomialTheory.modelPullback (X := X)
+        (ObjectProperty.homMk q : T ⟶ U)).obj B).str.carrier =
+          B.str.carrier ∘ Theory.sortMap q)
+    f.hom (fun _ => rfl)
+
+private abbrev SheafPoints {X Y : Scheme.{u}} (g : Y ⟶ X)
+    (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :=
+  Σ s : A.base.obj.signature.SortType, ModulePoint (A.fiber.str.carrier s) g
+
+private def sheafPointMap {X Y : Scheme.{u}} (g : Y ⟶ X)
+    {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (f : A ⟶ B) :
+    SheafPoints g A → SheafPoints g B
+  | ⟨s, x⟩ => ⟨Theory.sortMap f.base.hom s,
+      cast (congrArg (fun E : X.Modules => ModulePoint E g)
+        (congrFun (sheaf_pullback_carrier f.base B.fiber) s))
+        (x ≫ (Scheme.Modules.pullback g).map (f.fiber.onSort s))⟩
+
+private theorem sheafPointMap_representative {X Y : Scheme.{u}} (g : Y ⟶ X)
+    {T U : PolynomialTheory.{u}}
+    (A : LocallyFreePolynomialModels X T.obj) (B : LocallyFreePolynomialModels X U.obj)
+    (i : Interpretation T.obj U.obj) (f : A ⟶ B.interpretationPullback i)
+    (s : T.obj.signature.SortType) (x : ModulePoint (A.str.carrier s) g) :
+    sheafPointMap g (A := ⟨T, A⟩) (B := ⟨U, B⟩)
+      ⟨ObjectProperty.homMk (Theory.ofInterpretation i), f⟩ ⟨s, x⟩ =
+      ⟨i.onSort s, x ≫ (Scheme.Modules.pullback g).map (f.onSort s)⟩ := rfl
+
+private theorem sheaf_total_state_id {X : Scheme.{u}}
+    (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :
+    (𝟙 A : A ⟶ A).fiber =
+      eqToHom ((congrArg
+        (fun F : LocallyFreePolynomialModels X A.base.obj ⥤ LocallyFreePolynomialModels X A.base.obj =>
+          F.obj A.fiber)
+        (LocallyFreePolynomialModels.PolynomialTheory.modelPullback_id A.base)).symm) := by
+  rw [Pseudofunctor.CoGrothendieck.categoryStruct_id_fiber]
+  simp only [Functor.toPseudoFunctor'_mapId, eqToIso.inv, Cat.eqToHom_app]
+
+private theorem sheaf_total_state_comp {X : Scheme.{u}}
+    {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
+    (f : A ⟶ B) (h : B ⟶ C) :
+    (f ≫ h).fiber = f.fiber ≫
+      (LocallyFreePolynomialModels.PolynomialTheory.modelPullback f.base).map h.fiber ≫
+        eqToHom ((congrArg
+          (fun F : LocallyFreePolynomialModels X C.base.obj ⥤ LocallyFreePolynomialModels X A.base.obj =>
+            F.obj C.fiber)
+          (LocallyFreePolynomialModels.PolynomialTheory.modelPullback_comp f.base h.base)).symm) := by
+  rw [Pseudofunctor.CoGrothendieck.categoryStruct_comp_fiber]
+  simp only [Functor.toPseudoFunctor'_mapComp, eqToIso.inv, Cat.eqToHom_app]
+  rfl
+
+private theorem sheaf_row_comp_onSort {X : Scheme.{u}} (T : PolynomialTheory.{u})
+    {A B C : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩}
+    (f : A ⟶ B) (h : B ⟶ C) (s : T.obj.signature.SortType) :
+    (@CategoryStruct.comp ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩)
+      ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩).str.toCategoryStruct
+      A B C f h).onSort s = f.onSort s ≫ h.onSort s := rfl
+
+private theorem sheaf_row_eqToHom_onSort {X : Scheme.{u}} (T : PolynomialTheory.{u})
+    {A B : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩} (same : A = B)
+    (s : T.obj.signature.SortType) :
+    (@eqToHom ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩)
+      ((sheafPolynomialDiagramSemantics X).obj ⟨op T⟩).str.toCategoryStruct A B same).onSort s =
+      eqToHom (congrArg (fun M : (sheafPolynomialDiagramSemantics X).obj ⟨op T⟩ =>
+        M.str.carrier s) same) := by
+  cases same
+  rfl
+
+private theorem sheafPointMap_id {X Y : Scheme.{u}} (g : Y ⟶ X)
+    (A : TotalCategory (sheafPolynomialDiagramSemantics X)) :
+    sheafPointMap g (𝟙 A) = id := by
+  funext ⟨s, x⟩
+  change (⟨s, _⟩ : SheafPoints g A) = ⟨s, x⟩
+  apply congrArg (fun x : ModulePoint (A.fiber.str.carrier s) g =>
+    (⟨s, x⟩ : SheafPoints g A))
+  rw [sheaf_total_state_id, sheaf_row_eqToHom_onSort]
+  simp only [eqToHom_refl, Functor.map_id, Category.comp_id, cast_eq]
+
+private theorem sheafPointMap_comp {X Y : Scheme.{u}} (g : Y ⟶ X)
+    {A B C : TotalCategory (sheafPolynomialDiagramSemantics X)}
+    (f : A ⟶ B) (h : B ⟶ C) :
+    sheafPointMap g (f ≫ h) = sheafPointMap g h ∘ sheafPointMap g f := by
+  rcases A with ⟨T, A⟩
+  rcases B with ⟨U, B⟩
+  rcases C with ⟨V, C⟩
+  rcases f with ⟨⟨a⟩, f⟩
+  rcases h with ⟨⟨b⟩, h⟩
+  revert f h
+  refine Quotient.inductionOn₂ a b ?_
+  intro i j f h
+  funext ⟨s, x⟩
+  simp only [Function.comp_apply, sheafPointMap]
+  rw [sheaf_total_state_comp]
+  refine Sigma.ext ?_ ?_
+  · exact congrFun (Theory.sortMap_comp (Theory.ofInterpretation i) (Theory.ofInterpretation j)) s
+  · apply heq_of_eq
+    simp only [sheaf_row_comp_onSort, sheaf_row_eqToHom_onSort,
+      Functor.map_comp, eqToHom_refl,
+      Category.comp_id, Category.assoc, cast_eq]
+    rfl
+
+private def sheafPointFunctor {X Y : Scheme.{u}} (g : Y ⟶ X) :
+    TotalCategory (sheafPolynomialDiagramSemantics X) ⥤ Type u where
+  obj := SheafPoints g
+  map := sheafPointMap g
+  map_id := sheafPointMap_id g
+  map_comp := sheafPointMap_comp g
+
+end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+/-! Direct point readout of the original pathFamily. No D3 import is used. -/
+namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
+open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
+open PolynomialCandidatePointLocal
+
+section SpecPathReading
+variable {k R : Type u} [CommRing k] [CommRing R]
+    (P : PolynomialDiagramSpec k) (D : NaturalDiagramData P R)
+
+/-- Each path is the existing free path action of the same reconstructed
+actual sheaf edges, on the same reconstructed vertex models. -/
+private def realizedPaths : Paths P.shape.Vertex ⥤
+    TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of R))) :=
+  Paths.lift {
+    obj v := ⟨polynomialCandidateVertexTheory P v,
+      LocallyFreePolynomialModels.ofBounded (Realization.model D v)⟩
+    map e := boundedSheafPolynomialPrimitiveEdge
+      (S := polynomialCandidateVertexTheory P _) (T := polynomialCandidateVertexTheory P _)
+      (P.interpretation ⟨_, _, e⟩) (Realization.model D _) (Realization.model D _)
+      (Realization.edge D ⟨_, _, e⟩) }
+
+variable (S : Type u) [CommRing S] [Algebra R S]
+
+private def rawPathValue {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    (Σ s, Fin (P.rank a s) → S) → (Σ s, Fin (P.rank b s) → S)
+  | ⟨s, x⟩ => ⟨(P.pathInterpretation p).onSort s, (D.pathFamily p).app S s x⟩
+
+private theorem rawPathValue_nil (a : P.shape.Vertex) :
+    rawPathValue P D S (Quiver.Path.nil : Quiver.Path a a) = id := by
+  funext ⟨s, x⟩
+  rfl
+
+private theorem rawPathValue_cons {a b c : P.shape.Vertex} (p : Quiver.Path a b) (e : b ⟶ c) :
+    rawPathValue P D S (p.cons e) =
+      (fun z : Σ s, Fin (P.rank b s) → S =>
+        (⟨(P.interpretation ⟨b, c, e⟩).onSort z.1, (D.edge ⟨b, c, e⟩).val.app S z.1 z.2⟩ :
+          Σ s, Fin (P.rank c s) → S)) ∘ rawPathValue P D S p := by
+  funext ⟨s, x⟩
+  apply congrArg (fun z => (⟨(P.interpretation ⟨b, c, e⟩).onSort
+    ((P.pathInterpretation p).onSort s), z⟩ : Σ s, Fin (P.rank c s) → S))
+  exact NaturalLinearStateFamily.comp_app (D.edge ⟨b, c, e⟩).val (D.pathFamily p) S s x
+
+private def realizedPointCoordinates (v : P.shape.Vertex) :
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    SheafPoints (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+      ((realizedPaths P D).obj v) ≃ (Σ s, Fin (P.rank v s) → S) := by
+  letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+    (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+  exact Equiv.sigmaCongrRight (fun s => freeChartCarrierPointEquiv (P.rank v)
+    (Realization.model D v).str.carrier (Realization.frame D v) S s)
+
+private theorem realizedGenerator_points (e : P.shape.Edge) :
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    ∀ y : SheafPoints (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+        ((realizedPaths P D).obj e.1),
+      realizedPointCoordinates P D S e.2.1
+        (sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+          ((realizedPaths P D).map e.2.2.toPath) y) =
+        (fun z : Σ s, Fin (P.rank e.1 s) → S =>
+          (⟨(P.interpretation e).onSort z.1, (D.edge e).val.app S z.1 z.2⟩ :
+            Σ s, Fin (P.rank e.2.1 s) → S))
+          (realizedPointCoordinates P D S e.1 y) := by
+  letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+    (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+  intro ⟨s, y⟩
+  rw [Paths.lift_toPath]
+  change (⟨(P.interpretation e).onSort s,
+    freeChartCarrierPointEquiv (P.rank e.2.1) (Realization.model D e.2.1).str.carrier
+      (Realization.frame D e.2.1) S ((P.interpretation e).onSort s)
+        (y ≫ (Scheme.Modules.pullback
+          (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)).map
+            ((Realization.edge D e).onSort s))⟩ : (Σ s, Fin (P.rank e.2.1 s) → S)) =
+      ⟨(P.interpretation e).onSort s, (D.edge e).val.app S s
+        (freeChartCarrierPointEquiv (P.rank e.1) (Realization.model D e.1).str.carrier
+          (Realization.frame D e.1) S s y)⟩
+  apply congrArg (fun z => (⟨(P.interpretation e).onSort s, z⟩ :
+    (Σ s, Fin (P.rank e.2.1 s) → S)))
+  have h := specFreeChartCarrierNaturalsEquiv_point
+    (P.rank e.1) (P.rank e.2.1)
+    (Realization.model D e.1).str.carrier (Realization.model D e.2.1).str.carrier
+    (Realization.frame D e.1) (Realization.frame D e.2.1)
+    (P.interpretation e).onSort (Realization.edge D e).onSort S s y
+  rw [Realization.edge_family D e] at h
+  exact h.symm
+
+/-- The same actual sheaf path reads its original pathFamily on every
+coefficient algebra and every original labelled state. -/
+private theorem realizedPath_points {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    ∀ y : SheafPoints (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+        ((realizedPaths P D).obj a),
+      realizedPointCoordinates P D S b
+        (sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+          ((realizedPaths P D).map p) y) =
+        rawPathValue P D S p
+          (realizedPointCoordinates P D S a y) := by
+  letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+    (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+  intro y
+  induction p with
+  | nil =>
+      rw [show (realizedPaths P D).map Quiver.Path.nil = 𝟙 _ from
+        (realizedPaths P D).map_id _, sheafPointMap_id, rawPathValue_nil]
+      rfl
+  | @cons b c p e ih =>
+      change realizedPointCoordinates P D S c
+        (sheafPointMap _
+          (((realizedPaths P D).map p) ≫
+            (realizedPaths P D).map (Quiver.Hom.toPath e)) y) = _
+      rw [sheafPointMap_comp, Function.comp_apply, realizedGenerator_points P D S ⟨b, c, e⟩,
+        rawPathValue_cons, Function.comp_apply, ih]
+
+private theorem realizedPath_base {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    ((realizedPaths P D).map p).base =
+      (ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation p)) :
+        polynomialCandidateVertexTheory P a ⟶ polynomialCandidateVertexTheory P b) := by
+  induction p with
+  | nil =>
+      change 𝟙 _ = ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation Quiver.Path.nil))
+      rw [P.pathInterpretation_nil]
+      rfl
+  | @cons b c p e ih =>
+      change (((realizedPaths P D).map p) ≫
+        ((realizedPaths P D).map (Quiver.Hom.toPath e))).base = _
+      rw [Pseudofunctor.CoGrothendieck.categoryStruct_comp_base, ih]
+      rw [P.pathInterpretation_cons]
+      rfl
+
+end SpecPathReading
+end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+/-! Reflection of the original point relations on the same actual sheaf paths.
+All declarations are local to the existing global leaf. -/
+namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
+open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
+open PolynomialCandidatePointLocal
+
+section PointReflection
+variable {k R : Type u} [CommRing k] [CommRing R]
+    (P : PolynomialDiagramSpec k) (D : NaturalDiagramData P R)
+
+private theorem realized_hom_ext {a b : P.shape.Vertex}
+    {f h : (realizedPaths P D).obj a ⟶ (realizedPaths P D).obj b}
+    (hb : f.base = h.base)
+    (hp : ∀ (S : Type u) [CommRing S] [Algebra R S],
+      letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+        (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+      sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S) f =
+        sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S) h) : f = h := by
+  rcases f with ⟨⟨i⟩, f⟩
+  rcases h with ⟨⟨j⟩, h⟩
+  change (ObjectProperty.homMk i : polynomialCandidateVertexTheory P a ⟶
+    polynomialCandidateVertexTheory P b) = ObjectProperty.homMk j at hb
+  have ij : i = j := congrArg (fun q => q.hom) hb
+  cases ij
+  have states : f = h := by
+    revert f h hp
+    refine Quotient.inductionOn i ?_
+    intro i f h hp
+    apply LocallyFreePolynomialModels.Hom.ext
+    apply (specFreeChartCarrierNaturalsEquiv (P.rank a) (P.rank b)
+      (Realization.model D a).str.carrier (Realization.model D b).str.carrier
+      (Realization.frame D a) (Realization.frame D b) i.onSort).injective
+    apply NaturalLinearStateFamily.ext
+    intro S inst alg s x
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    let E := freeChartCarrierPointEquiv (P.rank a) (Realization.model D a).str.carrier
+      (Realization.frame D a) S s
+    obtain ⟨y, hy⟩ := E.surjective x
+    have points := congrFun (hp S) (⟨s, y⟩ :
+      SheafPoints (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+        ((realizedPaths P D).obj a))
+    rw [sheafPointMap_representative, sheafPointMap_representative] at points
+    have maps : y ≫ (Scheme.Modules.pullback
+        (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)).map (f.onSort s) =
+      y ≫ (Scheme.Modules.pullback
+        (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)).map (h.onSort s) :=
+      eq_of_heq (Sigma.mk.inj points).2
+    rw [← hy]
+    rw [specFreeChartCarrierNaturalsEquiv_point, specFreeChartCarrierNaturalsEquiv_point, maps]
+  cases states
+  rfl
+
+end PointReflection
+
+section OriginalRelations
+variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
+    (P : PolynomialDiagramSpec k) (D : SemanticDiagram P R)
+
+private theorem rawPathValue_relation (r : P.shape.RelationName)
+    (S : Type u) [CommRing S] [Algebra R S] :
+    rawPathValue P D.toNaturalDiagramData S (P.shape.left r) =
+      rawPathValue P D.toNaturalDiagramData S (P.shape.right r) := by
+  have sorts := (P.relationTyping r).onSort_eq
+  let L := D.toNaturalDiagramData.pathFamily (P.shape.left r)
+  let K := D.toNaturalDiagramData.pathFamily (P.shape.right r)
+  have same : ∀ (s : (P.signature (P.shape.source r)).SortType)
+      (x : Fin (P.rank (P.shape.source r) s) → S)
+      (j : Fin (P.rank (P.shape.target r) ((P.pathInterpretation (P.shape.left r)).onSort s))),
+      L.app S s x j = K.app S s x
+        (Fin.cast (congrArg (P.rank (P.shape.target r)) (congrFun sorts s)) j) := D.relations r S
+  have transport {σ τ : Type u} (m : σ → ℕ) (n : τ → ℕ)
+      {f g : σ → τ} (eq : f = g)
+      (L : NaturalLinearStateFamily R f m n) (K : NaturalLinearStateFamily R g m n)
+      (points : ∀ (s : σ) (x : Fin (m s) → S) (j : Fin (n (f s))),
+        L.app S s x j = K.app S s x (Fin.cast (congrArg n (congrFun eq s)) j)) :
+      (fun z : Σ s, Fin (m s) → S => (⟨f z.1, L.app S z.1 z.2⟩ : Σ t, Fin (n t) → S)) =
+        (fun z : Σ s, Fin (m s) → S => (⟨g z.1, K.app S z.1 z.2⟩ : Σ t, Fin (n t) → S)) := by
+    cases eq
+    funext ⟨s, x⟩
+    apply congrArg (fun y => (⟨f s, y⟩ : Σ t, Fin (n t) → S))
+    funext j
+    exact points s x j
+  exact transport _ _ sorts L K same
+
+
+/-- Every original named relation holds for the actual reconstructed sheaf
+path action, as a consequence of the original typed relation and original
+point conditions on all coefficient algebras. -/
+private theorem realizedPaths_relations :
+    P.shape.RespectsRelations (realizedPaths P D.toNaturalDiagramData) := by
+  intro r
+  apply realized_hom_ext P D.toNaturalDiagramData
+  · rw [realizedPath_base, realizedPath_base]
+    exact ObjectProperty.hom_ext _ ((Theory.ofInterpretation_eq_iff _ _).2 (P.relationTyping r))
+  · intro S inst alg
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    funext y
+    apply (realizedPointCoordinates P D.toNaturalDiagramData S (P.shape.target r)).injective
+    rw [realizedPath_points, realizedPath_points, rawPathValue_relation]
+
+end OriginalRelations
+end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
