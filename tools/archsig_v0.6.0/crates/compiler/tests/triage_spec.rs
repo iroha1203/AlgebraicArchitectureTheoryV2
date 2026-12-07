@@ -335,3 +335,106 @@ archmap R11TriageMap using R11TriageSch {
     assert_eq!(e_dup.verdict, Verdict::Established, "{e_dup:?}");
     assert_eq!(e_dup.exit_code, 0);
 }
+
+#[test]
+fn rerun12_f1_f2_unlinked_quant_helper_and_match_entity_ref() {
+    let tmp = TempDir::new("rerun12_triage");
+
+    // 1. F-1: Unlinked quantified Child with forward Ref<Helper>
+    let schema1 = r#"
+schema R12F1Sch version 1 {
+  entity Parent "pa" {
+    cap: Z "cap";
+  }
+  entity Helper "hp" {
+    lim: Z "lim";
+  }
+  entity Child "ch" {
+    k: Z "k";
+    helper: Ref<Helper> "helper";
+  }
+}
+"#;
+    let law1 = r#"
+law R12F1Law using R12F1Sch {
+  invariant required ok(p: Parent) {
+    forall c: Child . c.k + c.helper.lim <= p.cap
+  }
+}
+"#;
+    let map1 = r#"
+archmap R12F1Map using R12F1Sch {
+  origin o1 observed via runtime_observation @ "r12f1_obs.rs:10";
+  origin llm proposed via llm_candidate @ "r12f1_llm.rs:20";
+
+  snapshot s1 by o1 {
+    subject p1: Parent { cap = 10; }
+    subject ch1: Child { k = 3; helper = @s1/h1; }
+    subject h1: Helper { lim = missing; }
+    candidate h1.lim = 100 by llm;
+  }
+}
+"#;
+    let ir1 = compile_inline(schema1, law1, map1);
+    let (e1, _) = run_triage(
+        &ir1,
+        Some(&tmp.path),
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R12F1Law.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+        true,
+    );
+    assert_eq!(e1.verdict, Verdict::Refuted, "{e1:?}");
+    assert_eq!(e1.exit_code, 1);
+
+    // 2. F-2: match / if returning entity ref via let-binding
+    let schema2 = r#"
+schema R12F2Sch version 1 {
+  entity Child "ch" {
+    k: Z "k";
+  }
+  entity Parent "pa" {
+    opt_ch: Option<Ref<Child>> "opt_ch";
+    default_ch: Ref<Child> "default_ch";
+    cap: Z "cap";
+  }
+}
+"#;
+    let law2 = r#"
+law R12F2Law using R12F2Sch {
+  invariant required ok(p: Parent) {
+    let c = match p.opt_ch {
+      some(x) => x;
+      none => p.default_ch;
+    } in c.k <= p.cap
+  }
+}
+"#;
+    let map2 = r#"
+archmap R12F2Map using R12F2Sch {
+  origin o1 observed via runtime_observation @ "r12f2_obs.rs:10";
+  origin llm proposed via llm_candidate @ "r12f2_llm.rs:20";
+
+  snapshot s2 by o1 {
+    subject ch1: Child { k = missing; }
+    subject p1: Parent { opt_ch = some(@s2/ch1); default_ch = @s2/ch1; cap = 5; }
+    candidate ch1.k = 999 by llm;
+  }
+}
+"#;
+    let ir2 = compile_inline(schema2, law2, map2);
+    let (e2, _) = run_triage(
+        &ir2,
+        Some(&tmp.path),
+        &TriageRequest {
+            snapshot: Some("s2".to_owned()),
+            targets: vec!["R12F2Law.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+        true,
+    );
+    assert_eq!(e2.verdict, Verdict::Refuted, "{e2:?}");
+    assert_eq!(e2.exit_code, 1);
+}

@@ -631,3 +631,211 @@ law R11M2Law using R11M2Sch {
         );
     }
 }
+
+#[test]
+fn rerun12_f1_2hop_grandchild_and_shared_leaf_isolation() {
+    // 1. 2-hop Parent <- Child <- GrandChild (8 independent subtrees)
+    let schema_2hop = r#"
+schema R12HopSch version 1 {
+  entity Parent "pa" {
+    tag: Z "tag";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+  }
+  entity GrandChild "gc" {
+    child: Ref<Child> "child";
+    k: Z "k";
+  }
+}
+"#;
+    let law_2hop = r#"
+law R12HopLaw using R12HopSch {
+  invariant required ok(p: Parent) {
+    forall gc: GrandChild . (gc.child.parent.tag == p.tag) implies (gc.k <= p.cap)
+  }
+}
+"#;
+    let mut v1_lines = Vec::new();
+    let mut v2_lines = Vec::new();
+    for i in 1..=8 {
+        v1_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; cap = 10; }}"
+        ));
+        v1_lines.push(format!("    subject ch{i}: Child {{ parent = @v1/p{i}; }}"));
+        v1_lines.push(format!(
+            "    subject gc{i}: GrandChild {{ child = @v1/ch{i}; k = 3; }}"
+        ));
+        let k_after = if i == 2 { 4 } else { 3 };
+        v2_lines.push(format!(
+            "    subject p{i}: Parent {{ tag = {i}; cap = 10; }}"
+        ));
+        v2_lines.push(format!("    subject ch{i}: Child {{ parent = @v2/p{i}; }}"));
+        v2_lines.push(format!(
+            "    subject gc{i}: GrandChild {{ child = @v2/ch{i}; k = {k_after}; }}"
+        ));
+    }
+    let map_2hop = format!(
+        "archmap R12HopMap using R12HopSch {{\n  origin o1 observed via runtime_observation @ \"r12h.rs:10\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_lines.join("\n"),
+        v2_lines.join("\n")
+    );
+    let ir_2hop = compile_inline(schema_2hop, law_2hop, &map_2hop);
+    let ctx_2hop = CompileCtx {
+        ir: &ir_2hop,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (e_2hop, ev_2hop) = compile_and_run_diff(
+        &ctx_2hop,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R12HopLaw.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_2hop.verdict, Verdict::Established, "{e_2hop:?}");
+    let rev_2hop = ev_2hop.certificates["revision"].as_obj("revision").unwrap();
+    let cone_2hop = rev_2hop
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    assert!(
+        cone_2hop.contains(&WireJson::Str("gc2.k".to_owned()))
+            && cone_2hop.contains(&WireJson::Str("p2.cap".to_owned())),
+        "expected gc2.k and p2.cap in cone: {rev_2hop:?}"
+    );
+    for unrelated in ["p1.cap", "gc1.k", "p8.cap", "gc8.k"] {
+        assert!(
+            !cone_2hop.contains(&WireJson::Str(unrelated.to_owned())),
+            "2-hop unrelated `{unrelated}` leaked into cone: {rev_2hop:?}"
+        );
+    }
+
+    // 2. Shared Config leaf referenced by ch1..ch8 must NOT bridge p1..p8
+    let schema_leaf = r#"
+schema R12LeafSch version 1 {
+  entity Config "cfg" {
+    thr: Z "thr";
+  }
+  entity Parent "pa" {
+    tag: Z "tag";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    cfg: Ref<Config> "cfg";
+    k: Z "k";
+  }
+}
+"#;
+    let law_leaf = r#"
+law R12LeafLaw using R12LeafSch {
+  invariant required ok_isolated(p: Parent) {
+    forall c: Child . (c.parent.tag == p.tag) implies (c.k <= p.cap)
+  }
+  invariant required ok_with_cfg(p: Parent) {
+    forall c: Child . (c.parent.tag == p.tag) implies (c.k <= p.cap + c.cfg.thr)
+  }
+}
+"#;
+    let map_leaf = r#"
+archmap R12LeafMap using R12LeafSch {
+  origin o1 observed via runtime_observation @ "r12l.rs:10";
+
+  snapshot v1 by o1 {
+    subject cfg0: Config { thr = 5; }
+    subject p1: Parent { tag = 1; cap = 10; }
+    subject ch1: Child { parent = @v1/p1; cfg = @v1/cfg0; k = 3; }
+    subject p2: Parent { tag = 2; cap = 10; }
+    subject ch2: Child { parent = @v1/p2; cfg = @v1/cfg0; k = 3; }
+    subject p3: Parent { tag = 3; cap = 10; }
+    subject ch3: Child { parent = @v1/p3; cfg = @v1/cfg0; k = 3; }
+    subject p4: Parent { tag = 4; cap = 10; }
+    subject ch4: Child { parent = @v1/p4; cfg = @v1/cfg0; k = 3; }
+    subject p5: Parent { tag = 5; cap = 10; }
+    subject ch5: Child { parent = @v1/p5; cfg = @v1/cfg0; k = 3; }
+    subject p6: Parent { tag = 6; cap = 10; }
+    subject ch6: Child { parent = @v1/p6; cfg = @v1/cfg0; k = 3; }
+    subject p7: Parent { tag = 7; cap = 10; }
+    subject ch7: Child { parent = @v1/p7; cfg = @v1/cfg0; k = 3; }
+    subject p8: Parent { tag = 8; cap = 10; }
+    subject ch8: Child { parent = @v1/p8; cfg = @v1/cfg0; k = 3; }
+  }
+  snapshot v2 by o1 {
+    subject cfg0: Config { thr = 5; }
+    subject p1: Parent { tag = 1; cap = 10; }
+    subject ch1: Child { parent = @v2/p1; cfg = @v2/cfg0; k = 3; }
+    subject p2: Parent { tag = 2; cap = 10; }
+    subject ch2: Child { parent = @v2/p2; cfg = @v2/cfg0; k = 4; }
+    subject p3: Parent { tag = 3; cap = 10; }
+    subject ch3: Child { parent = @v2/p3; cfg = @v2/cfg0; k = 3; }
+    subject p4: Parent { tag = 4; cap = 10; }
+    subject ch4: Child { parent = @v2/p4; cfg = @v2/cfg0; k = 3; }
+    subject p5: Parent { tag = 5; cap = 10; }
+    subject ch5: Child { parent = @v2/p5; cfg = @v2/cfg0; k = 3; }
+    subject p6: Parent { tag = 6; cap = 10; }
+    subject ch6: Child { parent = @v2/p6; cfg = @v2/cfg0; k = 3; }
+    subject p7: Parent { tag = 7; cap = 10; }
+    subject ch7: Child { parent = @v2/p7; cfg = @v2/cfg0; k = 3; }
+    subject p8: Parent { tag = 8; cap = 10; }
+    subject ch8: Child { parent = @v2/p8; cfg = @v2/cfg0; k = 3; }
+  }
+}
+"#;
+    let ir_leaf = compile_inline(schema_leaf, law_leaf, map_leaf);
+    let ctx_leaf = CompileCtx {
+        ir: &ir_leaf,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (e_iso, ev_iso) = compile_and_run_diff(
+        &ctx_leaf,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R12LeafLaw.ok_isolated".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_iso.verdict, Verdict::Established, "{e_iso:?}");
+    let rev_iso = ev_iso.certificates["revision"].as_obj("revision").unwrap();
+    let cone_iso = rev_iso
+        .get("invalidation_cone")
+        .and_then(|v| v.as_arr("invalidation_cone").ok())
+        .expect("invalidation_cone");
+    assert!(
+        cone_iso.contains(&WireJson::Str("ch2.k".to_owned()))
+            && cone_iso.contains(&WireJson::Str("p2.cap".to_owned())),
+        "expected ch2.k and p2.cap in cone: {rev_iso:?}"
+    );
+    for unrelated in ["p1.cap", "ch1.k", "p8.cap", "ch8.k", "cfg0.thr"] {
+        assert!(
+            !cone_iso.contains(&WireJson::Str(unrelated.to_owned())),
+            "shared Config leaf bridged unrelated `{unrelated}` into cone: {rev_iso:?}"
+        );
+    }
+
+    let (e_cfg, _ev_cfg) = compile_and_run_diff(
+        &ctx_leaf,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R12LeafLaw.ok_with_cfg".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_cfg.verdict, Verdict::Established, "{e_cfg:?}");
+}

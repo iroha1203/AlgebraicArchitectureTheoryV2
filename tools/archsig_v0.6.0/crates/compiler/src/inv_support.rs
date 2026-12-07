@@ -310,9 +310,12 @@ fn infer_expr_ty(
             }
             infer_expr_ty(ir, module_name, using_schemas, body, &sub)
         }
-        ExprKind::If { then_branch, .. } => {
-            infer_expr_ty(ir, module_name, using_schemas, then_branch, vars)
-        }
+        ExprKind::If {
+            then_branch,
+            else_branch,
+            ..
+        } => infer_expr_ty(ir, module_name, using_schemas, then_branch, vars)
+            .or_else(|| infer_expr_ty(ir, module_name, using_schemas, else_branch, vars)),
         ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
             let elem = items
                 .first()
@@ -363,7 +366,24 @@ fn infer_expr_ty(
             },
             _ => Some(ResolvedType::Bool),
         },
-        ExprKind::Ctor(_) | ExprKind::None | ExprKind::Match { .. } => None,
+        ExprKind::Match { scrutinee, arms } => {
+            let scr_ty = infer_expr_ty(ir, module_name, using_schemas, scrutinee, vars);
+            for arm in arms {
+                let mut bound = Vec::new();
+                collect_pattern_vars(&arm.pattern, scr_ty.as_ref(), &mut bound);
+                let mut sub = vars.clone();
+                for (k, t) in bound {
+                    if let Some(ty) = t {
+                        sub.insert(k, ty);
+                    }
+                }
+                if let Some(ty) = infer_expr_ty(ir, module_name, using_schemas, &arm.body, &sub) {
+                    return Some(ty);
+                }
+            }
+            None
+        }
+        ExprKind::Ctor(_) | ExprKind::None => None,
     }
 }
 
@@ -641,6 +661,61 @@ fn subject_eff_refs(
     refs.into_iter().collect()
 }
 
+fn reaches_other_root_only(
+    snap: &IrSnapshot,
+    start_id: &str,
+    root_id: &str,
+    root_tq: Option<&str>,
+    overlay: Option<&SnapshotOverlay>,
+) -> bool {
+    let Some(rtq) = root_tq else {
+        return false;
+    };
+    let mut seen = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    queue.push_back(start_id.to_owned());
+    let mut found_this_root = false;
+    let mut found_other_root = false;
+
+    while let Some(cur_id) = queue.pop_front() {
+        if !seen.insert(cur_id.clone()) {
+            continue;
+        }
+        let Some(subj) = snap.subjects.get(&cur_id) else {
+            continue;
+        };
+        if let Some(owner) = &subj.owned_by
+            && let Some(owner_subj) = snap.subjects.get(owner)
+        {
+            if entity_matches_qname(&owner_subj.type_qname, rtq) {
+                if owner == root_id {
+                    found_this_root = true;
+                } else {
+                    found_other_root = true;
+                }
+            } else if !seen.contains(owner) {
+                queue.push_back(owner.clone());
+            }
+        }
+        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
+            let Some(target_subj) = snap.subjects.get(&target) else {
+                continue;
+            };
+            if entity_matches_qname(&target_subj.type_qname, rtq) {
+                if target == root_id {
+                    found_this_root = true;
+                } else {
+                    found_other_root = true;
+                }
+            } else if !seen.contains(&target) {
+                queue.push_back(target);
+            }
+        }
+    }
+
+    found_other_root && !found_this_root
+}
+
 pub(crate) fn collect_subjects_for_1param_inv(
     snap: &IrSnapshot,
     root_id: &str,
@@ -649,7 +724,16 @@ pub(crate) fn collect_subjects_for_1param_inv(
 ) -> Vec<String> {
     let root_tq = snap.subjects.get(root_id).map(|s| s.type_qname.as_str());
     let mut rev_edges: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut owned_by_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (sid, s) in &snap.subjects {
+        if let Some(owner) = &s.owned_by
+            && snap.subjects.contains_key(owner)
+        {
+            owned_by_map
+                .entry(owner.clone())
+                .or_default()
+                .push(sid.clone());
+        }
         let is_sibling_root = root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq));
         if is_sibling_root {
             continue;
@@ -669,11 +753,12 @@ pub(crate) fn collect_subjects_for_1param_inv(
         }
     }
 
+    // Pass 1: Strict backward subtree BFS from root_id (children + reverse ownership/refs only)
     let mut visited = BTreeSet::new();
     let mut order = Vec::new();
-    let mut queue = VecDeque::new();
-    queue.push_back(root_id.to_owned());
-    while let Some(cur_id) = queue.pop_front() {
+    let mut back_queue = VecDeque::new();
+    back_queue.push_back(root_id.to_owned());
+    while let Some(cur_id) = back_queue.pop_front() {
         if !visited.insert(cur_id.clone()) {
             continue;
         }
@@ -683,48 +768,27 @@ pub(crate) fn collect_subjects_for_1param_inv(
         order.push(cur_id.clone());
         for child_id in &subj.children {
             if snap.subjects.contains_key(child_id) && !visited.contains(child_id) {
-                queue.push_back(child_id.clone());
-            }
-        }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            if snap.subjects.contains_key(&target) && !visited.contains(&target) {
-                queue.push_back(target);
+                back_queue.push_back(child_id.clone());
             }
         }
         if let Some(inc) = rev_edges.get(&cur_id) {
             for src_id in inc {
                 if !visited.contains(src_id) {
-                    queue.push_back(src_id.clone());
+                    back_queue.push_back(src_id.clone());
                 }
             }
         }
     }
 
+    // Pass 2: Unscoped quantified domain entities (excluding subjects reaching only other roots)
     for qent in &info.quant_domain_entities {
         let self_quant = root_tq.is_some_and(|rtq| entity_matches_qname(rtq, qent));
         for (sid, s) in &snap.subjects {
             if visited.contains(sid) || !entity_matches_qname(&s.type_qname, qent) {
                 continue;
             }
-            if !self_quant {
-                let owned_elsewhere = s
-                    .owned_by
-                    .as_ref()
-                    .is_some_and(|ow| ow != root_id && !visited.contains(ow));
-                let ref_to_other_root =
-                    subject_eff_refs(snap, sid, s, overlay)
-                        .into_iter()
-                        .any(|tid| {
-                            !visited.contains(&tid)
-                                && snap.subjects.get(&tid).is_some_and(|ts| {
-                                    root_tq.is_some_and(|rtq| {
-                                        entity_matches_qname(&ts.type_qname, rtq)
-                                    })
-                                })
-                        });
-                if owned_elsewhere || ref_to_other_root {
-                    continue;
-                }
+            if !self_quant && reaches_other_root_only(snap, sid, root_id, root_tq, overlay) {
+                continue;
             }
             if visited.insert(sid.clone()) {
                 order.push(sid.clone());
@@ -753,13 +817,47 @@ pub(crate) fn collect_subjects_for_1param_inv(
                     && missing_ents
                         .iter()
                         .any(|ent| entity_matches_qname(&s.type_qname, ent))
-                    && s.owned_by
-                        .as_ref()
-                        .is_none_or(|ow| ow == root_id || visited.contains(ow))
+                    && !reaches_other_root_only(snap, sid, root_id, root_tq, overlay)
                     && visited.insert(sid.clone())
                 {
                     order.push(sid.clone());
                 }
+            }
+        }
+    }
+
+    // Pass 3: Forward-only dependency expansion from included nodes (no reverse bounce-back)
+    let mut fwd_queue: VecDeque<String> = order.iter().cloned().collect();
+    while let Some(cur_id) = fwd_queue.pop_front() {
+        let Some(subj) = snap.subjects.get(&cur_id) else {
+            continue;
+        };
+        for child_id in &subj.children {
+            if snap.subjects.contains_key(child_id) && visited.insert(child_id.clone()) {
+                order.push(child_id.clone());
+                fwd_queue.push_back(child_id.clone());
+            }
+        }
+        if let Some(children) = owned_by_map.get(&cur_id) {
+            for child_id in children {
+                if snap.subjects.contains_key(child_id) && visited.insert(child_id.clone()) {
+                    order.push(child_id.clone());
+                    fwd_queue.push_back(child_id.clone());
+                }
+            }
+        }
+        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
+            let Some(target_subj) = snap.subjects.get(&target) else {
+                continue;
+            };
+            let is_other_root = target != root_id
+                && root_tq.is_some_and(|rtq| entity_matches_qname(&target_subj.type_qname, rtq));
+            if is_other_root && cur_id != root_id {
+                continue;
+            }
+            if visited.insert(target.clone()) {
+                order.push(target.clone());
+                fwd_queue.push_back(target);
             }
         }
     }
