@@ -94,6 +94,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeExamp
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeStrictExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictSelectorPresentationWitnessLoop
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramFamilyIntegration
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedPresentationCounit
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedStrictShapeContextSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalConditionalEvaluatedShapeContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramShapeContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingDiagramShapeContextMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeContextExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetTensorDiagramShapeContextModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialDiagramShapeContextMode
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -1599,7 +1607,27 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.EvaluatedDiagramStrictificationExamples.strictSquarePublicRoutes_witnessLoop,
   SHIGURE.ConstrainedChanges.nativeBasedOriginalDiagramConditionalStrictTransport,
   SHIGURE.ConstrainedChanges.nativeTestedOriginalDiagramConditionalStrictTransport,
-  SHIGURE.ConstrainedChanges.originalTestedAdmittedShapeEndpointComparison
+  SHIGURE.ConstrainedChanges.originalTestedAdmittedShapeEndpointComparison,
+  SHIGURE.ConstrainedChanges.originalEvaluatedPresentationCounit,
+  SHIGURE.ConstrainedChanges.originalEvaluatedPresentationCounit_naturality,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalConditionalStrictPair_sameGraph,
+  SHIGURE.ConstrainedChanges.originalStrictShapeThenContext,
+  SHIGURE.ConstrainedChanges.originalStrictContextThenShape,
+  SHIGURE.ConstrainedChanges.originalStrictShapeContextSquare,
+  SHIGURE.ConstrainedChanges.originalStrictShapeContextSquare_naturality,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalJointEvaluatedDisplayChange,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalConditionalEvaluatedShapeContextCell,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.originalConditionalEvaluatedShapeContextCell_naturality,
+  SHIGURE.ConstrainedChanges.nativeBasedOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.copyingBasedOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.copyingAllSchemesOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingSpanContextCell,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingSpanContextCell_gamma,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingNonflatSourceGamma,
+  SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture.actualCopyingSpanContextCell_nonflat_gamma,
+  SHIGURE.ConstrainedChanges.setOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.tensorOriginalDiagramConditionalShapeContextCell,
+  SHIGURE.ConstrainedChanges.polynomialOriginalDiagramConditionalShapeContextCell
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

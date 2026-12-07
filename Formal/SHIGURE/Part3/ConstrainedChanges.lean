@@ -302,5 +302,13 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedShapeCells
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeStrictExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictSelectorPresentationWitnessLoop
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedPresentationCounit
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedStrictShapeContextSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalConditionalEvaluatedShapeContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramShapeContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCopyingDiagramShapeContextMode
+import Formal.SHIGURE.Part3.ConstrainedChanges.CopyingSchemeCompletionShapeContextExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeSetTensorDiagramShapeContextModes
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativePolynomialDiagramShapeContextMode
 
 /-! # Admissible rules and conditional changes with fixed identification -/
