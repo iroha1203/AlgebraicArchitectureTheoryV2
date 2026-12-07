@@ -12,9 +12,9 @@
 | `*.archmap` | `origin`, `snapshot`（`subject`/`update`/`remove`/`candidate`）, `interpretation`, `trace` | AI（`record`）/ 人間 |
 | `archsig.lock` | 語彙 canonical digest、実ファイル SHA-256、`byte_span`、`excerpt_digest` | **CLI 自動管理のみ** |
 
-- **JSON 入力・手動ハッシュ不要**: `.atoms.json` / `.archmap.json` のような JSON 入力は syntax error（exit `65`）として拒否されます。`.archmap` には `@ "rel/path:L1-L2"` だけを書きます。
+- **JSON 入力・手動ハッシュ不要**: `.atoms.json` / `.archmap.json` のような JSON 入力は syntax error（exit `65`）として拒否されます。`.archmap` には `origin` または各事実（`subject` / `update` / フィールド代入 / `candidate` / `branch` / `trace`）に `@ "rel/path:L1-L2"` だけを書きます。
 - **厳密数値**: `Z`（任意精度整数）、`Q`（厳密有理数 `3/2`。整数リテラルも `Q` 文脈では有理数扱い）、`Fp(p)`（素数法 `2 mod 7`）を使用します。浮動小数点 `1.5`・`-0`・`1/0`・合成数法はすべて exit `65` で拒否されます。
-- **結論注入の型レベル禁止**: `is_violation`, `residual_ideal`, `obstruction` 等の判定・出力識別子を `.atoms` / `.archmap` へ入れること、および `fix` 指定フィールドを `allow` で変更対象にすることは `conclusion_injection`（exit `65`）で拒否されます。
+- **結論注入の型レベル禁止**: `is_violation`, `has_mismatch`, `verdict`, `residual_ideal`, `obstruction` 等の結論・診断識別子を `.atoms` / `.archmap` へ入れること（一方で `is_valid` 等は業務状態名として許容）、および `fix` 指定フィールドを `allow` で変更対象にすることは `conclusion_injection`（exit `65`）で拒否されます。
 
 ## 2. 統一出力封筒（`archsig.response/1`）
 

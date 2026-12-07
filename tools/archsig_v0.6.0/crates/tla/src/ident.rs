@@ -190,7 +190,7 @@ pub fn is_valid_type_ref(tref: &str) -> bool {
     count >= 1
 }
 
-/// 統一 DSL のフィールド修飾名 `Schema.Entity.field`（`UpperIdent(.UpperIdent)+.LowerIdent`、最低 3 セグメント）を検査する。
+/// 統一 DSL のフィールド修飾名 `Schema.Entity.field`（`UpperIdent(.UpperIdent)+.FieldKey`、最低 3 セグメント）を検査する。
 pub fn is_valid_field_qname(qname: &str) -> bool {
     let segs: Vec<&str> = qname.split('.').collect();
     let Some((last, prefix)) = segs.split_last() else {
@@ -198,7 +198,7 @@ pub fn is_valid_field_qname(qname: &str) -> bool {
     };
     prefix.len() >= 2
         && prefix.iter().all(|s| is_valid_upper_ident(s))
-        && is_valid_lower_ident(last)
+        && archsig_lang::lexer::is_valid_field_key(last)
 }
 
 /// 統一 DSL の法宣言修飾名 `Law.decl`（`UpperIdent(.UpperIdent)*.LowerIdent`、最低 2 セグメント）を検査する。

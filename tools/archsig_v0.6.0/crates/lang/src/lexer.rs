@@ -136,6 +136,55 @@ pub fn is_lower_keyword(s: &str) -> bool {
     LOWER_KW_SET.contains(s)
 }
 
+/// フィールド名位置（`.atoms` 宣言・`.archmap` 代入・`.law` フィールドアクセス等）で
+/// エスケープなしに識別子として使用できる文脈キーワードか判定する（式・値語彙と端点 `from`/`to` は除外）。
+pub fn is_field_contextual_keyword(s: &str) -> bool {
+    is_lower_keyword(s)
+        && !matches!(
+            s,
+            "true"
+                | "false"
+                | "unit"
+                | "none"
+                | "some"
+                | "missing"
+                | "self"
+                | "and"
+                | "or"
+                | "not"
+                | "implies"
+                | "in"
+                | "mod"
+                | "rem"
+                | "if"
+                | "then"
+                | "else"
+                | "let"
+                | "match"
+                | "fn"
+                | "forall"
+                | "exists"
+                | "from"
+                | "to"
+        )
+}
+
+/// `.atoms` のエンティティ・アロー配下のフィールド宣言名として受理できる識別子か判定する。
+pub fn is_valid_field_decl_name(s: &str) -> bool {
+    let mut bytes = s.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    first.is_ascii_lowercase()
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && (!is_lower_keyword(s) || is_field_contextual_keyword(s))
+}
+
+/// フィールド参照・代入・制約位置（`FieldKey`：`from`/`to` を含む）として受理できる識別子か判定する。
+pub fn is_valid_field_key(s: &str) -> bool {
+    is_valid_field_decl_name(s) || matches!(s, "from" | "to")
+}
+
 pub fn is_builtin_type_name(s: &str) -> bool {
     BUILTIN_TYPE_SET.contains(s)
 }

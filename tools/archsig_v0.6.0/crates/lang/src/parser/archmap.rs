@@ -282,21 +282,44 @@ fn parse_snapshot_item(p: &mut Parser<'_>) -> LangResult<SnapshotItem> {
     }
 }
 
+fn parse_opt_anchor(p: &mut Parser<'_>) -> LangResult<Option<SourceAnchor>> {
+    if p.eat(&TokenKind::At) {
+        let (raw, a_span) = p.expect_string()?;
+        Ok(Some(parse_source_anchor_str(p, &raw, a_span)?))
+    } else {
+        Ok(None)
+    }
+}
+
+fn parse_opt_by_and_anchor(
+    p: &mut Parser<'_>,
+) -> LangResult<(Option<String>, Option<SourceAnchor>)> {
+    let mut by_origin = None;
+    let mut anchor = None;
+    loop {
+        if by_origin.is_none() && p.eat_kw("by") {
+            by_origin = Some(p.expect_lower()?.0);
+        } else if anchor.is_none() && *p.peek_kind() == TokenKind::At {
+            anchor = parse_opt_anchor(p)?;
+        } else {
+            break;
+        }
+    }
+    Ok((by_origin, anchor))
+}
+
 fn parse_field_assign(p: &mut Parser<'_>) -> LangResult<FieldAssign> {
     let start = p.peek().span.start;
     let (field, _) = parse_field_key(p)?;
     p.expect(&TokenKind::Eq)?;
     let value = parse_value_expr(p)?;
-    let by_origin = if p.eat_kw("by") {
-        Some(p.expect_lower()?.0)
-    } else {
-        None
-    };
+    let (by_origin, anchor) = parse_opt_by_and_anchor(p)?;
     p.expect(&TokenKind::Semi)?;
     Ok(FieldAssign {
         field,
         value,
         by_origin,
+        anchor,
         span: p.span_from(start),
     })
 }
@@ -313,11 +336,7 @@ fn parse_subject_decl(p: &mut Parser<'_>) -> LangResult<SubjectDecl> {
     } else {
         None
     };
-    let by_origin = if p.eat_kw("by") {
-        Some(p.expect_lower()?.0)
-    } else {
-        None
-    };
+    let (by_origin, anchor) = parse_opt_by_and_anchor(p)?;
     p.expect(&TokenKind::LBrace)?;
     let mut assigns = Vec::new();
     while *p.peek_kind() != TokenKind::RBrace {
@@ -329,6 +348,7 @@ fn parse_subject_decl(p: &mut Parser<'_>) -> LangResult<SubjectDecl> {
         ty,
         owned_by,
         by_origin,
+        anchor,
         assigns,
         span: p.span_from(start),
     })
@@ -338,11 +358,7 @@ fn parse_update_decl(p: &mut Parser<'_>) -> LangResult<UpdateDecl> {
     let start = p.peek().span.start;
     p.expect_kw("update")?;
     let (subject, _) = p.expect_lower()?;
-    let by_origin = if p.eat_kw("by") {
-        Some(p.expect_lower()?.0)
-    } else {
-        None
-    };
+    let (by_origin, anchor) = parse_opt_by_and_anchor(p)?;
     p.expect(&TokenKind::LBrace)?;
     let mut assigns = Vec::new();
     while *p.peek_kind() != TokenKind::RBrace {
@@ -352,6 +368,7 @@ fn parse_update_decl(p: &mut Parser<'_>) -> LangResult<UpdateDecl> {
     Ok(UpdateDecl {
         subject,
         by_origin,
+        anchor,
         assigns,
         span: p.span_from(start),
     })
@@ -423,11 +440,13 @@ fn parse_candidate_decl(p: &mut Parser<'_>) -> LangResult<CandidateDecl> {
         let (rhs, _) = p.expect_lower()?;
         p.expect_kw("by")?;
         let (by_origin, _) = p.expect_lower()?;
+        let anchor = parse_opt_anchor(p)?;
         p.expect(&TokenKind::Semi)?;
         Ok(CandidateDecl::Alias {
             lhs,
             rhs,
             by_origin,
+            anchor,
             span: p.span_from(start),
         })
     } else {
@@ -438,12 +457,14 @@ fn parse_candidate_decl(p: &mut Parser<'_>) -> LangResult<CandidateDecl> {
         let value = parse_value_expr(p)?;
         p.expect_kw("by")?;
         let (by_origin, _) = p.expect_lower()?;
+        let anchor = parse_opt_anchor(p)?;
         p.expect(&TokenKind::Semi)?;
         Ok(CandidateDecl::Field {
             subject,
             field,
             value: Box::new(value),
             by_origin,
+            anchor,
             span: p.span_from(start),
         })
     }
@@ -495,6 +516,7 @@ fn parse_branch_decl(p: &mut Parser<'_>) -> LangResult<BranchDecl> {
     };
     p.expect_kw("by")?;
     let (by_origin, _) = p.expect_lower()?;
+    let anchor = parse_opt_anchor(p)?;
     p.expect(&TokenKind::LBrace)?;
     let mut assigns = Vec::new();
     while *p.peek_kind() != TokenKind::RBrace {
@@ -505,17 +527,19 @@ fn parse_branch_decl(p: &mut Parser<'_>) -> LangResult<BranchDecl> {
         p.expect(&TokenKind::Eq)?;
         let cp = p.checkpoint();
         let value = match parse_value_expr(p) {
-            Ok(v) if *p.peek_kind() == TokenKind::Semi => BranchVal::Value(v),
+            Ok(v) if matches!(p.peek_kind(), TokenKind::Semi | TokenKind::At) => BranchVal::Value(v),
             _ => {
                 p.restore(cp);
                 BranchVal::Expr(parse_expr(p)?)
             }
         };
+        let assign_anchor = parse_opt_anchor(p)?;
         p.expect(&TokenKind::Semi)?;
         assigns.push(BranchAssign {
             subject,
             field,
             value,
+            anchor: assign_anchor,
             span: p.span_from(a_start),
         });
     }
@@ -525,6 +549,7 @@ fn parse_branch_decl(p: &mut Parser<'_>) -> LangResult<BranchDecl> {
         params,
         where_expr,
         by_origin,
+        anchor,
         assigns,
         span: p.span_from(start),
     })
@@ -548,6 +573,7 @@ fn parse_trace_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult
     let observing = parse_type_expr(p)?;
     p.expect_kw("by")?;
     let (by_origin, _) = p.expect_lower()?;
+    let anchor = parse_opt_anchor(p)?;
     p.expect(&TokenKind::LBrace)?;
     let mut entries = Vec::new();
     while *p.peek_kind() != TokenKind::RBrace {
@@ -567,6 +593,7 @@ fn parse_trace_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResult
         subject,
         observing,
         by_origin,
+        anchor,
         entries,
         span: p.span_from(start),
     })

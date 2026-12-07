@@ -129,7 +129,7 @@ pub fn check_lock_with_root(
     }
 
     let lock_map = index_lock_anchors(lock_opt.as_ref());
-    let origins = collect_origin_anchors(root_dir, bundle)?;
+    let origins = collect_all_anchors(root_dir, bundle)?;
 
     let mut anchors = Vec::new();
     let mut seen_lock_keys = BTreeSet::new();
@@ -421,7 +421,7 @@ pub fn rehash_lock_opts(
             ));
         };
         let (fpath, flabel) = parse_anchor_filter(filter)?;
-        let origins = collect_origin_anchors(&root_dir, &bundle)?;
+        let origins = collect_all_anchors(&root_dir, &bundle)?;
         let matching_anchors: Vec<&SourceAnchor> = origins
             .iter()
             .filter_map(|(_, anc)| {
@@ -556,7 +556,7 @@ pub fn compute_schema_lock_entries(
 pub fn build_full_lock(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<LockFile> {
     let schemas = compute_schema_lock_entries(&bundle.schemas);
 
-    let anchors = collect_origin_anchors(root_dir, bundle)?;
+    let anchors = collect_all_anchors(root_dir, bundle)?;
     let mut by_path: BTreeMap<String, Vec<SourceAnchor>> = BTreeMap::new();
     for (_, anc) in anchors {
         by_path.entry(anc.path.clone()).or_default().push(anc);
@@ -672,18 +672,83 @@ fn index_lock_anchors(lock: Option<&LockFile>) -> BTreeMap<(String, String), &Lo
     map
 }
 
-fn collect_origin_anchors(
+fn collect_all_anchors(
     root_dir: &Path,
     bundle: &CheckedBundle,
 ) -> LangResult<Vec<(String, SourceAnchor)>> {
+    let mut seen = BTreeSet::new();
     let mut out = Vec::new();
+    let mut push_anc = |origin_id: &str, anc: &SourceAnchor| -> LangResult<()> {
+        let _ = resolve_rel_path(root_dir, &anc.path)?;
+        let key = (anc.path.clone(), anchor_label(anc));
+        if seen.insert(key) {
+            out.push((origin_id.to_owned(), anc.clone()));
+        }
+        Ok(())
+    };
     for (id, orig) in &bundle.archmap.origins {
         if let Some(anc) = &orig.anchor {
-            let _ = resolve_rel_path(root_dir, &anc.path)?;
-            out.push((id.clone(), anc.clone()));
+            push_anc(id, anc)?;
+        }
+    }
+    for snap in bundle.archmap.snapshots.values() {
+        for subj in snap.subjects.values() {
+            if let Some(anc) = &subj.anchor {
+                push_anc(&subj.origin_id, anc)?;
+            }
+            for mf in subj.fields.values() {
+                if let Some(anc) = &mf.anchor {
+                    push_anc(&mf.origin_id, anc)?;
+                }
+            }
+        }
+        for mc in &snap.candidates {
+            if let Some(anc) = &mc.anchor {
+                push_anc(&mc.origin_id, anc)?;
+            }
+        }
+        for ma in &snap.aliases {
+            if let Some(anc) = &ma.anchor {
+                push_anc(&ma.origin_id, anc)?;
+            }
+        }
+    }
+    for interp in bundle.archmap.interpretations.values() {
+        for b in &interp.branches {
+            if let Some(anc) = &b.anchor {
+                push_anc(&b.by_origin, anc)?;
+            }
+            for (_, _, _, a_anc, _) in &b.assigns {
+                if let Some(anc) = a_anc {
+                    push_anc(&b.by_origin, anc)?;
+                }
+            }
+        }
+    }
+    for tr in bundle.archmap.traces.values() {
+        if let Some(anc) = &tr.anchor {
+            push_anc(&tr.by_origin, anc)?;
         }
     }
     Ok(out)
+}
+
+fn rewrite_single_anchor(
+    anc: &mut Option<SourceAnchor>,
+    relocations: &BTreeMap<(String, String), (usize, usize)>,
+) -> bool {
+    let Some(a) = anc else {
+        return false;
+    };
+    let key = (a.path.clone(), anchor_label(a));
+    if let Some(&(nl1, nl2)) = relocations.get(&key) {
+        a.line_start = Some(nl1);
+        a.line_end = Some(nl2);
+        a.raw = format!("{}:{nl1}-{nl2}", a.path);
+        true
+    } else {
+        false
+    }
 }
 
 fn rewrite_archmap_anchors(
@@ -693,15 +758,45 @@ fn rewrite_archmap_anchors(
     let mut changed = false;
     for m in &mut ast.modules {
         for item in &mut m.items {
-            if let ArchMapItem::Origin(orig) = item
-                && let Some(anc) = &mut orig.anchor
-            {
-                let key = (anc.path.clone(), anchor_label(anc));
-                if let Some(&(nl1, nl2)) = relocations.get(&key) {
-                    anc.line_start = Some(nl1);
-                    anc.line_end = Some(nl2);
-                    anc.raw = format!("{}:{nl1}-{nl2}", anc.path);
-                    changed = true;
+            match item {
+                ArchMapItem::Origin(orig) => {
+                    changed |= rewrite_single_anchor(&mut orig.anchor, relocations);
+                }
+                ArchMapItem::Snapshot(snap) => {
+                    for sitem in &mut snap.items {
+                        match sitem {
+                            crate::ast::archmap::SnapshotItem::Subject(sub) => {
+                                changed |= rewrite_single_anchor(&mut sub.anchor, relocations);
+                                for fa in &mut sub.assigns {
+                                    changed |= rewrite_single_anchor(&mut fa.anchor, relocations);
+                                }
+                            }
+                            crate::ast::archmap::SnapshotItem::Update(upd) => {
+                                changed |= rewrite_single_anchor(&mut upd.anchor, relocations);
+                                for fa in &mut upd.assigns {
+                                    changed |= rewrite_single_anchor(&mut fa.anchor, relocations);
+                                }
+                            }
+                            crate::ast::archmap::SnapshotItem::Candidate(cand) => match cand {
+                                crate::ast::archmap::CandidateDecl::Field { anchor, .. }
+                                | crate::ast::archmap::CandidateDecl::Alias { anchor, .. } => {
+                                    changed |= rewrite_single_anchor(anchor, relocations);
+                                }
+                            },
+                            crate::ast::archmap::SnapshotItem::Remove(_) => {}
+                        }
+                    }
+                }
+                ArchMapItem::Interpretation(interp) => {
+                    for b in &mut interp.branches {
+                        changed |= rewrite_single_anchor(&mut b.anchor, relocations);
+                        for ba in &mut b.assigns {
+                            changed |= rewrite_single_anchor(&mut ba.anchor, relocations);
+                        }
+                    }
+                }
+                ArchMapItem::Trace(tr) => {
+                    changed |= rewrite_single_anchor(&mut tr.anchor, relocations);
                 }
             }
         }

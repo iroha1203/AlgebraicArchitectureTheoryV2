@@ -149,6 +149,19 @@ pub(crate) fn run_tla_export_cmd(
         );
     }
 
+    let target_map_path = if let Some(m) = global.maps.first() {
+        Some(m.display().to_string())
+    } else if let Some(wp) = &ctx_loaded.ws_path
+        && let Ok(text) = archsig_lang::lock::read_no_symlink(wp)
+        && let Ok(ws_ast) = archsig_lang::parser::workspace::parse_workspace_file(
+            &archsig_lang::span::SourceFile::new(0, wp.display().to_string(), text),
+        )
+    {
+        ws_ast.maps.first().cloned()
+    } else {
+        None
+    };
+
     let req = TlaExportRequest {
         law_module,
         snapshot: opts.snapshot.clone(),
@@ -158,6 +171,7 @@ pub(crate) fn run_tla_export_cmd(
         bounds,
         param_bounds,
         check_deadlock: opts.check_deadlock,
+        target_map_path,
         out_dir,
         out_opts: TlaOutOptions {
             create_parents: global.create_parents,

@@ -147,7 +147,7 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             let mut acts = Vec::new();
             let eff_code = if condition.contains("unguarded_global_polynomial_operations") {
                 acts.push(NextAction::RunTla {
-                    command: "archsig tla export".to_owned(),
+                    command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
                     reason: "guarded operation requires bounded TLA+ model checking".to_owned(),
                 });
                 UndeterminedCode::GuardedOperationRequiresModelCheck
@@ -564,7 +564,7 @@ pub fn default_next_actions_for_undetermined(
         UndeterminedCode::GuardedOperationRequiresModelCheck
         | UndeterminedCode::IntegerInequalityOutOfScope
         | UndeterminedCode::RationalChangeQuantification => vec![NextAction::RunTla {
-            command: "archsig tla export".to_owned(),
+            command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
             reason: format!(
                 "`{}` requires bounded TLA+ model checking ({detail})",
                 code.as_str()
@@ -578,7 +578,7 @@ pub fn default_next_actions_for_undetermined(
         | UndeterminedCode::UnsupportedCoeffRing
         | UndeterminedCode::QuotientIdealOutOfScope => vec![
             NextAction::RunTla {
-                command: "archsig tla export".to_owned(),
+                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
                 reason: format!("bounded model-check fallback for `{}`", code.as_str()),
             },
             NextAction::AskHuman {
@@ -607,7 +607,7 @@ pub fn default_next_actions_for_undetermined(
         UndeterminedCode::OpenConditionInInteraction
         | UndeterminedCode::UnboundedSearchOutOfScope => vec![
             NextAction::RunTla {
-                command: "archsig tla export".to_owned(),
+                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
                 reason: "bounded search / model check for open or unbounded scope".to_owned(),
             },
             NextAction::AskHuman {

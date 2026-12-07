@@ -261,8 +261,8 @@ fn fail_closed_exit_65_ingest_tampered_mapping_bad_logs_and_collisions() -> TRes
     let ok_log = "TLC2 Version 2.18\nParsing file /tmp/Rules_v0.tla\nModel checking completed. No error has been found.\n10 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n";
     let lp_ok = ws.write("out/ok.log", ok_log)?;
 
-    // 1. 結論注入 ID (`--snapshot-id is_valid`) -> exit 65
-    let req_inj = base_ingest_req(&ws, &out, lp_ok.clone(), Some("is_valid"));
+    // 1. 結論注入 ID (`--snapshot-id is_violation`) -> exit 65
+    let req_inj = base_ingest_req(&ws, &out, lp_ok.clone(), Some("is_violation"));
     let err_inj = assert_exit_err(try_ingest(&req_inj), 65, "conclusion injection snap_id")?;
     assert_eq!(err_inj.code, "conclusion_injection");
 
@@ -394,12 +394,12 @@ fn fail_closed_exit_69_unsupported_types_exprs_and_mapping_versions() -> TRes {
             "match a.open { true => a.bal >= 0; false => true; }",
         ),
         ("let", "let t = a.bal in t >= 0"),
-        ("call", "helper(a) >= 0"),
+        ("call", "helper((a.bal, 0)) >= 0"),
     ];
     for (tag, inv_body) in expr_cases {
         let ws = common::TempWs::new(&format!("neg69_expr_{tag}"))?;
         let helper = if tag == "call" {
-            "  view helper(a: Acct): Z = a.bal;\n"
+            "  view helper(p: (Z, Z)): Z = p.0;\n"
         } else {
             ""
         };

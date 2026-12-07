@@ -36,7 +36,7 @@ pub struct TlaExportCtx<'a> {
     pub source_freshness: SourceFreshness,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct TlaExportRequest {
     pub law_module: String,
     pub snapshot: Option<String>,
@@ -46,8 +46,27 @@ pub struct TlaExportRequest {
     pub bounds: BTreeMap<String, IntBound>,
     pub param_bounds: BTreeMap<String, IntBound>,
     pub check_deadlock: bool,
+    pub target_map_path: Option<String>,
     pub out_dir: PathBuf,
     pub out_opts: TlaOutOptions,
+}
+
+impl Default for TlaExportRequest {
+    fn default() -> Self {
+        Self {
+            law_module: String::new(),
+            snapshot: None,
+            subject: None,
+            on_handle: None,
+            module: None,
+            bounds: BTreeMap::new(),
+            param_bounds: BTreeMap::new(),
+            check_deadlock: true,
+            target_map_path: None,
+            out_dir: PathBuf::new(),
+            out_opts: TlaOutOptions::default(),
+        }
+    }
 }
 
 impl TlaExportRequest {
@@ -190,6 +209,7 @@ pub fn run_tla_export(
     let mut assumptions = Vec::new();
     let (fields, field_to_var) = collect_export_fields(
         CollectFieldsInput {
+            ir: ctx.ir,
             snap,
             subject,
             entity_full: &entity_full,
@@ -231,8 +251,10 @@ pub fn run_tla_export(
     }
 
     let all_vars: Vec<String> = fields.iter().map(|f| f.tla_var.clone()).collect();
+    let mut used_views = BTreeSet::new();
     let actions = translate_operations(
         TranslateOpsInput {
+            ir: ctx.ir,
             ops: &ops,
             entity_full: &entity_full,
             field_to_var: &field_to_var,
@@ -243,8 +265,16 @@ pub fn run_tla_export(
         },
         &mut bounded_var_count,
         &mut assumptions,
+        &mut used_views,
     )?;
-    let invariants = translate_invariants(&req_invs, &entity_full, &field_to_var, &inv_tla_names)?;
+    let invariants = translate_invariants(
+        ctx.ir,
+        &req_invs,
+        &entity_full,
+        &field_to_var,
+        &inv_tla_names,
+        &mut used_views,
+    )?;
 
     let correspondence_kind = if bounded_var_count > 0 {
         "finite_model_bounded"
@@ -264,6 +294,7 @@ pub fn run_tla_export(
         .iter()
         .map(|o| o.qname.as_str())
         .chain(req_invs.iter().map(|i| i.qname.as_str()))
+        .chain(used_views.iter().map(String::as_str))
         .collect();
     let law_model_digest = ctx.ir.subgraph_digest(&law_decls, &[]);
     let archmap_model_digest = ctx.ir.subgraph_digest(&[], &[snap.id.as_str()]);
@@ -311,8 +342,13 @@ pub fn run_tla_export(
         req.out_opts,
     )?;
 
+    let tla_full_path = req.out_dir.join(&tla_file_name);
     let mapping_path = req.out_dir.join("tla-mapping.json");
     let log_path = req.out_dir.join("tlc.log");
+    let map_flag = match &req.target_map_path {
+        Some(mp) => format!(" --map {mp}"),
+        None => " --map <TARGET.archmap>".to_owned(),
+    };
     let canon_args = req.canonical_args(&snap.id, &subject.id, &module_name);
     let mut certs = BTreeMap::new();
     certs.insert("tla_export".to_owned(), mapping_wire);
@@ -344,7 +380,9 @@ pub fn run_tla_export(
         missing_slots: Vec::new(),
         next_actions: vec![NextAction::RunTla {
             command: format!(
-                "tlc {tla_file_name} && archsig tla ingest --mapping {} --tlc-log {}",
+                "tlc {} > {} && archsig tla ingest --mapping {} --tlc-log {}{map_flag} --snapshot tla_{module_name}",
+                tla_full_path.display(),
+                log_path.display(),
                 mapping_path.display(),
                 log_path.display()
             ),
@@ -463,6 +501,29 @@ fn decode_scalar_wire_value(v: &WireJson) -> IrResult<IrValue> {
                 IrError::invalid("invalid_handle", format!("invalid Z value `{raw}`"))
             })?;
             Ok(IrValue::Int(n))
+        }
+        "ctor" => {
+            let path_raw = obj
+                .get("path")
+                .ok_or_else(|| IrError::invalid("invalid_handle", "ctor IrValue missing `path`"))?
+                .as_str("IrValue.path")?;
+            let args = obj
+                .get("args")
+                .and_then(|v| match v {
+                    WireJson::Arr(a) => Some(a.as_slice()),
+                    _ => None,
+                })
+                .unwrap_or(&[]);
+            if !args.is_empty() {
+                return Err(IrError::unsupported(
+                    "unsupported_handle_value",
+                    "non-nullary constructor candidate value is unsupported in TLA+ export",
+                ));
+            }
+            Ok(IrValue::Ctor {
+                path: path_raw.to_owned(),
+                args: Vec::new(),
+            })
         }
         other => Err(IrError::unsupported(
             "unsupported_handle_value",

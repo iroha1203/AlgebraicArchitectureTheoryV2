@@ -195,9 +195,29 @@ pub fn publish_output_dir(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathOriginBase {
+    Root,
+    Workspace,
+    Fallback,
+}
+
 pub fn relative_slash_path(file: &Path, root: Option<&Path>) -> IrResult<String> {
+    relative_slash_path_in_root_or_ws(file, root, None).map(|(p, _)| p)
+}
+
+pub fn relative_slash_path_in_root_or_ws(
+    file: &Path,
+    root: Option<&Path>,
+    ws_dir: Option<&Path>,
+) -> IrResult<(String, PathOriginBase)> {
     let Some(root_dir) = root else {
-        return file
+        if let Some(ws) = ws_dir
+            && let Ok(rel) = strip_normalized_prefix(file, ws)
+        {
+            return Ok((rel, PathOriginBase::Workspace));
+        }
+        let name = file
             .file_name()
             .and_then(|n| n.to_str())
             .map(str::to_owned)
@@ -206,17 +226,40 @@ pub fn relative_slash_path(file: &Path, root: Option<&Path>) -> IrResult<String>
                     "invalid_path",
                     format!("cannot determine UTF-8 file name for `{}`", file.display()),
                 )
-            });
+            })?;
+        return Ok((name, PathOriginBase::Fallback));
     };
-    let canon_root = fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
+    if let Ok(rel) = strip_normalized_prefix(file, root_dir) {
+        return Ok((rel, PathOriginBase::Root));
+    }
+    if let Some(ws) = ws_dir
+        && let Ok(rel) = strip_normalized_prefix(file, ws)
+    {
+        return Ok((rel, PathOriginBase::Workspace));
+    }
+    Err(IrError::invalid(
+        "path_outside_root",
+        format!(
+            "file `{}` must reside under `--root` `{}`{}",
+            file.display(),
+            root_dir.display(),
+            ws_dir
+                .map(|w| format!(" or workspace `{}`", w.display()))
+                .unwrap_or_default()
+        ),
+    ))
+}
+
+fn strip_normalized_prefix(file: &Path, base: &Path) -> IrResult<String> {
+    let canon_base = fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
     let canon_file = fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
-    let rel = canon_file.strip_prefix(&canon_root).map_err(|_| {
+    let rel = canon_file.strip_prefix(&canon_base).map_err(|_| {
         IrError::invalid(
             "path_outside_root",
             format!(
-                "file `{}` must reside under `--root` `{}`",
+                "file `{}` must reside under `{}`",
                 file.display(),
-                root_dir.display()
+                base.display()
             ),
         )
     })?;
@@ -244,8 +287,9 @@ pub fn relative_slash_path(file: &Path, root: Option<&Path>) -> IrResult<String>
         return Err(IrError::invalid(
             "invalid_path",
             format!(
-                "file `{}` resolves to empty relative path under `--root`",
-                file.display()
+                "file `{}` resolves to empty relative path under `{}`",
+                file.display(),
+                base.display()
             ),
         ));
     }

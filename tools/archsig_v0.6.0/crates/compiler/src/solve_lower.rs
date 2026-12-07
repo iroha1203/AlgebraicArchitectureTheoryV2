@@ -347,6 +347,12 @@ pub fn lower_solve_problem(
                 _ => None,
             };
 
+            let slot_prov = match fstate {
+                FieldState::Known { provenance, .. } if provenance.anchor_path.is_some() => {
+                    provenance
+                }
+                _ => &subj.provenance,
+            };
             let post_poly = match expr_to_poly(value, &pre_env, 0) {
                 Ok(p) => p,
                 Err(e) => {
@@ -354,9 +360,7 @@ pub fn lower_solve_problem(
                         code: map_poly_lower_code(&e),
                         detail: format!("allow `{target}.{field}`: {}", e.message()),
                         missing_slots: BTreeSet::new(),
-                        locations: provenance_to_location(&subj.provenance)
-                            .into_iter()
-                            .collect(),
+                        locations: provenance_to_location(slot_prov).into_iter().collect(),
                     });
                 }
             };
@@ -370,9 +374,7 @@ pub fn lower_solve_problem(
                             "conflicting `allow` updates generated for slot `{sid}.{field}`"
                         ),
                         missing_slots: BTreeSet::new(),
-                        locations: provenance_to_location(&subj.provenance)
-                            .into_iter()
-                            .collect(),
+                        locations: provenance_to_location(slot_prov).into_iter().collect(),
                     });
                 }
             } else {
@@ -381,7 +383,7 @@ pub fn lower_solve_problem(
                     .as_ref()
                     .map(lower_rat_or_int)
                     .unwrap_or_else(|| default_cost.clone());
-                let locs: Vec<SourceLocation> = provenance_to_location(&subj.provenance)
+                let locs: Vec<SourceLocation> = provenance_to_location(slot_prov)
                     .into_iter()
                     .collect();
                 allow_slots.push(AllowSlotMeta {

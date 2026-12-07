@@ -84,11 +84,11 @@ SnapshotItem  ::= SubjectDecl
 
 SubjectDecl   ::= "subject" LowerIdent ":" TypeRef
                   ("owned" "by" LowerIdent)?
-                  ("by" LowerIdent)? "{"
+                  ("by" LowerIdent)? SourceAnchor? "{"
                     FieldAssign*
                   "}" ;
 
-UpdateDecl    ::= "update" LowerIdent ("by" LowerIdent)? "{"
+UpdateDecl    ::= "update" LowerIdent ("by" LowerIdent)? SourceAnchor? "{"
                     FieldAssign*
                   "}" ;
 
@@ -97,10 +97,10 @@ RemoveDecl    ::= "remove" "subject" LowerIdent ";"
                 | "remove" "candidate" LowerIdent "." FieldKey ("by" LowerIdent)? ";"
                 | "remove" "candidate" "alias" LowerIdent "==" LowerIdent ("by" LowerIdent)? ";" ;
 
-FieldAssign   ::= FieldKey "=" ValueExpr ("by" LowerIdent)? ";" ;
+FieldAssign   ::= FieldKey "=" ValueExpr ("by" LowerIdent)? SourceAnchor? ";" ;
 
-CandidateDecl ::= "candidate" LowerIdent "." FieldKey "=" ValueExpr "by" LowerIdent ";"
-                | "candidate" "alias" LowerIdent "==" LowerIdent "by" LowerIdent ";" ;
+CandidateDecl ::= "candidate" LowerIdent "." FieldKey "=" ValueExpr "by" LowerIdent SourceAnchor? ";"
+                | "candidate" "alias" LowerIdent "==" LowerIdent "by" LowerIdent SourceAnchor? ";" ;
 
 (* 複数解釈分岐: 離散分岐および多項式パラメータ制約付き分岐族 *)
 InterpretationDecl ::= "interpretation" LowerIdent "on" LowerIdent "{"
@@ -108,16 +108,16 @@ InterpretationDecl ::= "interpretation" LowerIdent "on" LowerIdent "{"
                        "}" ;
 
 BranchDecl    ::= "branch" LowerIdent ("(" ParamList ")")? ("where" ValueFnBody)?
-                  "by" LowerIdent "{"
+                  "by" LowerIdent SourceAnchor? "{"
                     BranchAssign*
                   "}" ;
 
-BranchAssign  ::= LowerIdent "." FieldKey "=" BranchVal ";" ;
+BranchAssign  ::= LowerIdent "." FieldKey "=" BranchVal SourceAnchor? ";" ;
 BranchVal     ::= ValueExpr | ValueFnBody ; (* パラメータ付き分岐では branch 引数上の多項式・純粋式を許可 *)
 
 (* 操作入出力トレース: ブラックボックス対象の有限入出力観測（最小実現復元用） *)
 TraceDecl     ::= "trace" LowerIdent "on" TypeRefList ("subject" LowerIdent)?
-                  "observing" TypeExpr "by" LowerIdent "{"
+                  "observing" TypeExpr "by" LowerIdent SourceAnchor? "{"
                     TraceEntry+
                   "}" ;
 
@@ -168,9 +168,10 @@ MapEntryList  ::= ValueExpr "=>" ValueExpr ("," ValueExpr "=>" ValueExpr)* ","? 
 ## 3. 意味論・由来 3 分離・未観測の厳格区別
 
 ### 3.1 事実の区分（`mode`）と取得手段（`kind`）の規則
-1. **`observed` のソースコード限定とアンカー必須**:
+1. **`observed` のソースコード限定と事実単位アンカー継承**:
    * `origin ... observed via ...` は対象リポジトリ `root` 配下の **実装コード** を指す `@ "rel/path..."` アンカーを必須とする（テストコードや一時実行ログを `observed` へ混ぜない）。
-   * 実行時観測トレース（`via runtime_observation`）や未確認仮説・仕様記述は `proposed` または `specification` 区分で記録する。`proposed` / `specification` ではアンカー省略時に非空の `note "..."` を必須とし、固定フィクスチャファイルを参照する場合のみ `@ "rel/path..."` を併記できる。
+   * アンカー `@ "rel/path..."` は `origin` 側の既定アンカーに加えて、個々の `subject` / `update` / `FieldAssign` / `candidate` / `branch` / `BranchAssign` / `trace` に直接付与でき、`事実側 > コンテナ側 > origin 側` の優先順で解決・逆写像される。同一 `(mode, kind)` を共有する複数の事実を 1 つの `origin` へまとめ、各事実ごとに異なる行範囲を付与できる（すべての参照事実が有効なアンカーを持つ場合、`origin` 側のアンカーは省略可。ただし `origin` が未使用のままアンカーも無い場合は `observed_requires_anchor` で拒否する）。
+   * 実行時観測トレース（`via runtime_observation`）や未確認仮説・仕様記述は `proposed` または `specification` 区分で記録する。`proposed` / `specification` では `origin` 側にも事実側にもアンカーが無い場合に非空の `note "..."` を必須とし、固定フィクスチャファイルを参照する場合のみ `@ "rel/path..."` を併記できる。
 2. **`snapshot` の `mode` と継承方向（結論・仮説の逆流防止）**:
    * `observed` スナップショットは `observed` スナップショットのみを `extends` でき、内部の確定事実（`subject` / `update` / `FieldAssign`）はすべて `observed` の `origin` を参照しなければならない（`observed` スナップショットへ `proposed` / `specification` の確定事実を混入すると exit `65`）。
    * `proposed` スナップショットは `observed` または `proposed` スナップショットを `extends` できる（例: TLA+ 反例還流 `tla_cand_a extends cand_a` や仮説検証）。継承された元の確定事実は元の `observed` 由来を保持し、新規・更新事実は `proposed` 由来を持つ。スナップショット全体の区分は `proposed` となる。
@@ -243,7 +244,7 @@ lock version 1 {
 | モード | コマンド | 振る舞い |
 | --- | --- | --- |
 | **安全ロック（既定）** | `archsig lock` | 未ロックの新規アンカーのみロック項目を追加し、既存ロック済みアンカーの `excerpt_digest` を実ファイルと照合する。**既存アンカーが 1 件でも不一致（`line_shifted` / `stale_content` / `missing_file`）の場合は上書きせず exit `1`（`refuted`）で停止する** |
-| **行移動の安全追従** | `archsig lock --relocate` | `line_shifted`（元の `excerpt_digest` と完全一致する抜粋が同一ファイル内で **ただ 1 箇所** だけ別の行範囲へ移動）に限り、`.archmap` 側の `@ "path:L1'-L2'"` と `archsig.lock` を原子的トランザクションで同時に更新する。一致 0 件（`stale_content`）または複数一致（曖昧）は追従を拒否して明示報告する |
+| **行移動の安全追従** | `archsig lock --relocate` | `line_shifted`（元の `excerpt_digest` と完全一致する抜粋が同一ファイル内で **ただ 1 箇所** だけ別の行範囲へ移動）に限り、`.archmap` 側の全アンカー（`origin` および事実単位の `@ "path:L1'-L2'"`）と `archsig.lock` を原子的トランザクションで同時に更新する。一致 0 件（`stale_content`）または複数一致（曖昧）は追従を拒否して明示報告する |
 | **再確認後の明示再ハッシュ** | `archsig lock --rehash [--anchor "path:L1-L2"]` | 変更内容を確認したうえで、`stale_content` となったアンカーの `byte_span` と `excerpt_digest` を現在の実ファイルへ明示的に更新する |
 | **鮮度照合（読取専用）** | `archsig lock --check` / `archsig status` / `archsig diff` | `archsig.lock` を書き換えず実ファイルとバイト照合し、各アンカーを `fresh` / `line_shifted` / `stale_content` / `missing_file` に分類する |
 | **厳格固定（`--locked`） / オフライン（`--no-root`）** | 全計算コマンドの `--locked` / `--no-root` | `--locked` は `archsig.lock` の更新を一切禁止し、1 バイトでも鮮度ずれ・未ロック項目があれば即 exit `65`（`lock_stale`）で停止する。`--no-root` は実ファイル照合を省略し `proof_scope.source_freshness = "unchecked"` と明記する |
