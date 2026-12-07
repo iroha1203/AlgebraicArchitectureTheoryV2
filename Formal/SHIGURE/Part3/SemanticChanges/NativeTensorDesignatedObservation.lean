@@ -1,7 +1,9 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorFixedObservationModels
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
 
-/-! # Translation of actual designated observations by the original tensor programs A common sub-signature gives a short path to the designated evaluation when
+/-! # Translation of actual designated observations by the original tensor programs
+
+A common sub-signature gives a short path to the designated evaluation when
 its names remain injective. The named-observation API also reads the same
 observation through a translation that identifies distinct input or output
 sort names, while retaining the actual fixed vocabulary.
