@@ -2,7 +2,7 @@
 
 use crate::args::{ComposeOpts, GlobalOpts, TlaExportOpts, TlaIngestOpts};
 use crate::cmd_maint::CmdResult;
-use crate::loader::{load_workspace_context, resolve_cli_path};
+use crate::loader::{classify_source_freshness, load_workspace_context, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
@@ -254,13 +254,9 @@ pub(crate) fn run_tla_ingest_cmd(
             None => archsig_lang::check::resolve_ws_root(ws_base, &bundle.workspace.root)?,
         };
         let rep = archsig_lang::lock::check_lock_with_root(&eff_root, &bundle)?;
-        if rep.has_drift_on_locked() {
-            SourceFreshness::Stale
-        } else {
-            SourceFreshness::Fresh
-        }
+        classify_source_freshness(&rep)
     } else {
-        SourceFreshness::Fresh
+        SourceFreshness::Unchecked
     };
 
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {

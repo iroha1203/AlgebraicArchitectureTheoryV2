@@ -60,14 +60,15 @@ impl<'a> EvalCtx<'a> {
     }
 }
 
-/// ガード付き式の評価結果（`when` 不成立時は `NotApplicable` として成立/反証件数へ混ぜない）。
+/// ガード付き式の評価結果（`when` 不成立時は `NotApplicable`、未観測時は `UnknownGuard` として分離する）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuardedEval {
     NotApplicable,
+    UnknownGuard { missing_slots: BTreeSet<SlotKey> },
     Evaluated(EvalVal),
 }
 
-/// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価し、適用外を分離する。
+/// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価し、適用外およびガード未観測を分離する。
 pub fn eval_guarded_formula_classified(
     ctx: &EvalCtx<'_>,
     when_expr: Option<&Expr>,
@@ -84,15 +85,7 @@ pub fn eval_guarded_formula_classified(
         EvalVal::Known(IrValue::Bool(true)) => {
             eval_expr(ctx, body, env, trace, 0).map(GuardedEval::Evaluated)
         }
-        EvalVal::Unknown { mut missing_slots } => {
-            let bv = eval_expr(ctx, body, env, trace, 0)?;
-            if matches!(bv, EvalVal::Known(IrValue::Bool(true))) {
-                Ok(GuardedEval::Evaluated(EvalVal::Known(IrValue::Bool(true))))
-            } else {
-                missing_slots.extend(bv.missing_slots());
-                Ok(GuardedEval::Evaluated(EvalVal::Unknown { missing_slots }))
-            }
-        }
+        EvalVal::Unknown { missing_slots } => Ok(GuardedEval::UnknownGuard { missing_slots }),
         _ => Err(EvalError::invalid("`when` guard must evaluate to Bool")),
     }
 }
@@ -107,6 +100,7 @@ pub fn eval_guarded_formula(
 ) -> EvalResult<EvalVal> {
     match eval_guarded_formula_classified(ctx, when_expr, body, env, trace)? {
         GuardedEval::NotApplicable => Ok(EvalVal::Known(IrValue::Bool(true))),
+        GuardedEval::UnknownGuard { missing_slots } => Ok(EvalVal::Unknown { missing_slots }),
         GuardedEval::Evaluated(v) => Ok(v),
     }
 }

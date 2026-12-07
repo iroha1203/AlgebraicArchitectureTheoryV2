@@ -6,7 +6,9 @@
 //! 経路 4: `open_repair`（`--closed-scope --expose ... --change ...`）
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, make_cache_key,
+    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
+    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
+    make_cache_key, try_load_cached_compute,
 };
 use crate::verify_open_repair::run_verify_open_repair;
 use crate::verify_partial::run_verify_partial;
@@ -16,7 +18,7 @@ use archsig_eval::{
     evaluate_invariants, evaluate_view, extract_overlay_from_handle, format_ir_value,
     resolve_target_snapshot, slot_key_to_ir_type,
 };
-use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
+use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrResult, MissingSlot, ProofScopeKind,
     ResponseEnvelope, Severity, Verdict, WireJson,
@@ -139,16 +141,8 @@ pub fn compile_and_run_verify_with_jobs(
 
     let canon = req.canonical_args(&snap_id);
     let cache_key = make_cache_key(ctx, "verify", &canon);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(cached_env) = load_cached_response(sd, &cache_key)?
-    {
-        let ev = if let Some(h) = &cached_env.handle {
-            load_evidence(sd, h).unwrap_or_else(|_| empty_evidence(&ctx.ir.ir_digest))
-        } else {
-            empty_evidence(&ctx.ir.ir_digest)
-        };
-        return Ok((cached_env, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     if req.all_words && req.closed_scope {
@@ -318,6 +312,7 @@ pub fn compile_and_run_verify_with_jobs(
                     title: detail.clone(),
                     detail: WireJson::obj([
                         ("invariant", WireJson::Str(out.qname.clone())),
+                        ("target_kind", WireJson::Str("invariant".to_owned())),
                         (
                             "bindings",
                             WireJson::Obj(
@@ -369,8 +364,9 @@ pub fn compile_and_run_verify_with_jobs(
                 verdict: Verdict::Refuted,
                 interrupt_kind: None,
                 summary: format!(
-                    "{} invariant violation(s) found on snapshot `{snap_id}`",
-                    violation_findings.len()
+                    "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
+                    violation_findings.len(),
+                    violation_findings[0].title
                 ),
                 findings: violation_findings,
                 candidates: Vec::new(),
@@ -407,6 +403,16 @@ pub fn compile_and_run_verify_with_jobs(
     // 2b. 欠測以外の Undetermined（ResourceLimitExceeded / FiniteEnumerationOutOfScope 等）をそのまま返す。
     if !non_missing_undet_findings.is_empty() {
         let first_summary = non_missing_undet_findings[0].title.clone();
+        let mut next_actions = Vec::new();
+        for f in &non_missing_undet_findings {
+            if let Some(code) = archsig_ir::UndeterminedCode::parse(&f.code) {
+                if code == archsig_ir::UndeterminedCode::ResourceLimitExceeded {
+                    next_actions.extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+                } else if next_actions.is_empty() {
+                    next_actions.extend(default_next_actions_for_undetermined(code, &f.title));
+                }
+            }
+        }
         return finalize_compute_outcome(
             ctx,
             Some(&cache_key),
@@ -419,7 +425,7 @@ pub fn compile_and_run_verify_with_jobs(
                 findings: non_missing_undet_findings,
                 candidates: Vec::new(),
                 missing_slots: Vec::new(),
-                next_actions: Vec::new(),
+                next_actions,
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 backends_used: vec![BackendKind::BasicEval],
                 applicability_satisfied: false,
@@ -602,13 +608,16 @@ fn run_verify_eval_view(
                             .as_str()
                             .to_owned(),
                         title: format!("view `{}` 評価に未観測スロットが必要です", out.view_qname),
-                        detail: WireJson::obj([("view", WireJson::Str(out.view_qname.clone()))]),
+                        detail: WireJson::obj([
+                            ("view", WireJson::Str(out.view_qname.clone())),
+                            ("target_kind", WireJson::Str("view".to_owned())),
+                        ]),
                         locations: out.locations,
                     }],
                     candidates: Vec::new(),
                     missing_slots: mslots,
                     next_actions: vec![archsig_ir::NextAction::RunCommand {
-                        command: format!("archsig plan-obs --snapshot {snap_id}"),
+                        command: "archsig plan-obs --from <handle>".to_owned(),
                         reason: "missing slot required to evaluate view".to_owned(),
                     }],
                     scope_kind: ProofScopeKind::PartialEvaluation,
@@ -625,15 +634,5 @@ fn run_verify_eval_view(
                 },
             )
         }
-    }
-}
-
-fn empty_evidence(ir_digest: &str) -> EvidenceDoc {
-    EvidenceDoc {
-        inputs: WireJson::Null,
-        ir_digest: ir_digest.to_owned(),
-        applicability_checks: Vec::new(),
-        certificates: BTreeMap::new(),
-        reevaluation: WireJson::Null,
     }
 }

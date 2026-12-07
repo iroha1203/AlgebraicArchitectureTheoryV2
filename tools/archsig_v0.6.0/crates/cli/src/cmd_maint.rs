@@ -1,7 +1,7 @@
 //! 保守・準備・情報コマンド群: `init`, `fmt`, `lock`, `status`, `show`, `version`, `help`。
 
 use crate::args::{
-    FmtOpts, GlobalOpts, HelpOpts, InitOpts, LockMode, LockOpts, ShowOpts, StatusOpts,
+    FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts, ShowOpts, StatusOpts,
 };
 use crate::loader::{load_workspace_context, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 
 pub(crate) type CmdResult = IrResult<(ResponseEnvelope, Option<EvidenceDoc>, bool)>;
 
-fn noncompute_envelope(
+pub(crate) fn noncompute_envelope(
     command: &str,
     verdict: Verdict,
     summary: String,
@@ -84,100 +84,6 @@ pub(crate) fn run_version(_global: &GlobalOpts, _stderr: &mut String) -> CmdResu
                 ),
                 ("format", WireJson::Str(RESPONSE_FORMAT.to_owned())),
                 ("semantics", WireJson::Str(RESPONSE_SEMANTICS.to_owned())),
-            ]),
-            locations: Vec::new(),
-        }],
-        Vec::new(),
-        Vec::new(),
-    )
-}
-
-pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut String) -> CmdResult {
-    let cmds = [
-        (
-            "init",
-            "archsig init [--name NAME] [--root PATH] [--dir PATH]",
-        ),
-        ("fmt", "archsig fmt [--check] [PATHS...]"),
-        (
-            "lock",
-            "archsig lock [--check | --relocate | --rehash [--anchor STR]]",
-        ),
-        ("status", "archsig status [--freshness]"),
-        ("record", "archsig record --map PATH --snapshot ID ..."),
-        (
-            "verify",
-            "archsig verify [--snapshot ID] [--target DECL]... [--eval VIEW | --on H | --all-words | --closed-scope]",
-        ),
-        (
-            "solve",
-            "archsig solve --change DECL [--snapshot ID] [--diagnose] [--optimize ...] [--future-req DECL] [--rational-relax]",
-        ),
-        (
-            "compose",
-            "archsig compose (--assemble | --merge ... | --visibility | --internal-replace | --migrate DECL | --compare-reading)",
-        ),
-        (
-            "triage",
-            "archsig triage [--snapshot ID] [--target DECL]... [--aliases ...]",
-        ),
-        (
-            "plan-obs",
-            "archsig plan-obs (--from H | --interpretation ID | --from-trace ID | --check-fibers) ...",
-        ),
-        (
-            "diff",
-            "archsig diff (--impact [--changed PATH] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
-        ),
-        (
-            "show",
-            "archsig show <HANDLE>[#<IDX>] [--evidence] [--candidate IDX]",
-        ),
-        (
-            "tla",
-            "archsig tla (export --law-module MOD --out DIR ... | ingest --mapping PATH --tlc-log PATH --map PATH ...)",
-        ),
-        ("version", "archsig version"),
-        ("help", "archsig help [COMMAND]"),
-    ];
-    let summary = match opts.topic.as_deref() {
-        Some(t) => cmds
-            .iter()
-            .find(|(n, _)| *n == t)
-            .map(|(_, u)| u.to_string())
-            .ok_or_else(|| {
-                IrError::usage("unknown_command", format!("unknown help topic `{t}`"))
-            })?,
-        None => "ArchSig v0.6.0 unified AI-native architecture CLI (15 commands)".to_owned(),
-    };
-    let list_json: Vec<WireJson> = cmds
-        .iter()
-        .map(|(n, u)| {
-            WireJson::obj([
-                ("command", WireJson::Str((*n).to_owned())),
-                ("usage", WireJson::Str((*u).to_owned())),
-            ])
-        })
-        .collect();
-    noncompute_envelope(
-        "help",
-        Verdict::Established,
-        summary.clone(),
-        vec![Finding {
-            id: "help.commands".to_owned(),
-            kind: FindingKind::CandidateSolution,
-            severity: Severity::Info,
-            code: "cli_help".to_owned(),
-            title: summary,
-            detail: WireJson::obj([
-                ("commands", WireJson::Arr(list_json)),
-                (
-                    "global_flags",
-                    WireJson::Str(
-                        "--workspace --root --schema --law --map --locked --no-root --no-cache -H/--human --format --full-evidence --limit --timeout --jobs --max-file-bytes --out --overwrite --create-parents --no-fsync --verbose"
-                            .to_owned(),
-                    ),
-                ),
             ]),
             locations: Vec::new(),
         }],
@@ -869,18 +775,27 @@ pub(crate) fn run_show(
         None
     };
 
+    findings.extend(stored.envelope.findings.clone());
+
     let (mut env, _, _) = noncompute_envelope(
         "show",
         Verdict::Established,
-        format!("loaded handle `{}` ({})", stored.handle, stored.command),
+        format!(
+            "loaded handle `{}` ({}, verdict={}): {}",
+            stored.handle,
+            stored.command,
+            stored.envelope.verdict.as_str(),
+            stored.envelope.summary
+        ),
         findings,
         stored.envelope.missing_slots.clone(),
         stored.envelope.next_actions.clone(),
     )?;
-    for (idx, mut c) in selected_cands.into_iter().enumerate() {
-        c.index = idx;
-        env.candidates.push(c);
-    }
+    env.handle = stored.envelope.handle.clone().or(Some(stored.handle));
+    env.evidence_ref = stored.envelope.evidence_ref.clone();
+    env.proof_scope = stored.envelope.proof_scope.clone();
+    env.candidates = selected_cands;
+    env.validate(false)?;
     Ok((env, ev_opt, true))
 }
 

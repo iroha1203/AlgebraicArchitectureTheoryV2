@@ -198,7 +198,7 @@ fn run_merge_two_diagram(
                 candidates: Vec::new(),
                 missing_slots: mslots,
                 next_actions: vec![NextAction::RunCommand {
-                    command: format!("archsig plan-obs --snapshot {snap_id}"),
+                    command: "archsig plan-obs --from <handle>".to_owned(),
                     reason: "observe missing slots before merging PR handles".to_owned(),
                 }],
                 scope_kind: ProofScopeKind::PartialEvaluation,
@@ -434,7 +434,7 @@ fn run_merge_two_diagram(
                             candidates: Vec::new(),
                             missing_slots: mslots,
                             next_actions: vec![NextAction::RunCommand {
-                                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                                command: "archsig plan-obs --from <handle>".to_owned(),
                                 reason: "observe missing slots for merged invariant check"
                                     .to_owned(),
                             }],

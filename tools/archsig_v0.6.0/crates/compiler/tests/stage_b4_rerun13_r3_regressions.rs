@@ -395,7 +395,10 @@ schema R3F3Sch version 1 {
 "#;
     let law = r#"
 law R3F3Law using R3F3Sch {
-  invariant required guarded_cap(p: Parent) when p.gate == Gate.On {
+  invariant required guarded_cap(p: Parent) {
+    (p.gate == Gate.On) implies (forall c: Child . c.k <= p.cap)
+  }
+  invariant optional when_guarded_cap(p: Parent) when p.gate == Gate.On {
     forall c: Child . c.k <= p.cap
   }
 }
@@ -501,6 +504,28 @@ archmap R3F3Map using R3F3Sch {
     assert!(
         cone_has_ch2 && gate_changed_to_null,
         "expected ch2.k in cone and p1.gate->Null slot_changed; env={env_on:?}, ev={ev_on:?}"
+    );
+
+    // `when` guard overridden to Missing must return Undetermined (never short-circuit via body)
+    let (env_when, _) = compile_and_run_diff(
+        &ctx,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            on_handle: Some(format!("{handle_id}#0")),
+            targets: vec!["R3F3Law.when_guarded_cap".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_when.verdict, Verdict::Undetermined, "{env_when:?}");
+    assert!(
+        env_when
+            .missing_slots
+            .iter()
+            .any(|ms| ms.subject == "p1" && ms.field == "gate"),
+        "expected p1.gate in missing_slots: {:?}",
+        env_when.missing_slots
     );
 }
 

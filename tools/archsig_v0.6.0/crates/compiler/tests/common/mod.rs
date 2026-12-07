@@ -29,6 +29,7 @@ pub fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
     archsig_ir::lower_bundle(&checked, None).unwrap()
 }
 
+#[allow(dead_code)]
 pub fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
     let rev = ev.certificates["revision"].as_obj("revision").unwrap();
     rev.get("invalidation_cone")
@@ -39,6 +40,7 @@ pub fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
         .collect()
 }
 
+#[allow(dead_code)]
 pub fn mus_sets(ev: &archsig_ir::EvidenceDoc) -> Vec<Vec<String>> {
     let ms = ev.certificates["multisource"]
         .as_obj("multisource")

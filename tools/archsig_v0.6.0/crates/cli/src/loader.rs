@@ -79,6 +79,16 @@ pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String>
     })
 }
 
+pub(crate) fn classify_source_freshness(rep: &LockCheckReport) -> SourceFreshness {
+    if rep.has_drift_on_locked() {
+        SourceFreshness::Stale
+    } else if rep.is_all_fresh() {
+        SourceFreshness::Fresh
+    } else {
+        SourceFreshness::Unchecked
+    }
+}
+
 pub(crate) fn load_workspace_context(
     global: &GlobalOpts,
     cwd: &Path,
@@ -201,11 +211,7 @@ pub(crate) fn load_workspace_context(
             verify_locked_with_root(&root_dir, &bundle)?;
         }
         let rep = check_lock_with_root(&root_dir, &bundle)?;
-        let freshness = if rep.has_drift_on_locked() {
-            SourceFreshness::Stale
-        } else {
-            SourceFreshness::Fresh
-        };
+        let freshness = classify_source_freshness(&rep);
         (Some(rep), freshness)
     };
 

@@ -85,7 +85,7 @@ InvariantDecl ::= "invariant" ("required" | "optional") LowerIdent
 
 * `required`: 必ず守るべき仕様・設計規約（`verify` の適合性および `solve` の常時保存制約の対象）。
 * `optional`: 仮説・推奨条件・将来要求候補（`verify --target` や `solve --future-req` で明示指定して扱う）。
-* `when`: 適用前提（`Bool` 型）。省略時は `true`。前提が偽の対象は `not_applicable` とし、成立件数にも反証件数にも混ぜない。前提が未観測値に依存する場合は偽にせず `undetermined` とする。
+* `when`: 適用前提（`Bool` 型）。省略時は `true`。前提が偽の対象は `not_applicable` とし、成立件数にも反証件数にも混ぜない。前提が未観測値に依存する場合は本体 `Expr` の値に関わらず（本体が `true` でも）`established` へ短絡せず、必ずガードの未観測スロットを伴う `undetermined` とする。
 * **将来要求パラメータ**: `solve --future-req <Law.Inv>` に渡す `invariant` でエンティティ引数に加えてスカラー引数（例: `tax_rate: Q`）を宣言すると、それらスカラー引数が将来要求パラメータ $t$（`req_vars`）として自動認識される。
 
 ### 2.4 `operation`（状態遷移・操作）

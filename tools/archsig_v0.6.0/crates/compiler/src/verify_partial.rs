@@ -1,12 +1,14 @@
 //! `verify` パス 2：`partial`（全未決不変条件・全個体の三値論理＋超評価＋MUS 抽出）集約エンジン。
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, shigure_json_to_wire,
+    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
+    default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
+    finalize_interrupted, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
+    shigure_json_to_wire,
 };
 use crate::verify_partial_lower::{
     PartialSubjectPrep, build_missing_slot_entries, collect_snapshot_locations,
-    prepare_invariant_for_subject, resolve_subject_bindings,
+    collect_subject_locations, prepare_invariant_for_subject, resolve_subject_bindings,
 };
 use archsig_eval::{EvalError, InvariantEvalOutcome, InvariantStatus, SlotKey, VerifyEvalOptions};
 use archsig_ir::store::CommandCacheKey;
@@ -59,6 +61,17 @@ pub fn run_verify_partial(
     acc.undet_findings.extend(non_missing_undet.iter().cloned());
     if !non_missing_undet.is_empty() {
         acc.applicability_all = false;
+        for f in non_missing_undet {
+            if let Some(code) = UndeterminedCode::parse(&f.code) {
+                if code == UndeterminedCode::ResourceLimitExceeded {
+                    acc.next_actions
+                        .extend(build_limit_actions_from_code(ctx.ir, code, &f.title));
+                } else if acc.next_actions.is_empty() {
+                    acc.next_actions
+                        .extend(default_next_actions_for_undetermined(code, &f.title));
+                }
+            }
+        }
     }
 
     if target_invs.is_empty() {
@@ -71,10 +84,17 @@ pub fn run_verify_partial(
             match resolve_subject_bindings(snap, inv, opts, ctx.ir.limits.max_enum_points) {
                 Ok(bs) => bs,
                 Err(detail) => {
+                    acc.next_actions.extend(build_limit_actions_from_code(
+                        ctx.ir,
+                        UndeterminedCode::ResourceLimitExceeded,
+                        &detail,
+                    ));
                     acc.push_non_contingent(
                         inv,
                         UndeterminedCode::ResourceLimitExceeded,
                         detail,
+                        snap_id,
+                        None,
                         ctx,
                     );
                     continue;
@@ -89,6 +109,8 @@ pub fn run_verify_partial(
                             inv,
                             UndeterminedCode::UnsupportedCompletionClass,
                             detail,
+                            snap_id,
+                            subj_bind.as_ref(),
                             ctx,
                         );
                         continue;
@@ -100,7 +122,7 @@ pub fn run_verify_partial(
                 }
                 PartialSubjectPrep::AlreadyTrue => {}
                 PartialSubjectPrep::AlreadyFalse { detail } => {
-                    acc.push_refuted_ground(inv, detail, ctx);
+                    acc.push_refuted_ground(inv, detail, snap_id, subj_bind.as_ref(), ctx);
                 }
                 PartialSubjectPrep::MissingInWhen { missing_slots } => {
                     acc.has_contingent = true;
@@ -167,7 +189,12 @@ pub fn run_verify_partial(
                                     inv.qname
                                 )
                             };
-                            let locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            let locs = collect_subject_locations(
+                                ctx.ir,
+                                snap_id,
+                                inv,
+                                subj_bind.as_ref(),
+                            );
                             acc.refuted_findings.push(Finding {
                                 id: format!("f_partial_refuted_{task_counter}"),
                                 kind: FindingKind::Violation,
@@ -179,6 +206,7 @@ pub fn run_verify_partial(
                                 ),
                                 detail: WireJson::obj([
                                     ("invariant", WireJson::Str(inv.qname.clone())),
+                                    ("target_kind", WireJson::Str("invariant".to_owned())),
                                     ("detail", WireJson::Str(detail)),
                                 ]),
                                 locations: locs,
@@ -197,7 +225,15 @@ pub fn run_verify_partial(
                             acc.applicability_all = false;
                             acc.has_non_contingent = true;
                             acc.next_actions.extend(acts);
-                            let locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            let mut locs = collect_subject_locations(
+                                ctx.ir,
+                                snap_id,
+                                inv,
+                                subj_bind.as_ref(),
+                            );
+                            if locs.is_empty() {
+                                locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                            }
                             acc.undet_findings.push(Finding {
                                 id: format!("f_partial_undet_{task_counter}"),
                                 kind: FindingKind::UndeterminedReason,
@@ -259,12 +295,17 @@ impl PartialAgg {
         inv: &IrInvariant,
         code: UndeterminedCode,
         detail: String,
+        snap_id: &str,
+        subj_bind: Option<&(String, String)>,
         ctx: &CompileCtx<'_>,
     ) {
         let idx = self.undet_findings.len() + 1;
         self.applicability_all = false;
         self.has_non_contingent = true;
-        let locs = collect_snapshot_locations(ctx.ir, &self.missing_all);
+        let mut locs = collect_subject_locations(ctx.ir, snap_id, inv, subj_bind);
+        if locs.is_empty() {
+            locs = collect_snapshot_locations(ctx.ir, &self.missing_all);
+        }
         self.undet_findings.push(Finding {
             id: format!("f_partial_unsup_{idx}"),
             kind: FindingKind::UndeterminedReason,
@@ -273,15 +314,23 @@ impl PartialAgg {
             title: format!("`{}` の部分補完は未決定です", inv.qname),
             detail: WireJson::obj([
                 ("invariant", WireJson::Str(inv.qname.clone())),
+                ("target_kind", WireJson::Str("invariant".to_owned())),
                 ("detail", WireJson::Str(detail)),
             ]),
             locations: locs,
         });
     }
 
-    fn push_refuted_ground(&mut self, inv: &IrInvariant, detail: String, ctx: &CompileCtx<'_>) {
+    fn push_refuted_ground(
+        &mut self,
+        inv: &IrInvariant,
+        detail: String,
+        snap_id: &str,
+        subj_bind: Option<&(String, String)>,
+        ctx: &CompileCtx<'_>,
+    ) {
         let idx = self.refuted_findings.len() + 1;
-        let locs = collect_snapshot_locations(ctx.ir, &self.missing_all);
+        let locs = collect_subject_locations(ctx.ir, snap_id, inv, subj_bind);
         self.refuted_findings.push(Finding {
             id: format!("f_partial_ground_refuted_{idx}"),
             kind: FindingKind::Violation,
@@ -290,6 +339,7 @@ impl PartialAgg {
             title: detail.clone(),
             detail: WireJson::obj([
                 ("invariant", WireJson::Str(inv.qname.clone())),
+                ("target_kind", WireJson::Str("invariant".to_owned())),
                 ("detail", WireJson::Str(detail)),
             ]),
             locations: locs,
@@ -401,7 +451,7 @@ fn finalize_partial_result(
             })
         {
             acc.next_actions.push(NextAction::RunCommand {
-                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                command: "archsig plan-obs --from <handle>".to_owned(),
                 reason: "plan minimal observations to resolve missing dependencies".to_owned(),
             });
         }

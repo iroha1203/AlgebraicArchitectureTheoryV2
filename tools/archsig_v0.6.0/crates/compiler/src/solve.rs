@@ -2,7 +2,7 @@
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    make_cache_key,
+    make_cache_key, try_load_cached_compute,
 };
 use crate::solve_algebraic::run_solve_algebraic;
 use crate::solve_future_req::run_solve_future_req;
@@ -13,7 +13,7 @@ use archsig_eval::{
     EvalError, FiniteRepairSolution, FiniteRepairStatus, SlotKey, encode_ir_value,
     resolve_target_snapshot, slot_key_to_ir_type, solve_finite_repair_with_bindings,
 };
-use archsig_ir::store::{CommandCacheKey, load_cached_response, load_evidence};
+use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate,
     IrChange, IrError, IrResult, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
@@ -109,16 +109,8 @@ pub fn compile_and_run_solve(
 
     let canon = req.canonical_args(&snap_id, &ch.qname);
     let cache_key = make_cache_key(ctx, "solve", &canon);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(cached_env) = load_cached_response(sd, &cache_key)?
-    {
-        let ev = if let Some(h) = &cached_env.handle {
-            load_evidence(sd, h).unwrap_or_else(|_| empty_evidence(&ctx.ir.ir_digest))
-        } else {
-            empty_evidence(&ctx.ir.ir_digest)
-        };
-        return Ok((cached_env, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     if req.future_req.is_some() {
@@ -312,6 +304,10 @@ fn run_finite_repair_path(
             } else {
                 Vec::new()
             };
+            let first_label = candidates
+                .first()
+                .map(|c| format!("; #0: {}", c.label))
+                .unwrap_or_default();
             finalize_compute_outcome(
                 ctx,
                 cache_key,
@@ -321,7 +317,7 @@ fn run_finite_repair_path(
                     verdict: Verdict::Established,
                     interrupt_kind: None,
                     summary: format!(
-                        "{}: found {} finite repair candidate(s) (unique={unique}, {} minimal scope(s))",
+                        "{}: found {} finite repair candidate(s) (unique={unique}, {} minimal scope(s)){first_label}",
                         ch.qname,
                         solutions.len(),
                         minimal_scopes.len()
@@ -463,7 +459,7 @@ fn finalize_finite_undetermined(
     match code {
         UndeterminedCode::UnobservedDependency => {
             acts.push(NextAction::RunCommand {
-                command: format!("archsig plan-obs --snapshot {snap_id}"),
+                command: "archsig plan-obs --from <handle>".to_owned(),
                 reason: "unobserved slots block definitive solve verdict".to_owned(),
             });
         }
@@ -557,15 +553,5 @@ fn finite_solution_to_candidate(idx: usize, s: &FiniteRepairSolution) -> Candida
                 WireJson::Bool(s.reevaluation_verified),
             ),
         ]),
-    }
-}
-
-pub(crate) fn empty_evidence(ir_digest: &str) -> EvidenceDoc {
-    EvidenceDoc {
-        inputs: WireJson::Null,
-        ir_digest: ir_digest.to_owned(),
-        applicability_checks: Vec::new(),
-        certificates: BTreeMap::new(),
-        reevaluation: WireJson::Null,
     }
 }

@@ -389,7 +389,11 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
     }
 
     let rest = &remainder[1..];
+    let has_help = rest.iter().any(|a| a == "--help" || a == "-h");
     let cmd = match head {
+        "version" if has_help => Command::Help(HelpOpts {
+            topic: Some("version".to_owned()),
+        }),
         "version" => {
             if let Some(x) = rest.first() {
                 return Err(IrError::usage(
@@ -399,15 +403,31 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
             }
             Command::Version
         }
+        "help" if has_help => Command::Help(HelpOpts {
+            topic: Some("help".to_owned()),
+        }),
         "help" => {
-            if rest.len() > 1 {
-                return Err(IrError::usage(
-                    "unexpected_arg",
-                    "`help` accepts at most one command name",
-                ));
-            }
+            let topic = match rest {
+                [] => None,
+                [t] => Some(t.clone()),
+                [a, b] if a == "tla" && matches!(b.as_str(), "export" | "ingest") => {
+                    Some(format!("tla {b}"))
+                }
+                _ => {
+                    return Err(IrError::usage(
+                        "unexpected_arg",
+                        "`help` accepts at most one command name (or `tla export`/`tla ingest`)",
+                    ));
+                }
+            };
+            Command::Help(HelpOpts { topic })
+        }
+        "init" | "fmt" | "lock" | "status" | "show" | "record" | "verify" | "solve" | "compose"
+        | "triage" | "plan-obs" | "diff"
+            if has_help =>
+        {
             Command::Help(HelpOpts {
-                topic: rest.first().cloned(),
+                topic: Some(head.to_owned()),
             })
         }
         "init" => Command::Init(parse_init_args(rest)?),
@@ -423,21 +443,32 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
         "plan-obs" => Command::PlanObs(parse_plan_obs_args(rest)?),
         "diff" => Command::Diff(parse_diff_args(rest)?),
         "tla" => {
-            let Some(sub) = rest.first().map(String::as_str) else {
-                return Err(IrError::usage(
-                    "missing_subcommand",
-                    "`archsig tla` requires subcommand `export` or `ingest`",
-                ));
-            };
-            let sub_rest = &rest[1..];
-            match sub {
-                "export" => Command::TlaExport(parse_tla_export_args(sub_rest, &global)?),
-                "ingest" => Command::TlaIngest(parse_tla_ingest_args(sub_rest)?),
-                other => {
+            if has_help {
+                let topic = match rest.first().map(String::as_str) {
+                    Some("export") => "tla export",
+                    Some("ingest") => "tla ingest",
+                    _ => "tla",
+                };
+                Command::Help(HelpOpts {
+                    topic: Some(topic.to_owned()),
+                })
+            } else {
+                let Some(sub) = rest.first().map(String::as_str) else {
                     return Err(IrError::usage(
-                        "unknown_subcommand",
-                        format!("unknown `archsig tla` subcommand `{other}`"),
+                        "missing_subcommand",
+                        "`archsig tla` requires subcommand `export` or `ingest`",
                     ));
+                };
+                let sub_rest = &rest[1..];
+                match sub {
+                    "export" => Command::TlaExport(parse_tla_export_args(sub_rest, &global)?),
+                    "ingest" => Command::TlaIngest(parse_tla_ingest_args(sub_rest)?),
+                    other => {
+                        return Err(IrError::usage(
+                            "unknown_subcommand",
+                            format!("unknown `archsig tla` subcommand `{other}`"),
+                        ));
+                    }
                 }
             }
         }

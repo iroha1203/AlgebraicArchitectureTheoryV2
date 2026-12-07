@@ -528,40 +528,50 @@ impl ResponseEnvelope {
         }
 
         let expect_compute_fields = is_compute_command && self.verdict.is_compute_outcome();
+        let is_show = self.command == "show" && self.verdict == Verdict::Established;
         if expect_compute_fields {
             if self.handle.is_none() || self.evidence_ref.is_none() || self.proof_scope.is_none() {
                 return Err(IrError::invalid_envelope(
                     "compute outcome must populate `handle`, `evidence_ref`, and `proof_scope`",
                 ));
             }
-        } else if self.handle.is_some() || self.evidence_ref.is_some() || self.proof_scope.is_some()
+        } else if !is_show
+            && (self.handle.is_some() || self.evidence_ref.is_some() || self.proof_scope.is_some())
         {
             return Err(IrError::invalid_envelope(
                 "non-compute commands and pre-compute failures must set `handle`, `evidence_ref`, and `proof_scope` to null",
             ));
         }
 
-        for (idx, c) in self.candidates.iter().enumerate() {
-            if c.index != idx {
-                return Err(IrError::invalid_envelope(format!(
-                    "candidates[{idx}] must have sequential index {idx}, got {}",
-                    c.index
-                )));
+        if !(is_show && self.candidates.len() == 1) {
+            for (idx, c) in self.candidates.iter().enumerate() {
+                if c.index != idx {
+                    return Err(IrError::invalid_envelope(format!(
+                        "candidates[{idx}] must have sequential index {idx}, got {}",
+                        c.index
+                    )));
+                }
             }
         }
 
-        let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
-        let has_empty_finding = self.findings.iter().any(|f| f.code == empty_code);
-        if let Some(ps) = &self.proof_scope {
-            if ps.vacuously_true_empty_fiber {
-                if self.verdict != Verdict::Undetermined {
+        if !is_show {
+            let empty_code = UndeterminedCode::EmptyInterpretationFiber.as_str();
+            let has_empty_finding = self.findings.iter().any(|f| f.code == empty_code);
+            if let Some(ps) = &self.proof_scope {
+                if ps.vacuously_true_empty_fiber {
+                    if self.verdict != Verdict::Undetermined {
+                        return Err(IrError::invalid_envelope(
+                            "`vacuously_true_empty_fiber: true` must return `verdict: \"undetermined\"`",
+                        ));
+                    }
+                    if !has_empty_finding {
+                        return Err(IrError::invalid_envelope(
+                            "`vacuously_true_empty_fiber: true` requires an `empty_interpretation_fiber` finding",
+                        ));
+                    }
+                } else if has_empty_finding {
                     return Err(IrError::invalid_envelope(
-                        "`vacuously_true_empty_fiber: true` must return `verdict: \"undetermined\"`",
-                    ));
-                }
-                if !has_empty_finding {
-                    return Err(IrError::invalid_envelope(
-                        "`vacuously_true_empty_fiber: true` requires an `empty_interpretation_fiber` finding",
+                        "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
                     ));
                 }
             } else if has_empty_finding {
@@ -569,10 +579,6 @@ impl ResponseEnvelope {
                     "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
                 ));
             }
-        } else if has_empty_finding {
-            return Err(IrError::invalid_envelope(
-                "finding `empty_interpretation_fiber` requires `proof_scope.vacuously_true_empty_fiber: true`",
-            ));
         }
         Ok(())
     }

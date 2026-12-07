@@ -116,13 +116,20 @@ pub(crate) fn compute_default_snapshot(
     snapshots: &BTreeMap<String, MaterializedSnapshot>,
     raw_snaps: &BTreeMap<String, (&SnapshotDecl, Vec<String>)>,
     ws_default: Option<&str>,
+    files: &[SourceFile],
 ) -> LangResult<DefaultSnapshotResolution> {
     if let Some(def) = ws_default {
         if !snapshots.contains_key(def) {
-            return Err(LangError::invalid(
+            let mut err = LangError::invalid(
                 "unknown_default_snapshot",
                 format!("workspace `default_snapshot {def}` does not exist in archmaps"),
-            ));
+            );
+            if let Some(ws_f) = files.iter().find(|f| f.path.ends_with(".workspace")) {
+                let offset = ws_f.text.find("default_snapshot").unwrap_or(0);
+                let lc = ws_f.line_col(offset);
+                err = err.with_location(ws_f.path.clone(), lc.line, lc.col);
+            }
+            return Err(err);
         }
         return Ok(DefaultSnapshotResolution::Unique(def.to_owned()));
     }

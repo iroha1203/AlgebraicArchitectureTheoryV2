@@ -68,8 +68,15 @@ pub fn plan_needed_observations(
     _control: Option<&Control>,
 ) -> EvalResult<NeededObsOutcome> {
     let snap_id = resolve_target_snapshot(ir, snapshot_opt)?;
-    let snap = &ir.object_model.snapshots[&snap_id];
+    let _snap = &ir.object_model.snapshots[&snap_id];
 
+    let mut target_fields: BTreeSet<(String, String)> = BTreeSet::new();
+    for t in targets {
+        let inv = resolve_invariant(ir, t)?;
+        target_fields.extend(inv.support_fields.iter().cloned());
+    }
+
+    let costs = collect_field_observe_costs(ir);
     let mut suggestions = Vec::new();
     for (s, subj_id, field) in missing_slots {
         let Some(subj) = ir
@@ -80,7 +87,15 @@ pub fn plan_needed_observations(
         else {
             continue;
         };
-        let cost = find_observe_cost(ir, &subj.type_qname, field);
+        if !target_fields.is_empty()
+            && !target_fields.contains(&(subj.type_qname.clone(), field.clone()))
+        {
+            continue;
+        }
+        let cost = costs
+            .lookup(&subj.type_qname, field)
+            .cloned()
+            .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
         let locs = provenance_to_location(&subj.provenance)
             .into_iter()
             .collect();
@@ -99,7 +114,6 @@ pub fn plan_needed_observations(
             .then_with(|| a.field.cmp(&b.field))
     });
 
-    let _ = targets;
     let minimal_for_feasibility: Vec<SlotKey> = suggestions
         .iter()
         .take(1)
@@ -110,7 +124,6 @@ pub fn plan_needed_observations(
         .map(|s| (s.snapshot.clone(), s.subject.clone(), s.field.clone()))
         .collect();
 
-    let _ = snap;
     Ok(NeededObsOutcome {
         snapshot_id: snap_id,
         missing_slots: suggestions,
@@ -119,38 +132,136 @@ pub fn plan_needed_observations(
     })
 }
 
-fn find_observe_cost(ir: &UnifiedIr, type_qname: &str, field: &str) -> IrRat {
-    for ch in ir.change_model.changes.values() {
-        if ch
-            .observe_cost_fields
-            .contains(&(type_qname.to_owned(), field.to_owned()))
+/// フィールドごとの `observe_cost` 辞書。
+#[derive(Clone, Debug, Default)]
+pub struct FieldObserveCosts {
+    pub by_type_field: BTreeMap<(String, String), IrRat>,
+}
+
+impl FieldObserveCosts {
+    pub fn lookup(&self, type_qname: &str, field: &str) -> Option<&IrRat> {
+        if type_qname.is_empty() {
+            return None;
+        }
+        if let Some(c) = self
+            .by_type_field
+            .get(&(type_qname.to_owned(), field.to_owned()))
         {
-            for cl in &ch.raw_ast.clauses {
-                if let archsig_lang::ast::law::ChangeClause::ObserveCost { cost, .. } = cl {
-                    return match cost {
-                        archsig_lang::ast::types::RatOrIntLit::Int(n) => {
-                            IrRat::new(n.clone(), 1.into())
-                        }
-                        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
-                            IrRat::new(num.clone(), den.clone())
-                        }
-                    };
-                }
+            return Some(c);
+        }
+        let short = type_qname.rsplit('.').next().unwrap_or(type_qname);
+        self.by_type_field
+            .get(&(short.to_owned(), field.to_owned()))
+    }
+}
+
+fn rat_lit_to_ir_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> IrRat {
+    match r {
+        archsig_lang::ast::types::RatOrIntLit::Int(n) => IrRat::new(n.clone(), 1.into()),
+        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
+            IrRat::new(num.clone(), den.clone())
+        }
+    }
+}
+
+fn record_expr_cost(
+    expr: &archsig_lang::ast::expr::Expr,
+    param_types: &BTreeMap<String, String>,
+    cost: IrRat,
+    out: &mut FieldObserveCosts,
+) {
+    use archsig_lang::ast::expr::ExprKind;
+    match &expr.kind {
+        ExprKind::FieldAccess { target, field, .. } => {
+            if let ExprKind::Var(v) = &target.kind
+                && let Some(tq) = param_types.get(v)
+            {
+                out.by_type_field
+                    .entry((tq.clone(), field.clone()))
+                    .or_insert_with(|| cost.clone());
+            }
+        }
+        ExprKind::Rem { expr: inner, .. }
+        | ExprKind::Unary { expr: inner, .. }
+        | ExprKind::Annotated { expr: inner, .. }
+        | ExprKind::TupleIndex { target: inner, .. } => {
+            record_expr_cost(inner, param_types, cost, out);
+        }
+        ExprKind::Binary { lhs, rhs, .. } => {
+            record_expr_cost(lhs, param_types, cost.clone(), out);
+            record_expr_cost(rhs, param_types, cost, out);
+        }
+        ExprKind::Tuple(items) | ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
+            for it in items {
+                record_expr_cost(it, param_types, cost.clone(), out);
+            }
+        }
+        ExprKind::Call { args, .. } => {
+            for a in args {
+                record_expr_cost(a, param_types, cost.clone(), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn param_entity_types(
+    params: &[(String, archsig_lang::check::schema::ResolvedType)],
+) -> BTreeMap<String, String> {
+    use archsig_lang::check::schema::ResolvedType;
+    params
+        .iter()
+        .filter_map(|(name, ty)| match ty {
+            ResolvedType::Entity(q) | ResolvedType::Ref(q) | ResolvedType::Arrow(q) => {
+                Some((name.clone(), q.clone()))
+            }
+            ResolvedType::Owned { target, .. } => Some((name.clone(), target.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `view` / `expose` / `change` に宣言された `observe_cost` を統合収集する。
+pub fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
+    use archsig_lang::ast::law::ChangeClause;
+    let mut out = FieldObserveCosts::default();
+
+    for v in ir.visibility_cover.views.values() {
+        if let Some(cost) = &v.observe_cost {
+            for (ent, fld) in &v.support_fields {
+                out.by_type_field
+                    .entry((ent.clone(), fld.clone()))
+                    .or_insert_with(|| cost.clone());
             }
         }
     }
     for ex in ir.visibility_cover.exposes.values() {
-        for opt in &ex.optional_reads {
-            if opt
-                .fields
-                .contains(&(type_qname.to_owned(), field.to_owned()))
-                && let Some(c) = &opt.cost
-            {
-                return c.clone();
+        let pt = param_entity_types(&ex.params);
+        for cl in &ex.raw_ast.clauses {
+            match cl {
+                ExposeClause::ObserveCost { expr, cost, .. } => {
+                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+                }
+                ExposeClause::OptionalReads {
+                    expr,
+                    cost: Some(c),
+                    ..
+                } => {
+                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(c), &mut out);
+                }
+                _ => {}
             }
         }
     }
-    IrRat::new(1.into(), 1.into())
+    for ch in ir.change_model.changes.values() {
+        let pt = param_entity_types(&ch.params);
+        for cl in &ch.raw_ast.clauses {
+            if let ChangeClause::ObserveCost { expr, cost, .. } = cl {
+                record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
+            }
+        }
+    }
+    out
 }
 
 /// `expose` / `view` の公開観測が `--target` 判定を十分分離するかを検査する（`check-fibers`）。
