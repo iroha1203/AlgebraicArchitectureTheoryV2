@@ -76,8 +76,6 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.nativeBoundedPullbackCounit_inv_onSort,
   SHIGURE.ConstrainedChanges.nativeWholeRecoveryFormula,
   SHIGURE.ConstrainedChanges.nativeWholeObjectsRecoverySquare,
-  SHIGURE.ConstrainedChanges.nativePolynomialEndpointIso,
-  SHIGURE.ConstrainedChanges.nativePolynomialEndpointIso_theory,
   SHIGURE.ConstrainedChanges.nativePolynomialDiagramIso_eq_of_fppf,
   SHIGURE.ConstrainedChanges.PolynomialCandidateLocalDiagram.nativeFiberRecovery,
   SHIGURE.ConstrainedChanges.PolynomialCandidateLocalDiagram.nativeVertexRecovery,

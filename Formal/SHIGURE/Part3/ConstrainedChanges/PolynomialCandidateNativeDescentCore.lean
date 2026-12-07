@@ -599,34 +599,6 @@ theorem nativeWholeObjectsRecoverySquare {Y : Scheme.{u}}
   exact (congrArg (fun q => H ≫ q) βRead).trans
     (canonical.trans (congrArg (fun q => q ≫ K') αRead).symm)
 
-/-- Original theory isomorphisms and original sheaf endpoint maps assemble an actual whole native endpoint. -/
-def nativePolynomialEndpointIso {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
-    {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
-    {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
-    (α : S ≅ T) (a : Interpretation S.obj T.obj)
-    (ha : (ObjectProperty.homMk (Theory.ofInterpretation a) : S ⟶ T) = α.hom)
-    (A : SheafPolynomialModel X S.obj m d) (B : SheafPolynomialModel X T.obj n e)
-    (c : SheafPolynomialEndpointIso a A B) :
-    TotalEndpointIso (sheafPolynomialDiagramSemantics X)
-      ⟨S, LocallyFreePolynomialModels.ofBounded A⟩ ⟨T, LocallyFreePolynomialModels.ofBounded B⟩ where
-  theoryIso := α
-  stateIso := LocallyFreePolynomialModels.Hom.isoOfCarrierIso
-      (LocallyFreePolynomialModels.boundedChangeHomEquiv a A B c.toChange)
-      c.onSort (fun _ => rfl) ≪≫
-    eqToIso (congrArg (fun i : S ⟶ T =>
-      ((sheafPolynomialDiagramSemantics X).map i.op.toLoc).toFunctor.obj
-        (LocallyFreePolynomialModels.ofBounded B)) ha)
-
-/-- The native comparison retains its original theory isomorphism once, including its inverse. -/
-theorem nativePolynomialEndpointIso_theory {X : Scheme.{u}} {S T : PolynomialTheory.{u}}
-    {m : S.obj.signature.SortType → ℕ} {n : T.obj.signature.SortType → ℕ}
-    {d : SheafPolynomialDegreeBounds S.obj.signature} {e : SheafPolynomialDegreeBounds T.obj.signature}
-    (α : S ≅ T) (a : Interpretation S.obj T.obj)
-    (ha : (ObjectProperty.homMk (Theory.ofInterpretation a) : S ⟶ T) = α.hom)
-    (A : SheafPolynomialModel X S.obj m d) (B : SheafPolynomialModel X T.obj n e)
-    (c : SheafPolynomialEndpointIso a A B) :
-    (nativePolynomialEndpointIso α a ha A B c).theoryIso = α := rfl
-
 /-- Original global theory indices and all local whole comparisons jointly determine a whole diagram comparison. -/
 theorem nativePolynomialDiagramIso_eq_of_fppf {J : Type*} [Category* J]
     {X : Scheme.{u}} (cover : FppfCover.{u,v} X)
