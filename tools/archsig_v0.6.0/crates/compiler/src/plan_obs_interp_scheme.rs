@@ -897,13 +897,24 @@ fn push_diff(
     eqs: &mut Vec<PolyExpr>,
     invs: &mut Vec<PolyExpr>,
 ) -> Result<(), PolyLowerError> {
-    let diff = PolyExpr::diff(expr_to_poly(lhs, env, 0)?, expr_to_poly(rhs, env, 0)?);
+    let diff = PolyExpr::diff(
+        expr_or_bool_to_poly(lhs, env)?,
+        expr_or_bool_to_poly(rhs, env)?,
+    );
     if is_eq {
         eqs.push(diff);
     } else {
         invs.push(diff);
     }
     Ok(())
+}
+
+fn expr_or_bool_to_poly(expr: &Expr, env: &PolyLowerEnv<'_>) -> Result<PolyExpr, PolyLowerError> {
+    match &expr.kind {
+        ExprKind::Annotated { expr: inner, .. } => expr_or_bool_to_poly(inner, env),
+        ExprKind::Bool(b) => Ok(PolyExpr::Const(scalar_int(i64::from(*b), &env.domain))),
+        _ => expr_to_poly(expr, env, 0),
+    }
 }
 
 fn check_poly_unobserved(polys: &[PolyExpr], snap_id: &str) -> Result<(), InterpLowerStop> {

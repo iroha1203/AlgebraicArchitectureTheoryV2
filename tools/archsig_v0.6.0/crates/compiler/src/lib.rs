@@ -18,6 +18,7 @@ pub mod diff;
 pub mod diff_revision;
 pub mod diff_revision_lower;
 pub mod plan_obs;
+pub mod plan_obs_fibers;
 pub mod plan_obs_hankel;
 pub mod plan_obs_hankel_law;
 pub mod plan_obs_interp;

@@ -57,9 +57,10 @@ pub(crate) fn run_plan_obs_interpretation(
         Some(c) => Some(resolve_named_decl(&ctx.ir.change_model.changes, c, "change")?.1),
         None => None,
     };
+    let snap_id = req.snapshot.as_deref().unwrap_or(&interp.on_snapshot);
     let inputs_doc = WireJson::obj([
         ("interpretation", WireJson::Str(interp_id.to_owned())),
-        ("snapshot", WireJson::Str(interp.on_snapshot.clone())),
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
         ("adaptive", WireJson::Bool(req.adaptive)),
         (
             "change",
@@ -88,7 +89,6 @@ pub(crate) fn run_plan_obs_interpretation(
         );
     }
 
-    let snap_id = req.snapshot.as_deref().unwrap_or(&interp.on_snapshot);
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;

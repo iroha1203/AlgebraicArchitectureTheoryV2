@@ -91,7 +91,7 @@ pub(crate) fn lower_triage_constraints(
                 }
             }
         }
-        if has_inv_missing || !missing_slots.is_empty() {
+        if has_inv_missing {
             continue;
         }
         if related_coords.is_empty() {

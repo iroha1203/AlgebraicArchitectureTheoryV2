@@ -368,27 +368,26 @@ fn run_triage_multisource(
         .map(|k| format!("{}.{}.{}", k.0, k.1, k.2))
         .collect();
 
-    if !missing_slots.is_empty() {
-        return finalize_undetermined_outcome(
-            ctx,
-            Some(cache_key),
-            UndeterminedOutcomeArgs {
-                command: "triage",
-                canonical_args,
-                code: UndeterminedCode::UnobservedDependency,
-                detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
-                backends_used: vec![BackendKind::Multisource],
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: false,
-                missing_slots,
-                next_actions: Vec::new(),
-                inputs_doc,
-            },
-        );
-    }
-
     if coord_domains.is_empty() {
         let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+        if !missing_slots.is_empty() && !has_ns_violations {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::UnobservedDependency,
+                    detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
         let v = if has_ns_violations {
             Verdict::Refuted
         } else {
@@ -422,7 +421,7 @@ fn run_triage_multisource(
                 summary,
                 findings: lowered.non_scalar_violations,
                 candidates: Vec::new(),
-                missing_slots: Vec::new(),
+                missing_slots,
                 next_actions,
                 scope_kind: ProofScopeKind::ExactAlgebraicModel,
                 backends_used: vec![BackendKind::Multisource],
@@ -458,17 +457,18 @@ fn run_triage_multisource(
         })
         .collect();
 
-    let support_goal = if !cand_specs.is_empty() && !lowered.constraints.is_empty() {
-        Some(SupportGoalSpec {
-            trusted_assignments,
-            candidates: cand_specs,
-            goal: SupportGoalFormula::AllConstraints(lowered.constraints.clone()),
-            expected_truth: true,
-            check_post_adoption_stability: true,
-        })
-    } else {
-        None
-    };
+    let support_goal =
+        if missing_slots.is_empty() && !cand_specs.is_empty() && !lowered.constraints.is_empty() {
+            Some(SupportGoalSpec {
+                trusted_assignments,
+                candidates: cand_specs,
+                goal: SupportGoalFormula::AllConstraints(lowered.constraints.clone()),
+                expected_truth: true,
+                check_post_adoption_stability: true,
+            })
+        } else {
+            None
+        };
 
     let mut prov = Provenance::new(
         ctx.ir
@@ -494,7 +494,7 @@ fn run_triage_multisource(
         max_sources_subset_steps: ctx.ir.limits.max_subset_steps,
         max_results: ctx.ir.limits.max_enum_points,
         provenance: prov,
-        undeclared_unobserved_slots: undeclared_slots,
+        undeclared_unobserved_slots: Vec::new(),
     };
 
     let checked = match CheckedMultisourceTask::validate(spec) {
@@ -562,6 +562,24 @@ fn run_triage_multisource(
     } else {
         map_shigure_verdict(&outcome.verdict)
     };
+    if !missing_slots.is_empty() && verdict != Verdict::Refuted {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "triage",
+                canonical_args,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
+                backends_used: vec![BackendKind::Multisource],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
     let mut findings = lowered.non_scalar_violations;
     let mut candidates_out = Vec::new();
     let mut certificates = BTreeMap::new();
@@ -675,7 +693,7 @@ fn run_triage_multisource(
             ),
             findings,
             candidates: candidates_out,
-            missing_slots: Vec::new(),
+            missing_slots,
             next_actions,
             scope_kind: ProofScopeKind::ExactAlgebraicModel,
             backends_used: vec![BackendKind::Multisource],

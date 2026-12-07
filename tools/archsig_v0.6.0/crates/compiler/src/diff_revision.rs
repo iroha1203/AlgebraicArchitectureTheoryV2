@@ -336,14 +336,14 @@ pub(crate) fn run_diff_revision(
         kind: rev_kind,
         coeff_domain,
         coords,
-        shared_constraints: built_snf.constraints,
+        shared_constraints: built_snf.shared_constraints,
         before: RevisionSideSpec {
             assignments: before_assign,
-            extra_constraints: Vec::new(),
+            extra_constraints: built_snf.before_extra_constraints,
         },
         after: RevisionSideSpec {
             assignments: after_assign,
-            extra_constraints: Vec::new(),
+            extra_constraints: built_snf.after_extra_constraints,
         },
         explicit_delta_coords,
         probes: Vec::new(),
@@ -411,7 +411,7 @@ pub(crate) fn run_diff_revision(
         );
     }
 
-    let findings = summary_in.pre_findings;
+    let mut findings = summary_in.pre_findings;
     let mut next_actions = summary_in.pre_next_actions;
     let mut candidates = Vec::new();
     let mut certificates = BTreeMap::new();
@@ -455,6 +455,25 @@ pub(crate) fn run_diff_revision(
     } else {
         map_shigure_verdict(&rev_out.verdict)
     };
+    if verdict == Verdict::Refuted
+        && !findings
+            .iter()
+            .any(|f| f.severity == archsig_ir::Severity::Blocking)
+    {
+        let rev_detail = certificates
+            .get("revision")
+            .cloned()
+            .unwrap_or_else(|| WireJson::Obj(BTreeMap::new()));
+        findings.push(archsig_ir::Finding {
+            id: "diff.revision.refuted".to_owned(),
+            kind: archsig_ir::FindingKind::Regression,
+            severity: archsig_ir::Severity::Blocking,
+            code: "revision_refuted".to_owned(),
+            title: "revision backend refuted snapshot transition".to_owned(),
+            detail: rev_detail,
+            locations: Vec::new(),
+        });
+    }
     if verdict == Verdict::Refuted && next_actions.is_empty() {
         next_actions.push(NextAction::AskHuman {
             gate: HumanGate::ReviewConstraintsOrScope,

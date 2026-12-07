@@ -30,11 +30,14 @@ pub(crate) struct SnfBuildInput<'a> {
 }
 
 pub(crate) struct BuiltSnf {
-    pub constraints: Vec<RevisionConstraintSpec>,
+    pub shared_constraints: Vec<RevisionConstraintSpec>,
+    pub before_extra_constraints: Vec<RevisionConstraintSpec>,
+    pub after_extra_constraints: Vec<RevisionConstraintSpec>,
     pub snf_spec: Option<SnfRevisionSpec>,
     pub stop: Option<(UndeterminedCode, BTreeSet<SlotKey>, String)>,
 }
 
+#[derive(Clone)]
 struct LoweredLinearRows {
     rows: Vec<(Vec<ScalarLit>, ScalarLit, String)>,
     fully_linear_invs: BTreeSet<String>,
@@ -127,30 +130,22 @@ fn lower_linear_rows_for_snap(
     }
 }
 
-pub(crate) fn build_revision_constraints_and_snf(
-    inp: &SnfBuildInput<'_>,
-) -> archsig_eval::EvalResult<BuiltSnf> {
-    let mut constraints = Vec::new();
-    let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
-    let before_rows = before_res.rows;
-    let fully_linear_before = before_res.fully_linear_invs;
-    let after_rows = if let Some(after_s) = inp.after_snap_opt {
-        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap).rows
-    } else {
-        before_rows.clone()
-    };
-
-    for (coeffs, rhs, id_tag) in &before_rows {
+fn rows_to_linear_constraints(
+    rows: &[(Vec<ScalarLit>, ScalarLit, String)],
+    var_names: &[String],
+) -> Vec<RevisionConstraintSpec> {
+    let mut out = Vec::new();
+    for (coeffs, rhs, id_tag) in rows {
         if is_scalar_zero(rhs) {
             let terms: Vec<(ScalarLit, String)> = coeffs
                 .iter()
-                .zip(inp.var_names)
+                .zip(var_names)
                 .filter(|(c, _)| !is_scalar_zero(c))
                 .map(|(c, v)| (c.clone(), v.clone()))
                 .collect();
             let support: Vec<String> = terms.iter().map(|(_, v)| v.clone()).collect();
             if !terms.is_empty() {
-                constraints.push(RevisionConstraintSpec {
+                out.push(RevisionConstraintSpec {
                     id: format!("rev_lin:{id_tag}"),
                     support,
                     predicate: RevisionPredicate::LinearZero { terms },
@@ -158,13 +153,69 @@ pub(crate) fn build_revision_constraints_and_snf(
             }
         }
     }
+    out
+}
+
+fn subject_sets_match_for_inv(
+    base_snap: &IrSnapshot,
+    after_snap: &IrSnapshot,
+    inv: &IrInvariant,
+) -> bool {
+    let collect_matching = |snap: &IrSnapshot| -> BTreeSet<String> {
+        snap.subjects
+            .iter()
+            .filter(|(_, s)| {
+                inv.support_fields.iter().any(|(ent, _)| {
+                    ent == &s.type_qname || s.type_qname.ends_with(&format!(".{ent}"))
+                })
+            })
+            .map(|(id, _)| id.clone())
+            .collect()
+    };
+    collect_matching(base_snap) == collect_matching(after_snap)
+}
+
+pub(crate) fn build_revision_constraints_and_snf(
+    inp: &SnfBuildInput<'_>,
+) -> archsig_eval::EvalResult<BuiltSnf> {
+    let mut shared_constraints = Vec::new();
+    let mut before_extra_constraints = Vec::new();
+    let mut after_extra_constraints = Vec::new();
+
+    let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
+    let before_rows = before_res.rows;
+    let after_res = if let Some(after_s) = inp.after_snap_opt {
+        lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap)
+    } else {
+        LoweredLinearRows {
+            rows: before_rows.clone(),
+            fully_linear_invs: before_res.fully_linear_invs.clone(),
+        }
+    };
+    let after_rows = after_res.rows;
+    let fully_linear_after = after_res.fully_linear_invs;
+
+    let before_lin_cons = rows_to_linear_constraints(&before_rows, inp.var_names);
+    let after_lin_cons = rows_to_linear_constraints(&after_rows, inp.var_names);
+    for c in &before_lin_cons {
+        if after_lin_cons.contains(c) {
+            shared_constraints.push(c.clone());
+        } else {
+            before_extra_constraints.push(c.clone());
+        }
+    }
+    for c in after_lin_cons {
+        if !shared_constraints.contains(&c) {
+            after_extra_constraints.push(c);
+        }
+    }
 
     let eval_snap = inp.after_snap_opt.unwrap_or(inp.base_snap);
     let eval_snap_id = inp.after_eval_snap;
 
-    // 非斉次・混合制約・when付き・不等式制約も AllowedTuples として共有制約へ低下
+    // 非斉次・混合制約・when付き・不等式制約も AllowedTuples として共有／側別制約へ低下
     'inv_loop: for inv in inp.invs {
-        if !inv.scalar_params.is_empty() || fully_linear_before.contains(&inv.qname) {
+        if !inv.scalar_params.is_empty() || fully_linear_after.contains(&inv.qname) {
             continue;
         }
         let mut rel_coords = Vec::new();
@@ -191,7 +242,9 @@ pub(crate) fn build_revision_constraints_and_snf(
             prod = prod.saturating_mul(sz.max(1));
             if prod > inp.ir.limits.max_enum_points {
                 return Ok(BuiltSnf {
-                    constraints,
+                    shared_constraints,
+                    before_extra_constraints,
+                    after_extra_constraints,
                     snf_spec: None,
                     stop: Some((
                         UndeterminedCode::ResourceLimitExceeded,
@@ -256,7 +309,9 @@ pub(crate) fn build_revision_constraints_and_snf(
                     } => {
                         if !inp.after_has_refuted {
                             return Ok(BuiltSnf {
-                                constraints,
+                                shared_constraints,
+                                before_extra_constraints,
+                                after_extra_constraints,
                                 snf_spec: None,
                                 stop: Some((*code, missing_slots.clone(), detail.clone())),
                             });
@@ -266,14 +321,22 @@ pub(crate) fn build_revision_constraints_and_snf(
                 }
             }
         }
-        constraints.push(RevisionConstraintSpec {
+        let spec = RevisionConstraintSpec {
             id: format!("rev_tup:{}", inv.qname),
             support: sup_names.clone(),
             predicate: RevisionPredicate::AllowedTuples {
                 coords: sup_names,
                 tuples: valid_tuples,
             },
-        });
+        };
+        if inp
+            .after_snap_opt
+            .is_none_or(|a| subject_sets_match_for_inv(inp.base_snap, a, inv))
+        {
+            shared_constraints.push(spec);
+        } else {
+            after_extra_constraints.push(spec);
+        }
     }
 
     let snf_spec = if matches!(inp.domain, CoeffDomain::Z | CoeffDomain::Q)
@@ -305,7 +368,9 @@ pub(crate) fn build_revision_constraints_and_snf(
     };
 
     Ok(BuiltSnf {
-        constraints,
+        shared_constraints,
+        before_extra_constraints,
+        after_extra_constraints,
         snf_spec,
         stop: None,
     })

@@ -336,7 +336,7 @@ archmap R6F3Map using R6F3Sch {
         &PlanObsRequest {
             mode: PlanObsMode::CheckFibers,
             snapshot: Some("s_zero_subj".to_owned()),
-            targets: vec!["R6F3Law.oth_ok".to_owned()],
+            targets: vec!["R6F3Law.svc_ok".to_owned()],
             exposes: vec!["R6F3Law.ex_tag".to_owned()],
             ..PlanObsRequest::default()
         },
