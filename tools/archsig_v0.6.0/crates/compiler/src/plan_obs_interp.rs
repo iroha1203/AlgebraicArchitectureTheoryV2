@@ -671,15 +671,34 @@ pub(crate) fn run_plan_obs_interpretation(
         "fiber robustness, Chevalley stratification, and observation sufficiency".to_owned()
     };
 
-    if verdict == Verdict::Refuted && next_actions.is_empty() {
-        next_actions.push(NextAction::AskHuman {
-            gate: HumanGate::AdoptRequiredLaw,
-            options: vec![
-                "add_view_observation".to_owned(),
-                "narrow_branches".to_owned(),
-            ],
-            reason: "candidate observations are insufficient to distinguish branches".to_owned(),
-        });
+    if verdict == Verdict::Refuted {
+        if !findings.iter().any(|f| f.severity == Severity::Blocking) {
+            findings.push(Finding {
+                id: format!("plan_obs.interp.refuted.{interp_id}"),
+                kind: FindingKind::Counterexample,
+                severity: Severity::Blocking,
+                code: "interpretation_robustness_refuted".to_owned(),
+                title: format!(
+                    "interpretation `{interp_id}` failed robustness or observation sufficiency"
+                ),
+                detail: certificates
+                    .get("robustness")
+                    .cloned()
+                    .unwrap_or_else(|| WireJson::Obj(BTreeMap::new())),
+                locations: Vec::new(),
+            });
+        }
+        if next_actions.is_empty() {
+            next_actions.push(NextAction::AskHuman {
+                gate: HumanGate::AdoptRequiredLaw,
+                options: vec![
+                    "add_view_observation".to_owned(),
+                    "narrow_branches".to_owned(),
+                ],
+                reason: "candidate observations are insufficient to distinguish branches"
+                    .to_owned(),
+            });
+        }
     }
 
     finalize_compute_outcome(

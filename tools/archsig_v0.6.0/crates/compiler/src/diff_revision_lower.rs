@@ -156,23 +156,204 @@ fn rows_to_linear_constraints(
     out
 }
 
-fn subject_sets_match_for_inv(
-    base_snap: &IrSnapshot,
-    after_snap: &IrSnapshot,
+type StopTuple = (UndeterminedCode, BTreeSet<SlotKey>, String);
+
+struct TupleLowerTarget<'a> {
+    snap_id: &'a str,
+    inv: &'a IrInvariant,
+    base_overlay: Option<&'a SnapshotOverlay>,
+    bindings: BTreeMap<String, (String, String)>,
+    rel_coords: Vec<(String, String, String)>,
+    spec_id: String,
+    is_before: bool,
+}
+
+fn lower_subject_or_snap_tuples(
+    inp: &SnfBuildInput<'_>,
+    tgt: TupleLowerTarget<'_>,
+) -> archsig_eval::EvalResult<Result<Option<RevisionConstraintSpec>, StopTuple>> {
+    let TupleLowerTarget {
+        snap_id,
+        inv,
+        base_overlay,
+        bindings,
+        rel_coords,
+        spec_id,
+        is_before,
+    } = tgt;
+    if rel_coords.is_empty() {
+        return Ok(Ok(None));
+    }
+    let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
+    let mut prod = 1usize;
+    for name in &sup_names {
+        let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
+        prod = prod.saturating_mul(sz.max(1));
+        if prod > inp.ir.limits.max_enum_points {
+            return Ok(Err((
+                UndeterminedCode::ResourceLimitExceeded,
+                BTreeSet::new(),
+                format!(
+                    "diff finite constraint enumeration exceeds max_enum_points ({})",
+                    inp.ir.limits.max_enum_points
+                ),
+            )));
+        }
+    }
+    let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
+    for name in &sup_names {
+        let vals: Vec<ScalarLit> = inp
+            .coord_domains
+            .get(name)
+            .map(|s| s.iter().cloned().collect())
+            .unwrap_or_default();
+        let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
+        for base in &tuples {
+            for v in &vals {
+                let mut row = base.clone();
+                row.push(v.clone());
+                next.push(row);
+            }
+        }
+        tuples = next;
+    }
+    let mut valid_tuples = Vec::new();
+    for tup in tuples {
+        let mut ov = base_overlay.cloned().unwrap_or_default();
+        ov.snapshot_id = Some(snap_id.to_owned());
+        for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
+            let coord = format!("{subj_id}.{fname}");
+            let ty = inp
+                .field_types
+                .get(&coord)
+                .cloned()
+                .unwrap_or(ResolvedType::Z);
+            ov.overrides.insert(
+                (subj_id.clone(), fname.clone()),
+                scalar_to_ir_value(lit, &ty),
+            );
+        }
+        let opts = VerifyEvalOptions {
+            snapshot: Some(snap_id.to_owned()),
+            targets: vec![inv.qname.clone()],
+            bindings: bindings.clone(),
+            overlay: Some(ov),
+        };
+        let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
+        if let Some(first) = outcomes.first() {
+            match &first.status {
+                InvariantStatus::Established { .. } => valid_tuples.push(tup),
+                InvariantStatus::Refuted { .. } => {}
+                InvariantStatus::Undetermined {
+                    code,
+                    missing_slots,
+                    detail,
+                    ..
+                } => {
+                    if is_before || inp.after_has_refuted {
+                        return Ok(Ok(None));
+                    }
+                    return Ok(Err((*code, missing_slots.clone(), detail.clone())));
+                }
+            }
+        }
+    }
+    Ok(Ok(Some(RevisionConstraintSpec {
+        id: spec_id,
+        support: sup_names.clone(),
+        predicate: RevisionPredicate::AllowedTuples {
+            coords: sup_names,
+            tuples: valid_tuples,
+        },
+    })))
+}
+
+fn collect_rel_coords_for_subj(
+    subj_id: &str,
+    subj: &archsig_ir::model::IrSubject,
     inv: &IrInvariant,
-) -> bool {
-    let collect_matching = |snap: &IrSnapshot| -> BTreeSet<String> {
-        snap.subjects
-            .iter()
-            .filter(|(_, s)| {
-                inv.support_fields.iter().any(|(ent, _)| {
-                    ent == &s.type_qname || s.type_qname.ends_with(&format!(".{ent}"))
-                })
-            })
-            .map(|(id, _)| id.clone())
-            .collect()
-    };
-    collect_matching(base_snap) == collect_matching(after_snap)
+    coord_domains: &BTreeMap<String, BTreeSet<ScalarLit>>,
+) -> Vec<(String, String, String)> {
+    let mut rel_coords = Vec::new();
+    for fname in subj.fields.keys() {
+        let coord = format!("{subj_id}.{fname}");
+        let matched = inv.support_fields.iter().any(|(ent, fld)| {
+            fld == fname
+                && (ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}")))
+        });
+        if matched && coord_domains.contains_key(&coord) {
+            rel_coords.push((coord, subj_id.to_owned(), fname.clone()));
+        }
+    }
+    rel_coords
+}
+
+fn lower_allowed_tuples_for_snap(
+    inp: &SnfBuildInput<'_>,
+    snap: &IrSnapshot,
+    snap_id: &str,
+    inv: &IrInvariant,
+    base_overlay: Option<&SnapshotOverlay>,
+    is_before: bool,
+) -> archsig_eval::EvalResult<Result<Vec<RevisionConstraintSpec>, StopTuple>> {
+    if inv.entity_params.len() == 1 {
+        let param_name = &inv.entity_params[0].0;
+        let mut out = Vec::new();
+        for (subj_id, subj) in &snap.subjects {
+            let matches_ent = inv.support_fields.iter().any(|(ent, _)| {
+                ent == &subj.type_qname || subj.type_qname.ends_with(&format!(".{ent}"))
+            });
+            if !matches_ent {
+                continue;
+            }
+            let rel_coords = collect_rel_coords_for_subj(subj_id, subj, inv, inp.coord_domains);
+            let bindings =
+                BTreeMap::from([(param_name.clone(), (snap_id.to_owned(), subj_id.clone()))]);
+            match lower_subject_or_snap_tuples(
+                inp,
+                TupleLowerTarget {
+                    snap_id,
+                    inv,
+                    base_overlay,
+                    bindings,
+                    rel_coords,
+                    spec_id: format!("rev_tup:{}:{subj_id}", inv.qname),
+                    is_before,
+                },
+            )? {
+                Ok(Some(spec)) => out.push(spec),
+                Ok(None) => {}
+                Err(stop) => return Ok(Err(stop)),
+            }
+        }
+        return Ok(Ok(out));
+    }
+
+    let mut rel_coords = Vec::new();
+    for (subj_id, subj) in &snap.subjects {
+        rel_coords.extend(collect_rel_coords_for_subj(
+            subj_id,
+            subj,
+            inv,
+            inp.coord_domains,
+        ));
+    }
+    match lower_subject_or_snap_tuples(
+        inp,
+        TupleLowerTarget {
+            snap_id,
+            inv,
+            base_overlay,
+            bindings: BTreeMap::new(),
+            rel_coords,
+            spec_id: format!("rev_tup:{}", inv.qname),
+            is_before,
+        },
+    )? {
+        Ok(Some(spec)) => Ok(Ok(vec![spec])),
+        Ok(None) => Ok(Ok(Vec::new())),
+        Err(stop) => Ok(Err(stop)),
+    }
 }
 
 pub(crate) fn build_revision_constraints_and_snf(
@@ -184,12 +365,13 @@ pub(crate) fn build_revision_constraints_and_snf(
 
     let before_res = lower_linear_rows_for_snap(inp, inp.base_snap, inp.base_id);
     let before_rows = before_res.rows;
+    let fully_linear_before = before_res.fully_linear_invs;
     let after_res = if let Some(after_s) = inp.after_snap_opt {
         lower_linear_rows_for_snap(inp, after_s, inp.after_eval_snap)
     } else {
         LoweredLinearRows {
             rows: before_rows.clone(),
-            fully_linear_invs: before_res.fully_linear_invs.clone(),
+            fully_linear_invs: fully_linear_before.clone(),
         }
     };
     let after_rows = after_res.rows;
@@ -213,129 +395,65 @@ pub(crate) fn build_revision_constraints_and_snf(
     let eval_snap = inp.after_snap_opt.unwrap_or(inp.base_snap);
     let eval_snap_id = inp.after_eval_snap;
 
-    // 非斉次・混合制約・when付き・不等式制約も AllowedTuples として共有／側別制約へ低下
-    'inv_loop: for inv in inp.invs {
-        if !inv.scalar_params.is_empty() || fully_linear_after.contains(&inv.qname) {
-            continue;
-        }
-        let mut rel_coords = Vec::new();
-        for (subj_id, subj) in &eval_snap.subjects {
-            for fname in subj.fields.keys() {
-                let coord = format!("{subj_id}.{fname}");
-                let matched = inv.support_fields.iter().any(|(ent, fld)| {
-                    fld == fname
-                        && (ent == &subj.type_qname
-                            || subj.type_qname.ends_with(&format!(".{ent}")))
-                });
-                if matched && inp.coord_domains.contains_key(&coord) {
-                    rel_coords.push((coord, subj_id.clone(), fname.clone()));
-                }
-            }
-        }
-        if rel_coords.is_empty() {
-            continue;
-        }
-        let sup_names: Vec<String> = rel_coords.iter().map(|(c, _, _)| c.clone()).collect();
-        let mut prod = 1usize;
-        for name in &sup_names {
-            let sz = inp.coord_domains.get(name).map_or(0, BTreeSet::len);
-            prod = prod.saturating_mul(sz.max(1));
-            if prod > inp.ir.limits.max_enum_points {
-                return Ok(BuiltSnf {
-                    shared_constraints,
-                    before_extra_constraints,
-                    after_extra_constraints,
-                    snf_spec: None,
-                    stop: Some((
-                        UndeterminedCode::ResourceLimitExceeded,
-                        BTreeSet::new(),
-                        format!(
-                            "diff finite constraint enumeration exceeds max_enum_points ({})",
-                            inp.ir.limits.max_enum_points
-                        ),
-                    )),
-                });
-            }
-        }
-        let mut tuples: Vec<Vec<ScalarLit>> = vec![Vec::new()];
-        for name in &sup_names {
-            let vals: Vec<ScalarLit> = inp
-                .coord_domains
-                .get(name)
-                .map(|s| s.iter().cloned().collect())
-                .unwrap_or_default();
-            let mut next = Vec::with_capacity(tuples.len().saturating_mul(vals.len().max(1)));
-            for base in &tuples {
-                for v in &vals {
-                    let mut row = base.clone();
-                    row.push(v.clone());
-                    next.push(row);
-                }
-            }
-            tuples = next;
-        }
-        let mut valid_tuples = Vec::new();
-        for tup in tuples {
-            let mut ov = inp.after_overlay_opt.cloned().unwrap_or_default();
-            ov.snapshot_id = Some(eval_snap_id.to_owned());
-            for ((_, subj_id, fname), lit) in rel_coords.iter().zip(&tup) {
-                let coord = format!("{subj_id}.{fname}");
-                let ty = inp
-                    .field_types
-                    .get(&coord)
-                    .cloned()
-                    .unwrap_or(ResolvedType::Z);
-                ov.overrides.insert(
-                    (subj_id.clone(), fname.clone()),
-                    scalar_to_ir_value(lit, &ty),
-                );
-            }
-            let opts = VerifyEvalOptions {
-                snapshot: Some(eval_snap_id.to_owned()),
-                targets: vec![inv.qname.clone()],
-                bindings: BTreeMap::new(),
-                overlay: Some(ov),
-            };
-            let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
-            if let Some(first) = outcomes.first() {
-                match &first.status {
-                    InvariantStatus::Established { .. } => valid_tuples.push(tup),
-                    InvariantStatus::Refuted { .. } => {}
-                    InvariantStatus::Undetermined {
-                        code,
-                        missing_slots,
-                        detail,
-                        ..
-                    } => {
-                        if !inp.after_has_refuted {
-                            return Ok(BuiltSnf {
-                                shared_constraints,
-                                before_extra_constraints,
-                                after_extra_constraints,
-                                snf_spec: None,
-                                stop: Some((*code, missing_slots.clone(), detail.clone())),
-                            });
-                        }
-                        continue 'inv_loop;
-                    }
-                }
-            }
-        }
-        let spec = RevisionConstraintSpec {
-            id: format!("rev_tup:{}", inv.qname),
-            support: sup_names.clone(),
-            predicate: RevisionPredicate::AllowedTuples {
-                coords: sup_names,
-                tuples: valid_tuples,
-            },
-        };
-        if inp
-            .after_snap_opt
-            .is_none_or(|a| subject_sets_match_for_inv(inp.base_snap, a, inv))
+    // 非斉次・混合制約・when付き・不等式制約も主体別 AllowedTuples として共有／側別制約へ低下
+    for inv in inp.invs {
+        if !inv.scalar_params.is_empty()
+            || (fully_linear_before.contains(&inv.qname) && fully_linear_after.contains(&inv.qname))
         {
-            shared_constraints.push(spec);
+            continue;
+        }
+        let before_tup_cons = if fully_linear_before.contains(&inv.qname) {
+            Vec::new()
         } else {
-            after_extra_constraints.push(spec);
+            match lower_allowed_tuples_for_snap(inp, inp.base_snap, inp.base_id, inv, None, true)? {
+                Ok(v) => v,
+                Err(stop) => {
+                    return Ok(BuiltSnf {
+                        shared_constraints,
+                        before_extra_constraints,
+                        after_extra_constraints,
+                        snf_spec: None,
+                        stop: Some(stop),
+                    });
+                }
+            }
+        };
+        let after_tup_cons = if fully_linear_after.contains(&inv.qname) {
+            Vec::new()
+        } else if inp.after_snap_opt.is_none() && inp.after_overlay_opt.is_none() {
+            before_tup_cons.clone()
+        } else {
+            match lower_allowed_tuples_for_snap(
+                inp,
+                eval_snap,
+                eval_snap_id,
+                inv,
+                inp.after_overlay_opt,
+                false,
+            )? {
+                Ok(v) => v,
+                Err(stop) => {
+                    return Ok(BuiltSnf {
+                        shared_constraints,
+                        before_extra_constraints,
+                        after_extra_constraints,
+                        snf_spec: None,
+                        stop: Some(stop),
+                    });
+                }
+            }
+        };
+        for c in &before_tup_cons {
+            if after_tup_cons.contains(c) {
+                shared_constraints.push(c.clone());
+            } else {
+                before_extra_constraints.push(c.clone());
+            }
+        }
+        for c in after_tup_cons {
+            if !shared_constraints.contains(&c) {
+                after_extra_constraints.push(c);
+            }
         }
     }
 

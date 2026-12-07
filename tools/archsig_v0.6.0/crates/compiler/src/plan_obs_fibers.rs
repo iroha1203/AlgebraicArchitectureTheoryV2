@@ -117,6 +117,32 @@ pub(crate) fn run_plan_obs_check_fibers(
         ),
     ]);
 
+    for obs in &resolved_observers {
+        if let ResolvedObserver::Expose(ex) = obs
+            && ex.raw_ast.when_expr.is_some()
+        {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "plan-obs",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "guarded expose `{}` is not supported in `--check-fibers`",
+                        ex.qname
+                    ),
+                    backends_used: vec![BackendKind::CheckFibers],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    }
+
     let mut findings = Vec::new();
     let mut target_certs = Vec::new();
     let mut total_checked = 0usize;
