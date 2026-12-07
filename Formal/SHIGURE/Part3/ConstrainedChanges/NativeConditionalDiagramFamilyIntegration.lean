@@ -316,4 +316,10 @@ def nativeTestedOriginalDiagramConditionalStrictTransport :=
     familyV familyU tests J native ι fixed hinj
 
 end AlgebraBased
+
+/-- Shape displays use the original admitted endpoint comparison, with its
+existing coefficient naturality and all original comparison readouts. -/
+abbrev originalTestedAdmittedShapeEndpointComparison :=
+  @originalTestedAdmittedEndpointComparison
+
 end SHIGURE.ConstrainedChanges
