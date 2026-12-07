@@ -6,6 +6,14 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramSupportedC
 Restricting the universal original diagram determines the map from the
 supported context chart algebra to the original whole chart algebra.
 Specializing this map gives exactly the actual restricted diagram.
+
+## Implementation notes
+
+The universal diagram is the semantic diagram at the identity ring point.
+Every relative ring point is a specialization of that point. Restricting the
+universal diagram therefore determines a single relative algebra map, and
+the original context/base-change equality identifies its specializations
+with the supported restriction of each original diagram.
 -/
 
 universe u

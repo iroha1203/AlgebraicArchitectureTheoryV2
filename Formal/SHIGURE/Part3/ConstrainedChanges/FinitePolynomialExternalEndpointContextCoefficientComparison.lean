@@ -77,9 +77,10 @@ def externalEndpointContextCoefficientVertexIso (B : IndexedSemanticDiagram P (R
     (v : Q.Vertex) :
     totalAtShape (Cctx B.1) Q (same B.1) (ctx (object P b B)).2 v ≅
       totalAtShape (Cctx B.1) Q (same B.1) (object Cctx b (ctx B)).2 v :=
-  indexedVertexFiberEqIso Cctx Q same
-    (indexedContextCoefficient_fiber P U trees closed fixedSorts fixedTotals fixedQuantities
-      extraSupport unitSupport b B) v
+  eqToIso (congrArg (fun D : IndexedSemanticDiagram Cctx (R := S) =>
+    totalAtShape (Cctx D.1) Q (same D.1) D.2 v)
+    (indexedContextCoefficient_object P U trees closed fixedSorts fixedTotals fixedQuantities
+      extraSupport unitSupport b B))
 
 /-- The actual context/coefficient comparison has identity theory base at
 each original indexed vertex. -/

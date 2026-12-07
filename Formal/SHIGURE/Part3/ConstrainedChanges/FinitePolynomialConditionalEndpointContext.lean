@@ -209,11 +209,7 @@ theorem indexedContextExternalEndpointIso_base :
       eqToHom (supportedTheoryAtShape (P j) (U j) (trees j) (closed j)
         (fixedSorts j) (fixedTotals j) (fixedQuantities j)
         (extraSupport j) (unitSupport j) Q (same j) v).symm = _
-  dsimp only [indexedContextTheoryIso, Iso.trans_hom, Iso.symm_hom, eqToIso.hom,
-    eqToIso.inv, Functor.mapIso_hom, asIso_hom]
-  simp only [Category.assoc, eqToHom_trans_assoc, eqToHom_trans, eqToHom_refl,
-    Category.id_comp, Category.comp_id]
-  rfl
+  rw [indexedContextTheoryIso_hom] <;> rfl
 
 local notation "ctxIso" => indexedContextExternalEndpointIso P Q same T U trees closed fixedSorts
   fixedTotals fixedQuantities extraSupport unitSupport A
@@ -244,14 +240,13 @@ theorem indexedContextTheoryMap_eq_of_supportedComparison
     apply ObjectProperty.hom_ext
     exact Quotient.sound (crossSelectedEquation_equivalent (U i (vert i v))
       (U j (vert j v)) restricted)
-  change (contextTheoryOnSpecs Cctx Q same (indexedContextTheoryData P Q same T U A)
-    (indexedContextTheoryObjects P Q same T U trees closed fixedSorts fixedTotals
-      fixedQuantities extraSupport unitSupport A) v).map f =
-    (contextTheoryOnSpecs Cctx Q same (indexedContextTheoryData P Q same T U A)
-      (indexedContextTheoryObjects P Q same T U trees closed fixedSorts fixedTotals
-        fixedQuantities extraSupport unitSupport A) v).map g
-  dsimp only [contextTheoryOnSpecs]
-  rw [middle]
+  let presentation := contextTheoryOnSpecsIso Cctx Q same (indexedContextTheoryData P Q same T U A)
+    (indexedContextTheoryObjects P Q same T U trees closed fixedSorts fixedTotals fixedQuantities
+      extraSupport unitSupport A) v
+  apply (cancel_epi (presentation.hom.app i)).1
+  exact (presentation.hom.naturality f).symm.trans
+    ((congrArg (fun h => h ≫ presentation.hom.app j) middle).trans
+      (presentation.hom.naturality g))
 
 /-- Restrict the original endpoint triangle for a whole supported comparison.
 The authored original comparison of the composite and direct representatives

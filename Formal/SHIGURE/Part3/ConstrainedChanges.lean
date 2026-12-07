@@ -236,5 +236,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextCha
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialIndexedContextCoefficientComponent
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextModFourSign
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalProperContextMark
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointContextCoefficientComparisonApp
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointContextCoefficientNaturality
 
 /-! # Admissible rules and conditional changes with fixed identification -/

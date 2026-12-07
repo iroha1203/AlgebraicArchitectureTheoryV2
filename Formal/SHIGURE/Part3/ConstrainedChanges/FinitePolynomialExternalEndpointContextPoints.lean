@@ -61,22 +61,26 @@ theorem indexedContextExternalEndpointIso_chart
       externalEndpointPointReadout P Q same v α K (contextRankPointsForget
         (P D.1) (U D.1) (trees D.1) (closed D.1) (fixedSorts D.1) (fixedTotals D.1)
         (fixedQuantities D.1) (extraSupport D.1) (unitSupport D.1) Q (same D.1) K v p) := by
-  apply (originalPointEquiv (P E.1) Q (same E.1) K E.2 v).injective
+  let originalTarget := originalPointEquiv (P E.1) Q (same E.1) K E.2 v
+  let contextTarget := originalPointEquiv (Cctx E.1) Q (same E.1) K (ctx E).2 v
+  let forgetTarget := indexedContextPointsForget P Q same U trees closed fixedSorts fixedTotals
+    fixedQuantities extraSupport unitSupport E K v
+  let transported := PolynomialIndexedPoints.map K (ctxIso A φ v D.2 E.2 α base).hom
+    (originalPointEquiv (Cctx D.1) Q (same D.1) K (ctx D).2 v p)
+  apply originalTarget.injective
   have source := diagramContextPointsForget_chart (P D.1) (U D.1) (trees D.1) (closed D.1)
     (fixedSorts D.1) (fixedTotals D.1) (fixedQuantities D.1) (extraSupport D.1)
     (unitSupport D.1) Q (same D.1) D.2 K v p
   have target := diagramContextPointsForget_chart (P E.1) (U E.1) (trees E.1) (closed E.1)
     (fixedSorts E.1) (fixedTotals E.1) (fixedQuantities E.1) (extraSupport E.1)
-    (unitSupport E.1) Q (same E.1) E.2 K v
-      (externalEndpointPointReadout Cctx Q same (D := ctx D) (E := ctx E) v
-        (ctxIso A φ v D.2 E.2 α base) K p)
+    (unitSupport E.1) Q (same E.1) E.2 K v (contextTarget.symm transported)
+  have targetPoints := congrArg forgetTarget (contextTarget.apply_symm_apply transported)
   have points := indexedContextExternalEndpointIso_points P Q same T U trees closed fixedSorts
     fixedTotals fixedQuantities extraSupport unitSupport A φ v D.2 E.2 α base K
       (originalPointEquiv (Cctx D.1) Q (same D.1) K (ctx D).2 v p)
-  dsimp only [externalEndpointPointReadout, Function.comp_apply] at target ⊢
-  rw [← target]
-  dsimp only [indexedContextObject, indexedDiagramContextSpecs]
-  simp only [Equiv.apply_symm_apply]
-  exact points.trans (congrArg (PolynomialIndexedPoints.map K α.hom) source)
+  change _ = originalTarget (originalTarget.symm _)
+  rw [originalTarget.apply_symm_apply]
+  exact target.symm.trans (targetPoints.trans
+    (points.trans (congrArg (PolynomialIndexedPoints.map K α.hom) source)))
 
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals
