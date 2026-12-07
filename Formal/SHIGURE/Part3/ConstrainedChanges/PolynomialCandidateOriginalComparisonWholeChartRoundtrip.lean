@@ -35,8 +35,10 @@ private abbrev wholeChartComparison :=
 variable (W : wholeChartComparison D E shape α)
     (ranks : ∀ z s, Q.rank ((comparisonQuiver shape).obj z) ((a z).onSort s) = P.rank z s)
 
-/-- Evaluating the recovered original GL family with its original overlap and
-generator equations recovers the arbitrary whole Execution comparison. -/
+/-- Theorem 8.6 recovers the whole original comparison after reading its charts.
+Definition 8.5 fixes the common shape and specified theory components. The
+rank equalities type the original frames. Overlap and generator equations
+are derived from the same whole comparison. -/
 theorem originalWholeChartGL_roundtrip :
     D.originalChartWholeComparison E shape a α ha q ranks
       (D.originalWholeChartGL E shape a α ha W ranks)

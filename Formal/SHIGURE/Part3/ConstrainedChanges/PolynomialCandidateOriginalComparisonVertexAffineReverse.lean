@@ -1,7 +1,16 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonGammaPreserves
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonVertexInverse
 
-/-! # The affine original comparison obtained from an actual local endpoint -/
+/-! # The affine original comparison obtained from an actual local endpoint
+
+## Implementation notes
+
+Theorem 8.6 starts with the original free carrier on each cover member.
+The Γ–Spec comparison transports the framed maps between the chart scheme
+and its affine coefficient model. The affine calculation constructs the
+candidate maps. Reflection of the operation and quantity residuals proves
+preservation on the affine model for every original cover member.
+-/
 
 universe u v
 noncomputable section

@@ -42,8 +42,11 @@ private abbrev restrictedWholeEndpoint (z : P.shape.Vertex) (r : cover.I₀) :
     (E.vertexData ((comparisonQuiver shape).obj z)) (a z)
     (D.originalWholeEndpoint E shape a α ha W z) r
 
-/-- Read the preserving GL on the original chart coefficient models from
-an arbitrary whole Execution comparison in the prescribed theory fiber. -/
+/-- Theorem 8.6 reads the entire GL family from an arbitrary whole Execution
+comparison. Definition 8.5 supplies the common shape and theory components.
+The corresponding ranks type the matrices in the original frames. The
+given whole comparison supplies the overlap and generator conditions via
+`originalWholeChartGL_overlap` and `originalWholeChartGL_generator`. -/
 def originalWholeChartGL (z : P.shape.Vertex) (r : cover.I₀) :
     ChartVertexGL D E r z ((comparisonQuiver shape).obj z) (a z) (ranks z) :=
   D.chartVertexOfActual E r z ((comparisonQuiver shape).obj z) (a z) (ranks z)

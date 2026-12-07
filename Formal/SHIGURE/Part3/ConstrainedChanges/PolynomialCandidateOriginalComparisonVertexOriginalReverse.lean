@@ -1,7 +1,15 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonVertexAffineReverse
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonVertexBasis
 
-/-! # Original full GL for every actual local endpoint -/
+/-! # Original full GL for every actual local endpoint
+
+## Implementation notes
+
+Theorem 8.6 compares the original coefficient models of the charts. The
+chosen frames identify these models with the reconstructed affine models.
+Transporting the affine preservation proof along these identifications
+retains the same GL entries and all original primitive operations.
+-/
 
 universe u v
 noncomputable section

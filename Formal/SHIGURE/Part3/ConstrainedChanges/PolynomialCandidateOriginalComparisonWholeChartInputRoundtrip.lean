@@ -38,8 +38,9 @@ variable
         (a e.1) (a e.2.1) (ranks e.1) (ranks e.2.1) (α e.1) (α e.2.1) (ha e.1) (ha e.2.1) (q e)
         (G e.1 r) (G e.2.1 r))
 
-/-- The whole chart readout after evaluation recovers exactly the input GL
-family in its original chart frames. -/
+/-- Theorem 8.6 recovers the original GL after gluing. Definition 8.5 supplies
+the common shape and specified theory components. The given GL satisfies
+the original overlap and generator equations at the corresponding ranks. -/
 theorem originalChartWholeComparison_readGL :
     D.originalWholeChartGL E shape a α ha
       (D.originalChartWholeComparison E shape a α ha q ranks G overlap generator) ranks = G := by
