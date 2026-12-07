@@ -10,6 +10,7 @@ use crate::shigure_bridge::{
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
     shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
+    try_load_cached_compute,
 };
 use crate::triage_aliases::run_triage_aliases;
 use crate::triage_lower::{
@@ -18,7 +19,6 @@ use crate::triage_lower::{
 };
 use archsig_eval::resolve_target_snapshot;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot};
-use archsig_ir::store::{load_cached_response, load_evidence};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError,
     IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef, ResponseEnvelope, Severity,
@@ -124,13 +124,8 @@ pub fn compile_and_run_triage(
 
     let canonical_args = req.canonical_args(&snap_id);
     let cache_key = crate::shigure_bridge::make_cache_key(ctx, "triage", &canonical_args);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(env) = load_cached_response(sd, &cache_key)?
-        && let Some(h) = &env.handle
-    {
-        let ev = load_evidence(sd, h)?;
-        return Ok((env, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     if req.aliases {

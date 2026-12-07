@@ -1,6 +1,8 @@
 //! `archsig` 実バイナリ E2E: N-1〜N-12 異常系・排他制御・symlink 拒否・`--timeout`・決定性。
 
-use crate::e2e_common::{TRes, TempWs, arr_field, num_field, parse_envelope, run_bin, str_field};
+use crate::e2e_common::{
+    TRes, TempWs, arr_field, field, num_field, parse_envelope, run_bin, str_field,
+};
 use std::fs;
 
 const STD_SCHEMA: &str = r#"
@@ -598,5 +600,80 @@ law R using S {
             .stdout
             .contains("\"source_freshness\":\"unchecked\"")
     );
+    Ok(())
+}
+
+#[test]
+fn real_binary_issue6912_end_to_end_regressions() -> TRes {
+    let ws = TempWs::new("e2e_6912")?;
+    ws.write("routes.rs", "pub fn pay() -> bool { true }\n")?;
+    let schema = r#"
+schema Web version 1 {
+  entity Endpoint "Endpoint" {
+    public_api: Bool "public";
+    auth: Bool "auth";
+    logging: Bool "logging";
+  }
+}
+"#;
+    let law = r#"
+law Rules using Web {
+  invariant required check_auth(e: Endpoint) when e.public_api {
+    e.auth
+  }
+  change protect(e: Endpoint) {
+    allow e.auth = true;
+    observe_cost e.auth = 2;
+    observe_cost e.logging = 10;
+  }
+}
+"#;
+    let map = r#"
+archmap Api using Web {
+  origin sa observed via static_analysis @ "routes.rs:1-1";
+  snapshot v1 by sa {
+    subject pay: Endpoint { auth = true; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+
+    // 1. Unlocked workspace -> `source_freshness: "unchecked"`, unobserved `when` -> exit 2 (`undetermined`)
+    let v1 = run_bin(&ws, &["verify", "--snapshot", "v1"])?;
+    assert_eq!(v1.exit_code, 2, "v1={}", v1.stdout);
+    let e1 = parse_envelope(&v1)?;
+    let ps1 = field(&e1, "proof_scope")?;
+    assert_eq!(str_field(ps1, "source_freshness")?, "unchecked");
+    let h1 = str_field(&e1, "handle")?;
+    let act0 = &arr_field(&e1, "next_actions")?[0];
+    let act_cmd = str_field(act0, "command")?;
+    assert_eq!(act_cmd, format!("archsig plan-obs --from {h1}"));
+
+    // 2. Execute exact next_action via real binary -> narrows to `pay.public_api` only
+    let po = run_bin(&ws, &["plan-obs", "--from", h1])?;
+    assert_eq!(po.exit_code, 0, "po={}", po.stdout);
+    let po_env = parse_envelope(&po)?;
+    let ms = arr_field(&po_env, "missing_slots")?;
+    assert_eq!(ms.len(), 1);
+    assert_eq!(str_field(&ms[0], "field")?, "public_api");
+
+    // 3. Help and out-of-mode flag via real binary
+    let h_out = run_bin(&ws, &["verify", "--help"])?;
+    assert_eq!(h_out.exit_code, 0);
+    let bad_mode = run_bin(&ws, &["verify", "--expose", "Rules.x"])?;
+    assert_eq!(bad_mode.exit_code, 64);
+
+    // 4. DSL error location via real binary
+    ws.write(
+        "laws/l.law",
+        "law Rules using Web {\n  invariant required bad(e: Endpoint) {\n    e.auth == 1\n  }\n}\n",
+    )?;
+    let err_out = run_bin(&ws, &["verify"])?;
+    assert_eq!(err_out.exit_code, 65);
+    let err_env = parse_envelope(&err_out)?;
+    let issue0 = &arr_field(&err_env, "issues")?[0];
+    assert!(str_field(issue0, "path")?.ends_with("l.law"));
+    assert_eq!(num_field(issue0, "line")?, 3);
+    assert!(num_field(issue0, "col")? >= 1);
     Ok(())
 }

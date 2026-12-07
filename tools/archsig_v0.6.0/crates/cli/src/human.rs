@@ -29,8 +29,9 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
         for (i, f) in env.findings.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "  {}. [{}] {} ({})",
+                "  {}. [{} / {}] {} ({})",
                 i + 1,
+                f.kind.as_str(),
                 f.severity.as_str(),
                 f.title,
                 f.code
@@ -49,11 +50,27 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
             if let WireJson::Obj(dmap) = &f.detail
                 && !dmap.is_empty()
             {
-                let pairs: Vec<String> = dmap
-                    .iter()
-                    .map(|(k, v)| format!("{k}={}", compact_wire(v)))
-                    .collect();
-                let _ = writeln!(out, "     detail: {}", pairs.join(", "));
+                if let Some(WireJson::Arr(modes)) = dmap.get("modes") {
+                    for m in modes {
+                        if let WireJson::Obj(mo) = m {
+                            let mname = mo.get("mode").map_or("", |v| match v {
+                                WireJson::Str(s) => s.as_str(),
+                                _ => "",
+                            });
+                            let mopts = mo.get("options").map_or("", |v| match v {
+                                WireJson::Str(s) => s.as_str(),
+                                _ => "",
+                            });
+                            let _ = writeln!(out, "     mode [{mname}]: {mopts}");
+                        }
+                    }
+                } else {
+                    let pairs: Vec<String> = dmap
+                        .iter()
+                        .map(|(k, v)| format!("{k}={}", compact_wire(v)))
+                        .collect();
+                    let _ = writeln!(out, "     detail: {}", pairs.join(", "));
+                }
             }
         }
     }
@@ -67,6 +84,25 @@ pub(crate) fn render_human(env: &ResponseEnvelope, full_evidence: Option<&Eviden
                 .map(|x| format!(" (cost={x})"))
                 .unwrap_or_default();
             let _ = writeln!(out, "  #{}: [{}] {}{}", c.index, c.kind, c.label, cost_str);
+            if let WireJson::Obj(pmap) = &c.payload
+                && let Some(WireJson::Arr(assigns)) = pmap.get("assignments")
+                && !assigns.is_empty()
+            {
+                let mut diffs = Vec::with_capacity(assigns.len());
+                for a in assigns {
+                    if let WireJson::Obj(ao) = a {
+                        let s = ao.get("subject").map(compact_wire).unwrap_or_default();
+                        let f = ao.get("field").map(compact_wire).unwrap_or_default();
+                        let v = ao.get("value").map(compact_wire).unwrap_or_default();
+                        if !s.is_empty() && !f.is_empty() {
+                            diffs.push(format!("{s}.{f}={v}"));
+                        }
+                    }
+                }
+                if !diffs.is_empty() {
+                    let _ = writeln!(out, "     changes: {}", diffs.join(", "));
+                }
+            }
         }
     }
 

@@ -249,8 +249,10 @@ archsig tla ingest --mapping .archsig/tla/cand_a/tla-mapping.json \
   --record-entity TlcCheckRecord --record-subject tlc_cand_a
 ```
 
-#### `archsig version` / `archsig help [COMMAND]`
+#### `archsig version` / `archsig help [COMMAND]` / `<COMMAND> --help` (`-h`)
 * バージョン（`0.6.0`・仕様識別子 `archsig/0.6.0`）と各コマンドのヘルプを返す。
+* 全 15 コマンド（`archsig tla export --help` / `archsig tla ingest --help` を含む）で `--help` / `-h` を受理し、モード別の利用可能オプションを終了コード `0` で表示する。
+* 各計算コマンドで選択された実行モードと両立しないモード外フラグ（例: `--closed-scope` 無しの `--expose`/`--change`、`--all-words` 無しの `--dual-probe`、`--aliases` 無しの `--expose` 等）は黙殺せず、終了コード `64`（`conflicting_flags`）で拒否する。
 
 ---
 

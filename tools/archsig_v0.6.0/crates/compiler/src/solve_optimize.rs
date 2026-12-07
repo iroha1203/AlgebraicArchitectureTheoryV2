@@ -468,14 +468,14 @@ struct OptUndetArgs<'a> {
 
 fn undet_actions_for_opt(
     ir: &archsig_ir::UnifiedIr,
-    snap_id: &str,
+    _snap_id: &str,
     code: UndeterminedCode,
     detail: &str,
     limit_hint: Option<(&'static str, u64, u64)>,
 ) -> Vec<NextAction> {
     if code == UndeterminedCode::UnobservedDependency {
         return vec![NextAction::RunCommand {
-            command: format!("archsig plan-obs --snapshot {snap_id}"),
+            command: "archsig plan-obs --from <handle>".to_owned(),
             reason: "unobserved slots block optimization".to_owned(),
         }];
     }

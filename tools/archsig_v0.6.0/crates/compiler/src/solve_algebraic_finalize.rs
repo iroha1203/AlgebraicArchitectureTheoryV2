@@ -369,7 +369,7 @@ pub(crate) fn finalize_lower_undetermined(args: LowerUndetArgs<'_>) -> IrResultA
         .collect();
     let acts = if code == UndeterminedCode::UnobservedDependency {
         vec![NextAction::RunCommand {
-            command: format!("archsig plan-obs --snapshot {snap_id}"),
+            command: "archsig plan-obs --from <handle>".to_owned(),
             reason: "missing slots must be observed before algebraic solving".to_owned(),
         }]
     } else {

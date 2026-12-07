@@ -235,7 +235,7 @@ pub fn check_archmap_files(
     }
 
     let default_snapshot =
-        compute_default_snapshot(&snapshots, &raw_snaps, workspace_default_snapshot)?;
+        compute_default_snapshot(&snapshots, &raw_snaps, workspace_default_snapshot, files)?;
 
     let shared_ctx = ArchMapSharedCtx {
         origins: &origins,

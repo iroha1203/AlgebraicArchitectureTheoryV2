@@ -153,11 +153,13 @@ pub(crate) fn error_envelope(command: &str, err: &IrError) -> ResponseEnvelope {
     let mut issue = archsig_ir::IssueItem {
         code: err.code.clone(),
         message: err.message.clone(),
-        path: None,
-        line: None,
-        col: None,
+        path: err.path.clone(),
+        line: err.line,
+        col: err.col,
     };
-    if let Some(p) = extract_backtick_path(&err.message) {
+    if issue.path.is_none()
+        && let Some(p) = extract_backtick_path(&err.message)
+    {
         issue.path = Some(p);
     }
     ResponseEnvelope {
@@ -206,13 +208,30 @@ pub(crate) fn interrupted_envelope(command: &str, sig: Signal) -> ResponseEnvelo
 }
 
 fn extract_backtick_path(msg: &str) -> Option<String> {
-    let start = msg.find('`')?;
-    let rest = &msg[start + 1..];
-    let end = rest.find('`')?;
-    let cand = &rest[..end];
-    if cand.contains('/') || cand.contains('.') {
-        Some(cand.to_owned())
-    } else {
-        None
+    let mut rest = msg;
+    while let Some(start) = rest.find('`') {
+        let after = &rest[start + 1..];
+        let end = after.find('`')?;
+        let cand = &after[..end];
+        if cand.contains('/')
+            || [
+                ".atoms",
+                ".law",
+                ".archmap",
+                ".workspace",
+                ".lock",
+                ".json",
+                ".tla",
+                ".cfg",
+                ".log",
+                ".rs",
+            ]
+            .iter()
+            .any(|ext| cand.ends_with(ext))
+        {
+            return Some(cand.to_owned());
+        }
+        rest = &after[end + 1..];
     }
+    None
 }

@@ -3,7 +3,7 @@
 use crate::diff_revision::{DiffEvalSummary, DiffRevisionArgs, run_diff_revision};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, finalize_compute_outcome,
-    handle_eval_error, make_cache_key,
+    handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::{
@@ -11,7 +11,7 @@ use archsig_eval::{
     extract_overlay_from_handle, format_ir_value, resolve_target_snapshot,
 };
 use archsig_ir::model::{FieldState, IrDeclKind, IrNode, IrSnapshot};
-use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
+use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrError, IrResult, NextAction,
     ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
@@ -174,13 +174,8 @@ pub fn compile_and_run_diff(
 
     let canonical_args = req.canonical_args(resolved_base.as_deref());
     let cache_key = make_cache_key(ctx, "diff", &canonical_args);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(env) = load_cached_response(sd, &cache_key)?
-        && let Some(h) = &env.handle
-    {
-        let ev = load_evidence(sd, h)?;
-        return Ok((env, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     match req.mode {

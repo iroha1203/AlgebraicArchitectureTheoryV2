@@ -148,15 +148,7 @@ pub(crate) fn prepare_invariant_for_subject(
             EvalVal::Known(IrValue::Bool(false)) => return Ok(PartialSubjectPrep::VacuousTrue),
             EvalVal::Known(IrValue::Bool(true)) => {}
             EvalVal::Unknown { missing_slots } => {
-                // body も確定で真か（Strong Kleene インプリケーション `false or body`）だけ先に確認
-                if let Ok(EvalVal::Known(IrValue::Bool(true))) =
-                    eval_expr(&eval_ctx, &inv.raw_ast.body, &env, &mut trace, 0)
-                {
-                    return Ok(PartialSubjectPrep::AlreadyTrue);
-                }
-                if !matches!(inv.expr_class, ExprClass::Finite) {
-                    return Ok(PartialSubjectPrep::MissingInWhen { missing_slots });
-                }
+                return Ok(PartialSubjectPrep::MissingInWhen { missing_slots });
             }
             _ => {}
         }
@@ -641,4 +633,39 @@ pub(crate) fn collect_snapshot_locations(
         .filter_map(|k| ir.object_model.snapshots.get(&k.0)?.subjects.get(&k.1))
         .filter_map(|subj| provenance_to_location(&subj.provenance))
         .collect()
+}
+
+pub(crate) fn collect_subject_locations(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    inv: &IrInvariant,
+    subject_bind: Option<&(String, String)>,
+) -> Vec<archsig_ir::SourceLocation> {
+    let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
+        return Vec::new();
+    };
+    if let Some((_, sid)) = subject_bind {
+        return snap
+            .subjects
+            .get(sid)
+            .and_then(|subj| provenance_to_location(&subj.provenance))
+            .into_iter()
+            .collect();
+    }
+    let support_types: BTreeSet<&str> = inv
+        .support_fields
+        .iter()
+        .map(|(tq, _)| tq.as_str())
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut locs = Vec::new();
+    for subj in snap.subjects.values() {
+        if (support_types.is_empty() || support_types.contains(subj.type_qname.as_str()))
+            && let Some(loc) = provenance_to_location(&subj.provenance)
+            && seen.insert((loc.path.clone(), loc.line_start, loc.line_end))
+        {
+            locs.push(loc);
+        }
+    }
+    locs
 }

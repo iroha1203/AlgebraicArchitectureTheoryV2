@@ -378,6 +378,11 @@ fn recurse_tuples(
                 acc.not_applicable += 1;
                 return Ok(None);
             }
+            GuardedEval::UnknownGuard { missing_slots } => {
+                acc.missing_acc.extend(missing_slots);
+                acc.unknown_locs.extend(trace.accessed_provenances);
+                return Ok(None);
+            }
             GuardedEval::Evaluated(v) => {
                 acc.checked += 1;
                 v

@@ -83,7 +83,7 @@
   * `"error"` ↔ `70`
   * `"interrupted"` ↔ `124`（`interrupt_kind: "timeout"`） / `130`（`interrupt_kind: "SIGINT"`） / `143`（`interrupt_kind: "SIGTERM"`）
 * `interrupt_kind`: `verdict == "interrupted"` のときのみ `"timeout"` | `"SIGINT"` | `"SIGTERM"`、それ以外は `null`。
-* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
+* **`null` 許容欄**: 非計算コマンド（`init` / `fmt` / `lock` / `version` / `help`）および計算開始前の失敗（`usage` / `invalid` / `unsupported` / `error`）では、`handle`・`evidence_ref`・`proof_scope` は `null` とする。ただし保存済み計算ハンドルの照会コマンドである `archsig show <handle>[#<idx>]` は、参照元ハンドルの `handle`・`evidence_ref`・`proof_scope`・`findings[]`・`summary` および選択候補の元の連番 `index` を保持して返す。計算コマンドが正常に実行・中断した場合はこれらを非 `null` で返す。
 
 ### 2.2 型付きハンドル（`handle`）と候補参照
 * すべての計算コマンド（`verify` / `solve` / `compose` / `triage` / `plan-obs` / `diff` / `tla`）は、入力 IR の canonical digest とコマンド指定から決定論的なハンドル ID（`h_<cmd3>_<short_hex>`）を発行し、`.archsig/store/<handle>.json` に保存する。
@@ -122,7 +122,11 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
   * `"bounded_model_check"`: TLA+（TLC）等の有限境界モデル検査結果（`bounded: true`、`bounds` 明記）
   * `"partial_evaluation"`: 欠測を含む三値論理・閉部分観測上の確定結果
 * `backends_used`: コンパイラが自動選択した内部バックエンド名一覧（監査・デバッグ用）
-* `source_freshness`: `"fresh"` | `"stale"` | `"unchecked"`（`--no-root` 時）
+* `source_freshness`:
+  * `"fresh"`: `archsig.lock` が存在し、全スキーマと全 `origin` アンカーが実ファイルと一致している状態
+  * `"stale"`: ロック済みスキーマまたはアンカーに実ファイルとの差分（`line_shifted` / `stale_content` / `missing_file`）がある状態
+  * `"unchecked"`: `--no-root` 指定時、`archsig.lock` 不在時、または未ロックアンカーが存在する状態
+  * 同一 IR に対するキャッシュヒット時は、重い再計算を行わずに今回の実測 `source_freshness` を返却封筒および `.archsig/store/<handle>.json` の双方へ反映する。`.archsig/store/<handle>.json` または `.archsig/evidence/<handle>.json` が欠損・破損している場合は空証跡を返さず再計算して証跡を再保存する。
 * `applicability_satisfied`: 適用条件をすべて満たしたか
 * `bounded`: 有限境界仮定に依存する結果か（TLC 有限境界通過時は `true`）
 * `vacuously_true_empty_fiber`: 解釈分岐の候補空間が空（0 件）による形式だけの成立（空ファイバー）の場合のみ `true` を明示する。この場合、`verdict` は必ず `"undetermined"`（exit `2`、理由コード `empty_interpretation_fiber`）とし、全解釈成立（`established`）と混同させない

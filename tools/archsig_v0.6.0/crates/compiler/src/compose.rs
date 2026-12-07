@@ -4,11 +4,12 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, make_cache_key, map_shigure_verdict,
     map_silence_reason, shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
+    try_load_cached_compute,
 };
 use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::model::{IrCorrespondence, IrExpose, IrMigration};
-use archsig_ir::store::{CommandCacheKey, load_cached_response, load_evidence};
+use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, IrChange, IrError, IrInvariant,
     IrResult, NextAction, ProofScopeKind, ResponseEnvelope, Severity, SourceLocation,
@@ -154,13 +155,8 @@ pub fn compile_and_run_compose(
 
     let canon = req.canonical_args();
     let cache_key = make_cache_key(ctx, "compose", &canon);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(cached) = load_cached_response(sd, &cache_key)?
-        && let Some(hid) = &cached.handle
-        && let Ok(ev) = load_evidence(sd, hid)
-    {
-        return Ok((cached, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     match req.mode {
