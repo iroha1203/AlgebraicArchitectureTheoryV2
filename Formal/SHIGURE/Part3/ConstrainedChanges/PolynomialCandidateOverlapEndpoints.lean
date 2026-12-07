@@ -325,6 +325,23 @@ def factorModelIso
   A.pullbackCompIso (Spec.map (SHIGURE.specGlobalHom p)) Y.toSpecΓ ≪≫
     modelPullbackCongr A (originalAffineFactor p)
 
+/-- The existing factorization iso identifies the same pulled free frame
+on the two presentations of the original scheme pullback. -/
+theorem factorModelIso_frame
+    {R : Type u} [CommRing R] {Y : Scheme.{u}} {V : Theory.{u}}
+    [IsEmpty V.signature.Rel] [IsEmpty V.signature.Partial]
+    {rank : V.signature.SortType → ℕ} {d : SheafPolynomialDegreeBounds V.signature}
+    (A : SheafPolynomialModel (Spec (.of R)) V rank d)
+    (a : ∀ s, RealizationFamilies.Marked.freeModuleSheaf (Spec (.of R)) (rank s) ≅ A.str.carrier s)
+    (p : Y ⟶ Spec (.of R)) (s : V.signature.SortType) :
+    canonicalPulledFrame rank (A.pullback (Spec.map (SHIGURE.specGlobalHom p))).str.carrier
+        (canonicalPulledFrame rank A.str.carrier a (Spec.map (SHIGURE.specGlobalHom p)))
+        Y.toSpecΓ s ≪≫ (sheafPolynomialCarrier s).mapIso (factorModelIso A p) =
+      canonicalPulledFrame rank A.str.carrier a p s := by
+  rw [factorModelIso, Functor.mapIso_trans, modelPullbackComp_carrier, modelPullbackCongr_carrier]
+  simpa only [Iso.trans_assoc] using
+    (factorFrame rank A.str.carrier a (SHIGURE.specGlobalHom p).hom p (originalAffineFactor p) s).symm
+
 section SpectrumEndpoint
 variable {k R S U : Type u} [CommRing k] [CommRing R] [CommRing S] [CommRing U]
   [Algebra k R] [Algebra k S] [Algebra k U]
