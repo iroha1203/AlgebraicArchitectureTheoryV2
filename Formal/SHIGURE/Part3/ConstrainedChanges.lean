@@ -80,6 +80,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictification
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramStrictificationExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PointedSquareCompletion
 import Formal.SHIGURE.Part3.ConstrainedChanges.StrictDiagramCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalPointPaths
 
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveDiagramData
 import Formal.SHIGURE.Part3.ConstrainedChanges.PrimitiveFixedDiagramCompletion

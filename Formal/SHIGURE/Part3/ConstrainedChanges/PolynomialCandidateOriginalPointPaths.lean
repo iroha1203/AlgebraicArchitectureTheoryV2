@@ -1,0 +1,16 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartDescent
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalFixedMark
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentCore
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalChartObject
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalFixedModel
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOverlapModulePullbackSquare
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOverlapPullHomCarrier
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateLocalPointModels
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescent
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAffineEdges
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbackInputs
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAffinePathRelations
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbackState
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateBoundedPullbackRecovery
+
+/-! # Affine chart paths and their native pullback comparisons -/
