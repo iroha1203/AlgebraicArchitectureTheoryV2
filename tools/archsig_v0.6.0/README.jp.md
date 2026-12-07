@@ -25,11 +25,6 @@ ArchSigは、ソフトウェアにおいて守りたいことをLawとしてコ�
 
 ## どう試すか
 
-### 提供状況と互換性
-
-- **リリース状況**: 現在進行中の Issue や QA が完了次第、リリース準備へ進む段階です。現在はリポジトリからソースビルドして利用できます。
-- **互換性方針**: **v0.6.x** 系列では入出力（I/O）仕様（統一 DSL・CLI コマンド・`archsig.response/1` 出力形式）の互換性を維持します。**v0.7.x** 以降の互換性は保証しません。
-
 ### ソースからのビルド
 
 リポジトリルートで実行します。Rust 2024 edition 対応のツールチェーンを使用してください。
@@ -170,3 +165,7 @@ archsig solve --change LayerRules.redirect_target --snapshot v1 -H
 ### 同梱 SKILL
 
 - [同梱 `archsig-observe` SKILL](skills/archsig-observe/SKILL.md)（参照文書・資産検証スクリプト `verify-assets.sh`・UC-1〜UC-9 および負例の最小統一 DSL 資産。Python・`jq` 不要）
+
+## 互換性について
+
+**v0.6.x** 系列では入出力（I/O）仕様（統一 DSL・CLI コマンド・`archsig.response/1` 出力形式）の互換性を維持します。**v0.7.x** 以降の互換性は保証しません。

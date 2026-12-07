@@ -25,11 +25,6 @@ ArchSig also connects with tools you already use:
 
 ## Getting Started
 
-### Status and Compatibility
-
-- **Release status**: ArchSig v0.6.0 is preparing for release once the remaining in-progress issues and QA checks finish; today you can build and run it directly from source.
-- **Compatibility policy**: I/O compatibility (Unified DSL, CLI commands, and the `archsig.response/1` output format) is preserved across the **v0.6.x** series. Compatibility is not guaranteed for **v0.7.x** and later.
-
 ### Build from Source
 
 Run from the repository root with a Rust toolchain that supports Rust 2024 edition:
@@ -170,3 +165,7 @@ Every command returns a deterministic single-line JSON envelope (`format: "archs
 ### Bundled SKILL
 
 - [Bundled `archsig-observe` SKILL](skills/archsig-observe/SKILL.md) (references, `verify-assets.sh`, and Unified DSL assets for UC-1..UC-9 and negatives; no Python or `jq` required)
+
+## Compatibility
+
+I/O compatibility (Unified DSL, CLI commands, and the `archsig.response/1` output format) is preserved across the **v0.6.x** series. Compatibility is not guaranteed for **v0.7.x** and later.
