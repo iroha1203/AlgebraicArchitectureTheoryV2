@@ -37,6 +37,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientReco
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordReadouts
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordSquare
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordsNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialCoefficientRecordExamples
 
 /-! # General fixed-diagram completions and their comparisons -/
 
@@ -376,7 +377,9 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordSquare,
   SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordReadouts,
   SHIGURE.ConstrainedChanges.originalPolynomialCoefficientRecordSquare_commutes,
-  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecutionRecordsIso
+  SHIGURE.ConstrainedChanges.originalPolynomialCoefficientExecutionRecordsIso,
+  SHIGURE.ConstrainedChanges.flippedBottomSquare_not_commutes,
+  SHIGURE.ConstrainedChanges.flippedBottomSquare_not_readouts
 ]
 
 end SHIGURE.AxiomAudit.Part3GeneralDiagramCompletions

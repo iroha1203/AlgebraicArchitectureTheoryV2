@@ -30,8 +30,7 @@ private def evaluationOfAdmitted : admitsFlip.FullSubcategory ⥤ Discrete Bool 
 private def acceptedTwist : EvaluatedFiber evaluationOfAdmitted ({true} : Set Bool) :=
   ⟨admittedTwist, Discrete.mk ⟨true, rfl⟩, Iso.refl _⟩
 
-/-- The original flipped identification is recovered from the strict
-display, together with the original evaluation witness. -/
+/-- The admitted record read from the strict display has the original flipped identification. -/
 theorem admittedFlip_recovered :
     let T := givenCompletionEvaluatedStrictification inclusion fixedSquare admitsFlip.ι
       inclusion_injective evaluationOfAdmitted ({true} : Set Bool)

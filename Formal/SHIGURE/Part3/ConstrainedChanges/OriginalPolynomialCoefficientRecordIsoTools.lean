@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.DiagramCompletionCoefficientFamily
 
-/-! # Transport of diagram naturality through explicit readouts -/
+/-! # Transport of diagram naturality through explicit readouts
+
+The square uses the original endpoint types and their category instances.
+Assembling the natural isomorphism directly in the original total categories
+repeatedly reduced their dependent hom types while matching the four arrows.
+This helper first aligns the two endpoint families by explicit equalities and
+then uses the arrow readouts in an abstract category. The caller proves the
+readout and the square using its native functors and original models.
+-/
 
 noncomputable section
 namespace SHIGURE.ConstrainedChanges
