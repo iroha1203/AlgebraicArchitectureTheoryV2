@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalEvaluatedPresentationCounit
 
-/-! # The mixed coefficient and context square for original evaluated strict displays -/
+/-! # Shape and context interchange in the same coefficient-indexed strict displays -/
 
 universe b hb p hp q hq r hr t ht v₀ hv₀ v₁ hv₁ u₀ hu₀ u₁ hu₁
 noncomputable section

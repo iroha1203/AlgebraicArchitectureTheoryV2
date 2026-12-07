@@ -35,22 +35,18 @@ reduct of the fixed diagram at every scheme test. -/
 def restrictedFixedStateEvaluation : FamilyComparison G (discreteValueFamily values) :=
   evaluateFixedState restrictedStateValue restrictedStateValue_true
 
-variable {H : Pseudofunctor (LocallyDiscrete Coefficients) Cat.{v,u}}
-variable (actual : FamilyComparison G H)
-
-/-- The two native fixed state observations agree under the original supported
-context functor by the independently witnessed sections on both sides. -/
-def retainedStateEvaluationSquare (S : Coefficients) :
-    (retainedFixedStateEvaluation (G := G)).app S ⋙
-      (nativeDiscreteJointMap (E := values) (E' := values)
-        (fun _ x => x) (fun {_ _} _ _ => rfl)).app S ≅
-    actual.app S ⋙ (restrictedFixedStateEvaluation (G := H)).app S :=
+/-- The original and proper reduct have the same observed value at the
+given test. Both display routes may use this square when their functors have
+the corresponding object readouts. -/
+def retainedStateEvaluationSquare (S : Coefficients) {C : Type u} [Category.{v} C]
+    {F H : C ⥤ Discrete Bool}
+    (original : ∀ x, F.obj x = Discrete.mk (retainedStateValue S))
+    (restricted : ∀ x, H.obj x = Discrete.mk (restrictedStateValue S)) : F ≅ H :=
   NatIso.ofComponents
-    (fun _ => eqToIso (congrArg Discrete.mk
-      ((retainedStateValue_true S).trans (restrictedStateValue_true S).symm))) (by
-        intros
-        change (_ : Discrete.mk (retainedStateValue S) ⟶ Discrete.mk (restrictedStateValue S)) = _
-        exact Subsingleton.elim _ _)
+    (fun x => eqToIso ((original x).trans
+      ((congrArg Discrete.mk ((retainedStateValue_true S).trans
+        (restrictedStateValue_true S).symm)).trans (restricted x).symm)))
+    (fun _ => Subsingleton.elim _ _)
 
 end SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture
 end

@@ -25,13 +25,7 @@ def jointRetainedStateFamily :=
     (fun _ x => x) (fun {_ _} _ _ => rfl)
     (fun _ x => x) (fun {_ _} _ _ => rfl)
     (fun _ x => x) (fun {_ _} _ _ => rfl)
-    (fun S => NatIso.ofComponents
-      (fun _ => eqToIso (congrArg Discrete.mk
-        ((retainedStateValue_true S).trans (restrictedStateValue_true S).symm)))
-      (by
-        intros
-        change (_ : Discrete.mk (retainedStateValue S) ⟶ Discrete.mk (restrictedStateValue S)) = _
-        exact Subsingleton.elim _ _))
+    (fun S => retainedStateEvaluationSquare S (fun _ => rfl) (fun _ => rfl))
     (fun _ => Iso.refl _)
 
 end SHIGURE.ConstrainedChanges.CopyingSchemeCompletionFixture
