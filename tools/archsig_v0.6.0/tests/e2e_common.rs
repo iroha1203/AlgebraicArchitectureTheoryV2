@@ -1,4 +1,4 @@
-//! 実バイナリ起動・一時ワークスペース RAII・`archsig.response/1` 契約検証ヘルパ。
+//! 実バイナリ起動・一時ワークスペース RAII・`archsig.response/1` エンベロープ検証ヘルパ。
 
 use archsig_common::json::{JNode, JValue, parse};
 use std::fs;

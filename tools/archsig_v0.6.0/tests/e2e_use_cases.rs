@@ -564,8 +564,57 @@ archmap IntM using IntS {
 }
 
 #[test]
-fn real_binary_nfr5_nfr6_self_model_verifies_archsig_crate_layers() -> TRes {
-    // Verify ArchSig v0.6.0's real crate directory has only the 8 post-cutover crates.
+fn real_binary_nfr5_representation_invariance_and_nfr6_self_model() -> TRes {
+    // NFR 5: 表現不変性（識別子改名・Law ファイル分割・doc コメント有無で判定・件数が完全一致）
+    let ws_base = TempWs::new("nfr5_base")?;
+    ws_base.setup_ws(
+        "schema SA version 1 {\n  entity Acc \"acc\" { v: Q \"v\"; w: Q \"w\"; }\n}\n",
+        "law LA using SA {\n  invariant required p1(x: Acc) { x.v + x.w >= 10 }\n}\n",
+        "archmap MA using SA {\n  origin o0 specification via human_adopted note \"m\";\n  snapshot s0 by o0 { subject u1: Acc { v = 4; w = 3; } }\n}\n",
+    )?;
+    let out_base = run_bin(&ws_base, &["verify"])?;
+    assert_eq!(out_base.exit_code, 1);
+    let env_base = parse_envelope(&out_base)?;
+
+    let ws_alt = TempWs::new("nfr5_alt")?;
+    ws_alt.write("src/main.rs", "fn a() {}\n")?;
+    ws_alt.write(
+        "archsig.workspace",
+        "workspace Alt {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/a.law\", \"laws/b.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
+    )?;
+    ws_alt.write(
+        "schemas/s.atoms",
+        "/// doc comment\nschema RenamedSch version 1 {\n  entity RenamedAcc \"acc\" { a_val: Q \"v\"; b_val: Q \"w\"; }\n}\n",
+    )?;
+    ws_alt.write(
+        "laws/a.law",
+        "/// split law A\nlaw ModA using RenamedSch { }\n",
+    )?;
+    ws_alt.write(
+        "laws/b.law",
+        "/// split law B\nlaw ModB using RenamedSch {\n  invariant required renamed_prop(y: RenamedAcc) { y.a_val + y.b_val >= 10 }\n}\n",
+    )?;
+    ws_alt.write(
+        "maps/m.archmap",
+        "/// split map\narchmap RenamedMap using RenamedSch {\n  origin renamed_o specification via human_adopted note \"renamed\";\n  snapshot renamed_s by renamed_o { subject renamed_subj: RenamedAcc { a_val = 4; b_val = 3; } }\n}\n",
+    )?;
+    let out_alt = run_bin(&ws_alt, &["verify"])?;
+    assert_eq!(out_alt.exit_code, out_base.exit_code);
+    let env_alt = parse_envelope(&out_alt)?;
+    assert_eq!(
+        str_field(&env_alt, "verdict")?,
+        str_field(&env_base, "verdict")?
+    );
+    assert_eq!(
+        arr_field(&env_alt, "findings")?.len(),
+        arr_field(&env_base, "findings")?.len()
+    );
+    assert_eq!(
+        str_field(&arr_field(&env_alt, "findings")?[0], "code")?,
+        str_field(&arr_field(&env_base, "findings")?[0], "code")?
+    );
+
+    // NFR 6: Verify ArchSig v0.6.0's real crate directory has only the 8 post-cutover crates.
     let crates_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates");
     let mut crate_names = Vec::new();
     for entry in fs::read_dir(crates_dir)? {

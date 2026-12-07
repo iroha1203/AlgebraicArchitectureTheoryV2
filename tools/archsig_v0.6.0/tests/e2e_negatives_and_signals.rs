@@ -126,19 +126,190 @@ archmap M using S {
     // N-8, N-9, N-10, N-11, N-12: nonlinear / unbounded / limit / multisol / empty fiber
     let ws8 = TempWs::new("n8")?;
     ws8.setup_ws(STD_SCHEMA, STD_LAW, STD_MAP)?;
-    assert_eq!(
-        run_bin(
-            &ws8,
-            &["solve", "--change", "Rules.nl_chg", "--snapshot", "v0"]
-        )?
-        .exit_code,
-        2
+    let n8 = run_bin(
+        &ws8,
+        &["solve", "--change", "Rules.nl_chg", "--snapshot", "v0"],
+    )?;
+    assert_eq!(n8.exit_code, 2);
+    assert_eq!(str_field(&parse_envelope(&n8)?, "verdict")?, "undetermined");
+
+    // N-9: unbounded migration without --max-steps -> undetermined (exit 2)
+    let ws9 = TempWs::new("n9")?;
+    ws9.setup_ws(
+        STD_SCHEMA,
+        r#"
+law Rules using S {
+  invariant required bal_ok(a: Acct) { a.bal >= 0 }
+  migration m(a: Acct) {
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step s from p0 to p1 changes [a.bal] cost 1 width 1;
+  }
+}
+"#,
+        STD_MAP,
+    )?;
+    let n9 = run_bin(
+        &ws9,
+        &["compose", "--migrate", "Rules.m", "--snapshots", "v0"],
+    )?;
+    assert_eq!(n9.exit_code, 2);
+    assert_eq!(str_field(&parse_envelope(&n9)?, "verdict")?, "undetermined");
+
+    // N-10: resource_limit_exceeded via `--limit max_buchberger_pairs=1` -> undetermined (exit 2)
+    let ws10 = TempWs::new("n10")?;
+    ws10.setup_ws(
+        r#"
+schema LimS version 1 {
+  entity Tri "tri" {
+    x: Q "x";
+    y: Q "y";
+    w: Q "w";
+  }
+}
+"#,
+        r#"
+law Lim using LimS {
+  change c(t: Tri, dx: Q, dy: Q) {
+    allow t.x = t.x + dx;
+    allow t.y = t.y + dy;
+    goal t.x' * t.y' == 0 and t.x' + t.y' == 1 and t.x' * t.x' + t.y' * t.y' == 0;
+  }
+}
+"#,
+        r#"
+archmap LimM using LimS {
+  origin o0 observed via static_analysis @ "src/main.rs:1-1";
+  snapshot v0 by o0 { subject t1: Tri { x = 0; y = 0; w = 0; } }
+}
+"#,
+    )?;
+    let n10 = run_bin(
+        &ws10,
+        &[
+            "solve",
+            "--limit",
+            "max_buchberger_pairs=1",
+            "--change",
+            "Lim.c",
+            "--snapshot",
+            "v0",
+        ],
+    )?;
+    assert_eq!(n10.exit_code, 2);
+    let e_n10 = parse_envelope(&n10)?;
+    assert_eq!(str_field(&e_n10, "verdict")?, "undetermined");
+    assert!(
+        arr_field(&e_n10, "findings")?
+            .iter()
+            .any(|f| str_field(f, "code").ok() == Some("resource_limit_exceeded"))
     );
 
-    // CLI usage errors (exit 64), duplicate --bound (exit 65), write.lock contention (exit 70)
+    // N-11: multi-solution solve -> established (exit 0) + >=2 candidates
+    let ws11 = TempWs::new("n11")?;
+    ws11.setup_ws(
+        r#"
+schema S11 version 1 {
+  entity Rect "rect" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#,
+        r#"
+law R11 using S11 {
+  invariant required min_sum(r: Rect) { r.x + r.y >= 10 }
+  invariant required min_x(r: Rect) { r.x >= 2 }
+  invariant required min_y(r: Rect) { r.y >= 2 }
+  change add_xy(r: Rect, dx: Q, dy: Q) {
+    allow r.x = r.x + dx;
+    allow r.y = r.y + dy;
+  }
+}
+"#,
+        r#"
+archmap M11 using S11 {
+  origin o0 observed via static_analysis @ "src/main.rs:1-1";
+  snapshot v0 by o0 { subject r1: Rect { x = 0; y = 0; } }
+}
+"#,
+    )?;
+    let n11 = run_bin(
+        &ws11,
+        &["solve", "--change", "R11.add_xy", "--snapshot", "v0"],
+    )?;
+    assert_eq!(n11.exit_code, 0);
+    let e_n11 = parse_envelope(&n11)?;
+    assert_eq!(str_field(&e_n11, "verdict")?, "established");
+    assert!(arr_field(&e_n11, "candidates")?.len() >= 2);
+
+    // N-12: empty interpretation fiber -> undetermined (exit 2) + vacuously_true_empty_fiber = true
+    let ws12 = TempWs::new("n12")?;
+    ws12.setup_ws(
+        r#"
+schema S12 version 1 {
+  entity Acct "acct" {
+    bal: Q "bal";
+  }
+}
+"#,
+        r#"
+law R12 using S12 {
+  invariant required bal_ok(a: Acct) { a.bal >= 0 }
+}
+"#,
+        r#"
+archmap M using S12 {
+  origin o_spec specification via human_adopted note "s";
+  snapshot v0 by o_spec { subject a1: Acct { bal = 5; } }
+  interpretation emp on v0 {
+    branch b_mismatch by o_spec { a1.bal = 999; }
+  }
+}
+"#,
+    )?;
+    let n12 = run_bin(
+        &ws12,
+        &[
+            "plan-obs",
+            "--interpretation",
+            "emp",
+            "--target",
+            "R12.bal_ok",
+        ],
+    )?;
+    assert_eq!(n12.exit_code, 2);
+    let e_n12 = parse_envelope(&n12)?;
+    assert_eq!(str_field(&e_n12, "verdict")?, "undetermined");
+    assert!(n12.stdout.contains("\"vacuously_true_empty_fiber\":true"));
+
+    // CLI usage errors (exit 64), duplicate --bound (exit 65), missing --via (exit 65), non-UTF-8 arg (exit 64 stdout JSON)
     assert_eq!(run_bin(&ws8, &["unknown-cmd"])?.exit_code, 64);
     assert_eq!(run_bin(&ws8, &["--jobs", "0", "version"])?.exit_code, 64);
     assert_eq!(run_bin(&ws8, &["version", "--human=true"])?.exit_code, 64);
+    let dup_bound = run_bin(
+        &ws8,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "Rules",
+            "--snapshot",
+            "v0",
+            "--bound",
+            "zbal=0..3",
+            "--bound",
+            "zbal=0..5",
+            "--out",
+            "dup_bound_out",
+        ],
+    )?;
+    assert_eq!(dup_bound.exit_code, 65);
+    assert_eq!(
+        str_field(&parse_envelope(&dup_bound)?, "verdict")?,
+        "invalid"
+    );
+    assert!(!ws8.root.join("dup_bound_out").exists());
     assert_eq!(
         run_bin(
             &ws8,
@@ -157,6 +328,30 @@ archmap M using S {
         .exit_code,
         65
     );
+    #[cfg(unix)]
+    {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+        let bad_arg = OsStr::from_bytes(b"ver\xffify");
+        let raw_out = std::process::Command::new(env!("CARGO_BIN_EXE_archsig"))
+            .current_dir(&ws8.root)
+            .arg(bad_arg)
+            .output()?;
+        assert_eq!(raw_out.status.code(), Some(64));
+        assert!(
+            raw_out.stderr.is_empty(),
+            "unexpected stderr for non-UTF-8 arg: {}",
+            String::from_utf8_lossy(&raw_out.stderr)
+        );
+        let parsed_out = crate::e2e_common::BinOutput {
+            exit_code: 64,
+            stdout: String::from_utf8(raw_out.stdout)?,
+            stderr: String::from_utf8(raw_out.stderr)?,
+        };
+        let env_bad = parse_envelope(&parsed_out)?;
+        assert_eq!(str_field(&env_bad, "verdict")?, "usage");
+        assert_eq!(num_field(&env_bad, "exit_code")?, 64);
+    }
 
     // `--out` pointing to nonexistent dir on failing command never creates `--out`
     assert_eq!(
