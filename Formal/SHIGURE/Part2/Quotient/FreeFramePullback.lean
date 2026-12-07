@@ -139,6 +139,43 @@ theorem freeSheafAutomorphismEquiv_natural {X Y : Scheme.{u}} (f : Y ⟶ X)
     (eX (a.hom.val.app (op ⊤) (eX.symm (Pi.single j 1))))) i
   simpa only [eX, eY, LinearEquiv.symm_apply_apply] using hc
 
+/-- A rectangular free-sheaf map acquires the entrywise section map under
+pullback, with the actual finite-free comparisons at its independent ranks. -/
+theorem freeSheafMapPullback_globalBasis {X Y : Scheme.{u}} (f : Y ⟶ X)
+    (m n : ℕ) (H : Marked.freeModuleSheaf X m ⟶ Marked.freeModuleSheaf X n)
+    (i : Fin n) (j : Fin m) :
+    SchemeDescent.freeModuleSheafSectionsEquiv Y ⊤ n
+      (((SchemeDescent.freeModuleSheafPullbackIso f m).inv ≫
+        (Scheme.Modules.pullback f).map H ≫
+        (SchemeDescent.freeModuleSheafPullbackIso f n).hom).val.app (op ⊤)
+        ((SchemeDescent.freeModuleSheafSectionsEquiv Y ⊤ m).symm (Pi.single j 1))) i =
+      f.appTop (SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ n
+        (H.val.app (op ⊤)
+          ((SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ m).symm (Pi.single j 1))) i) := by
+  classical
+  let aX := SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ m
+  let aY := SchemeDescent.freeModuleSheafSectionsEquiv Y ⊤ m
+  let bX := SchemeDescent.freeModuleSheafSectionsEquiv X ⊤ n
+  let bY := SchemeDescent.freeModuleSheafSectionsEquiv Y ⊤ n
+  have hs : (fun i : Fin m => f.appTop ((Pi.single j (1 : Γ(X, ⊤)) : Fin m → Γ(X, ⊤)) i)) =
+      (Pi.single j (1 : Γ(Y, ⊤)) : Fin m → Γ(Y, ⊤)) := by
+    funext i
+    by_cases h : i = j
+    · subst i
+      simp only [Pi.single_eq_same, map_one]
+    · simp only [Pi.single_eq_of_ne h, map_zero]
+  have hb := freeTopPull_inverse f m (Pi.single j 1)
+  rw [hs] at hb
+  change bY ((SchemeDescent.freeModuleSheafPullbackIso f n).hom.val.app (op ⊤)
+    (((Scheme.Modules.pullback f).map H).val.app (op ⊤)
+      ((SchemeDescent.freeModuleSheafPullbackIso f m).inv.val.app (op ⊤)
+        (aY.symm (Pi.single j 1))))) i =
+    f.appTop (bX (H.val.app (op ⊤) (aX.symm (Pi.single j 1))) i)
+  rw [hb, moduleTopPull_natural]
+  have hc := congrFun (freeTopPull_coordinates f n
+    (bX (H.val.app (op ⊤) (aX.symm (Pi.single j 1))))) i
+  simpa only [bX, LinearEquiv.symm_apply_apply] using hc
+
 end
 
 end SHIGURE.RealizationFamilies.Quotient

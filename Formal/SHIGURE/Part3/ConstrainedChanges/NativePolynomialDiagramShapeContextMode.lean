@@ -1,7 +1,7 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.NativeConditionalDiagramShapeContext
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalBaseChange
 
-/-! # Mixed shape and context cells over the original tests of all four meanings -/
+/-! # Mixed shape and context cells over the original tests of Polynomial -/
 
 universe u d hd x j hj k hk j' hj' k' hk' r hr
 noncomputable section
