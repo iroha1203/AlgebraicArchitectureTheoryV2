@@ -2,10 +2,15 @@
 //! （AAT 第19章 補題 19.6・定理 19.7）。
 
 use crate::algebra::artin::solve_affine_field;
-use crate::algebra::cochain::{mat_mul, mat_vec};
-use crate::algebra::linear::smith_normal_form_z_with_limits;
+use crate::limits::ShigureLimitsExt;
+use crate::algebra::cochain::mat_vec;
+use crate::algebra::linear::smith_normal_form_z_with_inverses_and_limits;
 use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::{Rat, RingCoeff};
+use crate::algebra::snf_inv::{
+    col_add_mul_q_opt, col_scale_q_opt, is_identity_product, is_identity_product_z,
+    row_add_mul_q_opt, split_pair_mut, swap_cols, verify_umv_q, verify_umv_z,
+};
 use crate::algebra::syzygy::FieldCoeff;
 use crate::limits::ShigureLimits;
 use num_bigint::BigInt;
@@ -54,23 +59,22 @@ impl SnfFactorizationZ {
         limits: &ShigureLimits,
     ) -> Result<Self, AlgebraError> {
         let rows = matrix.len();
-        let snf = smith_normal_form_z_with_limits(matrix, num_cols, limits)?;
+        let with_inv = smith_normal_form_z_with_inverses_and_limits(matrix, num_cols, limits)?;
+        let snf = with_inv.snf;
         let rank = snf.rank;
 
-        let mut d_expected = vec![vec![BigInt::zero(); num_cols]; rows];
-        for (i, diag) in snf.diagonals.iter().enumerate() {
-            d_expected[i][i] = diag.clone();
-        }
-        let um = mat_mul(&snf.u, matrix, num_cols, &BigInt::zero());
-        let umv = mat_mul(&um, &snf.v, num_cols, &BigInt::zero());
-        for row in umv.iter().flatten() {
-            limits.check_bigint_bits(row, "snf_z_umv")?;
-        }
-        let umv_verified = umv == d_expected;
-
-        let det_u = determinant_z(&snf.u, limits)?;
-        let det_v = determinant_z(&snf.v, limits)?;
-        let unimodular_verified = det_u.abs().is_one() && det_v.abs().is_one();
+        let umv_verified =
+            verify_umv_z(&snf.u, matrix, &snf.v, &snf.diagonals, num_cols, limits)?;
+        let unimodular_verified = match (with_inv.u_inv.as_ref(), with_inv.v_inv.as_ref()) {
+            (Some(ui), Some(vi)) => {
+                is_identity_product_z(&snf.u, ui) && is_identity_product_z(vi, &snf.v)
+            }
+            _ => {
+                let det_u = determinant_z(&snf.u, limits)?;
+                let det_v = determinant_z(&snf.v, limits)?;
+                det_u.abs().is_one() && det_v.abs().is_one()
+            }
+        };
 
         let divisibility_verified = snf.diagonals.iter().all(|d| d > &BigInt::zero())
             && snf.diagonals.windows(2).all(|w| (&w[1] % &w[0]).is_zero());
@@ -250,7 +254,9 @@ impl SnfFactorizationQ {
         }
         let mut d = matrix.to_vec();
         let mut u = identity_q(rows);
+        let mut u_inv = Some(identity_q(rows));
         let mut v = identity_q(num_cols);
+        let mut v_inv = Some(identity_q(num_cols));
 
         let mut k = 0usize;
         while k < rows && k < num_cols {
@@ -272,40 +278,53 @@ impl SnfFactorizationQ {
             if pr != k {
                 d.swap(k, pr);
                 u.swap(k, pr);
+                if let Some(ui) = u_inv.as_mut() {
+                    swap_cols(ui, k, pr);
+                }
             }
             if pc != k {
-                for row in &mut d {
-                    row.swap(k, pc);
-                }
-                for row in &mut v {
-                    row.swap(k, pc);
+                swap_cols(&mut d, k, pc);
+                swap_cols(&mut v, k, pc);
+                if let Some(vi) = v_inv.as_mut() {
+                    vi.swap(k, pc);
                 }
             }
-            let scale = d[k][k].coeff_inv().expect("nonzero pivot");
+            let old_piv = d[k][k].clone();
+            let scale = old_piv.coeff_inv().expect("nonzero pivot");
             limits.check_rat_bits(&scale, "snf_q_scale")?;
             for val in &mut d[k] {
-                *val = val.mul_ref(&scale);
-                limits.check_rat_bits(val, "snf_q_row_scale")?;
+                if !val.coeff_is_zero() {
+                    *val = val.mul_ref(&scale);
+                    limits.check_rat_bits(val, "snf_q_row_scale")?;
+                }
             }
             for val in &mut u[k] {
-                *val = val.mul_ref(&scale);
-                limits.check_rat_bits(val, "snf_q_u_scale")?;
+                if !val.coeff_is_zero() {
+                    *val = val.mul_ref(&scale);
+                    limits.check_rat_bits(val, "snf_q_u_scale")?;
+                }
             }
+            col_scale_q_opt(&mut u_inv, k, &old_piv, limits);
             for r in 0..rows {
                 if r == k || d[r][k].coeff_is_zero() {
                     continue;
                 }
                 let factor = d[r][k].clone();
-                let d_piv = d[k].clone();
-                for (dst, pv) in d[r].iter_mut().zip(&d_piv) {
-                    *dst = dst.sub_ref(&factor.mul_ref(pv));
-                    limits.check_rat_bits(dst, "snf_q_row_elim")?;
+                let (d_dst, d_src) = split_pair_mut(&mut d, r, k);
+                for (dst, pv) in d_dst.iter_mut().zip(d_src.iter()) {
+                    if !pv.coeff_is_zero() {
+                        *dst = dst.sub_ref(&factor.mul_ref(pv));
+                        limits.check_rat_bits(dst, "snf_q_row_elim")?;
+                    }
                 }
-                let u_piv = u[k].clone();
-                for (dst, pv) in u[r].iter_mut().zip(&u_piv) {
-                    *dst = dst.sub_ref(&factor.mul_ref(pv));
-                    limits.check_rat_bits(dst, "snf_q_u_elim")?;
+                let (u_dst, u_src) = split_pair_mut(&mut u, r, k);
+                for (dst, pv) in u_dst.iter_mut().zip(u_src.iter()) {
+                    if !pv.coeff_is_zero() {
+                        *dst = dst.sub_ref(&factor.mul_ref(pv));
+                        limits.check_rat_bits(dst, "snf_q_u_elim")?;
+                    }
                 }
+                col_add_mul_q_opt(&mut u_inv, k, r, &factor, limits);
             }
             for c in 0..num_cols {
                 if c == k || d[k][c].coeff_is_zero() {
@@ -313,27 +332,33 @@ impl SnfFactorizationQ {
                 }
                 let factor = d[k][c].clone();
                 for row in &mut d {
-                    let sub = factor.mul_ref(&row[k]);
-                    row[c] = row[c].sub_ref(&sub);
-                    limits.check_rat_bits(&row[c], "snf_q_col_elim")?;
+                    if !row[k].coeff_is_zero() {
+                        let sub = factor.mul_ref(&row[k]);
+                        row[c] = row[c].sub_ref(&sub);
+                        limits.check_rat_bits(&row[c], "snf_q_col_elim")?;
+                    }
                 }
                 for row in &mut v {
-                    let sub = factor.mul_ref(&row[k]);
-                    row[c] = row[c].sub_ref(&sub);
-                    limits.check_rat_bits(&row[c], "snf_q_v_elim")?;
+                    if !row[k].coeff_is_zero() {
+                        let sub = factor.mul_ref(&row[k]);
+                        row[c] = row[c].sub_ref(&sub);
+                        limits.check_rat_bits(&row[c], "snf_q_v_elim")?;
+                    }
                 }
+                row_add_mul_q_opt(&mut v_inv, k, c, &factor, limits);
             }
             k += 1;
         }
 
-        let mut d_expected = vec![vec![Rat::zero(); num_cols]; rows];
-        for (i, row) in d_expected.iter_mut().enumerate().take(k) {
-            row[i] = Rat::one();
-        }
-        let um = mat_mul(&u, matrix, num_cols, &Rat::zero());
-        let umv = mat_mul(&um, &v, num_cols, &Rat::zero());
-        let umv_verified = umv == d_expected;
-        let invertible_verified = is_invertible_q(&u)? && is_invertible_q(&v)?;
+        let umv_verified = verify_umv_q(&u, matrix, &v, k, num_cols);
+        let invertible_verified = if umv_verified && k == rows && k == num_cols {
+            true
+        } else {
+            match (u_inv.as_ref(), v_inv.as_ref()) {
+                (Some(ui), Some(vi)) => is_identity_product(&u, ui) && is_identity_product(vi, &v),
+                _ => is_invertible_q(&u)? && is_invertible_q(&v)?,
+            }
+        };
 
         let mut kernel_basis = Vec::new();
         for free_col in k..num_cols {

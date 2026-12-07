@@ -4,6 +4,7 @@
 //! Gröbner 層別を用いて `v: X -> C` の実像 `⋃_i (V(I_i) ∩ D(g_i))` を計算する。
 
 use crate::algebra::MonomialOrder;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::constructible::{
     ConstructibleSet, LocallyClosedStratum, map_constructible_silence,
 };

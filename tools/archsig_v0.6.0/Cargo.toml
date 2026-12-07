@@ -38,6 +38,9 @@ archsig-ir = { path = "crates/ir" }
 nix = { version = "0.29", default-features = false, features = ["signal", "process"] }
 signal-hook = "0.3"
 
+[dev-dependencies]
+archsig-common = { path = "crates/common", features = ["test-support"] }
+
 [[test]]
 name = "integration"
 path = "tests/integration.rs"

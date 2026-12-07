@@ -3,9 +3,9 @@
 mod common;
 
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{TriageRequest, compile_and_run_triage_with_jobs};
-use archsig_ir::{SourceFreshness, Verdict};
+use archsig_ir::{SourceFreshness, Verdict, WireJsonExt};
 use common::compile_inline;
 
 #[test]

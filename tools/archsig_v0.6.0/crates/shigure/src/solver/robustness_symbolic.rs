@@ -9,7 +9,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec, GoodnessSpec, RealizationSpace};
 use crate::ir::provenance::{OriginKind, SourceRef};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase3::{
+use crate::ir::result::family_robustness::{
     CommonQuantifierResult, DesignatedValidityResult, PairEvaluationWitness,
     PointwiseQuantifierResult, RealizationWitness,
 };

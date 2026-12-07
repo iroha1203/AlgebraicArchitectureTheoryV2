@@ -11,7 +11,7 @@ use crate::ir::artin::{ArtinTaskSpec, AuxiliaryDefSpec, BaseChangeSpec, CheckedA
 use crate::ir::change::{NamedPoly, PointDomain};
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_phase4::{
+use crate::ir::result::deformation_artin::{
     ArtinCompositionResult, ArtinOutcomeDetail, NilpotentBaseChangeResult,
     UniversalObstructionSummary,
 };

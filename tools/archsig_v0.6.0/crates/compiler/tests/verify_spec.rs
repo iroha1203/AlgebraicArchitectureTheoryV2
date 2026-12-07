@@ -1,7 +1,10 @@
 //! `archsig-compiler` `verify` 全 4 経路総合テスト（基本 / partial / safe_scheme / open_repair / cache / Control）。
 
+mod common;
+
+use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{VerifyRequest, compile_and_run_verify};
 use archsig_eval::encode_ir_value;
 use archsig_ir::store::{StoredHandle, load_evidence, save_handle};
@@ -10,57 +13,11 @@ use archsig_ir::{
     RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope, SourceFreshness, UndeterminedCode,
     UnifiedIr, Verdict, WireJson, lower_bundle, resolve_exit_code,
 };
-use archsig_lang::check::{check_bundle, load_workspace};
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
+use archsig_lang::check::load_workspace;
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_compiler_test_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    let bundle = check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap();
-    lower_bundle(&bundle, None).unwrap()
-}
 
 fn run_verify(
     ir: &UnifiedIr,

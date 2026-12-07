@@ -9,7 +9,7 @@ use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::provenance::MathClause;
 use crate::ir::repair_obs::ConservationSpec;
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result_ch21::{ConservationResult, ScopeConservationEntry};
+use crate::ir::result::repair_obs::{ConservationResult, ScopeConservationEntry};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::preservation::map_algebra_silence;
 use num_bigint::BigInt;

@@ -7,7 +7,7 @@ use crate::algebra::scalar::RingCoeff;
 use crate::algebra::syzygy::jacobian_polys;
 use crate::ir::lift::{DeclarationCoverSpec, RelativeReadingSpec};
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase4::{
+use crate::ir::result::deformation_artin::{
     DeclarationCoverResult, RawCechComparisonResult, RelativeConeResult,
 };
 use crate::ir::term::PolyExpr;

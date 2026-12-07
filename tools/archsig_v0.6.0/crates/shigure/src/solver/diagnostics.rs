@@ -10,7 +10,7 @@ use crate::ir::diagnostics::{
 };
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_phase4::{DiagnosticsOutcomeDetail, LawValueBlockSummary};
+use crate::ir::result::deformation_artin::{DiagnosticsOutcomeDetail, LawValueBlockSummary};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::diagnostics_change::compute_coeff_change;
 use crate::solver::diagnostics_collision::{compute_collision_mv, compute_dimension_realization};

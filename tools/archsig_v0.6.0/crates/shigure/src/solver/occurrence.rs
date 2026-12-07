@@ -15,7 +15,7 @@ use crate::ir::occurrence::{
 };
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_phase5_obs::{
+use crate::ir::result::occurrence_partial::{
     OccurrenceCollisionDetail, OccurrenceOutcomeDetail, SeparatingContextDetail,
 };
 use crate::ir::term::CoeffDomain;

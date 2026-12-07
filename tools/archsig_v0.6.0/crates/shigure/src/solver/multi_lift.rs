@@ -10,7 +10,7 @@ use crate::ir::change::PointDomain;
 use crate::ir::multi_lift::CheckedMultiLiftTask;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_ch12::MultiLiftOutcomeDetail;
+use crate::ir::result::multi_lift::MultiLiftOutcomeDetail;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::{BigInt, BigUint};
 

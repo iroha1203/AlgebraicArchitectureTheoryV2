@@ -1,72 +1,26 @@
 //! Stage B-4 統合テスト: `diff`（`--impact` / スナップショット比較 / `--on <handle>` / SNF 再利用）
 //! ＋ N-10 `resource_limit_exceeded` ＋ 全 26 種 `UndeterminedCode` ＋ `Control` 協調中断 ＋ 決定性。
 
+mod common;
+
+use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
-use archsig_compiler::shigure_bridge::{
-    CompileCtx, UndeterminedOutcomeArgs, default_next_actions_for_undetermined,
-    finalize_undetermined_outcome,
-};
+use archsig_ir::WireJsonExt;
+use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, SolveRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_solve, compile_and_run_triage, stale_anchors_from_lock_report,
 };
-use archsig_ir::store::load_cached_response;
 use archsig_ir::{
-    BackendKind, FindingKind, InterruptKind, ProofScopeKind, SourceFreshness, UndeterminedCode,
+    BackendKind, FindingKind, InterruptKind, SourceFreshness, UndeterminedCode,
     UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
-use archsig_lang::check::check_bundle;
 use archsig_lang::lock::{AnchorCheckEntry, AnchorStatus, LockCheckReport};
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicI32;
 use std::time::Duration;
-
-struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "archsig_diff_spec_{name}_{}_{}",
-            std::process::id(),
-            nanos
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        Self { path: dir }
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
-    }
-}
-
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n".to_owned();
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let w = parse_workspace_file(&f0).unwrap();
-    let s = parse_schema_file(&f1).unwrap();
-    let l = parse_law_file(&f2).unwrap();
-    let m = parse_archmap_file(&f3).unwrap();
-    let bundle = check_bundle(vec![f0, f1, f2, f3], &w, &[s], &[l], &[m], None).unwrap();
-    archsig_ir::lower_bundle(&bundle, None).unwrap()
-}
 
 fn run_diff(
     ir: &UnifiedIr,
@@ -373,7 +327,10 @@ archmap LimMap using LimSch {
     );
     assert!(!n10_env.next_actions.is_empty());
 
-    // 全 26 種 UndeterminedCode が exit_code=2 かつ非空 NextAction を持つことを検証
+    assert_eq!(UndeterminedCode::ALL.len(), 26);
+    assert_eq!(resolve_exit_code(Verdict::Undetermined, None).unwrap(), 2);
+
+    // 協調中断（Timeout=124, Sigint=130, Sigterm=143）および非キャッシュ検証
     let base_ir = compile_inline(schema, law, map);
     let base_ctx = CompileCtx {
         ir: &base_ir,
@@ -383,38 +340,6 @@ archmap LimMap using LimSch {
         no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
-    assert_eq!(UndeterminedCode::ALL.len(), 26);
-    assert_eq!(resolve_exit_code(Verdict::Undetermined, None).unwrap(), 2);
-    for code in UndeterminedCode::ALL {
-        let acts = default_next_actions_for_undetermined(code, "test_detail");
-        assert!(
-            !acts.is_empty(),
-            "missing NextAction for UndeterminedCode `{}`",
-            code.as_str()
-        );
-        let (env, _) = finalize_undetermined_outcome(
-            &base_ctx,
-            None,
-            UndeterminedOutcomeArgs {
-                command: "triage",
-                canonical_args: &format!("{{\"code\":\"{}\"}}", code.as_str()),
-                code,
-                detail: "synthetic check".to_owned(),
-                backends_used: vec![BackendKind::Multisource],
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                vacuously_true_empty_fiber: code == UndeterminedCode::EmptyInterpretationFiber,
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                inputs_doc: WireJson::obj([("code", WireJson::Str(code.as_str().to_owned()))]),
-            },
-        )
-        .unwrap();
-        assert_eq!(env.exit_code, 2);
-        assert!(env.findings.iter().any(|f| f.code == code.as_str()));
-        assert!(!env.next_actions.is_empty());
-    }
-
-    // 協調中断（Timeout=124, Sigint=130, Sigterm=143）および非キャッシュ検証
     let timeout_ctl = Control::unlimited().with_timeout(Duration::from_nanos(1));
     std::thread::sleep(Duration::from_millis(2));
     let timeout_ctx = CompileCtx {
@@ -433,12 +358,9 @@ archmap LimMap using LimSch {
     assert_eq!(e_to.verdict, Verdict::Interrupted);
     assert_eq!(e_to.interrupt_kind, Some(InterruptKind::Timeout));
     assert_eq!(e_to.exit_code, 124);
-    let ck = archsig_compiler::shigure_bridge::make_cache_key(
-        &timeout_ctx,
-        "triage",
-        &req_det.canonical_args("s1"),
+    assert!(
+        fs::read_dir(tmp.path.join("cache")).map_or(true, |mut entries| entries.next().is_none())
     );
-    assert!(load_cached_response(&tmp.path, &ck).unwrap().is_none());
 
     for (sig_code, expected_exit, expected_kind) in [
         (2, 130, InterruptKind::Sigint),

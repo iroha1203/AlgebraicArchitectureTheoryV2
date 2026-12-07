@@ -6,6 +6,7 @@
 //! `SilenceReason::UnsupportedCoeffRing` による undetermined（判断不能）を返す。
 
 use super::safe_scheme::map_algebra_err;
+use crate::limits::ShigureLimitsExt;
 use super::safe_scheme_eval::{
     GenEntry, OpRepls, build_vars_and_bindings, evaluate_dual_states, evaluate_initial_states,
     verify_and_build_closure_identity,
@@ -17,7 +18,7 @@ use crate::algebra::scalar::Rat;
 use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ReevalCheck, SilenceReason};
-use crate::ir::result_ch24::SafeSchemeOutcomeDetail;
+use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
 use crate::ir::safe_scheme::SafeSchemeTaskSpec;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::limits::ShigureLimits;

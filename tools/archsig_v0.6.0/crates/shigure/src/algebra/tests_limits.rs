@@ -590,3 +590,39 @@ fn post_elim_q_affine_and_z_existential_preserve_resource_limit_exceeded() {
         r_out.verdict
     );
 }
+
+#[test]
+fn groebner_lazy_empty_witness_preserves_build_limits_over_tls() {
+    use crate::algebra::Poly;
+
+    let vars = VarOrder::new(vec!["x".to_owned(), "y".to_owned(), "z".to_owned()]).unwrap();
+    let x = Poly::var(3, 0, Rat::zero());
+    let y = Poly::var(3, 1, Rat::zero());
+    let z = Poly::var(3, 2, Rat::zero());
+    let one = Poly::one(3, Rat::zero());
+    let ten = Poly::constant(3, Rat::from_int(10));
+    let gens = vec![
+        x.add(&y).add(&z).sub(&one),
+        x.mul(&y).add(&y.mul(&z)).add(&z.mul(&x)).sub(&one),
+        x.mul(&y).mul(&z).sub(&one),
+        x.mul(&x).mul(&x).add(&y.mul(&y).mul(&y)).add(&z.mul(&z).mul(&z)).sub(&ten),
+    ];
+    let gb =
+        GroebnerBasis::compute_with_limit(&gens, vars.clone(), MonomialOrder::Grevlex, 64).unwrap();
+    let tight = ShigureLimits {
+        max_buchberger_pairs: 1,
+        ..Default::default()
+    };
+    with_active_limits(&tight, || {
+        let w = gb
+            .empty_witness()
+            .expect("empty_witness should use build_limits (64), not tighter TLS (1)");
+        assert!(w.is_some_and(|ew| ew.verified));
+    });
+    let gb2 = GroebnerBasis::compute_with_limit(&gens, vars, MonomialOrder::Grevlex, 64).unwrap();
+    let explicit_err = gb2.empty_witness_with_limits(&tight);
+    assert!(matches!(
+        explicit_err,
+        Err(AlgebraError::ResourceLimitExceeded { .. })
+    ));
+}

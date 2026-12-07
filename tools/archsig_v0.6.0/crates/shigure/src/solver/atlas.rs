@@ -12,7 +12,7 @@ use crate::ir::atlas::{AtlasTaskSpec, CheckedAtlasTask};
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
-use crate::ir::result_phase4::AtlasOutcomeDetail;
+use crate::ir::result::deformation_artin::AtlasOutcomeDetail;
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::atlas_ext::compute_extended_language_check;
 pub(crate) use crate::solver::atlas_graph::{
@@ -636,8 +636,8 @@ pub(crate) fn vec_to_named_map<C: ToString>(
 
 fn determine_atlas_verdict(
     o_b_is_zero: bool,
-    refinement: Option<&crate::ir::result_phase4::AtlasRefinementResult>,
-    ext: Option<&crate::ir::result_phase4::ExtendedLanguageResult>,
+    refinement: Option<&crate::ir::result::deformation_artin::AtlasRefinementResult>,
+    ext: Option<&crate::ir::result::deformation_artin::ExtendedLanguageResult>,
 ) -> Verdict {
     if let Some(e) = ext
         && (!e.all_atomic_ops_commute || !e.all_extended_checks_preserved)

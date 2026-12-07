@@ -7,7 +7,7 @@ use crate::ir::family::{
     CandidateSpace, CheckedFamilySpec, FamilySpec, ReadingComparisonSpec, RealizationSpace,
 };
 use crate::ir::result::SilenceReason;
-use crate::ir::result_phase3::{
+use crate::ir::result::family_robustness::{
     CommonQuantifierResult, DesignatedValidityResult, RawCandidateEvaluationSummary,
     ReadingComparisonResult,
 };

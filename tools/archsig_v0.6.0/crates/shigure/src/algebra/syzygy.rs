@@ -2,6 +2,7 @@
 //! 形式偏微分 Jacobian 計算（G-141 E2・E8・H2–H3）。
 
 use crate::algebra::MonomialOrder;
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::linear::{AffineSolutionZ, solve_affine_z_with_limits};
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};

@@ -2,6 +2,7 @@
 //! 指定将来要求の 1 次持ち上げ障害 $[J_t \tau] \in \operatorname{coker} J_z$・Fitting イデアル滑らかチャート・表示変化診断。
 
 use super::multi_lift::map_algebra_err;
+use crate::limits::ShigureLimitsExt;
 use super::multi_lift_triple::{eval_jacobian_at, eval_syzygy_dual_dim};
 use crate::algebra::MonomialOrder;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
@@ -12,7 +13,7 @@ use crate::algebra::syzygy::{FieldCoeff, ideal_membership_field_with_limits};
 use crate::ir::multi_lift::MultiLiftFutureReqSpec;
 use crate::ir::provenance::MathClause;
 use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
-use crate::ir::result_ch12::{
+use crate::ir::result::multi_lift::{
     FittingMinorEntry, FutureReqCandidateEntry, FutureReqDetail, ReqLiftResultEntry,
     TheoryComparisonEntry,
 };

@@ -4,7 +4,6 @@ use crate::check::schema::{
     CheckedAlign, CheckedArrow, CheckedData, CheckedEntity, CheckedField, CheckedSchema,
     CheckedSchemaCatalog, ResolvedType,
 };
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -14,8 +13,7 @@ pub fn compute_schema_digests(catalog: &CheckedSchemaCatalog) -> BTreeMap<String
     for name in &catalog.topo_order {
         let schema = &catalog.schemas[name];
         let canonical = render_canonical_schema(schema, catalog, &digests);
-        let hash = sha256_hex(canonical.as_bytes());
-        digests.insert(name.clone(), format!("sha256:{hash}"));
+        digests.insert(name.clone(), archsig_common::canonical::sha256_digest(canonical.as_bytes()));
     }
     digests
 }
@@ -31,17 +29,6 @@ pub fn canonical_schema_text(schema_name: &str, catalog: &CheckedSchemaCatalog) 
         }
     }
     Some(render_canonical_schema(schema, catalog, &dep_digests))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    let digest = hasher.finalize();
-    let mut out = String::with_capacity(64);
-    for byte in digest {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }
 
 fn render_canonical_schema(

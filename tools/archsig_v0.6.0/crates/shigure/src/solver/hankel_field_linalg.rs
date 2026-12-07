@@ -3,6 +3,7 @@
 use super::hankel::{
     HankelWordAtlas, check_dim_limit, col_words_for_sort, convert_field_matrix, row_words_for_sort,
 };
+use crate::limits::ShigureLimitsExt;
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
 use crate::ShigureLimits;
 use crate::algebra::artin::RrefResult;

@@ -7,7 +7,7 @@ use crate::ident::{
 };
 use archsig_ir::json_wire::{parse_wire_json, req_field};
 use archsig_ir::store::HandleRef;
-use archsig_ir::{IrError, IrResult, RESPONSE_SEMANTICS, WireJson};
+use archsig_ir::{IrError, IrResult, RESPONSE_SEMANTICS, WireJson, WireJsonExt};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

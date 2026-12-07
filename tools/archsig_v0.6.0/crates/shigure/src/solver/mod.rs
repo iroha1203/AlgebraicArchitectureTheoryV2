@@ -128,7 +128,7 @@ mod tests_lift;
 #[cfg(test)]
 mod tests_lift_extra;
 #[cfg(test)]
-mod tests_lift_r3_r4;
+mod tests_lift_boundary_regressions;
 #[cfg(test)]
 mod tests_migration_plan;
 #[cfg(test)]
@@ -152,13 +152,13 @@ mod tests_path;
 #[cfg(test)]
 mod tests_path_extra;
 #[cfg(test)]
-mod tests_phase3_audit_regressions;
+mod tests_family_audit_regressions;
 #[cfg(test)]
-mod tests_phase3_regressions;
+mod tests_family_chevalley_regressions;
 #[cfg(test)]
-mod tests_phase3_rerun3_regressions;
+mod tests_family_existential_regressions;
 #[cfg(test)]
-mod tests_phase3_rerun4_regressions;
+mod tests_family_observation_regressions;
 #[cfg(test)]
 mod tests_regressions;
 #[cfg(test)]

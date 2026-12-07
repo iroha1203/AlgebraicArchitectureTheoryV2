@@ -2,6 +2,10 @@
 //! および係数域・点集合域に応じた沈黙（`SilenceReason`）判定（G-141 D4–D6 / AC5）。
 
 use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
+use crate::algebra::snf_inv::{
+    col_add_mul_opt, col_sub_opt, negate_col_opt, row_add_mul_opt, split_pair_mut, swap_cols,
+};
+use crate::limits::ShigureLimitsExt;
 use crate::algebra::groebner::rabinowitsch_solve;
 use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat};
@@ -83,6 +87,12 @@ pub struct SmithFormZ {
     pub rank: usize,
 }
 
+pub(crate) struct SmithFormZWithInverses {
+    pub snf: SmithFormZ,
+    pub u_inv: Option<Vec<Vec<BigInt>>>,
+    pub v_inv: Option<Vec<Vec<BigInt>>>,
+}
+
 /// 整数行列 `matrix` (`m x num_cols`) の Smith 標準形を計算する。
 pub fn smith_normal_form_z(
     matrix: &[Vec<BigInt>],
@@ -98,6 +108,14 @@ pub fn smith_normal_form_z_with_limits(
     num_cols: usize,
     limits: &ShigureLimits,
 ) -> Result<SmithFormZ, AlgebraError> {
+    smith_normal_form_z_with_inverses_and_limits(matrix, num_cols, limits).map(|res| res.snf)
+}
+
+pub(crate) fn smith_normal_form_z_with_inverses_and_limits(
+    matrix: &[Vec<BigInt>],
+    num_cols: usize,
+    limits: &ShigureLimits,
+) -> Result<SmithFormZWithInverses, AlgebraError> {
     let m = matrix.len();
     for row in matrix {
         if row.len() != num_cols {
@@ -113,6 +131,8 @@ pub fn smith_normal_form_z_with_limits(
     let mut d: Vec<Vec<BigInt>> = matrix.to_vec();
     let mut u = identity_z(m);
     let mut v = identity_z(num_cols);
+    let mut u_inv = Some(identity_z(m));
+    let mut v_inv = Some(identity_z(num_cols));
 
     let mut k = 0usize;
     while k < m && k < num_cols {
@@ -125,15 +145,22 @@ pub fn smith_normal_form_z_with_limits(
         if pr != k {
             d.swap(k, pr);
             u.swap(k, pr);
+            if let Some(ui) = u_inv.as_mut() {
+                swap_cols(ui, k, pr);
+            }
         }
         if pc != k {
             swap_cols(&mut d, k, pc);
             swap_cols(&mut v, k, pc);
+            if let Some(vi) = v_inv.as_mut() {
+                vi.swap(k, pc);
+            }
         }
         loop {
             if d[k][k].is_negative() {
                 negate_row(&mut d, k, limits)?;
                 negate_row(&mut u, k, limits)?;
+                negate_col_opt(&mut u_inv, k, limits);
             }
             let mut changed = false;
             for r in (k + 1)..m {
@@ -141,9 +168,13 @@ pub fn smith_normal_form_z_with_limits(
                     let q = d[r][k].div_floor(&d[k][k]);
                     row_sub_mul(&mut d, r, k, &q, limits)?;
                     row_sub_mul(&mut u, r, k, &q, limits)?;
+                    col_add_mul_opt(&mut u_inv, k, r, &q, limits);
                     if !d[r][k].is_zero() {
                         d.swap(k, r);
                         u.swap(k, r);
+                        if let Some(ui) = u_inv.as_mut() {
+                            swap_cols(ui, k, r);
+                        }
                         changed = true;
                         break;
                     }
@@ -157,9 +188,13 @@ pub fn smith_normal_form_z_with_limits(
                     let q = d[k][c].div_floor(&d[k][k]);
                     col_sub_mul(&mut d, c, k, &q, limits)?;
                     col_sub_mul(&mut v, c, k, &q, limits)?;
+                    row_add_mul_opt(&mut v_inv, k, c, &q, limits);
                     if !d[k][c].is_zero() {
                         swap_cols(&mut d, k, c);
                         swap_cols(&mut v, k, c);
+                        if let Some(vi) = v_inv.as_mut() {
+                            vi.swap(k, c);
+                        }
                         changed = true;
                         break;
                     }
@@ -171,6 +206,7 @@ pub fn smith_normal_form_z_with_limits(
             if d[k][k].is_negative() {
                 negate_row(&mut d, k, limits)?;
                 negate_row(&mut u, k, limits)?;
+                negate_col_opt(&mut u_inv, k, limits);
             }
             let mut non_div = None;
             'outer: for r in (k + 1)..m {
@@ -184,6 +220,7 @@ pub fn smith_normal_form_z_with_limits(
             if let Some(r) = non_div {
                 row_add(&mut d, k, r, limits)?;
                 row_add(&mut u, k, r, limits)?;
+                col_sub_opt(&mut u_inv, r, k, limits);
                 continue;
             }
             break;
@@ -191,11 +228,15 @@ pub fn smith_normal_form_z_with_limits(
         k += 1;
     }
     let diagonals: Vec<BigInt> = (0..k).map(|i| d[i][i].clone()).collect();
-    Ok(SmithFormZ {
-        u,
-        v,
-        diagonals,
-        rank: k,
+    Ok(SmithFormZWithInverses {
+        snf: SmithFormZ {
+            u,
+            v,
+            diagonals,
+            rank: k,
+        },
+        u_inv,
+        v_inv,
     })
 }
 
@@ -340,24 +381,21 @@ fn find_min_nonzero_pivot(
     m: usize,
     n: usize,
 ) -> Option<(usize, usize)> {
-    let mut best: Option<(usize, usize, BigInt)> = None;
+    let mut best: Option<(usize, usize, &BigUint)> = None;
     for (r, row) in d.iter().enumerate().take(m).skip(start) {
         for (c, val) in row.iter().enumerate().take(n).skip(start) {
             if !val.is_zero() {
-                let abs = val.abs();
-                if best.as_ref().is_none_or(|(_, _, b)| abs < *b) {
-                    best = Some((r, c, abs));
+                let mag = val.magnitude();
+                if mag.is_one() {
+                    return Some((r, c));
+                }
+                if best.as_ref().is_none_or(|(_, _, b)| mag < *b) {
+                    best = Some((r, c, mag));
                 }
             }
         }
     }
     best.map(|(r, c, _)| (r, c))
-}
-
-fn swap_cols(mat: &mut [Vec<BigInt>], c1: usize, c2: usize) {
-    for row in mat.iter_mut() {
-        row.swap(c1, c2);
-    }
 }
 
 fn row_sub_mul(
@@ -367,10 +405,15 @@ fn row_sub_mul(
     factor: &BigInt,
     limits: &ShigureLimits,
 ) -> Result<(), AlgebraError> {
-    let src_row = mat[src].clone();
-    for (dst, s) in mat[target].iter_mut().zip(&src_row) {
-        *dst -= factor * s;
-        limits.check_bigint_bits(dst, "snf_z_row_sub_mul")?;
+    if factor.is_zero() {
+        return Ok(());
+    }
+    let (dst_row, src_row) = split_pair_mut(mat, target, src);
+    for (dst, s) in dst_row.iter_mut().zip(src_row.iter()) {
+        if !s.is_zero() {
+            *dst -= factor * s;
+            limits.check_bigint_bits(dst, "snf_z_row_sub_mul")?;
+        }
     }
     Ok(())
 }
@@ -381,10 +424,12 @@ fn row_add(
     src: usize,
     limits: &ShigureLimits,
 ) -> Result<(), AlgebraError> {
-    let src_row = mat[src].clone();
-    for (dst, s) in mat[target].iter_mut().zip(&src_row) {
-        *dst += s;
-        limits.check_bigint_bits(dst, "snf_z_row_add")?;
+    let (dst_row, src_row) = split_pair_mut(mat, target, src);
+    for (dst, s) in dst_row.iter_mut().zip(src_row.iter()) {
+        if !s.is_zero() {
+            *dst += s;
+            limits.check_bigint_bits(dst, "snf_z_row_add")?;
+        }
     }
     Ok(())
 }
@@ -396,10 +441,15 @@ fn col_sub_mul(
     factor: &BigInt,
     limits: &ShigureLimits,
 ) -> Result<(), AlgebraError> {
+    if factor.is_zero() {
+        return Ok(());
+    }
     for row in mat.iter_mut() {
-        let sub = factor * &row[src];
-        row[target] -= sub;
-        limits.check_bigint_bits(&row[target], "snf_z_col_sub_mul")?;
+        if !row[src].is_zero() {
+            let sub = factor * &row[src];
+            row[target] -= sub;
+            limits.check_bigint_bits(&row[target], "snf_z_col_sub_mul")?;
+        }
     }
     Ok(())
 }
@@ -410,8 +460,10 @@ fn negate_row(
     limits: &ShigureLimits,
 ) -> Result<(), AlgebraError> {
     for v in &mut mat[row_idx] {
-        *v = -v.clone();
-        limits.check_bigint_bits(v, "snf_z_negate_row")?;
+        if !v.is_zero() {
+            *v = -std::mem::take(v);
+            limits.check_bigint_bits(v, "snf_z_negate_row")?;
+        }
     }
     Ok(())
 }

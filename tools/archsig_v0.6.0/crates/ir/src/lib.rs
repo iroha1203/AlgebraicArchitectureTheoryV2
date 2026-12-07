@@ -10,6 +10,7 @@ pub mod json_wire;
 pub mod lower;
 pub mod lower_laws;
 pub mod model;
+pub mod overlay;
 pub mod provenance;
 pub mod store;
 pub mod typed;
@@ -23,7 +24,7 @@ pub use envelope::{
     ProofScope, RESPONSE_FORMAT, RESPONSE_SEMANTICS, ResponseEnvelope,
 };
 pub use error::{IrError, IrResult};
-pub use json_wire::{WireJson, parse_wire_json};
+pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
 pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
@@ -31,6 +32,10 @@ pub use model::{
     IrCorrespondence, IrDeclKind, IrInterpretation, IrInvariant, IrMigration, IrNode, IrOperation,
     IrOptionalRead, IrRat, IrSnapshot, IrSubject, IrTrace, IrValue, IrView, ObjectModel,
     OperationClass, OperationSystem, UnifiedIr, VisibilityCover,
+};
+pub use overlay::{
+    HandleAssignments, SnapshotOverlay, decode_wire_ir_value, decode_wire_opt_ir_value,
+    encode_ir_value, encode_opt_ir_value, extract_handle_assignments, extract_overlay_from_handle,
 };
 pub use provenance::{
     ProvenanceRef, SourceLocation, byte_span_to_line_range, provenance_to_location,

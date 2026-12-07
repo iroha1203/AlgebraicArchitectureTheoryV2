@@ -6,7 +6,7 @@ use crate::algebra::congruence::{
 use crate::algebra::partition::SeparatingWitness;
 use crate::ir::occurrence::{CheckedOccurrenceTask, OccurrenceReadingSpec};
 use crate::ir::result::ReevalCheck;
-use crate::ir::result_phase5_obs::{
+use crate::ir::result::occurrence_partial::{
     AttributeRealizationDetail, OccurrenceCollisionDetail, SeparatingContextDetail,
 };
 use crate::solver::occurrence::is_partition_sound;

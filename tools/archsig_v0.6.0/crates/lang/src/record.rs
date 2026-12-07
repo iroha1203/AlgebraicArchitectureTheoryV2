@@ -20,8 +20,7 @@ use crate::parser::lock::parse_lock_file;
 use crate::parser::schema::parse_schema_file;
 use crate::parser::workspace::parse_workspace_file;
 use crate::span::{SourceFile, Span};
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use archsig_common::fs::{self as cfs, FsErrorKind};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -94,41 +93,17 @@ pub struct RecordOutcome {
     pub warnings: Vec<RecordWarning>,
 }
 
-pub struct WriteLockGuard {
-    path: PathBuf,
-}
+pub struct WriteLockGuard(#[allow(dead_code)] cfs::WriteLockGuard);
 
 impl WriteLockGuard {
     pub fn acquire(root_dir: &Path) -> LangResult<Self> {
-        let lock_dir = root_dir.join(".archsig");
-        reject_symlink_if_exists(&lock_dir)?;
-        fs::create_dir_all(&lock_dir).map_err(|e| {
-            LangError::error(
-                "io_write_failed",
-                format!("failed to create `{}`: {e}", lock_dir.display()),
-            )
-        })?;
-        reject_symlink_if_exists(&lock_dir)?;
-        let lock_path = lock_dir.join("write.lock");
-        reject_symlink_if_exists(&lock_path)?;
-        let mut f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&lock_path)
-            .map_err(|e| {
-                LangError::error(
-                    "write_lock_busy",
-                    format!("failed to acquire `{}`: {e}", lock_path.display()),
-                )
-            })?;
-        let _ = writeln!(f, "pid={}", std::process::id());
-        Ok(Self { path: lock_path })
-    }
-}
-
-impl Drop for WriteLockGuard {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        cfs::WriteLockGuard::acquire(root_dir)
+            .map(Self)
+            .map_err(|e| match e.kind {
+                FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", e.message),
+                FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", e.message),
+                _ => LangError::error("io_write_failed", e.message),
+            })
     }
 }
 

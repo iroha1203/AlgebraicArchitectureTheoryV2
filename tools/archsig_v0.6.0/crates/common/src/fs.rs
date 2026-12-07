@@ -1,0 +1,569 @@
+//! 原子的ファイル/ディレクトリ書込・symlink 拒否・上限付き読込・排他ロック・相対パス正規化共通基盤。
+
+use crate::limits::read_regular_file_bounded;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// ファイル・ディレクトリ出力オプション。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OutDirOptions {
+    pub create_parents: bool,
+    pub overwrite: bool,
+    pub no_fsync: bool,
+}
+
+/// 相対パス解決時の基準ディレクトリ種別。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathOriginBase {
+    Root,
+    Workspace,
+    Fallback,
+}
+
+/// `archsig-common::fs` の中立エラー種別（呼び出し層で各クレートのエラー規約へ写像する）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FsErrorKind {
+    SymlinkRejected,
+    NotFound,
+    NotRegularFile,
+    TooLarge,
+    InvalidUtf8,
+    InvalidOutDir,
+    OutExists,
+    MissingOutParent,
+    InvalidOutParent,
+    PathOutsideRoot,
+    InvalidPath,
+    WriteLockBusy,
+    Io,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FsError {
+    pub kind: FsErrorKind,
+    pub message: String,
+}
+
+impl FsError {
+    fn new(kind: FsErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+pub fn reject_symlink_if_exists(path: &Path) -> Result<(), FsError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err(FsError::new(
+            FsErrorKind::SymlinkRejected,
+            format!("symlink `{}` is forbidden", path.display()),
+        )),
+        _ => Ok(()),
+    }
+}
+
+pub fn reject_symlink_rel(base: &Path, rel: &str) -> Result<(), FsError> {
+    let mut cur = base.to_path_buf();
+    for comp in Path::new(rel).components() {
+        match comp {
+            Component::CurDir => {}
+            Component::Normal(seg) => {
+                cur.push(seg);
+                reject_symlink_if_exists(&cur)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub fn ensure_dir_no_symlink(dir: &Path) -> Result<(), FsError> {
+    reject_symlink_if_exists(dir)?;
+    fs::create_dir_all(dir).map_err(|e| {
+        FsError::new(
+            FsErrorKind::Io,
+            format!("failed creating `{}`: {e}", dir.display()),
+        )
+    })?;
+    reject_symlink_if_exists(dir)
+}
+
+pub fn read_bounded_no_symlink(path: &Path, max_bytes: u64) -> Result<Vec<u8>, FsError> {
+    reject_symlink_if_exists(path)?;
+    let meta = fs::symlink_metadata(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            FsError::new(
+                FsErrorKind::NotFound,
+                format!("input file `{}` not found", path.display()),
+            )
+        } else {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("failed inspecting `{}`: {e}", path.display()),
+            )
+        }
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(FsError::new(
+            FsErrorKind::SymlinkRejected,
+            format!("symlink `{}` is forbidden", path.display()),
+        ));
+    }
+    if !meta.is_file() {
+        return Err(FsError::new(
+            FsErrorKind::NotRegularFile,
+            format!("input `{}` is not a regular file", path.display()),
+        ));
+    }
+    read_regular_file_bounded(path, max_bytes).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::InvalidData {
+            FsError::new(
+                FsErrorKind::TooLarge,
+                format!(
+                    "`{}` exceeds max_file_bytes ({} > {max_bytes}): {e}",
+                    path.display(),
+                    meta.len()
+                ),
+            )
+        } else {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("failed reading `{}`: {e}", path.display()),
+            )
+        }
+    })
+}
+
+pub fn read_no_symlink(path: &Path) -> Result<String, FsError> {
+    reject_symlink_if_exists(path)?;
+    fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => FsError::new(
+            FsErrorKind::NotFound,
+            format!("missing `{}`: {e}", path.display()),
+        ),
+        std::io::ErrorKind::InvalidData => FsError::new(
+            FsErrorKind::InvalidUtf8,
+            format!("failed to read `{}` as UTF-8: {e}", path.display()),
+        ),
+        _ if fs::symlink_metadata(path).is_ok_and(|m| !m.is_file()) => FsError::new(
+            FsErrorKind::NotRegularFile,
+            format!("input `{}` is not a regular file: {e}", path.display()),
+        ),
+        _ => FsError::new(
+            FsErrorKind::Io,
+            format!("failed reading `{}`: {e}", path.display()),
+        ),
+    })
+}
+
+pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> Result<(), FsError> {
+    write_atomic_no_symlink_opts(path, bytes, false)
+}
+
+pub fn write_atomic_no_symlink_opts(
+    path: &Path,
+    bytes: &[u8],
+    no_fsync: bool,
+) -> Result<(), FsError> {
+    reject_symlink_if_exists(path)?;
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let tmp = sibling_temp_path(path, "tmp");
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|e| {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("cannot create temp `{}`: {e}", tmp.display()),
+            )
+        })?;
+    let write_res = if no_fsync {
+        file.write_all(bytes)
+    } else {
+        file.write_all(bytes).and_then(|()| file.sync_all())
+    };
+    if let Err(e) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(FsError::new(
+            FsErrorKind::Io,
+            format!(
+                "failed writing `{}` in `{}`: {e}",
+                path.display(),
+                parent.display()
+            ),
+        ));
+    }
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(FsError::new(
+            FsErrorKind::Io,
+            format!("failed renaming `{}`: {e}", path.display()),
+        ));
+    }
+    Ok(())
+}
+
+/// `.archsig/write.lock` の排他取得と `Drop` 時解放を行うガード。
+pub struct WriteLockGuard {
+    path: PathBuf,
+}
+
+impl WriteLockGuard {
+    pub fn acquire(root_dir: &Path) -> Result<Self, FsError> {
+        let lock_dir = root_dir.join(".archsig");
+        ensure_dir_no_symlink(&lock_dir)?;
+        let lock_path = lock_dir.join("write.lock");
+        reject_symlink_if_exists(&lock_path)?;
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock_path)
+            .map_err(|e| {
+                FsError::new(
+                    FsErrorKind::WriteLockBusy,
+                    format!("failed to acquire `{}`: {e}", lock_path.display()),
+                )
+            })?;
+        let _ = writeln!(f, "pid={}", std::process::id());
+        Ok(Self { path: lock_path })
+    }
+}
+
+impl Drop for WriteLockGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+fn normalize_dir_path(dir: &Path) -> PathBuf {
+    let raw = dir.to_string_lossy();
+    let trimmed = raw.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() && !raw.is_empty() {
+        dir.to_path_buf()
+    } else {
+        PathBuf::from(trimmed)
+    }
+}
+
+pub fn validate_output_dir(dir: &Path, opts: OutDirOptions) -> Result<(), FsError> {
+    let dir_norm = normalize_dir_path(dir);
+    let dir = dir_norm.as_path();
+    if dir.as_os_str().is_empty() {
+        return Err(FsError::new(
+            FsErrorKind::InvalidOutDir,
+            "--out path is empty",
+        ));
+    }
+    match fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(FsError::new(
+                    FsErrorKind::InvalidOutDir,
+                    format!(
+                        "cannot write to non-directory or symlink `--out` `{}`",
+                        dir.display()
+                    ),
+                ));
+            }
+            if !opts.overwrite {
+                return Err(FsError::new(
+                    FsErrorKind::OutExists,
+                    format!(
+                        "output directory `{}` already exists (pass --overwrite to replace)",
+                        dir.display()
+                    ),
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(FsError::new(
+                FsErrorKind::Io,
+                format!("cannot inspect `--out` `{}`: {e}", dir.display()),
+            ));
+        }
+    }
+    let parent = dir
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if opts.create_parents {
+        ensure_creatable_parent(parent)?;
+    } else if !fs::metadata(parent).is_ok_and(|m| m.is_dir()) {
+        return Err(FsError::new(
+            FsErrorKind::MissingOutParent,
+            format!(
+                "output parent directory `{}` does not exist (pass --create-parents)",
+                parent.display()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+pub fn publish_output_dir(
+    dir: &Path,
+    files: &[(&str, &[u8])],
+    opts: OutDirOptions,
+) -> Result<(), FsError> {
+    let dir_norm = normalize_dir_path(dir);
+    let dir = dir_norm.as_path();
+    validate_output_dir(dir, opts)?;
+    if opts.create_parents
+        && let Some(parent) = dir.parent().filter(|p| !p.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent).map_err(|e| {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("cannot create parent directory `{}`: {e}", parent.display()),
+            )
+        })?;
+    }
+    let tmp_dir = sibling_temp_path(dir, "stage");
+    fs::create_dir(&tmp_dir).map_err(|e| {
+        FsError::new(
+            FsErrorKind::Io,
+            format!(
+                "cannot create staging directory `{}`: {e}",
+                tmp_dir.display()
+            ),
+        )
+    })?;
+    let mut guard = TempDirGuard {
+        path: Some(tmp_dir.clone()),
+    };
+    for (name, bytes) in files {
+        let p = tmp_dir.join(name);
+        write_and_maybe_sync(&p, bytes, opts.no_fsync).map_err(|e| {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("cannot write staged file `{}`: {e}", p.display()),
+            )
+        })?;
+    }
+    if !opts.no_fsync
+        && let Ok(d) = File::open(&tmp_dir)
+    {
+        let _ = d.sync_all();
+    }
+
+    if let Ok(meta) = fs::symlink_metadata(dir) {
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            return Err(FsError::new(
+                FsErrorKind::InvalidOutDir,
+                format!(
+                    "cannot overwrite non-directory or symlink `--out` `{}`",
+                    dir.display()
+                ),
+            ));
+        }
+        if !opts.overwrite {
+            return Err(FsError::new(
+                FsErrorKind::OutExists,
+                format!("output directory `{}` already exists", dir.display()),
+            ));
+        }
+        let backup = sibling_temp_path(dir, "backup");
+        fs::rename(dir, &backup).map_err(|e| {
+            FsError::new(
+                FsErrorKind::Io,
+                format!("cannot move existing output `{}`: {e}", dir.display()),
+            )
+        })?;
+        match fs::rename(&tmp_dir, dir) {
+            Ok(()) => {
+                guard.path = None;
+                let _ = fs::remove_dir_all(&backup);
+                Ok(())
+            }
+            Err(e) => {
+                let _ = fs::rename(&backup, dir);
+                Err(FsError::new(
+                    FsErrorKind::Io,
+                    format!(
+                        "cannot publish output directory `{}`: {e}",
+                        dir.display()
+                    ),
+                ))
+            }
+        }
+    } else {
+        fs::rename(&tmp_dir, dir).map_err(|e| {
+            FsError::new(
+                FsErrorKind::Io,
+                format!(
+                    "cannot publish output directory `{}`: {e}",
+                    dir.display()
+                ),
+            )
+        })?;
+        guard.path = None;
+        Ok(())
+    }
+}
+
+pub fn relative_slash_path(file: &Path, root: Option<&Path>) -> Result<String, FsError> {
+    relative_slash_path_in_root_or_ws(file, root, None).map(|(p, _)| p)
+}
+
+pub fn relative_slash_path_in_root_or_ws(
+    file: &Path,
+    root: Option<&Path>,
+    ws_dir: Option<&Path>,
+) -> Result<(String, PathOriginBase), FsError> {
+    let Some(root_dir) = root else {
+        if let Some(ws) = ws_dir
+            && let Ok(rel) = strip_normalized_prefix(file, ws)
+        {
+            return Ok((rel, PathOriginBase::Workspace));
+        }
+        let name = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                FsError::new(
+                    FsErrorKind::InvalidPath,
+                    format!("cannot determine UTF-8 file name for `{}`", file.display()),
+                )
+            })?;
+        return Ok((name, PathOriginBase::Fallback));
+    };
+    if let Ok(rel) = strip_normalized_prefix(file, root_dir) {
+        return Ok((rel, PathOriginBase::Root));
+    }
+    if let Some(ws) = ws_dir
+        && let Ok(rel) = strip_normalized_prefix(file, ws)
+    {
+        return Ok((rel, PathOriginBase::Workspace));
+    }
+    Err(FsError::new(
+        FsErrorKind::PathOutsideRoot,
+        format!(
+            "file `{}` must reside under `--root` `{}`{}",
+            file.display(),
+            root_dir.display(),
+            ws_dir
+                .map(|w| format!(" or workspace `{}`", w.display()))
+                .unwrap_or_default()
+        ),
+    ))
+}
+
+fn strip_normalized_prefix(file: &Path, base: &Path) -> Result<String, FsError> {
+    let canon_base = fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
+    let canon_file = fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    let rel = canon_file.strip_prefix(&canon_base).map_err(|_| {
+        FsError::new(
+            FsErrorKind::PathOutsideRoot,
+            format!(
+                "file `{}` must reside under `{}`",
+                file.display(),
+                base.display()
+            ),
+        )
+    })?;
+    let mut parts = Vec::new();
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(seg) => {
+                let s = seg.to_str().ok_or_else(|| {
+                    FsError::new(
+                        FsErrorKind::InvalidPath,
+                        format!("non-UTF-8 segment in `{}`", file.display()),
+                    )
+                })?;
+                parts.push(s);
+            }
+            _ => {
+                return Err(FsError::new(
+                    FsErrorKind::InvalidPath,
+                    format!("file `{}` resolves to non-normalized path", file.display()),
+                ));
+            }
+        }
+    }
+    if parts.is_empty() {
+        return Err(FsError::new(
+            FsErrorKind::InvalidPath,
+            format!(
+                "file `{}` resolves to empty relative path under `{}`",
+                file.display(),
+                base.display()
+            ),
+        ));
+    }
+    Ok(parts.join("/"))
+}
+
+struct TempDirGuard {
+    path: Option<PathBuf>,
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        if let Some(p) = self.path.take() {
+            let _ = fs::remove_dir_all(p);
+        }
+    }
+}
+
+fn ensure_creatable_parent(parent: &Path) -> Result<(), FsError> {
+    let mut cur = Some(parent);
+    while let Some(dir) = cur {
+        if dir.as_os_str().is_empty() {
+            break;
+        }
+        if let Ok(meta) = fs::symlink_metadata(dir) {
+            let is_dir = if meta.file_type().is_symlink() {
+                fs::metadata(dir).is_ok_and(|m| m.is_dir())
+            } else {
+                meta.is_dir()
+            };
+            if !is_dir {
+                return Err(FsError::new(
+                    FsErrorKind::InvalidOutParent,
+                    format!(
+                        "output parent ancestor `{}` is not a directory",
+                        dir.display()
+                    ),
+                ));
+            }
+            break;
+        }
+        cur = dir.parent();
+    }
+    Ok(())
+}
+
+fn sibling_temp_path(target: &Path, tag: &str) -> PathBuf {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let file_name = target
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("archsig");
+    let parent = target
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    parent.join(format!(".{file_name}.{tag}.{pid}.{nanos}.{n}.tmp"))
+}
+
+fn write_and_maybe_sync(path: &Path, bytes: &[u8], no_fsync: bool) -> std::io::Result<()> {
+    let mut f = File::create(path)?;
+    f.write_all(bytes)?;
+    if !no_fsync {
+        f.sync_all()?;
+    }
+    Ok(())
+}

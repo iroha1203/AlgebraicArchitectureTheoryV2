@@ -114,3 +114,23 @@ impl From<LangError> for IrError {
         }
     }
 }
+
+/// `archsig-common::fs::FsError` を `IrError` の終了コード規約へ写像する。
+pub fn fs_err_to_ir(err: archsig_common::fs::FsError) -> IrError {
+    use archsig_common::fs::FsErrorKind;
+    match err.kind {
+        FsErrorKind::SymlinkRejected => IrError::invalid("symlink_rejected", err.message),
+        FsErrorKind::InvalidOutDir => IrError::usage("invalid_out_dir", err.message),
+        FsErrorKind::OutExists => IrError::usage("out_exists", err.message),
+        FsErrorKind::MissingOutParent => IrError::usage("missing_out_parent", err.message),
+        FsErrorKind::InvalidOutParent => IrError::usage("invalid_out_parent", err.message),
+        FsErrorKind::NotFound => IrError::invalid("missing_input_file", err.message),
+        FsErrorKind::NotRegularFile => IrError::invalid("invalid_input_file", err.message),
+        FsErrorKind::PathOutsideRoot => IrError::invalid("path_outside_root", err.message),
+        FsErrorKind::InvalidPath => IrError::invalid("invalid_path", err.message),
+        FsErrorKind::InvalidUtf8 => IrError::invalid("invalid_utf8", err.message),
+        FsErrorKind::TooLarge => IrError::invalid("input_too_large", err.message),
+        FsErrorKind::WriteLockBusy => IrError::usage("write_lock_busy", err.message),
+        FsErrorKind::Io => IrError::io_error(err.message),
+    }
+}
