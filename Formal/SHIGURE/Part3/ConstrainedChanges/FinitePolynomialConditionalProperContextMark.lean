@@ -176,16 +176,6 @@ theorem properModFourMark_identity_and_sign :
     have impossible : (-1 : ZMod 4) - 1 ≠ 0 := by decide
     exact impossible (by simpa only [parameterEquation, map_sub, MvPolynomial.aeval_X, map_one] using h₀)
 
-/-- The original coefficient reduction is nonflat: four annihilates
-a nonzero residue over the integers. -/
-theorem properModFour_not_flat : ¬ Module.Flat ℤ (ZMod 4) := by
-  intro flat
-  letI : Module.Flat ℤ (ZMod 4) := flat
-  have regular : IsRegular (4 : ℤ) := IsRegular.of_ne_zero (by decide)
-  have injective := Module.Flat.isSMulRegular_of_isRegular (M := ZMod 4) regular
-  have same : (4 : ℤ) • (1 : ZMod 4) = (4 : ℤ) • (0 : ZMod 4) := by decide
-  exact (by decide : (1 : ZMod 4) ≠ 0) (injective same)
-
 /-- The canonical identity and the original sign are two external identifications
 of the same original modulo-four source. -/
 def properModFourIdentification (useSign : Bool) :
@@ -196,13 +186,5 @@ def properModFourIdentification (useSign : Bool) :
 theorem properModFourIdentification_base (useSign : Bool) :
     (properModFourIdentification useSign).hom.base = 𝟙 _ := by
   cases useSign <;> rfl
-
-/-- The accepted and rejected marks use the same equality and unit condition. -/
-theorem properModFourIdentification_mark :
-    properModFourMarkValue (properModFourIdentification false) (properModFourIdentification_base false) ∈
-        PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 4) ∧
-      properModFourMarkValue (properModFourIdentification true) (properModFourIdentification_base true) ∉
-        PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 4) :=
-  properModFourMark_identity_and_sign
 
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture
