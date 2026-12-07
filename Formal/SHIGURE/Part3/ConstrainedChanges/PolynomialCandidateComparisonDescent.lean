@@ -39,6 +39,14 @@ def polynomialCandidateNormalizedEndpoint (r : cover.I₀) :
     (polynomialDescendedLocalModelIso ES m dA cover DS r)
     (polynomialDescendedLocalModelIso ET n dB cover DT r)
 
+/-- The normalized endpoint is the original endpoint conjugated by its two
+canonical local-model comparisons. -/
+theorem polynomialCandidateNormalizedEndpoint_eq_conjugate (r : cover.I₀) :
+    polynomialCandidateNormalizedEndpoint ES ET m n dA dB cover DS DT a C r =
+      SheafPolynomialEndpointIso.conjugateByModelIso
+        (polynomialDescendedLocalModelIso ES m dA cover DS r)
+        (polynomialDescendedLocalModelIso ET n dB cover DT r) (C r) := rfl
+
 include compatible in
 /-- Original endpoint transition compatibility supplies the existing canonical endpoint descent square. -/
 theorem polynomialCandidateNormalizedEndpoint_compatible

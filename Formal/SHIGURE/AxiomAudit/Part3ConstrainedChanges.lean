@@ -1903,7 +1903,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.mixedSign,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.α,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.ha,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.q
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.OriginalComparisonCoverExample.q,
+  SHIGURE.ConstrainedChanges.polynomialCandidateNormalizedEndpoint_eq_conjugate
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

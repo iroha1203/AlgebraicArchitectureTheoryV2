@@ -72,7 +72,7 @@ def polynomialCandidateRestrictEndpoint (c : SheafPolynomialEndpointIso a A₀ B
 theorem polynomialCandidateNormalized_restrictEndpoint (c : SheafPolynomialEndpointIso a A₀ B₀) (r : cover.I₀) :
     polynomialCandidateNormalizedEndpoint ES ET m n dA dB cover DS DT a
         (polynomialCandidateRestrictEndpoint ES ET m n dA dB cover DS DT a c) r = c.pullback (cover.f r) := by
-  simpa only [polynomialCandidateNormalizedEndpoint, polynomialCandidateRestrictEndpoint,
+  simpa only [polynomialCandidateNormalizedEndpoint_eq_conjugate, polynomialCandidateRestrictEndpoint,
     Iso.symm_symm_eq] using
     SheafPolynomialEndpointIso.conjugateByModelIso_symm
       (polynomialDescendedLocalModelIso ES m dA cover DS r).symm

@@ -7,6 +7,15 @@ This is the global comparison classifier used inside CAN2's descent packet.
 It does not replace the separate compatible-local/global descent round trips.
 The source is the independent original endpoint family and its original raw
 edge equations, not an image condition or a supplied native natural iso.
+
+## Implementation notes
+
+Raw comparisons carry the bounded native endpoint maps and generator
+squares. Whole comparisons form the fiber of Execution natural
+isomorphisms with the prescribed theory component. Extending along Paths
+and then taking the relation quotient gives one direction. The inverse
+uses the existing endpoint classification on each vertex. Its uniqueness
+identifies the selected raw data and gives the inverse laws.
 -/
 
 universe u v
@@ -56,6 +65,10 @@ abbrev Whole :=
     ∀ z : P.shape.Vertex, (TotalEndpointIso.ofIso
       (f.app ((Quotient.functor P.shape.NamedRelation).obj z))).theoryIso = ObjectProperty.isoMk _ (α z)}
 
+private theorem descendedPaths_map_generator {z w : P.shape.Vertex} (f : Quiver.Hom z w) :
+    (D.descendedPaths lawD).map f.toPath = (D.descendedEdges lawD).map f :=
+  Paths.lift_toPath (D.descendedEdges lawD) f
+
 /-- Every actual whole natural iso supplies its original generator square, before any comparison data are extracted. -/
 private theorem generatorNaturality
     (f : D.descendedDiagram lawD ≅ targetDiagram E ρ lawE hTarget) (e : P.shape.Edge) :
@@ -63,8 +76,8 @@ private theorem generatorNaturality
         (f.app ((Quotient.functor P.shape.NamedRelation).obj e.2.1)).hom =
       (f.app ((Quotient.functor P.shape.NamedRelation).obj e.1)).hom ≫
         (E.descendedEdges lawE).map (ρ.map e.2.2) := by
-  simpa only [PolynomialCandidateLocalDiagram.descendedDiagram, targetDiagram,
-    FiniteDiagramPresentation.descend_map_path, PolynomialCandidateLocalDiagram.descendedPaths,
+  simpa only [D.descendedDiagram_map_path, descendedPaths_map_generator, targetDiagram,
+    FiniteDiagramPresentation.descend_map_path,
     Paths.lift_toPath, Prefunctor.comp_map] using
     f.hom.naturality ((Quotient.functor P.shape.NamedRelation).map e.2.2.toPath)
 
@@ -88,7 +101,7 @@ def toWhole (b : Raw D E ρ lawD lawE a α ha q) : Whole D E ρ lawD lawE hTarge
       (fun z => (boundedModeEndpoint (a z) (α z) (ha z)
         (D.descendedModel z) (E.descendedModel (ρ.obj z)) (b.val z)).toIso)
       (fun {z w} f => by
-        simpa only [PolynomialCandidateLocalDiagram.descendedPaths, Paths.lift_toPath,
+        simpa only [descendedPaths_map_generator, Paths.lift_toPath,
           Prefunctor.comp_map, nativeWholeRecoveryFormula] using
           rawGeneratorFormula D E ρ lawD lawE a α ha q b ⟨z, w, f⟩)
   refine ⟨Quotient.natIsoLift P.shape.NamedRelation pathIso, ?_⟩
