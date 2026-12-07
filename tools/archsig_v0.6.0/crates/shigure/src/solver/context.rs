@@ -272,7 +272,7 @@ pub(crate) fn check_common_applicability(
         // F4: G-141 F11 の相互作用解析は UniversalRing（全可換環上の多項式恒等式）専用。
         if cond.point_domain != PointDomain::UniversalRing {
             let detail = format!(
-                "coordinate-plane interaction analysis (G-141 F11) requires point_domain `universal_ring`, got `{}`",
+                "coordinate-plane interaction analysis requires point_domain `universal_ring`, got `{}`",
                 cond.point_domain
             );
             checks.push(ApplicabilityCheck::failed(

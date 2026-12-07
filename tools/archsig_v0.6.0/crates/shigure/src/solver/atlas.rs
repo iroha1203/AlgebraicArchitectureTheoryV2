@@ -333,7 +333,7 @@ pub fn solve_atlas_task(task: &CheckedAtlasTask) -> SolverOutcome {
         checks.push(ApplicabilityCheck::failed(
             "graph_connected",
             MathClause::G141G1,
-            "graph is disconnected; G-141 G1 / G-142 E1 requires a finite connected simple graph",
+            "graph is disconnected; visibility analysis requires a finite connected simple graph",
         ));
         return atlas_undetermined(
             coeff_domain,

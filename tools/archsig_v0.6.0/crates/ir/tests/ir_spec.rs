@@ -499,6 +499,7 @@ fn verifies_26_undetermined_codes_8_verdicts_and_envelope_roundtrip() {
             origin_mode: OriginMode::Observed,
             origin_kind: OriginKind::StaticAnalysis,
             anchor_path: None,
+            range_label: None,
             byte_span: None,
             line_start: None,
             line_end: None,
@@ -724,8 +725,18 @@ fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
     let ir = lower_bundle(&bundle, Some(&dir.path)).unwrap();
     let prov = &ir.object_model.origins["o_whole"];
     assert_eq!(prov.byte_span, Some((0, whole_src.len())));
+    assert_eq!(prov.range_label.as_deref(), Some("file"));
 
-    // Line-range anchor isolation in DependencyGraph
+    // Whole-file anchor ("src/whole.rs:file") AND line-range anchor isolation in DependencyGraph
+    let cone_whole = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("src/whole.rs:file".to_owned())]);
+    assert!(cone_whole.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_whole".to_owned(),
+        field: "a".to_owned(),
+    }));
+
     let cone_line1 = ir
         .dependency_graph
         .invalidation_cone(&[IrNode::Anchor("src/shared.rs:1-1".to_owned())]);

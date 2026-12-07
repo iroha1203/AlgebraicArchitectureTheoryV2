@@ -453,7 +453,7 @@ pub(crate) fn run_diff_revision(
             candidates.push(CandidateEntry {
                 index: candidates.len(),
                 kind: "revision_invalidation_cone".to_owned(),
-                label: format!("cone coords ({})", rd.invalidation_cone.len()),
+                label: format!("impacted coords ({})", rd.invalidation_cone.len()),
                 cost: None,
                 payload: WireJson::Arr(
                     rd.invalidation_cone

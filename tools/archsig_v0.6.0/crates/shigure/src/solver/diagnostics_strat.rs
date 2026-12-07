@@ -486,7 +486,7 @@ pub(crate) fn detect_upper_semicontinuity(
                     special_h1_dim: spec_st.h1_free_rank,
                     pseudo_coherent_complex_excluded: true,
                     reason: format!(
-                        "specialization drops H^1 dimension from {} to {}, contradicting upper semicontinuity of derived fiber Betti numbers for pseudo-coherent (and perfect) O_B-complexes (Stacks 0BDI / G-142 D3)",
+                        "specialization drops H^1 dimension from {} to {}, contradicting upper semicontinuity of derived fiber dimensions",
                         gen_st.h1_free_rank, spec_st.h1_free_rank
                     ),
                 }));

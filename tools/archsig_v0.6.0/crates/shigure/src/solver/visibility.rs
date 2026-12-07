@@ -54,7 +54,7 @@ pub fn solve_visibility_task(task: &CheckedVisibilityTask) -> SolverOutcome {
         return build_outcome(
             Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
                 point_domain: point_domain.clone(),
-                detail: "Chapter 20 visibility completion handles finite tables and affine families; nonlinear infinite domain is outside decidable scope"
+                detail: "visibility completion handles finite tables and affine families; nonlinear infinite domain is outside decidable scope"
                     .to_owned(),
             }),
             domain,

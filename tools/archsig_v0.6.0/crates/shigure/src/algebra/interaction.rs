@@ -176,7 +176,7 @@ pub fn analyze_interaction_on_face<C: RingCoeff>(
 pub fn require_closed_for_interaction(has_open_conditions: bool) -> Result<(), SilenceReason> {
     if has_open_conditions {
         Err(SilenceReason::OpenConditionInInteraction {
-            detail: "open/invertible conditions cannot be rounded to closed coordinate-plane interaction analysis (G-141 F10)".to_owned(),
+            detail: "open/invertible conditions cannot be rounded to closed coordinate-plane interaction analysis".to_owned(),
         })
     } else {
         Ok(())

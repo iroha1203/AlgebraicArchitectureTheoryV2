@@ -9,10 +9,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn anchor_span_key(prov: &ProvenanceRef) -> Option<(String, String)> {
     let path = prov.anchor_path.as_ref()?;
-    let label = match (prov.line_start, prov.line_end) {
-        (Some(s), Some(e)) => format!("{s}-{e}"),
-        (Some(s), None) => format!("{s}-{s}"),
-        (None, _) => "file".to_owned(),
+    let label = if let Some(lbl) = &prov.range_label {
+        lbl.clone()
+    } else {
+        match (prov.line_start, prov.line_end) {
+            (Some(s), Some(e)) => format!("{s}-{e}"),
+            (Some(s), None) => format!("{s}-{s}"),
+            (None, _) => "file".to_owned(),
+        }
     };
     Some((path.clone(), format!("{path}:{label}")))
 }

@@ -255,7 +255,7 @@ fn validate_simple_graph<'a>(
     }
     if edges.is_empty() {
         return Err(ValidationError::ConversionError {
-            detail: format!("{context} must have at least one edge (G-141 G1)"),
+            detail: format!("{context} must have at least one edge"),
         });
     }
     let mut v_set = BTreeSet::new();
