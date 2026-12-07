@@ -1,0 +1,170 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineConsumer
+import Lean
+
+/-! Diagnostic-only actual chart carriers; no whole point-equivalence proof is registered. -/
+universe u e
+noncomputable section
+namespace SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
+open CategoryTheory MvPolynomial PolynomialRealizations SemanticChanges
+  SemanticChanges.CompletionCandidates PolynomialIndexedOriginalDiagrams
+  PolynomialTotalTerminals PolynomialSupportedTerminals FinitePolynomialEndpointAbsolute
+  FinitePolynomialCandidateBaseChange FinitePolynomialEndpointAffine
+variable {k R S : Type u} [CommRing k] [CommRing R] [CommRing S]
+  [Algebra k R] [Algebra R S] [Algebra k S] [IsScalarTower k R S]
+  {I : Type u} [Groupoid.{u} I] (P : I → PolynomialDiagramSpec k)
+  (Q : FiniteDiagramPresentation.{u}) (same : ∀ i, (P i).shape = Q)
+  (edge : Q.Edge) (side : EndpointChoice)
+  (a : ModelGroupoid (TotalCategory (polynomialTotalSemantics R)))
+  {q s t : ℕ}
+  (polynomials : (i : I) → (τ : diagramPolynomialTheory (P i)
+    (originalVertexFromShape P Q same i (selectedVertex Q edge side)) ≅ a.of.base) →
+      Fin q → ComponentPolynomial (R := R) P Q same edge side a i τ)
+  (equations : Fin s → MvPolynomial (Fin q) R)
+  (units : Fin t → MvPolynomial (Fin q) R)
+
+/-- Each original i/theory component has its ordinary finite equality/unit
+chart. The original candidate equations and inverse variables remain in its
+coefficient ring and base equations; no global finiteness of theory indices is asserted. -/
+def componentConditionalChart (i : I)
+    (τ : diagramPolynomialTheory (P i)
+      (originalVertexFromShape P Q same i (selectedVertex Q edge side)) ≅ a.of.base) :
+    PolynomialEvaluationChart (BaseRing (R := R) (P i)) :=
+  FinitePolynomialEndpointEvaluation.conditionalChart (P i)
+    (originalVertexFromShape P Q same i (selectedVertex Q edge side))
+    (theoryFixedModel (P i)
+      (originalVertexFromShape P Q same i (selectedVertex Q edge side)) a.of τ).1
+    (theoryFixedModel (P i)
+      (originalVertexFromShape P Q same i (selectedVertex Q edge side)) a.of τ).2
+    (polynomials i τ)
+    (fun j => MvPolynomial.map (algebraMap R (BaseRing (R := R) (P i))) (equations j))
+    (fun j => MvPolynomial.map (algebraMap R (BaseRing (R := R) (P i))) (units j))
+
+/-- Desired carriers only, using precisely the original declaration inputs. -/
+private def diagnosticCarrierPair (i : I)
+    (τ : diagramPolynomialTheory (P i)
+      (originalVertexFromShape P Q same i (selectedVertex Q edge side)) ≅ a.of.base)
+    (f : BaseRing (R := R) (P i) →ₐ[R] S) : Type u × Type u :=
+  letI : Algebra (BaseRing (R := R) (P i)) S := f.toRingHom.toAlgebra
+  ((componentConditionalChart P Q same edge side a polynomials equations units i τ).Point (R := S),
+    {z : RelativePoint (R := R) (S := S) (P i)
+      (originalVertexFromShape P Q same i (selectedVertex Q edge side))
+      (theoryFixedModel (P i)
+        (originalVertexFromShape P Q same i (selectedVertex Q edge side)) a.of τ).1
+      (theoryFixedModel (P i)
+        (originalVertexFromShape P Q same i (selectedVertex Q edge side)) a.of τ).2 f //
+      chartValue (S := S) P Q same edge side a polynomials ⟨i,τ,f,z⟩ ∈
+        PolynomialEvaluationChart.valueLocus equations units S})
+
+end SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
+
+namespace ConditionalAffineCarrierAST
+/-- Diagnostic-only beta/zeta normalization plus a single allowlisted owner definition. -/
+private def normalize (owner : Lean.Name) : Nat → Lean.Expr → Lean.MetaM Lean.Expr
+  | 0, expression => pure expression
+  | fuel + 1, raw => do
+    let expression := raw.consumeMData
+    if expression.getAppFn.isConstOf owner then
+      let .const name levels := expression.getAppFn | Lean.throwError "COND2_CARRIER_AST owner head"
+      let info ← Lean.getConstInfo name
+      let some value := info.value? | Lean.throwError "COND2_CARRIER_AST no owner value"
+      return ← normalize owner fuel ((value.instantiateLevelParams info.levelParams levels).beta expression.getAppArgs)
+    match expression with
+    | .app f a =>
+      let f ← normalize owner fuel f
+      let a ← normalize owner fuel a
+      match f with
+      | .lam _ _ body _ => normalize owner fuel (body.instantiate1 a)
+      | _ => pure (.app f a)
+    | .lam _ domain body bi => return .lam `_ (← normalize owner fuel domain) (← normalize owner fuel body) bi
+    | .forallE _ domain body bi => return .forallE `_ (← normalize owner fuel domain) (← normalize owner fuel body) bi
+    | .letE _ _ assigned body _ => normalize owner fuel (body.instantiate1 assigned)
+    | .proj name index major => return .proj name index (← normalize owner fuel major)
+    | .const name levels => pure (.const name (levels.map Lean.Level.normalize))
+    | .sort level => pure (.sort level.normalize)
+    | _ => pure expression
+
+/-- Diagnostic-only compact expression-node label. -/
+private def node (expression : Lean.Expr) : String :=
+  match expression.consumeMData with
+  | .const name levels => s!"const:{name}/levels={levels}"
+  | .fvar id => s!"fvar:{id.name}"
+  | .bvar index => s!"bvar:{index}"
+  | .proj name index _ => s!"proj:{name}.{index}"
+  | .app _ _ => s!"app:{expression.getAppFn.constName?}/argc={expression.getAppNumArgs}"
+  | .lam _ _ _ _ => "lambda"
+  | .forallE _ _ _ _ => "forall"
+  | .sort level => s!"sort:{level}"
+  | _ => "other"
+
+/-- Diagnostic-only bounded structural difference; no definitional equality search. -/
+private def firstDiff : Nat → String → Lean.Expr → Lean.Expr → Option String
+  | 0, path, _, _ => some s!"{path}:fuel"
+  | fuel + 1, path, left, right =>
+    if left == right then none else
+    match left, right with
+    | .app lf la, .app rf ra =>
+      (firstDiff fuel (path ++ ".fn") lf rf).orElse fun _ => firstDiff fuel (path ++ ".arg") la ra
+    | .lam _ ld lb _, .lam _ rd rb _ | .forallE _ ld lb _, .forallE _ rd rb _ =>
+      (firstDiff fuel (path ++ ".domain") ld rd).orElse fun _ => firstDiff fuel (path ++ ".body") lb rb
+    | .proj ln li lm, .proj rn ri rm =>
+      if ln == rn && li == ri then firstDiff fuel (path ++ ".major") lm rm
+      else some s!"{path}: {node left} VS {node right}"
+    | _, _ => some s!"{path}: {node left} VS {node right}"
+
+/-- Diagnostic-only finite size sample; depth8 visits at most3280 nodes
+even with ternary lets, and does not unfold or compare definitions. -/
+private def sampleNodes : Nat → Lean.Expr → Nat
+  | 0, _ => 0
+  | fuel + 1, expression =>
+    match expression.consumeMData with
+    | .app f a => 1 + sampleNodes fuel f + sampleNodes fuel a
+    | .lam _ domain body _ | .forallE _ domain body _ =>
+      1 + sampleNodes fuel domain + sampleNodes fuel body
+    | .letE _ domain value body _ =>
+      1 + sampleNodes fuel domain + sampleNodes fuel value + sampleNodes fuel body
+    | .proj _ _ major => 1 + sampleNodes fuel major
+    | _ => 1
+
+open SHIGURE.ConstrainedChanges SHIGURE.PolynomialRealizations SHIGURE.SemanticChanges
+  SHIGURE.SemanticChanges.CompletionCandidates
+  SHIGURE.ConstrainedChanges.PolynomialIndexedOriginalDiagrams
+  SHIGURE.ConstrainedChanges.PolynomialTotalTerminals
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals
+  SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine
+
+run_cmd Lean.Elab.Command.liftTermElabM do
+  let pairName ← Lean.resolveGlobalConstNoOverloadCore
+    `SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.diagnosticCarrierPair
+  let pairInfo ← Lean.getConstInfo pairName
+  let some pairValue := pairInfo.value? | Lean.throwError "missing carrier probe"
+  if pairValue.hasExprMVar || pairValue.hasLevelMVar || pairValue.hasFVar || pairValue.hasSorry then
+    Lean.throwError "unresolved carrier probe"
+  Lean.Meta.forallTelescope pairInfo.type fun args _ => do
+    let pair ← normalize `ConditionalAffineCarrierAST.noDelta 192 (pairValue.beta args)
+    let pairArgs := pair.getAppArgs
+    if !pair.getAppFn.isConstOf ``Prod.mk || pairArgs.size != 4 then
+      Lean.throwError "carrier probe did not beta/zeta normalize to pair"
+    let text : String := "letI : Algebra (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i)) S := f.toRingHom.toAlgebra\nlet v := originalVertexFromShape P Q same i (selectedVertex Q edge side)\nlet B := theoryFixedModel (P i) v a.of τ\nlet equationsA : Fin s → @MvPolynomial (Fin q) (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))\n    (inferInstance : CommRing (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))).toCommSemiring :=\n  fun j => MvPolynomial.map (algebraMap R (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))) (equations j)\nlet unitsA : Fin t → @MvPolynomial (Fin q) (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))\n    (inferInstance : CommRing (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))).toCommSemiring :=\n  fun j => MvPolynomial.map (algebraMap R (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))) (units j)\n@FinitePolynomialEndpointEvaluation.goodPointEquiv k R inferInstance inferInstance inferInstance\n  (P i) v B.1 B.2 S inferInstance (f.toRingHom.toAlgebra) q s t (polynomials i τ) equationsA unitsA"
+    let .ok syntax := Lean.Parser.runParserCategory (← Lean.getEnv) `term text
+      | Lean.throwError "parse owning factory"
+    let call ← Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.elabTerm syntax none)
+    Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
+    let call ← Lean.instantiateMVars call
+    let callType ← Lean.instantiateMVars (← Lean.Meta.inferType call)
+    if call.hasExprMVar || call.hasLevelMVar || call.hasSorry ||
+      callType.hasExprMVar || callType.hasLevelMVar || callType.hasSorry then
+      Lean.throwError "unresolved owning factory application"
+    let callType ← normalize `ConditionalAffineCarrierAST.noDelta 192 callType
+    if !callType.getAppFn.isConstOf ``Equiv || callType.getAppArgs.size != 2 then
+      Lean.throwError "owning factory result not Equiv"
+    let actualArgs := callType.getAppArgs
+    for (tag, owner) in [("RAW", `ConditionalAffineCarrierAST.noDelta),
+      ("COMPONENT_OWNER", `SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.componentConditionalChart),
+      ("RELATIVE_OWNER", `SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute.RelativePoint)] do
+      for j in [:2] do
+        let expected ← normalize owner 192 pairArgs[j+2]!
+        let actual ← normalize owner 192 actualArgs[j]!
+        IO.eprintln s!"COND2_CARRIER_AST {tag} SIDE={j} EXPECTED={node expected} "letI : Algebra (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i)) S := f.toRingHom.toAlgebra\nlet v := originalVertexFromShape P Q same i (selectedVertex Q edge side)\nlet B := theoryFixedModel (P i) v a.of τ\nlet equationsA : Fin s → @MvPolynomial (Fin q) (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))\n    (inferInstance : CommRing (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))).toCommSemiring :=\n  fun j => MvPolynomial.map (algebraMap R (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))) (equations j)\nlet unitsA : Fin t → @MvPolynomial (Fin q) (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))\n    (inferInstance : CommRing (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))).toCommSemiring :=\n  fun j => MvPolynomial.map (algebraMap R (FinitePolynomialCandidateBaseChange.BaseRing (R := R) (P i))) (units j)\n@FinitePolynomialEndpointEvaluation.goodPointEquiv k R inferInstance inferInstance inferInstance\n  (P i) v B.1 B.2 S inferInstance (f.toRingHom.toAlgebra) q s t (polynomials i τ) equationsA unitsA"={node actual} IDENTICAL={expected == actual} FIRST={firstDiff 1024 "carrier" expected actual}"
+  IO.eprintln "COND2_CARRIER_AST END NO_ISDEFEQ_NO_WHNF_NO_EQUIVALENCE_PROOF"
+end ConditionalAffineCarrierAST
