@@ -1,4 +1,6 @@
-//! Stage B-4 PR #6892 Rerun 3 指摘回帰テスト（F-1, F-2, F-3, F-4a, F-4b）。
+//! Stage B-4 PR #6892 Rerun 3・4・5 回帰テスト。
+
+mod common;
 
 use archsig_common::control::Control;
 use archsig_compiler::shigure_bridge::CompileCtx;
@@ -7,13 +9,8 @@ use archsig_compiler::{
 };
 use archsig_eval::overlay::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
-use archsig_ir::{CandidateEntry, IrValue, SourceFreshness, UnifiedIr, Verdict, WireJson};
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
+use archsig_ir::{CandidateEntry, IrValue, SourceFreshness, Verdict, WireJson};
+use common::{compile_inline, cone_strs, mus_sets};
 use num_bigint::BigInt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,57 +35,6 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
-}
-
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace R3 {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
-        .to_owned();
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let parsed_ws = parse_workspace_file(&f0).unwrap();
-    let parsed_s = parse_schema_file(&f1).unwrap();
-    let parsed_l = parse_law_file(&f2).unwrap();
-    let parsed_m = parse_archmap_file(&f3).unwrap();
-    let checked = check_bundle(
-        vec![f0, f1, f2, f3],
-        &parsed_ws,
-        &[parsed_s],
-        &[parsed_l],
-        &[parsed_m],
-        None,
-    )
-    .unwrap();
-    archsig_ir::lower_bundle(&checked, None).unwrap()
-}
-
-fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
-    let rev = ev.certificates["revision"].as_obj("revision").unwrap();
-    rev.get("invalidation_cone")
-        .and_then(|v| v.as_arr("invalidation_cone").ok())
-        .unwrap()
-        .iter()
-        .filter_map(|v| v.as_str("cone_item").ok().map(str::to_owned))
-        .collect()
-}
-
-fn mus_sets(ev: &archsig_ir::EvidenceDoc) -> Vec<Vec<String>> {
-    let ms = ev.certificates["multisource"]
-        .as_obj("multisource")
-        .unwrap();
-    ms.get("minimal_conflict_sets")
-        .and_then(|v| v.as_arr("minimal_conflict_sets").ok())
-        .unwrap()
-        .iter()
-        .map(|s| {
-            s.as_arr("set")
-                .unwrap()
-                .iter()
-                .filter_map(|x| x.as_str("sid").ok().map(str::to_owned))
-                .collect()
-        })
-        .collect()
 }
 
 #[test]
@@ -700,4 +646,283 @@ law R3F4bLaw using R3F4bSch {
             "when fixed guard leaked `{unrelated}` across subtrees: {cone:?}"
         );
     }
+}
+
+#[test]
+fn r4_f3_and_r5_f2_recursive_view_multi_key_scc_diff_and_triage() {
+    let schema = r#"
+schema R5F2Sch version 1 {
+  data Nat "n" { Z0 "z0"; S(Nat) "s"; }
+  entity Parent "pa" { depth: Nat "depth"; mode1: Z "mode1"; mode2: Z "mode2"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; k: Z "k"; }
+}
+"#;
+    let law = r#"
+law R5F2Law using R5F2Sch {
+  view rec_check(n: Nat, m1: Z, m2: Z, a: Bool, b: Bool): Bool = match n {
+    Z0 => if m1 == 1 then b else true;
+    S(prev) => match m2 {
+      0 => true;
+      _ => rec_check(prev, m1, m2, b, a);
+    };
+  };
+  invariant required ok(p: Parent) {
+    rec_check(p.depth, p.mode1, p.mode2, false, forall c: Child . c.k <= 10)
+  }
+}
+"#;
+    let map_diff = r#"
+archmap R5F2DiffMap using R5F2Sch {
+  origin o1 observed via runtime_observation @ "r5_f2.rs:1";
+  snapshot v1 by o1 {
+    subject p1: Parent { depth = Nat.S(Nat.S(Nat.Z0)); mode1 = 1; mode2 = 0; }
+    subject p2: Parent { depth = Nat.Z0; mode1 = 0; mode2 = 0; }
+    subject ch2: Child { parent = @v1/p2; k = 5; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { depth = Nat.S(Nat.S(Nat.Z0)); mode1 = 1; mode2 = 1; }
+    subject p2: Parent { depth = Nat.Z0; mode1 = 0; mode2 = 0; }
+    subject ch2: Child { parent = @v2/p2; k = 5; }
+  }
+}
+"#;
+    let ir_d = compile_inline(schema, law, map_diff);
+    let ctx_d = CompileCtx {
+        ir: &ir_d,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_d, ev_d) = compile_and_run_diff(
+        &ctx_d,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R5F2Law.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_d.verdict, Verdict::Established, "{env_d:?}");
+    let cone = cone_strs(&ev_d);
+    assert!(
+        cone.iter().any(|s| s == "ch2.k") && cone.iter().any(|s| s == "p1.mode2"),
+        "multi-key rec view diff missing ch2.k / p1.mode2: {cone:?}"
+    );
+
+    let map_tri = r#"
+archmap R5F2TriMap using R5F2Sch {
+  origin o_base observed via runtime_observation @ "r5_f2t.rs:1";
+  origin o_ch observed via static_analysis @ "r5_f2t.rs:2";
+  origin o_bad_mode2 proposed via llm_candidate @ "r5_f2t.rs:3";
+  origin o_ch_alt proposed via llm_candidate @ "r5_f2t.rs:4";
+  snapshot s1 by o_base {
+    subject p1: Parent { depth = Nat.S(Nat.S(Nat.Z0)); mode1 = 1; mode2 = 0; }
+    subject p2: Parent { depth = Nat.Z0; mode1 = 0; mode2 = 0; }
+    subject ch2: Child by o_ch { parent = @s1/p2; k = 20; }
+    candidate p1.mode2 = 1 by o_bad_mode2;
+    candidate ch2.k = 5 by o_ch_alt;
+  }
+}
+"#;
+    let ir_t = compile_inline(schema, law, map_tri);
+    let ctx_t = CompileCtx {
+        ir: &ir_t,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_t, ev_t) = compile_and_run_triage(
+        &ctx_t,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R5F2Law.ok".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_t.verdict, Verdict::Refuted, "{env_t:?}");
+    let sets = mus_sets(&ev_t);
+    assert!(
+        !sets
+            .iter()
+            .any(|s| s.len() == 1 && s.iter().any(|x| x.contains("o_bad_mode2"))),
+        "false single-source [o_bad_mode2] MUS: {sets:?}"
+    );
+    assert!(
+        sets.iter().any(|s| {
+            s.iter().any(|x| x.contains("o_bad_mode2")) && s.iter().any(|x| x.contains("o_ch"))
+        }),
+        "expected [o_bad_mode2, o_ch] MUS: {sets:?}"
+    );
+}
+
+#[test]
+fn r5_f3abc_visited_branch_guard_and_quant_guard_only_soundness() {
+    // F-3a: sibling p2.tag changing must not trigger missing_hits_branch_guard to pull ch3..ch12
+    let schema_a = r#"
+schema R5F3aSch version 1 {
+  entity Parent "pa" { mode: Z "mode"; tag: Z "tag"; cap: Z "cap"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; k: Z "k"; }
+}
+"#;
+    let law_a = r#"
+law R5F3aLaw using R5F3aSch {
+  invariant required ok(p: Parent) when p.mode == 1 {
+    forall c: Child . if c.parent.tag == p.tag then c.k <= p.cap else true
+  }
+}
+"#;
+    let mut v1_lines = Vec::new();
+    let mut v2_lines = Vec::new();
+    for i in 1..=12 {
+        let mode = if i == 1 { 1 } else { 0 };
+        v1_lines.push(format!(
+            "    subject p{i}: Parent {{ mode = {mode}; tag = {i}; cap = 10; }}"
+        ));
+        v1_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; k = 3; }}"
+        ));
+        let tag_after = if i == 2 { 99 } else { i };
+        let cap_after = if i == 1 { 12 } else { 10 };
+        let k_after = if i >= 4 { 4 } else { 3 };
+        v2_lines.push(format!(
+            "    subject p{i}: Parent {{ mode = {mode}; tag = {tag_after}; cap = {cap_after}; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; k = {k_after}; }}"
+        ));
+    }
+    let map_a = format!(
+        "archmap R5F3aMap using R5F3aSch {{\n  origin o1 observed via runtime_observation @ \"r5_3a.rs:1\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_lines.join("\n"),
+        v2_lines.join("\n")
+    );
+    let mut ir_a = compile_inline(schema_a, law_a, &map_a);
+    ir_a.limits.max_enum_points = 64;
+    let ctx_a = CompileCtx {
+        ir: &ir_a,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_a, ev_a) = compile_and_run_diff(
+        &ctx_a,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R5F3aLaw.ok".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_a.verdict, Verdict::Established, "{env_a:?}");
+    let cone_a = cone_strs(&ev_a);
+    for unrelated in ["p3.cap", "ch3.k"] {
+        assert!(
+            !cone_a.iter().any(|s| s == unrelated),
+            "p2.tag missing pulled unrelated `{unrelated}` into cone: {cone_a:?}"
+        );
+    }
+
+    // F-3b & F-3c: quant_guard_only diff cone & triage Refuted conflict retention
+    let schema_bc = r#"
+schema R5F3bcSch version 1 {
+  entity Parent "pa" { twin: Ref<Parent> "twin"; cap: Z "cap"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; tag: Z "tag"; }
+}
+"#;
+    let law_bc = r#"
+law R5F3bcLaw using R5F3bcSch {
+  invariant required guard_cap(p: Parent) {
+    forall c: Child . (c.tag == 1) implies (p.cap >= 10)
+  }
+  invariant required guard_ref(p: Parent) {
+    forall c: Child . (c.tag == 1) implies (c.parent == p.twin)
+  }
+}
+"#;
+    let map_b = r#"
+archmap R5F3bMap using R5F3bcSch {
+  origin o1 observed via runtime_observation @ "r5_3b.rs:1";
+  snapshot v1 by o1 {
+    subject p1: Parent { twin = @v1/p1; cap = 10; }
+    subject p2: Parent { twin = @v1/p2; cap = 100; }
+    subject ch2: Child { parent = @v1/p2; tag = 1; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { twin = @v2/p1; cap = 20; }
+    subject p2: Parent { twin = @v2/p2; cap = 100; }
+    subject ch2: Child { parent = @v2/p2; tag = 1; }
+  }
+}
+"#;
+    let ir_b = compile_inline(schema_bc, law_bc, map_b);
+    let ctx_b = CompileCtx {
+        ir: &ir_b,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_b, ev_b) = compile_and_run_diff(
+        &ctx_b,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R5F3bcLaw.guard_cap".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_b.verdict, Verdict::Established, "{env_b:?}");
+    assert!(
+        cone_strs(&ev_b).iter().any(|s| s == "ch2.tag"),
+        "expected ch2.tag in guard_cap cone: {:?}",
+        cone_strs(&ev_b)
+    );
+
+    let map_c = r#"
+archmap R5F3cMap using R5F3bcSch {
+  origin o_base observed via static_analysis @ "r5_3c.rs:1";
+  origin o_ch observed via runtime_observation @ "r5_3c.rs:2";
+  snapshot s1 by o_base {
+    subject p1: Parent { twin = @s1/p1; cap = 10; }
+    subject p2: Parent { twin = @s1/p2; cap = 100; }
+    subject ch2: Child by o_ch { parent = @s1/p2; tag = 1; }
+  }
+}
+"#;
+    let ir_c = compile_inline(schema_bc, law_bc, map_c);
+    let ctx_c = CompileCtx {
+        ir: &ir_c,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_c, ev_c) = compile_and_run_triage(
+        &ctx_c,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R5F3bcLaw.guard_ref".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_c.verdict, Verdict::Refuted, "{env_c:?}");
+    let sets_c = mus_sets(&ev_c);
+    let ms_c = ev_c.certificates["multisource"]
+        .as_obj("multisource")
+        .unwrap();
+    assert!(
+        !sets_c.is_empty() && ms_c.get("all_sources_consistent") == Some(&WireJson::Bool(false)),
+        "expected non-empty conflict set and all_sources_consistent=false: sets={sets_c:?}, ms={ms_c:?}"
+    );
 }

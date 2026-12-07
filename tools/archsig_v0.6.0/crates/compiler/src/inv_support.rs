@@ -20,6 +20,7 @@ pub(crate) struct InvSupportInfo {
     pub has_nested_root_owned_all: bool,
     pub has_unscoped_branch_in_quant: bool,
     pub branch_guard_fields: BTreeSet<(String, String)>,
+    pub outer_branch_guard_fields: BTreeSet<(String, String)>,
     pub quant_guard_fields: BTreeSet<(String, String)>,
     pub quant_non_guard_fields: BTreeSet<(String, String)>,
 }
@@ -133,8 +134,12 @@ struct SupportWalkCtx<'a> {
     ir: &'a UnifiedIr,
     using_schemas: &'a [String],
     visited_views: &'a mut BTreeSet<ViewVisitKey>,
-    active_views: BTreeSet<ViewVisitKey>,
-    active_view_hits: BTreeSet<ViewVisitKey>,
+    view_stack: Vec<ViewVisitKey>,
+    scc_touched: BTreeSet<ViewVisitKey>,
+    scc_pass_done: BTreeSet<ViewVisitKey>,
+    scc_hit_cycle: bool,
+    scc_changed: bool,
+    mixed_view_guards: BTreeMap<(String, Vec<bool>), Vec<bool>>,
     view_has_type_quant: &'a mut BTreeMap<ViewVisitKey, ViewOutcome>,
     info: &'a mut InvSupportInfo,
     root_param: Option<(&'a str, &'a str)>,
@@ -162,8 +167,12 @@ impl<'a> SupportWalkCtx<'a> {
             ir,
             using_schemas,
             visited_views,
-            active_views: BTreeSet::new(),
-            active_view_hits: BTreeSet::new(),
+            view_stack: Vec::new(),
+            scc_touched: BTreeSet::new(),
+            scc_pass_done: BTreeSet::new(),
+            scc_hit_cycle: false,
+            scc_changed: false,
+            mixed_view_guards: BTreeMap::new(),
             view_has_type_quant,
             info,
             root_param,
@@ -261,9 +270,56 @@ fn visit_mixed_branch_guard(
             }
         }
         ExprKind::Call { callee, args } => {
-            visit_mixed_branch_guard(vctx, module_name, callee, vars);
-            for a in args {
-                visit_mixed_branch_guard(vctx, module_name, a, vars);
+            if let Some(vw) = resolve_view_callee(vctx.ir, module_name, callee, vars) {
+                for a in args {
+                    visit_mixed_branch_guard(vctx, module_name, a, vars);
+                }
+                let arg_tqv_mask: Vec<bool> = args
+                    .iter()
+                    .map(|a| expr_mentions_any_var(a, &vctx.type_quant_vars))
+                    .collect();
+                let mkey = (vw.qname.clone(), arg_tqv_mask.clone());
+                let guard_params = if let Some(cached) = vctx.mixed_view_guards.get(&mkey) {
+                    cached.clone()
+                } else {
+                    vctx.mixed_view_guards
+                        .insert(mkey.clone(), vec![false; vw.params.len()]);
+                    let saved_in_view = vctx.in_view;
+                    let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
+                    let saved_let = std::mem::take(&mut vctx.let_bound_vars);
+                    let saved_vparams = std::mem::take(&mut vctx.view_param_indices);
+                    let saved_vguards = std::mem::replace(
+                        &mut vctx.view_guard_params,
+                        vec![false; vw.params.len()],
+                    );
+                    vctx.in_view = true;
+                    let mut sub_vars = BTreeMap::new();
+                    for (idx, (p, pty)) in vw.params.iter().enumerate() {
+                        sub_vars.insert(p.clone(), pty.clone());
+                        vctx.view_param_indices.insert(p.clone(), idx);
+                        if arg_tqv_mask.get(idx).copied().unwrap_or(false) {
+                            vctx.type_quant_vars.insert(p.clone());
+                        }
+                    }
+                    visit_mixed_branch_guard(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
+                    let gp = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
+                    vctx.view_param_indices = saved_vparams;
+                    vctx.in_view = saved_in_view;
+                    vctx.type_quant_vars = saved_tqv;
+                    vctx.let_bound_vars = saved_let;
+                    vctx.mixed_view_guards.insert(mkey, gp.clone());
+                    gp
+                };
+                for (idx, a) in args.iter().enumerate() {
+                    if guard_params.get(idx).copied().unwrap_or(false) {
+                        visit_with_guards(vctx, module_name, a, vars, true, vctx.in_type_quant);
+                    }
+                }
+            } else {
+                visit_mixed_branch_guard(vctx, module_name, callee, vars);
+                for a in args {
+                    visit_mixed_branch_guard(vctx, module_name, a, vars);
+                }
             }
         }
         ExprKind::Index {
@@ -381,6 +437,70 @@ fn visit_mixed_branch_guard(
     }
 }
 
+fn resolve_view_callee<'a>(
+    ir: &'a UnifiedIr,
+    module_name: &str,
+    callee: &Expr,
+    vars: &BTreeMap<String, ResolvedType>,
+) -> Option<&'a IrView> {
+    match &callee.kind {
+        ExprKind::Var(name) if !vars.contains_key(name) => {
+            resolve_view_ir(ir, module_name, None, name)
+        }
+        ExprKind::QualDecl(dr) => resolve_view_ir(ir, module_name, dr.module.as_deref(), &dr.name),
+        _ => None,
+    }
+}
+
+fn eval_view_one_pass(
+    vctx: &mut SupportWalkCtx<'_>,
+    vw: &IrView,
+    key: &ViewVisitKey,
+) -> ViewOutcome {
+    let saved_in_view = vctx.in_view;
+    let saved_tq = std::mem::take(&mut vctx.tq_vars);
+    let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
+    let saved_let = std::mem::take(&mut vctx.let_bound_vars);
+    let saved_vparams = std::mem::take(&mut vctx.view_param_indices);
+    let saved_vguards =
+        std::mem::replace(&mut vctx.view_guard_params, vec![false; vw.params.len()]);
+    vctx.in_view = true;
+    let mut sub_vars = BTreeMap::new();
+    for (idx, (p, pty)) in vw.params.iter().enumerate() {
+        sub_vars.insert(p.clone(), pty.clone());
+        vctx.view_param_indices.insert(p.clone(), idx);
+        if key.4.get(idx).copied().unwrap_or(false) {
+            vctx.tq_vars.insert(p.clone());
+        }
+        if key.5.get(idx).copied().unwrap_or(false) {
+            vctx.type_quant_vars.insert(p.clone());
+        }
+    }
+    let has_tq = visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
+    let guard_params = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
+    vctx.view_param_indices = saved_vparams;
+    vctx.in_view = saved_in_view;
+    vctx.tq_vars = saved_tq;
+    vctx.type_quant_vars = saved_tqv;
+    vctx.let_bound_vars = saved_let;
+    let prev = vctx
+        .view_has_type_quant
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| (false, vec![false; vw.params.len()]));
+    let merged_gp: Vec<bool> = (0..guard_params.len().max(prev.1.len()))
+        .map(|i| {
+            prev.1.get(i).copied().unwrap_or(false) || guard_params.get(i).copied().unwrap_or(false)
+        })
+        .collect();
+    let next = (prev.0 || has_tq, merged_gp);
+    if next != prev {
+        vctx.scc_changed = true;
+    }
+    vctx.view_has_type_quant.insert(key.clone(), next.clone());
+    next
+}
+
 fn visit_view_if_new(
     vctx: &mut SupportWalkCtx<'_>,
     vw: &IrView,
@@ -402,62 +522,55 @@ fn visit_view_if_new(
             .cloned()
             .unwrap_or((false, Vec::new()));
     }
-    if vctx.active_views.contains(&key) {
-        vctx.active_view_hits.insert(key.clone());
+    if vctx.view_stack.contains(&key) {
+        vctx.scc_hit_cycle = true;
         return vctx
             .view_has_type_quant
             .get(&key)
             .cloned()
             .unwrap_or_else(|| (false, vec![false; vw.params.len()]));
     }
-    vctx.active_views.insert(key.clone());
-    let mut cur = (false, vec![false; vw.params.len()]);
-    vctx.view_has_type_quant.insert(key.clone(), cur.clone());
-    for _ in 0..(vw.params.len() + 2) {
-        let saved_in_view = vctx.in_view;
-        let saved_tq = std::mem::take(&mut vctx.tq_vars);
-        let saved_tqv = std::mem::take(&mut vctx.type_quant_vars);
-        let saved_let = std::mem::take(&mut vctx.let_bound_vars);
-        let saved_vparams = std::mem::take(&mut vctx.view_param_indices);
-        let saved_vguards =
-            std::mem::replace(&mut vctx.view_guard_params, vec![false; vw.params.len()]);
-        vctx.in_view = true;
-        let mut sub_vars = BTreeMap::new();
-        for (idx, (p, pty)) in vw.params.iter().enumerate() {
-            sub_vars.insert(p.clone(), pty.clone());
-            vctx.view_param_indices.insert(p.clone(), idx);
-            if key.4.get(idx).copied().unwrap_or(false) {
-                vctx.tq_vars.insert(p.clone());
-            }
-            if key.5.get(idx).copied().unwrap_or(false) {
-                vctx.type_quant_vars.insert(p.clone());
-            }
+    if !vctx.view_stack.is_empty() {
+        if vctx.scc_pass_done.contains(&key) {
+            return vctx
+                .view_has_type_quant
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| (false, vec![false; vw.params.len()]));
         }
-        let has_tq = visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
-        let guard_params = std::mem::replace(&mut vctx.view_guard_params, saved_vguards);
-        vctx.view_param_indices = saved_vparams;
-        vctx.in_view = saved_in_view;
-        vctx.tq_vars = saved_tq;
-        vctx.type_quant_vars = saved_tqv;
-        vctx.let_bound_vars = saved_let;
-        let merged_gp: Vec<bool> = (0..guard_params.len().max(cur.1.len()))
-            .map(|i| {
-                cur.1.get(i).copied().unwrap_or(false)
-                    || guard_params.get(i).copied().unwrap_or(false)
-            })
-            .collect();
-        let next = (cur.0 || has_tq, merged_gp);
-        vctx.view_has_type_quant.insert(key.clone(), next.clone());
-        let hit_cycle = vctx.active_view_hits.remove(&key);
-        let changed = next != cur;
-        cur = next;
-        if !hit_cycle || !changed {
+        vctx.view_has_type_quant
+            .entry(key.clone())
+            .or_insert_with(|| (false, vec![false; vw.params.len()]));
+        vctx.view_stack.push(key.clone());
+        vctx.scc_touched.insert(key.clone());
+        let out = eval_view_one_pass(vctx, vw, &key);
+        vctx.view_stack.pop();
+        vctx.scc_pass_done.insert(key);
+        return out;
+    }
+    vctx.scc_touched.clear();
+    vctx.scc_hit_cycle = false;
+    vctx.view_has_type_quant
+        .entry(key.clone())
+        .or_insert_with(|| (false, vec![false; vw.params.len()]));
+    for _ in 0..64 {
+        vctx.scc_pass_done.clear();
+        vctx.scc_changed = false;
+        vctx.view_stack.push(key.clone());
+        vctx.scc_touched.insert(key.clone());
+        let _ = eval_view_one_pass(vctx, vw, &key);
+        vctx.view_stack.pop();
+        if !vctx.scc_hit_cycle || !vctx.scc_changed {
             break;
         }
     }
-    vctx.active_views.remove(&key);
-    vctx.visited_views.insert(key);
-    cur
+    for k in std::mem::take(&mut vctx.scc_touched) {
+        vctx.visited_views.insert(k);
+    }
+    vctx.view_has_type_quant
+        .get(&key)
+        .cloned()
+        .unwrap_or((false, Vec::new()))
 }
 
 fn visit_expr(
@@ -512,6 +625,9 @@ fn visit_expr(
                 vctx.info.support_fields.insert(pair.clone());
                 if vctx.in_branch_guard {
                     vctx.info.branch_guard_fields.insert(pair.clone());
+                    if !vctx.in_type_quant {
+                        vctx.info.outer_branch_guard_fields.insert(pair.clone());
+                    }
                 }
                 if vctx.in_type_quant {
                     if vctx.in_quant_guard {
@@ -579,9 +695,9 @@ fn visit_expr(
             let was_tq = set_tq_var(&mut vctx.tq_vars, var, i_has);
             let was_tqv = set_tq_var(&mut vctx.type_quant_vars, var, iter_tqv);
             let was_let = set_tq_var(&mut vctx.let_bound_vars, var, !iter_tqv);
-            let f_has = filter
-                .as_ref()
-                .is_some_and(|f| visit_expr(vctx, module_name, f, vars));
+            let f_has = filter.as_ref().is_some_and(|f| {
+                visit_with_guards(vctx, module_name, f, vars, false, vctx.in_type_quant)
+            });
             let e_has = visit_expr(vctx, module_name, elem, vars);
             let guard_comp = vctx.in_type_quant || f_has || e_has;
             if guard_comp {
@@ -612,15 +728,7 @@ fn visit_expr(
                 arg_mask.push(visit_expr(vctx, module_name, a, vars));
                 arg_tqv_mask.push(expr_mentions_any_var(a, &vctx.type_quant_vars));
             }
-            let view_opt = match &callee.kind {
-                ExprKind::Var(name) if !vars.contains_key(name) => {
-                    resolve_view_ir(vctx.ir, module_name, None, name)
-                }
-                ExprKind::QualDecl(dr) => {
-                    resolve_view_ir(vctx.ir, module_name, dr.module.as_deref(), &dr.name)
-                }
-                _ => None,
-            };
+            let view_opt = resolve_view_callee(vctx.ir, module_name, callee, vars);
             if let Some(vw) = view_opt {
                 let (has_tq, guard_params) = visit_view_if_new(vctx, vw, arg_mask, arg_tqv_mask);
                 for (idx, a) in args.iter().enumerate() {
@@ -648,6 +756,14 @@ fn visit_expr(
             let lhs_qg = vctx.in_type_quant && *op == BinaryOp::Implies;
             let l_has = visit_with_guards(vctx, module_name, lhs, vars, lhs_bg, lhs_qg);
             let r_has = visit_with_guards(vctx, module_name, rhs, vars, rhs_bg, false);
+            if inner_guard {
+                if !lhs_bg {
+                    visit_mixed_branch_guard(vctx, module_name, lhs, vars);
+                }
+                if !rhs_bg && matches!(op, BinaryOp::And | BinaryOp::Or) {
+                    visit_mixed_branch_guard(vctx, module_name, rhs, vars);
+                }
+            }
             let combined = l_has || r_has;
             if !vctx.in_type_quant
                 && combined

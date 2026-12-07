@@ -1,65 +1,25 @@
-//! Stage B-4 Rerun 13 / PR #6892 Rerun 2 指摘の反証可能な回帰テスト。
+//! Stage B-4 Rerun 13 / PR #6892 Rerun 2・4・5 量化プローブ回帰テスト。
+
+mod common;
 
 use archsig_common::control::Control;
 use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, TriageRequest, compile_and_run_diff, compile_and_run_triage,
 };
-use archsig_ir::{SourceFreshness, UnifiedIr, Verdict};
-use archsig_lang::check::check_bundle;
-use archsig_lang::parser::{
-    archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
-    workspace::parse_workspace_file,
-};
-use archsig_lang::span::SourceFile;
-
-fn compile_inline(schema: &str, law: &str, map: &str) -> UnifiedIr {
-    let ws = "workspace R13QP {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n"
-        .to_owned();
-    let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws);
-    let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
-    let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
-    let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
-    let pw = parse_workspace_file(&f0).unwrap();
-    let ps = parse_schema_file(&f1).unwrap();
-    let pl = parse_law_file(&f2).unwrap();
-    let pm = parse_archmap_file(&f3).unwrap();
-    let checked = check_bundle(vec![f0, f1, f2, f3], &pw, &[ps], &[pl], &[pm], None).unwrap();
-    archsig_ir::lower_bundle(&checked, None).unwrap()
-}
-
-fn cone_strs(ev: &archsig_ir::EvidenceDoc) -> Vec<String> {
-    let rev = ev.certificates["revision"].as_obj("revision").unwrap();
-    rev.get("invalidation_cone")
-        .and_then(|v| v.as_arr("invalidation_cone").ok())
-        .unwrap()
-        .iter()
-        .filter_map(|v| v.as_str("cone_item").ok().map(str::to_owned))
-        .collect()
-}
+use archsig_ir::{SourceFreshness, Verdict};
+use common::{compile_inline, cone_strs, mus_sets};
 
 fn assert_has_3_source_mus(ev: &archsig_ir::EvidenceDoc, label: &str) {
-    let ms = ev.certificates["multisource"]
-        .as_obj("multisource")
-        .unwrap();
-    let conflicts = ms
-        .get("minimal_conflict_sets")
-        .and_then(|v| v.as_arr("minimal_conflict_sets").ok())
-        .unwrap();
-    let found = conflicts.iter().any(|cset| {
-        let items: Vec<&str> = cset
-            .as_arr("set")
-            .unwrap()
-            .iter()
-            .filter_map(|x| x.as_str("sid").ok())
-            .collect();
+    let sets = mus_sets(ev);
+    let found = sets.iter().any(|items| {
         items.iter().any(|s| s.contains("o_parent"))
             && items.iter().any(|s| s.contains("o_child"))
             && items.iter().any(|s| s.contains("o2"))
     });
     assert!(
         found,
-        "{label} missing 3-source MUS [o_parent, o_child, o2]: {ms:?}"
+        "{label} missing 3-source MUS [o_parent, o_child, o2]: {sets:?}"
     );
 }
 
@@ -553,4 +513,277 @@ archmap R13R2F4Map using R13R2F4Sch {
         !cone.contains(&"p3.cap".to_owned()),
         "unrelated p3.cap leaked into cone: {cone:?}"
     );
+}
+
+#[test]
+fn r4_f1_and_r5_f1c_mixed_quant_match_comp_col_and_binary_guard() {
+    let schema = r#"
+schema R4F1Sch version 1 {
+  entity Parent "pa" {
+    mode: Z "mode";
+    tag: Z "tag";
+    cap: Z "cap";
+  }
+  entity Child "ch" {
+    parent: Ref<Parent> "parent";
+    tag: Z "tag";
+    k: Z "k";
+  }
+}
+"#;
+    let law = r#"
+law R4F1Law using R4F1Sch {
+  invariant required ok_match(p: Parent) {
+    forall c: Child .
+      match (p.mode, c.parent.tag) {
+        (0, _) => true;
+        (1, 2) => c.k <= p.cap;
+        (_, _) => true;
+      }
+  }
+  invariant required ok_col(p: Parent) {
+    forall c: Child .
+      forall x in [p.mode, c.parent.tag] . (x == 1) implies (c.k <= p.cap)
+  }
+  invariant required ok_mixed_bin(p: Parent) {
+    forall c: Child . (c.tag == p.mode) implies (p.cap >= 10)
+  }
+}
+"#;
+    let map_triage = r#"
+archmap R4F1TriMap using R4F1Sch {
+  origin o_base observed via runtime_observation @ "r4_f1.rs:1";
+  origin o_ch observed via static_analysis @ "r4_f1.rs:2";
+  origin o_bad_mode proposed via llm_candidate @ "r4_f1.rs:3";
+  origin o_ch_alt proposed via llm_candidate @ "r4_f1.rs:4";
+
+  snapshot s1 by o_base {
+    subject p1: Parent { mode = 0; tag = 1; cap = 10; }
+    subject p2: Parent { mode = 0; tag = 2; cap = 1000; }
+    subject ch2: Child by o_ch { parent = @s1/p2; tag = 0; k = 20; }
+    candidate p1.mode = 1 by o_bad_mode;
+    candidate ch2.k = 5 by o_ch_alt;
+  }
+}
+"#;
+    let ir_t = compile_inline(schema, law, map_triage);
+    let ctx_t = CompileCtx {
+        ir: &ir_t,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_t, ev_t) = compile_and_run_triage(
+        &ctx_t,
+        &TriageRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["R4F1Law.ok_match".to_owned()],
+            ..TriageRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_t.verdict, Verdict::Refuted, "{env_t:?}");
+    let sets = mus_sets(&ev_t);
+    assert!(
+        !sets
+            .iter()
+            .any(|s| s.len() == 1 && s.iter().any(|x| x.contains("o_bad_mode"))),
+        "false single-source [o_bad_mode] MUS: {sets:?}"
+    );
+    assert!(
+        sets.iter().any(|s| {
+            s.iter().any(|x| x.contains("o_bad_mode")) && s.iter().any(|x| x.contains("o_ch"))
+        }),
+        "expected [o_bad_mode, o_ch] MUS: {sets:?}"
+    );
+
+    let map_diff = r#"
+archmap R4F1DiffMap using R4F1Sch {
+  origin o1 observed via runtime_observation @ "r4_f1.rs:10";
+
+  snapshot v1 by o1 {
+    subject p1: Parent { mode = 0; tag = 1; cap = 5; }
+    subject p2: Parent { mode = 0; tag = 2; cap = 1000; }
+    subject ch2: Child { parent = @v1/p2; tag = 1; k = 5; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { mode = 1; tag = 1; cap = 10; }
+    subject p2: Parent { mode = 0; tag = 2; cap = 1000; }
+    subject ch2: Child { parent = @v2/p2; tag = 1; k = 5; }
+  }
+}
+"#;
+    let ir_d = compile_inline(schema, law, map_diff);
+    let ctx_d = CompileCtx {
+        ir: &ir_d,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    for (target, expected_child_coord) in [
+        ("R4F1Law.ok_match", "ch2.k"),
+        ("R4F1Law.ok_col", "ch2.k"),
+        ("R4F1Law.ok_mixed_bin", "ch2.tag"),
+    ] {
+        let (env_d, ev_d) = compile_and_run_diff(
+            &ctx_d,
+            &DiffRequest {
+                mode: DiffMode::Snapshots,
+                base_snapshot: Some("v1".to_owned()),
+                target_snapshot: Some("v2".to_owned()),
+                targets: vec![target.to_owned()],
+                ..DiffRequest::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(env_d.verdict, Verdict::Established, "{target}: {env_d:?}");
+        let cone = cone_strs(&ev_d);
+        assert!(
+            cone.iter().any(|s| s == expected_child_coord) && cone.iter().any(|s| s == "p1.mode"),
+            "{target} expected {expected_child_coord} and p1.mode in cone: {cone:?}"
+        );
+    }
+}
+
+#[test]
+fn r4_f2_and_r5_f1ab_comp_view_and_nested_col_quant_isolation() {
+    // R4 F-1b (ListComp filter p.mode == 1)
+    let schema_comp = r#"
+schema R5CompSch version 1 {
+  entity Parent "pa" { mode: Z "mode"; tag: Z "tag"; cap: Z "cap"; }
+  arrow Sub owned by owner: Parent "sub" { from: Parent; to: Parent; tag: Z "tag"; w: Z "w"; }
+  entity Child "ch" { parent: Ref<Parent> "parent"; tag: Z "tag"; k: Z "k"; }
+}
+"#;
+    let law_comp = r#"
+law R5CompLaw using R5CompSch {
+  view is_eligible(c: Child): Bool = let t = c.tag in t == 1;
+  invariant required comp_mode(p: Parent) {
+    forall c: Child . sum([s.w | s in owned<Sub>(c.parent) where p.mode == 1]) <= p.cap
+  }
+  invariant required comp_tag(p: Parent) {
+    forall c: Child . sum([s.w | s in owned<Sub>(c.parent) where s.tag == p.tag]) <= p.cap
+  }
+  invariant required view_if_isol(p: Parent) {
+    forall c: Child . if (c.parent.tag == p.tag) and is_eligible(c) then c.k <= p.cap else true
+  }
+  invariant required nested_col(p: Parent) {
+    forall c: Child . forall s in owned<Sub>(c.parent) . (s.tag == p.tag) implies (s.w <= p.cap)
+  }
+}
+"#;
+    let mut v1_lines = Vec::new();
+    let mut v2_lines = Vec::new();
+    for i in 1..=12 {
+        let cap_after = if i == 1 { 12 } else { 10 };
+        let w_after = if i >= 3 { 5 } else { 3 };
+        let ctag = if i == 1 { 1 } else { 2 };
+        v1_lines.push(format!(
+            "    subject p{i}: Parent {{ mode = 0; tag = {i}; cap = 10; }}"
+        ));
+        v1_lines.push(format!(
+            "    subject s{i}: Sub owned by p{i} {{ from = @v1/p{i}; to = @v1/p{i}; tag = {i}; w = 3; }}"
+        ));
+        v1_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v1/p{i}; tag = {ctag}; k = 3; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject p{i}: Parent {{ mode = {}; tag = {i}; cap = {cap_after}; }}",
+            if i == 1 { 1 } else { 0 }
+        ));
+        v2_lines.push(format!(
+            "    subject s{i}: Sub owned by p{i} {{ from = @v2/p{i}; to = @v2/p{i}; tag = {i}; w = {w_after}; }}"
+        ));
+        v2_lines.push(format!(
+            "    subject ch{i}: Child {{ parent = @v2/p{i}; tag = {ctag}; k = {}; }}",
+            if i == 2 { 4 } else { 3 }
+        ));
+    }
+    let map = format!(
+        "archmap R5CompMap using R5CompSch {{\n  origin o1 observed via runtime_observation @ \"r5c.rs:1\";\n  snapshot v1 by o1 {{\n{}\n  }}\n  snapshot v2 by o1 {{\n{}\n  }}\n}}\n",
+        v1_lines.join("\n"),
+        v2_lines.join("\n")
+    );
+    // comp_mode: p1.mode: 0 -> 1 is an unguarded global branch, so on a 2-pair map it must pull s2.w
+    let map_cm = r#"
+archmap R5CompModeMap using R5CompSch {
+  origin o1 observed via runtime_observation @ "r5cm.rs:1";
+  snapshot v1 by o1 {
+    subject p1: Parent { mode = 0; tag = 1; cap = 10; }
+    subject p2: Parent { mode = 0; tag = 2; cap = 1000; }
+    subject s2: Sub owned by p2 { from = @v1/p2; to = @v1/p2; tag = 2; w = 4; }
+    subject ch2: Child { parent = @v1/p2; tag = 2; k = 3; }
+  }
+  snapshot v2 by o1 {
+    subject p1: Parent { mode = 1; tag = 1; cap = 10; }
+    subject p2: Parent { mode = 0; tag = 2; cap = 1000; }
+    subject s2: Sub owned by p2 { from = @v2/p2; to = @v2/p2; tag = 2; w = 4; }
+    subject ch2: Child { parent = @v2/p2; tag = 2; k = 3; }
+  }
+}
+"#;
+    let ir_cm = compile_inline(schema_comp, law_comp, map_cm);
+    let ctx_cm = CompileCtx {
+        ir: &ir_cm,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (e_cm, ev_cm) = compile_and_run_diff(
+        &ctx_cm,
+        &DiffRequest {
+            mode: DiffMode::Snapshots,
+            base_snapshot: Some("v1".to_owned()),
+            target_snapshot: Some("v2".to_owned()),
+            targets: vec!["R5CompLaw.comp_mode".to_owned()],
+            ..DiffRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e_cm.verdict, Verdict::Established, "{e_cm:?}");
+    let cone_cm = cone_strs(&ev_cm);
+    assert!(
+        cone_cm.iter().any(|s| s == "s2.w") && cone_cm.iter().any(|s| s == "p1.mode"),
+        "comp_mode expected s2.w and p1.mode: {cone_cm:?}"
+    );
+
+    let mut ir = compile_inline(schema_comp, law_comp, &map);
+    ir.limits.max_enum_points = 64;
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+
+    // comp_tag / view_if_isol / nested_col: all must finish under max_enum_points=64 and isolate unrelated subtrees
+    for (target, unexpected) in [
+        ("R5CompLaw.comp_tag", &["p2.cap", "s2.w"][..]),
+        ("R5CompLaw.nested_col", &["p2.cap", "s2.w"][..]),
+        ("R5CompLaw.view_if_isol", &["p3.cap", "ch3.k"][..]),
+    ] {
+        let (env, ev) = compile_and_run_diff(
+            &ctx,
+            &DiffRequest {
+                mode: DiffMode::Snapshots,
+                base_snapshot: Some("v1".to_owned()),
+                target_snapshot: Some("v2".to_owned()),
+                targets: vec![target.to_owned()],
+                ..DiffRequest::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(env.verdict, Verdict::Established, "{target}: {env:?}");
+        let cone = cone_strs(&ev);
+        for u in unexpected {
+            assert!(
+                !cone.iter().any(|s| s == u),
+                "{target} leaked `{u}` across subtrees: {cone:?}"
+            );
+        }
+    }
 }

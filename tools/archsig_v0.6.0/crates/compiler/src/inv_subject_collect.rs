@@ -432,6 +432,7 @@ fn probe_deferred_quant_subjects(
         }
     }
     let closure = collect_deferred_probe_closure(sctx.snap, deferred, penv, sctx.overlay);
+    let mut skipped_guard_coords = Vec::new();
     for sid in &closure {
         if penv.visited.contains(sid) {
             continue;
@@ -452,6 +453,7 @@ fn probe_deferred_quant_subjects(
             if field_matches_support_set(subj, fname, &sctx.info.quant_guard_fields)
                 && !field_matches_support_set(subj, fname, &sctx.info.quant_non_guard_fields)
             {
+                skipped_guard_coords.push((sid.clone(), fname.clone()));
                 continue;
             }
             probe_ov
@@ -462,7 +464,7 @@ fn probe_deferred_quant_subjects(
     let root_branch_guard_varying = sctx.varying_coords.iter().any(|c| {
         c.split_once('.').is_some_and(|(sid, fname)| {
             penv.visited.contains(sid)
-                && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
+                && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.outer_branch_guard_fields)
         })
     });
     let param_name = &sctx.inv.entity_params[0].0;
@@ -474,19 +476,47 @@ fn probe_deferred_quant_subjects(
         snapshot: Some(sctx.snap_id.to_owned()),
         targets: vec![sctx.inv.qname.clone()],
         bindings,
-        overlay: Some(probe_ov),
+        overlay: Some(probe_ov.clone()),
     };
     let outcomes = evaluate_invariants(sctx.ir, &opts, Some(sctx.control))?;
     let Some(first) = outcomes.first() else {
         return Ok(deferred.to_vec());
     };
     match &first.status {
-        InvariantStatus::Established { .. } | InvariantStatus::Refuted { .. } => {
+        InvariantStatus::Established { .. } => {
             if sctx.info.has_unscoped_branch_in_quant || root_branch_guard_varying {
                 Ok(deferred.to_vec())
             } else {
                 Ok(Vec::new())
             }
+        }
+        InvariantStatus::Refuted { .. } => {
+            if sctx.info.has_unscoped_branch_in_quant || root_branch_guard_varying {
+                return Ok(deferred.to_vec());
+            }
+            if skipped_guard_coords.is_empty() {
+                return Ok(Vec::new());
+            }
+            for (sid, fname) in skipped_guard_coords {
+                probe_ov.overrides.insert((sid, fname), IrValue::Missing);
+            }
+            let opts2 = VerifyEvalOptions {
+                overlay: Some(probe_ov),
+                ..opts
+            };
+            let outcomes2 = evaluate_invariants(sctx.ir, &opts2, Some(sctx.control))?;
+            let Some(second) = outcomes2.first() else {
+                return Ok(Vec::new());
+            };
+            let InvariantStatus::Undetermined { missing_slots, .. } = &second.status else {
+                return Ok(Vec::new());
+            };
+            Ok(filter_deferred_reaching_missing(
+                sctx,
+                deferred,
+                penv,
+                missing_slots,
+            ))
         }
         InvariantStatus::Undetermined {
             code,
@@ -494,7 +524,8 @@ fn probe_deferred_quant_subjects(
             ..
         } => {
             let missing_hits_branch_guard = missing_slots.iter().any(|(_, sid, fname)| {
-                coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
+                penv.visited.contains(sid)
+                    && coord_in_field_set(sctx.snap, sid, fname, &sctx.info.branch_guard_fields)
             });
             if (*code != UndeterminedCode::UnobservedDependency && missing_slots.is_empty())
                 || (sctx.info.has_unscoped_branch_in_quant && !missing_slots.is_empty())
@@ -502,17 +533,30 @@ fn probe_deferred_quant_subjects(
             {
                 return Ok(deferred.to_vec());
             }
-            let touched_subjs: BTreeSet<&str> =
-                missing_slots.iter().map(|(_, s, _)| s.as_str()).collect();
-            let mut needed = Vec::new();
-            for sid in deferred {
-                if reaches_any_touched(sctx.snap, sid, penv, sctx.overlay, &touched_subjs) {
-                    needed.push(sid.clone());
-                }
-            }
-            Ok(needed)
+            Ok(filter_deferred_reaching_missing(
+                sctx,
+                deferred,
+                penv,
+                missing_slots,
+            ))
         }
     }
+}
+
+fn filter_deferred_reaching_missing(
+    sctx: &SubjectCollectCtx<'_>,
+    deferred: &[String],
+    penv: &ProbeEnv<'_>,
+    missing_slots: &BTreeSet<(String, String, String)>,
+) -> Vec<String> {
+    let touched_subjs: BTreeSet<&str> = missing_slots.iter().map(|(_, s, _)| s.as_str()).collect();
+    let mut needed = Vec::new();
+    for sid in deferred {
+        if reaches_any_touched(sctx.snap, sid, penv, sctx.overlay, &touched_subjs) {
+            needed.push(sid.clone());
+        }
+    }
+    needed
 }
 
 pub(crate) fn collect_subjects_for_1param_inv(
