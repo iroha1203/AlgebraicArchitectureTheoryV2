@@ -4,7 +4,25 @@ use crate::model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
     DependencyGraph, FieldState, IrDeclKind, IrNode, ObjectModel, OperationSystem, VisibilityCover,
 };
+use crate::provenance::ProvenanceRef;
 use std::collections::{BTreeMap, BTreeSet};
+
+fn anchor_span_key(prov: &ProvenanceRef) -> Option<(String, String)> {
+    let path = prov.anchor_path.as_ref()?;
+    let label = match (prov.line_start, prov.line_end) {
+        (Some(s), Some(e)) => format!("{s}-{e}"),
+        (Some(s), None) => format!("{s}-{s}"),
+        (None, _) => "file".to_owned(),
+    };
+    Some((path.clone(), format!("{path}:{label}")))
+}
+
+fn add_provenance_anchor_edges(graph: &mut DependencyGraph, prov: &ProvenanceRef, target: IrNode) {
+    if let Some((path, span_key)) = anchor_span_key(prov) {
+        graph.add_edge(IrNode::Anchor(path), IrNode::Anchor(span_key.clone()));
+        graph.add_edge(IrNode::Anchor(span_key), target);
+    }
+}
 
 pub struct DepGraphInputs<'a> {
     pub object_model: &'a ObjectModel,
@@ -32,14 +50,14 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
                 };
                 match fstate {
                     FieldState::Known { provenance, .. } => {
-                        if let Some(anc) = &provenance.anchor_path {
-                            graph.add_edge(IrNode::Anchor(anc.clone()), slot_node.clone());
-                        }
+                        add_provenance_anchor_edges(&mut graph, provenance, slot_node.clone());
                     }
                     FieldState::Missing { .. } => {
-                        if let Some(anc) = &subj.provenance.anchor_path {
-                            graph.add_edge(IrNode::Anchor(anc.clone()), slot_node.clone());
-                        }
+                        add_provenance_anchor_edges(
+                            &mut graph,
+                            &subj.provenance,
+                            slot_node.clone(),
+                        );
                     }
                 }
                 graph.add_edge(
@@ -56,16 +74,15 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     // 2. Anchor -> Slot（候補の由来アンカー）
     for (snap_id, cands) in &inp.candidate_family.candidates_by_snapshot {
         for cand in cands {
-            if let Some(anc) = &cand.provenance.anchor_path {
-                graph.add_edge(
-                    IrNode::Anchor(anc.clone()),
-                    IrNode::Slot {
-                        snapshot: snap_id.clone(),
-                        subject: cand.subject.clone(),
-                        field: cand.field.clone(),
-                    },
-                );
-            }
+            add_provenance_anchor_edges(
+                &mut graph,
+                &cand.provenance,
+                IrNode::Slot {
+                    snapshot: snap_id.clone(),
+                    subject: cand.subject.clone(),
+                    field: cand.field.clone(),
+                },
+            );
         }
     }
 
@@ -260,9 +277,7 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
     }
     for (tid, tr) in &inp.operation_system.traces {
         let derived = IrNode::Derived(format!("trace:{tid}"));
-        if let Some(anc) = &tr.provenance.anchor_path {
-            graph.add_edge(IrNode::Anchor(anc.clone()), derived);
-        }
+        add_provenance_anchor_edges(&mut graph, &tr.provenance, derived);
     }
 
     graph

@@ -12,7 +12,10 @@ pub mod verify_eval;
 
 pub use assemble::{AssembleOutcome, AssembleStatus, AssembledSubject, assemble_snapshots};
 pub use error::{EvalError, EvalResult};
-pub use expr::{EvalCtx, eval_expr, eval_guarded_formula, slot_key_to_ir_type};
+pub use expr::{
+    EvalCtx, GuardedEval, eval_expr, eval_guarded_formula, eval_guarded_formula_classified,
+    slot_key_to_ir_type,
+};
 pub use observe::{
     FiberCheckOutcome, FiberCheckStatus, FiberCounterexamplePair, NeededObsOutcome,
     ObservationSuggestion, check_fiber_sufficiency, plan_needed_observations,

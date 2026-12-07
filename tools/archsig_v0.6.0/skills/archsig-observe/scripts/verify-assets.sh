@@ -136,6 +136,7 @@ done
 ws="$work/uc1-basic-rules"
 run_expect "uc1_base" 0 "$ws" "$cli" verify --snapshot v_base
 assert_contains "uc1_base" '"verdict":"established"'
+assert_contains "uc1_base" 'not_applicable'
 run_expect "uc1_rec_ok" 0 "$ws" "$cli" record \
     --map maps/billing.archmap --snapshot v1 \
     --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 \

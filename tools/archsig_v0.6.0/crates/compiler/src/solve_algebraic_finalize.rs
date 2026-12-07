@@ -1,4 +1,4 @@
-//! `solve_algebraic` の確定結果・診断反証・沈黙理由・多項式補助変換。
+//! `solve_algebraic` の確定結果・診断反証・判定不能理由・多項式補助変換。
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code, finalize_compute_outcome,

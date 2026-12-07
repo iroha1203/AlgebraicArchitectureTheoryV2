@@ -280,9 +280,31 @@ pub fn compile_and_run_verify_with_jobs(
     let mut non_missing_undet_findings = Vec::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
+    let mut not_applicable_total = 0usize;
+    let mut inv_eval_docs = Vec::new();
     for (idx, out) in eval_res.iter().enumerate() {
         match &out.status {
-            InvariantStatus::Established { checked_tuples } => checked_total += checked_tuples,
+            InvariantStatus::Established {
+                checked_tuples,
+                not_applicable_tuples,
+            } => {
+                checked_total += checked_tuples;
+                not_applicable_total += not_applicable_tuples;
+                let st = if *checked_tuples == 0 && *not_applicable_tuples > 0 {
+                    "not_applicable"
+                } else {
+                    "established"
+                };
+                inv_eval_docs.push(WireJson::obj([
+                    ("invariant", WireJson::Str(out.qname.clone())),
+                    ("status", WireJson::Str(st.to_owned())),
+                    ("checked_tuples", WireJson::Nat(*checked_tuples as u64)),
+                    (
+                        "not_applicable_tuples",
+                        WireJson::Nat(*not_applicable_tuples as u64),
+                    ),
+                ]));
+            }
             InvariantStatus::Refuted {
                 bindings,
                 detail,
@@ -416,6 +438,29 @@ pub fn compile_and_run_verify_with_jobs(
     }
 
     // 3. すべて成立
+    let mut certificates = BTreeMap::new();
+    certificates.insert(
+        "ground_eval".to_owned(),
+        WireJson::obj([
+            ("checked_tuples", WireJson::Nat(checked_total as u64)),
+            (
+                "not_applicable_tuples",
+                WireJson::Nat(not_applicable_total as u64),
+            ),
+            ("invariants", WireJson::Arr(inv_eval_docs)),
+        ]),
+    );
+    let summary = if not_applicable_total > 0 {
+        format!(
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked, {not_applicable_total} not_applicable)",
+            eval_res.len()
+        )
+    } else {
+        format!(
+            "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked)",
+            eval_res.len()
+        )
+    };
     finalize_compute_outcome(
         ctx,
         Some(&cache_key),
@@ -424,10 +469,7 @@ pub fn compile_and_run_verify_with_jobs(
             canonical_args: &canon,
             verdict: Verdict::Established,
             interrupt_kind: None,
-            summary: format!(
-                "all {} invariant(s) established on `{snap_id}` ({checked_total} assignment tuple(s) checked)",
-                eval_res.len()
-            ),
+            summary,
             findings: Vec::new(),
             candidates: Vec::new(),
             missing_slots: Vec::new(),
@@ -440,7 +482,7 @@ pub fn compile_and_run_verify_with_jobs(
             reevaluation_verified: true,
             caveat: "all ground subjects verified on typed snapshot model".to_owned(),
             applicability_checks: Vec::new(),
-            certificates: BTreeMap::new(),
+            certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
             inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
         },

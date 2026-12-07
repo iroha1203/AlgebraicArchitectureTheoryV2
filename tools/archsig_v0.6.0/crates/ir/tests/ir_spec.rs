@@ -687,3 +687,56 @@ fn ir_digest_changes_on_operation_candidate_and_interpretation_edits() {
         .ir_digest;
     assert_ne!(d_base, d_br);
 }
+
+#[test]
+fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
+    let dir = TempDir::new("whole_file_lock");
+    fs::create_dir_all(dir.path.join("src")).unwrap();
+    let whole_src = "pub fn alpha() {}\npub fn beta() {}\n";
+    let shared_src = "pub fn one() {}\npub fn two() {}\n";
+    fs::write(dir.path.join("src/whole.rs"), whole_src).unwrap();
+    fs::write(dir.path.join("src/shared.rs"), shared_src).unwrap();
+
+    let schema = r#"schema WF version 1 { entity Item "it" { a: Z "a"; b: Z "b"; } }"#;
+    let law = r#"law WFL using WF {
+  invariant required check_a(it: Item) { it.a >= 0 }
+  invariant required check_b(it: Item) { it.b >= 0 }
+}"#;
+    let map = r#"archmap WFM using WF {
+  origin o_whole observed via static_analysis @ "src/whole.rs";
+  origin o_line1 observed via static_analysis @ "src/shared.rs:1-1";
+  origin o_line2 observed via static_analysis @ "src/shared.rs:2-2";
+  snapshot s0 by o_whole {
+    subject s_whole: Item { a = 1; b = 2; }
+    subject s_shared_1: Item { a = 3 by o_line1; b = 4 by o_line2; }
+  }
+}"#;
+    let mut bundle = check_inline(schema, law, map);
+    let lock_txt = format!(
+        "lock version 1 {{\n  schema WF version 1 digest \"sha256:{}\";\n  source \"src/whole.rs\" {{\n    digest \"sha256:{}\";\n    bytes {};\n    anchor \"file\" byte_span 0..{} excerpt_digest \"{}\";\n  }}\n}}\n",
+        "0".repeat(64),
+        "1".repeat(64),
+        whole_src.len(),
+        whole_src.len(),
+        archsig_lang::lock::digest_bytes(whole_src.as_bytes())
+    );
+    bundle.lock = Some(parse_lock_file(&SourceFile::new(9, "archsig.lock", lock_txt)).unwrap());
+    let ir = lower_bundle(&bundle, Some(&dir.path)).unwrap();
+    let prov = &ir.object_model.origins["o_whole"];
+    assert_eq!(prov.byte_span, Some((0, whole_src.len())));
+
+    // Line-range anchor isolation in DependencyGraph
+    let cone_line1 = ir
+        .dependency_graph
+        .invalidation_cone(&[IrNode::Anchor("src/shared.rs:1-1".to_owned())]);
+    assert!(cone_line1.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_shared_1".to_owned(),
+        field: "a".to_owned(),
+    }));
+    assert!(!cone_line1.contains(&IrNode::Slot {
+        snapshot: "s0".to_owned(),
+        subject: "s_shared_1".to_owned(),
+        field: "b".to_owned(),
+    }));
+}

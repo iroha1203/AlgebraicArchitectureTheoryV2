@@ -185,7 +185,7 @@ fn find_locked_anchor<'a>(
     let range_label = match (line_start, line_end) {
         (Some(s), Some(e)) => format!("{s}-{e}"),
         (Some(s), None) => format!("{s}-{s}"),
-        (None, _) => "*".to_owned(),
+        (None, _) => "file".to_owned(),
     };
     let src = lock.sources.iter().find(|s| s.path == path)?;
     src.anchors.iter().find(|a| a.range_label == range_label)

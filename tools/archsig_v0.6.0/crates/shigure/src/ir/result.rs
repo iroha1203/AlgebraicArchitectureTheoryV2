@@ -1,4 +1,4 @@
-//! SHIGURE 計算結果・適用条件検査・沈黙理由（SilenceReason）・復元と再評価検算型。
+//! SHIGURE 計算結果・適用条件検査・判定不能理由（SilenceReason）・復元と再評価検算型。
 
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};

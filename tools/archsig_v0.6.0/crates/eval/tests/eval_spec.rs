@@ -39,7 +39,7 @@ fn billing_example_v1_v2_and_evaluate_view() {
     let ir = lower_bundle(&bundle, None).unwrap();
 
     // v1: inv_cancel has status = InvoiceStatus.Cancelled, so `discount_within_cap`
-    // (`when inv.status != InvoiceStatus.Cancelled`) short-circuits via Strong Kleene -> Established.
+    // (`when inv.status != InvoiceStatus.Cancelled`) is not_applicable (0 checked, 1 not_applicable).
     let v1_outcomes = evaluate_invariants(
         &ir,
         &VerifyEvalOptions {
@@ -57,15 +57,23 @@ fn billing_example_v1_v2_and_evaluate_view() {
     assert_eq!(v1_outcomes.len(), 3);
 
     match &v1_outcomes[0].status {
-        InvariantStatus::Established { checked_tuples } => {
-            assert_eq!(*checked_tuples, 1);
+        InvariantStatus::Established {
+            checked_tuples,
+            not_applicable_tuples,
+        } => {
+            assert_eq!(*checked_tuples, 0);
+            assert_eq!(*not_applicable_tuples, 1);
         }
         other => panic!("expected Established on v1 discount_within_cap, got {other:?}"),
     }
 
     match &v1_outcomes[1].status {
-        InvariantStatus::Established { checked_tuples } => {
+        InvariantStatus::Established {
+            checked_tuples,
+            not_applicable_tuples,
+        } => {
             assert!(*checked_tuples >= 1);
+            assert_eq!(*not_applicable_tuples, 0);
         }
         other => panic!("expected Established on v1 non_negative_total, got {other:?}"),
     }

@@ -361,7 +361,7 @@ pub(crate) fn handle_compose_shigure_outcome(
     let checks = shigure_checks_to_ir(&sh_out.applicability);
     let mut missing_slots = Vec::new();
     let verdict = map_shigure_verdict(&sh_out.verdict);
-    let mut caveat = "composed via exact shigure task".to_owned();
+    let mut caveat = "composed via exact algebraic solver".to_owned();
 
     if let ShVerdict::Undetermined(reason) = &sh_out.verdict {
         let (code, detail, acts) = map_silence_reason(reason);

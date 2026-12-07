@@ -97,13 +97,16 @@ impl DiffRequest {
     }
 }
 
-/// `archsig.lock` 検査結果からドリフト・未固定・欠損アンカーパス一覧（ソート重複排除済み）を抽出する。
+/// `archsig.lock` 検査結果からドリフト・行移動・未固定・欠損アンカーパス一覧（ソート重複排除済み）を抽出する。
 pub fn stale_anchors_from_lock_report(report: &LockCheckReport) -> Vec<String> {
     let mut paths = BTreeSet::new();
     for entry in &report.anchors {
         if matches!(
             entry.status,
-            AnchorStatus::StaleContent { .. } | AnchorStatus::MissingFile | AnchorStatus::Unlocked
+            AnchorStatus::StaleContent { .. }
+                | AnchorStatus::LineShifted { .. }
+                | AnchorStatus::MissingFile
+                | AnchorStatus::Unlocked
         ) {
             paths.insert(entry.path.clone());
         }
@@ -112,6 +115,26 @@ pub fn stale_anchors_from_lock_report(report: &LockCheckReport) -> Vec<String> {
         paths.insert(path.clone());
     }
     paths.into_iter().collect()
+}
+
+/// `archsig.lock` 検査結果から行範囲粒度（`path:range_label`）の精密変更アンカーキー一覧を抽出する。
+pub fn stale_anchor_keys_from_lock_report(report: &LockCheckReport) -> Vec<String> {
+    let mut keys = BTreeSet::new();
+    for entry in &report.anchors {
+        if matches!(
+            entry.status,
+            AnchorStatus::StaleContent { .. }
+                | AnchorStatus::LineShifted { .. }
+                | AnchorStatus::MissingFile
+                | AnchorStatus::Unlocked
+        ) {
+            keys.insert(format!("{}:{}", entry.path, entry.range_label));
+        }
+    }
+    for (path, label) in &report.stale_lock_only_anchors {
+        keys.insert(format!("{path}:{label}"));
+    }
+    keys.into_iter().collect()
 }
 
 /// `archsig diff` コンパイル＆実行エントリポイント。

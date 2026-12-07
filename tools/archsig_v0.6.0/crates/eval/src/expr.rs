@@ -60,6 +60,43 @@ impl<'a> EvalCtx<'a> {
     }
 }
 
+/// ガード付き式の評価結果（`when` 不成立時は `NotApplicable` として成立/反証件数へ混ぜない）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuardedEval {
+    NotApplicable,
+    Evaluated(EvalVal),
+}
+
+/// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価し、適用外を分離する。
+pub fn eval_guarded_formula_classified(
+    ctx: &EvalCtx<'_>,
+    when_expr: Option<&Expr>,
+    body: &Expr,
+    env: &BTreeMap<String, EvalVal>,
+    trace: &mut EvalTrace,
+) -> EvalResult<GuardedEval> {
+    let Some(w) = when_expr else {
+        return eval_expr(ctx, body, env, trace, 0).map(GuardedEval::Evaluated);
+    };
+    let wv = eval_expr(ctx, w, env, trace, 0)?;
+    match wv {
+        EvalVal::Known(IrValue::Bool(false)) => Ok(GuardedEval::NotApplicable),
+        EvalVal::Known(IrValue::Bool(true)) => {
+            eval_expr(ctx, body, env, trace, 0).map(GuardedEval::Evaluated)
+        }
+        EvalVal::Unknown { mut missing_slots } => {
+            let bv = eval_expr(ctx, body, env, trace, 0)?;
+            if matches!(bv, EvalVal::Known(IrValue::Bool(true))) {
+                Ok(GuardedEval::Evaluated(EvalVal::Known(IrValue::Bool(true))))
+            } else {
+                missing_slots.extend(bv.missing_slots());
+                Ok(GuardedEval::Evaluated(EvalVal::Unknown { missing_slots }))
+            }
+        }
+        _ => Err(EvalError::invalid("`when` guard must evaluate to Bool")),
+    }
+}
+
 /// 強 Kleene 三値論理に従って `when` ガードと本体 `body` を評価する。
 pub fn eval_guarded_formula(
     ctx: &EvalCtx<'_>,
@@ -68,23 +105,9 @@ pub fn eval_guarded_formula(
     env: &BTreeMap<String, EvalVal>,
     trace: &mut EvalTrace,
 ) -> EvalResult<EvalVal> {
-    let Some(w) = when_expr else {
-        return eval_expr(ctx, body, env, trace, 0);
-    };
-    let wv = eval_expr(ctx, w, env, trace, 0)?;
-    match wv {
-        EvalVal::Known(IrValue::Bool(false)) => Ok(EvalVal::Known(IrValue::Bool(true))),
-        EvalVal::Known(IrValue::Bool(true)) => eval_expr(ctx, body, env, trace, 0),
-        EvalVal::Unknown { mut missing_slots } => {
-            let bv = eval_expr(ctx, body, env, trace, 0)?;
-            if matches!(bv, EvalVal::Known(IrValue::Bool(true))) {
-                Ok(EvalVal::Known(IrValue::Bool(true)))
-            } else {
-                missing_slots.extend(bv.missing_slots());
-                Ok(EvalVal::Unknown { missing_slots })
-            }
-        }
-        _ => Err(EvalError::invalid("`when` guard must evaluate to Bool")),
+    match eval_guarded_formula_classified(ctx, when_expr, body, env, trace)? {
+        GuardedEval::NotApplicable => Ok(EvalVal::Known(IrValue::Bool(true))),
+        GuardedEval::Evaluated(v) => Ok(v),
     }
 }
 
@@ -870,7 +893,9 @@ pub fn slot_key_to_ir_type(ir: &UnifiedIr, key: &SlotKey) -> String {
         .and_then(|s| s.subjects.get(&key.1))
         .and_then(|subj| subj.fields.get(&key.2))
         .map(|fs| match fs {
-            FieldState::Known { ty, .. } | FieldState::Missing { ty } => format!("{ty:?}"),
+            FieldState::Known { ty, .. } | FieldState::Missing { ty } => {
+                archsig_lang::digest::format_resolved_type(ty)
+            }
         })
         .unwrap_or_else(|| "Unknown".to_owned())
 }

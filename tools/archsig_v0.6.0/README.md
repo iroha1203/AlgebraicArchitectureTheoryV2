@@ -102,8 +102,8 @@ sh tools/archsig_v0.6.0/skills/archsig-observe/scripts/verify-assets.sh \
 
 | ベンチマーク（リポジトリ内再現可能手順） | 条件 | 実測結果 |
 | --- | --- | --- |
-| 同梱資産全 25 ケース一括検証（UC-1〜UC-9・負例・並列決定性） | `sh skills/archsig-observe/scripts/verify-assets.sh <release-cli> /tmp/va`（3 回中央値） | **`1.30s real`** / 最大 RSS `9.33 MiB`（25 cases PASS） |
-| `--release` 実バイナリ結合テスト一式（240 subjects / 1,200 atoms の `tests/e2e_scale.rs`＋UC-1〜UC-9＋N-1〜N-12 全 7 テスト） | `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --test integration --locked` | **`1.18s`**（7 passed / 0 failed / 0 ignored） |
+| 同梱資産全 25 ケース一括検証（UC-1〜UC-9・負例・並列決定性） | `sh skills/archsig-observe/scripts/verify-assets.sh <release-cli> /tmp/va`（3 回中央値） | **`1.24s real`** / 最大 RSS `9.25 MiB`（25 cases PASS） |
+| `--release` 実バイナリ結合テスト一式（240 subjects / 1,200 atoms の `tests/e2e_scale.rs`＋UC-1〜UC-9＋N-1〜N-12＋自己モデル強化 全 8 テスト） | `cargo test --manifest-path tools/archsig_v0.6.0/Cargo.toml --release --test integration --locked` | **`1.24s`**（8 passed / 0 failed / 0 ignored） |
 | `uc2-partial-safety-closed`: `verify --all-words` / `verify --closed-scope` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `6.83 MiB` / `6.56 MiB` |
 | `uc3-solve-optimize-future`: `solve --optimize` / `solve --future-req` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `7.44 MiB` / `7.05 MiB` |
 | `uc6-compose-migrate`: `compose --assemble` / `compose --migrate --max-steps 2` | `--no-cache`（3 回中央値） | 各 **`0.01s real`** / 最大 RSS `5.89 MiB` / `8.12 MiB` |

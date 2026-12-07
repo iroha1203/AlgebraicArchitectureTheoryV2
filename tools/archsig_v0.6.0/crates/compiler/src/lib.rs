@@ -57,7 +57,10 @@ pub mod verify_partial_lower;
 pub mod verify_safe_scheme;
 
 pub use compose::{ComposeMode, ComposeRequest, compile_and_run_compose};
-pub use diff::{DiffMode, DiffRequest, compile_and_run_diff, stale_anchors_from_lock_report};
+pub use diff::{
+    DiffMode, DiffRequest, compile_and_run_diff, stale_anchor_keys_from_lock_report,
+    stale_anchors_from_lock_report,
+};
 pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use solve::{SolveRequest, compile_and_run_solve};
 pub use triage::{TriageRequest, compile_and_run_triage};

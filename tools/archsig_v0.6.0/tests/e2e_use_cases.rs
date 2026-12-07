@@ -60,6 +60,15 @@ archmap Routes using Billing {
     assert_eq!(num_field(&fmt_ok, "exit_code")?, 0);
     assert_eq!(run_bin(&ws, &["fmt", "--check"])?.exit_code, 0);
 
+    // pub_ok (is_public = true) triggers when-guard not_applicable without mixing into checked_tuples
+    let v0_ver = parse_envelope(&run_bin(&ws, &["verify", "--snapshot", "v0"])?)?;
+    assert_eq!(str_field(&v0_ver, "verdict")?, "established");
+    assert!(
+        str_field(&v0_ver, "summary")?.contains("0 assignment tuple(s) checked, 1 not_applicable"),
+        "summary={}",
+        str_field(&v0_ver, "summary")?
+    );
+
     let rec = run_bin(
         &ws,
         &[

@@ -551,7 +551,6 @@ fn check_expose_decl(
                 }
             }
             ExposeClause::OptionalReads { expr, cost, .. } => {
-                has_reads = true;
                 let _ = check_expr(expr, None, &mut env, files)?;
                 if let Some(c) = cost {
                     check_nonneg_cost(c, expr.span, files)?;
@@ -569,7 +568,7 @@ fn check_expose_decl(
             ex.span,
             "empty_expose",
             format!(
-                "`expose {}` must declare at least one `reads` or `optional reads` clause",
+                "`expose {}` must declare at least one `reads` clause",
                 ex.name
             ),
         ));
