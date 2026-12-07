@@ -1,0 +1,9 @@
+law SafeRules using ClaimSchema {
+  invariant required safe_cap(a: Acct) {
+    a.bal <= 10
+  }
+
+  operation inc(a: Acct, d: Z) when a.open and d >= 1 {
+    a.bal' = a.bal + d;
+  }
+}

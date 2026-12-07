@@ -1,0 +1,7 @@
+workspace Uc2Safety {
+  root ".";
+  schemas ["schemas/node.atoms"];
+  laws ["laws/node.law"];
+  maps ["maps/node.archmap"];
+  default_snapshot v_safe;
+}

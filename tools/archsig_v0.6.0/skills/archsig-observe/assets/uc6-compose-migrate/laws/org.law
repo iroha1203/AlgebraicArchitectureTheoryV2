@@ -1,0 +1,25 @@
+law OrgRules using OrgSchema {
+  expose pub_api(i: Inv) {
+    reads i.total;
+    optional_reads i.shadow cost 1;
+  }
+
+  invariant required pos_total(i: Inv) {
+    i.total == 5
+  }
+
+  correspondence link_map(o: Order -> i: Inv) {
+    map o.id -> i.oid;
+    map o.amt -> i.total;
+  }
+
+  change chg_inv(i: Inv, dt: Q) {
+    allow i.total = i.total + dt;
+  }
+
+  migration rollout(i: Inv) {
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step bump from p0 to p1 changes [i.total] cost 1 width 1;
+  }
+}

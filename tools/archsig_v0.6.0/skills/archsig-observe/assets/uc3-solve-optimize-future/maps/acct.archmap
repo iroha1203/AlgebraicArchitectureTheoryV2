@@ -1,0 +1,10 @@
+archmap AcctObs using AcctSchema {
+  origin o0 observed via static_analysis @ "src/acct.rs:1-2";
+
+  snapshot v0 by o0 {
+    subject x1: Acct {
+      a = 0;
+      b = 0;
+    }
+  }
+}

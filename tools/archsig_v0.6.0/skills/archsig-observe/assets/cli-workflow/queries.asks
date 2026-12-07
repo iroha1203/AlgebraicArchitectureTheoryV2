@@ -1,7 +1,0 @@
-# Fictional mixed Observed + SHIGURE + needed($shigure_id) asks
-tot=evaluate(Workflow.total,bind.s=@v1/acc1)
-bal=check(Workflow.balanced,bind.s=@v1/acc1)
-sh_pres=shigure_preservation(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)
-sh_solve_ok=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)
-sh_solve_miss=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc1)
-need_sh=needed($sh_solve_miss)

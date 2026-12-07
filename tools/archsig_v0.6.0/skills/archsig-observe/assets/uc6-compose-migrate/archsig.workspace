@@ -1,0 +1,7 @@
+workspace Uc6Compose {
+  root ".";
+  schemas ["schemas/org.atoms"];
+  laws ["laws/org.law"];
+  maps ["maps/org.archmap"];
+  default_snapshot v_inv;
+}

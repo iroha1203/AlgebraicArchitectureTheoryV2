@@ -1,0 +1,14 @@
+TLC2 Version 2.18 of Day Month 20??
+Parsing file /tmp/SafeRules_v0.tla
+Error: Invariant Inv_safe_cap is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ bal = 5
+/\ open = TRUE
+
+State 2: <Action_inc line 20, col 1 to line 23, col 30 of module SafeRules_v0>
+/\ bal = 11
+/\ open = TRUE
+
+18 states generated, 10 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.

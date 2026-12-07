@@ -1,0 +1,7 @@
+workspace Uc3Solve {
+  root ".";
+  schemas ["schemas/acct.atoms"];
+  laws ["laws/acct.law"];
+  maps ["maps/acct.archmap"];
+  default_snapshot v0;
+}

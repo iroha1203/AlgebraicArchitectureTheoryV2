@@ -1,178 +1,99 @@
 # Chapter 2: Quickstart
 
-This chapter walks you through verifying your extracted release bundle and running your first end-to-end verification via **Path A (AI agent + bundled SKILL, recommended)** or **Path B (direct CLI execution)**.
+[<- Chapter 1: Overview](01-overview.md) | [Back to Contents](README.md) | [Next: Bundled SKILL ->](03-bundled-skill.md)
 
----
+## 1. Verify the Bundle and Run Smoke Tests
 
-## 2.1 Verify the Bundle & CLI
-
-Set absolute paths for the extracted bundle (`bundle`) and a writable working directory (`work`). Keep `work` outside your target repository's source tree, or inside a `.gitignore`-excluded directory.
+Check the standalone CLI binary version first:
 
 ```sh
 bundle='/path/to/extracted-bundle'
-work='/tmp/archsig-quickstart'
-cli="$bundle/bin/archsig"          # Use "$bundle/bin/archsig.exe" on Windows
-skill="$bundle/skills/archsig-observe"
-
-mkdir -p "$work"
+cli="$bundle/bin/archsig"
 "$cli" version
 ```
 
-A healthy installation exits with code `0` and prints JSON similar to the following (`version` reflects your installed binary):
+`stdout` emits a single-line deterministic JSON envelope (`archsig.response/1`, `semantics: "archsig/0.6.0"`, `"version": "0.6.0"`).
 
-```json
-{"product":"archsig","version":"0.6.0","semantics":["archsig/0.6.0"]}
-```
-
-You can inspect all commands and options at any time without input files:
+To verify all bundled UC-1..UC-9 and negative assets against the binary in an isolated directory (pure POSIX `sh`, no Python required):
 
 ```sh
-"$cli" --help
-"$cli" help run
+sh "$bundle/skills/archsig-observe/scripts/verify-assets.sh" "$cli" /tmp/archsig-smoke
 ```
 
----
+Seeing `ALL CHECKS PASSED (25 cases)` confirms the binary and assets work end-to-end.
 
-## 2.2 Run the Bundled Smoke Test (Optional)
+## 2. Recommended Path: Start with an AI Agent + Bundled SKILL
 
-To verify that the binary and all bundled sample assets work in your environment, run the bundled verification script. No Python or external runtime is required:
+When analyzing an unfamiliar repository, load `skills/archsig-observe/SKILL.md` (`$archsig-observe`) into your coding agent, provide the target repo root, the `cli` binary path, and a separate writable `$work` directory. The SKILL guides the agent through creating Unified DSL files, recording provenance cleanly via `archsig record`, chaining `handle`s, and pausing only at the four explicit human decision gates.
+
+## 3. Minimal Direct CLI Walkthrough (Unified DSL)
+
+Run a complete cycle—initialize workspace, record an observation, verify rules, solve repairs, and re-verify a synthesized candidate handle—in an isolated workspace:
 
 ```sh
-sh "$skill/scripts/verify-assets.sh" "$cli" "$work/verify-assets"
+mkdir -p /tmp/demo-archsig/src
+cd /tmp/demo-archsig
+cat <<'EOF' > src/billing.rs
+pub fn calc() -> i64 { 800 }
+EOF
+
+# 1. Initialize workspace skeleton (schemas/, laws/, maps/, archsig.workspace)
+"$cli" init --name BillingDemo --root .
 ```
 
-When all checks pass and exit with `0`, your bundle is ready to use.
-
----
-
-## 2.3 Path A (Recommended): Start with an AI Agent + Bundled SKILL
-
-In day-to-day engineering, you do not need to hand-author JSON snapshots or Law DSL files. Instead, point your AI coding agent to the bundled SKILL (`skills/archsig-observe/SKILL.md`).
-
-### 1. Provide the four paths to your AI agent
-
-- Bundled SKILL: `<bundle>/skills/archsig-observe/SKILL.md`
-- CLI executable: `<bundle>/bin/archsig`
-- Target repository: `/path/to/your-repo` (pinned commit or branch)
-- Working directory: `/path/to/work-dir` (outside the target repo, or inside a `.gitignore`-excluded directory)
-
-### 2. Frame your request using the 4-tuple
-
-Give your agent a concise four-part prompt:
-
-```text
-Follow <bundle>/skills/archsig-observe/SKILL.md using <bundle>/bin/archsig,
-and write all generated artifacts under /tmp/archsig-work.
-
-Target repository: /path/to/your-repo (scope: billing logic under src/billing/)
-1. Current implementation: Observe invoice finalization and cancellation operations and state updates.
-2. Rules (Laws) to preserve: Finalized invoices must not be modified; total amounts must remain non-negative.
-3. Allowed changes: Adjusting discount coefficients and state-transition guards is allowed.
-4. Goal: Verify whether the current code satisfies the rules and propose repair candidates if any violation is found.
-```
-
-The agent follows the SKILL workflow—creating schemas, observing code, running ArchSig, verifying source freshness—and pauses only at explicit human decision points. See [Chapter 3 (Using the Bundled SKILL)](03-bundled-skill.md) for details.
-
----
-
-## 2.4 Path B: Run a Complete CLI Cycle Directly
-
-To integrate ArchSig into scripts/CI or see how each subcommand works, run a full cycle using the bundled minimal workflow example under `skills/archsig-observe/assets/cli-workflow/`.
-
-> The bundled assets are fictional minimal examples for testing tool behavior.
+Create a minimal schema (`schemas/billing.atoms`), law (`laws/billing.law`), and empty archmap (`maps/billing.archmap`), then register them in `archsig.workspace`:
 
 ```sh
-sample="$skill/assets/cli-workflow"
+cat <<'EOF' > schemas/billing.atoms
+schema Billing version 1 {
+  entity Invoice "invoice" {
+    subtotal: Q "gross amount";
+    discount: Q "discount";
+    total: Q "net total";
+  }
+}
+EOF
+
+cat <<'EOF' > laws/billing.law
+law BillingRules using Billing {
+  invariant required balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total and i.total >= 0
+  }
+
+  change adjust_discount(i: Invoice, dd: Q) {
+    fix i.subtotal;
+    allow i.discount = i.discount + dd;
+    allow i.total = i.total - dd;
+  }
+}
+EOF
+
+cat <<'EOF' > maps/billing.archmap
+archmap BillingObs using Billing {
+}
+EOF
+
+cat <<'EOF' > archsig.workspace
+workspace BillingDemo {
+  root ".";
+  schemas ["schemas/billing.atoms"];
+  laws ["laws/billing.law"];
+  maps ["maps/billing.archmap"];
+}
+EOF
 ```
 
-### Step 1: Compute the schema digest (`digest`)
-
-Obtain the namespace, version, and canonical SHA-256 digest of the Atom definition. Law and ArchMap files pin this digest:
+Now run formatting check, record an observation (which automatically populates `archsig.lock`), verify, solve, and verify the returned candidate handle:
 
 ```sh
-"$cli" digest --atom-definition "$sample/workflow.atoms.json" --format pretty
+"$cli" fmt --check
+"$cli" record --map maps/billing.archmap --snapshot v1 \
+  --origin sa_core --mode observed --via static_analysis --at src/billing.rs:1-1 \
+  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
+
+"$cli" verify --snapshot v1 -H          # exit 1 (refuted: 1000 - 300 != 800)
+"$cli" solve --change BillingRules.adjust_discount --snapshot v1
+"$cli" verify --on h_sol_XXXXXX#0 -H    # exit 0 (established on repaired candidate)
 ```
 
-### Step 2: Statically validate the three inputs (`check`)
-
-Check syntax, types, versions, digests, and cross-references without running queries yet:
-
-```sh
-"$cli" check \
-  --atom-definition "$sample/workflow.atoms.json" \
-  --law "$sample/workflow.law" \
-  --archmap "$sample/workflow.archmap.json" \
-  --format human
-```
-
-Valid inputs exit with code `0`.
-
-### Step 3: Inspect declarations and missing observations (`inspect`)
-
-List declared vocabularies, rules, snapshots, subjects, and unobserved slots:
-
-```sh
-"$cli" inspect \
-  --atom-definition "$sample/workflow.atoms.json" \
-  --law "$sample/workflow.law" \
-  --archmap "$sample/workflow.archmap.json" \
-  --format human
-```
-
-### Step 4: Run queries and save full results (`run`)
-
-Run queries using a project manifest (`project.json`) and an asks file (`queries.asks`). Supplying an unused `--out` directory saves the full `result.json` alongside a snapshot of all inputs:
-
-```sh
-"$cli" run \
-  --project "$sample/project.json" \
-  --ask-file "$sample/queries.asks" \
-  --format human \
-  --out "$work/run-1"
-```
-
-This single `run` mixes value evaluation (`evaluate`), rule checking (`check`), SHIGURE preservation and parametric solving (`shigure_preservation` / `shigure_solve`), and missing-slot tracking (`needed($sh_solve_miss)`). Because `sh_solve_miss` depends on an unobserved value, the command exits with `2` (`partial`), while `need_sh` reports the exact missing observation slots.
-
-### Step 5: Extract a specific answer and full evidence (`inspect --result`)
-
-```sh
-"$cli" inspect --result "$work/run-1" --answer sh_solve_ok --evidence --format human
-```
-
-### Step 6: Verify source freshness (`evidence --all`)
-
-Verify that every recorded file SHA-256 and UTF-8 byte span in the ArchMap matches the current files on disk:
-
-```sh
-"$cli" evidence \
-  --archmap "$sample/workflow.archmap.json" \
-  --root "$sample" \
-  --all \
-  --format human
-```
-
-When all files match, ArchSig returns `all_fresh: true` (exit `0`). Modified files produce exit `1` with `stale_atoms`.
-
-### Step 7: Compare before and after a change (`reobserve`)
-
-After updating code and recording a new snapshot, compare both revisions in one command:
-
-```sh
-"$cli" reobserve \
-  --before-archmap "$sample/workflow.archmap.json" \
-  --before-ask 'bal=check(Workflow.balanced,bind.s=@v1/acc1)' \
-  --before-ask 'sh=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)' \
-  --atom-definition "$sample/workflow.atoms.json" \
-  --law "$sample/workflow.law" \
-  --archmap "$sample/workflow-v2.archmap.json" \
-  --ask 'bal=check(Workflow.balanced,bind.s=@v1/acc1)' \
-  --ask 'sh=shigure_solve(Workflow.adjust,snapshot=v1,bind.Ledger=@v1/acc2)' \
-  --format human \
-  --out "$work/reobserve-1"
-```
-
-You have now completed the full lifecycle: `digest` -> `check` -> `inspect` -> `run` -> `evidence` -> `reobserve`.
-
----
-
-Previous: [Chapter 1: Overview & Core Concepts](01-overview.md) | [Index](README.md) | Next: [Chapter 3: Using the Bundled SKILL (`archsig-observe`)](03-bundled-skill.md)
+Use `--format json` (default) for scripts/agents, `--format pretty` for indented JSON, or `-H` (`--human`) for structured terminal summaries.

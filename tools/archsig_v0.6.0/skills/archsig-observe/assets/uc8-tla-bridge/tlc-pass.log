@@ -1,0 +1,5 @@
+TLC2 Version 2.18
+Parsing file /tmp/SafeRules_v0.tla
+Model checking completed. No error has been found.
+12 states generated, 8 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.

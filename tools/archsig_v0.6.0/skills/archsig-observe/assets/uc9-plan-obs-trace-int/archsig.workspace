@@ -1,0 +1,7 @@
+workspace Uc9PlanTraceZ {
+  root ".";
+  schemas ["schemas/intobs.atoms"];
+  laws ["laws/intobs.law"];
+  maps ["maps/intobs.archmap"];
+  default_snapshot s_base;
+}

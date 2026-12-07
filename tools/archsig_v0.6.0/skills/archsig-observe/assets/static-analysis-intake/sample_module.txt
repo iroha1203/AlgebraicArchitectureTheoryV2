@@ -1,4 +1,0 @@
-# Fictional retry policy module (not real OSS)
-const IMPL_MAX_RETRIES = 3;
-const DOC_SPEC_RETRIES = 5;
-const EFFECTIVE_LIMIT = 3;

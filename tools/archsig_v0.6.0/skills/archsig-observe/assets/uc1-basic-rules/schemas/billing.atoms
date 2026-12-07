@@ -1,0 +1,15 @@
+schema Billing version 1 {
+  entity Invoice "invoice record" {
+    status: InvoiceStatus "lifecycle status";
+    subtotal: Q "gross amount";
+    discount: Q "applied discount";
+    discount_cap: Q "max discount cap";
+    total: Q "net invoice total";
+  }
+
+  data InvoiceStatus "invoice status" {
+    Draft "draft";
+    Confirmed "confirmed";
+    Cancelled "cancelled";
+  }
+}

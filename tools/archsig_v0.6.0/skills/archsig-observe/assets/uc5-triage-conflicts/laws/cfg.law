@@ -1,0 +1,9 @@
+law CfgRules using CfgSchema {
+  invariant required balance_ok(o: OrderCfg) {
+    o.subtotal - o.discount == o.total
+  }
+
+  invariant optional cap_ok(o: OrderCfg) {
+    o.discount <= 25
+  }
+}

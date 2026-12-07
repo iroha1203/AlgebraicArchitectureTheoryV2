@@ -1,0 +1,3 @@
+law Bad using S {
+  unknown_legacy_block x { y = 1; }
+}

@@ -1,0 +1,7 @@
+workspace Uc7MultiLang {
+  root ".";
+  schemas ["schemas/svc.atoms"];
+  laws ["laws/svc.law"];
+  maps ["maps/svc.archmap"];
+  default_snapshot v_alias;
+}

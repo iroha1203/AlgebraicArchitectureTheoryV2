@@ -1,0 +1,26 @@
+archmap OrgObs using OrgSchema {
+  origin o0 observed via static_analysis @ "src/org.rs:1-2";
+
+  snapshot v_ord by o0 {
+    subject o1: Order {
+      id = 1;
+      amt = 5;
+    }
+  }
+
+  snapshot v_inv by o0 {
+    subject i1: Inv {
+      oid = 1;
+      total = 5;
+      shadow = 5;
+    }
+  }
+
+  snapshot v_low by o0 {
+    subject i1: Inv {
+      oid = 1;
+      total = 2;
+      shadow = 2;
+    }
+  }
+}

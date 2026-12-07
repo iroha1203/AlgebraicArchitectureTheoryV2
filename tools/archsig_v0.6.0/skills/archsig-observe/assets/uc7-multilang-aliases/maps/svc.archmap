@@ -1,0 +1,47 @@
+archmap SvcObs using SvcSchema {
+  origin o_go observed via static_analysis @ "src/auth.go:1-1";
+
+  origin o_ts observed via static_analysis @ "src/auth.ts:1-1";
+
+  origin o_rs observed via static_analysis @ "src/auth.rs:1-1";
+
+  origin o_llm proposed via llm_candidate note "cross-service id alias";
+
+  snapshot v_go by o_go {
+    subject s1: Svc {
+      token_ok = true;
+      role_ok = true;
+    }
+  }
+
+  snapshot v_ts by o_ts {
+    subject s1: Svc {
+      token_ok = true;
+      role_ok = true;
+    }
+  }
+
+  snapshot v_rs by o_rs {
+    subject s1: Svc {
+      token_ok = true;
+      role_ok = true;
+    }
+  }
+
+  snapshot v_alias by o_go {
+    subject s1: Svc {
+      token_ok = true;
+      role_ok = true;
+    }
+
+    subject u1: UserRef {
+      uid = 1;
+    }
+
+    subject b1: BillingRef {
+      uid = 2;
+    }
+
+    candidate alias u1 == b1 by o_llm;
+  }
+}

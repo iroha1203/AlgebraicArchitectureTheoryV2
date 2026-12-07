@@ -1,0 +1,16 @@
+schema IntObsSchema version 1 {
+  entity Cfg "legacy tax config" {
+    base_rate: Z "base rate";
+    secret_tax: Z "hidden tax";
+    mode_flag: Z "mode flag";
+  }
+
+  entity State "fsm state" {
+    a: Z "counter";
+    b: Z "offset";
+  }
+
+  entity Cell "integer cell" {
+    z: Z "integer slot";
+  }
+}

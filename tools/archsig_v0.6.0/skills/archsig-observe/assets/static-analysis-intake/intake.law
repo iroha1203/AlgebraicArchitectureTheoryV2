@@ -1,9 +1,0 @@
-law "archsig.law/2" semantics "archsig/0.6.0";
-
-// Fictional minimal static-analysis intake + LLM candidate conflict triage example (not real OSS)
-reading RetryPolicyRule {
-  use vocabulary IntakeModel version "1" digest "sha256:58a9df33fcb4072f2f2100ee510ecee0d5d37f31b412867c3bfa693a8a5276c4";
-
-  law required matchesSpec(p: RetryPolicy): p.configured_retries = p.spec_retries;
-  law required matchesEffective(p: RetryPolicy): p.configured_retries = p.effective_limit;
-}

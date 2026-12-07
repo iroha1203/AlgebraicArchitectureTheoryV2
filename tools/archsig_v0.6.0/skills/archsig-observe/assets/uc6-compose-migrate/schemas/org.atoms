@@ -1,0 +1,12 @@
+schema OrgSchema version 1 {
+  entity Order "order side" {
+    id: Z "order id";
+    amt: Q "order amount";
+  }
+
+  entity Inv "invoice side" {
+    oid: Z "linked order id";
+    total: Q "invoice total";
+    shadow: Q "shadow total";
+  }
+}
