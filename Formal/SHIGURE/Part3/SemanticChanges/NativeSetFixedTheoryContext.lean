@@ -56,9 +56,11 @@ namespace Retained
 variable {S} {U V : S.ClosedContextFamily} {inside : U ≤ V}
 variable (R : Retained (K := K) S U V inside) (D : Structure K)
 
+/-- The original fixed-theory diagram on the larger context. -/
 abbrev large : J ⥤ ClosedFixedTheory K :=
   selectedFixedTheoryFunctor S V (fun i => retainedContextNames (inside i) (R.names i)) R.largeFixed
 
+/-- The fixed-theory diagram on the retained smaller context. -/
 abbrev small : J ⥤ ClosedFixedTheory K :=
   selectedFixedTheoryFunctor S U R.names R.smallFixed
 

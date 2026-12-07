@@ -73,6 +73,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryCompositionReadout
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerveExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerveFaces
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRawPathCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawSegalTransport
 
 /-! # Kernel audit for all primitive total comparison groupoids and their operations -/
 
@@ -814,7 +818,42 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeSetFixedTheoryNerveExample.chain,
   SHIGURE.SemanticChanges.NativeSetFixedTheoryNerveExample.chain_long_point,
   SHIGURE.SemanticChanges.NativeSetFixedTheory.nerveFace_state,
-  SHIGURE.SemanticChanges.NativeSetFixedTheory.nerveDegeneracy_state
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.nerveDegeneracy_state,
+  SHIGURE.SemanticChanges.EvaluatedTransport.unit,
+  SHIGURE.SemanticChanges.EvaluatedTransport.paste,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_paste,
+  SHIGURE.SemanticChanges.EvaluatedTransport.lift_unique,
+  SHIGURE.SemanticChanges.inverseEvaluationNaturality,
+  SHIGURE.SemanticChanges.evaluatedPathSegal,
+  SHIGURE.SemanticChanges.evaluatedPathSegalNaturalityOf,
+  SHIGURE.SemanticChanges.evaluatedPathSegalNaturality,
+  SHIGURE.SemanticChanges.evaluatedPathSegalInverseNaturality,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.totalTransport,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.pathRawGroupoidMap,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.pathEdgeEvaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathTransport,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathEvaluation,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathNaturality,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextNerveUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextNerveComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsUnit_paste,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsComposition_paste,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientNerveComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsUnit,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsUnit_paste,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsComposition,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsComposition_paste,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextNerve,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.coefficientContextPaths_paste,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.rawPathSegal,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsSegal,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.coefficientPathsSegalInverse,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsSegal,
+  SHIGURE.SemanticChanges.NativeSetFixedTheory.NamedContext.contextPathsSegalInverse
 ]
 
 end SHIGURE.AxiomAudit.Part3PrimitiveTotalComparisons

@@ -23,12 +23,14 @@ abbrev indexSort {a b : J} (v : a ⟶ b) :
     (I.obj a).theory.signature.SortType → (I.obj b).theory.signature.SortType :=
   Theory.sortMap (ClosedFixedTheory.Hom.theoryHom (I.map v))
 
+/-- The identity index arrow fixes each sort. -/
 theorem indexSort_id (a : J) (s : (I.obj a).theory.signature.SortType) :
     indexSort I (𝟙 a) s = s := by
   unfold indexSort
   rw [I.map_id a, ClosedFixedTheory.Hom.theoryHom_id, Theory.sortMap_id]
   rfl
 
+/-- The composite index arrow acts by the two original sort maps in order. -/
 theorem indexSort_comp {a b c : J} (v : a ⟶ b) (w : b ⟶ c)
     (s : (I.obj a).theory.signature.SortType) :
     indexSort I (v ≫ w) s = indexSort I w (indexSort I v s) := by

@@ -51,6 +51,7 @@ generate a chain in the original total category in every degree. -/
 def toNerve : ChangeNerveGroupoid (TotalCategory (semantics I D)) n :=
   ⟨ComposableArrows.mkOfObjOfMapSucc X.vertex (fun i => (arrow I D (X.rawEdge i)).hom)⟩
 
+/-- Evaluation returns the original vertex at every position. -/
 theorem toNerve_vertex (i : Fin (n + 1)) :
     X.toNerve.of.obj i = X.vertex i := rfl
 
@@ -72,6 +73,7 @@ def nerveRawEdge (X : ChangeNerveGroupoid (TotalCategory (semantics I D)) n)
     (i l : Fin (n + 1)) (hil : i ≤ l) : RawChange I D :=
   (rawArrowEquiv I D).symm (Arrow.mk (changeNerveEdge X i l hil))
 
+/-- Reading any edge and evaluating it recovers the entire semantic arrow. -/
 theorem nerveRawEdge_arrow (X : ChangeNerveGroupoid (TotalCategory (semantics I D)) n)
     (i l : Fin (n + 1)) (hil : i ≤ l) :
     arrow I D (nerveRawEdge X i l hil) = Arrow.mk (changeNerveEdge X i l hil) :=

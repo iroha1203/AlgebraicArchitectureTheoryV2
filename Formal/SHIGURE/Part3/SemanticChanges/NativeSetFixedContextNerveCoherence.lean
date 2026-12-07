@@ -1,6 +1,7 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRows
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetContextRowTransportCoherence
-import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerveTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerve
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveTransport
 
 /-! # The whole fixed Set nerve along nested supported contexts -/
 
@@ -61,20 +62,4 @@ def nerveRowsSimplex {m n : SimplexCategory} (θ : m ⟶ n) :
 
 end NativeSetFixedTheory.NamedContext
 
-namespace NativeSetFixedTheory.Retained
-
-open SetTheory
-
-variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
-variable {S : ChosenInterpretations.{u} J} {U V : S.ClosedContextFamily} {inside : U ≤ V}
-variable (R : Retained (K := K) S U V inside) (D : Structure K)
-
-/-- The coherent nested action uses the earlier actual pairwise restriction
-on whole chains and all their comparisons. -/
-theorem contextNerve_eq (n : ℕ) :
-    ((NamedContext.nerveRows (S := S) D n).map (homOfLE R.namedInclusion).op).toFunctor =
-      R.contextNerve D n :=
-  congrArg (fun a => changeNerveMap (StrictSetRowTransport.total a) n) (R.restrictRow_eq D)
-
-end NativeSetFixedTheory.Retained
 end SHIGURE.SemanticChanges

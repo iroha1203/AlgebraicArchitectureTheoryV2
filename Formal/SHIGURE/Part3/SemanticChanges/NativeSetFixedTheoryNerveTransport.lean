@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerve
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryTransportReadout
-import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryContextComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRawPathCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveSegalTransport
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveWitnessTransport
 
@@ -12,7 +12,7 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.NativeSetFixedTheory
 
-open CategoryTheory SetTheory SHIGURE.ConstrainedChanges
+open CategoryTheory Opposite SetTheory SHIGURE.ConstrainedChanges
 
 variable {K : Signature.{u}} {J : Type j} [Category.{h} J]
 section Coefficients
@@ -54,45 +54,52 @@ namespace Retained
 variable {S : ChosenInterpretations.{u} J} {U V : S.ClosedContextFamily} {inside : U ≤ V}
 variable (R : Retained (K := K) S U V inside) (D : Structure K)
 
-/-- Restriction of every original state and comparison along the supported
-closed contexts preserving the same shared fixed declarations. -/
-def contextNerve (n : ℕ) : Nerve R.large D n ⥤ Nerve R.small D n :=
-  changeNerveMap (R.contextTotal D) n
+private abbrev namedContextArrow :
+    op R.largeContext ⟶ op R.smallContext := (homOfLE R.namedInclusion).op
 
-/-- Each actual raw path edge and its whole comparison are restricted. -/
-def contextPaths (n : ℕ) : RawPaths R.large D n ⥤ RawPaths R.small D n :=
-  generalPathMap (rawEvaluation R.large D) (rawEvaluation R.small D) (R.contextTotal D)
-    (R.restrictRawGroupoid D) (R.restrictRawEvaluationIso D) n
+/-- Restrict every original state and comparison by the coherent named
+context diagram. -/
+abbrev contextNerve (n : ℕ) : Nerve R.large D n ⥤ Nerve R.small D n :=
+  ((NamedContext.nerveRows (S := S) D n).map (namedContextArrow R)).toFunctor
 
-/-- The raw-path equivalence commutes with actual retained-context transport. -/
-def contextNerve_naturality (n : ℕ) :
-    R.contextPaths D n ⋙ (rawPathsEquivalence R.small D n).functor ≅
-      (rawPathsEquivalence R.large D n).functor ⋙ R.contextNerve D n := by
-  rw [rawPathsEquivalence_functor, rawPathsEquivalence_functor]
-  exact generalPathToChangeNerveNaturality (rawEvaluation R.large D) (rawEvaluation R.small D)
-    (R.contextTotal D) (R.restrictRawGroupoid D) (R.restrictRawEvaluationIso D) n
+/-- The coherent named diagram acts by the original total functor on the complete nerve. -/
+theorem contextNerve_eq (n : ℕ) :
+    R.contextNerve D n = changeNerveMap (R.contextTotal D) n :=
+  congrArg (fun a => changeNerveMap (StrictSetRowTransport.total a) n) (R.restrictRow_eq D)
+
+/-- The pairwise action is the coherent named restriction on every original
+raw path edge and comparison. -/
+abbrev contextPaths (n : ℕ) :=
+  NamedContext.contextPathTransport D (namedContextArrow R) n
+
+/-- The named raw path evaluation gives the actual retained context transport
+on complete chains and their comparisons. -/
+abbrev contextNerve_naturality (n : ℕ) :=
+  NamedContext.contextPathNaturality D (namedContextArrow R) n
 
 /-- The specified gluing iso is transported by the actual context functor. -/
 def contextNerve_segal (n : ℕ) :
     R.contextNerve D (n + 2) ⋙ (changeNerveSegalStep (TotalCategory (semantics R.small D)) n).functor ≅
       (changeNerveSegalStep (TotalCategory (semantics R.large D)) n).functor ⋙
-        changeNervePairMap (R.contextTotal D) n :=
-  changeNerveSegalStep_naturality (R.contextTotal D) n
+        changeNervePairMap (R.contextTotal D) n := by
+  rw [R.contextNerve_eq D (n + 2)]
+  exact changeNerveSegalStep_naturality (R.contextTotal D) n
 
 /-- Every face and degeneracy, including those composing noninvertible
 adjacent arrows, commutes with the actual supported restriction. -/
 theorem contextNerve_simplex {m n : SimplexCategory} (θ : m ⟶ n) :
     R.contextNerve D n.len ⋙ changeNerveSimplexMap (TotalCategory (semantics R.small D)) θ =
-      changeNerveSimplexMap (TotalCategory (semantics R.large D)) θ ⋙ R.contextNerve D m.len :=
-  changeNerveMap_simplex (R.contextTotal D) θ
+      changeNerveSimplexMap (TotalCategory (semantics R.large D)) θ ⋙ R.contextNerve D m.len := by
+  simpa only [R.contextNerve_eq] using changeNerveMap_simplex (R.contextTotal D) θ
 
 /-- The actual nominal coefficient and supported context transports
 commute on all finite chains and every comparison. -/
 def coefficientContextNerve (B : Type b) [Category.{bh} B] {Q Q' : B}
     (v : Q ⟶ Q') (n : ℕ) :
     coefficientNerve R.large D B v n ⋙ R.contextNerve D n ≅
-      R.contextNerve D n ⋙ coefficientNerve R.small D B v n :=
-  (changeNerveMapComp _ _ n).symm ≪≫
+      R.contextNerve D n ⋙ coefficientNerve R.small D B v n := by
+  rw [R.contextNerve_eq D n]
+  exact (changeNerveMapComp _ _ n).symm ≪≫
     changeNerveMapIso (eqToIso (R.coefficient_context_total D B v).symm) n ≪≫
     changeNerveMapComp _ _ n
 

@@ -47,10 +47,12 @@ def trimEdge : X ⟶ X :=
 def projectionEdge : X ⟶ Y :=
   ⟨collapseArrow, LiteralMixedFixedTargetHomExamples.projectionHom⟩
 
+/-- The first edge retains the first coordinate and resets the second. -/
 theorem trim_point (x : Bool × Bool) :
     statePoint I D trimEdge variableSort.val x = (x.1, false) :=
   toFixedHom_variable (𝟙 sourceTheory) D sourceModel sourceModel trimMaps trimPreserves variableSort x
 
+/-- The second edge projects to the retained first coordinate. -/
 theorem projection_point (x : Bool × Bool) :
     statePoint I D projectionEdge variableSort.val x = x.1 :=
   LiteralMixedFixedTargetHomExamples.projection_readout x

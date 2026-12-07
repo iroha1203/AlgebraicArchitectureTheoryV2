@@ -447,5 +447,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryCompositionReadout
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerveExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryNerveFaces
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveEvaluatedCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedContextRawPathCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSetFixedTheoryRawSegalTransport
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

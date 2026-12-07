@@ -174,6 +174,7 @@ private def model : (retained.large.obj 0).fixedModels D :=
     · exact Function.hfunext (by rfl) (fun n _ _ => nomatch n)
     · funext n; exact nomatch n⟩
 
+/-- The nonidentity arrow of the original context index. -/
 abbrev jump : (0 : J) ⟶ 1 := homOfLE (by decide)
 
 private theorem jumpTheory :
@@ -189,9 +190,10 @@ def originalArrow : Arrow (TotalCategory (semantics retained.large D)) :=
       rw [jumpTheory]
       exact (ClosedFixedTheory.eta D _).hom.app model⟩)
 
+/-- The original total arrow read in the primitive comparison presentation. -/
 abbrev originalRaw : RawChange retained.large D := (rawArrowEquiv retained.large D).symm originalArrow
 
-/-- Actual total context transport keeps the original nonvertical index, including the original retained state arrow. -/
+/-- The two original theory indices remain distinct after actual context restriction. -/
 theorem restricted_is_nonvertical :
     (arrow retained.small D (retained.restrictRaw D originalRaw)).left.base ≠
       (arrow retained.small D (retained.restrictRaw D originalRaw)).right.base := by

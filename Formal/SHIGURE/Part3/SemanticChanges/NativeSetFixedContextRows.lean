@@ -207,6 +207,7 @@ def smallContext : NamedContext S K := ⟨U, R.names, R.smallFixed⟩
 def largeContext : NamedContext S K :=
   ⟨V, fun i => retainedContextNames (inside i) (R.names i), R.largeFixed⟩
 
+/-- The retained context inclusion respects the chosen fixed names. -/
 theorem namedInclusion : R.smallContext ≤ R.largeContext := ⟨inside, fun _ => rfl⟩
 
 /-- The coherent diagram recovers precisely the already constructed pairwise row restriction. -/

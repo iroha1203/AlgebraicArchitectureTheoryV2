@@ -57,9 +57,11 @@ def lift (e : X ≃ A) (p : Y ≃ B) (L : A ⥤ B) :
     InducedCategory A e ⥤ InducedCategory B p :=
   inducedFunctor e ⋙ L ⋙ read p
 
+/-- Lifting the identity returns the identity on raw changes. -/
 theorem lift_id (e : X ≃ A) : lift e e (𝟭 A) = 𝟭 (InducedCategory A e) := by
   simp only [lift, Functor.id_comp, eval_read]
 
+/-- Lifting consecutive transports agrees with lifting their composite. -/
 theorem lift_comp (e : X ≃ A) (p : Y ≃ B) (q : Z ≃ C) (L : A ⥤ B) (M : B ⥤ C) :
     lift e p L ⋙ lift p q M = lift e q (L ⋙ M) := by
   calc
