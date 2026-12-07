@@ -1,0 +1,801 @@
+//! Stage B-4 パス 4 `triage`: 多源統合衝突トリアージ + 別名・文脈同値性解析（`computations.md §2.4`）。
+
+use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
+use crate::shigure_bridge::{
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
+    build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
+    handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
+    shigure_checks_to_ir, shigure_json_to_wire, slot_keys_to_missing_slots,
+};
+use crate::triage_aliases::run_triage_aliases;
+use crate::triage_lower::{
+    TriageLowerCtx, ir_rat_to_cost_lit, is_scalar_coord_ty, lower_triage_constraints,
+    scalar_from_value_or_bool,
+};
+use archsig_eval::resolve_target_snapshot;
+use archsig_ir::model::{FieldState, IrRat, IrSnapshot};
+use archsig_ir::store::{load_cached_response, load_evidence};
+use archsig_ir::{
+    BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError,
+    IrInvariant, IrResult, NextAction, ProofScopeKind, ProvenanceRef, ResponseEnvelope, Severity,
+    SourceLocation, UndeterminedCode, UnifiedIr, Verdict, WireJson, provenance_to_location,
+};
+use archsig_lang::ast::law::InvariantRole;
+use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::multisource::{
+    CandidateRecordSpec, CheckedMultisourceTask, MultisourceTaskSpec, SourcePresentationSpec,
+    SupportGoalFormula, SupportGoalSpec,
+};
+use archsig_shigure::ir::provenance::{MathClause, Provenance};
+use archsig_shigure::ir::revision::RevisionCoordSpec;
+use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
+use archsig_shigure::solve_multisource_task;
+use num_bigint::{BigInt, BigUint};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) use crate::triage_lower::scalar_to_ir_value;
+
+/// `archsig triage` 実行要求。
+#[derive(Clone, Debug, Default)]
+pub struct TriageRequest {
+    pub snapshot: Option<String>,
+    pub targets: Vec<String>,
+    pub aliases: bool,
+    pub correspondence: Option<String>,
+    pub exposes: Vec<String>,
+    pub context_closed: bool,
+}
+
+impl TriageRequest {
+    pub fn canonical_args(&self, snap_id: &str) -> String {
+        WireJson::obj([
+            ("snapshot", WireJson::Str(snap_id.to_owned())),
+            (
+                "targets",
+                WireJson::Arr(self.targets.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            ("aliases", WireJson::Bool(self.aliases)),
+            (
+                "correspondence",
+                self.correspondence
+                    .as_ref()
+                    .map_or(WireJson::Null, |c| WireJson::Str(c.clone())),
+            ),
+            (
+                "exposes",
+                WireJson::Arr(self.exposes.iter().cloned().map(WireJson::Str).collect()),
+            ),
+            ("context_closed", WireJson::Bool(self.context_closed)),
+        ])
+        .to_canonical_json_line()
+    }
+}
+
+/// 名前または `.name` 接尾辞から一意の宣言を引く。
+pub(crate) fn resolve_named_decl<'a, T>(
+    map: &'a BTreeMap<String, T>,
+    key: &str,
+    kind: &str,
+) -> IrResult<(&'a String, &'a T)> {
+    if let Some((k, v)) = map.get_key_value(key) {
+        return Ok((k, v));
+    }
+    let matches: Vec<(&String, &T)> = map
+        .iter()
+        .filter(|(q, _)| q.ends_with(&format!(".{key}")))
+        .collect();
+    match matches.as_slice() {
+        [(k, v)] => Ok((*k, *v)),
+        [] => Err(IrError::usage(
+            format!("unknown_{kind}"),
+            format!("unknown {kind} `{key}`"),
+        )),
+        _ => Err(IrError::usage(
+            format!("ambiguous_{kind}"),
+            format!("ambiguous {kind} `{key}`"),
+        )),
+    }
+}
+
+/// `archsig triage` コンパイル＆実行エントリポイント。
+pub fn compile_and_run_triage(
+    ctx: &CompileCtx<'_>,
+    req: &TriageRequest,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let snap_id =
+        resolve_target_snapshot(ctx.ir, req.snapshot.as_deref()).map_err(eval_err_to_ir)?;
+    for t in &req.targets {
+        resolve_named_decl(&ctx.ir.constraint_system.invariants, t, "target")?;
+    }
+    if let Some(c) = &req.correspondence {
+        resolve_named_decl(
+            &ctx.ir.correspondence_model.correspondences,
+            c,
+            "correspondence",
+        )?;
+    }
+    for e in &req.exposes {
+        resolve_named_decl(&ctx.ir.visibility_cover.exposes, e, "expose")?;
+    }
+
+    let canonical_args = req.canonical_args(&snap_id);
+    let cache_key = crate::shigure_bridge::make_cache_key(ctx, "triage", &canonical_args);
+    if !ctx.no_cache
+        && let Some(sd) = ctx.state_dir
+        && let Some(env) = load_cached_response(sd, &cache_key)?
+        && let Some(h) = &env.handle
+    {
+        let ev = load_evidence(sd, h)?;
+        return Ok((env, ev));
+    }
+
+    if req.aliases {
+        return run_triage_aliases(ctx, &snap_id, req, &cache_key, &canonical_args);
+    }
+    run_triage_multisource(ctx, &snap_id, req, &cache_key, &canonical_args)
+}
+
+fn run_triage_multisource(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    req: &TriageRequest,
+    cache_key: &archsig_ir::store::CommandCacheKey,
+    canonical_args: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let inputs_doc = WireJson::obj([
+        ("snapshot", WireJson::Str(snap_id.to_owned())),
+        (
+            "targets",
+            WireJson::Arr(req.targets.iter().cloned().map(WireJson::Str).collect()),
+        ),
+    ]);
+    let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
+        IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
+    })?;
+
+    let coeff_domain = match infer_snapshot_coeff_domain(snap) {
+        Ok(d) => d,
+        Err(detail) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::UnsupportedCoeffRing,
+                    detail,
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+
+    let cands = ctx
+        .ir
+        .candidate_family
+        .candidates_by_snapshot
+        .get(snap_id)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let costs = collect_field_observe_costs(ctx.ir);
+    let mut coord_domains: BTreeMap<String, BTreeSet<ScalarLit>> = BTreeMap::new();
+    let mut source_groups: BTreeMap<String, (ProvenanceRef, BTreeMap<String, ScalarLit>)> =
+        BTreeMap::new();
+    let mut source_locs: BTreeMap<String, SourceLocation> = BTreeMap::new();
+    let mut trusted_assignments: BTreeMap<String, ScalarLit> = BTreeMap::new();
+    let mut field_types: BTreeMap<String, ResolvedType> = BTreeMap::new();
+    let mut known_scalars: BTreeMap<String, ScalarLit> = BTreeMap::new();
+
+    for (subj_id, subj) in &snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            let coord = format!("{subj_id}.{fname}");
+            let ty = match fstate {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty.clone(),
+            };
+            if !is_scalar_coord_ty(&ty) {
+                continue;
+            }
+            field_types.insert(coord.clone(), ty.clone());
+            coord_domains.entry(coord.clone()).or_default();
+            if let FieldState::Known {
+                value, provenance, ..
+            } = fstate
+                && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
+            {
+                coord_domains
+                    .entry(coord.clone())
+                    .or_default()
+                    .insert(lit.clone());
+                trusted_assignments.insert(coord.clone(), lit.clone());
+                known_scalars.insert(coord.clone(), lit.clone());
+                let base_sid = format!(
+                    "observed:{}:{}",
+                    provenance.origin_mode.as_str(),
+                    provenance.origin_id
+                );
+                let sid =
+                    insert_source_assignment(&mut source_groups, &base_sid, provenance, coord, lit);
+                if let Some(loc) = provenance_to_location(provenance) {
+                    source_locs.insert(sid, loc);
+                }
+            }
+        }
+    }
+
+    let mut cand_specs = Vec::new();
+    let mut covered_missing_coords = BTreeSet::new();
+    let default_cost_rat = IrRat::from_i64(1);
+
+    for (idx, c) in cands.iter().enumerate() {
+        let coord = format!("{}.{}", c.subject, c.field);
+        let ty = field_types.get(&coord).cloned().unwrap_or(ResolvedType::Z);
+        let Some(lit) = scalar_from_value_or_bool(&c.value, &ty, &coeff_domain) else {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "candidate on non-scalar or domain-incompatible slot `{coord}` requires algebraic/triage extension"
+                    ),
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        };
+        covered_missing_coords.insert(coord.clone());
+        coord_domains
+            .entry(coord.clone())
+            .or_default()
+            .insert(lit.clone());
+        let base_sid = format!(
+            "candidate:{}:{}:{}",
+            c.from_snapshot,
+            c.provenance.origin_mode.as_str(),
+            c.provenance.origin_id
+        );
+        let src_id = insert_source_assignment(
+            &mut source_groups,
+            &base_sid,
+            &c.provenance,
+            coord.clone(),
+            lit.clone(),
+        );
+        if let Some(loc) = provenance_to_location(&c.provenance) {
+            source_locs.insert(src_id.clone(), loc);
+        }
+        let subj_tq = snap
+            .subjects
+            .get(&c.subject)
+            .map_or("", |s| s.type_qname.as_str());
+        let cost_rat = costs.lookup(subj_tq, &c.field).unwrap_or(&default_cost_rat);
+        cand_specs.push(CandidateRecordSpec {
+            id: format!("cand_{idx}_{}", c.provenance.origin_id),
+            coord: coord.clone(),
+            value: lit,
+            cost: ir_rat_to_cost_lit(cost_rat, &coeff_domain),
+            origin: provenance_to_source_ref(&c.provenance),
+            verified_actual_value: known_scalars.get(&coord).cloned(),
+        });
+    }
+
+    coord_domains.retain(|coord, dom| {
+        if dom.is_empty() {
+            return false;
+        }
+        if matches!(field_types.get(coord), Some(ResolvedType::Bool)) {
+            if let Ok(z) = int_to_scalar(&BigInt::from(0), &coeff_domain) {
+                dom.insert(z);
+            }
+            if let Ok(o) = int_to_scalar(&BigInt::from(1), &coeff_domain) {
+                dom.insert(o);
+            }
+        }
+        true
+    });
+
+    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
+    let lowered = match lower_triage_constraints(&TriageLowerCtx {
+        ir: ctx.ir,
+        snap_id,
+        snap,
+        selected_invs: &selected_invs,
+        coeff_domain: &coeff_domain,
+        coord_domains: &coord_domains,
+        field_types: &field_types,
+        covered_missing_coords: &covered_missing_coords,
+        control: ctx.control,
+    }) {
+        Ok(l) => l,
+        Err(e) => {
+            return handle_eval_error(
+                ctx,
+                EvalErrorHandleArgs {
+                    command: "triage",
+                    canonical_args,
+                    cache_key: Some(cache_key),
+                    snap_id: Some(snap_id),
+                    backends_used: vec![BackendKind::Multisource],
+                    inputs_doc,
+                },
+                e,
+            );
+        }
+    };
+
+    if let Some(stop) = lowered.stop {
+        let slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &stop.missing_slots);
+        let actions = if stop.code == UndeterminedCode::ResourceLimitExceeded {
+            build_limit_actions_from_code(ctx.ir, stop.code, &stop.detail)
+        } else {
+            Vec::new()
+        };
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "triage",
+                canonical_args,
+                code: stop.code,
+                detail: stop.detail,
+                backends_used: vec![BackendKind::Multisource],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots: slots,
+                next_actions: actions,
+                inputs_doc,
+            },
+        );
+    }
+
+    let missing_slots = slot_keys_to_missing_slots(ctx.ir, snap_id, &lowered.missing_slots);
+    let undeclared_slots: Vec<String> = lowered
+        .missing_slots
+        .iter()
+        .map(|k| format!("{}.{}.{}", k.0, k.1, k.2))
+        .collect();
+
+    if coord_domains.is_empty() {
+        let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+        if !missing_slots.is_empty() && !has_ns_violations {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::UnobservedDependency,
+                    detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        let v = if has_ns_violations {
+            Verdict::Refuted
+        } else {
+            Verdict::Established
+        };
+        let next_actions = if has_ns_violations {
+            vec![NextAction::AskHuman {
+                gate: HumanGate::ConfirmObservation,
+                options: vec![
+                    "fix_snapshot_values".to_owned(),
+                    "discard_candidate".to_owned(),
+                ],
+                reason: "non-scalar required invariant violated in snapshot".to_owned(),
+            }]
+        } else {
+            Vec::new()
+        };
+        let summary = if has_ns_violations {
+            format!("triage ({snap_id}): non-scalar invariant violation detected")
+        } else {
+            format!("triage ({snap_id}): no scalar sources or candidates to triage")
+        };
+        return finalize_compute_outcome(
+            ctx,
+            Some(cache_key),
+            ComputeOutcomeArgs {
+                command: "triage",
+                canonical_args,
+                verdict: v,
+                interrupt_kind: None,
+                summary,
+                findings: lowered.non_scalar_violations,
+                candidates: Vec::new(),
+                missing_slots,
+                next_actions,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                backends_used: vec![BackendKind::Multisource],
+                applicability_satisfied: true,
+                bounded: false,
+                vacuously_true_empty_fiber: false,
+                reevaluation_verified: true,
+                caveat: "non-scalar invariant evaluation over empty scalar space".to_owned(),
+                applicability_checks: Vec::new(),
+                certificates: BTreeMap::new(),
+                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                inputs_doc,
+            },
+        );
+    }
+
+    let coords: Vec<RevisionCoordSpec> = coord_domains
+        .into_iter()
+        .map(|(id, vals)| RevisionCoordSpec {
+            id,
+            domain_values: vals.into_iter().collect(),
+        })
+        .collect();
+
+    let sources: Vec<SourcePresentationSpec> = source_groups
+        .into_iter()
+        .map(|(source_id, (prov, assignments))| SourcePresentationSpec {
+            source_id,
+            origin: provenance_to_source_ref(&prov),
+            assignments,
+            forbidden_values: Vec::new(),
+            extra_constraints: Vec::new(),
+        })
+        .collect();
+
+    let support_goal =
+        if missing_slots.is_empty() && !cand_specs.is_empty() && !lowered.constraints.is_empty() {
+            Some(SupportGoalSpec {
+                trusted_assignments,
+                candidates: cand_specs,
+                goal: SupportGoalFormula::AllConstraints(lowered.constraints.clone()),
+                expected_truth: true,
+                check_post_adoption_stability: true,
+            })
+        } else {
+            None
+        };
+
+    let mut prov = Provenance::new(
+        ctx.ir
+            .object_model
+            .origins
+            .values()
+            .map(provenance_to_source_ref)
+            .collect(),
+        vec![MathClause::AatCh19Thm19Dot9, MathClause::AatCh19Prop19Dot2],
+    );
+    if prov.origins.is_empty() {
+        prov.origins
+            .push(provenance_to_source_ref(&snap.provenance));
+    }
+
+    let spec = MultisourceTaskSpec {
+        name: format!("triage_{snap_id}"),
+        coeff_domain,
+        coords,
+        background_constraints: lowered.constraints,
+        sources,
+        support_goal,
+        max_sources_subset_steps: ctx.ir.limits.max_subset_steps,
+        max_results: ctx.ir.limits.max_enum_points,
+        provenance: prov,
+        undeclared_unobserved_slots: Vec::new(),
+    };
+
+    let checked = match CheckedMultisourceTask::validate(spec) {
+        Ok(c) => c,
+        Err(e) => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("multisource task validation failed: {e:?}"),
+                    backends_used: vec![BackendKind::Multisource],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    };
+
+    let outcome =
+        match run_shigure_guarded(ctx.ir, ctx.control, || solve_multisource_task(&checked)) {
+            Ok(o) => o,
+            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                return finalize_interrupted(
+                    ctx,
+                    "triage",
+                    canonical_args,
+                    signal,
+                    detail,
+                    vec![BackendKind::Multisource],
+                    inputs_doc,
+                );
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
+
+    if let archsig_shigure::ir::result::Verdict::Undetermined(reason) = &outcome.verdict {
+        let (code, detail, acts) = map_silence_reason(reason);
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "triage",
+                canonical_args,
+                code,
+                detail,
+                backends_used: vec![BackendKind::Multisource],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions: acts,
+                inputs_doc,
+            },
+        );
+    }
+
+    let has_ns_violations = !lowered.non_scalar_violations.is_empty();
+    let verdict = if has_ns_violations {
+        Verdict::Refuted
+    } else {
+        map_shigure_verdict(&outcome.verdict)
+    };
+    if !missing_slots.is_empty() && verdict != Verdict::Refuted {
+        return finalize_undetermined_outcome(
+            ctx,
+            Some(cache_key),
+            UndeterminedOutcomeArgs {
+                command: "triage",
+                canonical_args,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: format!("unobserved target slots: {}", undeclared_slots.join(", ")),
+                backends_used: vec![BackendKind::Multisource],
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
+    }
+    let mut findings = lowered.non_scalar_violations;
+    let mut candidates_out = Vec::new();
+    let mut certificates = BTreeMap::new();
+
+    if let Some(detail) = &outcome.multisource {
+        certificates.insert(
+            "multisource".to_owned(),
+            shigure_json_to_wire(&detail.to_json()),
+        );
+        for (i, conflict) in detail.minimal_conflict_sets.iter().enumerate() {
+            let locs = conflict
+                .iter()
+                .filter_map(|sid| source_locs.get(sid).cloned())
+                .collect();
+            findings.push(Finding {
+                id: format!("triage.conflict.{i}"),
+                kind: FindingKind::Conflict,
+                severity: Severity::Blocking,
+                code: "multisource_conflict".to_owned(),
+                title: format!("minimal conflict among sources: {}", conflict.join(", ")),
+                detail: WireJson::obj([(
+                    "sources",
+                    WireJson::Arr(conflict.iter().cloned().map(WireJson::Str).collect()),
+                )]),
+                locations: locs,
+            });
+        }
+        for (i, item) in detail.triage_items.iter().enumerate() {
+            let mut locs: Vec<SourceLocation> = Vec::new();
+            for sid in &item.source_ids {
+                if let Some(sl) = source_locs.get(sid).cloned().or_else(|| {
+                    ctx.ir
+                        .object_model
+                        .origins
+                        .get(sid)
+                        .and_then(provenance_to_location)
+                }) && !locs.contains(&sl)
+                {
+                    locs.push(sl);
+                }
+            }
+            if locs.is_empty() {
+                for tl in &item.locations {
+                    if let Some(sl) = source_locs.get(&tl.source).cloned().or_else(|| {
+                        ctx.ir
+                            .object_model
+                            .origins
+                            .get(&tl.source)
+                            .and_then(provenance_to_location)
+                    }) && !locs.contains(&sl)
+                    {
+                        locs.push(sl);
+                    }
+                }
+            }
+            findings.push(Finding {
+                id: format!("triage.item.{i}"),
+                kind: FindingKind::Conflict,
+                severity: Severity::Warning,
+                code: item.kind.clone(),
+                title: item.reason.clone(),
+                detail: shigure_json_to_wire(&item.to_json()),
+                locations: locs,
+            });
+        }
+        if let Some(sg) = &detail.support_goal {
+            for sup in &sg.minimal_supports {
+                candidates_out.push(CandidateEntry {
+                    index: candidates_out.len(),
+                    kind: "minimal_support".to_owned(),
+                    label: sup.support.join(", "),
+                    cost: sup.total_cost.clone(),
+                    payload: WireJson::obj([
+                        (
+                            "support",
+                            WireJson::Arr(sup.support.iter().cloned().map(WireJson::Str).collect()),
+                        ),
+                        ("stability_verified", WireJson::Bool(sup.stability_verified)),
+                    ]),
+                });
+            }
+        }
+    }
+
+    let next_actions = if verdict == Verdict::Refuted {
+        vec![NextAction::AskHuman {
+            gate: HumanGate::ConfirmObservation,
+            options: vec!["adopt_source".to_owned(), "discard_candidate".to_owned()],
+            reason: "resolve conflicting provenance sources detected by triage".to_owned(),
+        }]
+    } else {
+        Vec::new()
+    };
+
+    finalize_compute_outcome(
+        ctx,
+        Some(cache_key),
+        ComputeOutcomeArgs {
+            command: "triage",
+            canonical_args,
+            verdict,
+            interrupt_kind: None,
+            summary: format!(
+                "triage ({snap_id}): {} (conflicts: {}, candidates: {})",
+                verdict.as_str(),
+                outcome
+                    .multisource
+                    .as_ref()
+                    .map_or(0, |d| d.minimal_conflict_sets.len()),
+                candidates_out.len()
+            ),
+            findings,
+            candidates: candidates_out,
+            missing_slots,
+            next_actions,
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: vec![BackendKind::Multisource],
+            applicability_satisfied: true,
+            bounded: false,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: outcome
+                .multisource
+                .as_ref()
+                .is_some_and(|d| d.minimal_conflicts_verified),
+            caveat: "exact finite-support multisource consistency and hitting-set triage"
+                .to_owned(),
+            applicability_checks: shigure_checks_to_ir(&outcome.applicability),
+            certificates,
+            reevaluation_doc: WireJson::obj([(
+                "checked",
+                WireJson::Bool(
+                    outcome
+                        .multisource
+                        .as_ref()
+                        .is_some_and(|d| d.minimal_conflicts_verified),
+                ),
+            )]),
+            inputs_doc,
+        },
+    )
+}
+
+fn infer_snapshot_coeff_domain(snap: &IrSnapshot) -> Result<CoeffDomain, String> {
+    let mut has_q = false;
+    let mut has_z = false;
+    let mut fps: BTreeSet<BigUint> = BTreeSet::new();
+    for subj in snap.subjects.values() {
+        for fstate in subj.fields.values() {
+            let ty = match fstate {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+            };
+            match ty {
+                ResolvedType::Q => has_q = true,
+                ResolvedType::Z => has_z = true,
+                ResolvedType::Fp(p) => {
+                    fps.insert(p.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+    if fps.len() > 1 || (!fps.is_empty() && (has_q || has_z)) {
+        return Err("mixed finite-field and integer/rational scalar types".to_owned());
+    }
+    if has_q && has_z {
+        return Err("mixed Z and Q scalar types across multisource coordinates".to_owned());
+    }
+    if let Some(p) = fps.into_iter().next() {
+        return Ok(CoeffDomain::Fp(p));
+    }
+    if has_q {
+        return Ok(CoeffDomain::Q);
+    }
+    Ok(CoeffDomain::Z)
+}
+
+fn insert_source_assignment(
+    groups: &mut BTreeMap<String, (ProvenanceRef, BTreeMap<String, ScalarLit>)>,
+    base_sid: &str,
+    prov: &ProvenanceRef,
+    coord: String,
+    lit: ScalarLit,
+) -> String {
+    let key = (0usize..)
+        .map(|idx| {
+            if idx == 0 {
+                base_sid.to_owned()
+            } else {
+                format!("{base_sid}#{idx}")
+            }
+        })
+        .find(|k| !groups.get(k).is_some_and(|g| g.1.contains_key(&coord)))
+        .unwrap_or_else(|| base_sid.to_owned());
+    let entry = groups
+        .entry(key.clone())
+        .or_insert_with(|| (prov.clone(), BTreeMap::new()));
+    entry.1.insert(coord, lit);
+    key
+}
+
+fn collect_triage_invariants<'a>(
+    ir: &'a UnifiedIr,
+    req: &TriageRequest,
+) -> IrResult<Vec<&'a IrInvariant>> {
+    if !req.targets.is_empty() {
+        let mut out = Vec::with_capacity(req.targets.len());
+        for t in &req.targets {
+            let (_, inv) = resolve_named_decl(&ir.constraint_system.invariants, t, "target")?;
+            out.push(inv);
+        }
+        return Ok(out);
+    }
+    Ok(ir
+        .constraint_system
+        .invariants
+        .values()
+        .filter(|inv| inv.role == InvariantRole::Required)
+        .collect())
+}
