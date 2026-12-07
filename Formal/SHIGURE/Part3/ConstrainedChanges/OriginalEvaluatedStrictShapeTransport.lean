@@ -25,6 +25,7 @@ private abbrev originalEndpoint := basedDiagramRecordEndpointFamily anchor M H r
 private abbrev originalFixedAt (S : B) : K ⥤ M.obj (.mk S) :=
   fixed ⋙ Cat.Hom.toFunctor (M.map (Quiver.Hom.toLoc (anchor.arrow S)))
 
+/-- Retain the original groupoid on admitted records at the current coefficient. -/
 local instance originalStrictRecordGroupoid (S : B) : Groupoid (H.obj (.mk S)) :=
   @Groupoid.ofIsGroupoid (H.obj (.mk S)) (Cat.str (H.obj (.mk S))) inferInstance
 
@@ -36,6 +37,7 @@ variable (E : B ⥤ Type e) (W : B ⥤ Type w)
 private abbrev originalEvaluated :=
   twoPullbackFamily _ _ _ evaluation selector
 
+/-- Evaluate the original strict display without forgetting the selector. -/
 private def originalStrictEquivalence (S : B) :=
   nativeJointEvaluatedPresentation
     (originalDiagramGivenStrictification ι (originalFixedAt anchor M fixed S)
@@ -50,6 +52,7 @@ private abbrev restrictedStrictCat (S : B) := Cat.of (CategoricalPullback
   ((originalBasedShapeGivenStrictification anchor M ι fixed H readout ι' L l square hinj' S).functor ⋙
     evaluation.app S) (selector.app S))
 
+/-- Evaluate the shape-restricted strict display over the same original witness category. -/
 private def restrictedStrictEquivalence (S : B) :
     (restrictedStrictCat anchor M ι fixed H readout ι' L l square hinj' E W evaluation selector S :
       Type _) ≌
@@ -70,6 +73,24 @@ def originalEvaluatedStrictShapeTransport :=
       (restrictedStrictCat anchor M ι fixed H readout ι' L l square hinj' E W evaluation selector)
       (restrictedStrictEquivalence anchor M ι fixed H readout ι' L l square hinj'
         E W evaluation selector))
+
+/-- Use the original endpoint groupoid to compare its two presentations. -/
+local instance originalStrictEndpointGroupoid (S : B) :
+    Groupoid ((originalEndpoint anchor M ι fixed H readout).obj (.mk S)) :=
+  let left : H.obj (.mk S) ⥤ (diagramGroupoidFamily M K).obj (.mk S) :=
+    (readout.comp (diagramRestrictionFamilyComparison M J ι)).app S
+  let right : Discrete PUnit.{1} ⥤ (diagramGroupoidFamily M K).obj (.mk S) :=
+    (basedCompletionRealizationPoint anchor (diagramGroupoidFamily M K) (Core.mk fixed)).app S
+  categoricalPullbackGroupoid left right
+
+/-- The coefficient-indexed strict transport uses the public strict selector
+shape restriction on the same admitted completion, evaluation and selector. -/
+theorem originalEvaluatedStrictShapeTransport_app (S : B) :
+    (originalEvaluatedStrictShapeTransport anchor M ι fixed H readout hinj ι' L l square hinj'
+      E W evaluation selector).app S =
+    (givenCompletionSelectorShapeRestriction ι (originalFixedAt anchor M fixed S)
+      (originalDiagramRecordCompletionReader ι (originalFixedAt anchor M fixed S) (readout.app S))
+      ι' L l square hinj hinj' (evaluation.app S) (selector.app S)).functor := rfl
 
 end SHIGURE.ConstrainedChanges
 end

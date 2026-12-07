@@ -13,6 +13,7 @@ private def spanFixedShapeSquare :
     spanShape ⋙ 𝟭 WalkingParallelPair ≅ (𝟭 WalkingSpan) ⋙ spanShape :=
   Functor.rightUnitor spanShape ≪≫ (Functor.leftUnitor spanShape).symm
 
+/-- Use the original admitted record groupoid of the restricted Copying span. -/
 local instance spanAdmittedIsGroupoid (S : Coefficients) : IsGroupoid (admitted.obj (.mk S)) :=
   inferInstanceAs (IsGroupoid
     ((show ObjectProperty (NativeDecoratedTransport.Records

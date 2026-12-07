@@ -222,6 +222,7 @@ variable {B : Type b} [Category.{hb} B] (anchor : CompletionCoefficientAnchor B)
   [∀ S : B, IsGroupoid (H.obj (.mk S))]
   (readout : FamilyComparison H (diagramGroupoidFamily M J))
 
+/-- Use the original admitted-record groupoid in the coefficient-indexed shape comparison. -/
 local instance originalCompletionShapeRecordGroupoid (S : B) : Groupoid (H.obj (.mk S)) :=
   @Groupoid.ofIsGroupoid (H.obj (.mk S)) (Cat.str (H.obj (.mk S))) inferInstance
 

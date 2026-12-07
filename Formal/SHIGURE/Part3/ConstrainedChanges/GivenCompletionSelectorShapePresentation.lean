@@ -60,6 +60,83 @@ def givenCompletionSelectorPresentation :=
       (givenCompletionPresentedRecords ι fixed records F δ) hinj evaluation selector).symm
 
 end Presentation
+
+section PublicShapePresentation
+variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
+  {A : Type a} [Category.{ha} A] (ι : K ⥤ J)
+
+/-- Successive fixed changes compose the two fixed comparisons on the same diagram. -/
+private def diagramCompletionChangeFixedSequence {d d' d'' : K ⥤ A}
+    (δ : d ≅ d') (ε : d' ≅ d'') :
+    diagramCompletionChangeFixed ι δ ⋙ diagramCompletionChangeFixed ι ε ≅
+      diagramCompletionChangeFixed ι (δ ≪≫ ε) :=
+  NatIso.ofComponents (fun x => CategoricalPullback.mkIso (Iso.refl _) (Iso.refl _) (by
+    simp only [CategoryTheory.Functor.map_id, Iso.refl_hom, Category.id_comp, Category.comp_id]
+    change x.iso.hom ≫ ((Core.isoMk δ).hom ≫ (Core.isoMk ε).hom) =
+      (x.iso.hom ≫ (Core.isoMk δ).hom) ≫ (Core.isoMk ε).hom
+    exact (Category.assoc _ _ _).symm)) (by
+      intro x y f
+      apply CategoricalPullback.hom_ext
+      · change f.fst ≫ 𝟙 _ = 𝟙 _ ≫ f.fst
+        rw [Category.comp_id, Category.id_comp]
+      · exact Subsingleton.elim _ _)
+
+variable {J' : Type j'} [Category.{hj'} J'] {K' : Type k'} [Category.{hk'} K']
+  (ι' : K' ⥤ J') (L : J' ⥤ J) (l : K' ⥤ K) (square : l ⋙ ι ≅ ι' ⋙ L)
+  (fixed : K ⥤ A) {B : Type b} [Category.{hb} B] (F : A ≌ B)
+  {fixed' : K ⥤ B} (δ : fixed ⋙ F.functor ≅ fixed')
+
+/-- The comparison for the retained fixed diagram is the shape associator
+followed by whiskering the originally specified comparison. -/
+def givenCompletionRestrictedPresentationComparison : (l ⋙ fixed) ⋙ F.functor ≅ l ⋙ fixed' :=
+  Functor.associator l fixed F.functor ≪≫ Functor.isoWhiskerLeft l δ
+
+private def publicDiagramPresentationShapeComparison :
+    diagramCompletionShapeRestriction ι ι' L l square fixed ⋙
+        (actualDiagramPresentationEquivalence ι' (l ⋙ fixed) F
+          (givenCompletionRestrictedPresentationComparison l fixed F δ)).functor ≅
+      (actualDiagramPresentationEquivalence ι fixed F δ).functor ⋙
+        diagramCompletionShapeRestriction ι ι' L l square fixed' :=
+  let shape := diagramCompletionShapeRestriction ι ι' L l square fixed
+  let presentedShape := diagramCompletionShapeRestriction ι ι' L l square fixed'
+  let smallerNative := diagramCompletionPostcompose ι' (l ⋙ fixed) F.functor
+  let native := diagramCompletionPostcompose ι fixed F.functor
+  let adjust := diagramCompletionChangeFixed ι' (Functor.associator l fixed F.functor)
+  let changeFixed := diagramCompletionChangeFixed ι' (Functor.isoWhiskerLeft l δ)
+  let originalChangeFixed := diagramCompletionChangeFixed ι δ
+  let splitFixed := diagramCompletionChangeFixedSequence ι' (Functor.associator l fixed F.functor)
+    (Functor.isoWhiskerLeft l δ)
+  Functor.isoWhiskerLeft shape
+      (actualDiagramPresentationNativeComparison ι' (l ⋙ fixed) F
+        (givenCompletionRestrictedPresentationComparison l fixed F δ) ≪≫
+      Functor.isoWhiskerLeft smallerNative splitFixed.symm) ≪≫
+    (Functor.associator shape smallerNative (adjust ⋙ changeFixed)).symm ≪≫
+    (Functor.associator (shape ⋙ smallerNative) adjust changeFixed).symm ≪≫
+    actualDiagramPresentationShapeComparison ι ι' L l square fixed F δ ≪≫
+    (Functor.associator native originalChangeFixed presentedShape).symm ≪≫
+    Functor.isoWhiskerRight (actualDiagramPresentationNativeComparison ι fixed F δ).symm presentedShape
+
+variable {C : Type c} [Groupoid.{hc} C] (records : C ⥤ DiagramCompletion ι fixed)
+
+/-- Compare the actual public shape-then-presentation and presentation-then-shape
+record readers, including the fixed identifications created by both public operations. -/
+def givenCompletionPublicPresentedRecordsShape :
+    givenCompletionPresentedRecords ι' (l ⋙ fixed)
+        (givenCompletionRestrictedRecords ι fixed records ι' L l square) F
+        (givenCompletionRestrictedPresentationComparison l fixed F δ) ≅
+      givenCompletionRestrictedRecords ι fixed'
+        (givenCompletionPresentedRecords ι fixed records F δ) ι' L l square :=
+  let shape := diagramCompletionShapeRestriction ι ι' L l square fixed
+  let presentedShape := diagramCompletionShapeRestriction ι ι' L l square fixed'
+  let smallerPublic := (actualDiagramPresentationEquivalence ι' (l ⋙ fixed) F
+    (givenCompletionRestrictedPresentationComparison l fixed F δ)).functor
+  let wholePublic := (actualDiagramPresentationEquivalence ι fixed F δ).functor
+  Functor.associator records shape smallerPublic ≪≫
+    Functor.isoWhiskerLeft records (publicDiagramPresentationShapeComparison ι ι' L l square fixed F δ) ≪≫
+    (Functor.associator records wholePublic presentedShape).symm
+
+end PublicShapePresentation
+
 end SHIGURE.ConstrainedChanges
 end
 
@@ -81,6 +158,7 @@ variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
 
 private abbrev strictInclusion := (IsStrictDiagramCompletion ι fixed).ι
 
+/-- Change the completion gluing by the actual comparison while retaining the original record. -/
 private def changeGivenCompletionDisplay (comparison : records₀ ≅ records₁) :
     GivenCompletionStrictDisplay ι fixed records₀ ⥤
       GivenCompletionStrictDisplay ι fixed records₁ :=
@@ -92,6 +170,7 @@ private def changeGivenCompletionDisplay (comparison : records₀ ≅ records₁
 variable {E : Type v} [Category.{hv} E] {W : Type w} [Category.{hw} W]
     (evaluation : C ⥤ E) (selector : W ⥤ E)
 
+/-- The strict completion display paired with the original evaluation and selector. -/
 abbrev givenCompletionSelectorDisplay (records : C ⥤ DiagramCompletion ι fixed) :=
   CategoricalPullback (CategoricalPullback.π₁ records (strictInclusion ι fixed) ⋙ evaluation) selector
 
@@ -202,7 +281,7 @@ Both sides retain the H-record, its evaluation and the independent witness. -/
 def givenCompletionStrictSelectorShapePresentation
     {B : Type b} [Category.{hb} B] (F : A ≌ B) {fixed' : K ⥤ B} (δ : fixed ⋙ F.functor ≅ fixed') :=
   givenCompletionSelectorRecordComparison ι' (l ⋙ fixed') evaluation selector
-    (givenCompletionPresentedRecords_shape ι fixed records F δ ι' L l shape)
+    (givenCompletionPublicPresentedRecordsShape ι ι' L l shape fixed F δ records)
 
 variable {J'' : Type j''} [Category.{hj''} J''] {K'' : Type k''} [Category.{hk''} K'']
   (ι'' : K'' ⥤ J'') (L' : J'' ⥤ J') (l' : K'' ⥤ K') (shape' : l' ⋙ ι' ≅ ι'' ⋙ L')
@@ -229,7 +308,13 @@ end
 
 end
 
-/-! # Pasting the actual displayed shape and meaning transitions -/
+/-! # Pasting the actual displayed shape and meaning transitions
+
+The two public operations end at displays with different completion readers.
+The record comparison changes the gluing using the actual comparison of
+those readers. Their shared evaluation controls restoration and keeps the
+original record and selector throughout the pasting.
+-/
 
 section
 
@@ -238,6 +323,7 @@ noncomputable section
 namespace SHIGURE.ConstrainedChanges
 open CategoryTheory CategoryTheory.Limits
 
+/-- Cancel the intermediate strict display using its counit before restoring the last display. -/
 private def evaluateRestoreComposition
     {T : Type t} [Category.{ht} T] {X : Type x} [Category.{hx} X]
     {Y : Type y} [Category.{hy} Y] {Z : Type z} [Category.{hz} Z]
@@ -272,6 +358,7 @@ local notation "rightDisplay" =>
 local notation "compareDisplay" =>
   givenCompletionSelectorRecordComparison ι fixed evaluation selector actualComparison
 
+/-- Insert the comparison into the strict gluing, then compare restoration along the two routes. -/
 private def actualSelectorDisplayPasting :
     ((original.trans shaped.symm).functor ⋙ (shaped.trans (leftDisplay).symm).functor) ⋙ compareDisplay ≅
       (original.trans presented.symm).functor ⋙ (presented.trans (rightDisplay).symm).functor :=
@@ -297,14 +384,24 @@ variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
 route first restricts shape and then presents the smaller diagram. The
 right route presents the original diagram and then restricts it. The
 specified shape/meaning comparison aligns the two actual final displays. -/
-def givenCompletionStrictSelectorShapePresentationPasting :=
+def givenCompletionStrictSelectorShapePresentationPasting :
+    ((givenCompletionSelectorShapeRestriction ι fixed records ι' L l shape
+        hinj hinj' evaluation selector).functor ⋙
+      (givenCompletionSelectorPresentation ι' (l ⋙ fixed)
+        (givenCompletionRestrictedRecords ι fixed records ι' L l shape) F
+        (givenCompletionRestrictedPresentationComparison l fixed F δ) hinj' evaluation selector).functor) ⋙
+        givenCompletionStrictSelectorShapePresentation ι fixed records evaluation selector ι' L l shape F δ ≅
+    (givenCompletionSelectorPresentation ι fixed records F δ hinj evaluation selector).functor ⋙
+      (givenCompletionSelectorShapeRestriction ι fixed'
+        (givenCompletionPresentedRecords ι fixed records F δ) ι' L l shape
+        hinj hinj' evaluation selector).functor :=
   actualSelectorDisplayPasting evaluation selector
     (givenCompletionSelectorStrictification ι fixed records hinj evaluation selector)
     (givenCompletionSelectorStrictification ι' (l ⋙ fixed)
       (givenCompletionRestrictedRecords ι fixed records ι' L l shape) hinj' evaluation selector)
     (givenCompletionSelectorStrictification ι fixed'
       (givenCompletionPresentedRecords ι fixed records F δ) hinj evaluation selector)
-    ι' (l ⋙ fixed') (givenCompletionPresentedRecords_shape ι fixed records F δ ι' L l shape) hinj'
+    ι' (l ⋙ fixed') (givenCompletionPublicPresentedRecordsShape ι ι' L l shape fixed F δ records) hinj'
 
 section UnitsAndComposition
 variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
@@ -314,6 +411,7 @@ variable {J : Type j} [Category.{hj} J] {K : Type k} [Category.{hk} K]
   {E : Type e} [Category.{he} E] {W : Type w} [Category.{hw} W]
   (evaluation : C ⥤ E) (selector : W ⥤ E)
 
+/-- Compare the aligned identity reader with the original through the original unit. -/
 private def actualSelectorDisplayUnit {R : C ⥤ DiagramCompletion ι fixed} (comparison : R ≅ records) :=
   let original := givenCompletionSelectorStrictification ι fixed records hinj evaluation selector
   let same := givenCompletionSelectorStrictification ι fixed R hinj evaluation selector
@@ -336,9 +434,11 @@ def givenCompletionStrictSelectorPresentationUnit :=
   actualSelectorDisplayUnit ι fixed records hinj evaluation selector
     (givenCompletionPresentedRecords_identity ι fixed records)
 
+/-- Use the same evaluated strictification as the source of every comparison. -/
 private abbrev rawStrictReader :=
   givenCompletionSelectorStrictification ι fixed records hinj evaluation selector
 
+/-- Compare the composite reader with two successive restorations via the intermediate counit. -/
 private def actualSelectorDisplayComposition {J' : Type j'} [Category.{hj'} J']
     {K' : Type k'} [Category.{hk'} K'] (ι' : K' ⥤ J') {A' : Type b} [Category.{hb} A']
     (fixed' : K' ⥤ A') {R T : C ⥤ DiagramCompletion ι' fixed'} (comparison : R ≅ T)

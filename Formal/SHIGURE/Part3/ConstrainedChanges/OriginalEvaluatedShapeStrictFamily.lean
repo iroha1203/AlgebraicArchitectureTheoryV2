@@ -26,9 +26,11 @@ local notation "endpoint" => basedDiagramRecordEndpointFamily anchor M H readout
 private abbrev shapeFixedAt (S : B) : K ⥤ M.obj (.mk S) :=
   fixed ⋙ Cat.Hom.toFunctor (M.map (Quiver.Hom.toLoc (anchor.arrow S)))
 
+/-- Keep the original groupoid on admitted records at each test coefficient. -/
 local instance originalShapeRecordGroupoid (S : B) : Groupoid (H.obj (.mk S)) :=
   @Groupoid.ofIsGroupoid (H.obj (.mk S)) (Cat.str (H.obj (.mk S))) inferInstance
 
+/-- Keep the original groupoid structure on the endpoint record family. -/
 local instance originalShapeEndpointGroupoid (S : B) : Groupoid ((endpoint).obj (.mk S)) :=
   let left : H.obj (.mk S) ⥤ (diagramGroupoidFamily M K).obj (.mk S) :=
     (readout.comp (diagramRestrictionFamilyComparison M J ι)).app S

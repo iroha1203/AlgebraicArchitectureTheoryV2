@@ -87,6 +87,7 @@ def originalEvaluatedCompletionPresentationComposition :=
     (actualDiagramPresentationComposition ι (originalFixedAt anchor M fixed S)
       F delta G epsilon)
 
+/-- Use the original endpoint groupoid when displaying the same record and selector. -/
 local instance originalEndpointGroupoid (T : B) :
     Groupoid ((originalEndpoint anchor M ι fixed H readout).obj (.mk T)) :=
   let left : H.obj (.mk T) ⥤ (diagramGroupoidFamily M K).obj (.mk T) :=
