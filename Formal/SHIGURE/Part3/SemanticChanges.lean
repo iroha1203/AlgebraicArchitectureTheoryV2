@@ -508,5 +508,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedObservationEx
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingMixedObservationReadout
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

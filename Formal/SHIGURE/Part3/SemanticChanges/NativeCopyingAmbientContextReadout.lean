@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingAmbientContextCells
-import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingTotalCellReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 
 /-! # Equality transport of the actual native Copying context cells -/
 
@@ -15,7 +15,7 @@ variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
 
 private theorem isoHomTransport_eqToIso {C E : Type*} [Category* C] [Category* E]
     {L M : C ⥤ E} (same : L = M) : isoHomTransport (eqToIso same) :=
-  fun X => ⟨congrArg (fun F => F.obj X) same, eqToHom_app same X⟩
+  NativeCopyingTotalCellReadout.isoHomTransport_eqToIso same
 
 /-- Each whole context unit component is the transport of the original context equality. -/
 theorem contextUnit_transport (U : D.ClosedContextFamily) (R : Scheme.{u}ᵒᵖ) :

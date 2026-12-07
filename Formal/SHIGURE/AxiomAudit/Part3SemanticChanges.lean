@@ -71,6 +71,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedObservationEx
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedMixedTwoEdgeExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportBoolExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingMixedObservationReadout
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1141,7 +1142,14 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_rightUnitor,
   SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.isoHomTransport_unique,
   SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExamples.boolIdentity_transport,
-  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExamples.boolSwap_notTransport
+  SHIGURE.SemanticChanges.NativeCopyingTotalCellReadout.TransportExamples.boolSwap_notTransport,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.WholeCopyingMapSquare,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.WholeCopyingComparisonRecovery,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.WholeCopyingComparisonSquare,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContext_H_map_eq,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContextComparison_toArrowIso_eq,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.coefficientContext_allComparisons_mapArrow_eq,
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.MixedObservationExample.mixedPathsEvaluation_agrees
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

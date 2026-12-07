@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedChangeTransport
-import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingTotalCellReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingIsoHomTransportCoherence
 
 /-! # Lifting the original native transport cells to the actual fixed total category -/
 
@@ -53,10 +53,8 @@ theorem FixedTotal.liftNatIsoOfEquality_forget
   rfl
 
 private theorem eqToIso_transport {A B : Type*} [Category* A] [Category* B]
-    {F G : A ⥤ B} (same : F = G) : isoHomTransport (eqToIso same) := by
-  intro X
-  refine ⟨congrArg (fun H : A ⥤ B => H.obj X) same, ?_⟩
-  rw [eqToIso.hom, eqToHom_app]
+    {F G : A ⥤ B} (same : F = G) : isoHomTransport (eqToIso same) :=
+  NativeCopyingTotalCellReadout.isoHomTransport_eqToIso same
 
 /-- Paste two commutative squares between fixed and native functors without reducing their implementations. -/
 theorem FixedTotal.forgetComposite

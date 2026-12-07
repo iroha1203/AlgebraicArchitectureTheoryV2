@@ -228,4 +228,75 @@ theorem coefficientContext_app_eqToHom {U V : D.ClosedContextFamily} (inside : U
     ∃ p, (coefficientContextIso D inside b).hom.app X = eqToHom p :=
   coefficientContext_transport D inside b X
 
+/-- The coefficient/context component commutes with the whole original map. -/
+abbrev WholeCopyingMapSquare {C E : Type*} [Category* C] [Category* E]
+    {L M : C ⥤ E} (e : L ≅ M) (a : Arrow C) : Prop :=
+  L.map a.hom ≫ e.hom.app a.right = e.hom.app a.left ≫ M.map a.hom
+
+/-- Evaluating both independent endpoint comparisons recovers the original whole Arrow isomorphism. -/
+abbrev WholeCopyingComparisonRecovery {F G : TheorySemantics.{j,h,u+1,u+1} J}
+    {L M : TotalCategory F ⥤ TotalCategory G} (e : L ≅ M) (a : Arrow (TotalCategory F)) : Prop :=
+  (TotalComparison.ofArrowIso (F := G) (h := L.map a.hom) (h' := M.map a.hom)
+    (Arrow.isoOfNatIso e a)).toArrowIso = Arrow.isoOfNatIso e a
+
+/-- The two mixed routes preserve the original Arrow comparison and its two components. -/
+abbrev WholeCopyingComparisonSquare {C E : Type*} [Category* C] [Category* E]
+    {L M : C ⥤ E} (e : L ≅ M) {a a' : Arrow C} (g : a ⟶ a') : Prop :=
+  L.mapArrow.map g ≫ (Arrow.isoOfNatIso e a').hom =
+    (Arrow.isoOfNatIso e a).hom ≫ M.mapArrow.map g
+
+/-- Expose the state equation of the existing whole-map square at abstract native endpoints. -/
+private theorem mapSquare_readout {C E : Type*} [Category* C] [Category* E]
+    {L M : C ⥤ E} {e : L ≅ M} {a : Arrow C} (h : wholeMapStateSquare e a) :
+    WholeCopyingMapSquare e a := h
+
+/-- Expose the existing recovery equation before specializing either native row. -/
+private theorem comparisonRecovery_readout {F G : TheorySemantics.{j,h,u+1,u+1} J}
+    {L M : TotalCategory F ⥤ TotalCategory G} {e : L ≅ M} {a : Arrow (TotalCategory F)}
+    (h : wholeFunctorComparisonRecovery e a) : WholeCopyingComparisonRecovery e a := h
+
+/-- Expose the naturality equation of the existing whole comparison square. -/
+private theorem comparisonSquare_readout {C E : Type*} [Category* C] [Category* E]
+    {L M : C ⥤ E} {e : L ≅ M} {a a' : Arrow C} {g : a ⟶ a'} (h : wholeComparisonSquare e g) :
+    WholeCopyingComparisonSquare e g := h
+
+/-- The two transported images of the same original H satisfy the explicit state equation. -/
+theorem coefficientContext_H_map_eq {U V : D.ClosedContextFamily} (inside : U ≤ V)
+    {R S : Scheme.{u}ᵒᵖ} (b : R ⟶ S) (X : RawChange D V R) :
+    WholeCopyingMapSquare
+      (C := TotalCategory (D.copyingModels V R).toPseudoFunctor')
+      (E := TotalCategory (D.copyingModels U S).toPseudoFunctor')
+      (coefficientContextIso D inside b) (toArrow D V R X) :=
+  mapSquare_readout
+    (C := TotalCategory (D.copyingModels V R).toPseudoFunctor')
+    (E := TotalCategory (D.copyingModels U S).toPseudoFunctor')
+    (e := coefficientContextIso D inside b) (a := toArrow D V R X)
+    (coefficientContext_H D inside b X)
+
+/-- Evaluation of the recovered original comparison gives the whole mixed Arrow isomorphism. -/
+theorem coefficientContextComparison_toArrowIso_eq {U V : D.ClosedContextFamily} (inside : U ≤ V)
+    {R S : Scheme.{u}ᵒᵖ} (b : R ⟶ S) (X : RawChange D V R) :
+    WholeCopyingComparisonRecovery
+      (F := (D.copyingModels V R).toPseudoFunctor') (G := (D.copyingModels U S).toPseudoFunctor')
+      (coefficientContextIso D inside b) (toArrow D V R X) :=
+  comparisonRecovery_readout
+    (F := (D.copyingModels V R).toPseudoFunctor') (G := (D.copyingModels U S).toPseudoFunctor')
+    (e := coefficientContextIso D inside b) (a := toArrow D V R X)
+    (coefficientContextComparison_actual D inside b X)
+
+/-- Mixed transport commutes with every original whole Arrow comparison. -/
+theorem coefficientContext_allComparisons_mapArrow_eq {U V : D.ClosedContextFamily} (inside : U ≤ V)
+    {R S : Scheme.{u}ᵒᵖ} (b : R ⟶ S) {X Y : RawChange D V R}
+    (c : TotalComparison (D.copyingModels V R).toPseudoFunctor'
+      (toArrow D V R X).hom (toArrow D V R Y).hom) :
+    WholeCopyingComparisonSquare
+      (C := TotalCategory (D.copyingModels V R).toPseudoFunctor')
+      (E := TotalCategory (D.copyingModels U S).toPseudoFunctor')
+      (coefficientContextIso D inside b) c.toArrowIso.hom :=
+  comparisonSquare_readout
+    (C := TotalCategory (D.copyingModels V R).toPseudoFunctor')
+    (E := TotalCategory (D.copyingModels U S).toPseudoFunctor')
+    (e := coefficientContextIso D inside b) (g := c.toArrowIso.hom)
+    (coefficientContext_allComparisons D inside b c)
+
 end SHIGURE.SemanticChanges.NativeCopyingTotalConsumers
