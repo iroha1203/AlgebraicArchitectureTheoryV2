@@ -3,10 +3,12 @@
 use crate::poly_lower::provenance_to_source_ref;
 use archsig_common::canonical::Json as ShJson;
 use archsig_common::control::Control;
-use archsig_eval::{EvalError, SlotKey, slot_key_to_ir_type};
+pub(crate) use archsig_eval::{
+    EvalError, FieldObserveCosts, SlotKey, collect_field_observe_costs, slot_key_to_ir_type,
+};
 use archsig_ir::store::{
-    CommandCacheKey, StoredHandle, compute_handle_id, save_cached_response, save_evidence,
-    save_handle,
+    CommandCacheKey, StoredHandle, compute_handle_id, load_cached_response, load_evidence,
+    load_handle, save_cached_response, save_evidence, save_handle,
 };
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, HumanGate,
@@ -118,7 +120,7 @@ pub fn map_silence_reason(reason: &SilenceReason) -> (UndeterminedCode, String, 
             code,
             format!("unobserved dependencies remain: {}", slots.join(", ")),
             vec![NextAction::RunCommand {
-                command: "archsig plan-obs".to_owned(),
+                command: "archsig plan-obs --from <handle>".to_owned(),
                 reason: "missing slot(s) must be observed before definitive verification"
                     .to_owned(),
             }],
@@ -179,8 +181,75 @@ pub fn make_cache_key(
             ctx.ir.limits.to_json().canonical().as_bytes(),
         ),
         backend_version: COMPILER_BACKEND_VERSION.to_owned(),
-        source_freshness: ctx.source_freshness,
     }
+}
+
+/// 結果封筒生成前に確定するハンドル ID を計算する。
+pub fn compute_outcome_handle(
+    ctx: &CompileCtx<'_>,
+    command: &str,
+    canonical_args: &str,
+) -> String {
+    let limits_digest =
+        archsig_lang::lock::digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
+    compute_handle_id(command, &ctx.ir.ir_digest, canonical_args, &limits_digest)
+}
+
+/// 第 1 段コマンドキャッシュを参照し、ハンドル・証跡の双方が健全なら今回の `source_freshness` を反映して返す。
+/// 証跡または保存済みハンドルが欠損・破損している場合は `Ok(None)` へフォールバックして再計算・再保存する。
+pub fn try_load_cached_compute(
+    ctx: &CompileCtx<'_>,
+    cache_key: &CommandCacheKey,
+) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
+    if ctx.no_cache {
+        return Ok(None);
+    }
+    let Some(sd) = ctx.state_dir else {
+        return Ok(None);
+    };
+    let mut cached_env = match load_cached_response(sd, cache_key) {
+        Ok(Some(env)) => env,
+        Ok(None) => return Ok(None),
+        Err(e) if e.code == "symlink_rejected" => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    let Some(handle) = cached_env.handle.clone() else {
+        return Ok(None);
+    };
+    let stored = match load_handle(sd, &handle) {
+        Ok(s) => s,
+        Err(e) if e.code == "symlink_rejected" => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    let ev = match load_evidence(sd, &handle) {
+        Ok(e) => e,
+        Err(e) if e.code == "symlink_rejected" => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    if stored.ir_digest != ctx.ir.ir_digest || ev.ir_digest != ctx.ir.ir_digest {
+        return Ok(None);
+    }
+    if let Some(ps) = cached_env.proof_scope.as_mut() {
+        ps.source_freshness = ctx.source_freshness;
+    }
+    if stored
+        .envelope
+        .proof_scope
+        .as_ref()
+        .map(|p| p.source_freshness)
+        != Some(ctx.source_freshness)
+    {
+        save_handle(
+            sd,
+            &StoredHandle {
+                handle,
+                command: cached_env.command.clone(),
+                ir_digest: ctx.ir.ir_digest.clone(),
+                envelope: cached_env.clone(),
+            },
+        )?;
+    }
+    Ok(Some((cached_env, ev)))
 }
 
 pub struct ComputeOutcomeArgs<'a> {
@@ -206,22 +275,45 @@ pub struct ComputeOutcomeArgs<'a> {
     pub inputs_doc: WireJson,
 }
 
+fn resolve_next_actions_handles(
+    command: &str,
+    handle: &str,
+    actions: Vec<NextAction>,
+) -> Vec<NextAction> {
+    actions
+        .into_iter()
+        .map(|act| match act {
+            NextAction::RunCommand {
+                command: cmd,
+                reason,
+            } => {
+                let mut resolved = cmd.replace("<handle>", handle);
+                if command != "plan-obs"
+                    && (resolved == "archsig plan-obs"
+                        || resolved.starts_with("archsig plan-obs --snapshot "))
+                {
+                    resolved = format!("archsig plan-obs --from {handle}");
+                }
+                NextAction::RunCommand {
+                    command: resolved,
+                    reason,
+                }
+            }
+            other => other,
+        })
+        .collect()
+}
+
 /// 統一出力封筒 + `EvidenceDoc` を構築・検証し、ハンドルストアと第 1 段キャッシュへ保存する。
 pub fn finalize_compute_outcome(
     ctx: &CompileCtx<'_>,
     cache_key: Option<&CommandCacheKey>,
     args: ComputeOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let limits_digest =
-        archsig_lang::lock::digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
-    let handle = compute_handle_id(
-        args.command,
-        &ctx.ir.ir_digest,
-        args.canonical_args,
-        &limits_digest,
-    );
+    let handle = compute_outcome_handle(ctx, args.command, args.canonical_args);
     let exit_code = resolve_exit_code(args.verdict, args.interrupt_kind)?;
     let evidence_ref = format!(".archsig/evidence/{handle}.json");
+    let next_actions = resolve_next_actions_handles(args.command, &handle, args.next_actions);
 
     let envelope = ResponseEnvelope {
         format: RESPONSE_FORMAT.to_owned(),
@@ -235,7 +327,7 @@ pub fn finalize_compute_outcome(
         findings: args.findings,
         candidates: args.candidates,
         missing_slots: args.missing_slots,
-        next_actions: args.next_actions,
+        next_actions,
         proof_scope: Some(ProofScope {
             scope_kind: args.scope_kind,
             backends_used: args.backends_used,
@@ -411,6 +503,31 @@ pub(crate) fn build_adjust_limit_action(
     }
 }
 
+fn extract_observed_count_from_detail(detail: &str, cur: u64) -> u64 {
+    if let Some((before_exceeds, _)) = detail.split_once(" exceeds ")
+        && let Some(n) = before_exceeds
+            .split_whitespace()
+            .last()
+            .and_then(|tok| tok.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u64>().ok())
+        && n > cur
+    {
+        return n;
+    }
+    for (i, segment) in detail.split('`').enumerate() {
+        if i % 2 == 1 {
+            continue;
+        }
+        for tok in segment.split(|c: char| !c.is_ascii_digit()) {
+            if let Ok(n) = tok.parse::<u64>()
+                && n > cur
+            {
+                return n;
+            }
+        }
+    }
+    cur + 1
+}
+
 pub(crate) fn build_limit_actions_from_code(
     ir: &UnifiedIr,
     code: UndeterminedCode,
@@ -430,7 +547,8 @@ pub(crate) fn build_limit_actions_from_code(
     } else {
         ("max_enum_points", ir.limits.max_enum_points as u64)
     };
-    vec![build_adjust_limit_action(lname, cur, cur + 1)]
+    let obs = extract_observed_count_from_detail(detail, cur);
+    vec![build_adjust_limit_action(lname, cur, obs)]
 }
 
 /// 26 種の判定不能コードそれぞれに対して、具体的な回復・次手アクションを生成する。
@@ -752,133 +870,4 @@ pub(crate) fn handle_eval_error(
         }
         other => Err(eval_err_to_ir(other)),
     }
-}
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct FieldObserveCosts {
-    pub by_type_field: BTreeMap<(String, String), archsig_ir::model::IrRat>,
-}
-
-impl FieldObserveCosts {
-    pub fn lookup(&self, type_qname: &str, field: &str) -> Option<&archsig_ir::model::IrRat> {
-        if type_qname.is_empty() {
-            return None;
-        }
-        if let Some(c) = self
-            .by_type_field
-            .get(&(type_qname.to_owned(), field.to_owned()))
-        {
-            return Some(c);
-        }
-        let short = type_qname.rsplit('.').next().unwrap_or(type_qname);
-        self.by_type_field
-            .get(&(short.to_owned(), field.to_owned()))
-    }
-}
-
-fn rat_lit_to_ir_rat(r: &archsig_lang::ast::types::RatOrIntLit) -> archsig_ir::model::IrRat {
-    match r {
-        archsig_lang::ast::types::RatOrIntLit::Int(n) => {
-            archsig_ir::model::IrRat::new(n.clone(), BigInt::from(1))
-        }
-        archsig_lang::ast::types::RatOrIntLit::Rat { num, den } => {
-            archsig_ir::model::IrRat::new(num.clone(), den.clone())
-        }
-    }
-}
-
-fn record_expr_cost(
-    expr: &archsig_lang::ast::expr::Expr,
-    param_types: &BTreeMap<String, String>,
-    cost: archsig_ir::model::IrRat,
-    out: &mut FieldObserveCosts,
-) {
-    use archsig_lang::ast::expr::ExprKind;
-    match &expr.kind {
-        ExprKind::FieldAccess { target, field, .. } => {
-            if let ExprKind::Var(v) = &target.kind
-                && let Some(tq) = param_types.get(v)
-            {
-                out.by_type_field
-                    .entry((tq.clone(), field.clone()))
-                    .or_insert_with(|| cost.clone());
-            }
-        }
-        ExprKind::Rem { expr: inner, .. }
-        | ExprKind::Unary { expr: inner, .. }
-        | ExprKind::Annotated { expr: inner, .. }
-        | ExprKind::TupleIndex { target: inner, .. } => {
-            record_expr_cost(inner, param_types, cost, out);
-        }
-        ExprKind::Binary { lhs, rhs, .. } => {
-            record_expr_cost(lhs, param_types, cost.clone(), out);
-            record_expr_cost(rhs, param_types, cost, out);
-        }
-        ExprKind::Tuple(items) | ExprKind::ListLit(items) | ExprKind::SetLit(items) => {
-            for it in items {
-                record_expr_cost(it, param_types, cost.clone(), out);
-            }
-        }
-        ExprKind::Call { args, .. } => {
-            for a in args {
-                record_expr_cost(a, param_types, cost.clone(), out);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn param_entity_types(
-    params: &[(String, archsig_lang::check::schema::ResolvedType)],
-) -> BTreeMap<String, String> {
-    params
-        .iter()
-        .filter_map(|(name, ty)| {
-            crate::plan_obs_interp_lower::resolve_entity_type_name(ty)
-                .map(|tq| (name.clone(), tq.to_owned()))
-        })
-        .collect()
-}
-
-/// `view` / `expose` / `change` に宣言された `observe_cost` を統合収集する。
-pub(crate) fn collect_field_observe_costs(ir: &UnifiedIr) -> FieldObserveCosts {
-    use archsig_lang::ast::law::{ChangeClause, ExposeClause};
-    let mut out = FieldObserveCosts::default();
-
-    for v in ir.visibility_cover.views.values() {
-        if let Some(cost) = &v.observe_cost {
-            for (ent, fld) in &v.support_fields {
-                out.by_type_field
-                    .entry((ent.clone(), fld.clone()))
-                    .or_insert_with(|| cost.clone());
-            }
-        }
-    }
-    for ex in ir.visibility_cover.exposes.values() {
-        let pt = param_entity_types(&ex.params);
-        for cl in &ex.raw_ast.clauses {
-            match cl {
-                ExposeClause::ObserveCost { expr, cost, .. } => {
-                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
-                }
-                ExposeClause::OptionalReads {
-                    expr,
-                    cost: Some(c),
-                    ..
-                } => {
-                    record_expr_cost(expr, &pt, rat_lit_to_ir_rat(c), &mut out);
-                }
-                _ => {}
-            }
-        }
-    }
-    for ch in ir.change_model.changes.values() {
-        let pt = param_entity_types(&ch.params);
-        for cl in &ch.raw_ast.clauses {
-            if let ChangeClause::ObserveCost { expr, cost, .. } = cl {
-                record_expr_cost(expr, &pt, rat_lit_to_ir_rat(cost), &mut out);
-            }
-        }
-    }
-    out
 }

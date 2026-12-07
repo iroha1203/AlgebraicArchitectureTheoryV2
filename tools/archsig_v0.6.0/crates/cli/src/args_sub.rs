@@ -309,6 +309,39 @@ pub(crate) fn parse_verify_args(args: &[String]) -> IrResult<VerifyOpts> {
             other => return Err(unknown_flag_or_pos(other, "verify")),
         }
     }
+    let mode_count = usize::from(out.eval_view.is_some())
+        + usize::from(out.all_words)
+        + usize::from(out.closed_scope);
+    if mode_count > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig verify` accepts at most one of --eval, --all-words, --closed-scope",
+        ));
+    }
+    if (!out.exposes.is_empty() || out.change.is_some()) && !out.closed_scope {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--expose` and `--change` on `archsig verify` require `--closed-scope`",
+        ));
+    }
+    if (out.entity.is_some() || !out.param_vals.is_empty() || out.dual_probe) && !out.all_words {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--entity`, `--param-val`, and `--dual-probe` on `archsig verify` require `--all-words`",
+        ));
+    }
+    if out.on_handle.is_some() && (out.all_words || out.closed_scope) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--on` on `archsig verify` cannot be combined with `--all-words` or `--closed-scope`",
+        ));
+    }
+    if out.eval_view.is_some() && !out.targets.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--eval` on `archsig verify` cannot be combined with `--target`",
+        ));
+    }
     Ok(out)
 }
 
@@ -350,6 +383,18 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
         return Err(IrError::usage(
             "missing_change",
             "`archsig solve` requires `--change <ChangeQName>`",
+        ));
+    }
+    if out.future_req.is_some() && !out.optimize.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig solve` cannot combine `--future-req` with `--optimize`",
+        ));
+    }
+    if out.future_req.is_none() && (!out.req_dirs.is_empty() || !out.compare_laws.is_empty()) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--req-dir` and `--compare-law` on `archsig solve` require `--future-req`",
         ));
     }
     Ok(out)
@@ -422,6 +467,63 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
             other => return Err(unknown_flag_or_pos(other, "compose")),
         }
     }
+    let mode_count = usize::from(out.assemble)
+        + usize::from(out.merge)
+        + usize::from(out.visibility)
+        + usize::from(out.internal_replace)
+        + usize::from(out.migrate.is_some())
+        + usize::from(out.compare_reading);
+    if mode_count != 1 {
+        return Err(IrError::usage(
+            "invalid_compose_mode",
+            "`archsig compose` requires exactly one mode flag (--assemble|--merge|--visibility|--internal-replace|--migrate|--compare-reading)",
+        ));
+    }
+    if !out.joins.is_empty() && !out.assemble {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--join` on `archsig compose` requires `--assemble`",
+        ));
+    }
+    if (out.before_law.is_some() || out.after_law.is_some()) && !out.internal_replace {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--before-law` and `--after-law` on `archsig compose` require `--internal-replace`",
+        ));
+    }
+    if (out.max_steps.is_some()
+        || out.from_phase.is_some()
+        || out.to_phase.is_some()
+        || out.require_full_domain)
+        && out.migrate.is_none()
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-steps`, `--from-phase`, `--to-phase`, and `--require-full-domain` require `--migrate`",
+        ));
+    }
+    if (out.coarse.is_some() || out.fine.is_some() || out.coeff_target.is_some())
+        && !out.compare_reading
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--coarse`, `--fine`, and `--coeff-target` require `--compare-reading`",
+        ));
+    }
+    if (!out.exposes.is_empty() || out.change.is_some())
+        && !(out.merge || out.visibility || out.internal_replace)
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--expose` and `--change` on `archsig compose` require `--merge`, `--visibility`, or `--internal-replace`",
+        ));
+    }
+    if !out.correspondences.is_empty() && out.visibility {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--correspondence` cannot be used with `--visibility`",
+        ));
+    }
     Ok(out)
 }
 
@@ -447,6 +549,14 @@ pub(crate) fn parse_triage_args(args: &[String]) -> IrResult<TriageOpts> {
             }
             other => return Err(unknown_flag_or_pos(other, "triage")),
         }
+    }
+    if (out.correspondence.is_some() || !out.exposes.is_empty() || out.context_closed)
+        && !out.aliases
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--correspondence`, `--expose`, and `--context-closed` on `archsig triage` require `--aliases`",
+        ));
     }
     Ok(out)
 }
@@ -484,6 +594,36 @@ pub(crate) fn parse_plan_obs_args(args: &[String]) -> IrResult<PlanObsOpts> {
             other => return Err(unknown_flag_or_pos(other, "plan-obs")),
         }
     }
+    let mode_count = usize::from(out.from_handle.is_some())
+        + usize::from(out.interpretation.is_some())
+        + usize::from(out.from_trace.is_some())
+        + usize::from(out.check_fibers);
+    if mode_count > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig plan-obs` accepts only one of --from, --interpretation, --from-trace, --check-fibers",
+        ));
+    }
+    if (out.adaptive || out.change.is_some()) && out.interpretation.is_none() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--adaptive` and `--change` on `archsig plan-obs` require `--interpretation`",
+        ));
+    }
+    if (!out.max_state_dims.is_empty() || out.compare.is_some() || out.check_minimality)
+        && out.from_trace.is_none()
+    {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--max-state-dim`, `--compare`, and `--check-minimality` require `--from-trace`",
+        ));
+    }
+    if !out.exposes.is_empty() && !out.check_fibers {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--expose` on `archsig plan-obs` requires `--check-fibers`",
+        ));
+    }
     Ok(out)
 }
 
@@ -512,6 +652,18 @@ pub(crate) fn parse_diff_args(args: &[String]) -> IrResult<DiffOpts> {
             }
             other => return Err(unknown_flag_or_pos(other, "diff")),
         }
+    }
+    if !out.changed.is_empty() && !out.impact {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--changed` on `archsig diff` requires `--impact`",
+        ));
+    }
+    if out.impact && (out.snf_reuse || !out.snapshots.is_empty() || out.on_handle.is_some()) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig diff --impact` cannot be combined with `--snf-reuse`, `--on`, or snapshot arguments",
+        ));
     }
     Ok(out)
 }

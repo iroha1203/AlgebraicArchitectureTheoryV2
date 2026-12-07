@@ -34,7 +34,7 @@
 
 | 起動条件（コマンド / IR 特徴） | 自動選択バックエンド | 自動変換規則と計算内容・検算 | 条件外時の `undetermined` と `next_actions` |
 | --- | --- | --- | --- |
-| 対象スロット全観測済み・通常式 | **基本 Evaluator** | 型付き評価、全称展開、具体的反例とソース位置の抽出 | 欠測あり → `unobserved_dependency` + `plan-obs` |
+| 対象スロット全観測済み・通常式 | **基本 Evaluator** | 型付き評価、全称展開、具体的反例とソース位置の抽出 | 欠測あり → `unobserved_dependency` + `plan-obs --from <handle>`；列挙上限超過 → `resource_limit_exceeded` + `adjust_limit` |
 | 欠測スロット（`missing`）を含む対象 | **`partial`** | 明示不在（`none`）と未観測の分離、強 Kleene 三値評価、超評価/アフィン正規化比較、既存観測矛盾時の極小不整合集合（MUS）抽出 | 非対応補完クラス → `unsupported_completion_class` |
 | `--all-words`（無ガード全域多項式 `operation` + `invariant`） | **`safe_scheme`** | 対象エンティティ（`--entity`、単一時は自動選択）の無ガード多項式 `operation` 群（追加スカラー引数は記号変数、または `--param-val` で固定）と `invariant`（既定は全 `required`、`--target` で絞込可）から引き戻しイデアル昇鎖 $I_0 \subseteq I_1 \subseteq \dots$ を構成し、安定語長 $m_0$・最大安全状態スキーム（非被約保持）・閉包恒等式・最短反例語を算出。`--dual-probe` 指定時は基点スナップショット上の双対数接プローブ（$a + b\varepsilon, \varepsilon^2 = 0$）を実行 | `when` ガード付き操作あり → `guarded_operation_requires_model_check` + `next_action: tla export`；非単項 `Z` 有理分母補因子 → `unsupported_coeff_ring` |
 | `--closed-scope --expose P1,P2,... --change C`（閉部分観測・外部未読） | **`open_repair`（不能証拠）** | 複数の閉局所 `expose` 被覆から 2 次元セル複体（頂点 = パッチ境界インターフェース、固定頂点 = 外部境界、辺 = `--change` に基づく固定／変更可能変数、面 = 閉ループ上の `invariant` 欠陥）を構成し、双対汎関数 $\lambda$（$\lambda d^1 = 0, \lambda(\delta)=1$）で外部未読下の修復不能を証明 | 非体係数（`Z`）→ `unsupported_coeff_ring`；非線形/境界漏れ → `applicability_condition_not_met` |
@@ -74,7 +74,7 @@
 
 | 起動条件 | 自動選択バックエンド | 自動変換規則と計算内容・検算 | 条件外時の `undetermined` |
 | --- | --- | --- | --- |
-| `--from <handle>`（未決ハンドルの欠測追跡） | **基本 `needed` + `observe`** | 不足スロット一覧、および修復「可否判定」vs「具体割当確定」それぞれに必要な最小追加読取り | — |
+| `--from <handle>`（未決ハンドルの欠測追跡） | **基本 `needed` + `observe`** | 不足スロット一覧、対象フィールド別 `observe_cost` 照合、および修復「可否判定」vs「具体割当確定」それぞれに必要な最小追加読取り | — |
 | `--interpretation <id>`（任意 `--change` / `--target` / `--adaptive`） | **`robustness` + `chevalley` + `observations` + `repair_obs`（`adaptive`）** | `--change` で探索空間 $C$、`--target` で評価目標（省略時は全 `required`）、Law 側 `observe_cost`（既定 `1`）で観測費用を与える。(1) 候補空間非空性・3 量化（全解釈成立 / 解釈別存在 / 共通解存在）・全係数安定性（`robustness`）、(2) パラメータ制約付き `branch (p: Q, ...) where ...` から多項式スキーム族を構成し代数閉包上の 4 領域分類（`chevalley`）、(3) 全包含極小十分観測集合・1 要素削除反例・費用順（`observations`）、(4) `--adaptive` で最悪費用最小の適応的決定木（`repair_obs.adaptive`）を算出 | 空ファイバー（整合分岐 0 件）→ `verdict: "undetermined"`（`empty_interpretation_fiber`）＋ `proof_scope.vacuously_true_empty_fiber = true`；非線形/層別上限超過 → 理由付き `undetermined` |
 | `--from-trace <trace_id>`（`--max-state-dim N` / 任意 `--compare <trace_or_law>` / `--check-minimality`） | **`hankel_realization`** | `trace ... on TypeRefList observing TypeExpr` から多 sort 構成（`output_dim` = `observing` 型次元、`input_dim` = 操作スカラー引数次元または単位入力 `1`、`state_dim` = `--max-state-dim` または対象 `entity` 状態フィールド数、線形経路法則 = `invariant`/`translate`）を自動生成。語長 $2N-1$ 表からの到達性・可観測性（`Z` では双対全射性と余核 torsion を分離）・最小線形実現復元と再評価検算、および `--compare`（別 `trace` または Law モジュールの線形実現）との有界長同型変換または最短分離語特定を実行 | 必要語長 $2N-1$ 不足 → `unobserved_dependency`；非線形操作 → `applicability_condition_not_met` |
 | `--check-fibers`（`--expose` / `--view`＋`--target`＋`--snapshot`） | **対応表十分性検査核（旧 `law-fibers` 統合）** | 指定した観測読取り（`--expose` / `--view`）が同一値なのに `--target` ルール判定が割れる反例対を検出 | — |
@@ -140,5 +140,5 @@
 
 ### 4.3 決定論的キャッシュの段階導入境界
 [Tooling 編集ガイドライン](../guideline.md) の先回り実装抑止原則に従い、`.archsig/cache/` のキャッシュは次の 2 段階に分けて導入する:
-* **第 1 段（初期実装必須）**: 入力全体の正規 IR ダイジェスト・コマンド引数・計算上限・バックエンド版をキーとする **コマンド単位の決定論的内容アドレスキャッシュ**、および `diff` における作用素不変 SNF 分解（$UMV=D$）再利用。
+* **第 1 段（初期実装必須）**: 入力全体の正規 IR ダイジェスト・コマンド引数・計算上限・バックエンド版をキーとする **コマンド単位の決定論的内容アドレスキャッシュ**（`source_freshness` はキーに含めずヒット時に返却封筒・ストアへ最新値を反映し、ハンドル／証跡ファイル欠損・破損時は再計算へフォールバックする）、および `diff` における作用素不変 SNF 分解（$UMV=D$）再利用。
 * **第 2 段（代表規模ベンチマーク実測後に段階導入）**: 全バックエンド横断の **IR 部分グラフ単位 DAG キャッシュ**。導入後も `--no-cache` 実行とバイト単位で等価であること、および再利用時の独立モデル再評価検算を通すことを必須条件とする。

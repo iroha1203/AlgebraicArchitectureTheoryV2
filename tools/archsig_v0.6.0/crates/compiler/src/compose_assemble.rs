@@ -445,7 +445,7 @@ pub fn run_assemble(
                         candidates: Vec::new(),
                         missing_slots: mslots,
                         next_actions: vec![NextAction::RunCommand {
-                            command: "archsig plan-obs".to_owned(),
+                            command: "archsig plan-obs --from <handle>".to_owned(),
                             reason: "observe missing slots before assembling global model"
                                 .to_owned(),
                         }],

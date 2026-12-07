@@ -11,6 +11,9 @@ pub struct IrError {
     pub exit: LangExitKind,
     pub code: String,
     pub message: String,
+    pub path: Option<String>,
+    pub line: Option<u64>,
+    pub col: Option<u64>,
 }
 
 impl IrError {
@@ -19,7 +22,22 @@ impl IrError {
             exit,
             code: code.into(),
             message: message.into(),
+            path: None,
+            line: None,
+            col: None,
         }
+    }
+
+    pub fn with_location(
+        mut self,
+        path: Option<String>,
+        line: Option<u64>,
+        col: Option<u64>,
+    ) -> Self {
+        self.path = path;
+        self.line = line;
+        self.col = col;
+        self
     }
 
     pub fn usage(code: impl Into<String>, message: impl Into<String>) -> Self {
@@ -90,6 +108,9 @@ impl From<LangError> for IrError {
             exit: err.exit,
             code,
             message: err.message.clone(),
+            path: err.path.clone(),
+            line: err.line.map(|l| l as u64),
+            col: err.col.map(|c| c as u64),
         }
     }
 }

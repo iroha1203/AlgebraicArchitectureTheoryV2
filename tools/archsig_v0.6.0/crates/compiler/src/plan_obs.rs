@@ -5,12 +5,12 @@ use crate::plan_obs_hankel::run_plan_obs_hankel;
 use crate::plan_obs_interp::run_plan_obs_interpretation;
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, eval_err_to_ir, finalize_compute_outcome,
-    handle_eval_error, make_cache_key,
+    handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use crate::triage::resolve_named_decl;
 use archsig_eval::{SlotKey, plan_needed_observations, resolve_target_snapshot};
 use archsig_ir::model::FieldState;
-use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
+use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, IrError, IrResult, MissingSlot, NextAction,
     ProofScopeKind, ResponseEnvelope, Verdict, WireJson,
@@ -154,13 +154,8 @@ pub fn compile_and_run_plan_obs(
 
     let canonical_args = req.canonical_args(resolved_snap.as_deref());
     let cache_key = make_cache_key(ctx, "plan-obs", &canonical_args);
-    if !ctx.no_cache
-        && let Some(sd) = ctx.state_dir
-        && let Some(env) = load_cached_response(sd, &cache_key)?
-        && let Some(h) = &env.handle
-    {
-        let ev = load_evidence(sd, h)?;
-        return Ok((env, ev));
+    if let Some(hit) = try_load_cached_compute(ctx, &cache_key)? {
+        return Ok(hit);
     }
 
     match req.mode {

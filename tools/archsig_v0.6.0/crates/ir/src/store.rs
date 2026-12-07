@@ -1,6 +1,5 @@
 //! 型付きハンドルストア（`.archsig/store/`）・監査証跡保存・第 1 段コマンドキャッシュ（`results.md §2.2, §3` / `computations.md §4.3`）。
 
-use crate::codes::SourceFreshness;
 use crate::envelope::{CandidateEntry, EvidenceDoc, ResponseEnvelope};
 use crate::error::{IrError, IrResult};
 use crate::json_wire::{WireJson, parse_wire_json, req_field};
@@ -285,7 +284,6 @@ pub struct CommandCacheKey {
     pub canonical_args: String,
     pub limits_digest: String,
     pub backend_version: String,
-    pub source_freshness: SourceFreshness,
 }
 
 impl CommandCacheKey {
@@ -298,10 +296,6 @@ impl CommandCacheKey {
             (
                 "backend_version",
                 WireJson::Str(self.backend_version.clone()),
-            ),
-            (
-                "source_freshness",
-                WireJson::Str(self.source_freshness.as_str().to_owned()),
             ),
         ]);
         let full = digest_bytes(wire.to_canonical_json_line().as_bytes());
@@ -351,10 +345,5 @@ pub fn load_cached_response(
     }
     let env = ResponseEnvelope::from_wire_json(req_field(obj, "envelope", "CommandCacheEntry")?)?;
     env.validate(true)?;
-    if let Some(ps) = &env.proof_scope
-        && ps.source_freshness != key.source_freshness
-    {
-        return Ok(None);
-    }
     Ok(Some(env))
 }
