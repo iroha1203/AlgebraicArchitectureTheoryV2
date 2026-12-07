@@ -75,7 +75,9 @@ local notation "newAlpha" => supportedEndpointContextAlpha P Q same T edge side 
   fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A E
 
 /-- The authored variable renaming and coefficient lift of one retained
-polynomial presentation. The support conditions concern input and output coordinate indices, and polynomial syntax at the original indices. -/
+polynomial presentation. The support conditions concern input and output coordinate indices, and polynomial syntax at the original indices.
+
+Transport of probe syntax is verified as an equality of renamed polynomials. Combined with the actual chart map, it proves equality of their values in every test algebra. -/
 structure IndexedEndpointPolynomialProbeSupport where
   forwardSlot (i : I) : retained.ForwardSlot i → original.ForwardSlot i
   reverseSlot (i : I) : retained.ReverseSlot i → original.ReverseSlot i

@@ -109,7 +109,9 @@ local notation "markedEvaluation" => Functor.comp
 local notation "targetEdge" => FinitePolynomialConditional.edgeReadout (R := R) Cctx Q same TCctx edge
 
 /-- The supported relative coordinate proof gives the evaluation comparison
-on the genuine conditional pullback with the same subset witness. -/
+on the genuine conditional pullback with the same subset witness.
+
+The marked source supplies a representative index arrow for the original external identification. The supported restriction uses this arrow to transport the original endpoint comparison. -/
 def supportedEndpointContextRetainedConditionalMap
     (slots : IndexedEndpointPolynomialProbeSupport P Q same edge side U trees closed
       fixedSorts fixedTotals fixedQuantities extraSupport unitSupport E original retained)
