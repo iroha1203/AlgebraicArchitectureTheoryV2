@@ -2,6 +2,7 @@
 
 use crate::diff::DiffRequest;
 use crate::diff_revision_lower::{SnfBuildInput, build_revision_constraints_and_snf};
+use crate::inv_support::{analyze_invariant_support, field_matches_support_set};
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
@@ -64,7 +65,27 @@ pub(crate) fn run_diff_revision(
     let canonical_args = args.canonical_args;
     let inputs_doc = args.inputs_doc;
 
-    let coeff_domain = match infer_diff_coeff_domain(base_snap, after_snap_opt, after_overlay_opt) {
+    let invs = collect_diff_invariants(ctx.ir, req)?;
+    let active_support = if invs.is_empty() {
+        None
+    } else {
+        let mut fields = BTreeSet::new();
+        for inv in &invs {
+            fields.extend(
+                analyze_invariant_support(ctx.ir, &base_snap.using_schemas, inv)
+                    .support_fields
+                    .into_iter(),
+            );
+        }
+        Some(fields)
+    };
+
+    let coeff_domain = match infer_diff_coeff_domain(
+        base_snap,
+        after_snap_opt,
+        after_overlay_opt,
+        active_support.as_ref(),
+    ) {
         Ok(d) => d,
         Err(detail) => {
             return finalize_undetermined_outcome(
@@ -248,7 +269,6 @@ pub(crate) fn run_diff_revision(
         return finalize_non_scalar_diff(ctx, &summary_in, cache_key, canonical_args, inputs_doc);
     }
 
-    let invs = collect_diff_invariants(ctx.ir, req)?;
     let var_names: Vec<String> = coord_domains.keys().cloned().collect();
     let snf_input = SnfBuildInput {
         ir: ctx.ir,
@@ -620,13 +640,17 @@ fn infer_diff_coeff_domain(
     base: &IrSnapshot,
     after_opt: Option<&IrSnapshot>,
     overlay_opt: Option<&SnapshotOverlay>,
+    active_support: Option<&BTreeSet<(String, String)>>,
 ) -> Result<CoeffDomain, String> {
     let mut fps = BTreeSet::new();
     let mut has_q = false;
     let mut has_z = false;
     for s in std::iter::once(base).chain(after_opt) {
         for subj in s.subjects.values() {
-            for fs in subj.fields.values() {
+            for (fname, fs) in &subj.fields {
+                if active_support.is_some_and(|af| !field_matches_support_set(subj, fname, af)) {
+                    continue;
+                }
                 let ty = match fs {
                     FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
                 };
@@ -642,7 +666,16 @@ fn infer_diff_coeff_domain(
         }
     }
     if let Some(ov) = overlay_opt {
-        for val in ov.overrides.values() {
+        for ((subj_id, fname), val) in &ov.overrides {
+            if let Some(af) = active_support
+                && let Some(subj) = base
+                    .subjects
+                    .get(subj_id)
+                    .or_else(|| after_opt.and_then(|s| s.subjects.get(subj_id)))
+                && !field_matches_support_set(subj, fname, af)
+            {
+                continue;
+            }
             match val {
                 IrValue::Rat(_) => has_q = true,
                 IrValue::Int(_) => has_z = true,

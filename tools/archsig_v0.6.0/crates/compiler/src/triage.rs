@@ -1,5 +1,8 @@
 //! Stage B-4 パス 4 `triage`: 多源統合衝突トリアージ + 別名・文脈同値性解析（`computations.md §2.4`）。
 
+use crate::inv_support::{
+    analyze_expose_support, analyze_invariant_support, field_matches_support_set,
+};
 use crate::poly_lower::{int_to_scalar, provenance_to_source_ref};
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, UndeterminedOutcomeArgs,
@@ -14,7 +17,7 @@ use crate::triage_lower::{
     scalar_from_value_or_bool,
 };
 use archsig_eval::resolve_target_snapshot;
-use archsig_ir::model::{FieldState, IrRat, IrSnapshot};
+use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot};
 use archsig_ir::store::{load_cached_response, load_evidence};
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate, IrError,
@@ -153,8 +156,17 @@ fn run_triage_multisource(
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
+    let cands = ctx
+        .ir
+        .candidate_family
+        .candidates_by_snapshot
+        .get(snap_id)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
+    let active_support = collect_triage_active_support(ctx.ir, req, snap, &selected_invs, cands)?;
 
-    let coeff_domain = match infer_snapshot_coeff_domain(snap) {
+    let coeff_domain = match infer_snapshot_coeff_domain(snap, active_support.as_ref()) {
         Ok(d) => d,
         Err(detail) => {
             return finalize_undetermined_outcome(
@@ -175,14 +187,6 @@ fn run_triage_multisource(
             );
         }
     };
-
-    let cands = ctx
-        .ir
-        .candidate_family
-        .candidates_by_snapshot
-        .get(snap_id)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
 
     let costs = collect_field_observe_costs(ctx.ir);
     let mut coord_domains: BTreeMap<String, BTreeSet<ScalarLit>> = BTreeMap::new();
@@ -307,7 +311,6 @@ fn run_triage_multisource(
         true
     });
 
-    let selected_invs = collect_triage_invariants(ctx.ir, req)?;
     let lowered = match lower_triage_constraints(&TriageLowerCtx {
         ir: ctx.ir,
         snap_id,
@@ -722,12 +725,48 @@ fn run_triage_multisource(
     )
 }
 
-fn infer_snapshot_coeff_domain(snap: &IrSnapshot) -> Result<CoeffDomain, String> {
+fn collect_triage_active_support(
+    ir: &UnifiedIr,
+    req: &TriageRequest,
+    snap: &IrSnapshot,
+    selected_invs: &[&IrInvariant],
+    cands: &[IrCandidate],
+) -> IrResult<Option<BTreeSet<(String, String)>>> {
+    if selected_invs.is_empty() && req.exposes.is_empty() {
+        return Ok(None);
+    }
+    let mut fields = BTreeSet::new();
+    for inv in selected_invs {
+        fields.extend(
+            analyze_invariant_support(ir, &snap.using_schemas, inv)
+                .support_fields
+                .into_iter(),
+        );
+    }
+    for e in &req.exposes {
+        let (_, exp) = resolve_named_decl(&ir.visibility_cover.exposes, e, "expose")?;
+        fields.extend(analyze_expose_support(ir, &snap.using_schemas, exp));
+    }
+    for c in cands {
+        if let Some(subj) = snap.subjects.get(&c.subject) {
+            fields.insert((subj.type_qname.clone(), c.field.clone()));
+        }
+    }
+    Ok(Some(fields))
+}
+
+fn infer_snapshot_coeff_domain(
+    snap: &IrSnapshot,
+    active_support: Option<&BTreeSet<(String, String)>>,
+) -> Result<CoeffDomain, String> {
     let mut has_q = false;
     let mut has_z = false;
     let mut fps: BTreeSet<BigUint> = BTreeSet::new();
     for subj in snap.subjects.values() {
-        for fstate in subj.fields.values() {
+        for (fname, fstate) in &subj.fields {
+            if active_support.is_some_and(|af| !field_matches_support_set(subj, fname, af)) {
+                continue;
+            }
             let ty = match fstate {
                 FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
             };

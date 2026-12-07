@@ -1,8 +1,9 @@
 //! Stage B-4 `triage` 制約低下ヘルパ（Finding 4 対応）。
 
+use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
 use crate::inv_support::{
-    InvSupportInfo, analyze_invariant_support, collect_subjects_for_1param_inv,
-    entity_matches_qname, field_matches_support_set, subject_matches_inv,
+    InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
+    subject_matches_inv,
 };
 use crate::poly_lower::{
     PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
@@ -111,19 +112,6 @@ fn push_non_scalar_violation(
     });
 }
 
-fn record_uncovered_missing_slots(
-    lc: &TriageLowerCtx<'_>,
-    ms: &BTreeSet<SlotKey>,
-    missing_slots: &mut BTreeSet<SlotKey>,
-) {
-    for slot in ms {
-        let coord = format!("{}.{}", slot.1, slot.2);
-        if !lc.covered_missing_coords.contains(&coord) {
-            missing_slots.insert(slot.clone());
-        }
-    }
-}
-
 fn eval_and_record_non_scalar_or_missing(
     lc: &TriageLowerCtx<'_>,
     inv: &IrInvariant,
@@ -153,8 +141,9 @@ fn eval_and_record_non_scalar_or_missing(
             detail,
             ..
         } => {
-            if *code == UndeterminedCode::UnobservedDependency || !ms.is_empty() {
-                record_uncovered_missing_slots(lc, ms, missing_slots);
+            if (*code == UndeterminedCode::UnobservedDependency || !ms.is_empty()) && !ms.is_empty()
+            {
+                missing_slots.extend(ms.iter().cloned());
             } else {
                 return Ok(Err(TriageEvalUndetermined {
                     code: *code,
@@ -170,6 +159,29 @@ fn eval_and_record_non_scalar_or_missing(
 struct AllowedTupleEnumResult {
     valid_tuples: Vec<Vec<ScalarLit>>,
     hit_missing: bool,
+    extra_coords: Vec<(String, String, String)>,
+}
+
+fn collect_expandable_missing_coords(
+    lc: &TriageLowerCtx<'_>,
+    ms: &BTreeSet<SlotKey>,
+    related_set: &BTreeSet<String>,
+) -> Vec<(String, String, String)> {
+    let mut extras = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (slot_snap, slot_subj, slot_field) in ms {
+        if slot_snap != lc.snap_id {
+            continue;
+        }
+        let coord = format!("{slot_subj}.{slot_field}");
+        if !related_set.contains(&coord)
+            && lc.coord_domains.contains_key(&coord)
+            && seen.insert(coord.clone())
+        {
+            extras.push((coord, slot_subj.clone(), slot_field.clone()));
+        }
+    }
+    extras
 }
 
 fn enumerate_allowed_tuples(
@@ -180,6 +192,7 @@ fn enumerate_allowed_tuples(
     pin_non_candidate_known: bool,
     missing_slots: &mut BTreeSet<SlotKey>,
 ) -> archsig_eval::EvalResult<Result<AllowedTupleEnumResult, TriageEvalUndetermined>> {
+    let related_set: BTreeSet<String> = related_coords.iter().map(|(c, _, _)| c.clone()).collect();
     let mut per_coord_vals: Vec<Vec<ScalarLit>> = Vec::with_capacity(related_coords.len());
     let mut prod = 1usize;
     for (name, subj_id, fname) in related_coords {
@@ -262,8 +275,23 @@ fn enumerate_allowed_tuples(
                     ..
                 } => {
                     if *code == UndeterminedCode::UnobservedDependency || !ms.is_empty() {
+                        let extras = collect_expandable_missing_coords(lc, ms, &related_set);
+                        if !extras.is_empty() {
+                            return Ok(Ok(AllowedTupleEnumResult {
+                                valid_tuples: Vec::new(),
+                                hit_missing: false,
+                                extra_coords: extras,
+                            }));
+                        }
+                        if ms.is_empty() {
+                            return Ok(Err(TriageEvalUndetermined {
+                                code: *code,
+                                missing_slots: BTreeSet::new(),
+                                detail: detail.clone(),
+                            }));
+                        }
                         hit_missing = true;
-                        record_uncovered_missing_slots(lc, ms, missing_slots);
+                        missing_slots.extend(ms.iter().cloned());
                         valid_tuples.push(tup);
                     } else {
                         return Ok(Err(TriageEvalUndetermined {
@@ -280,6 +308,53 @@ fn enumerate_allowed_tuples(
     Ok(Ok(AllowedTupleEnumResult {
         valid_tuples,
         hit_missing,
+        extra_coords: Vec::new(),
+    }))
+}
+
+fn enumerate_with_expansion(
+    lc: &TriageLowerCtx<'_>,
+    inv: &IrInvariant,
+    active_coords: &mut Vec<(String, String, String)>,
+    bindings: &BTreeMap<String, (String, String)>,
+    pin_non_candidate_known: bool,
+    missing_slots: &mut BTreeSet<SlotKey>,
+) -> archsig_eval::EvalResult<Result<AllowedTupleEnumResult, TriageEvalUndetermined>> {
+    const MAX_EXPAND_ROUNDS: usize = 16;
+    let mut seen: BTreeSet<String> = active_coords.iter().map(|(c, _, _)| c.clone()).collect();
+    for _ in 0..MAX_EXPAND_ROUNDS {
+        match enumerate_allowed_tuples(
+            lc,
+            inv,
+            active_coords,
+            bindings,
+            pin_non_candidate_known,
+            missing_slots,
+        )? {
+            Ok(res) if res.extra_coords.is_empty() => return Ok(Ok(res)),
+            Ok(res) => {
+                let mut added = false;
+                for extra in res.extra_coords {
+                    if seen.insert(extra.0.clone()) {
+                        active_coords.push(extra);
+                        added = true;
+                    }
+                }
+                if !added {
+                    return Ok(Err(TriageEvalUndetermined {
+                        code: UndeterminedCode::UnobservedDependency,
+                        missing_slots: BTreeSet::new(),
+                        detail: "unable to expand missing dependency coordinates".to_owned(),
+                    }));
+                }
+            }
+            Err(stop) => return Ok(Err(stop)),
+        }
+    }
+    Ok(Err(TriageEvalUndetermined {
+        code: UndeterminedCode::ResourceLimitExceeded,
+        missing_slots: BTreeSet::new(),
+        detail: "triage dynamic coordinate expansion exceeded iteration cap".to_owned(),
     }))
 }
 
@@ -341,10 +416,11 @@ fn lower_target_constraints(
             }
             return Ok(None);
         }
-        let enum_res = match enumerate_allowed_tuples(
+        let mut active_coords = related_coords.to_vec();
+        let enum_res = match enumerate_with_expansion(
             lc,
             inv,
-            related_coords,
+            &mut active_coords,
             &bindings,
             true,
             &mut out.missing_slots,
@@ -358,7 +434,7 @@ fn lower_target_constraints(
         push_allowed_tuples(
             &mut out.constraints,
             spec_id,
-            related_coords,
+            &active_coords,
             enum_res.valid_tuples,
         );
         return Ok(None);
@@ -385,10 +461,11 @@ fn lower_target_constraints(
         return Ok(None);
     }
 
-    let enum_res = match enumerate_allowed_tuples(
+    let mut active_coords = related_coords.to_vec();
+    let enum_res = match enumerate_with_expansion(
         lc,
         inv,
-        related_coords,
+        &mut active_coords,
         &bindings,
         false,
         &mut out.missing_slots,
@@ -399,16 +476,37 @@ fn lower_target_constraints(
     push_allowed_tuples(
         &mut out.constraints,
         spec_id,
-        related_coords,
+        &active_coords,
         enum_res.valid_tuples,
     );
     Ok(None)
+}
+
+fn build_triage_varying_coords(lc: &TriageLowerCtx<'_>) -> BTreeSet<String> {
+    let mut varying = BTreeSet::new();
+    for (coord, dom) in lc.coord_domains {
+        if dom.len() > 1 {
+            varying.insert(coord.clone());
+        }
+    }
+    for coord in lc.covered_missing_coords {
+        varying.insert(coord.clone());
+    }
+    for (sid, subj) in &lc.snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            if matches!(fstate, FieldState::Missing { .. }) {
+                varying.insert(format!("{sid}.{fname}"));
+            }
+        }
+    }
+    varying
 }
 
 pub(crate) fn lower_triage_constraints(
     lc: &TriageLowerCtx<'_>,
 ) -> archsig_eval::EvalResult<LoweredTriageConstraints> {
     let mut out = LoweredTriageConstraints::default();
+    let varying_coords = build_triage_varying_coords(lc);
 
     for inv in lc.selected_invs {
         if !inv.scalar_params.is_empty() {
@@ -432,8 +530,17 @@ pub(crate) fn lower_triage_constraints(
                     continue;
                 }
                 matched_any = true;
-                let reachable_ids =
-                    collect_subjects_for_1param_inv(lc.snap, subj_id, &inv_info, None);
+                let reachable_ids = collect_subjects_for_1param_inv(&SubjectCollectCtx {
+                    ir: lc.ir,
+                    control: lc.control,
+                    snap: lc.snap,
+                    snap_id: lc.snap_id,
+                    inv,
+                    root_id: subj_id,
+                    info: &inv_info,
+                    overlay: None,
+                    varying_coords: &varying_coords,
+                })?;
                 let mut seen_coords = BTreeSet::new();
                 let mut subj_related_coords = Vec::new();
                 let mut subj_has_uncovered_missing = false;

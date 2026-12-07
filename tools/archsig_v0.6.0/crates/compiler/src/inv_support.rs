@@ -1,19 +1,21 @@
-//! Typed cross-entity invariant support analysis and connected-component subject collection.
+//! Typed cross-entity invariant support analysis and expose support collection.
 
 use crate::plan_obs_interp_lower::resolve_entity_type_name;
-use archsig_eval::overlay::SnapshotOverlay;
-use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue, IrView};
+use archsig_ir::model::{IrExpose, IrSubject, IrView};
 use archsig_ir::{IrInvariant, UnifiedIr};
 use archsig_lang::ast::expr::{BinaryOp, Expr, ExprKind, Pattern, PatternKind, QuantDomain};
+use archsig_lang::ast::law::ExposeClause;
 use archsig_lang::ast::types::{PrimitiveType, TypeExpr, TypeExprKind, TypeRef};
-use archsig_lang::check::schema::ResolvedType;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use archsig_lang::check::schema::{CheckedCtor, CheckedData, ResolvedType};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct InvSupportInfo {
     pub support_fields: BTreeSet<(String, String)>,
     pub has_quant: bool,
     pub quant_domain_entities: BTreeSet<String>,
+    pub has_nested_root_owned_all: bool,
+    pub has_branch_in_quant: bool,
 }
 
 pub(crate) fn entity_matches_qname(subj_tq: &str, target_ent: &str) -> bool {
@@ -49,6 +51,8 @@ pub(crate) fn analyze_invariant_support(
         support_fields: inv.support_fields.clone(),
         has_quant: false,
         quant_domain_entities: BTreeSet::new(),
+        has_nested_root_owned_all: false,
+        has_branch_in_quant: false,
     };
     let mut vars = BTreeMap::new();
     for (name, ty) in &inv.entity_params {
@@ -57,12 +61,21 @@ pub(crate) fn analyze_invariant_support(
     for (name, ty) in &inv.scalar_params {
         vars.insert(name.clone(), ty.clone());
     }
+    let root_param = if inv.entity_params.len() == 1 {
+        resolve_entity_type_name(&inv.entity_params[0].1)
+            .map(|tq| (inv.entity_params[0].0.as_str(), tq))
+    } else {
+        None
+    };
     let mut visited_views = BTreeSet::new();
     let mut vctx = SupportWalkCtx {
         ir,
         using_schemas,
         visited_views: &mut visited_views,
         info: &mut info,
+        root_param,
+        in_view: false,
+        in_type_quant: false,
     };
     visit_expr(&mut vctx, &inv.module, &inv.raw_ast.body, &mut vars);
     if let Some(w) = &inv.raw_ast.when_expr {
@@ -71,11 +84,52 @@ pub(crate) fn analyze_invariant_support(
     info
 }
 
+pub(crate) fn analyze_expose_support(
+    ir: &UnifiedIr,
+    using_schemas: &[String],
+    exp: &IrExpose,
+) -> BTreeSet<(String, String)> {
+    let mut info = InvSupportInfo {
+        support_fields: exp.reads_fields.clone(),
+        ..InvSupportInfo::default()
+    };
+    let mut vars = BTreeMap::new();
+    for (name, ty) in &exp.params {
+        vars.insert(name.clone(), ty.clone());
+    }
+    let mut visited_views = BTreeSet::new();
+    let mut vctx = SupportWalkCtx {
+        ir,
+        using_schemas,
+        visited_views: &mut visited_views,
+        info: &mut info,
+        root_param: None,
+        in_view: false,
+        in_type_quant: false,
+    };
+    for clause in &exp.raw_ast.clauses {
+        match clause {
+            ExposeClause::Reads { exprs, .. } => {
+                for e in exprs {
+                    visit_expr(&mut vctx, &exp.module, e, &mut vars);
+                }
+            }
+            ExposeClause::OptionalReads { expr, .. } | ExposeClause::ObserveCost { expr, .. } => {
+                visit_expr(&mut vctx, &exp.module, expr, &mut vars);
+            }
+        }
+    }
+    info.support_fields
+}
+
 struct SupportWalkCtx<'a> {
     ir: &'a UnifiedIr,
     using_schemas: &'a [String],
-    visited_views: &'a mut BTreeSet<String>,
+    visited_views: &'a mut BTreeSet<(String, bool)>,
     info: &'a mut InvSupportInfo,
+    root_param: Option<(&'a str, &'a str)>,
+    in_view: bool,
+    in_type_quant: bool,
 }
 
 fn resolve_entity_or_data_qname(
@@ -122,6 +176,93 @@ fn resolve_entity_or_data_qname(
         return matches.into_iter().next().cloned();
     }
     None
+}
+
+fn resolve_data_qname_by_segments(
+    ir: &UnifiedIr,
+    using_schemas: &[String],
+    segs: &[String],
+) -> Option<String> {
+    let raw = segs.join(".");
+    if ir.object_model.data_types.contains_key(&raw) {
+        return Some(raw);
+    }
+    for sch in using_schemas {
+        let cand = format!("{sch}.{raw}");
+        if ir.object_model.data_types.contains_key(&cand) {
+            return Some(cand);
+        }
+    }
+    let suffix = format!(".{raw}");
+    let matches: Vec<&String> = ir
+        .object_model
+        .data_types
+        .keys()
+        .filter(|k| k.ends_with(&suffix))
+        .collect();
+    if matches.len() == 1 {
+        return Some(matches[0].clone());
+    }
+    None
+}
+
+fn resolve_ctor_ir<'a>(
+    ir: &'a UnifiedIr,
+    using_schemas: &[String],
+    segs: &[String],
+) -> Option<(&'a str, &'a CheckedCtor)> {
+    let ctor_short = segs.last()?;
+    if segs.len() >= 2
+        && let Some(data_q) =
+            resolve_data_qname_by_segments(ir, using_schemas, &segs[..segs.len() - 1])
+        && let Some((dq, data)) = ir.object_model.data_types.get_key_value(&data_q)
+        && let Some(ctor) = data.ctors.iter().find(|c| c.name == *ctor_short)
+    {
+        return Some((dq.as_str(), ctor));
+    }
+    if segs.len() == 1 {
+        let mut using_matches = Vec::new();
+        for sch in using_schemas {
+            let prefix = format!("{sch}.");
+            for (dq, data) in &ir.object_model.data_types {
+                if dq.starts_with(&prefix)
+                    && let Some(ctor) = data.ctors.iter().find(|c| c.name == *ctor_short)
+                {
+                    using_matches.push((dq.as_str(), ctor));
+                }
+            }
+        }
+        if using_matches.len() == 1 {
+            return using_matches.pop();
+        }
+        let mut all_matches = Vec::new();
+        for (dq, data) in &ir.object_model.data_types {
+            if let Some(ctor) = data.ctors.iter().find(|c| c.name == *ctor_short) {
+                all_matches.push((dq.as_str(), ctor));
+            }
+        }
+        if all_matches.len() == 1 {
+            return all_matches.pop();
+        }
+    }
+    None
+}
+
+fn ctor_resolved_type(data_q: &str, ctor: &CheckedCtor) -> ResolvedType {
+    let ret = ResolvedType::Data(data_q.to_owned());
+    if ctor.args.is_empty() {
+        ret
+    } else {
+        ResolvedType::Fn {
+            params: ctor.args.clone(),
+            ret: Box::new(ret),
+        }
+    }
+}
+
+fn resolve_ctor_for_data<'a>(data: &'a CheckedData, path: &TypeRef) -> Option<&'a CheckedCtor> {
+    let short = path.segments.last()?;
+    data.ctors.iter().find(|c| c.name == *short)
 }
 
 fn resolve_type_expr_ir(
@@ -240,6 +381,17 @@ fn field_ty_in_ir(ir: &UnifiedIr, target_ty: &ResolvedType, field: &str) -> Opti
     None
 }
 
+fn bind_var_opt(vars: &mut BTreeMap<String, ResolvedType>, name: String, ty: Option<ResolvedType>) {
+    match ty {
+        Some(t) => {
+            vars.insert(name, t);
+        }
+        None => {
+            vars.remove(&name);
+        }
+    }
+}
+
 fn infer_expr_ty(
     ir: &UnifiedIr,
     module_name: &str,
@@ -259,9 +411,24 @@ fn infer_expr_ty(
         ExprKind::Var(v) => vars
             .get(v)
             .cloned()
-            .or_else(|| resolve_view_ir(ir, module_name, None, v).map(|vw| vw.ret_ty.clone())),
-        ExprKind::QualDecl(dr) => resolve_view_ir(ir, module_name, dr.module.as_deref(), &dr.name)
-            .map(|vw| vw.ret_ty.clone()),
+            .or_else(|| resolve_view_ir(ir, module_name, None, v).map(|vw| vw.ret_ty.clone()))
+            .or_else(|| {
+                let segs = [v.clone()];
+                resolve_ctor_ir(ir, using_schemas, &segs)
+                    .map(|(dq, ctor)| ctor_resolved_type(dq, ctor))
+            }),
+        ExprKind::QualDecl(dr) => {
+            if let Some(vw) = resolve_view_ir(ir, module_name, dr.module.as_deref(), &dr.name) {
+                return Some(vw.ret_ty.clone());
+            }
+            let segs: Vec<String> = match &dr.module {
+                Some(m) => vec![m.clone(), dr.name.clone()],
+                None => vec![dr.name.clone()],
+            };
+            resolve_ctor_ir(ir, using_schemas, &segs).map(|(dq, ctor)| ctor_resolved_type(dq, ctor))
+        }
+        ExprKind::Ctor(tr) => resolve_ctor_ir(ir, using_schemas, &tr.segments)
+            .map(|(dq, ctor)| ctor_resolved_type(dq, ctor)),
         ExprKind::Annotated { ty, .. } => resolve_type_expr_ir(ir, using_schemas, ty),
         ExprKind::Some(inner) => infer_expr_ty(ir, module_name, using_schemas, inner, vars)
             .map(|t| ResolvedType::Option(Box::new(t))),
@@ -305,9 +472,8 @@ fn infer_expr_ty(
         }
         ExprKind::Let { name, value, body } => {
             let mut sub = vars.clone();
-            if let Some(vt) = infer_expr_ty(ir, module_name, using_schemas, value, vars) {
-                sub.insert(name.clone(), vt);
-            }
+            let vt = infer_expr_ty(ir, module_name, using_schemas, value, vars);
+            bind_var_opt(&mut sub, name.clone(), vt);
             infer_expr_ty(ir, module_name, using_schemas, body, &sub)
         }
         ExprKind::If {
@@ -333,11 +499,11 @@ fn infer_expr_ty(
             elem, var, iter, ..
         } => {
             let mut sub = vars.clone();
-            if let Some(ResolvedType::List(t) | ResolvedType::Set(t)) =
-                infer_expr_ty(ir, module_name, using_schemas, iter, vars)
-            {
-                sub.insert(var.clone(), *t);
-            }
+            let item_ty = match infer_expr_ty(ir, module_name, using_schemas, iter, vars) {
+                Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                _ => None,
+            };
+            bind_var_opt(&mut sub, var.clone(), item_ty);
             let et = infer_expr_ty(ir, module_name, using_schemas, elem, &sub)?;
             if matches!(expr.kind, ExprKind::ListComp { .. }) {
                 Some(ResolvedType::List(Box::new(et)))
@@ -370,12 +536,10 @@ fn infer_expr_ty(
             let scr_ty = infer_expr_ty(ir, module_name, using_schemas, scrutinee, vars);
             for arm in arms {
                 let mut bound = Vec::new();
-                collect_pattern_vars(&arm.pattern, scr_ty.as_ref(), &mut bound);
+                collect_pattern_vars(ir, &arm.pattern, scr_ty.as_ref(), &mut bound);
                 let mut sub = vars.clone();
                 for (k, t) in bound {
-                    if let Some(ty) = t {
-                        sub.insert(k, ty);
-                    }
+                    bind_var_opt(&mut sub, k, t);
                 }
                 if let Some(ty) = infer_expr_ty(ir, module_name, using_schemas, &arm.body, &sub) {
                     return Some(ty);
@@ -383,11 +547,12 @@ fn infer_expr_ty(
             }
             None
         }
-        ExprKind::Ctor(_) | ExprKind::None => None,
+        ExprKind::None => None,
     }
 }
 
 fn collect_pattern_vars(
+    ir: &UnifiedIr,
     pat: &Pattern,
     ty: Option<&ResolvedType>,
     out: &mut Vec<(String, Option<ResolvedType>)>,
@@ -399,7 +564,7 @@ fn collect_pattern_vars(
                 Some(ResolvedType::Option(t)) => Some(t.as_ref()),
                 _ => None,
             };
-            collect_pattern_vars(inner, sub, out);
+            collect_pattern_vars(ir, inner, sub, out);
         }
         PatternKind::Tuple(items) => {
             for (idx, item) in items.iter().enumerate() {
@@ -407,12 +572,21 @@ fn collect_pattern_vars(
                     Some(ResolvedType::Tuple(ts)) => ts.get(idx),
                     _ => None,
                 };
-                collect_pattern_vars(item, sub, out);
+                collect_pattern_vars(ir, item, sub, out);
             }
         }
-        PatternKind::Ctor { args, .. } => {
-            for a in args {
-                collect_pattern_vars(a, None, out);
+        PatternKind::Ctor { path, args } => {
+            let ctor_opt = match ty {
+                Some(ResolvedType::Data(data_q)) => ir
+                    .object_model
+                    .data_types
+                    .get(data_q)
+                    .and_then(|d| resolve_ctor_for_data(d, path)),
+                _ => None,
+            };
+            for (idx, a) in args.iter().enumerate() {
+                let sub = ctor_opt.and_then(|c| c.args.get(idx));
+                collect_pattern_vars(ir, a, sub, out);
             }
         }
         _ => {}
@@ -431,14 +605,20 @@ fn restore_var(vars: &mut BTreeMap<String, ResolvedType>, name: &str, prev: Opti
 }
 
 fn visit_view_if_new(vctx: &mut SupportWalkCtx<'_>, vw: &IrView) {
-    if !vctx.visited_views.insert(vw.qname.clone()) {
+    if !vctx
+        .visited_views
+        .insert((vw.qname.clone(), vctx.in_type_quant))
+    {
         return;
     }
+    let saved_in_view = vctx.in_view;
+    vctx.in_view = true;
     let mut sub_vars = BTreeMap::new();
     for (p, pty) in &vw.params {
         sub_vars.insert(p.clone(), pty.clone());
     }
     visit_expr(vctx, &vw.module, &vw.raw_ast.body, &mut sub_vars);
+    vctx.in_view = saved_in_view;
 }
 
 fn visit_expr(
@@ -479,7 +659,22 @@ fn visit_expr(
                     .insert((tq.to_owned(), field.clone()));
             }
         }
-        ExprKind::OwnedAll { owner, .. } => visit_expr(vctx, module_name, owner, vars),
+        ExprKind::OwnedAll { owner, .. } => {
+            visit_expr(vctx, module_name, owner, vars);
+            if let Some((root_name, root_tq)) = vctx.root_param {
+                let is_direct_root =
+                    !vctx.in_view && matches!(&owner.kind, ExprKind::Var(v) if v == root_name);
+                if !is_direct_root {
+                    let owner_matches_root =
+                        infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, owner, vars)
+                            .and_then(|ty| resolve_entity_type_name(&ty).map(str::to_owned))
+                            .is_none_or(|otq| entity_matches_qname(&otq, root_tq));
+                    if owner_matches_root {
+                        vctx.info.has_nested_root_owned_all = true;
+                    }
+                }
+            }
+        }
         ExprKind::Some(x)
         | ExprKind::Annotated { expr: x, .. }
         | ExprKind::Count(x)
@@ -507,11 +702,12 @@ fn visit_expr(
         } => {
             visit_expr(vctx, module_name, iter, vars);
             let saved = vars.get(var).cloned();
-            if let Some(ResolvedType::List(t) | ResolvedType::Set(t)) =
-                infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, iter, vars)
+            let item_ty = match infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, iter, vars)
             {
-                vars.insert(var.clone(), *t);
-            }
+                Some(ResolvedType::List(t) | ResolvedType::Set(t)) => Some(*t),
+                _ => None,
+            };
+            bind_var_opt(vars, var.clone(), item_ty);
             if let Some(f) = filter {
                 visit_expr(vctx, module_name, f, vars);
             }
@@ -548,9 +744,8 @@ fn visit_expr(
         ExprKind::Let { name, value, body } => {
             visit_expr(vctx, module_name, value, vars);
             let saved = vars.get(name).cloned();
-            if let Some(vt) = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, value, vars) {
-                vars.insert(name.clone(), vt);
-            }
+            let vt = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, value, vars);
+            bind_var_opt(vars, name.clone(), vt);
             visit_expr(vctx, module_name, body, vars);
             restore_var(vars, name, saved);
         }
@@ -559,22 +754,26 @@ fn visit_expr(
             then_branch,
             else_branch,
         } => {
+            if vctx.in_type_quant {
+                vctx.info.has_branch_in_quant = true;
+            }
             visit_expr(vctx, module_name, cond, vars);
             visit_expr(vctx, module_name, then_branch, vars);
             visit_expr(vctx, module_name, else_branch, vars);
         }
         ExprKind::Match { scrutinee, arms } => {
+            if vctx.in_type_quant {
+                vctx.info.has_branch_in_quant = true;
+            }
             visit_expr(vctx, module_name, scrutinee, vars);
             let scr_ty = infer_expr_ty(vctx.ir, module_name, vctx.using_schemas, scrutinee, vars);
             for arm in arms {
                 let mut bound = Vec::new();
-                collect_pattern_vars(&arm.pattern, scr_ty.as_ref(), &mut bound);
+                collect_pattern_vars(vctx.ir, &arm.pattern, scr_ty.as_ref(), &mut bound);
                 let mut saved = Vec::new();
                 for (k, t) in bound {
                     saved.push((k.clone(), vars.get(&k).cloned()));
-                    if let Some(ty) = t {
-                        vars.insert(k, ty);
-                    }
+                    bind_var_opt(vars, k, t);
                 }
                 visit_expr(vctx, module_name, &arm.body, vars);
                 for (k, prev) in saved {
@@ -586,8 +785,10 @@ fn visit_expr(
             var, domain, body, ..
         } => {
             vctx.info.has_quant = true;
+            let saved_in_quant = vctx.in_type_quant;
             let elem_ty = match domain {
                 QuantDomain::Type(te) => {
+                    vctx.in_type_quant = true;
                     let resolved = resolve_type_expr_ir(vctx.ir, vctx.using_schemas, te);
                     if let Some(rt) = &resolved
                         && let Some(eq) = resolve_entity_type_name(rt)
@@ -605,262 +806,10 @@ fn visit_expr(
                 }
             };
             let saved = vars.get(var).cloned();
-            if let Some(t) = elem_ty {
-                vars.insert(var.clone(), t);
-            }
+            bind_var_opt(vars, var.clone(), elem_ty);
             visit_expr(vctx, module_name, body, vars);
             restore_var(vars, var, saved);
+            vctx.in_type_quant = saved_in_quant;
         }
     }
-}
-
-fn extract_subject_refs_from_value(val: &IrValue, snap_id: &str, out: &mut VecDeque<String>) {
-    match val {
-        IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
-            out.push_back(subject.clone());
-        }
-        IrValue::Some(inner) => extract_subject_refs_from_value(inner, snap_id, out),
-        IrValue::Tuple(items) | IrValue::List(items) | IrValue::Set(items) => {
-            for item in items {
-                extract_subject_refs_from_value(item, snap_id, out);
-            }
-        }
-        IrValue::Map(entries) => {
-            for (k, v) in entries {
-                extract_subject_refs_from_value(k, snap_id, out);
-                extract_subject_refs_from_value(v, snap_id, out);
-            }
-        }
-        IrValue::Ctor { args, .. } => {
-            for arg in args {
-                extract_subject_refs_from_value(arg, snap_id, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn subject_eff_refs(
-    snap: &IrSnapshot,
-    subj_id: &str,
-    subj: &IrSubject,
-    overlay: Option<&SnapshotOverlay>,
-) -> Vec<String> {
-    let mut refs = VecDeque::new();
-    for (fname, fstate) in &subj.fields {
-        let eff_val = overlay
-            .and_then(|ov| ov.overrides.get(&(subj_id.to_owned(), fname.clone())))
-            .or(match fstate {
-                FieldState::Known { value, .. } => Some(value),
-                FieldState::Missing { .. } => None,
-            });
-        if let Some(v) = eff_val {
-            extract_subject_refs_from_value(v, &snap.id, &mut refs);
-        }
-    }
-    refs.into_iter().collect()
-}
-
-fn reaches_other_root_only(
-    snap: &IrSnapshot,
-    start_id: &str,
-    root_id: &str,
-    root_tq: Option<&str>,
-    overlay: Option<&SnapshotOverlay>,
-) -> bool {
-    let Some(rtq) = root_tq else {
-        return false;
-    };
-    let mut seen = BTreeSet::new();
-    let mut queue = VecDeque::new();
-    queue.push_back(start_id.to_owned());
-    let mut found_this_root = false;
-    let mut found_other_root = false;
-
-    while let Some(cur_id) = queue.pop_front() {
-        if !seen.insert(cur_id.clone()) {
-            continue;
-        }
-        let Some(subj) = snap.subjects.get(&cur_id) else {
-            continue;
-        };
-        if let Some(owner) = &subj.owned_by
-            && let Some(owner_subj) = snap.subjects.get(owner)
-        {
-            if entity_matches_qname(&owner_subj.type_qname, rtq) {
-                if owner == root_id {
-                    found_this_root = true;
-                } else {
-                    found_other_root = true;
-                }
-            } else if !seen.contains(owner) {
-                queue.push_back(owner.clone());
-            }
-        }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            let Some(target_subj) = snap.subjects.get(&target) else {
-                continue;
-            };
-            if entity_matches_qname(&target_subj.type_qname, rtq) {
-                if target == root_id {
-                    found_this_root = true;
-                } else {
-                    found_other_root = true;
-                }
-            } else if !seen.contains(&target) {
-                queue.push_back(target);
-            }
-        }
-    }
-
-    found_other_root && !found_this_root
-}
-
-pub(crate) fn collect_subjects_for_1param_inv(
-    snap: &IrSnapshot,
-    root_id: &str,
-    info: &InvSupportInfo,
-    overlay: Option<&SnapshotOverlay>,
-) -> Vec<String> {
-    let root_tq = snap.subjects.get(root_id).map(|s| s.type_qname.as_str());
-    let mut rev_edges: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut owned_by_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (sid, s) in &snap.subjects {
-        if let Some(owner) = &s.owned_by
-            && snap.subjects.contains_key(owner)
-        {
-            owned_by_map
-                .entry(owner.clone())
-                .or_default()
-                .push(sid.clone());
-        }
-        let is_sibling_root = root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq));
-        if is_sibling_root {
-            continue;
-        }
-        if let Some(owner) = &s.owned_by
-            && snap.subjects.contains_key(owner)
-        {
-            rev_edges
-                .entry(owner.clone())
-                .or_default()
-                .push(sid.clone());
-        }
-        for target in subject_eff_refs(snap, sid, s, overlay) {
-            if snap.subjects.contains_key(&target) {
-                rev_edges.entry(target).or_default().push(sid.clone());
-            }
-        }
-    }
-
-    // Pass 1: Strict backward subtree BFS from root_id (children + reverse ownership/refs only)
-    let mut visited = BTreeSet::new();
-    let mut order = Vec::new();
-    let mut back_queue = VecDeque::new();
-    back_queue.push_back(root_id.to_owned());
-    while let Some(cur_id) = back_queue.pop_front() {
-        if !visited.insert(cur_id.clone()) {
-            continue;
-        }
-        let Some(subj) = snap.subjects.get(&cur_id) else {
-            continue;
-        };
-        order.push(cur_id.clone());
-        for child_id in &subj.children {
-            if snap.subjects.contains_key(child_id) && !visited.contains(child_id) {
-                back_queue.push_back(child_id.clone());
-            }
-        }
-        if let Some(inc) = rev_edges.get(&cur_id) {
-            for src_id in inc {
-                if !visited.contains(src_id) {
-                    back_queue.push_back(src_id.clone());
-                }
-            }
-        }
-    }
-
-    // Pass 2: Unscoped quantified domain entities (excluding subjects reaching only other roots)
-    for qent in &info.quant_domain_entities {
-        let self_quant = root_tq.is_some_and(|rtq| entity_matches_qname(rtq, qent));
-        for (sid, s) in &snap.subjects {
-            if visited.contains(sid) || !entity_matches_qname(&s.type_qname, qent) {
-                continue;
-            }
-            if !self_quant && reaches_other_root_only(snap, sid, root_id, root_tq, overlay) {
-                continue;
-            }
-            if visited.insert(sid.clone()) {
-                order.push(sid.clone());
-            }
-        }
-    }
-
-    if !info.has_quant {
-        let mut missing_ents = BTreeSet::new();
-        for (ent, _) in &info.support_fields {
-            if root_tq.is_some_and(|rtq| entity_matches_qname(rtq, ent)) {
-                continue;
-            }
-            let reached = order.iter().any(|rid| {
-                snap.subjects
-                    .get(rid)
-                    .is_some_and(|rs| entity_matches_qname(&rs.type_qname, ent))
-            });
-            if !reached {
-                missing_ents.insert(ent.as_str());
-            }
-        }
-        if !missing_ents.is_empty() {
-            for (sid, s) in &snap.subjects {
-                if !visited.contains(sid)
-                    && missing_ents
-                        .iter()
-                        .any(|ent| entity_matches_qname(&s.type_qname, ent))
-                    && !reaches_other_root_only(snap, sid, root_id, root_tq, overlay)
-                    && visited.insert(sid.clone())
-                {
-                    order.push(sid.clone());
-                }
-            }
-        }
-    }
-
-    // Pass 3: Forward-only dependency expansion from included nodes (no reverse bounce-back)
-    let mut fwd_queue: VecDeque<String> = order.iter().cloned().collect();
-    while let Some(cur_id) = fwd_queue.pop_front() {
-        let Some(subj) = snap.subjects.get(&cur_id) else {
-            continue;
-        };
-        for child_id in &subj.children {
-            if snap.subjects.contains_key(child_id) && visited.insert(child_id.clone()) {
-                order.push(child_id.clone());
-                fwd_queue.push_back(child_id.clone());
-            }
-        }
-        if let Some(children) = owned_by_map.get(&cur_id) {
-            for child_id in children {
-                if snap.subjects.contains_key(child_id) && visited.insert(child_id.clone()) {
-                    order.push(child_id.clone());
-                    fwd_queue.push_back(child_id.clone());
-                }
-            }
-        }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            let Some(target_subj) = snap.subjects.get(&target) else {
-                continue;
-            };
-            let is_other_root = target != root_id
-                && root_tq.is_some_and(|rtq| entity_matches_qname(&target_subj.type_qname, rtq));
-            if is_other_root && cur_id != root_id {
-                continue;
-            }
-            if visited.insert(target.clone()) {
-                order.push(target.clone());
-                fwd_queue.push_back(target);
-            }
-        }
-    }
-
-    order
 }

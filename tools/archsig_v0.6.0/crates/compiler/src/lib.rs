@@ -17,6 +17,7 @@ pub mod compose_visibility_affine;
 pub mod diff;
 pub mod diff_revision;
 pub mod diff_revision_lower;
+pub mod inv_subject_collect;
 pub mod inv_support;
 pub mod plan_obs;
 pub mod plan_obs_fibers;
