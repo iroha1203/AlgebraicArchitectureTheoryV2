@@ -52,13 +52,16 @@ def context (P : Presentation k) (o : P.signature.Total) : Context P where
   injectiveLaw := fun {l _} _ => nomatch l
   law_eq l := nomatch l
 
+/-- This context keeps every original sort and its carrier. -/
 theorem retainsSort (o : P.signature.Total) (s : P.signature.SortType) :
     Declaration.sort s ∈ (context P o).kept :=
   ⟨s, rfl⟩
 
+/-- The selected total declaration is present in the retained signature. -/
 theorem retainsRead (o : P.signature.Total) : Declaration.total o ∈ (context P o).kept :=
   ⟨PUnit.unit, rfl⟩
 
+/-- A different total declaration is absent from the retained signature. -/
 theorem dropsOtherRead (o q : P.signature.Total) (other : q ≠ o) :
     Declaration.total q ∉ (context P o).kept :=
   fun ⟨_, h⟩ => other h.symm

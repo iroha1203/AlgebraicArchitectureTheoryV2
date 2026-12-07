@@ -5,6 +5,16 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedContexts
 
 The original representative and shared comparison-tree supports generate the
 retained native pullback on every independently given model and map.
+
+## Implementation notes
+
+The fixed rows use `Functor.Fiber` so the chosen fixed reduction is imposed on
+each independently given model. This includes all models with the required
+reduction and every comparison between them. The raw shared comparison tree
+provides the native pullback square, and the total category retains the original
+theory indices and their arrows. In the specified theory the same construction
+uses the existing specified pullback, which carries the designated domain and
+its partial value map along with the total operations.
 -/
 
 universe u j h
@@ -1089,197 +1099,6 @@ private theorem forgetTotal_eq_original :
 
 end AllTheories
 end SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained
-
-namespace SHIGURE.SemanticChanges.TensorTheory.FixedRetained
-open CategoryTheory
-
-/-- Cat equality transport is the ordinary functor equality transport at every component. -/
-private theorem cat_transport_functor {C D : Cat} {F G : C ⟶ D} (e : F = G) (X : C) :
-    (eqToHom e).toNatTrans.app X = (eqToHom (congrArg Cat.Hom.toFunctor e)).app X := by
-  cases e
-  rfl
-
-/-- An abstract forgetful functor reads a component transport along whole functor equalities without opening their proofs. -/
-private theorem map_transport_component_heq {C D E : Type*} [Category C] [Category D] [Category E]
-    (Q : D ⥤ E) {F G : C ⥤ D} {L M : C ⥤ E}
-    (left : F ⋙ Q = L) (right : G ⋙ Q = M) (e : F = G) (native : L = M) (X : C) :
-    HEq (Q.map ((eqToHom e).app X)) ((eqToHom native).app X) := by
-  subst L
-  subst M
-  cases e
-  have loop : native = rfl := Subsingleton.elim _ _
-  cases loop
-  exact heq_of_eq (Q.map_id (F.obj X))
-
-/-- Precomposition of an abstract equality transport reads the same original component. -/
-private theorem precomp_transport_component_heq {C D E : Type*} [Category C] [Category D] [Category E]
-    (I : C ⥤ D) {L M : D ⥤ E} (e : L = M) (X : C) :
-    HEq ((eqToHom (congrArg (fun H => I ⋙ H) e)).app X) ((eqToHom e).app (I.obj X)) := by
-  cases e
-  rfl
-
-/-- The complete component transport and equality of its typed native readouts are proved before substituting concrete models. -/
-theorem combined_transport_native {C T : Cat} {D E : Type*}
-    [Category D] [Category E] (I : C ⥤ D) (Q : T ⥤ E)
-    {F G : C ⟶ T} {L M : D ⥤ E} (eCat : F = G) (native : L = M)
-    (left : F.toFunctor ⋙ Q = I ⋙ L) (right : G.toFunctor ⋙ Q = I ⋙ M) (Y : C)
-    {P Z : E} (a b : P ⟶ Z)
-    (readLeft : HEq a (Q.map ((eqToHom eCat).toNatTrans.app Y)))
-    (readRight : HEq b ((eqToHom native).app (I.obj Y))) : a = b := by
-  have calculation : HEq (Q.map ((eqToHom eCat).toNatTrans.app Y))
-      ((eqToHom native).app (I.obj Y)) := by
-    rw [cat_transport_functor]
-    have fixed : F.toFunctor = G.toFunctor := congrArg Cat.Hom.toFunctor eCat
-    have mapped := map_transport_component_heq Q left right fixed
-      (congrArg (fun H => I ⋙ H) native) Y
-    have original := precomp_transport_component_heq I native Y
-    exact mapped.trans original
-  exact eq_of_heq (readLeft.trans (calculation.trans readRight.symm))
-
-end SHIGURE.SemanticChanges.TensorTheory.FixedRetained
-
-
-
-namespace SHIGURE.SemanticChanges.TensorTheory.FixedRetained
-open CategoryTheory
-
-/-- Forgetting the component of a fixed coefficient square gives the native
-component when each of the four fixed functors has the indicated native readout. -/
-theorem coefficientCell_forget
-    {CR DR CS DS : Cat} {C₀ D₀ C₁ D₁ : Type*}
-    [Category C₀] [Category D₀] [Category C₁] [Category D₁]
-    (pR : CR ⟶ DR) (pS : CS ⟶ DS) (bc : CR ⟶ CS) (bd : DR ⟶ DS)
-    (iCR : CR ⥤ C₀) (iDR : DR ⥤ D₀) (iCS : CS ⥤ C₁) (iDS : DS ⥤ D₁)
-    (p₀ : C₀ ⥤ D₀) (p₁ : C₁ ⥤ D₁) (c₀ : C₀ ⥤ C₁) (c₁ : D₀ ⥤ D₁)
-    (fixed : pR ≫ bd = bc ≫ pS) (native : p₀ ⋙ c₁ = c₀ ⋙ p₁)
-    (hpR : pR.toFunctor ⋙ iDR = iCR ⋙ p₀)
-    (hpS : pS.toFunctor ⋙ iDS = iCS ⋙ p₁)
-    (hbc : bc.toFunctor ⋙ iCS = iCR ⋙ c₀)
-    (hbd : bd.toFunctor ⋙ iDS = iDR ⋙ c₁)
-    (Y : CR) :
-    HEq (iDS.map ((Cat.Hom.toNatIso (eqToIso fixed)).hom.app Y))
-      ((eqToIso native).hom.app (iCR.obj Y)) := by
-  have left : (pR ≫ bd).toFunctor ⋙ iDS = iCR ⋙ (p₀ ⋙ c₁) := by
-    rw [Cat.Hom.comp_toFunctor, Functor.assoc, hbd, ← Functor.assoc, hpR, Functor.assoc]
-  have right : (bc ≫ pS).toFunctor ⋙ iDS = iCR ⋙ (c₀ ⋙ p₁) := by
-    rw [Cat.Hom.comp_toFunctor, Functor.assoc, hpS, ← Functor.assoc, hbc, Functor.assoc]
-  change HEq (iDS.map ((eqToHom fixed).toNatTrans.app Y))
-    ((eqToHom native).app (iCR.obj Y))
-  rw [Cat.Hom₂.eqToHom_toNatTrans]
-  exact (map_transport_component_heq iDS left right (congrArg Cat.Hom.toFunctor fixed)
-    (congrArg (fun H => iCR ⋙ H) native) Y).trans
-      (precomp_transport_component_heq iCR native Y)
-
-end SHIGURE.SemanticChanges.TensorTheory.FixedRetained
-
-namespace SHIGURE.SemanticChanges.NativeFixedReduct
-open CategoryTheory Opposite
-universe uE vE jE hE
-
-
-
-/-- The existing ordinary map is the whole edge with its original native state
-and the single equality transport read by ordinaryTotalMap_fiber. -/
-theorem ordinaryMap_as_edge
-    {I : Type jE} [Category.{hE} I] {F G : Iᵒᵖ ⥤ Cat.{vE,uE}}
-    (α : F ⟶ G) {X Y : TotalCategory F.toPseudoFunctor'} (H : X ⟶ Y) :
-    (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).map H =
-      (⟨H.base, (α.app (op X.base)).toFunctor.map H.fiber ≫
-        eqToHom (Functor.congr_obj (congrArg Cat.Hom.toFunctor
-          (α.naturality H.base.op)) Y.fiber)⟩ :
-        (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).obj X ⟶
-          (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).obj Y) := by
-  refine Pseudofunctor.CoGrothendieck.Hom.ext _ _ rfl ?_
-  simp only [eqToHom_refl, Category.comp_id]
-  exact ordinaryTotalMap_fiber α H
-
-/-- A component map readout determines the whole ordinary image of an edge
-whose endpoint transport comes from its original pointwise square. The final
-endpoint equality is arbitrary: proof irrelevance identifies its transport. -/
-theorem ordinaryMap_transported_edge
-    {I : Type jE} [Category.{hE} I] {F G : Iᵒᵖ ⥤ Cat.{vE,uE}}
-    (α : F ⟶ G) {i l : I} (f : i ⟶ l)
-    (A Z : F.obj (op i)) (B : F.obj (op l))
-    (e : Z = (F.map f.op).toFunctor.obj B) (m : A ⟶ Z)
-    (native : (α.app (op i)).toFunctor.obj A ⟶ (α.app (op i)).toFunctor.obj Z)
-    (readout : (α.app (op i)).toFunctor.map m = native)
-    (endpoint : (α.app (op i)).toFunctor.obj Z =
-      (G.map f.op).toFunctor.obj ((α.app (op l)).toFunctor.obj B)) :
-    (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).map
-        (⟨f, m ≫ eqToHom e⟩ : (⟨i,A⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨l,B⟩) =
-      (⟨f, native ≫ eqToHom endpoint⟩ :
-        (⟨i,(α.app (op i)).toFunctor.obj A⟩ : TotalCategory G.toPseudoFunctor') ⟶
-          ⟨l,(α.app (op l)).toFunctor.obj B⟩) := by
-  have states :
-      (α.app (op i)).toFunctor.map (m ≫ eqToHom e) ≫
-          eqToHom (Functor.congr_obj (congrArg Cat.Hom.toFunctor (α.naturality f.op)) B) =
-        native ≫ eqToHom endpoint := by
-    simp only [Functor.map_comp, eqToHom_map, readout, Category.assoc, eqToHom_trans]
-  refine (ordinaryMap_as_edge α
-    (⟨f, m ≫ eqToHom e⟩ : (⟨i,A⟩ : TotalCategory F.toPseudoFunctor') ⟶ ⟨l,B⟩)).trans ?_
-  exact congrArg
-    (fun state : (α.app (op i)).toFunctor.obj A ⟶
-        (G.map f.op).toFunctor.obj ((α.app (op l)).toFunctor.obj B) =>
-      (⟨f,state⟩ :
-        (⟨i,(α.app (op i)).toFunctor.obj A⟩ : TotalCategory G.toPseudoFunctor') ⟶
-          ⟨l,(α.app (op l)).toFunctor.obj B⟩)) states
-
-end SHIGURE.SemanticChanges.NativeFixedReduct
-
-namespace SHIGURE.SemanticChanges.NativeFixedReduct
-open CategoryTheory Opposite
-open scoped CategoryTheory.Pseudofunctor.StrongTrans
-universe v
-
-/-- Faithful component functors reflect the whole existing CoGrothendieck map:
-the base is unchanged and the naturality isomorphism cancels on the state. -/
-theorem ordinaryTotalMap_faithful
-    {I : Type j} [Category.{h} I] {F G : Iᵒᵖ ⥤ Cat.{v,u}}
-    (α : F ⟶ G) (componentFaithful : ∀ i, (α.app i).toFunctor.Faithful) :
-    (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).Faithful := by
-  constructor
-  intro X Y H K same
-  have base : H.base = K.base :=
-    congrArg (fun a => a.base) same
-  rcases H with ⟨f, h⟩
-  rcases K with ⟨g, k⟩
-  dsimp only at base
-  subst g
-  letI := componentFaithful (op X.base)
-  have mapped :
-      (α.app (op X.base)).toFunctor.map h ≫
-          ((ordinaryChange α).naturality f.op.toLoc).hom.toNatTrans.app Y.fiber =
-        (α.app (op X.base)).toFunctor.map k ≫
-          ((ordinaryChange α).naturality f.op.toLoc).hom.toNatTrans.app Y.fiber := by
-    simpa only [eqToHom_refl, Category.comp_id] using
-      (Pseudofunctor.CoGrothendieck.Hom.congr same)
-  have states : h = k := (α.app (op X.base)).toFunctor.map_injective
-    ((cancel_mono (((ordinaryChange α).naturality f.op.toLoc).hom.toNatTrans.app Y.fiber)).mp mapped)
-  cases states
-  rfl
-
-end SHIGURE.SemanticChanges.NativeFixedReduct
-
-namespace SHIGURE.SemanticChanges.NativeFixedReduct
-open CategoryTheory Opposite
-universe uLE vLE jLE hLE
-
-/-- The existing whole ordinary map has literal source and target records
-before any native model, row or fixedness proof is instantiated. -/
-theorem ordinaryMap_as_literal_edge
-    {I : Type jLE} [Category.{hLE} I] {F G : Iᵒᵖ ⥤ Cat.{vLE,uLE}}
-    (α : F ⟶ G) {X Y : TotalCategory F.toPseudoFunctor'} (H : X ⟶ Y) :
-    (Pseudofunctor.CoGrothendieck.map (ordinaryChange α)).map H =
-      (⟨H.base, (α.app (op X.base)).toFunctor.map H.fiber ≫
-        eqToHom (Functor.congr_obj (congrArg Cat.Hom.toFunctor
-          (α.naturality H.base.op)) Y.fiber)⟩ :
-        (⟨X.base, (α.app (op X.base)).toFunctor.obj X.fiber⟩ :
-          TotalCategory G.toPseudoFunctor') ⟶
-        (⟨Y.base, (α.app (op Y.base)).toFunctor.obj Y.fiber⟩ :
-          TotalCategory G.toPseudoFunctor')) :=
-  ordinaryMap_as_edge α H
-
-end SHIGURE.SemanticChanges.NativeFixedReduct
 
 namespace SHIGURE.SemanticChanges.TensorTheory.FixedRetained
 open CategoryTheory Opposite TensorRealization

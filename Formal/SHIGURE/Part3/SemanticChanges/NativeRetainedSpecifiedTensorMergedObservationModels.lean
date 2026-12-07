@@ -10,18 +10,23 @@ open CategoryTheory TensorRealization
 
 namespace Retained
 
+/-- The coefficient algebra at which the same original specified models are compared. -/
 abbrev scalars := CommAlgCat.of ℚ ℚ
 
+/-- The shared value signature with its lawless specified presentation. -/
 abbrev valueTheory : Presentation ℚ :=
   RawShared.presentation (k := ℚ) TensorTheory.TensorObservationExample.valueSignature
 
+/-- The part of the original fixed value signature kept by the source context. -/
 abbrev retainedValueSignature :=
   (RetainedPointwise.Specified.retainedContext (K := valueTheory) (P := sourceTheory)
     valueNames U).selected.signature
 
+/-- The retained name assignment into the selected source theory. -/
 def names : Subsignature retainedValueSignature U.selected.signature :=
   RetainedPointwise.Specified.retainedNames (K := valueTheory) (P := sourceTheory) valueNames U
 
+/-- The restriction of the original fixed value data over the retained names. -/
 def data : TensorDomainStructure.Diagrams scalars retainedValueSignature :=
   RetainedPointwise.Specified.retainedData (K := valueTheory) (P := sourceTheory)
     valueNames U scalars valueData
@@ -32,15 +37,19 @@ private def restrict :
   RetainedPointwise.Specified.retainedFixedModels (K := valueTheory) (P := sourceTheory)
     valueNames U scalars valueData
 
+/-- The restriction of the original fixed source model. -/
 def retainedSource : FixedModels (P := U.selected) names scalars data :=
   restrict.obj sourceFixed
 
+/-- The restriction of the original fixed target viewed through the source interpretation. -/
 def pulled : FixedModels (P := U.selected) names scalars data :=
   restrict.obj targetFixed
 
+/-- The original target model restricted along its selected context. -/
 def target : Models V.selected scalars :=
   (pullback V.inclusion scalars).obj targetModel
 
+/-- The original fixed horizontal map after restricting its source and pulled target. -/
 def horizontal : retainedSource ⟶ pulled :=
   restrict.map fixedMap
 
@@ -48,6 +57,7 @@ def horizontal : retainedSource ⟶ pulled :=
 def valueSort : retainedValueSignature.SortType :=
   ⟨(), TensorTheory.OneReadContext.retainsSort (P := sourceTheory.totalTheory) true false⟩
 
+/-- Both the observation and the fixed value model use the same retained result sort. -/
 theorem resultName : sourceReadNames.onSort
     (observationSignature.totalArity PUnit.unit).output = names.val.onSort valueSort := by
   symm
@@ -56,7 +66,8 @@ theorem resultName : sourceReadNames.onSort
     (TensorTheory.Specified.totalNames (K := valueTheory) (P := sourceTheory) valueNames)
     U.total).val.onSort valueSort) = false
   unfold RetainedPointwise.retainedNames
-  simp only [TensorTheory.Context.namesOfLE_sort] <;> rfl
+  simp only [TensorTheory.Context.namesOfLE_sort]
+  rfl
 
 /-- Restricting the original specified pullback agrees with pulling the actual retained target back
 along the restricted representative. -/

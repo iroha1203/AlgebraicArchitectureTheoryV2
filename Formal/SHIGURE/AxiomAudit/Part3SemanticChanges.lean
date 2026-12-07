@@ -59,6 +59,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorMergedObservatio
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationContext
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationModels
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedPartialExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1075,12 +1076,6 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.comparisonEquiv,
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.forgetTransformation,
   SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.forgetTotal,
-  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.combined_transport_native,
-  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.coefficientCell_forget,
-  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryMap_as_edge,
-  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryMap_transported_edge,
-  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalMap_faithful,
-  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryMap_as_literal_edge,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.forgetTotal_obj,
   SHIGURE.SemanticChanges.TensorTheory.OneReadContext.context,
   SHIGURE.SemanticChanges.TensorTheory.OneReadContext.retainsSort,
@@ -1127,7 +1122,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.valueData,
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.sourceFixed,
   SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.targetFixed,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.fixedMap
+  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.fixedMap,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.MergedObservationExample.merged_retained_target_partial_at_one
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

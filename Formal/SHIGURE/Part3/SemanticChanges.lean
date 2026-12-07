@@ -498,5 +498,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorMergedObservatio
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationContext
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationModels
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedPartialExample
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

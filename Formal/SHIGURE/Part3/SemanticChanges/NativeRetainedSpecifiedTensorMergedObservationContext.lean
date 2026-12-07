@@ -22,19 +22,25 @@ def retainRead (P : Presentation ℚ) (o : P.signature.Total) : Context P where
   partialOutput p :=
     TensorTheory.OneReadContext.retainsSort (P := P.totalTheory) o (P.partialArity p.val).output
 
+/-- The source context keeps the selected read and the original specified partial declaration. -/
 abbrev U : Context sourceTheory := retainRead sourceTheory true
+/-- The target context keeps the corresponding read and the original specified partial declaration. -/
 abbrev V : Context targetTheory := retainRead targetTheory true
 
+/-- The same original interpretation respects these two contexts, including their relation and partial names. -/
 def admissible : Supported mergingProgram U V where
   programs := TensorTheory.OneReadContext.supported mergingProgram.program ambientNames rfl true
   relationNames _ := Set.mem_univ _
   partialNames _ := Set.mem_univ _
 
+/-- The original representative restricted along the two concrete contexts. -/
 def selected : Interpretation U.selected V.selected :=
   restrictRepresentative mergingProgram U V admissible
 
+/-- The signature in which the retained read is evaluated on both models. -/
 abbrev observationSignature := U.selected.totalTheory.signature
 
+/-- The source name assignment for the retained observation. -/
 def sourceReadNames : SignatureNames observationSignature U.selected.signature :=
   U.selected.names
 
@@ -43,6 +49,7 @@ private def selectedTotalNames :
   TensorTheory.OneReadContext.names (P := sourceTheory.totalTheory)
     (Q := targetTheory.totalTheory) ambientNames true
 
+/-- The target name assignment obtained by transporting the same observation through the original interpretation. -/
 def targetReadNames : SignatureNames observationSignature V.selected.signature :=
   V.selected.names.comp selectedTotalNames
 
