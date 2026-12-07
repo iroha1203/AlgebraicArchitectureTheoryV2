@@ -1,5 +1,4 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonFixedPinCoverExample
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonWholeFixedPin
 
 /-! # The actual fixed pin of the whole quadratic identity comparison -/
 

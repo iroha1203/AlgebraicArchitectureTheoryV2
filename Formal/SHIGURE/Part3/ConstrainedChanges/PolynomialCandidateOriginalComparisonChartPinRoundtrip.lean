@@ -45,7 +45,9 @@ variable {l : ℕ} (z : P.shape.Vertex) (s : (P.signature z).SortType)
       (E.globalModel ((comparisonQuiver shape).obj z)).str.carrier ((a z).onSort s))
 
 /-- Evaluating original compatible chart matrices preserves a pin exactly
-when that same input family satisfies the original local matrix equations. -/
+when that same input family satisfies the original local matrix equations.
+
+Theorem 8.6 constructs the whole comparison from the original chart overlap and generator squares. The common shape and theory comparison of Definition 8.5 determine which endpoints the source and target pins use. -/
 theorem originalChartWholeComparison_pin_iff_matrix :
     source ≫ ((D.originalWholeEndpoint E shape a α ha
       (D.originalChartWholeComparison E shape a α ha q ranks G overlap generator) z).onSort s).hom = target ↔

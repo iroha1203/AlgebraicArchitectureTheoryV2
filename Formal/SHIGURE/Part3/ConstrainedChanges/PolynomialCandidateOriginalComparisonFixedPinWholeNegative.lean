@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonFixedPinWholeExample
 import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonWholePin
 
 /-! # The same whole quadratic comparison rejects a changed fixed pin -/
 

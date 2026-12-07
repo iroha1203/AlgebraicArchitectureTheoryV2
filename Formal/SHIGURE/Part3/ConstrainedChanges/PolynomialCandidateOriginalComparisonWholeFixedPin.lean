@@ -50,7 +50,9 @@ private theorem comparisonFixedRank : Q.fixedRank b' s' = P.fixedRank b s :=
 include q in
 /-- The actual descended fixed marks commute with the arbitrary whole
 comparison exactly when its recovered GL carries each original fixed pin
-matrix to the corresponding original target fixed pin matrix. -/
+matrix to the corresponding original target fixed pin matrix.
+
+For Theorem 8.6 the comparison is the original whole execution isomorphism. The common shape, vertex theory isomorphisms and their generator compatibility come from Definition 8.5. The representative equalities connect the actual interpretations to those theory isomorphisms. -/
 theorem originalWholeFixedPin_iff_matrix :
     D.originalFixedComparisonPin b s ≫ ((D.originalWholeEndpoint E shape a α ha W (P.fixedVertex b)).onSort (fixedPinSort b s)).hom =
         E.originalFixedPinAt b' s' atVertex atSort (comparisonFixedRank shape a ranks b s b' s' atVertex atSort) ↔
