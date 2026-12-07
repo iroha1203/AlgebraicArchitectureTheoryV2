@@ -81,6 +81,7 @@ fn run_compose(
         state_dir,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_compose(&ctx, req).unwrap()
@@ -92,6 +93,7 @@ fn solve_handle(ir: &UnifiedIr, state_dir: &Path, target: &str, snap: &str) -> S
         state_dir: Some(state_dir),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let req = SolveRequest {
@@ -811,6 +813,7 @@ law R3Cmp using R3M {
         state_dir: Some(&tmp.path),
         control: &ctl,
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env_int, _) = archsig_compiler::compose_compare_reading::run_compare_reading(

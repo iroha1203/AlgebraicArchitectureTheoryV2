@@ -758,6 +758,7 @@ fn append_compound_expose_read(
         module_name: &exp.module,
         using_schemas: &snap.using_schemas,
         control: Some(ctx.control),
+        excluded_subjects: None,
     };
     let mut trace = EvalTrace::default();
     for (sort, elems) in sort_map {

@@ -69,6 +69,7 @@ fn run_solve_ctl(
         state_dir,
         control,
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_solve(&ctx, req).unwrap()

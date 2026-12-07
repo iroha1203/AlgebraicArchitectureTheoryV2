@@ -481,6 +481,7 @@ archmap M using S {
             state_dir: Some(&ws.state_dir()),
             control: &ctrl,
             no_cache: true,
+            no_fsync: false,
             source_freshness: SourceFreshness::Fresh,
         },
         &SolveRequest {

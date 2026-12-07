@@ -1,6 +1,7 @@
 //! Connected-component subject collection and 1-shot dependency probing for 1-param invariants.
 
 use crate::inv_support::{InvSupportInfo, entity_matches_qname, field_matches_support_set};
+use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::scalar_to_ir_value;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
@@ -147,111 +148,11 @@ pub(crate) struct SubjectCollectCtx<'a> {
     pub root_id: &'a str,
     pub info: &'a InvSupportInfo,
     pub overlay: Option<&'a SnapshotOverlay>,
+    pub ref_graph: Option<&'a SnapshotRefGraph>,
     pub varying_coords: &'a BTreeSet<String>,
+    pub varying_rev_reachable: Option<&'a BTreeSet<String>>,
     pub coord_domains: &'a BTreeMap<String, BTreeSet<ScalarLit>>,
     pub field_types: &'a BTreeMap<String, ResolvedType>,
-}
-
-fn extract_subject_refs_from_value(val: &IrValue, snap_id: &str, out: &mut VecDeque<String>) {
-    match val {
-        IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
-            out.push_back(subject.clone());
-        }
-        IrValue::Some(inner) => extract_subject_refs_from_value(inner, snap_id, out),
-        IrValue::Tuple(items) | IrValue::List(items) | IrValue::Set(items) => {
-            for item in items {
-                extract_subject_refs_from_value(item, snap_id, out);
-            }
-        }
-        IrValue::Map(entries) => {
-            for (k, v) in entries {
-                extract_subject_refs_from_value(k, snap_id, out);
-                extract_subject_refs_from_value(v, snap_id, out);
-            }
-        }
-        IrValue::Ctor { args, .. } => {
-            for arg in args {
-                extract_subject_refs_from_value(arg, snap_id, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn subject_eff_refs(
-    snap: &IrSnapshot,
-    subj_id: &str,
-    subj: &IrSubject,
-    overlay: Option<&SnapshotOverlay>,
-) -> Vec<String> {
-    let mut refs = VecDeque::new();
-    for (fname, fstate) in &subj.fields {
-        let eff_val = overlay
-            .and_then(|ov| ov.overrides.get(&(subj_id.to_owned(), fname.clone())))
-            .or(match fstate {
-                FieldState::Known { value, .. } => Some(value),
-                FieldState::Missing { .. } => None,
-            });
-        if let Some(v) = eff_val {
-            extract_subject_refs_from_value(v, &snap.id, &mut refs);
-        }
-    }
-    refs.into_iter().collect()
-}
-
-fn reaches_other_root_only(
-    snap: &IrSnapshot,
-    start_id: &str,
-    root_id: &str,
-    root_tq: Option<&str>,
-    overlay: Option<&SnapshotOverlay>,
-) -> bool {
-    let Some(rtq) = root_tq else {
-        return false;
-    };
-    let mut seen = BTreeSet::new();
-    let mut queue = VecDeque::new();
-    queue.push_back(start_id.to_owned());
-    let mut found_this_root = false;
-    let mut found_other_root = false;
-
-    while let Some(cur_id) = queue.pop_front() {
-        if !seen.insert(cur_id.clone()) {
-            continue;
-        }
-        let Some(subj) = snap.subjects.get(&cur_id) else {
-            continue;
-        };
-        if let Some(owner) = &subj.owned_by
-            && let Some(owner_subj) = snap.subjects.get(owner)
-        {
-            if entity_matches_qname(&owner_subj.type_qname, rtq) {
-                if owner == root_id {
-                    found_this_root = true;
-                } else {
-                    found_other_root = true;
-                }
-            } else if !seen.contains(owner) {
-                queue.push_back(owner.clone());
-            }
-        }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            let Some(target_subj) = snap.subjects.get(&target) else {
-                continue;
-            };
-            if entity_matches_qname(&target_subj.type_qname, rtq) {
-                if target == root_id {
-                    found_this_root = true;
-                } else {
-                    found_other_root = true;
-                }
-            } else if !seen.contains(&target) {
-                queue.push_back(target);
-            }
-        }
-    }
-
-    found_other_root && !found_this_root
 }
 
 struct ExpandEnv<'a> {
@@ -259,8 +160,7 @@ struct ExpandEnv<'a> {
     root_id: &'a str,
     root_tq: Option<&'a str>,
     info: &'a InvSupportInfo,
-    overlay: Option<&'a SnapshotOverlay>,
-    owned_by_map: &'a BTreeMap<String, Vec<String>>,
+    graph: &'a SnapshotRefGraph,
 }
 
 fn expand_forward(
@@ -285,7 +185,7 @@ fn expand_forward(
                     fwd_queue.push_back(child_id.clone());
                 }
             }
-            if let Some(children) = env.owned_by_map.get(&cur_id) {
+            if let Some(children) = env.graph.owned_by.get(&cur_id) {
                 for child_id in children {
                     if env.snap.subjects.contains_key(child_id) && visited.insert(child_id.clone())
                     {
@@ -295,10 +195,12 @@ fn expand_forward(
                 }
             }
         }
-        for target in subject_eff_refs(env.snap, &cur_id, subj, env.overlay) {
-            if env.snap.subjects.contains_key(&target) && visited.insert(target.clone()) {
-                order.push(target.clone());
-                fwd_queue.push_back(target);
+        if let Some(targets) = env.graph.fwd_refs.get(&cur_id) {
+            for target in targets {
+                if env.snap.subjects.contains_key(target) && visited.insert(target.clone()) {
+                    order.push(target.clone());
+                    fwd_queue.push_back(target.clone());
+                }
             }
         }
     }
@@ -309,7 +211,6 @@ fn enqueue_probe_neighbors(
     cur_id: &str,
     subj: &IrSubject,
     penv: &ProbeEnv<'_>,
-    overlay: Option<&SnapshotOverlay>,
     seen: &BTreeSet<String>,
     queue: &mut VecDeque<String>,
 ) {
@@ -332,7 +233,7 @@ fn enqueue_probe_neighbors(
                 queue.push_back(child_id.clone());
             }
         }
-        if let Some(children) = penv.owned_by_map.get(cur_id) {
+        if let Some(children) = penv.graph.owned_by.get(cur_id) {
             for child_id in children {
                 if snap.subjects.contains_key(child_id) && !seen.contains(child_id) {
                     queue.push_back(child_id.clone());
@@ -340,9 +241,11 @@ fn enqueue_probe_neighbors(
             }
         }
     }
-    for target in subject_eff_refs(snap, cur_id, subj, overlay) {
-        if snap.subjects.contains_key(&target) && !seen.contains(&target) {
-            queue.push_back(target);
+    if let Some(targets) = penv.graph.fwd_refs.get(cur_id) {
+        for target in targets {
+            if !seen.contains(target) {
+                queue.push_back(target.clone());
+            }
         }
     }
 }
@@ -351,7 +254,6 @@ fn reaches_any_touched(
     snap: &IrSnapshot,
     start_id: &str,
     penv: &ProbeEnv<'_>,
-    overlay: Option<&SnapshotOverlay>,
     touched_subjs: &BTreeSet<&str>,
 ) -> bool {
     let mut seen = BTreeSet::new();
@@ -367,7 +269,7 @@ fn reaches_any_touched(
         let Some(subj) = snap.subjects.get(&cur_id) else {
             continue;
         };
-        enqueue_probe_neighbors(snap, &cur_id, subj, penv, overlay, &seen, &mut queue);
+        enqueue_probe_neighbors(snap, &cur_id, subj, penv, &seen, &mut queue);
     }
     false
 }
@@ -386,7 +288,6 @@ fn collect_deferred_probe_closure(
     snap: &IrSnapshot,
     seeds: &[String],
     penv: &ProbeEnv<'_>,
-    overlay: Option<&SnapshotOverlay>,
 ) -> BTreeSet<String> {
     let mut closure = BTreeSet::new();
     let mut queue: VecDeque<String> = seeds.iter().cloned().collect();
@@ -397,7 +298,7 @@ fn collect_deferred_probe_closure(
         let Some(subj) = snap.subjects.get(&cur_id) else {
             continue;
         };
-        enqueue_probe_neighbors(snap, &cur_id, subj, penv, overlay, &closure, &mut queue);
+        enqueue_probe_neighbors(snap, &cur_id, subj, penv, &closure, &mut queue);
     }
     closure
 }
@@ -407,7 +308,7 @@ struct ProbeEnv<'a> {
     root_tq: Option<&'a str>,
     has_nested_root_owned_all: bool,
     visited: &'a BTreeSet<String>,
-    owned_by_map: &'a BTreeMap<String, Vec<String>>,
+    graph: &'a SnapshotRefGraph,
 }
 
 fn coord_in_field_set(
@@ -435,7 +336,7 @@ fn probe_deferred_quant_subjects(
                 .insert((sid.to_owned(), fname.to_owned()), IrValue::Missing);
         }
     }
-    let closure = collect_deferred_probe_closure(sctx.snap, deferred, penv, sctx.overlay);
+    let closure = collect_deferred_probe_closure(sctx.snap, deferred, penv);
     let mut skipped_guard_coords = Vec::new();
     for sid in &closure {
         if penv.visited.contains(sid) {
@@ -481,6 +382,7 @@ fn probe_deferred_quant_subjects(
         targets: vec![sctx.inv.qname.clone()],
         bindings,
         overlay: Some(probe_ov.clone()),
+        excluded_subjects: None,
     };
     let outcomes = evaluate_invariants(sctx.ir, &opts, Some(sctx.control))?;
     let Some(first) = outcomes.first() else {
@@ -544,7 +446,6 @@ fn collect_root_forward_closure(
     snap: &IrSnapshot,
     root_id: &str,
     penv: &ProbeEnv<'_>,
-    overlay: Option<&SnapshotOverlay>,
 ) -> BTreeSet<String> {
     let mut closure = BTreeSet::new();
     let mut queue = VecDeque::new();
@@ -566,7 +467,7 @@ fn collect_root_forward_closure(
                     queue.push_back(child_id.clone());
                 }
             }
-            if let Some(children) = penv.owned_by_map.get(&cur_id) {
+            if let Some(children) = penv.graph.owned_by.get(&cur_id) {
                 for child_id in children {
                     if snap.subjects.contains_key(child_id) && !closure.contains(child_id) {
                         queue.push_back(child_id.clone());
@@ -574,9 +475,11 @@ fn collect_root_forward_closure(
                 }
             }
         }
-        for target in subject_eff_refs(snap, &cur_id, subj, overlay) {
-            if snap.subjects.contains_key(&target) && !closure.contains(&target) {
-                queue.push_back(target);
+        if let Some(targets) = penv.graph.fwd_refs.get(&cur_id) {
+            for target in targets {
+                if !closure.contains(target) {
+                    queue.push_back(target.clone());
+                }
             }
         }
     }
@@ -593,27 +496,27 @@ fn certify_pruned_deferred_sound(
     if sctx.info.type_quant_count != 1 || sctx.info.has_non_positive_type_quant {
         return Ok(false);
     }
-    let pruned_keep = collect_deferred_probe_closure(sctx.snap, pruned, penv, sctx.overlay);
-    let root_fwd = collect_root_forward_closure(sctx.snap, sctx.root_id, penv, sctx.overlay);
-    let mut ir_pruned = sctx.ir.clone();
-    if let Some(snap_mut) = ir_pruned.object_model.snapshots.get_mut(sctx.snap_id) {
-        snap_mut.subjects.retain(|sid, subj| {
-            let drop_subject = sid != sctx.root_id
-                && sctx
-                    .info
-                    .quant_domain_entities
-                    .iter()
-                    .any(|qe| entity_matches_qname(&subj.type_qname, qe))
-                && !pruned_keep.contains(sid)
-                && !root_fwd.contains(sid);
-            !drop_subject
-        });
+    let pruned_keep = collect_deferred_probe_closure(sctx.snap, pruned, penv);
+    let root_fwd = collect_root_forward_closure(sctx.snap, sctx.root_id, penv);
+    let mut excluded = BTreeSet::new();
+    for qe in &sctx.info.quant_domain_entities {
+        for (tq, sids) in &sctx.snap.subjects_by_type {
+            if !entity_matches_qname(tq, qe) {
+                continue;
+            }
+            for sid in sids {
+                if sid != sctx.root_id && !pruned_keep.contains(sid) && !root_fwd.contains(sid) {
+                    excluded.insert(sid.clone());
+                }
+            }
+        }
     }
     let opts_p = VerifyEvalOptions {
         overlay: Some(probe_ov.clone()),
+        excluded_subjects: Some(excluded.clone()),
         ..opts.clone()
     };
-    let outcomes_p = evaluate_invariants(&ir_pruned, &opts_p, Some(sctx.control))?;
+    let outcomes_p = evaluate_invariants(sctx.ir, &opts_p, Some(sctx.control))?;
     let Some(first_p) = outcomes_p.first() else {
         return Ok(false);
     };
@@ -661,9 +564,10 @@ fn certify_pruned_deferred_sound(
         }
         let opts_c = VerifyEvalOptions {
             overlay: Some(ov_c),
+            excluded_subjects: Some(excluded.clone()),
             ..opts.clone()
         };
-        let outcomes_c = evaluate_invariants(&ir_pruned, &opts_c, Some(sctx.control))?;
+        let outcomes_c = evaluate_invariants(sctx.ir, &opts_c, Some(sctx.control))?;
         if !matches!(
             outcomes_c.first().map(|o| &o.status),
             Some(InvariantStatus::Established { .. })
@@ -721,7 +625,7 @@ fn filter_deferred_reaching_missing(
     let touched_subjs: BTreeSet<&str> = missing_slots.iter().map(|(_, s, _)| s.as_str()).collect();
     let mut needed = Vec::new();
     for sid in deferred {
-        if reaches_any_touched(sctx.snap, sid, penv, sctx.overlay, &touched_subjs) {
+        if reaches_any_touched(sctx.snap, sid, penv, &touched_subjs) {
             needed.push(sid.clone());
         }
     }
@@ -734,38 +638,16 @@ pub(crate) fn collect_subjects_for_1param_inv(
     let snap = sctx.snap;
     let root_id = sctx.root_id;
     let info = sctx.info;
-    let overlay = sctx.overlay;
+    let owned_graph;
+    let graph = match sctx.ref_graph {
+        Some(g) => g,
+        None => {
+            owned_graph = SnapshotRefGraph::build(snap, sctx.overlay);
+            &owned_graph
+        }
+    };
 
     let root_tq = snap.subjects.get(root_id).map(|s| s.type_qname.as_str());
-    let mut rev_edges: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut owned_by_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (sid, s) in &snap.subjects {
-        if let Some(owner) = &s.owned_by
-            && snap.subjects.contains_key(owner)
-        {
-            owned_by_map
-                .entry(owner.clone())
-                .or_default()
-                .push(sid.clone());
-        }
-        let is_sibling_root = root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq));
-        if is_sibling_root {
-            continue;
-        }
-        if let Some(owner) = &s.owned_by
-            && snap.subjects.contains_key(owner)
-        {
-            rev_edges
-                .entry(owner.clone())
-                .or_default()
-                .push(sid.clone());
-        }
-        for target in subject_eff_refs(snap, sid, s, overlay) {
-            if snap.subjects.contains_key(&target) {
-                rev_edges.entry(target).or_default().push(sid.clone());
-            }
-        }
-    }
 
     // Pass 1: Strict backward subtree BFS from root_id
     let mut visited = BTreeSet::new();
@@ -785,9 +667,24 @@ pub(crate) fn collect_subjects_for_1param_inv(
                 back_queue.push_back(child_id.clone());
             }
         }
-        if let Some(inc) = rev_edges.get(&cur_id) {
+        if let Some(children) = graph.owned_by.get(&cur_id) {
+            for src_id in children {
+                let is_sibling_root = snap
+                    .subjects
+                    .get(src_id)
+                    .is_some_and(|s| root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq)));
+                if !is_sibling_root && !visited.contains(src_id) {
+                    back_queue.push_back(src_id.clone());
+                }
+            }
+        }
+        if let Some(inc) = graph.rev_refs.get(&cur_id) {
             for src_id in inc {
-                if !visited.contains(src_id) {
+                let is_sibling_root = snap
+                    .subjects
+                    .get(src_id)
+                    .is_some_and(|s| root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq)));
+                if !is_sibling_root && !visited.contains(src_id) {
                     back_queue.push_back(src_id.clone());
                 }
             }
@@ -799,8 +696,7 @@ pub(crate) fn collect_subjects_for_1param_inv(
         root_id,
         root_tq,
         info,
-        overlay,
-        owned_by_map: &owned_by_map,
+        graph,
     };
 
     // Pass 2: Forward-only dependency expansion from Pass 1 (before !has_quant fallback)
@@ -813,17 +709,22 @@ pub(crate) fn collect_subjects_for_1param_inv(
         let mut deferred = Vec::new();
         for qent in &info.quant_domain_entities {
             let self_quant = root_tq.is_some_and(|rtq| entity_matches_qname(rtq, qent));
-            for (sid, s) in &snap.subjects {
-                if visited.contains(sid) || !entity_matches_qname(&s.type_qname, qent) {
+            for (tq, sids) in &snap.subjects_by_type {
+                if !entity_matches_qname(tq, qent) {
                     continue;
                 }
-                if self_quant || !reaches_other_root_only(snap, sid, root_id, root_tq, overlay) {
-                    if visited.insert(sid.clone()) {
-                        order.push(sid.clone());
-                        newly_added.push(sid.clone());
+                for sid in sids {
+                    if visited.contains(sid) {
+                        continue;
                     }
-                } else {
-                    deferred.push(sid.clone());
+                    if self_quant || !graph.reaches_other_root_only(snap, sid, root_id, root_tq) {
+                        if visited.insert(sid.clone()) {
+                            order.push(sid.clone());
+                            newly_added.push(sid.clone());
+                        }
+                    } else {
+                        deferred.push(sid.clone());
+                    }
                 }
             }
         }
@@ -833,9 +734,23 @@ pub(crate) fn collect_subjects_for_1param_inv(
                 root_tq,
                 has_nested_root_owned_all: info.has_nested_root_owned_all,
                 visited: &visited,
-                owned_by_map: &owned_by_map,
+                graph,
             };
-            for sid in probe_deferred_quant_subjects(sctx, &deferred, &penv)? {
+            let probed = if let Some(vrev) = sctx.varying_rev_reachable {
+                let deferred_probe: Vec<String> = deferred
+                    .iter()
+                    .filter(|sid| vrev.contains(sid.as_str()))
+                    .cloned()
+                    .collect();
+                if deferred_probe.is_empty() {
+                    Vec::new()
+                } else {
+                    probe_deferred_quant_subjects(sctx, &deferred_probe, &penv)?
+                }
+            } else {
+                probe_deferred_quant_subjects(sctx, &deferred, &penv)?
+            };
+            for sid in probed {
                 if visited.insert(sid.clone()) {
                     order.push(sid.clone());
                     newly_added.push(sid);
@@ -865,16 +780,21 @@ pub(crate) fn collect_subjects_for_1param_inv(
         }
         if !missing_ents.is_empty() {
             let mut newly_added = Vec::new();
-            for (sid, s) in &snap.subjects {
-                if !visited.contains(sid)
-                    && missing_ents
-                        .iter()
-                        .any(|ent| entity_matches_qname(&s.type_qname, ent))
-                    && !reaches_other_root_only(snap, sid, root_id, root_tq, overlay)
-                    && visited.insert(sid.clone())
+            for (tq, sids) in &snap.subjects_by_type {
+                if !missing_ents
+                    .iter()
+                    .any(|ent| entity_matches_qname(tq, ent))
                 {
-                    order.push(sid.clone());
-                    newly_added.push(sid.clone());
+                    continue;
+                }
+                for sid in sids {
+                    if !visited.contains(sid)
+                        && !graph.reaches_other_root_only(snap, sid, root_id, root_tq)
+                        && visited.insert(sid.clone())
+                    {
+                        order.push(sid.clone());
+                        newly_added.push(sid.clone());
+                    }
                 }
             }
             if !newly_added.is_empty() {

@@ -2,7 +2,7 @@
 
 use crate::TLA_MAPPING_FORMAT;
 use archsig_common::control::Signal;
-use archsig_ir::store::{StoredHandle, compute_handle_id, save_evidence, save_handle};
+use archsig_ir::store::{StoredHandle, compute_handle_id, save_evidence_opts, save_handle_opts};
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, InterruptKind, IrResult,
     MissingSlot, NextAction, ProofScope, ProofScopeKind, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
@@ -328,6 +328,7 @@ pub struct TlaOutcomeArgs<'a> {
     pub limits_digest: &'a str,
     pub canonical_args: &'a str,
     pub state_dir: Option<&'a Path>,
+    pub no_fsync: bool,
     pub source_freshness: SourceFreshness,
     pub verdict: Verdict,
     pub interrupt_kind: Option<InterruptKind>,
@@ -394,8 +395,8 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
     };
 
     if let Some(sd) = args.state_dir {
-        save_evidence(sd, &handle, &evidence)?;
-        save_handle(
+        save_evidence_opts(sd, &handle, &evidence, args.no_fsync)?;
+        save_handle_opts(
             sd,
             &StoredHandle {
                 handle,
@@ -403,6 +404,7 @@ pub fn finalize_tla_outcome(args: TlaOutcomeArgs<'_>) -> IrResult<(ResponseEnvel
                 ir_digest: args.ir_digest.to_owned(),
                 envelope: envelope.clone(),
             },
+            args.no_fsync,
         )?;
     }
 
@@ -416,6 +418,7 @@ pub struct TlaInterruptedArgs<'a> {
     pub limits_digest: &'a str,
     pub canonical_args: &'a str,
     pub state_dir: Option<&'a Path>,
+    pub no_fsync: bool,
     pub source_freshness: SourceFreshness,
     pub signal: Signal,
     pub inputs_doc: WireJson,
@@ -436,6 +439,7 @@ pub fn finalize_tla_interrupted(
         limits_digest: args.limits_digest,
         canonical_args: args.canonical_args,
         state_dir: args.state_dir,
+        no_fsync: args.no_fsync,
         source_freshness: args.source_freshness,
         verdict: Verdict::Interrupted,
         interrupt_kind: Some(interrupt_kind),

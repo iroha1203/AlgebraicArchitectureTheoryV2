@@ -79,6 +79,7 @@ archmap Api using Web {
         state_dir: Some(&tmp1.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env1, _) = compile_and_run_verify(
@@ -113,6 +114,7 @@ archmap Api using Web {
         state_dir: Some(&tmp1.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env2, ev2) = compile_and_run_verify(
@@ -151,6 +153,7 @@ archmap Api using Web {
         state_dir: Some(&tmp1.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env3, ev3) = compile_and_run_verify(
@@ -202,6 +205,7 @@ archmap M using S {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, _) = compile_and_run_verify(
@@ -274,6 +278,7 @@ archmap Api using Web {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -396,6 +401,7 @@ archmap LimM using LimS {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (lim_env, _) = compile_and_run_verify(
@@ -439,6 +445,7 @@ law LimL using LimS {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (mixed_env, _) = compile_and_run_verify(
@@ -504,6 +511,7 @@ archmap M using S {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (v_fresh, _) = compile_and_run_verify(
@@ -528,6 +536,7 @@ archmap M using S {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Stale,
     };
     let (v_stale, _) = compile_and_run_verify(

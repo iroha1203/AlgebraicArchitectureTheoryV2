@@ -96,6 +96,7 @@ archmap R4F1Map using R4F1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -202,6 +203,7 @@ archmap R4F2Map using R4F2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 
@@ -260,6 +262,7 @@ archmap R4F3Map using R4F3Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
 

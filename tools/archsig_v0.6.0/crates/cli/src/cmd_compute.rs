@@ -2,15 +2,17 @@
 
 use crate::args::{DiffOpts, GlobalOpts, PlanObsOpts, SolveOpts, TriageOpts, VerifyOpts};
 use crate::cmd_maint::CmdResult;
-use crate::loader::load_workspace_context;
+use crate::loader::load_workspace_context_with_mode;
 use archsig_common::control::{Checkpoint, Control};
 use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
-    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
-    compile_and_run_verify_with_jobs, stale_anchor_keys_from_lock_report,
+    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
+    compile_and_run_triage_with_jobs, compile_and_run_verify_with_jobs,
+    stale_anchor_keys_from_lock_report,
 };
 use archsig_ir::{IrError, IrResult, UnifiedIr};
+use archsig_lang::lock::LockCheckMode;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -54,7 +56,8 @@ where
         &CompileCtx<'_>,
     ) -> IrResult<(archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc)>,
 {
-    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope(cmd_name, sig), None, true));
     }
@@ -64,6 +67,7 @@ where
         state_dir: Some(&ctx_loaded.state_dir),
         control,
         no_cache: global.no_cache,
+        no_fsync: global.no_fsync,
         source_freshness: ctx_loaded.source_freshness,
     };
     let (env, ev) = f(&ir, &cctx)?;
@@ -156,7 +160,7 @@ pub(crate) fn run_triage(
         context_closed: opts.context_closed,
     };
     run_ir_compute("triage", global, cwd, control, stderr, |_ir, cctx| {
-        compile_and_run_triage(cctx, &req)
+        compile_and_run_triage_with_jobs(cctx, &req, global.jobs)
     })
 }
 
@@ -244,7 +248,8 @@ pub(crate) fn run_diff(
     control: &Control,
     stderr: &mut String,
 ) -> CmdResult {
-    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    let mut ctx_loaded =
+        load_workspace_context_with_mode(global, cwd, stderr, LockCheckMode::FastFreshness)?;
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("diff", sig), None, true));
     }
@@ -312,6 +317,7 @@ pub(crate) fn run_diff(
         state_dir: Some(&ctx_loaded.state_dir),
         control,
         no_cache: global.no_cache,
+        no_fsync: global.no_fsync,
         source_freshness: ctx_loaded.source_freshness,
     };
     let (env, ev) = compile_and_run_diff(&cctx, &req)?;

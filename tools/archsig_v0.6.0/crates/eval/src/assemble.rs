@@ -256,6 +256,7 @@ fn apply_correspondence_maps(
         module_name: &corr.module,
         using_schemas: &snap1.using_schemas,
         control,
+        excluded_subjects: None,
     };
     let ctx2 = EvalCtx {
         ir,
@@ -265,6 +266,7 @@ fn apply_correspondence_maps(
         module_name: &corr.module,
         using_schemas: &snap2.using_schemas,
         control,
+        excluded_subjects: None,
     };
 
     for (id1, subj1) in &snap1.subjects {

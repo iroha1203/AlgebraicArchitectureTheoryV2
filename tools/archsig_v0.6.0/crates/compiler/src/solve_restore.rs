@@ -169,6 +169,7 @@ fn independent_reevaluate(
                 targets: inv_targets,
                 bindings: prob.explicit_bindings.clone(),
                 overlay: Some(overlay.clone()),
+                excluded_subjects: None,
             },
             Some(ctx.control),
         )?;
@@ -231,6 +232,7 @@ fn independent_reevaluate(
             module_name: &ch.module,
             using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
+            excluded_subjects: None,
         };
         let ectx = EvalCtx {
             ir: ctx.ir,
@@ -240,6 +242,7 @@ fn independent_reevaluate(
             module_name: &ch.module,
             using_schemas: &snap.using_schemas,
             control: Some(ctx.control),
+            excluded_subjects: None,
         };
         for tup in tuples {
             let mut env = BTreeMap::new();

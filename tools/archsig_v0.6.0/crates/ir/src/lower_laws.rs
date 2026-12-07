@@ -366,6 +366,7 @@ pub(crate) fn lower_operation_system(
     origins: &BTreeMap<String, ProvenanceRef>,
     root_dir: Option<&std::path::Path>,
     fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
+    source_cache: &mut archsig_lang::source_cache::SourceFileCache,
     views: &BTreeMap<String, IrView>,
 ) -> IrResult<OperationSystem> {
     let mut operations = BTreeMap::new();
@@ -433,6 +434,7 @@ pub(crate) fn lower_operation_system(
             bundle,
             root_dir,
             fact_cache,
+            source_cache,
         )?;
         traces.insert(
             tid.clone(),

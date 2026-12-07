@@ -78,6 +78,7 @@ fn run_diff(
         state_dir,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     compile_and_run_diff(&ctx, req).unwrap()
@@ -281,6 +282,7 @@ archmap DiffMap using DiffSch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (senv, _) = compile_and_run_solve(
@@ -349,6 +351,7 @@ archmap LimMap using LimSch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (n10_env, _) = compile_and_run_triage(
@@ -377,6 +380,7 @@ archmap LimMap using LimSch {
         state_dir: Some(&tmp.path),
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     assert_eq!(UndeterminedCode::ALL.len(), 26);
@@ -418,6 +422,7 @@ archmap LimMap using LimSch {
         state_dir: Some(&tmp.path),
         control: &timeout_ctl,
         no_cache: false,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let req_det = TriageRequest {
@@ -446,6 +451,7 @@ archmap LimMap using LimSch {
             state_dir: Some(&tmp.path),
             control: &sig_ctl,
             no_cache: false,
+            no_fsync: false,
             source_freshness: SourceFreshness::Fresh,
         };
         let (e_sig, _) = compile_and_run_triage(&sig_ctx, &req_det).unwrap();
@@ -471,6 +477,7 @@ archmap LimMap using LimSch {
                 state_dir: None,
                 control: &Control::unlimited(),
                 no_cache: true,
+                no_fsync: false,
                 source_freshness: SourceFreshness::Fresh,
             };
             compile_and_run_triage(&ctx, &req_c)
@@ -525,6 +532,7 @@ archmap R11M1Map using R11M1Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, ev) = compile_and_run_diff(
@@ -600,6 +608,7 @@ law R11M2Law using R11M2Sch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (env, ev) = compile_and_run_diff(
@@ -687,6 +696,7 @@ law R12HopLaw using R12HopSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_2hop, ev_2hop) = compile_and_run_diff(
@@ -795,6 +805,7 @@ archmap R12LeafMap using R12LeafSch {
         state_dir: None,
         control: &Control::unlimited(),
         no_cache: true,
+        no_fsync: false,
         source_freshness: SourceFreshness::Fresh,
     };
     let (e_iso, ev_iso) = compile_and_run_diff(

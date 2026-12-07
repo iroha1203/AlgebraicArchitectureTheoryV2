@@ -10,8 +10,9 @@ use crate::solve_lower::{EntityTupleError, resolve_entity_tuples};
 use crate::solve_optimize::run_solve_optimize;
 use archsig_eval::repair::{format_repair_assignments, format_repair_scope, resolve_change_decl};
 use archsig_eval::{
-    EvalError, FiniteRepairSolution, FiniteRepairStatus, SlotKey, encode_ir_value,
-    resolve_target_snapshot, slot_key_to_ir_type, solve_finite_repair_with_bindings,
+    EvalError, FiniteRepairOptions, FiniteRepairSolution, FiniteRepairStatus, SlotKey,
+    encode_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
+    solve_finite_repair_with_options,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -225,12 +226,15 @@ fn run_finite_repair_path(
         ("snapshot", WireJson::Str(snap_id.to_owned())),
     ]);
 
-    let outcome = match solve_finite_repair_with_bindings(
+    let outcome = match solve_finite_repair_with_options(
         ctx.ir,
         &ch.qname,
         Some(snap_id),
         &req.targets,
         &req.bindings,
+        FiniteRepairOptions {
+            max_candidates: req.max_candidates,
+        },
         Some(ctx.control),
     ) {
         Ok(o) => o,

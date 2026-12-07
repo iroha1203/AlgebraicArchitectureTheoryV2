@@ -5,6 +5,7 @@ use crate::inv_support::{
     InvSupportInfo, analyze_invariant_support, entity_matches_qname, field_matches_support_set,
     subject_matches_inv,
 };
+use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
 use crate::triage::scalar_to_ir_value;
 use archsig_eval::overlay::SnapshotOverlay;
@@ -239,6 +240,7 @@ fn lower_subject_or_snap_tuples(
         targets: vec![inv.qname.clone()],
         bindings: bindings.clone(),
         overlay: actual_ov,
+        excluded_subjects: None,
     };
     if let Some(first) = evaluate_invariants(inp.ir, &actual_opts, Some(inp.control))?
         .into_iter()
@@ -277,6 +279,7 @@ fn lower_subject_or_snap_tuples(
             targets: vec![inv.qname.clone()],
             bindings: bindings.clone(),
             overlay: Some(ov),
+            excluded_subjects: None,
         };
         let outcomes = evaluate_invariants(inp.ir, &opts, Some(inp.control))?;
         if let Some(first) = outcomes.first() {
@@ -353,6 +356,14 @@ fn lower_allowed_tuples_for_snap(
         is_before,
     } = args;
     if inv.entity_params.len() == 1 {
+        let mut ref_graph = SnapshotRefGraph::build(snap, base_overlay);
+        let root_types: BTreeSet<String> = snap
+            .subjects
+            .values()
+            .filter(|subj| subject_matches_inv(subj, inv))
+            .map(|subj| subj.type_qname.clone())
+            .collect();
+        ref_graph.precompute_for_root_types(snap, root_types);
         let param_name = &inv.entity_params[0].0;
         let mut out = Vec::new();
         for (subj_id, subj) in &snap.subjects {
@@ -368,7 +379,9 @@ fn lower_allowed_tuples_for_snap(
                 root_id: subj_id,
                 info,
                 overlay: base_overlay,
+                ref_graph: Some(&ref_graph),
                 varying_coords,
+                varying_rev_reachable: None,
                 coord_domains: inp.coord_domains,
                 field_types: inp.field_types,
             })?;
