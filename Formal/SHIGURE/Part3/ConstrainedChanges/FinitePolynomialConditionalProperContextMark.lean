@@ -176,4 +176,49 @@ theorem properModFourMark_identity_and_sign :
     have impossible : (-1 : ZMod 4) - 1 ≠ 0 := by decide
     exact impossible (by simpa only [parameterEquation, map_sub, MvPolynomial.aeval_X, map_one] using h₀)
 
+/-- The original coefficient reduction is nonflat: four annihilates
+a nonzero residue over the integers. -/
+theorem properModFour_not_flat : ¬ Module.Flat ℤ (ZMod 4) := by
+  intro flat
+  letI : Module.Flat ℤ (ZMod 4) := flat
+  have regular : IsRegular (4 : ℤ) := IsRegular.of_ne_zero (by decide)
+  have injective := Module.Flat.isSMulRegular_of_isRegular (M := ZMod 4) regular
+  have same : (4 : ℤ) • (1 : ZMod 4) = (4 : ℤ) • (0 : ZMod 4) := by decide
+  exact (by decide : (1 : ZMod 4) ≠ 0) (injective same)
+
+/-- The canonical identity and the original sign are two external identifications
+of the same original modulo-four source. -/
+def properModFourIdentification (useSign : Bool) :
+    diagramTotalModel diagramModFour false ≅ diagramTotalModel diagramModFour false :=
+  if useSign then markedSignTotalData.toIso else Iso.refl _
+
+/-- Both original identifications use the identity theory component. -/
+theorem properModFourIdentification_base (useSign : Bool) :
+    (properModFourIdentification useSign).hom.base = 𝟙 _ := by
+  cases useSign <;> rfl
+
+/-- The accepted and rejected marks use the same equality and unit condition. -/
+theorem properModFourIdentification_mark :
+    properModFourMarkValue (properModFourIdentification false) (properModFourIdentification_base false) ∈
+        PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 4) ∧
+      properModFourMarkValue (properModFourIdentification true) (properModFourIdentification_base true) ∉
+        PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 4) :=
+  properModFourMark_identity_and_sign
+
+/-- Read the original parameter coordinate after forgetting only declaration retention
+at the actual proper fixed source. -/
+def properModFourContextMarkReadout
+    (p : PolynomialIndexedPoints.Points (ZMod 4)
+      (totalAtShape (properContextFamily markIndexPoint) finiteSpec.shape rfl (ctx markDiagram).2 false)) :
+    Fin 1 → ZMod 4 :=
+  parameterMark (ctxForget markDiagram (ZMod 4) false p)
+
+/-- The original finite mark reads the selected vector in the actual retained model. -/
+theorem properModFourMarkValue_readout
+    (α : diagramTotalModel diagramModFour false ≅ diagramTotalModel diagramModFour false)
+    (base : α.hom.base = 𝟙 _) :
+    properModFourMarkValue α base =
+      properModFourContextMarkReadout (PolynomialIndexedPoints.map (ZMod 4)
+        (ctxIso diagramModFour diagramModFour α base).hom contextMark) := rfl
+
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture
