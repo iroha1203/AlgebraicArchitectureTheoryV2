@@ -302,7 +302,7 @@ theorem reindexed_cartesian_native_state
     change HEq
       ((CoefficientTheoryFamily.interchange (A.assemble hu hc) b (K.map H.base)).hom.app Y.fiber)
       ((eqToIso q).hom.app Y.fiber)
-    rw [readInterchange A hu hc b (K.map H.base)] <;> rfl
+    rw [readInterchange A hu hc b (K.map H.base)]
   exact scalar.trans native
 
 end SHIGURE.SemanticChanges.TheoryRows

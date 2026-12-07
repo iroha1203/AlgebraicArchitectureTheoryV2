@@ -280,45 +280,79 @@ namespace SHIGURE.SemanticChanges.TensorTheory
 open CategoryTheory TensorRealization
 variable {k : Type u} [CommRing k] {P Q : Presentation k} {K : Signature.{u}}
 
-/-- The shared signature has no relation or partial names because it embeds in the original full-domain theory. -/
-def sharedSignatureFullDomain (names : Subsignature K P.signature) : FullDomainTensorSignature K where
-  noRelations := ⟨fun r => P.fullDomain.noRelations.elim (names.val.onRel r)⟩
-  noPartial := ⟨fun p => P.fullDomain.noPartial.elim (names.val.onPartial p)⟩
+/-- A vocabulary naming actual primitive arguments of a full-domain theory has no relation or partial slots. -/
+def namesSignatureFullDomain (names : SignatureNames K P.signature) : FullDomainTensorSignature K where
+  noRelations := ⟨fun r => P.fullDomain.noRelations.elim (names.onRel r)⟩
+  noPartial := ⟨fun p => P.fullDomain.noPartial.elim (names.onPartial p)⟩
 
-/-- The original shared primitive vocabulary with no additional Law imposed on the arbitrary fixed data. -/
-def sharedPrimitiveTheory (names : Subsignature K P.signature) : Presentation k where
+/-- The observation vocabulary carries no new Law obligations. -/
+def namesPrimitiveTheory (names : SignatureNames K P.signature) : Presentation k where
   signature := K
-  fullDomain := sharedSignatureFullDomain names
+  fullDomain := namesSignatureFullDomain names
   LawName := PEmpty
   law l := nomatch l
 
-/-- Named inclusion retains each original shared primitive, while its source has no new Law obligations. -/
-def sharedNameInterpretation (sourceNames : Subsignature K P.signature)
-    (targetNames : Subsignature K Q.signature) : Interpretation (sharedPrimitiveTheory sourceNames) Q where
-  toSubstitution := Substitution.ofNames targetNames.val
+/-- Interpret a vocabulary in the original named primitives, allowing names to coincide. -/
+def namesInterpretation (sourceNames : SignatureNames K P.signature)
+    (targetNames : SignatureNames K Q.signature) : Interpretation (namesPrimitiveTheory sourceNames) Q where
+  toSubstitution := Substitution.ofNames targetNames
   lawProof l := nomatch l
 
+/-- Read the original runtime primitives at the named sorts and positions. -/
+def namesReduct (names : SignatureNames K P.signature) (R : CommAlgCat.{u} k) :
+    Models P R ⥤ TensorStructure R K :=
+  (modelsProperty P R).ι ⋙ pullback (Substitution.ofNames (k := R) names)
+
 /-- Forgetting the internally empty-Law model after native named pullback is precisely the original whole named reduct. -/
+theorem namesInterpretation_reduct (sourceNames : SignatureNames K P.signature)
+    (targetNames : SignatureNames K Q.signature) (R : CommAlgCat.{u} k) :
+    modelPullback (namesInterpretation sourceNames targetNames) R ⋙
+      (modelsProperty (namesPrimitiveTheory sourceNames) R).ι =
+      namesReduct (P := Q) targetNames R := by
+  change (modelsProperty Q R).ι ⋙
+    pullback ((Substitution.ofNames (k := k) targetNames).mapScalars (algebraMap k R)) =
+      (modelsProperty Q R).ι ⋙ pullback (Substitution.ofNames (k := R) targetNames)
+  rw [mapScalars_names]
+
+/-- Original program derivations identify the simultaneous named reducts of the actual models. -/
+theorem namesWitnessPullbackSquare (i : Interpretation P Q)
+    (sourceNames : SignatureNames K P.signature) (targetNames : SignatureNames K Q.signature)
+    (kept : ComparisonWitness (i.comp (namesInterpretation sourceNames sourceNames))
+      (namesInterpretation sourceNames targetNames)) (R : CommAlgCat.{u} k) :
+    modelPullback i R ⋙ namesReduct (P := P) sourceNames R = namesReduct (P := Q) targetNames R := by
+  rw [← namesInterpretation_reduct sourceNames sourceNames R, ← Functor.assoc,
+    modelPullback_comp]
+  rw [modelPullback_eq _ _ ⟨kept⟩ R]
+  exact namesInterpretation_reduct sourceNames targetNames R
+
+/-- The original fixed vocabulary viewed as a full-domain tensor signature. -/
+def sharedSignatureFullDomain (names : Subsignature K P.signature) : FullDomainTensorSignature K :=
+  namesSignatureFullDomain names.val
+
+/-- The original fixed primitive vocabulary with no additional written Laws. -/
+def sharedPrimitiveTheory (names : Subsignature K P.signature) : Presentation k :=
+  namesPrimitiveTheory names.val
+
+/-- Named inclusion of the original injective shared vocabulary. -/
+def sharedNameInterpretation (sourceNames : Subsignature K P.signature)
+    (targetNames : Subsignature K Q.signature) : Interpretation (sharedPrimitiveTheory sourceNames) Q :=
+  namesInterpretation sourceNames.val targetNames.val
+
+/-- The original fixed reduct is the named pullback of the original shared vocabulary. -/
 theorem sharedNameInterpretation_reduct (sourceNames : Subsignature K P.signature)
     (targetNames : Subsignature K Q.signature) (R : CommAlgCat.{u} k) :
     modelPullback (sharedNameInterpretation sourceNames targetNames) R ⋙
       (modelsProperty (sharedPrimitiveTheory sourceNames) R).ι =
-      fixedReduct (P := Q) targetNames R := by
-  change (modelsProperty Q R).ι ⋙
-    pullback ((Substitution.ofNames (k := k) targetNames.val).mapScalars (algebraMap k R)) =
-      (modelsProperty Q R).ι ⋙ pullback (Substitution.ofNames (k := R) targetNames.val)
-  rw [mapScalars_names]
+      fixedReduct (P := Q) targetNames R :=
+  namesInterpretation_reduct sourceNames.val targetNames.val R
 
 /-- Original derivation trees fixing each shared primitive generate the whole native fixed-reduct square. -/
 theorem fixedWitnessPullbackSquare (i : Interpretation P Q)
     (sourceNames : Subsignature K P.signature) (targetNames : Subsignature K Q.signature)
     (kept : ComparisonWitness (i.comp (sharedNameInterpretation sourceNames sourceNames))
       (sharedNameInterpretation sourceNames targetNames)) (R : CommAlgCat.{u} k) :
-    modelPullback i R ⋙ fixedReduct (P := P) sourceNames R = fixedReduct (P := Q) targetNames R := by
-  rw [← sharedNameInterpretation_reduct sourceNames sourceNames R, ← Functor.assoc,
-    modelPullback_comp]
-  rw [modelPullback_eq _ _ ⟨kept⟩ R]
-  exact sharedNameInterpretation_reduct sourceNames targetNames R
+    modelPullback i R ⋙ fixedReduct (P := P) sourceNames R = fixedReduct (P := Q) targetNames R :=
+  namesWitnessPullbackSquare i sourceNames.val targetNames.val kept R
 
 end SHIGURE.SemanticChanges.TensorTheory
 
@@ -479,80 +513,93 @@ theorem signature_eq (K : Signature.{u}) : (presentation (k := k) K).signature =
 
 variable {K : Signature.{u}} {P Q : Presentation k}
 
-/-- 空Law sourceのtotal語彙から既存presentationへの同じ名前包含。 -/
-def totalNames (n : Subsignature K P.signature) :
+/-- The total vocabulary of a name map, allowing named sorts to coincide. -/
+def namesTotal (n : SignatureNames K P.signature) :
     SignatureNames (totalSignature K) P.totalTheory.signature where
-  onSort := n.val.onSort
-  onTotal := n.val.onTotal
-  onQuantity := n.val.onQuantity
+  onSort := n.onSort
+  onTotal := n.onTotal
+  onQuantity := n.onQuantity
   onRel := PEmpty.elim
   onPartial := PEmpty.elim
-  totalArity := n.val.totalArity
-  quantityArity := n.val.quantityArity
+  totalArity := n.totalArity
+  quantityArity := n.quantityArity
   relInputs r := nomatch r
   partialArity p := nomatch p
 
-/-- 共有Lawの追加要求なしに、元の指定primitive名を既存presentationへ含める。 -/
-def inclusion (n : Subsignature K P.signature) :
+/-- Read actual named primitives, allowing the same ambient sort at several observation sorts. -/
+def namesInterpretation (n : SignatureNames K P.signature) :
     Interpretation (presentation (k := k) K) P where
   program := {
-    toSubstitution := Substitution.ofNames (totalNames n)
+    toSubstitution := Substitution.ofNames (namesTotal n)
     lawProof l := nomatch l }
-  relation := n.val.onRel
-  partialOp := n.val.onPartial
+  relation := n.onRel
+  partialOp := n.onPartial
   relationInputs r := by
-    change (K.relInputs r).map n.val.onSort = P.relInputs (n.val.onRel r)
-    exact n.val.relInputs r
+    change (K.relInputs r).map n.onSort = P.relInputs (n.onRel r)
+    exact n.relInputs r
   partialInputs p := by
-    change (K.partialArity p).inputs.map n.val.onSort = (P.partialArity (n.val.onPartial p)).inputs
-    exact congrArg Arity.inputs (n.val.partialArity p)
+    change (K.partialArity p).inputs.map n.onSort = (P.partialArity (n.onPartial p)).inputs
+    exact congrArg Arity.inputs (n.partialArity p)
   partialOutput p := by
-    change n.val.onSort (K.partialArity p).output = (P.partialArity (n.val.onPartial p)).output
-    exact congrArg Arity.output (n.val.partialArity p)
+    change n.onSort (K.partialArity p).output = (P.partialArity (n.onPartial p)).output
+    exact congrArg Arity.output (n.partialArity p)
 
-/-- 二段のtotal-vocabulary包含を元のprimitive名に同定する。 -/
-theorem inclusion_substitution (n : Subsignature K P.signature) :
-    (inclusion n).substitution.toSubstitution = Substitution.ofNames (k := k) n.val := by
-  apply subst_ext_pointwise (i := (inclusion n).substitution.toSubstitution)
-    (j := Substitution.ofNames (k := k) n.val) rfl
+/-- The two total-vocabulary name maps produce the original primitive names. -/
+theorem namesInterpretation_substitution (n : SignatureNames K P.signature) :
+    (namesInterpretation n).substitution.toSubstitution = Substitution.ofNames (k := k) n := by
+  apply subst_ext_pointwise (i := (namesInterpretation n).substitution.toSubstitution)
+    (j := Substitution.ofNames (k := k) n) rfl
   · intro f
-    have translated : HEq ((inclusion n).substitution.total f)
-        (((Substitution.ofNames (k := k) (totalNames n)).total f).rename P.names) := by
-      simp only [Interpretation.substitution, inclusion, eq_mp_eq_cast, cast_heq_iff_heq]
+    have translated : HEq ((namesInterpretation n).substitution.total f)
+        (((Substitution.ofNames (k := k) (namesTotal n)).total f).rename P.names) := by
+      simp only [Interpretation.substitution, namesInterpretation, eq_mp_eq_cast, cast_heq_iff_heq]
       rfl
     have composition := substitution_comp_total_heq
-      (Substitution.ofNames (k := k) (totalNames n)) (Substitution.ofNames P.names) f
+      (Substitution.ofNames (k := k) (namesTotal n)) (Substitution.ofNames P.names) f
     rw [Substitution.ofNames_expression] at composition
     refine translated.trans (composition.symm.trans
-      ((comp_names_inner_total (Substitution.ofNames (k := k) P.names) (totalNames n) f).trans ?_))
-    have left : HEq ((Substitution.ofNames (k := k) P.names).total ((totalNames n).onTotal f))
-        (TensorExpression.total (R := k) (sig := P.signature) (n.val.onTotal f)) := by
+      ((comp_names_inner_total (Substitution.ofNames (k := k) P.names) (namesTotal n) f).trans ?_))
+    have left : HEq ((Substitution.ofNames (k := k) P.names).total ((namesTotal n).onTotal f))
+        (TensorExpression.total (R := k) (sig := P.signature) (n.onTotal f)) := by
       simp only [Substitution.ofNames, TensorExpression.rename, cast_heq_iff_heq]
       rfl
-    have right : HEq ((Substitution.ofNames (k := k) n.val).total f)
-        (TensorExpression.total (R := k) (sig := P.signature) (n.val.onTotal f)) := by
+    have right : HEq ((Substitution.ofNames (k := k) n).total f)
+        (TensorExpression.total (R := k) (sig := P.signature) (n.onTotal f)) := by
       simp only [Substitution.ofNames, TensorExpression.rename, cast_heq_iff_heq]
       rfl
     exact left.trans right.symm
   · intro q
-    have translated : HEq ((inclusion n).substitution.quantity q)
-        (((Substitution.ofNames (k := k) (totalNames n)).quantity q).rename P.names) := by
-      simp only [Interpretation.substitution, inclusion, eq_mp_eq_cast, cast_heq_iff_heq]
+    have translated : HEq ((namesInterpretation n).substitution.quantity q)
+        (((Substitution.ofNames (k := k) (namesTotal n)).quantity q).rename P.names) := by
+      simp only [Interpretation.substitution, namesInterpretation, eq_mp_eq_cast, cast_heq_iff_heq]
       rfl
     have composition := substitution_comp_quantity_heq
-      (Substitution.ofNames (k := k) (totalNames n)) (Substitution.ofNames P.names) q
+      (Substitution.ofNames (k := k) (namesTotal n)) (Substitution.ofNames P.names) q
     rw [Substitution.ofNames_expression] at composition
     refine translated.trans (composition.symm.trans
-      ((comp_names_inner_quantity (Substitution.ofNames (k := k) P.names) (totalNames n) q).trans ?_))
-    have left : HEq ((Substitution.ofNames (k := k) P.names).quantity ((totalNames n).onQuantity q))
-        (TensorExpression.quantity (R := k) (sig := P.signature) (n.val.onQuantity q)) := by
+      ((comp_names_inner_quantity (Substitution.ofNames (k := k) P.names) (namesTotal n) q).trans ?_))
+    have left : HEq ((Substitution.ofNames (k := k) P.names).quantity ((namesTotal n).onQuantity q))
+        (TensorExpression.quantity (R := k) (sig := P.signature) (n.onQuantity q)) := by
       simp only [Substitution.ofNames, TensorExpression.rename, cast_heq_iff_heq]
       rfl
-    have right : HEq ((Substitution.ofNames (k := k) n.val).quantity q)
-        (TensorExpression.quantity (R := k) (sig := P.signature) (n.val.onQuantity q)) := by
+    have right : HEq ((Substitution.ofNames (k := k) n).quantity q)
+        (TensorExpression.quantity (R := k) (sig := P.signature) (n.onQuantity q)) := by
       simp only [Substitution.ofNames, TensorExpression.rename, cast_heq_iff_heq]
       rfl
     exact left.trans right.symm
+
+/-- The total vocabulary of the original fixed inclusion. -/
+def totalNames (n : Subsignature K P.signature) :
+    SignatureNames (totalSignature K) P.totalTheory.signature := namesTotal n.val
+
+/-- The original fixed inclusion as the special case of an injective name map. -/
+def inclusion (n : Subsignature K P.signature) :
+    Interpretation (presentation (k := k) K) P := namesInterpretation n.val
+
+/-- The original fixed inclusion retains exactly the original primitive substitution. -/
+theorem inclusion_substitution (n : Subsignature K P.signature) :
+    (inclusion n).substitution.toSubstitution = Substitution.ofNames (k := k) n.val :=
+  namesInterpretation_substitution n.val
 
 /-- SpecifiedDomainSubstitutionのarity欄はproofなので3つのdata欄で決まる。
 The proof fields do not change the original primitive substitution data. -/
@@ -567,30 +614,82 @@ private theorem specifiedSubstitution_ext {R : Type u} {S T : Signature.{u}}
   cases hp
   rfl
 
+/-- The named substitution reads the actual total, relation and partial-operation names. -/
+def namesSubstitution (n : SignatureNames K P.signature) (R : Type u) :
+    SpecifiedDomainSubstitution R K P.signature where
+  toSubstitution := Substitution.ofNames n
+  relation := n.onRel
+  partialOp := n.onPartial
+  relationInputs := n.relInputs
+  partialInputs p := congrArg Arity.inputs (n.partialArity p)
+  partialOutput p := congrArg Arity.output (n.partialArity p)
+
+/-- Extending the coefficients of a name interpretation gives the original named substitution. -/
+theorem namesInterpretation_scalarSubstitution (n : SignatureNames K P.signature)
+    (R : CommAlgCat.{u} k) :
+    (namesInterpretation n).substitution.mapScalars (algebraMap k R) = namesSubstitution n R := by
+  apply specifiedSubstitution_ext
+  · change ((namesInterpretation n).substitution.toSubstitution).mapScalars (algebraMap k R) =
+      Substitution.ofNames n
+    rw [namesInterpretation_substitution, mapScalars_names]
+  · rfl
+  · rfl
+
 /-- 係数を変えた包含は既存のnative named substitutionそのもの。 -/
 theorem inclusion_scalarSubstitution (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) :
-    (inclusion n).substitution.mapScalars (algebraMap k R) = fixedNamesSubstitution n R := by
-  apply specifiedSubstitution_ext
-  · change ((inclusion n).substitution.toSubstitution).mapScalars (algebraMap k R) =
-      Substitution.ofNames n.val
-    rw [inclusion_substitution, mapScalars_names]
-  · rfl
-  · rfl
+    (inclusion n).substitution.mapScalars (algebraMap k R) = fixedNamesSubstitution n R :=
+  namesInterpretation_scalarSubstitution n.val R
 
 /-- 空Lawモデル性を忘れると元の任意の共有native diagramへ戻る。 -/
 def forget (K : Signature.{u}) (R : CommAlgCat.{u} k) :
     Models (presentation (k := k) K) R ⥤ TensorDomainStructure.Diagrams R K :=
   (modelProperty (presentation K) R).ι
 
-/-- named Lawモデルへのpullback後に空Lawモデル性を忘れると、既存fixedReduct。 -/
-theorem inclusion_forget (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) :
-    pullback (inclusion n) R ⋙ forget K R = fixedReduct (P := P) n R := by
-  change (modelProperty P R).ι ⋙
-      domainPullback ((inclusion n).substitution.mapScalars (algebraMap k R)) =
-    (modelProperty P R).ι ⋙ domainPullback (fixedNamesSubstitution n R)
-  rw [inclusion_scalarSubstitution]
+/-- Read the original diagram primitives at their named sorts and positions. -/
+def namesReduct (n : SignatureNames K P.signature) (R : CommAlgCat.{u} k) :
+    Models P R ⥤ TensorDomainStructure.Diagrams R K :=
+  (modelProperty P R).ι ⋙ domainPullback (namesSubstitution n R)
 
-/-- raw共有primitive三角形から元のnative全還元平方を導く。 -/
+/-- The original named diagram reduct is obtained by forgetting the lawless model. -/
+theorem namesInterpretation_forget (n : SignatureNames K P.signature) (R : CommAlgCat.{u} k) :
+    pullback (namesInterpretation n) R ⋙ forget K R = namesReduct (P := P) n R := by
+  change (modelProperty P R).ι ⋙
+      domainPullback ((namesInterpretation n).substitution.mapScalars (algebraMap k R)) =
+    (modelProperty P R).ι ⋙ domainPullback (namesSubstitution n R)
+  rw [namesInterpretation_scalarSubstitution]
+
+/-- A program derivation and the original relation and partial names determine the native named diagram square. -/
+theorem namesPullbackSquare (i : Interpretation P Q)
+    (sourceNames : SignatureNames K P.signature) (targetNames : SignatureNames K Q.signature)
+    (program : TensorTheory.ComparisonWitness
+      (i.comp (namesInterpretation sourceNames)).program (namesInterpretation targetNames).program)
+    (relations : ∀ r, i.relation (sourceNames.onRel r) = targetNames.onRel r)
+    (partials : ∀ p, i.partialOp (sourceNames.onPartial p) = targetNames.onPartial p)
+    (R : CommAlgCat.{u} k) :
+    pullback i R ⋙ namesReduct (P := P) sourceNames R = namesReduct (P := Q) targetNames R := by
+  have comparison : (i.comp (namesInterpretation sourceNames)).arrow = (namesInterpretation targetNames).arrow :=
+    Quotient.sound ⟨⟨program⟩, (by
+      funext r
+      change i.relation (sourceNames.onRel r) = targetNames.onRel r
+      exact relations r), (by
+      funext p
+      change i.partialOp (sourceNames.onPartial p) = targetNames.onPartial p
+      exact partials p)⟩
+  calc
+    _ = (pullback i R ⋙ pullback (namesInterpretation sourceNames) R) ⋙ forget K R := by
+      rw [Functor.assoc, namesInterpretation_forget]
+    _ = pullback (i.comp (namesInterpretation sourceNames)) R ⋙ forget K R := by
+      rw [theory_composition]
+    _ = pullback (namesInterpretation targetNames) R ⋙ forget K R := by
+      rw [pullback_of_arrow_eq _ _ comparison R]
+    _ = _ := namesInterpretation_forget targetNames R
+
+/-- Named pullback followed by forgetful evaluation equals the original fixed reduct. -/
+theorem inclusion_forget (n : Subsignature K P.signature) (R : CommAlgCat.{u} k) :
+    pullback (inclusion n) R ⋙ forget K R = fixedReduct (P := P) n R :=
+  namesInterpretation_forget n.val R
+
+/-- The original injective shared-primitive square. -/
 theorem fixedPullbackSquare (i : Interpretation P Q)
     (sourceNames : Subsignature K P.signature) (targetNames : Subsignature K Q.signature)
     (program : TensorTheory.ComparisonWitness
@@ -598,23 +697,8 @@ theorem fixedPullbackSquare (i : Interpretation P Q)
     (relations : ∀ r, i.relation (sourceNames.val.onRel r) = targetNames.val.onRel r)
     (partials : ∀ p, i.partialOp (sourceNames.val.onPartial p) = targetNames.val.onPartial p)
     (R : CommAlgCat.{u} k) :
-    pullback i R ⋙ fixedReduct (P := P) sourceNames R = fixedReduct (P := Q) targetNames R := by
-  have comparison : (i.comp (inclusion sourceNames)).arrow = (inclusion targetNames).arrow :=
-    Quotient.sound ⟨⟨program⟩, (by
-      funext r
-      change i.relation (sourceNames.val.onRel r) = targetNames.val.onRel r
-      exact relations r), (by
-      funext p
-      change i.partialOp (sourceNames.val.onPartial p) = targetNames.val.onPartial p
-      exact partials p)⟩
-  calc
-    _ = (pullback i R ⋙ pullback (inclusion sourceNames) R) ⋙ forget K R := by
-      rw [Functor.assoc, inclusion_forget]
-    _ = pullback (i.comp (inclusion sourceNames)) R ⋙ forget K R := by
-      rw [theory_composition]
-    _ = pullback (inclusion targetNames) R ⋙ forget K R := by
-      rw [pullback_of_arrow_eq _ _ comparison R]
-    _ = _ := inclusion_forget targetNames R
+    pullback i R ⋙ fixedReduct (P := P) sourceNames R = fixedReduct (P := Q) targetNames R :=
+  namesPullbackSquare i sourceNames.val targetNames.val program relations partials R
 
 /-- 任意の元の全diagram Dに対し、元のfixed fiber全体のnative pullbackを得る。 -/
 def fixedPullback (i : Interpretation P Q)

@@ -47,12 +47,12 @@ def operation (o : Bool) : TensorOperation ℚ carriers ⟨[true], false⟩ := b
         intro _ x i a b
         have hi := input_eq i
         subst i
-        simp only [Function.update_self] <;> rfl
+        simp only [Function.update_self]; rfl
       map_update_smul' := by
         intro _ x i a b
         have hi := input_eq i
         subst i
-        simp only [Function.update_self] <;> rfl }
+        simp only [Function.update_self]; rfl }
 
 /-- An actual ordinary tensor theory containing both designated read names. -/
 def theory : Presentation ℚ where
