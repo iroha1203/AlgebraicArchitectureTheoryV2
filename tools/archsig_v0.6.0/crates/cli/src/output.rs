@@ -1,0 +1,125 @@
+//! 統一出力封筒（JSON / Pretty / Human）・`--full-evidence`・`--out DIR` 原子的公開。
+
+use crate::CliOutput;
+use crate::args::{GlobalOpts, OutputFormat};
+use crate::human::render_human;
+use archsig_ir::{EvidenceDoc, IrError, IrResult, ResponseEnvelope, WireJson};
+use archsig_lang::lock::reject_symlink_if_exists;
+use archsig_tla::fs_atomic::{TlaOutOptions, publish_output_dir};
+use std::path::Path;
+
+pub(crate) fn render_standalone_error(
+    env: &ResponseEnvelope,
+    format: OutputFormat,
+    stderr: &str,
+) -> CliOutput {
+    let stdout = match format {
+        OutputFormat::Human => format!("{}\n", render_human(env, None)),
+        OutputFormat::Pretty => format!("{}\n", env.to_wire_json().to_pretty_json()),
+        OutputFormat::Json => format!("{}\n", env.to_wire_json().to_canonical_json_line()),
+    };
+    CliOutput {
+        exit_code: env.exit_code,
+        stdout,
+        stderr: stderr.to_owned(),
+    }
+}
+
+pub(crate) fn emit_result(
+    env: &ResponseEnvelope,
+    evidence: Option<&EvidenceDoc>,
+    is_compute: bool,
+    publish_out_bundle: bool,
+    global: &GlobalOpts,
+    cwd: &Path,
+    stderr_buf: &str,
+) -> CliOutput {
+    if let Err(err) = env.validate(is_compute) {
+        let fallback = crate::error_envelope(&env.command, &err);
+        return render_standalone_error(&fallback, global.format, stderr_buf);
+    }
+
+    if publish_out_bundle
+        && let Some(out_dir) = &global.out_dir
+        && let Err(err) = publish_response_bundle(cwd, out_dir, env, evidence, global)
+    {
+        let fallback = crate::error_envelope(&env.command, &err);
+        return render_standalone_error(&fallback, global.format, stderr_buf);
+    }
+
+    let stdout = match format_envelope_stdout(env, evidence, global) {
+        Ok(s) => s,
+        Err(err) => {
+            let fallback = crate::error_envelope(&env.command, &err);
+            return render_standalone_error(&fallback, global.format, stderr_buf);
+        }
+    };
+
+    CliOutput {
+        exit_code: env.exit_code,
+        stdout,
+        stderr: stderr_buf.to_owned(),
+    }
+}
+
+fn format_envelope_stdout(
+    env: &ResponseEnvelope,
+    evidence: Option<&EvidenceDoc>,
+    global: &GlobalOpts,
+) -> IrResult<String> {
+    if global.format == OutputFormat::Human {
+        let ev_opt = if global.full_evidence { evidence } else { None };
+        return Ok(format!("{}\n", render_human(env, ev_opt)));
+    }
+    let mut wire = env.to_wire_json();
+    if global.full_evidence
+        && let Some(ev) = evidence
+    {
+        let WireJson::Obj(map) = &mut wire else {
+            return Err(IrError::invalid_envelope(
+                "envelope must serialize as JSON object",
+            ));
+        };
+        map.insert("evidence".to_owned(), ev.to_wire_json());
+    }
+    let rendered = match global.format {
+        OutputFormat::Json => wire.to_canonical_json_line(),
+        OutputFormat::Pretty => wire.to_pretty_json(),
+        OutputFormat::Human => return Ok(format!("{}\n", render_human(env, None))),
+    };
+    Ok(format!("{rendered}\n"))
+}
+
+fn publish_response_bundle(
+    cwd: &Path,
+    out_dir: &Path,
+    env: &ResponseEnvelope,
+    evidence: Option<&EvidenceDoc>,
+    global: &GlobalOpts,
+) -> IrResult<()> {
+    let resolved_out = crate::loader::resolve_cli_path(cwd, out_dir);
+    reject_symlink_if_exists(&resolved_out)?;
+    let resp_json = env.to_wire_json().to_pretty_json();
+    let opts = TlaOutOptions {
+        create_parents: global.create_parents,
+        overwrite: global.overwrite,
+        no_fsync: global.no_fsync,
+    };
+    if let Some(ev) = evidence {
+        let ev_json = ev.to_pretty_json();
+        publish_output_dir(
+            &resolved_out,
+            &[
+                ("response.json", resp_json.as_bytes()),
+                ("evidence.json", ev_json.as_bytes()),
+            ],
+            opts,
+        )
+    } else {
+        publish_output_dir(
+            &resolved_out,
+            &[("response.json", resp_json.as_bytes())],
+            opts,
+        )
+    }
+}

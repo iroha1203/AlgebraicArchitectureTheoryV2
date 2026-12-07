@@ -1,0 +1,266 @@
+//! 計算コマンド群（後半）: `compose`, `tla export`, `tla ingest`。
+
+use crate::args::{ComposeOpts, GlobalOpts, TlaExportOpts, TlaIngestOpts};
+use crate::cmd_maint::CmdResult;
+use crate::loader::{load_workspace_context, resolve_cli_path};
+use archsig_common::control::{Checkpoint, Control};
+use archsig_compiler::shigure_bridge::CompileCtx;
+use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
+use archsig_ir::{IrError, SourceFreshness};
+use archsig_tla::{
+    IntBound, TlaExportCtx, TlaExportRequest, TlaIngestRequest, TlaOutOptions, run_tla_export,
+    run_tla_ingest,
+};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+pub(crate) fn run_compose(
+    opts: &ComposeOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    let mode_count = [
+        opts.assemble,
+        opts.merge,
+        opts.visibility,
+        opts.internal_replace,
+        opts.migrate.is_some(),
+        opts.compare_reading,
+    ]
+    .into_iter()
+    .filter(|b| *b)
+    .count();
+    if mode_count != 1 {
+        return Err(IrError::usage(
+            "invalid_compose_mode",
+            "`archsig compose` requires exactly one mode flag (--assemble|--merge|--visibility|--internal-replace|--migrate|--compare-reading)",
+        ));
+    }
+
+    let mode = if opts.assemble {
+        ComposeMode::Assemble
+    } else if opts.merge {
+        ComposeMode::Merge
+    } else if opts.visibility {
+        ComposeMode::Visibility
+    } else if opts.internal_replace {
+        ComposeMode::InternalReplace
+    } else if opts.migrate.is_some() {
+        ComposeMode::Migrate
+    } else {
+        ComposeMode::CompareReading
+    };
+
+    let req = ComposeRequest {
+        mode,
+        correspondences: opts.correspondences.clone(),
+        snapshots: opts.snapshots.clone(),
+        joins: opts.joins.clone(),
+        handles: opts.handles.clone(),
+        exposes: opts.exposes.clone(),
+        change: opts.change.clone(),
+        before_law: opts.before_law.clone(),
+        after_law: opts.after_law.clone(),
+        migration: opts.migrate.clone(),
+        max_steps: opts.max_steps,
+        from_phase: opts.from_phase.clone(),
+        to_phase: opts.to_phase.clone(),
+        require_full_domain: opts.require_full_domain,
+        coarse: opts.coarse.clone(),
+        fine: opts.fine.clone(),
+        coeff_target: opts.coeff_target.clone(),
+    };
+
+    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("compose", sig), None, true));
+    }
+    let ir = ctx_loaded.lower_ir()?;
+    let cctx = CompileCtx {
+        ir: &ir,
+        state_dir: Some(&ctx_loaded.state_dir),
+        control,
+        no_cache: global.no_cache,
+        source_freshness: ctx_loaded.source_freshness,
+    };
+    let (env, ev) = compile_and_run_compose(&cctx, &req)?;
+    Ok((env, Some(ev), true))
+}
+
+pub(crate) fn run_tla_export_cmd(
+    opts: &TlaExportOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    let ctx_loaded = load_workspace_context(global, cwd, stderr)?;
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("tla export", sig), None, false));
+    }
+    let ir = ctx_loaded.lower_ir()?;
+
+    let raw_out = global.out_dir.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_out_dir",
+            "`archsig tla export` requires `--out <DIR>`",
+        )
+    })?;
+    let out_dir = resolve_cli_path(cwd, raw_out);
+    let law_module = opts.law_module.clone().ok_or_else(|| {
+        IrError::usage(
+            "missing_law_module",
+            "`archsig tla export` requires `--law-module <Module>`",
+        )
+    })?;
+
+    let mut bounds = BTreeMap::new();
+    for (k, min, max) in &opts.bounds {
+        bounds.insert(
+            k.clone(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+    let mut param_bounds = BTreeMap::new();
+    for (k, min, max) in &opts.param_bounds {
+        param_bounds.insert(
+            k.clone(),
+            IntBound {
+                min: *min,
+                max: *max,
+            },
+        );
+    }
+
+    let req = TlaExportRequest {
+        law_module,
+        snapshot: opts.snapshot.clone(),
+        subject: opts.subject.clone(),
+        on_handle: opts.on_handle.clone(),
+        module: opts.module.clone(),
+        bounds,
+        param_bounds,
+        check_deadlock: opts.check_deadlock,
+        out_dir,
+        out_opts: TlaOutOptions {
+            create_parents: global.create_parents,
+            overwrite: global.overwrite,
+            no_fsync: global.no_fsync,
+        },
+    };
+    let (env, ev) = run_tla_export(
+        TlaExportCtx {
+            ir: &ir,
+            state_dir: Some(&ctx_loaded.state_dir),
+            control,
+            source_freshness: ctx_loaded.source_freshness,
+        },
+        &req,
+    )?;
+    // `tla export` は `--out DIR` 自体に `.tla` / `.cfg` / `tla-mapping.json` を書き出すため `publish_out_bundle = false`
+    Ok((env, Some(ev), false))
+}
+
+pub(crate) fn run_tla_ingest_cmd(
+    opts: &TlaIngestOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    if global.locked {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig tla ingest` modifies `.archmap` and `archsig.lock`, so `--locked` cannot be used",
+        ));
+    }
+    let mapping_raw = opts.mapping.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_mapping",
+            "`archsig tla ingest` requires `--mapping <PATH>`",
+        )
+    })?;
+    let log_raw = opts.tlc_log.as_ref().ok_or_else(|| {
+        IrError::usage(
+            "missing_tlc_log",
+            "`archsig tla ingest` requires `--tlc-log <PATH>`",
+        )
+    })?;
+    let map_raw = opts.map_path.as_ref().or(match global.maps.as_slice() {
+        [] => None,
+        [single] => Some(single),
+        _ => {
+            return Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig tla ingest` accepts exactly one `--map <PATH>`",
+            ));
+        }
+    });
+    let map_path = resolve_cli_path(
+        cwd,
+        map_raw.ok_or_else(|| {
+            IrError::usage(
+                "missing_map",
+                "`archsig tla ingest` requires `--map <PATH>`",
+            )
+        })?,
+    );
+
+    let default_ws = cwd.join("archsig.workspace");
+    let workspace_path = if let Some(wp) = &global.workspace {
+        Some(resolve_cli_path(cwd, wp))
+    } else if default_ws.exists() {
+        Some(default_ws)
+    } else {
+        None
+    };
+
+    let root_dir = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+    let base_dir = workspace_path
+        .as_deref()
+        .and_then(|p| p.parent())
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .or_else(|| root_dir.clone())
+        .unwrap_or_else(|| cwd.to_path_buf());
+    let state_dir = base_dir.join(".archsig");
+    let freshness = if global.no_root {
+        SourceFreshness::Unchecked
+    } else {
+        SourceFreshness::Fresh
+    };
+
+    if global.verbose {
+        stderr.push_str(&format!(
+            "[archsig] tla ingest mapping=`{}` log=`{}`\n",
+            mapping_raw.display(),
+            log_raw.display()
+        ));
+    }
+
+    let req = TlaIngestRequest {
+        mapping_path: resolve_cli_path(cwd, mapping_raw),
+        tlc_log_path: resolve_cli_path(cwd, log_raw),
+        map_path,
+        workspace_path,
+        root_dir,
+        state_dir: Some(state_dir),
+        snapshot_id: opts.snapshot.clone(),
+        record_entity: opts.record_entity.clone(),
+        record_subject: opts.record_subject.clone(),
+        out_opts: TlaOutOptions {
+            create_parents: global.create_parents,
+            overwrite: global.overwrite,
+            no_fsync: global.no_fsync,
+        },
+        max_file_bytes: global.max_file_bytes,
+        source_freshness: freshness,
+    };
+    let (env, ev) = run_tla_ingest(&req, control)?;
+    Ok((env, Some(ev), true))
+}

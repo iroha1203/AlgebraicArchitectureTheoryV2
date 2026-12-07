@@ -1,0 +1,640 @@
+//! `archsig record` コマンド実装（`execution.md §3.1`・`inputs.md §4.3`）。
+
+use crate::args::{GlobalOpts, RecordOpts};
+use crate::cmd_maint::CmdResult;
+use crate::loader::resolve_cli_path;
+use archsig_common::control::{Checkpoint, Control};
+use archsig_ir::{
+    Finding, FindingKind, IrError, IrResult, NextAction, RESPONSE_FORMAT, RESPONSE_SEMANTICS,
+    ResponseEnvelope, Severity, Verdict, WireJson,
+};
+use archsig_lang::ast::archmap::{
+    BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl, OriginKind,
+    OriginMode, RemoveDecl, SubjectDecl, TraceEntry, UpdateDecl, ValueExpr,
+};
+use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
+use archsig_lang::lexer::lex_source;
+use archsig_lang::parser::Parser;
+use archsig_lang::parser::archmap::{parse_source_anchor_str, parse_trace_entry, parse_value_expr};
+use archsig_lang::parser::expr::parse_expr;
+use archsig_lang::parser::types::{parse_param, parse_type_expr, parse_type_ref};
+use archsig_lang::parser::workspace::parse_workspace_file;
+use archsig_lang::record::{RecordAction, RecordBatchRequest, record_batch_opts};
+use archsig_lang::span::{SourceFile, Span};
+use std::path::{Path, PathBuf};
+
+pub(crate) fn run_record(
+    opts: &RecordOpts,
+    global: &GlobalOpts,
+    cwd: &Path,
+    control: &Control,
+    stderr: &mut String,
+) -> CmdResult {
+    if global.locked {
+        return Err(IrError::invalid(
+            "lock_stale",
+            "`--locked` forbids mutating `.archmap` and `archsig.lock` via `archsig record`",
+        ));
+    }
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("record", sig), None, true));
+    }
+
+    let ws_path = global
+        .workspace
+        .as_ref()
+        .map(|p| resolve_cli_path(cwd, p))
+        .unwrap_or_else(|| cwd.join("archsig.workspace"));
+    if !ws_path.exists() {
+        return Err(IrError::invalid(
+            "missing_workspace",
+            format!(
+                "`{}` not found (pass --workspace or run `archsig init`)",
+                ws_path.display()
+            ),
+        ));
+    }
+    let ws_dir = ws_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let ws_src = SourceFile::new(
+        0,
+        ws_path.display().to_string(),
+        archsig_lang::lock::read_no_symlink(&ws_path)?,
+    );
+    let ws_ast = parse_workspace_file(&ws_src)?;
+
+    let map_rel_path = resolve_target_map_rel(&ws_ast, ws_dir, cwd, global, opts)?;
+    let root_ov = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
+
+    let origin_id = opts.origin.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_origin",
+            "`archsig record` requires `--origin <ID>`",
+        )
+    })?;
+    let new_origin = build_origin_decl(origin_id, opts)?;
+    let mut actions = Vec::new();
+    let sp = Span::new(0, 0, 0);
+
+    // 解釈分岐記録 (`--interpretation ID --on SNAP --branch ID ...`)
+    if let Some(interp_id) = &opts.interpretation {
+        let on_snap = opts.on.clone().ok_or_else(|| {
+            IrError::usage(
+                "missing_on_snapshot",
+                "`--interpretation` requires `--on <SNAPSHOT>`",
+            )
+        })?;
+        let branch_id = opts.branch.clone().ok_or_else(|| {
+            IrError::usage(
+                "missing_branch",
+                "`--interpretation` requires `--branch <ID>`",
+            )
+        })?;
+        let params: Vec<Param> = opts
+            .branch_params
+            .iter()
+            .map(|raw| parse_param_str(raw))
+            .collect::<IrResult<_>>()?;
+        let where_expr = opts.where_expr.as_deref().map(parse_expr_str).transpose()?;
+        let mut assigns = Vec::with_capacity(opts.sets.len());
+        for s in &opts.sets {
+            let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
+                IrError::usage(
+                    "invalid_set",
+                    format!("`--set` expects FIELD=VAL, got `{s}`"),
+                )
+            })?;
+            let (subj, field) = lhs.split_once('.').ok_or_else(|| {
+                IrError::usage(
+                    "invalid_set",
+                    format!("`--interpretation --set` requires `subject.field=VAL`, got `{lhs}`"),
+                )
+            })?;
+            let bval = match parse_value_expr_str(val_raw) {
+                Ok(v) => BranchVal::Value(v),
+                Err(_) => BranchVal::Expr(parse_expr_str(val_raw)?),
+            };
+            assigns.push(BranchAssign {
+                subject: subj.to_owned(),
+                field: field.to_owned(),
+                value: bval,
+                span: sp,
+            });
+        }
+        actions.push(RecordAction::AddInterpretationBranch {
+            interp_id: interp_id.clone(),
+            on_snapshot: on_snap,
+            branch: BranchDecl {
+                id: branch_id,
+                params,
+                where_expr,
+                by_origin: origin_id.to_owned(),
+                assigns,
+                span: sp,
+            },
+        });
+    } else if let Some(trace_id) = &opts.trace {
+        // 操作トレース記録 (`--trace ID --on TypeRef[,...] --observing TypeExpr --entry ...`)
+        let raw_on = opts.on.as_deref().ok_or_else(|| {
+            IrError::usage("missing_on", "`--trace` requires `--on <TypeRef[,...]>`")
+        })?;
+        let mut on_types = Vec::new();
+        let mut trace_subj = None;
+        for part in raw_on.split(',') {
+            let t = part.trim();
+            if t.is_empty() {
+                continue;
+            }
+            if t.starts_with('@') {
+                trace_subj = Some(t.trim_start_matches('@').to_owned());
+            } else {
+                on_types.push(parse_type_ref_str(t)?);
+            }
+        }
+        if on_types.is_empty() {
+            return Err(IrError::usage(
+                "missing_on",
+                "`--trace --on` requires at least one TypeRef",
+            ));
+        }
+        let obs_raw = opts.observing.as_deref().ok_or_else(|| {
+            IrError::usage(
+                "missing_observing",
+                "`--trace` requires `--observing <TypeExpr>`",
+            )
+        })?;
+        let observing = parse_type_expr_str(obs_raw)?;
+        if opts.entries.is_empty() {
+            return Err(IrError::usage(
+                "missing_entry",
+                "`--trace` requires at least one `--entry`",
+            ));
+        }
+        for raw_e in &opts.entries {
+            let entry = parse_trace_entry_cli(raw_e)?;
+            actions.push(RecordAction::AddTraceEntry {
+                trace_id: trace_id.clone(),
+                on_types: on_types.clone(),
+                subject: trace_subj.clone(),
+                observing: observing.clone(),
+                by_origin: origin_id.to_owned(),
+                entry,
+            });
+        }
+    } else {
+        // スナップショット確定／候補／削除／別名記録
+        let snap_id = opts.snapshot.clone().ok_or_else(|| {
+            IrError::usage(
+                "missing_snapshot",
+                "`archsig record` requires `--snapshot <ID>`",
+            )
+        })?;
+        actions.push(RecordAction::EnsureSnapshot {
+            snapshot_id: snap_id.clone(),
+            extends: opts.extends.clone(),
+            by_origin: origin_id.to_owned(),
+        });
+
+        if opts.candidate {
+            if let Some(subj_arg) = &opts.subject {
+                let (sid, _) = split_subject_type(subj_arg)?;
+                for s in &opts.sets {
+                    let (f, v) = parse_set_field_value(s)?;
+                    actions.push(RecordAction::AddCandidate {
+                        snapshot_id: snap_id.clone(),
+                        candidate: CandidateDecl::Field {
+                            subject: sid.clone(),
+                            field: f,
+                            value: Box::new(v),
+                            by_origin: origin_id.to_owned(),
+                            span: sp,
+                        },
+                    });
+                }
+            } else {
+                for s in &opts.sets {
+                    let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
+                        IrError::usage("invalid_set", format!("`--set` expects s.f=VAL, got `{s}`"))
+                    })?;
+                    let (sid, field) = lhs.split_once('.').ok_or_else(|| {
+                        IrError::usage(
+                            "invalid_set",
+                            format!("`--candidate --set` requires `subject.field=VAL` or `--subject`, got `{lhs}`"),
+                        )
+                    })?;
+                    let v = parse_value_expr_str(val_raw)?;
+                    actions.push(RecordAction::AddCandidate {
+                        snapshot_id: snap_id.clone(),
+                        candidate: CandidateDecl::Field {
+                            subject: sid.to_owned(),
+                            field: field.to_owned(),
+                            value: Box::new(v),
+                            by_origin: origin_id.to_owned(),
+                            span: sp,
+                        },
+                    });
+                }
+            }
+            for al in &opts.aliases {
+                let (lhs, rhs) = al.split_once("==").ok_or_else(|| {
+                    IrError::usage(
+                        "invalid_alias",
+                        format!("`--alias` expects S1==S2, got `{al}`"),
+                    )
+                })?;
+                actions.push(RecordAction::AddCandidate {
+                    snapshot_id: snap_id.clone(),
+                    candidate: CandidateDecl::Alias {
+                        lhs: lhs.trim().to_owned(),
+                        rhs: rhs.trim().to_owned(),
+                        by_origin: origin_id.to_owned(),
+                        span: sp,
+                    },
+                });
+            }
+        } else {
+            if let Some(subj_arg) = &opts.subject {
+                let (sid, ty) = split_subject_type(subj_arg)?;
+                let mut assigns = Vec::with_capacity(opts.sets.len());
+                for s in &opts.sets {
+                    let (field, value) = parse_set_field_value(s)?;
+                    assigns.push(FieldAssign {
+                        field,
+                        value,
+                        by_origin: None,
+                        span: sp,
+                    });
+                }
+                actions.push(RecordAction::UpsertSubject {
+                    snapshot_id: snap_id.clone(),
+                    subject: SubjectDecl {
+                        id: sid,
+                        ty,
+                        owned_by: opts.owned_by.clone(),
+                        by_origin: Some(origin_id.to_owned()),
+                        assigns,
+                        span: sp,
+                    },
+                });
+            } else if !opts.sets.is_empty() {
+                // `update` パス（`subject.field=VAL` ごとに subject でまとめる）
+                let mut per_subj: std::collections::BTreeMap<String, Vec<FieldAssign>> =
+                    std::collections::BTreeMap::new();
+                for s in &opts.sets {
+                    let (lhs, val_raw) = s.split_once('=').ok_or_else(|| {
+                        IrError::usage("invalid_set", format!("`--set` expects s.f=VAL, got `{s}`"))
+                    })?;
+                    let (sid, field) = lhs.split_once('.').ok_or_else(|| {
+                        IrError::usage(
+                            "invalid_set",
+                            format!("without `--subject`, `--set` expects `subject.field=VAL`, got `{lhs}`"),
+                        )
+                    })?;
+                    let value = parse_value_expr_str(val_raw)?;
+                    per_subj
+                        .entry(sid.to_owned())
+                        .or_default()
+                        .push(FieldAssign {
+                            field: field.to_owned(),
+                            value,
+                            by_origin: None,
+                            span: sp,
+                        });
+                }
+                for (sid, assigns) in per_subj {
+                    actions.push(RecordAction::UpdateSubject {
+                        snapshot_id: snap_id.clone(),
+                        update: UpdateDecl {
+                            subject: sid,
+                            by_origin: Some(origin_id.to_owned()),
+                            assigns,
+                            span: sp,
+                        },
+                    });
+                }
+            }
+
+            if !opts.aliases.is_empty() {
+                return Err(IrError::usage(
+                    "alias_requires_candidate",
+                    "`--alias` requires `--candidate`",
+                ));
+            }
+        }
+
+        for rem_raw in &opts.removes {
+            actions.push(RecordAction::RemoveItem {
+                snapshot_id: snap_id.clone(),
+                remove: parse_remove_cli(rem_raw, opts.origin.as_deref())?,
+            });
+        }
+    }
+
+    let outcome = record_batch_opts(
+        &ws_path,
+        &map_rel_path,
+        RecordBatchRequest {
+            module_name: None,
+            new_origin,
+            reuse_origin_if_identical: true,
+            actions,
+        },
+        root_ov.as_deref(),
+        global.no_fsync,
+    )?;
+
+    if global.verbose {
+        stderr.push_str(&format!(
+            "[archsig] recorded into `{}` ({} warning(s))\n",
+            outcome.map_path.display(),
+            outcome.warnings.len()
+        ));
+    }
+
+    let findings: Vec<Finding> = outcome
+        .warnings
+        .iter()
+        .enumerate()
+        .map(|(i, w)| Finding {
+            id: format!("record.warn.{i}"),
+            kind: FindingKind::Violation,
+            severity: Severity::Warning,
+            code: "existing_anchor_drift_preserved".to_owned(),
+            title: w.message.clone(),
+            detail: WireJson::obj([
+                ("path", WireJson::Str(w.path.clone())),
+                ("range", WireJson::Str(w.range_label.clone())),
+            ]),
+            locations: Vec::new(),
+        })
+        .collect();
+    let next_actions = if findings.is_empty() {
+        Vec::new()
+    } else {
+        vec![NextAction::RunCommand {
+            command: "archsig lock --relocate".to_owned(),
+            reason:
+                "existing locked anchors drifted and were preserved; inspect before updating lock"
+                    .to_owned(),
+        }]
+    };
+    let exit_code = archsig_ir::resolve_exit_code(Verdict::Established, None)?;
+    Ok((
+        ResponseEnvelope {
+            format: RESPONSE_FORMAT.to_owned(),
+            semantics: RESPONSE_SEMANTICS.to_owned(),
+            command: "record".to_owned(),
+            verdict: Verdict::Established,
+            exit_code,
+            interrupt_kind: None,
+            handle: None,
+            summary: format!(
+                "recorded facts atomically to `{}` ({} anchor drift warning(s))",
+                outcome.map_path.display(),
+                findings.len()
+            ),
+            findings,
+            candidates: Vec::new(),
+            missing_slots: Vec::new(),
+            next_actions,
+            proof_scope: None,
+            evidence_ref: None,
+            issues: Vec::new(),
+        },
+        None,
+        true,
+    ))
+}
+
+fn resolve_target_map_rel(
+    ws_ast: &archsig_lang::ast::workspace::WorkspaceFile,
+    ws_dir: &Path,
+    cwd: &Path,
+    global: &GlobalOpts,
+    opts: &RecordOpts,
+) -> IrResult<String> {
+    let explicit: Option<&PathBuf> = opts.map_path.as_ref().or(match global.maps.as_slice() {
+        [] => None,
+        [single] => Some(single),
+        _ => {
+            return Err(IrError::usage(
+                "ambiguous_map",
+                "`archsig record` accepts at most one `--map` path",
+            ));
+        }
+    });
+    if let Some(p) = explicit {
+        let abs = resolve_cli_path(cwd, p);
+        let rel = abs.strip_prefix(ws_dir).unwrap_or(p.as_path());
+        return Ok(rel.to_string_lossy().replace('\\', "/"));
+    }
+    if ws_ast.maps.len() == 1 {
+        return Ok(ws_ast.maps[0].clone());
+    }
+    Err(IrError::usage(
+        "missing_map",
+        "`archsig record` requires `--map <PATH>` when workspace lists multiple maps",
+    ))
+}
+
+fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>> {
+    let any_attr =
+        opts.mode.is_some() || opts.via.is_some() || opts.at.is_some() || opts.note.is_some();
+    if !any_attr {
+        return Ok(None);
+    }
+    let mode = match opts.mode.as_deref() {
+        Some("observed") | None => OriginMode::Observed,
+        Some("proposed") => OriginMode::Proposed,
+        Some("specification") => OriginMode::Specification,
+        Some(other) => {
+            return Err(IrError::usage(
+                "invalid_origin_mode",
+                format!("unknown --mode `{other}` (expected observed|proposed|specification)"),
+            ));
+        }
+    };
+    let kind = match opts.via.as_deref() {
+        Some("static_analysis") | None => OriginKind::StaticAnalysis,
+        Some("runtime_observation") => OriginKind::RuntimeObservation,
+        Some("llm_candidate") => OriginKind::LlmCandidate,
+        Some("human_adopted") => OriginKind::HumanAdopted,
+        Some(other) => {
+            return Err(IrError::usage(
+                "invalid_origin_kind",
+                format!("unknown --via `{other}`"),
+            ));
+        }
+    };
+    let sp = Span::new(0, 0, 0);
+    let anchor = opts
+        .at
+        .as_deref()
+        .map(|raw| {
+            let src = SourceFile::new(0, "<cli:--at>".to_owned(), String::new());
+            let lex = lex_source(&src)?;
+            let p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
+            parse_source_anchor_str(&p, raw, sp).map_err(IrError::from)
+        })
+        .transpose()?;
+
+    Ok(Some(OriginDecl {
+        doc_comments: Vec::new(),
+        id: id.to_owned(),
+        mode,
+        kind,
+        anchor,
+        note: opts.note.clone(),
+        span: sp,
+    }))
+}
+
+fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
+    let (id, ty_raw) = raw.split_once(':').ok_or_else(|| {
+        IrError::usage(
+            "invalid_subject_arg",
+            format!("`--subject` expects ID:TypeRef, got `{raw}`"),
+        )
+    })?;
+    Ok((id.trim().to_owned(), parse_type_ref_str(ty_raw.trim())?))
+}
+
+fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {
+    let (f, v) = raw.split_once('=').ok_or_else(|| {
+        IrError::usage("invalid_set", format!("`--set` expects F=VAL, got `{raw}`"))
+    })?;
+    Ok((f.trim().to_owned(), parse_value_expr_str(v.trim())?))
+}
+
+fn parse_with<T>(
+    label: &str,
+    src_text: &str,
+    f: impl FnOnce(&mut Parser<'_>) -> archsig_lang::error::LangResult<T>,
+) -> IrResult<T> {
+    let src = SourceFile::new(0, label.to_owned(), src_text.to_owned());
+    let lex = lex_source(&src)?;
+    let mut p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
+    let val = f(&mut p)?;
+    p.expect_eof()?;
+    Ok(val)
+}
+
+fn parse_value_expr_str(raw: &str) -> IrResult<ValueExpr> {
+    parse_with("<cli:--set>", raw, parse_value_expr)
+}
+
+fn parse_type_ref_str(raw: &str) -> IrResult<TypeRef> {
+    parse_with("<cli:TypeRef>", raw, parse_type_ref)
+}
+
+fn parse_type_expr_str(raw: &str) -> IrResult<TypeExpr> {
+    parse_with("<cli:TypeExpr>", raw, parse_type_expr)
+}
+
+fn parse_param_str(raw: &str) -> IrResult<Param> {
+    parse_with("<cli:--param>", raw, parse_param)
+}
+
+fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Expr> {
+    parse_with("<cli:--where>", raw, parse_expr)
+}
+
+fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {
+    let t = raw.trim();
+    let normalized = if t.ends_with(';') {
+        t.to_owned()
+    } else if let Some((lhs, rhs)) = split_top_level_eq(t) {
+        format!("{lhs} => {rhs};")
+    } else {
+        format!("{t};")
+    };
+    parse_with("<cli:--entry>", &normalized, parse_trace_entry)
+}
+
+fn split_top_level_eq(s: &str) -> Option<(&str, &str)> {
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+        } else if !in_str {
+            match b {
+                b'[' | b'(' | b'{' => depth += 1,
+                b']' | b')' | b'}' => depth -= 1,
+                b'=' if depth == 0 => {
+                    if i + 1 < bytes.len() && bytes[i + 1] == b'>' {
+                        return None;
+                    }
+                    if i + 1 < bytes.len() && bytes[i + 1] == b'=' {
+                        i += 2;
+                        continue;
+                    }
+                    return Some((s[..i].trim(), s[i + 1..].trim()));
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_remove_cli(raw: &str, origin_opt: Option<&str>) -> IrResult<RemoveDecl> {
+    let sp = Span::new(0, 0, 0);
+    let (kind, target) = raw.split_once(' ').ok_or_else(|| {
+        IrError::usage(
+            "invalid_remove",
+            format!("`--remove` expects KIND TARGET, got `{raw}`"),
+        )
+    })?;
+    let by_orig = origin_opt.map(str::to_owned);
+    match kind.trim() {
+        "subject" => Ok(RemoveDecl::Subject {
+            subject: target.trim().to_owned(),
+            span: sp,
+        }),
+        "field" => {
+            let (s, f) = target.trim().split_once('.').ok_or_else(|| {
+                IrError::usage("invalid_remove", "`--remove field` expects SUBJECT.FIELD")
+            })?;
+            Ok(RemoveDecl::Field {
+                subject: s.to_owned(),
+                field: f.to_owned(),
+                span: sp,
+            })
+        }
+        "candidate" => {
+            let t = target.trim();
+            if let Some((lhs, rhs)) = t.split_once("==") {
+                Ok(RemoveDecl::CandidateAlias {
+                    lhs: lhs.trim().to_owned(),
+                    rhs: rhs.trim().to_owned(),
+                    by_origin: by_orig,
+                    span: sp,
+                })
+            } else {
+                let (s, f) = t.split_once('.').ok_or_else(|| {
+                    IrError::usage(
+                        "invalid_remove",
+                        "`--remove candidate` expects SUBJECT.FIELD or S1==S2",
+                    )
+                })?;
+                Ok(RemoveDecl::CandidateField {
+                    subject: s.to_owned(),
+                    field: f.to_owned(),
+                    by_origin: by_orig,
+                    span: sp,
+                })
+            }
+        }
+        other => Err(IrError::usage(
+            "invalid_remove",
+            format!("unknown --remove kind `{other}` (expected subject|field|candidate)"),
+        )),
+    }
+}

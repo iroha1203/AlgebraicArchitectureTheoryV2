@@ -103,7 +103,7 @@ pub fn check_lock(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<L
     check_lock_with_root(&root_dir, bundle)
 }
 
-pub(crate) fn check_lock_with_root(
+pub fn check_lock_with_root(
     root_dir: &Path,
     bundle: &CheckedBundle,
 ) -> LangResult<LockCheckReport> {
@@ -168,7 +168,14 @@ pub(crate) fn check_lock_with_root(
 
 /// `--locked` モード検証: 未ロック・1 バイトでも鮮度不一致・スキーマ差分があれば exit `65` (`lock_stale`)。
 pub fn verify_locked(workspace_path: &Path, bundle: &CheckedBundle) -> LangResult<()> {
-    let report = check_lock(workspace_path, bundle)?;
+    let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    verify_locked_with_root(&root_dir, bundle)
+}
+
+/// ルート明示指定版の `--locked` 鮮度検証。
+pub fn verify_locked_with_root(root_dir: &Path, bundle: &CheckedBundle) -> LangResult<()> {
+    let report = check_lock_with_root(root_dir, bundle)?;
     if !report.lock_present {
         return Err(LangError::invalid(
             "lock_stale",
@@ -208,9 +215,21 @@ pub fn verify_locked(workspace_path: &Path, bundle: &CheckedBundle) -> LangResul
 
 /// 既定の安全ロック更新（`archsig lock`）: 既存ロック済みアンカーが 1 件でも不一致なら exit `1` (`refuted`) で停止。
 pub fn update_lock_safe(workspace_path: &Path) -> LangResult<LockFile> {
+    update_lock_safe_opts(workspace_path, None, false)
+}
+
+/// `--root` / `--no-fsync` 指定対応の安全ロック更新。
+pub fn update_lock_safe_opts(
+    workspace_path: &Path,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+) -> LangResult<LockFile> {
     let bundle = crate::check::load_workspace(workspace_path)?;
     let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
-    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    let root_dir = match root_override {
+        Some(r) => r.to_path_buf(),
+        None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
+    };
     let report = check_lock_with_root(&root_dir, &bundle)?;
 
     if report.has_drift_on_locked() {
@@ -221,7 +240,7 @@ pub fn update_lock_safe(workspace_path: &Path) -> LangResult<LockFile> {
     }
 
     let lock = build_full_lock(&root_dir, &bundle)?;
-    write_lock_atomic(&ws_dir.join("archsig.lock"), &lock)?;
+    write_lock_atomic_opts(&ws_dir.join("archsig.lock"), &lock, no_fsync)?;
     Ok(lock)
 }
 
@@ -233,9 +252,21 @@ pub struct RelocateReport {
 
 /// `archsig lock --relocate`: 元の `excerpt_digest` が同一ファイル内で一意に 1 箇所だけ移動した場合のみ原子的に更新。
 pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
+    relocate_lock_opts(workspace_path, None, false)
+}
+
+/// `--root` / `--no-fsync` 指定対応の `relocate_lock`。
+pub fn relocate_lock_opts(
+    workspace_path: &Path,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+) -> LangResult<RelocateReport> {
     let bundle = crate::check::load_workspace(workspace_path)?;
     let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
-    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    let root_dir = match root_override {
+        Some(r) => r.to_path_buf(),
+        None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
+    };
     let report = check_lock_with_root(&root_dir, &bundle)?;
 
     if !report.lock_present || !report.schema_mismatches.is_empty() {
@@ -320,25 +351,31 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
         }
     }
 
-    let mut next_lock = bundle.lock.clone().expect("lock_present verified above");
+    let mut next_lock = bundle
+        .lock
+        .clone()
+        .ok_or_else(|| LangError::invalid("missing_lock", "`archsig.lock` is missing"))?;
 
-    for ((path, old_label), detail) in &reloc_details {
-        let new_label = format!("{}-{}", detail.new_l1, detail.new_l2);
-        let text = read_rel_no_symlink(&root_dir, path)?;
+    // 同一ファイル内の複数アンカーが連鎖シフト（例: 1-1 -> 2-2 かつ 2-2 -> 3-3）しても
+    // 元の range_label で一括解決できるよう、ファイルごとに非破壊走査してからソートする。
+    let mut paths_to_update: BTreeSet<String> = BTreeSet::new();
+    for (path, _) in reloc_details.keys() {
+        paths_to_update.insert(path.clone());
+    }
+    for path in paths_to_update {
+        let text = read_rel_no_symlink(&root_dir, &path)?;
         let fbytes = text.as_bytes();
         let fdig = digest_bytes(fbytes);
         let fsize = u64::try_from(fbytes.len()).unwrap_or(u64::MAX);
-        if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| &s.path == path) {
+        if let Some(src_entry) = next_lock.sources.iter_mut().find(|s| s.path == path) {
             src_entry.digest = fdig;
             src_entry.bytes = fsize;
-            if let Some(anc) = src_entry
-                .anchors
-                .iter_mut()
-                .find(|a| &a.range_label == old_label)
-            {
-                anc.range_label = new_label;
-                anc.start = detail.new_byte_start;
-                anc.end = detail.new_byte_end;
+            for anc in &mut src_entry.anchors {
+                if let Some(detail) = reloc_details.get(&(path.clone(), anc.range_label.clone())) {
+                    anc.range_label = format!("{}-{}", detail.new_l1, detail.new_l2);
+                    anc.start = detail.new_byte_start;
+                    anc.end = detail.new_byte_end;
+                }
             }
             src_entry
                 .anchors
@@ -351,17 +388,30 @@ pub fn relocate_lock(workspace_path: &Path) -> LangResult<RelocateReport> {
 
     for (rel, map_path, formatted) in &pending_maps {
         reject_symlink_rel(ws_dir, rel)?;
-        write_atomic_no_symlink(map_path, formatted.as_bytes())?;
+        write_atomic_no_symlink_opts(map_path, formatted.as_bytes(), no_fsync)?;
     }
-    write_atomic_no_symlink(&lock_path, lock_bytes.as_bytes())?;
+    write_atomic_no_symlink_opts(&lock_path, lock_bytes.as_bytes(), no_fsync)?;
     Ok(out_rep)
 }
 
 /// `archsig lock --rehash`: 対象（または全）アンカー・スキーマのダイジェストを現在の実ファイルで更新する。
 pub fn rehash_lock(workspace_path: &Path, anchor_filter: Option<&str>) -> LangResult<LockFile> {
+    rehash_lock_opts(workspace_path, anchor_filter, None, false)
+}
+
+/// `--root` / `--no-fsync` 指定対応の `rehash_lock`。
+pub fn rehash_lock_opts(
+    workspace_path: &Path,
+    anchor_filter: Option<&str>,
+    root_override: Option<&Path>,
+    no_fsync: bool,
+) -> LangResult<LockFile> {
     let bundle = crate::check::load_workspace(workspace_path)?;
     let ws_dir = workspace_path.parent().unwrap_or_else(|| Path::new("."));
-    let root_dir = resolve_ws_root(ws_dir, &bundle.workspace.root)?;
+    let root_dir = match root_override {
+        Some(r) => r.to_path_buf(),
+        None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
+    };
 
     let next_lock = if let Some(filter) = anchor_filter {
         let Some(mut cur) = bundle.lock.clone() else {
@@ -431,7 +481,7 @@ pub fn rehash_lock(workspace_path: &Path, anchor_filter: Option<&str>) -> LangRe
         build_full_lock(&root_dir, &bundle)?
     };
 
-    write_lock_atomic(&ws_dir.join("archsig.lock"), &next_lock)?;
+    write_lock_atomic_opts(&ws_dir.join("archsig.lock"), &next_lock, no_fsync)?;
     Ok(next_lock)
 }
 
