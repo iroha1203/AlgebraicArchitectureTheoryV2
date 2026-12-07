@@ -52,6 +52,7 @@ theorem endpointProbeBasis_forget (p : Σ t, Fin (n t)) :
   apply congrArg (fun x : Fin (m (keep t)) → K => (⟨keep t, x⟩ : Σ s, Fin (m s) → K))
   exact endpointProbeBasis_cast K (rank t) i
 
+omit [CommRing K] in
 /-- Applying the transported vector at the corresponding transported
 coordinate is evaluation at the same original input. -/
 private theorem endpointProbeCoordinate_cast {a b : ℕ} (h : a = b)

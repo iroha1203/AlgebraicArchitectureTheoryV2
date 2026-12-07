@@ -1885,7 +1885,11 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properModFourIdentification_base,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properModFourIdentification_mark,
   SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properModFourContextMarkReadout,
-  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properModFourMarkValue_readout
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properModFourMarkValue_readout,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.not_indexedEndpointQuotientSupport_of_retained_ne,
+  SHIGURE.ConstrainedChanges.FinitePolynomialConditionalAffine.IndexedEndpointPolynomialProbes.value_apply,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properRetainedConstantOneProbes,
+  SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture.properMatrix_rejects_constant_one_probe_support
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

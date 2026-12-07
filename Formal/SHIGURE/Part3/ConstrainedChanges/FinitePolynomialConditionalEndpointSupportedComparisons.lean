@@ -115,6 +115,22 @@ local notation "ctxIso" => indexedContextExternalEndpointIso P Q same T U trees 
 local notation "ctxVertex" => indexedContextVertexIso P Q same T U trees closed fixedSorts
   fixedTotals fixedQuantities extraSupport unitSupport
 
+/-- Unequal retained quotient arrows obstruct all supported comparison
+witnesses of a pair with equal original quotient arrows. -/
+theorem not_indexedEndpointQuotientSupport_of_retained_ne
+    (A : IndexedContextInput P Q same T U) {i j : I} {f g : i ⟶ j} (v : Q.Vertex)
+    (original : (T.theory.toTheoryIndex.theory v).map f = (T.theory.toTheoryIndex.theory v).map g)
+    (retained :
+      (indexedContextOriginalTheoryIndex P Q same T U trees closed fixedSorts fixedTotals
+        fixedQuantities extraSupport unitSupport A).map f v ≠
+      (indexedContextOriginalTheoryIndex P Q same T U trees closed fixedSorts fixedTotals
+        fixedQuantities extraSupport unitSupport A).map g v) :
+    ¬ IndexedEndpointQuotientSupport P Q same T U A j v := by
+  intro supported
+  obtain ⟨⟨witness, treesSupported⟩⟩ := supported i f g original
+  exact retained (indexedContextTheoryMap_eq_of_supportedComparison P Q same T U trees closed
+    fixedSorts fixedTotals fixedQuantities extraSupport unitSupport A v witness treesSupported)
+
 /-- The actual original endpoint triangle gives the original quotient
 identification. Its authored support restricts the same arbitrary whole
 comparison together with its external identification. -/

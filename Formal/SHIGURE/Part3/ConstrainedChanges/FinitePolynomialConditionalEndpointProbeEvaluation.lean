@@ -66,6 +66,19 @@ def IndexedEndpointPolynomialProbes.value
     (endpointProbeValues α (data.forwardProbe (K := K) i) (data.reverseProbe (K := K) i))
     (data.polynomial i l)
 
+/-- Read one authored value at the canonical diagram coefficient point
+and the two actual endpoint matrix directions. -/
+theorem IndexedEndpointPolynomialProbes.value_apply
+    (data : IndexedEndpointPolynomialProbes (S := S) P Q same v j q)
+    {i : I} (D : SemanticDiagram (P i) S)
+    (α : (Σ s, Fin (rankAtShape (P i) Q (same i) v s) → K) ≃
+      (Σ s, Fin (rankAtShape (P j) Q (same j) v s) → K)) (l : Fin q) :
+    data.value D α l = MvPolynomial.eval₂
+      ((Algebra.ofId S K).comp ((semanticPointEquiv (R := S) (S := S) (P i)).symm D)).toRingHom
+      (endpointProbeValues α (data.forwardProbe (K := K) i) (data.reverseProbe (K := K) i))
+      (data.polynomial i l) :=
+  rfl
+
 /-- Two authored observations at one fixed prescribed coordinate. The
 first polynomial selects the forward entry and the second the inverse entry. -/
 def fixedEndpointTwoEntryProbes (spec : PolynomialDiagramSpec k) (v₀ : spec.shape.Vertex)

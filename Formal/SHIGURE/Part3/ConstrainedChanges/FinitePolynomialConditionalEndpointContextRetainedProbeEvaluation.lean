@@ -134,7 +134,7 @@ theorem supportedEndpointContext_probeValue
     original.value (i := D.1) D.2
       (externalEndpointPointEquiv P Q same (D := D) (E := E) vertex (oldAlpha x.1) K)
   funext l
-  unfold IndexedEndpointPolynomialProbes.value
+  simp only [IndexedEndpointPolynomialProbes.value_apply]
   rw [contextProbeCoefficient P U trees closed fixedSorts fixedTotals fixedQuantities
     extraSupport unitSupport D, ← AlgHom.comp_assoc, slots.polynomial_lift]
   have sortInjective (i : I) : Function.Injective ((sortKeep) i) :=

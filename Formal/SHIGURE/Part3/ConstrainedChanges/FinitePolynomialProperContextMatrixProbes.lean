@@ -10,7 +10,7 @@ namespace SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWhol
 open CategoryTheory CategoryTheory.Limits DeclarationContext PolynomialRealizations SemanticChanges
   SemanticChanges.SetTheory SemanticChanges.CompletionCandidates PolynomialTotalTerminals
   PolynomialIndexedOriginalDiagrams PolynomialIndexedProperContextExample
-  PolynomialIndexedCoefficients ActualModelExamples
+  PolynomialIndexedCoefficients ActualModelExamples FinitePolynomialCandidateBaseChange
   FinitePolynomialConditionalAffine FinitePolynomialConditionalAffine.FullOriginalExamples
 
 /-- The original rich diagram uses its singleton translation index. -/
@@ -54,8 +54,9 @@ local instance properRetainedGroupoid :
     Groupoid (IndexedSemanticDiagram (Pc) (R := ZMod 4)) :=
   indexedSemanticGroupoid (R := ZMod 4) (Pc) (Q) (same) (Tc)
 
-/-- The singleton original index has at most one arrow between any pair
-of indices. Its already supported reflexive witnesses suffice. -/
+/-- Every original index hom is a subsingleton in this fixture, so the
+reflexive witnesses give quotient support for all pairs. A rejected
+instance requires an index with distinct arrows into the fixed target. -/
 theorem properMatrixSupport :
     IndexedEndpointQuotientSupport (I := I) (P) (Q) (same) (T) (U) (A)
       (Sigma.fst properMatrixRecord) (show (Q).Vertex from false) :=
@@ -120,5 +121,28 @@ def properMatrixSlots :
         MvPolynomial.rename_X, Sum.map_inl]
     · simp only [properOriginalProbes, properRetainedProbes, fixedEndpointTwoEntryProbes, if_neg h, MvPolynomial.map_X,
         MvPolynomial.rename_X, Sum.map_inr]
+
+/-- Keep the very same retained coordinate slots but replace their
+polynomials by the constant one. -/
+def properRetainedConstantOneProbes :
+    IndexedEndpointPolynomialProbes (S := ZMod 4) (Pc) (Q) (same) false
+      (Sigma.fst properMatrixRecord) 2 :=
+  { properRetainedProbes with polynomial := fun _ _ => 1 }
+
+/-- The original forward variable cannot be a lift of the constant one
+for any proposed slot correspondence of this actual proper context. -/
+theorem properMatrix_rejects_constant_one_probe_support :
+    ¬ Nonempty (IndexedEndpointPolynomialProbeSupport (P) (Q) (same)
+      properMatrixEdge EndpointChoice.source (U) (trees) (closed)
+      (srt) (tot) (qty) (ext) (unt) properMatrixRecord
+      properOriginalProbes properRetainedConstantOneProbes) := by
+  rintro ⟨slots⟩
+  let coeff := (semanticPointEquiv (R := ZMod 4) (S := ZMod 4) finiteSpec).symm diagramModFour
+  have lift := slots.polynomial_lift (Sigma.fst properMatrixRecord) (0 : Fin 2)
+  have evaluated := congrArg (MvPolynomial.eval₂Hom coeff.toRingHom (fun _ => (0 : ZMod 4))) lift
+  have impossible : (0 : ZMod 4) = 1 := by
+    simpa only [properOriginalProbes, fixedEndpointTwoEntryProbes, if_pos rfl, if_true,
+      properRetainedConstantOneProbes, map_one, MvPolynomial.eval₂Hom_X'] using evaluated
+  exact (by decide : (0 : ZMod 4) ≠ 1) impossible
 
 end SHIGURE.ConstrainedChanges.PolynomialSupportedTerminals.RichProperWholeFixture
