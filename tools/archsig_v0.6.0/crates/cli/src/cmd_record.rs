@@ -342,7 +342,7 @@ pub(crate) fn run_record(
         for rem_raw in &opts.removes {
             actions.push(RecordAction::RemoveItem {
                 snapshot_id: snap_id.clone(),
-                remove: parse_remove_cli(rem_raw, opts.origin.as_deref())?,
+                remove: parse_remove_cli(rem_raw)?,
             });
         }
     }
@@ -460,26 +460,41 @@ fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>
     if !any_attr {
         return Ok(None);
     }
+    let via_str = opts.via.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_origin_via",
+            "`archsig record` requires `--via <static_analysis|runtime_observation|llm_candidate|human_adopted>` when declaring origin attributes",
+        )
+    })?;
+    let kind = match via_str {
+        "static_analysis" => OriginKind::StaticAnalysis,
+        "runtime_observation" => OriginKind::RuntimeObservation,
+        "llm_candidate" => OriginKind::LlmCandidate,
+        "human_adopted" => OriginKind::HumanAdopted,
+        other => {
+            return Err(IrError::usage(
+                "invalid_origin_kind",
+                format!("unknown --via `{other}`"),
+            ));
+        }
+    };
     let mode = match opts.mode.as_deref() {
-        Some("observed") | None => OriginMode::Observed,
+        Some("observed") => OriginMode::Observed,
         Some("proposed") => OriginMode::Proposed,
         Some("specification") => OriginMode::Specification,
+        None if kind == OriginKind::StaticAnalysis => OriginMode::Observed,
+        None => {
+            return Err(IrError::usage(
+                "missing_origin_mode",
+                format!(
+                    "`archsig record` requires explicit `--mode <observed|proposed|specification>` when `--via {via_str}` is specified"
+                ),
+            ));
+        }
         Some(other) => {
             return Err(IrError::usage(
                 "invalid_origin_mode",
                 format!("unknown --mode `{other}` (expected observed|proposed|specification)"),
-            ));
-        }
-    };
-    let kind = match opts.via.as_deref() {
-        Some("static_analysis") | None => OriginKind::StaticAnalysis,
-        Some("runtime_observation") => OriginKind::RuntimeObservation,
-        Some("llm_candidate") => OriginKind::LlmCandidate,
-        Some("human_adopted") => OriginKind::HumanAdopted,
-        Some(other) => {
-            return Err(IrError::usage(
-                "invalid_origin_kind",
-                format!("unknown --via `{other}`"),
             ));
         }
     };
@@ -599,7 +614,7 @@ fn split_top_level_eq(s: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn parse_remove_cli(raw: &str, origin_opt: Option<&str>) -> IrResult<RemoveDecl> {
+fn parse_remove_cli(raw: &str) -> IrResult<RemoveDecl> {
     let sp = Span::new(0, 0, 0);
     let (kind, target) = raw.split_once(' ').ok_or_else(|| {
         IrError::usage(
@@ -607,7 +622,6 @@ fn parse_remove_cli(raw: &str, origin_opt: Option<&str>) -> IrResult<RemoveDecl>
             format!("`--remove` expects KIND TARGET, got `{raw}`"),
         )
     })?;
-    let by_orig = origin_opt.map(str::to_owned);
     match kind.trim() {
         "subject" => Ok(RemoveDecl::Subject {
             subject: target.trim().to_owned(),
@@ -624,7 +638,19 @@ fn parse_remove_cli(raw: &str, origin_opt: Option<&str>) -> IrResult<RemoveDecl>
             })
         }
         "candidate" => {
-            let t = target.trim();
+            let (t, by_orig) = match target.trim().rsplit_once('@') {
+                Some((base, orig)) => {
+                    let o = orig.trim();
+                    if o.is_empty() {
+                        return Err(IrError::usage(
+                            "invalid_remove",
+                            "`--remove candidate` origin after `@` must not be empty",
+                        ));
+                    }
+                    (base.trim(), Some(o.to_owned()))
+                }
+                None => (target.trim(), None),
+            };
             if let Some((lhs, rhs)) = t.split_once("==") {
                 Ok(RemoveDecl::CandidateAlias {
                     lhs: lhs.trim().to_owned(),
@@ -636,7 +662,7 @@ fn parse_remove_cli(raw: &str, origin_opt: Option<&str>) -> IrResult<RemoveDecl>
                 let (s, f) = t.split_once('.').ok_or_else(|| {
                     IrError::usage(
                         "invalid_remove",
-                        "`--remove candidate` expects SUBJECT.FIELD or S1==S2",
+                        "`--remove candidate` expects SUBJECT.FIELD[@ORIGIN] or S1==S2[@ORIGIN]",
                     )
                 })?;
                 Ok(RemoveDecl::CandidateField {

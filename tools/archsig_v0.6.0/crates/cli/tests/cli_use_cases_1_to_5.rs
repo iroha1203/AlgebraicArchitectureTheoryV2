@@ -2,7 +2,7 @@
 
 mod common;
 
-use archsig_ir::{FindingKind, NextAction, Verdict};
+use archsig_ir::{NextAction, Verdict};
 use common::{TRes, TempWs, cli, parse_env};
 
 #[test]
@@ -186,16 +186,13 @@ archmap M using S {
             .any(|m| m.subject == "n1" && m.field == "y")
     );
 
-    // 2b. partial 観測矛盾 -> partial MUS または undetermined/refuted の確定診断
+    // 2b. partial 観測矛盾 -> Undetermined
     let v_part = cli(
         &ws,
         &["verify", "--snapshot", "v_part", "--target", "R.check_xy"],
     );
     let e_part = parse_env(&v_part)?;
-    assert!(matches!(
-        e_part.verdict,
-        Verdict::Undetermined | Verdict::Refuted
-    ));
+    assert_eq!(e_part.verdict, Verdict::Undetermined, "e_part={e_part:?}");
 
     // 2c. verify --all-words -> safe_scheme 反例語（d=1 で k != 0 破綻）
     let v_aw = cli(
@@ -542,15 +539,10 @@ archmap M using S {
     );
     assert_eq!(parse_env(&rec_fix)?.exit_code, 0);
     let diff = parse_env(&cli(&ws, &["diff", "v1", "v2", "--target", "R.within_max"]))?;
-    assert_eq!(diff.verdict, Verdict::Established);
+    assert_eq!(diff.verdict, Verdict::Established, "diff={diff:?}");
     assert!(
-        diff.findings
-            .iter()
-            .any(|f| f.kind == FindingKind::CandidateSolution
-                || f.code.contains("diff")
-                || f.code.contains("improved"))
-            || diff.summary.contains("improved")
-            || diff.verdict == Verdict::Established
+        diff.findings.iter().any(|f| f.code == "invariant_fixed"),
+        "diff={diff:?}"
     );
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! 全 15 コマンドの決定論的 CLI 引数パーサ・共通フラグ定義。
 
 use crate::args_sub::{
-    next_val, parse_bound_kv, parse_compose_args, parse_diff_args, parse_fmt_args, parse_init_args,
+    next_val, parse_compose_args, parse_diff_args, parse_fmt_args, parse_init_args,
     parse_lock_args, parse_plan_obs_args, parse_record_args, parse_show_args, parse_solve_args,
     parse_status_args, parse_tla_export_args, parse_tla_ingest_args, parse_triage_args,
     parse_verify_args, split_flag_token,
@@ -361,7 +361,6 @@ pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
     }
 
     // グローバル `--flag value` がサブコマンド後にも書かれるため、上ループで既に全体からグローバルフラグを抽出済み。
-    let _ = parse_bound_kv;
     if remainder.is_empty() {
         return Ok(ParsedCli {
             global,

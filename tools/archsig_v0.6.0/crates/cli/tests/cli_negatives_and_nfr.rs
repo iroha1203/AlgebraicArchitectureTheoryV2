@@ -268,20 +268,44 @@ archmap LimM using LimS {
 
     // N-11: multi-solution solve -> established (exit 0) + >=2 candidates (not refuted)
     let ws11 = TempWs::new("n11_multi")?;
-    let multi_law = r#"
-law R using S {
-  invariant required min_b(a: Acct) { a.bal >= 10 }
-  change add_b(a: Acct, d: Q) { allow a.bal = a.bal + d; }
+    let multi_schema = r#"
+schema S11 version 1 {
+  entity Rect "rect" {
+    x: Q "x";
+    y: Q "y";
+  }
 }
 "#;
-    ws11.setup_ws(STD_SCHEMA, multi_law, STD_MAP)?;
+    let multi_law = r#"
+law R11 using S11 {
+  invariant required min_sum(r: Rect) { r.x + r.y >= 10 }
+  invariant required min_x(r: Rect) { r.x >= 2 }
+  invariant required min_y(r: Rect) { r.y >= 2 }
+  change add_xy(r: Rect, dx: Q, dy: Q) {
+    allow r.x = r.x + dx;
+    allow r.y = r.y + dy;
+  }
+}
+"#;
+    let multi_map = r#"
+archmap M11 using S11 {
+  origin o0 observed via static_analysis @ "src/main.rs:1-1";
+  snapshot v0 by o0 {
+    subject r1: Rect { x = 0; y = 0; }
+  }
+}
+"#;
+    ws11.setup_ws(multi_schema, multi_law, multi_map)?;
     let e_n11 = parse_env(&cli(
         &ws11,
-        &["solve", "--change", "R.add_b", "--snapshot", "v0"],
+        &["solve", "--change", "R11.add_xy", "--snapshot", "v0"],
     ))?;
     assert_eq!(e_n11.verdict, Verdict::Established);
     assert_eq!(e_n11.exit_code, 0);
-    assert!(!e_n11.candidates.is_empty());
+    assert!(
+        e_n11.candidates.len() >= 2,
+        "expected >=2 candidates, got e_n11={e_n11:?}"
+    );
 
     // N-12: empty interpretation fiber -> undetermined + vacuously_true_empty_fiber = true
     let ws12 = TempWs::new("n12_empty")?;
@@ -477,7 +501,44 @@ law R using S {
         Some(InterruptKind::Sigterm)
     );
 
-    // NFR 5 & 6: 表現不変性（別名/ファイル分割/コメント）+ 自己モデル検証
+    // NFR 5: 表現不変性（別名・ファイル分割・コメント有無で結果不変）
+    let ws_base = TempWs::new("nfr5_base")?;
+    ws_base.setup_ws(
+        "schema SA version 1 {\n  entity Acc \"acc\" { v: Q \"v\"; w: Q \"w\"; }\n}\n",
+        "law LA using SA {\n  invariant required p1(x: Acc) { x.v + x.w >= 10 }\n}\n",
+        "archmap MA using SA {\n  origin o0 specification via human_adopted note \"m\";\n  snapshot s0 by o0 { subject u1: Acc { v = 4; w = 3; } }\n}\n",
+    )?;
+    let e_base = parse_env(&cli(&ws_base, &["verify"]))?;
+    assert_eq!(e_base.verdict, Verdict::Refuted);
+
+    let ws_alt = TempWs::new("nfr5_alt")?;
+    ws_alt.write("src/main.rs", "fn a() {}\n")?;
+    ws_alt.write(
+        "archsig.workspace",
+        "workspace Alt {\n  root \".\";\n  schemas [\"schemas/s.atoms\"];\n  laws [\"laws/a.law\", \"laws/b.law\"];\n  maps [\"maps/m.archmap\"];\n}\n",
+    )?;
+    ws_alt.write(
+        "schemas/s.atoms",
+        "/// doc comment\nschema RenamedSch version 1 {\n  entity RenamedAcc \"acc\" { a_val: Q \"v\"; b_val: Q \"w\"; }\n}\n",
+    )?;
+    ws_alt.write(
+        "laws/a.law",
+        "/// split law A\nlaw ModA using RenamedSch { }\n",
+    )?;
+    ws_alt.write(
+        "laws/b.law",
+        "/// split law B\nlaw ModB using RenamedSch {\n  invariant required renamed_prop(y: RenamedAcc) { y.a_val + y.b_val >= 10 }\n}\n",
+    )?;
+    ws_alt.write(
+        "maps/m.archmap",
+        "/// split map\narchmap RenamedMap using RenamedSch {\n  origin renamed_o specification via human_adopted note \"renamed\";\n  snapshot renamed_s by renamed_o { subject renamed_subj: RenamedAcc { a_val = 4; b_val = 3; } }\n}\n",
+    )?;
+    let e_alt = parse_env(&cli(&ws_alt, &["verify"]))?;
+    assert_eq!(e_alt.verdict, e_base.verdict);
+    assert_eq!(e_alt.exit_code, e_base.exit_code);
+    assert_eq!(e_alt.findings.len(), e_base.findings.len());
+
+    // NFR 6: 自己モデル検証
     let ws_self = TempWs::new("nfr56_self")?;
     let self_schema = r#"
 schema SelfArch version 1 {

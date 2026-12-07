@@ -560,3 +560,230 @@ archmap M using S {
     }
     Ok(())
 }
+
+#[test]
+fn rerun1_origin_provenance_cross_origin_remove_and_tla_ingest_freshness() -> TRes {
+    let ws = TempWs::new("rev_rr1")?;
+    let schema = r#"
+schema S version 1 {
+  entity Acct "acct" {
+    bal: Z "bal";
+  }
+}
+"#;
+    let law = r#"
+law R using S {
+  invariant required bal_ok(a: Acct) { a.bal >= 0 }
+  operation step_ok(a: Acct) { a.bal' = a.bal; }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o_sa observed via static_analysis @ "src/main.rs:1-1";
+  origin o_spec specification via human_adopted note "spec";
+  snapshot v0 by o_sa {
+    subject a1: Acct { bal = 5; }
+    subject a2: Acct { bal = 5; }
+  }
+}
+"#;
+    ws.setup_ws(schema, law, map)?;
+    assert_eq!(parse_env(&cli(&ws, &["lock"]))?.exit_code, 0);
+
+    // 1. Finding 1: --via 省略時および非 static_analysis での --mode 省略時は exit 64 で拒否（既定値捏造なし）
+    for bad_rec in [
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--origin",
+            "o_no_via",
+            "--mode",
+            "proposed",
+            "--note",
+            "missing via",
+            "--set",
+            "a1.bal=1",
+        ][..],
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--origin",
+            "o_llm_no_mode",
+            "--via",
+            "llm_candidate",
+            "--note",
+            "missing mode",
+            "--set",
+            "a1.bal=1",
+        ][..],
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--origin",
+            "o_rt_no_mode",
+            "--via",
+            "runtime_observation",
+            "--at",
+            "src/main.rs:1-1",
+            "--set",
+            "a1.bal=1",
+        ][..],
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--origin",
+            "o_hum_no_mode",
+            "--via",
+            "human_adopted",
+            "--note",
+            "spec",
+            "--set",
+            "a1.bal=1",
+        ][..],
+    ] {
+        let out = cli(&ws, bad_rec);
+        assert_eq!(out.exit_code, 64, "bad_rec={bad_rec:?} out={}", out.stdout);
+    }
+
+    // 2. Finding 2: 別 origin の candidate 除去 + `@origin` 指定除去 + `--candidate --alias`
+    assert_eq!(
+        parse_env(&cli(
+            &ws,
+            &[
+                "record",
+                "--map",
+                "maps/m.archmap",
+                "--snapshot",
+                "v0",
+                "--candidate",
+                "--origin",
+                "o_llm",
+                "--mode",
+                "proposed",
+                "--via",
+                "llm_candidate",
+                "--note",
+                "cand",
+                "--set",
+                "a1.bal=-9",
+                "--alias",
+                "a1==a2",
+            ]
+        ))?
+        .exit_code,
+        0
+    );
+    let tri_before = parse_env(&cli(&ws, &["triage", "--snapshot", "v0"]))?;
+    assert_eq!(tri_before.verdict, Verdict::Refuted);
+
+    // `v1` で別 origin `o_sa` として `--remove candidate a1.bal` すれば `o_llm` 候補も除去される
+    let rem_out = cli(
+        &ws,
+        &[
+            "record",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v1",
+            "--extends",
+            "v0",
+            "--origin",
+            "o_sa",
+            "--remove",
+            "candidate",
+            "a1.bal",
+            "--remove",
+            "candidate",
+            "a1==a2@o_llm",
+        ],
+    );
+    assert_eq!(rem_out.exit_code, 0, "rem_out={}", rem_out.stdout);
+    let tri_after = parse_env(&cli(&ws, &["triage", "--snapshot", "v1"]))?;
+    assert_eq!(
+        tri_after.verdict,
+        Verdict::Established,
+        "tri_after={tri_after:?}"
+    );
+
+    // 3. tla ingest のワークスペース鮮度検査 (fresh -> stale)
+    let exp = parse_env(&cli(
+        &ws,
+        &[
+            "tla",
+            "export",
+            "--law-module",
+            "R",
+            "--snapshot",
+            "v0",
+            "--subject",
+            "a1",
+            "--bound",
+            "bal=0..10",
+            "--out",
+            "tla_dir",
+        ],
+    ))?;
+    assert_eq!(exp.verdict, Verdict::Established, "exp={exp:?}");
+    ws.write(
+        "tla_dir/tlc.log",
+        "TLC2 Version 2.18\nParsing file /tmp/R_v0.tla\nModel checking completed. No error has been found.\n12 states generated, 6 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\n",
+    )?;
+    let ing_fresh = parse_env(&cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "tla_dir/tla-mapping.json",
+            "--tlc-log",
+            "tla_dir/tlc.log",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v_tlc_fresh",
+        ],
+    ))?;
+    assert_eq!(
+        ing_fresh.verdict,
+        Verdict::Established,
+        "ing_fresh={ing_fresh:?}"
+    );
+    assert_eq!(
+        ing_fresh.proof_scope.as_ref().map(|p| p.source_freshness),
+        Some(archsig_ir::SourceFreshness::Fresh)
+    );
+
+    ws.write("src/main.rs", "fn drifted_for_ingest() {}\n")?;
+    let ing_stale = parse_env(&cli(
+        &ws,
+        &[
+            "tla",
+            "ingest",
+            "--mapping",
+            "tla_dir/tla-mapping.json",
+            "--tlc-log",
+            "tla_dir/tlc.log",
+            "--map",
+            "maps/m.archmap",
+            "--snapshot",
+            "v_tlc_stale",
+        ],
+    ))?;
+    assert_eq!(
+        ing_stale.proof_scope.as_ref().map(|p| p.source_freshness),
+        Some(archsig_ir::SourceFreshness::Stale)
+    );
+    Ok(())
+}
