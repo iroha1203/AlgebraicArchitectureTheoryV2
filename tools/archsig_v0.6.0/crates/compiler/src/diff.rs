@@ -347,7 +347,7 @@ fn run_diff_impact(
             bounded: false,
             vacuously_true_empty_fiber: false,
             reevaluation_verified: true,
-            caveat: "exact bidirectional IR dependency graph invalidation_cone".to_owned(),
+            caveat: "exact bidirectional IR dependency graph impact cone".to_owned(),
             applicability_checks: Vec::new(),
             certificates,
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),

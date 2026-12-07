@@ -750,4 +750,19 @@ fn whole_file_anchor_resolves_byte_span_from_lock_and_isolates_line_ranges() {
         subject: "s_shared_1".to_owned(),
         field: "b".to_owned(),
     }));
+
+    // Single-line unlocked file: `@ "src/one_line.rs"` (`range_label="file"`) vs
+    // `@ "src/one_line.rs:1-1"` (`range_label="1-1"`) must yield distinct `ir_digest`.
+    fs::write(dir.path.join("src/one_line.rs"), "pub fn single() {}").unwrap();
+    let map_whole = r#"archmap WFO using WF {
+  origin o observed via static_analysis @ "src/one_line.rs";
+  snapshot s0 by o { subject it: Item { a = 1; b = 2; } }
+}"#;
+    let map_line = r#"archmap WFO using WF {
+  origin o observed via static_analysis @ "src/one_line.rs:1-1";
+  snapshot s0 by o { subject it: Item { a = 1; b = 2; } }
+}"#;
+    let ir_whole = lower_bundle(&check_inline(schema, law, map_whole), Some(&dir.path)).unwrap();
+    let ir_line = lower_bundle(&check_inline(schema, law, map_line), Some(&dir.path)).unwrap();
+    assert_ne!(ir_whole.ir_digest, ir_line.ir_digest);
 }

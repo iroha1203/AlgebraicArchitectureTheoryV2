@@ -96,10 +96,7 @@ pub fn shigure_checks_to_ir(checks: &[ShApplicabilityCheck]) -> Vec<Applicabilit
         .map(|c| ApplicabilityCheck {
             name: c.condition.clone(),
             passed: c.satisfied,
-            detail: c
-                .detail
-                .clone()
-                .unwrap_or_else(|| c.clause.stable_id().to_owned()),
+            detail: c.detail.clone().unwrap_or_else(|| c.condition.clone()),
         })
         .collect()
 }

@@ -788,7 +788,7 @@ pub(super) fn compare_realizations_z(
         check_realization_minimality_z(spec, &right_real, atlas, limits)?;
     if !left_ok || !right_ok {
         let msg = format!(
-            "Theorem 23.9 requires both realizations to be minimal over Z (left_minimal={left_ok}, right_minimal={right_ok})"
+            "trace realization comparison over Z requires both realizations to be minimal (left_minimal={left_ok}, right_minimal={right_ok})"
         );
         checks.push(ApplicabilityCheck::failed(
             "minimal_realizations",

@@ -580,7 +580,7 @@ pub(super) fn recover_and_verify_groupoid(
                         if cand_cost != *rep_cost {
                             return Err(SilenceReason::ApplicabilityConditionNotMet {
                                 condition: "cost_comparison_invariant".to_owned(),
-                                detail: "isomorphic path assignments have different costs, violating Theorem E.6 cost-invariance".to_owned(),
+                                detail: "isomorphic path assignments have different costs, violating migration cost-invariance".to_owned(),
                             });
                         }
                         break;

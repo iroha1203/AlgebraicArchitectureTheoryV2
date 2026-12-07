@@ -67,7 +67,7 @@ pub fn solve_safe_scheme_task(task: &CheckedSafeSchemeTask) -> SolverOutcome {
     if !guarded_ops.is_empty() {
         clauses.push(MathClause::AatCh24Prop24Dot7);
         let detail = format!(
-            "guarded operations [{}] violate uniform word-length existence (Proposition 24.7)",
+            "guarded operations [{}] preclude uniform algebraic word-length bound",
             guarded_ops.join(", ")
         );
         checks.push(ApplicabilityCheck::failed(

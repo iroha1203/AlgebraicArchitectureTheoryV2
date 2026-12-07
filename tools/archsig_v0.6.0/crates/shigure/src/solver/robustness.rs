@@ -294,7 +294,7 @@ fn check_robustness_applicability(
     ));
     if *task.point_domain() == PointDomain::UniversalRing {
         let reason = SilenceReason::UniversalRingOutOfScope {
-            detail: "shigure_robustness point quantifiers cannot run with point_domain = universal_ring; use check_universal_ring: true for R(R) base-change stability".to_owned(),
+            detail: "robustness point quantifiers cannot run with point_domain = universal_ring; use check_universal_ring: true for base-change stability".to_owned(),
         };
         checks.push(ApplicabilityCheck::failed(
             "point_quantifier_domain_concrete",
