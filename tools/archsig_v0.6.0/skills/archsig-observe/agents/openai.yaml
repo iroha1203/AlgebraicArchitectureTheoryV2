@@ -1,6 +1,6 @@
 interface:
   display_name: "ArchSig Observe"
-  short_description: "既存コードから統一 DSL 入力を作成し全 15 コマンドで検証・修復・鮮度照合を実行する"
-  default_prompt: "$archsig-observe を使い、対象リポジトリの実装と仕様根拠から archsig.workspace・.atoms・.law・.archmap を作成または更新し、archsig verify / solve / triage / status / diff 等を実行してください。"
+  short_description: "Create Unified DSL inputs from code and run all 15 ArchSig commands for verification, repair, and freshness checks"
+  default_prompt: "Use $archsig-observe to create or update archsig.workspace, .atoms, .law, and .archmap from the target repository and its requirements, then run archsig verify / solve / triage / status / diff as needed."
 policy:
   allow_implicit_invocation: true
