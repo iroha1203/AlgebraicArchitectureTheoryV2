@@ -7,7 +7,7 @@ section
 
 At the actual lawful SemanticDiagram input, the ordinary path functor uses
 main's original total model and original total change as its literal data.
-Its equality to the accepted raw reader is proved from the same original
+Its equality to the original raw reader is proved from the same original
 objects and generators. All original relation/Execution results remain those
 of that reader. The comparison is built on the literal owning objects first,
 then returned to the same original path-reader API by the generated equality.
@@ -52,7 +52,7 @@ private theorem semanticPolynomialGeneratorData_original (D : SemanticDiagram P 
          (P.interpretation ⟨_, _, e⟩) (D.toNaturalDiagramData.edge ⟨_, _, e⟩) } :
       P.shape.Vertex ⥤q TotalCategory (PolynomialTotalTerminals.polynomialTotalSemantics R)) := rfl
 
-/-- The direct semantic path construction is the accepted original reader,
+/-- The direct semantic path construction is the original path reader,
 by its original objects and every original generator. This retains the
 original all-path relations and genuine Execution descent without reproving them. -/
 theorem semanticPolynomialPathDiagram_original (D : SemanticDiagram P R) :
@@ -116,9 +116,9 @@ section
 
 /-! # Isolated original native generator component
 
-This scratch-only data definition is exactly the original app function,
-with its expected native vertex-functor endpoints exposed independently.
-No naturality theorem or NatTrans record is registered in this snapshot.
+The generator component is the original primitive state arrow at the
+two original vertex functors. The subsequent naturality proof uses its
+source and target comparison maps.
 -/
 
 universe u

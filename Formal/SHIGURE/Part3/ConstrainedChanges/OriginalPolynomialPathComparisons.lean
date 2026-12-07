@@ -58,7 +58,7 @@ private theorem polynomialVertexGeneratorFamily_original (D : SemanticDiagram P 
       P.shape.Vertex ⥤q TotalCategory (PolynomialTotalTerminals.polynomialTotalSemantics R)) := rfl
 
 /-- The functorial whole-comparison construction uses the same original
-path reader as the accepted named-relation and Execution construction. -/
+path reader as the original named-relation and Execution construction. -/
 theorem polynomialOriginalPathFamily_original (D : SemanticDiagram P R) :
     (polynomialOriginalPathFamily P).obj D =
       ordinaryPolynomialPathDiagram P D.toNaturalDiagramData :=
@@ -79,7 +79,7 @@ section
 /-! # Original polynomial path comparisons
 
 The flip's mapIso gives the comparison on every ordinary path.
-Its source and target are returned to the accepted original reader.
+Its source and target are returned to the original path reader.
 -/
 
 universe u

@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalPolynomialExecutionRecords
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramComparisonExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramProperTerminals
 
 /-! # Original quadratic records in the genuine Execution category -/
 
@@ -46,6 +47,30 @@ theorem quadraticExecution_rejects_doubled_state :
     ¬ ∃ D : SemanticDiagram quadraticSpec ℤ, D.toCandidate.data = badRaw := by
   rintro ⟨D, doubled⟩
   exact badRaw_not_candidate ⟨D.toCandidate, doubled⟩
+
+end SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples
+end
+
+noncomputable section
+namespace SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples
+open CategoryTheory PolynomialRealizations SemanticChanges SemanticChanges.CompletionCandidates
+open PolynomialSupportedTerminals.RichProperWholeFixture PolynomialTotalTerminals
+
+/-- The genuine Execution reader keeps the original rich generator's
+nonidentity theory translation, as detected by its original nonlinear
+quantity on the independently supplied target model. -/
+theorem richExecutionGenerator_base_not_identity :
+    let e : finiteSpec.shape.Edge := ⟨false, true, OneEdge.step⟩
+    let F := ((originalPolynomialExecutionRecords finiteSpec).obj diagram).of
+    let generator := (CategoryTheory.Quotient.functor finiteSpec.shape.NamedRelation).map
+      e.2.2.toPath
+    (F.map generator).base.hom ≠ 𝟙 ActualModelExamples.theory :=
+  fun same =>
+    original_edge_not_identity
+      ((congrArg (fun f : diagramTotalModel diagram false ⟶ diagramTotalModel diagram true =>
+        f.base.hom)
+          (originalPolynomialExecutionRecords_generator finiteSpec diagram
+            ⟨false, true, OneEdge.step⟩)).symm.trans same)
 
 end SHIGURE.ConstrainedChanges.OriginalPolynomialExecutionExamples
 end
