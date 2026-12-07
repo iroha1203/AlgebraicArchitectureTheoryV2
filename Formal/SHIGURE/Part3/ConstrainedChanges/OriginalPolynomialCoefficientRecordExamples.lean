@@ -6,18 +6,24 @@ import Mathlib.CategoryTheory.Types.Basic
 namespace SHIGURE.ConstrainedChanges
 open CategoryTheory
 
+/-- Index the negative example by one object so its sole comparison is an identity. -/
 private abbrev OneObject := Discrete PUnit
 
+/-- Name the vertex at which both failed conditions are evaluated. -/
 private def point : OneObject := Discrete.mk PUnit.unit
 
+/-- Use Bool as the common source and target carrier of the displayed square. -/
 private abbrev boolDiagram : OneObject ⥤ Type := (Functor.const OneObject).obj Bool
 
+/-- Read the same constant Bool diagram from each original record. -/
 private def boolRecords : OneObject ⥤ Core (OneObject ⥤ Type) :=
   (Functor.const OneObject).obj (Core.mk boolDiagram)
 
+/-- Use the genuine identity coefficient leg at the original Bool diagram. -/
 private def boolComponent (_ : OneObject) : boolDiagram ≅ boolDiagram ⋙ 𝟭 (Type) :=
   boolDiagram.rightUnitor.symm
 
+/-- Replace only the bottom readout by negation while keeping its original endpoint types. -/
 private def flippedBottomSquare : CoreDiagramCoefficientSquare OneObject OneObject Type where
   sourceObj _ _ := Bool
   targetObj _ _ := Bool
