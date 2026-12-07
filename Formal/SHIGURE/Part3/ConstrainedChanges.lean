@@ -1,3 +1,16 @@
+import Formal.SHIGURE.Part3.ConstrainedChanges.FixedTransportCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCompositeStateTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeModelStateTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeNaturalStateTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeNaturalWordTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordPathExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordPaths
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordWitnessTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeStateTransportExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.TransportTriangleDiagrams
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeRecordTransportCompletion
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedPathTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedPathExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalTransformations
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialNaturalMaps
 import Formal.SHIGURE.Part3.ConstrainedChanges.NaturalLinearMatrices

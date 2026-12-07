@@ -1,3 +1,4 @@
+import Formal.SHIGURE.AxiomAudit.Part3NativePathsTransport
 import Formal.SHIGURE.AxiomAudit.Part3PolynomialInterpretations
 import Formal.SHIGURE.AxiomAudit.Part3BooleanCopyingNonconstancy
 import Formal.SHIGURE.AxiomAudit.Part3CompletionExamples
