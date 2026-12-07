@@ -20,6 +20,7 @@ local instance : Category.{0} (Paths shape.Vertex) :=
 local notation "same" => fun _ : Bool => (rfl : shape = shape)
 local notation "sourceTheory" => originalIndex.theory.toTheoryIndex.theory false
 
+/-- The unique index arrow from the first record to the given record. -/
 private def fromFirst : (i : Bool) → (false : Bool) ⟶ i
   | false => 𝟙 false
   | true => originalIndexArrow
@@ -29,6 +30,7 @@ source theory gauge at each index. -/
 def retainedSourceSort (i : Bool) : Bool :=
   Theory.sortMap ((sourceTheory).map (fromFirst i)).hom false
 
+/-- The original index action sends each retained source sort to the retained sort at its target. -/
 private theorem retainedSourceSort_map {i j : Bool} (φ : i ⟶ j) :
     Theory.sortMap ((sourceTheory).map φ).hom (retainedSourceSort i) = retainedSourceSort j := by
   have sameArrow : fromFirst i ≫ φ = fromFirst j :=
@@ -62,12 +64,14 @@ theorem mixedProperU_omits_source_sort (i : Bool) :
   have sorts : Bool.not (retainedSourceSort i) = retainedSourceSort i := Declaration.sort.inj equal
   cases h : retainedSourceSort i <;> simp [h] at sorts
 
+/-- The full target context keeps every declaration after identifying the target vertex. -/
 private theorem mixedProperU_mem_full_target {i b : Bool} (target : b = true)
     (d : Declaration (diagramPresentation (spec i) b)) :
     d ∈ (mixedProperU i b).declarations := by
   cases target
   exact Set.mem_univ _
 
+/-- For the original sorts-only signature, closure of the sorts supplies support for the representative. -/
 private theorem representativeSupported_of_sorts {i j a b : Bool}
     (J : Interpretation (diagramPresentation (spec i) a).theory
       (diagramPresentation (spec j) b).theory)
@@ -90,6 +94,7 @@ private theorem representativeSupported_of_sorts {i j a b : Bool}
     have empty : Empty := l.val
     exact nomatch empty
 
+/-- The sorts-only representative comparison requires no operation, quantity, or law witnesses. -/
 private theorem emptyComparisonSupported {i j a b : Bool}
     {J L : Interpretation (diagramPresentation (spec i) a).theory
       (diagramPresentation (spec j) b).theory}
@@ -103,6 +108,7 @@ private theorem emptyComparisonSupported {i j a b : Bool}
   relation r := by change Empty at r; exact nomatch r
   partialDomain p := by change Empty at p; exact nomatch p
 
+/-- On source sorts, the representative of an index arrow is its original index action. -/
 private theorem indexRepresentative_source_sort {i j : Bool} (φ : i ⟶ j) (s : Bool) :
     (representatives.representative
       (⟨φ, (𝟙 (show Paths shape.Vertex from false))⟩ :
@@ -111,6 +117,7 @@ private theorem indexRepresentative_source_sort {i j : Bool} (φ : i ⟶ j) (s :
   congrArg (fun f : (sourceTheory).obj i ⟶ (sourceTheory).obj j => Theory.sortMap f.hom s)
     (index_base φ false)
 
+/-- The same proper selections support every original indexed representative. -/
 private theorem mixedProperRepresentativesClosed :
     representatives.chosen.Closed (indexedPathContexts spec shape same mixedProperU) where
   representative {x y} h := by
@@ -165,6 +172,7 @@ def mixedProperContextInput : IndexedContextInput spec shape same originalIndex 
   sharedTarget_names _ _ p _ := False.elim p.2.property
   parameter_names _ _ p _ := nomatch (show Empty from p.val)
 
+/-- The fixture has no shared fixed sorts requiring an additional context support proof. -/
 theorem mixedProperFixedSorts (i : Bool) :
     ∀ f s, Declaration.sort (((spec i).fixedNames f).val.onSort s) ∈
       (mixedProperU i ((spec i).fixedVertex f)).declarations := by
@@ -172,6 +180,7 @@ theorem mixedProperFixedSorts (i : Bool) :
   change Empty at f
   exact nomatch f
 
+/-- All fixed total operation names in the fixture are retained. -/
 theorem mixedProperFixedTotals (i : Bool) :
     ∀ f t, Declaration.total (((spec i).fixedNames f).val.onTotal t) ∈
       (mixedProperU i ((spec i).fixedVertex f)).declarations := by
@@ -179,6 +188,7 @@ theorem mixedProperFixedTotals (i : Bool) :
   change Empty at f
   exact nomatch f
 
+/-- All fixed quantity names in the fixture are retained. -/
 theorem mixedProperFixedQuantities (i : Bool) :
     ∀ f q, Declaration.quantity (((spec i).fixedNames f).val.onQuantity q) ∈
       (mixedProperU i ((spec i).fixedVertex f)).declarations := by
@@ -186,6 +196,7 @@ theorem mixedProperFixedQuantities (i : Bool) :
   change Empty at f
   exact nomatch f
 
+/-- The proper context supports all additional polynomial equations of this fixture. -/
 theorem mixedProperExtraSupport (i : Bool) :
     ∀ e, (↑((spec i).extraEquation e).vars : Set (spec i).Coordinate) ⊆
       retainedDiagramCoordinates (spec i) (mixedProperU i) := by
@@ -193,6 +204,7 @@ theorem mixedProperExtraSupport (i : Bool) :
   change Empty at e
   exact nomatch e
 
+/-- The proper context supports all unit conditions of this fixture. -/
 theorem mixedProperUnitSupport (i : Bool) :
     ∀ e, (↑((spec i).unitValue e).vars : Set (spec i).Coordinate) ⊆
       retainedDiagramCoordinates (spec i) (mixedProperU i) := by

@@ -11,6 +11,7 @@ open CategoryTheory DeclarationContext PolynomialRealizations SemanticChanges
   PolynomialIndexedOriginalDiagrams PolynomialIndexedProperContextExample
   ActualModelExamples FinitePolynomialConditionalAffine FinitePolynomialConditionalAffine.FullOriginalExamples
 
+/-- The discrete index of the original signed record. -/
 private abbrev I := Discrete PUnit.{1}
 
 local notation "P" => fun _ : I => finiteSpec
@@ -32,6 +33,7 @@ local notation "Tc" => indexedContextOriginalDiagramIndex (P) (Q) (same) (T) (U)
   (trees) (closed) (srt) (tot) (qty) (ext) (unt) (A)
 local notation "ctx" => indexedContextObject (P) (U) (trees) (closed) (srt) (tot) (qty) (ext) (unt)
 
+/-- The unit input to the retained parameter in the signed endpoint readout. -/
 private def signContextParameter : PolynomialIndexedPoints.Points (ZMod 4)
     (totalAtShape ((Pc) (Sigma.fst E)) (Q) rfl ((ctx) E).2 false) :=
   ⟨⟨SortName.parameter, NaturalInterpretationContextExamples.sort_mem_properContext _⟩, fun _ => 1⟩
@@ -39,6 +41,7 @@ private def signContextParameter : PolynomialIndexedPoints.Points (ZMod 4)
 local notation "retainedAlpha" => fixedEndpointAlphaAtShape (Pc) (Q) (same) (Tc) properMatrixEdge
   EndpointChoice.source ((ctx) E) (properSignContextFunctor.obj properSignMarkedRecord)
 
+/-- The external identification of the transported endpoint is the actual retained context isomorphism. -/
 private theorem properSignContext_alpha :
     (retainedAlpha) = indexedContextExternalEndpointIso (P) (Q) (same) (T) (U) (trees) (closed)
       (srt) (tot) (qty) (ext) (unt) (A) (𝟙 (Sigma.fst E)) false diagramModFour diagramModFour

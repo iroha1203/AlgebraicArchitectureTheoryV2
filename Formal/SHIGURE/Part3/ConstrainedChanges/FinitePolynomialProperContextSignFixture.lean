@@ -13,6 +13,7 @@ open CategoryTheory DeclarationContext PolynomialRealizations SemanticChanges
   PolynomialIndexedOriginalDiagrams PolynomialIndexedProperContextExample
   ActualModelExamples FinitePolynomialConditionalAffine FinitePolynomialConditionalAffine.FullOriginalExamples
 
+/-- The discrete index with one original record for the signed endpoint example. -/
 private abbrev I := Discrete PUnit.{1}
 
 local notation "P" => fun _ : I => finiteSpec

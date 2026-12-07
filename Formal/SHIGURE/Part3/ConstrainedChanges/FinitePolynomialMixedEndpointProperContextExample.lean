@@ -35,7 +35,9 @@ local notation "Tc" => indexedContextOriginalDiagramIndex spec shape same origin
 local instance : Groupoid (IndexedSemanticDiagram (Pc) (R := ℤ)) :=
   indexedSemanticGroupoid (R := ℤ) (Pc) shape same (Tc)
 
+/-- The original record over the first index. -/
 private def D : IndexedSemanticDiagram spec (R := ℤ) := ⟨false, diagram false⟩
+/-- The original record over the second index. -/
 private def E : IndexedSemanticDiagram spec (R := ℤ) := ⟨true, diagram true⟩
 
 local instance : Groupoid (IndexedSemanticDiagram spec (R := ℤ)) :=
@@ -63,6 +65,7 @@ def mixedMarkedComparison : mixedMarkedSource ⟶ mixedMarkedTarget :=
       EndpointChoice.source E mixedNativeComparison (mixedNativeComparison.vertexIso false)
       (Iso.refl _) (Category.comp_id _)))
 
+/-- The original thin index supplies the required quotient support on the chosen proper context. -/
 private theorem mixedContextSupport :
     IndexedEndpointQuotientSupport spec shape same originalIndex mixedProperU mixedProperContextInput true false :=
   indexedEndpointQuotientSupport_of_injective spec shape same originalIndex mixedProperU mixedProperContextInput
