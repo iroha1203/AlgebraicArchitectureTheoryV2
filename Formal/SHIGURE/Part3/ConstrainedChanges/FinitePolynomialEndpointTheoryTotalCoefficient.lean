@@ -1,4 +1,3 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointFixedTotalCoefficient
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointTheoryTotalCoefficientState
 
 /-! # Coefficient transport of the original whole endpoint identification -/

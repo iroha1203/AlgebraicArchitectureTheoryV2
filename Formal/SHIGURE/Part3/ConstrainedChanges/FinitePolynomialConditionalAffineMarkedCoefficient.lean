@@ -230,24 +230,6 @@ def reducedSchemeChartPoint (p : ReducedMarkedSchemePoint) :
   let x := reducedSchemeGoodPointEquiv p
   includeReducedMarkedPoint ⟨x.1, x.2.val⟩
 
-/-- On the reduced test ring the same chart equations express the original
-vanishing and unit condition on the marked carrier. -/
-private theorem reduced_chart_locus_iff [Algebra CoefficientRing (ZMod 3)] (v : Fin 1 → ZMod 3) :
-    v ∈ PolynomialEvaluationChart.valueLocus (k := CoefficientRing) chartEquation chartUnit (ZMod 3) ↔
-      v ∈ PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit (ZMod 3) := by
-  have equation (i : Fin 1) :
-      MvPolynomial.aeval v (chartEquation i) = MvPolynomial.aeval v (parameterEquation i) := by
-    simp only [chartEquation, parameterEquation, map_sub, map_one,
-      MvPolynomial.map_X, MvPolynomial.aeval_X]
-  have unit (i : Fin 1) :
-      MvPolynomial.aeval v (chartUnit i) = MvPolynomial.aeval v (parameterUnit i) := by
-    simp only [chartUnit, parameterUnit, MvPolynomial.map_X, MvPolynomial.aeval_X]
-  change ((∀ i, MvPolynomial.aeval v (chartEquation i) = 0) ∧
-    ∀ i, IsUnit (MvPolynomial.aeval v (chartUnit i))) ↔
-    (∀ i, MvPolynomial.aeval v (parameterEquation i) = 0) ∧
-    ∀ i, IsUnit (MvPolynomial.aeval v (parameterUnit i))
-  simp only [equation, unit]
-
 /-- The coefficient-changed original endpoint tuple is recovered by a map
 from `Spec (ZMod 3)` to the original marked chart exactly when its mark
 satisfies the original finite equation and unit. -/
@@ -269,10 +251,10 @@ theorem reducedSchemeChartPoint_exists_iff (y : OriginalEndpoint) :
     change markerValue x ∈ _
     rw [← hx]
     letI : Algebra CoefficientRing (ZMod 3) := q.1.toRingHom.toAlgebra
-    exact (reduced_chart_locus_iff _).mp q.2.property
+    exact (chart_locus_iff _).mp q.2.property
   · intro h
     letI : Algebra CoefficientRing (ZMod 3) := x.1.toRingHom.toAlgebra
-    let q : ReducedGoodPoint := ⟨x.1, ⟨x.2, (reduced_chart_locus_iff _).mpr h⟩⟩
+    let q : ReducedGoodPoint := ⟨x.1, ⟨x.2, (chart_locus_iff _).mpr h⟩⟩
     refine ⟨reducedSchemeGoodPointEquiv.symm q, ?_⟩
     rw [reducedSchemeChartPoint, Equiv.apply_symm_apply]
 

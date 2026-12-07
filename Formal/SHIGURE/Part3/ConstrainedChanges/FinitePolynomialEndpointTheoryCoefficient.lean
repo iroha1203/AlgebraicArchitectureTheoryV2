@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointAbsolutePoints
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialEndpointRelativeCoefficientIso
+import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalAffineEndpointCoefficient
 
 /-! # Coefficient normalization of a specified original theory identification
 
@@ -191,5 +192,32 @@ theorem theoryStatePointEquiv_coefficient (b : S →ₐ[R] U) :
       (poly.coefficientChange (testMap b) (diagramPolynomialTheory P v)).mapIso
         (relativePointEquiv P v B.1 B.2 f x) ≪≫ t)
     (fixedTheoryCoefficientIso_interchange τ.hom a.fiber b)
+
+section WholeFixed
+
+open Pseudofunctor.CoGrothendieck FinitePolynomialConditionalAffine
+open scoped CategoryTheory.Pseudofunctor.StrongTrans
+
+variable {R S U : Type u} [CommRing R] [CommRing S] [CommRing U] [Algebra R S] [Algebra R U]
+
+/-- Read the forward arrow of the same comparison in the original theory fiber. -/
+private theorem fixedTheoryCoefficientIso_hom_formula
+    (a : TotalCategory (polynomialTotalSemantics R)) (b : S →ₐ[R] U) :
+    (fixedTheoryCoefficientIso a.fiber b).hom =
+      (poly.coefficientComposition (extensionMap R S) (testMap b) a.base).hom.app a.fiber ≫
+      eqToHom (congrArg (fun j => (poly.coefficientChange j a.base).obj a.fiber)
+        (extensionMap_testMap b)) := rfl
+
+/-- The actual normalized fixed endpoint transport in the core is the
+inclusion of the same normalized comparison in its original theory fiber. -/
+theorem fixedAtTestCoefficientIso_hom_inclusion
+    (a : TotalCategory (polynomialTotalSemantics R)) (b : S →ₐ[R] U) :
+    ((fixedAtTestCoefficientIso ⟨a⟩ b).hom).iso.hom =
+      (ι (polynomialTotalSemantics U) a.base).map (fixedTheoryCoefficientIso a.fiber b).hom := by
+  rw [fixedAtTestCoefficientIso_hom, fixedTheoryCoefficientIso_hom_formula]
+  exact normalizedTotalCoefficientIso_hom_inclusion poly
+    (extensionMap R S) (testMap b) (extensionMap R U) (extensionMap_testMap b) a
+
+end WholeFixed
 
 end SHIGURE.ConstrainedChanges.FinitePolynomialEndpointAbsolute

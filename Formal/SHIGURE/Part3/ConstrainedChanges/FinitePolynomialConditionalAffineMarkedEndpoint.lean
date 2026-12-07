@@ -82,9 +82,12 @@ def chartEquation : Fin 1 → ValuePolynomial :=
 def chartUnit : Fin 1 → ValuePolynomial :=
   fun j => MvPolynomial.map (algebraMap ℤ CoefficientRing) (parameterUnit j)
 
-theorem chart_locus_iff [Algebra CoefficientRing ℤ] (v : Fin 1 → ℤ) :
-    v ∈ PolynomialEvaluationChart.valueLocus (k := CoefficientRing) chartEquation chartUnit ℤ ↔
-      v ∈ PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit ℤ := by
+/-- The original marked equation and unit describe the absolute chart locus
+over every test algebra of the original coefficient ring. -/
+theorem chart_locus_iff {S : Type} [CommRing S] [Algebra CoefficientRing S]
+    (v : Fin 1 → S) :
+    v ∈ PolynomialEvaluationChart.valueLocus (k := CoefficientRing) chartEquation chartUnit S ↔
+      v ∈ PolynomialEvaluationChart.valueLocus parameterEquation parameterUnit S := by
   have equation (i : Fin 1) :
       MvPolynomial.aeval v (chartEquation i) = MvPolynomial.aeval v (parameterEquation i) := by
     simp only [chartEquation, parameterEquation, map_sub, map_one,
