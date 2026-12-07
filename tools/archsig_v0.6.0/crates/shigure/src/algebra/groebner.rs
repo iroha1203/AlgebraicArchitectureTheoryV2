@@ -27,6 +27,7 @@ pub struct GroebnerBasis {
     originals: Vec<Poly<Rat>>,
     basis_polys: Vec<Poly<Rat>>,
     basis_lms: Vec<Monomial>,
+    build_limits: ShigureLimits,
     tracked: OnceLock<Vec<TrackedPoly>>,
 }
 
@@ -229,6 +230,7 @@ impl GroebnerBasis {
                     originals: generators.to_vec(),
                     basis_polys: vec![monic],
                     basis_lms: vec![lm],
+                    build_limits: limits.clone(),
                     tracked: OnceLock::new(),
                 });
             }
@@ -273,6 +275,7 @@ impl GroebnerBasis {
                         originals: generators.to_vec(),
                         basis_polys: vec![monic],
                         basis_lms: vec![new_lm],
+                        build_limits: limits.clone(),
                         tracked: OnceLock::new(),
                     });
                 }
@@ -290,6 +293,7 @@ impl GroebnerBasis {
             originals: generators.to_vec(),
             basis_polys: reduced_polys,
             basis_lms: reduced_lms,
+            build_limits: limits.clone(),
             tracked: OnceLock::new(),
         })
     }
@@ -326,8 +330,7 @@ impl GroebnerBasis {
     /// 対象多項式 `target` の ideal 所属を判定し、元の生成元に対する witness
     /// `target = sum_i cofactors[i] * originals[i] + remainder` を構成して独立検算する。
     pub fn membership(&self, target: &Poly<Rat>) -> Result<MembershipResult, AlgebraError> {
-        let limits = crate::limits::active_limits();
-        self.membership_with_limits(target, &limits)
+        self.membership_with_limits(target, &self.build_limits)
     }
 
     pub fn membership_with_limits(
@@ -385,8 +388,15 @@ impl GroebnerBasis {
 
     /// `1 in I` の空性証明 witness を生成・検算する。
     pub fn empty_witness(&self) -> Result<Option<EmptyWitness>, AlgebraError> {
+        self.empty_witness_with_limits(&self.build_limits)
+    }
+
+    pub fn empty_witness_with_limits(
+        &self,
+        limits: &ShigureLimits,
+    ) -> Result<Option<EmptyWitness>, AlgebraError> {
         let one = Poly::one(self.vars.len(), Rat::zero());
-        let res = self.membership(&one)?;
+        let res = self.membership_with_limits(&one, limits)?;
         if !res.is_member {
             return Ok(None);
         }
@@ -558,25 +568,7 @@ pub fn rabinowitsch_solve_with_limits(
     )?;
     let is_empty = basis.contains_one();
     let empty_witness = if is_empty {
-        let one_ext = Poly::one(ext_vars.len(), Rat::zero());
-        let res = basis.membership_with_limits(&one_ext, limits)?;
-        if res.is_member {
-            Some(EmptyWitness {
-                generators: basis
-                    .originals()
-                    .iter()
-                    .map(|p| p.display(&ext_vars, MonomialOrder::Lex))
-                    .collect(),
-                cofactors: res
-                    .cofactors
-                    .iter()
-                    .map(|p| p.display(&ext_vars, MonomialOrder::Lex))
-                    .collect(),
-                verified: res.verified,
-            })
-        } else {
-            None
-        }
+        basis.empty_witness_with_limits(limits)?
     } else {
         None
     };

@@ -3,7 +3,7 @@
 use crate::error::{EvalError, EvalResult};
 use archsig_ir::overlay as ir_overlay;
 use archsig_ir::store::{HandleRef, LoadedHandle};
-use archsig_ir::{IrResult, IrValue, WireJson};
+use archsig_ir::{IrValue, WireJson};
 use archsig_lang::error::LangExitKind;
 
 pub use archsig_ir::overlay::{SnapshotOverlay, encode_ir_value, encode_opt_ir_value};
@@ -32,6 +32,3 @@ pub fn decode_wire_opt_ir_value(v: &WireJson) -> EvalResult<Option<IrValue>> {
 pub fn decode_wire_ir_value(v: &WireJson) -> EvalResult<IrValue> {
     ir_overlay::decode_wire_ir_value(v).map_err(ir_err_to_eval)
 }
-
-#[allow(dead_code)]
-fn _keep_ir_result(_: IrResult<()>) {}

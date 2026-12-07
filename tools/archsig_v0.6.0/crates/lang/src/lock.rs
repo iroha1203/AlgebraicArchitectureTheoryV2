@@ -830,7 +830,7 @@ fn rewrite_archmap_anchors(
 fn fs_err_to_lang(err: FsError) -> LangError {
     match err.kind {
         FsErrorKind::SymlinkRejected => LangError::invalid("symlink_forbidden", err.message),
-        FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
+        FsErrorKind::NotFound | FsErrorKind::InvalidUtf8 | FsErrorKind::NotRegularFile => {
             LangError::invalid("invalid_source_file", err.message)
         }
         FsErrorKind::WriteLockBusy => LangError::error("write_lock_busy", err.message),

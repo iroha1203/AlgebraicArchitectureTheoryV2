@@ -139,11 +139,23 @@ pub fn read_bounded_no_symlink(path: &Path, max_bytes: u64) -> Result<Vec<u8>, F
 
 pub fn read_no_symlink(path: &Path) -> Result<String, FsError> {
     reject_symlink_if_exists(path)?;
-    fs::read_to_string(path).map_err(|e| {
-        FsError::new(
+    fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => FsError::new(
+            FsErrorKind::NotFound,
+            format!("missing `{}`: {e}", path.display()),
+        ),
+        std::io::ErrorKind::InvalidData => FsError::new(
             FsErrorKind::InvalidUtf8,
             format!("failed to read `{}` as UTF-8: {e}", path.display()),
-        )
+        ),
+        _ if fs::symlink_metadata(path).is_ok_and(|m| !m.is_file()) => FsError::new(
+            FsErrorKind::NotRegularFile,
+            format!("input `{}` is not a regular file: {e}", path.display()),
+        ),
+        _ => FsError::new(
+            FsErrorKind::Io,
+            format!("failed reading `{}`: {e}", path.display()),
+        ),
     })
 }
 

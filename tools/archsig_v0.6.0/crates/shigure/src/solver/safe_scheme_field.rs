@@ -98,9 +98,9 @@ impl FieldIdealBackend<Rat> for QBackend {
         basis: &GroebnerBasis,
         _gens: &[Poly<Rat>],
         _vars: &VarOrder,
-        _limits: &ShigureLimits,
+        limits: &ShigureLimits,
     ) -> Result<Option<EmptyWitness>, SilenceReason> {
-        basis.empty_witness().map_err(map_algebra_err)
+        basis.empty_witness_with_limits(limits).map_err(map_algebra_err)
     }
 }
 
