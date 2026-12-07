@@ -347,18 +347,14 @@ pub fn sniff_output_format(args: &[String]) -> OutputFormat {
 /// 引数スライス（サブコマンドから先頭、argv[0] なし想定）をパースする。
 pub fn parse_cli_args(raw_args: &[String]) -> IrResult<ParsedCli> {
     let mut global = GlobalOpts::default();
-    let mut cmd_idx: Option<usize> = None;
 
-    // まず最初に現れるコマンド非フラグ位置を探す。ただし共通フラグを先読み/除去する。
+    // 共通フラグを位置に関係なく先読み/除去する。
     let mut remainder: Vec<String> = Vec::with_capacity(raw_args.len());
     let mut i = 0;
     while i < raw_args.len() {
         let tok = &raw_args[i];
         if consume_global_flag(&mut global, raw_args, &mut i)? {
             continue;
-        }
-        if cmd_idx.is_none() && !tok.starts_with('-') {
-            cmd_idx = Some(remainder.len());
         }
         remainder.push(tok.clone());
         i += 1;

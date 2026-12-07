@@ -59,6 +59,26 @@ pub fn run_cli_with_control(args: &[String], cwd: &Path, mut control: Control) -
     let cmd_name = parsed.cmd.name();
     let global = &parsed.global;
 
+    if let Some(out_dir) = &global.out_dir {
+        let resolved_out = loader::resolve_cli_path(cwd, out_dir);
+        if let Err(err) = archsig_lang::lock::reject_symlink_if_exists(&resolved_out)
+            .map_err(IrError::from)
+            .and_then(|()| {
+                archsig_tla::fs_atomic::validate_output_dir(
+                    &resolved_out,
+                    archsig_tla::fs_atomic::TlaOutOptions {
+                        create_parents: global.create_parents,
+                        overwrite: global.overwrite,
+                        no_fsync: global.no_fsync,
+                    },
+                )
+            })
+        {
+            let env = error_envelope(cmd_name, &err);
+            return output::render_standalone_error(&env, global.format, &stderr_buf);
+        }
+    }
+
     let res = match &parsed.cmd {
         args::Command::Version => cmd_maint::run_version(global, &mut stderr_buf),
         args::Command::Help(opts) => cmd_maint::run_help(opts, global, &mut stderr_buf),

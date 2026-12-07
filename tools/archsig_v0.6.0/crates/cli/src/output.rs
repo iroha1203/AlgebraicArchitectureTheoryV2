@@ -34,7 +34,9 @@ pub(crate) fn emit_result(
     cwd: &Path,
     stderr_buf: &str,
 ) -> CliOutput {
-    if let Err(err) = env.validate(is_compute) {
+    let validate_compute =
+        is_compute && !(env.verdict == archsig_ir::Verdict::Interrupted && env.handle.is_none());
+    if let Err(err) = env.validate(validate_compute) {
         let fallback = crate::error_envelope(&env.command, &err);
         return render_standalone_error(&fallback, global.format, stderr_buf);
     }

@@ -131,6 +131,9 @@ law R using S {
   invariant required check_xy(n: Node) {
     total_x(n) >= 1
   }
+  invariant required eq_xy(n: Node) {
+    total_x(n) == 2
+  }
   invariant required k_ok(n: Node) {
     n.k == 0
   }
@@ -222,6 +225,8 @@ archmap M using S {
             "--snapshot",
             "v_safe",
             "--closed-scope",
+            "--target",
+            "R.eq_xy",
             "--expose",
             "R.api",
             "--change",
@@ -229,10 +234,7 @@ archmap M using S {
         ],
     );
     let e_cs = parse_env(&v_cs)?;
-    assert!(matches!(
-        e_cs.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
+    assert_eq!(e_cs.verdict, Verdict::Established, "e_cs={e_cs:?}");
     Ok(())
 }
 
@@ -250,8 +252,7 @@ schema S version 1 {
     let law = r#"
 law R using S {
   invariant required sum_eq(x: Acct) { x.a + x.b == 10 }
-  invariant required min_a(x: Acct) { x.a >= 2 }
-  invariant optional future_tax(x: Acct, rate: Q) { x.a - rate >= 5 }
+  invariant optional future_tax(x: Acct, rate: Q) { x.a - rate == 5 }
   change fix_pair(x: Acct, da: Q, db: Q) {
     allow x.a = x.a + da cost 1;
     allow x.b = x.b + db cost 3;
@@ -264,7 +265,7 @@ law R using S {
 }
 law AltR using S {
   invariant required sum_eq(x: Acct) { x.a + x.b == 10 }
-  invariant required alt_a(x: Acct) { x.a >= 6 }
+  invariant required alt_a(x: Acct) { x.a == 6 }
 }
 "#;
     let map = r#"
@@ -336,6 +337,8 @@ archmap M using S {
             "R.fix_pair",
             "--snapshot",
             "v0",
+            "--target",
+            "R.sum_eq",
             "--future-req",
             "R.future_tax",
             "--req-dir",
@@ -345,10 +348,7 @@ archmap M using S {
         ],
     );
     let e_fut = parse_env(&fut)?;
-    assert!(matches!(
-        e_fut.verdict,
-        Verdict::Established | Verdict::Undetermined | Verdict::Refuted
-    ));
+    assert_eq!(e_fut.verdict, Verdict::Established, "e_fut={e_fut:?}");
     Ok(())
 }
 
@@ -359,23 +359,33 @@ fn uc4_freshness_relocate_diff_impact_and_internal_replace() -> TRes {
 schema S version 1 {
   entity Svc "svc" {
     pub_v: Q "pub";
+    pub_w: Q "pub_w";
     priv_v: Q "priv";
+    priv_a: Q "priv_a";
+    priv_b: Q "priv_b";
   }
 }
 "#;
     let law = r#"
 law R using S {
-  expose api(s: Svc) { reads s.pub_v; }
+  expose api(s: Svc) { reads s.pub_v; reads s.pub_w; }
   invariant required check_pub(s: Svc) { s.pub_v >= 1 }
   invariant required check_priv(s: Svc) { s.priv_v >= 1 }
 }
 law ImplV1 using S {
-  expose api(s: Svc) { reads s.pub_v; }
-  invariant required ok(s: Svc) { s.pub_v >= 1 and s.priv_v == s.pub_v }
+  expose api(s: Svc) { reads s.pub_v; reads s.pub_w; }
+  invariant required ok(s: Svc) { s.pub_v == s.priv_b and s.priv_b == s.pub_w }
 }
 law ImplV2 using S {
-  expose api(s: Svc) { reads s.pub_v; }
-  invariant required ok(s: Svc) { s.pub_v >= 1 and s.priv_v == 2 * s.pub_v }
+  expose api(s: Svc) { reads s.pub_v; reads s.pub_w; }
+  invariant required ok(s: Svc) { s.pub_v == 2 * s.priv_a and 2 * s.priv_a == s.pub_w }
+}
+law IsoLaw using S {
+  correspondence iso(b: Svc -> a: Svc) {
+    map b.pub_v -> a.pub_v;
+    map b.pub_w -> a.pub_w;
+    lift a.priv_a = 1/2 * b.priv_b;
+  }
 }
 "#;
     let map = r#"
@@ -383,7 +393,7 @@ archmap M using S {
   origin o_pub observed via static_analysis @ "src/main.rs:1-1";
   origin o_priv observed via static_analysis @ "src/main.rs:2-2";
   snapshot v1 by o_pub {
-    subject s1: Svc { pub_v = 2; priv_v = 2; }
+    subject s1: Svc { pub_v = 2; pub_w = 2; priv_v = 2; priv_a = 1; priv_b = 2; }
   }
   snapshot v2 extends v1 by o_priv {
     update s1 { priv_v = 5; }
@@ -435,10 +445,8 @@ archmap M using S {
     // diff --impact（無関係宣言巻き込み防止）
     let imp = cli(&ws, &["diff", "--impact", "--changed", "src/main.rs"]);
     let e_imp = parse_env(&imp)?;
-    assert!(matches!(
-        e_imp.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
+    assert_eq!(e_imp.verdict, Verdict::Established, "e_imp={e_imp:?}");
+    assert!(!e_imp.findings.is_empty());
 
     // compose --internal-replace
     let ir_cmp = cli(
@@ -452,15 +460,14 @@ archmap M using S {
             "ImplV1",
             "--after-law",
             "ImplV2",
+            "--correspondence",
+            "IsoLaw.iso",
             "--snapshots",
             "v1",
         ],
     );
     let e_irc = parse_env(&ir_cmp)?;
-    assert!(matches!(
-        e_irc.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
+    assert_eq!(e_irc.verdict, Verdict::Established, "e_irc={e_irc:?}");
     Ok(())
 }
 

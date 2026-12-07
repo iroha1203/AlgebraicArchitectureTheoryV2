@@ -118,6 +118,12 @@ pub(crate) fn run_tla_export_cmd(
 
     let mut bounds = BTreeMap::new();
     for (k, min, max) in &opts.bounds {
+        if bounds.contains_key(k) {
+            return Err(IrError::invalid(
+                "conflicting_bound",
+                format!("duplicate `--bound` for `{k}`"),
+            ));
+        }
         bounds.insert(
             k.clone(),
             IntBound {
@@ -128,6 +134,12 @@ pub(crate) fn run_tla_export_cmd(
     }
     let mut param_bounds = BTreeMap::new();
     for (k, min, max) in &opts.param_bounds {
+        if param_bounds.contains_key(k) {
+            return Err(IrError::invalid(
+                "conflicting_bound",
+                format!("duplicate `--param` for `{k}`"),
+            ));
+        }
         param_bounds.insert(
             k.clone(),
             IntBound {
@@ -231,9 +243,29 @@ pub(crate) fn run_tla_ingest_cmd(
     let state_dir = base_dir.join(".archsig");
     let freshness = if global.no_root {
         SourceFreshness::Unchecked
+    } else if let Some(wp) = &workspace_path {
+        let bundle = archsig_lang::check::load_workspace(wp)?;
+        let ws_base = wp
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let eff_root = match &root_dir {
+            Some(r) => r.clone(),
+            None => archsig_lang::check::resolve_ws_root(ws_base, &bundle.workspace.root)?,
+        };
+        let rep = archsig_lang::lock::check_lock_with_root(&eff_root, &bundle)?;
+        if rep.has_drift_on_locked() {
+            SourceFreshness::Stale
+        } else {
+            SourceFreshness::Fresh
+        }
     } else {
         SourceFreshness::Fresh
     };
+
+    if let Err(sig) = control.checkpoint(Checkpoint::Work) {
+        return Ok((crate::interrupted_envelope("tla ingest", sig), None, true));
+    }
 
     if global.verbose {
         stderr.push_str(&format!(

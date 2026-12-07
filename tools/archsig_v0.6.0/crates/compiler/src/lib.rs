@@ -61,4 +61,4 @@ pub use diff::{DiffMode, DiffRequest, compile_and_run_diff, stale_anchors_from_l
 pub use plan_obs::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 pub use solve::{SolveRequest, compile_and_run_solve};
 pub use triage::{TriageRequest, compile_and_run_triage};
-pub use verify::{VerifyRequest, compile_and_run_verify};
+pub use verify::{VerifyRequest, compile_and_run_verify, compile_and_run_verify_with_jobs};

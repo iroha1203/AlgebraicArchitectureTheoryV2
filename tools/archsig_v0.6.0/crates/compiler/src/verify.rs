@@ -12,14 +12,16 @@ use crate::verify_open_repair::run_verify_open_repair;
 use crate::verify_partial::run_verify_partial;
 use crate::verify_safe_scheme::run_verify_safe_scheme;
 use archsig_eval::{
-    EvalError, EvalVal, InvariantStatus, VerifyEvalOptions, evaluate_invariants, evaluate_view,
-    extract_overlay_from_handle, format_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
+    EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus, VerifyEvalOptions,
+    evaluate_invariants, evaluate_view, extract_overlay_from_handle, format_ir_value,
+    resolve_target_snapshot, slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_cached_response, load_evidence, load_handle_checked};
 use archsig_ir::{
     BackendKind, EvidenceDoc, Finding, FindingKind, IrError, IrResult, MissingSlot, ProofScopeKind,
     ResponseEnvelope, Severity, Verdict, WireJson,
 };
+use archsig_lang::ast::law::InvariantRole;
 use std::collections::BTreeMap;
 
 /// `archsig verify` 実行要求。
@@ -106,6 +108,15 @@ pub fn compile_and_run_verify(
     ctx: &CompileCtx<'_>,
     req: &VerifyRequest,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    compile_and_run_verify_with_jobs(ctx, req, 1)
+}
+
+/// `--jobs` ワーカー数を指定して `verify` を実行する（標準評価経路は単発解決済み `overlay` を共有し二重計算なしに並列化）。
+pub fn compile_and_run_verify_with_jobs(
+    ctx: &CompileCtx<'_>,
+    req: &VerifyRequest,
+    jobs: usize,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let overlay = if let Some(raw_href) = &req.on_handle {
         let Some(sd) = ctx.state_dir else {
             return Err(IrError::usage(
@@ -176,7 +187,79 @@ pub fn compile_and_run_verify(
         overlay,
     };
 
-    let eval_res = match evaluate_invariants(ctx.ir, &opts, Some(ctx.control)) {
+    let target_names: Vec<String> = if req.targets.is_empty() {
+        ctx.ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|i| i.role == InvariantRole::Required)
+            .map(|i| i.qname.clone())
+            .collect()
+    } else {
+        req.targets.clone()
+    };
+
+    let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs > 1 && target_names.len() > 1 {
+        let worker_count = jobs.min(target_names.len());
+        let shared_ctrl = ctx.control.shared();
+        let ir = ctx.ir;
+        let snap_ref = &snap_id;
+        let opts_ref = &opts;
+        let mut per_target: BTreeMap<usize, EvalResult<Vec<InvariantEvalOutcome>>> =
+            BTreeMap::new();
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for (idx, tgt) in target_names.iter().enumerate() {
+                let worker_shared = shared_ctrl.clone();
+                let sub_opts = VerifyEvalOptions {
+                    snapshot: Some(snap_ref.clone()),
+                    targets: vec![tgt.clone()],
+                    bindings: opts_ref.bindings.clone(),
+                    overlay: opts_ref.overlay.clone(),
+                };
+                handles.push((
+                    idx,
+                    scope.spawn(move || {
+                        let worker_ctrl = worker_shared.into_control();
+                        evaluate_invariants(ir, &sub_opts, Some(&worker_ctrl))
+                    }),
+                ));
+                if handles.len() >= worker_count {
+                    for (i, h) in handles.drain(..) {
+                        let joined = h.join().unwrap_or_else(|_| {
+                            Err(EvalError::Ir("verify worker panicked".to_owned()))
+                        });
+                        per_target.insert(i, joined);
+                    }
+                }
+            }
+            for (i, h) in handles {
+                let joined = h
+                    .join()
+                    .unwrap_or_else(|_| Err(EvalError::Ir("verify worker panicked".to_owned())));
+                per_target.insert(i, joined);
+            }
+        });
+        let mut merged = Vec::with_capacity(target_names.len());
+        let mut first_err = None;
+        for (_, r) in per_target {
+            match r {
+                Ok(outcomes) => merged.extend(outcomes),
+                Err(e) => {
+                    first_err = Some(e);
+                    break;
+                }
+            }
+        }
+        match first_err {
+            Some(e) => Err(e),
+            None => Ok(merged),
+        }
+    } else {
+        evaluate_invariants(ctx.ir, &opts, Some(ctx.control))
+    };
+
+    let eval_res = match eval_raw {
         Ok(r) => r,
         Err(EvalError::Interrupted { signal, detail }) => {
             return crate::shigure_bridge::finalize_interrupted(

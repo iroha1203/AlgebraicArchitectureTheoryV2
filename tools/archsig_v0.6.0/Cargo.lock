@@ -32,7 +32,6 @@ version = "0.6.0"
 dependencies = [
  "archsig-common",
  "archsig-compiler",
- "archsig-eval",
  "archsig-ir",
  "archsig-lang",
  "archsig-tla",

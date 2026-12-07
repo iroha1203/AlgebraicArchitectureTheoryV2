@@ -335,7 +335,7 @@ archmap M using S12 {
 
 #[test]
 fn commands_formats_and_all_six_nfr_guarantees() -> TRes {
-    // All commands: init, version, help, show, lock --rehash, --format pretty/-H/--full-evidence/--out/--verbose
+    // NFR 1: init, version, help, lock --rehash, unknown/invalid CLI flag checks & fmt 冪等性
     let ws_init = TempWs::new("init_cmd")?;
     let init_out = cli(&ws_init, &["init", "--name", "DemoWs", "--root", "."]);
     assert_eq!(parse_env(&init_out)?.exit_code, 0);
@@ -423,8 +423,17 @@ law R using S {
     assert_eq!(cached_1.stdout, cached_2.stdout);
     assert_eq!(cached_1.stdout, uncached.stdout);
 
-    // show <h>, show <h>#0, show <h> --evidence, --full-evidence, --out DIR, --verbose
+    // show <h>, show <h>#0, show <h> --evidence, --format pretty, --full-evidence, --out DIR, --verbose
     let h = parse_env(&cached_1)?.handle.ok_or("missing h")?;
+    let s0 = parse_env(&cli(&ws, &["show", &format!("{h}#0")]))?;
+    assert_eq!(s0.exit_code, 0);
+    let p_out = cli(&ws, &["--format", "pretty", "show", &h]);
+    assert_eq!(p_out.exit_code, 0);
+    assert!(p_out.stdout.contains('\n'));
+    assert_eq!(
+        archsig_ir::ResponseEnvelope::from_json_bytes(p_out.stdout.as_bytes())?.exit_code,
+        0
+    );
     let s1 = parse_env(&cli(&ws, &["show", &h, "--evidence"]))?;
     assert_eq!(s1.exit_code, 0);
     let s2 = cli(

@@ -8,6 +8,8 @@ publish = false
 archsig-common = { path = "../common" }
 archsig-lang = { path = "../lang" }
 archsig-ir = { path = "../ir" }
-archsig-eval = { path = "../eval" }
 archsig-compiler = { path = "../compiler" }
 archsig-tla = { path = "../tla" }
+
+[dev-dependencies]
+archsig-common = { path = "../common", features = ["test-support"] }

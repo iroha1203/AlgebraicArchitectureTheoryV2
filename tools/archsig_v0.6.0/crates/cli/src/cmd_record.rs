@@ -75,6 +75,21 @@ pub(crate) fn run_record(
         )
     })?;
     let new_origin = build_origin_decl(origin_id, opts)?;
+    let record_mode_count = [
+        opts.interpretation.is_some(),
+        opts.trace.is_some(),
+        opts.snapshot.is_some() || opts.extends.is_some(),
+    ]
+    .into_iter()
+    .filter(|b| *b)
+    .count();
+    if record_mode_count > 1 {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`archsig record` accepts only one of snapshot (`--snapshot`/`--extends`), `--interpretation`, or `--trace`",
+        ));
+    }
+
     let mut actions = Vec::new();
     let sp = Span::new(0, 0, 0);
 

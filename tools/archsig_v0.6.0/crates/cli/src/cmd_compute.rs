@@ -8,7 +8,7 @@ use archsig_compiler::shigure_bridge::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, SolveRequest, TriageRequest, VerifyRequest,
     compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
-    compile_and_run_verify, stale_anchors_from_lock_report,
+    compile_and_run_verify_with_jobs, stale_anchors_from_lock_report,
 };
 use archsig_ir::{IrError, IrResult, UnifiedIr};
 use std::collections::BTreeMap;
@@ -98,62 +98,8 @@ pub(crate) fn run_verify(
         change: opts.change.clone(),
     };
 
-    run_ir_compute("verify", global, cwd, control, stderr, |ir, cctx| {
-        if global.jobs > 1
-            && !req.all_words
-            && !req.closed_scope
-            && req.eval_view.is_none()
-            && req.targets.len() > 1
-        {
-            // `--jobs N` で対象ごとの独立検証を並列先行ウォームし、最終出力は決定論的に単一封筒へ統合する
-            let target_list = req.targets.clone();
-            let jobs = global.jobs.min(target_list.len());
-            let shared_ctrl = cctx.control.shared();
-            let mut per_target: BTreeMap<usize, IrResult<()>> = BTreeMap::new();
-            std::thread::scope(|scope| {
-                let mut handles = Vec::new();
-                for (idx, tgt) in target_list.iter().enumerate() {
-                    let sub_req = VerifyRequest {
-                        targets: vec![tgt.clone()],
-                        ..req.clone()
-                    };
-                    let worker_shared = shared_ctrl.clone();
-                    let freshness = cctx.source_freshness;
-                    handles.push((
-                        idx,
-                        scope.spawn(move || {
-                            let worker_ctrl = worker_shared.into_control();
-                            let sub_ctx = CompileCtx {
-                                ir,
-                                state_dir: None,
-                                control: &worker_ctrl,
-                                no_cache: true,
-                                source_freshness: freshness,
-                            };
-                            compile_and_run_verify(&sub_ctx, &sub_req).map(|_| ())
-                        }),
-                    ));
-                    if handles.len() >= jobs {
-                        for (i, h) in handles.drain(..) {
-                            let res = h.join().unwrap_or_else(|_| {
-                                Err(IrError::internal("thread_panic", "verify worker panicked"))
-                            });
-                            per_target.insert(i, res);
-                        }
-                    }
-                }
-                for (i, h) in handles {
-                    let res = h.join().unwrap_or_else(|_| {
-                        Err(IrError::internal("thread_panic", "verify worker panicked"))
-                    });
-                    per_target.insert(i, res);
-                }
-            });
-            for (_i, res) in per_target {
-                res?;
-            }
-        }
-        compile_and_run_verify(cctx, &req)
+    run_ir_compute("verify", global, cwd, control, stderr, |_ir, cctx| {
+        compile_and_run_verify_with_jobs(cctx, &req, global.jobs)
     })
 }
 

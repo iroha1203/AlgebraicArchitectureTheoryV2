@@ -370,9 +370,14 @@ pub(crate) fn run_fmt(
         return Ok((crate::interrupted_envelope("fmt", sig), None, true));
     }
 
-    let mut changed_files = Vec::new();
+    // 全ファイルをパース・フォーマット検証し、1件でもエラーがあれば書込みせず即失敗させる（exit 65 非変更原則）
+    let mut prepared = Vec::with_capacity(results.len());
     for (_idx, item) in results {
-        let (path, formatted, changed) = item?;
+        prepared.push(item?);
+    }
+
+    let mut changed_files = Vec::new();
+    for (path, formatted, changed) in prepared {
         if changed {
             if !opts.check {
                 write_atomic_no_symlink_opts(&path, formatted.as_bytes(), global.no_fsync)?;

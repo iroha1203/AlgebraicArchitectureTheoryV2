@@ -17,6 +17,16 @@ pub(crate) fn split_flag_token(tok: &str) -> (&str, Option<&str>) {
     (tok, None)
 }
 
+fn reject_inline_val(flag: &str, inline: Option<&str>) -> IrResult<()> {
+    if let Some(v) = inline {
+        return Err(IrError::usage(
+            "unexpected_flag_value",
+            format!("flag `{flag}` does not accept a value (`={v}`)"),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn next_val(
     args: &[String],
     idx: &mut usize,
@@ -131,14 +141,17 @@ pub(crate) fn parse_lock_args(args: &[String]) -> IrResult<LockOpts> {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
             "--check" => {
+                reject_inline_val(k, iv)?;
                 set_mode(LockMode::Check)?;
                 i += 1;
             }
             "--relocate" => {
+                reject_inline_val(k, iv)?;
                 set_mode(LockMode::Relocate)?;
                 i += 1;
             }
             "--rehash" => {
+                reject_inline_val(k, iv)?;
                 set_mode(LockMode::Rehash)?;
                 i += 1;
             }
@@ -174,6 +187,7 @@ pub(crate) fn parse_show_args(args: &[String]) -> IrResult<ShowOpts> {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
             "--evidence" => {
+                reject_inline_val(k, iv)?;
                 out.evidence = true;
                 i += 1;
             }
@@ -225,6 +239,7 @@ pub(crate) fn parse_record_args(args: &[String]) -> IrResult<RecordOpts> {
             "--owned-by" => out.owned_by = Some(next_val(args, &mut i, iv, k)?),
             "--set" => out.sets.push(next_val(args, &mut i, iv, k)?),
             "--candidate" => {
+                reject_inline_val(k, iv)?;
                 out.candidate = true;
                 i += 1;
             }
@@ -273,16 +288,19 @@ pub(crate) fn parse_verify_args(args: &[String]) -> IrResult<VerifyOpts> {
             "--bind" => out.bindings.push(next_val(args, &mut i, iv, k)?),
             "--on" => out.on_handle = Some(next_val(args, &mut i, iv, k)?),
             "--all-words" => {
+                reject_inline_val(k, iv)?;
                 out.all_words = true;
                 i += 1;
             }
             "--entity" => out.entity = Some(next_val(args, &mut i, iv, k)?),
             "--param-val" => out.param_vals.push(next_val(args, &mut i, iv, k)?),
             "--dual-probe" => {
+                reject_inline_val(k, iv)?;
                 out.dual_probe = true;
                 i += 1;
             }
             "--closed-scope" => {
+                reject_inline_val(k, iv)?;
                 out.closed_scope = true;
                 i += 1;
             }
@@ -305,6 +323,7 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
             "--target" | "--targets" => push_csv(&mut out.targets, &next_val(args, &mut i, iv, k)?),
             "--bind" => out.bindings.push(next_val(args, &mut i, iv, k)?),
             "--diagnose" => {
+                reject_inline_val(k, iv)?;
                 out.diagnose = true;
                 i += 1;
             }
@@ -313,6 +332,7 @@ pub(crate) fn parse_solve_args(args: &[String]) -> IrResult<SolveOpts> {
             "--req-dir" => push_csv(&mut out.req_dirs, &next_val(args, &mut i, iv, k)?),
             "--compare-law" => push_csv(&mut out.compare_laws, &next_val(args, &mut i, iv, k)?),
             "--rational-relax" => {
+                reject_inline_val(k, iv)?;
                 out.rational_relax = true;
                 i += 1;
             }
@@ -342,27 +362,32 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
             "--assemble" => {
+                reject_inline_val(k, iv)?;
                 out.assemble = true;
                 i += 1;
             }
             "--merge" => {
+                reject_inline_val(k, iv)?;
                 out.merge = true;
                 i += 1;
-                while iv.is_none() && i < args.len() && !args[i].starts_with('-') {
+                while i < args.len() && !args[i].starts_with('-') {
                     push_csv(&mut out.handles, &args[i]);
                     i += 1;
                 }
             }
             "--visibility" => {
+                reject_inline_val(k, iv)?;
                 out.visibility = true;
                 i += 1;
             }
             "--internal-replace" => {
+                reject_inline_val(k, iv)?;
                 out.internal_replace = true;
                 i += 1;
             }
             "--migrate" => out.migrate = Some(next_val(args, &mut i, iv, k)?),
             "--compare-reading" => {
+                reject_inline_val(k, iv)?;
                 out.compare_reading = true;
                 i += 1;
             }
@@ -387,6 +412,7 @@ pub(crate) fn parse_compose_args(args: &[String]) -> IrResult<ComposeOpts> {
             "--from-phase" => out.from_phase = Some(next_val(args, &mut i, iv, k)?),
             "--to-phase" => out.to_phase = Some(next_val(args, &mut i, iv, k)?),
             "--require-full-domain" => {
+                reject_inline_val(k, iv)?;
                 out.require_full_domain = true;
                 i += 1;
             }
@@ -408,12 +434,14 @@ pub(crate) fn parse_triage_args(args: &[String]) -> IrResult<TriageOpts> {
             "--snapshot" => out.snapshot = Some(next_val(args, &mut i, iv, k)?),
             "--target" | "--targets" => push_csv(&mut out.targets, &next_val(args, &mut i, iv, k)?),
             "--aliases" => {
+                reject_inline_val(k, iv)?;
                 out.aliases = true;
                 i += 1;
             }
             "--correspondence" => out.correspondence = Some(next_val(args, &mut i, iv, k)?),
             "--expose" => push_csv(&mut out.exposes, &next_val(args, &mut i, iv, k)?),
             "--context-closed" => {
+                reject_inline_val(k, iv)?;
                 out.context_closed = true;
                 i += 1;
             }
@@ -435,6 +463,7 @@ pub(crate) fn parse_plan_obs_args(args: &[String]) -> IrResult<PlanObsOpts> {
             "--interpretation" => out.interpretation = Some(next_val(args, &mut i, iv, k)?),
             "--change" => out.change = Some(next_val(args, &mut i, iv, k)?),
             "--adaptive" => {
+                reject_inline_val(k, iv)?;
                 out.adaptive = true;
                 i += 1;
             }
@@ -442,10 +471,12 @@ pub(crate) fn parse_plan_obs_args(args: &[String]) -> IrResult<PlanObsOpts> {
             "--max-state-dim" => out.max_state_dims.push(next_val(args, &mut i, iv, k)?),
             "--compare" => out.compare = Some(next_val(args, &mut i, iv, k)?),
             "--check-minimality" => {
+                reject_inline_val(k, iv)?;
                 out.check_minimality = true;
                 i += 1;
             }
             "--check-fibers" => {
+                reject_inline_val(k, iv)?;
                 out.check_fibers = true;
                 i += 1;
             }
@@ -463,6 +494,7 @@ pub(crate) fn parse_diff_args(args: &[String]) -> IrResult<DiffOpts> {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
             "--impact" => {
+                reject_inline_val(k, iv)?;
                 out.impact = true;
                 i += 1;
             }
@@ -470,6 +502,7 @@ pub(crate) fn parse_diff_args(args: &[String]) -> IrResult<DiffOpts> {
             "--on" => out.on_handle = Some(next_val(args, &mut i, iv, k)?),
             "--target" | "--targets" => push_csv(&mut out.targets, &next_val(args, &mut i, iv, k)?),
             "--snf-reuse" => {
+                reject_inline_val(k, iv)?;
                 out.snf_reuse = true;
                 i += 1;
             }

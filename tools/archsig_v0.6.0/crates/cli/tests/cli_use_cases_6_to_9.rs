@@ -28,7 +28,7 @@ law R using Org {
     reads i.total;
     optional_reads i.shadow cost 1;
   }
-  invariant required pos_total(i: Inv) { i.total >= 0 }
+  invariant required pos_total(i: Inv) { i.total == 5 }
   change adj(i: Inv, dt: Q, ds: Q) {
     allow i.total = i.total + dt;
     allow i.shadow = i.shadow + ds;
@@ -89,10 +89,7 @@ archmap M using Org {
         ],
     );
     let e_vis = parse_env(&vis)?;
-    assert!(matches!(
-        e_vis.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
+    assert_eq!(e_vis.verdict, Verdict::Established, "e_vis={e_vis:?}");
 
     // 6d. compose --migrate
     let mig = cli(
@@ -110,10 +107,7 @@ archmap M using Org {
         ],
     );
     let e_mig = parse_env(&mig)?;
-    assert!(matches!(
-        e_mig.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
+    assert_eq!(e_mig.verdict, Verdict::Established, "e_mig={e_mig:?}");
 
     // 6b. compose --merge
     let slv_schema = r#"
@@ -216,13 +210,7 @@ archmap M using S {{
                 "v1",
             ],
         ))?;
-        assert!(
-            matches!(
-                tr.verdict,
-                Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-            ),
-            "tr={tr:?}"
-        );
+        assert_eq!(tr.verdict, Verdict::Refuted, "tr={tr:?}");
         Ok(v.verdict)
     };
 
@@ -405,25 +393,81 @@ The depth of the complete state graph search is 2.
 #[test]
 fn uc9_plan_obs_interpretation_trace_and_z_integer_obstruction() -> TRes {
     let ws = TempWs::new("uc9")?;
+    // 9a. plan-obs --interpretation --adaptive (Z 型有界解釈 + 最小追加観測計画)
+    let ws_int = TempWs::new("uc9_int")?;
+    let int_schema = r#"
+schema IntS version 1 {
+  entity Cfg "cfg" {
+    base_rate: Z "base_rate";
+    secret_tax: Z "secret_tax";
+    mode_flag: Z "mode_flag";
+  }
+}
+"#;
+    let int_law = r#"
+law IntR using IntS {
+  view inspect_tax(c: Cfg): Z observe_cost 2 = c.secret_tax;
+  view inspect_mode(c: Cfg): Z observe_cost 5 = c.mode_flag;
+  invariant required tax_bounded(c: Cfg) {
+    c.base_rate + c.secret_tax <= 15
+  }
+}
+"#;
+    let int_map = r#"
+archmap IntM using IntS {
+  origin o0 observed via static_analysis @ "src/main.rs:1";
+  origin p0 proposed via llm_candidate note "cand";
+  snapshot s1 by o0 {
+    subject c1: Cfg { base_rate = 10; }
+  }
+  interpretation legacy_interp on s1 {
+    branch b_low by p0 {
+      c1.base_rate = 10;
+      c1.secret_tax = 3;
+      c1.mode_flag = 1;
+    }
+    branch b_high by p0 {
+      c1.base_rate = 10;
+      c1.secret_tax = 9;
+      c1.mode_flag = 2;
+    }
+  }
+}
+"#;
+    ws_int.setup_ws(int_schema, int_law, int_map)?;
+    let e_int = parse_env(&cli(
+        &ws_int,
+        &[
+            "plan-obs",
+            "--interpretation",
+            "legacy_interp",
+            "--target",
+            "IntR.tax_bounded",
+            "--adaptive",
+        ],
+    ))?;
+    assert_eq!(e_int.verdict, Verdict::Refuted, "e_int={e_int:?}");
+    assert!(
+        e_int
+            .candidates
+            .iter()
+            .any(|c| c.kind == "minimal_observation_set"),
+        "e_int={e_int:?}"
+    );
+
     let schema = r#"
 schema S version 1 {
   entity State "state" {
     a: Q "a";
     b: Q "b";
   }
-  entity Cell "cell" {
-    z: Z "z";
-  }
 }
 "#;
     let law = r#"
 law R using S {
-  invariant required safe(s: State) { s.a + s.b >= 1 }
+  invariant required safe(s: State) { s.a + s.b == 2 }
   change fix_s(s: State, da: Q) { allow s.a = s.a + da; }
   operation step_a(s: State) { s.a' = s.a + 1; }
-
-  invariant required odd_z(c: Cell) { 2 * c.z == 1 }
-  change fix_z(c: Cell, dz: Z) { allow c.z = c.z + dz; }
 }
 "#;
     let map = r#"
@@ -431,16 +475,7 @@ archmap M using S {
   origin o0 observed via static_analysis @ "src/main.rs:1";
   origin o_spec specification via human_adopted note "legacy";
   snapshot v0 by o0 {
-    subject s1: State { a = 0; }
-    subject c1: Cell { z = 0; }
-  }
-  interpretation legacy_interp on v0 {
-    branch b_pos(k: Q) where k >= 1 by o_spec {
-      s1.b = 2;
-    }
-    branch b_neg(k: Q) where k <= 0 by o_spec {
-      s1.b = 0;
-    }
+    subject s1: State { a = 0; b = 2; }
   }
   trace legacy_fsm on State observing Q by o_spec {
     [] => 0;
@@ -451,25 +486,6 @@ archmap M using S {
 }
 "#;
     ws.setup_ws(schema, law, map)?;
-
-    // 9a. plan-obs --interpretation --adaptive
-    let e_int = parse_env(&cli(
-        &ws,
-        &[
-            "plan-obs",
-            "--interpretation",
-            "legacy_interp",
-            "--change",
-            "R.fix_s",
-            "--target",
-            "R.safe",
-            "--adaptive",
-        ],
-    ))?;
-    assert!(matches!(
-        e_int.verdict,
-        Verdict::Established | Verdict::Refuted | Verdict::Undetermined
-    ));
 
     // 9b. plan-obs --from-trace --max-state-dim 2 --check-minimality
     let e_tr = parse_env(&cli(
@@ -486,14 +502,19 @@ archmap M using S {
     assert_eq!(e_tr.verdict, Verdict::Established, "e_tr={e_tr:?}");
 
     // 9c. Z 型 solve で有理可解・整数不可解 (`2*z == 1`) -> refuted + 素数冪障害
+    let ws_z = TempWs::new("uc9_z")?;
+    let schema_z = "schema ZS version 1 {\n  entity Cell \"cell\" { z: Z \"z\"; }\n}\n";
+    let law_z = "law ZR using ZS {\n  invariant required odd_z(c: Cell) { 2 * c.z == 1 }\n  change fix_z(c: Cell, dz: Z) { allow c.z = c.z + dz; }\n}\n";
+    let map_z = "archmap ZM using ZS {\n  origin o0 observed via static_analysis @ \"src/main.rs:1\";\n  snapshot v0 by o0 { subject c1: Cell { z = 0; } }\n}\n";
+    ws_z.setup_ws(schema_z, law_z, map_z)?;
     let e_z = parse_env(&cli(
-        &ws,
+        &ws_z,
         &[
             "solve",
             "--change",
-            "R.fix_z",
+            "ZR.fix_z",
             "--target",
-            "R.odd_z",
+            "ZR.odd_z",
             "--snapshot",
             "v0",
         ],
