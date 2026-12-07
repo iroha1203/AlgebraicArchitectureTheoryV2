@@ -41,13 +41,14 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         },
         CmdHelp {
             name: "record",
-            usage: "archsig record --map PATH --snapshot ID ...",
+            usage: "archsig record --map PATH (--batch <FILE|-> | --snapshot ID ...)",
             modes: &[
                 ("fact", "--snapshot ID [--extends ID] --origin ID [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL..."),
-                ("candidate", "--candidate --snapshot ID --origin ID --mode proposed --via KIND (--set SUBJ.FIELD=VAL | --alias S1==S2)"),
-                ("remove", "--snapshot ID --remove (subject|field|candidate) TARGET --origin ID"),
-                ("interpretation", "--interpretation ID --on SNAP --branch ID --origin ID [--where EXPR] [--param P:Type]... --set ..."),
-                ("trace", "--trace ID --on TypeRef --observing TypeExpr --origin ID --entry ..."),
+                ("candidate", "--candidate --snapshot ID --origin ID --mode proposed --via KIND [--at PATH:L1-L2] (--set SUBJ.FIELD=VAL | --alias S1==S2)"),
+                ("remove", "--snapshot ID --remove (subject|field|candidate) TARGET [--origin ID]"),
+                ("interpretation", "--interpretation ID --on SNAP --branch ID --origin ID [--at PATH:L1-L2] [--where EXPR] [--param P:Type]... --set ..."),
+                ("trace", "--trace ID --on TypeRef --observing TypeExpr --origin ID [--at PATH:L1-L2] --entry ..."),
+                ("batch", "--batch <FILE|-> [--map PATH] [--snapshot ID] [--origin ID] [--via KIND] [--mode MODE]"),
             ],
         },
         CmdHelp {
@@ -118,14 +119,14 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             name: "tla",
             usage: "archsig tla (export --law-module MOD --out DIR ... | ingest --mapping PATH --tlc-log PATH --map PATH ...)",
             modes: &[
-                ("export", "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock]"),
+                ("export", "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]"),
                 ("ingest", "tla ingest --mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]"),
             ],
         },
         CmdHelp {
             name: "tla export",
-            usage: "archsig tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock]",
-            modes: &[("export", "--law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock]")],
+            usage: "archsig tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+            modes: &[("export", "--law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]")],
         },
         CmdHelp {
             name: "tla ingest",

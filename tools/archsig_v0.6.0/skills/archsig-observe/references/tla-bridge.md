@@ -29,14 +29,14 @@ archsig tla export \
   --snapshot v0 \
   --bound bal=0..12 \
   --param inc.d=1..4 \
-  --check-deadlock true \
   --out .archsig/tla/run1 \
-  --overwrite
+  --create-parents --overwrite
 ```
 
+- Deadlock checking (`CHECK_DEADLOCK TRUE`) is enabled by default; pass `--no-check-deadlock` (or `--check-deadlock false`) to disable it.
 - Atomically writes `<Module>_<snap>.tla`, `<Module>_<snap>.cfg`, and `tla-mapping.json` under `--out DIR` (never overwrites symlinks).
-- Pass `--on h_sol_XXXXXX#0` to export from a `solve` candidate handle.
-- Inputs containing unsupported non-scalar elements return `unsupported` (exit `69`).
+- Supports `Z`, `Bool`, nullary finite `data` enums, `(expr : Type)` annotations, and non-recursive `view` expansions. Pass `--on h_sol_XXXXXX#0` to export from a `solve` candidate handle.
+- Inputs containing unsupported constructs (e.g., parameterized `data`, recursive `view`, quantifiers, collections) return `unsupported` (exit `69`).
 
 ---
 

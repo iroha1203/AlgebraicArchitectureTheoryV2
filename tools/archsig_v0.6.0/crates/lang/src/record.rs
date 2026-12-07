@@ -2,8 +2,8 @@
 
 use crate::ast::archmap::{
     ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, InterpretationDecl, OriginDecl,
-    OriginMode, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl,
-    TraceEntry, UpdateDecl,
+    RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl, TraceEntry,
+    UpdateDecl,
 };
 use crate::ast::types::TypeRef;
 use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
@@ -54,6 +54,7 @@ pub enum RecordAction {
         subject: Option<String>,
         observing: crate::ast::types::TypeExpr,
         by_origin: String,
+        anchor: Option<SourceAnchor>,
         entry: TraceEntry,
     },
     EnsureSnapshot {
@@ -232,23 +233,49 @@ pub fn record_batch_opts(
 
     // 新規アンカーの実ファイル・行範囲を先行検証。
     // 再利用される既存 origin および既に別内容でロック済みのアンカーは新規追記対象から外して保護する。
-    let mut validated_anchors: Vec<SourceAnchor> = Vec::new();
+    let mut action_anchors: Vec<SourceAnchor> = Vec::new();
     let mut new_anchors: Vec<SourceAnchor> = Vec::new();
+    let mut seen_new_anchor_keys: std::collections::BTreeSet<(String, String)> =
+        std::collections::BTreeSet::new();
+    let mut push_new_anchor = |anc: &SourceAnchor| {
+        let label = match (anc.line_start, anc.line_end) {
+            (Some(s), Some(e)) => format!("{s}-{e}"),
+            (Some(s), None) => format!("{s}-{s}"),
+            (None, _) => "file".to_owned(),
+        };
+        if seen_new_anchor_keys.insert((anc.path.clone(), label)) {
+            new_anchors.push(anc.clone());
+        }
+    };
     if let Some(orig) = &req.new_origin {
         let reused = req.reuse_origin_if_identical
             && target_has_identical_origin(&map_asts[target_idx], req.module_name.as_deref(), orig);
-        validate_origin_anchor(&root_dir, orig, &mut validated_anchors)?;
-        if !reused && let Some(anc) = &orig.anchor {
-            new_anchors.push(anc.clone());
+        if let Some(anc) = &orig.anchor {
+            let _ = compute_anchor_entry(&root_dir, anc)?;
+            if !reused {
+                push_new_anchor(anc);
+            }
         }
     }
     for act in &req.actions {
+        collect_action_anchors(act, &mut action_anchors);
         if let RecordAction::AddOrigin(orig) = act {
-            validate_origin_anchor(&root_dir, orig, &mut validated_anchors)?;
+            let reused = target_has_identical_origin(
+                &map_asts[target_idx],
+                req.module_name.as_deref(),
+                orig,
+            );
             if let Some(anc) = &orig.anchor {
-                new_anchors.push(anc.clone());
+                let _ = compute_anchor_entry(&root_dir, anc)?;
+                if !reused {
+                    push_new_anchor(anc);
+                }
             }
         }
+    }
+    for anc in &action_anchors {
+        let _ = compute_anchor_entry(&root_dir, anc)?;
+        push_new_anchor(anc);
     }
     let mut new_lock_entries = Vec::new();
     for anc in &new_anchors {
@@ -267,8 +294,9 @@ pub fn record_batch_opts(
         }
     }
 
+    let mut existing_snap_subjects = collect_existing_snap_subjects(&map_asts);
     // AST へ変更を適用し、フォーマット後の再パースで型・仕様検査を通す
-    apply_record_batch_to_file(&mut map_asts[target_idx], req)?;
+    apply_record_batch_to_file(&mut map_asts[target_idx], req, &mut existing_snap_subjects)?;
     let formatted_map = format_archmap_file(&map_asts[target_idx]);
     let target_map_path = resolve_rel_path(ws_dir, &ws_ast.maps[target_idx])?;
     let reparsed_src = SourceFile::new(
@@ -393,47 +421,114 @@ pub fn record_batch_opts(
     })
 }
 
-fn validate_origin_anchor(
-    root_dir: &Path,
-    orig: &OriginDecl,
-    out_anchors: &mut Vec<SourceAnchor>,
-) -> LangResult<()> {
-    match orig.mode {
-        OriginMode::Observed => {
-            let Some(anc) = &orig.anchor else {
-                return Err(LangError::invalid(
-                    "observed_requires_anchor",
-                    format!(
-                        "`observed` origin `{}` requires `@ \"path:L1-L2\"`",
-                        orig.id
-                    ),
-                ));
-            };
-            let _ = compute_anchor_entry(root_dir, anc)?;
-            out_anchors.push(anc.clone());
-        }
-        OriginMode::Proposed | OriginMode::Specification => {
-            let has_note = orig.note.as_ref().is_some_and(|n| !n.trim().is_empty());
-            if orig.anchor.is_none() && !has_note {
-                return Err(LangError::invalid(
-                    "origin_requires_anchor_or_note",
-                    format!(
-                        "`{}` origin `{}` requires anchor or non-empty `note`",
-                        orig.mode.as_str(),
-                        orig.id
-                    ),
-                ));
+fn collect_action_anchors(act: &RecordAction, out: &mut Vec<SourceAnchor>) {
+    match act {
+        RecordAction::AddOrigin(_) | RecordAction::EnsureSnapshot { .. } | RecordAction::RemoveItem { .. } => {}
+        RecordAction::UpsertSubject { subject, .. } => {
+            if let Some(a) = &subject.anchor {
+                out.push(a.clone());
             }
-            if let Some(anc) = &orig.anchor {
-                let _ = compute_anchor_entry(root_dir, anc)?;
-                out_anchors.push(anc.clone());
+            for fa in &subject.assigns {
+                if let Some(a) = &fa.anchor {
+                    out.push(a.clone());
+                }
+            }
+        }
+        RecordAction::UpdateSubject { update, .. } => {
+            if let Some(a) = &update.anchor {
+                out.push(a.clone());
+            }
+            for fa in &update.assigns {
+                if let Some(a) = &fa.anchor {
+                    out.push(a.clone());
+                }
+            }
+        }
+        RecordAction::AddCandidate { candidate, .. } => match candidate {
+            CandidateDecl::Field { anchor, .. } | CandidateDecl::Alias { anchor, .. } => {
+                if let Some(a) = anchor {
+                    out.push(a.clone());
+                }
+            }
+        },
+        RecordAction::AddInterpretationBranch { branch, .. } => {
+            if let Some(a) = &branch.anchor {
+                out.push(a.clone());
+            }
+            for ba in &branch.assigns {
+                if let Some(a) = &ba.anchor {
+                    out.push(a.clone());
+                }
+            }
+        }
+        RecordAction::AddTraceEntry { anchor, .. } => {
+            if let Some(a) = anchor {
+                out.push(a.clone());
             }
         }
     }
-    Ok(())
 }
 
-fn apply_record_batch_to_file(file: &mut ArchMapFile, req: RecordBatchRequest) -> LangResult<()> {
+type SnapshotSubjectIndex = std::collections::BTreeMap<
+    String,
+    (
+        Option<String>,
+        std::collections::BTreeMap<String, (crate::ast::types::TypeRef, Option<String>)>,
+    ),
+>;
+
+fn collect_existing_snap_subjects(map_asts: &[ArchMapFile]) -> SnapshotSubjectIndex {
+    let mut raw: SnapshotSubjectIndex = std::collections::BTreeMap::new();
+    for af in map_asts {
+        for m in &af.modules {
+            for it in &m.items {
+                if let ArchMapItem::Snapshot(s) = it {
+                    let mut subjs = std::collections::BTreeMap::new();
+                    for si in &s.items {
+                        if let SnapshotItem::Subject(sub) = si {
+                            subjs.insert(sub.id.clone(), (sub.ty.clone(), sub.owned_by.clone()));
+                        }
+                    }
+                    raw.insert(s.id.clone(), (s.extends.clone(), subjs));
+                }
+            }
+        }
+    }
+    raw
+}
+
+fn find_inherited_subject(
+    snap: &SnapshotDecl,
+    subj_id: &str,
+    existing_snaps: &SnapshotSubjectIndex,
+) -> Option<(crate::ast::types::TypeRef, Option<String>)> {
+    let mut cur_ext = snap.extends.as_deref();
+    let mut depth = 0usize;
+    while let Some(pid) = cur_ext {
+        depth += 1;
+        if depth > existing_snaps.len() + 1 {
+            break;
+        }
+        let Some((next_ext, subjs)) = existing_snaps.get(pid) else {
+            break;
+        };
+        if let Some(found) = subjs.get(subj_id) {
+            return Some(found.clone());
+        }
+        cur_ext = next_ext.as_deref();
+    }
+    None
+}
+
+fn type_refs_compatible(a: &crate::ast::types::TypeRef, b: &crate::ast::types::TypeRef) -> bool {
+    a.segments == b.segments || a.segments.last() == b.segments.last()
+}
+
+fn apply_record_batch_to_file(
+    file: &mut ArchMapFile,
+    req: RecordBatchRequest,
+    existing_snaps: &mut SnapshotSubjectIndex,
+) -> LangResult<()> {
     let module = match req.module_name.as_deref() {
         Some(name) => file
             .modules
@@ -464,7 +559,7 @@ fn apply_record_batch_to_file(file: &mut ArchMapFile, req: RecordBatchRequest) -
     }
 
     for action in req.actions {
-        apply_single_action(module, action)?;
+        apply_single_action(module, action, existing_snaps)?;
     }
     Ok(())
 }
@@ -472,10 +567,11 @@ fn apply_record_batch_to_file(file: &mut ArchMapFile, req: RecordBatchRequest) -
 fn apply_single_action(
     module: &mut crate::ast::archmap::ArchMapModule,
     action: RecordAction,
+    existing_snaps: &mut SnapshotSubjectIndex,
 ) -> LangResult<()> {
     match action {
         RecordAction::AddOrigin(orig) => {
-            insert_origin_before_snapshots(&mut module.items, orig, false)?;
+            insert_origin_before_snapshots(&mut module.items, orig, true)?;
         }
         RecordAction::EnsureSnapshot {
             snapshot_id,
@@ -496,6 +592,9 @@ fn apply_single_action(
                     ));
                 }
             } else {
+                existing_snaps
+                    .entry(snapshot_id.clone())
+                    .or_insert_with(|| (extends.clone(), std::collections::BTreeMap::new()));
                 module.items.push(ArchMapItem::Snapshot(SnapshotDecl {
                     doc_comments: Vec::new(),
                     id: snapshot_id,
@@ -508,10 +607,110 @@ fn apply_single_action(
         }
         RecordAction::UpsertSubject {
             snapshot_id,
-            subject,
+            mut subject,
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
-            snap.items.push(SnapshotItem::Subject(subject));
+            let existing_idx = snap.items.iter().position(|it| {
+                matches!(it, SnapshotItem::Subject(s) if s.id == subject.id)
+            });
+            if let Some(idx) = existing_idx {
+                if let SnapshotItem::Subject(existing) = &mut snap.items[idx] {
+                    if !type_refs_compatible(&existing.ty, &subject.ty) {
+                        return Err(LangError::invalid(
+                            "subject_type_mismatch",
+                            format!(
+                                "subject `{}` already exists with type `{}`, cannot re-record as `{}`",
+                                subject.id,
+                                existing.ty.joined(),
+                                subject.ty.joined()
+                            ),
+                        ));
+                    }
+                    if subject.owned_by.is_some() && existing.owned_by != subject.owned_by {
+                        return Err(LangError::invalid(
+                            "owner_mismatch",
+                            format!(
+                                "subject `{}` owner `{:?}` conflicts with `{:?}`",
+                                subject.id, existing.owned_by, subject.owned_by
+                            ),
+                        ));
+                    }
+                    let origin_differs =
+                        subject.by_origin.is_some() && existing.by_origin != subject.by_origin;
+                    let anchor_differs = subject.anchor.is_some()
+                        && existing.anchor.as_ref().map(|a| &a.raw)
+                            != subject.anchor.as_ref().map(|a| &a.raw);
+                    if subject.assigns.is_empty()
+                        && (anchor_differs || (origin_differs && subject.anchor.is_some()))
+                    {
+                        if !origin_differs && existing.anchor.is_none() && existing.assigns.is_empty()
+                        {
+                            existing.anchor = subject.anchor.take();
+                        } else {
+                            return Err(LangError::invalid(
+                                "subject_anchor_without_fields",
+                                format!(
+                                    "cannot attach a new `--at` anchor to existing subject `{}` without `--set` field assignments",
+                                    subject.id
+                                ),
+                            ));
+                        }
+                    }
+                    for mut fa in subject.assigns {
+                        if origin_differs && fa.by_origin.is_none() {
+                            fa.by_origin = subject.by_origin.clone();
+                        }
+                        if (anchor_differs || origin_differs) && fa.anchor.is_none() {
+                            fa.anchor = subject.anchor.clone();
+                        }
+                        if let Some(prev) = existing.assigns.iter_mut().find(|a| a.field == fa.field) {
+                            *prev = fa;
+                        } else {
+                            existing.assigns.push(fa);
+                        }
+                    }
+                }
+            } else if let Some((anc_ty, anc_owner)) =
+                find_inherited_subject(snap, &subject.id, existing_snaps)
+            {
+                if !type_refs_compatible(&anc_ty, &subject.ty) {
+                    return Err(LangError::invalid(
+                        "subject_type_mismatch",
+                        format!(
+                            "subject `{}` inherited with type `{}`, cannot re-record as `{}`",
+                            subject.id,
+                            anc_ty.joined(),
+                            subject.ty.joined()
+                        ),
+                    ));
+                }
+                if subject.owned_by.is_some() && anc_owner != subject.owned_by {
+                    return Err(LangError::invalid(
+                        "owner_mismatch",
+                        format!(
+                            "subject `{}` inherited owner `{anc_owner:?}` conflicts with `{:?}`",
+                            subject.id, subject.owned_by
+                        ),
+                    ));
+                }
+                snap.items.push(SnapshotItem::Update(UpdateDecl {
+                    subject: subject.id,
+                    by_origin: subject.by_origin,
+                    anchor: subject.anchor,
+                    assigns: subject.assigns,
+                    span: subject.span,
+                }));
+            } else {
+                existing_snaps
+                    .entry(snapshot_id.clone())
+                    .or_insert_with(|| (snap.extends.clone(), std::collections::BTreeMap::new()))
+                    .1
+                    .insert(
+                        subject.id.clone(),
+                        (subject.ty.clone(), subject.owned_by.clone()),
+                    );
+                snap.items.push(SnapshotItem::Subject(subject));
+            }
         }
         RecordAction::UpdateSubject {
             snapshot_id,
@@ -524,6 +723,11 @@ fn apply_single_action(
             snapshot_id,
             remove,
         } => {
+            if let RemoveDecl::Subject { ref subject, .. } = remove
+                && let Some((_, subjs)) = existing_snaps.get_mut(&snapshot_id)
+            {
+                subjs.remove(subject);
+            }
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
             snap.items.push(SnapshotItem::Remove(remove));
         }
@@ -562,12 +766,16 @@ fn apply_single_action(
             subject,
             observing,
             by_origin,
+            anchor,
             entry,
         } => {
             if let Some(tr) = module.items.iter_mut().find_map(|it| match it {
                 ArchMapItem::Trace(decl) if decl.id == trace_id => Some(decl),
                 _ => None,
             }) {
+                if tr.anchor.is_none() {
+                    tr.anchor = anchor;
+                }
                 tr.entries.push(entry);
             } else {
                 module.items.push(ArchMapItem::Trace(TraceDecl {
@@ -577,6 +785,7 @@ fn apply_single_action(
                     subject,
                     observing,
                     by_origin,
+                    anchor,
                     entries: vec![entry],
                     span: Span::new(0, 0, 0),
                 }));
@@ -608,9 +817,16 @@ fn target_has_identical_origin(
 }
 
 fn origin_decl_identical(existing: &OriginDecl, orig: &OriginDecl) -> bool {
-    let anchor_same =
-        existing.anchor.as_ref().map(|a| &a.raw) == orig.anchor.as_ref().map(|a| &a.raw);
-    let note_same = existing.note.as_deref().unwrap_or("") == orig.note.as_deref().unwrap_or("");
+    let anchor_same = match (&existing.anchor, &orig.anchor) {
+        (_, None) => true,
+        (Some(ea), Some(oa)) => ea.raw == oa.raw,
+        (None, Some(_)) => false,
+    };
+    let note_same = match (&existing.note, &orig.note) {
+        (_, None) => true,
+        (None, Some(_)) => orig.anchor.is_none(),
+        (Some(en), Some(on)) => en == on,
+    };
     existing.mode == orig.mode && existing.kind == orig.kind && anchor_same && note_same
 }
 
@@ -619,11 +835,14 @@ fn insert_origin_before_snapshots(
     orig: OriginDecl,
     reuse_if_identical: bool,
 ) -> LangResult<()> {
-    if let Some(existing) = items.iter().find_map(|it| match it {
+    if let Some(existing) = items.iter_mut().find_map(|it| match it {
         ArchMapItem::Origin(o) if o.id == orig.id => Some(o),
         _ => None,
     }) {
         if reuse_if_identical && origin_decl_identical(existing, &orig) {
+            if existing.note.is_none() && orig.note.is_some() {
+                existing.note = orig.note;
+            }
             return Ok(());
         }
         return Err(LangError::invalid(

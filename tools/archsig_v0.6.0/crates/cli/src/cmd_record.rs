@@ -9,17 +9,21 @@ use archsig_ir::{
     ResponseEnvelope, Severity, Verdict, WireJson,
 };
 use archsig_lang::ast::archmap::{
-    BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl, OriginKind,
-    OriginMode, RemoveDecl, SubjectDecl, TraceEntry, UpdateDecl, ValueExpr,
+    ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl,
+    OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry, UpdateDecl,
+    ValueExpr,
 };
 use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
 use archsig_lang::lexer::lex_source;
+use archsig_lang::check::resolve_rel_path;
 use archsig_lang::parser::Parser;
-use archsig_lang::parser::archmap::{parse_source_anchor_str, parse_trace_entry, parse_value_expr};
+use archsig_lang::parser::archmap::{
+    parse_archmap_file, parse_source_anchor_str, parse_trace_entry, parse_value_expr,
+};
 use archsig_lang::parser::expr::parse_expr;
 use archsig_lang::parser::types::{parse_param, parse_type_expr, parse_type_ref};
 use archsig_lang::parser::workspace::parse_workspace_file;
-use archsig_lang::record::{RecordAction, RecordBatchRequest, record_batch_opts};
+use archsig_lang::record::{RecordAction, RecordBatchRequest, RecordOutcome, record_batch_opts};
 use archsig_lang::span::{SourceFile, Span};
 use std::path::{Path, PathBuf};
 
@@ -38,6 +42,10 @@ pub(crate) fn run_record(
     }
     if let Err(sig) = control.checkpoint(Checkpoint::Work) {
         return Ok((crate::interrupted_envelope("record", sig), None, true));
+    }
+
+    if opts.batch.is_some() {
+        return crate::cmd_record_batch::run_record_batch(opts, global, cwd, control, stderr);
     }
 
     let ws_path = global
@@ -68,13 +76,6 @@ pub(crate) fn run_record(
     let map_rel_path = resolve_target_map_rel(&ws_ast, ws_dir, cwd, global, opts)?;
     let root_ov = global.root.as_ref().map(|r| resolve_cli_path(cwd, r));
 
-    let origin_id = opts.origin.as_deref().ok_or_else(|| {
-        IrError::usage(
-            "missing_origin",
-            "`archsig record` requires `--origin <ID>`",
-        )
-    })?;
-    let new_origin = build_origin_decl(origin_id, opts)?;
     let record_mode_count = [
         opts.interpretation.is_some(),
         opts.trace.is_some(),
@@ -90,8 +91,81 @@ pub(crate) fn run_record(
         ));
     }
 
+    let is_pure_remove = opts.extends.is_none()
+        && !opts.candidate
+        && opts.subject.is_none()
+        && opts.sets.is_empty()
+        && opts.aliases.is_empty()
+        && opts.interpretation.is_none()
+        && opts.trace.is_none()
+        && opts.snapshot.is_some()
+        && !opts.removes.is_empty()
+        && opts.mode.is_none()
+        && opts.via.is_none()
+        && opts.at.is_none()
+        && opts.note.is_none();
+
     let mut actions = Vec::new();
     let sp = Span::new(0, 0, 0);
+
+    if is_pure_remove {
+        let snap_id = opts.snapshot.clone().ok_or_else(|| {
+            IrError::usage("missing_snapshot", "`archsig record` requires `--snapshot <ID>`")
+        })?;
+        for rem_raw in &opts.removes {
+            actions.push(RecordAction::RemoveItem {
+                snapshot_id: snap_id.clone(),
+                remove: parse_remove_cli(rem_raw, opts.origin.as_deref())?,
+            });
+        }
+        let outcome = record_batch_opts(
+            &ws_path,
+            &map_rel_path,
+            RecordBatchRequest {
+                module_name: None,
+                new_origin: None,
+                reuse_origin_if_identical: true,
+                actions,
+            },
+            root_ov.as_deref(),
+            global.no_fsync,
+        )?;
+        return finish_record_outcome(outcome, None, global, stderr);
+    }
+
+    let origin_id = opts.origin.as_deref().ok_or_else(|| {
+        IrError::usage(
+            "missing_origin",
+            "`archsig record` requires `--origin <ID>`",
+        )
+    })?;
+    let at_anchor = opts.at.as_deref().map(parse_source_anchor_cli).transpose()?;
+    let has_fact_target = opts.interpretation.is_some()
+        || opts.trace.is_some()
+        || opts.candidate
+        || opts.subject.is_some()
+        || !opts.sets.is_empty()
+        || !opts.aliases.is_empty();
+    let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none() {
+        origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id)?
+    } else {
+        false
+    };
+    let new_origin = if origin_already_exists {
+        None
+    } else {
+        build_origin_decl(
+            origin_id,
+            opts.mode.as_deref(),
+            opts.via.as_deref(),
+            if has_fact_target {
+                None
+            } else {
+                at_anchor.clone()
+            },
+            opts.note.clone(),
+        )?
+    };
 
     // 解釈分岐記録 (`--interpretation ID --on SNAP --branch ID ...`)
     if let Some(interp_id) = &opts.interpretation {
@@ -135,6 +209,7 @@ pub(crate) fn run_record(
                 subject: subj.to_owned(),
                 field: field.to_owned(),
                 value: bval,
+                anchor: None,
                 span: sp,
             });
         }
@@ -146,6 +221,7 @@ pub(crate) fn run_record(
                 params,
                 where_expr,
                 by_origin: origin_id.to_owned(),
+                anchor: at_anchor,
                 assigns,
                 span: sp,
             },
@@ -195,6 +271,7 @@ pub(crate) fn run_record(
                 subject: trace_subj.clone(),
                 observing: observing.clone(),
                 by_origin: origin_id.to_owned(),
+                anchor: at_anchor.clone(),
                 entry,
             });
         }
@@ -224,6 +301,7 @@ pub(crate) fn run_record(
                             field: f,
                             value: Box::new(v),
                             by_origin: origin_id.to_owned(),
+                            anchor: at_anchor.clone(),
                             span: sp,
                         },
                     });
@@ -247,6 +325,7 @@ pub(crate) fn run_record(
                             field: field.to_owned(),
                             value: Box::new(v),
                             by_origin: origin_id.to_owned(),
+                            anchor: at_anchor.clone(),
                             span: sp,
                         },
                     });
@@ -265,6 +344,7 @@ pub(crate) fn run_record(
                         lhs: lhs.trim().to_owned(),
                         rhs: rhs.trim().to_owned(),
                         by_origin: origin_id.to_owned(),
+                        anchor: at_anchor.clone(),
                         span: sp,
                     },
                 });
@@ -279,6 +359,7 @@ pub(crate) fn run_record(
                         field,
                         value,
                         by_origin: None,
+                        anchor: None,
                         span: sp,
                     });
                 }
@@ -289,6 +370,7 @@ pub(crate) fn run_record(
                         ty,
                         owned_by: opts.owned_by.clone(),
                         by_origin: Some(origin_id.to_owned()),
+                        anchor: at_anchor.clone(),
                         assigns,
                         span: sp,
                     },
@@ -315,6 +397,7 @@ pub(crate) fn run_record(
                             field: field.to_owned(),
                             value,
                             by_origin: None,
+                            anchor: None,
                             span: sp,
                         });
                 }
@@ -324,6 +407,7 @@ pub(crate) fn run_record(
                         update: UpdateDecl {
                             subject: sid,
                             by_origin: Some(origin_id.to_owned()),
+                            anchor: at_anchor.clone(),
                             assigns,
                             span: sp,
                         },
@@ -342,7 +426,7 @@ pub(crate) fn run_record(
         for rem_raw in &opts.removes {
             actions.push(RecordAction::RemoveItem {
                 snapshot_id: snap_id.clone(),
-                remove: parse_remove_cli(rem_raw)?,
+                remove: parse_remove_cli(rem_raw, None)?,
             });
         }
     }
@@ -360,6 +444,15 @@ pub(crate) fn run_record(
         global.no_fsync,
     )?;
 
+    finish_record_outcome(outcome, None, global, stderr)
+}
+
+pub(crate) fn finish_record_outcome(
+    outcome: RecordOutcome,
+    batch_items: Option<usize>,
+    global: &GlobalOpts,
+    stderr: &mut String,
+) -> CmdResult {
     if global.verbose {
         stderr.push_str(&format!(
             "[archsig] recorded into `{}` ({} warning(s))\n",
@@ -395,6 +488,18 @@ pub(crate) fn run_record(
                     .to_owned(),
         }]
     };
+    let summary = match batch_items {
+        Some(n) => format!(
+            "recorded {n} batch item(s) atomically to `{}` ({} anchor drift warning(s))",
+            outcome.map_path.display(),
+            findings.len()
+        ),
+        None => format!(
+            "recorded facts atomically to `{}` ({} anchor drift warning(s))",
+            outcome.map_path.display(),
+            findings.len()
+        ),
+    };
     let exit_code = archsig_ir::resolve_exit_code(Verdict::Established, None)?;
     Ok((
         ResponseEnvelope {
@@ -405,11 +510,7 @@ pub(crate) fn run_record(
             exit_code,
             interrupt_kind: None,
             handle: None,
-            summary: format!(
-                "recorded facts atomically to `{}` ({} anchor drift warning(s))",
-                outcome.map_path.display(),
-                findings.len()
-            ),
+            summary,
             findings,
             candidates: Vec::new(),
             missing_slots: Vec::new(),
@@ -423,7 +524,7 @@ pub(crate) fn run_record(
     ))
 }
 
-fn resolve_target_map_rel(
+pub(crate) fn resolve_target_map_rel(
     ws_ast: &archsig_lang::ast::workspace::WorkspaceFile,
     ws_dir: &Path,
     cwd: &Path,
@@ -454,13 +555,43 @@ fn resolve_target_map_rel(
     ))
 }
 
-fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>> {
+pub(crate) fn origin_exists_in_target_map(
+    ws_dir: &Path,
+    map_rel_path: &str,
+    origin_id: &str,
+) -> IrResult<bool> {
+    let p = resolve_rel_path(ws_dir, map_rel_path)?;
+    let text = archsig_lang::lock::read_no_symlink(&p)?;
+    let src = SourceFile::new(0, p.display().to_string(), text);
+    let af = parse_archmap_file(&src)?;
+    Ok(af.modules.iter().any(|m| {
+        m.items
+            .iter()
+            .any(|it| matches!(it, ArchMapItem::Origin(o) if o.id == origin_id))
+    }))
+}
+
+pub(crate) fn parse_source_anchor_cli(raw: &str) -> IrResult<SourceAnchor> {
+    let sp = Span::new(0, 0, 0);
+    let src = SourceFile::new(0, "<cli:--at>".to_owned(), String::new());
+    let lex = lex_source(&src)?;
+    let p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
+    parse_source_anchor_str(&p, raw, sp).map_err(IrError::from)
+}
+
+pub(crate) fn build_origin_decl(
+    id: &str,
+    mode_arg: Option<&str>,
+    via_arg: Option<&str>,
+    anchor: Option<SourceAnchor>,
+    note: Option<String>,
+) -> IrResult<Option<OriginDecl>> {
     let any_attr =
-        opts.mode.is_some() || opts.via.is_some() || opts.at.is_some() || opts.note.is_some();
+        mode_arg.is_some() || via_arg.is_some() || anchor.is_some() || note.is_some();
     if !any_attr {
         return Ok(None);
     }
-    let via_str = opts.via.as_deref().ok_or_else(|| {
+    let via_str = via_arg.ok_or_else(|| {
         IrError::usage(
             "missing_origin_via",
             "`archsig record` requires `--via <static_analysis|runtime_observation|llm_candidate|human_adopted>` when declaring origin attributes",
@@ -478,7 +609,7 @@ fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>
             ));
         }
     };
-    let mode = match opts.mode.as_deref() {
+    let mode = match mode_arg {
         Some("observed") => OriginMode::Observed,
         Some("proposed") => OriginMode::Proposed,
         Some("specification") => OriginMode::Specification,
@@ -499,16 +630,6 @@ fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>
         }
     };
     let sp = Span::new(0, 0, 0);
-    let anchor = opts
-        .at
-        .as_deref()
-        .map(|raw| {
-            let src = SourceFile::new(0, "<cli:--at>".to_owned(), String::new());
-            let lex = lex_source(&src)?;
-            let p = Parser::new(&src, &lex.tokens, &lex.doc_comments);
-            parse_source_anchor_str(&p, raw, sp).map_err(IrError::from)
-        })
-        .transpose()?;
 
     Ok(Some(OriginDecl {
         doc_comments: Vec::new(),
@@ -516,12 +637,12 @@ fn build_origin_decl(id: &str, opts: &RecordOpts) -> IrResult<Option<OriginDecl>
         mode,
         kind,
         anchor,
-        note: opts.note.clone(),
+        note,
         span: sp,
     }))
 }
 
-fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
+pub(crate) fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
     let (id, ty_raw) = raw.split_once(':').ok_or_else(|| {
         IrError::usage(
             "invalid_subject_arg",
@@ -531,7 +652,7 @@ fn split_subject_type(raw: &str) -> IrResult<(String, TypeRef)> {
     Ok((id.trim().to_owned(), parse_type_ref_str(ty_raw.trim())?))
 }
 
-fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {
+pub(crate) fn parse_set_field_value(raw: &str) -> IrResult<(String, ValueExpr)> {
     let (f, v) = raw.split_once('=').ok_or_else(|| {
         IrError::usage("invalid_set", format!("`--set` expects F=VAL, got `{raw}`"))
     })?;
@@ -551,27 +672,27 @@ fn parse_with<T>(
     Ok(val)
 }
 
-fn parse_value_expr_str(raw: &str) -> IrResult<ValueExpr> {
+pub(crate) fn parse_value_expr_str(raw: &str) -> IrResult<ValueExpr> {
     parse_with("<cli:--set>", raw, parse_value_expr)
 }
 
-fn parse_type_ref_str(raw: &str) -> IrResult<TypeRef> {
+pub(crate) fn parse_type_ref_str(raw: &str) -> IrResult<TypeRef> {
     parse_with("<cli:TypeRef>", raw, parse_type_ref)
 }
 
-fn parse_type_expr_str(raw: &str) -> IrResult<TypeExpr> {
+pub(crate) fn parse_type_expr_str(raw: &str) -> IrResult<TypeExpr> {
     parse_with("<cli:TypeExpr>", raw, parse_type_expr)
 }
 
-fn parse_param_str(raw: &str) -> IrResult<Param> {
+pub(crate) fn parse_param_str(raw: &str) -> IrResult<Param> {
     parse_with("<cli:--param>", raw, parse_param)
 }
 
-fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Expr> {
+pub(crate) fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Expr> {
     parse_with("<cli:--where>", raw, parse_expr)
 }
 
-fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {
+pub(crate) fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {
     let t = raw.trim();
     let normalized = if t.ends_with(';') {
         t.to_owned()
@@ -614,7 +735,7 @@ fn split_top_level_eq(s: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn parse_remove_cli(raw: &str) -> IrResult<RemoveDecl> {
+pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrResult<RemoveDecl> {
     let sp = Span::new(0, 0, 0);
     let (kind, target) = raw.split_once(' ').ok_or_else(|| {
         IrError::usage(
@@ -649,7 +770,7 @@ fn parse_remove_cli(raw: &str) -> IrResult<RemoveDecl> {
                     }
                     (base.trim(), Some(o.to_owned()))
                 }
-                None => (target.trim(), None),
+                None => (target.trim(), default_origin.map(str::to_owned)),
             };
             if let Some((lhs, rhs)) = t.split_once("==") {
                 Ok(RemoveDecl::CandidateAlias {

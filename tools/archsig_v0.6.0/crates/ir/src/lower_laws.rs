@@ -364,6 +364,8 @@ pub(crate) fn lower_invariants(
 pub(crate) fn lower_operation_system(
     bundle: &CheckedBundle,
     origins: &BTreeMap<String, ProvenanceRef>,
+    root_dir: Option<&std::path::Path>,
+    fact_cache: &mut BTreeMap<(String, Option<String>), ProvenanceRef>,
     views: &BTreeMap<String, IrView>,
 ) -> IrResult<OperationSystem> {
     let mut operations = BTreeMap::new();
@@ -424,6 +426,14 @@ pub(crate) fn lower_operation_system(
 
     let mut traces = BTreeMap::new();
     for (tid, ctr) in &bundle.archmap.traces {
+        let prov = crate::lower::resolve_fact_provenance(
+            &ctr.by_origin,
+            ctr.anchor.as_ref(),
+            origins,
+            bundle,
+            root_dir,
+            fact_cache,
+        )?;
         traces.insert(
             tid.clone(),
             IrTrace {
@@ -431,7 +441,7 @@ pub(crate) fn lower_operation_system(
                 on_types: ctr.on_types.clone(),
                 subject: ctr.subject.clone(),
                 observing: ctr.observing.clone(),
-                provenance: origins[&ctr.by_origin].clone(),
+                provenance: prov,
                 entries: ctr.entries.clone(),
             },
         );

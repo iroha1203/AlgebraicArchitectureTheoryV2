@@ -663,6 +663,7 @@ fn n7_lock_relocate_rehash_locked_and_record_workflow() {
                 update: UpdateDecl {
                     subject: "api".into(),
                     by_origin: Some("other_obs".into()),
+                    anchor: None,
                     assigns: vec![FieldAssign {
                         field: "retries".into(),
                         value: ValueExpr {
@@ -670,6 +671,7 @@ fn n7_lock_relocate_rehash_locked_and_record_workflow() {
                             span: Span::new(0, 0, 0),
                         },
                         by_origin: None,
+                        anchor: None,
                         span: Span::new(0, 0, 0),
                     }],
                     span: Span::new(0, 0, 0),
@@ -711,6 +713,7 @@ fn n7_lock_relocate_rehash_locked_and_record_workflow() {
                         span: Span::new(0, 0, 0),
                     }),
                     by_origin: "code".into(),
+                    anchor: None,
                     span: Span::new(0, 0, 0),
                 },
             }),

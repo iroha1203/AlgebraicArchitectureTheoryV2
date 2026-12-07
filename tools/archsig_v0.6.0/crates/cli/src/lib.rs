@@ -6,6 +6,7 @@ mod cmd_compute;
 mod cmd_compute_extra;
 mod cmd_maint;
 mod cmd_record;
+mod cmd_record_batch;
 mod help;
 mod human;
 mod loader;

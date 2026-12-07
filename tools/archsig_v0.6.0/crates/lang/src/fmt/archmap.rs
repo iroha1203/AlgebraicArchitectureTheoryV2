@@ -92,6 +92,9 @@ fn format_subject(out: &mut String, sub: &SubjectDecl) {
     if let Some(orig) = &sub.by_origin {
         let _ = write!(out, " by {orig}");
     }
+    if let Some(anc) = &sub.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+    }
     out.push_str(" {\n");
     for a in &sub.assigns {
         format_field_assign(out, a);
@@ -103,6 +106,9 @@ fn format_update(out: &mut String, upd: &UpdateDecl) {
     let _ = write!(out, "    update {}", upd.subject);
     if let Some(orig) = &upd.by_origin {
         let _ = write!(out, " by {orig}");
+    }
+    if let Some(anc) = &upd.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
     }
     out.push_str(" {\n");
     for a in &upd.assigns {
@@ -117,6 +123,9 @@ fn format_field_assign(out: &mut String, a: &FieldAssign) {
     format_value_into(&a.value, out, 3);
     if let Some(orig) = &a.by_origin {
         let _ = write!(out, " by {orig}");
+    }
+    if let Some(anc) = &a.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
     }
     out.push_str(";\n");
 }
@@ -163,19 +172,29 @@ fn format_candidate(out: &mut String, cand: &CandidateDecl) {
             field,
             value,
             by_origin,
+            anchor,
             ..
         } => {
             let _ = write!(out, "    candidate {subject}.{field} = ");
             format_value_into(value, out, 2);
-            let _ = writeln!(out, " by {by_origin};");
+            let _ = write!(out, " by {by_origin}");
+            if let Some(anc) = anchor {
+                let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+            }
+            out.push_str(";\n");
         }
         CandidateDecl::Alias {
             lhs,
             rhs,
             by_origin,
+            anchor,
             ..
         } => {
-            let _ = writeln!(out, "    candidate alias {lhs} == {rhs} by {by_origin};");
+            let _ = write!(out, "    candidate alias {lhs} == {rhs} by {by_origin}");
+            if let Some(anc) = anchor {
+                let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+            }
+            out.push_str(";\n");
         }
     }
 }
@@ -197,12 +216,19 @@ fn format_branch(out: &mut String, b: &BranchDecl) {
     if let Some(w) = &b.where_expr {
         let _ = write!(out, " where {}", format_expr_at(w, 2));
     }
-    let _ = writeln!(out, " by {} {{", b.by_origin);
+    let _ = write!(out, " by {}", b.by_origin);
+    if let Some(anc) = &b.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+    }
+    out.push_str(" {\n");
     for a in &b.assigns {
         let _ = write!(out, "      {}.{} = ", a.subject, a.field);
         match &a.value {
             BranchVal::Value(v) => format_value_into(v, out, 3),
             BranchVal::Expr(e) => out.push_str(&format_expr_at(e, 3)),
+        }
+        if let Some(anc) = &a.anchor {
+            let _ = write!(out, " @ {}", format_quoted(&anc.raw));
         }
         out.push_str(";\n");
     }
@@ -216,12 +242,16 @@ fn format_trace(out: &mut String, tr: &TraceDecl) {
     if let Some(subj) = &tr.subject {
         let _ = write!(out, " subject {subj}");
     }
-    let _ = writeln!(
+    let _ = write!(
         out,
-        " observing {} by {} {{",
+        " observing {} by {}",
         format_type_expr(&tr.observing),
         tr.by_origin
     );
+    if let Some(anc) = &tr.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+    }
+    out.push_str(" {\n");
     for entry in &tr.entries {
         format_trace_entry(out, entry);
     }

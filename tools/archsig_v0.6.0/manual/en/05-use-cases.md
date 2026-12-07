@@ -9,7 +9,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 ## Use Case 1: Basic Design-Rule Check & Guarded Relevance
 - **Assets**: `skills/archsig-observe/assets/uc1-basic-rules/`
 - **Flow**:
-  1. Run `archsig record --map maps/billing.archmap --snapshot v1 --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 --subject inv_ok:Invoice --set ...` (automatically creates/updates `archsig.lock`).
+  1. Run `archsig record --map maps/billing.archmap --snapshot v1 --origin sa_ok --mode observed --via static_analysis --at src/invoice.rs:1-1 --subject inv_ok:Invoice --set ...` (supports reusing `--origin` with fact-level `--at`, `--batch <FILE|->`, and automatic `archsig.lock` updates).
   2. `archsig verify --snapshot v1 -H` returns `established` (exit `0`), keeping `when`-filtered entries distinct as `not_applicable`.
   3. Recording an over-cap invoice in `v2 extends v1` yields `refuted` (exit `1`) with 1-based `locations[]`.
 
@@ -60,8 +60,8 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Assets**: `skills/archsig-observe/assets/uc8-tla-bridge/`
 - **Flow**:
   1. Running `verify --all-words` on a `when`-guarded `operation` returns `guarded_operation_requires_model_check` (exit `2`) and suggests `tla export`.
-  2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` emits `.tla`, `.cfg`, and `tla-mapping.json`.
-  3. `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` records counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`).
+  2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` emits `.tla`, `.cfg` (deadlock checking enabled by default; disable with `--no-check-deadlock`), and `tla-mapping.json` for `Z`, `Bool`, nullary finite `data` enums, and non-recursive `view`s.
+  3. `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` also reads outputs under a workspace directory separate from `workspace.root` and records counterexamples (`refuted`) or bounded passes (`established` with `proof_scope.bounded = true`).
 
 ## Use Case 9: Adaptive Observation Planning, Empty Fiber, Linear Realization & Integer Obstructions
 - **Assets**: `skills/archsig-observe/assets/uc9-plan-obs-trace-int/`

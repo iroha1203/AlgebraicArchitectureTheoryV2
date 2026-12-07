@@ -18,7 +18,7 @@ archsig tla export \
   { [--snapshot SNAPSHOT_ID] [--subject SUBJECT_ID] | --on HANDLE#INDEX } \
   [--module TLA_MODULE_NAME] \
   [--bound FIELD=MIN..MAX ...] [--param OPERATION.PARAM=MIN..MAX ...] \
-  [--check-deadlock true|false] \
+  [--check-deadlock true|false | --no-check-deadlock] \
   --out OUTPUT_DIR [--create-parents] [--overwrite] [--no-fsync]
 ```
 
@@ -29,7 +29,7 @@ archsig tla export \
 
 | ArchSig 要素（統一 DSL） | TLA+ 出力（`.tla` / `.cfg`） | 対応関係と条件 |
 | --- | --- | --- |
-| 対象 `entity` のスカラー field（`Z`, `Bool`） | `VARIABLES` の変数、`TypeOK` の型・有限境界制約 | `Z` は明示 `--bound FIELD=MIN..MAX` が必須（初期値が範囲外・短名/完全名の重複矛盾・未使用または `Bool` への指定は exit `65`）。`Bool` は `BOOLEAN`。その他の型は exit `69` で明示拒否。TLA+ / TLA+2 予約語・`vars`・`Spec`・`TypeOK`・`Init`・`Next`・モジュール名と衝突する識別子は自動退避し、`--module` には標準モジュール名（`Integers`・`Naturals`・`TLC` 等）も禁止する |
+| 対象 `entity` のスカラー・有限直和 field（`Z`, `Bool`, 引数なし有限 `data` enum） | `VARIABLES` の変数、`TypeOK` の型・有限境界制約 | `Z` は明示 `--bound FIELD=MIN..MAX` が必須（初期値が範囲外・短名/完全名の重複矛盾・未使用または `Bool` / `data` への指定は exit `65`）。`Bool` は `BOOLEAN`、引数なし有限 `data` enum（例: `data OrderStatus { Pending; Paid; }`）はコンストラクタ名文字列集合 `{"Pending", "Paid"}`（`bounded_variable_count` 非加算）。その他の型は exit `69` で明示拒否。TLA+ / TLA+2 予約語・`vars`・`Spec`・`TypeOK`・`Init`・`Next`・モジュール名と衝突する識別子は自動退避し、`--module` には標準モジュール名（`Integers`・`Naturals`・`TLC` 等）も禁止する |
 | 対象 `snapshot` / `subject`（または `--on <handle>#<idx>`）の既知値 | `Init` 述語の等式連言 | 全対象 field が観測済み（`Known`）であること。未観測（`missing`）field は既定値補完せず exit `65` で拒否 |
 | `--law-module` 内の `operation` 宣言 | `Action_<name>` と `Next == \/ Action_...` | `when` ガードは実行前提条件、`x.f' = e;` は次状態等式 `f' = e`、未記載変数は `UNCHANGED <<...>>`。エンティティ以外のスカラーパラメータは状態変数・予約語と非衝突な TLA+ 束縛変数へ写像し、`Z` 型は `--param OPERATION.PARAM=MIN..MAX`（`OPERATION.PARAM` 形式厳格一致）必須。対象エンティティ上の `operation` が 0 件なら exit `65` |
 | `invariant required` 宣言 | `Inv_<name>`（`.cfg` の `INVARIANT` へ登録） | 対象 `entity` を単一引数に取る宣言のみ対応（複数引数や別 `entity` 引数は exit `69` で明示拒否）。`when g { body }` は `(g => body)` へ写像。`TypeOK` も `.cfg` へ自動登録し、状態遷移が宣言境界を逸脱した場合も TLC が検出できるようにする（`TypeOK` 違反は設計ルール反証ではなく `bound_exceeded` として分離する） |
@@ -37,15 +37,15 @@ archsig tla export \
 
 ### 2.2 対応する式サブセットと fail-closed 境界
 
-- **対応式**: `Bool` / `Z` リテラル、対象 `entity` の直接フィールド参照（`x.field`）、`operation` パラメータ参照、単項 `not`/`-`、二項 `implies`/`or`/`and`/`==`/`!=`/`<`/`<=`/`>`/`>=`/`+`/`-`/`*`、`if c then t else e`、括弧。
-- **明示拒否（exit `69`）**: `forall`/`exists`、`match`、`let`、関数/`view` 呼出し、`in`、`rem`、`owned`、`Tuple`/`List`/`Set`/`Option`/`Data`/`Map`/`Ref`/`Owned`/`Q`/`Fp`/`Text` 等の非スカラー・未対応構文。
+- **対応式**: `Bool` / `Z` / 引数なし `data` コンストラクタリテラル（`OrderStatus.Pending` 等）、`(expr : Z|Bool|DataEnum)` 型の明示注釈、対象 `entity` の直接フィールド参照（`x.field`）、`operation` パラメータ参照、非再帰 `view` 関数呼出し（静的展開）、単項 `not`/`-`、二項 `implies`/`or`/`and`/`==`/`!=`/`<`/`<=`/`>`/`>=`/`+`/`-`/`*`、`if c then t else e`、括弧。既定のデッドロック検査設定は `--check-deadlock true`（`CHECK_DEADLOCK TRUE`）であり、明示無効化には `--no-check-deadlock` または `--check-deadlock false` を用いる（併用時は exit `64`）。`next_actions` には対象 `.archmap` の `--map` 付き実行可能コマンドを出力する。
+- **明示拒否（exit `69`）**: `forall`/`exists`、`match`、`let`、再帰的・非対応引数付きの `view` 呼出し、`in`、`rem`、`owned`、コンストラクタ引数付き `data`、`Tuple`/`List`/`Set`/`Option`/`Map`/`Ref`/`Owned`/`Q`/`Fp`/`Text` 等の未対応型・未対応構文。
 - **原子的公開と symlink 保護**: `.tla`・`.cfg`・`tla-mapping.json` は一時ディレクトリへ書き出して `fsync`（`--no-fsync` 未指定時）した後に原子的に公開する。既存 `--out` への `--overwrite` なし指定および symlink 上書きは exit `64` で拒否する。
 
 ### 2.3 対応表フォーマット（`archsig.tla-mapping/1`）
 
 `archsig tla export` は `<Module>.tla`・`<Module>.cfg` と同時に、機械出力 JSON である `tla-mapping.json`（`format: "archsig.tla-mapping/1"`, `semantics: "archsig/0.6.0"`）を出力する。
 
-- 記録項目: `module`, `law_module`, `snapshot`, `subject`, `source_handle?`, `entity`, `source_origin_mode`（元 snapshot の `observed`/`proposed`/`specification`）, `correspondence_kind`（`"finite_model_bounded"` または `"exact_finite_domain"`）, `bounded_variable_count`（有限境界を課した `Z` 状態変数と `Z` パラメータの総数）, `check_deadlock`, `digests`（`law_model_digest`, `archmap_model_digest`, `tla_bytes_digest`, `cfg_bytes_digest`）, `variables[]`（`archsig_field`, `short_field`, `tla_var`, `type`, `init_tla`, `bound?`）, `actions[]`（`archsig_operation`, `short_name`, `tla_action`）, `invariants[]`（`archsig_invariant`, `short_name`, `tla_invariant`）, `excluded_optional_invariants[]`, `assumptions[]`。
+- 記録項目: `module`, `law_module`, `snapshot`, `subject`, `source_handle?`, `entity`, `source_origin_mode`（元 snapshot の `observed`/`proposed`/`specification`）, `correspondence_kind`（`"finite_model_bounded"` または `"exact_finite_domain"`）, `bounded_variable_count`（有限境界を課した `Z` 状態変数と `Z` パラメータの総数）, `check_deadlock`, `digests`（`law_model_digest`, `archmap_model_digest`, `tla_bytes_digest`, `cfg_bytes_digest`）, `variables[]`（`archsig_field`, `short_field`, `tla_var`, `type`, `init_tla`, `bound?`, `variants?`）, `actions[]`（`archsig_operation`, `short_name`, `tla_action`）, `invariants[]`（`archsig_invariant`, `short_name`, `tla_invariant`）, `excluded_optional_invariants[]`, `assumptions[]`。
 
 ## 3. TLA+（TLC）→ ArchSig 還流規約（`archsig tla ingest`）
 
@@ -61,10 +61,10 @@ archsig tla ingest \
 
 ### 3.1 根拠・取得手段・対応種別の区別
 
-- **還流先とロック更新**: 統一 DSL の `TARGET_MAP.archmap` に対して、排他ロック（`.archsig/write.lock`）の下で差分スナップショット `snapshot <NEW_SNAP_ID> extends <source_snapshot> by <tlc_origin> { ... }` を `archsig fmt` 正規書式で原子追記し、今回追加した `tlc.log` / `tla-mapping.json` のアンカーのみを `archsig.lock` へ登録する（既存の他アンカーは上書きしない）。
+- **還流先とロック更新**: 統一 DSL の `TARGET_MAP.archmap` に対して、排他ロック（`.archsig/write.lock`）の下で差分スナップショット `snapshot <NEW_SNAP_ID> extends <source_snapshot> by <tlc_origin> { ... }` を `archsig fmt` 正規書式で原子追記する。`--tlc-log` / `--mapping` は `workspace.root` 配下に加えてワークスペース定義ディレクトリ配下（例: `workspace.root` が `../app` でワークスペース側の `.archsig/tla/` に出力した場合）も受理する（ワークスペース外のパスおよびシンボリックリンクは引き続き exit `65` で拒否）。`workspace.root` 配下のファイルのみ `@ "path:L1-L2"` アンカーおよび `archsig.lock` へ登録し、ワークスペース定義ディレクトリ配下の成果物は root 外無効アンカーを書き込まず `note` の `tlc_log=...` 等へ記録する。
 - **事実の区分と取得手段（`Origin.mode` / `Origin.kind`）**:
   - [Observation DSL 仕様（`inputs.md` §3.1）](archsig_v0_6_0_io/inputs.md#31-事実の区分modeと取得手段kindの規則) に従い、TLC モデル検査ログの還流結果は実装コード観測（`observed`）へ付け替えない。元 snapshot の `source_origin_mode` が `"specification"` なら `Origin.mode = "specification"`、それ以外（`"proposed"` または `"observed"`）なら `Origin.mode = "proposed"` を付与する。`proposed` スナップショットが `observed` スナップショットを `extends` することは仕様上許可されており、元の実装コード事実の `observed` 由来を汚染しない。
-  - `Origin.kind = "runtime_observation"` と `tlc.log` の該当行範囲アンカー（および `note` 欄への `correspondence_kind`・`verdict`・`bounded_vars`・`assumptions`・`tla-mapping.json` パス）を記録する。
+  - `Origin.kind = "runtime_observation"` と（`workspace.root` 配下にある場合）`tlc.log` の該当行範囲アンカー（および `note` 欄への `correspondence_kind`・`verdict`・`bounded_vars`・`assumptions`・`tlc_log` / `tla-mapping.json` パス）を記録する。
 - **対応関係の 5 区分（`correspondence_kind` / `verdict`）**:
   - `counterexample_refutation`（`verdict: "counterexample_found"`）: 対応表に登録された `Inv_<name>` が違反した有限反例トレース（通常遷移および初期状態違反 `is violated by the initial state:`）。元の `invariant required` に対する確実な反証根拠となる。
   - `deadlock_counterexample`（`verdict: "deadlock_found"`）: `Error: Deadlock reached.` を検出。単一状態の `invariant required` 違反ではなく、遷移系のデッドロック（どの `operation` ガードも成立しない到達状態）の反例として区別する。

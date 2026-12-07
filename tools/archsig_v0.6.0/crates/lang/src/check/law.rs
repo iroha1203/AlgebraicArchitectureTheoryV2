@@ -6,7 +6,6 @@ use crate::ast::law::{
     ViewDecl,
 };
 use crate::ast::types::{DeclRef, Param, RatOrIntLit};
-use crate::check::conclusion_injection::reject_conclusion_injection;
 use crate::check::expr_type::{ExprCheckEnv, ViewSig, check_expr, resolve_field_access_with_var};
 use crate::check::law_extra::{
     check_change_decl, check_correspondence_decl, check_migration_decl,
@@ -71,7 +70,6 @@ pub fn check_law_files(
     let mut raw_modules: BTreeMap<String, LawModule> = BTreeMap::new();
     for lf in law_files {
         for m in &lf.modules {
-            reject_conclusion_injection(&m.name, "law", m.span, files)?;
             if raw_modules.contains_key(&m.name) {
                 return Err(span_err(
                     files,
@@ -221,10 +219,9 @@ fn check_single_law_module(
     let mut checked_views = BTreeMap::new();
     let mut local_decl_kinds = HashMap::new();
 
-    // パス 1: 全宣言名の重複と結論注入を検査し、`view` / `operation` のシグネチャを登録する。
+    // パス 1: 全宣言名の重複を検査し、`view` / `operation` のシグネチャを登録する。
     for decl in &m.decls {
         let (kind, name, span) = decl_meta(decl);
-        reject_conclusion_injection(name, kind_label(kind), span, files)?;
         if local_decl_kinds.insert(name.to_owned(), kind).is_some() {
             return Err(span_err(
                 files,
@@ -370,18 +367,6 @@ fn decl_meta(decl: &LawDecl) -> (LawDeclKind, &str, Span) {
     }
 }
 
-fn kind_label(kind: LawDeclKind) -> &'static str {
-    match kind {
-        LawDeclKind::View => "view",
-        LawDeclKind::Expose => "expose",
-        LawDeclKind::Invariant => "invariant",
-        LawDeclKind::Operation => "operation",
-        LawDeclKind::Change => "change",
-        LawDeclKind::Correspondence => "correspondence",
-        LawDeclKind::Migration => "migration",
-    }
-}
-
 pub(crate) fn resolve_params(
     params: &[Param],
     using_schemas: &[String],
@@ -392,7 +377,6 @@ pub(crate) fn resolve_params(
     let mut seen = HashSet::new();
     let mut bound_owners = HashMap::new();
     for p in params {
-        reject_conclusion_injection(&p.name, "parameter", p.span, files)?;
         if !seen.insert(p.name.clone()) {
             return Err(span_err(
                 files,

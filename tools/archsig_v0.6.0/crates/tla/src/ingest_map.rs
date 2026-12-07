@@ -162,7 +162,7 @@ pub(crate) fn append_ingest_snapshot(
                     ),
                 )
             })?;
-            let val = parse_tla_value_expr(&mv.ty, raw_val).map_err(|msg| {
+            let val = parse_tla_value_expr(&mv.ty, &mv.variants, raw_val).map_err(|msg| {
                 IrError::invalid(
                     "invalid_trace_value",
                     format!(
@@ -175,6 +175,7 @@ pub(crate) fn append_ingest_snapshot(
                 field: mv.short_field.clone(),
                 value: val,
                 by_origin: None,
+                anchor: None,
                 span: sp,
             });
         }
@@ -184,6 +185,7 @@ pub(crate) fn append_ingest_snapshot(
             ty: parse_type_ref(&mapping.entity),
             owned_by: None,
             by_origin: Some(orig_trace_id.to_owned()),
+            anchor: None,
             assigns,
             span: sp,
         }));
@@ -227,6 +229,7 @@ pub(crate) fn append_ingest_snapshot(
             ty: parse_type_ref(rec_ent),
             owned_by: None,
             by_origin: None,
+            anchor: None,
             assigns: metric_assigns,
             span: sp,
         }));
@@ -437,7 +440,7 @@ pub(crate) fn validate_and_prepare_lock(
     }
 }
 
-fn parse_tla_value_expr(ty: &str, raw: &str) -> Result<ValueExpr, String> {
+fn parse_tla_value_expr(ty: &str, variants: &[String], raw: &str) -> Result<ValueExpr, String> {
     let sp = Span::new(0, 0, 0);
     let trimmed = raw.trim();
     match ty {
@@ -466,6 +469,35 @@ fn parse_tla_value_expr(ty: &str, raw: &str) -> Result<ValueExpr, String> {
             }),
             _ => Err(format!("expected TRUE or FALSE, got `{raw}`")),
         },
+        other if !variants.is_empty() => {
+            let ctor_name = trimmed
+                .strip_prefix('"')
+                .and_then(|s| s.strip_suffix('"'))
+                .unwrap_or(trimmed)
+                .trim();
+            if !variants.iter().any(|v| v == ctor_name) {
+                return Err(format!(
+                    "expected one of {:?} for `{other}`, got `{raw}`",
+                    variants
+                ));
+            }
+            let mut segments: Vec<String> = other
+                .split('.')
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if segments.is_empty() {
+                segments.push(other.to_owned());
+            }
+            segments.push(ctor_name.to_owned());
+            Ok(ValueExpr {
+                kind: ValueExprKind::Ctor {
+                    path: TypeRef { segments, span: sp },
+                    args: Vec::new(),
+                },
+                span: sp,
+            })
+        }
         other => Err(format!("unsupported mapped type `{other}`")),
     }
 }
@@ -486,6 +518,7 @@ fn int_assign(field: &str, n: BigInt) -> FieldAssign {
             span: sp,
         },
         by_origin: None,
+        anchor: None,
         span: sp,
     }
 }
@@ -499,6 +532,7 @@ fn bool_assign(field: &str, b: bool) -> FieldAssign {
             span: sp,
         },
         by_origin: None,
+        anchor: None,
         span: sp,
     }
 }

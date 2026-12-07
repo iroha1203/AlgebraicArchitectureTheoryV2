@@ -18,17 +18,19 @@ pub struct IntBound {
     pub max: i64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScalarKind {
     Z,
     Bool,
+    DataEnum { qname: String, variants: Vec<String> },
 }
 
 impl ScalarKind {
-    pub const fn label(self) -> &'static str {
+    pub fn label(&self) -> &str {
         match self {
             ScalarKind::Z => "Z",
             ScalarKind::Bool => "Bool",
+            ScalarKind::DataEnum { qname, .. } => qname.as_str(),
         }
     }
 }
@@ -99,10 +101,14 @@ pub fn render_tla_module(
 
     out.push_str("TypeOK ==\n");
     for f in fields {
-        let dom = match (f.ty, f.bound) {
+        let dom = match (&f.ty, f.bound) {
             (ScalarKind::Z, Some(b)) => format!("{}..{}", b.min, b.max),
             (ScalarKind::Bool, _) => "BOOLEAN".to_owned(),
             (ScalarKind::Z, None) => "Int".to_owned(),
+            (ScalarKind::DataEnum { variants, .. }, _) => {
+                let quoted: Vec<String> = variants.iter().map(|v| format!("\"{v}\"")).collect();
+                format!("{{{}}}", quoted.join(", "))
+            }
         };
         out.push_str(&format!("  /\\ {} \\in {dom}\n", f.tla_var));
     }
@@ -193,6 +199,12 @@ pub fn build_mapping_wire(input: MappingBuildInput<'_>) -> WireJson {
                 ("type".to_owned(), WireJson::Str(f.ty.label().to_owned())),
                 ("init_tla".to_owned(), WireJson::Str(f.init_tla.clone())),
             ]);
+            if let ScalarKind::DataEnum { variants, .. } = &f.ty {
+                obj.insert(
+                    "variants".to_owned(),
+                    WireJson::Arr(variants.iter().cloned().map(WireJson::Str).collect()),
+                );
+            }
             if let Some(b) = f.bound {
                 obj.insert(
                     "bound".to_owned(),

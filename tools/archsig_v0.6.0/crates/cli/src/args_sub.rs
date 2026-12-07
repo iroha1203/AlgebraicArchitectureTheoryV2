@@ -228,6 +228,7 @@ pub(crate) fn parse_record_args(args: &[String]) -> IrResult<RecordOpts> {
     while i < args.len() {
         let (k, iv) = split_flag_token(&args[i]);
         match k {
+            "--batch" => out.batch = Some(next_val(args, &mut i, iv, k)?),
             "--snapshot" => out.snapshot = Some(next_val(args, &mut i, iv, k)?),
             "--extends" => out.extends = Some(next_val(args, &mut i, iv, k)?),
             "--origin" => out.origin = Some(next_val(args, &mut i, iv, k)?),
@@ -691,6 +692,7 @@ pub(crate) fn parse_tla_export_args(
                 out.param_bounds.push(parse_bound_kv(&raw, "--param")?);
             }
             "--check-deadlock" => {
+                out.check_deadlock_set = true;
                 if let Some(v) = iv {
                     out.check_deadlock = match v {
                         "true" => true,
@@ -711,8 +713,20 @@ pub(crate) fn parse_tla_export_args(
                     i += 1;
                 }
             }
+            "--no-check-deadlock" => {
+                reject_inline_val(k, iv)?;
+                out.no_check_deadlock_set = true;
+                out.check_deadlock = false;
+                i += 1;
+            }
             other => return Err(unknown_flag_or_pos(other, "tla export")),
         }
+    }
+    if out.check_deadlock_set && out.no_check_deadlock_set {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--check-deadlock` and `--no-check-deadlock` cannot both be specified",
+        ));
     }
     if out.law_module.is_none() {
         return Err(IrError::usage(

@@ -267,7 +267,7 @@ fn parse_operation_decl(
         let a_start = p.peek().span.start;
         let (target, _) = p.expect_lower()?;
         p.expect(&TokenKind::Dot)?;
-        let (field, _) = p.expect_lower()?;
+        let (field, _) = parse_field_key(p)?;
         p.expect(&TokenKind::Prime)?;
         p.expect(&TokenKind::Eq)?;
         let value = parse_expr(p)?;
@@ -334,7 +334,7 @@ fn parse_change_decl(p: &mut Parser<'_>, doc_comments: Vec<String>) -> LangResul
         } else if p.eat_kw("allow") {
             let (target, _) = p.expect_lower()?;
             p.expect(&TokenKind::Dot)?;
-            let (field, _) = p.expect_lower()?;
+            let (field, _) = parse_field_key(p)?;
             p.expect(&TokenKind::Eq)?;
             let value = parse_expr(p)?;
             let cost = if p.eat_kw("cost") {

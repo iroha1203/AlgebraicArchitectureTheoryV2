@@ -18,23 +18,25 @@ const EXACT_BLACKLIST: &[&str] = &[
     "proof_scope",
 ];
 
-const FLAG_PREFIXES: &[&str] = &["is_", "has_"];
+const FLAG_PREFIXES: &[&str] = &["is", "has"];
 
-const FORBIDDEN_STEMS: &[&str] = &[
-    "violation",
-    "mismatch",
-    "repairable",
-    "obstruction",
-    "refuted",
+const CONCLUSION_WORD_TOKENS: &[&str] = &[
+    "verdict",
     "established",
+    "refuted",
     "undetermined",
-    "satisfied",
-    "valid",
-    "invalid",
+    "obstruction",
+    "cohomology",
+    "syzygy",
+    "violation",
+    "repairable",
+    "unrepairable",
 ];
 
-/// CamelCase 境界および `_` でトークン分割し、小文字 snake_case へ正規化する。
-pub fn normalize_ident_snake(ident: &str) -> String {
+const FLAG_ONLY_TOKENS: &[&str] = &["mismatch", "violated"];
+
+/// CamelCase 境界および `_` で小文字単語トークン列へ分割する。
+pub fn normalize_ident_tokens(ident: &str) -> Vec<String> {
     let chars: Vec<char> = ident.chars().collect();
     let mut tokens = Vec::new();
     let mut current = String::new();
@@ -67,23 +69,34 @@ pub fn normalize_ident_snake(ident: &str) -> String {
     if !current.is_empty() {
         tokens.push(current);
     }
-    tokens.join("_")
+    tokens
+}
+
+/// CamelCase 境界および `_` でトークン分割し、小文字 snake_case へ正規化する。
+pub fn normalize_ident_snake(ident: &str) -> String {
+    normalize_ident_tokens(ident).join("_")
 }
 
 /// 識別子が結論注入禁止規則に違反するかを判定する（違反時は禁止理由を返す）。
 pub fn detect_conclusion_injection(ident: &str) -> Option<&'static str> {
-    let norm = normalize_ident_snake(ident);
+    let tokens = normalize_ident_tokens(ident);
+    let norm = tokens.join("_");
     if EXACT_BLACKLIST.contains(&norm.as_str()) {
         return Some("matches conclusion-injection identifier blacklist");
     }
-    for prefix in FLAG_PREFIXES {
-        if let Some(rest) = norm.strip_prefix(prefix) {
-            for stem in FORBIDDEN_STEMS {
-                if rest.contains(stem) {
-                    return Some("uses forbidden conclusion-flag prefix and stem");
-                }
-            }
-        }
+    if tokens
+        .iter()
+        .any(|tok| CONCLUSION_WORD_TOKENS.contains(&tok.as_str()))
+    {
+        return Some("uses forbidden conclusion word token");
+    }
+    if let Some((first, rest)) = tokens.split_first()
+        && FLAG_PREFIXES.contains(&first.as_str())
+        && rest
+            .iter()
+            .any(|tok| FLAG_ONLY_TOKENS.contains(&tok.as_str()))
+    {
+        return Some("uses forbidden conclusion-flag prefix and token");
     }
     None
 }
@@ -128,11 +141,26 @@ mod tests {
 
         assert!(detect_conclusion_injection("IsViolation").is_some());
         assert!(detect_conclusion_injection("is_violation").is_some());
+        assert!(detect_conclusion_injection("CheckViolationFlag").is_some());
+        assert!(detect_conclusion_injection("violation_flag").is_some());
         assert!(detect_conclusion_injection("has_mismatch").is_some());
+        assert!(detect_conclusion_injection("is_violated").is_some());
         assert!(detect_conclusion_injection("is_repairable").is_some());
+        assert!(detect_conclusion_injection("unrepairable_state").is_some());
         assert!(detect_conclusion_injection("HasObstructionCount").is_some());
         assert!(detect_conclusion_injection("obstruction").is_some());
         assert!(detect_conclusion_injection("ResidualIdeal").is_some());
+        assert!(detect_conclusion_injection("verdict").is_some());
+        assert!(detect_conclusion_injection("is_established").is_some());
+        assert!(detect_conclusion_injection("is_refuted").is_some());
+        assert!(detect_conclusion_injection("is_undetermined").is_some());
+
+        assert!(detect_conclusion_injection("type_ok_violated").is_none());
+        assert!(detect_conclusion_injection("is_valid").is_none());
+        assert!(detect_conclusion_injection("has_valid_license").is_none());
+        assert!(detect_conclusion_injection("has_valid_token").is_none());
+        assert!(detect_conclusion_injection("has_validation").is_none());
+        assert!(detect_conclusion_injection("is_validator").is_none());
         assert!(detect_conclusion_injection("discount_cap").is_none());
         assert!(detect_conclusion_injection("InvoiceStatus").is_none());
     }
