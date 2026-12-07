@@ -1,0 +1,6 @@
+workspace LayeredArchitecture {
+  root ".";
+  schemas ["schemas/layered.atoms"];
+  laws ["laws/layered.law"];
+  maps ["maps/layered.archmap"];
+}

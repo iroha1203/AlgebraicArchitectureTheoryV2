@@ -1,65 +1,52 @@
-# Common Loop and Multi-Owner Model Assembly
+# Common Loop, Bootstrap Scale, and Multi-Owner Assembly
 
-## 1. Standard Single-Workspace Iteration Loop
+See [SKILL.md](../SKILL.md) for the single source of truth on binary resolution, layer boundaries, and the 4-stage freshness recovery guardrail.
 
-Chain typed handles from initial observation through repair selection, independent re-evaluation, and post-edit re-verification:
+## 1. Post-`init` Bootstrap & Scale-Based Observation
+
+`archsig init --name App --root "$repo" --dir "$work/ws"` writes an empty `archsig.workspace` (`schemas []; laws []; maps [];`) and creates `schemas/`, `laws/`, and `maps/`. Always populate and register initial files before running `record` or compute commands:
 
 ```sh
-# 1. Check current observations, freshness, and missing slots
-archsig status --freshness
+# After init, create schemas/app.atoms, laws/app.law, maps/app.archmap and list them in archsig.workspace.
+# A) Bulk initial capture (50–100+ subjects / static-analyzer output):
+"$cli" record --workspace "$work/ws/archsig.workspace" --map maps/app.archmap --snapshot v1 --batch - < facts.jsonl
+"$cli" fmt --workspace "$work/ws/archsig.workspace"
+"$cli" lock --workspace "$work/ws/archsig.workspace"
+"$cli" status --workspace "$work/ws/archsig.workspace" --freshness
 
-# 2. Verify design rules (if slots are missing: exit 2 + missing_slots + handle)
-archsig verify --snapshot v0
-
-# 3. If slots are missing: identify minimal next observations, read source, and record
-archsig plan-obs --from h_ver_XXXXXX
-archsig record --map maps/billing.archmap --snapshot v0 --origin o_llm \
-  --mode observed --via llm_candidate --at src/billing.rs:15-22 \
-  --set inv1.discount=100
-
-# 4. Search for repair candidates / parameter adjustments
-archsig solve --change BillingRules.adjust_discount --snapshot v0
-
-# 5. Inspect candidate evidence and independently re-verify against the original Law
-archsig show h_sol_YYYYYY#0 --evidence
-archsig verify --on h_sol_YYYYYY#0
-
-# 6. After human review and real-code edits, record a new snapshot and diff
-archsig record --map maps/billing.archmap --snapshot v1 --extends v0 \
-  --origin sa_billing --mode observed --via static_analysis \
-  --at src/billing.rs:15-22 --set inv1.discount=100
-archsig diff v0 v1
+# B) Incremental update / post-fix snapshot (uses `--extends` and reuses existing origin):
+"$cli" record --workspace "$work/ws/archsig.workspace" \
+  --map maps/app.archmap --snapshot v2 --extends v1 \
+  --origin sa_core --at src/app.rs:15-22 --set item1.limit=100
+"$cli" diff --workspace "$work/ws/archsig.workspace" v1 v2
 ```
 
----
+- When `--snapshot` is omitted, compute commands resolve `default_snapshot` or a unique maximal snapshot in the `extends` DAG.
+- Use `plan-obs --from <verify_handle>` when `verify` stops with `unobserved_dependency` (exit `2`), and `show <handle>#0 --evidence` + `verify --on <handle>#0` before editing real source.
 
-## 2. Multi-Owner Assembly and Concurrent Composition (`archsig compose`)
+## 2. Multi-Owner Composition (`archsig compose`)
 
-Use `archsig compose` to assemble snapshots observed by multiple teams/services or merge concurrent PR change proposals in one command.
-
-### 2.1 Assembling Partitioned Models (`compose --assemble`)
-
-Combine two or more snapshots using `correspondence` declarations (and optional `--join` keys) and verify global Laws:
+`archsig compose` handles 6 mutually exclusive team/multi-change workflows:
 
 ```sh
-archsig compose --assemble \
+# 1. Assemble partitioned team snapshots via correspondence
+"$cli" compose --assemble \
   --correspondence OrgRules.link_map,OrgRules.billing_link \
   --snapshots v_order,v_inv,v_billing \
   --join o1.id==i1.oid
+
+# 2. Compute minimal additional public reads if assembly hits visibility_insufficient (exit 2)
+"$cli" compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv --snapshot v_inv
+
+# 3. Merge 2 or 3+ concurrent PR repair handles (checks commutativity / overlap)
+"$cli" compose --merge h_sol_a#0 h_sol_b#0 h_sol_c#0 --correspondence OrgRules.link_map
+
+# 4. Verify boundary-preserving internal law replacement
+"$cli" compose --internal-replace --expose Boundary.pub_api --before-law BeforeLaw --after-law AfterLaw --snapshot v1
+
+# 5. Plan bounded staged migration (concurrent width, bridges, optimal path)
+"$cli" compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 4 --snapshots v_inv
+
+# 6. Compare coarse vs fine rule formulations
+"$cli" compose --compare-reading --coarse CoarseLaw --fine FineLaw --correspondence OrgRules.link_map --snapshot v1
 ```
-
-If exposed reads are insufficient for assembly, ArchSig returns `visibility_insufficient` (exit `2`); run `compose --visibility` to find minimal additional reads to expose.
-
-### 2.2 Merging Concurrent PRs and Staged Migrations (`compose --merge` / `--migrate`)
-
-```sh
-# Merge 2 (or 3+) concurrent solve handles
-archsig compose --merge h_sol_a#0 h_sol_b#0
-
-# Plan staged migration (concurrent width, temporary bridges, state transitions, optimal path)
-archsig compose --migrate OrgRules.rollout \
-  --correspondence OrgRules.link_map \
-  --max-steps 4 --snapshots v_inv
-```
-
-- Always bound staged migrations with `max_steps` in the Law or `--max-steps N` on the CLI (unbounded search returns `unbounded_search_out_of_scope`, exit `2`).

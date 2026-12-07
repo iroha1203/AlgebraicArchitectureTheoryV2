@@ -1,0 +1,18 @@
+law LayerRules using LayeredSchema {
+  view tier_rank(l: Layer): Z = match l {
+    Layer.Api => 0;
+    Layer.App => 1;
+    Layer.Domain => 2;
+    Layer.Infra => 3;
+  };
+
+  invariant required layered_integrity(s: System) {
+    (forall d in owned<Dependency>(s). tier_rank(d.from.layer) <= tier_rank(d.to.layer) and not (d.from.layer == Layer.Domain and d.to.layer == Layer.Infra)) and (forall m in s.modules. m.host.version == s.version and m.limit <= s.max_fanout[m.layer]) and (exists tag in s.tags. tag == "core")
+  }
+
+  change bump_limit(m: Module) {
+    fix m.layer;
+    fix m.host;
+    allow m.limit = 2 cost 1;
+  }
+}
