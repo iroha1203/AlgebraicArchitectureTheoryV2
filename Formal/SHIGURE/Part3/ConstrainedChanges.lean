@@ -238,5 +238,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialProperContextModF
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialConditionalProperContextMark
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointContextCoefficientComparisonApp
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialExternalEndpointContextCoefficientNaturality
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartGL
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartReflection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedRecovery
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartInverse
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalOverlapExtra
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalTripleExtra
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChangingUnitExample
 
 /-! # Admissible rules and conditional changes with fixed identification -/
