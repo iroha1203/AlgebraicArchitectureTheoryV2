@@ -23,39 +23,39 @@ local notation "overlapTest" => pairTest T cover
 
 /-- The original triple test retains its map over the fixed base via the
 projection to the original outer overlap. -/
-private abbrev tripleTest (r s t : cover.I₀) : Over (Spec (.of k)) :=
+abbrev extraTripleTest (r s t : cover.I₀) : Over (Spec (.of k)) :=
   Over.mk (pairwiseTripleOuter cover.f r s t ≫ (overlapTest r t).hom)
 
 /-- The outer projection of the original triple test over the fixed base. -/
-private def tripleOuterMap (r s t : cover.I₀) : tripleTest (T := T) r s t ⟶ overlapTest r t :=
+private def tripleOuterMap (r s t : cover.I₀) : extraTripleTest (T := T) r s t ⟶ overlapTest r t :=
   Over.homMk (pairwiseTripleOuter cover.f r s t) rfl
 
 /-- The outer double-overlap coordinates after actual pullback to the triple. -/
-private def tripleSource (r s t : cover.I₀) :
-    letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-    CandidateDiagram P Γ((tripleTest (T := T) r s t).left, ⊤) := by
+def extraTripleSource (r s t : cover.I₀) :
+    letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+    CandidateDiagram P Γ((extraTripleTest (T := T) r s t).left, ⊤) := by
   letI := SHIGURE.globalSectionsAlgebra (overlapTest r t)
   letI : Algebra k Γ(pullback (cover.f r) (cover.f t), ⊤) :=
     SHIGURE.globalSectionsAlgebra (overlapTest r t)
-  letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
+  letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
   exact (D.overlapSourceCandidate r t).mapCoefficients
     (SHIGURE.globalSectionsMap (tripleOuterMap (T := T) r s t))
 
 /-- The original destination candidate after actual pullback to the triple. -/
-private def tripleTarget (r s t : cover.I₀) :
-    letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-    CandidateDiagram P Γ((tripleTest (T := T) r s t).left, ⊤) := by
+def extraTripleTarget (r s t : cover.I₀) :
+    letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+    CandidateDiagram P Γ((extraTripleTest (T := T) r s t).left, ⊤) := by
   letI := SHIGURE.globalSectionsAlgebra (overlapTest r t)
   letI : Algebra k Γ(pullback (cover.f r) (cover.f t), ⊤) :=
     SHIGURE.globalSectionsAlgebra (overlapTest r t)
-  letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
+  letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
   exact (D.overlapTargetCandidate r t).mapCoefficients
     (SHIGURE.globalSectionsMap (tripleOuterMap (T := T) r s t))
 
 /-- The original forward matrices on the first overlap after pullback to
 the actual triple. -/
-private def tripleFirstGL (r s t : cover.I₀) :
-    P.ComparisonMatrices Γ((tripleTest (T := T) r s t).left, ⊤) := by
+def extraTripleFirstGL (r s t : cover.I₀) :
+    P.ComparisonMatrices Γ((extraTripleTest (T := T) r s t).left, ⊤) := by
   letI := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI : Algebra k Γ(cover.X r, ⊤) := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI := SHIGURE.globalSectionsAlgebra (memberTest s)
@@ -69,8 +69,8 @@ private def tripleFirstGL (r s t : cover.I₀) :
 
 /-- The original forward matrices on the second overlap after pullback to
 the actual triple. -/
-private def tripleSecondGL (r s t : cover.I₀) :
-    P.ComparisonMatrices Γ((tripleTest (T := T) r s t).left, ⊤) := by
+def extraTripleSecondGL (r s t : cover.I₀) :
+    P.ComparisonMatrices Γ((extraTripleTest (T := T) r s t).left, ⊤) := by
   letI := SHIGURE.globalSectionsAlgebra (memberTest s)
   letI : Algebra k Γ(cover.X s, ⊤) := SHIGURE.globalSectionsAlgebra (memberTest s)
   letI := SHIGURE.globalSectionsAlgebra (memberTest t)
@@ -92,10 +92,10 @@ private theorem tripleMatrixProduct (r s t : cover.I₀) :
     letI := SHIGURE.globalSectionsAlgebra (overlapTest r t)
     letI : Algebra k Γ(pullback (cover.f r) (cover.f t), ⊤) :=
       SHIGURE.globalSectionsAlgebra (overlapTest r t)
-    letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
+    letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
     let a := (D.comparison r t).mapCoefficients
       (SHIGURE.globalSectionsMap (tripleOuterMap (T := T) r s t))
-    a.matrices = D.tripleSecondGL r s t * D.tripleFirstGL r s t := by
+    a.matrices = D.extraTripleSecondGL r s t * D.extraTripleFirstGL r s t := by
   letI := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI : Algebra k Γ(cover.X r, ⊤) := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI := SHIGURE.globalSectionsAlgebra (memberTest t)
@@ -103,16 +103,16 @@ private theorem tripleMatrixProduct (r s t : cover.I₀) :
   letI := SHIGURE.globalSectionsAlgebra (overlapTest r t)
   letI : Algebra k Γ(pullback (cover.f r) (cover.f t), ⊤) :=
     SHIGURE.globalSectionsAlgebra (overlapTest r t)
-  letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
+  letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
   funext v
   exact D.cocycle r s t v
 
 /-- On the actual triple, the two-step change of the original raw array
 reads the same destination as the original pulled outer comparison. -/
-private theorem tripleReadout (r s t : cover.I₀) :
-    letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-    ((D.tripleSource r s t).data.changeChart (D.tripleFirstGL r s t)).changeChart
-      (D.tripleSecondGL r s t) = (D.tripleTarget r s t).data := by
+theorem extraTripleReadout (r s t : cover.I₀) :
+    letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+    ((D.extraTripleSource r s t).data.changeChart (D.extraTripleFirstGL r s t)).changeChart
+      (D.extraTripleSecondGL r s t) = (D.extraTripleTarget r s t).data := by
   letI := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI : Algebra k Γ(cover.X r, ⊤) := SHIGURE.globalSectionsAlgebra (memberTest r)
   letI := SHIGURE.globalSectionsAlgebra (memberTest t)
@@ -120,13 +120,13 @@ private theorem tripleReadout (r s t : cover.I₀) :
   letI := SHIGURE.globalSectionsAlgebra (overlapTest r t)
   letI : Algebra k Γ(pullback (cover.f r) (cover.f t), ⊤) :=
     SHIGURE.globalSectionsAlgebra (overlapTest r t)
-  letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-  let a : WholeDiagramMatrixComparison (D.tripleSource r s t).toSemantic
-      (D.tripleTarget r s t).toSemantic :=
+  letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+  let a : WholeDiagramMatrixComparison (D.extraTripleSource r s t).toSemantic
+      (D.extraTripleTarget r s t).toSemantic :=
     (D.comparison r t).mapCoefficients
       (SHIGURE.globalSectionsMap (tripleOuterMap (T := T) r s t))
   rw [PolynomialDiagramSpec.RawData.changeChart_comp]
-  exact (congrArg (D.tripleSource r s t).data.changeChart
+  exact (congrArg (D.extraTripleSource r s t).data.changeChart
     (D.tripleMatrixProduct r s t).symm).trans a.changeChart_eq
 
 /-- Any inverse of the value obtained along the two original GL steps
@@ -134,16 +134,16 @@ equals the outer comparison's generated inverse on the actual triple.
 Existence is supplied by the last original candidate after coefficient
 pullback. Both routes use the final read value. -/
 theorem overlapExtraInverseCocycle (r s t : cover.I₀) (j : P.UnitName) :
-    letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-    let x := ((D.tripleSource r s t).data.changeChart (D.tripleFirstGL r s t)).changeChart
-      (D.tripleSecondGL r s t)
-    let inverse := (D.tripleTarget r s t).unitInverse j
+    letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+    let x := ((D.extraTripleSource r s t).data.changeChart (D.extraTripleFirstGL r s t)).changeChart
+      (D.extraTripleSecondGL r s t)
+    let inverse := (D.extraTripleTarget r s t).unitInverse j
     inverse * aeval x.coordinates (P.unitValue j) = 1 ∧
       ∀ a, a * aeval x.coordinates (P.unitValue j) = 1 → a = inverse := by
-  letI := SHIGURE.globalSectionsAlgebra (tripleTest (T := T) r s t)
-  let d := D.tripleTarget r s t
+  letI := SHIGURE.globalSectionsAlgebra (extraTripleTest (T := T) r s t)
+  let d := D.extraTripleTarget r s t
   dsimp only
-  rw [D.tripleReadout r s t]
+  rw [D.extraTripleReadout r s t]
   have unit : IsUnit (aeval d.data.coordinates (P.unitValue j)) :=
     isUnit_iff_exists_inv'.mpr ⟨d.unitInverse j, d.unitEquation j⟩
   exact ⟨d.unitEquation j, fun _ h => unit.mul_right_cancel (h.trans (d.unitEquation j).symm)⟩

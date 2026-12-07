@@ -12,18 +12,6 @@ open ConstrainedChanges MvPolynomial
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
   (P : PolynomialDiagramSpec k)
 
-/-- Coordinate reindexing compares a raw chart array with the unchanged
-original polynomial, before a point's equation witness is introduced. -/
-private theorem chart_eval_rename_values (coord : Fin P.coordinateCount → R) (q : P.Ambient) :
-    aeval coord (rename P.coordinateEnumeration q) =
-      aeval (P.chartRawEquiv R coord).coordinates q := by
-  rw [aeval_rename]
-  have values : (P.chartRawEquiv R coord).coordinates = fun c => coord (P.coordinateEnumeration c) := by
-    change P.rawCoordinateEquiv R ((P.rawCoordinateEquiv R).symm
-      (fun c => coord (P.coordinateEnumeration c))) = fun c => coord (P.coordinateEnumeration c)
-    exact (P.rawCoordinateEquiv R).apply_symm_apply _
-  exact congrArg (fun f : P.Coordinate → R => aeval f q) values.symm
-
 /-- The original unit polynomial at its numbered chart coordinate reads
 the same scalar as its evaluation on the full coefficient array. -/
 private theorem chartUnit_readout (x : P.chart.Point (R := R)) (i : P.UnitName) :
@@ -33,7 +21,7 @@ private theorem chartUnit_readout (x : P.chart.Point (R := R)) (i : P.UnitName) 
     (P.unitValue (P.unitEnumeration.symm (P.unitEnumeration i)))) =
       aeval (P.chartRawEquiv R x.val).coordinates (P.unitValue i)
   rw [Equiv.symm_apply_apply]
-  exact P.chart_eval_rename_values x.val (P.unitValue i)
+  exact P.chart_eval_rename x.val (P.unitValue i)
 
 /-- The inverse coordinate of the affine chart is the very same inverse
 entry recovered by the original candidate classifier in Theorem 8.6. -/

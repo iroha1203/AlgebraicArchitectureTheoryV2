@@ -528,7 +528,7 @@ private theorem chartRawEquiv_coordinates (R : Type u) (x : Fin P.coordinateCoun
   exact (P.rawCoordinateEquiv R).apply_symm_apply _
 
 /-- Coordinate renaming identifies chart evaluation with evaluation on the full raw data. -/
-private theorem chart_eval_rename {R : Type u} [CommRing R] [Algebra k R]
+theorem chart_eval_rename {R : Type u} [CommRing R] [Algebra k R]
     (x : Fin P.coordinateCount → R) (q : P.Ambient) :
     aeval x (rename P.coordinateEnumeration q) =
       aeval (P.chartRawEquiv R x).coordinates q := by

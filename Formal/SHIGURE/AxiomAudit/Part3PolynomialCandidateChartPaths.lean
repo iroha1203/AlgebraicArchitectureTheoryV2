@@ -28,6 +28,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateQuadraticCover
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateQuadraticCoverData
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateQuadraticCoverNegative
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateQuadraticCoverRecovery
+import Formal.SHIGURE.Part3.SemanticChanges.CompletionCandidates.FinitePolynomialDiagramResidualChart
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartGL
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartReflection
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedRecovery
@@ -278,6 +279,38 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution_vertex,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalCoverExecution_generator,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.chartAffine_respectsRelations,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.Ambient,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.universalRaw,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.ResidualSlot,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residualVariables,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residualPolynomial,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.universal_vertex_specialize,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.universal_matrix_specialize,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residual_specialize,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residual_coeff_specialize,
+  SHIGURE.SemanticChanges.CompletionCandidates.diagramPathMatrix_map,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.ScalarSlot,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.scalarResidual,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.scalarPolynomial,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.scalar_specialize,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.finiteGenerators,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residual_coeff_mem_span,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.scalar_mem_generators,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residualIdeal,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residualIdeal_eq_span_finiteGenerators,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.residualIdeal_fg,
+  SHIGURE.SemanticChanges.CompletionCandidates.CandidateDiagram.generators_vanish,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.coordinateCount,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.coordinateEnumeration,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.unitCount,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.unitEnumeration,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.chart,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.chartRawEquiv,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.chart_eval_rename,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.chartPointCandidateEquiv,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.ringPointCandidateEquiv,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.ringPointSemanticEquiv,
+  SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.schemePointSemanticEquiv,
   SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.RawData.changeChart,
   SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.RawData.changeChart_vertex,
   SHIGURE.SemanticChanges.CompletionCandidates.PolynomialDiagramSpec.RawData.changeChart_edge,
@@ -293,8 +326,15 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlapSourceCandidate,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlapTargetCandidate,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlapExtraRecovers,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleTest,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleSource,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleTarget,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleFirstGL,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleSecondGL,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.extraTripleReadout,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.overlapExtraInverseCocycle,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signedSpec,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.extraConditions_invariant,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signedData,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signedDiagram,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.positive,
@@ -302,7 +342,9 @@ theorem scope_nonempty : True := True.intro
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signComparison,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.signComparison_changes_chart,
   SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.unitValue_changes,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.unitInverse_changes
+  SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.unitInverse_changes,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.zeroParameters,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateChangingUnitExample.zeroParameters_rejected
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialCandidateChartPaths
