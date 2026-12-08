@@ -374,6 +374,34 @@ pub(crate) fn filter_open_domain_preserved_refutations(
 }
 
 impl OpenDomainReport {
+    /// 2 つの開領域検査結果（例: 負極性反証検査と正極性成立検査）を未網羅情報を落とさず統合する。
+    pub(crate) fn merge_uncovered(mut self, other: Self) -> Self {
+        self.has_any_forall |= other.has_any_forall;
+        self.has_type_wide_forall |= other.has_type_wide_forall;
+        self.all_covered &= other.all_covered;
+        self.collection_count += other.collection_count;
+        self.owned_count += other.owned_count;
+        self.type_wide_count += other.type_wide_count;
+        for c in other.covered_completes {
+            if !self.covered_completes.contains(&c) {
+                self.covered_completes.push(c);
+            }
+        }
+        for m in other.missing_completes {
+            let dup = self.missing_completes.iter().any(|x| {
+                x.invariant == m.invariant && x.type_qname == m.type_qname && x.filter == m.filter
+            });
+            if !dup {
+                self.missing_completes.push(m);
+            }
+        }
+        self.checks.extend(other.checks);
+        if self.open_domain_result.is_none() {
+            self.open_domain_result = other.open_domain_result;
+        }
+        self
+    }
+
     /// 開領域未網羅の `Finding` を構築する。
     pub(crate) fn build_uncovered_finding(
         &self,

@@ -450,6 +450,19 @@ pub(crate) fn reevaluate_migration_outcome(
                     overlap_count,
                 );
             }
+            if raw_steps
+                .iter()
+                .any(|(_, st)| st.from_phase.is_none() && st.to_phase.is_none())
+            {
+                return fail_reeval(
+                    format!(
+                        "migration candidate `{}` omits declared undirected step(s)",
+                        cand.label
+                    ),
+                    checked_path_candidates,
+                    overlap_count,
+                );
+            }
             if requires_phase_path && start_phase != end_phase {
                 return fail_reeval(
                     format!(
@@ -577,7 +590,9 @@ pub(crate) fn reevaluate_migration_outcome(
 
         let mut cur_phase = start_phase.map(str::to_owned);
         let mut total_cost = Rat::zero();
+        let mut covered_steps: BTreeSet<&str> = BTreeSet::new();
         for sid in path {
+            covered_steps.insert(sid.as_str());
             let Some(st) = raw_steps.get(sid) else {
                 return fail_reeval(
                     format!(
@@ -615,6 +630,21 @@ pub(crate) fn reevaluate_migration_outcome(
                 cur_phase = Some(to.clone());
             }
             total_cost = total_cost + st.cost.clone();
+        }
+        for (req_sid, st) in &raw_steps {
+            if st.from_phase.is_none()
+                && st.to_phase.is_none()
+                && !covered_steps.contains(req_sid.as_str())
+            {
+                return fail_reeval(
+                    format!(
+                        "candidate omits declared undirected step `{req_sid}` of migration `{}`",
+                        mig.qname
+                    ),
+                    checked_path_candidates,
+                    overlap_count,
+                );
+            }
         }
         if requires_phase_path
             && let (Some(expected_end), Some(actual_end)) = (end_phase, cur_phase.as_deref())

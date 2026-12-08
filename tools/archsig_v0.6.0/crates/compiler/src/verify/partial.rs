@@ -557,16 +557,21 @@ fn finalize_partial_result(
                 crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
                     report,
                 } => {
-                    return crate::verify::open_domain::finalize_open_domain_undetermined(
+                    let merged = match unpreserved_open_refutation {
+                        Some(prev) => report.merge_uncovered(prev),
+                        None => report,
+                    };
+                    return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         snap_id,
                         canonical_args,
                         cache_key,
-                        report,
+                        merged,
                         certs,
                         acc.checks,
                         vec![BackendKind::Partial],
                         missing_slot_entries,
+                        acc.undet_findings,
                     );
                 }
                 crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
@@ -618,27 +623,16 @@ fn finalize_partial_result(
         );
     }
 
-    if let Some(unpres) = unpreserved_open_refutation {
-        acc.undet_findings.push(unpres.build_uncovered_finding(
-            ctx,
-            snap_id,
-            &missing_slot_entries,
-        ));
-        acc.next_actions.extend(unpres.build_next_actions(snap_id));
-        certs.insert(
-            "open_domain".to_owned(),
-            unpres.to_certificate_wire_json(false),
-        );
-        acc.applicability_all &= unpres.checks.iter().all(|c| c.passed);
-        acc.checks.extend(unpres.checks);
-    }
-
     if acc.has_contingent
         || acc.has_non_contingent
         || !acc.undet_findings.is_empty()
+        || unpreserved_open_refutation.is_some()
         || (acc.established_count == 0 && !missing_slot_entries.is_empty())
     {
-        if acc.has_contingent || (acc.undet_findings.is_empty() && !missing_slot_entries.is_empty())
+        if acc.has_contingent
+            || (acc.undet_findings.is_empty()
+                && unpreserved_open_refutation.is_none()
+                && !missing_slot_entries.is_empty())
         {
             let msg = format!("unobserved slot(s) prevent definitive verification on `{snap_id}`");
             let slot_names = crate::shigure_bridge::missing_slot_labels(&missing_slot_entries);
@@ -689,7 +683,26 @@ fn finalize_partial_result(
                 WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
             );
         }
-        if open_report.has_type_wide_forall && !open_report.all_covered {
+        let pos_uncovered = open_report.has_type_wide_forall && !open_report.all_covered;
+        if let Some(unpres) = unpreserved_open_refutation {
+            let combined = if pos_uncovered {
+                unpres.merge_uncovered(open_report)
+            } else {
+                unpres
+            };
+            acc.undet_findings.insert(
+                0,
+                combined.build_uncovered_finding(ctx, snap_id, &missing_slot_entries),
+            );
+            acc.next_actions
+                .extend(combined.build_next_actions(snap_id));
+            certs.insert(
+                "open_domain".to_owned(),
+                combined.to_certificate_wire_json(false),
+            );
+            acc.applicability_all &= combined.checks.iter().all(|c| c.passed);
+            acc.checks.extend(combined.checks);
+        } else if pos_uncovered {
             acc.next_actions
                 .extend(open_report.build_next_actions(snap_id));
             certs.insert(

@@ -358,9 +358,15 @@ pub fn run_migrate(
         && steps
             .iter()
             .all(|(id, _, _, _, _)| width_excluded_steps.contains(id));
+    let mandatory_undirected_excluded = steps.iter().any(|(id, from_o, to_o, _, _)| {
+        from_o.is_none() && to_o.is_none() && width_excluded_steps.contains(id)
+    });
+    let width_infeasible = all_steps_width_excluded || mandatory_undirected_excluded;
 
-    let mp_out = if named_bridges.is_none() && state_graph.is_none() && tree_groupoid.is_none() {
-        if !proto_refuted && !all_steps_width_excluded {
+    let mp_out = if width_infeasible {
+        None
+    } else if named_bridges.is_none() && state_graph.is_none() && tree_groupoid.is_none() {
+        if !proto_refuted {
             return finalize_compose_undet(
                 ctx,
                 ComposeUndetArgs {
@@ -513,7 +519,7 @@ pub fn run_migrate(
     }
 
     let any_refuted = proto_refuted
-        || all_steps_width_excluded
+        || width_infeasible
         || outcomes
             .iter()
             .any(|(_, o)| matches!(o.verdict, ShVerdict::Refuted));
@@ -528,7 +534,7 @@ pub fn run_migrate(
     let mut certs = BTreeMap::new();
     let mut findings = Vec::new();
     let mut checks = Vec::new();
-    if all_steps_width_excluded && !proto_refuted {
+    if width_infeasible && !proto_refuted {
         let excluded_list: Vec<String> = width_excluded_steps.iter().cloned().collect();
         let mw = mig.max_concurrent_changes.unwrap_or(0);
         findings.push(Finding {
@@ -537,14 +543,14 @@ pub fn run_migrate(
             severity: Severity::Blocking,
             code: "migrate_migration_plan_refuted".to_owned(),
             title: format!(
-                "migration `{}` has no admissible steps within max_concurrent_changes={mw}",
+                "migration `{}` has inadmissible step(s) under max_concurrent_changes={mw}",
                 mig.qname
             ),
             detail: WireJson::obj([
                 (
                     "generators",
                     WireJson::Arr(vec![WireJson::Str(format!(
-                        "all steps exceed max_concurrent_changes={mw}: {}",
+                        "required step(s) exceed max_concurrent_changes={mw}: {}",
                         excluded_list.join(", ")
                     ))]),
                 ),

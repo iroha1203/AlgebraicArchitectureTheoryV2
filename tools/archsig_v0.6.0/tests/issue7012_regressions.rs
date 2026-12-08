@@ -5,7 +5,7 @@
 //! 4. 反復塔の恒等対応における有限決定段 0・一意延長
 
 use crate::e2e_common::{TempWs, arr_field, parse_envelope, run_bin_in, str_field};
-use archsig_ir::{WireJson, parse_wire_json};
+use archsig_ir::{WireJson, WireJsonExt, parse_wire_json};
 
 type TRes<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -686,6 +686,66 @@ archmap M using App {
         out_ead.exit_code, 1,
         "step depending via after on width-excluded step must be refuted (1), got {}: {}",
         out_ead.exit_code, out_ead.stdout
+    );
+
+    // --- Round-4 F-1: 無向ステップ群の一部のみ幅超過 / 除外after依存+独立ステップ -> Refuted (1) ---
+    let ws_r4_f1 = TempWs::new("i7012_r4_f1")?;
+    let law_r4_f1 = r#"
+law L using App {
+  migration partial_wide(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 1;
+    step s1 changes [a.x] cost 1 width 2;
+    step s2 changes [a.y] cost 1 width 1;
+  }
+  migration excluded_after_plus_indep(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 1;
+    step s1 changes [a.x] cost 1 width 2;
+    step s2 changes [a.y] cost 1 width 1 after s1;
+    step s3 changes [a.z] cost 1 width 1;
+  }
+}
+"#;
+    ws_r4_f1.setup_ws(sch_xyz, law_r4_f1, map_xyz)?;
+    for mig in ["L.partial_wide", "L.excluded_after_plus_indep"] {
+        let out = run_bin_in(&ws_r4_f1.root, &["compose", "--migrate", mig, "--no-cache"])?;
+        assert_eq!(
+            out.exit_code, 1,
+            "{mig} must be refuted (1) rather than dropping inadmissible undirected step, got {}: {}",
+            out.exit_code, out.stdout
+        );
+        let resp = parse_envelope(&out)?;
+        assert_eq!(str_field(&resp, "verdict")?, "refuted");
+        assert!(arr_field(&resp, "candidates")?.is_empty());
+    }
+
+    // --- Round-4 F-2: 非保存反証 + 欠測 + コレクション forall 混在でも evidence.json の open_domain が上書きされない ---
+    let ws_r4_f2 = TempWs::new("i7012_r4_f2")?;
+    let law_r4_f2 = r#"
+law L using App {
+  invariant required open_fail(a: Account) { not (forall x: Account . x.busy >= 0) }
+  invariant required missing_with_col(a: Account) { a.opt and (forall y in [a] . y.busy > 0) }
+}
+"#;
+    ws_r4_f2.setup_ws(sch_opt, law_r4_f2, map_f1a)?;
+    let out_r4_f2 = run_bin_in(
+        &ws_r4_f2.root,
+        &["verify", "--snapshot", "s1", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_r4_f2.exit_code, 2,
+        "mixed unpreserved refutation + missing contingent must return undetermined (2), got {}: {}",
+        out_r4_f2.exit_code, out_r4_f2.stdout
+    );
+    let resp_r4_f2 = parse_envelope(&out_r4_f2)?;
+    let ev_rel = str_field(&resp_r4_f2, "evidence_ref")?;
+    let ev_text = std::fs::read_to_string(ws_r4_f2.root.join(ev_rel))?;
+    let ev_doc = parse_wire_json(ev_text.as_bytes())?;
+    let ev_compact = ev_doc.to_canonical_json_line();
+    assert!(
+        ev_compact.contains("\"all_covered\":false") && ev_compact.contains("App.Account"),
+        "evidence certificates.open_domain must preserve uncovered App.Account without overwrite: {ev_compact}"
     );
     Ok(())
 }
