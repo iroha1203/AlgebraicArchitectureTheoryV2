@@ -60,6 +60,11 @@ private theorem memberThreeValueNotUnit : ¬ IsUnit (twoThreeOriginalMemberProbe
   rw [show (-1 : ZMod 2) + -1 = 0 by decide] at mapped
   exact not_isUnit_zero mapped
 
+/-- The same signed original probe value is a unit over D(2) and a nonunit over D(3). -/
+theorem twoThreeOriginalMemberProbe_unit :
+    IsUnit (twoThreeOriginalMemberProbeValue 0) ∧ ¬ IsUnit (twoThreeOriginalMemberProbeValue 1) :=
+  ⟨memberTwoValueUnit, memberThreeValueNotUnit⟩
+
 /-- The authored unit condition has a coordinate-ring point reading the actual
 D(2) identification. It has no point reading the actual D(3) identification. -/
 theorem twoThreeAuthoredUnitLocus_members :
@@ -67,7 +72,7 @@ theorem twoThreeAuthoredUnitLocus_members :
       ¬ ∃ x, ((allowedMemberPoints 1) x).val = (originalFixedEndpoint 1).onSort SortName.state := by
   constructor
   · let a := (originalFixedEndpoint 0).onSort SortName.state
-    have h : IsUnit (twoThreeOriginalMemberProbeValue 0) := memberTwoValueUnit
+    have h : IsUnit (twoThreeOriginalMemberProbeValue 0) := twoThreeOriginalMemberProbe_unit.1
     let y : {α : (localUnframed 0).str.carrier SortName.state ≅
         (localUnframed 0).str.carrier SortName.state //
       (fun _ : Fin 1 => endpointPolynomialProbeValue α
@@ -84,6 +89,6 @@ theorem twoThreeAuthoredUnitLocus_members :
   · rintro ⟨x, hx⟩
     have h := ((allowedMemberPoints 1) x).property.2 0
     rw [memberUnitCondition, MvPolynomial.aeval_X, hx] at h
-    exact memberThreeValueNotUnit h
+    exact twoThreeOriginalMemberProbe_unit.2 h
 
 end SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
