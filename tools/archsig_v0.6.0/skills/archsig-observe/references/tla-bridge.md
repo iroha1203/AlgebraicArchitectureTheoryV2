@@ -4,7 +4,7 @@ For `when`-guarded state transitions (`operation`) and concurrent interleaving r
 
 ## 1. Detecting Guarded Transitions and Exportable Subset
 
-Running `verify --all-words` on a `when`-guarded `operation` fails closed with `undetermined` (exit `2`, code `guarded_operation_requires_model_check`) and suggests `run_tla` (`tla export`). Before exporting, confirm your target module satisfies the exportable subset (violations stop cleanly with exit `65` or `69`):
+Running `verify --all-words` on an `operation` whose `when` guard or control branch depends on numeric or unbounded values (e.g., `x > 0`, `d >= 1`) fails closed with `undetermined` (exit `2`, code `guarded_operation_requires_model_check`) and suggests `run_tla` (`tla export`), whereas purely finite-control guards (`Bool`/finite `data` enums with polynomial numeric updates) are decided directly by `verify --all-words`. Before exporting to TLA+, confirm your target module satisfies the exportable subset (violations stop cleanly with exit `65` or `69`):
 
 | Item | Exportable Requirement | Failure Code / Exit |
 | --- | --- | --- |

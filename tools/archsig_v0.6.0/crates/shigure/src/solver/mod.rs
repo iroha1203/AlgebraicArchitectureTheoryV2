@@ -87,6 +87,8 @@ mod robustness_reading;
 mod robustness_symbolic;
 mod robustness_universal;
 mod safe_scheme;
+mod safe_scheme_control;
+mod safe_scheme_control_eval;
 mod safe_scheme_eval;
 mod safe_scheme_field;
 mod safe_scheme_z;
@@ -173,6 +175,8 @@ mod tests_robustness;
 mod tests_robustness_extra;
 #[cfg(test)]
 mod tests_safe_scheme;
+#[cfg(test)]
+mod tests_safe_scheme_control;
 #[cfg(test)]
 mod tests_transfer;
 #[cfg(test)]

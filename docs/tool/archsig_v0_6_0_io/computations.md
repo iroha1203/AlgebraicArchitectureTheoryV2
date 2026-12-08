@@ -36,7 +36,7 @@
 | --- | --- | --- | --- |
 | 対象スロット全観測済み・通常式 | **基本 Evaluator ＋ 開領域 `open_domain` 検査** | 型付き評価、全称展開、具体的反例とソース位置の抽出。さらにコレクション/所有 `forall` と型全体 `forall x: E`（ファイバー条件付きを含み、フィルタ対象型個体が 0 件時は当該対象型の無条件 `complete` を要求）の `.archmap` `complete` 網羅を SHIGURE `OpenDomainSpec` で検証し、反例時は `refuted` 保存、未網羅時は過大一般化せず `undetermined`（`unobserved_dependency`）＋ `archsig record --complete ... --origin <origin>` を返却 | 欠測または `complete` 未網羅 → `unobserved_dependency` + `plan-obs --from <handle>` / `record --complete`；列挙上限超過 → `resource_limit_exceeded` + `adjust_limit` |
 | 欠測スロット（`missing`）を含む対象 | **`partial`（三値論理・超評価・アフィン制限・4 量化階層）** | 明示不在（`none`）と未観測の分離、強 Kleene 三値評価、超評価/アフィン正規化比較、既存観測矛盾時の極小不整合集合（MUS）抽出、`quantifier_spec`（$E/U/G/Q$ および $G \iff U \wedge Q$ 検証・必要スロット極小横断集合）および `open_domain` / `affine_restriction` 接続 | 非対応補完クラス → `unsupported_completion_class` |
-| `--all-words`（無ガード全域多項式 `operation` + `invariant`） | **`safe_scheme`** | 対象エンティティ（`--entity`、単一時は自動選択）の無ガード多項式 `operation` 群（追加スカラー引数は記号変数、または `--param-val` で固定）と `invariant`（既定は全 `required`、`--target` で絞込可）から引き戻しイデアル昇鎖 $I_0 \subseteq I_1 \subseteq \dots$ を構成し、安定語長 $m_0$・最大安全状態スキーム（非被約保持）・閉包恒等式・最短反例語を算出。`--dual-probe` 指定時は基点スナップショット上の双対数接プローブ（$a + b\varepsilon, \varepsilon^2 = 0$）を実行 | `when` ガード付き操作あり → `guarded_operation_requires_model_check` + `next_action: tla export`；非単項 `Z` 有理分母補因子 → `unsupported_coeff_ring` |
+| `--all-words`（無ガード全域多項式、または有限制御ガード付き区分多項式 `operation` + `invariant`） | **`safe_scheme`**（単一位置／有限制御位置直積昇鎖） | 対象エンティティ（`--entity`、単一時は自動選択）の `operation` 群と `invariant` 群を静的分類する。(a) 無ガード全域多項式操作、および (b) `when`・分岐・離散遷移が有限制御型（`Unit`/`Bool`/非再帰有限 `data`/`Option`/タプル）のみで閉じ数値更新・不変条件等式が多項式である有限制御区分多項式操作系では、制御位置直積 $C$（`|C| <= max_enum_points`）上の直積加群 $\bigoplus_{c \in C} R[x]$ で引き戻し昇鎖 $I_{c,0} \subseteq I_{c,1} \subseteq \dots$（記号的スカラー引数は引数単項式スライス展開）を計算し、安定語長 $m_0$・各制御位置の最大安全スキーム（非被約保持）・全制御位置×遷移の閉包恒等式・最短反例操作列（実コード行範囲と元式上の順方向再評価検算付き）を算出する。`--dual-probe` 指定時は双対数接プローブ（$a + b\varepsilon, \varepsilon^2 = 0$）を実行 | 数値変数・無限型依存 `when`/分岐（命題24.7型）→ `guarded_operation_requires_model_check` + `next_action: tla export`；`|C| > max_enum_points` → `resource_limit_exceeded` + `adjust_limit`；非単項 `Z` 有理分母補因子 → `unsupported_coeff_ring` |
 | `--closed-scope --expose P1,P2,... --change C`（閉部分観測・外部未読） | **`open_repair`（不能証拠・非恒等輸送・周囲引き戻し）** | 複数エンティティ引数および閉局所 `expose` パッチ被覆から線形等式群の 2 次元セル複体（係数比・符号反転から導出する非恒等輸送 $\rho_e \neq 1$、および局所対象外の `required invariant` から導出する周囲拡張 `ambient_extension`）を構成し、双対汎関数 $\lambda$（$\lambda d^1 = 0, \lambda(\delta)=1$）・周囲引き戻し検証（`ambient_pullback_verified`）・外部反例・独立再評価・1-based `locations` を算出 | 非体係数（`Z`）→ `unsupported_coeff_ring`；非線形/境界漏れ → `applicability_condition_not_met` |
 
 ### 2.2 `solve`（修復・変更パラメータ探索・最適化・障害診断・将来要求耐性）
@@ -95,7 +95,7 @@
 
 ### 3.1 判定不能理由コード一覧（全 26 種）
 1. `unobserved_dependency`: 未観測スロット（`missing`）または語長不足への依存。不足スロット一覧を必須添付。
-2. `guarded_operation_requires_model_check`: ガード付き `operation` に対する `--all-words` 要求（`tla export` を案内）。
+2. `guarded_operation_requires_model_check`: 数値変数や無限型に依存するガード・制御分岐付き `operation`（命題24.7型）に対する `--all-words` 要求（`tla export` を案内；有限制御型のみで閉じる区分多項式系は単体決定可）。
 3. `nonlinear_point_existence_out_of_scope`: `Q` / `Z` 上の一般非線形多項式に対する有理点／整数点存在判定。
 4. `integer_inequality_out_of_scope`: `Z` 上の線形不等式修復。
 5. `rational_change_quantification`: 有理半空間核で展開不能な無限量化。

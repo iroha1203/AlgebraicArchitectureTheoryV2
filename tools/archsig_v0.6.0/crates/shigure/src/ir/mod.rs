@@ -246,8 +246,9 @@ pub use robustness::{
     RationalFiberProbe, RobustnessTaskSpec,
 };
 pub use safe_scheme::{
-    CheckedSafeSchemeTask, SafeSchemeDualStateSpec, SafeSchemeInitialStateSpec, SafeSchemeLawSpec,
-    SafeSchemeOpSpec, SafeSchemeTaskSpec, validate_safe_scheme_task,
+    CheckedSafeSchemeTask, SafeSchemeControlLocationSpec, SafeSchemeControlTransitionSpec,
+    SafeSchemeDualStateSpec, SafeSchemeInitialStateSpec, SafeSchemeLawSpec, SafeSchemeOpSpec,
+    SafeSchemeTaskSpec, validate_safe_scheme_task,
 };
 pub use term::{CoeffDomain, PolyExpr, ScalarLit};
 pub use transfer::{
