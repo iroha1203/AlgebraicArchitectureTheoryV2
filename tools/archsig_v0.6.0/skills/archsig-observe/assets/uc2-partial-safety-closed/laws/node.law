@@ -2,7 +2,7 @@ law NodeRules using NodeSchema {
   view total_xy(n: Node): Q = n.x + n.y;
 
   expose api(n: Node) {
-    reads n.x;
+    reads n.x, n.y;
     observe_cost n.y = 2;
   }
 

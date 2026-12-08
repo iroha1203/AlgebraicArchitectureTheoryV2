@@ -27,6 +27,7 @@ pub(crate) struct DecomposedRepairArgs<'a> {
     pub effective_targets: &'a [String],
     pub bindings: &'a BTreeMap<String, (String, String)>,
     pub when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    pub scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     pub fixed_views: &'a [FixedViewBaseline<'a>],
     pub slots: &'a [AllowedSlotChoice],
     pub max_pts: usize,
@@ -225,8 +226,15 @@ fn evaluate_component_candidate(
                     overlay: overlay.cloned(),
                     excluded_subjects: None,
                 };
-                match check_goal_exprs(args.ir, args.snap_id, args.ch, &gopts, None, args.control)?
-                {
+                match check_goal_exprs(
+                    args.ir,
+                    args.snap_id,
+                    args.ch,
+                    &gopts,
+                    None,
+                    args.scalar_env,
+                    args.control,
+                )? {
                     GoalCheck::True => {}
                     GoalCheck::False => return Ok(Err(None)),
                     GoalCheck::Unknown(ms) => {
@@ -255,6 +263,7 @@ fn evaluate_component_candidate(
                 args.ch,
                 &gopts,
                 local_when.as_deref(),
+                args.scalar_env,
                 args.control,
             )? {
                 GoalCheck::True => {}
@@ -798,6 +807,7 @@ fn verify_global_candidate(
         args.ch,
         &opts,
         args.when_active_tuples,
+        args.scalar_env,
         args.control,
     )? {
         GoalCheck::True => {}

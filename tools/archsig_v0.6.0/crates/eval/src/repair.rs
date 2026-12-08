@@ -6,7 +6,7 @@ use crate::overlay::SnapshotOverlay;
 use crate::repair_helpers::{
     FixedViewBaseline, add_rat, check_fixed_views_preserved, collect_effective_targets,
     collect_finite_entity_tuples, collect_finite_scalar_envs, collect_fixed_views,
-    evaluate_change_when, type_qname,
+    evaluate_change_when_with_scalar, type_qname,
 };
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, format_ir_value, normalize_value_for_type, values_equal,
@@ -177,39 +177,6 @@ pub fn solve_finite_repair_with_options(
         });
     }
 
-    let (when_active_tuples, when_missing) =
-        evaluate_change_when(ir, &snap_id, ch, bindings, control)?;
-    if !when_missing.is_empty() {
-        return Ok(FiniteRepairOutcome {
-            change_qname: ch.qname.clone(),
-            snapshot_id: snap_id,
-            status: FiniteRepairStatus::Undetermined {
-                code: UndeterminedCode::UnobservedDependency,
-                detail: format!(
-                    "change `{}` `when` guard depends on unobserved slot(s)",
-                    ch.qname
-                ),
-                missing_slots: when_missing,
-            },
-        });
-    }
-    if let Some(active) = &when_active_tuples
-        && active.is_empty()
-    {
-        return Ok(FiniteRepairOutcome {
-            change_qname: ch.qname.clone(),
-            snapshot_id: snap_id.clone(),
-            status: FiniteRepairStatus::Undetermined {
-                code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!(
-                    "change `{}` `when` guard does not hold for any subject tuple in `{snap_id}`",
-                    ch.qname
-                ),
-                missing_slots: BTreeSet::new(),
-            },
-        });
-    }
-
     let effective_targets = collect_effective_targets(ir, ch, targets)?;
     let (fixed_views, view_missing) = collect_fixed_views(ir, &snap_id, ch, control)?;
     if !view_missing.is_empty() {
@@ -233,25 +200,150 @@ pub fn solve_finite_repair_with_options(
         .clone()
         .unwrap_or_else(|| IrRat::new(1.into(), 1.into()));
 
-    let slots = match collect_finite_allow_slots(AllowSlotsArgs {
-        ir,
-        snap_id: &snap_id,
-        ch,
-        fixed_slots: &fixed_slots,
-        active_when_tuples: when_active_tuples.as_deref(),
-        bindings,
-        default_cost: &default_cost,
-        control,
-    })? {
-        AllowSlotsResult::Ready(s) => s,
-        AllowSlotsResult::Undetermined {
-            code,
-            detail,
-            missing_slots,
-        } => {
+    let has_scalar_params = ch.params.iter().any(|(_, pty)| type_qname(pty).is_none());
+    let scalar_envs = if has_scalar_params {
+        collect_finite_scalar_envs(ir, &snap_id, ch, control)?
+    } else {
+        vec![BTreeMap::new()]
+    };
+    if scalar_envs.is_empty() {
+        return Ok(FiniteRepairOutcome {
+            change_qname: ch.qname.clone(),
+            snapshot_id: snap_id,
+            status: FiniteRepairStatus::Refuted {
+                detail: format!("change `{}` has empty finite parameter domain", ch.qname),
+            },
+        });
+    }
+
+    let max_pts = ir.limits.max_enum_points;
+    let mut all_solutions: Vec<FiniteRepairSolution> = Vec::new();
+    let mut first_undet: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
+    let mut any_when_active = false;
+    let mut any_allow_slots = false;
+
+    for senv in &scalar_envs {
+        let senv_opt = if has_scalar_params { Some(senv) } else { None };
+        let (when_active_tuples, when_missing) =
+            evaluate_change_when_with_scalar(ir, &snap_id, ch, bindings, senv, control)?;
+        if !when_missing.is_empty() {
+            if first_undet.is_none() {
+                first_undet = Some((
+                    UndeterminedCode::UnobservedDependency,
+                    format!(
+                        "change `{}` `when` guard depends on unobserved slot(s)",
+                        ch.qname
+                    ),
+                    when_missing,
+                ));
+            }
+            continue;
+        }
+        if let Some(active) = &when_active_tuples
+            && active.is_empty()
+        {
+            continue;
+        }
+        any_when_active = true;
+
+        let slots = match collect_finite_allow_slots(AllowSlotsArgs {
+            ir,
+            snap_id: &snap_id,
+            ch,
+            fixed_slots: &fixed_slots,
+            active_when_tuples: when_active_tuples.as_deref(),
+            scalar_env: senv_opt,
+            bindings,
+            default_cost: &default_cost,
+            control,
+        })? {
+            AllowSlotsResult::Ready(s) => s,
+            AllowSlotsResult::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            } => {
+                if first_undet.is_none() {
+                    first_undet = Some((code, detail, missing_slots));
+                }
+                continue;
+            }
+        };
+        if slots.is_empty() {
+            continue;
+        }
+        any_allow_slots = true;
+
+        let total_cartesian = slots
+            .iter()
+            .try_fold(1usize, |acc, s| acc.checked_mul(s.choices.len()))
+            .unwrap_or(usize::MAX);
+        if total_cartesian > max_pts {
+            let dec = crate::repair_decomp::solve_decomposed_finite_repair(
+                crate::repair_decomp::DecomposedRepairArgs {
+                    ir,
+                    snap_id: &snap_id,
+                    ch,
+                    effective_targets: &effective_targets,
+                    bindings,
+                    when_active_tuples: when_active_tuples.as_deref(),
+                    scalar_env: senv_opt,
+                    fixed_views: &fixed_views,
+                    slots: &slots,
+                    max_pts,
+                    max_candidates: options.max_candidates,
+                    control,
+                },
+            )?;
+            match dec.status {
+                FiniteRepairStatus::Established { solutions, .. } => {
+                    all_solutions.extend(solutions);
+                }
+                FiniteRepairStatus::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                } => {
+                    if first_undet.is_none() {
+                        first_undet = Some((code, detail, missing_slots));
+                    }
+                }
+                FiniteRepairStatus::Refuted { .. } => {}
+            }
+            continue;
+        }
+
+        let mut rctx = RepairSearchCtx {
+            ir,
+            snap_id: &snap_id,
+            ch,
+            targets: &effective_targets,
+            bindings,
+            when_active_tuples: when_active_tuples.as_deref(),
+            scalar_env: senv_opt,
+            fixed_views: &fixed_views,
+            slots: &slots,
+            max_pts,
+            control,
+            visited_count: 0,
+            valid_solutions: Vec::new(),
+            saw_undetermined: None,
+        };
+        let mut current: BTreeMap<(String, String), (IrValue, IrRat, bool)> = BTreeMap::new();
+        enumerate_repairs(&mut rctx, 0, &mut current)?;
+        all_solutions.extend(rctx.valid_solutions);
+        if first_undet.is_none()
+            && let Some(u) = rctx.saw_undetermined
+        {
+            first_undet = Some(u);
+        }
+    }
+
+    if all_solutions.is_empty() {
+        if let Some((code, detail, missing_slots)) = first_undet {
             return Ok(FiniteRepairOutcome {
                 change_qname: ch.qname.clone(),
-                snapshot_id: snap_id,
+                snapshot_id: snap_id.clone(),
                 status: FiniteRepairStatus::Undetermined {
                     code,
                     detail,
@@ -259,69 +351,28 @@ pub fn solve_finite_repair_with_options(
                 },
             });
         }
-    };
-    if slots.is_empty() {
-        return Ok(FiniteRepairOutcome {
-            change_qname: ch.qname.clone(),
-            snapshot_id: snap_id,
-            status: FiniteRepairStatus::Undetermined {
-                code: UndeterminedCode::FiniteEnumerationOutOfScope,
-                detail: format!("change `{}` exposes no finite mutable slots", ch.qname),
-                missing_slots: BTreeSet::new(),
-            },
-        });
-    }
-
-    let max_pts = ir.limits.max_enum_points;
-    let total_cartesian = slots
-        .iter()
-        .try_fold(1usize, |acc, s| acc.checked_mul(s.choices.len()))
-        .unwrap_or(usize::MAX);
-    if total_cartesian > max_pts {
-        return crate::repair_decomp::solve_decomposed_finite_repair(
-            crate::repair_decomp::DecomposedRepairArgs {
-                ir,
-                snap_id: &snap_id,
-                ch,
-                effective_targets: &effective_targets,
-                bindings,
-                when_active_tuples: when_active_tuples.as_deref(),
-                fixed_views: &fixed_views,
-                slots: &slots,
-                max_pts,
-                max_candidates: options.max_candidates,
-                control,
-            },
-        );
-    }
-    let mut rctx = RepairSearchCtx {
-        ir,
-        snap_id: &snap_id,
-        ch,
-        targets: &effective_targets,
-        bindings,
-        when_active_tuples: when_active_tuples.as_deref(),
-        fixed_views: &fixed_views,
-        slots: &slots,
-        max_pts,
-        control,
-        visited_count: 0,
-        valid_solutions: Vec::new(),
-        saw_undetermined: None,
-    };
-    let mut current: BTreeMap<(String, String), (IrValue, IrRat, bool)> = BTreeMap::new();
-    enumerate_repairs(&mut rctx, 0, &mut current)?;
-    let mut valid_solutions = rctx.valid_solutions;
-
-    if valid_solutions.is_empty() {
-        if let Some((code, detail, missing_slots)) = rctx.saw_undetermined {
+        if !any_when_active {
             return Ok(FiniteRepairOutcome {
                 change_qname: ch.qname.clone(),
-                snapshot_id: snap_id,
+                snapshot_id: snap_id.clone(),
                 status: FiniteRepairStatus::Undetermined {
-                    code,
-                    detail,
-                    missing_slots,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!(
+                        "change `{}` `when` guard does not hold for any subject tuple in `{snap_id}`",
+                        ch.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                },
+            });
+        }
+        if !any_allow_slots {
+            return Ok(FiniteRepairOutcome {
+                change_qname: ch.qname.clone(),
+                snapshot_id: snap_id.clone(),
+                status: FiniteRepairStatus::Undetermined {
+                    code: UndeterminedCode::FiniteEnumerationOutOfScope,
+                    detail: format!("change `{}` exposes no finite mutable slots", ch.qname),
+                    missing_slots: BTreeSet::new(),
                 },
             });
         }
@@ -334,7 +385,20 @@ pub fn solve_finite_repair_with_options(
         });
     }
 
-    valid_solutions.sort_by(|a, b| a.total_cost.cmp_math(&b.total_cost));
+    all_solutions.sort_by(|a, b| {
+        a.total_cost
+            .cmp_math(&b.total_cost)
+            .then_with(|| a.assignments.cmp(&b.assignments))
+    });
+    let mut valid_solutions: Vec<FiniteRepairSolution> = Vec::with_capacity(all_solutions.len());
+    for sol in all_solutions {
+        if !valid_solutions
+            .iter()
+            .any(|prev| prev.assignments == sol.assignments)
+        {
+            valid_solutions.push(sol);
+        }
+    }
     let mut minimal_scopes = compute_minimal_scopes(&valid_solutions);
     minimal_scopes.sort();
     minimal_scopes.dedup();
@@ -372,6 +436,7 @@ pub(crate) struct AllowSlotsArgs<'a> {
     pub(crate) ch: &'a IrChange,
     pub(crate) fixed_slots: &'a BTreeSet<(String, String)>,
     pub(crate) active_when_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    pub(crate) scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     pub(crate) bindings: &'a BTreeMap<String, (String, String)>,
     pub(crate) default_cost: &'a IrRat,
     pub(crate) control: Option<&'a Control>,
@@ -393,13 +458,21 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
         ch,
         fixed_slots,
         active_when_tuples,
+        scalar_env,
         bindings,
         default_cost,
         control,
     } = args;
     let snap = &ir.object_model.snapshots[snap_id];
     let mut slot_map: BTreeMap<(String, String), AllowedSlotChoice> = BTreeMap::new();
-    let scalar_envs = collect_finite_scalar_envs(ir, snap_id, ch, control)?;
+    let owned_scalar_envs;
+    let scalar_envs: &[BTreeMap<String, IrValue>] = match scalar_env {
+        Some(se) => std::slice::from_ref(se),
+        None => {
+            owned_scalar_envs = collect_finite_scalar_envs(ir, snap_id, ch, control)?;
+            &owned_scalar_envs
+        }
+    };
     let owned_tuples;
     let entity_tuples: &[BTreeMap<String, IrValue>] = match active_when_tuples {
         Some(t) => t,
@@ -457,7 +530,7 @@ pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult
             };
             let key = (sid.clone(), field.clone());
             let mut choices = Vec::new();
-            for senv in &scalar_envs {
+            for senv in scalar_envs {
                 let mut env = BTreeMap::new();
                 for (k, v) in senv {
                     env.insert(k.clone(), EvalVal::Known(v.clone()));
@@ -529,6 +602,7 @@ struct RepairSearchCtx<'a> {
     targets: &'a [String],
     bindings: &'a BTreeMap<String, (String, String)>,
     when_active_tuples: Option<&'a [BTreeMap<String, IrValue>]>,
+    scalar_env: Option<&'a BTreeMap<String, IrValue>>,
     fixed_views: &'a [FixedViewBaseline<'a>],
     slots: &'a [AllowedSlotChoice],
     max_pts: usize,
@@ -609,6 +683,7 @@ fn enumerate_repairs(
             rctx.ch,
             &opts,
             rctx.when_active_tuples,
+            rctx.scalar_env,
             rctx.control,
         )? {
             GoalCheck::True => {}
@@ -694,6 +769,7 @@ pub(crate) fn check_goal_exprs(
     ch: &IrChange,
     opts: &VerifyEvalOptions,
     when_active_tuples: Option<&[BTreeMap<String, IrValue>]>,
+    scalar_env: Option<&BTreeMap<String, IrValue>>,
     control: Option<&Control>,
 ) -> EvalResult<GoalCheck> {
     if ch.goal_exprs.is_empty() {
@@ -717,10 +793,15 @@ pub(crate) fn check_goal_exprs(
                 ctl.checkpoint(Checkpoint::FiniteIteration)
                     .map_err(|s| EvalError::interrupted(s, "goal check cancelled"))?;
             }
-            let env: BTreeMap<String, EvalVal> = tup
+            let mut env: BTreeMap<String, EvalVal> = tup
                 .iter()
                 .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
                 .collect();
+            if let Some(se) = scalar_env {
+                for (k, v) in se {
+                    env.insert(k.clone(), EvalVal::Known(v.clone()));
+                }
+            }
             let mut trace = EvalTrace::default();
             for g in &ch.goal_exprs {
                 match eval_expr(&ctx, g, &env, &mut trace, 0)? {
@@ -778,7 +859,13 @@ pub(crate) fn check_goal_exprs(
         }
         domains.push((pname.clone(), matches));
     }
-    let mut env = BTreeMap::new();
+    let mut env: BTreeMap<String, EvalVal> = scalar_env
+        .map(|se| {
+            se.iter()
+                .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+                .collect()
+        })
+        .unwrap_or_default();
     check_goal_tuples(&ctx, &domains, 0, &ch.goal_exprs, &mut env, control)
 }
 

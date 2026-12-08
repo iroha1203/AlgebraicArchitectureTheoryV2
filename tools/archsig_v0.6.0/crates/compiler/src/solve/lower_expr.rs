@@ -1,8 +1,8 @@
 //! `solve` 用 IR 式・ガード・制約式低下ヘルパー。
 
 use crate::poly_lower::{
-    PolyLowerEnv, PolyLowerError, expr_to_poly, int_to_scalar, provenance_to_source_ref,
-    scalar_from_typed_ir_value,
+    PolyLowerEnv, PolyLowerError, build_view_sub_env, expr_to_poly, int_to_scalar,
+    provenance_to_source_ref, scalar_from_typed_ir_value,
 };
 use crate::solve::lower::{LoweredConstraint, SolveLowerOutcome};
 pub(crate) use crate::solve::lower_scan::{MutableScanCtx, expr_touches_mutable_or_search};
@@ -114,6 +114,25 @@ pub(crate) fn lower_constraint_formula(
                 locations: acc.locs.clone(),
             }),
         },
+        TypedExprKind::ViewCall { view_qname, args } => {
+            let Some(view) = env.ir.visibility_cover.views.get(view_qname) else {
+                return Some(SolveLowerOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("view `{view_qname}` not found"),
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                });
+            };
+            match build_view_sub_env(view, args, env, depth) {
+                Ok(sub) => lower_constraint_formula(&view.body, &sub, acc, control, depth + 1),
+                Err(e) => Some(SolveLowerOutcome::Undetermined {
+                    code: map_poly_lower_code(&e),
+                    detail: e.message(),
+                    missing_slots: BTreeSet::new(),
+                    locations: acc.locs.clone(),
+                }),
+            }
+        }
         _ => {
             if !expr_touches_mutable_or_search(
                 expr,

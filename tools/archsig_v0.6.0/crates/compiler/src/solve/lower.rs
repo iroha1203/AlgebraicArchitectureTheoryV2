@@ -115,7 +115,7 @@ pub fn lower_solve_problem(
             entity_params.push((pname.clone(), pty.clone()));
         } else if matches!(pty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)) {
             search_vars.push(pname.clone());
-        } else if is_discrete_finite_ty(pty) {
+        } else if is_discrete_finite_ty(pty, ir) {
             raw_discrete.push((pname.clone(), pty.clone()));
         } else {
             return Ok(SolveLowerOutcome::Undetermined {
@@ -403,7 +403,7 @@ pub fn lower_solve_problem(
                 _ => &subj.provenance,
             };
             let key = (sid.clone(), field.clone());
-            if is_discrete_finite_ty(&fty) && !branches.is_empty() {
+            if is_discrete_finite_ty(&fty, ir) && !branches.is_empty() {
                 discrete_mutable_fields.insert((subj.type_qname.clone(), field.clone()));
                 let dctx = DiscreteSlotEvalCtx {
                     ir,

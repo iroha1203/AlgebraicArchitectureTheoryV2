@@ -125,7 +125,7 @@ schema S version 1 {
 law R using S {
   view total_x(n: Node): Q = n.x + n.y;
   expose api(n: Node) {
-    reads n.x;
+    reads n.x, n.y;
     observe_cost n.y = 2;
   }
   invariant required check_xy(n: Node) {

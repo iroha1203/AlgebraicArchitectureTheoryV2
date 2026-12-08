@@ -18,9 +18,9 @@ pub(crate) mod safe_scheme_control_spec;
 pub(crate) mod safe_scheme_control_specialize;
 
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,
+    CompileCtx, ComputeOutcomeArgs, EvalErrorHandleArgs, build_limit_actions_from_code,
     default_next_actions_for_undetermined, eval_err_to_ir, finalize_compute_outcome,
-    finalize_interrupted, make_cache_key, try_load_cached_compute,
+    finalize_interrupted, handle_eval_error, make_cache_key, try_load_cached_compute,
 };
 use crate::verify::open_repair::run_verify_open_repair;
 use crate::verify::partial::run_verify_partial_with_jobs;
@@ -330,15 +330,18 @@ pub fn compile_and_run_verify_with_jobs(
 
     let eval_res = match eval_raw {
         Ok(r) => r,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return crate::shigure_bridge::finalize_interrupted(
+        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+            return handle_eval_error(
                 ctx,
-                "verify",
-                &canon,
-                signal,
-                detail,
-                vec![BackendKind::BasicEval],
-                WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                EvalErrorHandleArgs {
+                    command: "verify",
+                    canonical_args: &canon,
+                    cache_key: Some(&cache_key),
+                    snap_id: Some(&snap_id),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.clone()))]),
+                },
+                e,
             );
         }
         Err(e) => return Err(eval_err_to_ir(e)),
@@ -784,18 +787,21 @@ fn run_verify_eval_view(
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let out = match evaluate_view(ctx.ir, view_target, opts, Some(ctx.control)) {
         Ok(o) => o,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return crate::shigure_bridge::finalize_interrupted(
+        Err(e @ (EvalError::Interrupted { .. } | EvalError::Undetermined { .. })) => {
+            return handle_eval_error(
                 ctx,
-                "verify",
-                canon,
-                signal,
-                detail,
-                vec![BackendKind::BasicEval],
-                WireJson::obj([
-                    ("snapshot", WireJson::Str(snap_id.to_owned())),
-                    ("view", WireJson::Str(view_target.to_owned())),
-                ]),
+                EvalErrorHandleArgs {
+                    command: "verify",
+                    canonical_args: canon,
+                    cache_key,
+                    snap_id: Some(snap_id),
+                    backends_used: vec![BackendKind::BasicEval],
+                    inputs_doc: WireJson::obj([
+                        ("snapshot", WireJson::Str(snap_id.to_owned())),
+                        ("view", WireJson::Str(view_target.to_owned())),
+                    ]),
+                },
+                e,
             );
         }
         Err(e) => return Err(eval_err_to_ir(e)),

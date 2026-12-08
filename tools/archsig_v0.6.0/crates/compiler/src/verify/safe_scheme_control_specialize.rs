@@ -8,6 +8,9 @@ use archsig_ir::{
     TypedPatternKind, TypedQuantDomain, UnaryOp, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn inline_views_with_limit(
@@ -367,14 +370,21 @@ pub(super) fn typed_expr_to_ir_value(expr: &TypedExpr) -> Option<IrValue> {
         TypedExprKind::Bool(b) => Some(IrValue::Bool(*b)),
         TypedExprKind::String(s) => Some(IrValue::Str(s.clone())),
         TypedExprKind::Int(n) => Some(IrValue::Int(n.clone())),
-        TypedExprKind::Rat { num, den } => Some(IrValue::Rat(IrRat {
-            num: num.clone(),
-            den: den.clone(),
-        })),
-        TypedExprKind::Fp { value, modulus } => Some(IrValue::Fp {
-            value: value.clone(),
-            modulus: modulus.clone(),
-        }),
+        TypedExprKind::Rat { num, den } => Some(IrValue::Rat(IrRat::new(
+            num.clone(),
+            den.clone(),
+        ))),
+        TypedExprKind::Fp { value, modulus } => {
+            let norm = if modulus.is_zero() {
+                value.clone()
+            } else {
+                value.mod_floor(&BigInt::from(modulus.clone()))
+            };
+            Some(IrValue::Fp {
+                value: norm,
+                modulus: modulus.clone(),
+            })
+        }
         TypedExprKind::None => Some(IrValue::None),
         TypedExprKind::Some(inner) => {
             typed_expr_to_ir_value(inner).map(|v| IrValue::Some(Box::new(v)))
