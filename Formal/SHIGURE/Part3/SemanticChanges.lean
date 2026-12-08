@@ -722,5 +722,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientL
 import Formal.SHIGURE.Part3.SemanticChanges.CatPseudofunctorOfIsomorphismComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientPseudofunctor
 import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawCoefficientComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalOriginalExamples
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

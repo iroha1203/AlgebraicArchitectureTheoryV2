@@ -607,5 +607,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedProbeC
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedProbeCoefficientFiber
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedCoefficient
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalSheafPolynomialChangeTransport
 
 /-! # Admissible rules and conditional changes with fixed identification -/
