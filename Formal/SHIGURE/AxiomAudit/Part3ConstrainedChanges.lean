@@ -515,6 +515,11 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeInde
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentIdentityRecord
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGeneratorPins
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGateRejection
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalCandidateStrictIdentification
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalStrictEndpointComparison
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalStrictWholeReadback
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalStrictConditionalExistence
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentStrictUnitGate
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3482,7 +3487,15 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartPinFunctor,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityArrow_pin,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartCollapseArrow_pin_not_injective,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityEndpoint_rejected
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityEndpoint_rejected,
+  SHIGURE.ConstrainedChanges.candidateStrictPresentation_identification,
+  SHIGURE.ConstrainedChanges.strictEndpointComparison_displayed_identity,
+  SHIGURE.ConstrainedChanges.strictEndpointPresentation_recover_obj,
+  SHIGURE.ConstrainedChanges.strictEndpointPresentation_inverse_map_record,
+  SHIGURE.ConstrainedChanges.strictEvaluatedPresentation_recover_obj,
+  SHIGURE.ConstrainedChanges.strictEvaluatedPresentation_inverse_map_record,
+  SHIGURE.ConstrainedChanges.strictEvaluatedPresentation_exists_over,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.twoThreeIndependentStrictUnitGate_members
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
