@@ -1,4 +1,3 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateFramedCarrierGL
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateChartEndpoints
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples
 import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
@@ -109,7 +108,7 @@ private noncomputable def classifier :=
 /-- The two concrete marks give their independently preserving chart matrices. -/
 private noncomputable def separateMatrices (b : Bool) := classifier (mark b)
 
-/-- A rational scalar test distinguishes identity from the parameter sign. -/
+/-- An integral scalar test distinguishes identity from the parameter sign. -/
 private theorem parameterSign_nontrivial : (𝟙 line : line ⟶ line) ≠ -𝟙 line := by
   intro equal
   let sections := (Scheme.ΓSpecIso (.of ℤ)).commRingCatIsoToRingEquiv
