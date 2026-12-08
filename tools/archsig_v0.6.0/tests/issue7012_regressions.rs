@@ -747,5 +747,42 @@ law L using App {
         ev_compact.contains("\"all_covered\":false") && ev_compact.contains("App.Account"),
         "evidence certificates.open_domain must preserve uncovered App.Account without overwrite: {ev_compact}"
     );
+
+    // --- Round-5 F-1: 量化子自身の束縛変数名がスナップショット subject と同名でも自己参照フィルタを誤解決しない ---
+    let ws_r5_f1 = TempWs::new("i7012_r5_f1")?;
+    let sch_self = r#"
+schema App version 1 {
+  entity Account "a" {
+    parent: Ref<Account> "p";
+    busy: Z "b";
+  }
+}
+"#;
+    let law_self = r#"
+law L using App {
+  invariant required self_ok(dummy: Account) {
+    forall acc: Ref<Account> . (acc.parent == acc) implies (acc.busy >= 0)
+  }
+}
+"#;
+    let map_self = r#"
+archmap M using App {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by sa {
+    subject acc: Account { parent = @s1/acc; busy = 1; }
+    complete Account where parent == acc by sa;
+  }
+}
+"#;
+    ws_r5_f1.setup_ws(sch_self, law_self, map_self)?;
+    let out_r5_f1 = run_bin_in(
+        &ws_r5_f1.root,
+        &["verify", "--snapshot", "s1", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_r5_f1.exit_code, 2,
+        "self-referential fiber filter `acc.parent == acc` must NOT resolve `acc` to snapshot subject; expected undetermined (2), got {}: {}",
+        out_r5_f1.exit_code, out_r5_f1.stdout
+    );
     Ok(())
 }

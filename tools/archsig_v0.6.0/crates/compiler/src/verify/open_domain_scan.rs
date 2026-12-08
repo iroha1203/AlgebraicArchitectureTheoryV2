@@ -105,8 +105,12 @@ fn collect_quantifiers_with_polarity(
                     }
                     TypedQuantDomain::Type(ty) => {
                         if let Some(type_qname) = entity_or_arrow_qname(ty) {
+                            let was_new = shadowed.insert(var.clone());
                             let filter =
                                 extract_fiber_filter(snap, inv, var, *kind, body, shadowed);
+                            if was_new {
+                                shadowed.remove(var);
+                            }
                             out.push(OpenQuantKind::TypeWide { type_qname, filter });
                         }
                     }

@@ -561,6 +561,18 @@ fn finalize_partial_result(
                         Some(prev) => report.merge_uncovered(prev),
                         None => report,
                     };
+                    if !missing_slot_entries.is_empty() && !acc.next_actions.iter().any(|a| {
+                        matches!(
+                            a,
+                            NextAction::RunCommand { command, .. } if command.contains("plan-obs")
+                        )
+                    }) {
+                        acc.next_actions.push(NextAction::RunCommand {
+                            command: "archsig plan-obs --from <handle>".to_owned(),
+                            reason: "plan minimal observations to resolve missing dependencies"
+                                .to_owned(),
+                        });
+                    }
                     return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         snap_id,
@@ -572,6 +584,7 @@ fn finalize_partial_result(
                         vec![BackendKind::Partial],
                         missing_slot_entries,
                         acc.undet_findings,
+                        acc.next_actions,
                     );
                 }
                 crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {

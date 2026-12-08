@@ -413,6 +413,7 @@ pub fn compile_and_run_verify_with_jobs(
                         vec![BackendKind::BasicEval, BackendKind::Partial],
                         Vec::new(),
                         non_missing_undet_findings,
+                        Vec::new(),
                     );
                 }
             }

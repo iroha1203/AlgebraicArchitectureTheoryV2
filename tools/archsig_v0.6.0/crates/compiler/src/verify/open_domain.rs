@@ -483,10 +483,11 @@ pub(crate) fn finalize_open_domain_undetermined(
         backends_used,
         missing_slots,
         Vec::new(),
+        Vec::new(),
     )
 }
 
-/// 他の未決 finding を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
+/// 他の未決 finding・推奨行動を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_open_domain_undetermined_with_extra(
     ctx: &CompileCtx<'_>,
@@ -499,6 +500,7 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     backends_used: Vec<BackendKind>,
     missing_slots: Vec<MissingSlot>,
     extra_findings: Vec<Finding>,
+    extra_next_actions: Vec<NextAction>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     certificates.insert(
         "open_domain".to_owned(),
@@ -508,7 +510,8 @@ pub(crate) fn finalize_open_domain_undetermined_with_extra(
     let summary = primary.title.clone();
     let mut findings = vec![primary];
     findings.extend(extra_findings);
-    let next_actions = open_report.build_next_actions(snap_id);
+    let mut next_actions = open_report.build_next_actions(snap_id);
+    next_actions.extend(extra_next_actions);
     let applicability_ok =
         extra_checks.iter().all(|c| c.passed) && open_report.checks.iter().all(|c| c.passed);
     extra_checks.extend(open_report.checks);
