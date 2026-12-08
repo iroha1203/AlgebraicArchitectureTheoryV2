@@ -12,6 +12,7 @@ open CategoryTheory Opposite TensorRealization
 
 section Total
 
+/-- Recover a total arrow by keeping its base map and inverting the row comparison on the fiber map. -/
 private def ordinaryTotalPreimage {J : Type j} [Category.{h} J]
     {F G : Jᵒᵖ ⥤ Cat.{v,u}} (α : F ⟶ G)
     (full : ∀ i, (α.app (op i)).toFunctor.FullyFaithful)
@@ -21,6 +22,7 @@ private def ordinaryTotalPreimage {J : Type j} [Category.{h} J]
   let cell := Cat.Hom.toNatIso ((NativeFixedReduct.ordinaryChange α).naturality H.base.op.toLoc)
   ⟨H.base, (full X.base).preimage (H.fiber ≫ cell.inv.app Y.fiber)⟩
 
+/-- Full faithfulness on every row gives full faithfulness for the induced map of total categories. -/
 private def ordinaryTotalFullyFaithful {J : Type j} [Category.{h} J]
     {F G : Jᵒᵖ ⥤ Cat.{v,u}} (α : F ⟶ G)
     (full : ∀ i, (α.app (op i)).toFunctor.FullyFaithful) :

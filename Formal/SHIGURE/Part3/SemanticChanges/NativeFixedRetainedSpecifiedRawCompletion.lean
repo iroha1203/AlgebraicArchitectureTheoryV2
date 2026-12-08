@@ -51,14 +51,17 @@ private theorem admitted_of_comap {X Y : Type u} [AddCommGroup X] [Module R X]
   rw [← commute, ← commute, q.apply_symm_apply, q.apply_symm_apply]
   exact same
 
+/-- A partial operation bundles an input submodule with the value map defined on it. -/
 private abbrev PartialSlot (X Y : Type u) [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] := Σ D : Submodule R X, D →ₗ[R] Y
 
+/-- Keep an admissible slot verbatim and supply the zero operation for an unavailable slot. -/
 private def completeSlot {X Y : Type u} [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] (p : PartialSlot (R := R) X Y) : PartialSlot (R := R) X Y := by
   classical
   exact if UniversallyInjective p.1.subtype then p else ⟨⊥, 0⟩
 
+/-- The completed domain inclusion stays injective under every scalar extension. -/
 private theorem completeSlot_admitted {X Y : Type u} [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] (p : PartialSlot (R := R) X Y) :
     UniversallyInjective (completeSlot p).1.subtype := by
@@ -70,6 +73,7 @@ private theorem completeSlot_admitted {X Y : Type u} [AddCommGroup X] [Module R 
     exact universallyInjective_of_retraction _ 0
       (LinearMap.ext fun x => Subtype.ext (show x.val = 0 from x.property).symm)
 
+/-- Read a partial slot along the input reindexing and the prescribed output change. -/
 private def pullSlot {X Y V W : Type u} [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] [AddCommGroup V] [Module R V]
     [AddCommGroup W] [Module R W] (e : X ≃ₗ[R] Y) (out : V →ₗ[R] W)
@@ -77,6 +81,7 @@ private def pullSlot {X Y V W : Type u} [AddCommGroup X] [Module R X]
   ⟨p.1.comap e.toLinearMap, out.comp (p.2.comp
     ((e.toLinearMap.comp (p.1.comap e.toLinearMap).subtype).codRestrict p.1 (fun z => z.property)))⟩
 
+/-- Equality of entire slots identifies their values on the same underlying input. -/
 private theorem slot_value_eq {X Y : Type u} [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] {p q : PartialSlot (R := R) X Y} (same : p = q)
     (a : p.1) (b : q.1) (input : a.val = b.val) : p.2 a = q.2 b := by

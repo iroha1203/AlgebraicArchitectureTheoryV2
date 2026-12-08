@@ -11,10 +11,12 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory
 
+/-- The strict original fiber of models on every raw primitive name. -/
 private abbrev fullPrimitiveFiber {k : Type u} [CommRing k] {K : Signature.{u}}
     (R : CommAlgCat.{u} k) (raw : TensorDomainStructure.Diagrams R K) :=
   (modelProperty (RawShared.presentation (k := k) K) R).ι.Fiber raw
 
+/-- An inadmissible primitive datum has an empty strict fiber, while its completion gives a specified model. -/
 private theorem completion_inhabits {k : Type u} [CommRing k] {K : Signature.{u}}
     (R : CommAlgCat.{u} k) (raw : TensorDomainStructure.Diagrams R K)
     (inadmissible : ¬ raw.AdmitsBaseChange) :

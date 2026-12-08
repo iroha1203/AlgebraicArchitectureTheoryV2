@@ -10,6 +10,7 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion
 
 open CategoryTheory Opposite TensorRealization
 
+/-- The identity comparison of the underlying object lies in the fiber when the data coincide. -/
 private theorem lift_identity_of_datum_eq {C D : Type*} [Category C] [Category D]
     {q : C ⥤ D} {a b : D} (same : a = b) {X Y : C} {f : X ⟶ Y}
     (lift : q.IsHomLift (𝟙 a) f) : q.IsHomLift (𝟙 b) f :=
