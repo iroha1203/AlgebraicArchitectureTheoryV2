@@ -10,6 +10,13 @@ A fiberwise equivalence given by the native primitive model-map API evaluates
 these data into the actual comma category. A comparison is a pair of model
 isomorphisms satisfying the original carrier square. Composition and inverse
 are inherited from the comma core after classifying all of its comparisons.
+
+## Implementation notes
+
+The induced category inherits composition and inverses from the actual
+comma core of Theorem 7.6. Defining Hom directly by pairs of primitive
+isomorphisms would require a second verification of those category laws.
+`comparisonHomEquiv` exposes the primitive pair and square on the inherited Hom.
 -/
 
 universe u v w h j

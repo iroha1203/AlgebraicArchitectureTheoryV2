@@ -7,6 +7,13 @@ import Mathlib.CategoryTheory.Groupoid.Discrete
 The chosen endpoints are equations in the actual model categories. A map
 of the fiber lies over the identity pair, which forces the entire native
 state arrow to stay fixed after transport.
+
+## Implementation notes
+
+The fiber is the actual strict fiber of the two endpoint projections in
+Theorem 7.6. Using just a discrete category on the native maps as the
+definition of the fiber would leave the endpoint condition unverified.
+The readout identifies the actual fiber with that discrete category.
 -/
 
 universe u v w h j

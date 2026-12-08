@@ -8,6 +8,13 @@ Both independent endpoint models lie in the existing native shared-reduct
 fibers. The original carrier family preserves the translated primitive
 equations and acts as identity on that shared reduct. Its comparison and
 strict endpoint fiber use the same original primitive carrier maps.
+
+## Implementation notes
+
+Both branches use the actual fixed-reduct pullback square of the original
+tensor realization. Defining a fixed translation from variable-sort maps alone
+would lose the complete shared reduction, which is used here to recover every
+original comparison and the strict fiber.
 -/
 
 universe u
@@ -58,7 +65,8 @@ def carrierSquare (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.
   ∀ s, (Y.state.val.val s).comp (a.hom.val.hom.onSort s) =
     (b.hom.val.hom.onSort (i.onSort s)).comp (X.state.val.val s)
 
-private theorem carrierSquare_iff (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.target) :
+/-- The original carrier equations hold exactly when the full native comparison square commutes. -/
+theorem carrierSquare_iff (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.target) :
     carrierSquare i left right kept R data X Y a b ↔
       a.hom ≫ readFixed Y.source Y.target Y.state =
         readFixed X.source X.target X.state ≫ (originalPullback).map b.hom := by
@@ -127,7 +135,8 @@ def carrierSquare (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.
   ∀ s, (Y.state.val.val s).comp (a.hom.val.hom.val s).hom =
     (b.hom.val.hom.val (i.program.onSort s)).hom.comp (X.state.val.val s)
 
-private theorem carrierSquare_iff (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.target) :
+/-- The original carrier equations hold exactly when the full native comparison square commutes. -/
+theorem carrierSquare_iff (X Y : mixed) (a : X.source ≅ Y.source) (b : X.target ≅ Y.target) :
     carrierSquare i left right program relations partials R data X Y a b ↔
       a.hom ≫ readFixed Y.source Y.target Y.state =
         readFixed X.source X.target X.state ≫ (originalPullback).map b.hom := by

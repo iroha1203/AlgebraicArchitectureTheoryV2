@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTransport
 
-/-! # Primitive maps in the whole native shared-reduct fiber -/
+/-! # Primitive maps in the whole native shared-reduct fiber
+## Implementation notes
+
+The construction keeps the fixed object and the equality from the original
+shared reduct in Construction 7.5, and reads its Hom via the primitive
+model-map equivalence. A new category of maps satisfying equations per sort
+would have to reconstruct the same whole reduct and its identity condition.
+-/
 
 universe u v w a b c d
 

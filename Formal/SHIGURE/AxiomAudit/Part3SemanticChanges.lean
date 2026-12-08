@@ -313,6 +313,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExampl
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedComparisonSquares
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2318,16 +2319,22 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.ComparisonGroupoid,
   SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.comparisonEquivalence,
   SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.carrierSquare,
+  SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.carrierSquare_iff,
   SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.comparisonHomEquiv,
   SHIGURE.SemanticChanges.TensorTheory.SharedPrimitiveChange.strictEndpointEquivalence,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.primitiveMapEquiv,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.ComparisonGroupoid,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.comparisonEquivalence,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.carrierSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.carrierSquare_iff,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.comparisonHomEquiv,
   SHIGURE.SemanticChanges.TensorTheory.Specified.SharedPrimitiveChange.strictEndpointEquivalence,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.shared_strict_original_map,
-  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.shared_distinct_variable_maps_no_strict_comparison
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.shared_distinct_variable_maps_no_strict_comparison,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.primitive_identity_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.primitive_identity_square_rejected,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.shared_identity_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.shared_identity_square_rejected
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

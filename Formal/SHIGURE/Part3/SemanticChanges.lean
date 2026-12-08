@@ -773,5 +773,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.TensorPrimitiveFixedComparisonExampl
 import Formal.SHIGURE.Part3.SemanticChanges.FixedPrimitiveCommaSharedReduct
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.TensorSharedPrimitiveFixedComparisonExamples
+import Formal.SHIGURE.Part3.SemanticChanges.SpecifiedTensorFixedComparisonSquares
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
