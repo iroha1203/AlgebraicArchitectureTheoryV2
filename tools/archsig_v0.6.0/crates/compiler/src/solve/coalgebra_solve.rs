@@ -65,7 +65,7 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
         return Ok(early);
     }
 
-    let combos = enumerate_indicator_combos(
+    let (combos, truncated) = enumerate_indicator_combos(
         &prob.discrete_params,
         &prob.domain,
         ctx.ir.limits.max_enum_points,
@@ -143,7 +143,7 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
             dctx,
             EstablishedArgs {
                 backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                has_freedom: has_freedom || collected_params.len() > 1,
+                has_freedom: has_freedom || collected_params.len() > 1 || truncated,
                 param_sets: collected_params,
                 certs,
                 findings: Vec::new(),
@@ -164,6 +164,29 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
             cache_key: dctx.cache_key,
             backends: vec![BackendKind::ShigureSolve],
             code,
+            detail,
+            acts,
+            inputs_doc: dctx.inputs_doc.clone(),
+        });
+    }
+
+    if truncated {
+        let detail = format!(
+            "discrete coalgebra branch enumeration truncated at max_enum_points={}",
+            ctx.ir.limits.max_enum_points
+        );
+        let acts = crate::shigure_bridge::build_limit_actions_from_code(
+            ctx.ir,
+            UndeterminedCode::ResourceLimitExceeded,
+            &detail,
+        );
+        return finalize_silence(SilenceArgs {
+            ctx,
+            change_qname: &prob.change_qname,
+            canon: dctx.canon,
+            cache_key: dctx.cache_key,
+            backends: vec![BackendKind::ShigureSolve],
+            code: UndeterminedCode::ResourceLimitExceeded,
             detail,
             acts,
             inputs_doc: dctx.inputs_doc.clone(),
@@ -225,15 +248,37 @@ fn try_coalgebra_global_empty(
                         ez.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                         iz.iter().map(lift_poly_z_to_q).collect::<Vec<_>>(),
                     ),
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return Ok(Some(finalize_interrupted(
+                            ctx,
+                            "solve",
+                            dctx.canon,
+                            signal,
+                            detail,
+                            vec![BackendKind::ShigureSolve],
+                            dctx.inputs_doc.clone(),
+                        )?));
+                    }
                     Err(_) => return Ok(None),
                 }
             } else {
                 match expand_q_polys(ctx, prob, dctx.bindings) {
                     Ok((eq, _, iq)) => (eq, iq),
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return Ok(Some(finalize_interrupted(
+                            ctx,
+                            "solve",
+                            dctx.canon,
+                            signal,
+                            detail,
+                            vec![BackendKind::ShigureSolve],
+                            dctx.inputs_doc.clone(),
+                        )?));
+                    }
                     Err(_) => return Ok(None),
                 }
             };
-            if let Ok(Ok(res)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+            match run_shigure_guarded(ctx.ir, ctx.control, || {
                 check_coalgebra_global_emptiness_q(
                     &eqs_q,
                     &invs_q,
@@ -241,47 +286,74 @@ fn try_coalgebra_global_empty(
                     dctx.var_order,
                     &limits,
                 )
-            }) && res.is_empty
-            {
-                let wit = WireJson::obj([
-                    (
-                        "kind",
-                        WireJson::Str("coalgebra_global_emptiness".to_owned()),
-                    ),
-                    ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
-                    (
-                        "witness",
-                        res.empty_witness
-                            .as_ref()
-                            .map_or(WireJson::Null, |w| w.to_json()),
-                    ),
-                    ("verified", WireJson::Bool(true)),
-                ]);
-                let mut certs = BTreeMap::new();
-                certs.insert("empty_witness".to_owned(), wit.clone());
-                certs.insert("coalgebra_empty_witness".to_owned(), wit);
-                return Ok(Some(finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                        eqs_q: &[],
-                        z_affine: None,
-                        has_open_conditions: !invs_q.is_empty(),
-                        has_ineq: !prob.inequalities_le_zero.is_empty(),
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: copying coalgebra ideal contains 1 across all branches",
-                            prob.change_qname
+            }) {
+                Ok(Ok(res)) if res.is_empty => {
+                    let wit = WireJson::obj([
+                        (
+                            "kind",
+                            WireJson::Str("coalgebra_global_emptiness".to_owned()),
                         ),
-                    },
-                )?));
+                        ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
+                        (
+                            "witness",
+                            res.empty_witness
+                                .as_ref()
+                                .map_or(WireJson::Null, |w| w.to_json()),
+                        ),
+                        ("verified", WireJson::Bool(true)),
+                    ]);
+                    let mut certs = BTreeMap::new();
+                    certs.insert("empty_witness".to_owned(), wit.clone());
+                    certs.insert("coalgebra_empty_witness".to_owned(), wit);
+                    return Ok(Some(finalize_refuted_with_diagnosis(
+                        dctx,
+                        RefutedDiagArgs {
+                            backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
+                            eqs_q: &[],
+                            z_affine: None,
+                            has_open_conditions: !invs_q.is_empty(),
+                            has_ineq: !prob.inequalities_le_zero.is_empty(),
+                            certs,
+                            findings: Vec::new(),
+                            summary: format!(
+                                "{}: copying coalgebra ideal contains 1 across all branches",
+                                prob.change_qname
+                            ),
+                        },
+                    )?));
+                }
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Ok(Some(finalize_interrupted(
+                        ctx,
+                        "solve",
+                        dctx.canon,
+                        signal,
+                        detail,
+                        vec![BackendKind::ShigureSolve],
+                        dctx.inputs_doc.clone(),
+                    )?));
+                }
+                _ => {}
             }
         }
         CoeffDomain::Fp(m) => {
-            if let Ok((eqs_fp, invs_fp)) = expand_fp_polys(ctx, prob, dctx.bindings, m)
-                && let Some(zero_fp) = FpElem::zero(m.clone())
-                && let Ok(Ok(res)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+            let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, prob, dctx.bindings, m) {
+                Ok(p) => p,
+                Err(EvalError::Interrupted { signal, detail }) => {
+                    return Ok(Some(finalize_interrupted(
+                        ctx,
+                        "solve",
+                        dctx.canon,
+                        signal,
+                        detail,
+                        vec![BackendKind::ShigureSolve],
+                        dctx.inputs_doc.clone(),
+                    )?));
+                }
+                Err(_) => return Ok(None),
+            };
+            if let Some(zero_fp) = FpElem::zero(m.clone()) {
+                match run_shigure_guarded(ctx.ir, ctx.control, || {
                     check_coalgebra_global_emptiness_fp(
                         &eqs_fp,
                         &invs_fp,
@@ -290,43 +362,56 @@ fn try_coalgebra_global_empty(
                         &zero_fp,
                         &limits,
                     )
-                })
-                && res.is_empty
-            {
-                let wit = WireJson::obj([
-                    (
-                        "kind",
-                        WireJson::Str("coalgebra_global_emptiness".to_owned()),
-                    ),
-                    ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
-                    ("modulus", WireJson::Str(m.to_string())),
-                    (
-                        "witness",
-                        res.empty_witness
-                            .as_ref()
-                            .map_or(WireJson::Null, |w| w.to_json()),
-                    ),
-                    ("verified", WireJson::Bool(true)),
-                ]);
-                let mut certs = BTreeMap::new();
-                certs.insert("empty_witness".to_owned(), wit.clone());
-                certs.insert("coalgebra_empty_witness".to_owned(), wit);
-                return Ok(Some(finalize_refuted_with_diagnosis(
-                    dctx,
-                    RefutedDiagArgs {
-                        backends: vec![BackendKind::ShigureSolve],
-                        eqs_q: &[],
-                        z_affine: None,
-                        has_open_conditions: !invs_fp.is_empty(),
-                        has_ineq: false,
-                        certs,
-                        findings: Vec::new(),
-                        summary: format!(
-                            "{}: Fp({m}) copying coalgebra ideal contains 1 across all branches",
-                            prob.change_qname
-                        ),
-                    },
-                )?));
+                }) {
+                    Ok(Ok(res)) if res.is_empty => {
+                        let wit = WireJson::obj([
+                            (
+                                "kind",
+                                WireJson::Str("coalgebra_global_emptiness".to_owned()),
+                            ),
+                            ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
+                            ("modulus", WireJson::Str(m.to_string())),
+                            (
+                                "witness",
+                                res.empty_witness
+                                    .as_ref()
+                                    .map_or(WireJson::Null, |w| w.to_json()),
+                            ),
+                            ("verified", WireJson::Bool(true)),
+                        ]);
+                        let mut certs = BTreeMap::new();
+                        certs.insert("empty_witness".to_owned(), wit.clone());
+                        certs.insert("coalgebra_empty_witness".to_owned(), wit);
+                        return Ok(Some(finalize_refuted_with_diagnosis(
+                            dctx,
+                            RefutedDiagArgs {
+                                backends: vec![BackendKind::ShigureSolve],
+                                eqs_q: &[],
+                                z_affine: None,
+                                has_open_conditions: !invs_fp.is_empty(),
+                                has_ineq: false,
+                                certs,
+                                findings: Vec::new(),
+                                summary: format!(
+                                    "{}: Fp({m}) copying coalgebra ideal contains 1 across all branches",
+                                    prob.change_qname
+                                ),
+                            },
+                        )?));
+                    }
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return Ok(Some(finalize_interrupted(
+                            ctx,
+                            "solve",
+                            dctx.canon,
+                            signal,
+                            detail,
+                            vec![BackendKind::ShigureSolve],
+                            dctx.inputs_doc.clone(),
+                        )?));
+                    }
+                    _ => {}
+                }
             }
         }
     }
@@ -356,11 +441,13 @@ fn collect_numeric_vars(prob: &LoweredSolveProblem) -> Vec<String> {
         .collect()
 }
 
+type IndicatorCombos = Vec<(BTreeMap<String, ScalarLit>, BTreeMap<String, PolyExpr>)>;
+
 fn enumerate_indicator_combos(
     discrete_params: &[DiscreteParamMeta],
     domain: &CoeffDomain,
     max_pts: usize,
-) -> Vec<(BTreeMap<String, ScalarLit>, BTreeMap<String, PolyExpr>)> {
+) -> (IndicatorCombos, bool) {
     let zero_lit = zero_lit_for(domain);
     let one_lit = match domain {
         CoeffDomain::Z => ScalarLit::Z(BigInt::one()),
@@ -374,12 +461,17 @@ fn enumerate_indicator_combos(
         },
     };
     let mut combos = vec![(BTreeMap::new(), BTreeMap::new())];
+    let mut truncated = false;
     for dp in discrete_params {
+        if dp.indicator_vars.is_empty() {
+            return (Vec::new(), false);
+        }
         let mut next = Vec::new();
-        for (lits, exprs) in &combos {
+        'outer: for (lits, exprs) in &combos {
             for active_idx in 0..dp.indicator_vars.len() {
                 if next.len() >= max_pts {
-                    break;
+                    truncated = true;
+                    break 'outer;
                 }
                 let mut nl = lits.clone();
                 let mut ne = exprs.clone();
@@ -397,7 +489,7 @@ fn enumerate_indicator_combos(
         }
         combos = next;
     }
-    combos
+    (combos, truncated)
 }
 
 fn substitute_poly_expr_vars(poly: &PolyExpr, subst: &BTreeMap<String, PolyExpr>) -> PolyExpr {
@@ -648,26 +740,37 @@ fn solve_numeric_branch_z(
     }
     let eqs_q: Vec<_> = eqs_z.iter().map(lift_poly_z_to_q).collect();
     let invs_q: Vec<_> = invs_z.iter().map(lift_poly_z_to_q).collect();
-    if let Ok(Ok(rab)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
         rabinowitsch_solve(&eqs_q, &invs_q, var_order)
-    }) && rab.is_empty_over_closure
-    {
-        return Ok(BranchOutcome::Refuted);
+    }) {
+        Ok(Ok(rab)) if rab.is_empty_over_closure => return Ok(BranchOutcome::Refuted),
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(BranchOutcome::Interrupted(signal, detail));
+        }
+        _ => {}
     }
-    if let Ok(Ok(Some(obs))) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_prime_power_refutation_z(&eqs_z, &invs_z, num_vars, limits)
-    }) && obs.verified
-    {
-        return Ok(BranchOutcome::Refuted);
+    }) {
+        Ok(Ok(Some(obs))) if obs.verified => return Ok(BranchOutcome::Refuted),
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(BranchOutcome::Interrupted(signal, detail));
+        }
+        _ => {}
     }
-    if let Ok(Ok(Some(w))) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_hensel_newton_root_z(&eqs_z, &invs_z, num_vars, None, limits)
-    }) && w.verified
-    {
-        return Ok(BranchOutcome::Solutions {
-            param_sets: vec![bigint_slice_to_param_map(var_order.vars(), &w.point)],
-            branch_freedom: false,
-        });
+    }) {
+        Ok(Ok(Some(w))) if w.verified => {
+            return Ok(BranchOutcome::Solutions {
+                param_sets: vec![bigint_slice_to_param_map(var_order.vars(), &w.point)],
+                branch_freedom: false,
+            });
+        }
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(BranchOutcome::Interrupted(signal, detail));
+        }
+        _ => {}
     }
     Ok(BranchOutcome::Undetermined(
         UndeterminedCode::NonlinearPointExistenceOutOfScope,
@@ -758,18 +861,15 @@ fn solve_numeric_branch_q(
             },
         );
     }
-    if invs_q.is_empty()
-        && eqs_q.iter().all(Poly::is_affine)
-        && let Ok(sys) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    if invs_q.is_empty() && eqs_q.iter().all(Poly::is_affine) {
+        match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_polynomial_system_q(&eqs_q, &[], var_order, &PointDomain::RationalPoints)
-        })
-    {
-        match sys {
-            SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
+        }) {
+            Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Consistent {
                 particular,
                 kernel_basis,
                 ..
-            }) => {
+            })) => {
                 let pts = sample_affine_points_q(&particular, &kernel_basis, &[], dctx.max_cands);
                 return Ok(BranchOutcome::Solutions {
                     param_sets: pts
@@ -779,55 +879,79 @@ fn solve_numeric_branch_q(
                     branch_freedom: !kernel_basis.is_empty(),
                 });
             }
-            SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent { .. }) => {
+            Ok(SystemPointOutcome::AffineQ(AffineSolutionQ::Inconsistent { .. })) => {
                 return Ok(BranchOutcome::Refuted);
+            }
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Ok(BranchOutcome::Interrupted(signal, detail));
             }
             _ => {}
         }
     }
-    if let Ok(Ok(rab)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
         rabinowitsch_solve(&eqs_q, &invs_q, var_order)
     }) {
-        if rab.is_empty_over_closure {
-            return Ok(BranchOutcome::Refuted);
-        }
-        if rab.parameter_equations.iter().all(Poly::is_affine) {
-            let mr: Vec<_> = rab
-                .parameter_equations
-                .iter()
-                .map(|p| affine_row_from_poly_q(p, num_vars))
-                .collect();
-            let mat: Vec<_> = mr.iter().map(|(r, _)| r.clone()).collect();
-            let rhs: Vec<_> = mr.iter().map(|(_, b)| b.clone()).collect();
-            if let Ok(Ok(AffineSolutionQ::Consistent {
-                particular,
-                kernel_basis,
-                ..
-            })) =
-                run_shigure_guarded(ctx.ir, ctx.control, || solve_affine_q(&mat, &rhs, num_vars))
-            {
-                let pts =
-                    sample_affine_points_q(&particular, &kernel_basis, &invs_q, dctx.max_cands);
-                if !pts.is_empty() {
-                    return Ok(BranchOutcome::Solutions {
-                        param_sets: pts
-                            .iter()
-                            .map(|p| rat_slice_to_param_map(var_order.vars(), p))
-                            .collect(),
-                        branch_freedom: !kernel_basis.is_empty(),
-                    });
+        Ok(Ok(rab)) => {
+            if rab.is_empty_over_closure {
+                return Ok(BranchOutcome::Refuted);
+            }
+            if rab.parameter_equations.iter().all(Poly::is_affine) {
+                let mr: Vec<_> = rab
+                    .parameter_equations
+                    .iter()
+                    .map(|p| affine_row_from_poly_q(p, num_vars))
+                    .collect();
+                let mat: Vec<_> = mr.iter().map(|(r, _)| r.clone()).collect();
+                let rhs: Vec<_> = mr.iter().map(|(_, b)| b.clone()).collect();
+                match run_shigure_guarded(ctx.ir, ctx.control, || {
+                    solve_affine_q(&mat, &rhs, num_vars)
+                }) {
+                    Ok(Ok(AffineSolutionQ::Consistent {
+                        particular,
+                        kernel_basis,
+                        ..
+                    })) => {
+                        let pts = sample_affine_points_q(
+                            &particular,
+                            &kernel_basis,
+                            &invs_q,
+                            dctx.max_cands,
+                        );
+                        if !pts.is_empty() {
+                            return Ok(BranchOutcome::Solutions {
+                                param_sets: pts
+                                    .iter()
+                                    .map(|p| rat_slice_to_param_map(var_order.vars(), p))
+                                    .collect(),
+                                branch_freedom: !kernel_basis.is_empty(),
+                            });
+                        }
+                    }
+                    Err(EvalError::Interrupted { signal, detail }) => {
+                        return Ok(BranchOutcome::Interrupted(signal, detail));
+                    }
+                    _ => {}
                 }
             }
         }
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(BranchOutcome::Interrupted(signal, detail));
+        }
+        Ok(Err(_)) | Err(_) => {}
     }
-    if let Ok(Ok(Some(w))) = run_shigure_guarded(ctx.ir, ctx.control, || {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
         try_hensel_newton_root_q(&eqs_q, &invs_q, num_vars, None, limits)
-    }) && w.verified
-    {
-        return Ok(BranchOutcome::Solutions {
-            param_sets: vec![rat_slice_to_param_map(var_order.vars(), &w.point)],
-            branch_freedom: false,
-        });
+    }) {
+        Ok(Ok(Some(w))) if w.verified => {
+            return Ok(BranchOutcome::Solutions {
+                param_sets: vec![rat_slice_to_param_map(var_order.vars(), &w.point)],
+                branch_freedom: false,
+            });
+        }
+        Err(EvalError::Interrupted { signal, detail }) => {
+            return Ok(BranchOutcome::Interrupted(signal, detail));
+        }
+        _ => {}
     }
     Ok(BranchOutcome::Undetermined(
         UndeterminedCode::NonlinearPointExistenceOutOfScope,

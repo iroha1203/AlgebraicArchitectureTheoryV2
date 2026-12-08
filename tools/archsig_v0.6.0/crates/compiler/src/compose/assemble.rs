@@ -583,21 +583,42 @@ pub fn run_assemble(
                 }
             }
 
-            finalize_compute_outcome(
-                ctx,
-                cache_key,
-                ComputeOutcomeArgs {
-                    command: "compose",
-                    canonical_args: canon,
-                    verdict,
-                    interrupt_kind: None,
-                    summary: format!(
+            if verdict == Verdict::Established && !reeval_ok {
+                verdict = Verdict::Undetermined;
+                findings.push(crate::shigure_bridge::make_undetermined_finding(
+                    "f_asm_reeval_fail",
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "assembled global model failed independent verification",
+                    "assembled global model failed independent reevaluation",
+                    &[],
+                ));
+            }
+            let (summary, candidates, caveat) = if verdict == Verdict::Refuted {
+                (
+                    format!(
+                        "holonomy or H^2 symmetry obstruction refuted global assembly across {} snapshot(s)",
+                        req.snapshots.len()
+                    ),
+                    Vec::new(),
+                    "holonomy or H^2 symmetry obstruction refuted global assembly".to_owned(),
+                )
+            } else if verdict == Verdict::Undetermined {
+                (
+                    format!(
+                        "assembled global model could not be verified across {} snapshot(s)",
+                        req.snapshots.len()
+                    ),
+                    Vec::new(),
+                    "independent verification failed or could not complete".to_owned(),
+                )
+            } else {
+                (
+                    format!(
                         "assembled {} equivalence class(es) across {} snapshot(s); {verified_count} global law(s) verified",
                         equivalence_classes.len(),
                         req.snapshots.len()
                     ),
-                    findings,
-                    candidates: vec![CandidateEntry {
+                    vec![CandidateEntry {
                         index: 0,
                         kind: "assembled_model".to_owned(),
                         label: format!(
@@ -608,17 +629,31 @@ pub fn run_assemble(
                         cost: None,
                         payload: candidate_payload,
                     }],
+                    "inclusion, restriction, and global laws verified on assembled snapshot"
+                        .to_owned(),
+                )
+            };
+
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict,
+                    interrupt_kind: None,
+                    summary,
+                    findings,
+                    candidates,
                     missing_slots: Vec::new(),
                     next_actions,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: backends,
-                    applicability_satisfied: true,
+                    applicability_satisfied: reeval_ok,
                     bounded: true,
                     vacuously_true_empty_fiber: false,
                     reevaluation_verified: reeval_ok,
-                    caveat:
-                        "inclusion, restriction, and global laws verified on assembled snapshot"
-                            .to_owned(),
+                    caveat,
                     applicability_checks: checks,
                     certificates: certs,
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(reeval_ok))]),

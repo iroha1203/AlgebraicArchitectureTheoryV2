@@ -194,7 +194,13 @@ fn independent_reevaluate(
     reconstructed: Option<&ReconstructedDiscrete>,
     overlay: &SnapshotOverlay,
 ) -> Result<(bool, String), EvalError> {
+    let ch = resolve_change_decl(ctx.ir, &prob.change_qname)?;
     let mut inv_targets = prob.active_targets.clone();
+    for decl in &ch.fixed_decls {
+        if ctx.ir.constraint_system.invariants.contains_key(decl) {
+            inv_targets.push(decl.clone());
+        }
+    }
     inv_targets.sort();
     inv_targets.dedup();
     if !inv_targets.is_empty() {
@@ -228,9 +234,106 @@ fn independent_reevaluate(
         }
     }
 
-    let ch = resolve_change_decl(ctx.ir, &prob.change_qname)?;
-    if !ch.goal_exprs.is_empty() {
-        let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
+    let snap = &ctx.ir.object_model.snapshots[&prob.snapshot_id];
+    if !ch.fixed_fields.is_empty() {
+        for (sid, subj) in &snap.subjects {
+            for (tq, fname) in &ch.fixed_fields {
+                if &subj.type_qname != tq {
+                    continue;
+                }
+                let post_v = overlay.lookup_field(ctx.ir, &prob.snapshot_id, sid, fname);
+                match (subj.fields.get(fname), post_v.known_value()) {
+                    (Some(archsig_ir::FieldState::Known { value: pre_v, .. }), Some(pv)) => {
+                        if !values_equal(pre_v, pv) {
+                            return Ok((
+                                false,
+                                format!("fixed field `{sid}.{fname}` changed value during solve"),
+                            ));
+                        }
+                    }
+                    (Some(archsig_ir::FieldState::Known { .. }), None) => {
+                        return Ok((
+                            false,
+                            format!("fixed field `{sid}.{fname}` became unobserved"),
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    if !ch.fixed_decls.is_empty() {
+        let pre_vctx = EvalCtx {
+            ir: ctx.ir,
+            snapshot_id: &prob.snapshot_id,
+            overlay: None,
+            post_overlay: None,
+            module_name: &ch.module,
+            using_schemas: &snap.using_schemas,
+            control: Some(ctx.control),
+            excluded_subjects: None,
+        };
+        let post_vctx = EvalCtx {
+            ir: ctx.ir,
+            snapshot_id: &prob.snapshot_id,
+            overlay: Some(overlay),
+            post_overlay: None,
+            module_name: &ch.module,
+            using_schemas: &snap.using_schemas,
+            control: Some(ctx.control),
+            excluded_subjects: None,
+        };
+        for decl in &ch.fixed_decls {
+            let Some(view) = ctx.ir.visibility_cover.views.get(decl) else {
+                continue;
+            };
+            let tuples = resolve_entity_tuples(
+                &prob.snapshot_id,
+                snap,
+                &view.params,
+                &prob.explicit_bindings,
+                ctx.ir.limits.max_enum_points,
+            )
+            .map_err(|e| match e {
+                EntityTupleError::Usage(ir) => EvalError::invalid(ir.message),
+                EntityTupleError::LimitExceeded { max_pts, actual } => EvalError::Undetermined {
+                    code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+                    detail: format!(
+                        "fixed view `{}` tuple count {actual} exceeds max_enum_points={max_pts}",
+                        view.qname
+                    ),
+                    missing_slots: BTreeSet::new(),
+                },
+            })?;
+            for tup in tuples {
+                let mut venv = BTreeMap::new();
+                for (pn, sid) in &tup {
+                    venv.insert(
+                        pn.clone(),
+                        EvalVal::Known(IrValue::SubjectRef {
+                            snapshot: prob.snapshot_id.clone(),
+                            subject: sid.clone(),
+                        }),
+                    );
+                }
+                let mut t1 = EvalTrace::default();
+                let mut t2 = EvalTrace::default();
+                let pre_val = archsig_eval::eval_expr(&pre_vctx, &view.body, &venv, &mut t1, 0)?;
+                let post_val =
+                    archsig_eval::eval_expr(&post_vctx, &view.body, &venv, &mut t2, 0)?;
+                match (pre_val.into_ir_value(), post_val.into_ir_value()) {
+                    (Some(a), Some(b)) if values_equal(&a, &b) => {}
+                    _ => {
+                        return Ok((
+                            false,
+                            format!("fixed declaration `{}` changed value during solve", view.qname),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if !ch.goal_exprs.is_empty() || !ch.invertible_exprs.is_empty() {
         let ent_params: Vec<(String, ResolvedType)> = ch
             .params
             .iter()
@@ -293,10 +396,16 @@ fn independent_reevaluate(
             }
             if let Some(wexpr) = &ch.when_expr {
                 let mut wtrace = EvalTrace::default();
-                if let EvalVal::Known(IrValue::Bool(false)) =
-                    archsig_eval::eval_expr(&pre_ctx, wexpr, &env, &mut wtrace, 0)?
-                {
-                    continue;
+                match archsig_eval::eval_expr(&pre_ctx, wexpr, &env, &mut wtrace, 0)? {
+                    EvalVal::Known(IrValue::Bool(true)) => {}
+                    EvalVal::Known(IrValue::Bool(false)) => continue,
+                    _ => {
+                        return Ok((
+                            false,
+                            "change `when` guard could not be confirmed true during reevaluation"
+                                .to_owned(),
+                        ));
+                    }
                 }
             }
             for (pname, lit) in param_lits {
@@ -326,6 +435,24 @@ fn independent_reevaluate(
                     _ => return Ok((false, "goal expression failed reevaluation".to_owned())),
                 }
             }
+            for inv_e in &ch.invertible_exprs {
+                match archsig_eval::eval_expr(&ectx, inv_e, &env, &mut trace, 0)? {
+                    EvalVal::Known(val) => {
+                        if !is_unit_ir_value(&val, &prob.domain) {
+                            return Ok((
+                                false,
+                                "invertible expression failed ring unit reevaluation".to_owned(),
+                            ));
+                        }
+                    }
+                    _ => {
+                        return Ok((
+                            false,
+                            "invertible expression is unobserved during reevaluation".to_owned(),
+                        ));
+                    }
+                }
+            }
         }
     }
 
@@ -341,6 +468,21 @@ fn independent_reevaluate(
     }
 
     Ok((true, "independent model reevaluation matched".to_owned()))
+}
+
+fn is_unit_ir_value(val: &IrValue, domain: &CoeffDomain) -> bool {
+    match (val, domain) {
+        (IrValue::Int(n), CoeffDomain::Z) => *n == BigInt::from(1) || *n == BigInt::from(-1),
+        (IrValue::Rat(r), CoeffDomain::Q) => !r.num.is_zero(),
+        (IrValue::Int(n), CoeffDomain::Q) => !n.is_zero(),
+        (IrValue::Fp { value, modulus }, CoeffDomain::Fp(m)) if modulus == m => {
+            !m.is_zero() && !value.mod_floor(&BigInt::from(m.clone())).is_zero()
+        }
+        (IrValue::Int(n), CoeffDomain::Fp(m)) => {
+            !m.is_zero() && !n.mod_floor(&BigInt::from(m.clone())).is_zero()
+        }
+        _ => false,
+    }
 }
 
 pub(crate) fn sort_and_reindex_candidates(items: &mut [RestoredCandidate]) {

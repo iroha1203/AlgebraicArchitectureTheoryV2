@@ -153,6 +153,16 @@ pub fn run_verify_open_repair(
         }
         certs.insert("open_repair".to_owned(), or_detail.to_json());
     }
+    if !reeval_ok && matches!(sh_out.verdict, ShVerdict::Established | ShVerdict::Refuted) {
+        return finalize_inapplicable(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            ch,
+            "open_repair independent dual/defect reevaluation failed verification".to_owned(),
+        );
+    }
 
     match &sh_out.verdict {
         ShVerdict::Refuted => {

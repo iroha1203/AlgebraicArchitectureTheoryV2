@@ -3,6 +3,7 @@
 pub(crate) mod assemble;
 pub(crate) mod assemble_nat;
 pub(crate) mod compare_reading;
+pub(crate) mod compare_reading_ideal;
 pub(crate) mod compare_reading_nerve;
 pub(crate) mod holonomy_lift;
 pub(crate) mod internal_replace;

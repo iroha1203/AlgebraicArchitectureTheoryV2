@@ -593,10 +593,7 @@ fn build_partial_op_system_for_sort(
     while let Some(s_idx) = queue.pop_front() {
         let cur_tuple = state_tuples[s_idx].clone();
         for (oi, op) in ops.iter().enumerate() {
-            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
-            for (k, v) in &cur_tuple {
-                ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
-            }
+            let ov = overlay_for_tuple(snap, snap_id, anchor_id, &cur_tuple);
             let next_res =
                 eval_single_unary_op(ctx, snap, snap_id, anchor_id, op, &ov, &cur_tuple)?;
             let next_opt = match next_res {
@@ -739,6 +736,26 @@ fn eval_single_unary_op(
     Ok(OpStepResult::Defined(next_tuple))
 }
 
+fn overlay_for_tuple(
+    snap: &IrSnapshot,
+    snap_id: &str,
+    anchor_id: &str,
+    tuple: &StateTuple,
+) -> SnapshotOverlay {
+    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+    for (k, v) in tuple {
+        ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
+    }
+    if let Some(anchor_subj) = snap.subjects.get(anchor_id) {
+        for fname in anchor_subj.fields.keys() {
+            if !tuple.contains_key(fname) {
+                ov.insert_missing((anchor_id.to_owned(), fname.clone()));
+            }
+        }
+    }
+    ov
+}
+
 fn eval_obs_signature(
     ctx: &CompileCtx<'_>,
     snap: &IrSnapshot,
@@ -759,10 +776,7 @@ fn eval_obs_signature(
         })
         .collect();
     if !obs_spec.compound_exprs.is_empty() {
-        let mut ov = SnapshotOverlay::for_snapshot(snap_id);
-        for (k, v) in tuple {
-            ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
-        }
+        let ov = overlay_for_tuple(snap, snap_id, anchor_id, tuple);
         for &(exp, idx, expr, p_name) in &obs_spec.compound_exprs {
             let ectx = EvalCtx {
                 ir: ctx.ir,

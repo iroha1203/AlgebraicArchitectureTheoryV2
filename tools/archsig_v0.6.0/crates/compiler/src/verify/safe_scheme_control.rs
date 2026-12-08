@@ -112,10 +112,16 @@ pub(super) fn try_run_finite_control_safe_scheme(
         .map(|f| f.name.clone())
         .collect();
     if vars.is_empty() {
-        return Err(IrError::usage(
-            "unknown_target",
+        return finalize_applicability_undet(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            entity_qname,
+            ops[0].module.as_str(),
             format!("entity `{entity_qname}` has no state fields matching domain {domain}"),
-        ));
+        )
+        .map(Some);
     }
 
     let limit = ctx.ir.limits.max_enum_points;

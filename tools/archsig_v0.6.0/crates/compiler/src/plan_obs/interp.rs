@@ -93,7 +93,23 @@ pub(crate) fn run_plan_obs_interpretation(
         IrError::usage("unknown_snapshot", format!("snapshot `{snap_id}` missing"))
     })?;
 
-    let coeff_domain = match infer_interp_coeff_domain(snap, interp) {
+    let target_invs = resolve_interp_targets(ctx.ir, req)?;
+    if target_invs.is_empty()
+        && let Some(res) =
+            crate::compose::spectral_diag::try_run_standalone_interpretation_monodromy(
+                ctx,
+                cache_key,
+                canonical_args,
+                interp_id,
+                interp,
+                snap,
+                &inputs_doc,
+            )?
+    {
+        return Ok(res);
+    }
+
+    let coeff_domain = match infer_interp_coeff_domain(ctx.ir, snap, interp, &target_invs) {
         Ok(d) => d,
         Err(detail) => {
             return finalize_undetermined_outcome(
@@ -119,22 +135,6 @@ pub(crate) fn run_plan_obs_interpretation(
         CoeffDomain::Q => PointDomain::RationalPoints,
         CoeffDomain::Fp(p) => PointDomain::FiniteFieldPoints(p.clone()),
     };
-
-    let target_invs = resolve_interp_targets(ctx.ir, req)?;
-    if target_invs.is_empty()
-        && let Some(res) =
-            crate::compose::spectral_diag::try_run_standalone_interpretation_monodromy(
-                ctx,
-                cache_key,
-                canonical_args,
-                interp_id,
-                interp,
-                snap,
-                &inputs_doc,
-            )?
-    {
-        return Ok(res);
-    }
     let built = match build_interp_family_spec(&BuildFamilyInput {
         ir: ctx.ir,
         control: ctx.control,

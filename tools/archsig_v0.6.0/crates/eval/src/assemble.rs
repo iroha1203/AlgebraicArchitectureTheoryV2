@@ -8,7 +8,24 @@ use archsig_ir::{
     FieldState, IrCorrClause, IrCorrespondence, IrValue, ProvenanceRef, SourceLocation,
     UndeterminedCode, UnifiedIr, provenance_to_location,
 };
+use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
+
+fn type_qname_matches(actual: &str, pattern: &str) -> bool {
+    actual == pattern
+        || actual.rsplit('.').next() == Some(pattern)
+        || actual.ends_with(&format!(".{pattern}"))
+}
+
+fn param_entity_qname(ty: &ResolvedType) -> Option<&str> {
+    match ty {
+        ResolvedType::Entity(q)
+        | ResolvedType::Arrow(q)
+        | ResolvedType::Ref(q)
+        | ResolvedType::Owned { target: q, .. } => Some(q.as_str()),
+        _ => None,
+    }
+}
 
 /// 統合された全体モデルの等価クラスとフィールド状態。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,6 +141,7 @@ pub fn assemble_snapshots(
         for (i, s1) in snapshot_ids.iter().enumerate() {
             for s2 in &snapshot_ids[i + 1..] {
                 apply_correspondence_maps(ir, corr, s1, s2, &index_of, &mut uf, control)?;
+                apply_correspondence_maps(ir, corr, s2, s1, &index_of, &mut uf, control)?;
             }
         }
     }
@@ -236,11 +254,13 @@ fn apply_correspondence_maps(
 ) -> EvalResult<()> {
     let snap1 = &ir.object_model.snapshots[s1];
     let snap2 = &ir.object_model.snapshots[s2];
-    let left_p = corr.left_params.first().map(|(n, _)| n.as_str());
-    let right_p = corr.right_params.first().map(|(n, _)| n.as_str());
-    let (Some(lp), Some(rp)) = (left_p, right_p) else {
+    let left_param = corr.left_params.first();
+    let right_param = corr.right_params.first();
+    let (Some((lp, lp_ty)), Some((rp, rp_ty))) = (left_param, right_param) else {
         return Ok(());
     };
+    let left_tq = param_entity_qname(lp_ty);
+    let right_tq = param_entity_qname(rp_ty);
     let mut left_vals: Vec<(String, Vec<IrValue>)> = Vec::new();
     let mut right_vals: Vec<(String, Vec<IrValue>)> = Vec::new();
 
@@ -266,10 +286,13 @@ fn apply_correspondence_maps(
     };
 
     for (id1, subj1) in &snap1.subjects {
+        if left_tq.is_some_and(|tq| subj1.type_qname != tq) {
+            continue;
+        }
         let mut keys = Vec::new();
         let mut env = BTreeMap::new();
         env.insert(
-            lp.to_owned(),
+            lp.clone(),
             EvalVal::Known(IrValue::SubjectRef {
                 snapshot: s1.to_owned(),
                 subject: id1.clone(),
@@ -279,25 +302,32 @@ fn apply_correspondence_maps(
         let mut ok = true;
         for cl in &corr.clauses {
             if let IrCorrClause::Map { left, .. } = cl {
-                if let Ok(v) = eval_expr(&ctx1, left, &env, &mut trace, 0)
-                    && let Some(iv) = v.into_ir_value()
-                {
-                    keys.push(iv);
-                } else {
-                    ok = false;
+                match eval_expr(&ctx1, left, &env, &mut trace, 0) {
+                    Ok(v) => {
+                        if let Some(iv) = v.into_ir_value() {
+                            keys.push(iv);
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+                    Err(_) => ok = false,
                 }
             }
         }
-        if ok && !keys.is_empty() && !subj1.fields.is_empty() {
+        if ok && !keys.is_empty() {
             left_vals.push((id1.clone(), keys));
         }
     }
 
-    for id2 in snap2.subjects.keys() {
+    for (id2, subj2) in &snap2.subjects {
+        if right_tq.is_some_and(|tq| subj2.type_qname != tq) {
+            continue;
+        }
         let mut keys = Vec::new();
         let mut env = BTreeMap::new();
         env.insert(
-            rp.to_owned(),
+            rp.clone(),
             EvalVal::Known(IrValue::SubjectRef {
                 snapshot: s2.to_owned(),
                 subject: id2.clone(),
@@ -307,12 +337,16 @@ fn apply_correspondence_maps(
         let mut ok = true;
         for cl in &corr.clauses {
             if let IrCorrClause::Map { right, .. } = cl {
-                if let Ok(v) = eval_expr(&ctx2, right, &env, &mut trace, 0)
-                    && let Some(iv) = v.into_ir_value()
-                {
-                    keys.push(iv);
-                } else {
-                    ok = false;
+                match eval_expr(&ctx2, right, &env, &mut trace, 0) {
+                    Ok(v) => {
+                        if let Some(iv) = v.into_ir_value() {
+                            keys.push(iv);
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    Err(e @ EvalError::Interrupted { .. }) => return Err(e),
+                    Err(_) => ok = false,
                 }
             }
         }
@@ -353,12 +387,15 @@ fn unify_by_key_pair(
     uf: &mut UnionFind,
     control: Option<&Control>,
 ) -> EvalResult<()> {
-    for (i, s1) in snapshot_ids.iter().enumerate() {
-        for s2 in &snapshot_ids[i + 1..] {
+    for s1 in snapshot_ids {
+        for s2 in snapshot_ids {
+            if s1 == s2 {
+                continue;
+            }
             let snap1 = &ir.object_model.snapshots[s1];
             let snap2 = &ir.object_model.snapshots[s2];
             for (id1, subj1) in &snap1.subjects {
-                if !subj1.type_qname.ends_with(pair.ls) {
+                if !type_qname_matches(&subj1.type_qname, pair.ls) {
                     continue;
                 }
                 let Some(FieldState::Known { value: v1, .. }) = subj1.fields.get(pair.lf) else {
@@ -369,7 +406,7 @@ fn unify_by_key_pair(
                         ctl.checkpoint(Checkpoint::FiniteIteration)
                             .map_err(|s| EvalError::interrupted(s, "join unify cancelled"))?;
                     }
-                    if !subj2.type_qname.ends_with(pair.rs) {
+                    if !type_qname_matches(&subj2.type_qname, pair.rs) {
                         continue;
                     }
                     let Some(FieldState::Known { value: v2, .. }) = subj2.fields.get(pair.rf)

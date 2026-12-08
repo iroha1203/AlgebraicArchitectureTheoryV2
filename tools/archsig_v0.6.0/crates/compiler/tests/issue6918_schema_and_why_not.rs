@@ -632,7 +632,9 @@ law ExtraLaw using Alg {
         q_valid.findings
     );
 
-    // (f) Round-2 [1] 回帰: 非線形 `compose --compare-reading` 不整合は empty `{}` で落ちず `Refuted` を返す
+    // (f) Round-2 [1] / #7041 回帰:
+    // witness なしの非線形 `compose --compare-reading` 差異は偽 `Refuted` にせず `Undetermined` へ倒し、
+    // 具体 witness を伴うアフィン不整合では `Refuted` と detail schema 検証を維持する。
     let nl_schema = r#"
 schema NlSch version 1 {
   entity Pt "p" {
@@ -673,6 +675,35 @@ archmap NlMap using NlSch {
         },
     )
     .unwrap();
-    assert_eq!(cmp_res.verdict, Verdict::Refuted);
+    assert_eq!(cmp_res.verdict, Verdict::Undetermined);
     assert_all_details_valid(&cmp_res);
+
+    let aff_coarse_law = r#"
+law CoarseAffLaw using NlSch {
+  invariant required r(p: Pt) { p.x + p.y == 1 }
+}
+"#;
+    let aff_fine_law = r#"
+law FineAffLaw using NlSch {
+  invariant required r(p: Pt) { p.x - p.y == 1 }
+}
+"#;
+    let ir_cmp_aff = compile_multi(
+        nl_schema,
+        &[("coarse.law", aff_coarse_law), ("fine.law", aff_fine_law)],
+        nl_map,
+    );
+    let ctx_cmp_aff = make_ctx(&ir_cmp_aff, Some(&tmp.path), &ctrl);
+    let (cmp_aff, _) = compile_and_run_compose(
+        &ctx_cmp_aff,
+        &ComposeRequest {
+            mode: ComposeMode::CompareReading,
+            coarse: Some("CoarseAffLaw".to_owned()),
+            fine: Some("FineAffLaw".to_owned()),
+            ..ComposeRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(cmp_aff.verdict, Verdict::Refuted);
+    assert_all_details_valid(&cmp_aff);
 }

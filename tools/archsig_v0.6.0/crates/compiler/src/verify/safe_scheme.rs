@@ -185,10 +185,15 @@ pub fn run_verify_safe_scheme(
         .map(|f| f.name.clone())
         .collect();
     if vars.is_empty() {
-        return Err(IrError::usage(
-            "unknown_target",
+        return finalize_applicability_undet(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            &entity_qname,
+            &target_invs[0].module,
             format!("entity `{entity_qname}` has no state fields matching domain {domain}"),
-        ));
+        );
     }
 
     let mut sh_laws = Vec::new();
@@ -234,8 +239,17 @@ pub fn run_verify_safe_scheme(
         }
     }
 
+    let mut op_name_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for op in &ops {
+        *op_name_counts.entry(op.name.as_str()).or_insert(0) += 1;
+    }
     let mut sh_ops = Vec::with_capacity(ops.len());
     for op in &ops {
+        let op_spec_name = if op_name_counts.get(op.name.as_str()).copied().unwrap_or(0) > 1 {
+            op.qname.clone()
+        } else {
+            op.name.clone()
+        };
         let ent_param = op
             .params
             .iter()
@@ -263,7 +277,7 @@ pub fn run_verify_safe_scheme(
                 })?;
                 arg_vars.insert(pn.clone(), PolyExpr::constant(lit));
             } else {
-                arg_vars.insert(pn.clone(), PolyExpr::arg(format!("{}_{pn}", op.name)));
+                arg_vars.insert(pn.clone(), PolyExpr::arg(format!("{op_spec_name}_{pn}")));
             }
         }
         let p_env = PolyLowerEnv {
@@ -304,7 +318,7 @@ pub fn run_verify_safe_scheme(
             }
         }
         sh_ops.push(SafeSchemeOpSpec {
-            name: op.name.clone(),
+            name: op_spec_name,
             guard: None,
             updates,
         });
@@ -495,6 +509,18 @@ pub fn run_verify_safe_scheme(
                 locations: locs,
             });
         }
+    }
+
+    if !reeval_ok && matches!(sh_out.verdict, ShVerdict::Established | ShVerdict::Refuted) {
+        return finalize_applicability_undet(
+            ctx,
+            snap_id,
+            canonical_args,
+            cache_key,
+            &entity_qname,
+            &target_invs[0].module,
+            "independent reevaluation failed verification for safe scheme result".to_owned(),
+        );
     }
 
     match &sh_out.verdict {

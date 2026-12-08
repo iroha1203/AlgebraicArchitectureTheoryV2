@@ -664,18 +664,32 @@ fn build_strict_iso_from_corrs(
             };
             forward.insert(av.clone(), pe.clone());
 
-            // 1 変数アフィン逆変換: av = alpha * bv + beta => bv = alpha^-1 * (av - beta)
+            // アフィン逆変換（共有/外部変数含む）: av = alpha * bv + sum c_j * s_j + beta
             let mut dep_vars = BTreeSet::new();
             crate::poly_lower::collect_poly_state_vars(&pe, &mut dep_vars);
             let b_deps: Vec<String> = dep_vars
-                .into_iter()
+                .iter()
                 .filter(|v| before_internal.contains(v))
+                .cloned()
                 .collect();
             if b_deps.len() == 1 {
                 let bv = &b_deps[0];
-                if let Ok((vo, eb)) = ExprBindings::from_slices(std::slice::from_ref(bv), &[], &[])
+                let other_vars: Vec<String> = dep_vars
+                    .into_iter()
+                    .filter(|v| v != bv && !before_internal.contains(v))
+                    .collect();
+                let mut all_vars = vec![bv.clone()];
+                all_vars.extend(other_vars.iter().cloned());
+                if let Ok((vo, eb)) = ExprBindings::from_slices(&all_vars, &[], &[])
                     && let Some((coeffs, neg_beta)) = polyexpr_to_affine_row(&pe, &eb, &vo, domain)
-                    && let Some(inv_pe) = invert_1d_affine(domain, &coeffs[0], &neg_beta, &av)
+                    && let Some(inv_pe) = invert_affine_with_shared(
+                        domain,
+                        &coeffs[0],
+                        &neg_beta,
+                        &av,
+                        &other_vars,
+                        &coeffs[1..],
+                    )
                 {
                     backward.insert(bv.clone(), inv_pe);
                 }
@@ -685,20 +699,22 @@ fn build_strict_iso_from_corrs(
     if forward.is_empty() {
         return Ok(Ok(None));
     }
-    if backward.is_empty() {
+    if forward.len() != after_internal.len() || backward.len() != before_internal.len() {
         return Ok(Err(format!(
-            "correspondence `{}` lift mapping cannot be inverted onto before internal variables",
+            "correspondence `{}` lift mapping cannot be completely inverted onto before internal variables",
             corr.qname
         )));
     }
     Ok(Ok(Some(StrictIsoWitnessSpec { forward, backward })))
 }
 
-fn invert_1d_affine(
+fn invert_affine_with_shared(
     domain: &CoeffDomain,
     alpha: &ScalarLit,
     neg_beta: &ScalarLit,
     av: &str,
+    other_vars: &[String],
+    other_coeffs: &[ScalarLit],
 ) -> Option<PolyExpr> {
     match (domain, alpha, neg_beta) {
         (CoeffDomain::Q, ScalarLit::Q { num: an, den: ad }, ScalarLit::Q { num: bn, den: bd }) => {
@@ -706,14 +722,25 @@ fn invert_1d_affine(
             if a.num().clone() == BigInt::from(0) {
                 return None;
             }
-            // neg_beta = -beta => beta = -neg_beta
             let neg_b = Rat::new(bn.clone(), bd.clone())?;
             let beta = -neg_b;
             let inv_a = a.inv()?;
             let c0 = -(&beta * &inv_a);
             let a_lit = ScalarLit::rat(inv_a.num().clone(), inv_a.den().clone())?;
             let c0_lit = ScalarLit::rat(c0.num().clone(), c0.den().clone())?;
-            Some(PolyExpr::Const(a_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+            let mut expr = PolyExpr::Const(a_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit);
+            for (ov, oc) in other_vars.iter().zip(other_coeffs.iter()) {
+                let ScalarLit::Q { num: on, den: od } = oc else {
+                    return None;
+                };
+                let c = Rat::new(on.clone(), od.clone())?;
+                if c.num().clone() != BigInt::from(0) {
+                    let ratio = &c * &inv_a;
+                    let r_lit = ScalarLit::rat(ratio.num().clone(), ratio.den().clone())?;
+                    expr = expr - (PolyExpr::Const(r_lit) * PolyExpr::state(ov));
+                }
+            }
+            Some(expr)
         }
         (
             CoeffDomain::Fp(m),
@@ -727,9 +754,20 @@ fn invert_1d_affine(
             }
             let inv_a = mod_inv(&a_i, &p_i)?;
             let c0 = (BigInt::from(nb_n.clone()) * &inv_a).mod_floor(&p_i);
-            let inv_lit = ScalarLit::fp(inv_a, m.clone())?;
+            let inv_lit = ScalarLit::fp(inv_a.clone(), m.clone())?;
             let c0_lit = ScalarLit::fp(c0, m.clone())?;
-            Some(PolyExpr::Const(inv_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit))
+            let mut expr = PolyExpr::Const(inv_lit) * PolyExpr::state(av) + PolyExpr::Const(c0_lit);
+            for (ov, oc) in other_vars.iter().zip(other_coeffs.iter()) {
+                let ScalarLit::Fp { value: ov_n, .. } = oc else {
+                    return None;
+                };
+                let ratio = (BigInt::from(ov_n.clone()) * &inv_a).mod_floor(&p_i);
+                if ratio != BigInt::from(0) {
+                    let r_lit = ScalarLit::fp(ratio, m.clone())?;
+                    expr = expr - (PolyExpr::Const(r_lit) * PolyExpr::state(ov));
+                }
+            }
+            Some(expr)
         }
         _ => None,
     }
