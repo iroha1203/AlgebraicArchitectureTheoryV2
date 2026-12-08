@@ -119,7 +119,6 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientFamily,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientEvaluation,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalContextComparison,
-  SHIGURE.PolynomialRealizations.polynomialModeOrdinaryKappa_eq,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.totalComp_onSort
 ]
 

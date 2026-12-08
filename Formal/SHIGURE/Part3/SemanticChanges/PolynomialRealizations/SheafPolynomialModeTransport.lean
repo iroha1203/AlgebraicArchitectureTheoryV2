@@ -13,10 +13,9 @@ namespace SHIGURE.PolynomialRealizations
 
 open AlgebraicGeometry CategoryTheory Opposite
 
-/-- The ordinary-functor compositor used by the original polynomial row in
-Setting 7.1 reads as its own object-equality transport. The row and its
-endpoints are abstract, and ordinary functoriality supplies the equality. -/
-theorem polynomialModeOrdinaryKappa_eq {I : Type*} [Category* I]
+/-- Read the original ordinary-functor compositor as its own object-equality
+transport, with the row and all endpoints still abstract. -/
+private theorem polynomialModeOrdinaryKappa_eq {I : Type*} [Category* I]
     (F : I ⥤ Cat.{u,u+1}) {A B C : I} (f : A ⟶ B) (g : B ⟶ C)
     (M : F.obj A) :
     (F.toPseudoFunctor'.mapComp f.toLoc g.toLoc).inv.toNatTrans.app M =

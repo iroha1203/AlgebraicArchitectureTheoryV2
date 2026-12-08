@@ -31,7 +31,8 @@ private theorem totalStateComp_heq {X : Scheme.{u}}
     HEq ((totalState (originalRow X).toPseudoFunctor' (H ≫ K)).onSort s)
       (H.fiber.onSort s ≫
         (((originalRow X).map H.base.op).toFunctor.map K.fiber).onSort s) := by
-  rw [totalState_comp, polynomialModeOrdinaryKappa_eq]
+  rw [totalState_comp, Functor.toPseudoFunctor'_mapComp]
+  simp only [eqToIso.inv, Cat.eqToHom_app]
   exact transport_onSort H.fiber (((originalRow X).map H.base.op).toFunctor.map K.fiber) _ s
 
 variable {X : Scheme.{u}} {P Q R : Theory.{u}}
