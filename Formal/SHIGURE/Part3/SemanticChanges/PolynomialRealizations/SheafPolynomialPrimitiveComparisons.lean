@@ -11,6 +11,13 @@ An induced category on the comma core would use native comma isomorphisms
 as its Homs and would require a separate conversion to recover these fields.
 Here `Comparison.comm_iff` identifies the two squares, and comma isomorphisms
 supply composition and inversion through that comparison.
+
+The bounded sheaf change API uses endpoint models carrying specified degree
+bounds. Here the original locally free models are degree-free, so the raw
+state is read from all test schemes. The variable-theory total comparison API
+allows theory isomorphisms at both endpoints. In this fixed-interpretation
+comparison, the endpoint isomorphisms lie in the given model categories and
+the chosen interpretation is unchanged.
 -/
 
 universe u
