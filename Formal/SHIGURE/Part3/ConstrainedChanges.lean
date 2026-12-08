@@ -696,5 +696,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateMatrixGroupoid
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndexedGroupoid
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateCanonicalIndexedMatrixExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateRefinedFixedPinMatrixExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentCanonicalIndexedPins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedFiber
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedWholeFiber
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentPinMatch
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentWholeEndpoint
 
 /-! # Admissible rules and conditional changes with fixed identification -/
