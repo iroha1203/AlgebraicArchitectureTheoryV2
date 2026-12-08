@@ -18,15 +18,15 @@ uses the existing endpoint classification on each vertex. Its uniqueness
 identifies the selected raw data and gives the inverse laws.
 -/
 
-universe u v
+universe u v w
 noncomputable section
 namespace SHIGURE.ConstrainedChanges.PolynomialCandidateGlobalHom
 open AlgebraicGeometry CategoryTheory SchemeDescent Opposite
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations
 
 variable {k : Type u} [CommRing k] {P Q : PolynomialDiagramSpec k}
-  {X : Scheme.{u}} {cover : FppfCover.{u,v} X}
-  (D : PolynomialCandidateLocalDiagram P cover) (E : PolynomialCandidateLocalDiagram Q cover)
+  {X : Scheme.{u}} {coverD : FppfCover.{u,v} X} {coverE : FppfCover.{u,w} X}
+  (D : PolynomialCandidateLocalDiagram P coverD) (E : PolynomialCandidateLocalDiagram Q coverE)
   (ρ : P.shape.Vertex ⥤q Q.shape.Vertex) (lawD : D.Laws) (lawE : E.Laws)
   (hTarget : P.shape.RespectsRelations (Paths.lift (ρ ⋙q E.descendedEdges lawE)))
 
