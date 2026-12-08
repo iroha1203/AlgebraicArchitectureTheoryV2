@@ -517,5 +517,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedO
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationModels
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedObservationExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedSpecifiedTensorMergedPartialExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeChain
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeAmbient
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
