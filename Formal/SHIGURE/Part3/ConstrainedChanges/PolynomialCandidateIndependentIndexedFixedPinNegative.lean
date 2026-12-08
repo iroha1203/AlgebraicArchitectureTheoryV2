@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextModels
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedFiber
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentFixedOverlapExample
 
 /-!
@@ -101,5 +102,31 @@ theorem sameIndex_rejects_changed_namedSort :
   rw [index.theory.map_id] at position
   change SortName.parameter = SortName.state at position
   cases position
+
+private def acceptedWhole : IndependentNativeMarkedHom index read D D :=
+  ⟨Comparison.refl (N := diagrams) (T := index.theory) D,
+    PreservesNamedPins.refl (N := diagrams) (T := index.theory) (marks := names) D⟩
+
+private abbrev originalMarkedHom := independentIndexedNativeHomEquiv index read D D
+private abbrev changedMarkedHom := independentIndexedNativeHomEquiv index read D E
+private abbrev coordinateType {A B : Type*} (_ : A ≃ B) := A
+
+/-- Recover the original fixed names' whole identity comparison from the
+actual independently prescribed marks before changing the positive name. -/
+def originalFixedMarks_indexedReadout := originalMarkedHom.symm acceptedWhole
+
+/-- The indexed marked Hom round trip returns the same actual whole
+comparison and preserves both independently supplied fixed names. -/
+theorem originalFixedMarks_indexedReadout_roundtrip :
+    originalMarkedHom originalFixedMarks_indexedReadout = acceptedWhole :=
+  originalMarkedHom.apply_symm_apply acceptedWhole
+
+/-- Using the same original mark by name, no whole marked readout can give
+the bare comparison after its target value is replaced by the other sign. -/
+theorem changedFixedMark_has_no_indexedReadout :
+    ¬ ∃ c : coordinateType changedMarkedHom, (changedMarkedHom c).val = sameWhole := by
+  rintro ⟨c, same⟩
+  have preserves := (changedMarkedHom c).property
+  exact sameWhole_rejects_changed_namedFixedPin (by simpa only [same] using preserves)
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample

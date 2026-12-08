@@ -69,11 +69,13 @@ private abbrev MarkedNativeIndexFiber :=
     PreservesNamedPins (diagrams (same := same) read) J.theory (independentNamedPins J read) W.val}
 
 private def reassociateMarkedFiber :
-    MarkedNativeIndexFiber J read D E φ ≃ {W : IndependentNativeMarkedHom J read D E // W.val.index = φ} where
-  toFun W := ⟨⟨W.val.val, W.property⟩, W.val.property⟩
-  invFun W := ⟨⟨W.val.val, W.property⟩, W.val.property⟩
-  left_inv _ := rfl
-  right_inv _ := rfl
+    MarkedNativeIndexFiber J read D E φ ≃ {W : IndependentNativeMarkedHom J read D E // W.val.index = φ} := by
+  let atIndex (W : Comparison (diagrams (same := same) read) J.theory D E) := W.index = φ
+  let marked (W : Comparison (diagrams (same := same) read) J.theory D E) :=
+    PreservesNamedPins (diagrams (same := same) read) J.theory (independentNamedPins J read) W
+  exact (Equiv.subtypeSubtypeEquivSubtypeInter atIndex marked).trans
+    ((Equiv.subtypeEquivRight (fun _ => and_comm)).trans
+      (Equiv.subtypeSubtypeEquivSubtypeInter marked atIndex).symm)
 
 /-- All original pin equations over a given original index arrow classify
 precisely the independent native comparisons preserving those original names. -/

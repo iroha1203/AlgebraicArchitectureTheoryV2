@@ -97,10 +97,9 @@ private theorem label_iff (W : M.originalExecution lm ≅ target (alignment := a
 /-- All whole original comparisons of the two independent objects,
 with the original theory isomorphism at the specified index arrow. -/
 abbrev IndependentWholeAtIndex :=
-  {W : M.originalExecution lm ≅ target (alignment := alignment) (i := i) N ln //
-    ∀ z : (D i).shape.Vertex, (TotalEndpointIso.ofIso
-      (W.app ((Quotient.functor (D i).shape.NamedRelation).obj z))).theoryIso =
-        ObjectProperty.isoMk _ (originalIndexVertexTheoryIso J φ z)}
+  IndependentOriginalWholeHom M N lm rho
+    (independentIndexedTargetRelations (alignment := alignment) (i := i) N ln)
+    (originalIndexVertexTheoryIso J φ)
 
 private abbrev independentCommonFiber :=
   {W : independentDiagramAtShape (alignment i) M lm ≅ independentDiagramAtShape (alignment j) N ln //
