@@ -56,32 +56,69 @@ pub(crate) enum InterpLowerStop {
 }
 
 pub(crate) fn infer_interp_coeff_domain(
+    ir: &UnifiedIr,
     snap: &IrSnapshot,
     interp: &IrInterpretation,
+    target_invs: &[&IrInvariant],
 ) -> Result<CoeffDomain, String> {
     let mut stats = CoeffDomainStats::default();
-    for subj in snap.subjects.values() {
-        for fs in subj.fields.values() {
-            let ty = match fs {
-                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
-            };
-            stats.record_ty(ty);
+    let mut visited_views = std::collections::HashSet::new();
+    let mut active_types: BTreeSet<String> = BTreeSet::new();
+
+    for inv in target_invs {
+        for (_, pty) in &inv.entity_params {
+            if let Some(tq) = crate::poly_lower::entity_or_arrow_qname(pty) {
+                active_types.insert(tq.to_owned());
+            }
         }
+        for (_, sty) in &inv.scalar_params {
+            stats.record_ty(sty);
+        }
+        archsig_ir::collect_typed_coeff_stats(
+            &inv.body,
+            &ir.visibility_cover.views,
+            &mut stats,
+            &mut visited_views,
+        );
     }
+
     for br in &interp.branches {
         for (_, ty) in &br.params {
             stats.record_ty(ty);
         }
-        for (_, _, bv, _, _) in &br.assigns {
-            if let CheckedBranchVal::Value(ve) = bv {
-                match &ve.kind {
+        for (sid, _, bv, _, _) in &br.assigns {
+            if let Some(subj) = snap.subjects.get(sid) {
+                active_types.insert(subj.type_qname.clone());
+            }
+            match bv {
+                CheckedBranchVal::Value(ve) => match &ve.kind {
                     ValueExprKind::Rat { .. } => stats.has_q = true,
                     ValueExprKind::Fp(fp) => {
                         stats.fp_moduli.insert(fp.modulus.clone());
                     }
                     _ => {}
+                },
+                CheckedBranchVal::Expr(te) => {
+                    archsig_ir::collect_typed_coeff_stats(
+                        te,
+                        &ir.visibility_cover.views,
+                        &mut stats,
+                        &mut visited_views,
+                    );
                 }
             }
+        }
+    }
+
+    for subj in snap.subjects.values() {
+        if !active_types.is_empty() && !active_types.contains(&subj.type_qname) {
+            continue;
+        }
+        for fs in subj.fields.values() {
+            let ty = match fs {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+            };
+            stats.record_ty(ty);
         }
     }
     coeff_domain_from_stats(&stats, "interpretation")

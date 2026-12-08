@@ -136,7 +136,7 @@ fn specialize_inlined(
                     if let (Some(lv), Some(rv)) =
                         (typed_expr_to_ir_value(&l), typed_expr_to_ir_value(&r))
                     {
-                        let eq = lv == rv;
+                        let eq = archsig_eval::values_equal(&lv, &rv);
                         return bool_expr(if *op == BinaryOp::Eq { eq } else { !eq });
                     }
                 }

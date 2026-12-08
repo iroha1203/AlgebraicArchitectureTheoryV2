@@ -88,6 +88,7 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
     }
 
     let mut refuted = false;
+    let mut reeval_failed: Option<String> = None;
     let mut empty_witness_detail: Option<String> = None;
 
     let named_bridges = if let Some(nb) = task.named_bridges() {
@@ -96,11 +97,15 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         clauses.push(MathClause::AatAppEPropEDot7);
         match solve_named_bridges(nb, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
-                if block_refuted || !res.reeval_verified {
+                if block_refuted {
                     refuted = true;
                     if let Some(msg) = ew_note {
                         empty_witness_detail = Some(msg);
                     }
+                } else if !res.reeval_verified {
+                    reeval_failed = Some(ew_note.unwrap_or_else(|| {
+                        "named bridges independent reevaluation failed".to_owned()
+                    }));
                 }
                 Some(res)
             }
@@ -124,11 +129,15 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         clauses.push(MathClause::AatAppEThmEDot5);
         match solve_state_graph(sg, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
-                if block_refuted || !res.reeval_verified {
+                if block_refuted {
                     refuted = true;
                     if let Some(msg) = ew_note {
                         empty_witness_detail = Some(msg);
                     }
+                } else if !res.reeval_verified {
+                    reeval_failed = Some(ew_note.unwrap_or_else(|| {
+                        "state graph independent reevaluation failed".to_owned()
+                    }));
                 }
                 Some(res)
             }
@@ -152,11 +161,15 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
         clauses.push(MathClause::AatAppEThmEDot6);
         match solve_tree_groupoid(tg, &mut checks) {
             Ok((res, block_refuted, ew_note)) => {
-                if block_refuted || !res.reeval_verified {
+                if block_refuted {
                     refuted = true;
                     if let Some(msg) = ew_note {
                         empty_witness_detail = Some(msg);
                     }
+                } else if !res.reeval_verified {
+                    reeval_failed = Some(ew_note.unwrap_or_else(|| {
+                        "tree groupoid independent reevaluation failed".to_owned()
+                    }));
                 }
                 Some(res)
             }
@@ -175,6 +188,28 @@ pub fn solve_migration_plan_task(task: &CheckedMigrationPlanTask) -> SolverOutco
     } else {
         None
     };
+
+    if !refuted
+        && let Some(detail) = reeval_failed
+    {
+        return build_outcome(
+            Verdict::Undetermined(SilenceReason::ApplicabilityConditionNotMet {
+                condition: "migration_plan_reevaluation".to_owned(),
+                detail,
+            }),
+            None,
+            domain,
+            point_domain,
+            checks,
+            Provenance::new(task.provenance().origins.clone(), clauses),
+            Some(MigrationPlanOutcomeDetail {
+                task_name: task.name().to_owned(),
+                named_bridges,
+                state_graph,
+                tree_groupoid,
+            }),
+        );
+    }
 
     let verdict = if refuted {
         Verdict::Refuted

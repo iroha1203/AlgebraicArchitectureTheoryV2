@@ -46,7 +46,7 @@ pub fn build_idempotent_constraints_polyexpr(
 ) -> Vec<PolyExpr> {
     let vars = &spec.indicator_vars;
     if vars.is_empty() {
-        return Vec::new();
+        return vec![PolyExpr::Const(one_lit_for(domain))];
     }
     let one = PolyExpr::Const(one_lit_for(domain));
     let mut eqs = Vec::with_capacity(vars.len() + (vars.len() * vars.len()) / 2 + 1);
@@ -205,4 +205,29 @@ pub fn unique_indicator_names(
         names.push(cand);
     }
     names
+}
+
+#[cfg(test)]
+mod issue7041_tests {
+    use super::*;
+
+    #[test]
+    fn empty_choice_polyexpr_and_poly_both_emit_unsatisfiable_one_eq_zero() {
+        let limits = ShigureLimits::default();
+        let zero = Rat::from_int(BigInt::from(0));
+        let empty_spec = IdempotentChoiceSpec {
+            choice_name: "empty".to_owned(),
+            indicator_vars: Vec::new(),
+        };
+        let pe_eqs = build_idempotent_constraints_polyexpr(&empty_spec, &CoeffDomain::Q);
+        assert_eq!(
+            pe_eqs,
+            vec![PolyExpr::Const(ScalarLit::Q {
+                num: BigInt::from(1),
+                den: BigInt::from(1),
+            })]
+        );
+        let p_eqs = build_idempotent_polys(&[Vec::new()], 0, &zero, &limits).unwrap();
+        assert_eq!(p_eqs, vec![Poly::one(0, zero)]);
+    }
 }

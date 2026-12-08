@@ -1,7 +1,8 @@
 //! `compose --visibility`（モード 3: 複数 `--expose` / `optional_reads` / 偽一致反例 / 最小公開補完）。
 
 use crate::compose::visibility_affine::{
-    AffineVisArgs, AffineVisBuild, build_affine_visibility_task,
+    AffineVisArgs, AffineVisBuild, FiniteEvalErr, build_affine_visibility_task, eval_expose_exprs,
+    eval_expose_reads,
 };
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
@@ -22,7 +23,7 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrChangeClause, IrError,
     IrExposeClause, IrInvariant, IrResult, IrSnapshot, IrValue, ProofScopeKind, ResponseEnvelope,
-    TypedExpr, UndeterminedCode, UnifiedIr, WireJson, format_typed_expr,
+    TypedExpr, UndeterminedCode, WireJson, format_typed_expr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::provenance::MathClause;
@@ -270,42 +271,15 @@ pub fn run_visibility(
                 );
             }
             FiniteVisBuild::Unobserved(missing_keys, detail) => {
-                let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
-                    ctx.ir,
-                    &snap.id,
-                    &missing_keys,
-                );
-                return crate::shigure_bridge::finalize_compute_outcome(
+                return finalize_vis_unobserved(
                     ctx,
                     cache_key,
-                    crate::shigure_bridge::ComputeOutcomeArgs {
-                        command: "compose",
-                        canonical_args: canon,
-                        verdict: archsig_ir::Verdict::Undetermined,
-                        interrupt_kind: None,
-                        summary: detail.clone(),
-                        findings: vec![crate::shigure_bridge::make_undetermined_finding(
-                            "f_vis_unobserved",
-                            UndeterminedCode::UnobservedDependency,
-                            detail.clone(),
-                            detail.clone(),
-                            &missing_slots,
-                        )],
-                        candidates: Vec::new(),
-                        missing_slots,
-                        next_actions: Vec::new(),
-                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                        backends_used: backends,
-                        applicability_satisfied: false,
-                        bounded: true,
-                        vacuously_true_empty_fiber: false,
-                        reevaluation_verified: false,
-                        caveat: detail,
-                        applicability_checks: Vec::new(),
-                        certificates: BTreeMap::new(),
-                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                        inputs_doc,
-                    },
+                    canon,
+                    &snap.id,
+                    backends,
+                    &missing_keys,
+                    detail,
+                    inputs_doc,
                 );
             }
         }
@@ -326,6 +300,18 @@ pub fn run_visibility(
             AffineVisBuild::Interrupted(sig, detail) => {
                 return finalize_interrupted(
                     ctx, "compose", canon, sig, detail, backends, inputs_doc,
+                );
+            }
+            AffineVisBuild::Unobserved(missing_keys, detail) => {
+                return finalize_vis_unobserved(
+                    ctx,
+                    cache_key,
+                    canon,
+                    &snap.id,
+                    backends,
+                    &missing_keys,
+                    detail,
+                    inputs_doc,
                 );
             }
             AffineVisBuild::Undetermined(code, detail) => {
@@ -434,6 +420,56 @@ pub fn run_visibility(
             ),
         },
         &sh_out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalize_vis_unobserved(
+    ctx: &CompileCtx<'_>,
+    cache_key: Option<&CommandCacheKey>,
+    canon: &str,
+    snap_id: &str,
+    backends: Vec<BackendKind>,
+    missing_keys: &BTreeSet<archsig_eval::value_ops::SlotKey>,
+    detail: String,
+    inputs_doc: WireJson,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+        ctx.ir,
+        snap_id,
+        missing_keys,
+    );
+    crate::shigure_bridge::finalize_compute_outcome(
+        ctx,
+        cache_key,
+        crate::shigure_bridge::ComputeOutcomeArgs {
+            command: "compose",
+            canonical_args: canon,
+            verdict: archsig_ir::Verdict::Undetermined,
+            interrupt_kind: None,
+            summary: detail.clone(),
+            findings: vec![crate::shigure_bridge::make_undetermined_finding(
+                "f_vis_unobserved",
+                UndeterminedCode::UnobservedDependency,
+                detail.clone(),
+                detail.clone(),
+                &missing_slots,
+            )],
+            candidates: Vec::new(),
+            missing_slots,
+            next_actions: Vec::new(),
+            scope_kind: ProofScopeKind::ExactAlgebraicModel,
+            backends_used: backends,
+            applicability_satisfied: false,
+            bounded: true,
+            vacuously_true_empty_fiber: false,
+            reevaluation_verified: false,
+            caveat: detail,
+            applicability_checks: Vec::new(),
+            certificates: BTreeMap::new(),
+            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+            inputs_doc,
+        },
     )
 }
 
@@ -837,114 +873,4 @@ fn build_finite_visibility_task(args: FiniteVisArgs<'_>) -> IrResult<FiniteVisBu
         }),
         affine: None,
     })))
-}
-
-enum FiniteEvalErr {
-    Interrupted(Signal, String),
-    Unobserved(BTreeSet<archsig_eval::value_ops::SlotKey>, String),
-    Undet(UndeterminedCode, String),
-    Fatal(IrError),
-}
-
-fn eval_expose_reads(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    ov: &archsig_eval::SnapshotOverlay,
-    ex: &IrExpose,
-    control: &archsig_common::control::Control,
-) -> Result<Vec<String>, FiniteEvalErr> {
-    let mut exprs = Vec::new();
-    for cl in &ex.clauses {
-        if let IrExposeClause::Reads(es) = cl {
-            exprs.extend(es.iter());
-        }
-    }
-    eval_expose_exprs(ir, snap, ov, ex, &exprs, control)
-}
-
-fn eval_expose_exprs(
-    ir: &UnifiedIr,
-    snap: &IrSnapshot,
-    ov: &archsig_eval::SnapshotOverlay,
-    ex: &IrExpose,
-    exprs: &[&TypedExpr],
-    control: &archsig_common::control::Control,
-) -> Result<Vec<String>, FiniteEvalErr> {
-    let ectx = EvalCtx {
-        ir,
-        snapshot_id: &snap.id,
-        overlay: Some(ov),
-        post_overlay: None,
-        module_name: &ex.module,
-        using_schemas: &snap.using_schemas,
-        control: Some(control),
-        excluded_subjects: None,
-    };
-    let (pname, pty) = ex.params.first().ok_or_else(|| {
-        FiniteEvalErr::Undet(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("expose `{}` has no entity parameter", ex.qname),
-        )
-    })?;
-    let expected_tq = entity_or_arrow_qname(pty).ok_or_else(|| {
-        FiniteEvalErr::Undet(
-            UndeterminedCode::ApplicabilityConditionNotMet,
-            format!("expose `{}` param `{pname}` is not an entity", ex.qname),
-        )
-    })?;
-    let mut vals = Vec::new();
-    for (sid, subj) in &snap.subjects {
-        if subj.type_qname != expected_tq {
-            continue;
-        }
-        let mut env = BTreeMap::new();
-        env.insert(
-            pname.clone(),
-            EvalVal::Known(IrValue::SubjectRef {
-                snapshot: snap.id.clone(),
-                subject: sid.clone(),
-            }),
-        );
-        let mut tr = EvalTrace::default();
-        for expr in exprs {
-            match eval_expr(&ectx, expr, &env, &mut tr, 0) {
-                Ok(EvalVal::Unknown { missing_slots }) => {
-                    return Err(FiniteEvalErr::Unobserved(
-                        missing_slots,
-                        format!("expose `{}` read observed missing slot", ex.qname),
-                    ));
-                }
-                Ok(v) => match v.into_ir_value() {
-                    Some(ir_v) => {
-                        vals.push(format_ir_value(&ir_v));
-                    }
-                    None => {
-                        return Err(FiniteEvalErr::Undet(
-                            UndeterminedCode::UnobservedDependency,
-                            format!("expose `{}` read observed missing slot", ex.qname),
-                        ));
-                    }
-                },
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return Err(FiniteEvalErr::Interrupted(signal, detail));
-                }
-                Err(EvalError::Undetermined {
-                    code,
-                    detail,
-                    missing_slots,
-                    ..
-                }) => {
-                    if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
-                        return Err(FiniteEvalErr::Unobserved(missing_slots, detail));
-                    }
-                    return Err(FiniteEvalErr::Undet(code, detail));
-                }
-                Err(e) => return Err(FiniteEvalErr::Fatal(eval_err_to_ir(e))),
-            }
-        }
-    }
-    if vals.is_empty() {
-        vals.push("0".to_owned());
-    }
-    Ok(vals)
 }

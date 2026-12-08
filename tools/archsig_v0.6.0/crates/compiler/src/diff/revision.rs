@@ -126,7 +126,7 @@ pub(crate) fn run_diff_revision(
                 continue;
             }
             field_types.insert(coord.clone(), ty.clone());
-            coord_domains.entry(coord.clone()).or_default();
+            seed_bool_domain(&mut coord_domains, &coord, &ty, &coeff_domain);
             if let FieldState::Known { value, .. } = fs
                 && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
             {
@@ -189,7 +189,7 @@ pub(crate) fn run_diff_revision(
                 continue;
             }
             field_types.insert(coord.clone(), ty.clone());
-            coord_domains.entry(coord.clone()).or_default();
+            seed_bool_domain(&mut coord_domains, &coord, &ty, &coeff_domain);
             if let Some(lit) = scalar_from_value_or_bool(val, &ty, &coeff_domain) {
                 coord_domains
                     .entry(coord.clone())
@@ -211,7 +211,7 @@ pub(crate) fn run_diff_revision(
                     continue;
                 }
                 field_types.insert(coord.clone(), ty.clone());
-                coord_domains.entry(coord.clone()).or_default();
+                seed_bool_domain(&mut coord_domains, &coord, &ty, &coeff_domain);
                 if let FieldState::Known { value, .. } = fs
                     && let Some(lit) = scalar_from_value_or_bool(value, &ty, &coeff_domain)
                 {
@@ -632,6 +632,22 @@ fn is_scalar_ty(ty: &ResolvedType) -> bool {
         ty,
         ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_) | ResolvedType::Bool
     )
+}
+
+fn seed_bool_domain(
+    coord_domains: &mut BTreeMap<String, BTreeSet<ScalarLit>>,
+    coord: &str,
+    ty: &ResolvedType,
+    domain: &CoeffDomain,
+) {
+    let dom = coord_domains.entry(coord.to_owned()).or_default();
+    if matches!(ty, ResolvedType::Bool) {
+        for b in [false, true] {
+            if let Some(lit) = scalar_from_value_or_bool(&IrValue::Bool(b), ty, domain) {
+                dom.insert(lit);
+            }
+        }
+    }
 }
 
 fn scalar_from_value_or_bool(

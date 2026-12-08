@@ -495,7 +495,7 @@ pub(crate) fn check_law_compatibility_and_readouts(
     if var_order_vec.is_empty() {
         var_order_vec.push("_c0".to_owned());
     }
-    let (_var_order, bindings) = match ExprBindings::from_slices(&var_order_vec, &[], &[]) {
+    let (var_order, bindings) = match ExprBindings::from_slices(&var_order_vec, &[], &[]) {
         Ok(b) => b,
         Err(e) => return LawComparisonOutcome::Unsupported(e.to_string()),
     };
@@ -523,7 +523,14 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_fp);
                 check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_fp, &var_order_vec)
             } else {
-                compare_canonical_poly_sets(&cp, &fp, canonical_poly_key_field)
+                crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
+                    ir,
+                    &cp,
+                    &fp,
+                    &var_order,
+                    &zero_fp,
+                    control,
+                )
             }
         }
         CoeffDomain::Q => {
@@ -543,7 +550,14 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 let (fm, fr) = polys_to_affine_rows(&fp, n, &zero_q);
                 check_affine_field_compat(&cm, &cr, &fm, &fr, n, &zero_q, &var_order_vec)
             } else {
-                compare_canonical_poly_sets(&cp, &fp, canonical_poly_key_field)
+                crate::compose::compare_reading_ideal::compare_nonlinear_field_ideals(
+                    ir,
+                    &cp,
+                    &fp,
+                    &var_order,
+                    &zero_q,
+                    control,
+                )
             }
         }
         CoeffDomain::Z => {
@@ -563,7 +577,11 @@ pub(crate) fn check_law_compatibility_and_readouts(
                 let (fm, fr) = polys_to_affine_rows(&fz, n, &zero_z);
                 check_affine_z_compat(&cm, &cr, &fm, &fr, n, &var_order_vec)
             } else {
-                compare_canonical_poly_sets(&cz, &fz, canonical_poly_key_z)
+                crate::compose::compare_reading_ideal::compare_nonlinear_z_sets(
+                    &cz,
+                    &fz,
+                    canonical_poly_key_z,
+                )
             }
         }
     };
@@ -742,21 +760,6 @@ fn format_canonical_poly_terms<C: RingCoeff + Display>(
     s
 }
 
-fn canonical_poly_key_field<C: FieldCoeff + Display>(poly: &Poly<C>) -> String {
-    let Some((_, lead)) = poly.terms().iter().next_back() else {
-        return String::new();
-    };
-    let inv = lead.coeff_inv();
-    format_canonical_poly_terms(poly.terms().iter().map(|(m, c)| {
-        let norm = if let Some(ref inv_c) = inv {
-            c.mul_ref(inv_c)
-        } else {
-            c.clone()
-        };
-        (m.exps().to_vec(), norm)
-    }))
-}
-
 fn canonical_poly_key_z(poly: &Poly<BigInt>) -> String {
     let Some((_, lead)) = poly.terms().iter().next_back() else {
         return String::new();
@@ -766,19 +769,6 @@ fn canonical_poly_key_z(poly: &Poly<BigInt>) -> String {
         let norm = if flip { -c } else { c.clone() };
         (m.exps().to_vec(), norm)
     }))
-}
-
-fn compare_canonical_poly_sets<C: RingCoeff>(
-    cp: &[Poly<C>],
-    fp: &[Poly<C>],
-    key_fn: fn(&Poly<C>) -> String,
-) -> Option<LawComparisonOutcome> {
-    let c_set: BTreeSet<String> = cp.iter().map(key_fn).collect();
-    let f_set: BTreeSet<String> = fp.iter().map(key_fn).collect();
-    (c_set != f_set).then(|| LawComparisonOutcome::Incompatible {
-        detail: "nonlinear coarse and fine polynomial invariants differ".to_owned(),
-        witness: BTreeMap::new(),
-    })
 }
 
 fn augment_rows_z(m: &[Vec<BigInt>], r: &[BigInt]) -> Vec<Vec<BigInt>> {
