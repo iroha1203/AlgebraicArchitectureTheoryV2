@@ -460,7 +460,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentInd
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentWholeEndpoint
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentCanonicalIndexedPins
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedFiber
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentMarkedEvaluation
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3263,9 +3262,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentIndexedPins,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.IndependentNativeMarkedHom,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentIndexedMarkedNativeFiberEquiv,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentIndexedNativeHomEquiv,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedEvaluation,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedEvaluationFullyFaithful
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentIndexedNativeHomEquiv
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
