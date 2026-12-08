@@ -20,12 +20,14 @@ variable {X : Scheme.{u}} {S T : Theory.{u}}
 def ofComma (M : InterpretationComma X i) : PrimitiveSheafChange X i :=
   ⟨M.left, M.right, PrimitiveStateMap.ofHom M.hom⟩
 
+/-- The raw object round trip normalizes to the supplied primitive sheaf change. -/
 @[simp] theorem ofComma_toComma (M : PrimitiveSheafChange X i) : ofComma M.toComma = M := by
   cases M with
   | mk A B h =>
     change PrimitiveSheafChange.mk A B (PrimitiveStateMap.ofHom h.toHom) = _
     rw [PrimitiveStateMap.ofHom_toHom]
 
+/-- The native object round trip normalizes to the original comma object. -/
 @[simp] theorem toComma_ofComma (M : InterpretationComma X i) : (ofComma M).toComma = M := by
   cases M with
   | mk A B h =>

@@ -2,7 +2,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveStrictEndpointEquivalence
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeOriginalExamples
 
-/-! # Strict comparison of the original merged-sort collapse and identity -/
+/-! # Admission and strict comparisons of the original polynomial sheaf changes -/
 
 noncomputable section
 
@@ -14,6 +14,11 @@ open ActualModelExamples SheafPolynomialQuadraticExamples SheafInterpretationExa
 
 private abbrev primitiveCollapse : PrimitiveSheafChange base mergedInterpretation :=
   ⟨mergedPulled, quadratic, PrimitiveStateMap.ofHom mergedCollapse⟩
+
+/-- The original merged-sort collapse satisfies the translated equations of Construction 7.5. -/
+theorem collapse_preservesOnTests :
+    PreservesOnTests mergedInterpretation mergedPulled quadratic mergedCollapse.onSort :=
+  primitiveCollapse.state.preserves
 
 /-- The fixed-interpretation equivalence recovers the original native Hom and the complete raw object. -/
 theorem collapse_fixedInterpretation_roundtrip :
@@ -40,3 +45,18 @@ theorem collapse_identity_no_strict_comparison :
   exact collapse_native_not_injective collapseInjective
 
 end SHIGURE.PolynomialRealizations.FramedModeOriginalExamples.MergedSort
+
+namespace SHIGURE.PolynomialRealizations.SheafInterpretationExamples
+
+open CategoryTheory ActualModelExamples LocallyFreePolynomialModels
+
+/-- The original invalid rectangular carrier family fails the admission predicate of Construction 7.5. -/
+theorem rectangularRawMaps_not_preservesOnTests :
+    ¬ PreservesOnTests (Interpretation.identity theory) quadratic rectangular
+      SheafPolynomialPreservationExamples.rectangularRawMaps := by
+  intro preserves
+  let H : PrimitiveStateMap (Interpretation.identity theory) quadratic rectangular :=
+    ⟨SheafPolynomialPreservationExamples.rectangularRawMaps, preserves⟩
+  exact rectangularRawMaps_noInterpretedHom ⟨H.toHom, rfl⟩
+
+end SHIGURE.PolynomialRealizations.SheafInterpretationExamples

@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveComparisons
 import Mathlib.CategoryTheory.FiberedCategory.Fiber
 
-/-! # The strict two-endpoint fiber of the primitive sheaf change groupoid -/
+/-! # The strict two-endpoint fiber of the primitive sheaf change groupoid
+
+## Implementation notes
+
+Theorem 7.6 fixes both models by equality and both comparison components by
+identity. Mathlib's `Functor.Fiber` records these conditions as object
+equalities and identity lifts. The readout uses the equalities to transport
+the source and target of the original Hom. An isomorphism-based two-fiber
+would retain chosen endpoint identifications and require a strictification
+to recover this literal fiber.
+-/
 
 universe u
 
@@ -42,11 +52,13 @@ theorem strictEndpointHom_ofState (h : PrimitiveStateMap i A B) :
     ((interpretationPullbackFunctor (X := X) i).map_id B)).trans (Category.comp_id h.toHom)
   exact (congrArg (fun k => (𝟙 A) ≫ k) compIdentity).trans (Category.id_comp _)
 
+/-- Reading an inserted object normalizes to the supplied native Hom. -/
 @[simp] theorem strictEndpointHom_strictEndpointObject
     (h : A ⟶ (interpretationPullbackFunctor i).obj B) :
     strictEndpointHom (strictEndpointObject h) = h :=
   (strictEndpointHom_ofState (PrimitiveStateMap.ofHom h)).trans (PrimitiveStateMap.toHom_ofHom h)
 
+/-- Reinserting a readout normalizes to the supplied strict fiber object. -/
 @[simp] theorem strictEndpointObject_strictEndpointHom (M : StrictEndpointFiber i A B) :
     strictEndpointObject (strictEndpointHom M) = M := by
   rcases M with ⟨⟨A', B', h⟩, fixed⟩
@@ -68,7 +80,7 @@ def strictEndpointHomEquiv (i : Interpretation S T)
   left_inv := strictEndpointObject_strictEndpointHom
   right_inv := strictEndpointHom_strictEndpointObject
 
-/-- Inserting a strict Hom assigns its own sheaf map to every original sort. -/
+/-- The sort projection of an inserted strict object normalizes to the supplied Hom's map. -/
 @[simp] theorem strictEndpointObject_onSort (h : A ⟶ (interpretationPullbackFunctor i).obj B) (s) :
     (strictEndpointObject h).1.state.onSort s = h.onSort s := rfl
 

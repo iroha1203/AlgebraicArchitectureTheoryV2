@@ -29,7 +29,9 @@ def PreservesOnTests (i : Interpretation S T)
 /-- A degree-free primitive state consists of the raw sheaf maps and their literal equations. -/
 structure PrimitiveStateMap (i : Interpretation S T)
     (A : LocallyFreePolynomialModels X S) (B : LocallyFreePolynomialModels X T) where
+  /-- The independently supplied sheaf map at each original source sort. -/
   onSort : InterpretedCarrierMaps i A B
+  /-- Construction 7.5's translated equations on the original scheme-valued tests. -/
   preserves : PreservesOnTests i A B onSort
 
 namespace PrimitiveStateMap
@@ -55,13 +57,17 @@ def ofHom (H : A ⟶ B.interpretationPullback i) : PrimitiveStateMap i A B where
   preserves Y g := (PrimitiveModelMap.preserves_iff_exists_modelHom _).2
     ⟨interpretedNativeHom i H Y g, fun _ _ => rfl⟩
 
+/-- `toHom` normalizes its carrier projection to the supplied primitive maps. -/
 @[simp] theorem toHom_onSort (H : PrimitiveStateMap i A B) : H.toHom.onSort = H.onSort := rfl
 
+/-- `ofHom` normalizes its carrier projection to the original native maps. -/
 @[simp] theorem ofHom_onSort (H : A ⟶ B.interpretationPullback i) : (ofHom H).onSort = H.onSort := rfl
 
+/-- The raw round trip normalizes to the supplied primitive state. -/
 @[simp] theorem ofHom_toHom (H : PrimitiveStateMap i A B) : ofHom H.toHom = H :=
   ext rfl
 
+/-- The native round trip normalizes to the supplied model Hom. -/
 @[simp] theorem toHom_ofHom (H : A ⟶ B.interpretationPullback i) : (ofHom H).toHom = H :=
   Hom.ext rfl
 

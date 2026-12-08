@@ -1,7 +1,17 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveStateMaps
 import Mathlib.CategoryTheory.Products.Basic
 
-/-! # Degree-free primitive comparison groupoid at a fixed interpretation -/
+/-! # Degree-free primitive comparison groupoid at a fixed interpretation
+
+## Implementation notes
+
+Construction 7.5 supplies two independent model isomorphisms and a square
+on the sheaf carrier maps. The raw Hom type exposes these data as fields.
+An induced category on the comma core would use native comma isomorphisms
+as its Homs and would require a separate conversion to recover these fields.
+Here `Comparison.comm_iff` identifies the two squares, and comma isomorphisms
+supply composition and inversion through that comparison.
+-/
 
 universe u
 
@@ -17,8 +27,11 @@ variable {S T : Theory.{u}}
 
 /-- Primitive comparison objects retain both independent models and the original sheaf maps. -/
 structure PrimitiveSheafChange (X : Scheme.{u}) (i : Interpretation S T) where
+  /-- The independent source model of the original theory. -/
   source : LocallyFreePolynomialModels X S
+  /-- The independent target model before interpretation pullback. -/
   target : LocallyFreePolynomialModels X T
+  /-- The original carrier maps and their translated primitive equations. -/
   state : PrimitiveStateMap i source target
 
 /-- The original fixed-interpretation category of all native changes. -/
@@ -35,8 +48,11 @@ def toComma (M : PrimitiveSheafChange X i) : InterpretationComma X i :=
 
 /-- Endpoint isomorphisms preserve the two original models and commute on every original carrier. -/
 structure Comparison (M N : PrimitiveSheafChange X i) where
+  /-- The full model isomorphism between the two source realizations. -/
   sourceIso : M.source ≅ N.source
+  /-- The full model isomorphism between the two target realizations. -/
   targetIso : M.target ≅ N.target
+  /-- Construction 7.5's comparison square at the original sort and its translated sort. -/
   comm (s : S.signature.SortType) :
     sourceIso.hom.onSort s ≫ N.state.onSort s = M.state.onSort s ≫ targetIso.hom.onSort (i.onSort s)
 
@@ -78,9 +94,11 @@ def ofCommaIso (f : M.toComma ≅ N.toComma) : Comparison M N where
   targetIso := Comma.rightIso f
   comm := (comm_iff _ _).2 f.hom.w
 
+/-- The raw comparison round trip normalizes to the original endpoint pair and square. -/
 @[simp] theorem ofCommaIso_toCommaIso (f : Comparison M N) : ofCommaIso f.toCommaIso = f := by
   apply ext <;> apply Iso.ext <;> rfl
 
+/-- The native comparison round trip normalizes to the supplied comma isomorphism. -/
 @[simp] theorem toCommaIso_ofCommaIso (f : M.toComma ≅ N.toComma) : (ofCommaIso f).toCommaIso = f := by
   apply Iso.ext
   apply Comma.hom_ext <;> rfl
@@ -92,11 +110,14 @@ def commaIsoEquiv (M N : PrimitiveSheafChange X i) : Comparison M N ≃ (M.toCom
   left_inv := ofCommaIso_toCommaIso
   right_inv := toCommaIso_ofCommaIso
 
+/-- The raw identity has identity isomorphisms at both endpoints. -/
 def refl (M : PrimitiveSheafChange X i) : Comparison M M := ofCommaIso (Iso.refl _)
 
+/-- Compose raw comparisons using the composite of their native endpoint squares. -/
 def trans (f : Comparison M N) (g : Comparison N L) : Comparison M L :=
   ofCommaIso (f.toCommaIso ≪≫ g.toCommaIso)
 
+/-- Invert a raw comparison by inverting both native endpoint isomorphisms. -/
 def symm (f : Comparison M N) : Comparison N M := ofCommaIso f.toCommaIso.symm
 
 end Comparison
