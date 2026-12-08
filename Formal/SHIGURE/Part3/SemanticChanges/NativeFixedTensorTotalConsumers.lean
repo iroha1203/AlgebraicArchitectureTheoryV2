@@ -225,7 +225,7 @@ theorem ordinaryTotalMap_fiber
 
 
 /-- The existing CoGrothendieck map followed by the constant projection reads the entire original shared reduct. -/
-private def ordinaryTotalReduct {J : Type j} [Category.{h} J]
+def ordinaryTotalReduct {J : Type j} [Category.{h} J]
     (F : Jᵒᵖ ⥤ Cat.{v,u}) (C : Type u) [Category.{v} C]
     (α : F ⟶ (Functor.const Jᵒᵖ).obj (Cat.of C)) : TotalCategory F.toPseudoFunctor' ⥤ C :=
   Pseudofunctor.CoGrothendieck.map (ordinaryChange α) ⋙ constantTotalProjection J C
@@ -248,7 +248,7 @@ def verticalArrow {J : Type j} [Category.{h} J] (F : Jᵒᵖ ⥤ Cat.{v,u})
   ⟨𝟙 i, H ≫ (F.toPseudoFunctor'.mapId (.mk (op i))).inv.toNatTrans.app B⟩
 
 /-- Functoriality on the original total identity cancels the unit when reading any original native map. -/
-private theorem ordinaryTotalReduct_vertical {J : Type j} [Category.{h} J]
+theorem ordinaryTotalReduct_vertical {J : Type j} [Category.{h} J]
     (F : Jᵒᵖ ⥤ Cat.{v,u}) (C : Type u) [Category.{v} C]
     (α : F ⟶ (Functor.const Jᵒᵖ).obj (Cat.of C))
     (i : J) {A B : F.obj (op i)} (H : A ⟶ B) :
@@ -993,7 +993,7 @@ universe b hb
 
 /-- The ordinary row map uses the same original components and equality cells
 as the assembled coefficient change. -/
-private theorem ordinary_row_coefficient_change
+theorem ordinary_row_coefficient_change
     {B : Type b} [Category.{hb} B] {I : Type j} [Category.{h} I]
     (D : TheoryRows.{b,hb,j,h,u,v} B I) {R S : B} (f : R ⟶ S) :
     ordinaryChange ({
@@ -1025,6 +1025,16 @@ theorem ordinary_change_comp {I : Type j} [Category.{h} I]
     ordinary_cell_eq_transport (β.naturality f.as)]
   simp only [Strict.associator_eqToIso, eqToIso.hom, eqToIso.inv, whiskerLeft_eqToHom,
     eqToHom_whiskerRight, eqToHom_trans]
+
+/-- The original total restriction followed by the named reduct is the
+total reduct of the composite ordinary row transformation. -/
+theorem ordinaryTotalReduct_precompose {I : Type j} [Category.{h} I]
+    {F G : Iᵒᵖ ⥤ Cat.{v,u}} {C : Type u} [Category.{v} C]
+    (α : F ⟶ G) (β : G ⟶ (Functor.const Iᵒᵖ).obj (Cat.of C)) :
+    Pseudofunctor.CoGrothendieck.map (ordinaryChange α) ⋙ ordinaryTotalReduct G C β =
+      ordinaryTotalReduct F C (α ≫ β) := by
+  simp only [ordinaryTotalReduct, ordinary_change_comp,
+    Pseudofunctor.CoGrothendieck.map_comp_eq, Functor.assoc]
 
 /-- 定数native rowのCoGrothendieck係数像を射影すると元のnative functorになる。 -/
 private theorem constant_total_projection_square {J : Type j} [Category.{h} J]

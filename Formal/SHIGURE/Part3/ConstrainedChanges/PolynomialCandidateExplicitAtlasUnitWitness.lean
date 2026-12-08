@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAffineAtlas
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentExtraTests
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateAffineTestScalars
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalUnitInverseAgreement
 
 /-! # The actual sections and inverses of an independently supplied atlas -/
