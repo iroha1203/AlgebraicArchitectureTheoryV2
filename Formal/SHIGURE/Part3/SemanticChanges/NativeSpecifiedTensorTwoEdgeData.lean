@@ -1,6 +1,13 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
 
-/-! # Two free sorts and a fixed primitive in the actual specified tensor models -/
+/-! # Two free sorts and a fixed primitive in the actual specified tensor models
+
+## Implementation notes
+
+The full relation and domain make the domain inclusion split by the identity.
+The constant zero partial value is preserved by both original carrier maps.
+This gives an integer model for the ambient chain with its two prescribed arrows.
+-/
 
 noncomputable section
 

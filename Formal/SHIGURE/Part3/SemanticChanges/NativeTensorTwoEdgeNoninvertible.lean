@@ -8,7 +8,7 @@ namespace SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate
 
 open CategoryTheory TensorRealization NativeGateExamples NativeFixedTotalGate
 
-private theorem notInjectiveZeroCarrier (a : ℤ) :
+private theorem zero_carrier_not_injective (a : ℤ) :
     ¬ Function.Injective ((fixedMap scalars 0 a).val.hom.onSort (some false)) := by
   intro injective
   have zero (x : ℤ) : (fixedMap scalars 0 a).val.hom.onSort (some false) x = 0 := by
@@ -33,7 +33,7 @@ private theorem noIso_of_vertical_collapse (a : ℤ) (f : object ⟶ object)
       fixtureIndex (fixedMap scalars 0 a).val) : ¬ IsIso f.val := by
   intro h
   letI := h
-  apply notInjectiveZeroCarrier a
+  apply zero_carrier_not_injective a
   intro x y same
   apply nativeState_injective f.val
   rw [state]
