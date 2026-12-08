@@ -1,6 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveReadback
 
-
 /-! # Relative associativity of three actual originally supported stages -/
 
 universe u j h x
@@ -59,53 +58,37 @@ def supportedRawThreeStageRead (n : ℕ) : actualPaths n ⥤ (P V n).FullSubcate
 local notation "triple" n:max =>
   supportedRawThreeStageRead A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c d n
 
+local notation "scalar" f:max n:max => originalSupportedNerveScalarMap A U names R raw f n
+local notation "twoRead" b:max c:max n:max =>
+  supportedRawTwoStageRead A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c n
+local notation "secondReadback" b:max c:max n:max =>
+  supportedRawSecondStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c n
+local notation "oneReadback" f:max n:max =>
+  supportedRawOneStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw f n
+
+/-- Read the actual third stage, keeping the first two actual images together
+in their supported native target. -/
+def supportedRawThirdStageReadback (n : ℕ) :
+    triple n ≅ twoRead b c n ⋙ scalar d n := by
+  let firstTwo := first n ⋙ changeNerveMap (stage Db c) n
+  let readBC := readStrict (Dbc).obj n
+  let readBCD := readStrict (Dbcd).obj n
+  let third := changeNerveMap (stage Dbc d) n
+  let cmp := strictSupportedNerveStageReadback A U names (@kept) (@trees) (@keptRelations)
+    (@keptPartials) R raw Dbc d n
+  exact Functor.associator firstTwo third readBCD ≪≫
+    Functor.isoWhiskerLeft firstTwo cmp ≪≫
+    (Functor.associator firstTwo readBC (scalar d n)).symm
+
 /-- Normalize three actual strict supported stages using their whole
 comparison with the coefficient functors in the common supported nerve. -/
 def supportedRawThreeStageReadback (n : ℕ) :
     triple n ≅ evaluate n ⋙
-      ((((family n).map b.toLoc) ≫ ((family n).map c.toLoc)) ≫ ((family n).map d.toLoc)).toFunctor := by
-  let f := ((family n).map b.toLoc).toFunctor
-  let g := ((family n).map c.toLoc).toFunctor
-  let h := ((family n).map d.toLoc).toFunctor
-  let firstTwo := first n ⋙ changeNerveMap (stage Db c) n
-  let F := first n
-  let second := changeNerveMap (stage Db c) n
-  let third := changeNerveMap (stage Dbc d) n
-  let readB := readStrict (Db).obj n
-  let readBC := readStrict (Dbc).obj n
-  let readBCD := readStrict (Dbcd).obj n
-  let cmp1 := supportedRawOneStageReadback A U names (@kept) (@trees) (@keptRelations)
-    (@keptPartials) R raw b n
-  let cmp2 := strictSupportedNerveStageReadback A U names (@kept) (@trees) (@keptRelations)
-    (@keptPartials) R raw Db c n
-  let cmp3 := strictSupportedNerveStageReadback A U names (@kept) (@trees) (@keptRelations)
-    (@keptPartials) R raw Dbc d n
-  exact Functor.associator firstTwo third readBCD ≪≫
-    Functor.isoWhiskerLeft firstTwo cmp3 ≪≫ (Functor.associator firstTwo readBC h).symm ≪≫
-    Functor.isoWhiskerRight (Functor.associator F second readBC ≪≫
-      Functor.isoWhiskerLeft F cmp2 ≪≫ (Functor.associator F readB g).symm ≪≫
-      Functor.isoWhiskerRight cmp1 g) h ≪≫
-    Functor.isoWhiskerRight (Functor.associator (evaluate n) f g) h ≪≫
-    Functor.associator (evaluate n) (f ⋙ g) h
-
-local notation "normalize" n:max =>
-  supportedRawThreeStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c d n
-local notation "direct" n:max =>
-  supportedRawOneStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw ((b ≫ c) ≫ d) n
-
-/-- The two actual pastings agree from the sequential supported image to the
-direct supported image, on the whole original path and all of its comparisons. -/
-theorem supportedRawThreeStage_relativeAssociativity (n : ℕ) :
-    (normalize n).hom ≫ Functor.whiskerLeft (evaluate n)
-      (((family n).mapComp b.toLoc c.toLoc).inv ▷ (family n).map d.toLoc ≫
-        ((family n).mapComp (b.toLoc ≫ c.toLoc) d.toLoc).inv).toNatTrans ≫ (direct n).inv =
-    (normalize n).hom ≫ Functor.whiskerLeft (evaluate n)
-      ((α_ ((family n).map b.toLoc) ((family n).map c.toLoc) ((family n).map d.toLoc)).hom ≫
-        (family n).map b.toLoc ◁ ((family n).mapComp c.toLoc d.toLoc).inv ≫
-        ((family n).mapComp b.toLoc (c.toLoc ≫ d.toLoc)).inv ≫
-        (family n).map₂ (α_ b.toLoc c.toLoc d.toLoc).inv).toNatTrans ≫ (direct n).inv :=
-  congrArg (fun η => (normalize n).hom ≫ η ≫ (direct n).inv)
-    (supportedRawNerveAssociativity A U names (@kept) (@trees) (@keptRelations)
-      (@keptPartials) R raw b c d n)
+      ((((family n).map b.toLoc) ≫ ((family n).map c.toLoc)) ≫ ((family n).map d.toLoc)).toFunctor :=
+  supportedRawThirdStageReadback A U names (@kept) (@trees) (@keptRelations) (@keptPartials) R raw b c d n ≪≫
+    Functor.isoWhiskerRight
+      (secondReadback b c n ≪≫ Functor.isoWhiskerRight (oneReadback b n) (scalar c n) ≪≫
+        Functor.associator (evaluate n) (scalar b n) (scalar c n)) (scalar d n) ≪≫
+    Functor.associator (evaluate n) (scalar b n ⋙ scalar c n) (scalar d n)
 
 end SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion

@@ -1,8 +1,10 @@
 //! Phase 2（図式補完・一段変更経路・合法状態移送）で共有する多項式系解法と Z 商環単位ピボット判定。
 
 use crate::algebra::{
-    AffineSolutionZ, AlgebraError, ExprBindings, FpElem, GroebnerBasis, Monomial, MonomialOrder,
-    Poly, Rat, RingCoeff, VarOrder, rabinowitsch_solve, solve_affine_z, solve_fp_enumeration,
+    AffineSolutionZ, AlgebraError, ExprBindings, FpAlgebraicOutcome, FpElem, GroebnerBasis,
+    Monomial, MonomialOrder, Poly, Rat, RingCoeff, StrongGroebnerBasisZ, VarOrder,
+    decide_fp_ideal_membership, rabinowitsch_solve, solve_affine_z, solve_fp_algebraic,
+    try_hensel_newton_root_z, try_prime_power_refutation_z,
 };
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::provenance::MathClause;
@@ -10,6 +12,7 @@ use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason, Verdict
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::common_solve_q::solve_q_system;
 use crate::solver::context::display_polys;
+use crate::solver::domain_solve::collect_fp_strata;
 use crate::solver::preservation::{
     PreservationObligation, extract_ambient_param_coeffs, map_algebra_silence,
 };
@@ -302,8 +305,6 @@ fn solve_fp_system(
         return undetermined_system(checks, vec![], reason);
     }
 
-    let param_bind = ExprBindings::params_only(param_vars);
-    let mut eqs_fp = Vec::new();
     let Some(fp_zero) = FpElem::zero(modulus.clone()) else {
         return undetermined_system(
             checks,
@@ -314,80 +315,38 @@ fn solve_fp_system(
             },
         );
     };
-    for ob in obligations {
-        if !ob.source_laws.is_empty() {
-            if param_vars.is_empty() {
-                match decide_fp_quotient_exact(ob, modulus) {
-                    Ok(Some(true)) => continue,
-                    Ok(Some(false)) => {
-                        eqs_fp.push(Poly::one(0, fp_zero.clone()));
-                        continue;
-                    }
-                    Ok(None) => {
-                        let reason = SilenceReason::QuotientIdealOutOfScope {
-                            detail: "nonlinear multi-generator quotient state-law membership over F_p is out of scope".to_owned(),
-                        };
-                        checks.push(ApplicabilityCheck::failed(
-                            "fp_quotient_out_of_scope",
-                            MathClause::G141D4,
-                            reason.code(),
-                        ));
-                        return undetermined_system(checks, vec![], reason);
-                    }
-                    Err(reason) => return undetermined_system(checks, vec![], reason),
-                }
-            }
-            let reason = SilenceReason::QuotientIdealOutOfScope {
-                detail: "parametric quotient state-law stratification over F_p is out of scope"
-                    .to_owned(),
-            };
-            checks.push(ApplicabilityCheck::failed(
-                "fp_quotient_out_of_scope",
-                MathClause::G141D4,
-                reason.code(),
-            ));
-            return undetermined_system(checks, vec![], reason);
-        }
-        if let Err(reason) = extract_obligation_ambient_eqs(
-            ob,
-            param_vars,
-            |e, b| Poly::from_expr_fp(e, b, modulus),
-            &mut eqs_fp,
-        ) {
-            return undetermined_system(checks, vec![], reason);
-        }
-    }
-
-    let (ex_eqs, invs_fp) =
-        match collect_eval_and_extra(extra_param_eqs, eval_conds, &param_bind, |e, b| {
-            Poly::from_expr_fp(e, b, modulus)
-        }) {
-            Ok(pair) => pair,
-            Err(r) => return undetermined_system(checks, vec![], r),
-        };
-    eqs_fp.extend(ex_eqs);
-
-    let residual_display = display_polys(&eqs_fp, param_vars);
-    match solve_fp_enumeration(
-        &eqs_fp,
-        &invs_fp,
-        param_vars.len(),
+    let limits = crate::limits::active_limits();
+    let (ambient_eqs, strata) = match collect_fp_strata(
+        obligations,
+        extra_param_eqs,
+        eval_conds,
+        param_vars,
         modulus,
-        crate::limits::active_limits().max_fp_points,
+        &fp_zero,
+        &limits,
+        &mut checks,
     ) {
-        Ok(res) => {
-            checks.push(ApplicabilityCheck::passed(
-                "fp_finite_enumeration_complete",
-                MathClause::G141D4,
-            ));
-            if let Some(first) = res.solutions.first() {
+        Ok(pair) => pair,
+        Err(reason) => return undetermined_system(checks, vec![], reason),
+    };
+
+    let residual_display = display_polys(&ambient_eqs, param_vars);
+    let mut ref_witness = None;
+    for (s_eqs, s_invs) in &strata {
+        match solve_fp_algebraic(s_eqs, s_invs, param_vars, modulus, 1, &limits) {
+            Ok(FpAlgebraicOutcome::Solutions(sols)) if !sols.is_empty() => {
+                let first = &sols[0];
+                checks.push(ApplicabilityCheck::passed(
+                    "fp_algebraic_solver_complete",
+                    MathClause::G141D4,
+                ));
                 let assignments = param_vars
                     .vars()
                     .iter()
                     .zip(first)
                     .map(|(n, v)| (n.clone(), v.value().to_string()))
                     .collect();
-                SystemSolveOutcome {
+                return SystemSolveOutcome {
                     verdict: Verdict::Established,
                     checks,
                     residual_display,
@@ -397,13 +356,22 @@ fn solve_fp_system(
                         modulus: modulus.clone(),
                         assignments,
                     }),
-                }
-            } else {
-                refuted_system(checks, residual_display, None)
+                };
             }
+            Ok(FpAlgebraicOutcome::Solutions(_)) => {}
+            Ok(FpAlgebraicOutcome::Empty { witness }) => {
+                if ref_witness.is_none() {
+                    ref_witness = witness;
+                }
+            }
+            Err(reason) => return undetermined_system(checks, residual_display, reason),
         }
-        Err(reason) => undetermined_system(checks, residual_display, reason),
     }
+    checks.push(ApplicabilityCheck::passed(
+        "fp_algebraic_solver_complete",
+        MathClause::G141D4,
+    ));
+    refuted_system(checks, residual_display, ref_witness)
 }
 
 /// 0 パラメータの `Fp` 商環所属義務 `target in (source_laws)` を
@@ -448,67 +416,11 @@ pub(crate) fn decide_fp_quotient_exact(
         return Ok(Some(true));
     }
 
-    let Some(rem) = multivariate_div_rem_fp(&cur_target, &cur_laws, 4_096)? else {
-        return Ok(None);
-    };
-    if rem.is_zero() {
-        return Ok(Some(true));
-    }
-    if cur_laws.len() == 1
-        && cur_laws[0]
-            .leading_term(MonomialOrder::Grevlex)
-            .is_some_and(|(_, lc)| lc.inv().is_some())
-    {
-        return Ok(Some(false));
-    }
-    Ok(None)
-}
-
-fn multivariate_div_rem_fp(
-    target: &Poly<FpElem>,
-    divisors: &[Poly<FpElem>],
-    max_steps: usize,
-) -> Result<Option<Poly<FpElem>>, SilenceReason> {
-    let mut p = target.clone();
-    let mut rem = Poly::zero(target.num_vars(), target.zero_coeff().clone());
-    let mut steps = 0usize;
-    while !p.is_zero() {
-        steps += 1;
-        if steps > max_steps {
-            return Ok(None);
-        }
-        let Some((lm_p, lc_p)) = p.leading_term(MonomialOrder::Grevlex) else {
-            break;
-        };
-        let lm_p = lm_p.clone();
-        let lc_p = lc_p.clone();
-        let mut reduced = false;
-        for g in divisors {
-            let Some((lm_g, lc_g)) = g.leading_term(MonomialOrder::Grevlex) else {
-                continue;
-            };
-            if let Some(quot_m) = lm_p.div_exact(lm_g) {
-                let Some(inv) = lc_g.inv() else {
-                    return Ok(None);
-                };
-                let Some(factor) = lc_p.mul_checked(&inv) else {
-                    return Err(SilenceReason::ApplicabilityConditionNotMet {
-                        condition: "fp_ring_match".to_owned(),
-                        detail: "coefficient modulus mismatch during Fp division".to_owned(),
-                    });
-                };
-                p.checked_sub_mul_term_assign(g, &quot_m, &factor)
-                    .map_err(map_algebra_silence)?;
-                reduced = true;
-                break;
-            }
-        }
-        if !reduced {
-            p.remove_term(&lm_p);
-            rem.add_term(lm_p, lc_p);
-        }
-    }
-    Ok(Some(rem))
+    let var_names: Vec<String> = ob.state_vars.iter().chain(&ob.arg_vars).cloned().collect();
+    let var_order = VarOrder::new(var_names).map_err(map_algebra_silence)?;
+    let limits = crate::limits::active_limits();
+    let zero_fp = cur_target.zero_coeff().clone();
+    decide_fp_ideal_membership(&cur_target, &cur_laws, &var_order, &zero_fp, &limits).map(Some)
 }
 
 /// 0 パラメータの `Z` 商環所属義務 `target in (source_laws)` が単位ピボット代入・整数 cofactor で厳密判定できるか検査する。
@@ -551,12 +463,29 @@ pub(crate) fn decide_z_quotient_unit_safe(
         .map_err(map_algebra_silence)?;
     let mem = gb.membership(&target_q).map_err(map_algebra_silence)?;
     if mem.is_member {
-        // 全 cofactor が整数多項式なら I·Z[x] 所属が確実に成り立つ。分母がある場合は Z-torsion 境界で保留する。
-        return Ok(mem
+        if mem
             .cofactors
             .iter()
             .all(|c| c.terms().values().all(|r| r.den().is_one()))
-            .then_some(true));
+        {
+            return Ok(Some(true));
+        }
+        // 分母がある場合は Z[x] Strong Gröbner 基底で厳密判定する。
+        let limits = crate::limits::active_limits();
+        let strong_gb = StrongGroebnerBasisZ::compute_with_limits(
+            &cur_laws,
+            gb.vars().clone(),
+            MonomialOrder::Grevlex,
+            &limits,
+        )
+        .map_err(map_algebra_silence)?;
+        let z_mem = strong_gb
+            .membership_with_limits(&cur_target, &limits)
+            .map_err(map_algebra_silence)?;
+        if !z_mem.verified {
+            return Ok(None);
+        }
+        return Ok(Some(z_mem.is_member));
     }
     // I·Z[x] ⊆ I·Q[x] のため、Q 上での非所属は Z 上での非所属を厳密に含意する。
     Ok(Some(false))
@@ -604,7 +533,7 @@ fn eliminate_unit_affine_laws<C: RingCoeff>(
     Ok(())
 }
 
-fn extract_obligation_ambient_eqs<C: RingCoeff>(
+pub(crate) fn extract_obligation_ambient_eqs<C: RingCoeff>(
     ob: &PreservationObligation,
     param_vars: &VarOrder,
     parse_expr: impl FnOnce(&PolyExpr, &ExprBindings) -> Result<Poly<C>, AlgebraError>,
@@ -819,6 +748,54 @@ pub(crate) fn solve_affine_or_nonlinear_z(
             }
             _ => {}
         }
+        // 付録 C.9 補題 C.12: 素数冪局所反証 → Newton 単純根復元（厳密検算付き）
+        let limits = crate::limits::active_limits();
+        match try_prime_power_refutation_z(eqs_z, invs_z, param_vars.len(), &limits) {
+            Ok(Some(obs)) if obs.verified => {
+                checks.push(ApplicabilityCheck::passed(
+                    "hensel_local_obstruction_verified",
+                    MathClause::AatAppCLemCDot12,
+                ));
+                let wit = EmptyWitness {
+                    generators: residual_display.clone(),
+                    cofactors: vec![format!("mod_{}^{} = {}", obs.prime, obs.exponent, obs.modulus)],
+                    verified: true,
+                };
+                return refuted_system(checks, residual_display, Some(wit));
+            }
+            Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+                return undetermined_system(checks, residual_display, map_algebra_silence(e));
+            }
+            _ => {}
+        }
+        match try_hensel_newton_root_z(eqs_z, invs_z, param_vars.len(), None, &limits) {
+            Ok(Some(w)) if w.verified => {
+                checks.push(ApplicabilityCheck::passed(
+                    "hensel_newton_root_verified",
+                    MathClause::AatAppCLemCDot12,
+                ));
+                let assignments = param_vars
+                    .vars()
+                    .iter()
+                    .zip(&w.point)
+                    .map(|(n, v)| (n.clone(), v.to_string()))
+                    .collect();
+                return SystemSolveOutcome {
+                    verdict: Verdict::Established,
+                    checks,
+                    residual_display,
+                    empty_witness: None,
+                    witness: Some(ParamWitness::ZPoint {
+                        point: w.point,
+                        assignments,
+                    }),
+                };
+            }
+            Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+                return undetermined_system(checks, residual_display, map_algebra_silence(e));
+            }
+            _ => {}
+        }
         let reason = SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::IntegerPoints,
             detail: "general integer-point existence for nonlinear equations is out of scope"
@@ -871,6 +848,25 @@ pub(crate) fn solve_affine_or_nonlinear_z(
                         MathClause::G141D4,
                     ));
                     return refuted_system(checks, residual_display, None);
+                }
+                let limits = crate::limits::active_limits();
+                if let Ok(Some(obs)) =
+                    try_prime_power_refutation_z(eqs_z, invs_z, param_vars.len(), &limits)
+                    && obs.verified
+                {
+                    checks.push(ApplicabilityCheck::passed(
+                        "hensel_local_obstruction_verified",
+                        MathClause::AatAppCLemCDot12,
+                    ));
+                    let wit = EmptyWitness {
+                        generators: residual_display.clone(),
+                        cofactors: vec![format!(
+                            "mod_{}^{} = {}",
+                            obs.prime, obs.exponent, obs.modulus
+                        )],
+                        verified: true,
+                    };
+                    return refuted_system(checks, residual_display, Some(wit));
                 }
                 return undetermined_system(
                     checks,

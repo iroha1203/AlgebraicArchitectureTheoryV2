@@ -152,7 +152,7 @@ fn transfer_m01_nonlinear_rational_and_integer_silence() {
         ],
         word_checks: vec![],
         old_word_lifts: vec![],
-        change_spec: empty_cs(z, vec![]),
+        change_spec: empty_cs(z.clone(), vec![]),
         eval_condition: Some(EvalCondition {
             name: "intpts".into(),
             evaluations: vec![],
@@ -164,8 +164,24 @@ fn transfer_m01_nonlinear_rational_and_integer_silence() {
         require_full_domain: false,
         provenance: Provenance::new(vec![orig("m01z")], vec![MathClause::G140G3]),
     };
+    // x^2 - 2 = 0 (Z, IntegerPoints) は補題 C.12 の mod 4 局所不能により D_0^K = Empty と厳密判定され、
+    // require_full_domain=false の合成転移は Established + DomainRelation::Empty になる。
+    let out_z_x2m2 = solve_transfer_task(&CheckedTransferTask::validate(spec_z_int.clone()).unwrap());
+    assert_eq!(out_z_x2m2.verdict, Verdict::Established);
+    assert_eq!(
+        out_z_x2m2.transfer().unwrap().domain_relation,
+        DomainRelation::Empty
+    );
+
+    // 局所不能のない Hasse 反例 (x^2 - 17)(x^2 - 13)(x^2 - 221) = 0 は M-01 の通り Undetermined を維持。
+    let x = PolyExpr::state("x");
+    let mut spec_z_hasse = spec_z_int;
+    spec_z_hasse.steps[1].domain_laws[0].polynomial =
+        (PolyExpr::pow(x.clone(), 2) - clit(&z, 17))
+            * (PolyExpr::pow(x.clone(), 2) - clit(&z, 13))
+            * (PolyExpr::pow(x, 2) - clit(&z, 221));
     assert!(matches!(
-        solve_transfer_task(&CheckedTransferTask::validate(spec_z_int).unwrap()).verdict,
+        solve_transfer_task(&CheckedTransferTask::validate(spec_z_hasse).unwrap()).verdict,
         Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::IntegerPoints,
             ..
