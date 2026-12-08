@@ -2,26 +2,39 @@
 
 [日本語版はこちら](README.jp.md)
 
-ArchSig lets you encode what you want to preserve in your software as Laws. It uses observations from source code to check whether the current implementation satisfies those Laws and to compute which changes are feasible.
+**ArchSig** lets you encode the properties you want to preserve in your software as **Laws**, then computes current consistency and feasible changes from source-code observations.
 
 For full walkthroughs, use cases, and command references, see the [English Manual](manual/en/README.md).
 
-## What ArchSig Does
+## Core Capabilities
 
-"What you want to preserve" includes business specifications (such as discount caps or balance invariants), coding rules, architectural design conventions (such as layer dependency rules), and interface compatibility.
+1. **Verify properties you want to preserve (requirements, business specs, design rules, coding conventions)** — `archsig verify` / `archsig plan-obs`
+   - Check business invariants (such as discount caps, invoice/balance equations, or state-transition preconditions), public API compatibility boundaries, cross-service data consistency, and design or coding conventions against observed code facts (**Atoms**).
+   - Violations include 1-based source line ranges and auditable evidence. When required observations are missing, ArchSig never guesses—it returns `undetermined` with the minimal observations needed next.
+2. **Check multi-PR / concurrent change consistency and compose models** — `archsig compose`
+   - Determine whether changes from multiple concurrent PRs, teams, or AI agents can merge without violating preserved properties (`--merge`).
+   - Also supports assembling independently observed team/service models (`--assemble`), verifying internal replacements behind a fixed public boundary (`--internal-replace`), and validating staged migration plans (`--migrate`).
+3. **Search for code repair candidates that preserve your Laws** — `archsig solve` / `archsig diff`
+   - Declare what must stay fixed and what may change in your Law, and ArchSig searches for concrete candidates that satisfy all constraints.
+   - Enumerate multiple solutions, optimize for minimal change scope or cost (`--optimize`), diagnose unsatisfiable constraints or inspect why an assignment fails (`--diagnose` / `--why-not`), check resilience against future requirements (`--future-req`), and analyze impact and diffs after editing code (`archsig diff`).
+4. **Integrate with TLA+ and existing static analysis tools** — `archsig triage` / `archsig tla`
+   - **Static analysis intake**: Ingest mechanically confirmed facts from compilers, type checkers, or linters into **ArchMaps (observation data)** with `static_analysis` provenance, and prioritize conflicts against specifications or LLM reading candidates (`archsig triage`).
+   - **TLA+ (TLC) round-trip integration**: Export guarded state transitions and concurrent behaviors to TLA+ (`archsig tla export`) for bounded model checking with TLC, and ingest pass results or counterexample traces back with provenance (`archsig tla ingest`).
 
-For example, consider the design convention **"the domain layer must not directly depend on the infrastructure layer"**:
+## Key Characteristics (How ArchSig Differs)
 
-- **Encode in a Law**: Declare the invariant (`no_domain_to_infra`) and the permitted change (`redirect_target`) in the Unified DSL (`*.atoms`, `*.law`).
-- **Observe from source code**: Record module dependency facts from implementation files (for example `src/order_service.rs:1-3`) along with their source locations and acquisition method (such as static analysis) into `*.archmap`.
-- **Compute feasible changes**: Detect violations tied to exact source lines, and compute which target layers satisfy the Law within the permitted change scope.
+- **Language- and framework-agnostic**: By intentionally omitting built-in language parsers and separating observation (existing static analyzers + LLM reading) from the computation core, ArchSig achieves freedom beyond language- or framework-specific boundaries. Multi-language repositories (TypeScript, Python, Go, Rust, etc.) and cross-microservice systems can be verified consistently under the same schemas (**Atom definitions**) and Laws.
+- **Fast single-binary Rust CLI with cross-compilation support**: Runs fast as a standalone Rust binary with no external runtime (no Python, Node, or Java required), and cross-compiles cleanly for Linux, macOS, Windows, CI pipelines, and AI agent environments.
+- **Expressive Law DSL—model whatever you can write**: The Unified DSL (`*.atoms`, `*.law`, `*.archmap`) provides exact numeric types (`Z`, `Q`, `Fp`), algebraic data types, sets and maps, references and ownership, quantifiers, and conditionals across 7 Law primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`). Rather than being limited to a fixed rule catalog, you can encode any property expressible in the DSL.
+- **LLM-assisted code reading captures semantics beyond static analysis**: Through the bundled `archsig-observe` SKILL, an AI agent records code usage context, business intent, and implicit assumptions as `llm_candidate` observations. Mechanically confirmed facts (`static_analysis`) and semantic observations can be cross-checked while keeping fact status and acquisition method strictly separated.
+- **SHIGURE solver engine grounded in AAT (Algebraic Architecture Theory)**: Consistency checks, repair search, and multi-change composition are computed rigorously by **SHIGURE**, ArchSig's built-in algebraic and constraint solver engine based on AAT—not left to LLM guesswork—with inspectable audit evidence (`evidence`) and no silent approximations.
+- **Source code as the Single Source of Truth (SSOT) to prevent model-code drift**: Source code is the SSOT for the current implementation. Observed facts carry exact file line ranges, `archsig.lock` automatically tracks file hashes and freshness, and post-edit impact analysis and re-observation keep the model synchronized with code—preventing the drift common in standalone formal methods.
 
-Source code is the single source of truth for the current implementation. ArchSig computes results on the observed model; after applying a chosen change to your code, you re-observe and re-verify against the updated source.
-
-ArchSig also connects with tools you already use:
-
-- **Static analysis intake**: Import facts from existing compilers, type checkers, or linters into `*.archmap` with `static_analysis` provenance, and triage conflicts against specifications or LLM candidates (`archsig triage`).
-- **TLA+ (TLC) round-trip integration**: Export guarded state transitions to TLA+ (`archsig tla export`) for bounded model checking with TLC, and ingest pass results or counterexample traces back into your workspace (`archsig tla ingest`).
+| Approach | Primary Strength | How ArchSig Differs |
+| --- | --- | --- |
+| **Linters / static analyzers** | Mechanical checks of language-specific syntax, types, and static structure | Uses a language-agnostic Law DSL and LLM reading to verify business specs, multi-PR merging, and repair candidates—while ingesting static-analyzer output as input. |
+| **Standalone LLM code review** | Flexible code reading and contextual understanding | Splits responsibilities: LLMs handle semantic reading while SHIGURE performs exact consistency, repair, and merge calculations with reproducible audit evidence. |
+| **Standalone formal models** | Rigorous verification of abstract specifications | Treats source code as the SSOT with `archsig.lock` freshness tracking and re-observation to prevent drift—and bridges bidirectionally to TLA+ when needed. |
 
 ## Getting Started
 
@@ -39,115 +52,115 @@ archsig version
 
 ### Recommended: Start with the Bundled SKILL (`archsig-observe`)
 
-For real repositories, the fastest path is to load the bundled [archsig-observe SKILL](skills/archsig-observe/SKILL.md) into your AI coding agent and describe your repository path and the rules you want to preserve. The SKILL guides the agent through creating workspace files, recording provenance-backed observations, running verification and repair search, and pausing for human decisions only when needed. See [Manual Chapter 3 (Bundled SKILL)](manual/en/03-bundled-skill.md).
+For real repositories, the fastest path is to load the bundled [archsig-observe SKILL](skills/archsig-observe/SKILL.md) into your AI coding agent and describe your repository path and the properties you want to preserve. The SKILL guides the agent through recording provenance-backed observations from static analysis and LLM reading, running verification, repair search, and composition checks, and pausing for human decisions only when needed. See [Manual Chapter 3 (Bundled SKILL)](manual/en/03-bundled-skill.md).
 
-### First Steps with the CLI
+### First Steps with the CLI (Verifying and Repairing a Business Invariant)
 
-Try the layer dependency convention end-to-end in a temporary directory:
+Try verifying and repairing a **billing invariant (`subtotal - discount == total` and `total >= 0`)** on a TypeScript file in a temporary directory:
 
 ```bash
-mkdir -p /tmp/archsig-layer-demo/src
-cd /tmp/archsig-layer-demo
+mkdir -p /tmp/archsig-billing-demo/src
+cd /tmp/archsig-billing-demo
 
-cat <<'EOF' > src/order_service.rs
-use crate::infra::db_client::DbClient;
-
-pub fn place_order(db: &DbClient) {}
+cat <<'EOF' > src/billing.ts
+// Business invariant: subtotal - discount == total and total >= 0
+export function buildInvoice() {
+  return { subtotal: 1000, discount: 300, total: 800 };
+}
 EOF
 
-# 1. Initialize workspace skeleton
-archsig init --name LayerDemo --root .
+# Initialize workspace skeleton
+archsig init --name BillingDemo --root .
 ```
 
-Define the schema (`schemas/layers.atoms`), the Law (`laws/layers.law`), an empty ArchMap (`maps/layers.archmap`), and register them in `archsig.workspace`:
+Define the schema (`schemas/billing.atoms`), the Law (`laws/billing.law`), an empty ArchMap (`maps/billing.archmap`), and register them in `archsig.workspace`:
 
 ```bash
-cat <<'EOF' > schemas/layers.atoms
-schema Layering version 1 {
-  data Layer "architectural layer" {
-    Domain "domain layer";
-    Application "application layer";
-    Infra "infrastructure layer";
-  }
-
-  entity Dependency "module dependency edge" {
-    from_layer: Layer "source module layer";
-    to_layer: Layer "target module layer";
+cat <<'EOF' > schemas/billing.atoms
+schema Billing version 1 {
+  entity Invoice "invoice" {
+    subtotal: Q "gross amount";
+    discount: Q "discount";
+    total: Q "net total";
   }
 }
 EOF
 
-cat <<'EOF' > laws/layers.law
-law LayerRules using Layering {
-  invariant required no_domain_to_infra(d: Dependency) when d.from_layer == Layer.Domain {
-    d.to_layer != Layer.Infra
+cat <<'EOF' > laws/billing.law
+law BillingRules using Billing {
+  invariant required balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total and i.total >= 0
   }
 
-  change redirect_target(d: Dependency, next_layer: Layer) {
-    fix d.from_layer;
-    allow d.to_layer = next_layer;
+  change adjust_discount(i: Invoice, dd: Q) {
+    fix i.subtotal;
+    fix i.total;
+    allow i.discount = i.discount + dd;
   }
 }
 EOF
 
-cat <<'EOF' > maps/layers.archmap
-archmap LayerObs using Layering {
+cat <<'EOF' > maps/billing.archmap
+archmap BillingObs using Billing {
 }
 EOF
 
 cat <<'EOF' > archsig.workspace
-workspace LayerDemo {
+workspace BillingDemo {
   root ".";
-  schemas ["schemas/layers.atoms"];
-  laws ["laws/layers.law"];
-  maps ["maps/layers.archmap"];
+  schemas ["schemas/billing.atoms"];
+  laws ["laws/billing.law"];
+  maps ["maps/billing.archmap"];
 }
 EOF
 ```
 
-Check formatting, record an observation from `src/order_service.rs:1-3` (which automatically updates `archsig.lock`), verify the rule, and search for feasible changes:
+Check formatting, record the facts observed from `src/billing.ts:1-4` (which automatically updates `archsig.lock`), verify the business invariant, and search for a repair candidate:
 
 ```bash
 archsig fmt --check
 
-archsig record --map maps/layers.archmap --snapshot v1 \
-  --origin sa_deps --mode observed --via static_analysis --at src/order_service.rs:1-3 \
-  --subject dep_order_db:Dependency --set from_layer=Layer.Domain --set to_layer=Layer.Infra
+archsig record --map maps/billing.archmap --snapshot v1 \
+  --origin llm_billing --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
 
 archsig verify --snapshot v1 -H
-archsig solve --change LayerRules.redirect_target --snapshot v1 -H
+archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 ```
+
+For all 9 practical scenarios—including multi-PR merge checks (`archsig compose --merge`), conflict triage (`archsig triage`), and TLA+ bridging (`archsig tla`)—see [Practical Use Cases](manual/en/05-use-cases.md) and the bundled asset verification script.
 
 ## Using the Results
 
 Every command returns a deterministic single-line JSON envelope (`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`) on `stdout` by default. Pass `-H` / `--human` for a terminal summary or `--format pretty` for indented JSON.
 
 1. **Read the verdict and exit code**:
-   - `established` (`0`): The rule holds or feasible candidates were found.
-   - `refuted` (`1`): A violation or unsatisfiable condition was found.
-   - `undetermined` (`2`): Required observations are missing or outside the solver's applicability bounds (never silently approximated).
+   - `established` (`0`): The Law holds or feasible candidates were found.
+   - `refuted` (`1`): A Law violation, conflict, or unsatisfiable condition was found.
+   - `undetermined` (`2`): Required observations are missing or outside the solver's applicability bounds.
    - Other exit codes report input/runtime status: `usage` (`64`), `invalid` (`65`), `unsupported` (`69`), `error` (`70`), and `interrupted` (`124` timeout / `130` SIGINT / `143` SIGTERM).
 2. **Inspect the evidence and source location**:
-   In the example above, `archsig verify --snapshot v1 -H` exits with `1` (`[REFUTED]`) and reports `LayerRules.no_domain_to_infra` violated at `src/order_service.rs:1-3`. Detailed proof artifacts are saved to `.archsig/evidence/<handle>.json` and can be inspected with:
+   In the example above, `archsig verify --snapshot v1 -H` exits with `1` (`[REFUTED]`) and reports `BillingRules.balanced` violated at `src/billing.ts:1-4`. Detailed audit artifacts are saved to `.archsig/evidence/<handle>.json` and can be inspected with:
    ```bash
    archsig show <handle> --evidence
+   archsig explain <handle> -H
    ```
 3. **Evaluate repair candidates and re-observe after editing code**:
-   `archsig solve --change LayerRules.redirect_target --snapshot v1 -H` exits with `0` (`[ESTABLISHED]`), issues a typed result handle (`h_sol_...`), and lists two feasible repair candidates (`#0: to_layer=Layering.Layer.Domain`, `#1: to_layer=Layering.Layer.Application`) together with a `next_actions` prompt to choose between them.
-   - Re-verify a candidate on the model before editing code:
+   `archsig solve --change BillingRules.adjust_discount --snapshot v1 -H` exits with `0` (`[ESTABLISHED]`), issues a typed result handle (`h_sol_...`), and computes the repair candidate (`dd = -100`, i.e., `discount = 200`) that restores `BillingRules.balanced` while keeping `subtotal` and `total` fixed.
+   - Re-verify a candidate against the Law before editing code:
      ```bash
      archsig verify --on <handle>#0 -H
      ```
-   - Apply the chosen design change to `src/order_service.rs`, record the updated observation as a new snapshot (`v2`), and confirm the violation is resolved:
+   - Apply the chosen fix to `src/billing.ts`, record the updated observation as a new snapshot (`v2`), and confirm the violation is resolved:
      ```bash
-     archsig record --map maps/layers.archmap --snapshot v2 \
-       --origin sa_deps_v2 --mode observed --via static_analysis --at src/order_service.rs:1-3 \
-       --subject dep_order_db:Dependency --set from_layer=Layer.Domain --set to_layer=Layer.Domain
+     archsig record --map maps/billing.archmap --snapshot v2 \
+       --origin llm_billing_v2 --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+       --subject inv1:Invoice --set subtotal=1000 --set discount=200 --set total=800
 
      archsig verify --snapshot v2 -H
      archsig diff v1 v2 -H
      ```
-   `archsig diff v1 v2 -H` reports `invariant_fixed` for `LayerRules.no_domain_to_infra`.
+   `archsig diff v1 v2 -H` reports `invariant_fixed` for `BillingRules.balanced`.
 
 ## Documentation
 

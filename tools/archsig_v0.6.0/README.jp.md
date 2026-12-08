@@ -2,26 +2,39 @@
 
 [English version](README.md)
 
-ArchSigは、ソフトウェアにおいて守りたいことをLawとしてコード化し、ソースコードの観測から、現状の整合性と実現可能な変更を計算するツールである。
+**ArchSig** は、ソフトウェアにおいて守りたい性質を **Law** としてコード化し、ソースコードの観測から、現状の整合性と実現可能な変更を計算するツールです。
 
 詳しい手順・実践利用ケース・コマンドリファレンスは [日本語マニュアル](manual/ja/README.md) を参照してください。
 
-## 何ができるか
+## 主な機能
 
-「守りたいこと」には、業務仕様（割引上限や残高計算の不変条件など）、コーディングルール、設計規約（レイヤー間の依存方向など）、互換性（公開インターフェース境界の維持など）が含まれます。
+1. **守りたい性質の検査（要件・業務仕様・設計規約・コーディング規約）** — `archsig verify` / `archsig plan-obs`
+   - 割引上限や請求金額・残高の不変条件、状態遷移の前提条件といった業務仕様、公開 API の互換性境界、複数サービス間のデータ整合性、設計規約・コーディング規約まで、コードの観測事実（**Atom**）に対して Law が成立するかを検査します。
+   - 違反時は実コードの 1-based 行範囲と根拠を示します。未観測の項目があれば推測で埋めず、`undetermined`（判定不能）と次に確認すべき最小箇所を提示します。
+2. **複数 PR・並行変更の整合性判定とモデル統合** — `archsig compose`
+   - 並行して進む複数の PR や担当者・AI エージェントの変更案が、守りたい性質を壊さずに合流できるかを判定します（`--merge`）。
+   - チームやサービス単位で分担観測したモデルの統合（`--assemble`）、公開境界を固定した内部実装の置換検証（`--internal-replace`）、段階移行計画の検証（`--migrate`）にも対応します。
+3. **守りたい性質を保ったままコードを直す修正案の探索** — `archsig solve` / `archsig diff`
+   - 固定したい部分と変更してよい範囲を Law に宣言することで、制約を満たす修正候補を探索します。
+   - 複数候補の列挙、最小変更範囲・コストの最適化（`--optimize`）、不成立診断や特定案の却下理由照会（`--diagnose` / `--why-not`）、将来要求への耐性確認（`--future-req`）、変更後の影響抽出・差分比較（`archsig diff`）まで一貫して扱えます。
+4. **TLA+ や既存静的解析ツールとの連携** — `archsig triage` / `archsig tla`
+   - **既存静的解析ツール連携**: コンパイラ・型チェッカ・Linter から得た事実を `static_analysis` として **ArchMap（観測データ）** へ取り込み、仕様書や LLM 読解候補との食い違いを優先順位付けできます（`archsig triage`）。
+   - **TLA+（TLC）双方向連携**: ガード付き状態遷移や並行処理など有界モデル検査が有効な性質を TLA+ 仕様へ導出し（`archsig tla export`）、TLC の通過結果や反例トレースを根拠付きで取り込めます（`archsig tla ingest`）。
 
-たとえば、**「ドメイン層はインフラ層に直接依存しない」**という設計規約を扱う場合、ArchSig では次の流れで検証と変更検討を行います。
+## 特徴（他のアプローチとの違い）
 
-- **Law に記述すること**: 守るべき不変条件（`no_domain_to_infra`）と、許される変更操作（`redirect_target`）を統一 DSL（`*.atoms`・`*.law`）で宣言します。
-- **ソースコードから観測すること**: 実装ファイル（例: `src/order_service.rs:1-3`）からモジュール間の依存事実を、ソース行範囲と取得手段（静的解析など）付きで `*.archmap` に記録します。
-- **結果から検討できる変更**: 現在の違反と該当行を特定し、許容変更の範囲でどの依存先へ変更すれば Law を満たせるか（修復候補）を計算します。
+- **特定のプログラミング言語やフレームワークに依存しない**: あえて言語固有のパーサや解析器を内蔵せず、観測（既存静的解析＋LLM 読解）と計算核を分離することで、言語仕様やフレームワークの枠にとらわれない自由度を実現しています。TypeScript・Python・Go・Rust などが混在するリポジトリやマイクロサービス横断でも、同じスキーマ（**Atom 定義**）と Law で一貫して解析できます。
+- **Rust 製単一バイナリ CLI で高速・クロスコンパイル対応**: Python や Node などの外部ランタイム不要で高速に動作し、クロスコンパイルにより Linux・macOS・Windows など多様なローカル環境・CI・AI エージェント環境で動かせます。
+- **表現力の高い Law DSL（書ける性質なら何でも扱える）**: 統一 DSL（`*.atoms`・`*.law`・`*.archmap`）は、厳密数値型（`Z`・`Q`・`Fp`）、代数的データ型、集合・マップ、参照・所有関係、全称・条件分岐を備え、`view`・`expose`・`invariant`・`operation`・`change`・`correspondence`・`migration` の 7 プリミティブで記述できます。固定のルール集に縛られず、DSL で表現できる性質なら対象を問わずコード化できます。
+- **LLM のコード読解により、静的解析では取れない意味論を扱える**: 同梱 SKILL（`archsig-observe`）を通じて LLM がコードの使用文脈・業務意図・暗黙の前提を `llm_candidate` として観測します。機械確定できる事実（`static_analysis`）と意味論の読解を、事実の区分・取得手段を分離したまま突き合わせられます。
+- **AAT（Algebraic Architecture Theory）にもとづく SHIGURE エンジン**: 判定・修正案探索・複数変更の統合計算は LLM の推測に委ねず、AAT にもとづく内蔵の代数・制約ソルバエンジン **SHIGURE** が厳密に計算し、すべての結論に検算可能な監査証跡（`evidence`）を残します。適用範囲外や観測不足では暗黙の近似を返しません。
+- **ソースコードを基準（SSOT）にし、実装とモデルのずれを抑える**: 現在の実装の基準（Single Source of Truth）はソースコードです。観測事実に実ファイルの行範囲を紐づけて `archsig.lock` でハッシュと鮮度を自動管理し、実コード変更後は影響抽出と再観測で整合性を確認するため、形式手法にありがちな実装とモデルの乖離が起きにくい構成です。
 
-現在の実装の唯一の基準はソースコードです。ArchSig の計算結果は観測モデル上の検証であり、選んだ変更を実コードへ反映したあとは、再観測して整合性を確認します。
-
-また、単体での検証・変更探索に加えて、既存のツールとも連携できます。
-
-- **既存の静的解析ツールとの連携**: コンパイラ・型チェッカ・Linter などの静的解析ツールから得た事実を `static_analysis` として `*.archmap` へ取り込み、仕様書や LLM 読解候補との食い違いを優先順位付け（`archsig triage`）できます。
-- **TLA+（TLC）との双方向連携**: ガード付きの状態遷移を TLA+ 仕様へ導出し（`archsig tla export`）、TLC によるモデル検査の通過結果や反例トレースを根拠付きで取り込めます（`archsig tla ingest`）。
+| アプローチ | 主な得意領域 | ArchSig との違い |
+| --- | --- | --- |
+| **Linter / 静的解析ツール** | 特定言語の構文・型・静的構造の検査 | 言語非依存の Law DSL と LLM 読解で業務仕様・複数 PR 合流・修正案探索まで扱い、静的解析結果も入力として取り込める。 |
+| **LLM 単体のコードレビュー** | 柔軟なコード読解と文脈理解 | 読解は LLM に任せ、整合性判定・修正案求解・合流計算を SHIGURE エンジンへ分業し、再現性と監査証跡を担保する。 |
+| **コードと独立した形式モデル** | 抽象仕様の厳密検証 | ソースコードを SSOT として `archsig.lock` で鮮度管理し、再観測でずれを抑える。必要に応じて TLA+ とも双方向連携する。 |
 
 ## どう試すか
 
@@ -39,115 +52,115 @@ archsig version
 
 ### 推奨ルート: 同梱 SKILL（`archsig-observe`）から始める
 
-実際のコードベースへ適用する場合は、同梱の [archsig-observe SKILL](skills/archsig-observe/SKILL.md) を AI エージェントに読み込ませ、対象リポジトリのパスと守りたいルールを伝えるのが最短です。エージェントがワークスペース作成・根拠付きの観測記録・検証・修復候補探索を進め、判断が必要な場面だけ人間へ確認します。手順は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
+実際のコードベースへ適用する場合は、同梱の [archsig-observe SKILL](skills/archsig-observe/SKILL.md) を AI エージェントに読み込ませ、対象リポジトリのパスと守りたい性質を伝えるのが最短です。エージェントが静的解析と LLM 読解から根拠付きの観測を記録し、検証・修正案探索・統合判定まで進め、設計判断が必要な場面だけ人間へ確認します。手順は [日本語マニュアル 第 3 章（同梱 SKILL ガイド）](manual/ja/03-bundled-skill.md) を参照してください。
 
-### CLI の最初の一歩
+### CLI の最初の一歩（業務仕様の検証と修正案探索）
 
-先ほどのレイヤー依存規約を、一時ディレクトリで最初から最後まで試せます。
+**請求金額の業務不変条件（`subtotal - discount == total` かつ `total >= 0`）**を例に、TypeScript コードの観測から違反検出・修正案の求解・変更後の再検証までを一時ディレクトリで試します。
 
 ```bash
-mkdir -p /tmp/archsig-layer-demo/src
-cd /tmp/archsig-layer-demo
+mkdir -p /tmp/archsig-billing-demo/src
+cd /tmp/archsig-billing-demo
 
-cat <<'EOF' > src/order_service.rs
-use crate::infra::db_client::DbClient;
-
-pub fn place_order(db: &DbClient) {}
+cat <<'EOF' > src/billing.ts
+// 業務仕様: subtotal - discount == total かつ total >= 0
+export function buildInvoice() {
+  return { subtotal: 1000, discount: 300, total: 800 };
+}
 EOF
 
-# 1. ワークスペース初期化
-archsig init --name LayerDemo --root .
+# ワークスペース初期化
+archsig init --name BillingDemo --root .
 ```
 
-スキーマ（`schemas/layers.atoms`）・設計ルール（`laws/layers.law`）・空の観測データ（`maps/layers.archmap`）を作成し、`archsig.workspace` へ登録します。
+スキーマ（`schemas/billing.atoms`）・Law（`laws/billing.law`）・空の観測データ（`maps/billing.archmap`）を作成し、`archsig.workspace` へ登録します。
 
 ```bash
-cat <<'EOF' > schemas/layers.atoms
-schema Layering version 1 {
-  data Layer "architectural layer" {
-    Domain "domain layer";
-    Application "application layer";
-    Infra "infrastructure layer";
-  }
-
-  entity Dependency "module dependency edge" {
-    from_layer: Layer "source module layer";
-    to_layer: Layer "target module layer";
+cat <<'EOF' > schemas/billing.atoms
+schema Billing version 1 {
+  entity Invoice "invoice" {
+    subtotal: Q "gross amount";
+    discount: Q "discount";
+    total: Q "net total";
   }
 }
 EOF
 
-cat <<'EOF' > laws/layers.law
-law LayerRules using Layering {
-  invariant required no_domain_to_infra(d: Dependency) when d.from_layer == Layer.Domain {
-    d.to_layer != Layer.Infra
+cat <<'EOF' > laws/billing.law
+law BillingRules using Billing {
+  invariant required balanced(i: Invoice) {
+    i.subtotal - i.discount == i.total and i.total >= 0
   }
 
-  change redirect_target(d: Dependency, next_layer: Layer) {
-    fix d.from_layer;
-    allow d.to_layer = next_layer;
+  change adjust_discount(i: Invoice, dd: Q) {
+    fix i.subtotal;
+    fix i.total;
+    allow i.discount = i.discount + dd;
   }
 }
 EOF
 
-cat <<'EOF' > maps/layers.archmap
-archmap LayerObs using Layering {
+cat <<'EOF' > maps/billing.archmap
+archmap BillingObs using Billing {
 }
 EOF
 
 cat <<'EOF' > archsig.workspace
-workspace LayerDemo {
+workspace BillingDemo {
   root ".";
-  schemas ["schemas/layers.atoms"];
-  laws ["laws/layers.law"];
-  maps ["maps/layers.archmap"];
+  schemas ["schemas/billing.atoms"];
+  laws ["laws/billing.law"];
+  maps ["maps/billing.archmap"];
 }
 EOF
 ```
 
-書式を確認し、`src/order_service.rs:1-3` から観測事実を記録（`archsig.lock` を自動更新）したうえで、ルール検証と修復候補の探索を実行します。
+書式を確認し、`src/billing.ts:1-4` から読み取った事実を記録（`archsig.lock` を自動更新）したうえで、仕様検証と修正案の探索を実行します。
 
 ```bash
 archsig fmt --check
 
-archsig record --map maps/layers.archmap --snapshot v1 \
-  --origin sa_deps --mode observed --via static_analysis --at src/order_service.rs:1-3 \
-  --subject dep_order_db:Dependency --set from_layer=Layer.Domain --set to_layer=Layer.Infra
+archsig record --map maps/billing.archmap --snapshot v1 \
+  --origin llm_billing --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+  --subject inv1:Invoice --set subtotal=1000 --set discount=300 --set total=800
 
 archsig verify --snapshot v1 -H
-archsig solve --change LayerRules.redirect_target --snapshot v1 -H
+archsig solve --change BillingRules.adjust_discount --snapshot v1 -H
 ```
+
+複数 PR の整合性判定（`archsig compose --merge`）、競合トリアージ（`archsig triage`）、TLA+ 連携（`archsig tla`）を含む全 9 シナリオは [実践利用ケース集](manual/ja/05-use-cases.md) と同梱の資産検証スクリプトで試せます。
 
 ## 結果をどう使うか
 
 すべてのコマンドは既定で決定論的な 1 行 JSON 封筒（`format: "archsig.response/1"`, `semantics: "archsig/0.6.0"`）を `stdout` へ出力します。`-H` / `--human` で人間向け要約、`--format pretty` で整形 JSON を表示できます。
 
 1. **判定と終了コードを確認する**:
-   - `established`（`0`）: ルールが成立した、または実行可能な候補が見つかった。
-   - `refuted`（`1`）: ルール違反または不成立条件が見つかった。
-   - `undetermined`（`2`）: 必要な観測が不足している、または計算の適用範囲外である（暗黙の近似は行わない）。
+   - `established`（`0`）: Law が成立した、または実行可能な候補が見つかった。
+   - `refuted`（`1`）: Law 違反・競合・不成立条件が見つかった。
+   - `undetermined`（`2`）: 必要な観測が不足している、または計算の適用範囲外である。
    - その他の終了コード: `usage`（`64`）、`invalid`（`65`）、`unsupported`（`69`）、`error`（`70`）、`interrupted`（`124` タイムアウト / `130` SIGINT / `143` SIGTERM）。
 2. **根拠とソース位置を確認する**:
-   上の例では `archsig verify --snapshot v1 -H` が終了コード `1`（`[REFUTED]`）を返し、`LayerRules.no_domain_to_infra` の違反と 1-based の実ファイル行範囲（`src/order_service.rs:1-3`）を示します。詳細な監査証跡は `.archsig/evidence/<handle>.json` へ保存され、次で確認できます。
+   上の例では `archsig verify --snapshot v1 -H` が終了コード `1`（`[REFUTED]`）を返し、`BillingRules.balanced` の違反と 1-based の実ファイル行範囲（`src/billing.ts:1-4`）を示します。詳細な監査証跡は `.archsig/evidence/<handle>.json` へ保存され、次で確認できます。
    ```bash
    archsig show <handle> --evidence
+   archsig explain <handle> -H
    ```
-3. **修復候補を検討し、コード変更後に再観測する**:
-   `archsig solve --change LayerRules.redirect_target --snapshot v1 -H` は終了コード `0`（`[ESTABLISHED]`）とともに型付きハンドル（`h_sol_...`）を発行し、2 件の修復候補（`#0: to_layer=Layering.Layer.Domain`、`#1: to_layer=Layering.Layer.Application`）と選択を促す `next_actions` を返します。
-   - 実コードを編集する前に、候補上でルールを再検証する:
+3. **修正候補を検討し、コード変更後に再観測する**:
+   `archsig solve --change BillingRules.adjust_discount --snapshot v1 -H` は終了コード `0`（`[ESTABLISHED]`）とともに型付きハンドル（`h_sol_...`）を発行し、`subtotal` と `total` を固定したまま `BillingRules.balanced` を満たす修正候補（`dd = -100`、すなわち `discount = 200`）を返します。
+   - 実コードを編集する前に、候補上で Law を再検証する:
      ```bash
      archsig verify --on <handle>#0 -H
      ```
-   - 選んだ設計変更を `src/order_service.rs` へ適用し、新しいスナップショット（`v2`）として再観測したうえで解消を確認する:
+   - 選んだ修正を `src/billing.ts` へ反映し、新しいスナップショット（`v2`）として再観測したうえで解消を確認する:
      ```bash
-     archsig record --map maps/layers.archmap --snapshot v2 \
-       --origin sa_deps_v2 --mode observed --via static_analysis --at src/order_service.rs:1-3 \
-       --subject dep_order_db:Dependency --set from_layer=Layer.Domain --set to_layer=Layer.Domain
+     archsig record --map maps/billing.archmap --snapshot v2 \
+       --origin llm_billing_v2 --mode observed --via llm_candidate --at src/billing.ts:1-4 \
+       --subject inv1:Invoice --set subtotal=1000 --set discount=200 --set total=800
 
      archsig verify --snapshot v2 -H
      archsig diff v1 v2 -H
      ```
-   `archsig diff v1 v2 -H` で `LayerRules.no_domain_to_infra` が `invariant_fixed`（解消済み）になったことを確認できます。
+   `archsig diff v1 v2 -H` で `BillingRules.balanced` が `invariant_fixed`（解消済み）になったことを確認できます。
 
 ## 詳しく読む
 
