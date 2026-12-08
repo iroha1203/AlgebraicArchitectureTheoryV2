@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgePath
-import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNestedPaths
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNestedSimplex
 
 /-! # Proper nested declarations on both original marked nonflat tensor changes -/
 
@@ -49,5 +49,17 @@ The comparison lives in the same supported retained target nerve. -/
 def actualNonflatNestedPathComparison :=
   (RawCompletion.originalSupportedNestedPaths chosen inside sharedNames (@kept) (@partialTrees)
     (@sharedTrees) (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo 2).app originalPath
+
+local notation "actualInternalFaceProof" =>
+  EvaluatedMixedSimplex.Commutes.app
+    (RawCompletion.originalSupportedNestedPaths_simplex chosen inside sharedNames (@kept) (@partialTrees)
+      (@sharedTrees) (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo
+      (SimplexCategory.δ (n := 1) 1)) originalPath
+
+/-- Theorem 7.7 at the internal face: the actual mixed comparison on the two
+original marked nonflat changes agrees with restriction along the face that
+composes them, retaining the whole comparison in the supported target. -/
+theorem actualNonflatNestedPath_internalFace : type_of% actualInternalFaceProof :=
+  actualInternalFaceProof
 
 end SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked
