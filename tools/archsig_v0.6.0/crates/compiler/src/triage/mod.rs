@@ -3,6 +3,7 @@
 pub(crate) mod aliases;
 pub(crate) mod lower;
 pub(crate) mod lower_fast;
+pub(crate) mod quotient_norm;
 
 use crate::inv_support::{
     DepAnalysisMode, analyze_expose_support, analyze_invariant_support, field_matches_support_set,

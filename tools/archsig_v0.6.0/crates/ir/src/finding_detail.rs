@@ -367,6 +367,38 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
             req_str(obj, "residue_class", code)?;
             req_bool(obj, "verified", code)?;
         }
+        "guarded_op_domain_conflict" => {
+            req_str(obj, "lhs_state", code)?;
+            req_str(obj, "rhs_state", code)?;
+            req_str(obj, "reason", code)?;
+            req_str_arr(obj, "word", code)?;
+            req_bool(obj, "lhs_defined", code)?;
+            req_bool(obj, "rhs_defined", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "normalization_section_missing" => {
+            req_nat(obj, "class_index", code)?;
+            req_str_arr(obj, "candidate_states", code)?;
+            req_str(obj, "op_name", code)?;
+            req_str(obj, "detail", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "normalization_info_loss" => {
+            req_nat(obj, "fiber_class_index", code)?;
+            req_str(obj, "fixed_rep", code)?;
+            req_nat(obj, "kernel_size", code)?;
+            req_str(obj, "detail", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "symmetry_lift_h2_obstruction" => {
+            req_str(obj, "kind", code)?;
+            req_str_arr(obj, "failing_pair", code)?;
+            req_str_arr(obj, "failing_word", code)?;
+            req_nat(obj, "vertical_group_order", code)?;
+            req_bool(obj, "vertical_group_abelian", code)?;
+            req_str(obj, "detail", code)?;
+            req_bool(obj, "verified", code)?;
+        }
         "future_req_lift_obstructed" => {
             req_str(obj, "id", code)?;
             req_bool(obj, "base_point_valid", code)?;

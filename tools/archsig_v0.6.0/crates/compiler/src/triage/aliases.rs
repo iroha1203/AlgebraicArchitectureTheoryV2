@@ -473,7 +473,7 @@ pub(crate) fn run_triage_aliases(
         );
     }
 
-    let verdict = map_shigure_verdict(&outcome.verdict);
+    let mut verdict = map_shigure_verdict(&outcome.verdict);
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
     let mut certificates = BTreeMap::new();
@@ -548,6 +548,63 @@ pub(crate) fn run_triage_aliases(
         }
     }
 
+    let mut reeval_ok = outcome.occurrence().is_some_and(|d| {
+        d.derivation_verified
+            && d.attribute_realization
+                .as_ref()
+                .and_then(|ar| ar.reevaluation.as_ref())
+                .is_none_or(|r| r.matched)
+    });
+
+    match crate::triage::quotient_norm::augment_triage_aliases_with_quotient_norm(
+        ctx,
+        snap,
+        snap_id,
+        aliases,
+        &filter_fields,
+        has_explicit_filter,
+        &mut verdict,
+        &mut findings,
+        &mut candidates,
+        &mut certificates,
+        &mut reeval_ok,
+    )? {
+        crate::triage::quotient_norm::QuotientAugmentOutcome::Ok => {}
+        crate::triage::quotient_norm::QuotientAugmentOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(
+                ctx,
+                "triage",
+                canonical_args,
+                sig,
+                detail,
+                vec![BackendKind::Occurrence],
+                inputs_doc,
+            );
+        }
+        crate::triage::quotient_norm::QuotientAugmentOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            return finalize_undetermined_outcome(
+                ctx,
+                Some(cache_key),
+                UndeterminedOutcomeArgs {
+                    command: "triage",
+                    canonical_args,
+                    code,
+                    detail,
+                    backends_used: vec![BackendKind::Occurrence],
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+    }
+
     let next_actions = if verdict == Verdict::Refuted {
         vec![NextAction::AskHuman {
             gate: HumanGate::ConfirmObservation,
@@ -557,14 +614,6 @@ pub(crate) fn run_triage_aliases(
     } else {
         Vec::new()
     };
-
-    let reeval_ok = outcome.occurrence().is_some_and(|d| {
-        d.derivation_verified
-            && d.attribute_realization
-                .as_ref()
-                .and_then(|ar| ar.reevaluation.as_ref())
-                .is_none_or(|r| r.matched)
-    });
 
     finalize_compute_outcome(
         ctx,

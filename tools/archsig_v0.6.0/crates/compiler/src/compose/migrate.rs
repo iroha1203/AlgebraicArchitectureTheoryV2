@@ -604,6 +604,93 @@ pub fn run_migrate(
         }
     }
 
+    match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
+        ctx,
+        &req.correspondences,
+        &req.snapshots,
+    )? {
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            let f = Finding {
+                id: "compose.migrate.holonomy.undetermined".to_owned(),
+                kind: FindingKind::UndeterminedReason,
+                severity: Severity::Blocking,
+                code: code.as_str().to_owned(),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::undetermined_detail(code, &detail),
+                locations: Vec::new(),
+            };
+            return finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    verdict: Verdict::Undetermined,
+                    interrupt_kind: None,
+                    summary: format!("compose --migrate symmetry lift undetermined: {detail}"),
+                    findings: vec![f],
+                    candidates: Vec::new(),
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    backends_used: backends,
+                    applicability_satisfied: false,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: false,
+                    caveat: detail,
+                    applicability_checks: Vec::new(),
+                    certificates: BTreeMap::new(),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            certs.insert(
+                "holonomy_h2".to_owned(),
+                crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
+            );
+            if let Some(f) = finding {
+                verdict = Verdict::Refuted;
+                findings.push(f);
+            }
+        }
+    }
+
     let cands = if verdict == Verdict::Established {
         if let Some(mp_detail) = mp_out.migration_plan()
             && let Some(tg) = &mp_detail.tree_groupoid

@@ -490,7 +490,7 @@ pub fn run_assemble(
                             .is_some_and(|inv| inv.role == InvariantRole::Required)
                 })
                 .count();
-            let checks = vec![
+            let mut checks = vec![
                 ApplicabilityCheck {
                     name: "equivalence_classes_nonempty".to_owned(),
                     passed: !equivalence_classes.is_empty(),
@@ -502,6 +502,104 @@ pub fn run_assemble(
                     detail: format!("{verified_count} verified"),
                 },
             ];
+            let mut verdict = Verdict::Established;
+            let mut findings = Vec::new();
+            let mut next_actions = Vec::new();
+            let mut reeval_ok = true;
+            match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
+                ctx,
+                &req.correspondences,
+                &req.snapshots,
+            )? {
+                crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
+                crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
+                    return finalize_interrupted(
+                        ctx, "compose", canon, sig, detail, backends, inputs_doc,
+                    );
+                }
+                crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(
+                    detail,
+                ) => {
+                    return finalize_compose_undet(
+                        ctx,
+                        ComposeUndetArgs {
+                            canon,
+                            cache_key,
+                            backends,
+                            scope_kind: ProofScopeKind::BoundedModelCheck,
+                            code: UndeterminedCode::ResourceLimitExceeded,
+                            detail,
+                            locations: Vec::new(),
+                            next_actions: Vec::new(),
+                            inputs_doc,
+                        },
+                    );
+                }
+                crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                } => {
+                    let f = Finding {
+                        id: "compose.assemble.holonomy.undetermined".to_owned(),
+                        kind: FindingKind::UndeterminedReason,
+                        severity: Severity::Blocking,
+                        code: code.as_str().to_owned(),
+                        title: detail.clone(),
+                        detail: archsig_ir::finding_detail::undetermined_detail(code, &detail),
+                        locations: Vec::new(),
+                    };
+                    return finalize_compute_outcome(
+                        ctx,
+                        cache_key,
+                        ComputeOutcomeArgs {
+                            command: "compose",
+                            canonical_args: canon,
+                            verdict: Verdict::Undetermined,
+                            interrupt_kind: None,
+                            summary: format!("compose --assemble undetermined: {detail}"),
+                            findings: vec![f],
+                            candidates: Vec::new(),
+                            missing_slots,
+                            next_actions: Vec::new(),
+                            scope_kind: ProofScopeKind::PartialEvaluation,
+                            backends_used: backends,
+                            applicability_satisfied: false,
+                            bounded: true,
+                            vacuously_true_empty_fiber: false,
+                            reevaluation_verified: false,
+                            caveat: detail,
+                            applicability_checks: Vec::new(),
+                            certificates: BTreeMap::new(),
+                            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
+                            inputs_doc,
+                        },
+                    );
+                }
+                crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
+                    certs.insert(
+                        "holonomy_h2".to_owned(),
+                        crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
+                    );
+                    checks.push(ApplicabilityCheck {
+                        name: "symmetry_lift_h2_checked".to_owned(),
+                        passed: finding.is_none(),
+                        detail: format!(
+                            "|H|={}, |K|={}",
+                            report.visible_group_order, report.vertical_group_order
+                        ),
+                    });
+                    reeval_ok = report.verified;
+                    if let Some(f) = finding {
+                        verdict = Verdict::Refuted;
+                        findings.push(f);
+                        next_actions.push(NextAction::RunCommand {
+                            command: "archsig compose --mode merge".to_owned(),
+                            reason: "resolve holonomy or H^2 symmetry obstruction".to_owned(),
+                        });
+                    }
+                }
+            }
 
             finalize_compute_outcome(
                 ctx,
@@ -509,14 +607,14 @@ pub fn run_assemble(
                 ComputeOutcomeArgs {
                     command: "compose",
                     canonical_args: canon,
-                    verdict: Verdict::Established,
+                    verdict,
                     interrupt_kind: None,
                     summary: format!(
                         "assembled {} equivalence class(es) across {} snapshot(s); {verified_count} global law(s) verified",
                         equivalence_classes.len(),
                         req.snapshots.len()
                     ),
-                    findings: Vec::new(),
+                    findings,
                     candidates: vec![CandidateEntry {
                         index: 0,
                         kind: "assembled_model".to_owned(),
@@ -529,19 +627,19 @@ pub fn run_assemble(
                         payload: candidate_payload,
                     }],
                     missing_slots: Vec::new(),
-                    next_actions: Vec::new(),
+                    next_actions,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     backends_used: backends,
                     applicability_satisfied: true,
                     bounded: true,
                     vacuously_true_empty_fiber: false,
-                    reevaluation_verified: true,
+                    reevaluation_verified: reeval_ok,
                     caveat:
                         "inclusion, restriction, and global laws verified on assembled snapshot"
                             .to_owned(),
                     applicability_checks: checks,
                     certificates: certs,
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(reeval_ok))]),
                     inputs_doc,
                 },
             )

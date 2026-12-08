@@ -47,14 +47,14 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Assets**: `skills/archsig-observe/assets/uc6-compose-migrate/`
 - **Flow**:
   1. `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` integrates team models.
-  2. `archsig compose --merge <h1#0> <h2#0>` (also supports 3+ PR handles and nonabelian multi-patch overlaps) merges concurrent repairs cleanly.
+  2. `archsig compose --merge <h1#0> <h2#0>` (also supports 3+ PR handles, nonabelian multi-patch overlaps, and `symmetry` holonomy / round-trip lift checks over reversible protocols) merges concurrent repairs and symmetry swaps cleanly.
   3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets and detects $\lim^1$ global consistency obstructions on periodic correspondence chains (preventing false `established` from finite prefixes alone).
 
 ## Use Case 7: Polyglot Cross-Service Consistency & Alias Triage
 - **Assets**: `skills/archsig-observe/assets/uc7-multilang-aliases/`
 - **Flow**:
   1. Anchoring observations across `.go`, `.ts`, and `.rs` yields identical `verify` outcomes regardless of source language.
-  2. `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` flags unsound alias hypotheses via contextual equivalence.
+  2. `archsig triage --aliases --correspondence SvcRules.cross_map --expose SvcRules.pub --snapshot v_alias` flags unsound alias hypotheses via contextual equivalence, `when`-guard domain mismatches (`guarded_op_domain_conflict`), missing normalization sections, and hidden observation-preserving symmetries.
 
 ## Use Case 8: Guarded Transitions & TLA+ (TLC) Round-Trip
 - **Assets**: `skills/archsig-observe/assets/uc8-tla-bridge/`

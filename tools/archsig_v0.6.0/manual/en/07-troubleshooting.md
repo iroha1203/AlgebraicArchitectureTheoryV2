@@ -80,6 +80,8 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 - **`ambiguous_default_snapshot` (exit `64`)**: Pass `--snapshot <ID>` or declare `default_snapshot <ID>;` inside `archsig.workspace`.
 - **`stale_handle` (exit `65`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.
 - **`tower_lim1_obstruction` (`compose --migrate` exit `1` / `solve --diagnose` diagnostic)**: Every finite prefix is solvable, yet non-unimodular backward transitions prevent a consistent global extension across the entire chain. Review transition factors or boundary compensation rules.
+- **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` (`triage --aliases`)**: Alias pairs whose `when`-guards or successor observations diverge reject quotient merging (`refuted`); valid quotients without a fixed commuting representative (`normalization_section_missing`) or with nontrivial endpoint automorphism kernels (`|K_Y| > 1`, `normalization_info_loss`) report structured diagnostics for normalization design review.
+- **`symmetry_lift_h2_obstruction` (`compose --merge` / `--assemble` / `--migrate` exit `1`)**: Individual failover or symmetry steps lift locally, yet their round-trip composition hits a holonomy/$H^2$ cocycle obstruction (`failing_word` in `evidence.json` under `holonomy_h2`) preventing a consistent group section. Review edge transitions or fiber compensation maps.
 - **IR subgraph DAG cache (`.archsig/cache/subgraph/`)**: Reuses verified per-patch summaries after localized edits while preserving 1-byte exact identity of `stdout` and `evidence.json` against `--no-cache`.
 
 ## 5. EN / JA Quick Glossary
