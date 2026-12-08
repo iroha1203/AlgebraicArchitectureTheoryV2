@@ -60,6 +60,10 @@ pub fn run_verify_open_repair(
         return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
     }
 
+    if let Some(reason) = check_change_cross_param_allow_fix(ch) {
+        return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+    }
+
     let domain = match infer_open_repair_domain(&exposes, ch, &invs, ctx.ir) {
         Ok(d) => d,
         Err(reason) => {
@@ -681,25 +685,7 @@ fn collect_target_invs<'a>(
     Ok(out)
 }
 
-fn unmodeled_change_constraint_for_established(ch: &IrChange) -> Option<String> {
-    if ch.when_expr.is_some() {
-        return Some(format!(
-            "change `{}` includes a `when` guard that closed-scope complex cannot certify as Established",
-            ch.qname
-        ));
-    }
-    if ch.has_goal || !ch.goal_exprs.is_empty() {
-        return Some(format!(
-            "change `{}` includes a `goal` constraint that closed-scope complex cannot certify as Established",
-            ch.qname
-        ));
-    }
-    if ch.has_invertible || !ch.invertible_exprs.is_empty() {
-        return Some(format!(
-            "change `{}` includes an `invertible` constraint that closed-scope complex cannot certify as Established",
-            ch.qname
-        ));
-    }
+fn check_change_cross_param_allow_fix(ch: &IrChange) -> Option<String> {
     let mut allow_params_by_tf: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
     let mut fix_params_by_tf: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
     for cl in &ch.clauses {
@@ -725,7 +711,10 @@ fn unmodeled_change_constraint_for_established(ch: &IrChange) -> Option<String> 
                     .or_default()
                     .insert(target.as_str());
             }
-            _ => {}
+            IrChangeClause::FixDecl(_)
+            | IrChangeClause::ObserveCost { .. }
+            | IrChangeClause::Goal(_)
+            | IrChangeClause::Invertible(_) => {}
         }
     }
     for (tf, a_params) in allow_params_by_tf {
@@ -733,10 +722,43 @@ fn unmodeled_change_constraint_for_established(ch: &IrChange) -> Option<String> 
             && a_params != *f_params
         {
             return Some(format!(
-                "change `{}` combines `allow` and `fix` on `{}.{}` across different parameters; cannot certify Established",
+                "change `{}` combines `allow` and `fix` on `{}.{}` across different parameters; closed-scope complex cannot model per-parameter field mutability",
                 ch.qname, tf.0, tf.1
             ));
         }
+    }
+    None
+}
+
+fn unmodeled_change_constraint_for_established(ch: &IrChange) -> Option<String> {
+    if ch.when_expr.is_some() {
+        return Some(format!(
+            "change `{}` includes a `when` guard that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    if ch.has_goal || !ch.goal_exprs.is_empty() {
+        return Some(format!(
+            "change `{}` includes a `goal` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    if ch.has_invertible || !ch.invertible_exprs.is_empty() {
+        return Some(format!(
+            "change `{}` includes an `invertible` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    if !ch.fixed_decls.is_empty()
+        || ch
+            .clauses
+            .iter()
+            .any(|c| matches!(c, IrChangeClause::FixDecl(_)))
+    {
+        return Some(format!(
+            "change `{}` includes a `fix <decl>` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
     }
     None
 }

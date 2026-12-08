@@ -113,6 +113,17 @@ pub fn run_verify_partial_with_jobs(
             };
         for subj_bind in bindings {
             let prep = prepare_invariant_for_subject(ctx, snap_id, inv, subj_bind.as_ref(), opts);
+            if let Ok(PartialSubjectPrep::Interrupted { signal, detail }) = prep {
+                return finalize_interrupted(
+                    ctx,
+                    "verify",
+                    canonical_args,
+                    signal,
+                    detail,
+                    vec![BackendKind::Partial],
+                    WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                );
+            }
             prepared_items.push(PreparedSubject::Item {
                 inv,
                 subj_bind,
@@ -234,6 +245,17 @@ pub fn run_verify_partial_with_jobs(
                     PartialSubjectPrep::MissingInWhen { missing_slots } => {
                         acc.has_contingent = true;
                         acc.missing_all.extend(missing_slots);
+                    }
+                    PartialSubjectPrep::Interrupted { signal, detail } => {
+                        return finalize_interrupted(
+                            ctx,
+                            "verify",
+                            canonical_args,
+                            signal,
+                            detail,
+                            vec![BackendKind::Partial],
+                            WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                        );
                     }
                     PartialSubjectPrep::Compiled(_) => {
                         let sh_res = solved_map.remove(&idx).unwrap_or_else(|| {

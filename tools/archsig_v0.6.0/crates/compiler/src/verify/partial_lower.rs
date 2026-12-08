@@ -39,6 +39,10 @@ pub(crate) enum PartialSubjectPrep {
     AlreadyTrue,
     AlreadyFalse { detail: String },
     MissingInWhen { missing_slots: BTreeSet<SlotKey> },
+    Interrupted {
+        signal: archsig_common::control::Signal,
+        detail: String,
+    },
     Compiled(Box<PartialTaskSpec>),
 }
 
@@ -138,13 +142,17 @@ pub(crate) fn prepare_invariant_for_subject(
     }
     let mut trace = EvalTrace::default();
     if let Some(w) = &inv.when_expr {
-        match eval_expr(&eval_ctx, w, &env, &mut trace, 0).map_err(|e| e.to_string())? {
-            EvalVal::Known(IrValue::Bool(false)) => return Ok(PartialSubjectPrep::VacuousTrue),
-            EvalVal::Known(IrValue::Bool(true)) => {}
-            EvalVal::Unknown { missing_slots } => {
+        match eval_expr(&eval_ctx, w, &env, &mut trace, 0) {
+            Ok(EvalVal::Known(IrValue::Bool(false))) => return Ok(PartialSubjectPrep::VacuousTrue),
+            Ok(EvalVal::Known(IrValue::Bool(true))) => {}
+            Ok(EvalVal::Unknown { missing_slots }) => {
                 return Ok(PartialSubjectPrep::MissingInWhen { missing_slots });
             }
-            _ => {}
+            Ok(_) => {}
+            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
+            }
+            Err(e) => return Err(e.to_string()),
         }
     }
     if subject_bind.is_some() || inv.entity_params.is_empty() {
@@ -155,11 +163,9 @@ pub(crate) fn prepare_invariant_for_subject(
             &inv.body,
             &env,
             &mut gtrace,
-        )
-        .map_err(|e| e.to_string())?
-        {
-            EvalVal::Known(IrValue::Bool(true)) => return Ok(PartialSubjectPrep::AlreadyTrue),
-            EvalVal::Known(IrValue::Bool(false)) => {
+        ) {
+            Ok(EvalVal::Known(IrValue::Bool(true))) => return Ok(PartialSubjectPrep::AlreadyTrue),
+            Ok(EvalVal::Known(IrValue::Bool(false))) => {
                 let target_desc = subject_bind
                     .map(|(p, s)| format!("{p}={s}"))
                     .unwrap_or_else(|| "ground".to_owned());
@@ -167,12 +173,15 @@ pub(crate) fn prepare_invariant_for_subject(
                     detail: format!("invariant `{}` falsified at ({target_desc})", inv.qname),
                 });
             }
-            EvalVal::Unknown { .. } | EvalVal::Known(_) | EvalVal::LitInt(_) => {}
+            Ok(EvalVal::Unknown { .. } | EvalVal::Known(_) | EvalVal::LitInt(_)) => {}
+            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
+            }
+            Err(e) => return Err(e.to_string()),
         }
     }
 
-    let spec = compile_subject_spec(ctx, snap_id, inv, subject_bind, opts)?;
-    Ok(PartialSubjectPrep::Compiled(Box::new(spec)))
+    compile_subject_spec(ctx, snap_id, inv, subject_bind, opts)
 }
 
 fn compile_subject_spec(
@@ -181,7 +190,7 @@ fn compile_subject_spec(
     inv: &IrInvariant,
     subject_bind: Option<&(String, String)>,
     opts: &VerifyEvalOptions,
-) -> Result<PartialTaskSpec, String> {
+) -> Result<PartialSubjectPrep, String> {
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Def18Dot1]);
     let snap = &ctx.ir.object_model.snapshots[snap_id];
 
@@ -208,8 +217,18 @@ fn compile_subject_spec(
                     if let Some(EffectiveField::Missing { ty }) =
                         effective_field_state(snap_id, subj, fname, opts)
                     {
-                        let vals = enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control))
-                            .map_err(|e| e.to_string())?;
+                        let vals = match enumerate_domain_values(
+                            ctx.ir,
+                            snap_id,
+                            ty,
+                            Some(ctx.control),
+                        ) {
+                            Ok(v) => v,
+                            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
+                            }
+                            Err(e) => return Err(e.to_string()),
+                        };
                         let sort_name = format!("{pname}_{fname}_sort");
                         let str_vals: Vec<String> = vals
                             .iter()
@@ -234,19 +253,28 @@ fn compile_subject_spec(
                 inv,
                 opts.overlay.as_ref(),
             );
-            let quantifier_spec = crate::partial_quantifier::build_verify_quantifier_spec(
+            let quantifier_spec = match crate::partial_quantifier::build_verify_quantifier_spec(
                 ctx,
                 snap_id,
                 std::slice::from_ref(&inv.qname),
                 &inv_missing_slots,
                 opts.overlay.as_ref(),
-            )
-            .ok()
-            .flatten();
+            ) {
+                Ok(crate::partial_quantifier::QuantifierBuildOutcome::Ready(spec)) => Some(spec),
+                Ok(crate::partial_quantifier::QuantifierBuildOutcome::Interrupted(
+                    signal,
+                    detail,
+                )) => {
+                    return Ok(PartialSubjectPrep::Interrupted { signal, detail });
+                }
+                Ok(crate::partial_quantifier::QuantifierBuildOutcome::Unavailable) | Err(_) => {
+                    None
+                }
+            };
             let open_domain = crate::verify::open_domain::build_partial_open_domain_spec(
                 ctx.ir, snap_id, inv, None,
             );
-            Ok(PartialTaskSpec {
+            Ok(PartialSubjectPrep::Compiled(Box::new(PartialTaskSpec {
                 name: inv.qname.clone(),
                 representation: PartialRepresentation::FiniteTable(FinitePartialPresentation {
                     sorts,
@@ -262,7 +290,7 @@ fn compile_subject_spec(
                 open_domain,
                 provenance: prov,
                 undeclared_unobserved_slots: Vec::new(),
-            })
+            })))
         }
         ExprClass::AffineZ | ExprClass::AffineQ | ExprClass::AffineFp(_) => {
             let all_params: Vec<(String, ResolvedType)> = inv
@@ -356,7 +384,7 @@ fn compile_subject_spec(
                 inv,
                 affine_restriction,
             );
-            Ok(PartialTaskSpec {
+            Ok(PartialSubjectPrep::Compiled(Box::new(PartialTaskSpec {
                 name: inv.qname.clone(),
                 representation: PartialRepresentation::Affine(AffinePartialPresentation {
                     coeff_domain: domain,
@@ -372,9 +400,9 @@ fn compile_subject_spec(
                 open_domain,
                 provenance: prov,
                 undeclared_unobserved_slots: Vec::new(),
-            })
+            })))
         }
-        other => Ok(PartialTaskSpec {
+        other => Ok(PartialSubjectPrep::Compiled(Box::new(PartialTaskSpec {
             name: inv.qname.clone(),
             representation: PartialRepresentation::UnsupportedClass {
                 description: format!(
@@ -387,7 +415,7 @@ fn compile_subject_spec(
             open_domain: None,
             provenance: prov,
             undeclared_unobserved_slots: Vec::new(),
-        }),
+        }))),
     }
 }
 

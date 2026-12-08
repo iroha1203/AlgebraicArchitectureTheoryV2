@@ -72,6 +72,12 @@ pub(crate) enum QuantifierReportOutcome {
     Interrupted(archsig_common::control::Signal, String),
 }
 
+pub(crate) enum QuantifierBuildOutcome<T> {
+    Ready(T),
+    Unavailable,
+    Interrupted(archsig_common::control::Signal, String),
+}
+
 /// 修復タスク（`change` 付き）に対して欠測スロットの有限補完族を列挙し、
 /// 4 階層 $E/U/G/Q$・$G \iff U \wedge Q$ 検証・必要スロット極小横断集合を計算する。
 pub(crate) fn analyze_repair_quantifier_hierarchy(
@@ -82,11 +88,20 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     bindings: &BTreeMap<String, (String, String)>,
     missing_slots: &BTreeSet<SlotKey>,
 ) -> IrResult<QuantifierReportOutcome> {
-    let Some(slots_with_domains) = collect_finite_slot_domains(ctx, snap_id, missing_slots)?
-    else {
-        return Ok(QuantifierReportOutcome::Unavailable);
+    let slots_with_domains = match collect_finite_slot_domains(ctx, snap_id, missing_slots) {
+        QuantifierBuildOutcome::Ready(d) => d,
+        QuantifierBuildOutcome::Unavailable => return Ok(QuantifierReportOutcome::Unavailable),
+        QuantifierBuildOutcome::Interrupted(sig, detail) => {
+            return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
+        }
     };
-    let completions_list = enumerate_completion_assignments(&slots_with_domains, ctx)?;
+    let completions_list = match enumerate_completion_assignments(&slots_with_domains, ctx) {
+        QuantifierBuildOutcome::Ready(c) => c,
+        QuantifierBuildOutcome::Unavailable => return Ok(QuantifierReportOutcome::Unavailable),
+        QuantifierBuildOutcome::Interrupted(sig, detail) => {
+            return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
+        }
+    };
 
     let mut all_candidates = BTreeSet::new();
     let mut solution_catalog: BTreeMap<String, FiniteRepairSolution> = BTreeMap::new();
@@ -198,8 +213,12 @@ pub(crate) fn analyze_verify_quantifier_hierarchy(
     targets: &[String],
     missing_slots: &BTreeSet<SlotKey>,
 ) -> IrResult<QuantifierReportOutcome> {
-    let Some(q_spec) = build_verify_quantifier_spec(ctx, snap_id, targets, missing_slots, None)? else {
-        return Ok(QuantifierReportOutcome::Unavailable);
+    let q_spec = match build_verify_quantifier_spec(ctx, snap_id, targets, missing_slots, None)? {
+        QuantifierBuildOutcome::Ready(s) => s,
+        QuantifierBuildOutcome::Unavailable => return Ok(QuantifierReportOutcome::Unavailable),
+        QuantifierBuildOutcome::Interrupted(sig, detail) => {
+            return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
+        }
     };
     let completion_count = q_spec.completions.len();
     let all_infeasible = q_spec
@@ -233,15 +252,24 @@ pub(crate) fn build_verify_quantifier_spec(
     targets: &[String],
     missing_slots: &BTreeSet<SlotKey>,
     overlay: Option<&SnapshotOverlay>,
-) -> IrResult<Option<QuantifierHierarchySpec>> {
+) -> IrResult<QuantifierBuildOutcome<QuantifierHierarchySpec>> {
     if missing_slots.is_empty() {
-        return Ok(None);
+        return Ok(QuantifierBuildOutcome::Unavailable);
     }
-    let Some(slots_with_domains) = collect_finite_slot_domains(ctx, snap_id, missing_slots)?
-    else {
-        return Ok(None);
+    let slots_with_domains = match collect_finite_slot_domains(ctx, snap_id, missing_slots) {
+        QuantifierBuildOutcome::Ready(d) => d,
+        QuantifierBuildOutcome::Unavailable => return Ok(QuantifierBuildOutcome::Unavailable),
+        QuantifierBuildOutcome::Interrupted(sig, detail) => {
+            return Ok(QuantifierBuildOutcome::Interrupted(sig, detail));
+        }
     };
-    let completions_list = enumerate_completion_assignments(&slots_with_domains, ctx)?;
+    let completions_list = match enumerate_completion_assignments(&slots_with_domains, ctx) {
+        QuantifierBuildOutcome::Ready(c) => c,
+        QuantifierBuildOutcome::Unavailable => return Ok(QuantifierBuildOutcome::Unavailable),
+        QuantifierBuildOutcome::Interrupted(sig, detail) => {
+            return Ok(QuantifierBuildOutcome::Interrupted(sig, detail));
+        }
+    };
     let mut completion_specs = Vec::with_capacity(completions_list.len());
     let opts = VerifyEvalOptions {
         snapshot: Some(snap_id.to_owned()),
@@ -252,8 +280,16 @@ pub(crate) fn build_verify_quantifier_spec(
 
     for (idx, assign) in completions_list.iter().enumerate() {
         let completed_ir = clone_ir_with_completion(ctx.ir, snap_id, &slots_with_domains, assign)?;
-        let eval_res =
-            evaluate_invariants(&completed_ir, &opts, Some(ctx.control)).map_err(eval_err_to_ir)?;
+        let eval_res = match evaluate_invariants(&completed_ir, &opts, Some(ctx.control)) {
+            Ok(r) => r,
+            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                return Ok(QuantifierBuildOutcome::Interrupted(signal, detail));
+            }
+            Err(archsig_eval::EvalError::Undetermined { .. }) => {
+                return Ok(QuantifierBuildOutcome::Unavailable);
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
         let all_ok = eval_res
             .iter()
             .all(|o| matches!(o.status, InvariantStatus::Established { .. }));
@@ -265,7 +301,7 @@ pub(crate) fn build_verify_quantifier_spec(
         } else if has_refuted {
             (Vec::new(), "refuted".to_owned())
         } else {
-            return Ok(None);
+            return Ok(QuantifierBuildOutcome::Unavailable);
         };
         let slot_values = assign
             .iter()
@@ -279,7 +315,7 @@ pub(crate) fn build_verify_quantifier_spec(
         });
     }
 
-    Ok(Some(QuantifierHierarchySpec {
+    Ok(QuantifierBuildOutcome::Ready(QuantifierHierarchySpec {
         candidates: vec!["holds".to_owned()],
         completions: completion_specs,
         max_steps: ctx.ir.limits.max_hitting_set_steps.max(1024),
@@ -380,12 +416,12 @@ fn collect_finite_slot_domains(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     missing_slots: &BTreeSet<SlotKey>,
-) -> IrResult<Option<SlotDomainVec>> {
+) -> QuantifierBuildOutcome<SlotDomainVec> {
     if missing_slots.is_empty() {
-        return Ok(None);
+        return QuantifierBuildOutcome::Unavailable;
     }
     let Some(snap) = ctx.ir.object_model.snapshots.get(snap_id) else {
-        return Ok(None);
+        return QuantifierBuildOutcome::Unavailable;
     };
     let max_pts = ctx.ir.limits.max_enum_points.max(1);
     let mut total = 1usize;
@@ -396,50 +432,48 @@ fn collect_finite_slot_domains(
             continue;
         }
         let Some(subj) = snap.subjects.get(&sk.1) else {
-            return Ok(None);
+            return QuantifierBuildOutcome::Unavailable;
         };
         let Some(FieldState::Missing { ty }) = subj.fields.get(&sk.2) else {
-            return Ok(None);
+            return QuantifierBuildOutcome::Unavailable;
         };
         let vals = match enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)) {
             Ok(vs) if !vs.is_empty() => vs,
-            Ok(_) => return Ok(None),
+            Ok(_) => return QuantifierBuildOutcome::Unavailable,
             Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                return Err(eval_err_to_ir(archsig_eval::EvalError::Interrupted {
-                    signal,
-                    detail,
-                }));
+                return QuantifierBuildOutcome::Interrupted(signal, detail);
             }
-            Err(_) => return Ok(None),
+            Err(_) => return QuantifierBuildOutcome::Unavailable,
         };
         total = total.saturating_mul(vals.len());
         if total > max_pts {
-            return Ok(None);
+            return QuantifierBuildOutcome::Unavailable;
         }
         domains.push((sk.clone(), ty.clone(), vals));
     }
 
     if domains.is_empty() {
-        Ok(None)
+        QuantifierBuildOutcome::Unavailable
     } else {
-        Ok(Some(domains))
+        QuantifierBuildOutcome::Ready(domains)
     }
 }
 
 fn enumerate_completion_assignments(
     domains: &SlotDomainVec,
     ctx: &CompileCtx<'_>,
-) -> IrResult<Vec<BTreeMap<SlotKey, IrValue>>> {
+) -> QuantifierBuildOutcome<Vec<BTreeMap<SlotKey, IrValue>>> {
     let mut acc: Vec<BTreeMap<SlotKey, IrValue>> = vec![BTreeMap::new()];
     for (sk, _ty, vals) in domains {
-        ctx.control
+        if let Err(s) = ctx
+            .control
             .checkpoint(archsig_common::control::Checkpoint::FiniteIteration)
-            .map_err(|s| {
-                eval_err_to_ir(archsig_eval::EvalError::interrupted(
-                    s,
-                    "quantifier completion enumeration cancelled",
-                ))
-            })?;
+        {
+            return QuantifierBuildOutcome::Interrupted(
+                s,
+                "quantifier completion enumeration cancelled".to_owned(),
+            );
+        }
         let mut next = Vec::with_capacity(acc.len().saturating_mul(vals.len()));
         for prefix in &acc {
             for val in vals {
@@ -450,7 +484,7 @@ fn enumerate_completion_assignments(
         }
         acc = next;
     }
-    Ok(acc)
+    QuantifierBuildOutcome::Ready(acc)
 }
 
 fn clone_ir_with_completion(

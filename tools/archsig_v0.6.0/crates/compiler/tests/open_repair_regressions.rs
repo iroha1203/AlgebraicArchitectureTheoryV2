@@ -3,9 +3,11 @@
 mod common;
 
 use common::compile_inline;
-use archsig_common::control::Control;
-use archsig_compiler::CompileCtx;
-use archsig_compiler::{VerifyRequest, compile_and_run_verify};
+use archsig_common::control::{Checkpoint, Control, Signal};
+use archsig_compiler::{
+    CompileCtx, PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs,
+    compile_and_run_verify,
+};
 use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
 use std::path::Path;
 
@@ -154,4 +156,160 @@ archmap M using S {
     let env_ok = run_closed(&ir, "s1", "L.fp_ok", "L.obs", "L.chg");
     assert_eq!(env_ok.verdict, Verdict::Established);
     assert!(env_ok.proof_scope.as_ref().unwrap().reevaluation_verified);
+}
+
+#[test]
+fn open_repair_cross_param_allow_fix_and_fix_decl_do_not_misclassify() {
+    let schema = r#"
+schema S version 1 {
+  entity Cell "セル" {
+    a: Q "a";
+    b: Q "b";
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "cell.rs:1-6";
+  snapshot s1 by o {
+    subject c1: Cell { a = 0; b = 0; }
+    subject c2: Cell { a = 10; b = 0; }
+  }
+}
+"#;
+
+    // A. クロス変数 allow + fix (allow a.a / fix b.a): 違反対象に対して偽 Refuted にせず ApplicabilityConditionNotMet
+    let law_cross = r#"
+law L using S {
+  expose obs(c: Cell) {
+    reads c.a;
+  }
+  invariant required eq_a(c: Cell) {
+    c.a == 10
+  }
+  change mix(a: Cell, b: Cell) cost 1 {
+    allow a.a = 10 cost 1;
+    fix b.a;
+  }
+}
+"#;
+    let ir_cross = compile_inline(schema, law_cross, map);
+    let env_cross = run_closed(&ir_cross, "s1", "L.eq_a", "L.obs", "L.mix");
+    assert_eq!(
+        env_cross.verdict,
+        Verdict::Undetermined,
+        "cross-param allow+fix must not emit false Refuted: {env_cross:?}"
+    );
+    assert_eq!(
+        env_cross.findings[0].code,
+        UndeterminedCode::ApplicabilityConditionNotMet.as_str()
+    );
+
+    // B. fix <View> (FixDecl): 偽 Established にせず ApplicabilityConditionNotMet
+    let law_fix_decl = r#"
+law L using S {
+  expose obs(c: Cell) {
+    reads c.a, c.b;
+  }
+  view sum_v(c: Cell): Q = c.a + c.b;
+  invariant required eq_a(c: Cell) {
+    c.a == 10
+  }
+  change keep_sum(c: Cell) cost 1 {
+    allow c.a = 10 cost 1;
+    allow c.b = 0 cost 1;
+    fix sum_v;
+  }
+}
+"#;
+    let ir_fix_decl = compile_inline(schema, law_fix_decl, map);
+    let env_fix_decl = run_closed(&ir_fix_decl, "s1", "L.eq_a", "L.obs", "L.keep_sum");
+    assert_eq!(
+        env_fix_decl.verdict,
+        Verdict::Undetermined,
+        "fix <View> must not emit false Established: {env_fix_decl:?}"
+    );
+    assert_eq!(
+        env_fix_decl.findings[0].code,
+        UndeterminedCode::ApplicabilityConditionNotMet.as_str()
+    );
+}
+
+#[test]
+fn partial_quantifier_interrupted_propagates_as_interrupted_not_exit65() {
+    let schema = r#"
+schema S version 1 {
+  entity Flag "フラグ" {
+    f: Bool "f";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required flag_ok(x: Flag) {
+    x.f == true
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o observed via static_analysis @ "flag.rs:1-4";
+  snapshot s1 by o {
+    subject s1_flag: Flag { }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+
+    // Control probe that triggers SIGINT on the first FiniteIteration checkpoint
+    // inside `collect_finite_slot_domains` / `enumerate_completion_assignments`
+    let make_fin_ctrl = || {
+        Control::new(|cp| match cp {
+            Checkpoint::FiniteIteration => Some(Signal::Int),
+            _ => None,
+        })
+    };
+
+    let ctrl_po = make_fin_ctrl();
+    let ctx_po = CompileCtx {
+        ir: &ir,
+        state_dir: None::<&Path>,
+        control: &ctrl_po,
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_po, _) = compile_and_run_plan_obs(
+        &ctx_po,
+        &PlanObsRequest {
+            mode: PlanObsMode::Needed,
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["L.flag_ok".to_owned()],
+            ..PlanObsRequest::default()
+        },
+    )
+    .expect("plan-obs interrupted inside partial_quantifier must return Ok envelope, not exit 65");
+    assert_eq!(env_po.verdict, Verdict::Interrupted);
+    assert_eq!(env_po.exit_code, 130);
+
+    let ctrl_v = make_fin_ctrl();
+    let ctx_v = CompileCtx {
+        ir: &ir,
+        state_dir: None::<&Path>,
+        control: &ctrl_v,
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_v, _) = compile_and_run_verify(
+        &ctx_v,
+        &VerifyRequest {
+            snapshot: Some("s1".to_owned()),
+            targets: vec!["L.flag_ok".to_owned()],
+            ..VerifyRequest::default()
+        },
+    )
+    .expect("verify interrupted inside partial_lower must return Ok envelope");
+    assert_eq!(env_v.verdict, Verdict::Interrupted);
+    assert_eq!(env_v.exit_code, 130);
 }
