@@ -306,6 +306,7 @@ pub enum MathClause {
     AatCh24Ex24Dot5,
     AatCh24Ex24Dot6,
     AatCh24Prop24Dot7,
+    AatCh24Prob24Dot8,
     /// AAT 第IV部 第12章後半・付録 C.9（二変更混合・三重持ち上げ障害・非可換重なり・将来要求耐性・Fitting イデアル）。
     AatCh12Set12Dot15,
     AatCh12Thm12Dot16,
@@ -506,6 +507,7 @@ impl MathClause {
             MathClause::AatCh24Ex24Dot5 => "aat:part7:24.5",
             MathClause::AatCh24Ex24Dot6 => "aat:part7:24.6",
             MathClause::AatCh24Prop24Dot7 => "aat:part7:24.7",
+            MathClause::AatCh24Prob24Dot8 => "aat:part7:24.8",
             MathClause::AatCh12Set12Dot15 => "aat:part4:12.15",
             MathClause::AatCh12Thm12Dot16 => "aat:part4:12.16",
             MathClause::AatCh12Prop12Dot18 => "aat:part4:12.18",
