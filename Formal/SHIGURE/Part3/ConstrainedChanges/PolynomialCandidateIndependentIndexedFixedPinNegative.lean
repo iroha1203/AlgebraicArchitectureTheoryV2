@@ -86,4 +86,21 @@ theorem sameWhole_rejects_changed_namedFixedPin : ¬ PreservesNamedPins diagrams
   apply Iso.ext
   exact (cancel_epi frame).1 ((cancel_epi rank).1 maps)
 
+private def changedPosition : NamedPins diagrams where
+  names _ _ := (Functor.const Index).obj PUnit
+  pin x _ v _ := by
+    cases v
+    cases x.2
+    · exact ⟨SortName.parameter, 0⟩
+    · exact ⟨SortName.state, 0⟩
+
+/-- With the same original vertex and name at the identity index, two
+distinct assigned sorts fail the actual indexed position condition. -/
+theorem sameIndex_rejects_changed_namedSort : ¬ PinsRespectIndex index.theory changedPosition := by
+  intro h
+  have position := h D E (𝟙 star) 1 () PUnit.unit
+  rw [index.theory.map_id] at position
+  change SortName.parameter = SortName.state at position
+  cases position
+
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample

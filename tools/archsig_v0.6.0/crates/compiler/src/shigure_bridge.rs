@@ -32,7 +32,7 @@ use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b4";
+pub const COMPILER_BACKEND_VERSION: &str = "archsig-0.6.0-b5";
 
 /// コンパイラ実行コンテキスト。
 #[derive(Clone, Copy)]

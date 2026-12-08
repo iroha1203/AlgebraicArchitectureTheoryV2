@@ -439,7 +439,7 @@ pub fn run_migrate(
     let any_refuted = outcomes
         .iter()
         .any(|(_, o)| matches!(o.verdict, ShVerdict::Refuted));
-    let verdict = if any_refuted {
+    let mut verdict = if any_refuted {
         Verdict::Refuted
     } else {
         map_shigure_verdict(&mp_out.verdict)
@@ -524,6 +524,83 @@ pub fn run_migrate(
                     .unwrap_or_else(|| WireJson::obj([("rejected", WireJson::Bool(true))])),
                 locations: Vec::new(),
             });
+        }
+    }
+
+    match crate::compose::tower_lim1::check_migrate_correspondence_tower(ctx, &req.correspondences)?
+    {
+        crate::compose::tower_lim1::MigrateTowerOutcome::None => {}
+        crate::compose::tower_lim1::MigrateTowerOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
+        }
+        crate::compose::tower_lim1::MigrateTowerOutcome::ResourceLimitExceeded(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::tower_lim1::MigrateTowerOutcome::Undetermined(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::tower_lim1::MigrateTowerOutcome::Report { report, finding } => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            certs.insert(
+                "tower_lim1".to_owned(),
+                crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
+            );
+            if let Some(f) = finding {
+                verdict = Verdict::Refuted;
+                findings.push(f);
+            } else if let archsig_shigure::algebra::tower_lim1::TowerLim1Status::Undetermined {
+                detail,
+            } = &report.lim1_status
+            {
+                return finalize_compose_undet(
+                    ctx,
+                    ComposeUndetArgs {
+                        canon,
+                        cache_key,
+                        backends,
+                        scope_kind: ProofScopeKind::BoundedModelCheck,
+                        code: UndeterminedCode::ApplicabilityConditionNotMet,
+                        detail: detail.clone(),
+                        locations: Vec::new(),
+                        next_actions: Vec::new(),
+                        inputs_doc,
+                    },
+                );
+            }
         }
     }
 

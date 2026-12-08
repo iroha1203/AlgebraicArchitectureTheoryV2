@@ -3,6 +3,9 @@
 pub(crate) mod algebraic;
 pub(crate) mod algebraic_advanced;
 pub(crate) mod algebraic_finalize;
+pub(crate) mod ariadne_cache;
+pub(crate) mod ariadne_finalize;
+pub(crate) mod ariadne_solve;
 pub(crate) mod coalgebra_lower;
 pub(crate) mod coalgebra_solve;
 pub(crate) mod coalgebra_specialize;
@@ -18,6 +21,7 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod restore;
+pub(crate) mod tower_diag;
 pub(crate) mod why_not;
 pub(crate) mod why_not_alg;
 

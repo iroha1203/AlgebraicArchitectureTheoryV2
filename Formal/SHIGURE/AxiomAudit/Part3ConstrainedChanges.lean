@@ -3082,7 +3082,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentNamedPins,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentNamedPins_respectsIndex,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedGroupoid,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameWhole_rejects_changed_namedFixedPin
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameWhole_rejects_changed_namedFixedPin,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameIndex_rejects_changed_namedSort
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

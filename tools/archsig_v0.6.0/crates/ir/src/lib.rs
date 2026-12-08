@@ -15,6 +15,7 @@ pub mod model;
 pub mod overlay;
 pub mod provenance;
 pub mod store;
+pub mod subgraph_cache;
 pub mod typed;
 
 pub use codes::{
@@ -56,3 +57,4 @@ pub use store::{
     load_cached_response, load_evidence, load_handle, load_handle_checked, save_cached_response,
     save_evidence, save_evidence_opts, save_handle, save_handle_opts, validate_handle_id,
 };
+pub use subgraph_cache::{SubgraphCacheKey, load_subgraph_cache, save_subgraph_cache};
