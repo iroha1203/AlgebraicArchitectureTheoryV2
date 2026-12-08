@@ -25,7 +25,7 @@
 - **サンプル資産**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **流れ**:
   1. `archsig solve --change Rules.fix_pair --snapshot v0` → 複数有効解時は `established`（exit `0`）＋候補ハンドル `h_...#0, #1, ...`（`show h#0`・`explain h`・`verify --on h#0` で内容確認と元ルール上独立再検証）。`Bool`/有限 `data` enum と `Z`/`Q`/`Fp` を混在させたパラメータ、大標数 `Fp(p)` の非線形代数制約、非線形 `Z`/`Q` の Hensel–Newton 単純根持ち上げにも対応
-  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`（`Fp`-Gröbner・複製余代数大域空性・`Z` 素数冪局所障害 `hensel_local_obstruction` を含む）・反復矢印連鎖における Mittag–Leffler / $\lim^1$ 大域整合障害 `tower_lim1_obstruction` ＋極小不整合制約群。特定の割当案がなぜ却下されるかを知りたい場合は `archsig solve --change Rules.fix_pair --why-not s.slot=val` で `fix`/`allow`/`goal`/`invertible`/`invariant` 違反を一括診断できる
+  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`（`Fp`-Gröbner・複製余代数大域空性・`Z` 素数冪局所障害 `hensel_local_obstruction` を含む）・反復矢印連鎖における Mittag–Leffler / $\lim^1$ 大域整合障害 `tower_lim1_obstruction` ＋極小不整合制約群。共通解が存在する場合でも `--diagnose` は複数ルール群間の冗長・退化交差（`derived_intersection_tor1_nonzero`）を警告として診断し、特定の割当案がなぜ却下されるかを知りたい場合は `solve --change Rules.fix_pair --why-not s.slot=val` で `fix`/`allow`/`goal`/`invertible`/`invariant` 違反を一括診断できる
   3. `archsig solve ... --optimize scope[,cost]` で包含極小修復範囲・観測費用パレート前線（多パッチ結合系ではアリアドネ局所消去と `.archsig/cache/subgraph/` DAG キャッシュで `--no-cache` と 1 バイト同一の出力を維持しつつ高速算出）を、`--future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` で将来要求に対する 1 次持ち上げ障害と表現変更比較を算出
 
 ## ケース 4: 継続改修の鮮度確認・`lock --relocate`・影響範囲・境界固定内部置換
@@ -50,6 +50,7 @@
   2. 複数 `solve` ハンドルを `archsig compose --merge <h1#0> <h2#0>` で可換合流（3 本+ PR、3 パッチ+ 非可換重なり、および `symmetry` 付き可逆プロトコルの Holonomy / 往復リフト整合検証に対応）
   3. `archsig compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv` で最小追加公開セット・偽一致反例を抽出
   4. `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` で同時変更幅・最小一時橋・状態遷移・自動木分解最適経路に加え、周期連接塔での $\lim^1$ 大域整合障害（有限段成立のみで誤って `established` としない）を検査
+  5. `archsig compose --compare-reading --coarse CoarseLaw --fine FineLaw --coeff-target Fp(2)` で剰余演算化によるガード同時成立のすり抜け入力や出力値の一意性破綻、およびフレームに依存しない線形遷移モード一致を検査
 
 ## ケース 7: 多言語・マイクロサービス横断整合と別名解析
 - **サンプル資産**: `skills/archsig-observe/assets/uc7-multilang-aliases/`
@@ -67,6 +68,6 @@
 ## ケース 9: 曖昧レガシーの適応的観測計画・最小線形実現復元・整数障害
 - **サンプル資産**: `skills/archsig-observe/assets/uc9-plan-obs-trace-int/`
 - **流れ**:
-  1. `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` で 3 量化頑健性・費用順極小観測集合・適応的決定木を取得（整合分岐 0 件時は `empty_interpretation_fiber`＋`vacuously_true_empty_fiber: true`）
+  1. `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` で 3 量化頑健性・費用順極小観測集合・適応的決定木・パラメータ付き線形遷移モードの入れ替わり診断を取得（整合分岐 0 件時は `empty_interpretation_fiber`＋`vacuously_true_empty_fiber: true`）
   2. `archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality` で入出力トレースから最小線形実現を復元（`--compare` で最短分離語比較も可）
   3. `Z` 型 `solve --change CellZR.fix_z --target CellZR.odd_z`（`2 * z == 1`）で有理可解・整数不可解に対する有限素数冪障害と SNF 合意・調和下界を確認

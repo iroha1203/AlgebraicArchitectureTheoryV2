@@ -342,6 +342,60 @@ fn domain_finding_builders_and_negative_validations() {
                 ("verified", WireJson::Bool(true)),
             ]),
         ),
+        (
+            "modular_domain_expansion_leak",
+            WireJson::obj([
+                ("kind", WireJson::Str("intersection_growth".to_owned())),
+                ("target_domain", WireJson::Str("Fp(2)".to_owned())),
+                ("intersection_growth_dim", WireJson::Nat(1)),
+                ("tor1_coker_dim", WireJson::Nat(1)),
+                (
+                    "leaked_witness_vectors",
+                    WireJson::Arr(vec![WireJson::Str("[1, 0]".to_owned())]),
+                ),
+                ("value_map_descends", WireJson::Bool(true)),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "derived_intersection_tor1_nonzero",
+            WireJson::obj([
+                ("math_clause", WireJson::Str("aat.ch12.thm12_9".to_owned())),
+                ("vars", WireJson::Arr(vec![WireJson::Str("t".to_owned())])),
+                ("common_solution_exists", WireJson::Bool(true)),
+                ("intersection_gb_len", WireJson::Nat(1)),
+                ("product_gb_len", WireJson::Nat(1)),
+                ("witness_polys", WireJson::Arr(vec![WireJson::Str("t".to_owned())])),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "spectral_mode_mismatch",
+            WireJson::obj([
+                ("math_clause", WireJson::Str("aat.ch16.thm16_32".to_owned())),
+                ("coarse_char_poly", WireJson::Str("z - 1".to_owned())),
+                ("fine_char_poly", WireJson::Str("z - 2".to_owned())),
+                ("coarse_sqfree", WireJson::Str("z - 1".to_owned())),
+                ("fine_sqfree", WireJson::Str("z - 2".to_owned())),
+                ("spectra_matched", WireJson::Bool(false)),
+                ("sqfree_matched", WireJson::Bool(false)),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
+        (
+            "spectral_monodromy_obstruction",
+            WireJson::obj([
+                ("math_clause", WireJson::Str("aat.app_d.prop_d_9".to_owned())),
+                ("param_var", WireJson::Str("t".to_owned())),
+                ("total_degree_z", WireJson::Nat(2)),
+                ("separable_degree_z", WireJson::Nat(2)),
+                ("discriminant", WireJson::Str("4*t".to_owned())),
+                ("global_section_count", WireJson::Nat(0)),
+                ("global_mode_selectable", WireJson::Bool(false)),
+                ("all_roots_split", WireJson::Bool(false)),
+                ("verified", WireJson::Bool(true)),
+            ]),
+        ),
     ];
     for (code, ok_detail) in issue6932_cases {
         let ok_f = mk_finding(FindingKind::Obstruction, code, ok_detail);

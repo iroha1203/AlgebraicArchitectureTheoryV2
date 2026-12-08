@@ -194,6 +194,17 @@ pub(crate) fn finalize_candidates_established(
     {
         return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
     }
+    if dctx.req.diagnose
+        && let Err(eval_err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
+            dctx.ctx,
+            dctx.prob,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        )
+    {
+        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
+    }
 
     finalize_compute_outcome(
         dctx.ctx,

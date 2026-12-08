@@ -107,6 +107,20 @@ pub fn run_compare_reading(
     let coarse_invs = collect_module_required_invs(ctx.ir, coarse_mod);
     let fine_invs = collect_module_required_invs(ctx.ir, fine_mod);
     if coarse_invs.is_empty() && fine_invs.is_empty() {
+        if let Some(res) =
+            crate::compose::modular_domain::try_run_standalone_compare_reading_diagnostics(
+                ctx,
+                canon,
+                cache_key,
+                coarse_mod,
+                fine_mod,
+                req.coeff_target.as_deref(),
+                snap_opt,
+                &inputs_doc,
+            )?
+        {
+            return Ok(res);
+        }
         return finalize_compose_undet(
             ctx,
             ComposeUndetArgs {
@@ -755,7 +769,7 @@ pub fn run_compare_reading(
     let any_refuted = all_outcomes
         .iter()
         .any(|(_, o)| matches!(o.verdict, ShVerdict::Refuted));
-    let verdict = if any_refuted {
+    let mut verdict = if any_refuted {
         Verdict::Refuted
     } else {
         Verdict::Established
@@ -785,6 +799,49 @@ pub fn run_compare_reading(
                 detail: o.to_json(),
                 locations: Vec::new(),
             });
+        }
+    }
+
+    match crate::compose::modular_domain::append_compare_reading_domain_and_spectral(
+        ctx,
+        coarse_mod,
+        fine_mod,
+        &target_domain,
+        snap_opt,
+        &mut backends_used,
+        &mut certs,
+        &mut findings,
+    )? {
+        crate::compose::modular_domain::CompareAuxStatus::Clean => {}
+        crate::compose::modular_domain::CompareAuxStatus::Refuted => {
+            verdict = Verdict::Refuted;
+        }
+        crate::compose::modular_domain::CompareAuxStatus::Undetermined(code, detail) => {
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends: backends_used,
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    code,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::modular_domain::CompareAuxStatus::Interrupted(sig, detail) => {
+            return finalize_interrupted(
+                ctx,
+                "compose",
+                canon,
+                sig,
+                detail,
+                backends_used,
+                inputs_doc,
+            );
         }
     }
 
