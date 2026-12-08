@@ -11,6 +11,7 @@ namespace SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels
 
 open AlgebraicGeometry CategoryTheory Opposite SHIGURE.SemanticChanges
 
+/-- The scheme row of the original polynomial model mode in Setting 7.1. -/
 private abbrev originalRow (X : Scheme.{u}) := schemeRows.row (op X)
 
 /-- An equality transport after the two states preserves their carrier composite. -/
@@ -19,9 +20,8 @@ private theorem transport_onSort {X : Scheme.{u}} {S : Theory.{u}}
     {A B C D : LocallyFreePolynomialModels X S}
     (H : A ⟶ B) (K : B ⟶ C) (same : C = D) (s : S.signature.SortType) :
     HEq ((H ≫ K ≫ eqToHom same).onSort s) (H.onSort s ≫ K.onSort s) := by
-  cases same
-  simp only [eqToHom_refl, Category.comp_id, comp_onSort]
-  rfl
+  rw [comp_onSort, comp_onSort, eqToHom_onSort, ← Category.assoc]
+  exact comp_eqToHom_heq (H.onSort s ≫ K.onSort s) _
 
 /-- Before evaluating any representatives, remove the actual row compositor by
 eliminating its object equality. The endpoint type follows that equality. -/
@@ -39,10 +39,12 @@ variable {X : Scheme.{u}} {P Q R : Theory.{u}}
   [IsEmpty Q.signature.Rel] [IsEmpty Q.signature.Partial]
   [IsEmpty R.signature.Rel] [IsEmpty R.signature.Partial]
 
+/-- The independent theory and model as an object of the total category in Setting 7.1. -/
 private abbrev originalObject {S : Theory.{u}} [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     (A : LocallyFreePolynomialModels X S) : TotalCategory (originalRow X).toPseudoFunctor' :=
   ⟨⟨S, inferInstance, inferInstance⟩, A⟩
 
+/-- The original total arrow of Setting 7.1 for a translation and its primitive map. -/
 private abbrev originalArrow {S T : Theory.{u}}
     [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
@@ -51,7 +53,10 @@ private abbrev originalArrow {S T : Theory.{u}}
     (H : A ⟶ B.interpretationPullback i) : originalObject A ⟶ originalObject B :=
   ⟨ObjectProperty.homMk (Theory.ofInterpretation i), H⟩
 
-/-- The actual polynomial total composite retains the two original primitive carrier maps. -/
+/-- Theorem 7.7 for the locally free polynomial mode of Section 7.5:
+the actual total composite retains the two original primitive carrier maps.
+The original theories have neither relation symbols nor partial operations,
+as required for interpretation pullback in this mode. -/
 theorem totalComp_onSort (i : Interpretation P Q) (j : Interpretation Q R)
     {A : LocallyFreePolynomialModels X P} {B : LocallyFreePolynomialModels X Q}
     {C : LocallyFreePolynomialModels X R}

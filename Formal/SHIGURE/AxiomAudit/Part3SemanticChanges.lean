@@ -306,8 +306,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextRowLaw
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextTotalLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawContextComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeTransport
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalCompositionReadout
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2259,11 +2257,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_simplex,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples.changedComparison_fails_composite_law,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face,
-  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face_onPath,
-  SHIGURE.PolynomialRealizations.polynomialModeOrdinaryKappa_eq,
-  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.theoryCompositor_onSort,
-  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.theoryEquality_onSort,
-  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.totalComp_onSort
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face_onPath
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
