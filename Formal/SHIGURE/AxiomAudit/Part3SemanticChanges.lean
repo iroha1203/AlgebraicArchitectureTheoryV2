@@ -222,6 +222,19 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarke
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeImageEdges
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeNoninvertible
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionSupportExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedNames
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedFibers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedNativeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedRows
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedNativeCell
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedTotal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionNested
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedNestedCoefficient
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNested
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportPullback
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNestedSupport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNestedPaths
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeNested
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientExampleData
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorCoefficientCoherence
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalNativeCoefficientComponents
@@ -1949,6 +1962,45 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.originalChain_noninvertible,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.even_domain_completed_total_not_originally_admitted,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.admitted_of_comap,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.rawContext_mono,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedRetainedNameSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedSharedNameTriangle,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedFixedReductSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedRetainedDatum,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedNativeContextArrow,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedNativeContextRows,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedNativeContextCell,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nested_comp_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRows,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRows_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextChi,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextChi_eq_row_cell,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedNativeContextRows_strong,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction_eq,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRestriction_forgetIso,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCompletion_nestedAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCompletion_nestedRows,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCompletion_nestedTotal,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextAt_coefficient_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextRows_coefficient,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextCoefficientSquare,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextCoefficientIso,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextCoefficientChanges,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nestedContextCoefficientNerve,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCoefficient_nested,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retained_admission_nested,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.retained_admission_pullback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedContext,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedCoefficient,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNestedPaths,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.partialContext,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.nestedRetainsPartial,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualNonflatNestedPathComparison,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.modelAtRoot,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.originalModelIso,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.changeAtRoot,
