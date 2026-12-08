@@ -80,6 +80,8 @@
 - **`ambiguous_default_snapshot`（exit `64`）**: 枝分かれしたスナップショット DAG があります。`--snapshot <ID>` を明示するか、`archsig.workspace` に `default_snapshot <ID>;` を設定してください。
 - **`stale_handle`（exit `65`）**: 入力ファイル変更後に古いハンドル `h_...` を参照しています。現在の入力で再計算してください。
 - **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限段まではそれぞれ解けるものの、`c_n - M c_{n+1} = a` のような非単モジュラ反復構造のため全体を一貫して結ぶ大域解が存在しない状態です。対応する遷移係数や補償則を見直してください。
+- **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss`（`triage --aliases`）**: ガード付き操作の適用可否（`when` 成立有無）や後続状態の観測値が統合対象ペアで食い違う場合は反証（`refuted`）、商は組めても正規化代表元を取れない場合や背後の隠れた対称自由度（$|K_Y| > 1$）がある場合は補助診断が記録されます。統合対象の事前条件または正規化規則を見直してください。
+- **`symmetry_lift_h2_obstruction`（`compose --merge` / `--assemble` / `--migrate` の exit `1`）**: 個別の対称切替・フェイルオーバー自体は既存観測と両立していても、往復合成時の Holonomy コサイクル障害により群として一貫して元へ戻せない状態です（`evidence.json` の `holonomy_h2` に `failing_word` を記録）。切替辺やノード間の補償写像を見直してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
 ## 5. 日英用語対応表
