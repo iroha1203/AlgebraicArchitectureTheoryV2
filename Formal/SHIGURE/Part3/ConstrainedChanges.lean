@@ -453,5 +453,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalCompar
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierNames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierFrameNames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonSharedCoverExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalNonsharedOverlapExample
 
 /-! # Admissible rules and conditional changes with fixed identification -/

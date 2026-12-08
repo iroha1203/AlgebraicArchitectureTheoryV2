@@ -245,6 +245,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalCompar
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierNames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierFrameNames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonSharedCoverExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalNonsharedOverlapExample
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2393,7 +2394,9 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalQuadraticIdentityComparison_rejects_changedSharedCarrier_matrix,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.originalQuadraticIdentityComparison_rejects_changedSharedCarrier,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwiseGL.canonicalFramedTransition,
-  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.quadraticCoverThree_mono_ne_neg
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples.quadraticCoverThree_mono_ne_neg,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.NonsharedOverlapExample.originalNonsharedPairwise,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.NonsharedOverlapExample.originalNonsharedOverlap_not_one
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
