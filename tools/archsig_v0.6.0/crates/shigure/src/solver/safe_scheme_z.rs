@@ -12,6 +12,7 @@ use super::safe_scheme_eval::{
     verify_and_build_closure_identity,
 };
 use crate::algebra::MonomialOrder;
+use crate::algebra::StrongGroebnerBasisZ;
 use crate::algebra::groebner::GroebnerBasis;
 use crate::algebra::poly::{Monomial, Poly, VarOrder};
 use crate::algebra::scalar::Rat;
@@ -154,15 +155,31 @@ pub(super) fn z_ideal_membership(
         });
     }
 
-    // Step 3: 単項 Z イデアル (|G| == 1) なら一意商より Z[x] 非所属が確定。
+    // Step 3: 単項 Z イデアル (|G| == 1) なら一意商より非所属、複数生成元は Z Strong Gröbner 基底で厳密判定。
     if gens.len() == 1 {
         return Ok(None);
     }
 
-    Err(SilenceReason::UnsupportedCoeffRing {
-        domain: CoeffDomain::Z,
-        detail: "non-principal Z[x] ideal membership with rational denominators requires general Z-Groebner outside scope".to_owned(),
-    })
+    let strong_gb = StrongGroebnerBasisZ::compute_with_limits(
+        gens,
+        vars.clone(),
+        MonomialOrder::Grevlex,
+        limits,
+    )
+    .map_err(map_algebra_err)?;
+    let z_mem = strong_gb
+        .membership_with_limits(target, limits)
+        .map_err(map_algebra_err)?;
+    if !z_mem.verified {
+        return Err(SilenceReason::FiniteEnumerationOutOfScope {
+            detail: "Z Strong Groebner cofactor verification failed in safe_scheme".to_owned(),
+        });
+    }
+    if z_mem.is_member {
+        Ok(Some(z_mem.cofactors))
+    } else {
+        Ok(None)
+    }
 }
 
 pub(super) fn solve_safe_scheme_z(

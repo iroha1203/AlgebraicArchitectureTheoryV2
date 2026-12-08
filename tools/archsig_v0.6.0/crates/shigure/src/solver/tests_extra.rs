@@ -262,8 +262,28 @@ fn ac5_b_silence_discipline_domains_unobserved_rank_and_fp_restoration() {
         &build_single_param_residual_task(CoeffDomain::Z, "k", x2_p1_z, Some(cond_z)),
         ShigureQueryKind::ConditionalSolutionSpace,
     );
+    // 付録 C.9 補題 C.12: k^2 + 1 = 0 (Z_points) は mod 4 局所不能により厳密に Refuted。
+    assert_eq!(out_z.verdict, Verdict::Refuted);
+
+    // 局所反証も単純根も成立しない Hasse 反例 (k^2 - 17)(k^2 - 13)(k^2 - 221) = 0 は Undetermined を維持。
+    let k = PolyExpr::param("k");
+    let hasse_z = (PolyExpr::pow(k.clone(), 2) - PolyExpr::int(17))
+        * (PolyExpr::pow(k.clone(), 2) - PolyExpr::int(13))
+        * (PolyExpr::pow(k, 2) - PolyExpr::int(221));
+    let cond_hasse = EvalCondition {
+        name: "z_hasse".to_owned(),
+        evaluations: vec![],
+        equations: vec![],
+        invertibles: vec![],
+        point_domain: PointDomain::IntegerPoints,
+        provenance: Provenance::default(),
+    };
+    let out_hasse = execute_shigure_task(
+        &build_single_param_residual_task(CoeffDomain::Z, "k", hasse_z, Some(cond_hasse)),
+        ShigureQueryKind::ConditionalSolutionSpace,
+    );
     assert!(matches!(
-        out_z.verdict,
+        out_hasse.verdict,
         Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {
             point_domain: PointDomain::IntegerPoints,
             ..
@@ -775,15 +795,16 @@ fn review_regressions_multistratum_z_torsion_universal_ring_and_multistep_transl
         }),
     )
     .unwrap();
-    assert!(matches!(
+    // 0 パラメータ Z-捩れ商環は Z Strong Gröbner で y ∉ (2y) を厳密証明し Refuted（InteractionAnalysis は現行沈黙維持）。
+    assert_eq!(
         execute_shigure_task(&task_f2, ShigureQueryKind::ConditionalSolutionSpace).verdict,
-        Verdict::Undetermined(SilenceReason::QuotientIdealOutOfScope { .. })
-    ));
+        Verdict::Refuted
+    );
     let task_f2_univ = CheckedShigureTask::validate(pair_f2, cs_f2, None).unwrap();
-    assert!(matches!(
+    assert_eq!(
         execute_shigure_task(&task_f2_univ, ShigureQueryKind::SemanticPreservation).verdict,
-        Verdict::Undetermined(SilenceReason::QuotientIdealOutOfScope { .. })
-    ));
+        Verdict::Refuted
+    );
     assert!(matches!(
         execute_shigure_task(&task_f2_univ, ShigureQueryKind::InteractionAnalysis).verdict,
         Verdict::Undetermined(SilenceReason::QuotientIdealOutOfScope { .. })

@@ -11,11 +11,16 @@
 
 pub mod artin;
 pub mod artin_quotient;
+pub mod coalgebra;
 pub mod cochain;
 pub mod congruence;
 pub mod constructible;
 pub mod constructible_image;
+pub mod fp_solve;
 pub mod groebner;
+pub mod groebner_field;
+pub mod groebner_z;
+pub mod hensel;
 pub mod hitting_set;
 pub mod interaction;
 pub mod linear;
@@ -38,10 +43,18 @@ mod tests_limits;
 mod tests_phase4;
 #[cfg(test)]
 mod tests_phase5;
+#[cfg(test)]
+mod tests_issue6930;
 
 pub use artin::{
     AffineSolutionField, DEFAULT_MAX_ARTIN_DIM, FiniteAlgebra, LocalArtinQuotient, RrefResult,
     SquareZeroExtension, enumerate_monomials_up_to, rref_field, solve_affine_field,
+};
+pub use coalgebra::{
+    CoalgebraEmptyOutcome, IdempotentChoiceSpec, build_idempotent_constraints_polyexpr,
+    build_idempotent_polys, check_coalgebra_global_emptiness_fp,
+    check_coalgebra_global_emptiness_q, linearize_branch_polyexpr, unique_indicator_names,
+    verify_idempotent_point,
 };
 pub use cochain::{
     CochainComplex, CochainMap, CocycleCheckField, CocycleCheckZ, CohomologyGroup, FieldCohomology,
@@ -59,9 +72,22 @@ pub use congruence::{
     DEFAULT_MAX_CONGRUENCE_STEPS, DerivationReason, DerivationStep, OpOutputRecord,
     PredicateRecord, PredicateRecordKind, compute_congruence_closure, verify_collision_witness,
 };
+pub use fp_solve::{
+    FpAlgebraicOutcome, QuotientStratumFp, decide_fp_ideal_membership,
+    quotient_membership_locus_fp, solve_fp_algebraic,
+};
 pub use groebner::{
     DEFAULT_MAX_BUCHBERGER_PAIRS, GroebnerBasis, MembershipResult, RabinowitschResult, TrackedPoly,
     rabinowitsch_solve,
+};
+pub use groebner_field::{
+    GroebnerBasisField, MembershipResultField, RabinowitschResultField, TrackedPolyField,
+    rabinowitsch_solve_field_with_limits,
+};
+pub use groebner_z::{MembershipResultZ, StrongGroebnerBasisZ, TrackedPolyZ};
+pub use hensel::{
+    HenselLocalObstruction, HenselNewtonWitness, try_hensel_newton_root_q,
+    try_hensel_newton_root_z, try_prime_power_refutation_z,
 };
 pub use hitting_set::{
     DEFAULT_MAX_HITTING_SET_RESULTS, DEFAULT_MAX_HITTING_SET_STEPS, HittingSetInput,

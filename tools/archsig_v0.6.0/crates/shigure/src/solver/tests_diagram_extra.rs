@@ -949,8 +949,9 @@ fn diagram_r01_fp_quotient_ideal_membership_not_point_vanishing() {
         edge_eval_conditions: BTreeMap::new(),
         provenance: Provenance::new(vec![orig("mlt")], vec![MathClause::G141D5]),
     };
-    assert!(matches!(
+    // 複数生成元 F_p 非線形商環は #6930 の Fp-Gröbner で厳密に x ∉ (x^2, y^2) となり Refuted。
+    assert_eq!(
         solve_diagram_task(&CheckedDiagramTask::validate(spec_multi).unwrap()).verdict,
-        Verdict::Undetermined(SilenceReason::QuotientIdealOutOfScope { .. })
-    ));
+        Verdict::Refuted
+    );
 }
