@@ -14,6 +14,7 @@ struct StepScheduleItem {
     after: Vec<String>,
     touched_fields: BTreeSet<String>,
     cost: Option<Rat>,
+    width: u64,
 }
 
 /// `migration` 宣言内の `phase` / `step` / `bridge` / `after` / `cost` の相互作用ハイパーグラフから
@@ -48,6 +49,7 @@ pub(crate) fn build_auto_tree_groupoid(
                 from_phase,
                 to_phase,
                 cost,
+                width,
                 after,
                 changes,
                 ..
@@ -65,6 +67,7 @@ pub(crate) fn build_auto_tree_groupoid(
                     after: after.clone(),
                     touched_fields,
                     cost: c_rat.clone(),
+                    width: width.unwrap_or(1),
                 });
                 if let (Some(fp), Some(tp)) = (from_phase, to_phase) {
                     directed_steps.push((
@@ -180,14 +183,18 @@ pub(crate) fn build_auto_tree_groupoid(
         }
     }
 
-    // 同一 `{target}.{field}` を変更するステップ同士は同時ステージ実行不可（`ti != tj`）
+    // 同一 `{target}.{field}` を変更するステップ同士、または同時実行で `max_concurrent_changes` を超える
+    // ステップ対は同一ステージ実行不可（`ti != tj`）。
+    let max_width = mig.max_concurrent_changes;
     for i in 0..step_items.len() {
         for j in (i + 1)..step_items.len() {
             let has_shared = step_items[i]
                 .touched_fields
                 .iter()
                 .any(|tf| step_items[j].touched_fields.contains(tf));
-            if !has_shared {
+            let exceeds_pair_width = max_width
+                .is_some_and(|mw| step_items[i].width.saturating_add(step_items[j].width) > mw);
+            if !has_shared && !exceeds_pair_width {
                 continue;
             }
             let si = var_idx[step_items[i].id.as_str()];
@@ -204,8 +211,9 @@ pub(crate) fn build_auto_tree_groupoid(
                     }
                 }
             }
+            let rel_prefix = if has_shared { "mutex" } else { "width_mutex" };
             relations.push(TreeRelationSpec {
-                id: format!("mutex_{}_{}", step_items[i].id, step_items[j].id),
+                id: format!("{rel_prefix}_{}_{}", step_items[i].id, step_items[j].id),
                 vars: vec![step_items[i].id.clone(), step_items[j].id.clone()],
                 tuples,
             });

@@ -396,7 +396,7 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
     assert!(!rep_2d.mittag_leffler_holds);
     assert!(rep_2d.is_obstructed());
 
-    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が唯一存在し非一意証人を捏造しないこと
+    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が唯一存在し非一意の証拠を誤生成しないこと
     let zero_forcing = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
         stage_dim: 1,

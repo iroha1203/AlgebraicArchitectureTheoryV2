@@ -298,6 +298,81 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
     })
 }
 
+/// 反証された不変条件ごとに開領域での反証保存性を判定したフィルタ結果。
+pub(crate) enum OpenDomainRefutationFilter {
+    Interrupted(Signal, String),
+    Preserved {
+        findings: Vec<Finding>,
+        report: OpenDomainReport,
+    },
+    AllUnpreserved {
+        report: OpenDomainReport,
+    },
+}
+
+/// 実際に反証された不変条件ごとに `initial_positive = false` で開領域反証保存性を検査し、
+/// 開領域拡張でも反証が保存される違反だけを抽出する。
+/// 保存される違反が 1 件でも残れば `Preserved`、すべて非保存の場合のみ `AllUnpreserved` を返す。
+pub(crate) fn filter_open_domain_preserved_refutations(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    findings_with_inv: Vec<(String, Finding)>,
+) -> IrResult<OpenDomainRefutationFilter> {
+    let mut seen_qnames: BTreeSet<String> = BTreeSet::new();
+    let mut unique_qnames: Vec<String> = Vec::new();
+    for (qname, _) in &findings_with_inv {
+        if seen_qnames.insert(qname.clone()) {
+            unique_qnames.push(qname.clone());
+        }
+    }
+
+    let mut preserved_qnames: BTreeSet<String> = BTreeSet::new();
+    let mut preserved_invs: Vec<&IrInvariant> = Vec::new();
+    let mut unpreserved_invs: Vec<&IrInvariant> = Vec::new();
+
+    for qname in &unique_qnames {
+        let Some(inv) = ctx.ir.constraint_system.invariants.get(qname) else {
+            preserved_qnames.insert(qname.clone());
+            continue;
+        };
+        let rep = evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &[inv], false)?;
+        if let Some((sig, detail)) = rep.interrupted {
+            return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+        }
+        if !rep.has_type_wide_forall || rep.all_covered {
+            preserved_qnames.insert(qname.clone());
+            preserved_invs.push(inv);
+        } else {
+            unpreserved_invs.push(inv);
+        }
+    }
+
+    let preserved_findings: Vec<Finding> = findings_with_inv
+        .into_iter()
+        .filter(|(qname, _)| preserved_qnames.contains(qname))
+        .map(|(_, f)| f)
+        .collect();
+
+    if !preserved_findings.is_empty() {
+        let report =
+            evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &preserved_invs, false)?;
+        if let Some((sig, detail)) = report.interrupted {
+            return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+        }
+        return Ok(OpenDomainRefutationFilter::Preserved {
+            findings: preserved_findings,
+            report,
+        });
+    }
+
+    let report =
+        evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &unpreserved_invs, false)?;
+    if let Some((sig, detail)) = report.interrupted {
+        return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+    }
+    Ok(OpenDomainRefutationFilter::AllUnpreserved { report })
+}
+
 /// 開領域未網羅が判明したときに `Undetermined` (`UnobservedDependency`) 応答を確定する共通ヘルパ。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_open_domain_undetermined(

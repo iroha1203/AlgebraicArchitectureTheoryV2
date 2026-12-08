@@ -327,20 +327,23 @@ pub fn run_verify_partial_with_jobs(
                                     inv,
                                     subj_bind.as_ref(),
                                 );
-                                acc.refuted_findings.push(Finding {
-                                    id: format!("f_partial_refuted_{task_counter}"),
-                                    kind: FindingKind::Violation,
-                                    severity: Severity::Blocking,
-                                    code: "partial_refuted".to_owned(),
-                                    title: format!(
-                                        "`{}` が全補完または整合条件下で反証されました",
-                                        inv.qname
-                                    ),
-                                    detail: archsig_ir::finding_detail::partial_refuted_detail(
-                                        &inv.qname, detail,
-                                    ),
-                                    locations: locs,
-                                });
+                                acc.refuted_findings.push((
+                                    inv.qname.clone(),
+                                    Finding {
+                                        id: format!("f_partial_refuted_{task_counter}"),
+                                        kind: FindingKind::Violation,
+                                        severity: Severity::Blocking,
+                                        code: "partial_refuted".to_owned(),
+                                        title: format!(
+                                            "`{}` が全補完または整合条件下で反証されました",
+                                            inv.qname
+                                        ),
+                                        detail: archsig_ir::finding_detail::partial_refuted_detail(
+                                            &inv.qname, detail,
+                                        ),
+                                        locations: locs,
+                                    },
+                                ));
                             }
                             ShVerdict::Established => {
                                 if truly_universal {
@@ -396,7 +399,7 @@ pub fn run_verify_partial_with_jobs(
 
 struct PartialAgg {
     missing_all: BTreeSet<SlotKey>,
-    refuted_findings: Vec<Finding>,
+    refuted_findings: Vec<(String, Finding)>,
     undet_findings: Vec<Finding>,
     next_actions: Vec<NextAction>,
     checks: Vec<ApplicabilityCheck>,
@@ -475,19 +478,22 @@ impl PartialAgg {
     ) {
         let idx = self.refuted_findings.len() + 1;
         let locs = collect_subject_locations(ctx.ir, snap_id, inv, subj_bind);
-        self.refuted_findings.push(Finding {
-            id: format!("f_partial_ground_refuted_{idx}"),
-            kind: FindingKind::Violation,
-            severity: Severity::Blocking,
-            code: "invariant_violated".to_owned(),
-            title: detail.clone(),
-            detail: archsig_ir::finding_detail::invariant_violated_detail(
-                &inv.qname,
-                &BTreeMap::new(),
-                detail,
-            ),
-            locations: locs,
-        });
+        self.refuted_findings.push((
+            inv.qname.clone(),
+            Finding {
+                id: format!("f_partial_ground_refuted_{idx}"),
+                kind: FindingKind::Violation,
+                severity: Severity::Blocking,
+                code: "invariant_violated".to_owned(),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::invariant_violated_detail(
+                    &inv.qname,
+                    &BTreeMap::new(),
+                    detail,
+                ),
+                locations: locs,
+            },
+        ));
     }
 }
 
@@ -523,37 +529,47 @@ fn finalize_partial_result(
     }
 
     if !acc.refuted_findings.is_empty() {
-        let ref_report = crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
-            ctx,
-            snap_id,
-            all_target_invs,
-            false,
-        )?;
-        if let Some((sig, detail)) = ref_report.interrupted {
-            return finalize_interrupted(
-                ctx,
-                "verify",
-                canonical_args,
-                sig,
-                detail,
-                vec![BackendKind::Partial],
-                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-            );
-        }
-        if ref_report.has_type_wide_forall && !ref_report.all_covered {
-            return crate::verify::open_domain::finalize_open_domain_undetermined(
+        let (refuted_findings, ref_report) =
+            match crate::verify::open_domain::filter_open_domain_preserved_refutations(
                 ctx,
                 snap_id,
-                canonical_args,
-                cache_key,
-                ref_report,
-                certs,
-                acc.checks,
-                vec![BackendKind::Partial],
-                missing_slot_entries,
-            );
-        }
-        let summary = acc.refuted_findings[0].title.clone();
+                acc.refuted_findings,
+            )? {
+                crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(
+                    sig,
+                    detail,
+                ) => {
+                    return finalize_interrupted(
+                        ctx,
+                        "verify",
+                        canonical_args,
+                        sig,
+                        detail,
+                        vec![BackendKind::Partial],
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
+                    report,
+                } => {
+                    return crate::verify::open_domain::finalize_open_domain_undetermined(
+                        ctx,
+                        snap_id,
+                        canonical_args,
+                        cache_key,
+                        report,
+                        certs,
+                        acc.checks,
+                        vec![BackendKind::Partial],
+                        missing_slot_entries,
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
+                    findings,
+                    report,
+                } => (findings, report),
+            };
+        let summary = refuted_findings[0].title.clone();
         let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
         if ref_report.has_any_forall {
             certs.insert(
@@ -572,7 +588,7 @@ fn finalize_partial_result(
                 verdict: Verdict::Refuted,
                 interrupt_kind: None,
                 summary,
-                findings: acc.refuted_findings,
+                findings: refuted_findings,
                 candidates: Vec::new(),
                 missing_slots: missing_slot_entries,
                 next_actions: Vec::new(),

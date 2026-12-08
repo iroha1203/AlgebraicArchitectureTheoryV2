@@ -294,7 +294,7 @@ pub fn compile_and_run_verify_with_jobs(
     };
 
     // 1. 具体的な違反（Refuted）が 1 件でもあれば欠測よりも先に `refuted` として確定報告する（強 Kleene）。
-    let mut violation_findings = Vec::new();
+    let mut violation_findings: Vec<(String, Finding)> = Vec::new();
     let mut non_missing_undet_findings = Vec::new();
     let mut has_missing = false;
     let mut checked_total = 0usize;
@@ -332,19 +332,22 @@ pub fn compile_and_run_verify_with_jobs(
                     .iter()
                     .map(|(k, v)| (k.clone(), format_ir_value(v)))
                     .collect();
-                violation_findings.push(Finding {
-                    id: format!("f_viol_{idx}"),
-                    kind: FindingKind::Violation,
-                    severity: Severity::Blocking,
-                    code: "invariant_violated".to_owned(),
-                    title: detail.clone(),
-                    detail: archsig_ir::finding_detail::invariant_violated_detail(
-                        &out.qname,
-                        &formatted_bindings,
-                        detail,
-                    ),
-                    locations: locations.clone(),
-                });
+                violation_findings.push((
+                    out.qname.clone(),
+                    Finding {
+                        id: format!("f_viol_{idx}"),
+                        kind: FindingKind::Violation,
+                        severity: Severity::Blocking,
+                        code: "invariant_violated".to_owned(),
+                        title: detail.clone(),
+                        detail: archsig_ir::finding_detail::invariant_violated_detail(
+                            &out.qname,
+                            &formatted_bindings,
+                            detail,
+                        ),
+                        locations: locations.clone(),
+                    },
+                ));
             }
             InvariantStatus::Undetermined {
                 code,
@@ -376,41 +379,46 @@ pub fn compile_and_run_verify_with_jobs(
     }
 
     if !violation_findings.is_empty() {
-        let violated_invs: Vec<&archsig_ir::IrInvariant> = eval_res
-            .iter()
-            .filter(|out| matches!(out.status, InvariantStatus::Refuted { .. }))
-            .filter_map(|out| ctx.ir.constraint_system.invariants.get(&out.qname))
-            .collect();
-        let ref_report = crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
-            ctx,
-            &snap_id,
-            &violated_invs,
-            false,
-        )?;
-        if let Some((sig, detail)) = ref_report.interrupted {
-            return finalize_interrupted(
-                ctx,
-                "verify",
-                &canon,
-                sig,
-                detail,
-                vec![BackendKind::BasicEval, BackendKind::Partial],
-                WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
-            );
-        }
-        if ref_report.has_type_wide_forall && !ref_report.all_covered {
-            return crate::verify::open_domain::finalize_open_domain_undetermined(
+        let (violation_findings, ref_report) =
+            match crate::verify::open_domain::filter_open_domain_preserved_refutations(
                 ctx,
                 &snap_id,
-                &canon,
-                Some(&cache_key),
-                ref_report,
-                BTreeMap::new(),
-                Vec::new(),
-                vec![BackendKind::BasicEval, BackendKind::Partial],
-                Vec::new(),
-            );
-        }
+                violation_findings,
+            )? {
+                crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(
+                    sig,
+                    detail,
+                ) => {
+                    return finalize_interrupted(
+                        ctx,
+                        "verify",
+                        &canon,
+                        sig,
+                        detail,
+                        vec![BackendKind::BasicEval, BackendKind::Partial],
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
+                    report,
+                } => {
+                    return crate::verify::open_domain::finalize_open_domain_undetermined(
+                        ctx,
+                        &snap_id,
+                        &canon,
+                        Some(&cache_key),
+                        report,
+                        BTreeMap::new(),
+                        Vec::new(),
+                        vec![BackendKind::BasicEval, BackendKind::Partial],
+                        Vec::new(),
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
+                    findings,
+                    report,
+                } => (findings, report),
+            };
         let mut certificates = BTreeMap::new();
         let mut backends_used = vec![BackendKind::BasicEval];
         let mut checks = Vec::new();

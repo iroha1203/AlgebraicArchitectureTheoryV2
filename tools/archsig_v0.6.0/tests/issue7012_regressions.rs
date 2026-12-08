@@ -386,3 +386,183 @@ archmap M using App {
     );
     Ok(())
 }
+
+#[test]
+fn real_binary_issue7012_review_round2_regressions() -> Result<(), Box<dyn std::error::Error>> {
+    // --- F-1a: partial 経路で成立済み exists 不変条件があっても確実な partial 反証を潰さない ---
+    let ws_f1a = TempWs::new("i7012_r2_f1a")?;
+    let sch_opt = r#"
+schema App version 1 {
+  entity Account "a" {
+    busy: Z "b";
+    opt: Bool "o";
+  }
+}
+"#;
+    let law_f1a = r#"
+law L using App {
+  invariant required inv_unsat(a: Account) { a.opt and not a.opt }
+  invariant required inv_exists(a: Account) { exists x: Account . x.busy == 1 }
+}
+"#;
+    let map_f1a = r#"
+archmap M using App {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by sa {
+    subject acc: Account { busy = 1; opt = missing; }
+  }
+}
+"#;
+    ws_f1a.setup_ws(sch_opt, law_f1a, map_f1a)?;
+    let out_f1a = run_bin_in(&ws_f1a.root, &["verify", "--snapshot", "s1", "--no-cache"])?;
+    assert_eq!(
+        out_f1a.exit_code, 1,
+        "partial refuted inv_unsat must not be swallowed by established inv_exists, got {}: {}",
+        out_f1a.exit_code, out_f1a.stdout
+    );
+    let resp_f1a = parse_envelope(&out_f1a)?;
+    assert_eq!(str_field(&resp_f1a, "verdict")?, "refuted");
+
+    // --- F-1b: 複数違反のうち反証保存される具体違反が非保存違反で Undetermined に潰されない ---
+    let ws_f1b = TempWs::new("i7012_r2_f1b")?;
+    setup_app_ws(
+        &ws_f1b,
+        r#"law L using App {
+  invariant required concrete_fail(a: Account) { a.busy == 999 }
+  invariant required open_fail(a: Account) { not (forall x: Account . x.busy >= 0) }
+}
+"#,
+        1,
+        false,
+    )?;
+    let out_f1b = run_bin_in(&ws_f1b.root, &["verify", "--snapshot", "s1", "--no-cache"])?;
+    assert_eq!(
+        out_f1b.exit_code, 1,
+        "preserved concrete_fail must return refuted (1), got {}: {}",
+        out_f1b.exit_code, out_f1b.stdout
+    );
+    let resp_f1b = parse_envelope(&out_f1b)?;
+    assert_eq!(str_field(&resp_f1b, "verdict")?, "refuted");
+    let findings_f1b = arr_field(&resp_f1b, "findings")?;
+    assert_eq!(
+        findings_f1b.len(),
+        1,
+        "only open-domain-preserved violation should be emitted, got {findings_f1b:?}"
+    );
+    assert!(
+        out_f1b.stdout.contains("L.concrete_fail") && !out_f1b.stdout.contains("L.open_fail"),
+        "preserved finding must belong only to concrete_fail: {}",
+        out_f1b.stdout
+    );
+
+    // --- F-2a / F-2b: 並列ステージ割当の同時幅合計とステージ数上限の再検算 ---
+    let ws_f2 = TempWs::new("i7012_r2_f2")?;
+    let sch_xy = r#"
+schema App version 1 {
+  entity Account "a" {
+    x: Z "x";
+    y: Z "y";
+  }
+}
+"#;
+    let law_f2 = r#"
+law L using App {
+  migration tight_width_1stage(a: Account) {
+    max_steps 1;
+    max_concurrent_changes 1;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+  }
+  migration split_2stages(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 1;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+  }
+  migration parallel_1stage(a: Account) {
+    max_steps 1;
+    max_concurrent_changes 2;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+  }
+}
+"#;
+    let map_f2 = r#"
+archmap M using App {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by sa {
+    subject acc: Account { x = 0; y = 0; }
+  }
+}
+"#;
+    ws_f2.setup_ws(sch_xy, law_f2, map_f2)?;
+
+    let out_tight = run_bin_in(
+        &ws_f2.root,
+        &["compose", "--migrate", "L.tight_width_1stage", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_tight.exit_code, 1,
+        "two width-1 steps in 1 stage with max_concurrent_changes=1 must be refuted (1), got {}: {}",
+        out_tight.exit_code, out_tight.stdout
+    );
+
+    let out_split = run_bin_in(
+        &ws_f2.root,
+        &["compose", "--migrate", "L.split_2stages", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_split.exit_code, 0,
+        "two width-1 steps across 2 stages with max_concurrent_changes=1 must be established (0), got {}: {}",
+        out_split.exit_code, out_split.stdout
+    );
+
+    let out_par = run_bin_in(
+        &ws_f2.root,
+        &["compose", "--migrate", "L.parallel_1stage", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_par.exit_code, 0,
+        "two width-1 steps in parallel 1 stage with max_concurrent_changes=2 must be established (0), got {}: {}",
+        out_par.exit_code, out_par.stdout
+    );
+
+    // --- F-3: start_phase == end_phase + プロトコル + 矛盾 after で空経路すり抜けしない ---
+    let ws_f3 = TempWs::new("i7012_r2_f3")?;
+    setup_app_ws(
+        &ws_f3,
+        r#"law L using App {
+  migration cyc(a: Account) {
+    max_steps 2;
+    phase p0 resource 1 when a.busy == 1;
+    phase p1 resource 1 when a.busy == 1;
+    step s1 from p0 to p1 changes [a.busy] cost 1 width 1 after s2;
+    step s2 from p1 to p0 changes [a.busy] cost 1 width 1;
+  }
+}
+"#,
+        1,
+        false,
+    )?;
+    let out_f3 = run_bin_in(
+        &ws_f3.root,
+        &[
+            "compose",
+            "--migrate",
+            "L.cyc",
+            "--from-phase",
+            "p0",
+            "--to-phase",
+            "p0",
+            "--max-steps",
+            "2",
+            "--no-cache",
+        ],
+    )?;
+    assert_eq!(
+        out_f3.exit_code, 2,
+        "start_phase==end_phase with contradictory after + protocol must fail closed (2), got {}: {}",
+        out_f3.exit_code, out_f3.stdout
+    );
+    Ok(())
+}

@@ -14,13 +14,14 @@ struct RawStepInfo {
     cost: Rat,
     width: u64,
     after: Vec<String>,
+    touched_fields: BTreeSet<String>,
 }
 
 /// 候補経路とその復元元メタデータ。
 #[derive(Clone, Debug)]
 pub(crate) struct CandidatePathInfo {
     pub(crate) steps: Vec<String>,
-    pub(crate) stage_cost_offset: Option<u64>,
+    pub(crate) stage_assignments: Option<Vec<(usize, String)>>,
     pub(crate) concurrent_directed_steps: bool,
 }
 
@@ -41,6 +42,7 @@ fn collect_raw_step_map(mig: &IrMigration) -> BTreeMap<String, RawStepInfo> {
             cost,
             width,
             after,
+            changes,
             ..
         } = cl
         {
@@ -48,6 +50,10 @@ fn collect_raw_step_map(mig: &IrMigration) -> BTreeMap<String, RawStepInfo> {
                 .as_ref()
                 .and_then(crate::compose::rat_or_int_to_rat)
                 .unwrap_or_else(|| Rat::from_int(BigInt::from(1)));
+            let mut touched_fields = BTreeSet::new();
+            for (target, _owner_type, field) in changes {
+                touched_fields.insert(format!("{target}.{field}"));
+            }
             out.insert(
                 id.clone(),
                 RawStepInfo {
@@ -56,6 +62,7 @@ fn collect_raw_step_map(mig: &IrMigration) -> BTreeMap<String, RawStepInfo> {
                     cost: c_rat,
                     width: width.unwrap_or(1),
                     after: after.clone(),
+                    touched_fields,
                 },
             );
         }
@@ -106,12 +113,12 @@ fn extract_candidate_path(
         let raw_path: Vec<String> = step_pairs.into_iter().map(|(_, s)| s.to_owned()).collect();
         return CandidatePathInfo {
             steps: strip_noop_steps(&raw_path),
-            stage_cost_offset: None,
+            stage_assignments: None,
             concurrent_directed_steps: false,
         };
     }
 
-    // ステージ割当モード (`step_id -> "t0", "t1", ...`) から順序付きステップ列を復元する。
+    // ステージ割当モード (`step_id -> "t0", "t1", ...`) から順序付きステップ列とステージ割当を復元する。
     let mut stage_pairs: Vec<(usize, &str)> = opt_obj
         .iter()
         .filter_map(|(k, v)| {
@@ -126,16 +133,14 @@ fn extract_candidate_path(
     if stage_pairs.is_empty() {
         return CandidatePathInfo {
             steps: Vec::new(),
-            stage_cost_offset: None,
+            stage_assignments: None,
             concurrent_directed_steps: false,
         };
     }
     stage_pairs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
     let mut directed_stages: BTreeSet<usize> = BTreeSet::new();
     let mut concurrent_directed_steps = false;
-    let mut stage_offset_sum: u64 = 0;
     for (ti, sid) in &stage_pairs {
-        stage_offset_sum = stage_offset_sum.saturating_add(*ti as u64);
         if let Some(st) = raw_steps.get(*sid)
             && st.from_phase.is_some()
             && st.to_phase.is_some()
@@ -144,9 +149,13 @@ fn extract_candidate_path(
             concurrent_directed_steps = true;
         }
     }
+    let stage_assignments: Vec<(usize, String)> = stage_pairs
+        .iter()
+        .map(|(ti, s)| (*ti, (*s).to_owned()))
+        .collect();
     CandidatePathInfo {
         steps: stage_pairs.into_iter().map(|(_, s)| s.to_owned()).collect(),
-        stage_cost_offset: Some(stage_offset_sum),
+        stage_assignments: Some(stage_assignments),
         concurrent_directed_steps,
     }
 }
@@ -293,7 +302,7 @@ pub(crate) fn build_migration_candidates(
                 ]);
                 candidate_paths.push(CandidatePathInfo {
                     steps: path_steps,
-                    stage_cost_offset: None,
+                    stage_assignments: None,
                     concurrent_directed_steps: false,
                 });
                 entries.push(CandidateEntry {
@@ -306,6 +315,12 @@ pub(crate) fn build_migration_candidates(
             }
             return (entries, candidate_paths);
         }
+    }
+
+    // プロトコル制約があるにもかかわらず受理済み経路を 1 本も構成できなかった場合は、
+    // 空経路ダミー候補へフォールバックせず空集合を返して再検算で fail-closed にする。
+    if proto_res.is_some() {
+        return (Vec::new(), Vec::new());
     }
 
     if let Some(mp) = mp_out {
@@ -322,7 +337,7 @@ pub(crate) fn build_migration_candidates(
             }],
             vec![CandidatePathInfo {
                 steps: Vec::new(),
-                stage_cost_offset: None,
+                stage_assignments: None,
                 concurrent_directed_steps: false,
             }],
         );
@@ -420,6 +435,21 @@ pub(crate) fn reevaluate_migration_outcome(
             );
         }
         if path.is_empty() {
+            if let Some(pr) = proto_res
+                && (pr.rejected_step_sequences.contains(path)
+                    || proto_valid_set
+                        .as_ref()
+                        .is_some_and(|vset| !vset.contains(path)))
+            {
+                return fail_reeval(
+                    format!(
+                        "migration candidate `{}` has an empty step sequence not accepted by protocol constraints",
+                        cand.label
+                    ),
+                    checked_path_candidates,
+                    overlap_count,
+                );
+            }
             if requires_phase_path && start_phase != end_phase {
                 return fail_reeval(
                     format!(
@@ -450,23 +480,99 @@ pub(crate) fn reevaluate_migration_outcome(
         }
         checked_path_candidates += 1;
 
-        if path.len() > eff_max_steps {
-            let detail = format!(
-                "candidate `{}` length {} exceeds max_steps={eff_max_steps}",
-                path.join(" -> "),
-                path.len()
-            );
-            return fail_reeval(detail, checked_path_candidates, overlap_count);
-        }
-        if let Some((sid, dep)) = check_after_constraints(path, &raw_steps) {
-            return fail_reeval(
-                format!(
-                    "candidate step `{sid}` violates ordering constraint `after {dep}` in `{}`",
-                    path.join(" -> ")
-                ),
-                checked_path_candidates,
-                overlap_count,
-            );
+        let mut stage_cost_offset: Option<u64> = None;
+        if let Some(stages) = &path_info.stage_assignments {
+            let mut stage_of: BTreeMap<&str, usize> = BTreeMap::new();
+            let mut per_stage_width: BTreeMap<usize, u64> = BTreeMap::new();
+            let mut per_stage_fields: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
+            let mut offset_sum: u64 = 0;
+            for (ti, sid) in stages {
+                if *ti >= eff_max_steps {
+                    return fail_reeval(
+                        format!(
+                            "candidate step `{sid}` assigned to stage t{ti} exceeds max_steps={eff_max_steps}"
+                        ),
+                        checked_path_candidates,
+                        overlap_count,
+                    );
+                }
+                let Some(st) = raw_steps.get(sid) else {
+                    return fail_reeval(
+                        format!(
+                            "candidate step `{sid}` not declared in migration `{}`",
+                            mig.qname
+                        ),
+                        checked_path_candidates,
+                        overlap_count,
+                    );
+                };
+                stage_of.insert(sid.as_str(), *ti);
+                offset_sum = offset_sum.saturating_add(*ti as u64);
+                let w_entry = per_stage_width.entry(*ti).or_insert(0);
+                *w_entry = w_entry.saturating_add(st.width);
+                if let Some(mw) = mig.max_concurrent_changes
+                    && *w_entry > mw
+                {
+                    return fail_reeval(
+                        format!(
+                            "candidate stage t{ti} total width {} exceeds max_concurrent_changes={mw}",
+                            *w_entry
+                        ),
+                        checked_path_candidates,
+                        overlap_count,
+                    );
+                }
+                let f_entry = per_stage_fields.entry(*ti).or_default();
+                for tf in &st.touched_fields {
+                    if !f_entry.insert(tf.clone()) {
+                        return fail_reeval(
+                            format!(
+                                "candidate stage t{ti} concurrently modifies shared field `{tf}`"
+                            ),
+                            checked_path_candidates,
+                            overlap_count,
+                        );
+                    }
+                }
+            }
+            for (ti, sid) in stages {
+                if let Some(st) = raw_steps.get(sid) {
+                    for dep in &st.after {
+                        if stage_of
+                            .get(dep.as_str())
+                            .is_none_or(|&dep_ti| dep_ti >= *ti)
+                        {
+                            return fail_reeval(
+                                format!(
+                                    "candidate step `{sid}` at stage t{ti} violates ordering constraint `after {dep}`"
+                                ),
+                                checked_path_candidates,
+                                overlap_count,
+                            );
+                        }
+                    }
+                }
+            }
+            stage_cost_offset = Some(offset_sum);
+        } else {
+            if path.len() > eff_max_steps {
+                let detail = format!(
+                    "candidate `{}` length {} exceeds max_steps={eff_max_steps}",
+                    path.join(" -> "),
+                    path.len()
+                );
+                return fail_reeval(detail, checked_path_candidates, overlap_count);
+            }
+            if let Some((sid, dep)) = check_after_constraints(path, &raw_steps) {
+                return fail_reeval(
+                    format!(
+                        "candidate step `{sid}` violates ordering constraint `after {dep}` in `{}`",
+                        path.join(" -> ")
+                    ),
+                    checked_path_candidates,
+                    overlap_count,
+                );
+            }
         }
 
         let mut cur_phase = start_phase.map(str::to_owned);
@@ -519,7 +625,7 @@ pub(crate) fn reevaluate_migration_outcome(
                 overlap_count,
             );
         }
-        let expected_cost = match path_info.stage_cost_offset {
+        let expected_cost = match stage_cost_offset {
             Some(off) => total_cost.clone() + Rat::from_int(BigInt::from(off)),
             None => total_cost.clone(),
         };
