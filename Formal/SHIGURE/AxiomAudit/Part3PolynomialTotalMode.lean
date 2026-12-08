@@ -8,6 +8,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalOriginalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalSheafPolynomialChangeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalCompositionReadout
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -117,7 +118,8 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.TotalComparisons.OriginalExamples.originalCollapse_state_not_injective,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientFamily,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientEvaluation,
-  SHIGURE.PolynomialRealizations.TotalComparisons.originalContextComparison
+  SHIGURE.PolynomialRealizations.TotalComparisons.originalContextComparison,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.totalComp_onSort
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode
