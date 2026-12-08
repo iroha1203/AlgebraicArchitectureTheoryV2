@@ -337,6 +337,9 @@ pub enum MathClause {
     AatAppCLemCDot6,
     AatAppCThmCDot7,
     AatAppCPropCDot9,
+    /// AAT 第II部 第4章 定理4.3（複製余代数の直交冪等元分解）および付録 C.9 補題C.12（Hensel・Newton 単根持ち上げ）。
+    AatCh4Thm4Dot3,
+    AatAppCLemCDot12,
 }
 
 impl MathClause {
@@ -534,6 +537,8 @@ impl MathClause {
             MathClause::AatAppCLemCDot6 => "aat:appendix_c:C.6",
             MathClause::AatAppCThmCDot7 => "aat:appendix_c:C.7",
             MathClause::AatAppCPropCDot9 => "aat:appendix_c:C.9",
+            MathClause::AatCh4Thm4Dot3 => "aat:part2:4.3",
+            MathClause::AatAppCLemCDot12 => "aat:appendix_c:C.12",
         }
     }
 }

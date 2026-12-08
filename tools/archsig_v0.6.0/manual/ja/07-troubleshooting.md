@@ -10,12 +10,12 @@
 | --- | --- |
 | `unobserved_dependency` | 未観測スロット（`missing`）または語長不足。`plan-obs --from <h>` や `missing_slots[]` で不足を特定して `archsig record` で補う |
 | `guarded_operation_requires_model_check` | 数値変数や無限型に依存する `when` ガード／分岐付き `operation` へ `verify --all-words` を実行。`archsig tla export` → `tla ingest` へ切り替える（`Bool`/有限 `data` enum のみの制御ガードは単体で判定可） |
-| `nonlinear_point_existence_out_of_scope` | `Q`/`Z` 上の一般非線形多項式に対する有理点／整数点存在判定。問題を線形化・有限化するか手動判断へ回す |
+| `nonlinear_point_existence_out_of_scope` | 素数冪局所反証および Hensel–Newton 単純根持ち上げの対象外となる `Q`/`Z` 上の一般非線形多項式。問題を線形化・有限化するか手動判断へ回す |
 | `integer_inequality_out_of_scope` | `Z` 上の線形不等式修復。`Fp(p)`/`Q` モデル化、有限候補化、または範囲見直しを行う |
 | `rational_change_quantification` | 有理半空間核で展開できない無限量化。量化対象を有限化する |
 | `infinite_presentation_not_finitely_reducible` | 有限還元できない無限表示 |
 | `unsupported_coeff_ring` | 指定演算が非対応の係数環（例: 非体係数の `--closed-scope` / 3 本 PR 合流、複数対象型間での混在など） |
-| `quotient_ideal_out_of_scope` | `Z` 上のパラメトリック状態ルール商環所属判定 |
+| `quotient_ideal_out_of_scope` | `Z` 上のパラメトリック状態ルール商環所属判定（0 パラメータ `Z` 商環は Strong Gröbner 基底で厳密決定可） |
 | `open_condition_in_interaction` | 開条件 $D(g)$ が本質的に絡む極小不整合解析 |
 | `unbounded_search_out_of_scope` | 探索長未指定の移行探索。`migration` の `max_steps` または CLI `--max-steps N` を指定する |
 | `constructible_stratification_out_of_scope` | 構成可能像・層別の次元または構造適用外 |

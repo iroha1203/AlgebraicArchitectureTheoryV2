@@ -5,17 +5,21 @@ use crate::shigure_bridge::{
     map_silence_reason, run_shigure_guarded,
 };
 use crate::solve::SolveRequest;
+use crate::solve::algebraic_advanced::{
+    ZPolySlicePair, dispatch_fp_algebraic, try_hensel_newton_solve,
+};
 use crate::solve::algebraic_finalize::{
     DomainDispatchCtx, EstablishedArgs, LowerUndetArgs, RefutedDiagArgs, SilenceArgs,
-    affine_row_from_poly_q, expand_fp_polys, expand_q_polys, expand_z_polys, extract_affine_z,
+    affine_row_from_poly_q, expand_q_polys, expand_z_polys, extract_affine_z,
     finalize_candidates_established, finalize_lower_undetermined, finalize_refuted_with_diagnosis,
     finalize_silence, handle_alg_error, lift_poly_z_to_q, snf_empty_witness_json,
     solve_q_halfspace,
 };
+use crate::solve::coalgebra_solve::solve_mixed_coalgebra;
 use crate::solve::lower::{SolveLowerOutcome, lower_solve_problem};
 use crate::solve::restore::{
-    bigint_slice_to_param_map, fp_elems_to_param_map, is_unit_scalar, rat_slice_to_param_map,
-    sample_affine_points_q, sample_affine_points_z,
+    bigint_slice_to_param_map, is_unit_scalar, rat_slice_to_param_map, sample_affine_points_q,
+    sample_affine_points_z,
 };
 use archsig_eval::EvalError;
 use archsig_ir::store::CommandCacheKey;
@@ -25,7 +29,7 @@ use archsig_ir::{
 };
 use archsig_shigure::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, SystemPointOutcome, solve_affine_q, solve_affine_z,
-    solve_fp_enumeration, solve_polynomial_system_q,
+    solve_polynomial_system_q,
 };
 use archsig_shigure::algebra::poly::{Poly, VarOrder};
 use archsig_shigure::algebra::scalar::Rat;
@@ -105,6 +109,10 @@ pub fn run_solve_algebraic(
         cache_key,
         inputs_doc,
     };
+
+    if !prob.discrete_params.is_empty() {
+        return solve_mixed_coalgebra(&dctx);
+    }
 
     match prob.domain.clone() {
         CoeffDomain::Z => dispatch_z_domain(&dctx),
@@ -297,7 +305,7 @@ fn dispatch_z_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         }
     }
 
-    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, true)
+    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, Some((&eqs_z, &invs_z)))
 }
 
 fn solve_z_affine_snf(
@@ -636,15 +644,16 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
         };
     }
 
-    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, false)
+    solve_nonlinear_q_or_z(dctx, &eqs_q, &invs_q, None)
 }
 
 fn solve_nonlinear_q_or_z(
     dctx: &DomainDispatchCtx<'_>,
     eqs_q: &[Poly<Rat>],
     invs_q: &[Poly<Rat>],
-    is_z_domain: bool,
+    z_polys_opt: Option<ZPolySlicePair<'_>>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    let is_z_domain = z_polys_opt.is_some();
     let ctx = dctx.ctx;
     let prob = dctx.prob;
     let rab = match run_shigure_guarded(ctx.ir, ctx.control, || {
@@ -748,6 +757,10 @@ fn solve_nonlinear_q_or_z(
         }
     }
 
+    if let Some(hensel_out) = try_hensel_newton_solve(dctx, eqs_q, invs_q, z_polys_opt)? {
+        return Ok(hensel_out);
+    }
+
     let pd = if is_z_domain {
         PointDomain::IntegerPoints
     } else {
@@ -776,130 +789,5 @@ fn dispatch_fp_domain(
     dctx: &DomainDispatchCtx<'_>,
     modulus: &num_bigint::BigUint,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
-    let ctx = dctx.ctx;
-    let prob = dctx.prob;
-    let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, prob, dctx.bindings, modulus) {
-        Ok(p) => p,
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
-                vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
-            );
-        }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
-            let acts = build_limit_actions_from_code(ctx.ir, code, &detail);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
-        }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
-
-    let fp_res = match run_shigure_guarded(ctx.ir, ctx.control, || {
-        solve_fp_enumeration(
-            &eqs_fp,
-            &invs_fp,
-            dctx.var_order.len(),
-            modulus,
-            ctx.ir.limits.max_fp_points,
-        )
-    }) {
-        Ok(Ok(r)) => r,
-        Ok(Err(reason)) => {
-            let (code, detail, acts) = map_silence_reason(&reason);
-            return finalize_silence(SilenceArgs {
-                ctx,
-                change_qname: &prob.change_qname,
-                canon: dctx.canon,
-                cache_key: dctx.cache_key,
-                backends: vec![BackendKind::ShigureSolve],
-                code,
-                detail,
-                acts,
-                inputs_doc: dctx.inputs_doc.clone(),
-            });
-        }
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
-                vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
-            );
-        }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
-
-    if fp_res.solutions.is_empty() {
-        let mut certs = BTreeMap::new();
-        certs.insert(
-            "empty_witness".to_owned(),
-            WireJson::obj([
-                (
-                    "kind",
-                    WireJson::Str("exhaustive_fp_enumeration".to_owned()),
-                ),
-                ("modulus", WireJson::Str(modulus.to_string())),
-                (
-                    "domain_size",
-                    WireJson::Nat(fp_res.total_domain_size as u64),
-                ),
-                ("verified", WireJson::Bool(true)),
-            ]),
-        );
-        return finalize_refuted_with_diagnosis(
-            dctx,
-            RefutedDiagArgs {
-                backends: vec![BackendKind::ShigureSolve],
-                eqs_q: &[],
-                z_affine: None,
-                has_open_conditions: !invs_fp.is_empty(),
-                has_ineq: false,
-                certs,
-                findings: Vec::new(),
-                summary: format!(
-                    "{}: exhaustive Fp({modulus}) enumeration found 0 solutions",
-                    prob.change_qname
-                ),
-            },
-        );
-    }
-
-    let param_sets: Vec<_> = fp_res
-        .solutions
-        .iter()
-        .take(dctx.max_cands)
-        .map(|vals| fp_elems_to_param_map(dctx.var_order.vars(), vals))
-        .collect();
-    finalize_candidates_established(
-        dctx,
-        EstablishedArgs {
-            backends: vec![BackendKind::ShigureSolve],
-            param_sets,
-            has_freedom: fp_res.solutions.len() > 1,
-            certs: BTreeMap::new(),
-            findings: Vec::new(),
-            summary: format!(
-                "{}: Fp({modulus}) enumeration found {} solution(s)",
-                prob.change_qname,
-                fp_res.solutions.len()
-            ),
-        },
-    )
+    dispatch_fp_algebraic(dctx, modulus)
 }
