@@ -80,11 +80,27 @@ pub(crate) fn infer_interp_coeff_domain(
             &mut stats,
             &mut visited_views,
         );
+        if let Some(wexpr) = &inv.when_expr {
+            archsig_ir::collect_typed_coeff_stats(
+                wexpr,
+                &ir.visibility_cover.views,
+                &mut stats,
+                &mut visited_views,
+            );
+        }
     }
 
     for br in &interp.branches {
         for (_, ty) in &br.params {
             stats.record_ty(ty);
+        }
+        if let Some(wexpr) = &br.where_expr {
+            archsig_ir::collect_typed_coeff_stats(
+                wexpr,
+                &ir.visibility_cover.views,
+                &mut stats,
+                &mut visited_views,
+            );
         }
         for (sid, _, bv, _, _) in &br.assigns {
             if let Some(subj) = snap.subjects.get(sid) {

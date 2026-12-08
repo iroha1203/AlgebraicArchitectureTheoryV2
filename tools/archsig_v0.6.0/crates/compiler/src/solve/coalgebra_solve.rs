@@ -143,7 +143,7 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
             dctx,
             EstablishedArgs {
                 backends: vec![BackendKind::ShigureSolve, BackendKind::Preservation],
-                has_freedom: has_freedom || collected_params.len() > 1,
+                has_freedom: has_freedom || collected_params.len() > 1 || truncated,
                 param_sets: collected_params,
                 certs,
                 findings: Vec::new(),

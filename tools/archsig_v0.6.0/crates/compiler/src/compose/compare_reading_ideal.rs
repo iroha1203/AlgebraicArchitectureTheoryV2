@@ -59,6 +59,16 @@ pub(crate) fn compare_nonlinear_field_ideals<C: FieldCoeff>(
             "nonlinear field ideals are not mutually equivalent without an explicit witness"
                 .to_owned(),
         )),
+        Ok(Err(archsig_shigure::algebra::poly::AlgebraError::Cancelled { signal, detail })) => {
+            Some(LawComparisonOutcome::Interrupted(signal, detail))
+        }
+        Ok(Err(
+            ref e @ archsig_shigure::algebra::poly::AlgebraError::ResourceLimitExceeded { .. },
+        )) => Some(LawComparisonOutcome::Undet {
+            code: archsig_ir::UndeterminedCode::ResourceLimitExceeded,
+            detail: e.to_string(),
+            slots: BTreeSet::new(),
+        }),
         Ok(Err(e)) => Some(LawComparisonOutcome::Unsupported(format!(
             "nonlinear ideal equivalence check exceeded bounds or failed: {e}"
         ))),

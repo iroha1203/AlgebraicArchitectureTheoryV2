@@ -9,7 +9,7 @@ use archsig_compiler::{
     compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
     compile_and_run_verify,
 };
-use archsig_ir::{SourceFreshness, UndeterminedCode, Verdict};
+use archsig_ir::{SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
 use common::compile_inline;
 
 fn mk_ctx<'a>(ir: &'a archsig_ir::UnifiedIr, ctrl: &'a Control) -> CompileCtx<'a> {
@@ -250,19 +250,26 @@ archmap MZ using SZ {
 
 #[test]
 fn issue7041_3_compose_visibility_when_guard_and_unobserved_classification() {
+    // 1. Affine visibility path (numeric-only schema):
+    //    - `ex_when` with `when e.mode == 1` on `mode = 0` disables exposure -> `Refuted` (change `dx` not observable)
+    //    - `ex_when` with `when e.mode == 1` on `mode = missing` -> `Undetermined(UnobservedDependency)` via `visibility_affine.rs`
+    //    - `ex_mut` with `when e.x == 1` touching mutable `e.x` -> `Undetermined(ApplicabilityConditionNotMet)`
     let schema = r#"
 schema S version 1 {
   entity E "e" {
     x: Q "x";
     k: Q "k";
-    active: Bool "active";
+    mode: Q "mode";
   }
 }
 "#;
     let law = r#"
 law L using S {
-  expose ex(e: E) when e.active {
+  expose ex_when(e: E) when e.mode == 1 {
     reads e.x;
+  }
+  expose ex_mut(e: E) when e.x == 1 {
+    reads e.k;
   }
   invariant required ok(e: E) {
     e.x + e.k == 1
@@ -275,25 +282,28 @@ law L using S {
     let map = r#"
 archmap M using S {
   origin o0 observed via static_analysis @ "src/a.rs:1";
-  snapshot v_unobs by o0 {
-    subject e1: E { x = 1; k = missing; active = true; }
+  snapshot v_unobs_when by o0 {
+    subject e1: E { x = 1; k = 0; mode = missing; }
   }
   snapshot v_when_off by o0 {
-    subject e1: E { x = 1; k = 0; active = false; }
+    subject e1: E { x = 1; k = 0; mode = 0; }
+  }
+  snapshot v_when_on by o0 {
+    subject e1: E { x = 1; k = 0; mode = 1; }
   }
 }
 "#;
     let ir = compile_inline(schema, law, map);
     let ctrl = Control::unlimited();
 
-    // Unobserved fixed slot `e1.k` in affine visibility -> UnobservedDependency with missing_slots (NOT NonlinearVisibilityOutOfScope)
+    // Unobserved `when` guard slot `e1.mode` inside affine visibility -> UnobservedDependency with missing_slots
     let (env_u, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
         &ComposeRequest {
             mode: ComposeMode::Visibility,
-            exposes: vec!["L.ex".to_owned()],
+            exposes: vec!["L.ex_when".to_owned()],
             change: Some("L.ch".to_owned()),
-            snapshots: vec!["v_unobs".to_owned()],
+            snapshots: vec!["v_unobs_when".to_owned()],
             ..Default::default()
         },
     )
@@ -306,19 +316,51 @@ archmap M using S {
     );
     assert!(!env_u.missing_slots.is_empty());
 
-    // `when = false` disables `ex`: `e.x` is unobservable through `ex`, so `ok` change `dx` is NOT visible!
+    // `when` guard = false (`mode = 0`) disables `ex_when`, so `dx` effect on `ok` (`e.x + e.k == 1`) is NOT observable -> Refuted
     let (env_off, _) = compile_and_run_compose(
         &mk_ctx(&ir, &ctrl),
         &ComposeRequest {
             mode: ComposeMode::Visibility,
-            exposes: vec!["L.ex".to_owned()],
+            exposes: vec!["L.ex_when".to_owned()],
             change: Some("L.ch".to_owned()),
             snapshots: vec!["v_when_off".to_owned()],
             ..Default::default()
         },
     )
     .unwrap();
-    assert_ne!(env_off.verdict, Verdict::Established, "env_off={env_off:?}");
+    assert_eq!(env_off.verdict, Verdict::Refuted, "env_off={env_off:?}");
+
+    // Control: `when` guard = true (`mode = 1`) enables `ex_when` (`reads e.x`) -> `Established`
+    let (env_on, _) = compile_and_run_compose(
+        &mk_ctx(&ir, &ctrl),
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            exposes: vec!["L.ex_when".to_owned()],
+            change: Some("L.ch".to_owned()),
+            snapshots: vec!["v_when_on".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_on.verdict, Verdict::Established, "env_on={env_on:?}");
+
+    // `ex_mut` references mutable `e.x` inside `when` guard -> must be rejected as Undetermined (ApplicabilityConditionNotMet)
+    let (env_mut, _) = compile_and_run_compose(
+        &mk_ctx(&ir, &ctrl),
+        &ComposeRequest {
+            mode: ComposeMode::Visibility,
+            exposes: vec!["L.ex_mut".to_owned()],
+            change: Some("L.ch".to_owned()),
+            snapshots: vec!["v_when_on".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_mut.verdict, Verdict::Undetermined, "env_mut={env_mut:?}");
+    assert_eq!(
+        env_mut.findings[0].code,
+        UndeterminedCode::ApplicabilityConditionNotMet.as_str()
+    );
 }
 
 #[test]
@@ -393,7 +435,7 @@ archmap M using S {
     .unwrap();
     assert_eq!(env_dup.verdict, Verdict::Established, "env_dup={env_dup:?}");
 
-    // 3. `change` with `when <missing>` must not falsely return Established
+    // 3. `change` reevaluation checks: `when <missing>`, `fix` violation, and `invertible` DSL expr failure
     let schema_ch = r#"
 schema S version 1 {
   entity E "e" { x: Q "x"; k: Q "k"; flag: Bool "flag"; }
@@ -401,11 +443,22 @@ schema S version 1 {
 "#;
     let law_ch = r#"
 law L using S {
+  view v_sum(e: E): Q = e.x + e.k;
   invariant required ok(e: E) { e.x + e.k == 5 }
-  change ch(e: E, d: Q) when e.flag {
+  change ch_when(e: E, d: Q) when e.flag {
     fix e.k;
     allow e.x = e.x + d;
     invertible d;
+    goal e.x' == 4;
+  }
+  change ch_fix_bad(e: E, d: Q) {
+    fix v_sum;
+    allow e.x = e.x + d;
+    goal e.x' == 4;
+  }
+  change ch_inv_bad(e: E, d: Q) {
+    allow e.x = e.x + d;
+    invertible e.x' - 4;
     goal e.x' == 4;
   }
 }
@@ -414,7 +467,7 @@ law L using S {
 archmap M using S {
   origin o0 observed via static_analysis @ "src/a.rs:1";
   snapshot v1 by o0 {
-    subject e1: E { x = 2; k = 1; flag = missing; }
+    subject e1: E { x = 2; k = 3; flag = missing; }
   }
 }
 "#;
@@ -422,24 +475,46 @@ archmap M using S {
     let (env_ch, _) = compile_and_run_solve(
         &mk_ctx(&ir_ch, &ctrl),
         &SolveRequest {
-            change: "L.ch".to_owned(),
+            change: "L.ch_when".to_owned(),
             snapshot: Some("v1".to_owned()),
             ..Default::default()
         },
     )
     .unwrap();
     assert_ne!(env_ch.verdict, Verdict::Established, "env_ch={env_ch:?}");
+
+    let (env_fix, _) = compile_and_run_solve(
+        &mk_ctx(&ir_ch, &ctrl),
+        &SolveRequest {
+            change: "L.ch_fix_bad".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_ne!(env_fix.verdict, Verdict::Established, "env_fix={env_fix:?}");
+
+    let (env_inv, _) = compile_and_run_solve(
+        &mk_ctx(&ir_ch, &ctrl),
+        &SolveRequest {
+            change: "L.ch_inv_bad".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_ne!(env_inv.verdict, Verdict::Established, "env_inv={env_inv:?}");
 }
 
 #[test]
 fn issue7041_5_assemble_internal_replace_diff_triage_plan_obs_boundaries() {
     let ctrl = Control::unlimited();
 
-    // 1. `compose --assemble`: reversed snapshot order & dot-boundary type match
+    // 1a. `compose --assemble`: reversed snapshot order & dot-boundary type match (`MyNode.v = 999` would collide if `.ends_with("Node")` matched)
     let schema_asm = r#"
 schema SA version 1 {
   entity Node "node" { id: Z "id"; v: Q "v"; }
-  entity MyNode "mynode" { id: Z "id"; w: Q "w"; }
+  entity MyNode "mynode" { id: Z "id"; v: Q "v"; }
 }
 "#;
     let law_asm = r#"
@@ -458,7 +533,7 @@ archmap MA using SA {
     subject n1: Node { id = 7; v = 1; }
   }
   snapshot s2 by o2 {
-    subject m1: MyNode { id = 7; w = 2; }
+    subject m1: MyNode { id = 7; v = 999; }
     subject n2: Node { id = 7; v = 1; }
   }
 }
@@ -489,7 +564,77 @@ archmap MA using SA {
     assert_eq!(env_fwd.verdict, Verdict::Established, "env_fwd={env_fwd:?}");
     assert_eq!(env_rev.verdict, Verdict::Established, "env_rev={env_rev:?}");
     assert_eq!(env_fwd.summary, env_rev.summary);
+    assert_eq!(
+        env_fwd.candidates[0].label,
+        "2 merged object(s) across 2 snapshots"
+    );
     assert_eq!(env_fwd.candidates[0].label, env_rev.candidates[0].label);
+
+    // 1b. `compose --assemble`: Holonomy refutation clears `candidates` and updates `summary` (never leaves `"verified"` + candidates)
+    let schema_hol = r#"
+schema SH version 1 {
+  entity Ep "ep" {
+    role: Text "role";
+    bit: Z "bit";
+  }
+}
+"#;
+    let law_hol = r#"
+law LH using SH {
+  operation fwd(n: Ep) when n.role == "primary" {
+    n.role' = "standby";
+  }
+  operation bwd_bad(n: Ep) when n.role == "standby" {
+    n.role' = "primary";
+    n.bit' = 1 - n.bit;
+  }
+  correspondence c_sym(a: Ep -> b: Ep) {
+    map a.role -> b.role;
+    map a.bit -> b.bit;
+    symmetry swap {
+      primary -> standby;
+      standby -> primary;
+      fwd -> bwd_bad;
+      bwd_bad -> fwd;
+    }
+  }
+}
+"#;
+    let map_hol = r#"
+archmap MH using SH {
+  origin o observed via static_analysis @ "src/h.rs:1";
+  snapshot v1 by o {
+    subject n0: Ep { role = "primary"; bit = 0; }
+    subject n1: Ep { role = "primary"; bit = 1; }
+  }
+  snapshot v2 by o {
+    subject m0: Ep { role = "primary"; bit = 0; }
+    subject m1: Ep { role = "primary"; bit = 1; }
+  }
+}
+"#;
+    let ir_hol = compile_inline(schema_hol, law_hol, map_hol);
+    let (env_hol, _) = compile_and_run_compose(
+        &mk_ctx(&ir_hol, &ctrl),
+        &ComposeRequest {
+            mode: ComposeMode::Assemble,
+            correspondences: vec!["LH.c_sym".to_owned()],
+            snapshots: vec!["v1".to_owned(), "v2".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_hol.verdict, Verdict::Refuted, "env_hol={env_hol:?}");
+    assert!(
+        env_hol.candidates.is_empty(),
+        "candidates must be empty on Holonomy refutation: {:?}",
+        env_hol.candidates
+    );
+    assert!(
+        !env_hol.summary.contains("verified"),
+        "summary must not claim verified: {}",
+        env_hol.summary
+    );
 
     // 2a. `compose --internal-replace`: affine lift with shared/external var `ext` succeeds cleanly
     let schema_rep_shared = r#"
@@ -592,30 +737,31 @@ archmap MR using SR {
     assert_eq!(env_rep.verdict, Verdict::Undetermined, "env_rep={env_rep:?}");
     assert_eq!(env_rep.exit_code, 2);
 
-    // 3. `diff`: missing Bool coordinate gets {0, 1} completion domain
+    // 3. `diff`: missing Bool coordinate in `base` gets {0, 1} completion domain (passes after_undetermined guard and reaches seed_bool_domain).
+    // Without {0, 1} seeding on `e1.flag`, `e1.flag` would only have `{true}` from `v2`, making `v1` (`want = false`) falsely inconsistent (`before_consistent = false`).
     let schema_diff = r#"
 schema SD version 1 {
-  entity E "e" { flag: Bool "flag"; }
+  entity E "e" { flag: Bool "flag"; want: Bool "want"; }
 }
 "#;
     let law_diff = r#"
 law LD using SD {
-  invariant required flag_req(e: E) { e.flag }
+  invariant required flag_req(e: E) { e.flag == e.want }
 }
 "#;
     let map_diff = r#"
 archmap MD using SD {
   origin o0 observed via static_analysis @ "src/a.rs:1";
   snapshot v1 by o0 {
-    subject e1: E { flag = true; }
+    subject e1: E { flag = missing; want = false; }
   }
   snapshot v2 by o0 {
-    subject e1: E { flag = missing; }
+    subject e1: E { flag = true; want = true; }
   }
 }
 "#;
     let ir_diff = compile_inline(schema_diff, law_diff, map_diff);
-    let (env_diff, _) = compile_and_run_diff(
+    let (env_diff, ev_diff) = compile_and_run_diff(
         &mk_ctx(&ir_diff, &ctrl),
         &DiffRequest {
             mode: DiffMode::Snapshots,
@@ -625,7 +771,17 @@ archmap MD using SD {
         },
     )
     .unwrap();
-    assert_eq!(env_diff.verdict, Verdict::Undetermined, "env_diff={env_diff:?}");
+    assert_eq!(env_diff.verdict, Verdict::Established, "env_diff={env_diff:?}");
+    let rev_json = ev_diff
+        .certificates
+        .get("revision")
+        .expect("expected revision certificate (reaching seed_bool_domain)")
+        .to_canonical_json_line();
+    assert!(
+        rev_json.contains("\"before_consistent\":true")
+            && rev_json.contains("\"after_consistent\":true"),
+        "expected seed_bool_domain {{0,1}} completion for e1.flag to keep before_consistent=true: {rev_json}"
+    );
 
     // 4. `triage`: second subject missing field read through view must NOT leak anchor subject value
     let schema_tr = r#"

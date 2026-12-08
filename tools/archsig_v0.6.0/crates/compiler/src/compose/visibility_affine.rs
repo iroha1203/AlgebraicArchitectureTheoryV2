@@ -291,6 +291,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
             bindings: &bindings,
             var_order: &var_order,
             domain,
+            mutable_type_fields: &mutable_tf,
             control,
         }) {
             ExposeMatOutcome::Rows(rows) => rows,
@@ -332,6 +333,7 @@ pub(crate) fn build_affine_visibility_task(args: AffineVisArgs<'_>) -> IrResult<
                 bindings: &bindings,
                 var_order: &var_order,
                 domain,
+                mutable_type_fields: &mutable_tf,
                 control,
             }) {
                 ExposeMatOutcome::Rows(rows) => rows,
@@ -419,6 +421,7 @@ struct LowerExposeArgs<'a> {
     bindings: &'a ExprBindings,
     var_order: &'a VarOrder,
     domain: &'a CoeffDomain,
+    mutable_type_fields: &'a BTreeSet<(String, String)>,
     control: &'a Control,
 }
 
@@ -432,6 +435,7 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
         bindings,
         var_order,
         domain,
+        mutable_type_fields,
         control,
     } = args;
     let n = var_order.len();
@@ -447,6 +451,24 @@ fn lower_expose_exprs_matrix_ctx(args: LowerExposeArgs<'_>) -> ExposeMatOutcome 
             ex.qname
         ));
     };
+    if let Some(wexpr) = &ex.when_expr
+        && expr_touches_mutable_or_search(
+            wexpr,
+            &MutableScanCtx {
+                ir,
+                module_name: &ex.module,
+                using_schemas: &snap.using_schemas,
+                entity_params: &ex.params,
+                search_vars: &[],
+                mutable_type_fields,
+            },
+        )
+    {
+        return ExposeMatOutcome::Unsupported(format!(
+            "expose `{}` `when` guard references mutable slot(s)",
+            ex.qname
+        ));
+    }
     let mut rows = Vec::new();
     for (sid, subj) in &snap.subjects {
         if subj.type_qname != ep_tq {
