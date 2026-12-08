@@ -4,7 +4,7 @@ use crate::algebra::scalar::Rat;
 use crate::ir::provenance::Provenance;
 use crate::ir::term::CoeffDomain;
 use crate::ir::validate::ValidationError;
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 // ---- 1. 名前付き接続の移行幅・一時資源最適化（設定 E.3 / 定理 E.4 / 命題 E.7）----
 
@@ -355,7 +355,7 @@ fn validate_state_graph(task_name: &str, sg: &StateGraphSpec) -> Result<(), Vali
 }
 
 fn validate_tree_groupoid(task_name: &str, tg: &TreeGroupoidSpec) -> Result<(), ValidationError> {
-    let mut vdoms: HashMap<&str, HashSet<&str>> = HashMap::new();
+    let mut vdoms: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for v in &tg.vars {
         if vdoms.contains_key(v.id.as_str()) {
             return Err(conv_err(format!(
@@ -369,7 +369,7 @@ fn validate_tree_groupoid(task_name: &str, tg: &TreeGroupoidSpec) -> Result<(), 
                 v.id
             )));
         }
-        let mut dset = HashSet::new();
+        let mut dset = BTreeSet::new();
         for val in &v.domain {
             if !dset.insert(val.as_str()) {
                 return Err(conv_err(format!(
@@ -565,7 +565,7 @@ fn bfs_bags(adj: &[Vec<usize>], start: usize, allowed: Option<&HashSet<usize>>) 
 
 fn validate_groupoid_spec(
     steps: usize,
-    vdoms: &HashMap<&str, HashSet<&str>>,
+    vdoms: &BTreeMap<&str, BTreeSet<&str>>,
     g: &TreeGroupoidAlgoSpec,
 ) -> Result<(), ValidationError> {
     let mut iso_ids = HashSet::new();

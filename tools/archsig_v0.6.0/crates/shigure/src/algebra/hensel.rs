@@ -496,10 +496,6 @@ pub fn try_hensel_newton_root_q(
         .iter()
         .map(|p| clear_denominators_poly(p, limits))
         .collect::<Result<_, _>>()?;
-    let invs_z: Vec<Poly<BigInt>> = invs_q
-        .iter()
-        .map(|p| clear_denominators_poly(p, limits))
-        .collect::<Result<_, _>>()?;
     let jac_z = jacobian_polys(&eqs_z, num_vars)?;
     let enum_cap = limits.max_enum_points.min(2048);
 
@@ -511,9 +507,11 @@ pub fn try_hensel_newton_root_q(
         if pow_p_n as usize > enum_cap {
             continue;
         }
+        // `Q` 上の開条件 `g(x) != 0` には `Z` 単元条件 `g(x) ≡ ±1 (mod p)` が不要なため、
+        // 基底 `F_p`-根列挙には `&[]` を渡し、`verify_q_point(eqs_q, invs_q, &rats)` で厳密判定する。
         if let Some(w) = newton_lift_p_adic(
             &eqs_z,
-            &invs_z,
+            &[],
             &jac_z,
             num_vars,
             p,

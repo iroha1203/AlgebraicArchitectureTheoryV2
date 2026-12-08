@@ -279,9 +279,10 @@ pub(crate) fn build_verify_quantifier_spec(
         }
     };
     let mut completion_specs = Vec::with_capacity(completions_list.len());
-    let base_overlay = overlay
-        .cloned()
-        .unwrap_or_else(|| SnapshotOverlay::for_snapshot(snap_id));
+    let base_overlay = match overlay {
+        Some(ov) if ov.snapshot_id.as_deref().is_none_or(|s| s == snap_id) => ov.clone(),
+        _ => SnapshotOverlay::for_snapshot(snap_id),
+    };
     let mut opts = VerifyEvalOptions {
         snapshot: Some(snap_id.to_owned()),
         targets: targets.to_vec(),

@@ -7,13 +7,16 @@ use super::visibility_table::solve_finite_table;
 use crate::algebra::ariadne::{AriadneMergeNode, synthesize_ariadne_with_tree};
 use crate::algebra::fp_solve::{FpAlgebraicOutcome, solve_fp_algebraic};
 use crate::algebra::fp_univariate::{as_univariate_in, fp_roots_via_frobenius};
-use crate::algebra::hensel::try_hensel_newton_root_z;
+use crate::algebra::hensel::{try_hensel_newton_root_q, try_hensel_newton_root_z};
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
+use crate::algebra::quotient_norm::{
+    PartialConflictReason, PartialOpSystem, PartialUnaryOp, analyze_totalized_quotient,
+};
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::algebra::spectral_monodromy::{analyze_parametric_monodromy_q, rational_roots_monic_q};
 use crate::ir::migration_plan::{
-    CheckedMigrationPlanTask, MigrationPlanTaskSpec, TreeBagSpec, TreeEdgeSpec, TreeGroupoidSpec,
-    TreeVarSpec,
+    CheckedMigrationPlanTask, GroupoidStateIsoSpec, MigrationPlanTaskSpec, TreeBagSpec,
+    TreeEdgeSpec, TreeGroupoidAlgoSpec, TreeGroupoidSpec, TreeVarSpec,
 };
 use crate::ir::multi_lift::{
     MultiLiftFutureReqSpec, MultiLiftNamedVecSpec, MultiLiftOverlapSpec, MultiLiftTaskSpec,
@@ -183,7 +186,45 @@ fn hensel_overdetermined_fp_open_condition_discriminant_sign_and_peel_candidates
     assert!(w.verified);
     assert_eq!(w.point, vec![BigInt::from(1)]);
 
-    // 2. Fp(101) 多変数開条件 `invertible x_0 * x_1` の解探索
+    // 1b. Q 上開条件 `x != 0` 付きで x^2 - 324 = 0 の単純根 +-18 が Z 単元制約 (≡ +-1 mod p) に落とされず復元される
+    let mut eq_324 = Poly::zero(1, Rat::zero());
+    eq_324.add_term(Monomial::from_exps(vec![2]), Rat::from_int(1));
+    eq_324.add_term(Monomial::from_exps(vec![0]), Rat::from_int(-324));
+    let mut inv_x_q = Poly::zero(1, Rat::zero());
+    inv_x_q.add_term(Monomial::from_exps(vec![1]), Rat::from_int(1));
+    let w_q = try_hensel_newton_root_q(&[eq_324.clone()], &[inv_x_q.clone()], 1, None, &limits)
+        .expect("Q Hensel with open condition ok")
+        .expect("expected Q simple root ±18");
+    assert!(w_q.verified);
+    assert!(w_q.point == vec![Rat::from_int(18)] || w_q.point == vec![Rat::from_int(-18)]);
+
+    // 1c. Q Hensel で clear_denominators_poly が係数ビット長上限を検査する
+    let tight_bits = ShigureLimits {
+        max_bigint_bits: 4,
+        ..ShigureLimits::default()
+    };
+    let mut huge_den_eq = Poly::zero(1, Rat::zero());
+    huge_den_eq.add_term(Monomial::from_exps(vec![1]), Rat::new(1, 1024).unwrap());
+    huge_den_eq.add_term(Monomial::from_exps(vec![0]), Rat::from_int(-1));
+    assert!(matches!(
+        try_hensel_newton_root_q(&[huge_den_eq], &[], 1, None, &tight_bits),
+        Err(AlgebraError::ResourceLimitExceeded { .. })
+    ));
+
+    // 1d. Z 上 Hensel で invs_z フィルタ (`|x - 2| == 1` のみ許容 -> x = 1 を選択、x = -1 は除外)
+    let mut eq_sq_z = Poly::zero(1, BigInt::zero());
+    eq_sq_z.add_term(Monomial::from_exps(vec![2]), BigInt::from(1));
+    eq_sq_z.add_term(Monomial::from_exps(vec![0]), BigInt::from(-1));
+    let mut inv_z = Poly::zero(1, BigInt::zero());
+    inv_z.add_term(Monomial::from_exps(vec![1]), BigInt::from(1));
+    inv_z.add_term(Monomial::from_exps(vec![0]), BigInt::from(-2));
+    let w_z_inv = try_hensel_newton_root_z(&[eq_sq_z], &[inv_z], 1, None, &limits)
+        .expect("Z Hensel with invs_z ok")
+        .expect("expected x = 1 satisfying |x - 2| = 1");
+    assert!(w_z_inv.verified);
+    assert_eq!(w_z_inv.point, vec![BigInt::from(1)]);
+
+    // 2. Fp(101) 多変数開条件 `invertible x_0 * x_1` の解探索＋不整合アフィン witness
     let p101 = BigUint::from(101u32);
     let zero_fp = FpElem::zero(p101.clone()).expect("101 prime");
     let vars = VarOrder::new(vec!["x_0".to_owned(), "x_1".to_owned()]).expect("vars");
@@ -200,6 +241,27 @@ fn hensel_overdetermined_fp_open_condition_discriminant_sign_and_peel_candidates
             );
         }
         other => panic!("expected Fp Solutions, got {other:?}"),
+    }
+    let mut aff_eq1 = Poly::zero(2, zero_fp.clone());
+    aff_eq1.add_term(Monomial::from_exps(vec![1, 0]), zero_fp.one_like());
+    aff_eq1.add_term(
+        Monomial::from_exps(vec![0, 0]),
+        FpElem::from_checked_prime(BigInt::from(100), p101.clone()),
+    );
+    let mut aff_eq2 = Poly::zero(2, zero_fp.clone());
+    aff_eq2.add_term(Monomial::from_exps(vec![1, 0]), zero_fp.one_like());
+    aff_eq2.add_term(
+        Monomial::from_exps(vec![0, 0]),
+        FpElem::from_checked_prime(BigInt::from(99), p101.clone()),
+    );
+    match solve_fp_algebraic(&[aff_eq1, aff_eq2], &[], &vars, &p101, 4, &limits)
+        .expect("fp affine inconsistent solve")
+    {
+        FpAlgebraicOutcome::Empty { witness: Some(wit) } => {
+            assert!(wit.verified);
+            assert!(!wit.cofactors.is_empty());
+        }
+        other => panic!("expected Empty with verified EmptyWitness, got {other:?}"),
     }
 
     // 3. z^2 - t の判別式符号 (-1)^{2*1/2} * (-4*t) = "4*t"
@@ -358,6 +420,77 @@ fn determinism_of_multi_violation_validation_and_recovery_errors() {
             first_mp_err
         );
     }
+
+    // 3. `recover_and_verify_groupoid` の複数違反時決定性
+    let bad_tg_spec = TreeGroupoidSpec {
+        steps: 0,
+        vars: vec![],
+        relations: vec![],
+        cost_fns: vec![],
+        bags: vec![],
+        tree_edges: vec![],
+        groupoid: None,
+    };
+    let bad_grp = GroupoidStateIsoSpec {
+        id: "iso_a".to_owned(),
+        from: "ObjZ".to_owned(),
+        to: "ObjA".to_owned(),
+    };
+    let mut algo_grp = TreeGroupoidAlgoSpec {
+        state_isos: vec![
+            bad_grp,
+            GroupoidStateIsoSpec {
+                id: "iso_b".to_owned(),
+                from: "ObjB".to_owned(),
+                to: "ObjC".to_owned(),
+            },
+        ],
+        state_identities: Vec::new(),
+        state_compositions: Vec::new(),
+        state_var: None,
+        alpha_var: Some("a".to_owned()),
+        beta_var: Some("b".to_owned()),
+        step_vars: Vec::new(),
+        conn_vars: Vec::new(),
+        fixed_vars: Vec::new(),
+        step_mors: Vec::new(),
+        step_identities: Vec::new(),
+        step_compositions: Vec::new(),
+    };
+    algo_grp.state_identities.clear();
+    let var_idx = std::collections::HashMap::new();
+    let val_idx = Vec::new();
+    let first_rec_err = format!(
+        "{:?}",
+        super::migration_groupoid_recovery::recover_and_verify_groupoid(
+            &bad_tg_spec,
+            &algo_grp,
+            &var_idx,
+            &val_idx,
+            &[],
+            &Rat::from_int(0),
+            10,
+        )
+        .expect_err("missing state_identity")
+    );
+    for _ in 0..8 {
+        assert_eq!(
+            format!(
+                "{:?}",
+                super::migration_groupoid_recovery::recover_and_verify_groupoid(
+                    &bad_tg_spec,
+                    &algo_grp,
+                    &var_idx,
+                    &val_idx,
+                    &[],
+                    &Rat::from_int(0),
+                    10,
+                )
+                .unwrap_err()
+            ),
+            first_rec_err
+        );
+    }
 }
 
 #[test]
@@ -502,4 +635,20 @@ fn ir_validation_gaps_panic_free_as_rat_ariadne_oob_and_empty_patch() {
         solve_finite_table(&empty_ft, &mut clauses, &mut checks).expect("empty table finishes");
     assert!(det.patches.is_empty());
     assert!(ok);
+
+    // 6. quotient_norm 疎 BFS で distinguishing word を正常復元する
+    let q_sys = PartialOpSystem {
+        states: vec!["s0".into(), "s1".into(), "s2".into()],
+        obs: vec!["same".into(), "same".into(), "diff".into()],
+        ops: vec![PartialUnaryOp {
+            name: "step".into(),
+            transitions: vec![Some(1), Some(2), Some(2)],
+        }],
+        requests: vec![(0, 1)],
+    };
+    let q_rep = analyze_totalized_quotient(&q_sys, &limits).expect("quotient BFS ok");
+    assert!(!q_rep.domain_preserved_and_reflected);
+    let conflict = q_rep.conflict.expect("conflict witness");
+    assert_eq!(conflict.reason, PartialConflictReason::ObservationMismatch);
+    assert_eq!(conflict.word, vec!["step".to_owned()]);
 }

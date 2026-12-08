@@ -463,7 +463,10 @@ fn pollard_rho_factor(
             return Ok(d);
         }
     }
-    Err(factor_error_limit(*steps, limits))
+    Err(factor_error_limit(
+        (*steps).max(limits.max_prime_factor_steps),
+        limits,
+    ))
 }
 
 /// 正整数 $g_n$ を素数冪 $g_n = \prod p^\alpha$ へ厳密分解し、全素数性と積一致を検算する。
