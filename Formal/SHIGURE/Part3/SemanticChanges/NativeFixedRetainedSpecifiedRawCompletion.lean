@@ -29,7 +29,7 @@ open CategoryTheory TensorRealization
 variable {R : Type u} [CommRing R]
 
 /-- Universal injectivity of a submodule inclusion is reflected by an input reindexing equivalence. -/
-private theorem admitted_of_comap {X Y : Type u} [AddCommGroup X] [Module R X]
+theorem admitted_of_comap {X Y : Type u} [AddCommGroup X] [Module R X]
     [AddCommGroup Y] [Module R Y] (e : X ≃ₗ[R] Y) (D : Submodule R Y)
     (admitted : UniversallyInjective (D.comap e.toLinearMap).subtype) :
     UniversallyInjective D.subtype := by
