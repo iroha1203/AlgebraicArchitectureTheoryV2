@@ -121,6 +121,20 @@ pub(crate) fn run_plan_obs_interpretation(
     };
 
     let target_invs = resolve_interp_targets(ctx.ir, req)?;
+    if target_invs.is_empty()
+        && let Some(res) =
+            crate::compose::spectral_diag::try_run_standalone_interpretation_monodromy(
+                ctx,
+                cache_key,
+                canonical_args,
+                interp_id,
+                interp,
+                snap,
+                &inputs_doc,
+            )?
+    {
+        return Ok(res);
+    }
     let built = match build_interp_family_spec(&BuildFamilyInput {
         ir: ctx.ir,
         control: ctx.control,
@@ -702,6 +716,28 @@ pub(crate) fn run_plan_obs_interpretation(
                     .to_owned(),
             });
         }
+    }
+
+    if let Err(err) = crate::compose::spectral_diag::append_interpretation_spectral_monodromy(
+        ctx,
+        interp,
+        snap,
+        &mut backends_used,
+        &mut findings,
+        &mut certificates,
+    ) {
+        return handle_eval_error(
+            ctx,
+            EvalErrorHandleArgs {
+                command: "plan-obs",
+                canonical_args,
+                cache_key: Some(cache_key),
+                snap_id: Some(snap_id),
+                backends_used,
+                inputs_doc,
+            },
+            err,
+        );
     }
 
     finalize_compute_outcome(
