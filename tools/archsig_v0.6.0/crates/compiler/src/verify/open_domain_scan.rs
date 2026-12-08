@@ -93,22 +93,7 @@ fn collect_quantifiers_with_polarity(
                             view_memo,
                             out,
                         );
-                        if let TypedExprKind::OwnedAll {
-                            target_qname,
-                            owner,
-                        } = &col.kind
-                        {
-                            collect_quantifiers_with_polarity(
-                                ir,
-                                snap,
-                                inv,
-                                owner,
-                                ExprPolarity::Both,
-                                shadowed,
-                                visited_views,
-                                view_memo,
-                                out,
-                            );
+                        if let TypedExprKind::OwnedAll { target_qname, .. } = &col.kind {
                             out.push(OpenQuantKind::OwnedCollection {
                                 target_qname: target_qname.clone(),
                             });

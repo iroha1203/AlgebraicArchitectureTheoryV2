@@ -378,31 +378,31 @@ pub fn compile_and_run_verify_with_jobs(
         }
     }
 
+    let mut unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport> =
+        None;
     if !violation_findings.is_empty() {
-        let (violation_findings, ref_report) =
-            match crate::verify::open_domain::filter_open_domain_preserved_refutations(
-                ctx,
-                &snap_id,
-                violation_findings,
-            )? {
-                crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(
+        match crate::verify::open_domain::filter_open_domain_preserved_refutations(
+            ctx,
+            &snap_id,
+            violation_findings,
+        )? {
+            crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(sig, detail) => {
+                return finalize_interrupted(
+                    ctx,
+                    "verify",
+                    &canon,
                     sig,
                     detail,
-                ) => {
-                    return finalize_interrupted(
-                        ctx,
-                        "verify",
-                        &canon,
-                        sig,
-                        detail,
-                        vec![BackendKind::BasicEval, BackendKind::Partial],
-                        WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
-                    );
-                }
-                crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
-                    report,
-                } => {
-                    return crate::verify::open_domain::finalize_open_domain_undetermined(
+                    vec![BackendKind::BasicEval, BackendKind::Partial],
+                    WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                );
+            }
+            crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved { report } => {
+                if has_missing {
+                    // 欠測あり不変条件が別にある場合は `partial` で確実な反証保存違反を検査するため引き継ぐ。
+                    unpreserved_open_refutation = Some(report);
+                } else {
+                    return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
                         ctx,
                         &snap_id,
                         &canon,
@@ -412,58 +412,61 @@ pub fn compile_and_run_verify_with_jobs(
                         Vec::new(),
                         vec![BackendKind::BasicEval, BackendKind::Partial],
                         Vec::new(),
+                        non_missing_undet_findings,
                     );
                 }
-                crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
-                    findings,
-                    report,
-                } => (findings, report),
-            };
-        let mut certificates = BTreeMap::new();
-        let mut backends_used = vec![BackendKind::BasicEval];
-        let mut checks = Vec::new();
-        let caveat = if ref_report.has_any_forall {
-            certificates.insert(
-                "open_domain".to_owned(),
-                ref_report.to_certificate_wire_json(true),
-            );
-            backends_used.push(BackendKind::Partial);
-            checks = ref_report.checks;
-            "concrete counterexample verified by Strong Kleene evaluator (open-domain refutation preserved)"
-                .to_owned()
-        } else {
-            "concrete counterexample verified by Strong Kleene evaluator".to_owned()
-        };
-        return finalize_compute_outcome(
-            ctx,
-            Some(&cache_key),
-            ComputeOutcomeArgs {
-                command: "verify",
-                canonical_args: &canon,
-                verdict: Verdict::Refuted,
-                interrupt_kind: None,
-                summary: format!(
-                    "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
-                    violation_findings.len(),
-                    violation_findings[0].title
-                ),
-                findings: violation_findings,
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used,
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: true,
-                caveat,
-                applicability_checks: checks,
-                certificates,
-                reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
-                inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
-            },
-        );
+            }
+            crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
+                findings: preserved_findings,
+                report: ref_report,
+            } => {
+                let mut certificates = BTreeMap::new();
+                let mut backends_used = vec![BackendKind::BasicEval];
+                let mut checks = Vec::new();
+                let caveat = if ref_report.has_any_forall {
+                    certificates.insert(
+                        "open_domain".to_owned(),
+                        ref_report.to_certificate_wire_json(true),
+                    );
+                    backends_used.push(BackendKind::Partial);
+                    checks = ref_report.checks;
+                    "concrete counterexample verified by Strong Kleene evaluator (open-domain refutation preserved)"
+                        .to_owned()
+                } else {
+                    "concrete counterexample verified by Strong Kleene evaluator".to_owned()
+                };
+                return finalize_compute_outcome(
+                    ctx,
+                    Some(&cache_key),
+                    ComputeOutcomeArgs {
+                        command: "verify",
+                        canonical_args: &canon,
+                        verdict: Verdict::Refuted,
+                        interrupt_kind: None,
+                        summary: format!(
+                            "{} invariant violation(s) found on snapshot `{snap_id}`: {}",
+                            preserved_findings.len(),
+                            preserved_findings[0].title
+                        ),
+                        findings: preserved_findings,
+                        candidates: Vec::new(),
+                        missing_slots: Vec::new(),
+                        next_actions: Vec::new(),
+                        scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                        backends_used,
+                        applicability_satisfied: true,
+                        bounded: false,
+                        vacuously_true_empty_fiber: false,
+                        reevaluation_verified: true,
+                        caveat,
+                        applicability_checks: checks,
+                        certificates,
+                        reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(true))]),
+                        inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id))]),
+                    },
+                );
+            }
+        }
     }
 
     // 2. 欠測依存が残る場合は `partial`（経路 2）へ引き継いで超評価 / MUS / UnobservedDependency 判定を行う。
@@ -476,6 +479,7 @@ pub fn compile_and_run_verify_with_jobs(
             &eval_res,
             &opts,
             &non_missing_undet_findings,
+            unpreserved_open_refutation,
             jobs,
         );
     }

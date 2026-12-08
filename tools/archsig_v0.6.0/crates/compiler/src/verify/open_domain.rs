@@ -373,9 +373,94 @@ pub(crate) fn filter_open_domain_preserved_refutations(
     Ok(OpenDomainRefutationFilter::AllUnpreserved { report })
 }
 
+impl OpenDomainReport {
+    /// 開領域未網羅の `Finding` を構築する。
+    pub(crate) fn build_uncovered_finding(
+        &self,
+        ctx: &CompileCtx<'_>,
+        snap_id: &str,
+        missing_slots: &[MissingSlot],
+    ) -> Finding {
+        let missing_labels: Vec<String> = self
+            .missing_completes
+            .iter()
+            .map(|m| match &m.filter {
+                Some((field, subj)) => format!("complete:{}[{field}=={subj}]", m.type_qname),
+                None => format!("complete:{}", m.type_qname),
+            })
+            .collect();
+        let detail = if missing_labels.is_empty() {
+            format!(
+                "type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage"
+            )
+        } else {
+            format!(
+                "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
+                missing_labels.join(", ")
+            )
+        };
+        let first_inv = self
+            .missing_completes
+            .first()
+            .map(|m| m.invariant.clone())
+            .unwrap_or_default();
+        let mut locs: Vec<_> = ctx
+            .ir
+            .object_model
+            .snapshots
+            .get(snap_id)
+            .and_then(|s| provenance_to_location(&s.provenance))
+            .into_iter()
+            .collect();
+        for m in missing_slots {
+            locs.extend(m.suggested_locations.clone());
+        }
+        Finding {
+            id: "f_open_domain_uncovered".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                detail,
+                missing_labels,
+                &[("invariant", WireJson::Str(first_inv))],
+            ),
+            locations: locs,
+        }
+    }
+}
+
 /// 開領域未網羅が判明したときに `Undetermined` (`UnobservedDependency`) 応答を確定する共通ヘルパ。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_open_domain_undetermined(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    open_report: OpenDomainReport,
+    certificates: BTreeMap<String, WireJson>,
+    extra_checks: Vec<ApplicabilityCheck>,
+    backends_used: Vec<BackendKind>,
+    missing_slots: Vec<MissingSlot>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_open_domain_undetermined_with_extra(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        open_report,
+        certificates,
+        extra_checks,
+        backends_used,
+        missing_slots,
+        Vec::new(),
+    )
+}
+
+/// 他の未決 finding を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finalize_open_domain_undetermined_with_extra(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     canonical_args: &str,
@@ -385,45 +470,16 @@ pub(crate) fn finalize_open_domain_undetermined(
     mut extra_checks: Vec<ApplicabilityCheck>,
     backends_used: Vec<BackendKind>,
     missing_slots: Vec<MissingSlot>,
+    extra_findings: Vec<Finding>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     certificates.insert(
         "open_domain".to_owned(),
         open_report.to_certificate_wire_json(false),
     );
-    let missing_labels: Vec<String> = open_report
-        .missing_completes
-        .iter()
-        .map(|m| match &m.filter {
-            Some((field, subj)) => format!("complete:{}[{field}=={subj}]", m.type_qname),
-            None => format!("complete:{}", m.type_qname),
-        })
-        .collect();
-    let detail = if missing_labels.is_empty() {
-        format!(
-            "type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage"
-        )
-    } else {
-        format!(
-            "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
-            missing_labels.join(", ")
-        )
-    };
-    let first_inv = open_report
-        .missing_completes
-        .first()
-        .map(|m| m.invariant.clone())
-        .unwrap_or_default();
-    let mut locs: Vec<_> = ctx
-        .ir
-        .object_model
-        .snapshots
-        .get(snap_id)
-        .and_then(|s| provenance_to_location(&s.provenance))
-        .into_iter()
-        .collect();
-    for m in &missing_slots {
-        locs.extend(m.suggested_locations.clone());
-    }
+    let primary = open_report.build_uncovered_finding(ctx, snap_id, &missing_slots);
+    let summary = primary.title.clone();
+    let mut findings = vec![primary];
+    findings.extend(extra_findings);
     let next_actions = open_report.build_next_actions(snap_id);
     let applicability_ok =
         extra_checks.iter().all(|c| c.passed) && open_report.checks.iter().all(|c| c.passed);
@@ -436,20 +492,8 @@ pub(crate) fn finalize_open_domain_undetermined(
             canonical_args,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_open_domain_uncovered".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::unobserved_dependency_detail(
-                    detail,
-                    missing_labels,
-                    &[("invariant", WireJson::Str(first_inv))],
-                ),
-                locations: locs,
-            }],
+            summary,
+            findings,
             candidates: Vec::new(),
             missing_slots,
             next_actions,

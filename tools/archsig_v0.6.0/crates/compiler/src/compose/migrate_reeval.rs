@@ -616,7 +616,8 @@ pub(crate) fn reevaluate_migration_outcome(
             }
             total_cost = total_cost + st.cost.clone();
         }
-        if let (Some(expected_end), Some(actual_end)) = (end_phase, cur_phase.as_deref())
+        if requires_phase_path
+            && let (Some(expected_end), Some(actual_end)) = (end_phase, cur_phase.as_deref())
             && expected_end != actual_end
         {
             return fail_reeval(

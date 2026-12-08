@@ -564,5 +564,128 @@ archmap M using App {
         "start_phase==end_phase with contradictory after + protocol must fail closed (2), got {}: {}",
         out_f3.exit_code, out_f3.stdout
     );
+
+    // --- Round-3 F-1: 非保存反証 + 欠測依存の確実反証混在 -> partial で確実反証を拾い Refuted (1) ---
+    let ws_r3_f1 = TempWs::new("i7012_r3_f1")?;
+    let law_r3_f1 = r#"
+law L using App {
+  invariant required inv_unsat(a: Account) { a.opt and not a.opt }
+  invariant required open_fail(a: Account) { not (forall x: Account . x.busy >= 0) }
+}
+"#;
+    ws_r3_f1.setup_ws(sch_opt, law_r3_f1, map_f1a)?;
+    let out_r3_f1 = run_bin_in(
+        &ws_r3_f1.root,
+        &["verify", "--snapshot", "s1", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_r3_f1.exit_code, 1,
+        "partial-preserved refutation must not be bypassed by unpreserved basic-eval refutation, got {}: {}",
+        out_r3_f1.exit_code, out_r3_f1.stdout
+    );
+
+    // --- Round-3 F-2 / F-3 / F-4: 2フェーズ+無向ステップ、3ステップ幅制約、除外after依存 ---
+    let ws_r3_mig = TempWs::new("i7012_r3_mig")?;
+    let sch_xyz = r#"
+schema App version 1 {
+  entity Account "a" {
+    x: Z "x";
+    y: Z "y";
+    z: Z "z";
+  }
+}
+"#;
+    let law_r3_mig = r#"
+law L using App {
+  migration phases_undirected(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 2;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    bridge b01 between p0 and p1;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+  }
+  migration triple_width_2stages(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 2;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+    step s3 changes [a.z] cost 1 width 1;
+  }
+  migration triple_width_1stage(a: Account) {
+    max_steps 1;
+    max_concurrent_changes 2;
+    step s1 changes [a.x] cost 1 width 1;
+    step s2 changes [a.y] cost 1 width 1;
+    step s3 changes [a.z] cost 1 width 1;
+  }
+  migration excluded_after_dep(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 1;
+    step s1 changes [a.x] cost 1 width 2;
+    step s2 changes [a.y] cost 1 width 1 after s1;
+  }
+}
+"#;
+    let map_xyz = r#"
+archmap M using App {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by sa {
+    subject acc: Account { x = 0; y = 0; z = 0; }
+  }
+}
+"#;
+    ws_r3_mig.setup_ws(sch_xyz, law_r3_mig, map_xyz)?;
+
+    let out_pu = run_bin_in(
+        &ws_r3_mig.root,
+        &["compose", "--migrate", "L.phases_undirected", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_pu.exit_code, 0,
+        "2 phases + undirected steps must be established (0), got {}: {}",
+        out_pu.exit_code, out_pu.stdout
+    );
+
+    let out_tw2 = run_bin_in(
+        &ws_r3_mig.root,
+        &[
+            "compose",
+            "--migrate",
+            "L.triple_width_2stages",
+            "--no-cache",
+        ],
+    )?;
+    assert_eq!(
+        out_tw2.exit_code, 0,
+        "3 width-1 steps with max_concurrent_changes=2 and max_steps=2 must be established (0), got {}: {}",
+        out_tw2.exit_code, out_tw2.stdout
+    );
+
+    let out_tw1 = run_bin_in(
+        &ws_r3_mig.root,
+        &[
+            "compose",
+            "--migrate",
+            "L.triple_width_1stage",
+            "--no-cache",
+        ],
+    )?;
+    assert_eq!(
+        out_tw1.exit_code, 1,
+        "3 width-1 steps with max_concurrent_changes=2 and max_steps=1 must be refuted (1), got {}: {}",
+        out_tw1.exit_code, out_tw1.stdout
+    );
+
+    let out_ead = run_bin_in(
+        &ws_r3_mig.root,
+        &["compose", "--migrate", "L.excluded_after_dep", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_ead.exit_code, 1,
+        "step depending via after on width-excluded step must be refuted (1), got {}: {}",
+        out_ead.exit_code, out_ead.stdout
+    );
     Ok(())
 }

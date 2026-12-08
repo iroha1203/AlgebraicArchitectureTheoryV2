@@ -189,8 +189,9 @@ pub fn run_migrate(
         (req.from_phase.clone(), req.to_phase.clone())
     };
 
-    // 1a. 同時変更幅上限（`max_concurrent_changes`）を超えるステップを全ソルバ共通で先行除外
-    let width_excluded_steps: BTreeSet<String> = match mig.max_concurrent_changes {
+    // 1a. 同時変更幅上限（`max_concurrent_changes`）を超えるステップ、およびそれらに `after` 依存する
+    // ステップを全ソルバ共通で推移的に先行除外
+    let mut width_excluded_steps: BTreeSet<String> = match mig.max_concurrent_changes {
         Some(mw) => steps
             .iter()
             .filter(|(_, _, _, _, w)| *w > mw)
@@ -198,6 +199,21 @@ pub fn run_migrate(
             .collect(),
         None => BTreeSet::new(),
     };
+    loop {
+        let mut added = false;
+        for cl in &mig.clauses {
+            if let IrMigrationClause::Step { id, after, .. } = cl
+                && !width_excluded_steps.contains(id)
+                && after.iter().any(|dep| width_excluded_steps.contains(dep))
+            {
+                width_excluded_steps.insert(id.clone());
+                added = true;
+            }
+        }
+        if !added {
+            break;
+        }
+    }
 
     // 1b. フェーズ不変条件・操作遷移を含む場合、ProtocolExecutionSpec による実行経路・直接切替検査を先行実行
     let proto_res = match run_migrate_protocol(

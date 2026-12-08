@@ -30,6 +30,7 @@ pub fn run_verify_partial_with_jobs(
     eval_outcomes: &[InvariantEvalOutcome],
     opts: &VerifyEvalOptions,
     non_missing_undet: &[Finding],
+    unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
@@ -86,6 +87,7 @@ pub fn run_verify_partial_with_jobs(
             cache_key,
             acc,
             &all_target_invs,
+            unpreserved_open_refutation,
         );
     }
 
@@ -394,6 +396,7 @@ pub fn run_verify_partial_with_jobs(
         cache_key,
         acc,
         &all_target_invs,
+        unpreserved_open_refutation,
     )
 }
 
@@ -497,6 +500,7 @@ impl PartialAgg {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_partial_result(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -504,6 +508,7 @@ fn finalize_partial_result(
     cache_key: Option<&CommandCacheKey>,
     mut acc: PartialAgg,
     all_target_invs: &[&IrInvariant],
+    unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
@@ -611,6 +616,21 @@ fn finalize_partial_result(
                 inputs_doc: WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
             },
         );
+    }
+
+    if let Some(unpres) = unpreserved_open_refutation {
+        acc.undet_findings.push(unpres.build_uncovered_finding(
+            ctx,
+            snap_id,
+            &missing_slot_entries,
+        ));
+        acc.next_actions.extend(unpres.build_next_actions(snap_id));
+        certs.insert(
+            "open_domain".to_owned(),
+            unpres.to_certificate_wire_json(false),
+        );
+        acc.applicability_all &= unpres.checks.iter().all(|c| c.passed);
+        acc.checks.extend(unpres.checks);
     }
 
     if acc.has_contingent

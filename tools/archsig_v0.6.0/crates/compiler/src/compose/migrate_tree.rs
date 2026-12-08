@@ -164,20 +164,27 @@ pub(crate) fn build_auto_tree_groupoid(
     for st in &step_items {
         let si = var_idx[st.id.as_str()];
         for dep in &st.after {
-            if let Some(&di) = var_idx.get(dep.as_str())
-                && di != si
-            {
-                hyperedges.push(vec![di, si]);
-                let mut tuples = Vec::new();
-                for ti in 0..eff_steps {
-                    for tj in (ti + 1)..eff_steps {
-                        tuples.push(vec![stage_dom[ti].clone(), stage_dom[tj].clone()]);
+            if let Some(&di) = var_idx.get(dep.as_str()) {
+                if di != si {
+                    hyperedges.push(vec![di, si]);
+                    let mut tuples = Vec::new();
+                    for ti in 0..eff_steps {
+                        for tj in (ti + 1)..eff_steps {
+                            tuples.push(vec![stage_dom[ti].clone(), stage_dom[tj].clone()]);
+                        }
                     }
+                    relations.push(TreeRelationSpec {
+                        id: format!("ord_{dep}_{}", st.id),
+                        vars: vec![dep.clone(), st.id.clone()],
+                        tuples,
+                    });
                 }
+            } else {
+                // 依存先ステップが幅超過やプロトコル拒否等で除外された場合、本ステップも実行不能（Refuted）とする。
                 relations.push(TreeRelationSpec {
-                    id: format!("ord_{dep}_{}", st.id),
-                    vars: vec![dep.clone(), st.id.clone()],
-                    tuples,
+                    id: format!("unsat_after_{dep}_{}", st.id),
+                    vars: vec![st.id.clone()],
+                    tuples: Vec::new(),
                 });
             }
         }
@@ -186,6 +193,7 @@ pub(crate) fn build_auto_tree_groupoid(
     // 同一 `{target}.{field}` を変更するステップ同士、または同時実行で `max_concurrent_changes` を超える
     // ステップ対は同一ステージ実行不可（`ti != tj`）。
     let max_width = mig.max_concurrent_changes;
+    let mut pairwise_mutex: BTreeSet<(usize, usize)> = BTreeSet::new();
     for i in 0..step_items.len() {
         for j in (i + 1)..step_items.len() {
             let has_shared = step_items[i]
@@ -197,6 +205,7 @@ pub(crate) fn build_auto_tree_groupoid(
             if !has_shared && !exceeds_pair_width {
                 continue;
             }
+            pairwise_mutex.insert((i, j));
             let si = var_idx[step_items[i].id.as_str()];
             let sj = var_idx[step_items[j].id.as_str()];
             if si == sj {
@@ -215,6 +224,50 @@ pub(crate) fn build_auto_tree_groupoid(
             relations.push(TreeRelationSpec {
                 id: format!("{rel_prefix}_{}_{}", step_items[i].id, step_items[j].id),
                 vars: vec![step_items[i].id.clone(), step_items[j].id.clone()],
+                tuples,
+            });
+        }
+    }
+
+    // 3 ステップ以上の同時割当で `max_concurrent_changes` を超過する極小部分集合に対し、
+    // 全要素が同一ステージへ集約される割当を禁止する関係制約を追加する。
+    if let Some(mw) = max_width
+        && step_items.len() >= 3
+    {
+        let widths: Vec<u64> = step_items.iter().map(|s| s.width).collect();
+        let max_covers = max_enum_points.max(64);
+        let covers = match collect_minimal_width_covers(&widths, &pairwise_mutex, mw, max_covers) {
+            Ok(c) => c,
+            Err(msg) => return Ok(Err(msg)),
+        };
+        let enum_cap = max_enum_points.max(1);
+        for (c_idx, subset) in covers.into_iter().enumerate() {
+            let k = subset.len();
+            let total_tuples = eff_steps.checked_pow(k as u32);
+            if total_tuples.is_none_or(|n| n > enum_cap) {
+                return Ok(Err(format!(
+                    "tree_groupoid stage width cover relation ({eff_steps}^{k}) exceeds max_enum_points={max_enum_points}"
+                )));
+            }
+            let edge_vars: Vec<usize> = subset
+                .iter()
+                .map(|&si| var_idx[step_items[si].id.as_str()])
+                .collect();
+            let var_names_sub: Vec<String> =
+                subset.iter().map(|&si| step_items[si].id.clone()).collect();
+            let mut tuples = Vec::new();
+            let mut cur_tuple = vec![0usize; k];
+            enumerate_non_constant_stage_tuples(
+                0,
+                eff_steps,
+                &stage_dom,
+                &mut cur_tuple,
+                &mut tuples,
+            );
+            hyperedges.push(edge_vars);
+            relations.push(TreeRelationSpec {
+                id: format!("width_cover_{c_idx}"),
+                vars: var_names_sub,
                 tuples,
             });
         }
@@ -632,4 +685,94 @@ fn build_phase_path_groupoid(
         tree_edges,
         groupoid: Some(groupoid),
     })
+}
+
+fn collect_minimal_width_covers(
+    widths: &[u64],
+    pairwise_mutex: &BTreeSet<(usize, usize)>,
+    mw: u64,
+    max_covers: usize,
+) -> Result<Vec<Vec<usize>>, String> {
+    struct CoverCtx<'a> {
+        widths: &'a [u64],
+        pairwise_mutex: &'a BTreeSet<(usize, usize)>,
+        mw: u64,
+        max_covers: usize,
+    }
+    fn dfs(
+        ctx: &CoverCtx<'_>,
+        start: usize,
+        cur: &mut Vec<usize>,
+        cur_sum: u64,
+        out: &mut Vec<Vec<usize>>,
+    ) -> Result<(), String> {
+        if cur_sum > ctx.mw {
+            if cur.len() >= 3
+                && cur
+                    .iter()
+                    .all(|&idx| cur_sum.saturating_sub(ctx.widths[idx]) <= ctx.mw)
+            {
+                if out.len() >= ctx.max_covers {
+                    return Err(format!(
+                        "tree_groupoid minimal width cover count exceeds limit ({})",
+                        ctx.max_covers
+                    ));
+                }
+                out.push(cur.clone());
+            }
+            return Ok(());
+        }
+        for next in start..ctx.widths.len() {
+            if ctx.widths[next] == 0 {
+                continue;
+            }
+            if cur.iter().any(|&prev| {
+                ctx.pairwise_mutex
+                    .contains(&(prev.min(next), prev.max(next)))
+            }) {
+                continue;
+            }
+            cur.push(next);
+            dfs(
+                ctx,
+                next + 1,
+                cur,
+                cur_sum.saturating_add(ctx.widths[next]),
+                out,
+            )?;
+            cur.pop();
+        }
+        Ok(())
+    }
+
+    let ctx = CoverCtx {
+        widths,
+        pairwise_mutex,
+        mw,
+        max_covers,
+    };
+    let mut out = Vec::new();
+    let mut cur = Vec::new();
+    dfs(&ctx, 0, &mut cur, 0, &mut out)?;
+    Ok(out)
+}
+
+fn enumerate_non_constant_stage_tuples(
+    pos: usize,
+    eff_steps: usize,
+    stage_dom: &[String],
+    cur: &mut [usize],
+    out: &mut Vec<Vec<String>>,
+) {
+    if pos == cur.len() {
+        let first = cur[0];
+        if cur.iter().any(|&v| v != first) {
+            out.push(cur.iter().map(|&v| stage_dom[v].clone()).collect());
+        }
+        return;
+    }
+    for s in 0..eff_steps {
+        cur[pos] = s;
+        enumerate_non_constant_stage_tuples(pos + 1, eff_steps, stage_dom, cur, out);
+    }
 }
