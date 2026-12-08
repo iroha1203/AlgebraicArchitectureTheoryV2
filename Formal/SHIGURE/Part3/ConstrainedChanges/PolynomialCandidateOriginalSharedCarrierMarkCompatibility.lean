@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierTransitions
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalFixedMarkDescent
 import Formal.SHIGURE.Part2.Schemes.AffineModuleEpimorphisms
 
 /-! # Compatibility of the original chart frames on shared carriers -/
@@ -10,24 +11,6 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.RawPairwis
 
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates RealizationFamilies
-
-private theorem canonicalFramedTransition {X Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
-    (M : X.Modules) (hM : IsQuasiCoherentModule M) {m : ℕ}
-    (frame : Marked.freeModuleSheaf X m ≅ M) (q : Y ⟶ X) {r l : cover.I₀}
-    (a : Y ⟶ cover.X r) (b : Y ⟶ cover.X l) (ha : a ≫ cover.f r = q) (hb : b ≫ cover.f l = q) :
-    canonicalModuleTransition cover M hM q a b ha hb =
-      (pullFreeFrame a (pullFreeFrame (cover.f r) frame)).inv ≫
-        (pullFreeFrame b (pullFreeFrame (cover.f l) frame)).hom := by
-  let ar := pullFreeFrame a (pullFreeFrame (cover.f r) frame)
-  let bl := pullFreeFrame b (pullFreeFrame (cover.f l) frame)
-  let cr := moduleCompositionIso (cover.f r) a q ha M
-  let cl := moduleCompositionIso (cover.f l) b q hb M
-  have hr : ar ≪≫ cr = pullFreeFrame q frame := pullFreeFrame_composition (cover.f r) a ha frame
-  have hl : bl ≪≫ cl = pullFreeFrame q frame := pullFreeFrame_composition (cover.f l) b hb frame
-  have eq := congrArg (fun z : _ ⟶ _ => ar.inv ≫ z ≫ cl.inv) (congrArg Iso.hom (hr.trans hl.symm))
-  refine (canonicalModuleTransition_eq_composition cover M hM q a b ha hb).trans ?_
-  simpa only [Iso.trans_hom, Category.assoc, Iso.inv_hom_id_assoc, Iso.hom_inv_id,
-    Category.comp_id] using eq
 
 private theorem map_frameTransition {X Y : Scheme.{u}} (a : Y ⟶ X) {m : ℕ} {A B : X.Modules}
     (f : Marked.freeModuleSheaf X m ≅ A) (g : Marked.freeModuleSheaf X m ≅ B) :

@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonFixedPinWholeExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonFixedPinWholeNegative
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalSharedCarrierFrameNames
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalComparisonWholeSharedCarrier
 import Formal.SHIGURE.Part2.Marked.TwoThreeLocalBasis
@@ -93,23 +93,8 @@ private theorem changedTarget_recovers :
     simp only [originalChartPin, Functor.map_neg, Preadditive.neg_comp, Preadditive.comp_neg]
   exact readNeg.trans (congrArg Neg.neg target_recovers)
 
-private noncomputable def rationalAtThree : Γ(U, ⊤) →+* ℚ :=
-  overlapToRational.comp
-    ((Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom.comp
-      overlapToThree.appTop.hom)
-
-private theorem localTarget_ne_negative : localTarget.hom ≠ -localTarget.hom := by
-  intro bad
-  have signs : (𝟙 free : free ⟶ free) = -𝟙 free := by
-    apply (cancel_mono localTarget.hom).1
-    simpa only [Preadditive.neg_comp, Category.id_comp] using bad
-  let u := Marked.Examples.twoThreeRankOneFreeIso U
-  have equal := congrArg (fun h : free ⟶ free => u.inv ≫ h ≫ u.hom) signs
-  simp only [Category.id_comp, Preadditive.comp_neg, Preadditive.neg_comp, Iso.inv_hom_id] at equal
-  have entries := congrArg (fun h : unitModule U ⟶ unitModule U =>
-    rationalAtThree (h.val.app (op ⊤) (1 : Γ(U, ⊤)))) equal
-  change rationalAtThree 1 = rationalAtThree (-1) at entries
-  norm_num only [map_one, map_neg] at entries
+private theorem localTarget_ne_negative : localTarget.hom ≠ -localTarget.hom :=
+  quadraticCoverThree_mono_ne_neg localTarget.hom
 
 /-- The GL read from that same whole comparison rejects a genuine
 sign change of the target shared frame on D(3). -/
