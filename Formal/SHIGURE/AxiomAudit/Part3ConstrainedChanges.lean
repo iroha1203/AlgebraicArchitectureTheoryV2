@@ -393,6 +393,12 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAffine
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAffineAtlasExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitAffineAtlasOverlap
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeMatrixAtlasExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedProbeContext
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRetainedMarkedContextTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedProbeCoefficientTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalMarkedProbeCoefficientFiber
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedCoefficient
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeMarkedContext
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2964,7 +2970,20 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitAffineAtlas.matrixOverlap_iff_mixedCompatible,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitAffineAtlas.executionOfMatrices,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AtlasExample.twoThreeMatrixExecution,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AtlasExample.twoThreeMatrixOverlap_rejects_altered
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.AtlasExample.twoThreeMatrixOverlap_rejects_altered,
+  SHIGURE.ConstrainedChanges.retainedEndpointCarrierIso,
+  SHIGURE.ConstrainedChanges.retainedEndpointProbeValue_context,
+  SHIGURE.ConstrainedChanges.retainMarkedEndpoint,
+  SHIGURE.ConstrainedChanges.retainMarkedEndpoint_value,
+  SHIGURE.ConstrainedChanges.retainMarkedConditionalFiber,
+  SHIGURE.ConstrainedChanges.pullMarkedEndpoint,
+  SHIGURE.ConstrainedChanges.pulledMarkedProbeEvaluation,
+  SHIGURE.ConstrainedChanges.pullMarkedEndpoint_value,
+  SHIGURE.ConstrainedChanges.pullMarkedConditionalFiber,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeOriginalProbeLocus,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeOriginalProbeEvaluation,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedEndpoint_coefficient,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeMarkedEndpoint_context
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
