@@ -22,7 +22,8 @@ open SemanticChanges SemanticChanges.CompletionCandidates PolynomialIndexedOrigi
 open PolynomialCandidatePointPairwise PolynomialCandidatePointPairwise.RawPairwiseGL
 open PolynomialCandidateNativePins
 
-private theorem pinPosition_transport {X : Scheme.{u}} {K : X.Modules}
+/-- Transporting a native pin retains its sort after aligning the prescribed vertex theory. -/
+theorem pinPosition_transport {X : Scheme.{u}} {K : X.Modules}
     {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} {U : PolynomialTheory.{u}}
     (h : A = B) (theory : A.base = U) (p : Points K A) :
     cast (congrArg SortType theory) p.1 =
@@ -30,13 +31,15 @@ private theorem pinPosition_transport {X : Scheme.{u}} {K : X.Modules}
   cases h
   rfl
 
-private theorem untransport_pin {X : Scheme.{u}} {K : X.Modules}
+/-- Transporting an actual native pin through an equality and its inverse returns the same pin. -/
+theorem untransport_pin {X : Scheme.{u}} {K : X.Modules}
     {A B : TotalCategory (sheafPolynomialDiagramSemantics X)} (h : A = B) (p : Points K A) :
     (h.symm ▸ (h ▸ p : Points K B) : Points K A) = p := by
   cases h
   rfl
 
-private theorem move_sort_pin {X : Scheme.{u}} {K : X.Modules}
+/-- Moving an actual pin along equality of its sort keeps its complete module map. -/
+theorem move_sort_pin {X : Scheme.{u}} {K : X.Modules}
     {A : TotalCategory (sheafPolynomialDiagramSemantics X)}
     (p : Points K A) (s : A.base.obj.signature.SortType) (h : p.1 = s) :
     (⟨s, p.2 ≫ eqToHom (congrArg A.fiber.str.carrier h)⟩ : Points K A) = p := by
