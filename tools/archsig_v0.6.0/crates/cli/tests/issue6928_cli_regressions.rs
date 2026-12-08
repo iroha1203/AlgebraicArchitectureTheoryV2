@@ -89,7 +89,12 @@ archmap AppMap using App {
 
     // 1. Lock init
     let lock_out = cli(&ws, &["lock"]);
-    assert_eq!(parse_env(&lock_out)?.verdict, Verdict::Established, "lock={}", lock_out.stdout);
+    assert_eq!(
+        parse_env(&lock_out)?.verdict,
+        Verdict::Established,
+        "lock={}",
+        lock_out.stdout
+    );
 
     // 2. Verify without `complete Account` -> Undetermined (unobserved_dependency)
     //    and returned `--origin` command in `next_actions` works directly when executed.
@@ -116,7 +121,11 @@ archmap AppMap using App {
         }
         _ => false,
     });
-    assert!(has_valid_origin_flag, "next_actions={:?}", ver_uncov.next_actions);
+    assert!(
+        has_valid_origin_flag,
+        "next_actions={:?}",
+        ver_uncov.next_actions
+    );
 
     // 3. `archsig record --complete Account` -> now `verify` is Established
     let rec_comp = parse_env(&cli(
@@ -223,7 +232,12 @@ archmap AppMap using App {
         ],
     );
     let e_po = parse_env(&po_chg)?;
-    assert_eq!(e_po.verdict, Verdict::Established, "po_chg={}", po_chg.stdout);
+    assert_eq!(
+        e_po.verdict,
+        Verdict::Established,
+        "po_chg={}",
+        po_chg.stdout
+    );
     assert!(po_chg.stdout.contains("quantifier_hierarchy"));
 
     // 6. `compose --migrate` (equal-cost paths + protocol violation)
@@ -294,9 +308,7 @@ archmap AppMap using App {
     let ev_path = ws.root.join(cs_env.evidence_ref.as_deref().unwrap());
     let ev_text = fs::read_to_string(ev_path)?;
     let ev_wire = archsig_ir::json_wire::parse_wire_json(ev_text.as_bytes())?;
-    let or = ev_wire.as_obj("ev")?["certificates"]
-        .as_obj("c")?["open_repair"]
-        .as_obj("or")?;
+    let or = ev_wire.as_obj("ev")?["certificates"].as_obj("c")?["open_repair"].as_obj("or")?;
     assert!(
         or["closed_impossibility"].as_obj("ci")?["ambient_pullback_verified"]
             .as_bool("b")
@@ -332,7 +344,8 @@ archmap AppMap using App {
     ))?;
     assert_eq!(ver_after_rem.verdict, Verdict::Undetermined);
 
-    let batch_json = r#"[{"snapshot":"s1","origin":"sa","at":"src/main.rs:1-4","complete":"Account"}]"#;
+    let batch_json =
+        r#"[{"snapshot":"s1","origin":"sa","at":"src/main.rs:1-4","complete":"Account"}]"#;
     ws.write("batch_complete.json", batch_json)?;
     let batch_add = parse_env(&cli(
         &ws,
@@ -344,7 +357,11 @@ archmap AppMap using App {
             "batch_complete.json",
         ],
     ))?;
-    assert_eq!(batch_add.verdict, Verdict::Established, "batch_add={batch_add:?}");
+    assert_eq!(
+        batch_add.verdict,
+        Verdict::Established,
+        "batch_add={batch_add:?}"
+    );
     let ver_after_batch = parse_env(&cli(
         &ws,
         &[
@@ -369,7 +386,11 @@ archmap AppMap using App {
             "batch_complete_rem.json",
         ],
     ))?;
-    assert_eq!(batch_rem.verdict, Verdict::Established, "batch_rem={batch_rem:?}");
+    assert_eq!(
+        batch_rem.verdict,
+        Verdict::Established,
+        "batch_rem={batch_rem:?}"
+    );
     let ver_after_batch_rem = parse_env(&cli(
         &ws,
         &[
@@ -419,7 +440,11 @@ archmap AppMap using App {
             "Account",
         ],
     );
-    assert_eq!(bad_comp_trace.exit_code, 64, "bad_comp_trace={}", bad_comp_trace.stdout);
+    assert_eq!(
+        bad_comp_trace.exit_code, 64,
+        "bad_comp_trace={}",
+        bad_comp_trace.stdout
+    );
 
     Ok(())
 }

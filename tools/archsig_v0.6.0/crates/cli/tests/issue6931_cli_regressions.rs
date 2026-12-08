@@ -15,9 +15,7 @@ fn coupled_ws_files(patch5_x2_val: i64) -> (String, String, String) {
             "  entity P{i:02} \"p{i}\" {{ x0: Q \"x0\"; x1: Q \"x1\"; x2: Q \"x2\"; x3: Q \"x3\"; bnd: Q \"b\"; edge: Q \"e\"; }}"
         );
     }
-    schema.push_str(
-        "  entity Stage \"s\" { val: Z \"v\"; }\n}\n",
-    );
+    schema.push_str("  entity Stage \"s\" { val: Z \"v\"; }\n}\n");
 
     let mut law = String::from("law R12 using Cli12 {\n");
     for i in 0..12 {
@@ -127,7 +125,12 @@ fn e2e_issue6931_cli_dag_cache_byte_exact_and_migrate_lim1_refuted() -> TRes {
             "scope",
         ],
     );
-    assert_eq!(parse_env(&warm)?.verdict, Verdict::Established, "{}", warm.stdout);
+    assert_eq!(
+        parse_env(&warm)?.verdict,
+        Verdict::Established,
+        "{}",
+        warm.stdout
+    );
     let sub_dir = ws.root.join(".archsig/cache/subgraph");
     assert!(sub_dir.exists());
     assert!(std::fs::read_dir(&sub_dir)?.next().is_some());

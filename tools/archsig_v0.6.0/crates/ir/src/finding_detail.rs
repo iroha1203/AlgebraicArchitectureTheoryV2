@@ -271,9 +271,7 @@ fn opt_str_or_null(obj: &WireJsonObject, key: &str, code: &str) -> IrResult<()> 
 /// `Finding.detail` の `code` 別スキーマを実行時検証する（`results.md §2.3.1`）。
 pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
     let code = finding.code.as_str();
-    let obj = finding
-        .detail
-        .as_obj(&format!("Finding({code}).detail"))?;
+    let obj = finding.detail.as_obj(&format!("Finding({code}).detail"))?;
     if obj.is_empty() {
         return Err(IrError::invalid_envelope(format!(
             "finding `{code}` detail object must not be empty"

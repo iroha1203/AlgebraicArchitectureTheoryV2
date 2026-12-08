@@ -5,12 +5,12 @@ use crate::algebra::hitting_set::{
 };
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::visibility::{
     FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
     UnresolvedVisibilityCounterexample, VisibilityCounterexample, VisibilityOutcomeDetail,
     WeightedCompletionEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::visibility::{
     VisibilityTableCandidateKind, VisibilityTableCandidateSpec, VisibilityTablePatchSpec,
     VisibilityTableSharedSpec, VisibilityTableSpec,

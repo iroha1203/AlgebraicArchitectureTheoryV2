@@ -265,7 +265,10 @@ pub(crate) fn build_slot_components(
         let rep = dsu.find(idx);
         if mutable_reps.contains(&rep) {
             let tq = &snap.subjects[sid].type_qname;
-            mutable_reps_by_type.entry(tq.clone()).or_default().push(rep);
+            mutable_reps_by_type
+                .entry(tq.clone())
+                .or_default()
+                .push(rep);
         }
     }
 

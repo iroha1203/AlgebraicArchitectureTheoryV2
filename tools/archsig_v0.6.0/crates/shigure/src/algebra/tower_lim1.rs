@@ -74,7 +74,10 @@ pub struct TowerLim1Report {
 
 impl TowerLim1Report {
     pub fn is_obstructed(&self) -> bool {
-        matches!(self.lim1_status, TowerLim1Status::ObstructionDetected { .. })
+        matches!(
+            self.lim1_status,
+            TowerLim1Status::ObstructionDetected { .. }
+        )
     }
 
     pub fn to_json(&self) -> Json {
@@ -142,14 +145,8 @@ impl TowerLim1Report {
                     obj.insert(
                         "non_uniqueness_witness".into(),
                         Json::obj([
-                            (
-                                "branch_zero",
-                                Json::Arr(a.iter().map(Json::str).collect()),
-                            ),
-                            (
-                                "branch_alt",
-                                Json::Arr(b.iter().map(Json::str).collect()),
-                            ),
+                            ("branch_zero", Json::Arr(a.iter().map(Json::str).collect())),
+                            ("branch_alt", Json::Arr(b.iter().map(Json::str).collect())),
                         ]),
                     );
                 }
@@ -166,17 +163,11 @@ impl TowerLim1Report {
             } => {
                 obj.insert("status".into(), Json::str("lim1_obstruction_detected"));
                 obj.insert("prime".into(), Json::Nat(*prime));
-                obj.insert(
-                    "cech_torsion_order".into(),
-                    Json::Nat(*cech_torsion_order),
-                );
+                obj.insert("cech_torsion_order".into(), Json::Nat(*cech_torsion_order));
                 obj.insert("residue_class".into(), Json::str(residue_class));
                 obj.insert(
                     "cech_cover".into(),
-                    Json::Arr(vec![
-                        Json::str(&cech_cover.0),
-                        Json::str(&cech_cover.1),
-                    ]),
+                    Json::Arr(vec![Json::str(&cech_cover.0), Json::str(&cech_cover.1)]),
                 );
                 obj.insert(
                     "projection_vector".into(),
@@ -227,8 +218,9 @@ pub fn analyze_periodic_tower_lim1(
             finite_stage_witnesses_verified: false,
             mittag_leffler_holds: false,
             lim1_status: TowerLim1Status::Undetermined {
-                detail: "Thm 13.5 precondition failed: degreewise restriction maps are not surjective"
-                    .to_owned(),
+                detail:
+                    "Thm 13.5 precondition failed: degreewise restriction maps are not surjective"
+                        .to_owned(),
             },
             math_clauses: vec![MathClause::AatCh13Thm13Dot5],
         });
@@ -394,7 +386,9 @@ pub(super) fn i_minus_m<C: RingCoeff>(m: &[Vec<C>], d: usize, zero: &C) -> Vec<V
         .collect()
 }
 
-pub(super) fn convert_step_z(step: &TowerStepSpec) -> Result<(Vec<Vec<BigInt>>, Vec<BigInt>), AlgebraError> {
+pub(super) fn convert_step_z(
+    step: &TowerStepSpec,
+) -> Result<(Vec<Vec<BigInt>>, Vec<BigInt>), AlgebraError> {
     let conv_lit = |lit: &ScalarLit| -> Result<BigInt, AlgebraError> {
         match lit {
             ScalarLit::Z(n) => Ok(n.clone()),
@@ -421,11 +415,11 @@ fn convert_step_q(step: &TowerStepSpec) -> Result<(Vec<Vec<Rat>>, Vec<Rat>), Alg
     let conv_lit = |lit: &ScalarLit| -> Result<Rat, AlgebraError> {
         match lit {
             ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
-            ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()).ok_or_else(|| {
-                AlgebraError::OutOfScope {
+            ScalarLit::Q { num, den } => {
+                Rat::new(num.clone(), den.clone()).ok_or_else(|| AlgebraError::OutOfScope {
                     detail: "zero denominator in rational tower scalar".to_owned(),
-                }
-            }),
+                })
+            }
             ScalarLit::Fp { .. } => Err(AlgebraError::DomainMismatch {
                 expected: "Q".to_owned(),
                 actual: "Fp".to_owned(),
@@ -451,17 +445,11 @@ fn convert_step_fp(
 ) -> Result<(Vec<Vec<FpElem>>, Vec<FpElem>), AlgebraError> {
     let conv_lit = |lit: &ScalarLit| -> Result<FpElem, AlgebraError> {
         match lit {
-            ScalarLit::Z(n) => {
-                FpElem::new(n.clone(), p.clone()).ok_or(AlgebraError::InvalidPrimeModulus {
-                    modulus: p.clone(),
-                })
-            }
+            ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone())
+                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() }),
             ScalarLit::Fp { value, modulus } if modulus == p => {
-                FpElem::new(BigInt::from(value.clone()), p.clone()).ok_or(
-                    AlgebraError::InvalidPrimeModulus {
-                        modulus: p.clone(),
-                    },
-                )
+                FpElem::new(BigInt::from(value.clone()), p.clone())
+                    .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })
             }
             _ => Err(AlgebraError::DomainMismatch {
                 expected: format!("Fp({p})"),
@@ -504,9 +492,8 @@ fn analyze_field_tower_fp(
     limits: &ShigureLimits,
 ) -> Result<TowerLim1Report, AlgebraError> {
     let period = spec.period_steps.len();
-    let zero = FpElem::zero(p.clone()).ok_or_else(|| AlgebraError::InvalidPrimeModulus {
-        modulus: p.clone(),
-    })?;
+    let zero = FpElem::zero(p.clone())
+        .ok_or_else(|| AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
     let mut mats = Vec::with_capacity(period);
     let mut forcings = Vec::with_capacity(period);
     for st in &spec.period_steps {
@@ -556,52 +543,46 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
     for _ in 0..d {
         pow_d = mat_mul_ring(&pow_d, &m_per, d, zero, limits)?;
     }
-    let pow_d_zero = pow_d
-        .iter()
-        .all(|r| r.iter().all(|v| v.coeff_is_zero()));
+    let pow_d_zero = pow_d.iter().all(|r| r.iter().all(|v| v.coeff_is_zero()));
 
-    if let AffineSolutionField::Consistent {
-        particular,
-        kernel_basis,
-        ..
-    } = solve_affine_field(&i_minus, &a_per, d, zero)?
+    if let AffineSolutionField::Consistent { particular, .. } =
+        solve_affine_field(&i_minus, &a_per, d, zero)?
     {
-        let (cycle, ok) = verify_periodic_cycle(mats, forcings, &particular, d, zero, limits)?;
+        let (cycle, base_ok) = verify_periodic_cycle(mats, forcings, &particular, d, zero, limits)?;
         let periodic_fmt: Vec<Vec<String>> = cycle
             .iter()
             .map(|v| v.iter().map(ToString::to_string).collect())
             .collect();
-        let (det_stage, unique, non_uniq) = if let Some(kv) = kernel_basis.first() {
-            let tail0 = vec!["0".to_owned(); spec.free_tail_dim];
-            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
-            let mut b: Vec<String> = particular.iter().zip(kv).map(|(p, k)| p.add_ref(k).to_string()).collect();
-            a.extend(tail0.iter().cloned());
-            b.extend(tail0);
-            (None, false, Some((a, b)))
-        } else if spec.free_tail_dim > 0 {
+        let (det_stage, unique, non_uniq, verified) = if spec.free_tail_dim > 0 {
             let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
             let mut b = a.clone();
             a.extend(vec!["0".to_owned(); spec.free_tail_dim]);
             b.extend(vec!["1".to_owned(); spec.free_tail_dim]);
-            (None, false, Some((a, b)))
-        } else if steps_invertible || pow_d_zero {
-            (Some(0), true, None)
+            let witness_ok = verify_non_uniqueness_witness(&a, &b, d, spec.free_tail_dim, base_ok);
+            (None, false, Some((a, b)), witness_ok)
         } else {
-            // 有限次元体上で pow_d != 0 => 像 W = im(M_per^d) 上で同型、非自明斉次拡張が構成可能
-            let nonzero_col = (0..d)
-                .find(|&c| (0..d).any(|r| !pow_d[r][c].coeff_is_zero()))
-                .ok_or_else(|| AlgebraError::OutOfScope {
-                    detail: "pow_d non-zero check inconsistent".to_owned(),
-                })?;
-            let w_vec: Vec<C> = (0..d).map(|r| pow_d[r][nonzero_col].clone()).collect();
-            let step_shift = mat_vec_ring(&m_per, &w_vec, zero, limits)?;
-            let a: Vec<String> = particular.iter().map(ToString::to_string).collect();
-            let b: Vec<String> = particular
-                .iter()
-                .zip(&step_shift)
-                .map(|(p, s)| p.add_ref(s).to_string())
-                .collect();
-            (None, false, Some((a, b)))
+            let unique_cert = steps_invertible
+                || pow_d_zero
+                || verify_fitting_stable_image_injective_field(&m_per, d, zero, limits)?;
+            if unique_cert {
+                (Some(0), true, None, base_ok && unique_cert)
+            } else {
+                return Ok(TowerLim1Report {
+                    domain,
+                    stage_dim: d,
+                    period,
+                    degreewise_surjective: true,
+                    finite_stages_checked: stages_checked,
+                    finite_stages_solvable: finite_ok,
+                    finite_stage_witnesses_verified: finite_verified,
+                    mittag_leffler_holds: true,
+                    lim1_status: TowerLim1Status::Undetermined {
+                        detail: "periodic solution found but unique extension from stage 0 could not be certified"
+                            .to_owned(),
+                    },
+                    math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
+                });
+            }
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
         clauses.push(if unique {
@@ -623,7 +604,7 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
                 finite_determination_stage: det_stage,
                 unique_global_extension: unique,
                 non_uniqueness_witness: non_uniq,
-                verified: ok,
+                verified,
             },
             math_clauses: clauses,
         });
@@ -686,6 +667,53 @@ fn verify_forward_field_period<C: FieldCoeff>(
     Ok(true)
 }
 
+/// 非一意性の witness が「同じ有限段（本体座標 `0..stage_dim`）で一致し、
+/// 以降の自由末尾座標（`stage_dim..`）で分岐する」ことを独立に検算する。
+pub(super) fn verify_non_uniqueness_witness(
+    branch_zero: &[String],
+    branch_alt: &[String],
+    stage_dim: usize,
+    free_tail_dim: usize,
+    base_verified: bool,
+) -> bool {
+    base_verified
+        && free_tail_dim > 0
+        && branch_zero.len() == stage_dim + free_tail_dim
+        && branch_alt.len() == stage_dim + free_tail_dim
+        && branch_zero[..stage_dim] == branch_alt[..stage_dim]
+        && branch_zero[stage_dim..] != branch_alt[stage_dim..]
+}
+
+/// 有限次元体上の Fitting 分解により $W = \operatorname{im}(M_{\text{per}}^d)$ 上で
+/// $M_{\text{per}}|_W$ が単射であること（$\operatorname{rank}(M_{\text{per}}^{d+1}) = \operatorname{rank}(M_{\text{per}}^d)$）を検算する。
+/// これにより `free_tail_dim == 0` の任意の大域解は第 0 段の値から一意に延長される。
+pub(super) fn verify_fitting_stable_image_injective_field<C: FieldCoeff>(
+    m_per: &[Vec<C>],
+    d: usize,
+    zero: &C,
+    limits: &ShigureLimits,
+) -> Result<bool, AlgebraError> {
+    let mut pow_d = identity_mat_ring(d, zero);
+    for _ in 0..d {
+        pow_d = mat_mul_ring(&pow_d, m_per, d, zero, limits)?;
+    }
+    let pow_d1 = mat_mul_ring(&pow_d, m_per, d, zero, limits)?;
+    let zeros_rhs = vec![zero.zero_like(); d];
+    let rank_d = match solve_affine_field(&pow_d, &zeros_rhs, d, zero)? {
+        AffineSolutionField::Consistent { kernel_basis, .. } => {
+            d.saturating_sub(kernel_basis.len())
+        }
+        AffineSolutionField::Inconsistent { .. } => return Ok(false),
+    };
+    let rank_d1 = match solve_affine_field(&pow_d1, &zeros_rhs, d, zero)? {
+        AffineSolutionField::Consistent { kernel_basis, .. } => {
+            d.saturating_sub(kernel_basis.len())
+        }
+        AffineSolutionField::Inconsistent { .. } => return Ok(false),
+    };
+    Ok(rank_d == rank_d1)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn unimodular_nonperiodic_report(
     domain: CoeffDomain,
@@ -698,11 +726,16 @@ pub(super) fn unimodular_nonperiodic_report(
     det_stage: Option<usize>,
     free_tail_dim: usize,
 ) -> TowerLim1Report {
+    let base_ok = forward_verified && finite_stage_witnesses_verified;
     let non_uniqueness_witness = det_stage.is_none().then(|| {
         let mut b = vec!["0".to_owned(); stage_dim];
         b.extend(vec!["1".to_owned(); free_tail_dim]);
         (vec!["0".to_owned(); stage_dim + free_tail_dim], b)
     });
+    let verified = match &non_uniqueness_witness {
+        Some((a, b)) => verify_non_uniqueness_witness(a, b, stage_dim, free_tail_dim, base_ok),
+        None => base_ok,
+    };
     TowerLim1Report {
         domain,
         stage_dim,
@@ -717,7 +750,7 @@ pub(super) fn unimodular_nonperiodic_report(
             finite_determination_stage: det_stage,
             unique_global_extension: det_stage.is_some(),
             non_uniqueness_witness,
-            verified: forward_verified && finite_stage_witnesses_verified,
+            verified,
         },
         math_clauses: vec![
             MathClause::AatCh13Thm13Dot5,

@@ -1,11 +1,11 @@
 //! 第16章 §16.12・付録 C の厳密整数・有理数線形代数・Faddeev–LeVerrier・素数冪分解・CRT 核。
 
 use super::open_repair::map_algebra_err;
-use crate::limits::ShigureLimitsExt;
 use crate::ShigureLimits;
 use crate::algebra::artin::rref_field;
 use crate::algebra::scalar::{Rat, RingCoeff};
 use crate::ir::result::SilenceReason;
+use crate::limits::ShigureLimitsExt;
 use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;

@@ -325,7 +325,10 @@ pub(crate) fn check_interpretation(
                     files,
                     w.span,
                     "type_mismatch",
-                    format!("branch `where` condition must be `Bool`, found `{:?}`", w_typed.ty),
+                    format!(
+                        "branch `where` condition must be `Bool`, found `{:?}`",
+                        w_typed.ty
+                    ),
                 ));
             }
             Some(w_typed)
@@ -534,7 +537,8 @@ pub(super) fn apply_assigns(
         let orig_id = a.by_origin.as_deref().unwrap_or(ctx.def_orig);
         let orig = require_origin(orig_id, ctx.origins, a.span, ctx.files)?;
         check_observed_snapshot_origin(ctx.snap_mode, orig, a.span, ctx.files)?;
-        let field_uses_container_anchor = a.by_origin.as_deref().is_none_or(|id| id == ctx.def_orig);
+        let field_uses_container_anchor =
+            a.by_origin.as_deref().is_none_or(|id| id == ctx.def_orig);
         let eff_anchor = a
             .anchor
             .clone()

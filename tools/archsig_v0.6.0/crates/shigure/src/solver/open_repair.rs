@@ -9,8 +9,8 @@ use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::change::PointDomain;
 use crate::ir::open_repair::CheckedOpenRepairTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::open_repair::OpenRepairOutcomeDetail;
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
 

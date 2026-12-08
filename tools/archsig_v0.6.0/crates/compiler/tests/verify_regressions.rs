@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{VerifyRequest, compile_and_run_verify};
@@ -13,6 +12,7 @@ use archsig_ir::{
     UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
 use archsig_lang::error::LangExitKind;
+use common::{TempDir, compile_inline};
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
 use std::path::Path;

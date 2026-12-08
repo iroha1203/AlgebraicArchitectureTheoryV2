@@ -2,7 +2,9 @@
 //! $H^2(H, K)$ 群切断リフト検証（AAT 第9章 定理 9.12・系 9.13・命題 9.14/9.15・定理 9.23）。
 
 use crate::compose::tower_lim1::shigure_json_to_wire;
-use crate::compose::{ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir};
+use crate::compose::{
+    ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir,
+};
 use crate::inv_support::entity_matches_qname;
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::shigure_bridge::{
@@ -214,8 +216,9 @@ pub(crate) fn run_compose_holonomy_symmetry(
                     bounded: false,
                     vacuously_true_empty_fiber: false,
                     reevaluation_verified: report.verified,
-                    caveat: "exact finite holonomy and H^2 group section check over reversible protocol"
-                        .to_owned(),
+                    caveat:
+                        "exact finite holonomy and H^2 group section check over reversible protocol"
+                            .to_owned(),
                     applicability_checks: checks,
                     certificates: certs,
                     reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(report.verified))]),
@@ -247,7 +250,8 @@ pub(crate) fn check_compose_holonomy_symmetry(
         return Ok(HolonomyCheckOutcome::None);
     }
 
-    let (spec, locations) = match extract_reversible_protocol_from_corrs(ctx, &corrs, snapshot_ids) {
+    let (spec, locations) = match extract_reversible_protocol_from_corrs(ctx, &corrs, snapshot_ids)
+    {
         Ok(Ok(s)) => s,
         Ok(Err(outcome)) => return Ok(outcome),
         Err(EvalError::Interrupted { signal, detail }) => {
@@ -264,7 +268,9 @@ pub(crate) fn check_compose_holonomy_symmetry(
     };
 
     let limits = ctx.ir.limits.clone();
-    match run_shigure_guarded(ctx.ir, ctx.control, || analyze_holonomy_and_h2(&spec, &limits)) {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
+        analyze_holonomy_and_h2(&spec, &limits)
+    }) {
         Ok(Ok(report)) => {
             if !report.verified {
                 return Ok(HolonomyCheckOutcome::Undetermined {
@@ -390,7 +396,8 @@ fn extract_reversible_protocol_from_corrs(
     ctx: &CompileCtx<'_>,
     corrs: &[&IrCorrespondence],
     snapshot_ids: &[String],
-) -> Result<Result<(ReversibleProtocolSpec, Vec<SourceLocation>), HolonomyCheckOutcome>, EvalError> {
+) -> Result<Result<(ReversibleProtocolSpec, Vec<SourceLocation>), HolonomyCheckOutcome>, EvalError>
+{
     let mut allowed: Option<BTreeSet<String>> = None;
     let mut sym_clauses: Vec<(&str, &str, &[archsig_ir::IrSymRule])> = Vec::new();
     for c in corrs {
@@ -603,7 +610,10 @@ fn extract_reversible_protocol_from_corrs(
                     let Some(nv_raw) = next_full.get(&v_field) else {
                         return Ok(Err(HolonomyCheckOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!("operation `{}` erased vertex field `{v_field}`", op.name),
+                            detail: format!(
+                                "operation `{}` erased vertex field `{v_field}`",
+                                op.name
+                            ),
                             missing_slots: Vec::new(),
                         }));
                     };
@@ -620,7 +630,9 @@ fn extract_reversible_protocol_from_corrs(
                         if node_states.len() > max_pts {
                             return Err(EvalError::undetermined(
                                 UndeterminedCode::ResourceLimitExceeded,
-                                format!("protocol fiber closure exceeded max_enum_points ({max_pts})"),
+                                format!(
+                                    "protocol fiber closure exceeded max_enum_points ({max_pts})"
+                                ),
                             ));
                         }
                         q.push_back((nvi, next_full));
@@ -689,7 +701,10 @@ fn extract_reversible_protocol_from_corrs(
                     {
                         return Ok(Err(HolonomyCheckOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!("op `{}` acts across multiple source vertices", op.name),
+                            detail: format!(
+                                "op `{}` acts across multiple source vertices",
+                                op.name
+                            ),
                             missing_slots: Vec::new(),
                         }));
                     }
@@ -699,7 +714,10 @@ fn extract_reversible_protocol_from_corrs(
                     {
                         return Ok(Err(HolonomyCheckOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
-                            detail: format!("op `{}` targets multiple destination vertices", op.name),
+                            detail: format!(
+                                "op `{}` targets multiple destination vertices",
+                                op.name
+                            ),
                             missing_slots: Vec::new(),
                         }));
                     }
@@ -711,14 +729,21 @@ fn extract_reversible_protocol_from_corrs(
         let (Some(src), Some(dst)) = (src_opt, dst_opt) else {
             return Ok(Err(HolonomyCheckOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!("edge `{}` is never enabled on extracted protocol fibers", edge_names[ei]),
+                detail: format!(
+                    "edge `{}` is never enabled on extracted protocol fibers",
+                    edge_names[ei]
+                ),
                 missing_slots: Vec::new(),
             }));
         };
-        if mapping.len() != fibers_map[src].len() || fibers_map[dst].len() != fibers_map[src].len() {
+        if mapping.len() != fibers_map[src].len() || fibers_map[dst].len() != fibers_map[src].len()
+        {
             return Ok(Err(HolonomyCheckOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!("edge `{}` is not total over source vertex fiber", edge_names[ei]),
+                detail: format!(
+                    "edge `{}` is not total over source vertex fiber",
+                    edge_names[ei]
+                ),
                 missing_slots: Vec::new(),
             }));
         }

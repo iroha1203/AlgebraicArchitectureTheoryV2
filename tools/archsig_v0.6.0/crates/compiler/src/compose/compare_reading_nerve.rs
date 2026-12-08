@@ -886,13 +886,7 @@ fn eval_inv_violation_on_snap(
             }),
         )]);
         let mut tr = EvalTrace::default();
-        match eval_guarded_formula(
-            &ectx,
-            inv.when_expr.as_ref(),
-            &inv.body,
-            &env,
-            &mut tr,
-        ) {
+        match eval_guarded_formula(&ectx, inv.when_expr.as_ref(), &inv.body, &env, &mut tr) {
             Ok(EvalVal::Known(IrValue::Bool(true))) => {}
             Ok(EvalVal::Known(IrValue::Bool(false))) => return SnapViolation::Count(1),
             Ok(EvalVal::Unknown { missing_slots }) => {

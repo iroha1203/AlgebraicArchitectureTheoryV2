@@ -4,8 +4,9 @@ use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
 };
 use crate::solve::algebraic_finalize::{
-    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs, finalize_candidates_established,
-    finalize_refuted_with_diagnosis, finalize_silence, handle_alg_error,
+    DomainDispatchCtx, EstablishedArgs, RefutedDiagArgs, SilenceArgs,
+    finalize_candidates_established, finalize_refuted_with_diagnosis, finalize_silence,
+    handle_alg_error,
 };
 use crate::solve::ariadne_cache::AriadneCoeff;
 use crate::solve::ariadne_solve::{EdgeVarShift, PreparedAriadne};
@@ -19,7 +20,9 @@ use archsig_shigure::algebra::ariadne::{
     AriadneTreeResult, recover_global_kernel_basis, recover_global_solution,
     verify_ariadne_global_solution,
 };
-use archsig_shigure::algebra::ariadne_dual::{AriadneDualClassification, compute_dual_minimal_scopes};
+use archsig_shigure::algebra::ariadne_dual::{
+    AriadneDualClassification, compute_dual_minimal_scopes,
+};
 use archsig_shigure::algebra::artin::{AffineSolutionField, solve_affine_field};
 use archsig_shigure::algebra::scalar::RingCoeff;
 use archsig_shigure::ir::provenance::MathClause;
@@ -35,31 +38,32 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
     from_optimize_scope: bool,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let total_vars = prep.var_names.len();
-    let cls = match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, || {
-        compute_dual_minimal_scopes(
-            &prep.patches,
-            tree_res,
-            &prep.candidate_vars,
-            total_vars,
-            zero,
-            limits,
-        )
-    }) {
-        Ok(Ok(c)) => c,
-        Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
-        Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                dctx.ctx,
-                "solve",
-                dctx.canon,
-                signal,
-                detail,
-                vec![BackendKind::ShigureSolve],
-                dctx.inputs_doc.clone(),
-            );
-        }
-        Err(e) => return Err(eval_err_to_ir(e)),
-    };
+    let cls =
+        match crate::shigure_bridge::run_shigure_guarded(dctx.ctx.ir, dctx.ctx.control, || {
+            compute_dual_minimal_scopes(
+                &prep.patches,
+                tree_res,
+                &prep.candidate_vars,
+                total_vars,
+                zero,
+                limits,
+            )
+        }) {
+            Ok(Ok(c)) => c,
+            Ok(Err(e)) => return handle_alg_error(dctx, BackendKind::ShigureSolve, e),
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return finalize_interrupted(
+                    dctx.ctx,
+                    "solve",
+                    dctx.canon,
+                    signal,
+                    detail,
+                    vec![BackendKind::ShigureSolve],
+                    dctx.inputs_doc.clone(),
+                );
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
 
     let cert_json = ariadne_cert_json(prep, tree_res, Some(&cls));
     let mut certs = BTreeMap::new();
@@ -158,7 +162,11 @@ pub(super) fn finish_dual_scope_classification<C: AriadneCoeff>(
                 "scope_cost".to_owned(),
                 WireJson::Str(entry.cost.clone().unwrap_or_else(|| "0".to_owned())),
             );
-            entry.label = format!("{} (cost={})", scope_id, entry.cost.as_deref().unwrap_or("0"));
+            entry.label = format!(
+                "{} (cost={})",
+                scope_id,
+                entry.cost.as_deref().unwrap_or("0")
+            );
         }
         cands.push(entry);
     }
@@ -238,7 +246,10 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     _limits: &archsig_shigure::limits::ShigureLimits,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut certs = BTreeMap::new();
-    certs.insert("ariadne".to_owned(), ariadne_cert_json(prep, tree_res, None));
+    certs.insert(
+        "ariadne".to_owned(),
+        ariadne_cert_json(prep, tree_res, None),
+    );
     if tree_res.root_inconsistent {
         return finalize_refuted_with_diagnosis(
             dctx,
@@ -259,10 +270,19 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
     }
 
     let r_n = tree_res.root_vars.len();
-    let r_mat: Vec<Vec<C>> = tree_res.root_equations.iter().map(|(r, _)| r.clone()).collect();
-    let r_rhs: Vec<C> = tree_res.root_equations.iter().map(|(_, b)| b.clone()).collect();
-    let root_sol = solve_affine_field(&r_mat, &r_rhs, r_n, zero)
-        .map_err(|e| eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e)))?;
+    let r_mat: Vec<Vec<C>> = tree_res
+        .root_equations
+        .iter()
+        .map(|(r, _)| r.clone())
+        .collect();
+    let r_rhs: Vec<C> = tree_res
+        .root_equations
+        .iter()
+        .map(|(_, b)| b.clone())
+        .collect();
+    let root_sol = solve_affine_field(&r_mat, &r_rhs, r_n, zero).map_err(|e| {
+        eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
+    })?;
 
     match root_sol {
         AffineSolutionField::Inconsistent { .. } => finalize_refuted_with_diagnosis(
@@ -287,10 +307,14 @@ pub(super) fn finish_plain_ariadne_solve<C: AriadneCoeff>(
             ..
         } => {
             let total = prep.var_names.len();
-            let g_part = recover_global_solution(tree_res, total, &particular, zero)
-                .map_err(|e| eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e)))?;
-            let g_ker = recover_global_kernel_basis(tree_res, total, &kernel_basis, zero)
-                .map_err(|e| eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e)))?;
+            let g_part =
+                recover_global_solution(tree_res, total, &particular, zero).map_err(|e| {
+                    eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
+                })?;
+            let g_ker =
+                recover_global_kernel_basis(tree_res, total, &kernel_basis, zero).map_err(|e| {
+                    eval_err_to_ir(crate::solve::algebraic_finalize::algebra_err_to_eval_err(e))
+                })?;
             if !verify_ariadne_global_solution(&prep.patches, &g_part, zero) {
                 return finalize_silence(SilenceArgs {
                     ctx: dctx.ctx,

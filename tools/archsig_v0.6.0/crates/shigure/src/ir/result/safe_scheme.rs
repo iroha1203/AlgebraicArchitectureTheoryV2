@@ -268,7 +268,10 @@ impl SafeSchemeOutcomeDetail {
         if !self.control_location_ideals.is_empty() {
             let mut loc_obj = JsonObject::new();
             for (loc_id, gens) in &self.control_location_ideals {
-                loc_obj.insert(loc_id.clone(), Json::Arr(gens.iter().map(Json::str).collect()));
+                loc_obj.insert(
+                    loc_id.clone(),
+                    Json::Arr(gens.iter().map(Json::str).collect()),
+                );
             }
             obj.insert("control_location_ideals".into(), Json::Obj(loc_obj));
         }

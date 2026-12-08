@@ -184,9 +184,8 @@ fn run_interaction_diagnosis(
 ) -> Result<(), EvalError> {
     if input.has_open_conditions {
         if let Err(reason) = require_closed_for_interaction(true) {
-            out.certificates.insert(
-                "interaction".to_owned(),
-                reason.to_json());
+            out.certificates
+                .insert("interaction".to_owned(), reason.to_json());
             if input.explicit_diagnose {
                 out.findings.push(Finding {
                     id: "f_diag_open_inter".to_owned(),

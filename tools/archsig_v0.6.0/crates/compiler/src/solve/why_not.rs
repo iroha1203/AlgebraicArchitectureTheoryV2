@@ -58,10 +58,7 @@ pub(crate) fn run_solve_why_not(
     ]);
 
     let snap = ctx.ir.object_model.snapshots.get(snap_id).ok_or_else(|| {
-        IrError::invalid(
-            "unknown_snapshot",
-            format!("unknown snapshot `{snap_id}`"),
-        )
+        IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
     })?;
 
     let mut norm_assigns = Vec::with_capacity(req.why_not.len());
@@ -161,15 +158,7 @@ pub(crate) fn run_solve_why_not(
             None
         }
         Err(EvalError::Interrupted { signal, detail }) => {
-            return finalize_interrupted(
-                ctx,
-                "solve",
-                canon,
-                signal,
-                detail,
-                backends,
-                inputs_doc,
-            );
+            return finalize_interrupted(ctx, "solve", canon, signal, detail, backends, inputs_doc);
         }
         Err(EvalError::Undetermined {
             code,
@@ -225,17 +214,14 @@ pub(crate) fn run_solve_why_not(
             }
             continue;
         }
-        if !is_alg
-            && let Some(info) = &slot_info_opt
-        {
+        if !is_alg && let Some(info) = &slot_info_opt {
             if let Some(allowed) = info.allow_domains.get(&key) {
                 let in_range = a
                     .value
                     .as_ref()
                     .is_some_and(|v| allowed.iter().any(|av| values_equal(av, v)));
                 if !in_range {
-                    let allowed_strs: Vec<String> =
-                        allowed.iter().map(format_ir_value).collect();
+                    let allowed_strs: Vec<String> = allowed.iter().map(format_ir_value).collect();
                     let assigned_s = display_opt_val(a.value.as_ref());
                     let msg = format!(
                         "assignment `{}.{}` = {} is outside finite `allow` domain [{}]",
@@ -404,7 +390,8 @@ pub(crate) fn run_solve_why_not(
                     }
                     AlgReachability::Undetermined { code, detail } => {
                         if code == UndeterminedCode::ResourceLimitExceeded {
-                            next_actions.extend(build_limit_actions_from_code(ctx.ir, code, &detail));
+                            next_actions
+                                .extend(build_limit_actions_from_code(ctx.ir, code, &detail));
                         }
                         undet_findings.push(make_undetermined_finding(
                             "f_whynot_alg_undet",
@@ -416,13 +403,7 @@ pub(crate) fn run_solve_why_not(
                     }
                     AlgReachability::Interrupted { signal, detail } => {
                         return finalize_interrupted(
-                            ctx,
-                            "solve",
-                            canon,
-                            signal,
-                            detail,
-                            backends,
-                            inputs_doc,
+                            ctx, "solve", canon, signal, detail, backends, inputs_doc,
                         );
                     }
                 }
@@ -430,13 +411,7 @@ pub(crate) fn run_solve_why_not(
             }
             SolveLowerOutcome::Interrupted { signal, detail } => {
                 return finalize_interrupted(
-                    ctx,
-                    "solve",
-                    canon,
-                    signal,
-                    detail,
-                    backends,
-                    inputs_doc,
+                    ctx, "solve", canon, signal, detail, backends, inputs_doc,
                 );
             }
             SolveLowerOutcome::Undetermined {
@@ -542,7 +517,9 @@ pub(crate) fn run_solve_why_not(
         lowered_prob.as_ref().map(|p| p.active_targets.clone()),
     ) {
         (Some(t), _) | (None, Some(t)) => t,
-        (None, None) => collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?,
+        (None, None) => {
+            collect_effective_targets(ctx.ir, ch, &req.targets).map_err(eval_err_to_ir)?
+        }
     };
 
     let eval_res = evaluate_invariants(

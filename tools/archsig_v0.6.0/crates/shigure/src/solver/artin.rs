@@ -10,11 +10,11 @@ use crate::algebra::syzygy::{FieldCoeff, compute_syzygies_field, ideal_membershi
 use crate::ir::artin::{ArtinTaskSpec, AuxiliaryDefSpec, BaseChangeSpec, CheckedArtinTask};
 use crate::ir::change::{NamedPoly, PointDomain};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::deformation_artin::{
     ArtinCompositionResult, ArtinOutcomeDetail, NilpotentBaseChangeResult,
     UniversalObstructionSummary,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::artin_z::ZArtinBackend;
 use crate::solver::lift_backend::{FieldRingAdapter, FpFieldAdapter, QFieldAdapter};

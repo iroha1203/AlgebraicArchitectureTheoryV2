@@ -478,7 +478,11 @@ fn finalize_needed_outcome(
                 canonical_args,
                 signal,
                 det,
-                vec![BackendKind::Needed, BackendKind::Observe, BackendKind::Partial],
+                vec![
+                    BackendKind::Needed,
+                    BackendKind::Observe,
+                    BackendKind::Partial,
+                ],
                 inputs_doc,
             );
         }

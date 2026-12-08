@@ -122,15 +122,23 @@ mod tests_diagram_extra;
 #[cfg(test)]
 mod tests_extra;
 #[cfg(test)]
+mod tests_family_audit_regressions;
+#[cfg(test)]
+mod tests_family_chevalley_regressions;
+#[cfg(test)]
+mod tests_family_existential_regressions;
+#[cfg(test)]
+mod tests_family_observation_regressions;
+#[cfg(test)]
 mod tests_hankel;
 #[cfg(test)]
 mod tests_int_obs;
 #[cfg(test)]
 mod tests_lift;
 #[cfg(test)]
-mod tests_lift_extra;
-#[cfg(test)]
 mod tests_lift_boundary_regressions;
+#[cfg(test)]
+mod tests_lift_extra;
 #[cfg(test)]
 mod tests_migration_plan;
 #[cfg(test)]
@@ -153,14 +161,6 @@ mod tests_partial_open;
 mod tests_path;
 #[cfg(test)]
 mod tests_path_extra;
-#[cfg(test)]
-mod tests_family_audit_regressions;
-#[cfg(test)]
-mod tests_family_chevalley_regressions;
-#[cfg(test)]
-mod tests_family_existential_regressions;
-#[cfg(test)]
-mod tests_family_observation_regressions;
 #[cfg(test)]
 mod tests_regressions;
 #[cfg(test)]

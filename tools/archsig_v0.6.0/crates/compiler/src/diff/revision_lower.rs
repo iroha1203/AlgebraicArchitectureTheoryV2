@@ -5,8 +5,8 @@ use crate::inv_support::{
     DepAnalysisMode, InvSupportInfo, analyze_invariant_support, entity_matches_qname,
     field_matches_support_set, subject_matches_inv,
 };
-use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::poly_lower::{PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row};
+use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::scalar_to_ir_value;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};

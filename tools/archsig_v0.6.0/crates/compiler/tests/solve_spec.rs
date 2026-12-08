@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -13,6 +12,7 @@ use archsig_ir::{
     lower_bundle, resolve_exit_code,
 };
 use archsig_lang::check::load_workspace;
+use common::{TempDir, compile_inline};
 use std::path::Path;
 use std::time::Duration;
 

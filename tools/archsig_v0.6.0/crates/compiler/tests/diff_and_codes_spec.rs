@@ -3,19 +3,19 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
-use archsig_ir::WireJsonExt;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, SolveRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_solve, compile_and_run_triage, stale_anchors_from_lock_report,
 };
+use archsig_ir::WireJsonExt;
 use archsig_ir::{
-    BackendKind, FindingKind, InterruptKind, SourceFreshness, UndeterminedCode,
-    UnifiedIr, Verdict, WireJson, resolve_exit_code,
+    BackendKind, FindingKind, InterruptKind, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict,
+    WireJson, resolve_exit_code,
 };
 use archsig_lang::lock::{AnchorCheckEntry, AnchorStatus, LockCheckReport};
+use common::{TempDir, compile_inline};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;

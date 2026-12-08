@@ -181,7 +181,12 @@ fn shape_target(shape: InvShape) -> &'static str {
     }
 }
 
-fn build_snapshot_body(rng: &mut SplitMix64, snap_name: &str, pairs: usize, with_missing: bool) -> String {
+fn build_snapshot_body(
+    rng: &mut SplitMix64,
+    snap_name: &str,
+    pairs: usize,
+    with_missing: bool,
+) -> String {
     let mut lines = Vec::new();
     let thr = [0, 5][rng.pick(2)];
     lines.push(format!("    subject cfg0: Config {{ thr = {thr}; }}"));
@@ -319,7 +324,9 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 } else {
                     "@s1/p1"
                 };
-                cands.push(format!("    candidate {target_ch}.parent = {ref_target} by o3;"));
+                cands.push(format!(
+                    "    candidate {target_ch}.parent = {ref_target} by o3;"
+                ));
             }
             let map = format!(
                 "archmap M using OracleSch {{\n  origin o1 observed via runtime_observation @ \"o.rs:1\";\n  origin o2 proposed via llm_candidate @ \"o.rs:2\";\n  origin o3 proposed via static_analysis @ \"o.rs:3\";\n  snapshot s1 by o1 {{\n{body}\n{}\n  }}\n}}\n",
@@ -342,14 +349,14 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
             };
             let (env_p, ev_p) =
                 compile_and_run_triage_with_dep_mode(&ctx, &req, 1, DepAnalysisMode::Pruned)
-                    .unwrap_or_else(|e| panic!("case {case_idx} ({target}) Pruned triage err: {e}"));
-            let (env_o, ev_o) = compile_and_run_triage_with_dep_mode(
-                &ctx,
-                &req,
-                1,
-                DepAnalysisMode::NaiveOracle,
-            )
-            .unwrap_or_else(|e| panic!("case {case_idx} ({target}) Oracle triage err: {e}"));
+                    .unwrap_or_else(|e| {
+                        panic!("case {case_idx} ({target}) Pruned triage err: {e}")
+                    });
+            let (env_o, ev_o) =
+                compile_and_run_triage_with_dep_mode(&ctx, &req, 1, DepAnalysisMode::NaiveOracle)
+                    .unwrap_or_else(|e| {
+                        panic!("case {case_idx} ({target}) Oracle triage err: {e}")
+                    });
 
             assert_eq!(
                 env_p.verdict, env_o.verdict,

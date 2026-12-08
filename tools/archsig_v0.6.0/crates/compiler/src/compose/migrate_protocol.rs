@@ -8,6 +8,7 @@ use archsig_common::control::Signal;
 use archsig_eval::EvalError;
 use archsig_ir::{IrMigration, IrMigrationClause, IrOperation, IrResult, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
+use archsig_lang::typed::{TypedExpr, TypedExprKind};
 use archsig_shigure::ir::change::{ChangeSpec, ParamDecl};
 use archsig_shigure::ir::morphism::MorphismDirection;
 use archsig_shigure::ir::path::{
@@ -18,10 +19,12 @@ use archsig_shigure::ir::presentation::{
     StateComparison, StateLaw, TranslatedStep, TranslatedWord, WordTranslation,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::result::{SolverOutcome, Verdict as ShVerdict};
+use archsig_shigure::ir::result::morphism_flow::{
+    PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
+};
+use archsig_shigure::ir::result::{SolverDetail, SolverOutcome, Verdict as ShVerdict};
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
 use archsig_shigure::solve_path_task;
-use archsig_lang::typed::{TypedExpr, TypedExprKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct MigrateProtocolOutcome {
@@ -30,6 +33,9 @@ pub(crate) struct MigrateProtocolOutcome {
     pub(crate) direct_switch_rejected: bool,
     pub(crate) has_direct_declared: bool,
     pub(crate) rejected_direct_step_ids: BTreeSet<String>,
+    pub(crate) valid_step_sequences: Vec<Vec<String>>,
+    pub(crate) valid_step_ids: BTreeSet<String>,
+    pub(crate) rejected_step_sequences: BTreeSet<Vec<String>>,
     pub(crate) checked_lengths: Vec<usize>,
 }
 
@@ -60,6 +66,7 @@ pub(crate) fn run_migrate_protocol(
     start_phase_opt: Option<&str>,
     end_phase_opt: Option<&str>,
     eff_max_steps: usize,
+    width_excluded_steps: &BTreeSet<String>,
 ) -> IrResult<MigrateProtoExec> {
     let mut phases: Vec<ProtoPhaseInfo> = Vec::new();
     let mut steps: Vec<ProtoStepInfo> = Vec::new();
@@ -137,10 +144,7 @@ pub(crate) fn run_migrate_protocol(
         }
     }
     for cl in &mig.clauses {
-        if let IrMigrationClause::Step {
-            via, changes, ..
-        } = cl
-        {
+        if let IrMigrationClause::Step { via, changes, .. } = cl {
             for (target, _, f) in changes {
                 let canonical_ep =
                     resolve_mig_param(target, None, &entity_params, &mig_param_by_type);
@@ -152,12 +156,8 @@ pub(crate) fn run_migrate_protocol(
                 let op_param_tys = map_param_types(&op.params);
                 for pa in &op.post_assigns {
                     let op_ty = op_param_tys.get(pa.target.as_str()).copied();
-                    let canonical_ep = resolve_mig_param(
-                        &pa.target,
-                        op_ty,
-                        &entity_params,
-                        &mig_param_by_type,
-                    );
+                    let canonical_ep =
+                        resolve_mig_param(&pa.target, op_ty, &entity_params, &mig_param_by_type);
                     reg_coord(&canonical_ep, &pa.field);
                 }
                 if let Some(w) = &op.when_expr {
@@ -165,12 +165,8 @@ pub(crate) fn run_migrate_protocol(
                     collect_param_field_pairs(w, &mut pairs);
                     for (op_ep, f) in pairs {
                         let op_ty = op_param_tys.get(op_ep.as_str()).copied();
-                        let canonical_ep = resolve_mig_param(
-                            &op_ep,
-                            op_ty,
-                            &entity_params,
-                            &mig_param_by_type,
-                        );
+                        let canonical_ep =
+                            resolve_mig_param(&op_ep, op_ty, &entity_params, &mig_param_by_type);
                         reg_coord(&canonical_ep, &f);
                     }
                 }
@@ -267,7 +263,21 @@ pub(crate) fn run_migrate_protocol(
 
     let mut ops_declared: Vec<OperationDecl> = Vec::new();
     let mut allowed_ops: Vec<String> = Vec::new();
+    let mut width_rejected_candidates: Vec<RejectedPathCandidate> = Vec::new();
     for st in &steps {
+        if width_excluded_steps.contains(&st.id) {
+            width_rejected_candidates.push(RejectedPathCandidate {
+                steps: vec![st.id.clone()],
+                failed_step: 1,
+                intermediate_state: BTreeMap::new(),
+                residuals: Vec::new(),
+                reason: format!(
+                    "step `{}` excluded because width exceeds max_concurrent_changes",
+                    st.id
+                ),
+            });
+            continue;
+        }
         let mut updates = id_updates.clone();
         let mut domain_laws = Vec::new();
         if let Some(via_name) = &st.via {
@@ -301,12 +311,8 @@ pub(crate) fn run_migrate_protocol(
             );
             for pa in &op.post_assigns {
                 let op_ty = op_param_tys.get(pa.target.as_str()).copied();
-                let canonical_ep = resolve_mig_param(
-                    &pa.target,
-                    op_ty,
-                    &entity_params,
-                    &mig_param_by_type,
-                );
+                let canonical_ep =
+                    resolve_mig_param(&pa.target, op_ty, &entity_params, &mig_param_by_type);
                 let Some(coord_key) = coord_map.get(&(canonical_ep, pa.field.clone())) else {
                     return Ok(MigrateProtoExec::Inapplicable(format!(
                         "operation `{via_name}` post-assigns unmodeled field `{}.{}`",
@@ -413,6 +419,40 @@ pub(crate) fn run_migrate_protocol(
         editable: Vec::new(),
         provenance: prov.clone(),
     };
+
+    if ops_declared.is_empty() {
+        let refuted_out = SolverOutcome {
+            verdict: ShVerdict::Refuted,
+            coeff_domain: domain,
+            point_domain: archsig_shigure::ir::change::PointDomain::RationalPoints,
+            applicability: Vec::new(),
+            provenance: prov,
+            residual_ideal: Vec::new(),
+            empty_witness: None,
+            restored: None,
+            interaction: None,
+            detail: SolverDetail::Path(Box::new(PathOutcomeDetail {
+                path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+                direction: MorphismDirection::TimeOrder,
+                query_mode: "find".to_owned(),
+                length: Some(eff_max_steps.max(1)),
+                protocol_preservation_verified: Some(true),
+                valid_paths: Vec::new(),
+                rejected_candidates: width_rejected_candidates,
+            })),
+        };
+        return Ok(MigrateProtoExec::Ready(Box::new(MigrateProtocolOutcome {
+            outcome: refuted_out,
+            direct_switch_outcome: None,
+            direct_switch_rejected: false,
+            has_direct_declared: false,
+            rejected_direct_step_ids: BTreeSet::new(),
+            valid_step_sequences: Vec::new(),
+            valid_step_ids: BTreeSet::new(),
+            rejected_step_sequences: BTreeSet::new(),
+            checked_lengths: Vec::new(),
+        })));
+    }
 
     // 1. 長さ 1 の直接切替検査（宣言済み直接ステップがあれば個別に検査し、無ければ直接切替検査用操作で確認）
     let declared_direct_ops: Vec<OperationDecl> = ops_declared
@@ -537,7 +577,9 @@ pub(crate) fn run_migrate_protocol(
                 first_any = Some(out);
             }
         }
-        first_rejected.or(first_any).expect("at least one direct op")
+        first_rejected
+            .or(first_any)
+            .expect("at least one direct op")
     };
     let direct_switch_rejected = if declared_direct_ops.is_empty() {
         matches!(direct_out.verdict, ShVerdict::Refuted)
@@ -568,7 +610,10 @@ pub(crate) fn run_migrate_protocol(
     };
 
     let mut checked_lengths = Vec::new();
-    let mut final_out: Option<SolverOutcome> = None;
+    let mut all_valid_paths: Vec<RestoredPath> = Vec::new();
+    let mut all_rejected_candidates: Vec<RejectedPathCandidate> = width_rejected_candidates;
+    let mut merged_applicability = Vec::new();
+    let mut template_out: Option<SolverOutcome> = None;
     let upper = eff_max_steps.max(1);
     for len in 1..=upper {
         checked_lengths.push(len);
@@ -598,21 +643,80 @@ pub(crate) fn run_migrate_protocol(
             Ok(o) => o,
             Err((sig, detail)) => return Ok(MigrateProtoExec::Interrupted(sig, detail)),
         };
-        let found = matches!(out.verdict, ShVerdict::Established);
-        let undet = matches!(out.verdict, ShVerdict::Undetermined(_));
-        final_out = Some(out);
-        if found || undet {
-            break;
+        if matches!(out.verdict, ShVerdict::Undetermined(_)) {
+            return Ok(MigrateProtoExec::Ready(Box::new(MigrateProtocolOutcome {
+                outcome: out,
+                direct_switch_outcome: Some(direct_out),
+                direct_switch_rejected,
+                has_direct_declared,
+                rejected_direct_step_ids,
+                valid_step_sequences: Vec::new(),
+                valid_step_ids: BTreeSet::new(),
+                rejected_step_sequences: BTreeSet::new(),
+                checked_lengths,
+            })));
+        }
+        merged_applicability.extend(out.applicability.clone());
+        if let Some(pd) = out.path() {
+            for vp in &pd.valid_paths {
+                if vp.reeval.matched {
+                    all_valid_paths.push(vp.clone());
+                } else {
+                    all_rejected_candidates.push(RejectedPathCandidate {
+                        steps: vp.steps.clone(),
+                        failed_step: vp.steps.len(),
+                        intermediate_state: BTreeMap::new(),
+                        residuals: Vec::new(),
+                        reason: format!("protocol path reevaluation failed: {}", vp.reeval.detail),
+                    });
+                }
+            }
+            all_rejected_candidates.extend(pd.rejected_candidates.iter().cloned());
+        }
+        if template_out.is_none() || matches!(out.verdict, ShVerdict::Established) {
+            template_out = Some(out);
         }
     }
 
-    let outcome = final_out.unwrap_or(direct_out.clone());
+    let valid_step_sequences: Vec<Vec<String>> =
+        all_valid_paths.iter().map(|vp| vp.steps.clone()).collect();
+    let mut valid_step_ids = BTreeSet::new();
+    for seq in &valid_step_sequences {
+        for sid in seq {
+            valid_step_ids.insert(sid.clone());
+        }
+    }
+    let rejected_step_sequences: BTreeSet<Vec<String>> = all_rejected_candidates
+        .iter()
+        .map(|rc| rc.steps.clone())
+        .collect();
+
+    let mut outcome = template_out.unwrap_or_else(|| direct_out.clone());
+    outcome.verdict = if all_valid_paths.is_empty() {
+        ShVerdict::Refuted
+    } else {
+        ShVerdict::Established
+    };
+    outcome.applicability = merged_applicability;
+    outcome.detail = SolverDetail::Path(Box::new(PathOutcomeDetail {
+        path_kind: PathOutcomeKind::EnlargedProtocolExecutionPath,
+        direction: MorphismDirection::TimeOrder,
+        query_mode: "find".to_owned(),
+        length: Some(upper),
+        protocol_preservation_verified: Some(true),
+        valid_paths: all_valid_paths,
+        rejected_candidates: all_rejected_candidates,
+    }));
+
     Ok(MigrateProtoExec::Ready(Box::new(MigrateProtocolOutcome {
         outcome,
         direct_switch_outcome: Some(direct_out),
         direct_switch_rejected,
         has_direct_declared,
         rejected_direct_step_ids,
+        valid_step_sequences,
+        valid_step_ids,
+        rejected_step_sequences,
         checked_lengths,
     })))
 }
@@ -621,9 +725,8 @@ fn eval_path_spec(
     ctx: &CompileCtx<'_>,
     spec: PathSpec,
 ) -> IrResult<Result<SolverOutcome, (Signal, String)>> {
-    let checked = CheckedPathTask::validate(spec).map_err(|e| {
-        archsig_ir::IrError::invalid("protocol_path_validation", e.to_string())
-    })?;
+    let checked = CheckedPathTask::validate(spec)
+        .map_err(|e| archsig_ir::IrError::invalid("protocol_path_validation", e.to_string()))?;
     match run_shigure_guarded(ctx.ir, ctx.control, || solve_path_task(&checked)) {
         Ok(o) => Ok(Ok(o)),
         Err(EvalError::Interrupted { signal, detail }) => Ok(Err((signal, detail))),
@@ -632,10 +735,11 @@ fn eval_path_spec(
 }
 
 fn resolve_op_opt<'a>(ir: &'a UnifiedIr, module: &str, name: &str) -> Option<&'a IrOperation> {
-    ir.operation_system
-        .operations
-        .get(name)
-        .or_else(|| ir.operation_system.operations.get(&format!("{module}.{name}")))
+    ir.operation_system.operations.get(name).or_else(|| {
+        ir.operation_system
+            .operations
+            .get(&format!("{module}.{name}"))
+    })
 }
 
 fn is_entity_ty(ty: &ResolvedType) -> bool {
@@ -656,10 +760,7 @@ fn map_unique_param_by_type(params: &[(String, ResolvedType)]) -> BTreeMap<Strin
     let mut counts: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (n, ty) in params {
         if is_entity_ty(ty) {
-            counts
-                .entry(format!("{ty:?}"))
-                .or_default()
-                .push(n.clone());
+            counts.entry(format!("{ty:?}")).or_default().push(n.clone());
         }
     }
     counts
@@ -683,7 +784,11 @@ fn resolve_mig_param(
         return m.clone();
     }
     if mig_entities.len() == 1 {
-        return mig_entities.iter().next().cloned().unwrap_or_else(|| param_name.to_owned());
+        return mig_entities
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| param_name.to_owned());
     }
     param_name.to_owned()
 }

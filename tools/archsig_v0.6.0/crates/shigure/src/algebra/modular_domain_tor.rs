@@ -166,12 +166,17 @@ fn analyze_fp_transport(
     limits: &ShigureLimits,
 ) -> Result<ModularDomainReport, AlgebraError> {
     let d = spec.ambient_dim;
-    let zero_fp = FpElem::zero(p.clone()).ok_or(AlgebraError::InvalidPrimeModulus {
-        modulus: p.clone(),
-    })?;
+    let zero_fp =
+        FpElem::zero(p.clone()).ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
 
     // 1. Z 上の交差 U \cap V \subseteq M = Z^d / im(R_M)
-    let uv_int_gens = compute_z_intersection(d, &spec.ambient_relations, &spec.u_gens, &spec.v_gens, limits)?;
+    let uv_int_gens = compute_z_intersection(
+        d,
+        &spec.ambient_relations,
+        &spec.u_gens,
+        &spec.v_gens,
+        limits,
+    )?;
 
     // 2. M_S = F_p^d / im(R_M mod p) での直接空間計算
     let rel_fp = cols_to_row_matrix_fp(&spec.ambient_relations, d, p)?;
@@ -204,9 +209,9 @@ fn analyze_fp_transport(
     // 4. 独立検算：全 witness が U_S に入り V_S に入り (U \cap V)_S に入らない + growth == tor1_coker
     let u_rref = rref_or_empty(&u_red, d, &zero_fp)?;
     let v_rref = rref_or_empty(&v_red, d, &zero_fp)?;
-    let witnesses_ok = witnesses_fp
-        .iter()
-        .all(|w| in_row_space_fp(w, &u_rref) && in_row_space_fp(w, &v_rref) && !in_row_space_fp(w, &uv_rref));
+    let witnesses_ok = witnesses_fp.iter().all(|w| {
+        in_row_space_fp(w, &u_rref) && in_row_space_fp(w, &v_rref) && !in_row_space_fp(w, &uv_rref)
+    });
     let mut verified = witnesses_ok && growth_dim == tor1_coker_dim;
 
     // 5. 命題 14.15 値写像 f: U -> Z^k の降下可否検査
@@ -440,9 +445,8 @@ fn compute_tor1_coker_dim_fp(
             }
             dot *= sign;
             let q_val = &dot / scale;
-            let fe = FpElem::new(q_val, p.clone()).ok_or(AlgebraError::InvalidPrimeModulus {
-                modulus: p.clone(),
-            })?;
+            let fe = FpElem::new(q_val, p.clone())
+                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
             coords.push(fe);
         }
         Ok(coords)
@@ -483,9 +487,8 @@ fn cols_to_row_matrix_fp(
         let mut r = Vec::with_capacity(d);
         for x in c {
             r.push(
-                FpElem::new(x.clone(), p.clone()).ok_or(AlgebraError::InvalidPrimeModulus {
-                    modulus: p.clone(),
-                })?,
+                FpElem::new(x.clone(), p.clone())
+                    .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?,
             );
         }
         rows.push(r);
@@ -643,11 +646,8 @@ fn apply_cols_fp(
     let mut out = vec![zero_fp.zero_like(); out_dim];
     for (j, fcol) in f_cols.iter().enumerate() {
         for r in 0..out_dim {
-            let fe = FpElem::new(fcol[r].clone(), p.clone()).ok_or(
-                AlgebraError::InvalidPrimeModulus {
-                    modulus: p.clone(),
-                },
-            )?;
+            let fe = FpElem::new(fcol[r].clone(), p.clone())
+                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
             out[r] = out[r].add_ref(&alpha[j].mul_ref(&fe));
         }
     }

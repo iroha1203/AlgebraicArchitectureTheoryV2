@@ -4,11 +4,11 @@ use crate::algebra::VarOrder;
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::presentation::CoordValue;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{
-    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
-};
 use crate::ir::result::morphism_flow::{
     DomainRelation, RestoredTransfer, TransferOutcomeDetail, TransferStepDiagnostic,
+};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::transfer::{CheckedTransferTask, TransferStepSpec};

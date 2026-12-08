@@ -3,7 +3,6 @@
 use super::hankel::{
     HankelWordAtlas, check_dim_limit, col_words_for_sort, convert_field_matrix, row_words_for_sort,
 };
-use crate::limits::ShigureLimitsExt;
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
 use crate::ShigureLimits;
 use crate::algebra::artin::RrefResult;
@@ -12,6 +11,7 @@ use crate::ir::hankel::HankelLawKind;
 use crate::ir::hankel::{HankelLawSpec, HankelRealizationBodySpec};
 use crate::ir::result::SilenceReason;
 use crate::ir::term::CoeffDomain;
+use crate::limits::ShigureLimitsExt;
 use std::collections::BTreeMap;
 
 pub(super) type FieldMat<C> = Vec<Vec<C>>;

@@ -7,8 +7,8 @@ use crate::ir::change::PointDomain;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{MathClause, Provenance};
 use crate::ir::repair_obs::{AdaptiveSpec, CheckedRepairObsTask};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::repair_obs::{AdaptiveTreeNode, AdaptiveTreeResult, RepairObsOutcomeDetail};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::solver::family_direct::{
     check_family_presentations_applicability, evaluate_goodness_at_point,

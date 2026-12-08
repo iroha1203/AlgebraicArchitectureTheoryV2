@@ -6,9 +6,7 @@ use crate::ast::law::{
     ViewDecl,
 };
 use crate::ast::types::{DeclRef, Param, RatOrIntLit};
-use crate::check::expr_type::{
-    ExprCheckEnv, ViewSig, check_expr, resolve_field_access_with_owner,
-};
+use crate::check::expr_type::{ExprCheckEnv, ViewSig, check_expr, resolve_field_access_with_owner};
 use crate::check::law_extra::{
     check_change_decl, check_correspondence_decl, check_migration_decl,
     check_structural_self_recursion, check_view_recursion_graph,
@@ -238,7 +236,9 @@ fn check_single_law_module(
         }
         let fq = format!("{}.{name}", m.name);
         scope.decl_targets.insert(fq.clone(), (fq.clone(), kind));
-        scope.decl_targets.insert(name.to_owned(), (fq.clone(), kind));
+        scope
+            .decl_targets
+            .insert(name.to_owned(), (fq.clone(), kind));
 
         match decl {
             LawDecl::View(v) => {
@@ -307,11 +307,13 @@ fn check_single_law_module(
                 checked_exposes.insert(ce.qname.clone(), ce);
             }
             LawDecl::Invariant(inv) => {
-                let ci = check_invariant_decl(inv, &m.name, &m.using_schemas, schemas, &scope, files)?;
+                let ci =
+                    check_invariant_decl(inv, &m.name, &m.using_schemas, schemas, &scope, files)?;
                 checked_invariants.insert(ci.qname.clone(), ci);
             }
             LawDecl::Operation(op) => {
-                let co = check_operation_decl(op, &m.name, &m.using_schemas, schemas, &scope, files)?;
+                let co =
+                    check_operation_decl(op, &m.name, &m.using_schemas, schemas, &scope, files)?;
                 checked_operations.insert(co.qname.clone(), co);
             }
             LawDecl::Change(ch) => {

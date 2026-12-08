@@ -5,12 +5,12 @@ use crate::ir::change::PointDomain;
 use crate::ir::family::CheckedFamilySpec;
 use crate::ir::observation::CheckedObservationTask;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::family_robustness::{
     CostRankedObservationSet, DistinguishingPairSummary, InsufficiencyWitness,
     LawReadoutAdequacyComparison, MinimalObservationSet, ObservationOutcomeDetail,
     RemovalCounterexample,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::solver::family_direct::{
     check_family_presentations_applicability, evaluate_goodness_at_point,

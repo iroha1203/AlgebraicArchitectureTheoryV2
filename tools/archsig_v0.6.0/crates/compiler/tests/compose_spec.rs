@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -12,6 +11,7 @@ use archsig_ir::{
     NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt,
     resolve_exit_code,
 };
+use common::{TempDir, compile_inline};
 use std::path::Path;
 
 fn run_compose(

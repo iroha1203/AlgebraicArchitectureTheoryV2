@@ -14,8 +14,8 @@ use archsig_lang::ast::archmap::{
     UpdateDecl, ValueExpr,
 };
 use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
-use archsig_lang::lexer::lex_source;
 use archsig_lang::check::resolve_rel_path;
+use archsig_lang::lexer::lex_source;
 use archsig_lang::parser::Parser;
 use archsig_lang::parser::archmap::{
     parse_archmap_file, parse_source_anchor_str, parse_trace_entry, parse_value_expr,
@@ -123,7 +123,10 @@ pub(crate) fn run_record(
 
     if is_pure_remove {
         let snap_id = opts.snapshot.clone().ok_or_else(|| {
-            IrError::usage("missing_snapshot", "`archsig record` requires `--snapshot <ID>`")
+            IrError::usage(
+                "missing_snapshot",
+                "`archsig record` requires `--snapshot <ID>`",
+            )
         })?;
         for rem_raw in &opts.removes {
             actions.push(RecordAction::RemoveItem {
@@ -152,7 +155,11 @@ pub(crate) fn run_record(
             "`archsig record` requires `--origin <ID>`",
         )
     })?;
-    let at_anchor = opts.at.as_deref().map(parse_source_anchor_cli).transpose()?;
+    let at_anchor = opts
+        .at
+        .as_deref()
+        .map(parse_source_anchor_cli)
+        .transpose()?;
     let has_fact_target = opts.interpretation.is_some()
         || opts.trace.is_some()
         || opts.candidate
@@ -160,7 +167,8 @@ pub(crate) fn run_record(
         || !opts.sets.is_empty()
         || !opts.aliases.is_empty()
         || !opts.completes.is_empty();
-    let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none() {
+    let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none()
+    {
         origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id)?
     } else {
         false
@@ -515,11 +523,7 @@ pub(crate) fn finish_record_outcome(
             severity: Severity::Warning,
             code: "existing_anchor_drift_preserved".to_owned(),
             title: w.message.clone(),
-            detail: archsig_ir::finding_detail::anchor_drift_detail(
-                &w.path,
-                &w.range_label,
-                None,
-            ),
+            detail: archsig_ir::finding_detail::anchor_drift_detail(&w.path, &w.range_label, None),
             locations: Vec::new(),
         })
         .collect();
@@ -631,8 +635,7 @@ pub(crate) fn build_origin_decl(
     anchor: Option<SourceAnchor>,
     note: Option<String>,
 ) -> IrResult<Option<OriginDecl>> {
-    let any_attr =
-        mode_arg.is_some() || via_arg.is_some() || anchor.is_some() || note.is_some();
+    let any_attr = mode_arg.is_some() || via_arg.is_some() || anchor.is_some() || note.is_some();
     if !any_attr {
         return Ok(None);
     }

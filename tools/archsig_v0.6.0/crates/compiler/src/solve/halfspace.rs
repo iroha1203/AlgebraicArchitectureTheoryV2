@@ -2,9 +2,9 @@
 
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_ir::UndeterminedCode;
-use archsig_shigure::{ShigureLimits, ShigureLimitsExt};
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::scalar::Rat;
+use archsig_shigure::{ShigureLimits, ShigureLimitsExt};
 use num_bigint::BigInt;
 use num_traits::Signed;
 use std::collections::BTreeMap;

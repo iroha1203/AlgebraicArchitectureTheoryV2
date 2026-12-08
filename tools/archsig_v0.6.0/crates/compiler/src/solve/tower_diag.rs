@@ -40,7 +40,10 @@ pub(crate) fn append_tower_lim1_diagnostics(
     if !backends.contains(&BackendKind::Diagnostics) {
         backends.push(BackendKind::Diagnostics);
     }
-    certs.insert("tower_lim1".to_owned(), shigure_json_to_wire(&report.to_json()));
+    certs.insert(
+        "tower_lim1".to_owned(),
+        shigure_json_to_wire(&report.to_json()),
+    );
     let severity = if refuted {
         Severity::Blocking
     } else {
@@ -164,11 +167,7 @@ fn extract_chain_tower_from_solve(
         if left_indices.len() != d || right_indices.len() != d {
             return None;
         }
-        let allowed: BTreeSet<usize> = left_indices
-            .iter()
-            .chain(&right_indices)
-            .copied()
-            .collect();
+        let allowed: BTreeSet<usize> = left_indices.iter().chain(&right_indices).copied().collect();
         let mut pair_eqs = Vec::new();
         for (eq_idx, c) in prob.equalities.iter().enumerate() {
             let (row, rhs) = poly_to_affine_row(&c.poly, var_order.vars(), &prob.domain).ok()?;
@@ -183,7 +182,13 @@ fn extract_chain_tower_from_solve(
         if pair_eqs.len() != d {
             return None;
         }
-        let step = rows_to_step(&pair_eqs, &left_indices, &right_indices, &prob.domain, &zero_lit)?;
+        let step = rows_to_step(
+            &pair_eqs,
+            &left_indices,
+            &right_indices,
+            &prob.domain,
+            &zero_lit,
+        )?;
         step_data.push(step);
     }
     if consumed_eqs.len() != prob.equalities.len() {

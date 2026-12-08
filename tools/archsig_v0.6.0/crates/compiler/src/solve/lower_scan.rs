@@ -1,6 +1,7 @@
 //! `when` ガードおよび式内の可変スロット・探索変数依存走査（`view` / `Let` / `Quant` 再帰展開付き）。
 
 use crate::solve::lower_expr::entity_or_arrow_qname;
+use archsig_ir::typed_walk::for_each_scoped_child;
 use archsig_ir::{TypedExpr, TypedExprKind, TypedQuantDomain, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,10 +20,7 @@ struct ScanEnv<'a> {
     mutable_type_fields: &'a BTreeSet<(String, String)>,
 }
 
-pub(crate) fn expr_touches_mutable_or_search(
-    expr: &TypedExpr,
-    ctx: &MutableScanCtx<'_>,
-) -> bool {
+pub(crate) fn expr_touches_mutable_or_search(expr: &TypedExpr, ctx: &MutableScanCtx<'_>) -> bool {
     let _ = (ctx.module_name, ctx.using_schemas);
     let mut param_types = BTreeMap::new();
     for (pname, pty) in ctx.entity_params {
@@ -95,16 +93,6 @@ fn scan_expr_mutable(
             }
             scan_expr_mutable(target, senv, param_types, search_set, depth)
         }
-        TypedExprKind::Some(a)
-        | TypedExprKind::Count(a)
-        | TypedExprKind::Sum(a)
-        | TypedExprKind::Rem { expr: a, .. }
-        | TypedExprKind::TupleIndex { target: a, .. }
-        | TypedExprKind::Unary { expr: a, .. }
-        | TypedExprKind::Pow { base: a, .. }
-        | TypedExprKind::OwnedAll { owner: a, .. } => {
-            scan_expr_mutable(a, senv, param_types, search_set, depth)
-        }
         TypedExprKind::Let {
             name,
             value: a,
@@ -118,69 +106,12 @@ fn scan_expr_mutable(
                 && let Some(&tq) = param_types.get(orig.as_str())
             {
                 sub_pt.insert(name.as_str(), tq);
+            } else {
+                sub_pt.remove(name.as_str());
             }
             let mut sub_sv = search_set.clone();
             sub_sv.remove(name.as_str());
             scan_expr_mutable(b, senv, &sub_pt, &sub_sv, depth)
-        }
-        TypedExprKind::Binary { lhs: a, rhs: b, .. }
-        | TypedExprKind::Index {
-            target: a,
-            index: b,
-        } => {
-            scan_expr_mutable(a, senv, param_types, search_set, depth)
-                || scan_expr_mutable(b, senv, param_types, search_set, depth)
-        }
-        TypedExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            scan_expr_mutable(cond, senv, param_types, search_set, depth)
-                || scan_expr_mutable(then_branch, senv, param_types, search_set, depth)
-                || scan_expr_mutable(else_branch, senv, param_types, search_set, depth)
-        }
-        TypedExprKind::Tuple(xs)
-        | TypedExprKind::ListLit(xs)
-        | TypedExprKind::SetLit(xs)
-        | TypedExprKind::Ctor { args: xs, .. } => xs
-            .iter()
-            .any(|x| scan_expr_mutable(x, senv, param_types, search_set, depth)),
-        TypedExprKind::FnCall { callee, args } => {
-            scan_expr_mutable(callee, senv, param_types, search_set, depth)
-                || args
-                    .iter()
-                    .any(|a| scan_expr_mutable(a, senv, param_types, search_set, depth))
-        }
-        TypedExprKind::ListComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        }
-        | TypedExprKind::SetComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        } => {
-            if scan_expr_mutable(iter, senv, param_types, search_set, depth) {
-                return true;
-            }
-            let mut sub_sv = search_set.clone();
-            sub_sv.remove(var.as_str());
-            filter
-                .as_ref()
-                .is_some_and(|f| scan_expr_mutable(f, senv, param_types, &sub_sv, depth))
-                || scan_expr_mutable(elem, senv, param_types, &sub_sv, depth)
-        }
-        TypedExprKind::Match { scrutinee, arms } => {
-            scan_expr_mutable(scrutinee, senv, param_types, search_set, depth)
-                || arms
-                    .iter()
-                    .any(|a| scan_expr_mutable(&a.body, senv, param_types, search_set, depth))
         }
         TypedExprKind::Quant {
             var, domain, body, ..
@@ -206,13 +137,30 @@ fn scan_expr_mutable(
             }
             scan_expr_mutable(body, senv, &next_pt, &next_sv, depth)
         }
-        TypedExprKind::Unit
-        | TypedExprKind::Bool(_)
-        | TypedExprKind::String(_)
-        | TypedExprKind::Int(_)
-        | TypedExprKind::Rat { .. }
-        | TypedExprKind::Fp { .. }
-        | TypedExprKind::None => false,
+        _ => {
+            let mut hit = false;
+            for_each_scoped_child(expr, &mut |child| {
+                if hit {
+                    return;
+                }
+                if child.newly_bound.is_empty() {
+                    if scan_expr_mutable(child.expr, senv, param_types, search_set, depth) {
+                        hit = true;
+                    }
+                } else {
+                    let mut next_pt = param_types.clone();
+                    let mut next_sv = search_set.clone();
+                    for b in &child.newly_bound {
+                        next_pt.remove(b.as_str());
+                        next_sv.remove(b.as_str());
+                    }
+                    if scan_expr_mutable(child.expr, senv, &next_pt, &next_sv, depth) {
+                        hit = true;
+                    }
+                }
+            });
+            hit
+        }
     }
 }
 
@@ -277,8 +225,7 @@ archmap M using S {
         let ir = archsig_ir::lower_bundle(&checked, None).unwrap();
         let inv = &ir.constraint_system.invariants["L.req"];
         let when_expr = inv.when_expr.as_ref().expect("when_expr");
-        let mutable_type_fields =
-            BTreeSet::from([("S.Parent".to_owned(), "active".to_owned())]);
+        let mutable_type_fields = BTreeSet::from([("S.Parent".to_owned(), "active".to_owned())]);
         let ctx = MutableScanCtx {
             ir: &ir,
             module_name: "L",
@@ -326,6 +273,41 @@ archmap M using S {
             env.verdict,
             Verdict::Established,
             "mutable chained `when` guard must not vacate `req(ch1)` with k=99 as Established: {env:?}"
+        );
+
+        // P-9: Match arm pattern variable shadows outer search_var
+        let shadowed_match = TypedExpr {
+            ty: ResolvedType::Bool,
+            kind: TypedExprKind::Match {
+                scrutinee: Box::new(TypedExpr {
+                    ty: ResolvedType::Bool,
+                    kind: TypedExprKind::Bool(true),
+                }),
+                arms: vec![archsig_ir::TypedMatchArm {
+                    pattern: archsig_ir::TypedPattern {
+                        ty: ResolvedType::Bool,
+                        kind: archsig_ir::TypedPatternKind::Var("p".to_owned()),
+                    },
+                    body: TypedExpr {
+                        ty: ResolvedType::Bool,
+                        kind: TypedExprKind::Var("p".to_owned()),
+                    },
+                }],
+            },
+        };
+        let search_vars = vec!["p".to_owned()];
+        let empty_mut = BTreeSet::new();
+        let mctx = MutableScanCtx {
+            ir: &ir,
+            module_name: "L",
+            using_schemas: &["S".to_owned()],
+            entity_params: &[],
+            search_vars: &search_vars,
+            mutable_type_fields: &empty_mut,
+        };
+        assert!(
+            !expr_touches_mutable_or_search(&shadowed_match, &mctx),
+            "Match pattern binder `p` must shadow outer search_var `p`"
         );
     }
 }

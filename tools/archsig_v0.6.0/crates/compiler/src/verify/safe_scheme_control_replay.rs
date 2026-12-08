@@ -411,7 +411,13 @@ fn verify_counterexample_with_eval(
     let mut env = BTreeMap::new();
     env.insert(inv.entity_params[0].0.clone(), subj_ref);
     let mut trace = EvalTrace::default();
-    match eval_guarded_formula_classified(&inv_ctx, inv.when_expr.as_ref(), &inv.body, &env, &mut trace)? {
+    match eval_guarded_formula_classified(
+        &inv_ctx,
+        inv.when_expr.as_ref(),
+        &inv.body,
+        &env,
+        &mut trace,
+    )? {
         GuardedEval::Evaluated(EvalVal::Known(IrValue::Bool(false))) => Ok(true),
         _ => Ok(false),
     }
@@ -557,11 +563,8 @@ pub(super) fn finalize_limit_exceeded(
         observed: observed as u64,
         detail: detail.clone(),
     };
-    let next_actions = build_limit_actions_from_code(
-        ctx.ir,
-        UndeterminedCode::ResourceLimitExceeded,
-        &detail,
-    );
+    let next_actions =
+        build_limit_actions_from_code(ctx.ir, UndeterminedCode::ResourceLimitExceeded, &detail);
     finalize_compute_outcome(
         ctx,
         cache_key,

@@ -9,7 +9,9 @@ use archsig_compiler::{
     CompileCtx, ComposeMode, ComposeRequest, SolveRequest, compile_and_run_compose,
     compile_and_run_solve, run_ariadne_optimize_scope_with_stats,
 };
-use archsig_ir::{BackendKind, SourceFreshness, Verdict, WireJson, WireJsonExt, validate_finding_detail};
+use archsig_ir::{
+    BackendKind, SourceFreshness, Verdict, WireJson, WireJsonExt, validate_finding_detail,
+};
 use common::{TempDir, compile_inline};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -130,7 +132,13 @@ fn issue6931_compiler_12_patch_ariadne_dual_and_dag_cache_byte_exact() {
         .unwrap()
         .expect("Ariadne path must trigger on 12-patch coupled problem");
     assert_eq!(run1.envelope.verdict, Verdict::Established);
-    assert!(run1.envelope.proof_scope.as_ref().unwrap().reevaluation_verified);
+    assert!(
+        run1.envelope
+            .proof_scope
+            .as_ref()
+            .unwrap()
+            .reevaluation_verified
+    );
     assert_eq!(run1.cache_stats.leaf_misses, 12);
     assert!(run1.evidence.certificates.contains_key("ariadne"));
     let WireJson::Obj(ref ac) = run1.evidence.certificates["ariadne"] else {
@@ -163,8 +171,12 @@ fn issue6931_compiler_12_patch_ariadne_dual_and_dag_cache_byte_exact() {
         })
         .collect();
     let expected_scopes: BTreeSet<BTreeSet<String>> = [
-        ["n00.edge".to_owned(), "n05.edge".to_owned()].into_iter().collect(),
-        ["n02.edge".to_owned(), "n08.edge".to_owned()].into_iter().collect(),
+        ["n00.edge".to_owned(), "n05.edge".to_owned()]
+            .into_iter()
+            .collect(),
+        ["n02.edge".to_owned(), "n08.edge".to_owned()]
+            .into_iter()
+            .collect(),
     ]
     .into_iter()
     .collect();
@@ -306,10 +318,7 @@ archmap TowerM using TowerS {
         &ComposeRequest {
             mode: ComposeMode::Migrate,
             migration: Some("TowerL.rollout".to_owned()),
-            correspondences: vec![
-                "TowerL.step_even".to_owned(),
-                "TowerL.step_odd".to_owned(),
-            ],
+            correspondences: vec!["TowerL.step_even".to_owned(), "TowerL.step_odd".to_owned()],
             max_steps: Some(4),
             ..ComposeRequest::default()
         },
@@ -386,7 +395,7 @@ archmap TowerM using TowerS {
 
 #[test]
 fn issue6931_compiler_review_regressions_strict_preconditions() {
-    let tmp = TempDir::new("issue6931_rev") ;
+    let tmp = TempDir::new("issue6931_rev");
     let ctrl = Control::new(|_| None);
 
     // 1. solve --diagnose で閉サイクルや追加境界制約がある場合は塔診断を誤適用しない
@@ -488,7 +497,12 @@ archmap StrictTowerM using StrictTowerS {
     )
     .unwrap();
     assert!(!bnd_ev.certificates.contains_key("tower_lim1"));
-    assert!(!bnd_env.findings.iter().any(|f| f.code == "tower_lim1_obstruction"));
+    assert!(
+        !bnd_env
+            .findings
+            .iter()
+            .any(|f| f.code == "tower_lim1_obstruction")
+    );
 
     let (cyc_env, cyc_ev) = compile_and_run_solve(
         &ctx,
@@ -503,7 +517,12 @@ archmap StrictTowerM using StrictTowerS {
     )
     .unwrap();
     assert!(!cyc_ev.certificates.contains_key("tower_lim1"));
-    assert!(!cyc_env.findings.iter().any(|f| f.code == "tower_lim1_obstruction"));
+    assert!(
+        !cyc_env
+            .findings
+            .iter()
+            .any(|f| f.code == "tower_lim1_obstruction")
+    );
 
     // 2. domain 制限つき correspondence は tower_lim1 で Refuted 誤適用しない
     let (_, dom_ev) = compile_and_run_compose(

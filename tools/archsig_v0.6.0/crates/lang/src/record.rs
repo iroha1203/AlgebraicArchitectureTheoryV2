@@ -402,7 +402,9 @@ pub fn record_batch_opts(
 
 fn collect_action_anchors(act: &RecordAction, out: &mut Vec<SourceAnchor>) {
     match act {
-        RecordAction::AddOrigin(_) | RecordAction::EnsureSnapshot { .. } | RecordAction::RemoveItem { .. } => {}
+        RecordAction::AddOrigin(_)
+        | RecordAction::EnsureSnapshot { .. }
+        | RecordAction::RemoveItem { .. } => {}
         RecordAction::UpsertSubject { subject, .. } => {
             if let Some(a) = &subject.anchor {
                 out.push(a.clone());
@@ -594,9 +596,10 @@ fn apply_single_action(
             mut subject,
         } => {
             let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
-            let existing_idx = snap.items.iter().position(|it| {
-                matches!(it, SnapshotItem::Subject(s) if s.id == subject.id)
-            });
+            let existing_idx = snap
+                .items
+                .iter()
+                .position(|it| matches!(it, SnapshotItem::Subject(s) if s.id == subject.id));
             if let Some(idx) = existing_idx {
                 if let SnapshotItem::Subject(existing) = &mut snap.items[idx] {
                     if !type_refs_compatible(&existing.ty, &subject.ty) {
@@ -627,7 +630,9 @@ fn apply_single_action(
                     if subject.assigns.is_empty()
                         && (anchor_differs || (origin_differs && subject.anchor.is_some()))
                     {
-                        if !origin_differs && existing.anchor.is_none() && existing.assigns.is_empty()
+                        if !origin_differs
+                            && existing.anchor.is_none()
+                            && existing.assigns.is_empty()
                         {
                             existing.anchor = subject.anchor.take();
                         } else {
@@ -647,7 +652,9 @@ fn apply_single_action(
                         if (anchor_differs || origin_differs) && fa.anchor.is_none() {
                             fa.anchor = subject.anchor.clone();
                         }
-                        if let Some(prev) = existing.assigns.iter_mut().find(|a| a.field == fa.field) {
+                        if let Some(prev) =
+                            existing.assigns.iter_mut().find(|a| a.field == fa.field)
+                        {
                             *prev = fa;
                         } else {
                             existing.assigns.push(fa);

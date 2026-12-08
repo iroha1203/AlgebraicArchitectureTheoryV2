@@ -26,7 +26,11 @@ const LAW_BILLING: &str = r#"law BillingLaw using Billing {
 #[test]
 fn sequential_record_reuses_origin_relocates_fact_anchors_and_shifts_verify_location() -> TRes {
     let ws = TempWs::new("record_relocate_verify")?;
-    ws.setup_ws(SCHEMA_BILLING, LAW_BILLING, "archmap M using Billing {\n}\n")?;
+    ws.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        "archmap M using Billing {\n}\n",
+    )?;
     ws.write(
         "src/main.rs",
         "fn line1() {}\nfn line2_amount() {}\nfn line3_discount() {}\nfn line4_other() {}\n",
@@ -168,7 +172,11 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
             "discount=20",
         ],
     );
-    assert_eq!(child_ok.exit_code, 0, "extends child upsert: {}", child_ok.stdout);
+    assert_eq!(
+        child_ok.exit_code, 0,
+        "extends child upsert: {}",
+        child_ok.stdout
+    );
 
     // 別型を同名 subject に指定すると exit 65 (`subject_type_mismatch`)
     let mismatch = cli(
@@ -194,9 +202,7 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
     assert_eq!(mismatch.exit_code, 65, "mismatch out={}", mismatch.stdout);
     let env = parse_env(&mismatch)?;
     assert!(
-        env.issues
-            .iter()
-            .any(|i| i.code == "subject_type_mismatch"),
+        env.issues.iter().any(|i| i.code == "subject_type_mismatch"),
         "expected subject_type_mismatch, got {:?}",
         env.issues
     );
@@ -223,7 +229,11 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
             "inv1:Invoice",
         ],
     );
-    assert_eq!(no_fields_new_at.exit_code, 65, "{}", no_fields_new_at.stdout);
+    assert_eq!(
+        no_fields_new_at.exit_code, 65,
+        "{}",
+        no_fields_new_at.stdout
+    );
     let nf_env = parse_env(&no_fields_new_at)?;
     assert!(
         nf_env
@@ -231,7 +241,10 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
             .iter()
             .any(|i| i.code == "subject_anchor_without_fields")
     );
-    assert_eq!(fs::read_to_string(ws.root.join("archsig.lock"))?, lock_before);
+    assert_eq!(
+        fs::read_to_string(ws.root.join("archsig.lock"))?,
+        lock_before
+    );
 
     let add_empty_subj = cli(
         &ws,
@@ -272,7 +285,11 @@ fn idempotent_subject_upsert_and_extends_type_check() -> TRes {
     let map_after = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
     assert!(map_after.contains("subject inv_empty: Invoice by sa @ \"src/main.rs:4-4\""));
     let locked_cli = cli(&ws, &["lock", "--check"]);
-    assert_eq!(locked_cli.exit_code, 0, "lock --check: {}", locked_cli.stdout);
+    assert_eq!(
+        locked_cli.exit_code, 0,
+        "lock --check: {}",
+        locked_cli.stdout
+    );
     Ok(())
 }
 
@@ -336,7 +353,11 @@ fn remove_candidate_with_origin_filter_preserves_other_origins() -> TRes {
             "inv1.discount@llm_two",
         ],
     );
-    assert_eq!(rem_ext.exit_code, 0, "extends remove failed: {}", rem_ext.stdout);
+    assert_eq!(
+        rem_ext.exit_code, 0,
+        "extends remove failed: {}",
+        rem_ext.stdout
+    );
     let updated_ext = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
     assert!(updated_ext.contains("remove candidate inv1.discount by llm_two;"));
     Ok(())
@@ -345,7 +366,11 @@ fn remove_candidate_with_origin_filter_preserves_other_origins() -> TRes {
 #[test]
 fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     let ws = TempWs::new("record_batch_file")?;
-    ws.setup_ws(SCHEMA_BILLING, LAW_BILLING, "archmap M using Billing {\n}\n")?;
+    ws.setup_ws(
+        SCHEMA_BILLING,
+        LAW_BILLING,
+        "archmap M using Billing {\n}\n",
+    )?;
     ws.write(
         "src/main.rs",
         "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n",
@@ -370,7 +395,11 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     ]"#;
     let batch_json = ws.write("batch.json", json_arr)?;
     let out2 = cli(&ws, &["record", "--batch", batch_json.to_str().unwrap()]);
-    assert_eq!(out2.exit_code, 0, "batch json array failed: {}", out2.stdout);
+    assert_eq!(
+        out2.exit_code, 0,
+        "batch json array failed: {}",
+        out2.stdout
+    );
 
     // 3. 2 件目が失敗する場合、1 件目も含めてロールバック（原子的不変）
     let before_map = fs::read_to_string(ws.root.join("maps/m.archmap"))?;
@@ -382,21 +411,41 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     let bad_path = ws.write("bad.jsonl", bad_batch)?;
     let fail = cli(&ws, &["record", "--batch", bad_path.to_str().unwrap()]);
     assert_eq!(fail.exit_code, 65, "invalid line range should exit 65");
-    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
-    assert_eq!(fs::read_to_string(ws.root.join("archsig.lock"))?, before_lock);
+    assert_eq!(
+        fs::read_to_string(ws.root.join("maps/m.archmap"))?,
+        before_map
+    );
+    assert_eq!(
+        fs::read_to_string(ws.root.join("archsig.lock"))?,
+        before_lock
+    );
 
     // 4. Finding [1] 回帰: set 文字列に不正な値式（浮動小数点 "1.5" / 構文エラー）を渡しても Missing に変換せず exit 65 で拒否
     let bad_val_batch = "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:4-4\",\"subject\":\"inv3:Invoice\",\"set\":{\"amount\":\"1.5\"}}\n";
     let bad_val_path = ws.write("bad_val.jsonl", bad_val_batch)?;
     let fail_val = cli(&ws, &["record", "--batch", bad_val_path.to_str().unwrap()]);
-    assert_eq!(fail_val.exit_code, 65, "invalid float in batch set must exit 65: {}", fail_val.stdout);
-    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
+    assert_eq!(
+        fail_val.exit_code, 65,
+        "invalid float in batch set must exit 65: {}",
+        fail_val.stdout
+    );
+    assert_eq!(
+        fs::read_to_string(ws.root.join("maps/m.archmap"))?,
+        before_map
+    );
 
     let bad_syn_batch = "{\"snapshot\":\"s1\",\"origin\":\"sa_batch\",\"via\":\"static_analysis\",\"mode\":\"observed\",\"at\":\"src/main.rs:4-4\",\"subject\":\"inv3:Invoice\",\"set\":{\"amount\":\"bad + syntax\"}}\n";
     let bad_syn_path = ws.write("bad_syn.jsonl", bad_syn_batch)?;
     let fail_syn = cli(&ws, &["record", "--batch", bad_syn_path.to_str().unwrap()]);
-    assert_eq!(fail_syn.exit_code, 65, "invalid expr syntax in batch set must exit 65: {}", fail_syn.stdout);
-    assert_eq!(fs::read_to_string(ws.root.join("maps/m.archmap"))?, before_map);
+    assert_eq!(
+        fail_syn.exit_code, 65,
+        "invalid expr syntax in batch set must exit 65: {}",
+        fail_syn.stdout
+    );
+    assert_eq!(
+        fs::read_to_string(ws.root.join("maps/m.archmap"))?,
+        before_map
+    );
 
     // 5. Finding [3] 回帰: 同一 --batch 内で親スナップショット作成＋ extends 子スナップショットへの同一 subject 再指定
     let ext_batch = concat!(
@@ -405,7 +454,11 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
     );
     let ext_path = ws.write("same_batch_extends.jsonl", ext_batch)?;
     let ok_ext = cli(&ws, &["record", "--batch", ext_path.to_str().unwrap()]);
-    assert_eq!(ok_ext.exit_code, 0, "same-batch parent+extends upsert failed: {}", ok_ext.stdout);
+    assert_eq!(
+        ok_ext.exit_code, 0,
+        "same-batch parent+extends upsert failed: {}",
+        ok_ext.stdout
+    );
 
     // 6. batch の `"set": null` 含む pure remove が origin 絞込を維持すること + trace の空 on_types (exit 64)
     let rem_null_batch = concat!(
@@ -427,8 +480,15 @@ fn record_batch_file_jsonl_json_array_and_atomic_rollback() -> TRes {
 
     let bad_trace_batch = "{\"origin\":\"sa_batch\",\"mode\":\"proposed\",\"via\":\"runtime_observation\",\"note\":\"bad trace\",\"trace\":\"tr1\",\"on\":\"@inv4\",\"observing\":\"Z\",\"entries\":[\"[]=>0\"]}\n";
     let bad_trace_path = ws.write("bad_trace.jsonl", bad_trace_batch)?;
-    let err_trace = cli(&ws, &["record", "--batch", bad_trace_path.to_str().unwrap()]);
-    assert_eq!(err_trace.exit_code, 64, "empty trace on_types must exit 64: {}", err_trace.stdout);
+    let err_trace = cli(
+        &ws,
+        &["record", "--batch", bad_trace_path.to_str().unwrap()],
+    );
+    assert_eq!(
+        err_trace.exit_code, 64,
+        "empty trace on_types must exit 64: {}",
+        err_trace.stdout
+    );
     let env_trace = parse_env(&err_trace)?;
     assert!(env_trace.issues.iter().any(|i| i.code == "missing_on"));
     Ok(())
@@ -471,7 +531,11 @@ fn contextual_keywords_cli_end_to_end_fmt_lock_verify_solve() -> TRes {
     )?;
 
     let fmt_rewrite = cli(&ws, &["fmt"]);
-    assert_eq!(fmt_rewrite.exit_code, 0, "fmt failed: {}", fmt_rewrite.stdout);
+    assert_eq!(
+        fmt_rewrite.exit_code, 0,
+        "fmt failed: {}",
+        fmt_rewrite.stdout
+    );
     let fmt = cli(&ws, &["fmt", "--check"]);
     assert_eq!(fmt.exit_code, 0, "fmt --check failed: {}", fmt.stdout);
 
@@ -481,7 +545,10 @@ fn contextual_keywords_cli_end_to_end_fmt_lock_verify_solve() -> TRes {
     let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
     assert_eq!(ver.exit_code, 1, "verify should refute count > limit");
 
-    let solve = cli(&ws, &["solve", "--snapshot", "s1", "--change", "CtxCliLaw.relax"]);
+    let solve = cli(
+        &ws,
+        &["solve", "--snapshot", "s1", "--change", "CtxCliLaw.relax"],
+    );
     assert_eq!(solve.exit_code, 0, "solve failed: {}", solve.stdout);
     let env = parse_env(&solve)?;
     assert_eq!(env.verdict, Verdict::Established);
@@ -612,7 +679,11 @@ fn field_only_anchors_do_not_leak_unrelated_field_location_into_verify() -> TRes
 "#,
     )?;
     let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
-    assert_eq!(ver.exit_code, 1, "verify should refute b_checked < 0: {}", ver.stdout);
+    assert_eq!(
+        ver.exit_code, 1,
+        "verify should refute b_checked < 0: {}",
+        ver.stdout
+    );
     let env = parse_env(&ver)?;
     assert!(
         env.findings.iter().any(|f| {
@@ -665,7 +736,11 @@ fn upsert_subject_cross_origin_uses_new_origin_anchor_instead_of_first_container
             "discount=50",
         ],
     );
-    assert_eq!(out.exit_code, 0, "cross-origin upsert failed: {}", out.stdout);
+    assert_eq!(
+        out.exit_code, 0,
+        "cross-origin upsert failed: {}",
+        out.stdout
+    );
 
     let ver = cli(&ws, &["verify", "--snapshot", "s1"]);
     assert_eq!(ver.exit_code, 1);

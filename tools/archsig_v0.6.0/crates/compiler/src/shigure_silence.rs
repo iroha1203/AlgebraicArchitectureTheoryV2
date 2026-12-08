@@ -27,10 +27,11 @@ pub(crate) fn build_adjust_limit_action(
 
 fn extract_observed_count_from_detail(detail: &str, cur: u64) -> u64 {
     if let Some((before_exceeds, _)) = detail.split_once(" exceeds ")
-        && let Some(n) = before_exceeds
-            .split_whitespace()
-            .last()
-            .and_then(|tok| tok.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u64>().ok())
+        && let Some(n) = before_exceeds.split_whitespace().last().and_then(|tok| {
+            tok.trim_matches(|c: char| !c.is_ascii_digit())
+                .parse::<u64>()
+                .ok()
+        })
         && n > cur
     {
         return n;
@@ -86,7 +87,9 @@ pub fn default_next_actions_for_undetermined(
         UndeterminedCode::GuardedOperationRequiresModelCheck
         | UndeterminedCode::IntegerInequalityOutOfScope
         | UndeterminedCode::RationalChangeQuantification => vec![NextAction::RunTla {
-            command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
+            command:
+                "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents"
+                    .to_owned(),
             reason: format!(
                 "`{}` requires bounded TLA+ model checking ({detail})",
                 code.as_str()
@@ -100,7 +103,9 @@ pub fn default_next_actions_for_undetermined(
         | UndeterminedCode::UnsupportedCoeffRing
         | UndeterminedCode::QuotientIdealOutOfScope => vec![
             NextAction::RunTla {
-                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
+                command:
+                    "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents"
+                        .to_owned(),
                 reason: format!("bounded model-check fallback for `{}`", code.as_str()),
             },
             NextAction::AskHuman {
@@ -129,7 +134,9 @@ pub fn default_next_actions_for_undetermined(
         UndeterminedCode::OpenConditionInInteraction
         | UndeterminedCode::UnboundedSearchOutOfScope => vec![
             NextAction::RunTla {
-                command: "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents".to_owned(),
+                command:
+                    "archsig tla export --law-module <MOD> --out .archsig/tla/run1 --create-parents"
+                        .to_owned(),
                 reason: "bounded search / model check for open or unbounded scope".to_owned(),
             },
             NextAction::AskHuman {

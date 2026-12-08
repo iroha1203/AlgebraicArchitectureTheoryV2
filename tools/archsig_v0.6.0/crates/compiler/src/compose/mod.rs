@@ -11,6 +11,7 @@ pub(crate) mod merge_multi;
 pub(crate) mod merge_overlap;
 pub(crate) mod migrate;
 pub(crate) mod migrate_protocol;
+pub(crate) mod migrate_reeval;
 pub(crate) mod migrate_transfer;
 pub(crate) mod migrate_tree;
 pub(crate) mod modular_domain;
@@ -404,9 +405,7 @@ pub(crate) fn handle_compose_shigure_outcome(
         caveat = detail;
     } else if verdict == Verdict::Refuted {
         if let Some(ew) = &sh_out.empty_witness {
-            extra_certs.insert(
-                "empty_witness".to_owned(),
-                ew.to_json());
+            extra_certs.insert("empty_witness".to_owned(), ew.to_json());
             findings.push(Finding {
                 id: "f_compose_refuted".to_owned(),
                 kind: FindingKind::Obstruction,

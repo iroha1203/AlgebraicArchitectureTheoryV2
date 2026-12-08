@@ -33,8 +33,7 @@ pub(crate) enum QuotientAugmentOutcome {
     },
 }
 
-pub(crate) type CompoundExposeRead<'a> =
-    (&'a IrExpose, usize, &'a TypedExpr, &'a str, &'a str);
+pub(crate) type CompoundExposeRead<'a> = (&'a IrExpose, usize, &'a TypedExpr, &'a str, &'a str);
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn augment_triage_aliases_with_quotient_norm(
@@ -149,9 +148,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             }
             return Ok(QuotientAugmentOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
-                detail: format!(
-                    "could not build finite partial operation system on sort `{sort}`"
-                ),
+                detail: format!("could not build finite partial operation system on sort `{sort}`"),
                 missing_slots: Vec::new(),
             });
         };
@@ -169,31 +166,32 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             }
         }
 
-        let q_report =
-            match run_shigure_guarded(ctx.ir, ctx.control, || analyze_totalized_quotient(&sys, &limits)) {
-                Ok(Ok(r)) => r,
-                Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
-                    return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
-                }
-                Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
-                    return Ok(QuotientAugmentOutcome::Undetermined {
-                        code: UndeterminedCode::ResourceLimitExceeded,
-                        detail,
-                        missing_slots: Vec::new(),
-                    });
-                }
-                Ok(Err(e)) => {
-                    return Ok(QuotientAugmentOutcome::Undetermined {
-                        code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: e.to_string(),
-                        missing_slots: Vec::new(),
-                    });
-                }
-                Err(EvalError::Interrupted { signal, detail }) => {
-                    return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
-                }
-                Err(e) => return Err(eval_err_to_ir(e)),
-            };
+        let q_report = match run_shigure_guarded(ctx.ir, ctx.control, || {
+            analyze_totalized_quotient(&sys, &limits)
+        }) {
+            Ok(Ok(r)) => r,
+            Ok(Err(AlgebraError::Cancelled { signal, detail })) => {
+                return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
+            }
+            Ok(Err(AlgebraError::ResourceLimitExceeded { detail, .. })) => {
+                return Ok(QuotientAugmentOutcome::Undetermined {
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    missing_slots: Vec::new(),
+                });
+            }
+            Ok(Err(e)) => {
+                return Ok(QuotientAugmentOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: e.to_string(),
+                    missing_slots: Vec::new(),
+                });
+            }
+            Err(EvalError::Interrupted { signal, detail }) => {
+                return Ok(QuotientAugmentOutcome::Interrupted(signal, detail));
+            }
+            Err(e) => return Err(eval_err_to_ir(e)),
+        };
         if !q_report.quotient_verified {
             return Ok(QuotientAugmentOutcome::Undetermined {
                 code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -231,7 +229,9 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                         ("reason", WireJson::Str(reason_str.to_owned())),
                         (
                             "word",
-                            WireJson::Arr(conflict.word.iter().cloned().map(WireJson::Str).collect()),
+                            WireJson::Arr(
+                                conflict.word.iter().cloned().map(WireJson::Str).collect(),
+                            ),
                         ),
                         ("lhs_defined", WireJson::Bool(conflict.lhs_defined)),
                         ("rhs_defined", WireJson::Bool(conflict.rhs_defined)),
@@ -297,9 +297,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     kind: FindingKind::Obstruction,
                     severity: Severity::Warning,
                     code: "normalization_section_missing".to_owned(),
-                    title: format!(
-                        "quotient on `{sort}` lacks a preserving normalization section"
-                    ),
+                    title: format!("quotient on `{sort}` lacks a preserving normalization section"),
                     detail: WireJson::obj([
                         ("class_index", WireJson::Nat(obs_w.class_index as u64)),
                         (
@@ -364,7 +362,10 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
 
     if !q_reports_json.is_empty() {
         let cert = if q_reports_json.len() == 1 {
-            q_reports_json.into_values().next().unwrap_or(WireJson::Null)
+            q_reports_json
+                .into_values()
+                .next()
+                .unwrap_or(WireJson::Null)
         } else {
             WireJson::Obj(q_reports_json.into())
         };
@@ -372,7 +373,10 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
     }
     if !n_reports_json.is_empty() {
         let cert = if n_reports_json.len() == 1 {
-            n_reports_json.into_values().next().unwrap_or(WireJson::Null)
+            n_reports_json
+                .into_values()
+                .next()
+                .unwrap_or(WireJson::Null)
         } else {
             WireJson::Obj(n_reports_json.into())
         };
@@ -471,11 +475,7 @@ fn determine_obs_spec<'a>(
     })
 }
 
-pub(crate) fn collect_direct_param_fields(
-    expr: &TypedExpr,
-    param: &str,
-    out: &mut Vec<String>,
-) {
+pub(crate) fn collect_direct_param_fields(expr: &TypedExpr, param: &str, out: &mut Vec<String>) {
     visit_typed_expr(expr, &mut |node| {
         if let TypedExprKind::FieldAccess { target, field, .. } = &node.kind
             && let TypedExprKind::Var(v) = &target.kind
@@ -560,7 +560,9 @@ fn build_partial_op_system_for_sort(
                 if state_tuples.len() >= max_pts {
                     return Err(EvalError::undetermined(
                         UndeterminedCode::ResourceLimitExceeded,
-                        format!("reachable states on `{sort}` exceeded max_enum_points ({max_pts})"),
+                        format!(
+                            "reachable states on `{sort}` exceeded max_enum_points ({max_pts})"
+                        ),
                     ));
                 }
                 let Some(obs_sig) = eval_obs_signature(
@@ -598,9 +600,8 @@ fn build_partial_op_system_for_sort(
             for (k, v) in &cur_tuple {
                 ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
             }
-            let next_res = eval_single_unary_op(
-                ctx, snap, snap_id, anchor_id, op, &ov, &cur_tuple,
-            )?;
+            let next_res =
+                eval_single_unary_op(ctx, snap, snap_id, anchor_id, op, &ov, &cur_tuple)?;
             let next_opt = match next_res {
                 OpStepResult::Defined(next_tuple) => {
                     let next_idx = match state_map.get(&next_tuple) {

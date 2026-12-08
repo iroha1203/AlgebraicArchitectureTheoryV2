@@ -328,11 +328,11 @@ fn collect_fact_locations(facts: &[WireJson]) -> Vec<SourceLocation> {
 fn collect_envelope_locations(env: &archsig_ir::ResponseEnvelope) -> Vec<SourceLocation> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
-    let locs = env
-        .findings
-        .iter()
-        .flat_map(|f| f.locations.iter())
-        .chain(env.missing_slots.iter().flat_map(|m| m.suggested_locations.iter()));
+    let locs = env.findings.iter().flat_map(|f| f.locations.iter()).chain(
+        env.missing_slots
+            .iter()
+            .flat_map(|m| m.suggested_locations.iter()),
+    );
     for loc in locs {
         let key = (
             loc.path.clone(),

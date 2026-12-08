@@ -29,12 +29,7 @@ impl Json {
     }
 
     pub fn obj(entries: impl IntoIterator<Item = (impl Into<String>, Json)>) -> Json {
-        Json::Obj(
-            entries
-                .into_iter()
-                .map(|(k, v)| (k.into(), v))
-                .collect(),
-        )
+        Json::Obj(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     /// 圧縮可能なのは生成済みの厳密な singleton Ref だけ。入力を正規化しない。

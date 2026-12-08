@@ -83,7 +83,10 @@ archmap M1 using S {
         .as_obj("multisource")
         .unwrap();
     assert!(ms1.contains_key("support_goal"));
-    assert_eq!(ev1.certificates["multisource"], ev1_j4.certificates["multisource"]);
+    assert_eq!(
+        ev1.certificates["multisource"],
+        ev1_j4.certificates["multisource"]
+    );
 
     // Case 2: All singleton invariants satisfied + singleton_tautology fallback keeps support_goal.
     let map_ok = r#"

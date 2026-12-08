@@ -2,14 +2,13 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{SolveRequest, compile_and_run_solve};
 use archsig_ir::{
-    NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJson,
-    resolve_exit_code,
+    NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJson, resolve_exit_code,
 };
+use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;

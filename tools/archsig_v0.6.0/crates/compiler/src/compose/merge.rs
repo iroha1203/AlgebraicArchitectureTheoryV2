@@ -360,8 +360,7 @@ fn run_merge_two_diagram(
                                 },
                             );
                         }
-                        diagram_cert =
-                            Some(out.to_json());
+                        diagram_cert = Some(out.to_json());
                     }
                     Err(e) => {
                         return eval_err_to_compose_interrupted_or_ir(

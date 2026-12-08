@@ -49,7 +49,9 @@ fn issue6932_quotient_partial_ops_normalization_info_loss_and_naturality() {
     assert!(!rep9_22.interval_nonempty);
     assert!(!rep9_22.domain_preserved_and_reflected);
     assert!(rep9_22.quotient_verified);
-    let cx9_22 = rep9_22.conflict.expect("Ex 9.22 must detect domain mismatch");
+    let cx9_22 = rep9_22
+        .conflict
+        .expect("Ex 9.22 must detect domain mismatch");
     assert_eq!(cx9_22.reason, PartialConflictReason::GuardDomainMismatch);
     assert_eq!(cx9_22.word, vec!["step".to_owned()]);
     assert!(cx9_22.lhs_defined && !cx9_22.rhs_defined);
@@ -72,7 +74,9 @@ fn issue6932_quotient_partial_ops_normalization_info_loss_and_naturality() {
     assert!(!n9_9.section_exists);
     assert!(n9_9.verified);
     assert_eq!(
-        n9_9.section_obstruction.as_ref().map(|o| o.op_name.as_str()),
+        n9_9.section_obstruction
+            .as_ref()
+            .map(|o| o.op_name.as_str()),
         Some("toggle")
     );
 
@@ -116,11 +120,13 @@ fn issue6932_quotient_partial_ops_normalization_info_loss_and_naturality() {
         requests: vec![],
     };
     let classes_15_13 = vec![vec![0, 2], vec![1, 3]];
-    let n15_13 = analyze_normalization_section(&ex15_13, &classes_15_13, Some(&h_map), &limits)
-        .unwrap();
+    let n15_13 =
+        analyze_normalization_section(&ex15_13, &classes_15_13, Some(&h_map), &limits).unwrap();
     assert!(n15_13.section_exists);
     assert_eq!(n15_13.naturality_holds, Some(false));
-    let nw = n15_13.naturality_witness.expect("Ex 15.13 naturality must break");
+    let nw = n15_13
+        .naturality_witness
+        .expect("Ex 15.13 naturality must break");
     assert_ne!(nw.h_of_n, nw.n_of_h);
 }
 
@@ -292,12 +298,7 @@ fn issue6932_holonomy_lifts_abelian_h2_nonabelian_k_and_root_invariance() {
 
     // 5. 多因子可換群 K = C_4 x C_2 (r = 2 合成・コセット持ち上げ) + H^2 障害
     let c4_x_c2 = ReversibleProtocolSpec {
-        vertices: vec![
-            "a0".into(),
-            "a1".into(),
-            "b0".into(),
-            "b1".into(),
-        ],
+        vertices: vec!["a0".into(), "a1".into(), "b0".into(), "b1".into()],
         fibers: vec![
             vec!["0".into(), "1".into(), "2".into(), "3".into()],
             vec!["0".into(), "1".into(), "2".into(), "3".into()],
@@ -347,12 +348,7 @@ fn issue6932_holonomy_lifts_abelian_h2_nonabelian_k_and_root_invariance() {
 
     // 6. 非可換核 K = S_3 x C_2 での H^2 障害（solve_nonabelian_cocycle -> exists = false）
     let nonabelian_obst = ReversibleProtocolSpec {
-        vertices: vec![
-            "a0".into(),
-            "a1".into(),
-            "b0".into(),
-            "b1".into(),
-        ],
+        vertices: vec!["a0".into(), "a1".into(), "b0".into(), "b1".into()],
         fibers: vec![
             vec!["0".into(), "1".into(), "2".into()],
             vec!["0".into(), "1".into(), "2".into()],

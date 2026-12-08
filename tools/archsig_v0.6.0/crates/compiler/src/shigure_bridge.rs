@@ -1,6 +1,14 @@
 //! SHIGURE 共通ブリッジ：計算資源上限・協調中断 `Control`・JSON 変換・封筒/証跡/キャッシュ確定。
 
 use crate::poly_lower::provenance_to_source_ref;
+pub use crate::shigure_silence::{
+    UndeterminedOutcomeArgs, default_next_actions_for_undetermined, finalize_undetermined_outcome,
+    make_undetermined_finding,
+};
+pub(crate) use crate::shigure_silence::{
+    build_adjust_limit_action, build_limit_actions_from_code, missing_slot_labels,
+    silence_reason_to_finding_detail,
+};
 use archsig_common::control::Control;
 pub(crate) use archsig_eval::{
     EvalError, FieldObserveCosts, SlotKey, collect_field_observe_costs, slot_key_to_ir_type,
@@ -14,14 +22,6 @@ use archsig_ir::{
     IrResult, MissingSlot, NextAction, ProofScope, ProofScopeKind, RESPONSE_FORMAT,
     RESPONSE_SEMANTICS, ResponseEnvelope, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict,
     WireJson, WireJsonExt, provenance_to_location, resolve_exit_code,
-};
-pub use crate::shigure_silence::{
-    UndeterminedOutcomeArgs, default_next_actions_for_undetermined, finalize_undetermined_outcome,
-    make_undetermined_finding,
-};
-pub(crate) use crate::shigure_silence::{
-    build_adjust_limit_action, build_limit_actions_from_code, missing_slot_labels,
-    silence_reason_to_finding_detail,
 };
 use archsig_shigure::control::run_with_context;
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
@@ -170,11 +170,7 @@ pub fn make_cache_key(
 }
 
 /// 結果封筒生成前に確定するハンドル ID を計算する。
-pub fn compute_outcome_handle(
-    ctx: &CompileCtx<'_>,
-    command: &str,
-    canonical_args: &str,
-) -> String {
+pub fn compute_outcome_handle(ctx: &CompileCtx<'_>, command: &str, canonical_args: &str) -> String {
     let limits_digest =
         archsig_lang::lock::digest_bytes(ctx.ir.limits.to_json().canonical().as_bytes());
     compute_handle_id(command, &ctx.ir.ir_digest, canonical_args, &limits_digest)
@@ -618,14 +614,10 @@ mod tests {
                     detail: "synthetic check".to_owned(),
                     backends_used: vec![BackendKind::Multisource],
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                    vacuously_true_empty_fiber: code
-                        == UndeterminedCode::EmptyInterpretationFiber,
+                    vacuously_true_empty_fiber: code == UndeterminedCode::EmptyInterpretationFiber,
                     missing_slots: Vec::new(),
                     next_actions: Vec::new(),
-                    inputs_doc: WireJson::obj([(
-                        "code",
-                        WireJson::Str(code.as_str().to_owned()),
-                    )]),
+                    inputs_doc: WireJson::obj([("code", WireJson::Str(code.as_str().to_owned()))]),
                 },
             )
             .unwrap();

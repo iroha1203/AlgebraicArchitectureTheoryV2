@@ -50,9 +50,7 @@ fn collect_views_inner(
         }
     });
     for vq in direct_views {
-        if out.insert(vq.clone())
-            && visiting.insert(vq.clone())
-        {
+        if out.insert(vq.clone()) && visiting.insert(vq.clone()) {
             if let Some(v) = views.get(&vq) {
                 collect_views_inner(&v.body, views, out, visiting);
             }
@@ -369,10 +367,7 @@ mod tests {
                 then_branch: Box::new(mk(
                     TypedExprKind::Unary {
                         op: UnaryOp::Neg,
-                        expr: Box::new(mk(
-                            TypedExprKind::Var("count".to_owned()),
-                            ResolvedType::Z,
-                        )),
+                        expr: Box::new(mk(TypedExprKind::Var("count".to_owned()), ResolvedType::Z)),
                     },
                     ResolvedType::Z,
                 )),
@@ -388,10 +383,7 @@ mod tests {
                             },
                             ResolvedType::Z,
                         )),
-                        rhs: Box::new(mk(
-                            TypedExprKind::Var("count".to_owned()),
-                            ResolvedType::Z,
-                        )),
+                        rhs: Box::new(mk(TypedExprKind::Var("count".to_owned()), ResolvedType::Z)),
                     },
                     ResolvedType::Z,
                 )),

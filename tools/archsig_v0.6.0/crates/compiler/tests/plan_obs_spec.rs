@@ -2,13 +2,13 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs, compile_and_run_verify,
 };
 use archsig_ir::{BackendKind, FindingKind, SourceFreshness, UnifiedIr, Verdict};
+use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
 use std::path::Path;
 

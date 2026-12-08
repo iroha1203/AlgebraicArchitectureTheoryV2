@@ -8,11 +8,11 @@ use crate::algebra::{
 use crate::ir::change::PointDomain;
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec, GoodnessSpec, RealizationSpace};
 use crate::ir::provenance::{OriginKind, SourceRef};
-use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::result::family_robustness::{
     GlobalRegularSectionResult, MixedWitnessPair, PairEvaluationWitness, RationalFiberProbeResult,
     RealizationWitness,
 };
+use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::robustness::RationalFiberProbe;
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::chevalley::{FamilyConstructibleSets, default_candidate_origin, slice_set_at_c};

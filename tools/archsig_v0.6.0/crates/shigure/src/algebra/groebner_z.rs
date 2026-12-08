@@ -121,7 +121,9 @@ impl StrongGroebnerBasisZ {
                     limit_name: "max_buchberger_pairs".to_owned(),
                     limit: max_pairs as u64,
                     observed: processed as u64,
-                    detail: format!("Z Strong Groebner computation exceeded pair limit ({max_pairs})"),
+                    detail: format!(
+                        "Z Strong Groebner computation exceeded pair limit ({max_pairs})"
+                    ),
                 });
             }
 
@@ -270,7 +272,8 @@ impl StrongGroebnerBasisZ {
             }
         }
         let expected_part = target.sub(&rem);
-        let verified = verify_cofactor_identity_z(&expected_part, &cofactors, &self.originals, limits)?;
+        let verified =
+            verify_cofactor_identity_z(&expected_part, &cofactors, &self.originals, limits)?;
         Ok(MembershipResultZ {
             is_member: rem.is_zero(),
             remainder: rem,
@@ -428,7 +431,9 @@ fn d_reduce_tracked_z(
         }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
-        if let Some((idx, q_mono, q_coeff)) = pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order) {
+        if let Some((idx, q_mono, q_coeff)) =
+            pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order)
+        {
             limits.check_bigint_bits(&q_coeff, "strong_gb_z_reduce_q")?;
             let sub_p = basis[idx].poly.checked_mul_term(&q_mono, &q_coeff)?;
             p = p.checked_sub_bounded(&sub_p, limits, "strong_gb_z_reduce")?;
@@ -469,7 +474,9 @@ fn d_divide_z(
         }
         let lm_p = lm_p.clone();
         let lc_p = lc_p.clone();
-        if let Some((idx, q_mono, q_coeff)) = pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order) {
+        if let Some((idx, q_mono, q_coeff)) =
+            pick_d_divisor_z(&lm_p, &lc_p, basis, basis_lms, order)
+        {
             limits.check_bigint_bits(&q_coeff, "strong_gb_z_div_q")?;
             q_row[idx].try_add_term(q_mono.clone(), q_coeff.clone())?;
             limits.check_poly(&q_row[idx], "strong_gb_z_div_q")?;

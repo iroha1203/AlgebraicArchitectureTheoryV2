@@ -120,7 +120,13 @@ pub(crate) fn lower_change_branches_tup(
             label_prefix: &lp,
             locs: &[],
         };
-        match lower_poly_expr_across_branches(iexpr, &bargs, true, "invertible clause", out.missing_acc) {
+        match lower_poly_expr_across_branches(
+            iexpr,
+            &bargs,
+            true,
+            "invertible clause",
+            out.missing_acc,
+        ) {
             Ok(poly) => out.invertibles.push(LoweredConstraint {
                 label: lp,
                 poly,
@@ -204,10 +210,11 @@ pub(crate) fn lower_fixed_view_branches_tup(
         locs: &[],
     };
     let ctx_lbl = format!("fixed view `{}`", fv.qname);
-    let p_post = match lower_poly_expr_across_branches(&fv.body, &bargs, true, &ctx_lbl, missing_acc) {
-        Ok(p) => p,
-        Err(early) => return Some(early),
-    };
+    let p_post =
+        match lower_poly_expr_across_branches(&fv.body, &bargs, true, &ctx_lbl, missing_acc) {
+            Ok(p) => p,
+            Err(early) => return Some(early),
+        };
     let p_pre = match expr_to_poly(&fv.body, pre_env, 0) {
         Ok(p) => p,
         Err(e) => {
@@ -319,7 +326,8 @@ pub(crate) fn lower_formula_across_branches(
             inequalities_le_zero: &mut one_ineq,
             missing_acc,
         };
-        if let Some(early) = lower_constraint_formula(&spec_expr, &poly_env, &mut acc, sctx.control, 0)
+        if let Some(early) =
+            lower_constraint_formula(&spec_expr, &poly_env, &mut acc, sctx.control, 0)
         {
             return Some(early);
         }
@@ -374,12 +382,13 @@ pub(crate) fn lower_poly_expr_across_branches(
             post_overrides: ov,
             separate_pre_post: sctx.separate_pre_post,
         });
-        let poly = expr_to_poly(&spec_expr, &env, 0).map_err(|e| SolveLowerOutcome::Undetermined {
-            code: map_poly_lower_code(&e),
-            detail: format!("{err_ctx}: {}", e.message()),
-            missing_slots: BTreeSet::new(),
-            locations: args.locs.to_vec(),
-        })?;
+        let poly =
+            expr_to_poly(&spec_expr, &env, 0).map_err(|e| SolveLowerOutcome::Undetermined {
+                code: map_poly_lower_code(&e),
+                detail: format!("{err_ctx}: {}", e.message()),
+                missing_slots: BTreeSet::new(),
+                locations: args.locs.to_vec(),
+            })?;
         collect_poly_missing(sctx.snap_id, &poly, missing_acc);
         bpolys.push(poly);
     }
@@ -425,9 +434,7 @@ pub(crate) fn specialize_expr_for_discrete(
             mutable_type_fields: sctx.mutable_type_fields,
         },
     );
-    if !touches_num
-        && let Some(folded) = try_fold_discrete_eval(expr, sctx, br, local_env)?
-    {
+    if !touches_num && let Some(folded) = try_fold_discrete_eval(expr, sctx, br, local_env)? {
         return Ok(folded);
     }
 
@@ -711,9 +718,10 @@ fn match_typed_pattern(
         ) => value == vv && modulus == vm,
         (TypedPatternKind::None, IrValue::None) => true,
         (TypedPatternKind::Some(ip), IrValue::Some(iv)) => match_typed_pattern(ip, iv, env),
-        (TypedPatternKind::Tuple(ps), IrValue::Tuple(vs)) if ps.len() == vs.len() => {
-            ps.iter().zip(vs).all(|(p, v)| match_typed_pattern(p, v, env))
-        }
+        (TypedPatternKind::Tuple(ps), IrValue::Tuple(vs)) if ps.len() == vs.len() => ps
+            .iter()
+            .zip(vs)
+            .all(|(p, v)| match_typed_pattern(p, v, env)),
         (
             TypedPatternKind::Ctor {
                 ctor_qname, args, ..

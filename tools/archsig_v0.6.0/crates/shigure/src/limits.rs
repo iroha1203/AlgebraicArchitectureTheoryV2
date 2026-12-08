@@ -39,8 +39,7 @@ pub trait ShigureLimitsExt {
     fn check_rat_bits(&self, value: &Rat, context: &str) -> Result<(), AlgebraError>;
     fn check_coeff<C: RingCoeff>(&self, coeff: &C, context: &str) -> Result<(), AlgebraError>;
     fn check_poly_terms(&self, terms: usize, context: &str) -> Result<(), AlgebraError>;
-    fn check_poly<C: RingCoeff>(&self, poly: &Poly<C>, context: &str)
-    -> Result<(), AlgebraError>;
+    fn check_poly<C: RingCoeff>(&self, poly: &Poly<C>, context: &str) -> Result<(), AlgebraError>;
 }
 
 impl ShigureLimitsExt for ShigureLimits {
@@ -101,11 +100,7 @@ impl ShigureLimitsExt for ShigureLimits {
     }
 
     /// 多項式の項数上限および全係数のビット長上限を検査する。
-    fn check_poly<C: RingCoeff>(
-        &self,
-        poly: &Poly<C>,
-        context: &str,
-    ) -> Result<(), AlgebraError> {
+    fn check_poly<C: RingCoeff>(&self, poly: &Poly<C>, context: &str) -> Result<(), AlgebraError> {
         self.check_poly_terms(poly.terms().len(), context)?;
         for coeff in poly.terms().values() {
             self.check_coeff(coeff, context)?;

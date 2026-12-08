@@ -156,7 +156,10 @@ fn explain_covers_verify_solve_triage_diff_tla_offline_and_drift() -> TRes {
         Some(&WireJson::Str("matched".to_owned()))
     );
 
-    let ex_offline = cli(&ws, &["explain", &v_h, "--workspace", "nonexistent.workspace"]);
+    let ex_offline = cli(
+        &ws,
+        &["explain", &v_h, "--workspace", "nonexistent.workspace"],
+    );
     assert_eq!(ex_offline.exit_code, 0);
     let env_offline = parse_env(&ex_offline)?;
     assert_eq!(

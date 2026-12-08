@@ -1,7 +1,6 @@
 //! 第24章 `safe_scheme` 共通状態評価・双対環 $R[\epsilon]/(\epsilon^2)$ 評価・恒等式検算ヘルパ。
 
 use super::safe_scheme::map_algebra_err;
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::MonomialOrder;
 use crate::algebra::poly::{Poly, VarOrder};
 use crate::algebra::poly_expr::ExprBindings;
@@ -12,6 +11,7 @@ use crate::ir::result::safe_scheme::{
 };
 use crate::ir::safe_scheme::SafeSchemeTaskSpec;
 use crate::limits::ShigureLimits;
+use crate::limits::ShigureLimitsExt;
 use std::collections::{BTreeMap, HashMap};
 
 /// 段階構成中に追跡される生成元 $g = \rho_i \circ f_w$。

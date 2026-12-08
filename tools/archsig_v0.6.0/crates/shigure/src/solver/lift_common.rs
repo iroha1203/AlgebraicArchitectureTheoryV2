@@ -13,10 +13,10 @@ use crate::ir::lift::{
     DeclarationCoverSpec, FiniteEtaleDescentSpec, LiftTaskSpec, RelativeReadingSpec, SquareZeroSpec,
 };
 use crate::ir::provenance::Provenance;
+use crate::ir::result::deformation_artin::{FiniteEtaleDescentResult, LiftOutcomeDetail};
 use crate::ir::result::{
     ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result::deformation_artin::{FiniteEtaleDescentResult, LiftOutcomeDetail};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::lift_backend::LiftRingBackend;
 use num_bigint::{BigInt, BigUint};

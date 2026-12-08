@@ -676,9 +676,7 @@ fn lower_target_goodness_scheme(
     let mut good_invs = Vec::new();
 
     for inv in inp.target_invs {
-        if inv.when_expr.is_some()
-            || !inv.scalar_params.is_empty()
-            || inv.entity_params.len() != 1
+        if inv.when_expr.is_some() || !inv.scalar_params.is_empty() || inv.entity_params.len() != 1
         {
             return Err(stop_app(format!(
                 "target invariant `{}` uses `when` or unsupported parameter arity in parametric scheme",

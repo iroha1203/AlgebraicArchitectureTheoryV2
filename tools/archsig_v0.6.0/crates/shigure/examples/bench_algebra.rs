@@ -42,7 +42,10 @@ fn bench_groebner() {
                 + w.clone() * x.clone() * y.clone()),
             &vars_c4,
         ),
-        pq(&(x.clone() * y.clone() * z.clone() * w.clone() - PolyExpr::int(1)), &vars_c4),
+        pq(
+            &(x.clone() * y.clone() * z.clone() * w.clone() - PolyExpr::int(1)),
+            &vars_c4,
+        ),
     ];
     let t_c4 = Instant::now();
     let mut c4_len = 0;
@@ -53,8 +56,7 @@ fn bench_groebner() {
     let dt_c4 = t_c4.elapsed().as_secs_f64() * 1000.0;
 
     // 2. Katsura-4 in Q[u0, u1, u2, u3] (Grevlex, basis-only)
-    let vars_k4 =
-        VarOrder::new(vec!["u0".into(), "u1".into(), "u2".into(), "u3".into()]).unwrap();
+    let vars_k4 = VarOrder::new(vec!["u0".into(), "u1".into(), "u2".into(), "u3".into()]).unwrap();
     let (u0, u1, u2, u3) = (
         PolyExpr::param("u0"),
         PolyExpr::param("u1"),
@@ -84,7 +86,8 @@ fn bench_groebner() {
             &vars_k4,
         ),
         pq(
-            &(two() * u0 * u2.clone() + PolyExpr::pow(u1, 2) + two() * PolyExpr::param("u1") * u3 - u2),
+            &(two() * u0 * u2.clone() + PolyExpr::pow(u1, 2) + two() * PolyExpr::param("u1") * u3
+                - u2),
             &vars_k4,
         ),
     ];

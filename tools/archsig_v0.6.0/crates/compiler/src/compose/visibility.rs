@@ -1,17 +1,16 @@
 //! `compose --visibility`（モード 3: 複数 `--expose` / `optional_reads` / 偽一致反例 / 最小公開補完）。
 
+use crate::compose::visibility_affine::{
+    AffineVisArgs, AffineVisBuild, build_affine_visibility_task,
+};
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
     extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir,
     resolve_expose,
 };
-use crate::compose::visibility_affine::{
-    AffineVisArgs, AffineVisBuild, build_affine_visibility_task,
-};
 use crate::poly_lower::{detect_coeff_domain, entity_or_arrow_qname};
 use crate::shigure_bridge::{
-    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted,
-    run_shigure_guarded,
+    CompileCtx, build_shigure_provenance, eval_err_to_ir, finalize_interrupted, run_shigure_guarded,
 };
 use archsig_common::control::{Checkpoint, Signal};
 use archsig_eval::EvalError;
@@ -361,9 +360,7 @@ pub fn run_visibility(
     let mut cands = Vec::new();
     let mut certs = BTreeMap::new();
     if let Some(vd) = &sh_out.visibility() {
-        certs.insert(
-            "visibility_detail".to_owned(),
-            vd.to_json());
+        certs.insert("visibility_detail".to_owned(), vd.to_json());
         for (idx, mset) in vd.min_cost_completions.iter().enumerate() {
             cands.push(CandidateEntry {
                 index: idx,

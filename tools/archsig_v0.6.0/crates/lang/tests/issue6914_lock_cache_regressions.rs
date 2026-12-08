@@ -121,7 +121,11 @@ fn lock_modes_full_window_index_and_relocate_scale_cleanly() {
     assert_eq!(reloc.relocated.len(), anchor_count);
     assert!(reloc.skipped.is_empty());
     let after = load_workspace(&ws_path).expect("reload after relocate");
-    assert!(check_lock(&ws_path, &after).expect("fresh check").is_all_fresh());
+    assert!(
+        check_lock(&ws_path, &after)
+            .expect("fresh check")
+            .is_all_fresh()
+    );
 }
 
 #[cfg(unix)]
@@ -136,9 +140,19 @@ fn source_cache_never_caches_symlink_and_handles_missing_and_root_switch() {
     symlink(td1.path.join("real.rs"), td1.path.join("link.rs")).expect("symlink");
 
     let mut cache = SourceFileCache::default();
-    assert!(cache.get_or_load_opt(&td1.path, "missing.rs").unwrap().is_none());
+    assert!(
+        cache
+            .get_or_load_opt(&td1.path, "missing.rs")
+            .unwrap()
+            .is_none()
+    );
     // 2 回目も欠損は None
-    assert!(cache.get_or_load_opt(&td1.path, "missing.rs").unwrap().is_none());
+    assert!(
+        cache
+            .get_or_load_opt(&td1.path, "missing.rs")
+            .unwrap()
+            .is_none()
+    );
     // symlink は初回・2 回目ともに即 Err("symlink_forbidden")
     for _ in 0..2 {
         let err = cache.get_or_load_opt(&td1.path, "link.rs").unwrap_err();

@@ -577,7 +577,9 @@ fn parse_branch_decl(p: &mut Parser<'_>) -> LangResult<BranchDecl> {
         p.expect(&TokenKind::Eq)?;
         let cp = p.checkpoint();
         let value = match parse_value_expr(p) {
-            Ok(v) if matches!(p.peek_kind(), TokenKind::Semi | TokenKind::At) => BranchVal::Value(v),
+            Ok(v) if matches!(p.peek_kind(), TokenKind::Semi | TokenKind::At) => {
+                BranchVal::Value(v)
+            }
             _ => {
                 p.restore(cp);
                 BranchVal::Expr(parse_expr(p)?)

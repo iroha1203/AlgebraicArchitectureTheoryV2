@@ -1,11 +1,13 @@
 //! AAT 付録 E §E.3: 有限状態有向多重グラフの資源・費用・全最適語グラフ（定理 E.5）。
 
 use crate::algebra::scalar::Rat;
-use crate::limits::ShigureLimitsExt;
 use crate::ir::migration_plan::{StateGraphEdgeSpec, StateGraphSpec};
 use crate::ir::provenance::MathClause;
+use crate::ir::result::migration::{
+    OptimalWordEdgeEntry, OptimalWordGraphResult, StateGraphResult,
+};
 use crate::ir::result::{ApplicabilityCheck, SilenceReason};
-use crate::ir::result::migration::{OptimalWordEdgeEntry, OptimalWordGraphResult, StateGraphResult};
+use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque};

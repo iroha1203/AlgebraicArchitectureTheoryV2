@@ -100,7 +100,10 @@ impl ControlIdealBackend<Rat> for FieldControlBackend<QBackend> {
         limits: &ShigureLimits,
     ) -> Result<Option<Vec<Poly<Rat>>>, SilenceReason> {
         if target.is_zero() {
-            return Ok(Some(vec![Poly::zero(target.num_vars(), Rat::zero()); _gens.len()]));
+            return Ok(Some(vec![
+                Poly::zero(target.num_vars(), Rat::zero());
+                _gens.len()
+            ]));
         }
         let Some(gb) = basis else {
             return Ok(None);
@@ -132,7 +135,8 @@ impl ControlIdealBackend<Rat> for FieldControlBackend<QBackend> {
         if gens.is_empty() {
             return Ok(None);
         }
-        gb.empty_witness_with_limits(limits).map_err(map_algebra_err)
+        gb.empty_witness_with_limits(limits)
+            .map_err(map_algebra_err)
     }
 
     fn normalize_dedup_key(&self, p: &Poly<Rat>) -> Poly<Rat> {
@@ -383,11 +387,12 @@ pub(super) fn solve_safe_scheme_control(
             checks,
         ),
         CoeffDomain::Fp(modulus) => {
-            let zero_fp =
-                FpElem::zero(modulus.clone()).ok_or_else(|| SilenceReason::UnsupportedCoeffRing {
+            let zero_fp = FpElem::zero(modulus.clone()).ok_or_else(|| {
+                SilenceReason::UnsupportedCoeffRing {
                     domain: CoeffDomain::Fp(modulus.clone()),
                     detail: format!("modulus `{modulus}` is not prime"),
-                })?;
+                }
+            })?;
             solve_control_generic(
                 spec,
                 &FpDomainOps {
@@ -401,7 +406,9 @@ pub(super) fn solve_safe_scheme_control(
                 checks,
             )
         }
-        CoeffDomain::Z => solve_control_generic(spec, &ZDomainOps, &ZControlBackend, &limits, checks),
+        CoeffDomain::Z => {
+            solve_control_generic(spec, &ZDomainOps, &ZControlBackend, &limits, checks)
+        }
     }
 }
 
@@ -422,7 +429,8 @@ fn solve_control_generic<C: RingCoeff, D: ControlDomainOps<C>, B: ControlIdealBa
     }
 
     let mut loc_laws: Vec<Vec<Poly<C>>> = Vec::with_capacity(spec.control_locations.len());
-    let mut gens_by_loc: Vec<Vec<ControlGenEntry<C>>> = vec![Vec::new(); spec.control_locations.len()];
+    let mut gens_by_loc: Vec<Vec<ControlGenEntry<C>>> =
+        vec![Vec::new(); spec.control_locations.len()];
     let mut total_gens = 0usize;
 
     for (loc_idx, loc) in spec.control_locations.iter().enumerate() {
@@ -491,7 +499,10 @@ fn solve_control_generic<C: RingCoeff, D: ControlDomainOps<C>, B: ControlIdealBa
         crate::control::check_cancelled("safe_scheme_control_loop").map_err(map_algebra_err)?;
         for loc_idx in 0..num_locs {
             if dirty[loc_idx] {
-                let polys: Vec<Poly<C>> = gens_by_loc[loc_idx].iter().map(|g| g.poly.clone()).collect();
+                let polys: Vec<Poly<C>> = gens_by_loc[loc_idx]
+                    .iter()
+                    .map(|g| g.poly.clone())
+                    .collect();
                 bases[loc_idx] = backend.build_basis(&polys, &state_vars, limits)?;
                 dirty[loc_idx] = false;
             }
@@ -510,8 +521,10 @@ fn solve_control_generic<C: RingCoeff, D: ControlDomainOps<C>, B: ControlIdealBa
                     let from_loc = tr.from_idx;
                     let (_pulled, slices) =
                         pullback_across_transition(&g_entry.poly, tr, state_n, limits)?;
-                    let from_polys: Vec<Poly<C>> =
-                        gens_by_loc[from_loc].iter().map(|g| g.poly.clone()).collect();
+                    let from_polys: Vec<Poly<C>> = gens_by_loc[from_loc]
+                        .iter()
+                        .map(|g| g.poly.clone())
+                        .collect();
                     for (_arg_exp, slice_poly) in slices {
                         if backend
                             .membership_cofactors(
@@ -595,8 +608,10 @@ fn solve_control_generic<C: RingCoeff, D: ControlDomainOps<C>, B: ControlIdealBa
     // 全制御位置・全遷移に対する引き戻し閉包恒等式の独立再展開検算。
     let mut closure_identities = Vec::new();
     for tr in &transitions {
-        let from_polys: Vec<Poly<C>> =
-            gens_by_loc[tr.from_idx].iter().map(|g| g.poly.clone()).collect();
+        let from_polys: Vec<Poly<C>> = gens_by_loc[tr.from_idx]
+            .iter()
+            .map(|g| g.poly.clone())
+            .collect();
         for (g_idx, g_entry) in gens_by_loc[tr.to_idx].iter().enumerate() {
             let (pulled_ext, slices) =
                 pullback_across_transition(&g_entry.poly, tr, state_n, limits)?;
@@ -640,7 +655,10 @@ fn solve_control_generic<C: RingCoeff, D: ControlDomainOps<C>, B: ControlIdealBa
     let mut empty_verified = true;
 
     for (loc_idx, loc) in spec.control_locations.iter().enumerate() {
-        let loc_polys: Vec<Poly<C>> = gens_by_loc[loc_idx].iter().map(|g| g.poly.clone()).collect();
+        let loc_polys: Vec<Poly<C>> = gens_by_loc[loc_idx]
+            .iter()
+            .map(|g| g.poly.clone())
+            .collect();
         let disp: Vec<String> = loc_polys
             .iter()
             .map(|p| p.display(&state_vars, order))

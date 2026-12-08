@@ -4,11 +4,11 @@ use crate::ir::change::EvalCondition;
 use crate::ir::morphism::MorphismDirection;
 use crate::ir::path::{CheckedPathTask, PathKind, PathQueryMode};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{
-    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
-};
 use crate::ir::result::morphism_flow::{
     PathOutcomeDetail, PathOutcomeKind, RejectedPathCandidate, RestoredPath,
+};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 use crate::ir::term::CoeffDomain;
 use crate::solver::common_format::{

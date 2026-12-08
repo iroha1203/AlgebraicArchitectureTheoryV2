@@ -1,7 +1,6 @@
 //! 第24章 `safe_scheme` 体係数（$\mathbb{Q}$・$\mathbb{F}_p$）バックエンド。
 
 use super::safe_scheme::map_algebra_err;
-use crate::limits::ShigureLimitsExt;
 use super::safe_scheme_eval::{
     GenEntry, OpRepls, build_vars_and_bindings, evaluate_dual_states, evaluate_initial_states,
     verify_and_build_closure_identity,
@@ -12,11 +11,12 @@ use crate::algebra::poly::{Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat};
 use crate::algebra::syzygy::{FieldCoeff, FieldTracked, compute_tracked_gb, divide_field};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ReevalCheck, SilenceReason};
 use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
+use crate::ir::result::{ApplicabilityCheck, EmptyWitness, ReevalCheck, SilenceReason};
 use crate::ir::safe_scheme::SafeSchemeTaskSpec;
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::limits::ShigureLimits;
+use crate::limits::ShigureLimitsExt;
 use num_bigint::{BigInt, BigUint};
 
 pub(super) trait FieldIdealBackend<C: FieldCoeff>: Sized {
@@ -100,7 +100,9 @@ impl FieldIdealBackend<Rat> for QBackend {
         _vars: &VarOrder,
         limits: &ShigureLimits,
     ) -> Result<Option<EmptyWitness>, SilenceReason> {
-        basis.empty_witness_with_limits(limits).map_err(map_algebra_err)
+        basis
+            .empty_witness_with_limits(limits)
+            .map_err(map_algebra_err)
     }
 }
 

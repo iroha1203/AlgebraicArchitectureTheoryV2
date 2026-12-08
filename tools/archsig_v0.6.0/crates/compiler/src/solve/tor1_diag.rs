@@ -9,7 +9,9 @@ use archsig_eval::EvalError;
 use archsig_ir::{
     BackendKind, Finding, FindingKind, Severity, SourceLocation, UndeterminedCode, WireJson,
 };
-use archsig_shigure::algebra::derived_tor1::{DerivedTor1Report, analyze_derived_intersection_tor1};
+use archsig_shigure::algebra::derived_tor1::{
+    DerivedTor1Report, analyze_derived_intersection_tor1,
+};
 use archsig_shigure::algebra::poly::{AlgebraError, ExprBindings, Poly, VarOrder};
 use archsig_shigure::algebra::scalar::{FpElem, Rat};
 use archsig_shigure::ir::provenance::MathClause;
@@ -38,8 +40,11 @@ pub(crate) fn append_derived_tor1_diagnostics(
     if groups.len() < 2 {
         return Ok(());
     }
-    let capped: Vec<(&str, &Vec<&LoweredConstraint>)> =
-        groups.iter().take(MAX_TOR1_GROUPS).map(|(k, v)| (k.as_str(), v)).collect();
+    let capped: Vec<(&str, &Vec<&LoweredConstraint>)> = groups
+        .iter()
+        .take(MAX_TOR1_GROUPS)
+        .map(|(k, v)| (k.as_str(), v))
+        .collect();
 
     let Ok(var_order) = VarOrder::new(prob.search_vars.clone()) else {
         return Ok(());
@@ -193,12 +198,10 @@ fn lower_group_polys_fp<'a>(
 
 fn lift_z_poly_to_q(expr: &PolyExpr) -> PolyExpr {
     match expr {
-        PolyExpr::Const(ScalarLit::Z(n)) => {
-            PolyExpr::Const(ScalarLit::Q {
-                num: n.clone(),
-                den: BigInt::from(1u8),
-            })
-        }
+        PolyExpr::Const(ScalarLit::Z(n)) => PolyExpr::Const(ScalarLit::Q {
+            num: n.clone(),
+            den: BigInt::from(1u8),
+        }),
         PolyExpr::Neg(a) => PolyExpr::Neg(Box::new(lift_z_poly_to_q(a))),
         PolyExpr::Add(a, b) => {
             PolyExpr::Add(Box::new(lift_z_poly_to_q(a)), Box::new(lift_z_poly_to_q(b)))

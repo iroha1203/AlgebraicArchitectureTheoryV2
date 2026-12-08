@@ -2,16 +2,16 @@
 //! および係数域・点集合域に応じた沈黙（`SilenceReason`）判定（G-141 D4–D6 / AC5）。
 
 use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
-use crate::algebra::snf_inv::{
-    col_add_mul_opt, col_sub_opt, negate_col_opt, row_add_mul_opt, split_pair_mut, swap_cols,
-};
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::groebner::rabinowitsch_solve;
 use crate::algebra::poly::{AlgebraError, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat};
+use crate::algebra::snf_inv::{
+    col_add_mul_opt, col_sub_opt, negate_col_opt, row_add_mul_opt, split_pair_mut, swap_cols,
+};
 use crate::ir::change::PointDomain;
 use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::limits::ShigureLimits;
+use crate::limits::ShigureLimitsExt;
 use archsig_common::prime::is_prime;
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;

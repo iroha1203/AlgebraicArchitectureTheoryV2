@@ -530,8 +530,8 @@ impl ResponseEnvelope {
         }
 
         let expect_compute_fields = is_compute_command && self.verdict.is_compute_outcome();
-        let is_show_or_explain =
-            matches!(self.command.as_str(), "show" | "explain") && self.verdict == Verdict::Established;
+        let is_show_or_explain = matches!(self.command.as_str(), "show" | "explain")
+            && self.verdict == Verdict::Established;
         if expect_compute_fields {
             if self.handle.is_none() || self.evidence_ref.is_none() || self.proof_scope.is_none() {
                 return Err(IrError::invalid_envelope(
@@ -807,7 +807,10 @@ impl EvidenceDoc {
                         .collect(),
                 ),
             ),
-            ("certificates", WireJson::Obj(self.certificates.clone().into())),
+            (
+                "certificates",
+                WireJson::Obj(self.certificates.clone().into()),
+            ),
             ("reevaluation", self.reevaluation.clone()),
         ])
     }

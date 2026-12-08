@@ -22,8 +22,8 @@ use archsig_shigure::ir::partial::{
     validate_partial_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::result::occurrence_partial::OpenDomainResultDetail;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::ir::result::occurrence_partial::OpenDomainResultDetail;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_partial_task;
 use std::collections::{BTreeMap, BTreeSet};
@@ -117,9 +117,15 @@ impl OpenDomainReport {
                 WireJson::Bool(self.has_type_wide_forall),
             ),
             ("all_covered", WireJson::Bool(self.all_covered)),
-            ("collection_foralls", WireJson::Nat(self.collection_count as u64)),
+            (
+                "collection_foralls",
+                WireJson::Nat(self.collection_count as u64),
+            ),
             ("owned_foralls", WireJson::Nat(self.owned_count as u64)),
-            ("type_wide_foralls", WireJson::Nat(self.type_wide_count as u64)),
+            (
+                "type_wide_foralls",
+                WireJson::Nat(self.type_wide_count as u64),
+            ),
             (
                 "completes_used",
                 WireJson::Arr(
@@ -280,7 +286,8 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
     let (covered_set, missing_completes) =
         collect_missing_completes_for_specs(snap, &type_wide_specs);
 
-    let od_spec = build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
+    let od_spec =
+        build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
     let exec = execute_shigure_open_domain(ctx, invs, od_spec, "open_domain_coverage")?;
     let OpenDomainShigureExec {
         detail: open_domain_result,
@@ -337,7 +344,9 @@ pub(crate) fn finalize_open_domain_undetermined(
         })
         .collect();
     let detail = if missing_labels.is_empty() {
-        format!("type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage")
+        format!(
+            "type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage"
+        )
     } else {
         format!(
             "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
@@ -442,9 +451,12 @@ fn collect_missing_completes_for_specs(
                     }
                 } else {
                     for target_subj in &ff.required_targets {
-                        if let Some(decl) =
-                            find_filtered_complete(&snap.completes, type_qname, &ff.field, target_subj)
-                        {
+                        if let Some(decl) = find_filtered_complete(
+                            &snap.completes,
+                            type_qname,
+                            &ff.field,
+                            target_subj,
+                        ) {
                             covered_set.insert(format_complete_decl(decl));
                         } else {
                             push_missing(
@@ -474,9 +486,25 @@ pub(crate) fn build_partial_open_domain_spec(
     let mut collected = Vec::new();
     let mut visited_views = BTreeSet::new();
     if let Some(when_e) = &inv.when_expr {
-        collect_quantifiers_in_expr(ir, snap, inv, when_e, false, &mut visited_views, &mut collected);
+        collect_quantifiers_in_expr(
+            ir,
+            snap,
+            inv,
+            when_e,
+            false,
+            &mut visited_views,
+            &mut collected,
+        );
     }
-    collect_quantifiers_in_expr(ir, snap, inv, &inv.body, true, &mut visited_views, &mut collected);
+    collect_quantifiers_in_expr(
+        ir,
+        snap,
+        inv,
+        &inv.body,
+        true,
+        &mut visited_views,
+        &mut collected,
+    );
 
     let mut type_wide_specs = Vec::new();
     for q in collected {
@@ -506,18 +534,16 @@ fn execute_shigure_open_domain(
     od: OpenDomainSpec,
     task_suffix: &str,
 ) -> IrResult<OpenDomainShigureExec> {
-    let name = invs
-        .first()
-        .map_or_else(|| task_suffix.to_owned(), |i| format!("{}#{task_suffix}", i.qname));
+    let name = invs.first().map_or_else(
+        || task_suffix.to_owned(),
+        |i| format!("{}#{task_suffix}", i.qname),
+    );
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Thm18Dot16]);
     let spec = PartialTaskSpec {
         name,
         representation: PartialRepresentation::FiniteTable(
             archsig_shigure::ir::partial::FinitePartialPresentation {
-                sorts: BTreeMap::from([(
-                    UNIT_SORT.to_owned(),
-                    vec![UNIT_ELEM.to_owned()],
-                )]),
+                sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
                 operations: Vec::new(),
                 relations: Vec::new(),
                 slots: Vec::new(),
@@ -725,9 +751,7 @@ fn build_open_domain_spec_from_quantifiers(
                     sub_entries.insert(vec![sid.clone()], Some(SCOPE_ELEM.to_owned()));
                 }
                 let mut amb_entries = sub_entries.clone();
-                let is_uncovered = missing_completes
-                    .iter()
-                    .any(|m| m.type_qname == scope_sort);
+                let is_uncovered = missing_completes.iter().any(|m| m.type_qname == scope_sort);
                 for elem in &amb_carriers[scope_sort] {
                     if !sub_carriers[scope_sort].contains(elem) {
                         amb_entries.insert(

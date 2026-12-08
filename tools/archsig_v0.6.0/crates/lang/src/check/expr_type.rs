@@ -1,14 +1,13 @@
 //! 純粋式（`Expr`）の双方向型検査（`definitions.md §1.3, §2`・`law.md §3, §4`）。
 
 use crate::ast::expr::{Expr, ExprKind, QuantDomain, UnaryOp};
+pub(crate) use crate::check::expr_type_ops::rebind_owner_pairs;
 use crate::check::expr_type_ops::{
-    check_binary, check_call, check_ctor_value, check_index, escape_bound_owners,
-    resolve_view_sig,
+    check_binary, check_call, check_ctor_value, check_index, escape_bound_owners, resolve_view_sig,
 };
 pub use crate::check::expr_type_ops::{
     resolve_field_access_with_owner, resolve_field_access_with_var,
 };
-pub(crate) use crate::check::expr_type_ops::rebind_owner_pairs;
 use crate::check::pattern::{check_match_exhaustiveness_and_reachability, check_pattern};
 use crate::check::schema::{
     CheckedSchemaCatalog, ResolvedType, resolve_type_in_schemas, resolve_type_ref_in_schemas,
@@ -16,9 +15,7 @@ use crate::check::schema::{
 };
 use crate::error::LangResult;
 use crate::span::{SourceFile, Span};
-use crate::typed::{
-    TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain,
-};
+use crate::typed::{TypedExpr, TypedExprKind, TypedMatchArm, TypedQuantDomain};
 use archsig_common::prime::is_prime;
 use num_bigint::BigInt;
 use std::collections::HashMap;
@@ -237,7 +234,10 @@ pub fn check_expr(
                     files,
                     expr.span,
                     "type_mismatch",
-                    format!("type annotation expects `{resolved:?}`, got `{:?}`", typed_inner.ty),
+                    format!(
+                        "type annotation expects `{resolved:?}`, got `{:?}`",
+                        typed_inner.ty
+                    ),
                 ));
             }
             Ok(typed_inner)
@@ -385,7 +385,10 @@ pub fn check_expr(
                 )),
             }
         }
-        ExprKind::Rem { expr: inner, modulus } => {
+        ExprKind::Rem {
+            expr: inner,
+            modulus,
+        } => {
             let typed_inner = check_expr(inner, Some(&ResolvedType::Z), env, files)?;
             if typed_inner.ty != ResolvedType::Z {
                 return Err(span_err(
@@ -840,9 +843,7 @@ fn check_comp(
                 files,
                 iter.span,
                 "type_mismatch",
-                format!(
-                    "comprehension source must be `Set<T>` or `List<T>`, found `{other:?}`"
-                ),
+                format!("comprehension source must be `Set<T>` or `List<T>`, found `{other:?}`"),
             ));
         }
     };

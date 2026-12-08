@@ -90,7 +90,9 @@ pub(crate) fn restore_and_reeval_candidate(
             let idx = reconstructed
                 .as_ref()
                 .map(|r| r.active_combo_idx)
-                .ok_or_else(|| EvalError::invalid("missing reconstructed discrete state for slot"))?;
+                .ok_or_else(|| {
+                    EvalError::invalid("missing reconstructed discrete state for slot")
+                })?;
             dpost
                 .branch_values
                 .get(idx)

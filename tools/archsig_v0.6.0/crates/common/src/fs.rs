@@ -384,10 +384,7 @@ pub fn publish_output_dir(
                 let _ = fs::rename(&backup, dir);
                 Err(FsError::new(
                     FsErrorKind::Io,
-                    format!(
-                        "cannot publish output directory `{}`: {e}",
-                        dir.display()
-                    ),
+                    format!("cannot publish output directory `{}`: {e}", dir.display()),
                 ))
             }
         }
@@ -395,10 +392,7 @@ pub fn publish_output_dir(
         fs::rename(&tmp_dir, dir).map_err(|e| {
             FsError::new(
                 FsErrorKind::Io,
-                format!(
-                    "cannot publish output directory `{}`: {e}",
-                    dir.display()
-                ),
+                format!("cannot publish output directory `{}`: {e}", dir.display()),
             )
         })?;
         guard.path = None;

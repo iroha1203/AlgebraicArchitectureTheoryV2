@@ -105,10 +105,7 @@ struct ClassStats {
 }
 
 fn is_numeric_ty(ty: &ResolvedType) -> bool {
-    matches!(
-        ty,
-        ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_)
-    )
+    matches!(ty, ResolvedType::Z | ResolvedType::Q | ResolvedType::Fp(_))
 }
 
 fn contains_runtime_value(expr: &TypedExpr) -> bool {

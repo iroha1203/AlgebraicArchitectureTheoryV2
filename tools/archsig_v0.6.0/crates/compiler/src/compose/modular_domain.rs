@@ -246,9 +246,7 @@ fn run_modular_domain_pair_checks(
         .operation_system
         .operations
         .values()
-        .filter(|op| {
-            (op.module == coarse_mod || op.module == fine_mod) && op.when_expr.is_some()
-        })
+        .filter(|op| (op.module == coarse_mod || op.module == fine_mod) && op.when_expr.is_some())
         .collect();
     if ops.is_empty() {
         return Ok(ModularRunOutcome::None);
@@ -427,12 +425,12 @@ fn run_single_domain_spec(
             UndeterminedCode::ResourceLimitExceeded,
             format!("[{limit_name}] {detail}"),
         )),
-        Ok(Err(AlgebraError::UnobservedDependency { slots })) => Err(
-            ModularRunOutcome::Undetermined(
+        Ok(Err(AlgebraError::UnobservedDependency { slots })) => {
+            Err(ModularRunOutcome::Undetermined(
                 UndeterminedCode::UnobservedDependency,
                 format!("unobserved dependency: {}", slots.join(", ")),
-            ),
-        ),
+            ))
+        }
         Ok(Err(other)) => Err(ModularRunOutcome::Undetermined(
             UndeterminedCode::ApplicabilityConditionNotMet,
             other.to_string(),
@@ -512,18 +510,12 @@ fn push_report_and_findings(
             "intersection_growth_dim",
             WireJson::Nat(rep.intersection_growth_dim as u64),
         ),
-        (
-            "tor1_coker_dim",
-            WireJson::Nat(rep.tor1_coker_dim as u64),
-        ),
+        ("tor1_coker_dim", WireJson::Nat(rep.tor1_coker_dim as u64)),
         (
             "leaked_witness_vectors",
             WireJson::Arr(witness_strs.into_iter().map(WireJson::Str).collect()),
         ),
-        (
-            "value_map_descends",
-            WireJson::Bool(rep.value_map_descends),
-        ),
+        ("value_map_descends", WireJson::Bool(rep.value_map_descends)),
         ("verified", WireJson::Bool(rep.verified)),
     ]);
     findings.push(Finding {
@@ -748,10 +740,7 @@ fn extract_guarded_op(
     }))
 }
 
-fn flatten_eq_conj<'a>(
-    expr: &'a TypedExpr,
-    out: &mut Vec<(&'a TypedExpr, &'a TypedExpr)>,
-) -> bool {
+fn flatten_eq_conj<'a>(expr: &'a TypedExpr, out: &mut Vec<(&'a TypedExpr, &'a TypedExpr)>) -> bool {
     match &expr.kind {
         TypedExprKind::Binary {
             op: BinaryOp::And,

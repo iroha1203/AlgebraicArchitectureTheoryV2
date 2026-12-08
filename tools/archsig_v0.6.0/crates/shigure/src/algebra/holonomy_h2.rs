@@ -102,7 +102,8 @@ impl HolonomyH2Report {
     pub fn is_obstructed(&self) -> bool {
         matches!(
             self.section_status,
-            GroupSectionStatus::H2Obstruction { .. } | GroupSectionStatus::IndividualLiftFailed { .. }
+            GroupSectionStatus::H2Obstruction { .. }
+                | GroupSectionStatus::IndividualLiftFailed { .. }
         )
     }
 
@@ -191,10 +192,7 @@ impl HolonomyH2Report {
                 obj.insert("status".into(), Json::str("h2_obstruction"));
                 obj.insert(
                     "failing_pair".into(),
-                    Json::Arr(vec![
-                        Json::str(&failing_pair.0),
-                        Json::str(&failing_pair.1),
-                    ]),
+                    Json::Arr(vec![Json::str(&failing_pair.0), Json::str(&failing_pair.1)]),
                 );
                 obj.insert(
                     "failing_word".into(),
@@ -296,7 +294,10 @@ pub fn analyze_holonomy_and_h2(
         comp_summaries.push(ComponentHolonomySummary {
             component_index: ci,
             root_vertex: spec.vertices[root].clone(),
-            vertices: comp_verts.iter().map(|&v| spec.vertices[v].clone()).collect(),
+            vertices: comp_verts
+                .iter()
+                .map(|&v| spec.vertices[v].clone())
+                .collect(),
             holonomy_order: hol_group.len(),
             centralizer_order: cent.len(),
         });
@@ -351,18 +352,8 @@ pub fn analyze_holonomy_and_h2(
                             forward: s.forward,
                         })
                         .collect();
-                    let t_gpv = eval_path(
-                        spec,
-                        &edge_invs,
-                        spec.fibers[dst_root].len(),
-                        &gpv,
-                    );
-                    let t_gpw = eval_path(
-                        spec,
-                        &edge_invs,
-                        spec.fibers[dst_root].len(),
-                        &gpw,
-                    );
+                    let t_gpv = eval_path(spec, &edge_invs, spec.fibers[dst_root].len(), &gpv);
+                    let t_gpw = eval_path(spec, &edge_invs, spec.fibers[dst_root].len(), &gpw);
                     let l_e_g = compose_bijs(&[&invert_perm(&t_gpw), t_ge, &t_gpv]);
                     (l_e.clone(), l_e_g)
                 })
@@ -402,7 +393,12 @@ pub fn analyze_holonomy_and_h2(
         for v in 0..nv {
             let ci = comp_of_v[v];
             let src_root = roots[ci];
-            let pv = eval_path(spec, &edge_invs, spec.fibers[src_root].len(), &tree_paths[v]);
+            let pv = eval_path(
+                spec,
+                &edge_invs,
+                spec.fibers[src_root].len(),
+                &tree_paths[v],
+            );
             let gpv: Vec<StepRef> = tree_paths[v]
                 .iter()
                 .map(|s| StepRef {
@@ -444,9 +440,7 @@ pub fn analyze_holonomy_and_h2(
         (g12, m12)
     };
     let inv_lift = |g_idx: usize, m: &[Vec<usize>]| -> (usize, Vec<Vec<usize>>) {
-        let ginv = (0..h_len)
-            .find(|&gi| h_mult[g_idx][gi] == 0)
-            .unwrap_or(0);
+        let ginv = (0..h_len).find(|&gi| h_mult[g_idx][gi] == 0).unwrap_or(0);
         let gv_inv = &h_elems[ginv].0;
         let minv = (0..nv).map(|v| invert_perm(&m[gv_inv[v]])).collect();
         (ginv, minv)
@@ -472,7 +466,12 @@ pub fn analyze_holonomy_and_h2(
                 .map(|v| {
                     let ci = comp_of_v[v];
                     let src_root = roots[ci];
-                    let pv = eval_path(spec, &edge_invs, spec.fibers[src_root].len(), &tree_paths[v]);
+                    let pv = eval_path(
+                        spec,
+                        &edge_invs,
+                        spec.fibers[src_root].len(),
+                        &tree_paths[v],
+                    );
                     compose_bijs(&[&pv, &root_tuple[ci], &invert_perm(&pv)])
                 })
                 .collect()
@@ -631,7 +630,12 @@ fn validate_protocol_spec(spec: &ReversibleProtocolSpec) -> Result<(), AlgebraEr
     Ok(())
 }
 
-type VisibleGroup = (Vec<(Vec<usize>, Vec<usize>)>, Vec<String>, Vec<Vec<usize>>, Vec<usize>);
+type VisibleGroup = (
+    Vec<(Vec<usize>, Vec<usize>)>,
+    Vec<String>,
+    Vec<Vec<usize>>,
+    Vec<usize>,
+);
 
 fn generate_visible_group(
     spec: &ReversibleProtocolSpec,
@@ -775,7 +779,8 @@ fn compute_centralizer(
     limits: &ShigureLimits,
 ) -> Result<Vec<Vec<usize>>, AlgebraError> {
     let mut out = Vec::new();
-    let pairs: Vec<(Vec<usize>, Vec<usize>)> = gens.iter().map(|g| (g.clone(), g.clone())).collect();
+    let pairs: Vec<(Vec<usize>, Vec<usize>)> =
+        gens.iter().map(|g| (g.clone(), g.clone())).collect();
     let mut perm = vec![usize::MAX; fsize];
     let mut used = vec![false; fsize];
     let mut steps = 0usize;
@@ -791,7 +796,9 @@ fn compute_centralizer(
         limits,
     )?;
     // Move identity permutation to index 0
-    if let Some(id_pos) = out.iter().position(|p| p.iter().enumerate().all(|(i, &v)| i == v))
+    if let Some(id_pos) = out
+        .iter()
+        .position(|p| p.iter().enumerate().all(|(i, &v)| i == v))
         && id_pos != 0
     {
         out.swap(0, id_pos);

@@ -620,10 +620,7 @@ fn finalize_q_or_z_solution(
             let invs_z = clear_denominators_to_z(final_invs);
             if !all_affine {
                 let sys = crate::solver::common_solve::solve_affine_or_nonlinear_z(
-                    &eqs_z,
-                    &invs_z,
-                    param_vars,
-                    ctx.checks,
+                    &eqs_z, &invs_z, param_vars, ctx.checks,
                 );
                 ctx.checks = sys.checks;
                 return match sys.verdict {
@@ -666,8 +663,7 @@ fn finalize_q_or_z_solution(
                                 sys.residual_display,
                                 SilenceReason::NonLinearRationalOrIntegerExistence {
                                     point_domain: PointDomain::IntegerPoints,
-                                    detail: "nonlinear Z system without integer witness"
-                                        .to_owned(),
+                                    detail: "nonlinear Z system without integer witness".to_owned(),
                                 },
                             )
                         }
@@ -762,7 +758,8 @@ fn try_finish_unit_z_quotients(
             Verdict::Established => {
                 match restore_and_reeval_z(task.pair(), eval_cond, param_vars, &[]) {
                     Ok(artifact) if artifact.reeval.matched => {
-                        ctx.clone().established(out.residual_display, Some(artifact), None)
+                        ctx.clone()
+                            .established(out.residual_display, Some(artifact), None)
                     }
                     Ok(artifact) => ctx.clone().undetermined(
                         out.residual_display,

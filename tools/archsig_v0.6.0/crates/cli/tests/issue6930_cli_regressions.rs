@@ -65,7 +65,10 @@ archmap M using S {
     ws.setup_ws(schema, law, map)?;
 
     // 1. Mixed Mode + Q solve -> exit 0, no __idem_ leakage, verify --on passes
-    let mix_out = cli(&ws, &["solve", "--change", "R.mixed_fix", "--snapshot", "v0"]);
+    let mix_out = cli(
+        &ws,
+        &["solve", "--change", "R.mixed_fix", "--snapshot", "v0"],
+    );
     let mix_env = parse_env(&mix_out)?;
     assert_eq!(mix_env.verdict, Verdict::Established, "{}", mix_out.stdout);
     assert_eq!(mix_env.exit_code, 0);
@@ -73,7 +76,10 @@ archmap M using S {
     let mh = mix_env.handle.as_deref().expect("mixed handle");
     let ev_mix = cli(&ws, &["show", mh, "--evidence"]);
     assert!(ev_mix.stdout.contains("coalgebra_encoding"));
-    let ver_mix = cli(&ws, &["verify", "--snapshot", "v0", "--on", &format!("{mh}#0")]);
+    let ver_mix = cli(
+        &ws,
+        &["verify", "--snapshot", "v0", "--on", &format!("{mh}#0")],
+    );
     assert_eq!(parse_env(&ver_mix)?.verdict, Verdict::Established);
 
     // 2. Z prime-power obstruction -> exit 1 (Refuted), hensel_local_obstruction finding
@@ -81,7 +87,12 @@ archmap M using S {
     let z_env = parse_env(&z_out)?;
     assert_eq!(z_env.verdict, Verdict::Refuted, "{}", z_out.stdout);
     assert_eq!(z_env.exit_code, 1);
-    assert!(z_env.findings.iter().any(|f| f.code == "hensel_local_obstruction"));
+    assert!(
+        z_env
+            .findings
+            .iter()
+            .any(|f| f.code == "hensel_local_obstruction")
+    );
 
     // 3. Q 4*k^2 = 1 -> exit 0 (Established, ±1/2)
     let q_out = cli(&ws, &["solve", "--change", "R.q_half", "--snapshot", "v0"]);
@@ -90,7 +101,11 @@ archmap M using S {
     assert_eq!(q_env.exit_code, 0);
     let qh = q_env.handle.as_deref().expect("q handle");
     assert_eq!(
-        parse_env(&cli(&ws, &["verify", "--snapshot", "v0", "--on", &format!("{qh}#0")]))?.verdict,
+        parse_env(&cli(
+            &ws,
+            &["verify", "--snapshot", "v0", "--on", &format!("{qh}#0")]
+        ))?
+        .verdict,
         Verdict::Established
     );
 
@@ -104,7 +119,11 @@ archmap M using S {
     let ev_fp = cli(&ws, &["show", fph, "--evidence"]);
     assert!(ev_fp.stdout.contains("fp_groebner"));
     assert_eq!(
-        parse_env(&cli(&ws, &["verify", "--snapshot", "v0", "--on", &format!("{fph}#0")]))?.verdict,
+        parse_env(&cli(
+            &ws,
+            &["verify", "--snapshot", "v0", "--on", &format!("{fph}#0")]
+        ))?
+        .verdict,
         Verdict::Established
     );
 

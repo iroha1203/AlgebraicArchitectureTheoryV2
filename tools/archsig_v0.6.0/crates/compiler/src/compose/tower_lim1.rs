@@ -1,9 +1,7 @@
 //! `compose --migrate` の反復連接列に対する Mittag–Leffler / $\lim^1$ 大域整合判定（第13章 定理13.5・命題13.7・命題13.9）。
 
 use crate::compose::resolve_correspondence_ir;
-use crate::poly_lower::{
-    PolyLowerEnv, coeff_domain_from_stats, expr_to_poly, poly_to_affine_row,
-};
+use crate::poly_lower::{PolyLowerEnv, coeff_domain_from_stats, expr_to_poly, poly_to_affine_row};
 use crate::shigure_bridge::{CompileCtx, run_shigure_guarded};
 use archsig_common::canonical::Json;
 use archsig_eval::EvalError;
@@ -11,12 +9,11 @@ use archsig_ir::{
     CoeffDomainStats, Finding, FindingKind, IrCorrClause, IrCorrespondence, IrResult, Severity,
     WireJson,
 };
+use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::algebra::poly::{AlgebraError, VarOrder};
 use archsig_shigure::algebra::tower_lim1::{
-    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec,
-    analyze_periodic_tower_lim1,
+    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec, analyze_periodic_tower_lim1,
 };
-use archsig_shigure::algebra::ExprBindings;
 use archsig_shigure::ir::provenance::MathClause;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use num_bigint::BigInt;
@@ -51,7 +48,9 @@ pub(crate) fn check_migrate_correspondence_tower(
     };
 
     let limits = ctx.ir.limits.clone();
-    match run_shigure_guarded(ctx.ir, ctx.control, || analyze_periodic_tower_lim1(&spec, &limits)) {
+    match run_shigure_guarded(ctx.ir, ctx.control, || {
+        analyze_periodic_tower_lim1(&spec, &limits)
+    }) {
         Ok(Ok(report)) => {
             let finding = tower_report_to_finding(&report, Severity::Blocking);
             Ok(MigrateTowerOutcome::Report {
@@ -156,9 +155,11 @@ pub(crate) fn shigure_json_to_wire(j: &Json) -> WireJson {
         Json::Nat(n) => WireJson::Nat(*n),
         Json::Str(s) => WireJson::Str(s.clone()),
         Json::Arr(xs) => WireJson::Arr(xs.iter().map(shigure_json_to_wire).collect()),
-        Json::Obj(m) => {
-            WireJson::Obj(m.iter().map(|(k, v)| (k.clone(), shigure_json_to_wire(v))).collect())
-        }
+        Json::Obj(m) => WireJson::Obj(
+            m.iter()
+                .map(|(k, v)| (k.clone(), shigure_json_to_wire(v)))
+                .collect(),
+        ),
         Json::NodeReferences(v) => WireJson::NodeReferences(v.clone()),
     }
 }
@@ -339,7 +340,11 @@ fn extract_step_from_corr(
         assigned_rows[*coord] = true;
         // row[*coord]*c_n + row[d+j]*c_{n+1} = rhs
         // c_n - M_{coord, *} c_{n+1} = a_{coord} -> if sign == +1: M = -row[d+j], a = rhs
-        forcing[*coord] = if sign == 1 { rhs } else { neg_lit_val(&rhs, domain) };
+        forcing[*coord] = if sign == 1 {
+            rhs
+        } else {
+            neg_lit_val(&rhs, domain)
+        };
         for j in 0..d {
             let rj = &row[d + j];
             matrix[*coord][j] = if sign == 1 {
@@ -393,7 +398,8 @@ pub(crate) fn is_neg_one_lit(s: &ScalarLit, domain: &CoeffDomain) -> bool {
             num == &BigInt::from(-1) && den == &BigInt::from(1)
         }
         (ScalarLit::Fp { value, modulus }, CoeffDomain::Fp(p)) => {
-            modulus == p && (BigInt::from(value.clone()) + BigInt::from(1)) == BigInt::from(p.clone())
+            modulus == p
+                && (BigInt::from(value.clone()) + BigInt::from(1)) == BigInt::from(p.clone())
         }
         _ => false,
     }

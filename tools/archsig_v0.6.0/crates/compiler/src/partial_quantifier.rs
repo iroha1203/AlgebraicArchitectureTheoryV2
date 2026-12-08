@@ -17,8 +17,8 @@ use archsig_shigure::ir::partial::{
     QuantifierHierarchySpec, validate_partial_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::result::occurrence_partial::QuantifierHierarchyDetail;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::ir::result::occurrence_partial::QuantifierHierarchyDetail;
 use archsig_shigure::solve_partial_task;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -197,13 +197,15 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
         None
     };
 
-    Ok(QuantifierReportOutcome::Ready(Box::new(QuantifierHierarchyReport {
-        detail,
-        checks,
-        completion_count: completions_list.len(),
-        all_infeasible,
-        common_unique_solution,
-    })))
+    Ok(QuantifierReportOutcome::Ready(Box::new(
+        QuantifierHierarchyReport {
+            detail,
+            checks,
+            completion_count: completions_list.len(),
+            all_infeasible,
+            common_unique_solution,
+        },
+    )))
 }
 
 /// 検証タスク（`change` なし）または `plan-obs` 向けに 4 階層 $E/U/G/Q$ を計算する。
@@ -236,13 +238,15 @@ pub(crate) fn analyze_verify_quantifier_hierarchy(
             return Ok(QuantifierReportOutcome::Interrupted(sig, detail));
         }
     };
-    Ok(QuantifierReportOutcome::Ready(Box::new(QuantifierHierarchyReport {
-        detail: qh_opt.expect("qh detail"),
-        checks: _checks,
-        completion_count,
-        all_infeasible,
-        common_unique_solution: None,
-    })))
+    Ok(QuantifierReportOutcome::Ready(Box::new(
+        QuantifierHierarchyReport {
+            detail: qh_opt.expect("qh detail"),
+            checks: _checks,
+            completion_count,
+            all_infeasible,
+            common_unique_solution: None,
+        },
+    )))
 }
 
 /// 有限部分提示タスク（`partial_lower`）用の `QuantifierHierarchySpec` を構築する。
@@ -343,7 +347,8 @@ pub(crate) fn collect_inv_missing_slots(
                 continue;
             }
             let is_missing = if ov_applies
-                && let Some(val_opt) = overlay.and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
+                && let Some(val_opt) =
+                    overlay.and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
             {
                 val_opt.is_none()
             } else {
@@ -410,7 +415,11 @@ fn execute_quantifier_spec(
     }
 }
 
-type SlotDomainVec = Vec<(SlotKey, archsig_lang::check::schema::ResolvedType, Vec<IrValue>)>;
+type SlotDomainVec = Vec<(
+    SlotKey,
+    archsig_lang::check::schema::ResolvedType,
+    Vec<IrValue>,
+)>;
 
 fn collect_finite_slot_domains(
     ctx: &CompileCtx<'_>,
@@ -505,12 +514,16 @@ fn clone_ir_with_completion(
                 format!("unknown snapshot `{snap_id}` in quantifier completion"),
             )
         })?;
-    let snap = cloned.object_model.snapshots.get_mut(snap_id).ok_or_else(|| {
-        IrError::usage(
-            "unknown_snapshot",
-            format!("unknown snapshot `{snap_id}` in quantifier completion"),
-        )
-    })?;
+    let snap = cloned
+        .object_model
+        .snapshots
+        .get_mut(snap_id)
+        .ok_or_else(|| {
+            IrError::usage(
+                "unknown_snapshot",
+                format!("unknown snapshot `{snap_id}` in quantifier completion"),
+            )
+        })?;
 
     let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> =
         domains.iter().map(|(k, ty, _)| (k, ty)).collect();

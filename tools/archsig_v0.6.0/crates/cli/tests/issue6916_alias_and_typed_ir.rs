@@ -403,9 +403,9 @@ fn issue6916_alias_typed_ir_all_commands_and_digest_contract() -> TRes {
     ))?;
     assert_eq!(v_aw.verdict, Verdict::Undetermined, "v_aw={v_aw:?}");
     assert!(
-        v_aw.findings.iter().any(|f| {
-            f.code == UndeterminedCode::GuardedOperationRequiresModelCheck.as_str()
-        }),
+        v_aw.findings
+            .iter()
+            .any(|f| { f.code == UndeterminedCode::GuardedOperationRequiresModelCheck.as_str() }),
         "v_aw={v_aw:?}"
     );
     assert!(
@@ -460,7 +460,11 @@ fn issue6916_alias_typed_ir_all_commands_and_digest_contract() -> TRes {
             "AppLaw.within_budget",
         ],
     ))?;
-    assert_eq!(dif_snaps.verdict, Verdict::Established, "dif_snaps={dif_snaps:?}");
+    assert_eq!(
+        dif_snaps.verdict,
+        Verdict::Established,
+        "dif_snaps={dif_snaps:?}"
+    );
 
     let dif_imp = parse_env(&cli(&ws, &["diff", "--impact", "--changed", "src/app.rs"]))?;
     assert_eq!(dif_imp.verdict, Verdict::Established, "dif_imp={dif_imp:?}");
@@ -548,12 +552,7 @@ The depth of the complete state graph search is 2.
         "ir_digest must be invariant under comments, whitespace, and `use ... as` alias renaming"
     );
 
-    let ws_sem = setup_multi_schema_alias_ws(
-        "i6916_sem",
-        "Base",
-        "",
-        "n.cap + n.cost + 1",
-    )?;
+    let ws_sem = setup_multi_schema_alias_ws("i6916_sem", "Base", "", "n.cap + n.cost + 1")?;
     let v_sem = parse_env(&cli(
         &ws_sem,
         &[

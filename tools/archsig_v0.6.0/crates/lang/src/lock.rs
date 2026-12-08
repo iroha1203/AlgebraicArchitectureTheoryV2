@@ -246,8 +246,7 @@ pub fn update_lock_safe_opts(
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
     let mut cache = SourceFileCache::default();
-    let report =
-        check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
+    let report = check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if report.has_drift_on_locked() {
         return Err(LangError::refuted(
@@ -285,8 +284,7 @@ pub fn relocate_lock_opts(
         None => resolve_ws_root(ws_dir, &bundle.workspace.root)?,
     };
     let mut cache = SourceFileCache::default();
-    let report =
-        check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
+    let report = check_lock_with_root_opts(&root_dir, &bundle, LockCheckMode::Full, &mut cache)?;
 
     if !report.lock_present || !report.schema_mismatches.is_empty() {
         return Err(LangError::refuted(
@@ -667,7 +665,8 @@ fn classify_anchor(
             });
         }
     };
-    let matches = cache.find_window_matches(root_dir, &anc.path, window_lines, &locked.excerpt_digest)?;
+    let matches =
+        cache.find_window_matches(root_dir, &anc.path, window_lines, &locked.excerpt_digest)?;
     if matches.len() == 1 {
         let (nl1, nl2, nbs, nbe) = matches[0];
         Ok(AnchorStatus::LineShifted {

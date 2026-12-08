@@ -7,9 +7,7 @@ use crate::repair::{
     check_goal_exprs, compute_minimal_scopes,
 };
 use crate::repair_decomp_graph::{build_slot_components, invariant_support_types};
-use crate::repair_helpers::{
-    FixedViewBaseline, add_rat, check_fixed_views_preserved, type_qname,
-};
+use crate::repair_helpers::{FixedViewBaseline, add_rat, check_fixed_views_preserved, type_qname};
 use crate::value_ops::{SlotKey, values_equal};
 use crate::verify_eval::{
     InvariantStatus, VerifyEvalOptions, evaluate_invariants, resolve_invariant,
@@ -96,7 +94,10 @@ fn evaluate_component_candidate(
         if !inv.scalar_params.is_empty() {
             return Ok(Err(Some((
                 UndeterminedCode::FiniteEnumerationOutOfScope,
-                format!("invariant `{}` requires symbolic scalar parameter", inv.qname),
+                format!(
+                    "invariant `{}` requires symbolic scalar parameter",
+                    inv.qname
+                ),
                 BTreeSet::new(),
             ))));
         }
@@ -143,11 +144,7 @@ fn evaluate_component_candidate(
                             missing_slots,
                             ..
                         } => {
-                            return Ok(Err(Some((
-                                *code,
-                                detail.clone(),
-                                missing_slots.clone(),
-                            ))));
+                            return Ok(Err(Some((*code, detail.clone(), missing_slots.clone()))));
                         }
                     }
                 }
@@ -175,11 +172,7 @@ fn evaluate_component_candidate(
                         missing_slots,
                         ..
                     } => {
-                        return Ok(Err(Some((
-                            *code,
-                            detail.clone(),
-                            missing_slots.clone(),
-                        ))));
+                        return Ok(Err(Some((*code, detail.clone(), missing_slots.clone()))));
                     }
                 }
             }
@@ -239,7 +232,10 @@ fn evaluate_component_candidate(
                     GoalCheck::Unknown(ms) => {
                         return Ok(Err(Some((
                             UndeterminedCode::UnobservedDependency,
-                            format!("change `{}` goal depends on unobserved slot(s)", args.ch.qname),
+                            format!(
+                                "change `{}` goal depends on unobserved slot(s)",
+                                args.ch.qname
+                            ),
                             ms,
                         ))));
                     }
@@ -266,7 +262,10 @@ fn evaluate_component_candidate(
                 GoalCheck::Unknown(ms) => {
                     return Ok(Err(Some((
                         UndeterminedCode::UnobservedDependency,
-                        format!("change `{}` goal depends on unobserved slot(s)", args.ch.qname),
+                        format!(
+                            "change `{}` goal depends on unobserved slot(s)",
+                            args.ch.qname
+                        ),
                         ms,
                     ))));
                 }
@@ -495,8 +494,7 @@ pub(crate) fn solve_decomposed_finite_repair(
                             missing_slots,
                             ..
                         } if isolated_undet.is_none() => {
-                            isolated_undet =
-                                Some((*code, detail.clone(), missing_slots.clone()));
+                            isolated_undet = Some((*code, detail.clone(), missing_slots.clone()));
                         }
                         InvariantStatus::Undetermined { .. } => {}
                     }
@@ -563,8 +561,8 @@ pub(crate) fn solve_decomposed_finite_repair(
         let all_have_baseline = slot_indices
             .iter()
             .all(|&si| args.slots[si].baseline.is_some());
-        let baseline_ok = all_have_baseline
-            && matches!(evaluate_component_candidate(&target, None)?, Ok(()));
+        let baseline_ok =
+            all_have_baseline && matches!(evaluate_component_candidate(&target, None)?, Ok(()));
         if baseline_ok {
             for &si in slot_indices {
                 let sl = &args.slots[si];
@@ -638,7 +636,10 @@ pub(crate) fn solve_decomposed_finite_repair(
         seen_idx.insert(init_idx.clone());
         heap.push(Reverse((OrdRat(init_cost), init_idx)));
 
-        let max_attempts = emit_limit.saturating_mul(8).max(64).min(args.max_pts.max(64));
+        let max_attempts = emit_limit
+            .saturating_mul(8)
+            .max(64)
+            .min(args.max_pts.max(64));
         let mut attempts = 0usize;
         while let Some(Reverse((_, cur))) = heap.pop() {
             if let Some(ctl) = args.control {
@@ -650,10 +651,12 @@ pub(crate) fn solve_decomposed_finite_repair(
                     let mut nxt = cur.clone();
                     nxt[pos] += 1;
                     if seen_idx.insert(nxt.clone()) {
-                        let nxt_cost = nxt.iter().enumerate().fold(
-                            IrRat::new(0.into(), 1.into()),
-                            |acc, (i, &j)| add_rat(&acc, &unhealthy_comp_sols[i][j].cost),
-                        );
+                        let nxt_cost = nxt
+                            .iter()
+                            .enumerate()
+                            .fold(IrRat::new(0.into(), 1.into()), |acc, (i, &j)| {
+                                add_rat(&acc, &unhealthy_comp_sols[i][j].cost)
+                            });
                         heap.push(Reverse((OrdRat(nxt_cost), nxt)));
                     }
                 }

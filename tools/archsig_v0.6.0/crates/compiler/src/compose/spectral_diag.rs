@@ -59,7 +59,9 @@ pub(crate) fn run_spectral_patch_checks(
         .operation_system
         .operations
         .values()
-        .filter(|op| op.module == coarse_mod && op.when_expr.is_none() && !op.post_assigns.is_empty())
+        .filter(|op| {
+            op.module == coarse_mod && op.when_expr.is_none() && !op.post_assigns.is_empty()
+        })
         .collect();
     let fine_ops: Vec<&IrOperation> = ctx
         .ir
@@ -145,7 +147,10 @@ pub(crate) fn run_spectral_patch_checks(
                 "coarse_sqfree",
                 WireJson::Str(report.coarse_sqfree_poly.clone()),
             ),
-            ("fine_sqfree", WireJson::Str(report.fine_sqfree_poly.clone())),
+            (
+                "fine_sqfree",
+                WireJson::Str(report.fine_sqfree_poly.clone()),
+            ),
             ("spectra_matched", WireJson::Bool(report.spectra_matched)),
             ("sqfree_matched", WireJson::Bool(report.sqfree_matched)),
             ("verified", WireJson::Bool(report.verified)),
@@ -220,11 +225,8 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
             detail,
             missing_slots,
         }) => {
-            let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
-                ctx.ir,
-                &snap.id,
-                &missing_slots,
-            );
+            let slots =
+                crate::shigure_bridge::slot_keys_to_missing_slots(ctx.ir, &snap.id, &missing_slots);
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -286,7 +288,9 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
             canonical_args,
             verdict: Verdict::Established,
             interrupt_kind: None,
-            summary: format!("plan-obs --interpretation {interp_id}: established (spectral monodromy)"),
+            summary: format!(
+                "plan-obs --interpretation {interp_id}: established (spectral monodromy)"
+            ),
             findings,
             candidates: cands,
             missing_slots: Vec::new(),
@@ -671,10 +675,13 @@ fn lower_expr_aff_t(
             let r = Rat::new(num.clone(), den.clone()).ok_or(LowerTError::NonLinearOrOutOfScope)?;
             Ok(zero_aff(if r.is_zero() { Vec::new() } else { vec![r] }))
         }
-        TypedExprKind::Var(v) if v == param_name => {
-            Ok(zero_aff(vec![Rat::zero(), Rat::one()]))
-        }
-        TypedExprKind::FieldAccess { target, field, primed: false, .. } => {
+        TypedExprKind::Var(v) if v == param_name => Ok(zero_aff(vec![Rat::zero(), Rat::one()])),
+        TypedExprKind::FieldAccess {
+            target,
+            field,
+            primed: false,
+            ..
+        } => {
             if let TypedExprKind::Var(tname) = &target.kind
                 && tname == ent_param
             {
@@ -685,7 +692,10 @@ fn lower_expr_aff_t(
             }
             Err(LowerTError::NonLinearOrOutOfScope)
         }
-        TypedExprKind::Unary { op: UnaryOp::Neg, expr: inner } => {
+        TypedExprKind::Unary {
+            op: UnaryOp::Neg,
+            expr: inner,
+        } => {
             let a = lower_expr_aff_t(inner, ent_param, param_name, env, d)?;
             Ok(AffInT {
                 coeffs: a.coeffs.into_iter().map(|p| pt_neg(&p)).collect(),
@@ -697,11 +707,21 @@ fn lower_expr_aff_t(
             let ra = lower_expr_aff_t(rhs, ent_param, param_name, env, d)?;
             match op {
                 BinaryOp::Add => Ok(AffInT {
-                    coeffs: la.coeffs.iter().zip(ra.coeffs.iter()).map(|(x, y)| pt_add(x, y)).collect(),
+                    coeffs: la
+                        .coeffs
+                        .iter()
+                        .zip(ra.coeffs.iter())
+                        .map(|(x, y)| pt_add(x, y))
+                        .collect(),
                     constant: pt_add(&la.constant, &ra.constant),
                 }),
                 BinaryOp::Sub => Ok(AffInT {
-                    coeffs: la.coeffs.iter().zip(ra.coeffs.iter()).map(|(x, y)| pt_sub(x, y)).collect(),
+                    coeffs: la
+                        .coeffs
+                        .iter()
+                        .zip(ra.coeffs.iter())
+                        .map(|(x, y)| pt_sub(x, y))
+                        .collect(),
                     constant: pt_sub(&la.constant, &ra.constant),
                 }),
                 BinaryOp::Mul => {

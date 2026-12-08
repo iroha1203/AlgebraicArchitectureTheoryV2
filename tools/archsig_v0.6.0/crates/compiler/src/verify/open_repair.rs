@@ -151,9 +151,7 @@ pub fn run_verify_open_repair(
             reeval_ok = ci_res.reevaluation.matched;
             reeval_doc = ci_res.reevaluation.to_json();
         }
-        certs.insert(
-            "open_repair".to_owned(),
-            or_detail.to_json());
+        certs.insert("open_repair".to_owned(), or_detail.to_json());
     }
 
     match &sh_out.verdict {
@@ -208,14 +206,11 @@ pub fn run_verify_open_repair(
                         severity: Severity::Blocking,
                         code: "closed_scope_repair_impossible".to_owned(),
                         title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
-                        detail: certs
-                            .get("open_repair")
-                            .cloned()
-                            .unwrap_or_else(|| {
-                                archsig_ir::finding_detail::detail_text(
-                                    "closed-scope repair proved impossible",
-                                )
-                            }),
+                        detail: certs.get("open_repair").cloned().unwrap_or_else(|| {
+                            archsig_ir::finding_detail::detail_text(
+                                "closed-scope repair proved impossible",
+                            )
+                        }),
                         locations: locs,
                     }],
                     candidates: Vec::new(),
@@ -227,8 +222,9 @@ pub fn run_verify_open_repair(
                     bounded: false,
                     vacuously_true_empty_fiber: false,
                     reevaluation_verified: reeval_ok,
-                    caveat: "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
-                        .to_owned(),
+                    caveat:
+                        "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
+                            .to_owned(),
                     applicability_checks: checks,
                     certificates: certs,
                     reevaluation_doc: reeval_doc,

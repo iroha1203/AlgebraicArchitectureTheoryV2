@@ -35,7 +35,11 @@ pub(crate) trait AriadneCoeff: FieldCoeff {
     fn decode_scalar(&self, raw: &str) -> Option<Self>;
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Option<Self>;
     fn to_scalar_lit(&self) -> ScalarLit;
-    fn poly_from_expr(&self, pe: &PolyExpr, bind: &ExprBindings) -> Result<Poly<Self>, AlgebraError>;
+    fn poly_from_expr(
+        &self,
+        pe: &PolyExpr,
+        bind: &ExprBindings,
+    ) -> Result<Poly<Self>, AlgebraError>;
 }
 
 impl AriadneCoeff for Rat {
@@ -66,7 +70,11 @@ impl AriadneCoeff for Rat {
         Rat::to_scalar_lit(self)
     }
 
-    fn poly_from_expr(&self, pe: &PolyExpr, bind: &ExprBindings) -> Result<Poly<Self>, AlgebraError> {
+    fn poly_from_expr(
+        &self,
+        pe: &PolyExpr,
+        bind: &ExprBindings,
+    ) -> Result<Poly<Self>, AlgebraError> {
         Poly::from_expr_q(pe, bind)
     }
 }
@@ -102,7 +110,11 @@ impl AriadneCoeff for FpElem {
         }
     }
 
-    fn poly_from_expr(&self, pe: &PolyExpr, bind: &ExprBindings) -> Result<Poly<Self>, AlgebraError> {
+    fn poly_from_expr(
+        &self,
+        pe: &PolyExpr,
+        bind: &ExprBindings,
+    ) -> Result<Poly<Self>, AlgebraError> {
         Poly::from_expr_fp(pe, bind, self.modulus())
     }
 }
@@ -119,7 +131,10 @@ pub(crate) fn compute_leaf_subgraph_digest<C: AriadneCoeff>(
     var_names: &[String],
     zero: &C,
 ) -> String {
-    let mut x_names: Vec<&str> = internal_vars.iter().map(|&i| var_names[i].as_str()).collect();
+    let mut x_names: Vec<&str> = internal_vars
+        .iter()
+        .map(|&i| var_names[i].as_str())
+        .collect();
     x_names.sort_unstable();
     let mut z_names: Vec<&str> = public_vars.iter().map(|&i| var_names[i].as_str()).collect();
     z_names.sort_unstable();
@@ -136,7 +151,8 @@ pub(crate) fn compute_leaf_subgraph_digest<C: AriadneCoeff>(
                 .map(|(&gv, c)| (var_names[gv].as_str(), c.encode_scalar()))
                 .collect();
             terms.sort_by(|a, b| a.0.cmp(b.0));
-            let term_str: Vec<String> = terms.into_iter().map(|(v, c)| format!("{v}:{c}")).collect();
+            let term_str: Vec<String> =
+                terms.into_iter().map(|(v, c)| format!("{v}:{c}")).collect();
             format!("[{}]={}", term_str.join(","), rhs.encode_scalar())
         })
         .collect();
@@ -147,11 +163,21 @@ pub(crate) fn compute_leaf_subgraph_digest<C: AriadneCoeff>(
         ("patch_id", WireJson::Str(patch.patch_id.clone())),
         (
             "internal",
-            WireJson::Arr(x_names.into_iter().map(|s| WireJson::Str(s.to_owned())).collect()),
+            WireJson::Arr(
+                x_names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            ),
         ),
         (
             "public",
-            WireJson::Arr(z_names.into_iter().map(|s| WireJson::Str(s.to_owned())).collect()),
+            WireJson::Arr(
+                z_names
+                    .into_iter()
+                    .map(|s| WireJson::Str(s.to_owned()))
+                    .collect(),
+            ),
         ),
         (
             "equations",
@@ -176,7 +202,10 @@ pub(crate) fn summary_public_digest<C: AriadneCoeff>(
         .public_equations
         .iter()
         .map(|(row, rhs)| {
-            let mut items: Vec<WireJson> = row.iter().map(|c| WireJson::Str(c.encode_scalar())).collect();
+            let mut items: Vec<WireJson> = row
+                .iter()
+                .map(|c| WireJson::Str(c.encode_scalar()))
+                .collect();
             items.push(WireJson::Str(rhs.encode_scalar()));
             WireJson::Arr(items)
         })
@@ -195,14 +224,21 @@ fn encode_summary<C: AriadneCoeff>(
     var_names: &[String],
 ) -> WireJson {
     let str_vec = |xs: &[usize]| -> WireJson {
-        WireJson::Arr(xs.iter().map(|&v| WireJson::Str(var_names[v].clone())).collect())
+        WireJson::Arr(
+            xs.iter()
+                .map(|&v| WireJson::Str(var_names[v].clone()))
+                .collect(),
+        )
     };
     let coeff_vec = |cs: &[C]| -> WireJson {
-        WireJson::Arr(cs.iter().map(|c| WireJson::Str(c.encode_scalar())).collect())
+        WireJson::Arr(
+            cs.iter()
+                .map(|c| WireJson::Str(c.encode_scalar()))
+                .collect(),
+        )
     };
-    let coeff_mat = |m: &[Vec<C>]| -> WireJson {
-        WireJson::Arr(m.iter().map(|r| coeff_vec(r)).collect())
-    };
+    let coeff_mat =
+        |m: &[Vec<C>]| -> WireJson { WireJson::Arr(m.iter().map(|r| coeff_vec(r)).collect()) };
     let pub_eqs = WireJson::Arr(
         summary
             .public_equations
@@ -220,7 +256,10 @@ fn encode_summary<C: AriadneCoeff>(
         ("internal_names", str_vec(&summary.internal_vars)),
         ("public_names", str_vec(&summary.public_vars)),
         ("public_equations", pub_eqs),
-        ("public_inconsistent", WireJson::Bool(summary.public_inconsistent)),
+        (
+            "public_inconsistent",
+            WireJson::Bool(summary.public_inconsistent),
+        ),
         (
             "inconsistency_cert",
             summary
@@ -230,7 +269,10 @@ fn encode_summary<C: AriadneCoeff>(
         ),
         ("rec_const", coeff_vec(&summary.rec_const)),
         ("rec_from_z", coeff_mat(&summary.rec_from_z)),
-        ("internal_kernel_basis", coeff_mat(&summary.internal_kernel_basis)),
+        (
+            "internal_kernel_basis",
+            coeff_mat(&summary.internal_kernel_basis),
+        ),
         ("section_verified", WireJson::Bool(summary.section_verified)),
     ])
 }
@@ -278,7 +320,10 @@ fn decode_summary<C: AriadneCoeff>(
         arr.iter().map(dec_vec).collect()
     };
 
-    let eq_arr = obj.get("public_equations")?.as_arr("public_equations").ok()?;
+    let eq_arr = obj
+        .get("public_equations")?
+        .as_arr("public_equations")
+        .ok()?;
     let mut public_equations = Vec::with_capacity(eq_arr.len());
     for eq_w in eq_arr {
         let eo = eq_w.as_obj("pub_eq").ok()?;
@@ -289,7 +334,10 @@ fn decode_summary<C: AriadneCoeff>(
         let rhs = zero.decode_scalar(eo.get("rhs")?.as_str("rhs").ok()?)?;
         public_equations.push((row, rhs));
     }
-    let public_inconsistent = obj.get("public_inconsistent")?.as_bool("public_inconsistent").ok()?;
+    let public_inconsistent = obj
+        .get("public_inconsistent")?
+        .as_bool("public_inconsistent")
+        .ok()?;
     let inconsistency_cert = match obj.get("inconsistency_cert")? {
         WireJson::Null => None,
         other => Some(dec_vec(other)?),
@@ -297,11 +345,16 @@ fn decode_summary<C: AriadneCoeff>(
     let rec_const = dec_vec(obj.get("rec_const")?)?;
     let rec_from_z = dec_mat(obj.get("rec_from_z")?)?;
     let internal_kernel_basis = dec_mat(obj.get("internal_kernel_basis")?)?;
-    let section_verified = obj.get("section_verified")?.as_bool("section_verified").ok()?;
+    let section_verified = obj
+        .get("section_verified")?
+        .as_bool("section_verified")
+        .ok()?;
     if rec_const.len() != x_sorted.len()
         || rec_from_z.len() != x_sorted.len()
         || rec_from_z.iter().any(|r| r.len() != z_sorted.len())
-        || internal_kernel_basis.iter().any(|v| v.len() != x_sorted.len())
+        || internal_kernel_basis
+            .iter()
+            .any(|v| v.len() != x_sorted.len())
     {
         return None;
     }
@@ -336,7 +389,8 @@ pub(crate) fn eliminate_leaf_cached<C: AriadneCoeff>(
         return eliminate_local_patch(patch, internal_vars, public_vars, zero, limits);
     }
     let state_dir = ctx.state_dir.expect("checked Some");
-    let sub_digest = compute_leaf_subgraph_digest(patch, internal_vars, public_vars, var_names, zero);
+    let sub_digest =
+        compute_leaf_subgraph_digest(patch, internal_vars, public_vars, var_names, zero);
     let key = SubgraphCacheKey {
         kind: "ariadne_leaf".to_owned(),
         subgraph_digest: sub_digest,
@@ -370,14 +424,24 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
 ) -> Result<AriadneLocalSummary<C>, AlgebraError> {
     if ctx.no_cache || ctx.state_dir.is_none() {
         stats.merge_misses += 1;
-        return synthesize_merge_children(merge_id, children, eliminated_vars, public_vars, zero, limits);
+        return synthesize_merge_children(
+            merge_id,
+            children,
+            eliminated_vars,
+            public_vars,
+            zero,
+            limits,
+        );
     }
     let state_dir = ctx.state_dir.expect("checked Some");
     let child_digests: Vec<WireJson> = children
         .iter()
         .map(|cs| WireJson::Str(summary_public_digest(cs, var_names, zero)))
         .collect();
-    let mut elim_names: Vec<String> = eliminated_vars.iter().map(|&v| var_names[v].clone()).collect();
+    let mut elim_names: Vec<String> = eliminated_vars
+        .iter()
+        .map(|&v| var_names[v].clone())
+        .collect();
     elim_names.sort();
     let mut pub_names: Vec<String> = public_vars.iter().map(|&v| var_names[v].clone()).collect();
     pub_names.sort();
@@ -400,14 +464,21 @@ pub(crate) fn synthesize_merge_cached<C: AriadneCoeff>(
         solver_version: COMPILER_BACKEND_VERSION.to_owned(),
     };
     if let Ok(Some(payload)) = load_subgraph_cache(state_dir, &key)
-        && let Some(decoded) = decode_summary(&payload, eliminated_vars, public_vars, var_names, zero)
+        && let Some(decoded) =
+            decode_summary(&payload, eliminated_vars, public_vars, var_names, zero)
     {
         stats.merge_hits += 1;
         return Ok(decoded);
     }
     stats.merge_misses += 1;
-    let computed =
-        synthesize_merge_children(merge_id, children, eliminated_vars, public_vars, zero, limits)?;
+    let computed = synthesize_merge_children(
+        merge_id,
+        children,
+        eliminated_vars,
+        public_vars,
+        zero,
+        limits,
+    )?;
     let _ = save_subgraph_cache(state_dir, &key, &encode_summary(&computed, var_names));
     Ok(computed)
 }

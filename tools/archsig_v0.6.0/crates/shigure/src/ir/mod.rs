@@ -50,15 +50,15 @@ pub mod visibility;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_morphism_flow;
-#[cfg(test)]
-mod tests_morphism_flow_exec;
-#[cfg(test)]
-mod tests_family_robustness;
-#[cfg(test)]
 mod tests_deformation_atlas;
 #[cfg(test)]
 mod tests_deformation_atlas_edges;
+#[cfg(test)]
+mod tests_family_robustness;
+#[cfg(test)]
+mod tests_morphism_flow;
+#[cfg(test)]
+mod tests_morphism_flow_exec;
 #[cfg(test)]
 mod tests_occurrence_revision;
 
@@ -159,53 +159,15 @@ pub use repair_obs::{
     OverwriteQuerySpec, OverwriteScopeSpec, ParetoWeightQuerySpec, RepairObsTaskSpec,
     validate_repair_obs_task,
 };
-pub use result::{
-    ApplicabilityCheck, EmptyWitness, InteractionSummary, ReevalCheck, RestoredArtifact,
-    SilenceReason, SolverDetail, SolverOutcome, Verdict,
-};
-pub use result::migration::{
-    GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,
-    NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
-    OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
-};
-pub use result::open_repair::{
-    BoundaryCounterexample, ClosedImpossibilityDetail, InternalReplaceDetail,
-    OpenRepairOutcomeDetail, PinningCounterexample, ScopeSharedRelationEntry,
-};
-pub use result::multi_lift::{
-    FittingMinorEntry, FutureReqCandidateEntry, FutureReqDetail, MultiLiftOutcomeDetail,
-    NonAbelianOverlapDetail, OverlapCocycleEntry, OverlapCorrectionEntry, PairLiftEntry,
-    ReqLiftResultEntry, SingleParamOrder2Entry, TheoryComparisonEntry, TripleLiftDetail,
-    TripleLiftEntry,
-};
-pub use result::int_obs::{
-    IntObsOutcomeDetail, IntObsPeriodBoundDetail, IntObsRepairCheckDetail,
-    IntObsZeroReflectionDetail, LaplacianDegreeInvariant, NonReflectionWitness,
-    PrimePowerCheckEntry,
-};
-pub use result::visibility::{
-    FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
-    UnresolvedVisibilityCounterexample, VisibilityCounterexample, VisibilityOutcomeDetail,
-    WeightedCompletionEntry,
-};
-pub use result::repair_obs::{
-    AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
-    IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
-    RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
-};
-pub use result::hankel::{
-    HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelOutcomeDetail,
-    HankelSeparatingWord, HankelSortMinimalityEntry, HankelSynthesisDetail,
-    ReconstructedOpRealization, ReconstructedSortRealization,
-};
-pub use result::safe_scheme::{
-    SafeSchemeClosureIdentity, SafeSchemeDualStateResult, SafeSchemeOutcomeDetail,
-    SafeSchemeStateResult,
-};
-pub use result::morphism_flow::{
-    DiagramOutcomeDetail, DomainRelation, OldWordLiftResult, PathOutcomeDetail, PathOutcomeKind,
-    RejectedPathCandidate, RestoredDiagram, RestoredEdge, RestoredPath, RestoredTransfer,
-    RestoredVertex, TransferOutcomeDetail, TransferStepDiagnostic, WordPreservationCheck,
+pub use result::deformation_artin::{
+    AffineRepairResult, ArtinCompositionResult, ArtinOutcomeDetail, AtlasOutcomeDetail,
+    AtlasRefinementResult, CoeffChangeResult, CollisionMayerVietorisResult, ConditionCResult,
+    ConstrainedRepairSummary, DeclarationCoverResult, DiagnosticsOutcomeDetail,
+    DimensionProbePointResult, DimensionRealizationResult, ExplicitComplexChangeResult,
+    ExtendedCheckOutcome, ExtendedLanguageResult, FiniteEtaleDescentResult, ForgetfulReadingResult,
+    LawValueBlockSummary, LiftOutcomeDetail, NilpotentBaseChangeResult, PartitionStratumSummary,
+    RPointContrastResult, RawCechComparisonResult, RedundantComparisonResult, RelativeConeResult,
+    UniversalObstructionSummary, UpperSemicontinuityRefutation,
 };
 pub use result::family_robustness::{
     ChevalleyOutcomeDetail, ChevalleyRegionSummary, CommonQuantifierResult,
@@ -217,24 +179,62 @@ pub use result::family_robustness::{
     RealizationWitness, RemovalCounterexample, RestoredCompletionWitness, RobustnessOutcomeDetail,
     UniversalRingStabilityResult,
 };
-pub use result::deformation_artin::{
-    AffineRepairResult, ArtinCompositionResult, ArtinOutcomeDetail, AtlasOutcomeDetail,
-    AtlasRefinementResult, CoeffChangeResult, CollisionMayerVietorisResult, ConditionCResult,
-    ConstrainedRepairSummary, DeclarationCoverResult, DiagnosticsOutcomeDetail,
-    DimensionProbePointResult, DimensionRealizationResult, ExplicitComplexChangeResult,
-    ExtendedCheckOutcome, ExtendedLanguageResult, FiniteEtaleDescentResult, ForgetfulReadingResult,
-    LawValueBlockSummary, LiftOutcomeDetail, NilpotentBaseChangeResult, PartitionStratumSummary,
-    RPointContrastResult, RawCechComparisonResult, RedundantComparisonResult, RelativeConeResult,
-    UniversalObstructionSummary, UpperSemicontinuityRefutation,
+pub use result::hankel::{
+    HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelOutcomeDetail,
+    HankelSeparatingWord, HankelSortMinimalityEntry, HankelSynthesisDetail,
+    ReconstructedOpRealization, ReconstructedSortRealization,
+};
+pub use result::int_obs::{
+    IntObsOutcomeDetail, IntObsPeriodBoundDetail, IntObsRepairCheckDetail,
+    IntObsZeroReflectionDetail, LaplacianDegreeInvariant, NonReflectionWitness,
+    PrimePowerCheckEntry,
+};
+pub use result::migration::{
+    GroupoidCompositionEntry, GroupoidMorphismEntry, MigrationPlanOutcomeDetail,
+    NamedBridgeStageEntry, NamedBridgesResult, OptimalGroupoidResult, OptimalWordEdgeEntry,
+    OptimalWordGraphResult, StateGraphResult, TreeGroupoidResult,
+};
+pub use result::morphism_flow::{
+    DiagramOutcomeDetail, DomainRelation, OldWordLiftResult, PathOutcomeDetail, PathOutcomeKind,
+    RejectedPathCandidate, RestoredDiagram, RestoredEdge, RestoredPath, RestoredTransfer,
+    RestoredVertex, TransferOutcomeDetail, TransferStepDiagnostic, WordPreservationCheck,
+};
+pub use result::multi_lift::{
+    FittingMinorEntry, FutureReqCandidateEntry, FutureReqDetail, MultiLiftOutcomeDetail,
+    NonAbelianOverlapDetail, OverlapCocycleEntry, OverlapCorrectionEntry, PairLiftEntry,
+    ReqLiftResultEntry, SingleParamOrder2Entry, TheoryComparisonEntry, TripleLiftDetail,
+    TripleLiftEntry,
 };
 pub use result::occurrence_partial::{
     AttributeRealizationDetail, OccurrenceCollisionDetail, OccurrenceOutcomeDetail,
     OpenDomainResultDetail, PartialLawEvalSummary, PartialOutcomeDetail, QuantifierHierarchyDetail,
     SeparatingContextDetail,
 };
+pub use result::open_repair::{
+    BoundaryCounterexample, ClosedImpossibilityDetail, InternalReplaceDetail,
+    OpenRepairOutcomeDetail, PinningCounterexample, ScopeSharedRelationEntry,
+};
+pub use result::repair_obs::{
+    AdaptiveTreeNode, AdaptiveTreeResult, ConservationResult, IntegerRefutationPair,
+    IntegerSufficiencyResult, OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry,
+    RepairObsOutcomeDetail, ScopeConservationEntry, ScopeEvaluationEntry, WeightedMinimumEntry,
+};
 pub use result::revision_multisource::{
     MultisourceOutcomeDetail, MultisourceTriageItem, RevisionOutcomeDetail, RevisionProbeResult,
     SnfReuseDetail, SupportCostEntry, SupportGoalDetail, TriageLocation,
+};
+pub use result::safe_scheme::{
+    SafeSchemeClosureIdentity, SafeSchemeDualStateResult, SafeSchemeOutcomeDetail,
+    SafeSchemeStateResult,
+};
+pub use result::visibility::{
+    FalseMatchCounterexample, ImageFactorizationSummary, PatchVisibilityResult,
+    UnresolvedVisibilityCounterexample, VisibilityCounterexample, VisibilityOutcomeDetail,
+    WeightedCompletionEntry,
+};
+pub use result::{
+    ApplicabilityCheck, EmptyWitness, InteractionSummary, ReevalCheck, RestoredArtifact,
+    SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 pub use revision::{
     CheckedRevisionTask, RevisionConstraintSpec, RevisionCoordSpec, RevisionEvalProbe,

@@ -4,13 +4,13 @@ use crate::algebra::VarOrder;
 use crate::ir::change::PointDomain;
 use crate::ir::family::{CandidateSpace, CheckedFamilySpec};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{
-    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
-};
 use crate::ir::result::family_robustness::{
     CommonQuantifierResult, DesignatedValidityResult, FiberNonEmptinessResult,
     PairEvaluationWitness, PointwiseQuantifierResult, RobustnessOutcomeDetail,
     UniversalRingStabilityResult,
+};
+use crate::ir::result::{
+    ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 use crate::ir::robustness::CheckedRobustnessTask;
 use crate::ir::term::{CoeffDomain, ScalarLit};

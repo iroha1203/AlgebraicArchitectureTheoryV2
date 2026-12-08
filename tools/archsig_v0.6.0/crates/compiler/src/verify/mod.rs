@@ -215,10 +215,10 @@ pub fn compile_and_run_verify_with_jobs(
         let inner_jobs = (jobs / target_names.len()).max(1);
         let shared_ctrl = ctx.control.shared();
         let next_idx = std::sync::atomic::AtomicUsize::new(0);
-        let results_buf: Vec<std::sync::Mutex<Option<EvalResult<Vec<InvariantEvalOutcome>>>>> =
-            (0..target_names.len())
-                .map(|_| std::sync::Mutex::new(None))
-                .collect();
+        let results_buf: Vec<std::sync::Mutex<Option<EvalResult<Vec<InvariantEvalOutcome>>>>> = (0
+            ..target_names.len())
+            .map(|_| std::sync::Mutex::new(None))
+            .collect();
         std::thread::scope(|scope| {
             for _ in 0..worker_count {
                 let worker_shared = shared_ctrl.clone();

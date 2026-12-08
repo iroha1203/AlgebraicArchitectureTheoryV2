@@ -13,7 +13,11 @@ use archsig_compiler::{
 use archsig_ir::{SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
 use common::{TempDir, compile_inline};
 
-fn run_triage(ir: &archsig_ir::UnifiedIr, snap: &str, exposes: Vec<String>) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
+fn run_triage(
+    ir: &archsig_ir::UnifiedIr,
+    snap: &str,
+    exposes: Vec<String>,
+) -> (archsig_ir::ResponseEnvelope, archsig_ir::EvidenceDoc) {
     let ctx = CompileCtx {
         ir,
         state_dir: None,
@@ -157,13 +161,15 @@ archmap QNormMap using QNormSch {
         .find(|f| f.code == "guarded_op_domain_conflict")
         .expect("guarded_op_domain_conflict finding");
     let detail_json = cf.detail.to_canonical_json_line();
-    assert!(detail_json.contains("guard_domain_mismatch"), "{detail_json}");
+    assert!(
+        detail_json.contains("guard_domain_mismatch"),
+        "{detail_json}"
+    );
     assert!(ev_g.certificates.contains_key("totalized_quotient"));
 
     // B. Ex 9.3 quotient admissible + canonical rep (when collapse_9_3 keeps 1 -> 2, wait: guarded_bump is on Ep too;
     // wait: for s1 (phase=1) vs s2 (phase=2), guarded_bump has when false on BOTH 1 and 2!)
-    let (env_9_3, ev_9_3) =
-        run_triage(&ir, "v_ex9_3_ok", vec!["QNormLaw.ep_obs".to_owned()]);
+    let (env_9_3, ev_9_3) = run_triage(&ir, "v_ex9_3_ok", vec!["QNormLaw.ep_obs".to_owned()]);
     assert_eq!(env_9_3.verdict, Verdict::Established);
     assert!(
         env_9_3
@@ -184,7 +190,10 @@ archmap QNormMap using QNormSch {
             .any(|f| f.code == "normalization_section_missing")
     );
     let norm_json = ev_9_9.certificates["normalization_section"].to_canonical_json_line();
-    assert!(norm_json.contains("\"section_exists\":false"), "{norm_json}");
+    assert!(
+        norm_json.contains("\"section_exists\":false"),
+        "{norm_json}"
+    );
 
     // D. Ex 15.9 info loss |K_Y| = 2
     let (env_15_9, _) = run_triage(&ir, "v_ex15_9", vec!["QNormLaw.loss_obs".to_owned()]);
@@ -431,7 +440,9 @@ archmap CompMap using CompoundSch {
         .find(|f| f.code == "guarded_op_domain_conflict")
         .expect("observation_mismatch conflict");
     assert!(
-        cf.detail.to_canonical_json_line().contains("observation_mismatch"),
+        cf.detail
+            .to_canonical_json_line()
+            .contains("observation_mismatch"),
         "{}",
         cf.detail.to_canonical_json_line()
     );
@@ -475,7 +486,9 @@ archmap CompMap using CompoundSch {
         },
     )
     .expect("assemble missing slot must not crash validate");
-    env_asm_miss.validate(true).expect("valid undetermined envelope");
+    env_asm_miss
+        .validate(true)
+        .expect("valid undetermined envelope");
     assert_eq!(env_asm_miss.verdict, Verdict::Undetermined);
     assert!(!env_asm_miss.missing_slots.is_empty());
     assert!(
@@ -513,7 +526,9 @@ archmap CompMap using CompoundSch {
         },
     )
     .expect("migrate missing slot must not crash validate");
-    env_mig_miss.validate(true).expect("valid undetermined envelope");
+    env_mig_miss
+        .validate(true)
+        .expect("valid undetermined envelope");
     assert_eq!(env_mig_miss.verdict, Verdict::Undetermined);
     assert!(!env_mig_miss.missing_slots.is_empty());
 }

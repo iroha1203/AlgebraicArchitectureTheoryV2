@@ -479,9 +479,7 @@ pub(crate) fn run_triage_aliases(
     let mut certificates = BTreeMap::new();
 
     if let Some(detail) = &outcome.occurrence() {
-        certificates.insert(
-            "occurrence".to_owned(),
-            detail.to_json());
+        certificates.insert("occurrence".to_owned(), detail.to_json());
         for (i, col) in detail.collisions.iter().enumerate() {
             findings.push(Finding {
                 id: format!("triage.occurrence.collision.{i}"),

@@ -525,10 +525,8 @@ fn build_phase_path_groupoid(
             to: p.clone(),
         })
         .collect();
-    let state_identities: Vec<(String, String)> = all_phases
-        .iter()
-        .map(|p| (p.clone(), iso_id(p)))
-        .collect();
+    let state_identities: Vec<(String, String)> =
+        all_phases.iter().map(|p| (p.clone(), iso_id(p))).collect();
     let state_compositions: Vec<(String, String, String)> = all_phases
         .iter()
         .map(|p| {

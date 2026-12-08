@@ -363,9 +363,7 @@ fn parse_variables(v: &WireJson) -> IrResult<(Vec<MappingVar>, u64)> {
                 if bound_opt.is_some() {
                     return Err(IrError::invalid(
                         "invalid_mapping",
-                        format!(
-                            "finite enum variable `{archsig_field}` must not specify `bound`"
-                        ),
+                        format!("finite enum variable `{archsig_field}` must not specify `bound`"),
                     ));
                 }
                 let Some(WireJson::Arr(vlist)) = obj.get("variants") else {

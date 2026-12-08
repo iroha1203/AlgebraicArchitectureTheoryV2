@@ -4,10 +4,10 @@
 use super::multi_lift::map_algebra_err;
 use crate::ir::multi_lift::MultiLiftOverlapSpec;
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::multi_lift::{
     NonAbelianOverlapDetail, OverlapCocycleEntry, OverlapCorrectionEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::limits::ShigureLimits;
 use std::collections::{BTreeSet, HashMap};
 

@@ -331,7 +331,10 @@ archmap M using S {
     assert_eq!(env.verdict, Verdict::Established, "env={env:?}");
     assert!(env.proof_scope.as_ref().unwrap().reevaluation_verified);
     let json = format!("{:?}", ev.certificates["safe_scheme"]);
-    assert!(json.contains("non_reduced_preserved: Bool(true)") || json.contains("non_reduced_preserved"));
+    assert!(
+        json.contains("non_reduced_preserved: Bool(true)")
+            || json.contains("non_reduced_preserved")
+    );
 
     // Limit check: 2 Bool control fields -> 4 locations; max_enum_points = 2 triggers ResourceLimitExceeded
     let schema_lim = r#"

@@ -13,11 +13,11 @@ use crate::ir::diagnostics::{
 };
 use crate::ir::lift::{LiftTaskSpec, SquareZeroSpec, validate_lift_task};
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::deformation_artin::{
     ArtinOutcomeDetail, AtlasOutcomeDetail, ConstrainedRepairSummary, DiagnosticsOutcomeDetail,
     ExtendedCheckOutcome, ExtendedLanguageResult, LiftOutcomeDetail,
 };
+use crate::ir::result::{SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::ir::validate::ValidationError;
 use archsig_common::canonical::Json;

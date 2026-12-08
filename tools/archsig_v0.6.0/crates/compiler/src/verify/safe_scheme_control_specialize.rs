@@ -1,5 +1,8 @@
 //! 第24章 問題 24.8：`view` インライン展開・変数置換・有限制御式特化ヘルパ。
 
+use archsig_ir::typed_walk::{
+    collect_pattern_bound_vars, inline_views_capture_avoiding, map_typed_expr_children,
+};
 use archsig_ir::{
     BinaryOp, IrRat, IrValue, TypedExpr, TypedExprKind, TypedMatchArm, TypedPattern,
     TypedPatternKind, TypedQuantDomain, UnaryOp, UnifiedIr,
@@ -12,304 +15,7 @@ pub(super) fn inline_views_with_limit(
     ir: &UnifiedIr,
     visited: &mut BTreeSet<String>,
 ) -> TypedExpr {
-    match &expr.kind {
-        TypedExprKind::ViewCall { view_qname, args } => {
-            let new_args: Vec<TypedExpr> = args
-                .iter()
-                .map(|a| inline_views_with_limit(a, ir, visited))
-                .collect();
-            if let Some(view) = ir.visibility_cover.views.get(view_qname)
-                && view.params.len() == new_args.len()
-                && visited.insert(view_qname.clone())
-            {
-                let subst: BTreeMap<String, TypedExpr> = view
-                    .params
-                    .iter()
-                    .map(|(n, _)| n.clone())
-                    .zip(new_args)
-                    .collect();
-                let expanded = substitute_vars(&view.body, &subst);
-                let out = inline_views_with_limit(&expanded, ir, visited);
-                visited.remove(view_qname);
-                return out;
-            }
-            TypedExpr {
-                kind: TypedExprKind::ViewCall {
-                    view_qname: view_qname.clone(),
-                    args: new_args,
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        _ => map_typed_expr_children(expr, |c| inline_views_with_limit(c, ir, visited)),
-    }
-}
-
-fn substitute_vars(expr: &TypedExpr, subst: &BTreeMap<String, TypedExpr>) -> TypedExpr {
-    match &expr.kind {
-        TypedExprKind::Var(name) => subst.get(name).cloned().unwrap_or_else(|| expr.clone()),
-        TypedExprKind::Let { name, value, body } => {
-            let v = substitute_vars(value, subst);
-            let mut inner = subst.clone();
-            inner.remove(name);
-            TypedExpr {
-                kind: TypedExprKind::Let {
-                    name: name.clone(),
-                    value: Box::new(v),
-                    body: Box::new(substitute_vars(body, &inner)),
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        TypedExprKind::Match { scrutinee, arms } => {
-            let sc = substitute_vars(scrutinee, subst);
-            let new_arms = arms
-                .iter()
-                .map(|arm| {
-                    let mut pvars = BTreeSet::new();
-                    collect_pattern_vars(&arm.pattern, &mut pvars);
-                    let mut inner = subst.clone();
-                    for pv in pvars {
-                        inner.remove(&pv);
-                    }
-                    TypedMatchArm {
-                        pattern: arm.pattern.clone(),
-                        body: substitute_vars(&arm.body, &inner),
-                    }
-                })
-                .collect();
-            TypedExpr {
-                kind: TypedExprKind::Match {
-                    scrutinee: Box::new(sc),
-                    arms: new_arms,
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        TypedExprKind::ListComp {
-            elem,
-            var,
-            var_ty,
-            iter,
-            filter,
-        } => {
-            let new_iter = substitute_vars(iter, subst);
-            let mut inner = subst.clone();
-            inner.remove(var);
-            TypedExpr {
-                kind: TypedExprKind::ListComp {
-                    elem: Box::new(substitute_vars(elem, &inner)),
-                    var: var.clone(),
-                    var_ty: var_ty.clone(),
-                    iter: Box::new(new_iter),
-                    filter: filter.as_ref().map(|f| Box::new(substitute_vars(f, &inner))),
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        TypedExprKind::SetComp {
-            elem,
-            var,
-            var_ty,
-            iter,
-            filter,
-        } => {
-            let new_iter = substitute_vars(iter, subst);
-            let mut inner = subst.clone();
-            inner.remove(var);
-            TypedExpr {
-                kind: TypedExprKind::SetComp {
-                    elem: Box::new(substitute_vars(elem, &inner)),
-                    var: var.clone(),
-                    var_ty: var_ty.clone(),
-                    iter: Box::new(new_iter),
-                    filter: filter.as_ref().map(|f| Box::new(substitute_vars(f, &inner))),
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        TypedExprKind::Quant {
-            kind: qkind,
-            var,
-            var_ty,
-            domain,
-            body,
-        } => {
-            let new_domain = match domain {
-                TypedQuantDomain::Collection(c) => {
-                    TypedQuantDomain::Collection(Box::new(substitute_vars(c, subst)))
-                }
-                TypedQuantDomain::Type(t) => TypedQuantDomain::Type(t.clone()),
-            };
-            let mut inner = subst.clone();
-            inner.remove(var);
-            TypedExpr {
-                kind: TypedExprKind::Quant {
-                    kind: *qkind,
-                    var: var.clone(),
-                    var_ty: var_ty.clone(),
-                    domain: new_domain,
-                    body: Box::new(substitute_vars(body, &inner)),
-                },
-                ty: expr.ty.clone(),
-            }
-        }
-        _ => map_typed_expr_children(expr, |c| substitute_vars(c, subst)),
-    }
-}
-
-fn map_typed_expr_children(
-    expr: &TypedExpr,
-    mut f: impl FnMut(&TypedExpr) -> TypedExpr,
-) -> TypedExpr {
-    let kind = match &expr.kind {
-        TypedExprKind::Some(e) => TypedExprKind::Some(Box::new(f(e))),
-        TypedExprKind::Count(e) => TypedExprKind::Count(Box::new(f(e))),
-        TypedExprKind::Sum(e) => TypedExprKind::Sum(Box::new(f(e))),
-        TypedExprKind::OwnedAll {
-            target_qname,
-            owner,
-        } => TypedExprKind::OwnedAll {
-            target_qname: target_qname.clone(),
-            owner: Box::new(f(owner)),
-        },
-        TypedExprKind::Ctor {
-            data_qname,
-            ctor_qname,
-            ctor_short,
-            args,
-        } => TypedExprKind::Ctor {
-            data_qname: data_qname.clone(),
-            ctor_qname: ctor_qname.clone(),
-            ctor_short: ctor_short.clone(),
-            args: args.iter().map(&mut f).collect(),
-        },
-        TypedExprKind::Tuple(xs) => TypedExprKind::Tuple(xs.iter().map(&mut f).collect()),
-        TypedExprKind::ListLit(xs) => TypedExprKind::ListLit(xs.iter().map(&mut f).collect()),
-        TypedExprKind::SetLit(xs) => TypedExprKind::SetLit(xs.iter().map(&mut f).collect()),
-        TypedExprKind::FnCall { callee, args } => TypedExprKind::FnCall {
-            callee: Box::new(f(callee)),
-            args: args.iter().map(&mut f).collect(),
-        },
-        TypedExprKind::Index { target, index } => TypedExprKind::Index {
-            target: Box::new(f(target)),
-            index: Box::new(f(index)),
-        },
-        TypedExprKind::TupleIndex { target, index } => TypedExprKind::TupleIndex {
-            target: Box::new(f(target)),
-            index: *index,
-        },
-        TypedExprKind::Unary { op, expr: e } => TypedExprKind::Unary {
-            op: *op,
-            expr: Box::new(f(e)),
-        },
-        TypedExprKind::Binary { op, lhs, rhs } => TypedExprKind::Binary {
-            op: *op,
-            lhs: Box::new(f(lhs)),
-            rhs: Box::new(f(rhs)),
-        },
-        TypedExprKind::Pow { base, exp } => TypedExprKind::Pow {
-            base: Box::new(f(base)),
-            exp: *exp,
-        },
-        TypedExprKind::Rem { expr: e, modulus } => TypedExprKind::Rem {
-            expr: Box::new(f(e)),
-            modulus: modulus.clone(),
-        },
-        TypedExprKind::FieldAccess {
-            target,
-            owner_type_qname,
-            field,
-            primed,
-        } => TypedExprKind::FieldAccess {
-            target: Box::new(f(target)),
-            owner_type_qname: owner_type_qname.clone(),
-            field: field.clone(),
-            primed: *primed,
-        },
-        TypedExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => TypedExprKind::If {
-            cond: Box::new(f(cond)),
-            then_branch: Box::new(f(then_branch)),
-            else_branch: Box::new(f(else_branch)),
-        },
-        TypedExprKind::Match { scrutinee, arms } => TypedExprKind::Match {
-            scrutinee: Box::new(f(scrutinee)),
-            arms: arms
-                .iter()
-                .map(|a| TypedMatchArm {
-                    pattern: a.pattern.clone(),
-                    body: f(&a.body),
-                })
-                .collect(),
-        },
-        TypedExprKind::Let { name, value, body } => TypedExprKind::Let {
-            name: name.clone(),
-            value: Box::new(f(value)),
-            body: Box::new(f(body)),
-        },
-        TypedExprKind::ListComp {
-            elem,
-            var,
-            var_ty,
-            iter,
-            filter,
-        } => TypedExprKind::ListComp {
-            elem: Box::new(f(elem)),
-            var: var.clone(),
-            var_ty: var_ty.clone(),
-            iter: Box::new(f(iter)),
-            filter: filter.as_ref().map(|flt| Box::new(f(flt))),
-        },
-        TypedExprKind::SetComp {
-            elem,
-            var,
-            var_ty,
-            iter,
-            filter,
-        } => TypedExprKind::SetComp {
-            elem: Box::new(f(elem)),
-            var: var.clone(),
-            var_ty: var_ty.clone(),
-            iter: Box::new(f(iter)),
-            filter: filter.as_ref().map(|flt| Box::new(f(flt))),
-        },
-        TypedExprKind::Quant {
-            kind: qkind,
-            var,
-            var_ty,
-            domain,
-            body,
-        } => TypedExprKind::Quant {
-            kind: *qkind,
-            var: var.clone(),
-            var_ty: var_ty.clone(),
-            domain: match domain {
-                TypedQuantDomain::Collection(c) => TypedQuantDomain::Collection(Box::new(f(c))),
-                TypedQuantDomain::Type(t) => TypedQuantDomain::Type(t.clone()),
-            },
-            body: Box::new(f(body)),
-        },
-        TypedExprKind::ViewCall { view_qname, args } => TypedExprKind::ViewCall {
-            view_qname: view_qname.clone(),
-            args: args.iter().map(&mut f).collect(),
-        },
-        TypedExprKind::Unit
-        | TypedExprKind::Bool(_)
-        | TypedExprKind::String(_)
-        | TypedExprKind::Int(_)
-        | TypedExprKind::Rat { .. }
-        | TypedExprKind::Fp { .. }
-        | TypedExprKind::None
-        | TypedExprKind::Var(_) => expr.kind.clone(),
-    };
-    TypedExpr {
-        kind,
-        ty: expr.ty.clone(),
-    }
+    inline_views_capture_avoiding(expr, &ir.visibility_cover.views, visited)
 }
 
 /// 制御位置 `control_fields` と有限引数 `local_vals` の下で `TypedExpr` を特化・部分評価する。
@@ -322,12 +28,12 @@ pub(super) fn specialize_expr_for_control(
 ) -> TypedExpr {
     let mut visited = BTreeSet::new();
     let inlined = inline_views_with_limit(expr, ir, &mut visited);
-    specialize_inlined(&inlined, entity_param, control_fields, local_vals, ir)
+    specialize_inlined(&inlined, Some(entity_param), control_fields, local_vals, ir)
 }
 
 fn specialize_inlined(
     expr: &TypedExpr,
-    entity_param: &str,
+    entity_param: Option<&str>,
     control_fields: &BTreeMap<String, IrValue>,
     local_vals: &BTreeMap<String, IrValue>,
     ir: &UnifiedIr,
@@ -344,7 +50,8 @@ fn specialize_inlined(
             primed,
         } => {
             if !*primed
-                && matches!(&target.kind, TypedExprKind::Var(v) if v == entity_param)
+                && let Some(ep) = entity_param
+                && matches!(&target.kind, TypedExprKind::Var(v) if v == ep)
                 && let Some(val) = control_fields.get(field)
             {
                 return ir_value_to_typed_expr(val, &expr.ty, ir);
@@ -481,11 +188,12 @@ fn specialize_inlined(
             if let Some(sv) = typed_expr_to_ir_value(&sc) {
                 for arm in arms {
                     if let Some(bindings) = match_typed_pattern(&arm.pattern, &sv) {
+                        let next_ep = entity_param.filter(|ep| !bindings.contains_key(*ep));
                         let mut inner_locals = local_vals.clone();
                         inner_locals.extend(bindings);
                         return specialize_inlined(
                             &arm.body,
-                            entity_param,
+                            next_ep,
                             control_fields,
                             &inner_locals,
                             ir,
@@ -501,6 +209,7 @@ fn specialize_inlined(
                         .map(|arm| {
                             let mut pvars = BTreeSet::new();
                             collect_pattern_vars(&arm.pattern, &mut pvars);
+                            let next_ep = entity_param.filter(|ep| !pvars.contains(*ep));
                             let mut inner_locals = local_vals.clone();
                             for pv in pvars {
                                 inner_locals.remove(&pv);
@@ -509,7 +218,7 @@ fn specialize_inlined(
                                 pattern: arm.pattern.clone(),
                                 body: specialize_inlined(
                                     &arm.body,
-                                    entity_param,
+                                    next_ep,
                                     control_fields,
                                     &inner_locals,
                                     ir,
@@ -523,10 +232,11 @@ fn specialize_inlined(
         }
         TypedExprKind::Let { name, value, body } => {
             let sv = specialize_inlined(value, entity_param, control_fields, local_vals, ir);
+            let next_ep = entity_param.filter(|ep| *ep != name);
             if let Some(iv) = typed_expr_to_ir_value(&sv) {
                 let mut inner = local_vals.clone();
                 inner.insert(name.clone(), iv);
-                return specialize_inlined(body, entity_param, control_fields, &inner, ir);
+                return specialize_inlined(body, next_ep, control_fields, &inner, ir);
             }
             let mut inner = local_vals.clone();
             inner.remove(name);
@@ -536,7 +246,100 @@ fn specialize_inlined(
                     value: Box::new(sv),
                     body: Box::new(specialize_inlined(
                         body,
-                        entity_param,
+                        next_ep,
+                        control_fields,
+                        &inner,
+                        ir,
+                    )),
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::ListComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => {
+            let new_iter = specialize_inlined(iter, entity_param, control_fields, local_vals, ir);
+            let next_ep = entity_param.filter(|ep| *ep != var);
+            let mut inner = local_vals.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::ListComp {
+                    elem: Box::new(specialize_inlined(
+                        elem,
+                        next_ep,
+                        control_fields,
+                        &inner,
+                        ir,
+                    )),
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    iter: Box::new(new_iter),
+                    filter: filter.as_ref().map(|f| {
+                        Box::new(specialize_inlined(f, next_ep, control_fields, &inner, ir))
+                    }),
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::SetComp {
+            elem,
+            var,
+            var_ty,
+            iter,
+            filter,
+        } => {
+            let new_iter = specialize_inlined(iter, entity_param, control_fields, local_vals, ir);
+            let next_ep = entity_param.filter(|ep| *ep != var);
+            let mut inner = local_vals.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::SetComp {
+                    elem: Box::new(specialize_inlined(
+                        elem,
+                        next_ep,
+                        control_fields,
+                        &inner,
+                        ir,
+                    )),
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    iter: Box::new(new_iter),
+                    filter: filter.as_ref().map(|f| {
+                        Box::new(specialize_inlined(f, next_ep, control_fields, &inner, ir))
+                    }),
+                },
+                ty: expr.ty.clone(),
+            }
+        }
+        TypedExprKind::Quant {
+            kind: qkind,
+            var,
+            var_ty,
+            domain,
+            body,
+        } => {
+            let new_domain = match domain {
+                TypedQuantDomain::Collection(c) => TypedQuantDomain::Collection(Box::new(
+                    specialize_inlined(c, entity_param, control_fields, local_vals, ir),
+                )),
+                TypedQuantDomain::Type(t) => TypedQuantDomain::Type(t.clone()),
+            };
+            let next_ep = entity_param.filter(|ep| *ep != var);
+            let mut inner = local_vals.clone();
+            inner.remove(var);
+            TypedExpr {
+                kind: TypedExprKind::Quant {
+                    kind: *qkind,
+                    var: var.clone(),
+                    var_ty: var_ty.clone(),
+                    domain: new_domain,
+                    body: Box::new(specialize_inlined(
+                        body,
+                        next_ep,
                         control_fields,
                         &inner,
                         ir,
@@ -677,10 +480,7 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType, ir: &UnifiedIr) -> T
     }
 }
 
-fn match_typed_pattern(
-    pat: &TypedPattern,
-    val: &IrValue,
-) -> Option<BTreeMap<String, IrValue>> {
+fn match_typed_pattern(pat: &TypedPattern, val: &IrValue) -> Option<BTreeMap<String, IrValue>> {
     match (&pat.kind, val) {
         (TypedPatternKind::Wildcard, _) => Some(BTreeMap::new()),
         (TypedPatternKind::Var(name), _) => Some(BTreeMap::from([(name.clone(), val.clone())])),
@@ -699,13 +499,16 @@ fn match_typed_pattern(
         }
         (
             TypedPatternKind::Ctor {
-                ctor_qname, args: ps, ..
+                ctor_qname,
+                args: ps,
+                ..
             },
             IrValue::Ctor { path, args: vs },
         ) if (ctor_qname == path
             || ctor_qname.ends_with(&format!(".{path}"))
             || path.ends_with(&format!(".{ctor_qname}")))
-            && ps.len() == vs.len() => {
+            && ps.len() == vs.len() =>
+        {
             let mut merged = BTreeMap::new();
             for (p, v) in ps.iter().zip(vs) {
                 merged.extend(match_typed_pattern(p, v)?);
@@ -717,16 +520,5 @@ fn match_typed_pattern(
 }
 
 pub(super) fn collect_pattern_vars(pat: &TypedPattern, out: &mut BTreeSet<String>) {
-    match &pat.kind {
-        TypedPatternKind::Var(n) => {
-            out.insert(n.clone());
-        }
-        TypedPatternKind::Some(inner) => collect_pattern_vars(inner, out),
-        TypedPatternKind::Tuple(ps) | TypedPatternKind::Ctor { args: ps, .. } => {
-            for p in ps {
-                collect_pattern_vars(p, out);
-            }
-        }
-        _ => {}
-    }
+    collect_pattern_bound_vars(pat, out);
 }

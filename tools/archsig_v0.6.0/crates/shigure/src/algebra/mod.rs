@@ -20,8 +20,10 @@ pub mod constructible;
 pub mod constructible_image;
 pub mod derived_tor1;
 pub mod fp_solve;
+mod fp_univariate;
 pub mod groebner;
 pub mod groebner_field;
+mod groebner_ops;
 pub mod groebner_z;
 pub mod hensel;
 pub mod hitting_set;
@@ -49,12 +51,6 @@ mod tests;
 #[cfg(test)]
 mod tests_constructible;
 #[cfg(test)]
-mod tests_limits;
-#[cfg(test)]
-mod tests_phase4;
-#[cfg(test)]
-mod tests_phase5;
-#[cfg(test)]
 mod tests_issue6930;
 #[cfg(test)]
 mod tests_issue6931;
@@ -62,6 +58,12 @@ mod tests_issue6931;
 mod tests_issue6932;
 #[cfg(test)]
 mod tests_issue6933;
+#[cfg(test)]
+mod tests_limits;
+#[cfg(test)]
+mod tests_phase4;
+#[cfg(test)]
+mod tests_phase5;
 
 pub use ariadne::{
     AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
@@ -99,6 +101,7 @@ pub use congruence::{
     DEFAULT_MAX_CONGRUENCE_STEPS, DerivationReason, DerivationStep, OpOutputRecord,
     PredicateRecord, PredicateRecordKind, compute_congruence_closure, verify_collision_witness,
 };
+pub use derived_tor1::{DerivedTor1Report, analyze_derived_intersection_tor1};
 pub use fp_solve::{
     FpAlgebraicOutcome, QuotientStratumFp, decide_fp_ideal_membership,
     quotient_membership_locus_fp, solve_fp_algebraic,
@@ -132,6 +135,9 @@ pub use linear::{
     SystemPointOutcome, solve_affine_q, solve_affine_z, solve_fp_enumeration,
     solve_polynomial_system_q,
 };
+pub use modular_domain_tor::{
+    ModularDomainReport, ModularDomainSpec, ValueDescentFailure, analyze_modular_domain_transport,
+};
 pub use partition::{
     BaseReading, DEFAULT_MAX_SET_PARTITIONS, PartialOpTable, PartialRelTable,
     PartitionRefinementResult, RefinementInput, SeparatingContext, SeparatingWitness,
@@ -149,21 +155,16 @@ pub use quotient_norm::{
 };
 pub use scalar::{FpElem, Rat, RingCoeff};
 pub use snf::{SnfFactorizationQ, SnfFactorizationZ, SnfRhsSolutionQ, SnfRhsSolutionZ};
+pub use spectral_monodromy::{
+    MonodromySelectionReport, SpectralComparisonReport, analyze_parametric_monodromy_q,
+    char_poly_ring, compare_spectral_patches, prod_char_poly_q,
+};
 pub use syzygy::{
     DEFAULT_MAX_SYZYGY_PAIRS, FieldCoeff, SyzygyModule, compute_syzygies_field, compute_syzygies_z,
     ideal_membership_field, jacobian_polys,
 };
 pub use tower_lim1::{
-    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec,
-    analyze_periodic_tower_lim1,
-};
-pub use derived_tor1::{DerivedTor1Report, analyze_derived_intersection_tor1};
-pub use modular_domain_tor::{
-    ModularDomainReport, ModularDomainSpec, ValueDescentFailure, analyze_modular_domain_transport,
-};
-pub use spectral_monodromy::{
-    MonodromySelectionReport, SpectralComparisonReport, analyze_parametric_monodromy_q,
-    char_poly_ring, compare_spectral_patches, prod_char_poly_q,
+    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec, analyze_periodic_tower_lim1,
 };
 
 /// 単項式順序の種別。

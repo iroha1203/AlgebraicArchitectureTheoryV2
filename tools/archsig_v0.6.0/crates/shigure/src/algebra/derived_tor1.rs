@@ -39,7 +39,10 @@ impl DerivedTor1Report {
             "intersection_gb_len".into(),
             Json::Nat(self.intersection_gb_len as u64),
         );
-        obj.insert("product_gb_len".into(), Json::Nat(self.product_gb_len as u64));
+        obj.insert(
+            "product_gb_len".into(),
+            Json::Nat(self.product_gb_len as u64),
+        );
         obj.insert(
             "tor1_witness_polys".into(),
             Json::Arr(self.tor1_witness_polys.iter().map(Json::str).collect()),

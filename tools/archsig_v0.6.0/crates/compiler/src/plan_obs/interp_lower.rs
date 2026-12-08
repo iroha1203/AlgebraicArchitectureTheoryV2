@@ -8,8 +8,8 @@ use crate::plan_obs::interp_candidates::{
 use crate::poly_lower::{
     coeff_domain_from_stats, int_to_scalar, provenance_to_source_ref, scalar_from_typed_ir_value,
 };
-use crate::triage::resolve_named_decl;
 use crate::triage::lower::scalar_to_ir_value;
+use crate::triage::resolve_named_decl;
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::value_ops::EvalTrace;
@@ -312,10 +312,7 @@ pub(crate) fn build_interp_family_spec(
                 break;
             }
             assignments.insert(coord.clone(), CoordValue::Observed(lit.clone()));
-            overlay_overrides.insert(
-                (s.clone(), f.clone()),
-                Some(scalar_to_ir_value(&lit, &ty)),
-            );
+            overlay_overrides.insert((s.clone(), f.clone()), Some(scalar_to_ir_value(&lit, &ty)));
         }
         if conflicts_with_known {
             continue;

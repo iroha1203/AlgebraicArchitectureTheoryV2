@@ -2,7 +2,6 @@
 //! （AAT 第19章 補題 19.6・定理 19.7）。
 
 use crate::algebra::artin::solve_affine_field;
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::cochain::mat_vec;
 use crate::algebra::linear::smith_normal_form_z_with_inverses_and_limits;
 use crate::algebra::poly::AlgebraError;
@@ -13,6 +12,7 @@ use crate::algebra::snf_inv::{
 };
 use crate::algebra::syzygy::FieldCoeff;
 use crate::limits::ShigureLimits;
+use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 
@@ -63,8 +63,7 @@ impl SnfFactorizationZ {
         let snf = with_inv.snf;
         let rank = snf.rank;
 
-        let umv_verified =
-            verify_umv_z(&snf.u, matrix, &snf.v, &snf.diagonals, num_cols, limits)?;
+        let umv_verified = verify_umv_z(&snf.u, matrix, &snf.v, &snf.diagonals, num_cols, limits)?;
         let unimodular_verified = match (with_inv.u_inv.as_ref(), with_inv.v_inv.as_ref()) {
             (Some(ui), Some(vi)) => {
                 is_identity_product_z(&snf.u, ui) && is_identity_product_z(vi, &snf.v)

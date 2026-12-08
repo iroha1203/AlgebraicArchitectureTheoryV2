@@ -420,9 +420,7 @@ pub fn run_verify_safe_scheme(
         m0 = ss.stabilizing_word_length;
         reeval_ok = ss.reevaluation.matched;
         reeval_doc = ss.reevaluation.to_json();
-        certs.insert(
-            "safe_scheme".to_owned(),
-            ss.to_json());
+        certs.insert("safe_scheme".to_owned(), ss.to_json());
         for st in &ss.initial_state_results {
             if let Some(word) = &st.counterexample_word {
                 let locs = snap

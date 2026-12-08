@@ -11,8 +11,7 @@ use crate::value_ops::{EvalTrace, EvalVal, SlotKey, normalize_value_for_type, va
 use crate::verify_eval::{enumerate_domain_values, resolve_invariant, resolve_view_decl};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
-    InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr,
-    format_typed_expr,
+    InvariantRole, IrChange, IrRat, IrValue, IrView, UndeterminedCode, UnifiedIr, format_typed_expr,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -280,7 +279,10 @@ pub fn collect_change_slot_info(
     if !when_missing.is_empty() {
         return Ok(ChangeSlotInfoOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
-            detail: format!("change `{}` `when` guard depends on unobserved slot(s)", ch.qname),
+            detail: format!(
+                "change `{}` `when` guard depends on unobserved slot(s)",
+                ch.qname
+            ),
             missing_slots: when_missing,
         });
     }
@@ -337,12 +339,14 @@ pub fn collect_change_slot_info(
         }
     }
 
-    Ok(ChangeSlotInfoOutcome::Ready(Box::new(FiniteChangeSlotInfo {
-        fixed_slots,
-        effective_targets,
-        allow_domains,
-        when_active_tuples,
-    })))
+    Ok(ChangeSlotInfoOutcome::Ready(Box::new(
+        FiniteChangeSlotInfo {
+            fixed_slots,
+            effective_targets,
+            allow_domains,
+            when_active_tuples,
+        },
+    )))
 }
 
 pub fn check_fixed_views_and_goals_on_overlay(
@@ -362,7 +366,10 @@ pub fn check_fixed_views_and_goals_on_overlay(
     if !view_missing.is_empty() {
         return Ok(FiniteOverlayCheckOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
-            detail: format!("change `{}` fixed view depends on unobserved slot(s)", ch.qname),
+            detail: format!(
+                "change `{}` fixed view depends on unobserved slot(s)",
+                ch.qname
+            ),
             missing_slots: view_missing,
         });
     }
@@ -370,8 +377,13 @@ pub fn check_fixed_views_and_goals_on_overlay(
     let mut failed_views = Vec::new();
     let mut unknown = BTreeSet::new();
     for fv in &fixed_views {
-        match check_fixed_views_preserved(ir, snap_id, std::slice::from_ref(fv), Some(overlay), control)?
-        {
+        match check_fixed_views_preserved(
+            ir,
+            snap_id,
+            std::slice::from_ref(fv),
+            Some(overlay),
+            control,
+        )? {
             GoalCheck::True => {}
             GoalCheck::False => failed_views.push(fv.view.qname.clone()),
             GoalCheck::Unknown(ms) => unknown.extend(ms),
@@ -432,8 +444,14 @@ pub fn check_fixed_views_and_goals_on_overlay(
                     .iter()
                     .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
                     .collect();
-                match check_goal_tuples(&ctx, &domains, 0, std::slice::from_ref(g), &mut env, control)?
-                {
+                match check_goal_tuples(
+                    &ctx,
+                    &domains,
+                    0,
+                    std::slice::from_ref(g),
+                    &mut env,
+                    control,
+                )? {
                     GoalCheck::True => {}
                     GoalCheck::False => failed_goals.push(format_typed_expr(g)),
                     GoalCheck::Unknown(ms) => unknown.extend(ms),
@@ -445,7 +463,10 @@ pub fn check_fixed_views_and_goals_on_overlay(
     if failed_views.is_empty() && failed_goals.is_empty() && !unknown.is_empty() {
         return Ok(FiniteOverlayCheckOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
-            detail: format!("change `{}` fix/goal check depends on unobserved slot(s)", ch.qname),
+            detail: format!(
+                "change `{}` fix/goal check depends on unobserved slot(s)",
+                ch.qname
+            ),
             missing_slots: unknown,
         });
     }

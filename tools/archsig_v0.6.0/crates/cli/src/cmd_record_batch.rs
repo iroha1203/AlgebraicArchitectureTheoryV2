@@ -220,11 +220,7 @@ fn parse_batch_items(raw: &str) -> IrResult<Vec<WireJsonObject>> {
     Ok(out)
 }
 
-fn opt_str<'a>(
-    m: &'a WireJsonObject,
-    key: &str,
-    item_no: usize,
-) -> IrResult<Option<&'a str>> {
+fn opt_str<'a>(m: &'a WireJsonObject, key: &str, item_no: usize) -> IrResult<Option<&'a str>> {
     match m.get(key) {
         None | Some(WireJson::Null) => Ok(None),
         Some(WireJson::Str(s)) => Ok(Some(s.as_str())),
@@ -333,7 +329,10 @@ fn parse_batch_sets(
                     });
                 } else {
                     let (lhs, rhs) = s.split_once('=').ok_or_else(|| {
-                        IrError::usage("invalid_set", format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"))
+                        IrError::usage(
+                            "invalid_set",
+                            format!("batch item #{item_no}: expected `s.f=VAL`, got `{s}`"),
+                        )
                     })?;
                     let rhs_trimmed = rhs.trim();
                     out.push(ParsedSetEntry {
@@ -499,7 +498,9 @@ fn lower_batch_item(
             let (subj, field) = s.field.split_once('.').ok_or_else(|| {
                 IrError::usage(
                     "invalid_set",
-                    format!("batch item #{item_no}: interpretation set key must be `subject.field`"),
+                    format!(
+                        "batch item #{item_no}: interpretation set key must be `subject.field`"
+                    ),
                 )
             })?;
             let bval = match parse_value_expr_str(&s.value_raw) {
@@ -690,16 +691,21 @@ fn lower_batch_item(
             let (sid, field) = s.field.split_once('.').ok_or_else(|| {
                 IrError::usage(
                     "invalid_set",
-                    format!("batch item #{item_no}: update without `subject` requires `subject.field`"),
+                    format!(
+                        "batch item #{item_no}: update without `subject` requires `subject.field`"
+                    ),
                 )
             })?;
-            per_subj.entry(sid.to_owned()).or_default().push(FieldAssign {
-                field: field.to_owned(),
-                value: s.value,
-                by_origin: s.by_origin,
-                anchor: s.anchor,
-                span: sp,
-            });
+            per_subj
+                .entry(sid.to_owned())
+                .or_default()
+                .push(FieldAssign {
+                    field: field.to_owned(),
+                    value: s.value,
+                    by_origin: s.by_origin,
+                    anchor: s.anchor,
+                    span: sp,
+                });
         }
         for (sid, assigns) in per_subj {
             actions.push(RecordAction::UpdateSubject {
@@ -789,9 +795,7 @@ fn parse_batch_completes(
             _ => {
                 return Err(IrError::invalid(
                     "invalid_batch_item",
-                    format!(
-                        "batch item #{item_no}: `{key}` must be string, object, or array"
-                    ),
+                    format!("batch item #{item_no}: `{key}` must be string, object, or array"),
                 ));
             }
         }
@@ -879,7 +883,9 @@ fn parse_batch_removes(
                         _ => {
                             return Err(IrError::invalid(
                                 "invalid_batch_item",
-                                format!("batch item #{item_no}: `remove` entries must be string or object"),
+                                format!(
+                                    "batch item #{item_no}: `remove` entries must be string or object"
+                                ),
                             ));
                         }
                     }

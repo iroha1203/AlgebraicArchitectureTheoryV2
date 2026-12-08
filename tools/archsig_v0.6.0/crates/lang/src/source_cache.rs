@@ -82,11 +82,7 @@ impl SourceFileCache {
     }
 
     /// 相対パスを読み込む（読込失敗時はそのまま `Err` を返す）。
-    pub fn get_or_load(
-        &mut self,
-        root_dir: &Path,
-        rel_path: &str,
-    ) -> LangResult<CachedSourceFile> {
+    pub fn get_or_load(&mut self, root_dir: &Path, rel_path: &str) -> LangResult<CachedSourceFile> {
         let _ = resolve_rel_path(root_dir, rel_path)?;
         self.sync_root(root_dir);
         if let Some(CachedEntry::Loaded(loaded)) = self.entries.get(rel_path) {

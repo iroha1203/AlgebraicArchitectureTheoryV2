@@ -551,7 +551,9 @@ fn format_typed_pattern(pat: &TypedPattern) -> String {
         TypedPatternKind::Bool(b) => b.to_string(),
         TypedPatternKind::String(s) => escape_canonical_str(s),
         TypedPatternKind::Int(n) => n.to_string(),
-        TypedPatternKind::Rat { num, den } => IrRat::new(num.clone(), den.clone()).to_display_string(),
+        TypedPatternKind::Rat { num, den } => {
+            IrRat::new(num.clone(), den.clone()).to_display_string()
+        }
         TypedPatternKind::Fp { value, modulus } => format!("({value} mod {modulus})"),
         TypedPatternKind::None => "none".to_owned(),
         TypedPatternKind::Some(inner) => format!("some({})", format_typed_pattern(inner)),

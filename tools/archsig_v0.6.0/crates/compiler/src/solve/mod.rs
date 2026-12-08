@@ -43,8 +43,9 @@ use archsig_eval::{
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind, HumanGate,
-    IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind, ResponseEnvelope,
-    Severity, UndeterminedCode, Verdict, WireJson, WireJsonExt, provenance_to_location,
+    IrChange, IrError, IrResult, IrValue, MissingSlot, NextAction, ProofScopeKind,
+    ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson, WireJsonExt,
+    provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
@@ -532,8 +533,7 @@ fn finalize_finite_undetermined(
         })
         .collect();
 
-    let qh_report = if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty()
-    {
+    let qh_report = if code == UndeterminedCode::UnobservedDependency && !missing_slots.is_empty() {
         match crate::partial_quantifier::analyze_repair_quantifier_hierarchy(
             ctx,
             snap_id,
@@ -600,8 +600,9 @@ fn finalize_finite_undetermined(
                     bounded: false,
                     vacuously_true_empty_fiber: false,
                     reevaluation_verified: sol.reevaluation_verified,
-                    caveat: "unique candidate satisfies all completions (quantifier hierarchy Q holds)"
-                        .to_owned(),
+                    caveat:
+                        "unique candidate satisfies all completions (quantifier hierarchy Q holds)"
+                            .to_owned(),
                     applicability_checks: qh.checks.clone(),
                     certificates: certs,
                     reevaluation_doc: WireJson::obj([(
@@ -648,9 +649,8 @@ fn finalize_finite_undetermined(
                     next_actions: vec![NextAction::AskHuman {
                         gate: HumanGate::ReviewConstraintsOrScope,
                         options: vec!["expand_allow_scope".to_owned(), "relax_goal".to_owned()],
-                        reason:
-                            "no finite assignment satisfies all constraints in any completion"
-                                .to_owned(),
+                        reason: "no finite assignment satisfies all constraints in any completion"
+                            .to_owned(),
                     }],
                     scope_kind: ProofScopeKind::PartialEvaluation,
                     backends_used: vec![BackendKind::FiniteRepair, BackendKind::Partial],
@@ -698,7 +698,8 @@ fn finalize_finite_undetermined(
                             subject: m.subject.clone(),
                             field: m.field.clone(),
                             suggested_locations: m.suggested_locations.clone(),
-                            reason: "minimal distinguishing slot in quantifier hierarchy".to_owned(),
+                            reason: "minimal distinguishing slot in quantifier hierarchy"
+                                .to_owned(),
                         });
                     }
                 }

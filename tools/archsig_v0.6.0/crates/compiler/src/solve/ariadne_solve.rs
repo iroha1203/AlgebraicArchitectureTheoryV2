@@ -12,7 +12,9 @@ use crate::solve::algebraic_finalize::{DomainDispatchCtx, handle_alg_error};
 use crate::solve::ariadne_cache::{
     AriadneCoeff, SubgraphCacheStats, eliminate_leaf_cached, synthesize_merge_cached,
 };
-use crate::solve::ariadne_finalize::{finish_dual_scope_classification, finish_plain_ariadne_solve};
+use crate::solve::ariadne_finalize::{
+    finish_dual_scope_classification, finish_plain_ariadne_solve,
+};
 use crate::solve::lower::LoweredSolveProblem;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{BackendKind, EvidenceDoc, IrChange, IrResult, ResponseEnvelope, WireJson};
@@ -63,7 +65,8 @@ pub(crate) fn try_ariadne_solve<C: AriadneCoeff>(
     }
 
     let require_candidates = from_optimize_scope || has_heterogeneous_allow_costs(prob);
-    let Some(prep) = prepare_ariadne_problem(ctx, prob, eqs, dctx.var_order, require_candidates, zero)
+    let Some(prep) =
+        prepare_ariadne_problem(ctx, prob, eqs, dctx.var_order, require_candidates, zero)
     else {
         return Ok(None);
     };
@@ -134,7 +137,10 @@ pub(crate) fn try_ariadne_optimize_scope_from_prob(
     let inputs_doc = WireJson::obj([
         ("change", WireJson::Str(prob.change_qname.clone())),
         ("snapshot", WireJson::Str(prob.snapshot_id.clone())),
-        ("optimize", WireJson::Arr(vec![WireJson::Str("scope".to_owned())])),
+        (
+            "optimize",
+            WireJson::Arr(vec![WireJson::Str("scope".to_owned())]),
+        ),
     ]);
     let var_order = VarOrder::new(prob.search_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
@@ -224,8 +230,14 @@ pub fn run_ariadne_optimize_scope_with_stats(
 }
 
 fn has_heterogeneous_allow_costs(prob: &LoweredSolveProblem) -> bool {
-    let has_zero = prob.allow_slots.iter().any(|s| s.cost.num.sign() == num_bigint::Sign::NoSign);
-    let has_pos = prob.allow_slots.iter().any(|s| s.cost.num.sign() == num_bigint::Sign::Plus);
+    let has_zero = prob
+        .allow_slots
+        .iter()
+        .any(|s| s.cost.num.sign() == num_bigint::Sign::NoSign);
+    let has_pos = prob
+        .allow_slots
+        .iter()
+        .any(|s| s.cost.num.sign() == num_bigint::Sign::Plus);
     has_zero && has_pos
 }
 
@@ -345,7 +357,9 @@ fn build_closed_patch_cover<C: AriadneCoeff>(
             .map_or_else(String::new, |s| s.type_qname.clone());
         for vn in acc {
             if let Some(vi) = var_names.iter().position(|x| x == &vn) {
-                var_subject.entry(vi).or_insert_with(|| slot.subject_id.clone());
+                var_subject
+                    .entry(vi)
+                    .or_insert_with(|| slot.subject_id.clone());
                 var_type_field
                     .entry(vi)
                     .or_insert_with(|| (tq.clone(), slot.field_name.clone()));
@@ -370,7 +384,9 @@ fn build_closed_patch_cover<C: AriadneCoeff>(
                     .iter()
                     .filter(|vi| {
                         !candidate_set.contains(vi)
-                            && var_type_field.get(vi).is_some_and(|tf| pfields.contains(tf))
+                            && var_type_field
+                                .get(vi)
+                                .is_some_and(|tf| pfields.contains(tf))
                     })
                     .count();
                 if score > 0 && best.is_none_or(|(bs, bp)| (score, bp) > (bs, pid)) {
@@ -481,7 +497,10 @@ fn run_cached_tree<C: AriadneCoeff>(
             stats,
         )?);
     }
-    let pub_lists: Vec<Vec<usize>> = leaf_summaries.iter().map(|s| s.public_vars.clone()).collect();
+    let pub_lists: Vec<Vec<usize>> = leaf_summaries
+        .iter()
+        .map(|s| s.public_vars.clone())
+        .collect();
     let tree = build_ariadne_merge_tree(&pub_lists, candidate_set);
     let mut merge_summaries = Vec::new();
     let (root_summary, depth) = eval_merge_cached(
@@ -551,7 +570,10 @@ fn eval_merge_cached<C: AriadneCoeff>(
     }
 }
 
-fn collect_param_vars_in_poly(pe: &archsig_shigure::ir::term::PolyExpr, out: &mut BTreeSet<String>) {
+fn collect_param_vars_in_poly(
+    pe: &archsig_shigure::ir::term::PolyExpr,
+    out: &mut BTreeSet<String>,
+) {
     use archsig_shigure::ir::term::PolyExpr;
     match pe {
         PolyExpr::Const(_) | PolyExpr::Unobserved { .. } => {}

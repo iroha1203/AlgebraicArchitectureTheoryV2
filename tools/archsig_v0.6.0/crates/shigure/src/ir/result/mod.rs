@@ -1,39 +1,41 @@
 //! SHIGURE 計算結果・適用条件検査・判定不能理由（SilenceReason）・復元と再評価検算型。
 
-pub mod migration;
-pub mod open_repair;
-pub mod multi_lift;
-pub mod int_obs;
-pub mod visibility;
-pub mod repair_obs;
-pub mod hankel;
-pub mod safe_scheme;
-pub mod morphism_flow;
-pub mod family_robustness;
 pub mod deformation_artin;
 pub mod diagnostics_atlas;
+pub mod family_robustness;
+pub mod hankel;
+pub mod int_obs;
+pub mod migration;
+pub mod morphism_flow;
+pub mod multi_lift;
 pub mod occurrence_partial;
+pub mod open_repair;
+pub mod repair_obs;
 pub mod revision_multisource;
+pub mod safe_scheme;
+pub mod visibility;
 
 use crate::ir::change::PointDomain;
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::migration::MigrationPlanOutcomeDetail;
-use crate::ir::result::open_repair::OpenRepairOutcomeDetail;
-use crate::ir::result::multi_lift::MultiLiftOutcomeDetail;
-use crate::ir::result::int_obs::IntObsOutcomeDetail;
-use crate::ir::result::visibility::VisibilityOutcomeDetail;
-use crate::ir::result::repair_obs::RepairObsOutcomeDetail;
-use crate::ir::result::hankel::HankelOutcomeDetail;
-use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
-use crate::ir::result::morphism_flow::{DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail};
-use crate::ir::result::family_robustness::{
-    ChevalleyOutcomeDetail, ObservationOutcomeDetail, RobustnessOutcomeDetail,
-};
 use crate::ir::result::deformation_artin::{
     ArtinOutcomeDetail, AtlasOutcomeDetail, DiagnosticsOutcomeDetail, LiftOutcomeDetail,
 };
+use crate::ir::result::family_robustness::{
+    ChevalleyOutcomeDetail, ObservationOutcomeDetail, RobustnessOutcomeDetail,
+};
+use crate::ir::result::hankel::HankelOutcomeDetail;
+use crate::ir::result::int_obs::IntObsOutcomeDetail;
+use crate::ir::result::migration::MigrationPlanOutcomeDetail;
+use crate::ir::result::morphism_flow::{
+    DiagramOutcomeDetail, PathOutcomeDetail, TransferOutcomeDetail,
+};
+use crate::ir::result::multi_lift::MultiLiftOutcomeDetail;
 use crate::ir::result::occurrence_partial::{OccurrenceOutcomeDetail, PartialOutcomeDetail};
+use crate::ir::result::open_repair::OpenRepairOutcomeDetail;
+use crate::ir::result::repair_obs::RepairObsOutcomeDetail;
 use crate::ir::result::revision_multisource::{MultisourceOutcomeDetail, RevisionOutcomeDetail};
+use crate::ir::result::safe_scheme::SafeSchemeOutcomeDetail;
+use crate::ir::result::visibility::VisibilityOutcomeDetail;
 use crate::ir::term::CoeffDomain;
 use archsig_common::canonical::{Json, JsonObject};
 use std::collections::BTreeMap;

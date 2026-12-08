@@ -1,9 +1,10 @@
 //! AAT 第13章 §13.3–13.5 整数環 $\mathbb{Z}$ 上の反復連接塔解析（Mittag–Leffler / $p$-進 Čech 捩れ障害 / 単模一意延長）。
 
 use super::tower_lim1::{
-    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, compose_period, convert_step_z,
-    i_minus_m, identity_mat_ring, mat_mul_ring, mat_vec_ring, unimodular_nonperiodic_report,
-    verify_finite_stages, verify_periodic_cycle,
+    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, compose_period, convert_step_z, i_minus_m,
+    identity_mat_ring, mat_mul_ring, mat_vec_ring, unimodular_nonperiodic_report,
+    verify_finite_stages, verify_fitting_stable_image_injective_field,
+    verify_non_uniqueness_witness, verify_periodic_cycle,
 };
 use crate::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, smith_normal_form_z_with_limits, solve_affine_q,
@@ -42,13 +43,11 @@ pub(super) fn analyze_z_tower(
     let steps_unimodular = check_unimodular_steps_z(&mats, d, limits)?;
 
     let i_minus = i_minus_m(&m_per, d, &zero);
-    if let AffineSolutionZ::Consistent {
-        particular,
-        kernel_basis,
-        ..
-    } = solve_affine_z_with_limits(&i_minus, &a_per, d, limits)?
+    if let AffineSolutionZ::Consistent { particular, .. } =
+        solve_affine_z_with_limits(&i_minus, &a_per, d, limits)?
     {
-        let (cycle, ok) = verify_periodic_cycle(&mats, &forcings, &particular, d, &zero, limits)?;
+        let (cycle, base_ok) =
+            verify_periodic_cycle(&mats, &forcings, &particular, d, &zero, limits)?;
         let periodic_fmt: Vec<Vec<String>> = cycle
             .iter()
             .map(|v| v.iter().map(ToString::to_string).collect())
@@ -60,41 +59,41 @@ pub(super) fn analyze_z_tower(
         let pow_d_zero = pow_d.iter().all(|r| r.iter().all(|v| v.is_zero()));
         let z_singleton_contraction = d == 1 && m_per[0][0].abs() > BigInt::one();
 
-        let (det_stage, unique, non_uniq) = if let Some(kv) = kernel_basis.first() {
-            let tail0 = vec!["0".to_owned(); spec.free_tail_dim];
-            let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
-            let mut b: Vec<String> = particular
-                .iter()
-                .zip(kv)
-                .map(|(p, k)| (p + k).to_string())
-                .collect();
-            a.extend(tail0.iter().cloned());
-            b.extend(tail0);
-            (None, false, Some((a, b)))
-        } else if spec.free_tail_dim > 0 {
+        let (det_stage, unique, non_uniq, verified) = if spec.free_tail_dim > 0 {
             let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
             let mut b = a.clone();
             a.extend(vec!["0".to_owned(); spec.free_tail_dim]);
             b.extend(vec!["1".to_owned(); spec.free_tail_dim]);
-            (None, false, Some((a, b)))
-        } else if (ml_holds && steps_unimodular) || pow_d_zero || z_singleton_contraction {
-            (Some(0), true, None)
+            let witness_ok = verify_non_uniqueness_witness(&a, &b, d, spec.free_tail_dim, base_ok);
+            (None, false, Some((a, b)), witness_ok)
         } else {
-            return Ok(TowerLim1Report {
-                domain: CoeffDomain::Z,
-                stage_dim: d,
-                period,
-                degreewise_surjective: true,
-                finite_stages_checked: stages_checked,
-                finite_stages_solvable: finite_ok,
-                finite_stage_witnesses_verified: finite_verified,
-                mittag_leffler_holds: ml_holds,
-                lim1_status: TowerLim1Status::Undetermined {
-                    detail: "Z periodic tower has a periodic solution but global uniqueness for d > 1 non-unimodular transition could not be certified"
-                        .to_owned(),
-                },
-                math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
-            });
+            let m_per_q: Vec<Vec<Rat>> = m_per
+                .iter()
+                .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
+                .collect();
+            let unique_cert = (ml_holds && steps_unimodular)
+                || pow_d_zero
+                || z_singleton_contraction
+                || verify_fitting_stable_image_injective_field(&m_per_q, d, &Rat::zero(), limits)?;
+            if unique_cert {
+                (Some(0), true, None, base_ok && unique_cert)
+            } else {
+                return Ok(TowerLim1Report {
+                    domain: CoeffDomain::Z,
+                    stage_dim: d,
+                    period,
+                    degreewise_surjective: true,
+                    finite_stages_checked: stages_checked,
+                    finite_stages_solvable: finite_ok,
+                    finite_stage_witnesses_verified: finite_verified,
+                    mittag_leffler_holds: ml_holds,
+                    lim1_status: TowerLim1Status::Undetermined {
+                        detail: "Z periodic tower has a periodic solution but unique extension from stage 0 could not be certified"
+                            .to_owned(),
+                    },
+                    math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
+                });
+            }
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
         clauses.push(if unique {
@@ -116,15 +115,13 @@ pub(super) fn analyze_z_tower(
                 finite_determination_stage: det_stage,
                 unique_global_extension: unique,
                 non_uniqueness_witness: non_uniq,
-                verified: ok,
+                verified,
             },
             math_clauses: clauses,
         });
     }
 
-    if !ml_holds
-        && let Some(obs) = try_detect_z_lim1_obstruction(&m_per, &a_per, d, limits)?
-    {
+    if !ml_holds && let Some(obs) = try_detect_z_lim1_obstruction(&m_per, &a_per, d, limits)? {
         return Ok(TowerLim1Report {
             domain: CoeffDomain::Z,
             stage_dim: d,

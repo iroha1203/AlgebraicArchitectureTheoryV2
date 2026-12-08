@@ -100,8 +100,7 @@ pub fn extract_handle_assignments(
             let raw_val = obj
                 .get("value")
                 .ok_or_else(|| IrError::invalid("invalid_handle", "assignment missing `value`"))?;
-            out.raw_assignments
-                .push((subject, field, raw_val.clone()));
+            out.raw_assignments.push((subject, field, raw_val.clone()));
         }
     }
     Ok(out)
@@ -286,12 +285,12 @@ pub fn decode_wire_ir_value(v: &WireJson) -> IrResult<IrValue> {
                 .get("den")
                 .and_then(|x| x.as_str("den").ok())
                 .ok_or_else(|| IrError::invalid("invalid_handle", "invalid Q IrValue"))?;
-            let num = ns.parse::<BigInt>().map_err(|_| {
-                IrError::invalid("invalid_handle", format!("invalid Q num `{ns}`"))
-            })?;
-            let den = ds.parse::<BigInt>().map_err(|_| {
-                IrError::invalid("invalid_handle", format!("invalid Q den `{ds}`"))
-            })?;
+            let num = ns
+                .parse::<BigInt>()
+                .map_err(|_| IrError::invalid("invalid_handle", format!("invalid Q num `{ns}`")))?;
+            let den = ds
+                .parse::<BigInt>()
+                .map_err(|_| IrError::invalid("invalid_handle", format!("invalid Q den `{ds}`")))?;
             Ok(IrValue::Rat(IrRat::new(num, den)))
         }
         "fp" => {

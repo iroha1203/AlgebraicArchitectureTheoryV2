@@ -2,15 +2,13 @@
 
 mod common;
 
-use common::{TempDir, compile_multi};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     SolveRequest, VerifyRequest, compile_and_run_solve, compile_and_run_verify,
 };
-use archsig_ir::{
-    BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict,
-};
+use archsig_ir::{BackendKind, NextAction, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use common::{TempDir, compile_multi};
 use std::collections::BTreeMap;
 use std::path::Path;
 

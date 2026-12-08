@@ -122,7 +122,9 @@ fn fact_level_anchors_parse_fmt_check_and_relocate() {
     assert!(pass1.contains("candidate alias a == b by llm_prop @ \"src/app.rs:4-4\";"));
     assert!(pass1.contains("branch br(v: Z) where v >= 0 by llm_prop @ \"src/app.rs:5-5\""));
     assert!(pass1.contains("a.count = v @ \"src/app.rs:6-6\";"));
-    assert!(pass1.contains("trace tr on Item subject a observing Z by sa_obs @ \"src/app.rs:7-7\""));
+    assert!(
+        pass1.contains("trace tr on Item subject a observing Z by sa_obs @ \"src/app.rs:7-7\"")
+    );
 
     // 2. observed 由来が事実側アンカーのみで受理される
     let (ws_path, _) =
@@ -154,7 +156,10 @@ fn fact_level_anchors_parse_fmt_check_and_relocate() {
     assert!(updated_map.contains("count = 3 @ \"src/app.rs:4-4\";"));
     assert!(updated_map.contains("candidate b.count = 2 by sa_obs @ \"src/app.rs:5-5\";"));
     assert!(updated_map.contains("candidate alias a == b by llm_prop @ \"src/app.rs:6-6\";"));
-    assert!(updated_map.contains("trace tr on Item subject a observing Z by sa_obs @ \"src/app.rs:9-9\""));
+    assert!(
+        updated_map
+            .contains("trace tr on Item subject a observing Z by sa_obs @ \"src/app.rs:9-9\"")
+    );
     let reloaded_bundle = load_workspace(&ws_path).expect("recheck relocated");
     assert!(
         check_lock(&ws_path, &reloaded_bundle)
@@ -309,23 +314,32 @@ fn contextual_keywords_in_field_positions_and_negative_controls() {
     let (_, _) = check_inline_in(&td, schema, law, map).expect("contextual field keywords check");
 
     // 2-pass fmt idempotence across schema/law/archmap
-    let s1 = format_schema_file(&parse_schema_file(&SourceFile::new(0, "a.atoms", schema.to_owned())).unwrap());
-    let s2 = format_schema_file(&parse_schema_file(&SourceFile::new(0, "a.atoms", s1.clone())).unwrap());
+    let s1 = format_schema_file(
+        &parse_schema_file(&SourceFile::new(0, "a.atoms", schema.to_owned())).unwrap(),
+    );
+    let s2 =
+        format_schema_file(&parse_schema_file(&SourceFile::new(0, "a.atoms", s1.clone())).unwrap());
     assert_eq!(s1, s2);
 
-    let l1 = format_law_file(&parse_law_file(&SourceFile::new(1, "a.law", law.to_owned())).unwrap());
+    let l1 =
+        format_law_file(&parse_law_file(&SourceFile::new(1, "a.law", law.to_owned())).unwrap());
     let l2 = format_law_file(&parse_law_file(&SourceFile::new(1, "a.law", l1.clone())).unwrap());
     assert_eq!(l1, l2);
 
-    let m1 = format_archmap_file(&parse_archmap_file(&SourceFile::new(2, "a.archmap", map.to_owned())).unwrap());
-    let m2 = format_archmap_file(&parse_archmap_file(&SourceFile::new(2, "a.archmap", m1.clone())).unwrap());
+    let m1 = format_archmap_file(
+        &parse_archmap_file(&SourceFile::new(2, "a.archmap", map.to_owned())).unwrap(),
+    );
+    let m2 = format_archmap_file(
+        &parse_archmap_file(&SourceFile::new(2, "a.archmap", m1.clone())).unwrap(),
+    );
     assert_eq!(m1, m2);
 
     // 予約語制御: from/to や式コアキーワード (true, and, if, let) は field 宣言名に使えない
-    for bad in ["from", "to", "true", "false", "and", "or", "not", "if", "let"] {
-        let bad_schema = format!(
-            "schema Bad version 1 {{\n  entity E {{\n    {bad}: Z \"bad\";\n  }}\n}}\n"
-        );
+    for bad in [
+        "from", "to", "true", "false", "and", "or", "not", "if", "let",
+    ] {
+        let bad_schema =
+            format!("schema Bad version 1 {{\n  entity E {{\n    {bad}: Z \"bad\";\n  }}\n}}\n");
         let res = parse_schema_file(&SourceFile::new(0, "bad.atoms", bad_schema));
         assert!(res.is_err(), "`{bad}` must remain rejected as field name");
     }
@@ -367,8 +381,8 @@ fn conclusion_injection_precision_and_archmap_scope() {
   }
 }
 "#;
-    let (_, _) =
-        check_inline_in(&td, ok_schema, ok_law, ok_map).expect("business valid identifiers allowed");
+    let (_, _) = check_inline_in(&td, ok_schema, ok_law, ok_map)
+        .expect("business valid identifiers allowed");
 
     // 結論注入に該当する識別子は .atoms と .archmap で exit 65 (`conclusion_injection`)
     for bad_field in [
@@ -393,7 +407,8 @@ fn conclusion_injection_precision_and_archmap_scope() {
     }
 
     // CamelCase の型名でも結論注入が検出されること
-    let camel_bad = "schema Bad version 1 {\n  entity CheckViolationFlag {\n    ok: Bool \"ok\";\n  }\n}\n";
+    let camel_bad =
+        "schema Bad version 1 {\n  entity CheckViolationFlag {\n    ok: Bool \"ok\";\n  }\n}\n";
     let err_camel = check_inline_in(
         &td,
         camel_bad,

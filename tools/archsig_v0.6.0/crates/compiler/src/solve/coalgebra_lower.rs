@@ -54,7 +54,10 @@ pub struct ReconstructedDiscrete {
 }
 
 pub(crate) fn is_discrete_finite_ty(ty: &ResolvedType) -> bool {
-    matches!(ty, ResolvedType::Unit | ResolvedType::Bool | ResolvedType::Data(_))
+    matches!(
+        ty,
+        ResolvedType::Unit | ResolvedType::Bool | ResolvedType::Data(_)
+    )
 }
 
 pub(crate) fn zero_lit_for(domain: &CoeffDomain) -> ScalarLit {
@@ -385,9 +388,9 @@ pub(crate) fn reconstruct_discrete_assignments(
         let mut rats = Vec::with_capacity(dp.indicator_vars.len());
         for iv in &dp.indicator_vars {
             indicator_vars.insert(iv.clone());
-            let lit = param_lits.get(iv).ok_or_else(|| {
-                EvalError::invalid(format!("missing discrete indicator `{iv}`"))
-            })?;
+            let lit = param_lits
+                .get(iv)
+                .ok_or_else(|| EvalError::invalid(format!("missing discrete indicator `{iv}`")))?;
             rats.push(scalar_lit_to_rat(lit)?);
         }
         let active = verify_idempotent_point(&rats).ok_or_else(|| {

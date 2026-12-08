@@ -14,10 +14,10 @@ use crate::ir::occurrence::{
     CheckedOccurrenceTask, OccurrenceOpSpec, OccurrenceReadingSpec, OccurrenceRelSpec,
 };
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::occurrence_partial::{
     OccurrenceCollisionDetail, OccurrenceOutcomeDetail, SeparatingContextDetail,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::solver::occurrence_attr::{
     build_class_lookup, compute_attribute_failure_with_eval_kappa, compute_attribute_realization,

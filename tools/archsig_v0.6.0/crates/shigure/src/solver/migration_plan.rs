@@ -3,10 +3,10 @@
 use crate::ir::change::PointDomain;
 use crate::ir::migration_plan::CheckedMigrationPlanTask;
 use crate::ir::provenance::{MathClause, Provenance};
+use crate::ir::result::migration::MigrationPlanOutcomeDetail;
 use crate::ir::result::{
     ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result::migration::MigrationPlanOutcomeDetail;
 use crate::ir::term::CoeffDomain;
 use crate::solver::migration_bridges::solve_named_bridges;
 use crate::solver::migration_state_graph::solve_state_graph;
