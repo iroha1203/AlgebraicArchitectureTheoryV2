@@ -99,6 +99,12 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCompositionAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathNativeComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHigherPastingExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeChain
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeAmbient
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1333,7 +1339,49 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientTower,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientTower_agrees,
   SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientUnit,
-  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientUnit_agrees
+  SHIGURE.SemanticChanges.NativeCopyingTotalConsumers.HigherPastingExample.mixedCoefficientUnit_agrees,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TwoEdgeFixedTotal,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.secondFixedMap,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.secondEdge,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalChain,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalChain_long,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalChain_adjacent,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalChain_middle,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.OriginalTotal,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalWholeChain,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalEdges_noninvertible,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.originalWholeChain_adjacent_noninvertible,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.theory,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.model,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.nativeMap,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.keptNames,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.sharedData,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.fixedObject,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.fixedMap,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.collapsedCarrier_notInjective,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Index,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.scalars,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.index,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.theories,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.names,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.representative,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.representative_eq,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.kept,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.keptRelations,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.keptPartials,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Fixed,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.OriginalFixed,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.ambientInclusion,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.object,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalEdge,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.ambientOriginalEdge_noninvertible,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalEdge_noninvertible,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalChain,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalChain_long,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalChain_adjacent,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.OriginalTotal,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalAmbientChain,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalAmbientChain_adjacent_noninvertible
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
