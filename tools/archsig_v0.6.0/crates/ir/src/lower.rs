@@ -8,8 +8,8 @@ use crate::lower_laws::{
     lower_invariants, lower_operation_system, lower_views,
 };
 use crate::model::{
-    CandidateFamily, ConstraintSystem, FieldState, IrAliasCandidate, IrCandidate, IrDeclKind,
-    IrInterpretation, IrRat, IrSnapshot, IrSubject, IrValue, ObjectModel, UnifiedIr,
+    CandidateFamily, ConstraintSystem, FieldState, IrAliasCandidate, IrCandidate, IrCompleteDecl,
+    IrDeclKind, IrInterpretation, IrRat, IrSnapshot, IrSubject, IrValue, ObjectModel, UnifiedIr,
     VisibilityCover,
 };
 use crate::provenance::{
@@ -269,6 +269,23 @@ fn build_object_model(
                 },
             );
         }
+        let mut completes = Vec::with_capacity(msnap.completes.len());
+        for mc in &msnap.completes {
+            let prov = resolve_fact_provenance(
+                &mc.origin_id,
+                mc.anchor.as_ref(),
+                origins,
+                bundle,
+                root_dir,
+                fact_cache,
+                source_cache,
+            )?;
+            completes.push(IrCompleteDecl {
+                type_qname: mc.type_qname.clone(),
+                filter: mc.filter.clone(),
+                provenance: prov,
+            });
+        }
         let subjects_by_type = IrSnapshot::build_subjects_by_type(&subjects);
         snapshots.insert(
             sid.clone(),
@@ -280,6 +297,7 @@ fn build_object_model(
                 using_schemas: msnap.using_schemas.clone(),
                 subjects,
                 subjects_by_type,
+                completes,
             },
         );
     }

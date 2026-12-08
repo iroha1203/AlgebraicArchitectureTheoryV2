@@ -205,7 +205,13 @@ pub fn run_assemble(
             cech_overlap_count,
         } => {
             // 操作自然性チェック: correspondence の translate が map 等式に対して実評価可換か検証
-            match check_translate_naturality(ctx.ir, &assembled_subjects, &corrs, ctx.control) {
+            match check_translate_naturality(
+                ctx.ir,
+                &req.snapshots,
+                &assembled_subjects,
+                &corrs,
+                ctx.control,
+            ) {
                 Err(EvalError::Interrupted { signal, detail }) => {
                     return finalize_interrupted(
                         ctx, "compose", canon, signal, detail, backends, inputs_doc,

@@ -1,9 +1,9 @@
 //! `archsig record` による型安全・原子的 `.archmap` 追記と `.archsig/write.lock` 排他制御（`inputs.md §4.3`）。
 
 use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, InterpretationDecl, OriginDecl,
-    RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl, TraceEntry,
-    UpdateDecl,
+    ArchMapFile, ArchMapItem, BranchDecl, CandidateDecl, CompleteDecl, InterpretationDecl,
+    OriginDecl, RemoveDecl, SnapshotDecl, SnapshotItem, SourceAnchor, SubjectDecl, TraceDecl,
+    TraceEntry, UpdateDecl,
 };
 use crate::ast::types::TypeRef;
 use crate::check::{check_bundle, resolve_rel_path, resolve_ws_root};
@@ -60,6 +60,10 @@ pub enum RecordAction {
         snapshot_id: String,
         extends: Option<String>,
         by_origin: String,
+    },
+    AddComplete {
+        snapshot_id: String,
+        complete: CompleteDecl,
     },
 }
 
@@ -441,6 +445,11 @@ fn collect_action_anchors(act: &RecordAction, out: &mut Vec<SourceAnchor>) {
                 out.push(a.clone());
             }
         }
+        RecordAction::AddComplete { complete, .. } => {
+            if let Some(a) = &complete.anchor {
+                out.push(a.clone());
+            }
+        }
     }
 }
 
@@ -765,6 +774,22 @@ fn apply_single_action(
                     span: Span::new(0, 0, 0),
                 }));
             }
+        }
+        RecordAction::AddComplete {
+            snapshot_id,
+            complete,
+        } => {
+            let snap = find_snapshot_mut(&mut module.items, &snapshot_id)?;
+            snap.items.retain(|it| {
+                !matches!(
+                    it,
+                    SnapshotItem::Complete(existing)
+                        if existing.ty.segments == complete.ty.segments
+                            && existing.filter_field == complete.filter_field
+                            && existing.filter_subject == complete.filter_subject
+                )
+            });
+            snap.items.push(SnapshotItem::Complete(complete));
         }
     }
     Ok(())

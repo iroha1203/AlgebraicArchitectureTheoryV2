@@ -112,7 +112,7 @@
 | 26 種の `UndeterminedCode` 共通 | `code`（`findings[].code` と一致）、`detail` | 判定不能理由の構造化 |
 | `unobserved_dependency` | 上記 ＋ `missing_slots: String[]` | 欠測スロット特定 |
 | `guarded_operation_requires_model_check` | 上記 ＋ `guarded_operations: String[]` | TLA+ 要導出 `operation` 特定 |
-| `invariant_violated` / `partial_refuted` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `modulus`, `candidate`, `candidates` 等） | 反証・競合・障害・候補証明 |
+| `invariant_violated` / `partial_refuted` / `protocol_direct_switch_rejected` / `migrate_protocol_refuted` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `modulus`, `candidate`, `candidates`, 実行列検証詳細等） | 反証・競合・障害・移行切替違反・候補証明 |
 | `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`facts`, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
 | `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`, `goal_kind`/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
 

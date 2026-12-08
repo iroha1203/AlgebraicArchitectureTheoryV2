@@ -74,6 +74,15 @@ pub struct MaterializedAlias {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MaterializedComplete {
+    pub type_qname: String,
+    pub filter: Option<(String, String)>,
+    pub origin_id: String,
+    pub anchor: Option<SourceAnchor>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MaterializedSnapshot {
     pub id: String,
     pub mode: OriginMode,
@@ -83,6 +92,7 @@ pub struct MaterializedSnapshot {
     pub subjects: BTreeMap<String, MaterializedSubject>,
     pub candidates: Vec<MaterializedCandidateField>,
     pub aliases: Vec<MaterializedAlias>,
+    pub completes: Vec<MaterializedComplete>,
     pub span: Span,
 }
 
@@ -458,7 +468,7 @@ fn materialize_snapshot(
     let snap_origin = require_origin(&decl.by_origin, origins, decl.span, files)?;
     let snap_mode = snap_origin.mode;
 
-    let (mut subjects, mut candidates, mut aliases) = if let Some(parent_id) = &decl.extends {
+    let (mut subjects, mut candidates, mut aliases, mut completes) = if let Some(parent_id) = &decl.extends {
         let parent = &prev_snapshots[parent_id];
         match (snap_mode, parent.mode) {
             (OriginMode::Observed, OriginMode::Observed)
@@ -488,9 +498,9 @@ fn materialize_snapshot(
         for cand in &mut cands {
             cand.value = transport_self_snap_ref(&cand.value, parent_id, &decl.id);
         }
-        (s, cands, parent.aliases.clone())
+        (s, cands, parent.aliases.clone(), parent.completes.clone())
     } else {
-        (BTreeMap::new(), Vec::new(), Vec::new())
+        (BTreeMap::new(), Vec::new(), Vec::new(), Vec::new())
     };
 
     let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
@@ -819,7 +829,34 @@ fn materialize_snapshot(
                         !(same_pair && by_origin.as_ref().is_none_or(|o| &a.origin_id == o))
                     });
                 }
+                RemoveDecl::Complete {
+                    ty,
+                    filter_field,
+                    filter_subject,
+                    ..
+                } => {
+                    let tq = resolve_type_ref_in_schemas(ty, using_schemas, catalog, files)?;
+                    let filt = match (filter_field, filter_subject) {
+                        (Some(f), Some(s)) => Some((f.clone(), s.clone())),
+                        _ => None,
+                    };
+                    completes.retain(|c| !(c.type_qname == tq && c.filter == filt));
+                }
             },
+            SnapshotItem::Complete(comp) => {
+                let mut cctx = crate::check::archmap_complete::CompleteCheckCtx {
+                    snap_id: &decl.id,
+                    snap_mode,
+                    using_schemas,
+                    origins,
+                    catalog,
+                    live_types: &live_types,
+                    anchored_origins,
+                    files,
+                };
+                let mc = crate::check::archmap_complete::check_complete_decl(comp, &mut cctx)?;
+                crate::check::archmap_complete::upsert_materialized_complete(&mut completes, mc);
+            }
             SnapshotItem::Candidate(cand) => match cand {
                 CandidateDecl::Field {
                     subject,
@@ -941,6 +978,7 @@ fn materialize_snapshot(
         subjects,
         candidates,
         aliases,
+        completes,
         span: decl.span,
     })
 }

@@ -9,7 +9,7 @@
 | `archsig.workspace` | Repository `root`, explicit `schemas`/`laws`/`maps` lists, optional `default_snapshot`, `limit KEY = N;` overrides | Human / AI (`init`) |
 | `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align` (non-empty description strings required) | Human / AI |
 | `*.law` | `law`: 7 primitives (`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`) | Human / AI |
-| `*.archmap` | `origin`, `snapshot` (`subject`/`update`/`remove`/`candidate`), `interpretation`, `trace` | AI (`record`) / Human |
+| `*.archmap` | `origin`, `snapshot` (`subject`/`update`/`remove`/`complete`/`candidate`), `interpretation`, `trace` | AI (`record`) / Human |
 | `archsig.lock` | Schema canonical digests, file SHA-256, 0-based `byte_span start..end`, `excerpt_digest` | **CLI-managed only** |
 
 - **No JSON input & no manual digests**: JSON syntax inputs are rejected with exit `65`. 1-based source provenance anchors `@ "rel/path:L1-L2"` may be placed on `origin` declarations or directly on individual facts (`subject` / `update` / field assignments / `candidate` / `branch` / `trace`), while `archsig lock` and `archsig record` maintain `archsig.lock` without silently overwriting drifted anchors.

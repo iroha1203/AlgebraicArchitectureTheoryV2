@@ -119,10 +119,16 @@ fn eval_op_sequence(
 
 pub(crate) fn check_translate_naturality(
     ir: &UnifiedIr,
+    snap_ids: &[String],
     assembled_subjects: &BTreeMap<String, AssembledSubject>,
     corrs: &[&IrCorrespondence],
     control: &archsig_common::control::Control,
 ) -> Result<Option<NaturalityOutcome>, EvalError> {
+    let snap_order: BTreeMap<&str, usize> = snap_ids
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.as_str(), i))
+        .collect();
     for c in corrs {
         let mut map_clauses = Vec::new();
         let mut translates = Vec::new();
@@ -143,8 +149,8 @@ pub(crate) fn check_translate_naturality(
             .first()
             .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
         let rtq = c
-            .params
-            .get(1)
+            .right_params
+            .first()
             .and_then(|(_, t)| crate::poly_lower::entity_or_arrow_qname(t));
 
         for (from_op, to_ops) in translates {
@@ -193,6 +199,15 @@ pub(crate) fn check_translate_naturality(
                     for (sr, or_id) in &asub.members {
                         if (sl, ol) == (sr, or_id) {
                             continue;
+                        }
+                        // 左右同型 (`ltq == rtq`) の場合はスナップショット指定順の一方向のみ評価し、
+                        // 非対称な `from_op -> to_ops` を逆向きに当てない。
+                        if ltq == rtq {
+                            let pl = snap_order.get(sl.as_str()).copied().unwrap_or(usize::MAX);
+                            let pr = snap_order.get(sr.as_str()).copied().unwrap_or(usize::MAX);
+                            if pl > pr || (pl == pr && ol >= or_id) {
+                                continue;
+                            }
                         }
                         let Some(subj_r) = ir
                             .object_model
@@ -428,6 +443,7 @@ pub(crate) fn build_assembled_ir(
             using_schemas,
             subjects,
             subjects_by_type,
+            completes: Vec::new(),
         },
     );
     (out, synth_id)

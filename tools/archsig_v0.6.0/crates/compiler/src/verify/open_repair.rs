@@ -13,8 +13,8 @@ use archsig_ir::model::IrExpose;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, EvidenceDoc, ExprClass, Finding, FindingKind, InvariantRole,
-    IrChange, IrError, IrInvariant, IrResult, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
+    IrChange, IrChangeClause, IrError, IrInvariant, IrResult, MissingSlot, NextAction,
+    ProofScopeKind, ResponseEnvelope, Severity, UndeterminedCode, UnifiedIr, Verdict, WireJson,
     provenance_to_location,
 };
 use archsig_shigure::ir::open_repair::{OpenRepairTaskSpec, validate_open_repair_task};
@@ -60,6 +60,10 @@ pub fn run_verify_open_repair(
         return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
     }
 
+    if let Some(reason) = check_change_cross_param_allow_fix(ch) {
+        return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+    }
+
     let domain = match infer_open_repair_domain(&exposes, ch, &invs, ctx.ir) {
         Ok(d) => d,
         Err(reason) => {
@@ -74,6 +78,19 @@ pub fn run_verify_open_repair(
         }
         ComplexBuildOutcome::Inapplicable(reason) => {
             return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+        }
+        ComplexBuildOutcome::UnsupportedRing(reason) => {
+            return finalize_closed_scope_undet(
+                ctx,
+                snap_id,
+                canonical_args,
+                cache_key,
+                ch,
+                UndeterminedCode::UnsupportedCoeffRing,
+                reason,
+                "unsupported_coeff_ring",
+                "closed-scope 2-cell complex requires field coefficients (Q or Fp)",
+            );
         }
         ComplexBuildOutcome::Unobserved(missing_slots) => {
             return finalize_unobserved(
@@ -140,83 +157,121 @@ pub fn run_verify_open_repair(
     }
 
     match &sh_out.verdict {
-        ShVerdict::Refuted => finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "verify",
-                canonical_args,
-                verdict: Verdict::Refuted,
-                interrupt_kind: None,
-                summary: format!(
-                    "closed-scope repair under `{}` and expose [{}] is provably impossible (dual functional exists)",
-                    ch.qname,
-                    req.exposes.join(", ")
-                ),
-                findings: vec![Finding {
-                    id: "f_open_imposs".to_owned(),
-                    kind: FindingKind::Obstruction,
-                    severity: Severity::Blocking,
-                    code: "closed_scope_repair_impossible".to_owned(),
-                    title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
-                    detail: certs
-                        .get("open_repair")
-                        .cloned()
-                        .unwrap_or_else(|| {
-                            archsig_ir::finding_detail::detail_text(
-                                "closed-scope repair proved impossible",
-                            )
-                        }),
-                    locations: Vec::new(),
-                }],
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::OpenRepair],
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: reeval_ok,
-                caveat: "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
-                    .to_owned(),
-                applicability_checks: checks,
-                certificates: certs,
-                reevaluation_doc: reeval_doc,
-                inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
-            },
-        ),
-        ShVerdict::Established => finalize_compute_outcome(
-            ctx,
-            cache_key,
-            ComputeOutcomeArgs {
-                command: "verify",
-                canonical_args,
-                verdict: Verdict::Established,
-                interrupt_kind: None,
-                summary: format!(
-                    "closed-scope repair admissible under `{}` and expose [{}]",
-                    ch.qname,
-                    req.exposes.join(", ")
-                ),
-                findings: Vec::new(),
-                candidates: Vec::new(),
-                missing_slots: Vec::new(),
-                next_actions: Vec::new(),
-                scope_kind: ProofScopeKind::ExactAlgebraicModel,
-                backends_used: vec![BackendKind::OpenRepair],
-                applicability_satisfied: true,
-                bounded: false,
-                vacuously_true_empty_fiber: false,
-                reevaluation_verified: reeval_ok,
-                caveat: "defect vanishes or coboundary repair exists inside allowed scope"
-                    .to_owned(),
-                applicability_checks: checks,
-                certificates: certs,
-                reevaluation_doc: reeval_doc,
-                inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
-            },
-        ),
+        ShVerdict::Refuted => {
+            let snap = &ctx.ir.object_model.snapshots[snap_id];
+            let mut locs = Vec::new();
+            let mut seen_locs = BTreeSet::new();
+            {
+                let mut push_prov = |prov: &archsig_ir::ProvenanceRef| {
+                    if let Some(loc) = archsig_ir::provenance_to_location(prov) {
+                        let key = (loc.path.clone(), loc.line_start, loc.line_end);
+                        if seen_locs.insert(key) {
+                            locs.push(loc);
+                        }
+                    }
+                };
+                for inv in &invs {
+                    for (_, pty) in &inv.entity_params {
+                        if let Some(tq) = crate::verify::open_repair_complex::param_type_qname(pty)
+                            && let Some(ids) = snap.subjects_by_type.get(tq)
+                        {
+                            for sid in ids {
+                                if let Some(subj) = snap.subjects.get(sid) {
+                                    push_prov(&subj.provenance);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if locs.is_empty()
+                && let Some(loc) = archsig_ir::provenance_to_location(&snap.provenance)
+            {
+                locs.push(loc);
+            }
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "verify",
+                    canonical_args,
+                    verdict: Verdict::Refuted,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "closed-scope repair under `{}` and expose [{}] is provably impossible (dual functional exists)",
+                        ch.qname,
+                        req.exposes.join(", ")
+                    ),
+                    findings: vec![Finding {
+                        id: "f_open_imposs".to_owned(),
+                        kind: FindingKind::Obstruction,
+                        severity: Severity::Blocking,
+                        code: "closed_scope_repair_impossible".to_owned(),
+                        title: "閉部分観測下の修復不能を双対汎関数で証明".to_owned(),
+                        detail: certs
+                            .get("open_repair")
+                            .cloned()
+                            .unwrap_or_else(|| {
+                                archsig_ir::finding_detail::detail_text(
+                                    "closed-scope repair proved impossible",
+                                )
+                            }),
+                        locations: locs,
+                    }],
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::OpenRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: reeval_ok,
+                    caveat: "dual functional lambda satisfies lambda d^1 = 0 and lambda(delta) != 0"
+                        .to_owned(),
+                    applicability_checks: checks,
+                    certificates: certs,
+                    reevaluation_doc: reeval_doc,
+                    inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                },
+            )
+        }
+        ShVerdict::Established => {
+            if let Some(reason) = unmodeled_change_constraint_for_established(ch) {
+                return finalize_inapplicable(ctx, snap_id, canonical_args, cache_key, ch, reason);
+            }
+            finalize_compute_outcome(
+                ctx,
+                cache_key,
+                ComputeOutcomeArgs {
+                    command: "verify",
+                    canonical_args,
+                    verdict: Verdict::Established,
+                    interrupt_kind: None,
+                    summary: format!(
+                        "closed-scope repair admissible under `{}` and expose [{}]",
+                        ch.qname,
+                        req.exposes.join(", ")
+                    ),
+                    findings: Vec::new(),
+                    candidates: Vec::new(),
+                    missing_slots: Vec::new(),
+                    next_actions: Vec::new(),
+                    scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                    backends_used: vec![BackendKind::OpenRepair],
+                    applicability_satisfied: true,
+                    bounded: false,
+                    vacuously_true_empty_fiber: false,
+                    reevaluation_verified: reeval_ok,
+                    caveat: "defect vanishes or coboundary repair exists inside allowed scope"
+                        .to_owned(),
+                    applicability_checks: checks,
+                    certificates: certs,
+                    reevaluation_doc: reeval_doc,
+                    inputs_doc: WireJson::obj([("change", WireJson::Str(ch.qname.clone()))]),
+                },
+            )
+        }
         ShVerdict::Undetermined(reason) => {
             let (code, detail, acts) = map_silence_reason(reason);
             finalize_compute_outcome(
@@ -267,7 +322,10 @@ fn check_open_repair_applicability(
     for inv in invs {
         if matches!(
             inv.expr_class,
-            ExprClass::Polynomial | ExprClass::General | ExprClass::RationalHalfspace
+            ExprClass::Polynomial
+                | ExprClass::General
+                | ExprClass::RationalHalfspace
+                | ExprClass::Finite
         ) {
             return Some(format!(
                 "invariant `{}` has class `{}` (nonlinear, inequality, or general out of linear closed-scope equality complex)",
@@ -275,9 +333,9 @@ fn check_open_repair_applicability(
                 inv.expr_class.label()
             ));
         }
-        if inv.entity_params.len() > 1 || !inv.scalar_params.is_empty() {
+        if !inv.scalar_params.is_empty() {
             return Some(format!(
-                "invariant `{}` has multiple entity or scalar parameters unsupported in closed-scope complex",
+                "invariant `{}` has scalar parameters unsupported in closed-scope complex",
                 inv.qname
             ));
         }
@@ -357,6 +415,31 @@ fn finalize_inapplicable(
     ch: &IrChange,
     reason: String,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_closed_scope_undet(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        ch,
+        UndeterminedCode::ApplicabilityConditionNotMet,
+        reason,
+        "linear_closed_cover_boundary",
+        "nonlinear, inequality, or external boundary leak",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalize_closed_scope_undet(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    ch: &IrChange,
+    code: UndeterminedCode,
+    reason: String,
+    check_name: &str,
+    check_detail: &str,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     finalize_compute_outcome(
         ctx,
         cache_key,
@@ -370,14 +453,9 @@ fn finalize_inapplicable(
                 id: "f_open_app".to_owned(),
                 kind: FindingKind::UndeterminedReason,
                 severity: Severity::Blocking,
-                code: UndeterminedCode::ApplicabilityConditionNotMet
-                    .as_str()
-                    .to_owned(),
+                code: code.as_str().to_owned(),
                 title: reason.clone(),
-                detail: archsig_ir::finding_detail::undetermined_detail(
-                    UndeterminedCode::ApplicabilityConditionNotMet,
-                    reason,
-                ),
+                detail: archsig_ir::finding_detail::undetermined_detail(code, reason),
                 locations: Vec::new(),
             }],
             candidates: Vec::new(),
@@ -392,9 +470,9 @@ fn finalize_inapplicable(
             caveat: "closed-scope 2-cell complex requires linear / affine closed cover equalities"
                 .to_owned(),
             applicability_checks: vec![ApplicabilityCheck {
-                name: "linear_closed_cover_boundary".to_owned(),
+                name: check_name.to_owned(),
                 passed: false,
-                detail: "nonlinear, inequality, or external boundary leak".to_owned(),
+                detail: check_detail.to_owned(),
             }],
             certificates: BTreeMap::new(),
             reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
@@ -499,6 +577,9 @@ fn infer_open_repair_domain(
     for inv in invs {
         params.extend(inv.entity_params.iter().cloned());
         params.extend(inv.scalar_params.iter().cloned());
+        if let Some(w) = &inv.when_expr {
+            exprs.push(w);
+        }
         exprs.push(&inv.body);
     }
     detect_coeff_domain(&exprs, &params, ir, &ch.module).map_err(|e| e.message())
@@ -554,21 +635,130 @@ fn collect_target_invs<'a>(
     ir: &'a UnifiedIr,
     targets: &[String],
 ) -> IrResult<Vec<&'a IrInvariant>> {
-    let mut out = Vec::new();
-    for inv in ir.constraint_system.invariants.values() {
-        if targets.is_empty() {
-            if inv.role == InvariantRole::Required {
-                out.push(inv);
+    if targets.is_empty() {
+        let out: Vec<&IrInvariant> = ir
+            .constraint_system
+            .invariants
+            .values()
+            .filter(|inv| inv.role == InvariantRole::Required)
+            .collect();
+        if out.is_empty() {
+            return Err(IrError::usage(
+                "unknown_target",
+                "no invariant found for `--closed-scope`",
+            ));
+        }
+        return Ok(out);
+    }
+    let mut out = Vec::with_capacity(targets.len());
+    let mut seen = BTreeSet::new();
+    for t in targets {
+        let inv = if let Some(exact) = ir.constraint_system.invariants.get(t) {
+            exact
+        } else {
+            let matches: Vec<&IrInvariant> = ir
+                .constraint_system
+                .invariants
+                .values()
+                .filter(|inv| inv.name == *t)
+                .collect();
+            match matches.len() {
+                1 => matches[0],
+                0 => {
+                    return Err(IrError::usage(
+                        "unknown_target",
+                        format!("unknown invariant `{t}` for `--closed-scope`"),
+                    ));
+                }
+                _ => {
+                    return Err(IrError::usage(
+                        "ambiguous_target",
+                        format!("ambiguous invariant `{t}` for `--closed-scope`"),
+                    ));
+                }
             }
-        } else if targets.iter().any(|t| t == &inv.qname || t == &inv.name) {
+        };
+        if seen.insert(inv.qname.as_str()) {
             out.push(inv);
         }
     }
-    if out.is_empty() {
-        return Err(IrError::usage(
-            "unknown_target",
-            "no invariant found for `--closed-scope`",
+    Ok(out)
+}
+
+fn check_change_cross_param_allow_fix(ch: &IrChange) -> Option<String> {
+    let mut allow_params_by_tf: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
+    let mut fix_params_by_tf: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
+    for cl in &ch.clauses {
+        match cl {
+            IrChangeClause::Allow {
+                target,
+                owner_type_qname,
+                field,
+                ..
+            } => {
+                allow_params_by_tf
+                    .entry((owner_type_qname.as_str(), field.as_str()))
+                    .or_default()
+                    .insert(target.as_str());
+            }
+            IrChangeClause::FixField {
+                target,
+                owner_type_qname,
+                field,
+            } => {
+                fix_params_by_tf
+                    .entry((owner_type_qname.as_str(), field.as_str()))
+                    .or_default()
+                    .insert(target.as_str());
+            }
+            IrChangeClause::FixDecl(_)
+            | IrChangeClause::ObserveCost { .. }
+            | IrChangeClause::Goal(_)
+            | IrChangeClause::Invertible(_) => {}
+        }
+    }
+    for (tf, a_params) in allow_params_by_tf {
+        if let Some(f_params) = fix_params_by_tf.get(&tf)
+            && a_params != *f_params
+        {
+            return Some(format!(
+                "change `{}` combines `allow` and `fix` on `{}.{}` across different parameters; closed-scope complex cannot model per-parameter field mutability",
+                ch.qname, tf.0, tf.1
+            ));
+        }
+    }
+    None
+}
+
+fn unmodeled_change_constraint_for_established(ch: &IrChange) -> Option<String> {
+    if ch.when_expr.is_some() {
+        return Some(format!(
+            "change `{}` includes a `when` guard that closed-scope complex cannot certify as Established",
+            ch.qname
         ));
     }
-    Ok(out)
+    if ch.has_goal || !ch.goal_exprs.is_empty() {
+        return Some(format!(
+            "change `{}` includes a `goal` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    if ch.has_invertible || !ch.invertible_exprs.is_empty() {
+        return Some(format!(
+            "change `{}` includes an `invertible` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    if !ch.fixed_decls.is_empty()
+        || ch
+            .clauses
+            .iter()
+            .any(|c| matches!(c, IrChangeClause::FixDecl(_)))
+    {
+        return Some(format!(
+            "change `{}` includes a `fix <decl>` constraint that closed-scope complex cannot certify as Established",
+            ch.qname
+        ));
+    }
+    None
 }

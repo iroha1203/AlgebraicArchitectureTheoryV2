@@ -139,6 +139,9 @@ archmap LayeredObs using Layered {
       to = @v1/m_domain;
     }
 
+    complete Dependency by sa_deps @ "src/domain.rs:1-4";
+    complete Module where layer == m_domain by sa_deps @ "src/domain.rs:1-4";
+
     candidate m_domain.limit = 1 by llm_hint;
   }
 
@@ -150,7 +153,7 @@ archmap LayeredObs using Layered {
 }
 ```
 
-Advanced forms: `candidate alias a == b by o;`, `interpretation id on snap { branch b1(p: Q) where ... by o { ... } }`, `trace id on Entity[,@subj] observing Type by o { [] => ...; [op(1)] => ...; }`.
+Advanced forms: `complete TypeRef [where Field == subj] by origin [@ "..."];`, `remove complete TypeRef [where Field == subj];`, `candidate alias a == b by o;`, `interpretation id on snap { branch b1(p: Q) where ... by o { ... } }`, `trace id on Entity[,@subj] observing Type by o { [] => ...; [op(1)] => ...; }`.
 
 ## 5. Canonical Formatting (`archsig fmt`)
 
