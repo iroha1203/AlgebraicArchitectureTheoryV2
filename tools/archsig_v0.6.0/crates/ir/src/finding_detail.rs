@@ -385,6 +385,23 @@ fn opt_bool(obj: &WireJsonObject, key: &str, code: &str) -> IrResult<()> {
     Ok(())
 }
 
+/// `CoeffDomain::wire()` / `PointDomain::wire()` 表現（文字列または `["Fp" | "Fp_points", "<p>"]` の 2 要素文字列配列）を検証する。
+fn req_domain_wire(obj: &WireJsonObject, key: &str, code: &str) -> IrResult<()> {
+    let v = req_key(obj, key, code)?;
+    match v {
+        WireJson::Str(_) => Ok(()),
+        WireJson::Arr(items)
+            if items.len() == 2
+                && matches!((&items[0], &items[1]), (WireJson::Str(_), WireJson::Str(_))) =>
+        {
+            Ok(())
+        }
+        _ => Err(IrError::invalid_envelope(format!(
+            "Finding({code}).detail.{key} must be domain string or [tag, modulus] string pair"
+        ))),
+    }
+}
+
 /// `Finding.detail` の `code` 別スキーマを実行時検証する（`results.md §2.3`・P-4/P-5 網羅検証）。
 pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
     let code = finding.code.as_str();
@@ -639,8 +656,8 @@ fn validate_domain_finding_detail(
         | DomainFindingCode::CompareReadingIntegerObstructionRefuted
         | DomainFindingCode::MigrateProtocolRefuted => {
             req_str(obj, "verdict", code)?;
-            req_str(obj, "coeff_domain", code)?;
-            req_str(obj, "point_domain", code)?;
+            req_domain_wire(obj, "coeff_domain", code)?;
+            req_domain_wire(obj, "point_domain", code)?;
         }
         DomainFindingCode::AliasSortMismatch => {
             req_str(obj, "lhs", code)?;

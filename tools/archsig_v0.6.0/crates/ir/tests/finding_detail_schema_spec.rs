@@ -290,6 +290,47 @@ fn domain_finding_builders_and_negative_validations() {
         ]),
     );
     validate_finding_detail(&mig_proto).unwrap();
+    // Fp(p) wire 表現 `["Fp", "5"]` / `["Fp_points", "5"]` も受理し、不正型・長さ不一致配列は拒否する
+    let fp_outcome_ok = mk_finding(
+        FindingKind::Obstruction,
+        "compare_reading_atlas_refuted",
+        WireJson::obj([
+            ("verdict", WireJson::Str("refuted".to_owned())),
+            (
+                "coeff_domain",
+                WireJson::Arr(vec![
+                    WireJson::Str("Fp".to_owned()),
+                    WireJson::Str("5".to_owned()),
+                ]),
+            ),
+            (
+                "point_domain",
+                WireJson::Arr(vec![
+                    WireJson::Str("Fp_points".to_owned()),
+                    WireJson::Str("5".to_owned()),
+                ]),
+            ),
+        ]),
+    );
+    validate_finding_detail(&fp_outcome_ok).unwrap();
+    for bad_dom in [
+        WireJson::Nat(5),
+        WireJson::Arr(vec![WireJson::Str("Fp".to_owned())]),
+        WireJson::Arr(vec![WireJson::Str("Fp".to_owned()), WireJson::Nat(5)]),
+    ] {
+        assert!(
+            validate_finding_detail(&mk_finding(
+                FindingKind::Obstruction,
+                "compare_reading_atlas_refuted",
+                WireJson::obj([
+                    ("verdict", WireJson::Str("refuted".to_owned())),
+                    ("coeff_domain", bad_dom),
+                    ("point_domain", WireJson::Str("Q".to_owned())),
+                ]),
+            ))
+            .is_err()
+        );
+    }
     assert!(
         validate_finding_detail(&mk_finding(
             FindingKind::Obstruction,
