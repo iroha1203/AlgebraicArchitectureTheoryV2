@@ -580,5 +580,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateParallelOrigin
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathChartExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathNegative
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitChartExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderNegative
 
 /-! # Admissible rules and conditional changes with fixed identification -/

@@ -15,7 +15,8 @@ variable {E : Type e} [Groupoid.{eh} E] {E' : Type f} [Groupoid.{fh} E']
 variable (F : E ⥤ ChangeGroupoid C) (F' : E' ⥤ ChangeGroupoid D)
 variable (B : C ⥤ D) (L : E ⥤ E') (η : L ⋙ F' ≅ F ⋙ mapChanges B)
 
-private theorem transportAdjacent {n : ℕ} (x : GeneralChangePath F n) (i : Fin n) :
+/-- The reconstructed adjacent arrow transports the original edge and both endpoint identifications. -/
+theorem generalPathMap_adjacent {n : ℕ} (x : GeneralChangePath F n) (i : Fin n) :
     ((generalPathMap F F' B L η n).obj x).adjacent i = B.map (x.adjacent i) := by
   let t := η.app (x.edge i)
   let a := t.hom.iso
@@ -50,7 +51,7 @@ def generalPathToChangeNerveNaturality (n : ℕ) :
       change ((generalPathToChangeNerve D F' n).obj y).of.map' k (k + 1) ≫ 𝟙 _ =
         𝟙 _ ≫ B.map (((generalPathToChangeNerve C F n).obj x).of.map' k (k + 1))
       rw [Category.comp_id, Category.id_comp, pathAdjacent F', pathAdjacent F]
-      exact transportAdjacent F F' B L η x ⟨k, hk⟩))) (by
+      exact generalPathMap_adjacent F F' B L η x ⟨k, hk⟩))) (by
     intro x y a
     apply Core.hom_ext
     apply NatTrans.ext

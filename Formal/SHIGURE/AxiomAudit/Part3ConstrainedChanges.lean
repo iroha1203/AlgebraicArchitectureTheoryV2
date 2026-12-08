@@ -372,6 +372,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateParallelOrigin
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathChartExample
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathNegative
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateExplicitChartExecution
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderExample
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentActualPathDecoderNegative
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -2819,6 +2822,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.framedAffineEdges,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.framedAffinePath_relation,
   SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.framedAffinePath_matrix_relations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.framedAffinePaths_relations_of_matrices,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.model,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.edge,
@@ -2882,7 +2886,11 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.alteredLocalState_rejected,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.originalPaths_roundtrip,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram_not_originalRelations
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram_not_originalRelations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.decodedPaths_respectsRelations,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ExplicitChartCore.executionOn,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.originalPaths_decode,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.ActualPathExample.changedDiagram_not_affineMatrixRelations
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
