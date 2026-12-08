@@ -25,6 +25,7 @@ variable {C : Type u} {D : Type v} [Category.{w} C] [Category.{z} D]
     {u : A.val ≅ A'.val //
       p.map u.hom ≫ eqToHom A'.property = eqToHom A.property ≫ e.hom})
 
+/-- Conjugating the original fiber arrow gives a map fixed by the same target datum. -/
 private theorem conjugate_fixes {A B : p.Fiber d} (h : A ⟶ B) :
     Fixes p (lift A).1 (lift B).1
       ((lift A).2.val.inv ≫ h.val ≫ (lift B).2.val.hom) := by

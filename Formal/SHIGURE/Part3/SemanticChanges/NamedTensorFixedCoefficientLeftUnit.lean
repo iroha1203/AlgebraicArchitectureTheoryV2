@@ -8,7 +8,7 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.TensorTheory.NamedDataIso
 
-open CategoryTheory TensorRealization
+open CategoryTheory CategoryTheory.Bicategory TensorRealization
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
@@ -32,9 +32,11 @@ theorem rootedCoefficientTower_leftUnit (names : Subsignature K P.signature)
   have tower :
       (modelScalarTower P (𝟙 S.right) f.right).hom.app A.val =
         (coefficientChange P f.right).map unit.hom := by
-    letI : Algebra S.right T.right := f.right.hom.toRingHom.toAlgebra
-    apply ObjectProperty.hom_ext
-    exact structureScalarTower_leftUnit (k := S.right) (R := T.right) A.val.obj
+    let nativeRows := (tensorRows k).coeff (Opposite.op P)
+    have coherence := NatTrans.congr_app (congrArg Cat.Hom₂.toNatTrans
+      (nativeRows.mapComp_id_left_inv f.right.toLoc)) A.val
+    simpa [nativeRows, Strict.leftUnitor_eqToIso, PrelaxFunctor.map₂_eqToHom, Category.assoc]
+      using coherence
   change
     (refixAtB.inv ≫ (coefficientChange P f.right).map refixId.inv) ≫
         (modelScalarTower P (𝟙 S.right) f.right).hom.app A.val ≫ refix.hom =

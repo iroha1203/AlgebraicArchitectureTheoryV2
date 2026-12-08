@@ -24,8 +24,10 @@ open CategoryTheory CategoryTheory.Bicategory TensorRealization
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
   {R : CommAlgCat.{u} k}
 
-/-- The coefficient pseudofunctor of the actual fixed model categories over an
-arbitrary original datum. Its comparisons are the native fixed unit and tower. -/
+/-- The fixed-theory coefficient pseudofunctor of Setting 7.1 for ordinary Tensor.
+The named subsignature selects the shared primitives, and the given original datum
+is extended along each object of Under R. Its comparisons are the native fixed
+unit and tower. -/
 def rootedCoefficientPseudofunctor (data : TensorStructure R K)
     (names : Subsignature K P.signature) :
     Pseudofunctor (LocallyDiscrete (Under R)) Cat := by

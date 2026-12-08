@@ -268,31 +268,4 @@ def rebasePoint {D E : TensorStructure R K} (e : D ≅ E)
   refine ⟨generated.1, generated.2.val, ?_⟩
   simpa only [Iso.trans_hom, eqToIso.hom] using generated.2.property
 
-/-- The actual scalar-unit data iso refixes the actual scalar-changed model
-at the original independent data; the datum is not replaced by an equality. -/
-def rebaseNativeUnit (D : TensorStructure R K)
-    (A : FixedModels (P := P) names R D) :
-    Σ B : FixedModels (P := P) names R D,
-      {u : ((fixedCoefficientChange (P := P) names (𝟙 R) D).obj A).val ≅ B.val //
-        (fixedReduct (P := P) names R).map u.hom ≫ eqToHom B.property =
-          eqToHom (((fixedCoefficientChange (P := P) names (𝟙 R) D).obj A).property) ≫
-            (fixedDataUnit R D).hom} :=
-  rebasePoint names R (fixedDataUnit R D)
-    ((fixedCoefficientChange (P := P) names (𝟙 R) D).obj A)
-
-/-- The actual native data tower refixes the iterated coefficient model
-in the direct-data fiber, preserving both original data endpoints. -/
-def rebaseNativeTower {S T : CommAlgCat.{u} k} (b : R ⟶ S) (c : S ⟶ T)
-    (D : TensorStructure R K) (A : FixedModels (P := P) names R D) :
-    let Ab := (fixedCoefficientChange (P := P) names b D).obj A
-    let Abc := (fixedCoefficientChange (P := P) names c ((fixedDataChange b).obj D)).obj Ab
-    Σ B : FixedModels (P := P) names T ((fixedDataChange (b ≫ c)).obj D),
-      {u : Abc.val ≅ B.val //
-        (fixedReduct (P := P) names T).map u.hom ≫ eqToHom B.property =
-          eqToHom Abc.property ≫ (fixedDataComposition b c D).hom} := by
-  dsimp only
-  exact rebasePoint names T (fixedDataComposition b c D)
-    ((fixedCoefficientChange (P := P) names c ((fixedDataChange b).obj D)).obj
-      ((fixedCoefficientChange (P := P) names b D).obj A))
-
 end SHIGURE.SemanticChanges.TensorTheory.NamedDataIso

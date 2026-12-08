@@ -1,5 +1,5 @@
-import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientReductReadout
-import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientExampleData
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientOriginalReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientExampleOriginalUnit
 
 /-! # Whole rooted unit on the original integral Tensor model -/
 
@@ -11,8 +11,8 @@ open CategoryTheory TensorRealization NativeGateExamples NamedDataIso
 
 /-- The rooted unit on the actual integral original model reads as the native unit on its whole reduct. -/
 theorem originalRootedUnit_reduct :
-    type_of% (rootedCoefficientUnit_reduct (P := theory)
-      integralDatum fixedNames integralRoot originalAtRoot) :=
-  rootedCoefficientUnit_reduct (P := theory) integralDatum fixedNames integralRoot originalAtRoot
+    type_of% (rootedCoefficientUnit_originalReduct (P := theory)
+      integralDatum fixedNames integralRoot originalAtRoot originalAtRootUnit) :=
+  rootedCoefficientUnit_originalReduct (P := theory) integralDatum fixedNames integralRoot originalAtRoot originalAtRootUnit
 
 end SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate

@@ -8,7 +8,7 @@ noncomputable section
 
 namespace SHIGURE.SemanticChanges.TensorTheory.NamedDataIso
 
-open CategoryTheory TensorRealization
+open CategoryTheory CategoryTheory.Bicategory TensorRealization
 
 variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
   {R : CommAlgCat.{u} k} (data : TensorStructure R K)
@@ -46,19 +46,11 @@ theorem rootedCoefficientTower_assoc {S T U V : Under R}
           (modelScalarTower P (f ≫ g).right h.right).hom.app A.val =
         (modelScalarTower P g.right h.right).hom.app ((coefficientChange P f.right).obj A.val) ≫
           (modelScalarTower P f.right (g ≫ h).right).hom.app A.val := by
-    letI : Algebra S.right T.right := f.right.hom.toRingHom.toAlgebra
-    letI : Algebra T.right U.right := g.right.hom.toRingHom.toAlgebra
-    letI : Algebra U.right V.right := h.right.hom.toRingHom.toAlgebra
-    letI : Algebra S.right U.right := (f ≫ g).right.hom.toRingHom.toAlgebra
-    letI : Algebra T.right V.right := (g ≫ h).right.hom.toRingHom.toAlgebra
-    letI : Algebra S.right V.right := (f ≫ (g ≫ h)).right.hom.toRingHom.toAlgebra
-    letI : IsScalarTower S.right T.right U.right := IsScalarTower.of_algebraMap_eq' rfl
-    letI : IsScalarTower T.right U.right V.right := IsScalarTower.of_algebraMap_eq' rfl
-    letI : IsScalarTower S.right T.right V.right := IsScalarTower.of_algebraMap_eq' rfl
-    letI : IsScalarTower S.right U.right V.right := IsScalarTower.of_algebraMap_eq' rfl
-    apply ObjectProperty.hom_ext
-    exact structureScalarTower_three (k := S.right) (R := T.right) (S := U.right)
-      (T := V.right) A.val.obj
+    let nativeRows := (tensorRows k).coeff (Opposite.op P)
+    have coherence := NatTrans.congr_app (congrArg Cat.Hom₂.toNatTrans
+      (nativeRows.mapComp_assoc_left_inv f.right.toLoc g.right.toLoc h.right.toLoc)) A.val
+    simpa [nativeRows, Strict.associator_eqToIso, PrelaxFunctor.map₂_eqToHom, Category.assoc]
+      using coherence
   simpa only [Category.assoc, H] using congrArg
     (fun a => a ≫ (rootedCoefficientInclusion data names (f ≫ (g ≫ h))).hom.app A) native
 

@@ -10,7 +10,8 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 
 open CategoryTheory
 
-private theorem transport_reduct_square {C : Type u} {D : Type v} {C' : Type w} {D' : Type z}
+/-- Carry a whole reduct comparison across the transport square of two native functors. -/
+theorem transportReductSquare {C : Type u} {D : Type v} {C' : Type w} {D' : Type z}
     [Category.{a} C] [Category.{b} D] [Category.{c} C'] [Category.{d} D']
     (p : C ⥤ D) (q : C' ⥤ D') (L : C ⥤ C') (M : D ⥤ D')
     (square : p ⋙ M = L ⋙ q) {s t : D} (X : p.Fiber s) (Y : p.Fiber t)
@@ -39,9 +40,6 @@ private theorem transport_reduct_square {C : Type u} {D : Type v} {C' : Type w} 
     _ = _ := by
       rw [commutes, Functor.map_comp, xcast, Category.assoc]
 
-/-- Carry a whole reduct comparison across the transport square of two native functors. -/
-alias transportReductSquare := transport_reduct_square
-
 end SHIGURE.SemanticChanges.NativeFixedReduct
 
 namespace SHIGURE.SemanticChanges.TensorTheory.NamedDataIso
@@ -67,7 +65,7 @@ theorem rootedCoefficient_first_reduct (names : Subsignature K P.signature)
   dsimp only
   let Af := (fixedCoefficientChange names f.right (rootedData data S)).obj A
   let B := rebasePoint names T.right (rootedDataMap data f) Af
-  exact NativeFixedReduct.transport_reduct_square
+  exact NativeFixedReduct.transportReductSquare
     (fixedReduct names T.right) (fixedReduct names U.right)
     (coefficientChange P g.right) (fixedDataChange g.right)
     (fixedCoefficientSquare names g.right)
