@@ -356,6 +356,17 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
             req_nat(obj, "nodes_explored", code)?;
             req_bool(obj, "verified", code)?;
         }
+        "tower_lim1_obstruction" => {
+            req_str(obj, "kind", code)?;
+            req_str(obj, "math_clause", code)?;
+            req_nat(obj, "period", code)?;
+            req_bool(obj, "finite_stages_solvable", code)?;
+            req_bool(obj, "mittag_leffler_holds", code)?;
+            req_nat(obj, "prime", code)?;
+            req_nat(obj, "cech_torsion_order", code)?;
+            req_str(obj, "residue_class", code)?;
+            req_bool(obj, "verified", code)?;
+        }
         "future_req_lift_obstructed" => {
             req_str(obj, "id", code)?;
             req_bool(obj, "base_point_valid", code)?;

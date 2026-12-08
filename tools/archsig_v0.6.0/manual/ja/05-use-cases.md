@@ -25,8 +25,8 @@
 - **サンプル資産**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **流れ**:
   1. `archsig solve --change Rules.fix_pair --snapshot v0` → 複数有効解時は `established`（exit `0`）＋候補ハンドル `h_...#0, #1, ...`（`show h#0`・`explain h`・`verify --on h#0` で内容確認と元ルール上独立再検証）。`Bool`/有限 `data` enum と `Z`/`Q`/`Fp` を混在させたパラメータ、大標数 `Fp(p)` の非線形代数制約、非線形 `Z`/`Q` の Hensel–Newton 単純根持ち上げにも対応
-  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`（`Fp`-Gröbner・複製余代数大域空性・`Z` 素数冪局所障害 `hensel_local_obstruction` を含む）＋極小不整合制約群。特定の割当案がなぜ却下されるかを知りたい場合は `archsig solve --change Rules.fix_pair --why-not s.slot=val` で `fix`/`allow`/`goal`/`invertible`/`invariant` 違反を一括診断できる
-  3. `archsig solve ... --optimize scope,cost` で許容範囲×観測費用のパレート前線を、`--future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` で将来要求に対する 1 次持ち上げ障害と表現変更比較を算出
+  2. 不成立条件では `archsig solve --change Rules.unsat_chg --diagnose` → `refuted`（exit `1`）＋検算証拠 `empty_witness`（`Fp`-Gröbner・複製余代数大域空性・`Z` 素数冪局所障害 `hensel_local_obstruction` を含む）・反復矢印連鎖における Mittag–Leffler / $\lim^1$ 大域整合障害 `tower_lim1_obstruction` ＋極小不整合制約群。特定の割当案がなぜ却下されるかを知りたい場合は `archsig solve --change Rules.fix_pair --why-not s.slot=val` で `fix`/`allow`/`goal`/`invertible`/`invariant` 違反を一括診断できる
+  3. `archsig solve ... --optimize scope[,cost]` で包含極小修復範囲・観測費用パレート前線（多パッチ結合系ではアリアドネ局所消去と `.archsig/cache/subgraph/` DAG キャッシュで `--no-cache` と 1 バイト同一の出力を維持しつつ高速算出）を、`--future-req Rules.future_tax --req-dir rate=1 --compare-law AltRules` で将来要求に対する 1 次持ち上げ障害と表現変更比較を算出
 
 ## ケース 4: 継続改修の鮮度確認・`lock --relocate`・影響範囲・境界固定内部置換
 - **サンプル資産**: `skills/archsig-observe/assets/uc4-freshness-diff-replace/`
@@ -49,7 +49,7 @@
   1. 担当別スナップショットを `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` で統合
   2. 複数 `solve` ハンドルを `archsig compose --merge <h1#0> <h2#0>` で可換合流（3 本+ PR や 3 パッチ+ 非可換対称重なりにも対応）
   3. `archsig compose --visibility --expose OrgRules.pub_api --change OrgRules.chg_inv` で最小追加公開セット・偽一致反例を抽出
-  4. `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` で同時変更幅・最小一時橋・状態遷移・自動木分解最適経路を計算
+  4. `archsig compose --migrate OrgRules.rollout --correspondence OrgRules.link_map --max-steps 2` で同時変更幅・最小一時橋・状態遷移・自動木分解最適経路に加え、周期連接塔での $\lim^1$ 大域整合障害（有限段成立のみで誤って `established` としない）を検査
 
 ## ケース 7: 多言語・マイクロサービス横断整合と別名解析
 - **サンプル資産**: `skills/archsig-observe/assets/uc7-multilang-aliases/`

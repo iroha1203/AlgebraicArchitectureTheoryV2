@@ -117,6 +117,12 @@ pub fn run_solve_optimize(
         });
     }
 
+    if let Some(arun) = crate::solve::ariadne_solve::try_ariadne_optimize_scope_from_prob(
+        ctx, &prob, canon, cache_key, req,
+    )? {
+        return Ok((arun.envelope, arun.evidence));
+    }
+
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh21Thm21Dot34]);
     let default_origin = prov
         .origins
