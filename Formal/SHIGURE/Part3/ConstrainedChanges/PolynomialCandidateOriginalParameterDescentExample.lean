@@ -91,4 +91,63 @@ theorem originalQuadraticZeroParameter_rejected :
     simpa only [map_zero, map_one] using congrArg twoRational distinct
   exact (zero_ne_one : (0 : ℚ) ≠ 1) image
 
+/-- The actual original quadratic parameter satisfies the full overlap
+condition of Proposition 7.9 in the original carrier datum. -/
+theorem originalQuadraticParameter_compatible :
+    ParameterDatumCompatible localCover (D.originalParameterCarrierDatum p) (D.parameter p) :=
+  fun {_} q {_ _} a b ha hb => D.parameterTestSquare p q a b ha hb
+
+private abbrev three : localCover.I₀ := (1 : Fin 2)
+
+private noncomputable def parameterDatumWithoutTwo (r : localCover.I₀) :
+    RealizationFamilies.Marked.freeModuleSheaf (localCover.X r) 1 ⟶
+      ((D.originalParameterCarrierDatum p).obj r).obj :=
+  if (show Fin 2 from r) = 0 then 0 else D.parameter p r
+
+private theorem parameterDatumWithoutTwo_atTwo : parameterDatumWithoutTwo two = 0 := by
+  simp only [parameterDatumWithoutTwo, if_true]
+
+private theorem parameterDatumWithoutTwo_atThree :
+    parameterDatumWithoutTwo three = D.parameter p three := by
+  simp only [parameterDatumWithoutTwo, if_neg (by decide : (1 : Fin 2) ≠ 0)]
+
+private abbrev overlapSourceFrame :=
+  freeModuleSheafPullbackIso overlapToTwo 1 ≪≫ (freeModuleSheafPullbackIso overlapToThree 1).symm
+
+private theorem pullbackAtThree_zero_of_compatible
+    (compatible : ParameterDatumCompatible localCover (D.originalParameterCarrierDatum p)
+      parameterDatumWithoutTwo) :
+    (Scheme.Modules.pullback overlapToThree).map (D.parameter p three) = 0 := by
+  have square := compatible overlapMap (r := two) (l := three) overlapToTwo overlapToThree
+    overlapToTwo_triangle overlapToThree_triangle
+  have read : 0 = overlapSourceFrame.hom ≫
+      (Scheme.Modules.pullback overlapToThree).map (D.parameter p three) := by
+    simpa only [parameterDatumWithoutTwo_atTwo, parameterDatumWithoutTwo_atThree,
+      Functor.map_zero, zero_comp] using square
+  apply (cancel_epi overlapSourceFrame.hom).1
+  simpa only [comp_zero] using read.symm
+
+/-- Replacing the actual D(2) parameter by zero while keeping the original
+D(3) value breaks the overlap condition on their actual D(6) test. -/
+theorem originalQuadraticParameterWithoutTwo_not_compatible :
+    ¬ ParameterDatumCompatible localCover (D.originalParameterCarrierDatum p) parameterDatumWithoutTwo := by
+  intro compatible
+  let F := Scheme.Modules.pullback overlapToThree
+  let target := canonicalPulledFrame (quadraticSpec.rank vertex) (D.model three vertex).str.carrier
+    (D.frame three vertex) overlapToThree sort
+  let H := (freeModuleSheafPullbackIso overlapToThree 1).inv ≫ F.map (D.parameter p three) ≫ target.inv
+  let entry := fun h => freeSheafLinearMapMatrixEquiv overlapScheme 1 1 h (0 : Fin 1) (0 : Fin 1)
+  have hzero : H = 0 := by
+    have localZero : F.map (D.parameter p three) = 0 := pullbackAtThree_zero_of_compatible compatible
+    simp only [H, localZero, zero_comp, comp_zero]
+  have zeroEntry : entry H = 0 :=
+    (congrArg entry hzero).trans (freeMatrix_zero_entry overlapScheme)
+  have oneEntry : entry H = 1 := by
+    have read := congrArg (fun A : Matrix (Fin 1) (Fin 1) Γ(overlapScheme, ⊤) => A 0 0)
+      (D.parameter_pullback_matrix p three overlapToThree)
+    exact read.trans
+      ((congrArg (fun x => overlapToThree.appTop.hom x) (memberParameter_one three)).trans (map_one _))
+  have conflict : (0 : Γ(overlapScheme, ⊤)) = 1 := zeroEntry.symm.trans oneEntry
+  exact zero_ne_one conflict
+
 end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise.QuadraticCoverExamples

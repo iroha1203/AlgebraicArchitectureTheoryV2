@@ -26,8 +26,10 @@ local notation "s" => P.parameterSort p
 local notation "M" => Marked.freeModuleSheaf T.left 1
 local notation "N" => descendedParameterCarrier D p
 
-/-- The same generated model counit and standard source line comparison
-recover every original local parameter map. -/
+/-- The generated vertex counit and the standard source line comparison
+recover the original retained parameter of Definition 8.5 on every cover
+member. This is the retained-parameter part of the local-object recovery
+in Theorem 8.6. -/
 theorem originalDescendedParameter_recovers (r : cover.I₀) :
     (freeModuleSheafPullbackIso (cover.f r) 1).inv ≫
         (Scheme.Modules.pullback (cover.f r)).map (D.originalDescendedParameter p) ≫

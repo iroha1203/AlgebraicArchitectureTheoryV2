@@ -7,13 +7,7 @@ noncomputable section
 
 namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
 
-open AlgebraicGeometry CategoryTheory Opposite SchemeDescent RealizationFamilies
-
-/-- The source of the parameter is the standard rank-one free sheaf with
-its existing quasi-coherence proof. -/
-abbrev parameterFreeQC (X : Scheme.{u}) :
-    quasiCoherentModulesPseudofunctor.obj (.mk (op X)) :=
-  ⟨Marked.freeModuleSheaf X 1, freeModuleSheaf_quasiCoherent X 1⟩
+open AlgebraicGeometry CategoryTheory SchemeDescent RealizationFamilies
 
 /-- The local parameter commutes with the actual target datum transitions
 and the standard free line comparison on every prescribed test. -/

@@ -1,5 +1,4 @@
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalParameterDatumGlue
-import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalParameterActualCounit
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateOriginalParameterExistence
 
 /-! # Effective descent of the original retained parameter -/
 
@@ -18,22 +17,20 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 local notation "M" => Marked.freeModuleSheaf T.left 1
 local notation "N" => descendedParameterCarrier D p
 
-/-- Effective descent gives the actual global parameter on the same
-generated original vertex, using the complete C2 carrier comparison. -/
+/-- Descend the retained parameter of Definition 8.5 as a map from the
+standard free line to the same generated vertex carrier. This uses the
+fppf linear-map descent of Proposition 7.9 and supplies the retained
+parameter in the local-object recovery of Theorem 8.6. -/
 noncomputable def originalDescendedParameter : M ⟶ N :=
-  gluedParameterDatumMap cover (D.originalParameterTargetCounit p) (D.originalParameterDatumMap p)
+  Classical.choose (D.exists_originalDescendedParameter p)
 
 /-- The descended parameter commutes with the original local carrier
 counit after the standard source comparison. -/
 theorem originalDescendedParameter_counit (r : cover.I₀) :
     (Scheme.Modules.pullback (cover.f r)).map (D.originalDescendedParameter p) ≫
       (D.parameterVertexCounit p r).hom =
-    (freeModuleSheafPullbackIso (cover.f r) 1).hom ≫ D.parameter p r := by
-  let H := (Scheme.Modules.pullback (cover.f r)).map (D.originalDescendedParameter p)
-  have h := gluedParameterDatumMap_recovers cover (D.originalParameterTargetCounit p)
-    (D.originalParameterDatumMap p) r
-  exact (congrArg (fun t => H ≫ t) (D.originalParameterTargetCounit_on_member p r).symm).trans
-    (h.trans (D.originalParameterDatumMap_on_member p r))
+    (freeModuleSheafPullbackIso (cover.f r) 1).hom ≫ D.parameter p r :=
+  Classical.choose_spec (D.exists_originalDescendedParameter p) r
 
 /-- Restriction to each cover member gives its original normalized map. -/
 theorem originalDescendedParameter_pullback (r : cover.I₀) :
