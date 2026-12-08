@@ -15,7 +15,7 @@ variable (p : C ⥤ D) (q : C' ⥤ D') (L : C ⥤ C') (M : D ⥤ D')
   (square : p ⋙ M = L ⋙ q) (data : D)
 
 /-- Transport and ambient inclusion give the same original functor. -/
-private theorem transport_forget :
+theorem transport_forget :
     transport p q L M square data ⋙
       Functor.Fiber.fiberInclusion (p := q) (S := M.obj data) =
     Functor.Fiber.fiberInclusion (p := p) (S := data) ⋙ L := by

@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafInterpretationPullback
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTheoryFamily
 import Formal.SHIGURE.Part1.NameOnlyModelReadout
 import Mathlib.CategoryTheory.InducedCategory
 
@@ -32,7 +32,7 @@ local instance emptyTheoryPartialIsEmpty (S : Signature.{u}) [IsEmpty S.Partial]
   show IsEmpty S.Partial from inferInstance
 
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
-variable {X : Scheme.{u}}
+variable {X Y Z : Scheme.{u}}
 
 /-- Use the shared primitive signature to read the fixed values. -/
 private abbrev sharedTheory (K : Signature.{u}) [IsEmpty K.Rel] [IsEmpty K.Partial] :
@@ -83,8 +83,75 @@ private def forgetRankLabels : LocallyFreePolynomialModels X K.emptyTheory ⥤ S
   map_id _ := InducedCategory.hom_ext (LocallyFreePolynomialModels.Hom.ext rfl)
   map_comp _ _ := InducedCategory.hom_ext (LocallyFreePolynomialModels.Hom.ext rfl)
 
-/-- Read transport of shared structures on the original carrier. -/
-private theorem sharedEqToHom_onSort {A B : SharedModels X K} (same : A = B) (s : K.SortType) :
+/-- Equality of the original maps at every shared sort determines the whole shared map. -/
+@[ext] theorem SharedModels.hom_ext {A B : SharedModels X K} {H L : A ⟶ B}
+    (same : ∀ s, H.hom.onSort s = L.hom.onSort s) : H = L :=
+  InducedCategory.hom_ext (LocallyFreePolynomialModels.Hom.ext (funext same))
+
+/-- Arbitrary scheme pullback of the entire rank-unlabelled shared model. -/
+def SharedModels.pullback (f : Y ⟶ X) : SharedModels X K ⥤ SharedModels Y K where
+  obj A := (forgetRankLabels (K := K)).obj ((rankRepresentative X K A).pullback f)
+  map H := InducedCategory.homMk
+    ⟨(H.hom.pullback f).onSort, (H.hom.pullback f).total_comm, (H.hom.pullback f).quantity_comm⟩
+  map_id A := SharedModels.hom_ext fun s => (Scheme.Modules.pullback f).map_id (A.str.carrier s)
+  map_comp H L := SharedModels.hom_ext fun s =>
+    (Scheme.Modules.pullback f).map_comp (H.hom.onSort s) (L.hom.onSort s)
+
+/-- The pullback retains the original shared carriers and primitive operations on all test schemes. -/
+@[simp] theorem SharedModels.pullback_obj_str (f : Y ⟶ X) (A : SharedModels X K) :
+    ((SharedModels.pullback f).obj A).str = A.str.pullback f := rfl
+
+/-- Shared maps pull back by the original module-sheaf pullback at each sort. -/
+@[simp] theorem SharedModels.pullback_map_onSort (f : Y ⟶ X) {A B : SharedModels X K}
+    (H : A ⟶ B) (s : K.SortType) :
+    ((SharedModels.pullback f).map H).hom.onSort s =
+      (Scheme.Modules.pullback f).map (H.hom.onSort s) := rfl
+
+/-- Forgetting the rank label before or after pullback gives the same entire shared functor. -/
+private theorem forgetRankLabels_pullback (f : Y ⟶ X) :
+    forgetRankLabels (K := K) ⋙ SharedModels.pullback f =
+      pullbackFunctor (T := K.emptyTheory) f ⋙ forgetRankLabels := by
+  refine Functor.hext (fun _ => rfl) ?_
+  intro A B H
+  exact heq_of_eq (SharedModels.hom_ext fun _ => rfl)
+
+/-- The identity comparison is the original module pullback unit on all shared sorts. -/
+def SharedModels.pullbackId (X : Scheme.{u}) :
+    SharedModels.pullback (K := K) (𝟙 X) ≅ 𝟭 (SharedModels X K) :=
+  NatIso.ofComponents
+    (fun A => (forgetRankLabels (K := K)).mapIso ((rankRepresentative X K A).pullbackIdIso))
+    (by
+      intro A B H
+      exact SharedModels.hom_ext fun s => (Scheme.Modules.pullbackId X).hom.naturality (H.hom.onSort s))
+
+/-- The tower comparison retains the original module pullback compositor on all shared sorts. -/
+def SharedModels.pullbackComp (f : Y ⟶ X) (g : Z ⟶ Y) :
+    SharedModels.pullback (K := K) f ⋙ SharedModels.pullback g ≅
+      SharedModels.pullback (g ≫ f) :=
+  NatIso.ofComponents
+    (fun A => by
+      let M := rankRepresentative X K A
+      change (forgetRankLabels (K := K)).obj (LocallyFreePolynomialModels.pullback g (M.pullback f)) ≅
+        (forgetRankLabels (K := K)).obj (M.pullback (g ≫ f))
+      exact (forgetRankLabels (K := K)).mapIso (pullbackCompIso f g M))
+    (by
+      intro A B H
+      exact SharedModels.hom_ext fun s =>
+        (Scheme.Modules.pullbackComp g f).hom.naturality (H.hom.onSort s))
+
+/-- Read the original native shared unit at every sort. -/
+@[simp] theorem SharedModels.pullbackId_hom_onSort (A : SharedModels X K) (s : K.SortType) :
+    ((SharedModels.pullbackId X).hom.app A).hom.onSort s =
+      (Scheme.Modules.pullbackId X).hom.app (A.str.carrier s) := rfl
+
+/-- Read the original native shared tower at every sort. -/
+@[simp] theorem SharedModels.pullbackComp_hom_onSort (f : Y ⟶ X) (g : Z ⟶ Y)
+    (A : SharedModels X K) (s : K.SortType) :
+    ((SharedModels.pullbackComp f g).hom.app A).hom.onSort s =
+      (Scheme.Modules.pullbackComp g f).hom.app (A.str.carrier s) := rfl
+
+/-- An equality of shared models transports by the original carrier equality. -/
+theorem SharedModels.eqToHom_onSort {A B : SharedModels X K} (same : A = B) (s : K.SortType) :
     (eqToHom same).hom.onSort s =
       eqToHom (congrArg (fun M : SharedModels X K => M.str.carrier s) same) := by
   cases same
@@ -94,6 +161,18 @@ private theorem sharedEqToHom_onSort {A B : SharedModels X K} (same : A = B) (s 
 def namedReduct {T : PolynomialTheory.{u}} (names : SignatureNames K T.obj.signature) :
     LocallyFreePolynomialModels X T.obj ⥤ SharedModels X K :=
   LocallyFreePolynomialModels.PolynomialTheory.modelPullback (namedArrow names) ⋙ forgetRankLabels
+
+/-- Pullback commutes with the complete named reduct on all models and all maps. -/
+theorem namedCoefficientSquare {T : PolynomialTheory.{u}} (names : SignatureNames K T.obj.signature)
+    (f : Y ⟶ X) :
+    namedReduct (X := X) (T := T) names ⋙ SharedModels.pullback f =
+      pullbackFunctor f ⋙ namedReduct (T := T) names := by
+  letI : IsEmpty T.obj.signature.Rel := T.property.1
+  letI : IsEmpty T.obj.signature.Partial := T.property.2
+  have square := congrArg Cat.Hom.toFunctor (schemeRows.square f.op (namedArrow names).op)
+  unfold namedReduct
+  rw [Functor.assoc, forgetRankLabels_pullback, ← Functor.assoc]
+  exact (congrArg (fun L => L ⋙ forgetRankLabels) square).trans (Functor.assoc _ _ _)
 
 /-- Each test sees the whole shared primitive structure with the original names. -/
 theorem namedReduct_structure {T : PolynomialTheory.{u}} (names : SignatureNames K T.obj.signature)
@@ -143,11 +222,11 @@ theorem namedReduct_fixes_iff {S : PolynomialTheory.{u}} (names : SignatureNames
   · intro h s
     have component := congrArg
       (fun k : (namedReduct (T := S) names).obj A ⟶ (namedReduct (T := S) names).obj B => k.hom.onSort s) h
-    simpa only [namedReduct_map_onSort, sharedEqToHom_onSort] using component
+    simpa only [namedReduct_map_onSort, SharedModels.eqToHom_onSort] using component
   · intro h
     apply InducedCategory.hom_ext
     apply LocallyFreePolynomialModels.Hom.ext
     funext s
-    simpa only [namedReduct_map_onSort, sharedEqToHom_onSort] using h s
+    simpa only [namedReduct_map_onSort, SharedModels.eqToHom_onSort] using h s
 
 end SHIGURE.PolynomialRealizations.FixedShared

@@ -56,6 +56,13 @@ def restrictTotal {U V : NamedContext D K} (inside : U ≤ V) {data : SharedMode
     (polynomialChosenModeContextChange D inside.choose X) (𝟭 _)
     (total_reduct_context D inside X) data
 
+/-- Forget the strict fiber condition after the original supported restriction. -/
+def restrictTotal_forget_eq {U V : NamedContext D K} (inside : U ≤ V)
+    (data : SharedModels X K) :=
+  transport_forget (totalReduct D V X) (totalReduct D U X)
+    (polynomialChosenModeContextChange D inside.choose X) (𝟭 _)
+    (total_reduct_context D inside X) data
+
 /-- Original supported restriction acts on the entire fixed change groupoid. -/
 def restrictChanges {U V : NamedContext D K} (inside : U ≤ V) {data : SharedModels X K} :
     ChangeGroupoid (FixedTotal D V data) ⥤ ChangeGroupoid (FixedTotal D U data) :=
