@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTheoryFamily
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeCategory
 
 /-! # Original carriers of polynomial total composition -/
