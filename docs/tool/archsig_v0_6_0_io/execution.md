@@ -169,7 +169,11 @@ archsig solve --change BillingRules.adjust_discount --snapshot v1 \
 * 既定では Law の型（`Z` なら厳密整数解、`Q` なら厳密有理解、`Fp(p)` なら素体解）を厳守する。`--rational-relax` を明示したときのみ、`Z` 型問題に対する有理緩和との比較を併記する（整数解と有理解を混同しない）。
 * 解が複数ある場合は `verdict: "established"` とし、候補一覧（`h_sol_...#0`, `#1`, ...）および自由度（核基底・アフィン空間表示）を返す。
 * 解がない場合は `verdict: "refuted"` とし、解なしの検算証拠（`empty_witness`）に加え、自動で極小不成立制約群（`interaction`）や素数冪障害（`integer_obstruction`）を `findings[]` へ返す。
-* `--why-not <subject>.<field>=<value>[,...]`（反復・CSV 可）を指定すると、その特定割当案に対して `fix`（フィールド・`view`）・`allow`（範囲／整数有理素体・`invertible`）・`goal`・保存 `invariant` を短絡せず一括検査し、`why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` として却下理由（または有効時 `established`）を返す。`--diagnose` / `--optimize` / `--future-req` / `--rational-relax` / `--max-candidates` とは併用不可（exit `64`）。
+* `--why-not <subject>.<field>=<value>[,...]`（反復・CSV 可、`=missing` で欠測指定可）は、**指定したフィールドのみを変更し、未指定フィールドはすべて元のスナップショット値（baseline）を維持する完全パッチ照会**として評価する。
+  * `fix`（フィールド・`view`）・`allow`（有限範囲／整数・有理・素体の像到達性）・`goal` / `invertible`・保存 `invariant` を短絡せず一括検査し、`why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated`（`goal_kind`: `"goal" | "invertible"`） / `why_not_invariant_violated` として却下理由（または有効時 `established`）を返す。
+  * 未指定の連動 `allow` スロットの baseline が欠測しており到達可能性判定に影響する場合は無制約として扱わず `undetermined`（`unobserved_dependency` + `missing_slots`）を返す。未指定で baseline 固定された連動 `allow` スロットとの競合で到達不能となった場合は、`why_not_allow_out_of_scope` の `detail` に `pinned_unspecified_slots` と原因スロットを明示する。
+  * 代数 `allow` 像上で自由パラメータが残存し `goal` または `invertible` がパラメータを参照する場合は、単一特殊解での誤った `refuted` を行わず、`goal` 等式を連立求解するか決定範囲外として `undetermined`（`nonlinear_point_existence_out_of_scope` 等）を返す。列挙・計算上限超過時は `undetermined`（`resource_limit_exceeded` + `adjust_limit`）を返す。
+  * `--diagnose` / `--optimize` / `--future-req` / `--rational-relax` / `--max-candidates` とは併用不可（exit `64`）。
 
 #### `archsig compose`
 複数担当モデルの統合・複数 PR の合流・公開境界補完・内部置換安全性・段階移行・解像度比較を一貫して扱う。
@@ -247,7 +251,7 @@ archsig diff v1 v2 --target BillingRules.non_negative_total
 
 #### `archsig explain <handle>[#<IDX>] [--candidate IDX]`
 * 保存済みハンドル（`h_...`）の根拠を `.archsig/store/` と `.archsig/evidence/` からオフライン照会する（ストア／証跡は変更しない）。
-* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（由来・アンカー・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline"`）・`explain_applicability`・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルは exit `65`）。
+* 参照元の `handle` / `evidence_ref` / `proof_scope` を保持し、`explain_observed_facts`（計算依存スロットの観測値・欠測スロット `state: "missing"`・切り捨て情報 `total_fact_count` / `truncated` / `omitted_count` / `missing_fact_count` / `facts_scope`・現在ワークスペースとの同期状態 `ir_sync`: `"matched" | "drifted" | "offline" | "load_error" | "lower_error"`）・`explain_applicability`（証跡に記録された実検査のみを表示し未実施検査を合成しない）・`explain_backend_and_evidence`（使用バックエンド理由・証明証跡要約・`caveat`）・`explain_reevaluation` の 4 件の `findings[]` を `verdict: "established"` で返す（構文不正ハンドルは exit `64`、未知・破損ハンドルおよび不正な由来文字列を含む破損証跡は exit `65`）。
 * `-H` / `--human` 指定時は 4 セクション構造（Observed Facts & Sources / Applicability Checks / Backends & Evidence Summary / Re-evaluation & Verification）で整形表示する。
 
 #### `archsig tla export` / `archsig tla ingest`

@@ -98,5 +98,60 @@ archmap FinMap using Fin {
     // 無効ハンドルは exit 65
     let bad = run_bin_in(&ws.root, &["explain", "h_ver_000000000000"])?;
     assert_eq!(bad.exit_code, 65);
+
+    // 4. Issue #7005 Wave 2 実バイナリ E2E: S-1 自由パラメータ goal 連立（a1.x=2,4,6）と S-2 未指定固定競合帰属
+    let ws_alg = TempWs::new("issue7005_wave2_e2e")?;
+    ws_alg.setup_ws(
+        r#"schema Alg version 1 { entity Pair "pair" { x: Z "x"; y: Z "y"; } }"#,
+        r#"law L using Alg {
+  invariant required any(a: Pair) { a.y == a.y }
+  change c(a: Pair, p: Z, q: Z) { allow a.x = p + q; goal p == q; }
+  change coupled(a: Pair, p: Z) { allow a.x = 2 * p; allow a.y = p + 1; }
+}"#,
+        r#"archmap M using Alg {
+  origin o observed via static_analysis @ "src/main.rs:1";
+  snapshot s0 by o { subject a1: Pair { x = 0; y = 1; } }
+}"#,
+    )?;
+    for val in ["a1.x=2", "a1.x=4", "a1.x=6"] {
+        let out = run_bin_in(
+            &ws_alg.root,
+            &[
+                "solve",
+                "--change",
+                "L.c",
+                "--snapshot",
+                "s0",
+                "--why-not",
+                val,
+                "--no-cache",
+            ],
+        )?;
+        assert_eq!(
+            out.exit_code, 0,
+            "S-1 {val} must succeed (0), got {}: {}",
+            out.exit_code, out.stdout
+        );
+    }
+    let out_pinned = run_bin_in(
+        &ws_alg.root,
+        &[
+            "solve",
+            "--change",
+            "L.coupled",
+            "--snapshot",
+            "s0",
+            "--why-not",
+            "a1.y=3",
+            "--no-cache",
+        ],
+    )?;
+    assert_eq!(out_pinned.exit_code, 1);
+    assert!(
+        out_pinned.stdout.contains("pinned_unspecified_slots")
+            && out_pinned.stdout.contains("a1.x=0"),
+        "S-2 conflict must attribute baseline-pinned a1.x=0: {}",
+        out_pinned.stdout
+    );
     Ok(())
 }

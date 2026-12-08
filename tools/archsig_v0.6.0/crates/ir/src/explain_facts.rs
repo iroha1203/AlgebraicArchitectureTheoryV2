@@ -1,13 +1,41 @@
-//! `EvidenceDoc` 補完・`archsig explain` 用の観測事実抽出・適用条件補完・バックエンド理由記述。
+//! `EvidenceDoc` 補完・`archsig explain` 用の依存観測事実（欠測・切り捨て明示付き）抽出とバックエンド理由記述。
 
-use crate::codes::{BackendKind, ProofScopeKind};
-use crate::envelope::ApplicabilityCheck;
+use crate::classify::collect_typed_expr_refs;
+use crate::codes::BackendKind;
+use crate::envelope::ResponseEnvelope;
 use crate::ir_digest::format_ir_value;
 use crate::json_wire::{WireJson, WireJsonObject};
 use crate::model::{FieldState, UnifiedIr};
+use crate::provenance::ProvenanceRef;
+use crate::typed::{IrChangeClause, TypedExpr};
+use archsig_lang::ast::law::InvariantRole;
 use std::collections::{BTreeMap, BTreeSet};
 
-const MAX_EVIDENCE_FACTS: usize = 256;
+pub const MAX_EVIDENCE_FACTS: usize = 256;
+
+/// `EvidenceDoc.inputs` および `archsig explain` へ記録する観測・欠測事実バンドル。
+#[derive(Clone, Debug)]
+pub struct ObservedFactsBundle {
+    pub facts: Vec<WireJson>,
+    pub truncated: bool,
+    pub total: usize,
+    pub omitted: usize,
+    pub missing_count: usize,
+    pub scope: &'static str,
+}
+
+#[derive(Default)]
+struct DepFilter {
+    explicit_slots: BTreeSet<(String, String)>,
+    type_fields: BTreeSet<(String, String)>,
+    subjects: BTreeSet<String>,
+}
+
+impl DepFilter {
+    fn is_scoped(&self) -> bool {
+        !self.explicit_slots.is_empty() || !self.type_fields.is_empty() || !self.subjects.is_empty()
+    }
+}
 
 fn collect_target_snapshots(ir: &UnifiedIr, inputs: &WireJson) -> Vec<String> {
     let mut picked = BTreeSet::new();
@@ -39,104 +67,377 @@ fn collect_target_snapshots(ir: &UnifiedIr, inputs: &WireJson) -> Vec<String> {
     }
 }
 
-/// 計算対象スナップショットから `FieldState::Known` の観測事実＋出典メタ情報を収集する。
-pub fn collect_observed_facts_for_inputs(
+fn add_expr_type_fields(
+    ir: &UnifiedIr,
+    expr: &TypedExpr,
+    out: &mut BTreeSet<(String, String)>,
+    visited_views: &mut BTreeSet<String>,
+) {
+    let refs = collect_typed_expr_refs(expr);
+    out.extend(refs.type_fields);
+    for vq in refs.view_qnames {
+        if visited_views.insert(vq.clone())
+            && let Some(view) = ir.visibility_cover.views.get(&vq)
+        {
+            add_expr_type_fields(ir, &view.body, out, visited_views);
+        }
+    }
+}
+
+fn add_invariant_deps(
+    ir: &UnifiedIr,
+    inv_qname: &str,
+    filter: &mut DepFilter,
+    visited_views: &mut BTreeSet<String>,
+) {
+    if let Some(inv) = ir.constraint_system.invariants.get(inv_qname) {
+        filter
+            .type_fields
+            .extend(inv.support_fields.iter().cloned());
+        if let Some(w) = &inv.when_expr {
+            add_expr_type_fields(ir, w, &mut filter.type_fields, visited_views);
+        }
+        add_expr_type_fields(ir, &inv.body, &mut filter.type_fields, visited_views);
+    }
+}
+
+fn parse_slot_pair(raw: &str) -> Option<(String, String)> {
+    let lhs = raw.split('=').next().unwrap_or(raw).trim();
+    let without_snap = if let Some(rest) = lhs.strip_prefix('@') {
+        rest.split_once('/').map(|(_, r)| r).unwrap_or(lhs)
+    } else {
+        lhs
+    };
+    let (subj, field) = without_snap.split_once('.')?;
+    if subj.is_empty() || field.is_empty() {
+        return None;
+    }
+    Some((subj.trim().to_owned(), field.trim().to_owned()))
+}
+
+fn build_dependency_filter(
     ir: &UnifiedIr,
     inputs: &WireJson,
-) -> (Vec<WireJson>, bool, usize) {
-    let snapshots = collect_target_snapshots(ir, inputs);
-    let mut facts = Vec::new();
-    let mut total = 0usize;
+    envelope: Option<&ResponseEnvelope>,
+) -> DepFilter {
+    let mut filter = DepFilter::default();
+    let mut visited_views = BTreeSet::new();
 
+    if let WireJson::Obj(map) = inputs {
+        if let Some(WireJson::Str(subj)) = map.get("subject") {
+            filter.subjects.insert(subj.clone());
+        }
+        if let Some(WireJson::Arr(wn)) = map.get("why_not") {
+            for item in wn {
+                if let WireJson::Str(s) = item
+                    && let Some(pair) = parse_slot_pair(s)
+                {
+                    filter.explicit_slots.insert(pair);
+                }
+            }
+        }
+        if let Some(WireJson::Str(ch_qname)) = map.get("change")
+            && let Some(ch) = ir.change_model.changes.get(ch_qname)
+        {
+            filter.type_fields.extend(ch.fixed_fields.iter().cloned());
+            filter.type_fields.extend(ch.target_fields.iter().cloned());
+            filter
+                .type_fields
+                .extend(ch.observe_cost_fields.iter().cloned());
+            for vq in &ch.referenced_views {
+                if visited_views.insert(vq.clone())
+                    && let Some(view) = ir.visibility_cover.views.get(vq)
+                {
+                    add_expr_type_fields(
+                        ir,
+                        &view.body,
+                        &mut filter.type_fields,
+                        &mut visited_views,
+                    );
+                }
+            }
+            if let Some(w) = &ch.when_expr {
+                add_expr_type_fields(ir, w, &mut filter.type_fields, &mut visited_views);
+            }
+            for e in &ch.goal_exprs {
+                add_expr_type_fields(ir, e, &mut filter.type_fields, &mut visited_views);
+            }
+            for e in &ch.invertible_exprs {
+                add_expr_type_fields(ir, e, &mut filter.type_fields, &mut visited_views);
+            }
+            for cl in &ch.clauses {
+                if let IrChangeClause::Allow { value, .. } = cl {
+                    add_expr_type_fields(ir, value, &mut filter.type_fields, &mut visited_views);
+                }
+            }
+            for (qname, inv) in &ir.constraint_system.invariants {
+                if inv.role == InvariantRole::Required {
+                    add_invariant_deps(ir, qname, &mut filter, &mut visited_views);
+                }
+            }
+        }
+        for key in ["target", "targets"] {
+            if let Some(v) = map.get(key) {
+                match v {
+                    WireJson::Str(t) => {
+                        add_invariant_deps(ir, t, &mut filter, &mut visited_views);
+                    }
+                    WireJson::Arr(items) => {
+                        for item in items {
+                            if let WireJson::Str(t) = item {
+                                add_invariant_deps(ir, t, &mut filter, &mut visited_views);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    if let Some(env) = envelope {
+        for m in &env.missing_slots {
+            filter
+                .explicit_slots
+                .insert((m.subject.clone(), m.field.clone()));
+        }
+        for f in &env.findings {
+            if let WireJson::Obj(d) = &f.detail {
+                if let Some(WireJson::Str(inv_q)) = d.get("invariant") {
+                    add_invariant_deps(ir, inv_q, &mut filter, &mut visited_views);
+                }
+                if let (Some(WireJson::Str(s)), Some(WireJson::Str(fld))) =
+                    (d.get("subject"), d.get("field"))
+                {
+                    filter.explicit_slots.insert((s.clone(), fld.clone()));
+                }
+                if let Some(WireJson::Obj(bindings)) = d.get("bindings") {
+                    for v in bindings.values() {
+                        if let WireJson::Str(s) = v {
+                            filter.subjects.insert(s.clone());
+                        }
+                    }
+                }
+                for key in ["missing_slots", "pinned_unspecified_slots"] {
+                    if let Some(WireJson::Arr(arr)) = d.get(key) {
+                        for item in arr {
+                            if let WireJson::Str(s) = item
+                                && let Some(pair) = parse_slot_pair(s)
+                            {
+                                filter.explicit_slots.insert(pair);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for cand in &env.candidates {
+            if let WireJson::Obj(p) = &cand.payload {
+                if let Some(WireJson::Arr(assigns)) = p.get("assignments") {
+                    for a in assigns {
+                        if let WireJson::Obj(ao) = a
+                            && let (Some(WireJson::Str(s)), Some(WireJson::Str(fld))) =
+                                (ao.get("subject"), ao.get("field"))
+                        {
+                            filter.explicit_slots.insert((s.clone(), fld.clone()));
+                        }
+                    }
+                }
+                if let Some(WireJson::Arr(scope)) = p.get("scope") {
+                    for item in scope {
+                        if let WireJson::Str(s) = item
+                            && let Some(pair) = parse_slot_pair(s)
+                        {
+                            filter.explicit_slots.insert(pair);
+                        }
+                    }
+                }
+            }
+        }
+        if env.command == "verify" && filter.type_fields.is_empty() {
+            for (qname, inv) in &ir.constraint_system.invariants {
+                if inv.role == InvariantRole::Required {
+                    add_invariant_deps(ir, qname, &mut filter, &mut visited_views);
+                }
+            }
+        }
+    }
+
+    filter
+}
+
+fn push_provenance_fields(map: &mut WireJsonObject, prov: &ProvenanceRef) {
+    map.insert(
+        "origin_id".to_owned(),
+        WireJson::Str(prov.origin_id.clone()),
+    );
+    map.insert(
+        "origin_mode".to_owned(),
+        WireJson::Str(prov.origin_mode.as_str().to_owned()),
+    );
+    map.insert(
+        "origin_kind".to_owned(),
+        WireJson::Str(prov.origin_kind.as_str().to_owned()),
+    );
+    if let Some(p) = &prov.anchor_path {
+        map.insert("path".to_owned(), WireJson::Str(p.clone()));
+    }
+    if let Some(ls) = prov.line_start {
+        map.insert("line_start".to_owned(), WireJson::Nat(ls as u64));
+    }
+    if let Some(le) = prov.line_end {
+        map.insert("line_end".to_owned(), WireJson::Nat(le as u64));
+    }
+}
+
+fn build_fact_wire(
+    snap_id: &str,
+    subj_id: &str,
+    field_name: &str,
+    state: &FieldState,
+    subj_prov: &ProvenanceRef,
+) -> (WireJson, bool) {
+    let mut map = WireJsonObject::new();
+    map.insert("snapshot".to_owned(), WireJson::Str(snap_id.to_owned()));
+    map.insert("subject".to_owned(), WireJson::Str(subj_id.to_owned()));
+    map.insert("field".to_owned(), WireJson::Str(field_name.to_owned()));
+    match state {
+        FieldState::Known {
+            value, provenance, ..
+        } => {
+            map.insert("state".to_owned(), WireJson::Str("observed".to_owned()));
+            map.insert("value".to_owned(), WireJson::Str(format_ir_value(value)));
+            push_provenance_fields(&mut map, provenance);
+            (WireJson::Obj(map), false)
+        }
+        FieldState::Missing { ty } => {
+            map.insert("state".to_owned(), WireJson::Str("missing".to_owned()));
+            map.insert("value".to_owned(), WireJson::Str("missing".to_owned()));
+            map.insert("field_type".to_owned(), WireJson::Str(format!("{ty:?}")));
+            push_provenance_fields(&mut map, subj_prov);
+            (WireJson::Obj(map), true)
+        }
+    }
+}
+
+/// 計算の依存スロット（既知値・欠測値の両方）を優先抽出し、上限・切り捨て情報つきで返す。
+pub fn collect_observed_facts_for_context(
+    ir: &UnifiedIr,
+    inputs: &WireJson,
+    envelope: Option<&ResponseEnvelope>,
+) -> ObservedFactsBundle {
+    let snapshots = collect_target_snapshots(ir, inputs);
+    let filter = build_dependency_filter(ir, inputs, envelope);
+    let is_scoped = filter.is_scoped();
+
+    let mut priority_entries: Vec<(u8, WireJson, bool)> = Vec::new();
     for snap_id in &snapshots {
         let Some(snap) = ir.object_model.snapshots.get(snap_id) else {
             continue;
         };
         for (subj_id, subj) in &snap.subjects {
             for (field_name, state) in &subj.fields {
-                let FieldState::Known {
-                    value, provenance, ..
-                } = state
-                else {
+                let slot_key = (subj_id.clone(), field_name.clone());
+                let is_explicit = filter.explicit_slots.contains(&slot_key);
+                let is_type_field = filter
+                    .type_fields
+                    .contains(&(subj.type_qname.clone(), field_name.clone()));
+                let is_subject_match =
+                    filter.type_fields.is_empty() && filter.subjects.contains(subj_id);
+                if is_scoped && !is_explicit && !is_type_field && !is_subject_match {
                     continue;
-                };
-                total += 1;
-                if facts.len() < MAX_EVIDENCE_FACTS {
-                    let mut map = WireJsonObject::new();
-                    map.insert("snapshot".to_owned(), WireJson::Str(snap_id.clone()));
-                    map.insert("subject".to_owned(), WireJson::Str(subj_id.clone()));
-                    map.insert("field".to_owned(), WireJson::Str(field_name.clone()));
-                    map.insert("value".to_owned(), WireJson::Str(format_ir_value(value)));
-                    map.insert(
-                        "origin_id".to_owned(),
-                        WireJson::Str(provenance.origin_id.clone()),
-                    );
-                    map.insert(
-                        "origin_mode".to_owned(),
-                        WireJson::Str(provenance.origin_mode.as_str().to_owned()),
-                    );
-                    map.insert(
-                        "origin_kind".to_owned(),
-                        WireJson::Str(provenance.origin_kind.as_str().to_owned()),
-                    );
-                    if let Some(p) = &provenance.anchor_path {
-                        map.insert("path".to_owned(), WireJson::Str(p.clone()));
-                    }
-                    if let Some(ls) = provenance.line_start {
-                        map.insert("line_start".to_owned(), WireJson::Nat(ls as u64));
-                    }
-                    if let Some(le) = provenance.line_end {
-                        map.insert("line_end".to_owned(), WireJson::Nat(le as u64));
-                    }
-                    facts.push(WireJson::Obj(map));
                 }
+                let (wire, is_missing) =
+                    build_fact_wire(snap_id, subj_id, field_name, state, &subj.provenance);
+                let tier = match (is_explicit, is_missing) {
+                    (true, true) => 0,
+                    (true, false) => 1,
+                    (false, true) => 2,
+                    (false, false) => 3,
+                };
+                priority_entries.push((tier, wire, is_missing));
             }
         }
     }
 
-    (facts, total > MAX_EVIDENCE_FACTS, total)
+    priority_entries.sort_by_key(|(tier, _, _)| *tier);
+    let total = priority_entries.len();
+    let missing_count = priority_entries.iter().filter(|(_, _, m)| *m).count();
+    let facts: Vec<WireJson> = priority_entries
+        .into_iter()
+        .take(MAX_EVIDENCE_FACTS)
+        .map(|(_, w, _)| w)
+        .collect();
+    let truncated = total > facts.len();
+    let omitted = total.saturating_sub(facts.len());
+
+    ObservedFactsBundle {
+        facts,
+        truncated,
+        total,
+        omitted,
+        missing_count,
+        scope: if is_scoped {
+            "dependency_scoped"
+        } else {
+            "snapshot_wide"
+        },
+    }
 }
 
-/// `EvidenceDoc.inputs` に `observed_facts` が未設定なら補完する。
-pub fn inject_observed_facts_into_inputs(ir: &UnifiedIr, mut inputs_doc: WireJson) -> WireJson {
-    let (facts, truncated, total) = {
+/// 後方互換ラッパ（`ResponseEnvelope` なしでの収集）。
+pub fn collect_observed_facts_for_inputs(
+    ir: &UnifiedIr,
+    inputs: &WireJson,
+) -> (Vec<WireJson>, bool, usize) {
+    let b = collect_observed_facts_for_context(ir, inputs, None);
+    (b.facts, b.truncated, b.total)
+}
+
+/// `EvidenceDoc.inputs` に `observed_facts` および切り捨て・欠測メタ情報を補完する。
+pub fn inject_observed_facts_into_inputs(ir: &UnifiedIr, inputs_doc: WireJson) -> WireJson {
+    inject_observed_facts_for_envelope(ir, inputs_doc, None)
+}
+
+/// `ResponseEnvelope` の依存情報を用いて `EvidenceDoc.inputs` に観測・欠測事実を補完する。
+pub fn inject_observed_facts_for_envelope(
+    ir: &UnifiedIr,
+    mut inputs_doc: WireJson,
+    envelope: Option<&ResponseEnvelope>,
+) -> WireJson {
+    let bundle = {
         let WireJson::Obj(ref map) = inputs_doc else {
             return inputs_doc;
         };
         if map.contains_key("observed_facts") {
             return inputs_doc;
         }
-        collect_observed_facts_for_inputs(ir, &inputs_doc)
+        collect_observed_facts_for_context(ir, &inputs_doc, envelope)
     };
     if let WireJson::Obj(ref mut map) = inputs_doc {
-        map.insert("observed_facts".to_owned(), WireJson::Arr(facts));
-        if truncated {
-            map.insert("observed_facts_truncated".to_owned(), WireJson::Bool(true));
-            map.insert(
-                "observed_facts_total".to_owned(),
-                WireJson::Nat(total as u64),
-            );
-        }
+        map.insert("observed_facts".to_owned(), WireJson::Arr(bundle.facts));
+        map.insert(
+            "observed_facts_total".to_owned(),
+            WireJson::Nat(bundle.total as u64),
+        );
+        map.insert(
+            "observed_facts_truncated".to_owned(),
+            WireJson::Bool(bundle.truncated),
+        );
+        map.insert(
+            "observed_facts_omitted".to_owned(),
+            WireJson::Nat(bundle.omitted as u64),
+        );
+        map.insert(
+            "observed_facts_missing_count".to_owned(),
+            WireJson::Nat(bundle.missing_count as u64),
+        );
+        map.insert(
+            "observed_facts_scope".to_owned(),
+            WireJson::Str(bundle.scope.to_owned()),
+        );
     }
     inputs_doc
-}
-
-/// `applicability_checks` が空のとき、スコープ・使用バックエンドに基づく 1 件のチェック記録を補完する。
-pub fn default_scope_applicability_checks(
-    checks: Vec<ApplicabilityCheck>,
-    scope_kind: ProofScopeKind,
-    backends_used: &[BackendKind],
-    applicability_satisfied: bool,
-) -> Vec<ApplicabilityCheck> {
-    if !checks.is_empty() {
-        return checks;
-    }
-    let backends_csv: Vec<&str> = backends_used.iter().map(|b| b.as_str()).collect();
-    vec![ApplicabilityCheck {
-        name: "scope_applicability".to_owned(),
-        passed: applicability_satisfied,
-        detail: format!("{} ({})", scope_kind.as_str(), backends_csv.join(", ")),
-    }]
 }
 
 /// 全 38 種 `BackendKind` に対する選択理由の説明文を返す。

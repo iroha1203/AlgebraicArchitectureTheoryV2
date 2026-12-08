@@ -236,10 +236,35 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
             "explain_observed_facts" => {
                 let sync = dmap.get("ir_sync").map(compact_wire).unwrap_or_default();
                 let count = dmap.get("fact_count").map(compact_wire).unwrap_or_default();
+                let total = dmap
+                    .get("total_fact_count")
+                    .map(compact_wire)
+                    .unwrap_or_else(|| count.clone());
+                let missing = dmap
+                    .get("missing_fact_count")
+                    .map(compact_wire)
+                    .unwrap_or_else(|| "0".to_owned());
+                let scope = dmap
+                    .get("facts_scope")
+                    .map(compact_wire)
+                    .unwrap_or_default();
+                let truncated = matches!(dmap.get("truncated"), Some(WireJson::Bool(true)));
+                let omitted = dmap
+                    .get("omitted_count")
+                    .map(compact_wire)
+                    .unwrap_or_else(|| "0".to_owned());
+                let trunc_note = if truncated {
+                    format!(", truncated: showing {count}/{total}, omitted={omitted}")
+                } else {
+                    String::new()
+                };
                 let _ = writeln!(
                     out,
-                    "\n1. Observed Facts & Sources (count={count}, ir_sync={sync}):"
+                    "\n1. Observed Facts & Sources (count={count}/{total}, missing={missing}, scope={scope}, ir_sync={sync}{trunc_note}):"
                 );
+                if let Some(WireJson::Str(err_msg)) = dmap.get("ir_sync_error") {
+                    let _ = writeln!(out, "   ! workspace sync error: {err_msg}");
+                }
                 if let Some(WireJson::Arr(facts)) = dmap.get("facts") {
                     for fact in facts {
                         if let WireJson::Obj(fo) = fact {
@@ -247,6 +272,10 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                             let subj = fo.get("subject").map(compact_wire).unwrap_or_default();
                             let fld = fo.get("field").map(compact_wire).unwrap_or_default();
                             let val = fo.get("value").map(compact_wire).unwrap_or_default();
+                            let state = fo
+                                .get("state")
+                                .map(compact_wire)
+                                .unwrap_or_else(|| "observed".to_owned());
                             let om = fo.get("origin_mode").map(compact_wire).unwrap_or_default();
                             let ok = fo.get("origin_kind").map(compact_wire).unwrap_or_default();
                             let oid = fo.get("origin_id").map(compact_wire).unwrap_or_default();
@@ -260,10 +289,17 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                                     (Some(WireJson::Str(p)), _, _) => format!(" at {p}"),
                                     _ => String::new(),
                                 };
-                            let _ = writeln!(
-                                out,
-                                "   - @{snap}/{subj}.{fld} = {val} [{om} / {ok}, origin={oid}]{loc}"
-                            );
+                            if state == "missing" {
+                                let _ = writeln!(
+                                    out,
+                                    "   - @{snap}/{subj}.{fld} = missing [unobserved]{loc}"
+                                );
+                            } else {
+                                let _ = writeln!(
+                                    out,
+                                    "   - @{snap}/{subj}.{fld} = {val} [{om} / {ok}, origin={oid}]{loc}"
+                                );
+                            }
                         }
                     }
                 }
@@ -275,6 +311,9 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                     .unwrap_or_default();
                 let _ = writeln!(out, "\n2. Applicability Checks (satisfied={sat}):");
                 if let Some(WireJson::Arr(checks)) = dmap.get("checks") {
+                    if checks.is_empty() {
+                        let _ = writeln!(out, "   - (no applicability checks recorded)");
+                    }
                     for ch in checks {
                         if let WireJson::Obj(co) = ch {
                             let name = co.get("name").map(compact_wire).unwrap_or_default();

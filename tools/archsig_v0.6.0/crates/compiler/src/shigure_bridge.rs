@@ -325,23 +325,16 @@ pub fn finalize_compute_outcome(
     };
     envelope.validate(true)?;
 
-    let backends_slice = envelope
-        .proof_scope
-        .as_ref()
-        .map_or(&[][..], |ps| ps.backends_used.as_slice());
-    let applicability_checks = archsig_ir::explain_facts::default_scope_applicability_checks(
-        args.applicability_checks,
-        args.scope_kind,
-        backends_slice,
-        args.applicability_satisfied,
+    let inputs_doc = archsig_ir::explain_facts::inject_observed_facts_for_envelope(
+        ctx.ir,
+        args.inputs_doc,
+        Some(&envelope),
     );
-    let inputs_doc =
-        archsig_ir::explain_facts::inject_observed_facts_into_inputs(ctx.ir, args.inputs_doc);
 
     let evidence = EvidenceDoc {
         inputs: inputs_doc,
         ir_digest: ctx.ir.ir_digest.clone(),
-        applicability_checks,
+        applicability_checks: args.applicability_checks,
         certificates: args.certificates,
         reevaluation: args.reevaluation_doc,
     };
