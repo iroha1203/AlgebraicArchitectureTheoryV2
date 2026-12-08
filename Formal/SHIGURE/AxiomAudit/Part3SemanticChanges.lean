@@ -255,6 +255,27 @@ import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalNativeCoefficientUni
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientUnits
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientPseudofunctor
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientSupportStages
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientStageReadback
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientPathCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientPathStages
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedCoefficientUnit
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientReduct
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedCoefficientTowerSquares
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedCoefficientTower
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientTowerReduct
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveFamily
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveActions
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveReadback
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveTower
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveDatumVertexObjects
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveDatumVertices
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveDatum
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveUnitDatum
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeTower
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveStrictStageComposition
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawSupportedNerveTowerPasting
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2035,7 +2056,72 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_rightUnit,
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientPseudofunctor,
   SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.original_total_coefficient_readout,
-  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.original_total_coefficient_naturality
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.original_total_coefficient_naturality,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedNativeCoefficientChange,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedNativeCoefficient_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedNativeCoefficientNerve_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathsUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathsComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.twoSupportedRawPathStages,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.twoSupportedRawPathStages_comp,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeDataUnitAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCoefficientAt_unit_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCoefficientAt_unit_allH,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeUnitAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeUnitChanges,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeUnitChanges_left,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeUnitNerve,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeUnitNerve_component,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCoefficientAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalDataUnitAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCoefficientAt_unit_reduct,
+  SHIGURE.SemanticChanges.NativeFixedReduct.reduct_tower_of_local_squares,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_coefficient_tower_underlying_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeDataCompositionAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCoefficientAt_tower_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCoefficientAt_tower_allH,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCompositionAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCompositionChanges,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCompositionChanges_left,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCompositionNerve,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.nativeCompositionNerve_component,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalCoefficientAt_tower_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNerveAt,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNerveProperty,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNerveFamily,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.strictSupportedNerveRead,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawSourceRead,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawOneStageRead,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawTwoStageRead,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveUnit_native,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveComposition_native,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveAssociativity,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawOneStageReadback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.strictSupportedNerveStageReadback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedNerveScalarMap,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawSecondStageReadback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawNerveComposition_readback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageRead,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThirdStageReadback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageReadback,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedPathVertex_obj,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalSupportedCoefficient_obj,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedNativeCoefficient_obj,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedPathVertexAt_actual,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.twiceSupportedPathVertexAt_actual,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathComposition_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathUnit_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.twoProductScalars,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.twoToProduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.twoToProduct_not_surjective,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualSupportedTower,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualSupportedTower_edge,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.strictSupportedNerveStageComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageLeft,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStageRight,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawThreeStage_relativeAssociativity
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
