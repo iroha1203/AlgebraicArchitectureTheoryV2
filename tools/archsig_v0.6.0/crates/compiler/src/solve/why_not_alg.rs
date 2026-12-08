@@ -163,23 +163,8 @@ pub(super) fn check_algebraic_allow_reachability(
         .map(|s| s.poly.clone())
         .collect();
 
-    // F-3: ターゲットオーバーレイを反映したパラメータ依存 `goal` と `invertible` を構築する。
-    let (goal_eqs, effective_invertibles) = match build_overlay_goals_and_invertibles(ctx, &args) {
-        OverlayGoalLowerOutcome::Ready {
-            goal_eqs,
-            invertibles,
-        } => (goal_eqs, invertibles),
-        OverlayGoalLowerOutcome::Early(early) => return early,
-    };
-
     if prob.search_vars.is_empty() {
-        return check_zero_param_allow(
-            prob,
-            &assigned_eqs,
-            &pinned_eqs,
-            missing_unspecified,
-            effective_invertibles,
-        );
+        return check_zero_param_allow(ctx, &args, &assigned_eqs, &pinned_eqs, missing_unspecified);
     }
 
     let var_order = match VarOrder::new(prob.search_vars.clone()) {
@@ -189,6 +174,7 @@ pub(super) fn check_algebraic_allow_reachability(
     let bindings = ExprBindings::params_only(&var_order);
 
     // 1. まず `allow` 等式単独（`invertible`・`goal` なし）の到達可能性を検査する。
+    //    R2-2: `goal`/`invertible` の再低下より先に実行し、非 `allow` 上書きの欠測等で `allow` 違反を抑圧しない。
     let (sample_allow, allow_unique, allow_fp_sols) =
         match solve_eq_system(ctx, prob, &all_allow_exprs, &[], &var_order, &bindings) {
             RawSystemResult::Inconsistent => {
@@ -236,8 +222,12 @@ pub(super) fn check_algebraic_allow_reachability(
         };
     }
 
-    // 3. 一意解ならそのまま返す（`why_not.rs` で各 `invertible`・`goal` を一意点上で厳密評価）。
+    // 3. 一意解なら `goal` は `why_not.rs` が一意点上で直接評価できるため `invertible` のみ構築して返す。
     if allow_unique {
+        let effective_invertibles = match build_overlay_goals_and_invertibles(ctx, &args, false) {
+            OverlayGoalLowerOutcome::Ready { invertibles, .. } => invertibles,
+            OverlayGoalLowerOutcome::Early(early) => return early,
+        };
         return AlgReachability::Reachable(AlgSolution {
             sample_params: sample_allow,
             is_unique: true,
@@ -248,21 +238,34 @@ pub(super) fn check_algebraic_allow_reachability(
 
     // 4. Fp で複数解がある場合: `invertible` で絞り込み、全候補解を `why_not.rs` へ渡して `goal` を全点検査する。
     if let Some(fp_sols) = allow_fp_sols {
+        let effective_invertibles = match build_overlay_goals_and_invertibles(ctx, &args, false) {
+            OverlayGoalLowerOutcome::Ready { invertibles, .. } => invertibles,
+            OverlayGoalLowerOutcome::Early(early) => return early,
+        };
         return filter_fp_invertibles(prob, fp_sols, effective_invertibles);
     }
 
     // 5. Z/Q で自由パラメータが残る場合: `goal` や `invertible` がパラメータを参照しないなら特殊解 1 点で十分。
     let goals_ref_params = !args.param_dependent_goal_indices.is_empty();
-    if !goals_ref_params && effective_invertibles.is_empty() {
+    if !goals_ref_params && args.ch.invertible_exprs.is_empty() {
         return AlgReachability::Reachable(AlgSolution {
             sample_params: sample_allow,
             is_unique: false,
             fp_solutions: None,
-            invertibles: effective_invertibles,
+            invertibles: Vec::new(),
         });
     }
 
-    // 6. S-1: `allow` 等式とパラメータ依存 `goal` 等式（および `invertible`）を連立して求解する。
+    // 6. S-1 / F-3: 自由パラメータ残存時のみ、ターゲットオーバーレイを反映したパラメータ依存 `goal` と
+    //    `invertible` を連立して求解する。
+    let (goal_eqs, effective_invertibles) =
+        match build_overlay_goals_and_invertibles(ctx, &args, true) {
+            OverlayGoalLowerOutcome::Ready {
+                goal_eqs,
+                invertibles,
+            } => (goal_eqs, invertibles),
+            OverlayGoalLowerOutcome::Early(early) => return early,
+        };
     let inv_polys: Vec<PolyExpr> = effective_invertibles
         .iter()
         .map(|c| c.poly.clone())
@@ -399,12 +402,13 @@ fn filter_fp_invertibles(
 }
 
 fn check_zero_param_allow(
-    prob: &LoweredSolveProblem,
+    ctx: &CompileCtx<'_>,
+    args: &WhyNotAlgArgs<'_>,
     assigned_eqs: &[SlotEq],
     pinned_eqs: &[SlotEq],
     missing_unspecified: Vec<SlotKey>,
-    invertibles: Vec<LoweredConstraint>,
 ) -> AlgReachability {
+    let prob = args.prob;
     let empty = BTreeMap::new();
     for eq in assigned_eqs.iter().chain(pinned_eqs.iter()) {
         match eval_poly_expr_at(&eq.poly, &empty, &prob.domain) {
@@ -459,6 +463,10 @@ fn check_zero_param_allow(
             missing_slots: missing_unspecified,
         };
     }
+    let invertibles = match build_overlay_goals_and_invertibles(ctx, args, false) {
+        OverlayGoalLowerOutcome::Ready { invertibles, .. } => invertibles,
+        OverlayGoalLowerOutcome::Early(early) => return early,
+    };
     AlgReachability::Reachable(AlgSolution {
         sample_params: empty,
         is_unique: true,
@@ -476,14 +484,22 @@ fn attribute_allow_unreachable(
     bindings: &ExprBindings,
 ) -> AlgReachability {
     let assigned_polys: Vec<PolyExpr> = assigned_eqs.iter().map(|s| s.poly.clone()).collect();
-    if !pinned_eqs.is_empty() && !assigned_polys.is_empty() {
-        let assigned_alone = solve_eq_system(ctx, prob, &assigned_polys, &[], var_order, bindings);
-        if let RawSystemResult::Interrupted { signal, detail } = assigned_alone {
-            return AlgReachability::Interrupted { signal, detail };
-        }
-        // F-8: 非線形 `allow` では `assigned_alone` が `Undetermined` になる場合でも、未指定固定スロット
-        // 追加により `Inconsistent` となった以上、競合帰属プローブを実施する。
-        if !matches!(assigned_alone, RawSystemResult::Inconsistent) {
+    // R2-1: `assigned_polys` が空（非 allow スロットのみ指定し、未指定 allow baseline 自体が像外/矛盾）の場合も
+    // `pinned_eqs` 側の競合帰属を実行する。
+    if !pinned_eqs.is_empty() {
+        let assigned_not_inconsistent = if assigned_polys.is_empty() {
+            true
+        } else {
+            let assigned_alone =
+                solve_eq_system(ctx, prob, &assigned_polys, &[], var_order, bindings);
+            if let RawSystemResult::Interrupted { signal, detail } = assigned_alone {
+                return AlgReachability::Interrupted { signal, detail };
+            }
+            // F-8: 非線形 `allow` では `assigned_alone` が `Undetermined` になる場合でも、未指定固定スロット
+            // 追加により `Inconsistent` となった以上、競合帰属プローブを実施する。
+            !matches!(assigned_alone, RawSystemResult::Inconsistent)
+        };
+        if assigned_not_inconsistent {
             let mut conflicting: Vec<&SlotEq> = Vec::new();
             for p in pinned_eqs {
                 let mut probe = assigned_polys.clone();
@@ -497,9 +513,23 @@ fn attribute_allow_unreachable(
                 }
             }
             if conflicting.is_empty() {
-                // F-8: 複数連動スロットの共同競合時は、`assigned_eqs` と変数を共有する連結成分に絞り、
-                // さらに削除しても不整合を維持する無関係スロットを除外する。
-                let mut related = connected_pinned_eqs(&assigned_polys, pinned_eqs);
+                // R2-1: `connected_pinned_eqs` が返した部分集合で実際に `Inconsistent` になるか必ず検算し、
+                // 矛盾が別成分の pinned 同士にある場合は `pinned_eqs` 全体から最小化して無関係スロットを除去する。
+                let mut related: Vec<&SlotEq> = Vec::new();
+                if !assigned_polys.is_empty() {
+                    let conn = connected_pinned_eqs(&assigned_polys, pinned_eqs);
+                    if !conn.is_empty() {
+                        let mut probe = assigned_polys.clone();
+                        probe.extend(conn.iter().map(|p| p.poly.clone()));
+                        match solve_eq_system(ctx, prob, &probe, &[], var_order, bindings) {
+                            RawSystemResult::Inconsistent => related = conn,
+                            RawSystemResult::Interrupted { signal, detail } => {
+                                return AlgReachability::Interrupted { signal, detail };
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 if related.is_empty() {
                     related.extend(pinned_eqs.iter());
                 }

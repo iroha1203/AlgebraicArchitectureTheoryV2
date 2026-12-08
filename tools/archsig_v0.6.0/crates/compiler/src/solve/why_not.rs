@@ -161,6 +161,7 @@ pub(crate) fn run_solve_why_not(
     let mut alg_params_unique = true;
     let mut alg_fp_solutions: Option<Vec<BTreeMap<String, ScalarLit>>> = None;
     let mut alg_undetermined = false;
+    let mut joint_goal_decided = false;
     let mut lowered_prob: Option<LoweredSolveProblem> = None;
     let mut effective_invertibles: Vec<LoweredConstraint> = Vec::new();
     let when_tuples = match &slot_info_opt {
@@ -379,6 +380,7 @@ pub(crate) fn run_solve_why_not(
                         expression,
                         detail,
                     } => {
+                        joint_goal_decided = true;
                         violation_findings.push(Finding {
                             id: format!("f_whynot_joint_{goal_kind}"),
                             kind: FindingKind::Obstruction,
@@ -570,7 +572,9 @@ pub(crate) fn run_solve_why_not(
             });
         let filtered_ch_storage;
         let eval_ch = if missing_search_env && !param_dependent_goals.is_empty() {
-            goals_skipped_missing_env = true;
+            if !joint_goal_decided {
+                goals_skipped_missing_env = true;
+            }
             if !is_alg {
                 // F-4: 非代数 change の離散スカラー引数参照 goal は黙殺せず Undetermined を積む。
                 goal_undetermined = true;
@@ -689,6 +693,9 @@ pub(crate) fn run_solve_why_not(
                 .to_owned()
         } else if goal_undetermined {
             "fixed views or goals had undetermined dependencies/free parameters".to_owned()
+        } else if joint_goal_decided {
+            "fixed views evaluated on overlay and parameter-dependent goals decided algebraically"
+                .to_owned()
         } else {
             "fixed views and goals evaluated on target overlay".to_owned()
         },

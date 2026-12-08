@@ -152,6 +152,14 @@ archmap M using Alg {
         wire_field(&odd_ev.reevaluation, "checked"),
         Some(&WireJson::Bool(false))
     );
+    // R2-3: 連立求解で厳密反証できた JointGoalUnsat では fixed_views_and_goals を skipped (passed=false) にしない。
+    assert!(odd.proof_scope.as_ref().unwrap().applicability_satisfied);
+    assert!(
+        odd_ev
+            .applicability_checks
+            .iter()
+            .any(|c| c.name == "fixed_views_and_goals" && c.passed)
+    );
 
     // 3. 自由パラメータ + 非等式 `goal p > 10` で特殊解 (2,0) が不成立でも誤った Refuted にせず Undetermined
     let (ineq, _) = compile_and_run_solve(
@@ -673,6 +681,24 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
     allow a.z = q;
     allow a.w = r;
   }
+  change c_disjoint_pin(a: Quad, p: Z, q: Z) {
+    allow a.x = p;
+    allow a.y = p;
+    allow a.z = q;
+    allow a.w = q + 1;
+  }
+  change c_only_pin(a: Quad, p: Z) {
+    allow a.x = 2 * p + 1;
+  }
+  change c_unreach_miss(a: Quad, p: Z) {
+    allow a.x = 2 * p;
+    goal p == a.y';
+  }
+  change c_uniq_miss(a: Quad, p: Z) {
+    allow a.x = 2 * p;
+    goal p == a.y';
+    goal p == 999;
+  }
 }"#,
         r#"archmap ZMap using ZSch {
   origin o1 observed via static_analysis @ "src/main.rs:1";
@@ -680,31 +706,33 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
 }"#,
     );
     let z_ctx = make_ctx(&z_ir, Some(&tmp.path), &ctrl);
+    let run_z = |ch: &str, assigns: Vec<(&str, Option<i64>)>| {
+        let wn = assigns
+            .into_iter()
+            .map(|(f, v)| WhyNotAssignment {
+                subject: "a1".to_owned(),
+                field: f.to_owned(),
+                value: v.map(|n| IrValue::Int(n.into())),
+                raw_repr: match v {
+                    Some(n) => format!("a1.{f}={n}"),
+                    None => format!("a1.{f}=missing"),
+                },
+            })
+            .collect();
+        compile_and_run_solve(
+            &z_ctx,
+            &SolveRequest {
+                change: ch.to_owned(),
+                snapshot: Some("s0".to_owned()),
+                why_not: wn,
+                ..SolveRequest::default()
+            },
+        )
+        .unwrap()
+    };
 
-    // 3a. F-3: a1.x=2,a1.y=5 -> a1.y=5 は allow 外だが goal p==q と goal a.y==5 は成立するので why_not_goal_violated は 0 件
-    let (ov_np, _) = compile_and_run_solve(
-        &z_ctx,
-        &SolveRequest {
-            change: "ZLaw.c_ov_nonparam".to_owned(),
-            snapshot: Some("s0".to_owned()),
-            why_not: vec![
-                WhyNotAssignment {
-                    subject: "a1".to_owned(),
-                    field: "x".to_owned(),
-                    value: Some(IrValue::Int(2.into())),
-                    raw_repr: "a1.x=2".to_owned(),
-                },
-                WhyNotAssignment {
-                    subject: "a1".to_owned(),
-                    field: "y".to_owned(),
-                    value: Some(IrValue::Int(5.into())),
-                    raw_repr: "a1.y=5".to_owned(),
-                },
-            ],
-            ..SolveRequest::default()
-        },
-    )
-    .unwrap();
+    // 3a. F-3: a1.x=2,a1.y=5 -> a1.y=5 は allow 外だが goal p==q と goal a.y'==5 は成立するので why_not_goal_violated は 0 件
+    let (ov_np, _) = run_z("ZLaw.c_ov_nonparam", vec![("x", Some(2)), ("y", Some(5))]);
     assert_eq!(ov_np.verdict, Verdict::Refuted);
     assert!(
         ov_np
@@ -722,30 +750,8 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
     );
     assert_valid(&ov_np);
 
-    // 3b. F-3: goal p == a.y もターゲットオーバーレイ値 a1.y=5 で連立され (p=5, q=-3) で goal 違反なし
-    let (ov_pr, _) = compile_and_run_solve(
-        &z_ctx,
-        &SolveRequest {
-            change: "ZLaw.c_ov_param_ref".to_owned(),
-            snapshot: Some("s0".to_owned()),
-            why_not: vec![
-                WhyNotAssignment {
-                    subject: "a1".to_owned(),
-                    field: "x".to_owned(),
-                    value: Some(IrValue::Int(2.into())),
-                    raw_repr: "a1.x=2".to_owned(),
-                },
-                WhyNotAssignment {
-                    subject: "a1".to_owned(),
-                    field: "y".to_owned(),
-                    value: Some(IrValue::Int(5.into())),
-                    raw_repr: "a1.y=5".to_owned(),
-                },
-            ],
-            ..SolveRequest::default()
-        },
-    )
-    .unwrap();
+    // 3b. F-3: goal p == a.y' もターゲットオーバーレイ値 a1.y=5 で連立され (p=5, q=-3) で goal 違反なし
+    let (ov_pr, _) = run_z("ZLaw.c_ov_param_ref", vec![("x", Some(2)), ("y", Some(5))]);
     assert_eq!(ov_pr.verdict, Verdict::Refuted);
     assert!(
         !ov_pr
@@ -758,21 +764,7 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
     assert_valid(&ov_pr);
 
     // 4a. F-4: allow 到達不能で param-dependent goal をスキップした場合、fixed_views_and_goals は passed=false
-    let (skip_res, skip_ev) = compile_and_run_solve(
-        &z_ctx,
-        &SolveRequest {
-            change: "ZLaw.c_skip_goal".to_owned(),
-            snapshot: Some("s0".to_owned()),
-            why_not: vec![WhyNotAssignment {
-                subject: "a1".to_owned(),
-                field: "x".to_owned(),
-                value: Some(IrValue::Int(3.into())),
-                raw_repr: "a1.x=3".to_owned(),
-            }],
-            ..SolveRequest::default()
-        },
-    )
-    .unwrap();
+    let (skip_res, skip_ev) = run_z("ZLaw.c_skip_goal", vec![("x", Some(3))]);
     assert_eq!(skip_res.verdict, Verdict::Refuted);
     assert!(
         skip_ev
@@ -891,4 +883,65 @@ fn wave2_review_regressions_q_invertible_discrete_overlay_skipped_and_pinned() {
         mp_f.detail
     );
     assert_valid(&mp_pin);
+
+    // 6a. R2-1: 別連結成分の pinned 同士が矛盾 (a1.z=0, a1.w=99) -> 整合する a1.y=0 を誤帰属せず a1.z=0, a1.w=99 を抽出
+    let (dj, _) = run_z("ZLaw.c_disjoint_pin", vec![("x", Some(0))]);
+    assert_eq!(dj.verdict, Verdict::Refuted);
+    let dj_f = dj
+        .findings
+        .iter()
+        .find(|f| f.code == "why_not_allow_out_of_scope")
+        .unwrap();
+    assert_eq!(
+        wire_field(&dj_f.detail, "pinned_unspecified_slots"),
+        Some(&WireJson::Arr(vec![
+            WireJson::Str("a1.z=0".to_owned()),
+            WireJson::Str("a1.w=99".to_owned()),
+        ])),
+        "disjoint pinned conflict must blame a1.z/a1.w, not a1.y: {:?}",
+        dj_f.detail
+    );
+
+    // 6b. R2-1: 非 allow スロットのみ指定時も未指定 allow baseline 矛盾 (a1.x=0) を pinned_unspecified_slots へ帰属
+    let (op, _) = run_z("ZLaw.c_only_pin", vec![("y", Some(5))]);
+    assert_eq!(op.verdict, Verdict::Refuted);
+    let op_f = op
+        .findings
+        .iter()
+        .find(|f| {
+            f.code == "why_not_allow_out_of_scope"
+                && wire_field(&f.detail, "reason")
+                    == Some(&WireJson::Str("algebraic_allow_unreachable".to_owned()))
+        })
+        .expect("expected algebraic_allow_unreachable for pinned baseline a1.x=0");
+    assert_eq!(
+        wire_field(&op_f.detail, "pinned_unspecified_slots"),
+        Some(&WireJson::Arr(vec![WireJson::Str("a1.x=0".to_owned())]))
+    );
+
+    // 7a. R2-2 シナリオ A: a1.y=missing があっても allow 像外 (a1.x=3) を短絡抑圧せず報告する
+    let (um, um_ev) = run_z("ZLaw.c_unreach_miss", vec![("x", Some(3)), ("y", None)]);
+    assert_eq!(um.verdict, Verdict::Refuted);
+    assert!(um.findings.iter().any(|f| {
+        f.code == "why_not_allow_out_of_scope"
+            && wire_field(&f.detail, "reason")
+                == Some(&WireJson::Str("algebraic_allow_unreachable".to_owned()))
+    }));
+    assert!(
+        um_ev
+            .applicability_checks
+            .iter()
+            .any(|c| c.name == "algebraic_allow_reachability" && c.passed)
+    );
+
+    // 7b. R2-2 シナリオ B: 一意解 p=1 確定時は a1.y=missing があっても別 goal (p == 999) 違反を抑圧しない
+    let (qm, _) = run_z("ZLaw.c_uniq_miss", vec![("x", Some(2)), ("y", None)]);
+    assert_eq!(qm.verdict, Verdict::Refuted);
+    assert!(
+        qm.findings
+            .iter()
+            .any(|f| f.code == "why_not_goal_violated"),
+        "unique-solution goal violation must not be suppressed by a1.y=missing: {:?}",
+        qm.findings
+    );
 }

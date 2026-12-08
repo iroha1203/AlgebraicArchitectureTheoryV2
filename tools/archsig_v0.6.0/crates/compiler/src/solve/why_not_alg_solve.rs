@@ -497,6 +497,7 @@ fn goal_index_of_label(label: &str) -> Option<usize> {
 pub(super) fn build_overlay_goals_and_invertibles(
     ctx: &CompileCtx<'_>,
     args: &WhyNotAlgArgs<'_>,
+    include_goals: bool,
 ) -> OverlayGoalLowerOutcome {
     let prob = args.prob;
     let allow_slot_keys: BTreeSet<(String, String)> = prob
@@ -530,22 +531,27 @@ pub(super) fn build_overlay_goals_and_invertibles(
     });
 
     if !has_non_allow_override {
-        let goal_eqs: Vec<PolyExpr> = prob
-            .equalities
-            .iter()
-            .filter(|c| {
-                goal_index_of_label(&c.label)
-                    .is_some_and(|gi| args.param_dependent_goal_indices.contains(&gi))
-            })
-            .map(|c| c.poly.clone())
-            .collect();
+        let goal_eqs: Vec<PolyExpr> = if include_goals {
+            prob.equalities
+                .iter()
+                .filter(|c| {
+                    goal_index_of_label(&c.label)
+                        .is_some_and(|gi| args.param_dependent_goal_indices.contains(&gi))
+                })
+                .map(|c| c.poly.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
         return OverlayGoalLowerOutcome::Ready {
             goal_eqs,
             invertibles: prob.invertibles.clone(),
         };
     }
 
-    if args.param_dependent_goal_indices.is_empty() && args.ch.invertible_exprs.is_empty() {
+    let need_goals = include_goals && !args.param_dependent_goal_indices.is_empty();
+    let need_invs = !args.ch.invertible_exprs.is_empty();
+    if !need_goals && !need_invs {
         return OverlayGoalLowerOutcome::Ready {
             goal_eqs: Vec::new(),
             invertibles: Vec::new(),
@@ -660,30 +666,32 @@ pub(super) fn build_overlay_goals_and_invertibles(
             post_overrides: &post_overrides,
             separate_pre_post: true,
         });
-        for &gi in args.param_dependent_goal_indices {
-            if let Some(gexpr) = args.ch.goal_exprs.get(gi) {
-                let mut acc = FormulaLowerAcc {
-                    ir: ctx.ir,
-                    snap_id: &prob.snapshot_id,
-                    snap,
-                    module_name: &args.ch.module,
-                    domain: &prob.domain,
-                    label_prefix: &format!("goal_{gi}_t{ti}"),
-                    locs: Vec::new(),
-                    entity_params: &entity_params,
-                    search_vars: &prob.search_vars,
-                    mutable_type_fields: &mutable_type_fields,
-                    tup,
-                    post_overrides: &post_overrides,
-                    separate_pre_post: true,
-                    equalities: &mut equalities,
-                    inequalities_le_zero: &mut inequalities_le_zero,
-                    missing_acc: &mut missing_acc,
-                };
-                if let Some(early) =
-                    lower_constraint_formula(gexpr, &goal_env, &mut acc, ctx.control, 0)
-                {
-                    return OverlayGoalLowerOutcome::Early(map_lower_early(early));
+        if need_goals {
+            for &gi in args.param_dependent_goal_indices {
+                if let Some(gexpr) = args.ch.goal_exprs.get(gi) {
+                    let mut acc = FormulaLowerAcc {
+                        ir: ctx.ir,
+                        snap_id: &prob.snapshot_id,
+                        snap,
+                        module_name: &args.ch.module,
+                        domain: &prob.domain,
+                        label_prefix: &format!("goal_{gi}_t{ti}"),
+                        locs: Vec::new(),
+                        entity_params: &entity_params,
+                        search_vars: &prob.search_vars,
+                        mutable_type_fields: &mutable_type_fields,
+                        tup,
+                        post_overrides: &post_overrides,
+                        separate_pre_post: true,
+                        equalities: &mut equalities,
+                        inequalities_le_zero: &mut inequalities_le_zero,
+                        missing_acc: &mut missing_acc,
+                    };
+                    if let Some(early) =
+                        lower_constraint_formula(gexpr, &goal_env, &mut acc, ctx.control, 0)
+                    {
+                        return OverlayGoalLowerOutcome::Early(map_lower_early(early));
+                    }
                 }
             }
         }
