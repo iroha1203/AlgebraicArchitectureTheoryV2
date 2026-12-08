@@ -654,5 +654,6 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentInd
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedPinValues
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedFixedPinNegative
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalSheafPolynomialChangeTransport
 
 /-! # Admissible rules and conditional changes with fixed identification -/
