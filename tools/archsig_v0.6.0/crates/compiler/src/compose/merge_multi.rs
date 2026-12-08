@@ -447,19 +447,46 @@ pub fn run_merge_triple_lift(
     }
 
     let mut directions = Vec::with_capacity(overlays.len());
+    let mut missing_override_keys: BTreeSet<(String, String, String)> = BTreeSet::new();
     for (hi, ov) in overlays.iter().enumerate() {
         let mut values = BTreeMap::new();
         for (slot_key, vname) in &slot_to_var {
             let b = base_point[vname].clone();
-            let diff = if let Some(val) = ov
-                .get_override_key(slot_key)
-                .and_then(archsig_ir::OverlayEntry::as_known)
-                && let Some(ty) = slot_tys.get(slot_key)
-                && let Some(lit) = scalar_from_typed_ir_value(val, ty, &domain)
-            {
-                sub_scalar(&lit, &b, &domain)
-            } else {
-                zero_lit_domain(&domain)
+            let diff = match ov.get_override_key(slot_key) {
+                Some(archsig_ir::OverlayEntry::Missing) => {
+                    missing_override_keys.insert((
+                        snap_id.clone(),
+                        slot_key.0.clone(),
+                        slot_key.1.clone(),
+                    ));
+                    zero_lit_domain(&domain)
+                }
+                Some(archsig_ir::OverlayEntry::Known(val)) => {
+                    if let Some(ty) = slot_tys.get(slot_key)
+                        && let Some(lit) = scalar_from_typed_ir_value(val, ty, &domain)
+                    {
+                        sub_scalar(&lit, &b, &domain)
+                    } else {
+                        return finalize_compose_undet(
+                            ctx,
+                            ComposeUndetArgs {
+                                canon,
+                                cache_key,
+                                backends,
+                                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                                code: UndeterminedCode::UnsupportedCoeffRing,
+                                detail: format!(
+                                    "overlay override `{}.{}` is not scalar in `{domain:?}`",
+                                    slot_key.0, slot_key.1
+                                ),
+                                locations: Vec::new(),
+                                next_actions: Vec::new(),
+                                inputs_doc,
+                            },
+                        );
+                    }
+                }
+                None => zero_lit_domain(&domain),
             };
             values.insert(vname.clone(), diff);
         }
@@ -467,6 +494,29 @@ pub fn run_merge_triple_lift(
             id: format!("pr_{hi}"),
             values,
         });
+    }
+    if !missing_override_keys.is_empty() {
+        let missing_slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+            ctx.ir,
+            &snap_id,
+            &missing_override_keys,
+        );
+        return crate::shigure_bridge::finalize_undetermined_outcome(
+            ctx,
+            cache_key,
+            crate::shigure_bridge::UndeterminedOutcomeArgs {
+                command: "compose",
+                canonical_args: canon,
+                code: UndeterminedCode::UnobservedDependency,
+                detail: "triple_lift merge overlay assigns missing to ambient slot(s)".to_owned(),
+                backends_used: backends,
+                scope_kind: ProofScopeKind::ExactAlgebraicModel,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        );
     }
 
     let mut prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh12Thm12Dot16]);

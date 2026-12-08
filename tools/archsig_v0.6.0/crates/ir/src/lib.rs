@@ -34,7 +34,7 @@ pub use envelope::{
 pub use error::{IrError, IrResult};
 pub use finding_detail::validate_finding_detail;
 pub use json_wire::{WireJson, WireJsonExt, WireJsonObject, parse_wire_json};
-pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr};
+pub use lower::{lower_bundle, lower_bundle_with_cache, lower_value_expr, try_lower_value_expr};
 pub use model::{
     CandidateFamily, CechCover, CechSimplex, ChangeModel, ConstraintSystem, CorrespondenceModel,
     DependencyGraph, ExprClass, FieldState, IrAliasCandidate, IrAllowRule, IrCandidate, IrChange,

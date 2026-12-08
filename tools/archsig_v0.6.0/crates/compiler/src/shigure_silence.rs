@@ -229,30 +229,62 @@ pub(crate) fn missing_slot_labels(missing_slots: &[MissingSlot]) -> Vec<String> 
 /// `detail` 文面からガード付き操作名リストを抽出する（`[a, b]` または `` `a` `` 形式に対応）。
 fn extract_guarded_ops_from_detail(detail: &str) -> Vec<String> {
     let mut ops = Vec::new();
-    if let Some((_, rest)) = detail.split_once("guarded operations [")
-        && let Some((inside, _)) = rest.split_once(']')
-    {
-        for part in inside.split(',') {
-            let trimmed = part.trim();
-            if !trimmed.is_empty() {
-                ops.push(trimmed.to_owned());
+    for marker in ["guarded operations [", "guarded operation(s) ["] {
+        if let Some((_, rest)) = detail.split_once(marker)
+            && let Some((inside, _)) = rest.split_once(']')
+        {
+            for part in inside.split(',') {
+                let trimmed = part.trim();
+                if !trimmed.is_empty() {
+                    ops.push(trimmed.to_owned());
+                }
             }
         }
     }
-    if ops.is_empty()
-        && let Some((_, rest)) = detail.split_once('`')
-        && let Some((inside, _)) = rest.split_once('`')
-    {
-        for part in inside.split(',') {
-            let trimmed = part.trim();
-            if !trimmed.is_empty() {
-                ops.push(trimmed.to_owned());
+    if ops.is_empty() {
+        let mut rest = detail;
+        while let Some((_, after_open)) = rest.split_once('`') {
+            let Some((inside, after_close)) = after_open.split_once('`') else {
+                break;
+            };
+            rest = after_close;
+            for part in inside.split(',') {
+                let trimmed = part.trim();
+                if !trimmed.is_empty() && !matches!(trimmed, "when" | "operation" | "tla") {
+                    ops.push(trimmed.to_owned());
+                }
             }
         }
     }
     ops.sort();
     ops.dedup();
     ops
+}
+
+/// `UnifiedIr` に実在するガード付き操作の `op.qname` のみを受理して抽出し、一致なし時は IR 全件へフォールバックする。
+fn extract_guarded_ops_from_detail_for_ir(ir: &UnifiedIr, detail: &str) -> Vec<String> {
+    let raw = extract_guarded_ops_from_detail(detail);
+    let mut matched = Vec::new();
+    for cand in raw {
+        if let Some(op) = ir.operation_system.operations.get(&cand)
+            && op.is_guarded
+        {
+            matched.push(op.qname.clone());
+            continue;
+        }
+        for op in ir.operation_system.operations.values() {
+            if op.is_guarded && (op.name == cand || op.qname.ends_with(&format!(".{cand}"))) {
+                matched.push(op.qname.clone());
+            }
+        }
+    }
+    matched.sort();
+    matched.dedup();
+    if matched.is_empty() {
+        collect_ir_guarded_operations(ir)
+    } else {
+        matched
+    }
 }
 
 fn collect_ir_guarded_operations(ir: &UnifiedIr) -> Vec<String> {
@@ -471,7 +503,7 @@ pub fn finalize_undetermined_outcome(
     args: UndeterminedOutcomeArgs<'_>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     if args.code == UndeterminedCode::GuardedOperationRequiresModelCheck {
-        let extracted = extract_guarded_ops_from_detail(&args.detail);
+        let extracted = extract_guarded_ops_from_detail_for_ir(ctx.ir, &args.detail);
         return finalize_guarded_undetermined_outcome(ctx, cache_key, args, extracted, None);
     }
     let eff_actions = if !args.next_actions.is_empty() {

@@ -58,6 +58,16 @@ impl<'a> Parser<'a> {
         res
     }
 
+    pub(crate) fn check_chain_depth(&self, chain_steps: usize) -> LangResult<()> {
+        if self.depth.saturating_add(chain_steps) >= MAX_NESTING_DEPTH {
+            return Err(self.err_here(
+                "nesting_depth_exceeded",
+                format!("nesting depth exceeds maximum allowed ({MAX_NESTING_DEPTH})"),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn pos(&self) -> usize {
         self.pos
     }

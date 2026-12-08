@@ -98,6 +98,28 @@ fn s3_parser_rejects_350_deep_parens_exprs_types_patterns_and_values_with_span()
     );
     let f7 = SourceFile::new(6, "deep_val.archmap", deep_val_map);
     assert_depth_err(parse_archmap_file(&f7), "350 nested value");
+
+    // 8. 350 段の左結合連鎖（`and` / `+` / `*` / `.x`）もパーサ上限で位置付き拒否される
+    let deep_and_law = format!(
+        "law L using S {{\n  invariant required ok() {{ true{} }}\n}}\n",
+        " and true".repeat(depth),
+    );
+    let f8 = SourceFile::new(7, "deep_and.law", deep_and_law);
+    assert_depth_err(parse_law_file(&f8), "350 left-assoc and");
+
+    let deep_add_law = format!(
+        "law L using S {{\n  invariant required ok() {{ (0{}) == 0 }}\n}}\n",
+        " + 1".repeat(depth),
+    );
+    let f9 = SourceFile::new(8, "deep_add.law", deep_add_law);
+    assert_depth_err(parse_law_file(&f9), "350 left-assoc add");
+
+    let deep_postfix_law = format!(
+        "law L using S {{\n  invariant required ok(e: E) {{ e{} == true }}\n}}\n",
+        ".x".repeat(depth),
+    );
+    let f10 = SourceFile::new(9, "deep_postfix.law", deep_postfix_law);
+    assert_depth_err(parse_law_file(&f10), "350 postfix chain");
 }
 
 #[test]
@@ -145,6 +167,9 @@ fn s3_type_checker_guards_synthetic_deep_expr_type_pattern_and_value_asts() {
         check_expr(&expr, Some(&ResolvedType::Bool), &mut env, &files),
         "synthetic check_expr 200",
     );
+    // 合成深層 Expr をフォーマッタへ渡してもスタックオーバーフローせず整形できる
+    let formatted = archsig_lang::fmt::expr::format_expr(&expr);
+    assert!(formatted.contains("true"));
 
     // 2. 合成深層 TypeExpr (200 段の Option<...>)
     let mut te = TypeExpr {

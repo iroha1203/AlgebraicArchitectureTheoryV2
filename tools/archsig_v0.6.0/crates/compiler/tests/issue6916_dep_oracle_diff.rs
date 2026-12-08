@@ -354,12 +354,13 @@ fn independent_eval_snap_consistent(ir: &UnifiedIr, snap_id: &str, target: &str)
 }
 
 /// P-11 独立意味錐オラクル: `v1` と `v2` の差分スカラー座標集合 `delta` と、各 subject の不変条件が
-/// 実際に意味依存する座標（単一座標の `{v1, v2}` 摂動で真偽が変わる座標）から BFS で意味無効化錐を構成する。
-fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
+/// 実際に意味依存する全スカラー座標（未変更座標を含む単一座標摂動で真偽が変わる座標）から
+/// BFS で意味無効化錐を構成する。戻り値は `(delta, semantic_cone)`。
+fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let v1 = &ir.object_model.snapshots["v1"];
     let v2 = &ir.object_model.snapshots["v2"];
     let mut delta: BTreeSet<String> = BTreeSet::new();
-    let mut v2_vals: BTreeMap<(String, String), IrValue> = BTreeMap::new();
+    let mut scalar_coords: BTreeMap<(String, String), (IrValue, IrValue)> = BTreeMap::new();
 
     for (sid, s1) in &v1.subjects {
         for (fname, f1) in &s1.fields {
@@ -380,7 +381,8 @@ fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
                 if let Some(FieldState::Known { value: val2, .. }) =
                     v2.subjects.get(sid).and_then(|s| s.fields.get(fname))
                 {
-                    v2_vals.insert((sid.clone(), fname.clone()), val2.clone());
+                    scalar_coords
+                        .insert((sid.clone(), fname.clone()), (val1.clone(), val2.clone()));
                     if !values_equal(val1, val2) {
                         delta.insert(format!("{sid}.{fname}"));
                     }
@@ -411,15 +413,29 @@ fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
         };
         let base_ok = eval_with(SnapshotOverlay::for_snapshot("v1"));
         let mut supp = BTreeSet::new();
-        for ((csid, cfname), val2) in &v2_vals {
+        for ((csid, cfname), (val1, val2)) in &scalar_coords {
             let coord = format!("{csid}.{cfname}");
-            if !delta.contains(&coord) {
-                continue;
+            let mut probes: Vec<IrValue> = Vec::new();
+            if !values_equal(val1, val2) {
+                probes.push(val2.clone());
             }
-            let mut ov = SnapshotOverlay::for_snapshot("v1");
-            ov.insert_known((csid.clone(), cfname.clone()), val2.clone());
-            if eval_with(ov) != base_ok {
-                supp.insert(coord);
+            match val1 {
+                // `±1000` 摂動は小領域タグ/モード値（0..3）との偶発一致（死んだガード枝の偽活性化）を避けつつ、
+                // 活性な等式ガードの破壊と活性な不等式の反転を独立に検出する。
+                IrValue::Int(n) => {
+                    probes.push(IrValue::Int(n + 1000));
+                    probes.push(IrValue::Int(n - 1000));
+                }
+                IrValue::Bool(b) => probes.push(IrValue::Bool(!b)),
+                _ => {}
+            }
+            for probe in probes {
+                let mut ov = SnapshotOverlay::for_snapshot("v1");
+                ov.insert_known((csid.clone(), cfname.clone()), probe);
+                if eval_with(ov) != base_ok {
+                    supp.insert(coord);
+                    break;
+                }
             }
         }
         if !supp.is_empty() {
@@ -428,7 +444,7 @@ fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
     }
 
     let mut cone = delta.clone();
-    let mut q: VecDeque<String> = delta.into_iter().collect();
+    let mut q: VecDeque<String> = delta.iter().cloned().collect();
     while let Some(cur) = q.pop_front() {
         for supp in &supports {
             if supp.contains(&cur) {
@@ -440,7 +456,7 @@ fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
             }
         }
     }
-    cone
+    (delta, cone)
 }
 
 struct DiffSnapState {
@@ -554,6 +570,7 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
     // 160 triage cases + 160 diff cases = 320 deterministic scenarios across all 12 invariant shapes.
     let mut triage_checked = 0usize;
     let mut diff_checked = 0usize;
+    let mut nontrivial_sem_cone_cases = 0usize;
 
     for case_idx in 0..325usize {
         let shape = SHAPES[case_idx % SHAPES.len()];
@@ -710,7 +727,10 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
 
             let indep_before = independent_eval_snap_consistent(&ir, "v1", target);
             let indep_after = independent_eval_snap_consistent(&ir, "v2", target);
-            let sem_cone = independent_semantic_cone(&ir, target);
+            let (sem_delta, sem_cone) = independent_semantic_cone(&ir, target);
+            if sem_cone.len() > sem_delta.len() {
+                nontrivial_sem_cone_cases += 1;
+            }
 
             if let (Some(rp), Some(ro)) = (rev_obj(&ev_p), rev_obj(&ev_o)) {
                 assert_eq!(
@@ -754,6 +774,10 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
     }
 
     assert_eq!(triage_checked + diff_checked, 325);
+    assert!(
+        nontrivial_sem_cone_cases > 0,
+        "independent_semantic_cone must exercise non-trivial BFS propagation beyond delta"
+    );
 }
 
 #[test]

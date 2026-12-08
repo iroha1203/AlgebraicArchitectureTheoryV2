@@ -159,22 +159,26 @@ impl SnapshotOverlay {
         subject_id: &str,
         field_name: &str,
     ) -> OverlayFieldState<'a> {
-        if let Some(entry) = self.get_override(subject_id, field_name) {
-            return match entry {
-                OverlayEntry::Known(v) => OverlayFieldState::OverrideKnown(v),
-                OverlayEntry::Missing => OverlayFieldState::OverrideMissing,
-            };
-        }
         let Some(snap) = ir.object_model.snapshots.get(snapshot_id) else {
             return OverlayFieldState::SnapshotMissing;
         };
         let Some(subj) = snap.subjects.get(subject_id) else {
             return OverlayFieldState::SubjectMissing;
         };
-        match subj.fields.get(field_name) {
-            Some(FieldState::Known { value, .. }) => OverlayFieldState::BaselineKnown(value),
-            Some(FieldState::Missing { .. }) => OverlayFieldState::BaselineMissing,
-            None => OverlayFieldState::FieldMissing,
+        let Some(base_field) = subj.fields.get(field_name) else {
+            return OverlayFieldState::FieldMissing;
+        };
+        let applies =
+            self.snapshot_id.is_none() || self.snapshot_id.as_deref() == Some(snapshot_id);
+        if applies && let Some(entry) = self.get_override(subject_id, field_name) {
+            return match entry {
+                OverlayEntry::Known(v) => OverlayFieldState::OverrideKnown(v),
+                OverlayEntry::Missing => OverlayFieldState::OverrideMissing,
+            };
+        }
+        match base_field {
+            FieldState::Known { value, .. } => OverlayFieldState::BaselineKnown(value),
+            FieldState::Missing { .. } => OverlayFieldState::BaselineMissing,
         }
     }
 }

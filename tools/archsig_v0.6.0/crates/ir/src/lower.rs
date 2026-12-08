@@ -1,7 +1,7 @@
 //! `CheckedBundle` → `UnifiedIr` 低下（Lowering）と正規 SHA-256 ダイジェスト算出（`computations.md §1`）。
 
 use crate::dep_graph::{DepGraphInputs, build_cech_cover, build_dependency_graph};
-use crate::error::IrResult;
+use crate::error::{IrError, IrResult};
 use crate::ir_digest::compute_ir_digest;
 use crate::lower_laws::{
     expand_view_supports, lower_change_model, lower_correspondence_model, lower_exposes,
@@ -224,7 +224,7 @@ fn build_object_model(
                         fact_cache,
                         source_cache,
                     )?;
-                    let state = match lower_value_expr(&mf.value) {
+                    let state = match try_lower_value_expr(&mf.value)? {
                         Some(value) => FieldState::Known {
                             value,
                             ty: mf.ty.clone(),
@@ -366,7 +366,7 @@ fn build_candidate_family(
                 snapshot: sid.clone(),
                 subject: mc.subject.clone(),
                 field: mc.field.clone(),
-                value: lower_value_expr(&mc.value),
+                value: try_lower_value_expr(&mc.value)?,
                 provenance: prov,
                 from_snapshot: mc.from_snapshot.clone(),
                 raw: mc.clone(),
@@ -432,86 +432,115 @@ fn build_candidate_family(
 }
 
 /// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する。
-pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
+/// 深さ上限超過時は `Missing` と混同せず `IrError::invalid("nesting_depth_exceeded", ...)` を返す。
+pub fn try_lower_value_expr(val: &ValueExpr) -> IrResult<Option<IrValue>> {
     lower_value_expr_depth(val, 0)
 }
 
-fn lower_value_expr_depth(val: &ValueExpr, depth: usize) -> Option<IrValue> {
+/// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する（互換ラッパ）。
+pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
+    try_lower_value_expr(val).ok().flatten()
+}
+
+fn lower_value_expr_depth(val: &ValueExpr, depth: usize) -> IrResult<Option<IrValue>> {
     if depth >= archsig_lang::parser::MAX_NESTING_DEPTH {
-        return None;
+        return Err(IrError::invalid(
+            "nesting_depth_exceeded",
+            format!(
+                "value expression nesting depth exceeds maximum allowed ({})",
+                archsig_lang::parser::MAX_NESTING_DEPTH
+            ),
+        ));
     }
     archsig_common::maybe_grow_stack(|| lower_value_expr_depth_inner(val, depth))
 }
 
-fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> Option<IrValue> {
+fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Option<IrValue>> {
     match &val.kind {
-        ValueExprKind::Missing => None,
-        ValueExprKind::Unit => Some(IrValue::Unit),
-        ValueExprKind::Bool(b) => Some(IrValue::Bool(*b)),
-        ValueExprKind::String(s) => Some(IrValue::Str(s.clone())),
-        ValueExprKind::Int(n) => Some(IrValue::Int(n.clone())),
-        ValueExprKind::Rat { num, den } => Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))),
-        ValueExprKind::Fp(fp) => Some(IrValue::Fp {
+        ValueExprKind::Missing => Ok(None),
+        ValueExprKind::Unit => Ok(Some(IrValue::Unit)),
+        ValueExprKind::Bool(b) => Ok(Some(IrValue::Bool(*b))),
+        ValueExprKind::String(s) => Ok(Some(IrValue::Str(s.clone()))),
+        ValueExprKind::Int(n) => Ok(Some(IrValue::Int(n.clone()))),
+        ValueExprKind::Rat { num, den } => {
+            Ok(Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))))
+        }
+        ValueExprKind::Fp(fp) => Ok(Some(IrValue::Fp {
             value: fp.value.clone(),
             modulus: fp.modulus.clone(),
-        }),
-        ValueExprKind::SnapRef { snapshot, subject } => Some(IrValue::SubjectRef {
+        })),
+        ValueExprKind::SnapRef { snapshot, subject } => Ok(Some(IrValue::SubjectRef {
             snapshot: snapshot.clone(),
             subject: subject.clone(),
-        }),
-        ValueExprKind::Ident(s) => Some(IrValue::Ident(s.clone())),
-        ValueExprKind::None => Some(IrValue::None),
+        })),
+        ValueExprKind::Ident(s) => Ok(Some(IrValue::Ident(s.clone()))),
+        ValueExprKind::None => Ok(Some(IrValue::None)),
         ValueExprKind::Some(inner) => {
-            lower_value_expr_depth(inner, depth + 1).map(|v| IrValue::Some(Box::new(v)))
+            Ok(lower_value_expr_depth(inner, depth + 1)?.map(|v| IrValue::Some(Box::new(v))))
         }
         ValueExprKind::Annotated { expr, .. } => lower_value_expr_depth(expr, depth + 1),
         ValueExprKind::Tuple(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(lower_value_expr_depth(item, depth + 1)?);
+                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+                    return Ok(None);
+                };
+                out.push(v);
             }
-            Some(IrValue::Tuple(out))
+            Ok(Some(IrValue::Tuple(out)))
         }
         ValueExprKind::List(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(lower_value_expr_depth(item, depth + 1)?);
+                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+                    return Ok(None);
+                };
+                out.push(v);
             }
-            Some(IrValue::List(out))
+            Ok(Some(IrValue::List(out)))
         }
         ValueExprKind::Set(items) => {
             let mut vals = Vec::with_capacity(items.len());
             for item in items {
-                vals.push(lower_value_expr_depth(item, depth + 1)?);
+                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+                    return Ok(None);
+                };
+                vals.push(v);
             }
             vals.sort();
             vals.dedup();
-            Some(IrValue::Set(vals))
+            Ok(Some(IrValue::Set(vals)))
         }
         ValueExprKind::Map(entries) => {
             let mut pairs = Vec::with_capacity(entries.len());
             for (k, v) in entries {
-                pairs.push((
-                    lower_value_expr_depth(k, depth + 1)?,
-                    lower_value_expr_depth(v, depth + 1)?,
-                ));
+                let Some(lk) = lower_value_expr_depth(k, depth + 1)? else {
+                    return Ok(None);
+                };
+                let Some(lv) = lower_value_expr_depth(v, depth + 1)? else {
+                    return Ok(None);
+                };
+                pairs.push((lk, lv));
             }
             pairs.sort();
-            Some(IrValue::Map(pairs))
+            Ok(Some(IrValue::Map(pairs)))
         }
         ValueExprKind::Ctor { path, args } => {
             let mut out = Vec::with_capacity(args.len());
             for a in args {
-                out.push(lower_value_expr_depth(a, depth + 1)?);
+                let Some(v) = lower_value_expr_depth(a, depth + 1)? else {
+                    return Ok(None);
+                };
+                out.push(v);
             }
-            Some(IrValue::Ctor {
+            Ok(Some(IrValue::Ctor {
                 path: path.joined(),
                 args: out,
-            })
+            }))
         }
-        ValueExprKind::Fn { params, body } => Some(IrValue::Fn {
+        ValueExprKind::Fn { params, body } => Ok(Some(IrValue::Fn {
             params: params.iter().map(|p| p.name.clone()).collect(),
             body_repr: format_expr(body),
-        }),
+        })),
     }
 }
