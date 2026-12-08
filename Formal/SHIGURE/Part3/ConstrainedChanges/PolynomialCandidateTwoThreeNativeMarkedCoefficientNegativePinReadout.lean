@@ -1,6 +1,6 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeNativeMarkedCoefficientNegativePins
 
-/-! # Actual D(3) pinned values of the two fixed names -/
+/-! # Original and replacement values of the same fixed name on D(3) -/
 
 noncomputable section
 
