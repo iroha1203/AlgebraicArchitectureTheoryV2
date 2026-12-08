@@ -2,13 +2,13 @@
 
 mod common;
 
-use common::compile_inline;
 use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_compiler::{
     CompileCtx, PlanObsMode, PlanObsRequest, VerifyRequest, compile_and_run_plan_obs,
     compile_and_run_verify,
 };
-use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use archsig_ir::{BackendKind, SourceFreshness, UndeterminedCode, UnifiedIr, Verdict};
+use common::compile_inline;
 use std::path::Path;
 
 fn run_closed(
@@ -261,16 +261,24 @@ archmap M using S {
 "#;
     let ir = compile_inline(schema, law, map);
 
-    // Control probe that triggers SIGINT on the first FiniteIteration checkpoint
-    // inside `collect_finite_slot_domains` / `enumerate_completion_assignments`
-    let make_fin_ctrl = || {
-        Control::new(|cp| match cp {
-            Checkpoint::FiniteIteration => Some(Signal::Int),
-            _ => None,
+    // Control probe that triggers SIGINT at the N-th FiniteIteration checkpoint
+    // (`trigger_at = 1` for `plan-obs` -> `collect_finite_slot_domains`;
+    // `trigger_at = 4` for `verify` -> passes `evaluate_invariants` + `partial_lower` slot scan,
+    // entering `build_verify_quantifier_spec`)
+    let make_fin_ctrl = |trigger_at: usize| {
+        let mut seen = 0usize;
+        Control::new(move |cp| {
+            if matches!(cp, Checkpoint::FiniteIteration) {
+                seen += 1;
+                if seen >= trigger_at {
+                    return Some(Signal::Int);
+                }
+            }
+            None
         })
     };
 
-    let ctrl_po = make_fin_ctrl();
+    let ctrl_po = make_fin_ctrl(1);
     let ctx_po = CompileCtx {
         ir: &ir,
         state_dir: None::<&Path>,
@@ -291,8 +299,16 @@ archmap M using S {
     .expect("plan-obs interrupted inside partial_quantifier must return Ok envelope, not exit 65");
     assert_eq!(env_po.verdict, Verdict::Interrupted);
     assert_eq!(env_po.exit_code, 130);
+    assert!(
+        env_po
+            .proof_scope
+            .as_ref()
+            .unwrap()
+            .backends_used
+            .contains(&BackendKind::Partial)
+    );
 
-    let ctrl_v = make_fin_ctrl();
+    let ctrl_v = make_fin_ctrl(4);
     let ctx_v = CompileCtx {
         ir: &ir,
         state_dir: None::<&Path>,
@@ -312,4 +328,14 @@ archmap M using S {
     .expect("verify interrupted inside partial_lower must return Ok envelope");
     assert_eq!(env_v.verdict, Verdict::Interrupted);
     assert_eq!(env_v.exit_code, 130);
+    assert!(
+        env_v
+            .proof_scope
+            .as_ref()
+            .unwrap()
+            .backends_used
+            .contains(&BackendKind::Partial),
+        "expected verify interrupt inside partial_lower/partial_quantifier, got {:?}",
+        env_v.proof_scope
+    );
 }
