@@ -8,8 +8,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextMod
 
 Admission uses the native isomorphism class of the prescribed collapse.
 The complete commuting square of an original marked comparison transports
-admission along that class. The source endpoint fiber adds the original
-signed identification with its independently fixed target.
+admission along that class. An admission test on the source object alone
+would also admit the lawful identity diagram with the same source, so the
+choice of generator is essential. The source endpoint fiber adds the
+original signed identification with its independently fixed target.
 -/
 
 noncomputable section
