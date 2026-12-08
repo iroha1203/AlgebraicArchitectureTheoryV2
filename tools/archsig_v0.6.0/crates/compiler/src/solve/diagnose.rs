@@ -82,12 +82,25 @@ pub(crate) fn diagnose_refuted(
         return Ok(DiagnoseOutcome::Interrupted { signal, detail });
     }
 
-    // 3. `--diagnose` 指定時は `lift` と `artin` による高次/接障害診断も実行
-    if input.explicit_diagnose
-        && let Err(EvalError::Interrupted { signal, detail }) =
+    // 3. `--diagnose` 指定時は `lift` と `artin` による高次/接障害診断および反復塔 lim1 診断を実行
+    if input.explicit_diagnose {
+        if let Err(EvalError::Interrupted { signal, detail }) =
             run_lift_and_artin_diagnosis(ctx, &input, &prov, &mut out)
-    {
-        return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+        {
+            return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+        }
+        if let Err(EvalError::Interrupted { signal, detail }) =
+            crate::solve::tower_diag::append_tower_lim1_diagnostics(
+                ctx,
+                input.prob,
+                true,
+                &mut out.backends,
+                &mut out.findings,
+                &mut out.certificates,
+            )
+        {
+            return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+        }
     }
 
     Ok(DiagnoseOutcome::Done(out))

@@ -79,6 +79,8 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 - **`lock_stale` (exit `65`) / `lock` exit `1`**: Inspect changes via `archsig status --freshness` and `diff --impact`; run `lock --relocate` for pure line shifts or `lock --rehash` after verifying edited source excerpts.
 - **`ambiguous_default_snapshot` (exit `64`)**: Pass `--snapshot <ID>` or declare `default_snapshot <ID>;` inside `archsig.workspace`.
 - **`stale_handle` (exit `65`)**: Re-run computation after editing input DSL files instead of reusing invalidated handle IDs.
+- **`tower_lim1_obstruction` (`compose --migrate` exit `1` / `solve --diagnose` diagnostic)**: Every finite prefix is solvable, yet non-unimodular backward transitions prevent a consistent global extension across the entire chain. Review transition factors or boundary compensation rules.
+- **IR subgraph DAG cache (`.archsig/cache/subgraph/`)**: Reuses verified per-patch summaries after localized edits while preserving 1-byte exact identity of `stdout` and `evidence.json` against `--no-cache`.
 
 ## 5. EN / JA Quick Glossary
 
