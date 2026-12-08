@@ -536,5 +536,11 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCompositionAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathNativeComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHigherPastingExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeChain
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeAmbient
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
