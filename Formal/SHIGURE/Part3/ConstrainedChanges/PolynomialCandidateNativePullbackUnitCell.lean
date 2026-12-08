@@ -1,5 +1,5 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativeDescentCore
-import Formal.SHIGURE.Part3.ConstrainedChanges.NativeDecoratedCoefficientTransport
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCoefficientUnitReadout
 
 /-! # The actual scheme coefficient unit on whole polynomial diagrams -/
 
@@ -14,20 +14,6 @@ open NativeDecoratedTransport
 open scoped CategoryTheory.Pseudofunctor.StrongTrans
 
 private abbrev poly := LocallyFreePolynomialModels.schemeCoefficientFamily
-
-private theorem totalCoefficientUnit_hom
-    {D : Type d} [Category.{hd} D] {J : Type j} [Category.{hj} J]
-    (G : CoefficientTheoryFamily.{d,j,hd,hj,hc,c} D J) (R : D)
-    (a : TotalCategory (G.obj ⟨R⟩)) :
-    (Cat.Hom.toNatIso ((totalCoefficientFamily G).mapId ⟨R⟩)).hom.app a =
-      (ι (G.obj ⟨R⟩) a.base).map ((G.coefficientUnit R a.base).hom.app a.fiber) := by
-  let p := map_id_eq (G.obj ⟨R⟩)
-  change ((totalHomMap _ _).map (G.mapId ⟨R⟩).hom).app a ≫
-      (eqToHom (congrArg Functor.toCatHom p)).toNatTrans.app a = _
-  rw [Cat.eqToHom_app, eqToHom_refl]
-  let h := (ι (G.obj ⟨R⟩) a.base).map ((G.coefficientUnit R a.base).hom.app a.fiber)
-  change h ≫ 𝟙 _ = h
-  exact Category.comp_id h
 
 /-- The scheme coefficient unit is the native total modification on all
 locally free models and every original theory-changing arrow. -/

@@ -25,7 +25,7 @@ def independentPulledExecutionIso :
   Functor.isoWhiskerLeft (PolynomialCandidateCommonShape.executionOfEq same.symm).functor
     (A.pullbackOriginalExecutionIso f law)
 
-/-- The original basis in any fixed theory fiber changes only by the given
+/-- The original bounded model in each theory fiber is transported along the given
 bounded-pullback object equality. -/
 theorem boundedPullbackVertexIso_eqToIso {X Y : Scheme.{u}}
     (g : Y ⟶ X) {B : PolynomialTheory.{u}} {n : B.obj.signature.SortType → ℕ}

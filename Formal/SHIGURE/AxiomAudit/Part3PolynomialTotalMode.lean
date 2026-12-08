@@ -5,6 +5,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeDescent
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeOriginalExamples
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialModeContexts
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalOriginalExamples
+import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalSheafPolynomialChangeTransport
 
 /-! # Standard-axiom audit of whole polynomial mode, framed naturality and original bounded descent -/
 
@@ -101,7 +104,20 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_square,
   SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_unit,
   SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_scheme_tower,
-  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_comparison
+  SHIGURE.PolynomialRealizations.polynomialChosenModeContextChange_comparison,
+  SHIGURE.PolynomialRealizations.TotalComparisons.MixedChange,
+  SHIGURE.PolynomialRealizations.TotalComparisons.MixedChange.toArrow,
+  SHIGURE.PolynomialRealizations.TotalComparisons.MixedChange.ofArrow,
+  SHIGURE.PolynomialRealizations.TotalComparisons.MixedChange.toArrow_onSort,
+  SHIGURE.PolynomialRealizations.TotalComparisons.MixedGroupoid,
+  SHIGURE.PolynomialRealizations.TotalComparisons.mixedEquivalence,
+  SHIGURE.PolynomialRealizations.TotalComparisons.mixedComparisonEquiv,
+  SHIGURE.PolynomialRealizations.TotalComparisons.OriginalExamples.originalCollapse,
+  SHIGURE.PolynomialRealizations.TotalComparisons.OriginalExamples.originalCollapse_arrow,
+  SHIGURE.PolynomialRealizations.TotalComparisons.OriginalExamples.originalCollapse_state_not_injective,
+  SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientFamily,
+  SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientEvaluation,
+  SHIGURE.PolynomialRealizations.TotalComparisons.originalContextComparison
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode

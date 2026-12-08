@@ -29,11 +29,13 @@ def pullFreeColumn {X Y : Scheme.{u}} (g : Y ⟶ X) {n : ℕ} {M : X.Modules}
     Marked.freeModuleSheaf Y n ⟶ (Scheme.Modules.pullback g).obj M :=
   (freeModuleSheafPullbackIso g n).inv ≫ (Scheme.Modules.pullback g).map p
 
+/-- Pulling an original column followed by a module map preserves their composition. -/
 theorem pullFreeColumn_comp {X Y : Scheme.{u}} (g : Y ⟶ X) {n : ℕ} {M N : X.Modules}
     (p : Marked.freeModuleSheaf X n ⟶ M) (h : M ⟶ N) :
     pullFreeColumn g (p ≫ h) = pullFreeColumn g p ≫ (Scheme.Modules.pullback g).map h := by
   simp only [pullFreeColumn, Functor.map_comp, Category.assoc]
 
+/-- Pulling the forward map of a free frame gives the forward map of the pulled frame. -/
 theorem pullFreeColumn_frame_hom {X Y : Scheme.{u}} (g : Y ⟶ X) {n : ℕ} {M : X.Modules}
     (p : Marked.freeModuleSheaf X n ≅ M) :
     pullFreeColumn g p.hom = (pullFreeFrame g p).hom := rfl

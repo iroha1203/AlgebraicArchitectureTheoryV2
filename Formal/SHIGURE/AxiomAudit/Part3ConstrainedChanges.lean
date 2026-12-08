@@ -452,6 +452,7 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentPul
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedPullbackExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateNativePullbackUnitCell
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateTwoThreeNativeCoefficient
+import Formal.SHIGURE.Part3.ConstrainedChanges.NativeCoefficientUnitReadout
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3227,7 +3228,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.nativePolynomialPullbackUnit,
   SHIGURE.ConstrainedChanges.nativePolynomialPullbackUnit_hom,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.twoThreeOriginalExecution_coefficient,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.twoThreeOriginalFixedPin_coefficient
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.twoThreeOriginalFixedPin_coefficient,
+  SHIGURE.ConstrainedChanges.NativeDecoratedTransport.totalCoefficientUnit_hom
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
