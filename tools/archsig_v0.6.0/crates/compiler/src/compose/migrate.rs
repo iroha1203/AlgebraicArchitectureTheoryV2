@@ -98,6 +98,7 @@ pub fn run_migrate(
     let mut phases: Vec<(String, u64)> = Vec::new();
     let mut bridges = Vec::new();
     let mut steps = Vec::new();
+    let mut has_explicit_after = false;
     for cl in &mig.clauses {
         match cl {
             IrMigrationClause::Phase { id, resource, .. } => {
@@ -114,8 +115,12 @@ pub fn run_migrate(
                 to_phase,
                 cost,
                 width,
+                after,
                 ..
             } => {
+                if !after.is_empty() {
+                    has_explicit_after = true;
+                }
                 steps.push((
                     id.clone(),
                     from_phase.clone(),
@@ -127,6 +132,11 @@ pub fn run_migrate(
             _ => {}
         }
     }
+
+    let has_directed_steps = steps
+        .iter()
+        .any(|(_, from_o, to_o, _, _)| from_o.is_some() && to_o.is_some());
+    let _ = has_explicit_after;
 
     // 1. NamedBridgesSpec 構成
     let named_bridges = if !bridges.is_empty() {
@@ -503,31 +513,34 @@ pub fn run_migrate(
     let mut findings = Vec::new();
     let mut checks = Vec::new();
     if all_steps_width_excluded && !proto_refuted {
+        let excluded_list: Vec<String> = width_excluded_steps.iter().cloned().collect();
+        let mw = mig.max_concurrent_changes.unwrap_or(0);
         findings.push(Finding {
             id: "f_mig_width_limit".to_owned(),
             kind: FindingKind::Obstruction,
             severity: Severity::Blocking,
             code: "migrate_migration_plan_refuted".to_owned(),
             title: format!(
-                "migration `{}` has no admissible steps within max_concurrent_changes={}",
-                mig.qname,
-                mig.max_concurrent_changes.unwrap_or(0)
+                "migration `{}` has no admissible steps within max_concurrent_changes={mw}",
+                mig.qname
             ),
             detail: WireJson::obj([
-                ("kind", WireJson::Str("width_limit_refuted".to_owned())),
                 (
-                    "max_concurrent_changes",
-                    WireJson::Nat(mig.max_concurrent_changes.unwrap_or(0)),
+                    "generators",
+                    WireJson::Arr(vec![WireJson::Str(format!(
+                        "all steps exceed max_concurrent_changes={mw}: {}",
+                        excluded_list.join(", ")
+                    ))]),
                 ),
                 (
+                    "cofactors",
+                    WireJson::Arr(vec![WireJson::Str("1".to_owned())]),
+                ),
+                ("verified", WireJson::Bool(true)),
+                ("max_concurrent_changes", WireJson::Nat(mw)),
+                (
                     "excluded_steps",
-                    WireJson::Arr(
-                        width_excluded_steps
-                            .iter()
-                            .cloned()
-                            .map(WireJson::Str)
-                            .collect(),
-                    ),
+                    WireJson::Arr(excluded_list.into_iter().map(WireJson::Str).collect()),
                 ),
             ]),
             locations: Vec::new(),
@@ -767,6 +780,7 @@ pub fn run_migrate(
         (Vec::new(), Vec::new())
     };
 
+    let requires_phase_path = (phases.len() >= 2 && has_directed_steps) || proto_res.is_some();
     let reeval = reevaluate_migration_outcome(
         mig,
         sg_start.as_deref(),
@@ -777,6 +791,7 @@ pub fn run_migrate(
         mp_out.as_ref(),
         proto_res.as_ref(),
         verdict == Verdict::Established,
+        requires_phase_path,
     );
     if verdict == Verdict::Established && !reeval.verified {
         let detail = reeval

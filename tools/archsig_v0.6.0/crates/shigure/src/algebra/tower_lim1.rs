@@ -539,11 +539,6 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
     }
 
     let i_minus = i_minus_m(&m_per, d, zero);
-    let mut pow_d = identity_mat_ring(d, zero);
-    for _ in 0..d {
-        pow_d = mat_mul_ring(&pow_d, &m_per, d, zero, limits)?;
-    }
-    let pow_d_zero = pow_d.iter().all(|r| r.iter().all(|v| v.coeff_is_zero()));
 
     if let AffineSolutionField::Consistent { particular, .. } =
         solve_affine_field(&i_minus, &a_per, d, zero)?
@@ -561,35 +556,14 @@ fn analyze_field_tower_generic<C: FieldCoeff>(
             let witness_ok = verify_non_uniqueness_witness(&a, &b, d, spec.free_tail_dim, base_ok);
             (None, false, Some((a, b)), witness_ok)
         } else {
-            let unique_cert = steps_invertible
-                || pow_d_zero
-                || verify_fitting_stable_image_injective_field(&m_per, d, zero, limits)?;
-            if unique_cert {
-                (Some(0), true, None, base_ok && unique_cert)
-            } else {
-                return Ok(TowerLim1Report {
-                    domain,
-                    stage_dim: d,
-                    period,
-                    degreewise_surjective: true,
-                    finite_stages_checked: stages_checked,
-                    finite_stages_solvable: finite_ok,
-                    finite_stage_witnesses_verified: finite_verified,
-                    mittag_leffler_holds: true,
-                    lim1_status: TowerLim1Status::Undetermined {
-                        detail: "periodic solution found but unique extension from stage 0 could not be certified"
-                            .to_owned(),
-                    },
-                    math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
-                });
-            }
+            // free_tail_dim == 0 では有限次元体上の Fitting 分解により制限写像 lim S_n -> S_0 が単射。
+            // 各段可逆 (steps_invertible) のときは命題 13.9 の全単射安定化条件まで満たす。
+            (Some(0), true, None, base_ok)
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
-        clauses.push(if unique {
-            MathClause::AatCh13Prop13Dot9
-        } else {
-            MathClause::AatCh13Thm13Dot5
-        });
+        if unique && steps_invertible {
+            clauses.push(MathClause::AatCh13Prop13Dot9);
+        }
         return Ok(TowerLim1Report {
             domain,
             stage_dim: d,
@@ -684,36 +658,6 @@ pub(super) fn verify_non_uniqueness_witness(
         && branch_zero[stage_dim..] != branch_alt[stage_dim..]
 }
 
-/// 有限次元体上の Fitting 分解により $W = \operatorname{im}(M_{\text{per}}^d)$ 上で
-/// $M_{\text{per}}|_W$ が単射であること（$\operatorname{rank}(M_{\text{per}}^{d+1}) = \operatorname{rank}(M_{\text{per}}^d)$）を検算する。
-/// これにより `free_tail_dim == 0` の任意の大域解は第 0 段の値から一意に延長される。
-pub(super) fn verify_fitting_stable_image_injective_field<C: FieldCoeff>(
-    m_per: &[Vec<C>],
-    d: usize,
-    zero: &C,
-    limits: &ShigureLimits,
-) -> Result<bool, AlgebraError> {
-    let mut pow_d = identity_mat_ring(d, zero);
-    for _ in 0..d {
-        pow_d = mat_mul_ring(&pow_d, m_per, d, zero, limits)?;
-    }
-    let pow_d1 = mat_mul_ring(&pow_d, m_per, d, zero, limits)?;
-    let zeros_rhs = vec![zero.zero_like(); d];
-    let rank_d = match solve_affine_field(&pow_d, &zeros_rhs, d, zero)? {
-        AffineSolutionField::Consistent { kernel_basis, .. } => {
-            d.saturating_sub(kernel_basis.len())
-        }
-        AffineSolutionField::Inconsistent { .. } => return Ok(false),
-    };
-    let rank_d1 = match solve_affine_field(&pow_d1, &zeros_rhs, d, zero)? {
-        AffineSolutionField::Consistent { kernel_basis, .. } => {
-            d.saturating_sub(kernel_basis.len())
-        }
-        AffineSolutionField::Inconsistent { .. } => return Ok(false),
-    };
-    Ok(rank_d == rank_d1)
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn unimodular_nonperiodic_report(
     domain: CoeffDomain,
@@ -736,6 +680,10 @@ pub(super) fn unimodular_nonperiodic_report(
         Some((a, b)) => verify_non_uniqueness_witness(a, b, stage_dim, free_tail_dim, base_ok),
         None => base_ok,
     };
+    let mut math_clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
+    if det_stage.is_some() {
+        math_clauses.push(MathClause::AatCh13Prop13Dot9);
+    }
     TowerLim1Report {
         domain,
         stage_dim,
@@ -752,10 +700,6 @@ pub(super) fn unimodular_nonperiodic_report(
             non_uniqueness_witness,
             verified,
         },
-        math_clauses: vec![
-            MathClause::AatCh13Thm13Dot5,
-            MathClause::AatCh13Prop13Dot9,
-            MathClause::AatAppCSecCDot4,
-        ],
+        math_clauses,
     }
 }

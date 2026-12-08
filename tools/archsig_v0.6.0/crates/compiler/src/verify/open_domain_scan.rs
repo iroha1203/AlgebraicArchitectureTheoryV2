@@ -37,7 +37,6 @@ pub(crate) fn collect_quantifiers_in_expr(
     inv: &IrInvariant,
     expr: &TypedExpr,
     positive: bool,
-    _visited_views: &mut BTreeSet<(String, bool)>,
     out: &mut Vec<OpenQuantKind>,
 ) {
     let mut visited_pol = BTreeSet::new();
@@ -65,7 +64,7 @@ fn collect_quantifiers_with_polarity(
     pol: ExprPolarity,
     shadowed: &mut BTreeSet<String>,
     visited_views: &mut BTreeSet<(String, ExprPolarity)>,
-    view_memo: &mut BTreeMap<String, BTreeMap<String, ExprPolarity>>,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
     out: &mut Vec<OpenQuantKind>,
 ) {
     match &expr.kind {
@@ -193,39 +192,11 @@ fn collect_quantifiers_with_polarity(
             }
         }
         TypedExprKind::ViewCall { view_qname, args } => {
-            let view_opt = ir.visibility_cover.views.get(view_qname);
-            let is_cyclic = visited_views.iter().any(|(vq, _)| vq == view_qname);
-            if let Some(view) = view_opt
-                && !is_cyclic
-            {
-                let param_pols = if let Some(cached) = view_memo.get(view_qname) {
-                    cached.clone()
-                } else {
-                    let computed = collect_free_var_polarities_memo(
-                        &view.body,
-                        &ir.visibility_cover.views,
-                        PolarityMode::Logical,
-                        view_memo,
-                    );
-                    view_memo.insert(view_qname.clone(), computed.clone());
-                    computed
-                };
-                for (idx, a) in args.iter().enumerate() {
-                    if let Some((pname, _)) = view.params.get(idx) {
-                        if let Some(&p_pol) = param_pols.get(pname) {
-                            collect_quantifiers_with_polarity(
-                                ir,
-                                snap,
-                                inv,
-                                a,
-                                pol.compose(p_pol),
-                                shadowed,
-                                visited_views,
-                                view_memo,
-                                out,
-                            );
-                        }
-                    } else {
+            if let Some(view) = ir.visibility_cover.views.get(view_qname) {
+                let same_name_active = visited_views.iter().any(|(vq, _)| vq == view_qname);
+                if same_name_active {
+                    // 再帰呼出し中の実引数は安全側（両極性）で走査する。
+                    for a in args {
                         collect_quantifiers_with_polarity(
                             ir,
                             snap,
@@ -238,7 +209,52 @@ fn collect_quantifiers_with_polarity(
                             out,
                         );
                     }
+                } else {
+                    let memo_key = (view_qname.clone(), PolarityMode::Logical);
+                    let param_pols = if let Some(cached) = view_memo.get(&memo_key) {
+                        cached.clone()
+                    } else {
+                        let computed = collect_free_var_polarities_memo(
+                            &view.body,
+                            &ir.visibility_cover.views,
+                            PolarityMode::Logical,
+                            view_memo,
+                        );
+                        view_memo.insert(memo_key, computed.clone());
+                        computed
+                    };
+                    for (idx, a) in args.iter().enumerate() {
+                        if let Some((pname, _)) = view.params.get(idx) {
+                            if let Some(&p_pol) = param_pols.get(pname) {
+                                collect_quantifiers_with_polarity(
+                                    ir,
+                                    snap,
+                                    inv,
+                                    a,
+                                    pol.compose(p_pol),
+                                    shadowed,
+                                    visited_views,
+                                    view_memo,
+                                    out,
+                                );
+                            }
+                        } else {
+                            collect_quantifiers_with_polarity(
+                                ir,
+                                snap,
+                                inv,
+                                a,
+                                ExprPolarity::Both,
+                                shadowed,
+                                visited_views,
+                                view_memo,
+                                out,
+                            );
+                        }
+                    }
                 }
+                // 構造的自己再帰 view でも極性反転（例: Positive -> Negative）を落とさないよう
+                // `(view_qname, pol)` 単位で再入を制御する（ExprPolarity は 3 値のため有限停止）。
                 let view_key = (view_qname.clone(), pol);
                 if visited_views.insert(view_key.clone()) {
                     let mut view_shadowed = BTreeSet::new();

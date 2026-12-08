@@ -78,7 +78,7 @@ impl ExprPolarity {
 }
 
 /// 極性伝播の規則モード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PolarityMode {
     /// 論理単調性に基づく極性（`forall`/`exists` の本体は親極性を維持、`not` / `==>` 左辺 / `== false` で反転）。
     Logical,
@@ -274,7 +274,7 @@ pub fn for_each_scoped_child<'a>(expr: &'a TypedExpr, on_child: &mut impl FnMut(
             emit(else_branch, Vec::new(), ExprPolarity::Positive);
         }
         TypedExprKind::Let { name, value, body } => {
-            emit(value, Vec::new(), ExprPolarity::Positive);
+            emit(value, Vec::new(), ExprPolarity::Both);
             emit(body, vec![name.clone()], ExprPolarity::Positive);
         }
         TypedExprKind::ListComp {
@@ -419,7 +419,7 @@ pub fn collect_free_var_polarities_memo(
     expr: &TypedExpr,
     views: &BTreeMap<String, IrView>,
     mode: PolarityMode,
-    view_memo: &mut BTreeMap<String, BTreeMap<String, ExprPolarity>>,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 ) -> BTreeMap<String, ExprPolarity> {
     let mut view_stack = Vec::new();
     collect_fvp_inner(expr, views, mode, view_memo, &mut view_stack)
@@ -429,7 +429,7 @@ fn collect_fvp_inner(
     expr: &TypedExpr,
     views: &BTreeMap<String, IrView>,
     mode: PolarityMode,
-    view_memo: &mut BTreeMap<String, BTreeMap<String, ExprPolarity>>,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
     view_stack: &mut Vec<String>,
 ) -> BTreeMap<String, ExprPolarity> {
     match &expr.kind {
@@ -455,15 +455,16 @@ fn collect_fvp_inner(
         }
         TypedExprKind::ViewCall { view_qname, args } => {
             let mut out = BTreeMap::new();
+            let memo_key = (view_qname.clone(), mode);
             let view_param_pols = if view_stack.iter().any(|v| v == view_qname) {
                 None
-            } else if let Some(cached) = view_memo.get(view_qname) {
+            } else if let Some(cached) = view_memo.get(&memo_key) {
                 Some(cached.clone())
             } else if let Some(view) = views.get(view_qname) {
                 view_stack.push(view_qname.clone());
                 let body_map = collect_fvp_inner(&view.body, views, mode, view_memo, view_stack);
                 view_stack.pop();
-                view_memo.insert(view_qname.clone(), body_map.clone());
+                view_memo.insert(memo_key, body_map.clone());
                 Some(body_map)
             } else {
                 None

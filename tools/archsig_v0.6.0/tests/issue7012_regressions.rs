@@ -281,5 +281,108 @@ fn real_binary_issue7012_all_four_regressions() -> TRes {
     } else {
         panic!("tower_lim1 must be an object");
     }
+
+    // --- F-1 回帰: when/via なしで全ステップが幅超過 -> 封筒エラー (70) ではなく正当な Refuted (1) ---
+    let ws_width_all = TempWs::new("i7012_width_all")?;
+    setup_app_ws(
+        &ws_width_all,
+        r#"law L using App {
+  migration too_wide(a: Account) {
+    max_steps 2;
+    max_concurrent_changes 1;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step wide_hop from p0 to p1 changes [a.busy] cost 1 width 2;
+  }
+}
+"#,
+        1,
+        false,
+    )?;
+    let out_wa = run_bin_in(
+        &ws_width_all.root,
+        &["compose", "--migrate", "L.too_wide", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_wa.exit_code, 1,
+        "all-width-excluded must return exit 1, got {}: {}",
+        out_wa.exit_code, out_wa.stdout
+    );
+    let resp_wa = parse_envelope(&out_wa)?;
+    assert_eq!(str_field(&resp_wa, "verdict")?, "refuted");
+    assert!(arr_field(&resp_wa, "candidates")?.is_empty());
+
+    // --- F-4 回帰: 有向フェーズ遷移と明示 `after` の併用は検算スキップせず Undetermined へ fail-closed ---
+    let ws_dir_after = TempWs::new("i7012_dir_after")?;
+    setup_app_ws(
+        &ws_dir_after,
+        r#"law L using App {
+  migration mixed_after(a: Account) {
+    max_steps 2;
+    phase p0 resource 1 when a.busy == 1;
+    phase p1 resource 1 when a.busy == 1;
+    phase p2 resource 1 when a.busy == 1;
+    step s1 from p0 to p1 changes [a.busy] cost 1 width 1 after s2;
+    step s2 from p1 to p2 changes [a.busy] cost 1 width 1;
+  }
+}
+"#,
+        1,
+        false,
+    )?;
+    let out_da = run_bin_in(
+        &ws_dir_after.root,
+        &["compose", "--migrate", "L.mixed_after", "--no-cache"],
+    )?;
+    assert_eq!(
+        out_da.exit_code, 2,
+        "directed phase + after must fail closed as undetermined (exit 2), got {}: {}",
+        out_da.exit_code, out_da.stdout
+    );
+
+    // --- F-2 回帰: 極性反転を伴う構造的自己再帰 view でも開領域の未網羅を検出して Undetermined (2) ---
+    let ws_rec_view = TempWs::new("i7012_rec_view")?;
+    let sch_rec = r#"
+schema App version 1 {
+  data Nat "nat" { Zero "zero"; Succ(Nat) "succ"; }
+  entity Account "a" { busy: Z "b"; }
+  entity Holder "h" { n: Nat "n"; }
+}
+"#;
+    let law_rec = r#"
+law L using App {
+  view alt(n: Nat): Bool = match n {
+    Nat.Zero => exists x: Account . x.busy < 0;
+    Nat.Succ(m) => not alt(m);
+  };
+  invariant required check_alt(h: Holder) { alt(h.n) }
+}
+"#;
+    let map_rec = r#"
+archmap M using App {
+  origin sa observed via static_analysis @ "src/main.rs:1";
+  snapshot s1 by sa {
+    subject acc: Account { busy = 1; }
+    subject h1: Holder { n = Nat.Succ(Nat.Zero); }
+  }
+}
+"#;
+    ws_rec_view.setup_ws(sch_rec, law_rec, map_rec)?;
+    let out_rv = run_bin_in(
+        &ws_rec_view.root,
+        &[
+            "verify",
+            "--snapshot",
+            "s1",
+            "--target",
+            "L.check_alt",
+            "--no-cache",
+        ],
+    )?;
+    assert_eq!(
+        out_rv.exit_code, 2,
+        "polarity-flipping recursive view without complete must return undetermined (2), got {}: {}",
+        out_rv.exit_code, out_rv.stdout
+    );
     Ok(())
 }

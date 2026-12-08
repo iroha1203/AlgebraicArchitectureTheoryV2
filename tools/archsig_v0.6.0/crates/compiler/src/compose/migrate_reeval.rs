@@ -13,6 +13,15 @@ struct RawStepInfo {
     to_phase: Option<String>,
     cost: Rat,
     width: u64,
+    after: Vec<String>,
+}
+
+/// 候補経路とその復元元メタデータ。
+#[derive(Clone, Debug)]
+pub(crate) struct CandidatePathInfo {
+    pub(crate) steps: Vec<String>,
+    pub(crate) stage_cost_offset: Option<u64>,
+    pub(crate) concurrent_directed_steps: bool,
 }
 
 /// 候補経路とその独立再検算結果。
@@ -31,6 +40,7 @@ fn collect_raw_step_map(mig: &IrMigration) -> BTreeMap<String, RawStepInfo> {
             to_phase,
             cost,
             width,
+            after,
             ..
         } = cl
         {
@@ -45,6 +55,7 @@ fn collect_raw_step_map(mig: &IrMigration) -> BTreeMap<String, RawStepInfo> {
                     to_phase: to_phase.clone(),
                     cost: c_rat,
                     width: width.unwrap_or(1),
+                    after: after.clone(),
                 },
             );
         }
@@ -60,48 +71,121 @@ fn strip_noop_steps(steps: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// `tree_groupoid` 出力またはプロトコル受理経路から、全条件を満たす最安候補一覧を構成する。
+fn check_after_constraints(
+    steps: &[String],
+    raw_steps: &BTreeMap<String, RawStepInfo>,
+) -> Option<(String, String)> {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for sid in steps {
+        if let Some(st) = raw_steps.get(sid) {
+            for dep in &st.after {
+                if !seen.contains(dep.as_str()) {
+                    return Some((sid.clone(), dep.clone()));
+                }
+            }
+        }
+        seen.insert(sid.as_str());
+    }
+    None
+}
+
+fn extract_candidate_path(
+    opt_obj: &BTreeMap<String, String>,
+    raw_steps: &BTreeMap<String, RawStepInfo>,
+) -> CandidatePathInfo {
+    let mut step_pairs: Vec<(usize, &str)> = opt_obj
+        .iter()
+        .filter_map(|(k, v)| {
+            k.strip_prefix("__grp_step_")
+                .and_then(|s| s.parse::<usize>().ok())
+                .map(|si| (si, v.as_str()))
+        })
+        .collect();
+    if !step_pairs.is_empty() {
+        step_pairs.sort_by_key(|(si, _)| *si);
+        let raw_path: Vec<String> = step_pairs.into_iter().map(|(_, s)| s.to_owned()).collect();
+        return CandidatePathInfo {
+            steps: strip_noop_steps(&raw_path),
+            stage_cost_offset: None,
+            concurrent_directed_steps: false,
+        };
+    }
+
+    // ステージ割当モード (`step_id -> "t0", "t1", ...`) から順序付きステップ列を復元する。
+    let mut stage_pairs: Vec<(usize, &str)> = opt_obj
+        .iter()
+        .filter_map(|(k, v)| {
+            if !raw_steps.contains_key(k) {
+                return None;
+            }
+            v.strip_prefix('t')
+                .and_then(|s| s.parse::<usize>().ok())
+                .map(|ti| (ti, k.as_str()))
+        })
+        .collect();
+    if stage_pairs.is_empty() {
+        return CandidatePathInfo {
+            steps: Vec::new(),
+            stage_cost_offset: None,
+            concurrent_directed_steps: false,
+        };
+    }
+    stage_pairs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
+    let mut directed_stages: BTreeSet<usize> = BTreeSet::new();
+    let mut concurrent_directed_steps = false;
+    let mut stage_offset_sum: u64 = 0;
+    for (ti, sid) in &stage_pairs {
+        stage_offset_sum = stage_offset_sum.saturating_add(*ti as u64);
+        if let Some(st) = raw_steps.get(*sid)
+            && st.from_phase.is_some()
+            && st.to_phase.is_some()
+            && !directed_stages.insert(*ti)
+        {
+            concurrent_directed_steps = true;
+        }
+    }
+    CandidatePathInfo {
+        steps: stage_pairs.into_iter().map(|(_, s)| s.to_owned()).collect(),
+        stage_cost_offset: Some(stage_offset_sum),
+        concurrent_directed_steps,
+    }
+}
+
+/// `tree_groupoid` 出力またはプロトコル受理経路から、全条件を満たす最小コスト候補一覧を構成する。
 pub(crate) fn build_migration_candidates(
     mig: &IrMigration,
     eff_max_steps: usize,
     mp_out: Option<&SolverOutcome>,
     proto_res: Option<&MigrateProtocolOutcome>,
-) -> (Vec<CandidateEntry>, Vec<Vec<String>>) {
+) -> (Vec<CandidateEntry>, Vec<CandidatePathInfo>) {
     let raw_steps = collect_raw_step_map(mig);
-    let mut candidate_paths: Vec<Vec<String>> = Vec::new();
+    let mut candidate_paths: Vec<CandidatePathInfo> = Vec::new();
 
     if let Some(mp) = mp_out
         && let Some(mp_detail) = mp.migration_plan()
         && let Some(tg) = &mp_detail.tree_groupoid
         && !tg.optimal_objects.is_empty()
     {
-        let mut extracted_paths: Vec<(Vec<String>, &BTreeMap<String, String>)> = Vec::new();
+        let mut extracted_paths: Vec<(CandidatePathInfo, &BTreeMap<String, String>)> = Vec::new();
         for opt_obj in &tg.optimal_objects {
-            let mut step_pairs: Vec<(usize, &str)> = opt_obj
-                .iter()
-                .filter_map(|(k, v)| {
-                    k.strip_prefix("__grp_step_")
-                        .and_then(|s| s.parse::<usize>().ok())
-                        .map(|si| (si, v.as_str()))
-                })
-                .collect();
-            step_pairs.sort_by_key(|(si, _)| *si);
-            let raw_path: Vec<String> = step_pairs.into_iter().map(|(_, s)| s.to_owned()).collect();
-            let clean_path = strip_noop_steps(&raw_path);
-            extracted_paths.push((clean_path, opt_obj));
+            let path_info = extract_candidate_path(opt_obj, &raw_steps);
+            extracted_paths.push((path_info, opt_obj));
         }
 
         let all_match_proto = proto_res.is_none_or(|pr| {
             let valid_set: BTreeSet<&Vec<String>> = pr.valid_step_sequences.iter().collect();
             extracted_paths.iter().all(|(p, _)| {
-                p.is_empty() || (valid_set.contains(p) && !pr.rejected_step_sequences.contains(p))
+                !p.concurrent_directed_steps
+                    && valid_set.contains(&p.steps)
+                    && !pr.rejected_step_sequences.contains(&p.steps)
             })
         });
 
         if all_match_proto {
             let mut entries = Vec::with_capacity(extracted_paths.len());
-            for (idx, (path_steps, opt_obj)) in extracted_paths.into_iter().enumerate() {
+            for (idx, (path_info, opt_obj)) in extracted_paths.into_iter().enumerate() {
                 let cost_str = tg.min_total_cost.clone();
+                let path_steps = &path_info.steps;
                 let payload = if idx == 0 {
                     mp.to_json()
                 } else {
@@ -136,7 +220,7 @@ pub(crate) fn build_migration_candidates(
                         cost_str.as_deref().unwrap_or("?")
                     )
                 };
-                candidate_paths.push(path_steps);
+                candidate_paths.push(path_info);
                 entries.push(CandidateEntry {
                     index: idx,
                     kind: "migration_plan".to_owned(),
@@ -157,6 +241,9 @@ pub(crate) fn build_migration_candidates(
         let mut scored: Vec<(Rat, Vec<String>)> = Vec::new();
         for seq in &pr.valid_step_sequences {
             if seq.len() > eff_max_steps || pr.rejected_step_sequences.contains(seq) {
+                continue;
+            }
+            if check_after_constraints(seq, &raw_steps).is_some() {
                 continue;
             }
             let mut total = Rat::zero();
@@ -204,7 +291,11 @@ pub(crate) fn build_migration_candidates(
                     ),
                     ("min_total_cost", WireJson::Str(cost_str.clone())),
                 ]);
-                candidate_paths.push(path_steps);
+                candidate_paths.push(CandidatePathInfo {
+                    steps: path_steps,
+                    stage_cost_offset: None,
+                    concurrent_directed_steps: false,
+                });
                 entries.push(CandidateEntry {
                     index: idx,
                     kind: "migration_plan".to_owned(),
@@ -229,14 +320,18 @@ pub(crate) fn build_migration_candidates(
                 cost: None,
                 payload: mp.to_json(),
             }],
-            vec![Vec::new()],
+            vec![CandidatePathInfo {
+                steps: Vec::new(),
+                stage_cost_offset: None,
+                concurrent_directed_steps: false,
+            }],
         );
     }
 
     (Vec::new(), Vec::new())
 }
 
-/// 元の `IrMigration` の全制約（ステップ数・同時変更幅・連結性・費用和・プロトコル受理/非重複・
+/// 元の `IrMigration` の全制約（ステップ数・同時変更幅・順序・連結性・費用和・プロトコル受理/非重複・
 /// 下位ソルバの再評価フラグ）で出力候補を独立に再検算する。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn reevaluate_migration_outcome(
@@ -245,10 +340,11 @@ pub(crate) fn reevaluate_migration_outcome(
     end_phase: Option<&str>,
     eff_max_steps: usize,
     candidates: &[CandidateEntry],
-    candidate_paths: &[Vec<String>],
+    candidate_paths: &[CandidatePathInfo],
     mp_out: Option<&SolverOutcome>,
     proto_res: Option<&MigrateProtocolOutcome>,
     established: bool,
+    requires_phase_path: bool,
 ) -> MigrateReevalSummary {
     let raw_steps = collect_raw_step_map(mig);
     let mut mp_blocks_ok = true;
@@ -311,8 +407,29 @@ pub(crate) fn reevaluate_migration_outcome(
     let mut overlap_count = 0usize;
     let mut checked_path_candidates = 0usize;
 
-    for (cand, path) in candidates.iter().zip(candidate_paths.iter()) {
+    for (cand, path_info) in candidates.iter().zip(candidate_paths.iter()) {
+        let path = &path_info.steps;
+        if path_info.concurrent_directed_steps {
+            return fail_reeval(
+                format!(
+                    "migration candidate `{}` schedules multiple directed phase steps at the same stage",
+                    cand.label
+                ),
+                checked_path_candidates,
+                overlap_count,
+            );
+        }
         if path.is_empty() {
+            if requires_phase_path && start_phase != end_phase {
+                return fail_reeval(
+                    format!(
+                        "migration candidate `{}` has no verifiable step sequence despite directed phase or protocol constraints",
+                        cand.label
+                    ),
+                    checked_path_candidates,
+                    overlap_count,
+                );
+            }
             // ブリッジ・スケジュール型（経路列なし）は下位ソルバの reeval_verified に従う。
             if !mp_blocks_ok {
                 let detail = format!(
@@ -340,6 +457,16 @@ pub(crate) fn reevaluate_migration_outcome(
                 path.len()
             );
             return fail_reeval(detail, checked_path_candidates, overlap_count);
+        }
+        if let Some((sid, dep)) = check_after_constraints(path, &raw_steps) {
+            return fail_reeval(
+                format!(
+                    "candidate step `{sid}` violates ordering constraint `after {dep}` in `{}`",
+                    path.join(" -> ")
+                ),
+                checked_path_candidates,
+                overlap_count,
+            );
         }
 
         let mut cur_phase = start_phase.map(str::to_owned);
@@ -392,12 +519,16 @@ pub(crate) fn reevaluate_migration_outcome(
                 overlap_count,
             );
         }
+        let expected_cost = match path_info.stage_cost_offset {
+            Some(off) => total_cost.clone() + Rat::from_int(BigInt::from(off)),
+            None => total_cost.clone(),
+        };
         if let Some(reported_cost) = &cand.cost
-            && reported_cost != &total_cost.to_string()
+            && reported_cost != &expected_cost.to_string()
         {
             return fail_reeval(
                 format!(
-                    "candidate `{}` reported cost `{reported_cost}` != recomputed `{total_cost}`",
+                    "candidate `{}` reported cost `{reported_cost}` != recomputed `{expected_cost}`",
                     path.join(" -> ")
                 ),
                 checked_path_candidates,

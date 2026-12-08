@@ -200,7 +200,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
 
     for inv in invs {
         let mut collected = Vec::new();
-        let mut visited_views = BTreeSet::new();
         // `invariant when W { B }` は `W => B` なので `when_expr` の極性は `!initial_positive`。
         if let Some(when_e) = &inv.when_expr {
             collect_quantifiers_in_expr(
@@ -209,7 +208,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
                 inv,
                 when_e,
                 !initial_positive,
-                &mut visited_views,
                 &mut collected,
             );
         }
@@ -219,7 +217,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
             inv,
             &inv.body,
             initial_positive,
-            &mut visited_views,
             &mut collected,
         );
 
@@ -235,27 +232,10 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
 
         if !initial_positive {
             let mut pos_collected = Vec::new();
-            let mut pos_views = BTreeSet::new();
             if let Some(when_e) = &inv.when_expr {
-                collect_quantifiers_in_expr(
-                    ctx.ir,
-                    snap,
-                    inv,
-                    when_e,
-                    false,
-                    &mut pos_views,
-                    &mut pos_collected,
-                );
+                collect_quantifiers_in_expr(ctx.ir, snap, inv, when_e, false, &mut pos_collected);
             }
-            collect_quantifiers_in_expr(
-                ctx.ir,
-                snap,
-                inv,
-                &inv.body,
-                true,
-                &mut pos_views,
-                &mut pos_collected,
-            );
+            collect_quantifiers_in_expr(ctx.ir, snap, inv, &inv.body, true, &mut pos_collected);
             if !pos_collected.is_empty() {
                 has_pos_quantifier = true;
             }
@@ -484,27 +464,10 @@ pub(crate) fn build_partial_open_domain_spec(
 ) -> Option<OpenDomainSpec> {
     let snap = ir.object_model.snapshots.get(snap_id)?;
     let mut collected = Vec::new();
-    let mut visited_views = BTreeSet::new();
     if let Some(when_e) = &inv.when_expr {
-        collect_quantifiers_in_expr(
-            ir,
-            snap,
-            inv,
-            when_e,
-            false,
-            &mut visited_views,
-            &mut collected,
-        );
+        collect_quantifiers_in_expr(ir, snap, inv, when_e, false, &mut collected);
     }
-    collect_quantifiers_in_expr(
-        ir,
-        snap,
-        inv,
-        &inv.body,
-        true,
-        &mut visited_views,
-        &mut collected,
-    );
+    collect_quantifiers_in_expr(ir, snap, inv, &inv.body, true, &mut collected);
 
     let mut type_wide_specs = Vec::new();
     for q in collected {

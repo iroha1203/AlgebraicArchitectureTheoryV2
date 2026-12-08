@@ -667,8 +667,15 @@ fn issue7012_tower_identity_and_non_uniqueness_across_z_q_fp() {
             ),
             "identity tower over {dom:?} failed: {id_rep:?}"
         );
+        assert!(
+            id_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "bijective identity tower must attribute Prop 13.9: {:?}",
+            id_rep.math_clauses
+        );
 
-        // 2. 特異非冪零 2x2 射影 diag(1, 0)（free_tail_dim = 0）: 安定像上で単射なので第0段から一意延長
+        // 2. 特異非冪零 2x2 射影 diag(1, 0)（free_tail_dim = 0）: 安定像上で単射なので第0段から一意延長（遷移非全単射のため命題13.9は非帰属）
         let proj_spec = PeriodicTowerSpec {
             domain: dom.clone(),
             stage_dim: 2,
@@ -696,6 +703,13 @@ fn issue7012_tower_identity_and_non_uniqueness_across_z_q_fp() {
             ),
             "projection tower over {dom:?} failed: {proj_rep:?}"
         );
+        assert!(
+            !proj_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "non-bijective singular projection must not attribute Prop 13.9: {:?}",
+            proj_rep.math_clauses
+        );
 
         // 3. 自由末尾次元あり（例13.8 型）: 非一意証人の両枝が第0段本体座標で一致し末尾のみで分岐
         let tail_spec = PeriodicTowerSpec {
@@ -709,6 +723,16 @@ fn issue7012_tower_identity_and_non_uniqueness_across_z_q_fp() {
             degreewise_surjective: true,
         };
         let tail_rep = analyze_periodic_tower_lim1(&tail_spec, &limits).unwrap();
+        assert!(
+            !tail_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot7)
+                && !tail_rep
+                    .math_clauses
+                    .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "Ex 13.8 non-unique global existence must not attribute Prop 13.7 or Prop 13.9: {:?}",
+            tail_rep.math_clauses
+        );
         match tail_rep.lim1_status {
             TowerLim1Status::VanishesGlobalExists {
                 finite_determination_stage,

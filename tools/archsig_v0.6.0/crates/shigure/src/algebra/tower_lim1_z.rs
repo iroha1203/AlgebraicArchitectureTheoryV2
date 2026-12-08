@@ -3,8 +3,7 @@
 use super::tower_lim1::{
     PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, compose_period, convert_step_z, i_minus_m,
     identity_mat_ring, mat_mul_ring, mat_vec_ring, unimodular_nonperiodic_report,
-    verify_finite_stages, verify_fitting_stable_image_injective_field,
-    verify_non_uniqueness_witness, verify_periodic_cycle,
+    verify_finite_stages, verify_non_uniqueness_witness, verify_periodic_cycle,
 };
 use crate::algebra::linear::{
     AffineSolutionQ, AffineSolutionZ, smith_normal_form_z_with_limits, solve_affine_q,
@@ -52,12 +51,6 @@ pub(super) fn analyze_z_tower(
             .iter()
             .map(|v| v.iter().map(ToString::to_string).collect())
             .collect();
-        let mut pow_d = identity_mat_ring(d, &zero);
-        for _ in 0..d {
-            pow_d = mat_mul_ring(&pow_d, &m_per, d, &zero, limits)?;
-        }
-        let pow_d_zero = pow_d.iter().all(|r| r.iter().all(|v| v.is_zero()));
-        let z_singleton_contraction = d == 1 && m_per[0][0].abs() > BigInt::one();
 
         let (det_stage, unique, non_uniq, verified) = if spec.free_tail_dim > 0 {
             let mut a: Vec<String> = particular.iter().map(ToString::to_string).collect();
@@ -67,40 +60,14 @@ pub(super) fn analyze_z_tower(
             let witness_ok = verify_non_uniqueness_witness(&a, &b, d, spec.free_tail_dim, base_ok);
             (None, false, Some((a, b)), witness_ok)
         } else {
-            let m_per_q: Vec<Vec<Rat>> = m_per
-                .iter()
-                .map(|r| r.iter().map(|v| Rat::from_int(v.clone())).collect())
-                .collect();
-            let unique_cert = (ml_holds && steps_unimodular)
-                || pow_d_zero
-                || z_singleton_contraction
-                || verify_fitting_stable_image_injective_field(&m_per_q, d, &Rat::zero(), limits)?;
-            if unique_cert {
-                (Some(0), true, None, base_ok && unique_cert)
-            } else {
-                return Ok(TowerLim1Report {
-                    domain: CoeffDomain::Z,
-                    stage_dim: d,
-                    period,
-                    degreewise_surjective: true,
-                    finite_stages_checked: stages_checked,
-                    finite_stages_solvable: finite_ok,
-                    finite_stage_witnesses_verified: finite_verified,
-                    mittag_leffler_holds: ml_holds,
-                    lim1_status: TowerLim1Status::Undetermined {
-                        detail: "Z periodic tower has a periodic solution but unique extension from stage 0 could not be certified"
-                            .to_owned(),
-                    },
-                    math_clauses: vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4],
-                });
-            }
+            // free_tail_dim == 0 では Z^d -> Q^d 埋め込みと Fitting 分解により lim S_n -> S_0 が単射。
+            // ML 成立かつ各段単模 (steps_unimodular) のときは命題 13.9 の全単射安定化条件まで満たす。
+            (Some(0), true, None, base_ok)
         };
         let mut clauses = vec![MathClause::AatCh13Thm13Dot5, MathClause::AatAppCSecCDot4];
-        clauses.push(if unique {
-            MathClause::AatCh13Prop13Dot9
-        } else {
-            MathClause::AatCh13Prop13Dot7
-        });
+        if unique && ml_holds && steps_unimodular {
+            clauses.push(MathClause::AatCh13Prop13Dot9);
+        }
         return Ok(TowerLim1Report {
             domain: CoeffDomain::Z,
             stage_dim: d,

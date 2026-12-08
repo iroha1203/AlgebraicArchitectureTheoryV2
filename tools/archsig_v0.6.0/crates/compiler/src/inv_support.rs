@@ -18,7 +18,7 @@ fn expr_uses_var_non_positively(
     target_var: &str,
     positive: bool,
     ir: &UnifiedIr,
-    view_memo: &mut BTreeMap<String, BTreeMap<String, ExprPolarity>>,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 ) -> bool {
     let pols = collect_free_var_polarities_memo(
         expr,
@@ -153,7 +153,7 @@ struct SupportWalkState<'a> {
     has_cyclic_view: bool,
     expansion_steps: usize,
     view_stack: Vec<String>,
-    view_memo: BTreeMap<String, BTreeMap<String, ExprPolarity>>,
+    view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 }
 
 const MAX_SUPPORT_VIEW_EXPANSIONS: usize = 1024;
