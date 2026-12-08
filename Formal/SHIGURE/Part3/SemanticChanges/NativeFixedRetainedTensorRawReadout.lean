@@ -46,17 +46,29 @@ private noncomputable abbrev nativeChain {n : ℕ}
     ((retainedRawPathsEquivalence ident names (@kept) U (@trees) R D n).functor.obj X)
 
 local notation "readChain[" X "]" => nativeChain ident U names (@kept) (@trees) R D X
+local notation "edgeBase[" X "," i "," j "," h "]" =>
+  Pseudofunctor.CoGrothendieck.Hom.base (changeNerveEdge (readChain[X]) i j h)
+
+private def retainedRepresentative {i j : J} (f : i ⟶ j) :
+    Interpretation ((restrictedTheoryFunctor ident U).obj i) ((restrictedTheoryFunctor ident U).obj j) :=
+  restrictedInterpretation (A.rep f) (U.val i) (U.val j) (U.property.1.representative f)
+
+private theorem retainedRepresentative_eq {i j : J} (f : i ⟶ j) :
+    (retainedRepresentative ident U f).arrow = (restrictedTheoryFunctor ident U).map f :=
+  (restrictedTheoryFunctor_map ident U f).symm
 
 /-- The projected composite of any two intervals in a retained raw path
-uses the original first carrier map, the translated second map and the
-actual theory compositor. -/
+is the translated second carrier map composed with the original first
+carrier map after identifying its target along the retained representative. -/
 theorem retainedRawPath_comp_onSort {n : ℕ}
     (X : retainedRawPaths ident names (@kept) U (@trees) R D n)
     (i j k : Fin (n + 1)) (hij : i ≤ j) (hjk : j ≤ k)
     (s : ((restrictedTheoryFunctor ident U).obj ((readChain[X]).of.obj i).base).signature.SortType) :
     type_of% (mixedNerveEdge_comp_onSort (E := restrictedTheoryFunctor ident U) (R := R)
-      (readChain[X]) i j k hij hjk s) :=
+      (readChain[X]) i j k hij hjk (retainedRepresentative ident U (edgeBase[X, i, j, hij]))
+      (retainedRepresentative_eq ident U (edgeBase[X, i, j, hij])) s) :=
   mixedNerveEdge_comp_onSort (E := restrictedTheoryFunctor ident U) (R := R)
-    (readChain[X]) i j k hij hjk s
+    (readChain[X]) i j k hij hjk (retainedRepresentative ident U (edgeBase[X, i, j, hij]))
+    (retainedRepresentative_eq ident U (edgeBase[X, i, j, hij])) s
 
 end SHIGURE.SemanticChanges.TensorTheory.FixedRetained

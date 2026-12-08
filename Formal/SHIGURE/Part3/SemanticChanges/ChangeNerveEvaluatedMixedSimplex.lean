@@ -180,5 +180,22 @@ theorem commutes_pasting (square : r ⋙ a ≅ g ⋙ t)
       (changeNerveMapComp r a n).symm (changeNerveMapComp g t n)
       (changeNerveMapIso square n)) θ
 
+variable {e r a g t T evaluate} in
+/-- If two comparisons both commute with reindexing and coincide before
+reindexing, their lower-degree comparisons coincide on every reindexed path. -/
+theorem Commutes.whiskerLeft_eq {cmp cmp' : ∀ n, leftRoute e r a n ≅ rightRoute t T n}
+    {m n : SimplexCategory} {θ : m ⟶ n}
+    (first : Commutes e r a g t T evaluate cmp θ) (second : Commutes e r a g t T evaluate cmp' θ)
+    (same : cmp n.len = cmp' n.len) :
+    Functor.isoWhiskerLeft (evaluatedSimplexMap e θ) (cmp m.len) =
+      Functor.isoWhiskerLeft (evaluatedSimplexMap e θ) (cmp' m.len) := by
+  let left := routeSimplex e (r ⋙ a) (leftRoute e r a)
+    (fun k => leftRead (e k).functor (changeNerveMap r k) (changeNerveMap a k)
+      (changeNerveMapComp r a k).symm) θ
+  unfold Commutes at first second
+  rw [same] at first
+  exact Iso.ext ((cancel_epi left.hom).mp (congrArg Iso.hom (first.symm.trans second)))
+
 end Mixed
+
 end SHIGURE.SemanticChanges.EvaluatedMixedSimplex

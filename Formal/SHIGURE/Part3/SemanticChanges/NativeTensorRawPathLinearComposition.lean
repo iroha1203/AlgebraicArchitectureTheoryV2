@@ -15,22 +15,22 @@ variable {k : Type u} [CommRing k] {J : Type j} [Category.{h} J]
   {E : J ⥤ Presentation k} {R : CommAlgCat.{u} k}
 
 /-- The original long edge reads the first carrier map followed by the second
-at the translated sort and the actual theory compositor. The dependent carrier
-types are compared using the original equality of the two total arrows. -/
+at the sort translated by the first edge. The original arrow equality and
+theory compositor supply the retyping of the carriers. -/
 theorem mixedNerveEdge_comp_onSort {n : ℕ}
     (X : ChangeNerveGroupoid (TotalCategory (mixedSemantics E R)) n)
     (i j k : Fin (n + 1)) (hij : i ≤ j) (hjk : j ≤ k)
+    (rep : Interpretation (E.obj (X.of.obj i).base) (E.obj (X.of.obj j).base))
+    (rep_eq : rep.arrow = E.map (changeNerveEdge X i j hij).base)
     (s : (E.obj (X.of.obj i).base).signature.SortType) :
     let H := changeNerveEdge X i j hij
     let K := changeNerveEdge X j k hjk
-    let L := ((mixedSemantics E R).map H.base.op.toLoc).toFunctor
-    let κ := ((mixedSemantics E R).mapComp K.base.op.toLoc H.base.op.toLoc).inv.toNatTrans.app
-      (X.of.obj k).fiber
     HEq ((changeNerveEdge X i k (hij.trans hjk)).fiber.hom.onSort s)
-      (((κ.hom.onSort s).comp ((L.map K.fiber).hom.onSort s)).comp (H.fiber.hom.onSort s)) :=
+      ((K.fiber.hom.onSort (rep.toSubstitution.onSort s)).comp
+        ((mixedStateAtRepresentative H rep rep_eq).hom.onSort s)) :=
   (congr_arg_heq (fun f : X.of.obj i ⟶ X.of.obj k => f.fiber.hom.onSort s)
       (changeNerveEdge_comp X i j k hij hjk).symm).trans
-    (heq_of_eq (mixedTotal_comp_onSort (changeNerveEdge X i j hij) (changeNerveEdge X j k hjk) s))
+    (mixedTotal_comp_onSort_translated (changeNerveEdge X i j hij) (changeNerveEdge X j k hjk) rep rep_eq s)
 
 end Native
 
@@ -57,14 +57,18 @@ private noncomputable abbrev nativeChain {n : ℕ}
     ((fixedRawPathsEquivalence E names rep rep_eq kept R data n).functor.obj X)
 
 local notation "readChain[" X "]" => nativeChain E names rep rep_eq kept R data X
+local notation "edgeBase[" X "," i "," j "," h "]" =>
+  Pseudofunctor.CoGrothendieck.Hom.base (changeNerveEdge (readChain[X]) i j h)
 
 /-- On every original fixed raw path, evaluation of any composite returns
 the original carrier composition, including the translated second carrier map. -/
 theorem fixedRawPath_comp_onSort {n : ℕ} (X : FixedRawPaths E names rep rep_eq kept R data n)
     (i j k : Fin (n + 1)) (hij : i ≤ j) (hjk : j ≤ k)
     (s : (E.obj ((readChain[X]).of.obj i).base).signature.SortType) :
-    type_of% (mixedNerveEdge_comp_onSort (readChain[X]) i j k hij hjk s) :=
-  mixedNerveEdge_comp_onSort (readChain[X]) i j k hij hjk s
+    type_of% (mixedNerveEdge_comp_onSort (readChain[X]) i j k hij hjk
+      (rep (edgeBase[X, i, j, hij])) (rep_eq (edgeBase[X, i, j, hij])) s) :=
+  mixedNerveEdge_comp_onSort (readChain[X]) i j k hij hjk
+    (rep (edgeBase[X, i, j, hij])) (rep_eq (edgeBase[X, i, j, hij])) s
 
 end Fixed
 end SHIGURE.SemanticChanges.TensorTheory

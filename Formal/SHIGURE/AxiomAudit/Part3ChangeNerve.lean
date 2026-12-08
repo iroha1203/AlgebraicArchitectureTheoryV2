@@ -208,7 +208,8 @@ theorem and_true_eq (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.evaluatedTransport_comp_edge,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.Commutes,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.Commutes.app,
-  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.commutes_pasting
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.commutes_pasting,
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.Commutes.whiskerLeft_eq
 ]
 
 end SHIGURE.AxiomAudit.Part3ChangeNerve

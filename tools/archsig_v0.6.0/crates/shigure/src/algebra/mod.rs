@@ -9,6 +9,8 @@
 //!   および係数域・点集合域に応じた沈黙判定（G-141 D4–D6）
 //! - `interaction`: 座標面支持による相互作用参加変数数 r と極小不成立部分族（G-141 F10–F12）
 
+pub mod ariadne;
+pub mod ariadne_dual;
 pub mod artin;
 pub mod artin_quotient;
 pub mod coalgebra;
@@ -32,6 +34,8 @@ pub mod scalar;
 pub mod snf;
 pub(crate) mod snf_inv;
 pub mod syzygy;
+pub mod tower_lim1;
+mod tower_lim1_z;
 
 #[cfg(test)]
 mod tests;
@@ -45,7 +49,19 @@ mod tests_phase4;
 mod tests_phase5;
 #[cfg(test)]
 mod tests_issue6930;
+#[cfg(test)]
+mod tests_issue6931;
 
+pub use ariadne::{
+    AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
+    build_ariadne_merge_tree, eliminate_local_patch, partition_patch_vars,
+    recover_global_kernel_basis, recover_global_solution, synthesize_ariadne_with_tree,
+    synthesize_merge_children, verify_ariadne_global_solution,
+};
+pub use ariadne_dual::{
+    AriadneDualClassification, AriadneDualObstruction, AriadneScopeSolution, ScopeFeasibility,
+    align_root_system, compute_dual_minimal_scopes, evaluate_scope_feasibility,
+};
 pub use artin::{
     AffineSolutionField, DEFAULT_MAX_ARTIN_DIM, FiniteAlgebra, LocalArtinQuotient, RrefResult,
     SquareZeroExtension, enumerate_monomials_up_to, rref_field, solve_affine_field,
@@ -116,6 +132,10 @@ pub use snf::{SnfFactorizationQ, SnfFactorizationZ, SnfRhsSolutionQ, SnfRhsSolut
 pub use syzygy::{
     DEFAULT_MAX_SYZYGY_PAIRS, FieldCoeff, SyzygyModule, compute_syzygies_field, compute_syzygies_z,
     ideal_membership_field, jacobian_polys,
+};
+pub use tower_lim1::{
+    PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec,
+    analyze_periodic_tower_lim1,
 };
 
 /// 単項式順序の種別。

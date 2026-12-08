@@ -89,11 +89,11 @@ pub(crate) fn finalize_candidates_established(
     args: EstablishedArgs,
 ) -> IrResultAlias {
     let EstablishedArgs {
-        backends,
+        mut backends,
         param_sets,
         has_freedom,
-        certs,
-        findings,
+        mut certs,
+        mut findings,
         summary,
     } = args;
     let mut restored = Vec::with_capacity(param_sets.len());
@@ -181,6 +181,19 @@ pub(crate) fn finalize_candidates_established(
     } else {
         Vec::new()
     };
+
+    if dctx.req.diagnose
+        && let Err(eval_err) = crate::solve::tower_diag::append_tower_lim1_diagnostics(
+            dctx.ctx,
+            dctx.prob,
+            false,
+            &mut backends,
+            &mut findings,
+            &mut certs,
+        )
+    {
+        return crate::solve::ariadne_finalize::handle_diag_eval_error(dctx, backends, eval_err);
+    }
 
     finalize_compute_outcome(
         dctx.ctx,

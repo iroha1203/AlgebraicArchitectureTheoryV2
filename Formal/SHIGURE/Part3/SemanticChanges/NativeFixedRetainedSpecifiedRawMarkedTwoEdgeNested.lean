@@ -50,7 +50,7 @@ def actualNonflatNestedPathComparison :=
   (RawCompletion.originalSupportedNestedPaths chosen inside sharedNames (@kept) (@partialTrees)
     (@sharedTrees) (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo 2).app originalPath
 
-private def actualInternalFaceProof :=
+local notation "actualInternalFaceProof" =>
   EvaluatedMixedSimplex.Commutes.app
     (RawCompletion.originalSupportedNestedPaths_simplex chosen inside sharedNames (@kept) (@partialTrees)
       (@sharedTrees) (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo
