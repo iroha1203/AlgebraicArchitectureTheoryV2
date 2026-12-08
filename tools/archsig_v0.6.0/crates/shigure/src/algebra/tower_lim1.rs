@@ -445,12 +445,11 @@ fn convert_step_fp(
 ) -> Result<(Vec<Vec<FpElem>>, Vec<FpElem>), AlgebraError> {
     let conv_lit = |lit: &ScalarLit| -> Result<FpElem, AlgebraError> {
         match lit {
-            ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone())
-                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() }),
-            ScalarLit::Fp { value, modulus } if modulus == p => {
-                FpElem::new(BigInt::from(value.clone()), p.clone())
-                    .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })
-            }
+            ScalarLit::Z(n) => Ok(FpElem::from_checked_prime(n.clone(), p.clone())),
+            ScalarLit::Fp { value, modulus } if modulus == p => Ok(FpElem::from_checked_prime(
+                BigInt::from(value.clone()),
+                p.clone(),
+            )),
             _ => Err(AlgebraError::DomainMismatch {
                 expected: format!("Fp({p})"),
                 actual: format!("{lit:?}"),

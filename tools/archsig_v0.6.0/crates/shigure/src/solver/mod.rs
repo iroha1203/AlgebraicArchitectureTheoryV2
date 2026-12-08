@@ -132,6 +132,8 @@ mod tests_family_observation_regressions;
 #[cfg(test)]
 mod tests_hankel;
 #[cfg(test)]
+mod tests_issue7042_regressions;
+#[cfg(test)]
 mod tests_int_obs;
 #[cfg(test)]
 mod tests_lift;

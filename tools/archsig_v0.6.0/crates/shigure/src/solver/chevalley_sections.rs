@@ -109,7 +109,11 @@ pub(super) fn build_mixed_witness_pair(
         return Ok(None);
     }
     let chosen_in_mixed = if let Some(c) = chosen_cand {
-        let pt: Vec<Rat> = c.values.iter().map(ScalarVal::as_rat).collect();
+        let pt: Vec<Rat> = c
+            .values
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<_, _>>()?;
         sets.mixed.contains_point(&pt)?.then(|| c.clone())
     } else {
         None

@@ -140,11 +140,13 @@ impl ControlDomainOps<FpElem> for FpDomainOps {
         scalar_lit_to_fp(lit, &self.modulus)
     }
 
-    fn peel_candidates(&self, _deg: u64, max_enum_points: usize) -> PeelCandidates<FpElem> {
+    fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<FpElem> {
         let limit = max_enum_points.max(1);
-        let cap = BigUint::from(limit as u64);
-        let (top, truncated_by_limit) = if self.modulus <= cap {
-            (usize::try_from(&self.modulus).unwrap_or(limit), false)
+        let deg_need = usize::try_from(deg.saturating_add(1)).unwrap_or(usize::MAX);
+        let mod_need = usize::try_from(&self.modulus).unwrap_or(usize::MAX);
+        let want = deg_need.min(mod_need);
+        let (top, truncated_by_limit) = if want <= limit {
+            (want, false)
         } else {
             (limit, true)
         };

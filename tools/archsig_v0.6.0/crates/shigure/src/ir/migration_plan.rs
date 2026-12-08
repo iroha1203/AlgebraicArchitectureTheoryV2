@@ -468,7 +468,7 @@ fn validate_tree_groupoid(task_name: &str, tg: &TreeGroupoidSpec) -> Result<(), 
         )));
     }
     let mut bag_idx: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut var_bags: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut var_bags: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (idx, b) in tg.bags.iter().enumerate() {
         if bag_idx.insert(b.id.as_str(), idx).is_some() {
             return Err(conv_err(format!("duplicate bag `{}`", b.id)));

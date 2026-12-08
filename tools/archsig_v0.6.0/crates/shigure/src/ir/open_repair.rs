@@ -209,6 +209,14 @@ fn validate_closed_impossibility(ci: &ClosedImpossibilitySpec) -> Result<(), Val
                     e.name
                 )));
             }
+            if let Some(mat) = &e.transport
+                && (mat.len() != ci.kernel_dim || mat.iter().any(|r| r.len() != ci.kernel_dim))
+            {
+                return Err(err(format!(
+                    "extra edge `{}` transport dimension does not match kernel_dim={}",
+                    e.name, ci.kernel_dim
+                )));
+            }
         }
         for f in &ext.extra_faces {
             if f.lhs_path.is_empty() || f.rhs_path.is_empty() || f.defect.len() != ci.kernel_dim {
@@ -244,6 +252,7 @@ pub fn validate_open_repair_task(
     }
     if let Some(ir) = &spec.internal_replace {
         let shared: BTreeSet<&str> = ir.shared_vars.iter().map(String::as_str).collect();
+        let ext: BTreeSet<&str> = ir.external_vars.iter().map(String::as_str).collect();
         let before: BTreeSet<&str> = ir
             .before_side
             .internal_vars
@@ -257,10 +266,35 @@ pub fn validate_open_repair_task(
             .map(String::as_str)
             .collect();
         if shared.len() != ir.shared_vars.len()
+            || ext.len() != ir.external_vars.len()
             || before.len() != ir.before_side.internal_vars.len()
             || after.len() != ir.after_side.internal_vars.len()
         {
             return Err(err("duplicate variable in internal_replace"));
+        }
+        if !shared.is_disjoint(&before)
+            || !shared.is_disjoint(&after)
+            || !ext.is_disjoint(&shared)
+            || !ext.is_disjoint(&before)
+            || !ext.is_disjoint(&after)
+        {
+            return Err(err(
+                "internal_replace shared_vars, external_vars, and internal_vars must be pairwise disjoint",
+            ));
+        }
+        if let Some(iso) = &ir.strict_iso
+            && (!iso
+                .forward
+                .keys()
+                .all(|k| after.contains(k.as_str()) || shared.contains(k.as_str()))
+                || !iso
+                    .backward
+                    .keys()
+                    .all(|k| before.contains(k.as_str()) || shared.contains(k.as_str())))
+        {
+            return Err(err(
+                "internal_replace strict_iso keys must belong to (after_side/before_side internal_vars) U shared_vars",
+            ));
         }
         if let Some(sub) = &ir.subdivision
             && (!before.contains(sub.replaced_edge.as_str())

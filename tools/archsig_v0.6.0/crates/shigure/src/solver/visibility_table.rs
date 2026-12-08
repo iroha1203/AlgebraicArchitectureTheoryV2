@@ -474,6 +474,9 @@ fn eval_table_shared_matching(
         }
     }
 
+    if ft.patches.is_empty() || local_sols.iter().any(Vec::is_empty) {
+        return Ok((empty_patches, Vec::new()));
+    }
     let mut indices = vec![0usize; ft.patches.len()];
     let mut false_matches = Vec::new();
     loop {

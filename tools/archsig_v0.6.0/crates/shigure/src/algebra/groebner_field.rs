@@ -937,7 +937,5 @@ fn sub_mul_term_assign<F: FieldCoeff>(
     limits: &ShigureLimits,
     context: &str,
 ) -> Result<(), AlgebraError> {
-    let prod = rhs.checked_mul_term(mono, scalar)?;
-    *acc = acc.checked_sub_bounded(&prod, limits, context)?;
-    Ok(())
+    acc.checked_sub_mul_term_assign_bounded(rhs, mono, scalar, limits, context)
 }

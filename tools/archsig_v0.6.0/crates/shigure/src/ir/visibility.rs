@@ -333,7 +333,7 @@ fn validate_candidate_costs_and_origins<'a>(
 fn validate_table_row_map(
     patch: &str,
     map: &BTreeMap<String, Vec<String>>,
-    patch_rows: &HashMap<&str, &HashMap<&str, &[String]>>,
+    patch_rows: &BTreeMap<&str, &BTreeMap<&str, &[String]>>,
     context: &str,
 ) -> Result<(), ValidationError> {
     let Some(rows) = patch_rows.get(patch) else {
@@ -379,7 +379,7 @@ fn validate_table_shared_pair(
     left_map: &BTreeMap<String, Vec<String>>,
     right_map: &BTreeMap<String, Vec<String>>,
     patch_coord_order: &HashMap<&str, &[String]>,
-    patch_rows: &HashMap<&str, &HashMap<&str, &[String]>>,
+    patch_rows: &BTreeMap<&str, &BTreeMap<&str, &[String]>>,
     context: &str,
 ) -> Result<(), ValidationError> {
     if p1 == p2 {
@@ -405,7 +405,7 @@ fn validate_table_shared_pair(
 
     let rows1 = patch_rows[p1];
     let rows2 = patch_rows[p2];
-    let mut seen: HashMap<Vec<String>, (&str, &[String])> = HashMap::new();
+    let mut seen: BTreeMap<Vec<String>, (&str, &[String])> = BTreeMap::new();
     for (rid, vals) in rows1 {
         let proj: Vec<String> = idx1.iter().map(|&i| vals[i].clone()).collect();
         let out = left_map[*rid].as_slice();
@@ -419,7 +419,7 @@ fn validate_table_shared_pair(
             seen.insert(proj, (*rid, out));
         }
     }
-    let mut right_seen: HashMap<Vec<String>, (&str, &[String])> = HashMap::new();
+    let mut right_seen: BTreeMap<Vec<String>, (&str, &[String])> = BTreeMap::new();
     for (rid, vals) in rows2 {
         let proj: Vec<String> = idx2.iter().map(|&i| vals[i].clone()).collect();
         let out = right_map[*rid].as_slice();
@@ -452,7 +452,7 @@ fn validate_finite_table(ft: &VisibilityTableSpec, context: &str) -> Result<(), 
     validate_supports(&ft.supports, &patch_coords, context)?;
 
     let mut patch_coord_order: HashMap<&str, &[String]> = HashMap::new();
-    let mut owned_rows: Vec<(&str, HashMap<&str, &[String]>)> =
+    let mut owned_rows: Vec<(&str, BTreeMap<&str, &[String]>)> =
         Vec::with_capacity(ft.patches.len());
     for p in &ft.patches {
         patch_coord_order.insert(&p.id, &p.coords);
@@ -507,7 +507,7 @@ fn validate_finite_table(ft: &VisibilityTableSpec, context: &str) -> Result<(), 
                 .collect(),
         ));
     }
-    let patch_rows: HashMap<&str, &HashMap<&str, &[String]>> =
+    let patch_rows: BTreeMap<&str, &BTreeMap<&str, &[String]>> =
         owned_rows.iter().map(|(id, m)| (*id, m)).collect();
 
     let mut seen_shared = HashSet::new();

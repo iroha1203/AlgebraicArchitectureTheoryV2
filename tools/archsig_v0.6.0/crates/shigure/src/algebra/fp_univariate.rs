@@ -6,26 +6,43 @@ use crate::ir::result::SilenceReason;
 use crate::limits::ShigureLimits;
 use num_bigint::{BigInt, BigUint};
 
-pub(super) fn as_univariate_in(
+pub(crate) fn as_univariate_in(
     poly: &Poly<FpElem>,
     target_var: usize,
     zero_fp: &FpElem,
-) -> Option<Vec<FpElem>> {
-    let mut coeffs = Vec::new();
-    for (m, c) in poly.terms() {
+    limits: &ShigureLimits,
+) -> Result<Option<Vec<FpElem>>, SilenceReason> {
+    let mut max_deg = 0usize;
+    for m in poly.terms().keys() {
         for (idx, &e) in m.exps().iter().enumerate() {
             if idx != target_var && e > 0 {
-                return None;
+                return Ok(None);
             }
         }
+        max_deg = max_deg.max(m.exps()[target_var] as usize);
+    }
+    if poly.terms().is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    if max_deg.saturating_add(1) > limits.max_poly_terms {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_poly_terms".to_owned(),
+            limit: limits.max_poly_terms as u64,
+            observed: (max_deg as u64).saturating_add(1),
+            detail: format!(
+                "Fp univariate polynomial degree+1 ({}) exceeds max_poly_terms ({})",
+                max_deg.saturating_add(1),
+                limits.max_poly_terms
+            ),
+        });
+    }
+    let mut coeffs = vec![zero_fp.clone(); max_deg + 1];
+    for (m, c) in poly.terms() {
         let d = m.exps()[target_var] as usize;
-        if coeffs.len() <= d {
-            coeffs.resize(d + 1, zero_fp.clone());
-        }
         coeffs[d] = coeffs[d].add_ref(c);
     }
     trim_poly1(&mut coeffs);
-    Some(coeffs)
+    Ok(Some(coeffs))
 }
 
 pub(super) fn trim_poly1(p: &mut Vec<FpElem>) {
@@ -116,7 +133,7 @@ fn poly1_eval(p: &[FpElem], x: &FpElem, zero_fp: &FpElem) -> FpElem {
     acc
 }
 
-pub(super) fn fp_roots_via_frobenius(
+pub(crate) fn fp_roots_via_frobenius(
     g: &[FpElem],
     zero_fp: &FpElem,
     modulus: &BigUint,
@@ -150,7 +167,8 @@ pub(super) fn fp_roots_via_frobenius(
     let mut roots = Vec::new();
     let mut stack = vec![linear_prod];
     let mut shift = 0u64;
-    let max_shift = (limits.max_fp_points as u64).clamp(64, 4096);
+    let max_shift = limits.max_fp_points.max(1) as u64;
+    let mut prng_state: u64 = 0x517c_c1b7_2722_0a95;
     while let Some(poly) = stack.pop() {
         let deg = poly.len().saturating_sub(1);
         if deg == 0 {
@@ -169,7 +187,16 @@ pub(super) fn fp_roots_via_frobenius(
         while shift < max_shift {
             crate::control::check_cancelled("fp_cz_split")
                 .map_err(super::fp_solve::map_fp_alg_err)?;
-            let a_fp = FpElem::from_checked_prime(BigInt::from(shift), modulus.clone());
+            let cand_val = if shift == 0 {
+                0u64
+            } else {
+                prng_state = prng_state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+                let mut z = prng_state;
+                z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+                z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+                z ^ (z >> 31)
+            };
+            let a_fp = FpElem::from_checked_prime(BigInt::from(cand_val), modulus.clone());
             shift += 1;
             if poly1_eval(&poly, &a_fp.neg_elem(), zero_fp).is_zero() {
                 let lin = vec![a_fp.clone(), one.clone()];
@@ -199,7 +226,7 @@ pub(super) fn fp_roots_via_frobenius(
         if !split_done {
             return Err(SilenceReason::ResourceLimitExceeded {
                 limit_name: "max_fp_points".to_owned(),
-                limit: limits.max_fp_points as u64,
+                limit: max_shift,
                 observed: shift,
                 detail: "Cantor-Zassenhaus Fp univariate splitting exceeded shift budget"
                     .to_owned(),

@@ -93,11 +93,14 @@ impl ScalarVal {
         }
     }
 
-    pub(crate) fn as_rat(&self) -> Rat {
+    pub(crate) fn as_rat(&self) -> Result<Rat, SilenceReason> {
         match self {
-            ScalarVal::Q(r) => r.clone(),
-            ScalarVal::Z(z) => Rat::from_int(z.clone()),
-            ScalarVal::Fp(_) => panic!("cannot lift Fp element to Q"),
+            ScalarVal::Q(r) => Ok(r.clone()),
+            ScalarVal::Z(z) => Ok(Rat::from_int(z.clone())),
+            ScalarVal::Fp(_) => Err(SilenceReason::UnsupportedCoeffRing {
+                domain: CoeffDomain::Q,
+                detail: "cannot lift Fp element to Q".to_owned(),
+            }),
         }
     }
 }
@@ -113,7 +116,7 @@ pub(crate) fn scalar_eq(a: &ScalarVal, b: &ScalarVal) -> bool {
     match (a, b) {
         (ScalarVal::Fp(fa), ScalarVal::Fp(fb)) => fa == fb,
         (ScalarVal::Fp(_), _) | (_, ScalarVal::Fp(_)) => false,
-        _ => a.as_rat() == b.as_rat(),
+        _ => a.as_rat().ok() == b.as_rat().ok(),
     }
 }
 
@@ -183,7 +186,10 @@ pub(crate) fn eval_expr_at(
     match domain {
         CoeffDomain::Q => {
             let p = Poly::from_expr_q(expr, &bind).map_err(map_algebra_silence)?;
-            let rs: Vec<Rat> = vals.iter().map(ScalarVal::as_rat).collect();
+            let rs: Vec<Rat> = vals
+                .iter()
+                .map(ScalarVal::as_rat)
+                .collect::<Result<_, _>>()?;
             Ok(ScalarVal::Q(p.eval_at(&rs).map_err(map_algebra_silence)?))
         }
         CoeffDomain::Z => {
@@ -200,7 +206,10 @@ pub(crate) fn eval_expr_at(
                 return Ok(ScalarVal::Z(p.eval_at(&zs).map_err(map_algebra_silence)?));
             }
             let p = Poly::from_expr_q(expr, &bind).map_err(map_algebra_silence)?;
-            let rs: Vec<Rat> = vals.iter().map(ScalarVal::as_rat).collect();
+            let rs: Vec<Rat> = vals
+                .iter()
+                .map(ScalarVal::as_rat)
+                .collect::<Result<_, _>>()?;
             let val = p.eval_at(&rs).map_err(map_algebra_silence)?;
             Ok(scalar_from_rat_in_domain(val, domain))
         }
@@ -242,6 +251,18 @@ pub(crate) fn univariate_rational_roots(
     if deg == 0 {
         return Ok((vec![], true));
     }
+    let max_terms = crate::limits::active_limits().max_poly_terms;
+    if deg.saturating_add(1) > max_terms {
+        return Err(SilenceReason::ResourceLimitExceeded {
+            limit_name: "max_poly_terms".to_owned(),
+            limit: max_terms as u64,
+            observed: (deg as u64).saturating_add(1),
+            detail: format!(
+                "univariate rational root polynomial degree+1 ({}) exceeds max_poly_terms ({max_terms})",
+                deg.saturating_add(1)
+            ),
+        });
+    }
 
     let mut lcm_den = BigInt::one();
     for c in poly.terms().values() {
@@ -254,11 +275,11 @@ pub(crate) fn univariate_rational_roots(
     let max_coeff = crate::limits::active_limits().max_rational_root_coeff;
     let limit = BigInt::from(max_coeff);
     if coeffs.iter().any(|c| c.abs() > limit) {
-        let observed = coeffs
-            .iter()
-            .filter_map(|c| c.abs().to_u64())
-            .max()
-            .unwrap_or(u64::MAX);
+        let max_abs = coeffs.iter().map(BigInt::abs).max().unwrap_or_default();
+        let observed = max_abs
+            .to_u64()
+            .unwrap_or(u64::MAX)
+            .max(max_coeff.saturating_add(1));
         return Err(SilenceReason::ResourceLimitExceeded {
             limit_name: "max_rational_root_coeff".to_owned(),
             limit: max_coeff,
@@ -290,6 +311,9 @@ pub(crate) fn univariate_rational_roots(
     let mut candidates = BTreeSet::new();
     for p in &num_divs {
         for q in &den_divs {
+            if p.gcd(q) != 1 {
+                continue;
+            }
             if let Some(pos) = Rat::new(BigInt::from(*p), BigInt::from(*q)) {
                 candidates.insert(pos.clone());
                 candidates.insert(-pos);
@@ -318,11 +342,12 @@ fn positive_divisors_u64(n: u64) -> Result<Vec<u64>, SilenceReason> {
     }
     let mut divs = Vec::new();
     let mut d = 1u64;
-    while d * d <= n {
+    while d <= n / d {
         if n.is_multiple_of(d) {
             divs.push(d);
-            if d != n / d {
-                divs.push(n / d);
+            let q = n / d;
+            if d != q {
+                divs.push(q);
             }
             let max_divs = crate::limits::active_limits().max_rational_root_divisors;
             if divs.len() > max_divs {

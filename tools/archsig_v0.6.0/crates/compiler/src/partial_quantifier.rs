@@ -108,9 +108,13 @@ pub(crate) fn analyze_repair_quantifier_hierarchy(
     let mut completion_specs = Vec::with_capacity(completions_list.len());
     let mut common_candidates: Option<BTreeSet<String>> = None;
     let mut all_infeasible = true;
+    let mut completed_ir = ctx.ir.clone();
+    let prov = completion_snapshot_provenance(ctx.ir, snap_id)?;
+    let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> =
+        slots_with_domains.iter().map(|(k, ty, _)| (k, ty)).collect();
 
     for (idx, assign) in completions_list.iter().enumerate() {
-        let completed_ir = clone_ir_with_completion(ctx.ir, snap_id, &slots_with_domains, assign)?;
+        apply_completion_in_place(&mut completed_ir, snap_id, &prov, &ty_map, assign)?;
         let out = solve_finite_repair_with_options(
             &completed_ir,
             change_qname,
@@ -275,16 +279,26 @@ pub(crate) fn build_verify_quantifier_spec(
         }
     };
     let mut completion_specs = Vec::with_capacity(completions_list.len());
-    let opts = VerifyEvalOptions {
+    let base_overlay = overlay
+        .cloned()
+        .unwrap_or_else(|| SnapshotOverlay::for_snapshot(snap_id));
+    let mut opts = VerifyEvalOptions {
         snapshot: Some(snap_id.to_owned()),
         targets: targets.to_vec(),
-        overlay: overlay.cloned(),
+        overlay: None,
         ..VerifyEvalOptions::default()
     };
 
     for (idx, assign) in completions_list.iter().enumerate() {
-        let completed_ir = clone_ir_with_completion(ctx.ir, snap_id, &slots_with_domains, assign)?;
-        let eval_res = match evaluate_invariants(&completed_ir, &opts, Some(ctx.control)) {
+        let mut comp_ov = base_overlay.clone();
+        if comp_ov.snapshot_id.is_none() {
+            comp_ov.snapshot_id = Some(snap_id.to_owned());
+        }
+        for (sk, val) in assign {
+            comp_ov.insert_known((sk.1.clone(), sk.2.clone()), val.clone());
+        }
+        opts.overlay = Some(comp_ov);
+        let eval_res = match evaluate_invariants(ctx.ir, &opts, Some(ctx.control)) {
             Ok(r) => r,
             Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
                 return Ok(QuantifierBuildOutcome::Interrupted(signal, detail));
@@ -495,15 +509,11 @@ fn enumerate_completion_assignments(
     QuantifierBuildOutcome::Ready(acc)
 }
 
-fn clone_ir_with_completion(
-    base: &UnifiedIr,
+fn completion_snapshot_provenance(
+    ir: &UnifiedIr,
     snap_id: &str,
-    domains: &SlotDomainVec,
-    assign: &BTreeMap<SlotKey, IrValue>,
-) -> IrResult<UnifiedIr> {
-    let mut cloned = base.clone();
-    let prov = cloned
-        .object_model
+) -> IrResult<archsig_ir::provenance::ProvenanceRef> {
+    ir.object_model
         .snapshots
         .get(snap_id)
         .map(|s| s.provenance.clone())
@@ -512,8 +522,17 @@ fn clone_ir_with_completion(
                 "unknown_snapshot",
                 format!("unknown snapshot `{snap_id}` in quantifier completion"),
             )
-        })?;
-    let snap = cloned
+        })
+}
+
+fn apply_completion_in_place(
+    ir: &mut UnifiedIr,
+    snap_id: &str,
+    prov: &archsig_ir::provenance::ProvenanceRef,
+    ty_map: &BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType>,
+    assign: &BTreeMap<SlotKey, IrValue>,
+) -> IrResult<()> {
+    let snap = ir
         .object_model
         .snapshots
         .get_mut(snap_id)
@@ -523,9 +542,6 @@ fn clone_ir_with_completion(
                 format!("unknown snapshot `{snap_id}` in quantifier completion"),
             )
         })?;
-
-    let ty_map: BTreeMap<&SlotKey, &archsig_lang::check::schema::ResolvedType> =
-        domains.iter().map(|(k, ty, _)| (k, ty)).collect();
 
     for (sk, val) in assign {
         if let Some(subj) = snap.subjects.get_mut(&sk.1)
@@ -541,7 +557,7 @@ fn clone_ir_with_completion(
             );
         }
     }
-    Ok(cloned)
+    Ok(())
 }
 
 fn format_solution_key(sol: &FiniteRepairSolution) -> String {

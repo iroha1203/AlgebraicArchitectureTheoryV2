@@ -223,16 +223,13 @@ fn eval_trilinear_c<C: RingCoeff>(
     Ok(out)
 }
 
-pub(super) fn eval_syzygy_dual_dim<C: FieldCoeff>(
+pub(super) fn precompute_syzygy_gens<C: FieldCoeff>(
     polys: &[Poly<C>],
-    a: &[C],
     vars: &VarOrder,
-    zero_c: &C,
     limits: &ShigureLimits,
-) -> Result<usize, SilenceReason> {
-    let r = polys.len();
-    if r == 0 {
-        return Ok(0);
+) -> Result<Vec<Vec<Poly<C>>>, SilenceReason> {
+    if polys.is_empty() {
+        return Ok(Vec::new());
     }
     let syz =
         compute_syzygies_field_with_limits(polys, vars.clone(), MonomialOrder::Grevlex, limits)
@@ -242,7 +239,20 @@ pub(super) fn eval_syzygy_dual_dim<C: FieldCoeff>(
             detail: "syzygy verification failed while computing E = Hom(I/I^2, k)".to_owned(),
         });
     }
-    let mut rows: Vec<Vec<C>> = Vec::with_capacity(syz.generators.len() + r);
+    Ok(syz.generators)
+}
+
+pub(super) fn eval_syzygy_dual_dim_from_gens<C: FieldCoeff>(
+    polys: &[Poly<C>],
+    syz_gens: &[Vec<Poly<C>>],
+    a: &[C],
+    zero_c: &C,
+) -> Result<usize, SilenceReason> {
+    let r = polys.len();
+    if r == 0 {
+        return Ok(0);
+    }
+    let mut rows: Vec<Vec<C>> = Vec::with_capacity(syz_gens.len() + r);
     for (i, f) in polys.iter().enumerate() {
         if f.is_zero() {
             let mut row = vec![zero_c.zero_like(); r];
@@ -250,7 +260,7 @@ pub(super) fn eval_syzygy_dual_dim<C: FieldCoeff>(
             rows.push(row);
         }
     }
-    for syz_gen in &syz.generators {
+    for syz_gen in syz_gens {
         let mut row = Vec::with_capacity(r);
         for s_i in syz_gen {
             row.push(s_i.eval_at(a).map_err(map_algebra_err)?);
@@ -261,14 +271,31 @@ pub(super) fn eval_syzygy_dual_dim<C: FieldCoeff>(
     Ok(r - rref.rank)
 }
 
-pub(super) fn eval_jacobian_at<C: RingCoeff>(
+pub(super) fn eval_syzygy_dual_dim<C: FieldCoeff>(
     polys: &[Poly<C>],
+    a: &[C],
+    vars: &VarOrder,
+    zero_c: &C,
+    limits: &ShigureLimits,
+) -> Result<usize, SilenceReason> {
+    let gens = precompute_syzygy_gens(polys, vars, limits)?;
+    eval_syzygy_dual_dim_from_gens(polys, &gens, a, zero_c)
+}
+
+pub(super) fn build_jacobian_polys<C: RingCoeff>(
+    polys: &[Poly<C>],
+    num_vars: usize,
+) -> Result<Vec<Vec<Poly<C>>>, SilenceReason> {
+    jacobian_polys(polys, num_vars).map_err(map_algebra_err)
+}
+
+pub(super) fn eval_jacobian_polys<C: RingCoeff>(
+    j_polys: &[Vec<Poly<C>>],
     a: &[C],
     num_vars: usize,
 ) -> Result<Vec<Vec<C>>, SilenceReason> {
-    let j_polys = jacobian_polys(polys, num_vars).map_err(map_algebra_err)?;
     let mut mat = Vec::with_capacity(j_polys.len());
-    for row in &j_polys {
+    for row in j_polys {
         let mut vals = Vec::with_capacity(num_vars);
         for entry in row {
             vals.push(entry.eval_at(a).map_err(map_algebra_err)?);
@@ -276,6 +303,15 @@ pub(super) fn eval_jacobian_at<C: RingCoeff>(
         mat.push(vals);
     }
     Ok(mat)
+}
+
+pub(super) fn eval_jacobian_at<C: RingCoeff>(
+    polys: &[Poly<C>],
+    a: &[C],
+    num_vars: usize,
+) -> Result<Vec<Vec<C>>, SilenceReason> {
+    let j_polys = build_jacobian_polys(polys, num_vars)?;
+    eval_jacobian_polys(&j_polys, a, num_vars)
 }
 
 fn mat_vec_mul<C: RingCoeff>(mat: &[Vec<C>], vec: &[C], zero_c: &C) -> Vec<C> {

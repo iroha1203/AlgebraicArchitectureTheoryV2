@@ -143,8 +143,21 @@ pub fn solve_fp_algebraic(
     if rab.parameter_equations.iter().all(Poly::is_affine) {
         let (mat, rhs) = extract_affine_fp(&rab.parameter_equations, n, &zero_fp);
         match solve_affine_field(&mat, &rhs, n, &zero_fp).map_err(map_fp_alg_err)? {
-            AffineSolutionField::Inconsistent { .. } => {
-                return Ok(FpAlgebraicOutcome::Empty { witness: None });
+            AffineSolutionField::Inconsistent {
+                certificate,
+                verified,
+            } => {
+                let witness = build_affine_inconsistent_witness(
+                    &rab.parameter_equations,
+                    &rhs,
+                    &certificate,
+                    verified,
+                    vars,
+                    &zero_fp,
+                );
+                return Ok(FpAlgebraicOutcome::Empty {
+                    witness: Some(witness),
+                });
             }
             AffineSolutionField::Consistent {
                 particular,
@@ -193,10 +206,12 @@ pub fn solve_fp_algebraic(
         limits,
     )
     .map_err(map_fp_alg_err)?;
-    let mut sols = Vec::new();
-    let mut partial = vec![zero_fp.clone(); n];
-    let mut node_budget = limits.max_fp_points.max(1);
-    let mut exact_complete = true;
+    let mut state = TriangularFpState {
+        budget: limits.max_fp_points.max(1),
+        exact_complete: true,
+        partial: vec![zero_fp.clone(); n],
+        sols: Vec::new(),
+    };
     let tri_ctx = TriangularFpCtx {
         equations,
         invertibles,
@@ -205,15 +220,9 @@ pub fn solve_fp_algebraic(
         limits,
         max_solutions: max_solutions.max(1),
     };
-    solve_triangular_fp_rec(
-        n,
-        lex_gb.basis_polys(),
-        &tri_ctx,
-        &mut node_budget,
-        &mut exact_complete,
-        &mut partial,
-        &mut sols,
-    )?;
+    solve_triangular_fp_rec(n, lex_gb.basis_polys(), invertibles, &tri_ctx, &mut state)?;
+    let mut sols = state.sols;
+    let exact_complete = state.exact_complete;
 
     sols.retain(|pt| verify_fp_point(equations, invertibles, pt));
     if !sols.is_empty() {
@@ -270,11 +279,15 @@ fn solve_affine_fp_points(
     if verify_fp_point(equations, invertibles, particular) {
         found.push(particular.to_vec());
     }
-    let mut scalar = FpElem::from_checked_prime(BigInt::from(1), modulus.clone());
+    let kdim = kernel_basis.len();
+    let n = particular.len();
+    // 1) 単一基底軸方向および総和方向のプローブ
+    let mut scalar = one.clone();
     let mut step = 0usize;
-    while found.len() < want && step < max_probes {
+    let axis_budget = (max_probes / 2).max(kdim + 1);
+    while found.len() < want && step < axis_budget && step < max_probes {
         for basis_vec in kernel_basis {
-            if found.len() >= want || step >= max_probes {
+            if found.len() >= want || step >= axis_budget || step >= max_probes {
                 break;
             }
             step += 1;
@@ -287,15 +300,77 @@ fn solve_affine_fp_points(
                 found.push(cand);
             }
         }
+        if kdim >= 2 && found.len() < want && step < max_probes {
+            step += 1;
+            let mut cand = particular.to_vec();
+            for basis_vec in kernel_basis {
+                for (c, k) in cand.iter_mut().zip(basis_vec) {
+                    *c = c.add_ref(&k.mul_ref(&scalar));
+                }
+            }
+            if !found.contains(&cand) && verify_fp_point(equations, invertibles, &cand) {
+                found.push(cand);
+            }
+        }
         scalar = scalar.add_ref(&one);
         if scalar.is_zero() {
             break;
+        }
+    }
+    // 2) 多基底混合線形結合（開条件 `invertible x_0 * x_1` 等への決定的プローブ）
+    let mut prng: u64 = 0x9e37_79b9_7f4a_7c15;
+    while found.len() < want && step < max_probes {
+        step += 1;
+        let mut cand = particular.to_vec();
+        for (bi, basis_vec) in kernel_basis.iter().enumerate() {
+            prng = prng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = prng ^ ((bi as u64).wrapping_add(1).wrapping_mul(0xbf58_476d_1ce4_e5b9));
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            let coeff = FpElem::from_checked_prime(BigInt::from((z ^ (z >> 31)) | 1), modulus.clone());
+            for j in 0..n {
+                cand[j] = cand[j].add_ref(&basis_vec[j].mul_ref(&coeff));
+            }
+        }
+        if !found.contains(&cand) && verify_fp_point(equations, invertibles, &cand) {
+            found.push(cand);
         }
     }
     if !found.is_empty() {
         return Ok(Some(FpAlgebraicOutcome::Solutions(found)));
     }
     Ok(None)
+}
+
+fn build_affine_inconsistent_witness(
+    equations: &[Poly<FpElem>],
+    rhs: &[FpElem],
+    certificate: &[FpElem],
+    verified: bool,
+    vars: &VarOrder,
+    zero_fp: &FpElem,
+) -> EmptyWitness {
+    let generators = equations
+        .iter()
+        .map(|p| p.display(vars, MonomialOrder::Grevlex))
+        .collect();
+    let mut const_sum = zero_fp.zero_like();
+    for (c, r) in certificate.iter().zip(rhs.iter()) {
+        const_sum = const_sum.add_ref(&c.mul_ref(r));
+    }
+    let scale = const_sum
+        .neg_elem()
+        .inv()
+        .unwrap_or_else(|| zero_fp.one_like());
+    let cofactors = certificate
+        .iter()
+        .map(|c| c.mul_ref(&scale).to_string())
+        .collect();
+    EmptyWitness {
+        generators,
+        cofactors,
+        verified,
+    }
 }
 
 fn verify_fp_point(
@@ -320,26 +395,31 @@ struct TriangularFpCtx<'a> {
     max_solutions: usize,
 }
 
+struct TriangularFpState {
+    budget: usize,
+    exact_complete: bool,
+    partial: Vec<FpElem>,
+    sols: Vec<Vec<FpElem>>,
+}
+
 fn solve_triangular_fp_rec(
     remaining_vars: usize,
     basis: &[Poly<FpElem>],
+    active_invs: &[Poly<FpElem>],
     tctx: &TriangularFpCtx<'_>,
-    budget: &mut usize,
-    exact_complete: &mut bool,
-    partial: &mut Vec<FpElem>,
-    sols: &mut Vec<Vec<FpElem>>,
+    state: &mut TriangularFpState,
 ) -> Result<(), SilenceReason> {
     let zero_fp = tctx.zero_fp;
     let modulus = tctx.modulus;
     let limits = tctx.limits;
     let max_solutions = tctx.max_solutions;
-    if sols.len() >= max_solutions {
-        *exact_complete = false;
+    if state.sols.len() >= max_solutions {
+        state.exact_complete = false;
         return Ok(());
     }
     if remaining_vars == 0 {
-        if verify_fp_point(tctx.equations, tctx.invertibles, partial) {
-            sols.push(partial.clone());
+        if verify_fp_point(tctx.equations, tctx.invertibles, &state.partial) {
+            state.sols.push(state.partial.clone());
         }
         return Ok(());
     }
@@ -347,17 +427,29 @@ fn solve_triangular_fp_rec(
     let var_idx = remaining_vars - 1;
     let mut univar_polys: Vec<Vec<FpElem>> = Vec::new();
     for p in basis {
-        if let Some(u) = as_univariate_in(p, var_idx, zero_fp)
-            && u.len() > 1
-        {
-            univar_polys.push(u);
-        } else if let Some(u) = as_univariate_in(p, var_idx, zero_fp)
-            && u.len() == 1
-        {
-            return Ok(());
+        if let Some(u) = as_univariate_in(p, var_idx, zero_fp, limits)? {
+            if u.len() > 1 {
+                univar_polys.push(u);
+            } else if u.len() == 1 {
+                return Ok(());
+            }
         }
     }
-    let candidates: Vec<FpElem> = if let Some(first) = univar_polys.first() {
+    let mut univar_invs: Vec<Vec<FpElem>> = Vec::new();
+    for g in active_invs {
+        if g.is_zero() {
+            return Ok(());
+        }
+        if let Some(ug) = as_univariate_in(g, var_idx, zero_fp, limits)? {
+            if ug.len() <= 1 && ug.first().is_none_or(FpElem::is_zero) {
+                return Ok(());
+            }
+            if ug.len() > 1 {
+                univar_invs.push(ug);
+            }
+        }
+    }
+    let mut candidates: Vec<FpElem> = if let Some(first) = univar_polys.first() {
         let mut combined = first.clone();
         for other in univar_polys.iter().skip(1) {
             combined = poly1_gcd(&combined, other, zero_fp);
@@ -367,8 +459,8 @@ fn solve_triangular_fp_rec(
         }
         fp_roots_via_frobenius(&combined, zero_fp, modulus, limits)?
     } else {
-        *exact_complete = false;
-        let max_scan = (*budget).clamp(1, 16);
+        state.exact_complete = false;
+        let max_scan = state.budget.clamp(1, 16);
         (0..max_scan)
             .filter_map(|i| {
                 let b = BigUint::from(i as u64);
@@ -376,18 +468,29 @@ fn solve_triangular_fp_rec(
             })
             .collect()
     };
+    if !univar_invs.is_empty() {
+        candidates.retain(|r| {
+            univar_invs.iter().all(|ug| {
+                let mut acc = zero_fp.clone();
+                for c in ug.iter().rev() {
+                    acc = acc.mul_ref(r).add_ref(c);
+                }
+                !acc.is_zero()
+            })
+        });
+    }
 
     for root in candidates {
-        if sols.len() >= max_solutions {
-            *exact_complete = false;
+        if state.sols.len() >= max_solutions {
+            state.exact_complete = false;
             break;
         }
-        if *budget == 0 {
-            *exact_complete = false;
+        if state.budget == 0 {
+            state.exact_complete = false;
             break;
         }
-        *budget -= 1;
-        partial[var_idx] = root.clone();
+        state.budget -= 1;
+        state.partial[var_idx] = root.clone();
         let bind = BTreeMap::from([(var_idx, root)]);
         let mut next_basis = Vec::with_capacity(basis.len());
         let mut contradiction = false;
@@ -404,15 +507,22 @@ fn solve_triangular_fp_rec(
         if contradiction {
             continue;
         }
-        solve_triangular_fp_rec(
-            remaining_vars - 1,
-            &next_basis,
-            tctx,
-            budget,
-            exact_complete,
-            partial,
-            sols,
-        )?;
+        let mut next_invs = Vec::with_capacity(active_invs.len());
+        let mut inv_zeroed = false;
+        for g in active_invs {
+            let sub_g = g.partial_eval(&bind);
+            if sub_g.is_zero() {
+                inv_zeroed = true;
+                break;
+            }
+            if !sub_g.is_constant() {
+                next_invs.push(sub_g);
+            }
+        }
+        if inv_zeroed {
+            continue;
+        }
+        solve_triangular_fp_rec(remaining_vars - 1, &next_basis, &next_invs, tctx, state)?;
     }
     Ok(())
 }

@@ -35,16 +35,15 @@ pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
     }
 }
 
-pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
+pub(super) fn scalar_lit_to_fp_checked(
+    lit: &ScalarLit,
+    p: &BigUint,
+) -> Result<FpElem, SilenceReason> {
     match lit {
         ScalarLit::Fp { value, modulus } if modulus == p => {
-            FpElem::new(BigInt::from(value.clone()), p.clone()).ok_or_else(|| {
-                map_algebra_err(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })
-            })
+            Ok(FpElem::from_checked_prime(BigInt::from(value.clone()), p.clone()))
         }
-        ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone()).ok_or_else(|| {
-            map_algebra_err(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })
-        }),
+        ScalarLit::Z(n) => Ok(FpElem::from_checked_prime(n.clone(), p.clone())),
         _ => Err(SilenceReason::UnsupportedCoeffRing {
             domain: CoeffDomain::Fp(p.clone()),
             detail: "incompatible scalar literal in Fp multi_lift task".to_owned(),
@@ -154,7 +153,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             tl,
                             &zero,
                             |e, b| Poly::from_expr_fp(e, b, p),
-                            |lit| scalar_lit_to_fp(lit, p),
+                            |lit| scalar_lit_to_fp_checked(lit, p),
                             &limits,
                             &mut checks,
                         ),
@@ -206,7 +205,7 @@ pub fn solve_multi_lift_task(task: &CheckedMultiLiftTask) -> SolverOutcome {
                             fr,
                             &zero,
                             |e, b| Poly::from_expr_fp(e, b, p),
-                            |lit| scalar_lit_to_fp(lit, p),
+                            |lit| scalar_lit_to_fp_checked(lit, p),
                             &limits,
                             &mut checks,
                         ),

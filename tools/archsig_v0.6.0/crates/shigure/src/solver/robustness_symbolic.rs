@@ -284,7 +284,11 @@ pub(super) fn eval_symbolic_closure_quantifiers(
     let is_existential = matches!(family.inner().goodness, GoodnessSpec::Existential { .. });
 
     let valid_des = if let Some(dc) = designated {
-        let pt: Vec<Rat> = dc.values.iter().map(ScalarVal::as_rat).collect();
+        let pt: Vec<Rat> = dc
+            .values
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<_, _>>()?;
         let sat = sets.robust_all_pass.contains_point(&pt)?;
         let supporting_witnesses = if sat && is_existential {
             let pass_slice = slice_set_at_c(&sets.w_pass, &sets.c_vars, dc, &sets.u_vars)?;
