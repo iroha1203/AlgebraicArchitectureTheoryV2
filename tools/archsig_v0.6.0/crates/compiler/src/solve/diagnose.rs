@@ -125,6 +125,50 @@ pub(crate) fn diagnose_refuted(
                 other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
             }
         }
+        if let Err(err) = crate::solve::tor1_diag::append_derived_tor1_diagnostics(
+            ctx,
+            input.prob,
+            &mut out.backends,
+            &mut out.findings,
+            &mut out.certificates,
+        ) {
+            match err {
+                EvalError::Interrupted { signal, detail } => {
+                    return Ok(DiagnoseOutcome::Interrupted { signal, detail });
+                }
+                EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                } => {
+                    if !out.backends.contains(&BackendKind::Diagnostics) {
+                        out.backends.push(BackendKind::Diagnostics);
+                    }
+                    out.certificates.insert(
+                        "derived_tor1".to_owned(),
+                        WireJson::obj([
+                            ("status", WireJson::Str("undetermined".to_owned())),
+                            ("detail", WireJson::Str(detail.clone())),
+                        ]),
+                    );
+                    let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                        ctx.ir,
+                        &input.prob.snapshot_id,
+                        &missing_slots,
+                    );
+                    let mut uf = crate::shigure_bridge::make_undetermined_finding(
+                        "f_diag_tor1_undet",
+                        code,
+                        format!("derived Tor1 diagnostic undetermined: {detail}"),
+                        detail,
+                        &slots,
+                    );
+                    uf.severity = Severity::Info;
+                    out.findings.push(uf);
+                }
+                other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
+            }
+        }
     }
 
     Ok(DiagnoseOutcome::Done(out))

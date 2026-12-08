@@ -25,7 +25,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Assets**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **Flow**:
   1. `archsig solve --change Rules.fix_pair --snapshot v0` returns `established` (exit `0`) with indexed candidates `h_...#0, #1, ...`; chain `show h#0`, `explain h`, and `verify --on h#0` (supports mixed finite `Bool`/`data` + `Z`/`Q`/`Fp` parameters, large-prime `Fp(p)` polynomial systems, and Hensel–Newton simple-root lifting over `Z`/`Q`).
-  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), periodic-chain global consistency obstructions (`tower_lim1_obstruction`), and minimal conflicting clauses; `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
+  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), periodic-chain global consistency obstructions (`tower_lim1_obstruction`), and minimal conflicting clauses; even when a common solution exists, `--diagnose` flags redundant/degenerate rule overlaps (`derived_intersection_tor1_nonzero`) as warnings. `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
   3. `--optimize scope[,cost]` computes inclusion-minimal repair scopes and Pareto frontiers (coupled multi-patch models automatically use Ariadne local elimination and `.archsig/cache/subgraph/` DAG caching with byte-for-byte identity to `--no-cache`); `--future-req ... --compare-law AltRules` computes first-order lifting obstructions and smooth charts.
 
 ## Use Case 4: Lock Freshness, Safe Relocation, Impact & Internal Replacement
@@ -48,7 +48,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Flow**:
   1. `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` integrates team models.
   2. `archsig compose --merge <h1#0> <h2#0>` (also supports 3+ PR handles, nonabelian multi-patch overlaps, and `symmetry` holonomy / round-trip lift checks over reversible protocols) merges concurrent repairs and symmetry swaps cleanly.
-  3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets and detects $\lim^1$ global consistency obstructions on periodic correspondence chains (preventing false `established` from finite prefixes alone).
+  3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets and detects $\lim^1$ global consistency obstructions on periodic correspondence chains (preventing false `established` from finite prefixes alone). `archsig compose --compare-reading --coarse CoarseLaw --fine FineLaw --coeff-target Fp(2)` detects modular-arithmetic guard intersection leaks, non-unique output descent, and frame-invariant transition mode mismatches.
 
 ## Use Case 7: Polyglot Cross-Service Consistency & Alias Triage
 - **Assets**: `skills/archsig-observe/assets/uc7-multilang-aliases/`
@@ -66,6 +66,6 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 ## Use Case 9: Adaptive Observation Planning, Empty Fiber, Linear Realization & Integer Obstructions
 - **Assets**: `skills/archsig-observe/assets/uc9-plan-obs-trace-int/`
 - **Flow**:
-  1. `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` computes minimal cost-ordered observation plans and adaptive decision trees (and returns `empty_interpretation_fiber` + `vacuously_true_empty_fiber: true` when 0 branches match).
+  1. `archsig plan-obs --interpretation legacy_interp --target IntR.tax_bounded --adaptive` computes minimal cost-ordered observation plans, adaptive decision trees, and parametric linear transition mode-swapping warnings (`spectral_monodromy_obstruction`) (and returns `empty_interpretation_fiber` + `vacuously_true_empty_fiber: true` when 0 branches match).
   2. `archsig plan-obs --from-trace legacy_fsm --max-state-dim 2 --check-minimality` reconstructs minimal linear realizations via Hankel matrices.
   3. `archsig solve --change CellZR.fix_z --target CellZR.odd_z` (`2 * z == 1` over `Z`) detects prime-power `mod p^a` integer obstructions without falsely solving over `Q`.

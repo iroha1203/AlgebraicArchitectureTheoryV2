@@ -82,6 +82,9 @@
 - **`tower_lim1_obstruction`（`compose --migrate` の exit `1` / `solve --diagnose` 診断）**: 有限段まではそれぞれ解けるものの、`c_n - M c_{n+1} = a` のような非単モジュラ反復構造のため全体を一貫して結ぶ大域解が存在しない状態です。対応する遷移係数や補償則を見直してください。
 - **`guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss`（`triage --aliases`）**: ガード付き操作の適用可否（`when` 成立有無）や後続状態の観測値が統合対象ペアで食い違う場合は反証（`refuted`）、商は組めても正規化代表元を取れない場合や背後の隠れた対称自由度（$|K_Y| > 1$）がある場合は補助診断が記録されます。統合対象の事前条件または正規化規則を見直してください。
 - **`symmetry_lift_h2_obstruction`（`compose --merge` / `--assemble` / `--migrate` の exit `1`）**: 個別の対称切替・フェイルオーバー自体は既存観測と両立していても、往復合成時の Holonomy コサイクル障害により群として一貫して元へ戻せない状態です（`evidence.json` の `holonomy_h2` に `failing_word` を記録）。切替辺やノード間の補償写像を見直してください。
+- **`modular_domain_expansion_leak`（`compose --compare-reading --coeff-target` の exit `1`）**: 整数・有理仕様を剰余系（`Fp(p)` 等）へ量子化した際、本来排他的な操作ガードが同時成立するすり抜け入力が発生した、または部分操作の出力値が一意に定まらなくなった状態です。`detail.leaked_witness_vectors` を確認し、ガード条件または値変換を見直してください。
+- **`derived_intersection_tor1_nonzero`（`solve --diagnose` の warning 診断）**: 共通解自体は存在しても複数の `invariant` ルール群が冗長・退化交差しており、わずかな仕様変更で解が消滅しやすい状態です（`detail.witness_polys` と `evidence.json` の `derived_tor1` を参照）。ルール間の重複や従属制約を整理してください。
+- **`spectral_mode_mismatch` / `spectral_monodromy_obstruction`（`compose --compare-reading` の exit `1` / `plan-obs --interpretation` の warning 診断）**: 座標の取り方（フレーム）を超えて比較した線形遷移の固有モードが粗・細モジュール間で一致しない（`spectral_mode_mismatch`）、またはパラメータ変動に伴って固有モードが入れ替わり大域的に 1 つのモードを選べない状態です（`spectral_monodromy_obstruction`）。線形遷移規則または分岐パラメータ条件を見直してください。
 - **部分グラフ DAG キャッシュ（`.archsig/cache/subgraph/`）**: 一部のパッチ編集後も未編集パッチ要約を決定論的に再利用します（`--no-cache` 実行時と stdout / `evidence.json` は 1 バイト単位で同一）。
 
 ## 5. 日英用語対応表
