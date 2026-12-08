@@ -34,7 +34,10 @@ variable {r s : ℕ}
 
 /-- The written scheme value conditions on the original tuple give the
 same conditional groupoid of marked records and whole endpoint
-identifications. Scheme points represent the allowed value witness. -/
+identifications. Scheme points represent the allowed value witness.
+The permitted record predicate `gate` is the admission input of Construction
+8.8. The fixed name `name`, its tested rank `arity`, and its preservation
+`nameAction` are the original scalar evaluator inputs reused at every coordinate. -/
 noncomputable def gatedIndependentProbeSchemeValueEquivalence :=
   letI := independentLawfulGroupoid J T
   schemeValueConditionalEquivalence equations units T

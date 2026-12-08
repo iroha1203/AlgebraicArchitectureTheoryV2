@@ -1,6 +1,16 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFiber
 
-/-! # Replace the value witness by its affine scheme point, retaining the original record -/
+/-! # Replace the value witness by its affine scheme point, retaining the original record
+
+## Implementation notes
+
+Construction 8.8 evaluates a category of fixed original records. The allowed
+value admits an affine chart with unique unit-inverse coordinates. Factoring
+out that chart leaves the full original record category and every comparison
+as the first leg of the pullback. A combined chart for records and values
+would need a separate presentation of that whole record category and its
+comparisons.
+-/
 
 universe u v w
 
@@ -84,5 +94,35 @@ noncomputable def schemeValueConditionalEquivalence :
   letI := SHIGURE.globalSectionsAlgebra T
   exact presentedValueWitnessEquivalence evaluation (valueLocus equations units Γ(T.left, ⊤))
     ((polynomialValueWitnessChart equations units).schemePointEquiv T)
+
+/-- Simplify the first projection of the transported object to its original record. -/
+@[simp] theorem schemeValueConditionalEquivalence_functor_obj_fst
+    (x : letI := SHIGURE.globalSectionsAlgebra T
+      let chart := polynomialValueWitnessChart equations units
+      CategoricalPullback evaluation
+        (Discrete.functor (fun point : T ⟶ SHIGURE.specOver chart.CoordinateRing =>
+          Discrete.mk (chart.schemePointEquiv T point).val))) :
+    ((schemeValueConditionalEquivalence equations units T evaluation).functor.obj x).fst = x.fst := rfl
+
+/-- Simplify the first projection of the transported comparison to its original record map. -/
+@[simp] theorem schemeValueConditionalEquivalence_functor_map_fst
+    {x y : letI := SHIGURE.globalSectionsAlgebra T
+      let chart := polynomialValueWitnessChart equations units
+      CategoricalPullback evaluation
+        (Discrete.functor (fun point : T ⟶ SHIGURE.specOver chart.CoordinateRing =>
+          Discrete.mk (chart.schemePointEquiv T point).val))} (f : x ⟶ y) :
+    ((schemeValueConditionalEquivalence equations units T evaluation).functor.map f).fst = f.fst := rfl
+
+/-- Simplify the first projection of the transported object to its original record. -/
+@[simp] theorem schemeValueConditionalEquivalence_inverse_obj_fst
+    (x : letI := SHIGURE.globalSectionsAlgebra T
+      EvaluatedFiber evaluation (valueLocus equations units Γ(T.left, ⊤))) :
+    ((schemeValueConditionalEquivalence equations units T evaluation).inverse.obj x).fst = x.fst := rfl
+
+/-- Simplify the first projection of the transported comparison to its original record map. -/
+@[simp] theorem schemeValueConditionalEquivalence_inverse_map_fst
+    {x y : letI := SHIGURE.globalSectionsAlgebra T
+      EvaluatedFiber evaluation (valueLocus equations units Γ(T.left, ⊤))} (f : x ⟶ y) :
+    ((schemeValueConditionalEquivalence equations units T evaluation).inverse.map f).fst = f.fst := rfl
 
 end SHIGURE.ConstrainedChanges
