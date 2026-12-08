@@ -16,6 +16,7 @@ open MixedObservationExample (ComponentEvaluation)
 open SHIGURE.ConstrainedChanges.PrimitiveDiagramCoefficientContextExamples (modTwoBase)
 open SHIGURE.ConstrainedChanges.PolynomialIndexedCoefficients (modFourToModTwo)
 
+/-- The intermediate affine coefficient scheme in the actual two-step reduction. -/
 private abbrev modFourBase := Spec (CommRingCat.of (ZMod 4))
 
 /-- The first coefficient map is the actual reduction from integers modulo four. -/
@@ -24,7 +25,9 @@ def reduceToFour : modFourBase ⟶ base := Spec.map (CommRingCat.ofHom (Int.cast
 /-- The second coefficient map uses the existing nonflat reduction from residues modulo four. -/
 def reduceToTwo : modTwoBase ⟶ modFourBase := Spec.map (CommRingCat.ofHom modFourToModTwo.toRingHom)
 
+/-- The original one-edge fixed path type before restricting declarations. -/
 private abbrev OriginalPath := FixedRawPaths chosen names (R := op base) data 1
+/-- The fixed one-edge path type with exactly the retained declarations. -/
 private abbrev SupportedPath := FixedRawPaths chosen (sharedNames true) (R := op base) data 1
 
 /-- Apply the equality of both complete comparison routes at the original raw path. -/
@@ -33,6 +36,7 @@ private def atOriginalPath {C E : Type*} [Category* C] [Category* E]
     ComponentEvaluation (F.obj X) (G.obj X) :=
   ⟨α.app X, β.app X, congrArg (fun e => e.app X) h⟩
 
+/-- Read the two actual raw comparison pastes on the same original path. -/
 private def evaluateTower {S T : Schemeᵒᵖ} (b : op base ⟶ S) (c : S ⟶ T) :=
   let intermediate := Copying.restrictStructure b.unop data
   let target := Copying.restrictStructure c.unop intermediate

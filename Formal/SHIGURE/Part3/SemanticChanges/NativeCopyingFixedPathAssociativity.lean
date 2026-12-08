@@ -22,10 +22,12 @@ variable {J : Type j} [Category.{h} J] (D : ChosenInterpretations.{u} J)
   {C : SheafStructure K (Scheme.zariskiTopology.over R.unop)}
   {E : SheafStructure K (Scheme.zariskiTopology.over S.unop)}
 
+/-- The original evaluation equivalence from fixed raw paths to the native nerve. -/
 private abbrev eval (names : SharedNames D U K)
     (data : SheafStructure K (Scheme.zariskiTopology.over P.unop)) (n : ℕ) :=
   (fixedRawPathsEquivalence D names data n).functor
 
+/-- Faithfulness of evaluation reflects equal maps of fixed raw paths. -/
 private abbrev faithful (names : SharedNames D U K)
     (data : SheafStructure K (Scheme.zariskiTopology.over P.unop)) (n : ℕ) :=
   Functor.FullyFaithful.ofFullyFaithful (eval D names data n)

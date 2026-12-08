@@ -18,6 +18,7 @@ variable {X Y A B : Type*} [Category* X] [Category* Y] [Category* A] [Category* 
   (left : L ⋙ E₁ ≅ E₀ ⋙ M) (right : R ⋙ E₁ ≅ E₀ ⋙ N)
   (semantic : M ≅ N)
 
+/-- Read the lifted comparison on a path after composing the original evaluation comparisons. -/
 private theorem lift_app_paste (x : X) :
     E₁.map ((lift faithful left right semantic).hom.app x) ≫ right.hom.app x =
       left.hom.app x ≫ semantic.hom.app (E₀.obj x) :=
