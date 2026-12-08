@@ -69,6 +69,28 @@ impl EvalTrace {
 pub fn normalize_value_for_type(val: &IrValue, ty: &ResolvedType) -> IrValue {
     match (val, ty) {
         (IrValue::Int(n), ResolvedType::Q) => IrValue::Rat(IrRat::new(n.clone(), 1.into())),
+        (IrValue::Int(n), ResolvedType::Fp(p)) => {
+            let value = if p.is_zero() {
+                n.clone()
+            } else {
+                n.mod_floor(&BigInt::from(p.clone()))
+            };
+            IrValue::Fp {
+                value,
+                modulus: p.clone(),
+            }
+        }
+        (IrValue::Fp { value, modulus }, ResolvedType::Fp(p)) if modulus == p => {
+            let norm = if p.is_zero() {
+                value.clone()
+            } else {
+                value.mod_floor(&BigInt::from(p.clone()))
+            };
+            IrValue::Fp {
+                value: norm,
+                modulus: p.clone(),
+            }
+        }
         (IrValue::Some(inner), ResolvedType::Option(inner_ty)) => {
             IrValue::Some(Box::new(normalize_value_for_type(inner, inner_ty)))
         }
@@ -190,13 +212,27 @@ pub fn eval_rem(val: EvalVal, modulus: &BigUint) -> EvalResult<EvalVal> {
 }
 
 pub fn eval_sum(val: EvalVal) -> EvalResult<EvalVal> {
+    eval_sum_typed(val, None)
+}
+
+pub fn eval_sum_typed(val: EvalVal, expected_ty: Option<&ResolvedType>) -> EvalResult<EvalVal> {
     let items = match val {
         EvalVal::Unknown { missing_slots } => return Ok(EvalVal::Unknown { missing_slots }),
         EvalVal::Known(IrValue::List(xs) | IrValue::Set(xs)) => xs,
         _ => return Err(EvalError::invalid("`sum` requires List or Set")),
     };
     if items.is_empty() {
-        return Ok(EvalVal::LitInt(BigInt::zero()));
+        return Ok(match expected_ty {
+            Some(ResolvedType::Z) => EvalVal::Known(IrValue::Int(BigInt::zero())),
+            Some(ResolvedType::Q) => {
+                EvalVal::Known(IrValue::Rat(IrRat::new(BigInt::zero(), 1.into())))
+            }
+            Some(ResolvedType::Fp(p)) => EvalVal::Known(IrValue::Fp {
+                value: BigInt::zero(),
+                modulus: p.clone(),
+            }),
+            _ => EvalVal::LitInt(BigInt::zero()),
+        });
     }
     let mut iter = items.into_iter();
     let first = iter

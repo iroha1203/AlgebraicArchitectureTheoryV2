@@ -13,6 +13,7 @@ use archsig_ir::{
     FieldState, IrChangeClause, IrExposeClause, IrRat, IrValue, SourceLocation, TypedExpr,
     TypedExprKind, UnifiedIr, provenance_to_location, visit_typed_expr,
 };
+use archsig_lang::check::schema::ResolvedType;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 追加観測候補（費用順・由来付き）。
@@ -228,13 +229,49 @@ pub fn check_fiber_sufficiency(
             inv.qname
         )));
     }
-    let (param_name, _) = &inv.entity_params[0];
+    let (param_name, param_ty) = &inv.entity_params[0];
+    let target_tq = entity_param_type_qname(param_ty)?;
+    for obs_name in observers {
+        if let Ok(ex) = resolve_expose_decl(ir, obs_name) {
+            if ex.params.len() != 1 {
+                return Err(EvalError::usage(format!(
+                    "`--check-fibers` expose `{}` must take 1 entity parameter",
+                    ex.qname
+                )));
+            }
+            let obs_tq = entity_param_type_qname(&ex.params[0].1)?;
+            if obs_tq != target_tq {
+                return Err(EvalError::usage(format!(
+                    "`--check-fibers` expose `{}` expects `{obs_tq}`, target `{}` expects `{target_tq}`",
+                    ex.qname, inv.qname
+                )));
+            }
+        } else {
+            let v = resolve_view_decl(ir, obs_name)?;
+            if v.params.len() != 1 {
+                return Err(EvalError::usage(format!(
+                    "`--check-fibers` view `{}` must take 1 entity parameter",
+                    v.qname
+                )));
+            }
+            let obs_tq = entity_param_type_qname(&v.params[0].1)?;
+            if obs_tq != target_tq {
+                return Err(EvalError::usage(format!(
+                    "`--check-fibers` view `{}` expects `{obs_tq}`, target `{}` expects `{target_tq}`",
+                    v.qname, inv.qname
+                )));
+            }
+        }
+    }
 
     type ObsEntry = (String, bool, Vec<SourceLocation>);
     let mut obs_buckets: BTreeMap<Vec<IrValue>, Vec<ObsEntry>> = BTreeMap::new();
     let mut checked_subjects = 0usize;
 
-    for sid in snap.subjects.keys() {
+    for (sid, subj) in &snap.subjects {
+        if subj.type_qname != target_tq {
+            continue;
+        }
         if let Some(ctl) = control {
             ctl.checkpoint(Checkpoint::FiniteIteration)
                 .map_err(|s| EvalError::interrupted(s, "check-fibers cancelled"))?;
@@ -362,6 +399,18 @@ fn resolve_expose_decl<'a>(ir: &'a UnifiedIr, target: &str) -> EvalResult<&'a Ir
     }
 }
 
+fn entity_param_type_qname(ty: &ResolvedType) -> EvalResult<&str> {
+    match ty {
+        ResolvedType::Entity(q)
+        | ResolvedType::Ref(q)
+        | ResolvedType::Owned { target: q, .. }
+        | ResolvedType::Arrow(q) => Ok(q.as_str()),
+        other => Err(EvalError::usage(format!(
+            "`--check-fibers` parameter must be an entity/arrow type, found `{other:?}`"
+        ))),
+    }
+}
+
 fn eval_expose_for_subject(
     ir: &UnifiedIr,
     snap_id: &str,
@@ -371,9 +420,27 @@ fn eval_expose_for_subject(
     control: Option<&Control>,
 ) -> EvalResult<Option<Vec<IrValue>>> {
     let snap = &ir.object_model.snapshots[snap_id];
-    let Some((pname, _)) = ex.params.first() else {
+    let Some((pname, pty)) = ex.params.first() else {
         return Ok(Some(Vec::new()));
     };
+    if ex.params.len() != 1 {
+        return Err(EvalError::usage(format!(
+            "`--check-fibers` expose `{}` must take 1 entity parameter",
+            ex.qname
+        )));
+    }
+    let expected_tq = entity_param_type_qname(pty)?;
+    let Some(subj) = snap.subjects.get(subj_id) else {
+        return Err(EvalError::usage(format!(
+            "unknown subject `{subj_id}` in snapshot `{snap_id}`"
+        )));
+    };
+    if subj.type_qname != expected_tq {
+        return Err(EvalError::usage(format!(
+            "`--check-fibers` expose `{}` expects `{expected_tq}`, subject `{subj_id}` has type `{}`",
+            ex.qname, subj.type_qname
+        )));
+    }
     let ctx = EvalCtx {
         ir,
         snapshot_id: snap_id,
@@ -392,6 +459,19 @@ fn eval_expose_for_subject(
             subject: subj_id.to_owned(),
         }),
     );
+    if let Some(w) = &ex.when_expr {
+        match eval_expr(&ctx, w, &env, trace, 0)? {
+            EvalVal::Known(IrValue::Bool(true)) => {}
+            EvalVal::Known(IrValue::Bool(false)) => return Ok(Some(vec![IrValue::None])),
+            EvalVal::Unknown { .. } => return Ok(None),
+            _ => {
+                return Err(EvalError::invalid(format!(
+                    "`when` guard on expose `{}` must evaluate to Bool",
+                    ex.qname
+                )));
+            }
+        }
+    }
     let mut vals = Vec::new();
     for cl in &ex.clauses {
         if let IrExposeClause::Reads(exprs) = cl {
@@ -404,7 +484,11 @@ fn eval_expose_for_subject(
             }
         }
     }
-    Ok(Some(vals))
+    if ex.when_expr.is_some() {
+        Ok(Some(vec![IrValue::Some(Box::new(IrValue::Tuple(vals)))]))
+    } else {
+        Ok(Some(vals))
+    }
 }
 
 /// 補助: `FieldState` と観測値比較ユーティリティの再公開。

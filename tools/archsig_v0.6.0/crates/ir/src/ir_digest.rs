@@ -1,7 +1,7 @@
 //! 8 コンポーネント `UnifiedIr` の正規 SHA-256 ダイジェスト算出（`Span` 非依存・`Debug` 書式非依存）。
 
 use crate::json_wire::{WireJson, WireJsonExt};
-use crate::lower::lower_value_expr;
+use crate::lower::try_lower_value_expr_with_type;
 use crate::model::{FieldState, IrValue, UnifiedIr};
 use crate::typed::{
     InvariantRole, IrChangeClause, IrCorrClause, IrExposeClause, IrMigrationClause,
@@ -238,10 +238,45 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
                         .map(|(s, f, val, a_anc, _)| {
                             let val_s = match val {
                                 CheckedBranchVal::Value(v) => {
-                                    format!(
-                                        "{s}.{f}={}",
-                                        format_opt_ir_value(lower_value_expr(v).as_ref())
+                                    let subj_tq = b
+                                        .params
+                                        .iter()
+                                        .find(|(pn, _)| pn == s)
+                                        .and_then(|(_, ty)| match ty {
+                                            ResolvedType::Entity(q)
+                                            | ResolvedType::Ref(q)
+                                            | ResolvedType::Owned { target: q, .. }
+                                            | ResolvedType::Arrow(q) => Some(q.as_str()),
+                                            _ => None,
+                                        })
+                                        .or_else(|| {
+                                            ir.object_model
+                                                .snapshots
+                                                .get(&it.on_snapshot)
+                                                .and_then(|snap| snap.subjects.get(s))
+                                                .map(|subj| subj.type_qname.as_str())
+                                        });
+                                    let fty = subj_tq.and_then(|tq| {
+                                        ir.object_model
+                                            .entities
+                                            .get(tq)
+                                            .and_then(|e| e.fields.iter().find(|fi| &fi.name == f).map(|fi| fi.ty.clone()))
+                                            .or_else(|| {
+                                                ir.object_model
+                                                    .arrows
+                                                    .get(tq)
+                                                    .and_then(|a| a.fields.iter().find(|fi| &fi.name == f).map(|fi| fi.ty.clone()))
+                                            })
+                                    });
+                                    let lowered = try_lower_value_expr_with_type(
+                                        v,
+                                        fty.as_ref(),
+                                        &it.using_schemas,
+                                        &ir.object_model.data_types,
                                     )
+                                    .ok()
+                                    .flatten();
+                                    format!("{s}.{f}={}", format_opt_ir_value(lowered.as_ref()))
                                 }
                                 CheckedBranchVal::Expr(e) => {
                                     format!("{s}.{f}={}", format_typed_expr(e))
@@ -451,7 +486,17 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
             .traces
             .iter()
             .map(|(tid, tr)| {
-                let entries: Vec<WireJson> = tr
+            let mut trace_schemas: Vec<String> = tr
+                .on_types
+                .iter()
+                .filter_map(|t| t.split('.').next().map(str::to_owned))
+                .collect();
+            for s in &ir.object_model.schema_topo {
+                if !trace_schemas.contains(s) {
+                    trace_schemas.push(s.clone());
+                }
+            }
+            let entries: Vec<WireJson> = tr
                     .entries
                     .iter()
                     .map(|e| {
@@ -462,15 +507,33 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
                                 let args: Vec<String> = s
                                     .args
                                     .iter()
-                                    .map(|a| format_opt_ir_value(lower_value_expr(a).as_ref()))
+                                    .map(|a| {
+                                        let lowered = try_lower_value_expr_with_type(
+                                            a,
+                                            None,
+                                            &trace_schemas,
+                                            &ir.object_model.data_types,
+                                        )
+                                        .ok()
+                                        .flatten();
+                                        format_opt_ir_value(lowered.as_ref())
+                                    })
                                     .collect();
                                 format!("{}({})", s.op, args.join(","))
                             })
                             .collect();
+                        let lowered_out = try_lower_value_expr_with_type(
+                            &e.output,
+                            Some(&tr.observing),
+                            &trace_schemas,
+                            &ir.object_model.data_types,
+                        )
+                        .ok()
+                        .flatten();
                         WireJson::Str(format!(
                             "[{}]=>{}",
                             steps.join(","),
-                            format_opt_ir_value(lower_value_expr(&e.output).as_ref())
+                            format_opt_ir_value(lowered_out.as_ref())
                         ))
                     })
                     .collect();

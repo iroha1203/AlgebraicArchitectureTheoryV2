@@ -123,6 +123,18 @@ pub(crate) fn evaluate_change_when(
     bindings: &BTreeMap<String, (String, String)>,
     control: Option<&Control>,
 ) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
+    let empty = BTreeMap::new();
+    evaluate_change_when_with_scalar(ir, snap_id, ch, bindings, &empty, control)
+}
+
+pub(crate) fn evaluate_change_when_with_scalar(
+    ir: &UnifiedIr,
+    snap_id: &str,
+    ch: &IrChange,
+    bindings: &BTreeMap<String, (String, String)>,
+    extra_scalar_env: &BTreeMap<String, IrValue>,
+    control: Option<&Control>,
+) -> EvalResult<(Option<WhenTuples>, BTreeSet<SlotKey>)> {
     let Some(wexpr) = &ch.when_expr else {
         return Ok((None, BTreeSet::new()));
     };
@@ -146,7 +158,10 @@ pub(crate) fn evaluate_change_when(
         active: Vec::new(),
         missing: BTreeSet::new(),
     };
-    let mut env = BTreeMap::new();
+    let mut env: BTreeMap<String, EvalVal> = extra_scalar_env
+        .iter()
+        .map(|(k, v)| (k.clone(), EvalVal::Known(v.clone())))
+        .collect();
     eval_when_tuples(&mut acc, 0, &mut env)?;
     Ok((Some(acc.active), acc.missing))
 }
@@ -313,6 +328,7 @@ pub fn collect_change_slot_info(
             ch,
             fixed_slots: &fixed_slots,
             active_when_tuples: when_active_tuples.as_deref(),
+            scalar_env: None,
             bindings,
             default_cost: &default_cost,
             control,

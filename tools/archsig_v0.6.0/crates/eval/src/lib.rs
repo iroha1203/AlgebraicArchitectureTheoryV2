@@ -1,6 +1,7 @@
 //! ArchSig v0.6.0 統一評価核（基本 Evaluator・有限修復・組立統合・必要観測・fiber 十分性）。
 
 pub mod assemble;
+mod domain_enum;
 pub mod error;
 pub mod expr;
 pub mod observe;

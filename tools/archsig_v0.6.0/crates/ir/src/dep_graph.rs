@@ -113,7 +113,12 @@ pub fn build_dependency_graph(inp: &DepGraphInputs<'_>) -> DependencyGraph {
             kind: IrDeclKind::Expose,
             qname: eq.clone(),
         };
-        for tf in &ex.reads_fields {
+        for tf in ex
+            .reads_fields
+            .iter()
+            .chain(ex.when_fields.iter())
+            .chain(ex.cost_fields.iter())
+        {
             graph.add_edge(
                 IrNode::TypeField {
                     type_qname: tf.0.clone(),

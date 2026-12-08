@@ -1,0 +1,730 @@
+//! Issue #7040（P0-A: 式評価器・IR 正規化・多項式変換の意味論と境界是正）回帰テスト。
+
+mod common;
+
+use archsig_common::control::Control;
+use archsig_compiler::{
+    CompileCtx, PlanObsMode, PlanObsRequest, SolveRequest, VerifyRequest,
+    compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_verify,
+};
+use archsig_eval::{FiberCheckStatus, check_fiber_sufficiency, plan_needed_observations};
+use archsig_ir::{FieldState, IrRat, IrValue, SourceFreshness, UndeterminedCode, Verdict};
+use common::compile_inline;
+use num_bigint::BigInt;
+use std::collections::BTreeSet;
+
+fn mk_ctx<'a>(ir: &'a archsig_ir::UnifiedIr, ctrl: &'a Control) -> CompileCtx<'a> {
+    CompileCtx {
+        ir,
+        state_dir: None,
+        control: ctrl,
+        no_cache: true,
+        no_fsync: true,
+        source_freshness: SourceFreshness::Unchecked,
+    }
+}
+
+#[test]
+fn issue7040_1_ir_rat_math_ordering_and_plan_obs_min_cost() {
+    let r_half = IrRat::new(BigInt::from(1), BigInt::from(2));
+    let r_two_fifths = IrRat::new(BigInt::from(2), BigInt::from(5));
+    assert!(r_two_fifths < r_half, "2/5 must be mathematically < 1/2");
+
+    let schema = r#"
+schema S version 1 {
+  entity E "e" {
+    a: Q "a";
+    b: Q "b";
+    s: Set<Q> "s";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  expose ex(e: E) {
+    reads e.s;
+    observe_cost e.a = 1/2;
+    observe_cost e.b = 2/5;
+  }
+  invariant required check(e: E) {
+    e.a + e.b >= 0
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      s = {1/2, 2/5, 1/3};
+    }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let e1 = &ir.object_model.snapshots["v1"].subjects["e1"];
+    let FieldState::Known {
+        value: IrValue::Set(set_vals),
+        ..
+    } = &e1.fields["s"]
+    else {
+        panic!("expected Set<Q>");
+    };
+    assert_eq!(
+        set_vals,
+        &vec![
+            IrValue::Rat(IrRat::new(1.into(), 3.into())),
+            IrValue::Rat(IrRat::new(2.into(), 5.into())),
+            IrValue::Rat(IrRat::new(1.into(), 2.into())),
+        ]
+    );
+
+    let missing = BTreeSet::from([
+        ("v1".to_owned(), "e1".to_owned(), "a".to_owned()),
+        ("v1".to_owned(), "e1".to_owned(), "b".to_owned()),
+    ]);
+    let plan = plan_needed_observations(&ir, Some("v1"), &missing, &[], None).unwrap();
+    assert_eq!(plan.missing_slots.len(), 2);
+    assert_eq!(plan.missing_slots[0].field, "b");
+    assert_eq!(
+        plan.minimal_for_feasibility,
+        vec![("v1".to_owned(), "e1".to_owned(), "b".to_owned())]
+    );
+}
+
+#[test]
+fn issue7040_2_fp_negative_literal_and_ctor_qname_digest_invariance() {
+    let schema = r#"
+schema S version 1 {
+  data Mode "mode" { A "a"; B "b"; }
+  entity E "e" {
+    fp_set: Set<Fp(7)> "fp_set";
+    fp_val: Fp(7) "fp_val";
+    q_val: Q "q_val";
+    x: Q "x";
+    mode: Mode "mode";
+  }
+}
+"#;
+    let law_unformatted = r#"
+law L using S {
+  invariant required ok(e: E) {
+    (8 mod 7) in e.fp_set
+    and e.mode == Mode.B
+    and (match e.fp_val { -1 mod 7 => (8 mod 7) == (1 mod 7); _ => false; })
+    and (match e.q_val { 2/4 => true; _ => false; })
+  }
+  change touch_mode(e: E, m: Mode, dx: Q) {
+    allow e.mode = m;
+    allow e.x = e.x + dx;
+    goal e.x' == 1/2 and m == Mode.B and (match e.fp_val { -1 mod 7 => true; _ => false; })
+      and (match e.q_val { 2/4 => true; _ => false; });
+  }
+}
+"#;
+    let law_formatted = r#"
+law L using S {
+  invariant required ok(e: E) {
+    (1 mod 7) in e.fp_set
+    and e.mode == S.Mode.B
+    and (match e.fp_val { 6 mod 7 => (1 mod 7) == (1 mod 7); _ => false; })
+    and (match e.q_val { 1/2 => true; _ => false; })
+  }
+  change touch_mode(e: E, m: Mode, dx: Q) {
+    allow e.mode = m;
+    allow e.x = e.x + dx;
+    goal e.x' == 1/2 and m == S.Mode.B and (match e.fp_val { 6 mod 7 => true; _ => false; })
+      and (match e.q_val { 1/2 => true; _ => false; });
+  }
+}
+"#;
+    let map_unformatted = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      fp_set = {-1 mod 7, 6 mod 7, 8 mod 7};
+      fp_val = 6 mod 7;
+      q_val = 1/2;
+      x = 0;
+      mode = Mode.A;
+    }
+  }
+}
+"#;
+    let map_formatted = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      fp_set = {6 mod 7, 1 mod 7};
+      fp_val = 6 mod 7;
+      q_val = 2/4;
+      x = 0;
+      mode = S.Mode.A;
+    }
+  }
+}
+"#;
+    let ir1 = compile_inline(schema, law_unformatted, map_unformatted);
+    let ir2 = compile_inline(schema, law_formatted, map_formatted);
+
+    let e1_a = &ir1.object_model.snapshots["v1"].subjects["e1"];
+    let e1_b = &ir2.object_model.snapshots["v1"].subjects["e1"];
+    assert_eq!(
+        e1_a.fields["fp_set"], e1_b.fields["fp_set"],
+        "Set<Fp(7)> with -1 mod 7 and 6 mod 7 must collapse to single canonical 6 mod 7"
+    );
+    assert_eq!(
+        e1_a.fields["mode"], e1_b.fields["mode"],
+        "short and qualified Ctor names must lower to identical FQCN"
+    );
+    assert_eq!(ir1.ir_digest, ir2.ir_digest);
+
+    // Mixed coalgebra_specialize match on -1 mod 7 and 2/4 against canonical snapshot values (separate rings)
+    let ctrl = Control::unlimited();
+    let ir_fp = compile_inline(
+        r#"schema S version 1 { data Mode "m" { A "a"; B "b"; } entity E "e" { fp_val: Fp(7) "fp"; y: Fp(7) "y"; mode: Mode "m"; } }"#,
+        r#"law L using S {
+          invariant required ok(e: E) { e.mode == Mode.B and (match e.fp_val { -1 mod 7 => e.y == 1 mod 7; _ => false; }) }
+          change ch(e: E, m: Mode, dy: Fp(7)) {
+            allow e.mode = m;
+            allow e.y = e.y + dy;
+            goal e.y' == 1 mod 7 and m == Mode.B and (match e.fp_val { -1 mod 7 => true; _ => false; });
+          }
+        }"#,
+        r#"archmap M using S { origin o0 observed via static_analysis @ "src/a.rs:1"; snapshot v1 by o0 { subject e1: E { fp_val = 6 mod 7; y = 0 mod 7; mode = Mode.A; } } }"#,
+    );
+    let (env_fp, _) = compile_and_run_solve(
+        &mk_ctx(&ir_fp, &ctrl),
+        &SolveRequest {
+            change: "L.ch".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_fp.verdict, Verdict::Established, "env_fp={env_fp:?}");
+
+    let ir_q = compile_inline(
+        r#"schema S version 1 { data Mode "m" { A "a"; B "b"; } entity E "e" { q_val: Q "q"; x: Q "x"; mode: Mode "m"; } }"#,
+        r#"law L using S {
+          invariant required ok(e: E) { e.mode == Mode.B and (match e.q_val { 2/4 => e.x == 1/2; _ => false; }) }
+          change ch(e: E, m: Mode, dx: Q) {
+            allow e.mode = m;
+            allow e.x = e.x + dx;
+            goal e.x' == 1/2 and m == Mode.B and (match e.q_val { 2/4 => true; _ => false; });
+          }
+        }"#,
+        r#"archmap M using S { origin o0 observed via static_analysis @ "src/a.rs:1"; snapshot v1 by o0 { subject e1: E { q_val = 1/2; x = 0; mode = Mode.A; } } }"#,
+    );
+    let (env_q, _) = compile_and_run_solve(
+        &mk_ctx(&ir_q, &ctrl),
+        &SolveRequest {
+            change: "L.ch".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_q.verdict, Verdict::Established, "env_q={env_q:?}");
+}
+
+#[test]
+fn issue7040_3_expose_reads_separation_and_when_guard_and_multi_entity_fibers() {
+    let schema = r#"
+schema S version 1 {
+  entity E "e" {
+    pub_x: Q "pub_x";
+    secret: Q "secret";
+    active: Bool "active";
+  }
+  entity Other "other" {
+    tag: Z "tag";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  expose ex(e: E) when e.active {
+    reads e.pub_x;
+    observe_cost e.secret = 50;
+  }
+  invariant required sec_ok(e: E) {
+    e.secret == 0
+  }
+  invariant required pub_ok(e: E) {
+    e.pub_x == 1
+  }
+  change ch(e: E, d: Q) {
+    allow e.secret = e.secret + d;
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e_on: E { pub_x = 1; secret = 0; active = true; }
+    subject e_off_ok: E { pub_x = 1; secret = 0; active = false; }
+    subject o_1: Other { tag = 42; }
+  }
+  snapshot v2 extends v1 by o0 {
+    subject e_off_bad: E { pub_x = 0; secret = 0; active = false; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ex = &ir.visibility_cover.exposes["L.ex"];
+    assert!(ex.reads_fields.contains(&("S.E".to_owned(), "pub_x".to_owned())));
+    assert!(!ex.reads_fields.contains(&("S.E".to_owned(), "secret".to_owned())));
+    assert!(!ex.reads_fields.contains(&("S.E".to_owned(), "active".to_owned())));
+    assert!(ex.cost_fields.contains(&("S.E".to_owned(), "secret".to_owned())));
+    assert!(ex.when_fields.contains(&("S.E".to_owned(), "active".to_owned())));
+
+    // Closed-scope verification must reject `sec_ok` because `secret` is NOT in `reads`
+    let ctrl = Control::unlimited();
+    let (env, _) = compile_and_run_verify(
+        &mk_ctx(&ir, &ctrl),
+        &VerifyRequest {
+            closed_scope: true,
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.sec_ok".to_owned()],
+            exposes: vec!["L.ex".to_owned()],
+            change: Some("L.ch".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env.verdict, Verdict::Undetermined);
+
+    // Multi-entity snapshot + guarded expose in check_fiber_sufficiency:
+    // must ignore `Other` subject o_1 and not error, and `when=false` disables expose for e_off_ok.
+    let fiber = check_fiber_sufficiency(
+        &ir,
+        Some("v1"),
+        &["L.ex".to_owned()],
+        "L.pub_ok",
+        Some(&ctrl),
+    )
+    .unwrap();
+    match fiber.status {
+        FiberCheckStatus::Established { checked_subjects } => {
+            assert_eq!(checked_subjects, 2);
+        }
+        other => panic!("expected Established with 2 E subjects, got {other:?}"),
+    }
+
+    // On v2, both e_off_ok (pub_ok=true) and e_off_bad (pub_ok=false) have active=false -> both yield None fiber -> Refuted
+    let fiber_v2 = check_fiber_sufficiency(
+        &ir,
+        Some("v2"),
+        &["L.ex".to_owned()],
+        "L.pub_ok",
+        Some(&ctrl),
+    )
+    .unwrap();
+    assert!(
+        matches!(fiber_v2.status, FiberCheckStatus::Refuted { .. }),
+        "when=false must collide differing subjects on None fiber, got {:?}",
+        fiber_v2.status
+    );
+}
+
+#[test]
+fn issue7040_4_three_valued_index_if_enum_and_typed_empty_sum() {
+    let schema = r#"
+schema S version 1 {
+  data Pay "pay" {
+    Off "off";
+    On(Bool) "on";
+  }
+  data Big "big" {
+    Pair(Fp(5), Fp(5)) "pair";
+  }
+  entity Other "o" {}
+  entity E "e" {
+    xs: List<Z> "xs";
+    opt: Option<Z> "opt";
+    m: Map<Ref<Other>, Z> "m";
+    m2: Map<Bool, Z> "m2";
+    p: Pay "p";
+    t: (Bool, Bool) "t";
+    flag: Bool "flag";
+  }
+}
+"#;
+    let law = r#"
+law L using S {
+  invariant required oob_list(e: E) {
+    e.xs[0] == 1
+  }
+  invariant required guarded_unknown_if(e: E) {
+    if e.flag then e.xs[0] == 1 else true
+  }
+  invariant required map_miss(e: E) {
+    forall o: Ref<Other>. e.m[o] == 1
+  }
+  invariant required map_absent(e: E) {
+    e.m2[false] == 1
+  }
+  invariant required payload_data_quant(e: E) {
+    exists x: Pay. x == Pay.On(true)
+  }
+  invariant required tuple_quant(e: E) {
+    exists t: (Bool, Bool). t.0 and t.1
+  }
+  invariant required big_data_quant(e: E) {
+    exists b: Big. b == Big.Pair(0 mod 5, 0 mod 5)
+  }
+  invariant required if_limit(e: E) {
+    if e.flag then (exists b: Big. b == Big.Pair(0 mod 5, 0 mod 5)) else true
+  }
+  invariant required option_quant(e: E) {
+    exists o: Option<Bool>. o == some(true)
+  }
+  invariant required empty_sum_fp(e: E) {
+    some(sum(([] : List<Fp(7)>))) == some(0 mod 7)
+  }
+  invariant required empty_sum_q(e: E) {
+    match sum(([] : List<Q>)) {
+      0/1 => true;
+      _ => false;
+    }
+  }
+}
+"#;
+    let map = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E {
+      xs = [];
+      opt = none;
+      m = map {};
+      m2 = map {true => 1};
+      p = Pay.On(true);
+      t = (true, true);
+      flag = missing;
+    }
+  }
+  snapshot v2 extends v1 by o0 {
+    subject o1: Other {}
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+    let ctrl = Control::unlimited();
+    let ctx = mk_ctx(&ir, &ctrl);
+
+    // 1. Out-of-bounds List index -> exit 2 (Undetermined)
+    let (env_oob, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.oob_list".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_oob.verdict, Verdict::Undetermined);
+    assert_eq!(env_oob.exit_code, 2);
+
+    // 2. `if <missing> then xs[0] == 1 else true` -> 3-valued Unknown (not EvalError / exit 65)
+    let eval_if = archsig_eval::evaluate_invariants(
+        &ir,
+        &archsig_eval::VerifyEvalOptions {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.guarded_unknown_if".to_owned()],
+            ..Default::default()
+        },
+        Some(&ctrl),
+    )
+    .unwrap();
+    assert_eq!(eval_if.len(), 1);
+    match &eval_if[0].status {
+        archsig_eval::InvariantStatus::Undetermined {
+            code,
+            missing_slots,
+            ..
+        } => {
+            assert_eq!(*code, UndeterminedCode::UnobservedDependency);
+            assert!(
+                missing_slots.iter().any(|s| s.2 == "flag"),
+                "expected missing flag slot, got {missing_slots:?}"
+            );
+        }
+        other => panic!("expected Undetermined from eval_if, got {other:?}"),
+    }
+    let (env_if, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.guarded_unknown_if".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_if.verdict, Verdict::Undetermined);
+    assert_eq!(env_if.exit_code, 2);
+
+    // 3. Missing Map slot type resolves to Z instead of "Unknown", and absent Map key -> ApplicabilityConditionNotMet
+    let eval_map = archsig_eval::evaluate_invariants(
+        &ir,
+        &archsig_eval::VerifyEvalOptions {
+            snapshot: Some("v2".to_owned()),
+            targets: vec!["L.map_miss".to_owned()],
+            ..Default::default()
+        },
+        Some(&ctrl),
+    )
+    .unwrap();
+    assert_eq!(eval_map.len(), 1);
+    match &eval_map[0].status {
+        archsig_eval::InvariantStatus::Undetermined {
+            code,
+            missing_slots,
+            ..
+        } => {
+            assert_eq!(*code, UndeterminedCode::UnobservedDependency);
+            let k = missing_slots
+                .iter()
+                .find(|s| s.2.starts_with("m["))
+                .expect("expected missing m[...] key slot");
+            assert_eq!(archsig_eval::slot_key_to_ir_type(&ir, k), "Z");
+        }
+        other => panic!("expected Undetermined from L.map_miss, got {other:?}"),
+    }
+
+    let (env_map_absent, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.map_absent".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_map_absent.verdict, Verdict::Undetermined);
+    assert_eq!(env_map_absent.exit_code, 2);
+    assert_eq!(
+        env_map_absent.findings[0].code,
+        UndeterminedCode::ApplicabilityConditionNotMet.as_str()
+    );
+
+    // 4. Payload finite data, finite Tuple, empty sum Fp(7) & Q -> Established
+    let (env_ok, _) = compile_and_run_verify(
+        &ctx,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec![
+                "L.payload_data_quant".to_owned(),
+                "L.tuple_quant".to_owned(),
+                "L.option_quant".to_owned(),
+                "L.empty_sum_fp".to_owned(),
+                "L.empty_sum_q".to_owned(),
+            ],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_ok.verdict, Verdict::Established, "env_ok={env_ok:?}");
+
+    // 5. Payload finite data exceeding max_enum_points -> ResourceLimitExceeded (exit 2)
+    let mut ir_small_limit = ir.clone();
+    ir_small_limit.limits.max_enum_points = 10;
+    let ctrl2 = Control::unlimited();
+    let (env_lim, _) = compile_and_run_verify(
+        &mk_ctx(&ir_small_limit, &ctrl2),
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.big_data_quant".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_lim.verdict, Verdict::Undetermined);
+    assert_eq!(env_lim.exit_code, 2);
+    assert_eq!(
+        env_lim.findings[0].code,
+        UndeterminedCode::ResourceLimitExceeded.as_str()
+    );
+
+    // eval_if with Unknown cond must preserve ResourceLimitExceeded from branch (not swallow as UnobservedDependency)
+    let eval_if_lim = archsig_eval::evaluate_invariants(
+        &ir_small_limit,
+        &archsig_eval::VerifyEvalOptions {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.if_limit".to_owned()],
+            ..Default::default()
+        },
+        Some(&ctrl2),
+    );
+    match eval_if_lim {
+        Err(archsig_eval::EvalError::Undetermined { code, .. }) => {
+            assert_eq!(code, UndeterminedCode::ResourceLimitExceeded);
+        }
+        other => panic!("expected Err(ResourceLimitExceeded) from eval_if branch, got {other:?}"),
+    }
+    let (env_if_lim, _) = compile_and_run_verify(
+        &mk_ctx(&ir_small_limit, &ctrl2),
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.if_limit".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_if_lim.verdict, Verdict::Undetermined);
+    assert_eq!(env_if_lim.exit_code, 2);
+    assert_eq!(
+        env_if_lim.findings[0].code,
+        UndeterminedCode::ResourceLimitExceeded.as_str()
+    );
+
+    // 6. Fp(p) limit check distinguishes max_fp_points vs max_enum_points
+    let mut ir_fp_enum = ir.clone();
+    ir_fp_enum.limits.max_fp_points = 100;
+    ir_fp_enum.limits.max_enum_points = 3;
+    let err = archsig_eval::enumerate_domain_values(
+        &ir_fp_enum,
+        "v1",
+        &archsig_lang::check::schema::ResolvedType::Fp(5u32.into()),
+        None,
+    )
+    .unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("max_enum_points=3"), "got {msg}");
+    assert!(!msg.contains("max_fp_points"), "got {msg}");
+}
+
+#[test]
+fn issue7040_5_poly_lower_views_let_bool_and_discrete_change_goal() {
+    let schema_poly = r#"
+schema S version 1 {
+  entity E "e" {
+    x: Q "x";
+    y: Q "y";
+  }
+}
+"#;
+    let law_poly = r#"
+law L using S {
+  view outer(e: E): Q = e.x;
+  view inner(e: E): Q = outer(e) + 1;
+  view same_param(x: Q): Q = x * 2;
+  view pred_ok(e: E): Bool = e.x + e.y == 10;
+
+  invariant required poly_let_bool_view(e: E) {
+    let t = inner(e) in
+    true and pred_ok(e) and t == outer(e) + 1 and same_param(3) == 6
+  }
+
+  invariant required fixed_subj_view(e: E) {
+    outer(e) + 0 == e.x
+  }
+
+  change fix_e(e: E, dx: Q) {
+    allow e.x = e.x + dx;
+    goal e.x' + e.y == 10 and same_param(e.x') == 4;
+  }
+}
+"#;
+    let map_poly = r#"
+archmap M using S {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject e1: E { x = 2; y = 8; }
+  }
+}
+"#;
+    let ir_poly = compile_inline(schema_poly, law_poly, map_poly);
+    let ctrl = Control::unlimited();
+    let ctx_poly = mk_ctx(&ir_poly, &ctrl);
+
+    // 1. Verify let / Bool(true) / Bool view in polynomial invariant
+    let (env_ver, _) = compile_and_run_verify(
+        &ctx_poly,
+        &VerifyRequest {
+            snapshot: Some("v1".to_owned()),
+            targets: vec!["L.poly_let_bool_view".to_owned()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(env_ver.verdict, Verdict::Established);
+
+    // 2. Algebraic solve with Bool/let/view in constraints and ViewCall on post-state (`same_param(e.x') == 4`)
+    let (env_sol_e, _) = compile_and_run_solve(
+        &ctx_poly,
+        &SolveRequest {
+            change: "L.fix_e".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        env_sol_e.verdict,
+        Verdict::Established,
+        "env_sol_e={env_sol_e:?}"
+    );
+
+    let schema_disc = r#"
+schema SD version 1 {
+  entity D "d" {
+    a: Bool "a";
+    b: Bool "b";
+  }
+}
+"#;
+    let law_disc = r#"
+law LD using SD {
+  invariant required d_ok(d: D) {
+    d.a or d.b
+  }
+
+  change fix_d(d: D, m: Bool) {
+    allow d.a = m;
+    allow d.b = not m;
+    goal m and d.a';
+  }
+}
+"#;
+    let map_disc = r#"
+archmap MD using SD {
+  origin o0 observed via static_analysis @ "src/a.rs:1";
+  snapshot v1 by o0 {
+    subject d1: D { a = false; b = false; }
+  }
+}
+"#;
+    let ir_disc = compile_inline(schema_disc, law_disc, map_disc);
+    let ctx_disc = mk_ctx(&ir_disc, &ctrl);
+
+    // 3. Discrete scalar-param `change` with coupled `allow` and scalar `m` in `goal`
+    let (env_sol_d, _) = compile_and_run_solve(
+        &ctx_disc,
+        &SolveRequest {
+            change: "LD.fix_d".to_owned(),
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        env_sol_d.verdict,
+        Verdict::Established,
+        "env_sol_d={env_sol_d:?}"
+    );
+    assert_eq!(env_sol_d.candidates.len(), 1);
+    let _ = compile_and_run_plan_obs(
+        &ctx_disc,
+        &PlanObsRequest {
+            mode: PlanObsMode::Needed,
+            snapshot: Some("v1".to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+}

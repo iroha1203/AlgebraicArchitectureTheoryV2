@@ -3,13 +3,13 @@
 use crate::error::{EvalError, EvalResult};
 use crate::overlay::{OverlayEntry, SnapshotOverlay};
 use crate::value_ops::{
-    EvalTrace, EvalVal, SlotKey, eval_binary_eager, eval_pow, eval_rem, eval_sum, eval_unary,
+    EvalTrace, EvalVal, SlotKey, eval_binary_eager, eval_pow, eval_rem, eval_sum_typed, eval_unary,
     match_pattern, normalize_value_for_type, values_equal,
 };
 use archsig_common::control::{Checkpoint, Control};
 use archsig_ir::{
     BinaryOp, FieldState, IrRat, IrValue, IrView, QuantKind, TypedExpr, TypedExprKind,
-    TypedMatchArm, TypedQuantDomain, UnifiedIr, format_resolved_type,
+    TypedMatchArm, TypedQuantDomain, UndeterminedCode, UnifiedIr, format_resolved_type,
 };
 use archsig_lang::check::schema::ResolvedType;
 use num_bigint::BigInt;
@@ -306,7 +306,7 @@ fn eval_expr_mut_inner(
         },
         TypedExprKind::Sum(inner) => {
             let v = eval_expr_mut(ctx, inner, env, trace, depth)?;
-            eval_sum(v)
+            eval_sum_typed(v, Some(&expr.ty))
         }
         TypedExprKind::Rem {
             expr: inner,
@@ -615,9 +615,10 @@ pub fn eval_view_call(
     let mut sub_env = BTreeMap::new();
     for ((pname, pty), val) in view.params.iter().zip(args.iter()) {
         let coerced = match (val, pty) {
-            (EvalVal::LitInt(n), ResolvedType::Q) => {
-                EvalVal::Known(IrValue::Rat(IrRat::new(n.clone(), 1.into())))
+            (EvalVal::LitInt(n), ResolvedType::Q | ResolvedType::Fp(_)) => {
+                EvalVal::Known(normalize_value_for_type(&IrValue::Int(n.clone()), pty))
             }
+            (EvalVal::Known(iv), ty) => EvalVal::Known(normalize_value_for_type(iv, ty)),
             _ => val.clone(),
         };
         sub_env.insert(pname.clone(), coerced);
@@ -634,10 +635,10 @@ pub fn eval_view_call(
     };
     let out = eval_expr_mut(&sub_ctx, &view.body, &mut sub_env, trace, depth + 1)?;
     match (&out, &view.ret_ty) {
-        (EvalVal::LitInt(n), ResolvedType::Q) => Ok(EvalVal::Known(IrValue::Rat(IrRat::new(
-            n.clone(),
-            1.into(),
-        )))),
+        (EvalVal::LitInt(n), ResolvedType::Q | ResolvedType::Fp(_)) => Ok(EvalVal::Known(
+            normalize_value_for_type(&IrValue::Int(n.clone()), &view.ret_ty),
+        )),
+        (EvalVal::Known(iv), ty) => Ok(EvalVal::Known(normalize_value_for_type(iv, ty))),
         _ => Ok(out),
     }
 }
@@ -662,12 +663,17 @@ fn eval_index(
     match (tv.into_ir_value(), iv.into_ir_value()) {
         (Some(IrValue::List(xs)), Some(IrValue::Int(idx))) => {
             let Ok(i) = usize::try_from(idx) else {
-                return Err(EvalError::invalid("negative or huge list index"));
+                return Err(EvalError::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "negative or huge list index",
+                ));
             };
-            xs.get(i)
-                .cloned()
-                .map(EvalVal::Known)
-                .ok_or_else(|| EvalError::invalid("list index out of bounds"))
+            xs.get(i).cloned().map(EvalVal::Known).ok_or_else(|| {
+                EvalError::undetermined(
+                    UndeterminedCode::ApplicabilityConditionNotMet,
+                    "list index out of bounds",
+                )
+            })
         }
         (Some(IrValue::Map(ps)), Some(key)) => {
             if let Some((_, val)) = ps.iter().find(|(k, _)| values_equal(k, &key)) {
@@ -690,13 +696,24 @@ fn eval_index(
             {
                 let key_s = crate::value_ops::format_ir_value(&key);
                 let unquoted = key_s.trim_matches('"');
-                if mkeys.contains(unquoted) || mkeys.contains(&key_s) {
+                let subj_key = match &key {
+                    IrValue::SubjectRef { subject: ks, .. } => Some(ks.as_str()),
+                    _ => None,
+                };
+                if mkeys.contains(unquoted)
+                    || mkeys.contains(&key_s)
+                    || subj_key.is_some_and(|ks| mkeys.contains(ks))
+                {
+                    let slot_k = subj_key.unwrap_or(unquoted);
                     let mut ms = BTreeSet::new();
-                    ms.insert((snapshot, subject, format!("{field}[{unquoted}]")));
+                    ms.insert((snapshot, subject, format!("{field}[{slot_k}]")));
                     return Ok(EvalVal::Unknown { missing_slots: ms });
                 }
             }
-            Err(EvalError::invalid("map key not present"))
+            Err(EvalError::undetermined(
+                UndeterminedCode::ApplicabilityConditionNotMet,
+                "map key not present",
+            ))
         }
         _ => Err(EvalError::invalid("invalid index target or key")),
     }
@@ -793,15 +810,42 @@ fn eval_if(
         EvalVal::Known(IrValue::Bool(true)) => eval_expr_mut(ctx, then_b, env, trace, depth),
         EvalVal::Known(IrValue::Bool(false)) => eval_expr_mut(ctx, else_b, env, trace, depth),
         EvalVal::Unknown { mut missing_slots } => {
-            let tv = eval_expr_mut(ctx, then_b, env, trace, depth)?;
-            let ev = eval_expr_mut(ctx, else_b, env, trace, depth)?;
-            if let (Some(ti), Some(ei)) = (tv.clone().into_ir_value(), ev.clone().into_ir_value())
+            let mut eval_branch = |branch: &TypedExpr| -> EvalResult<(Option<EvalVal>, EvalTrace)> {
+                let mut btrace = EvalTrace::default();
+                let mut benv = env.clone();
+                match eval_expr_mut(ctx, branch, &mut benv, &mut btrace, depth) {
+                    Ok(v) => Ok((Some(v), btrace)),
+                    Err(e @ EvalError::Interrupted { .. }) => Err(e),
+                    Err(EvalError::Undetermined {
+                        code,
+                        missing_slots: ms,
+                        ..
+                    }) if code != UndeterminedCode::ResourceLimitExceeded => {
+                        missing_slots.extend(ms);
+                        Ok((None, EvalTrace::default()))
+                    }
+                    Err(EvalError::Invalid(_)) => Ok((None, EvalTrace::default())),
+                    Err(e) => Err(e),
+                }
+            };
+            let (tv_opt, t_trace) = eval_branch(then_b)?;
+            let (ev_opt, e_trace) = eval_branch(else_b)?;
+            if let (Some(tv), Some(ev)) = (&tv_opt, &ev_opt)
+                && let (Some(ti), Some(ei)) = (tv.clone().into_ir_value(), ev.clone().into_ir_value())
                 && values_equal(&ti, &ei)
             {
+                trace.accessed_provenances.extend(t_trace.accessed_provenances);
+                trace.accessed_provenances.extend(e_trace.accessed_provenances);
                 return Ok(EvalVal::Known(ti));
             }
-            missing_slots.extend(tv.missing_slots());
-            missing_slots.extend(ev.missing_slots());
+            if let Some(tv) = tv_opt {
+                missing_slots.extend(tv.missing_slots());
+                trace.accessed_provenances.extend(t_trace.accessed_provenances);
+            }
+            if let Some(ev) = ev_opt {
+                missing_slots.extend(ev.missing_slots());
+                trace.accessed_provenances.extend(e_trace.accessed_provenances);
+            }
             Ok(EvalVal::Unknown { missing_slots })
         }
         _ => Err(EvalError::invalid("`if` condition must be Bool")),
@@ -919,13 +963,34 @@ fn eval_quant(
 }
 
 pub fn slot_key_to_ir_type(ir: &UnifiedIr, key: &SlotKey) -> String {
-    ir.object_model
+    let Some(subj) = ir
+        .object_model
         .snapshots
         .get(&key.0)
         .and_then(|s| s.subjects.get(&key.1))
-        .and_then(|subj| subj.fields.get(&key.2))
+    else {
+        return "Unknown".to_owned();
+    };
+    let field_ty = subj
+        .fields
+        .get(&key.2)
         .map(|fs| match fs {
-            FieldState::Known { ty, .. } | FieldState::Missing { ty } => format_resolved_type(ty),
+            FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
         })
+        .or_else(|| {
+            let (base, rest) = key.2.split_once('[')?;
+            if !rest.ends_with(']') {
+                return None;
+            }
+            let base_ty = match subj.fields.get(base)? {
+                FieldState::Known { ty, .. } | FieldState::Missing { ty } => ty,
+            };
+            match base_ty {
+                ResolvedType::Map(_, val_ty) => Some(val_ty.as_ref()),
+                _ => None,
+            }
+        });
+    field_ty
+        .map(format_resolved_type)
         .unwrap_or_else(|| "Unknown".to_owned())
 }

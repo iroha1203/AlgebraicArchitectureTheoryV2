@@ -1,5 +1,6 @@
 //! 基本 Evaluator・全称展開・`--eval` / `--bind` / スナップショット解決。
 
+use crate::domain_enum::{check_bound_subject_type, matching_subjects_filtered};
 use crate::error::{EvalError, EvalResult};
 use crate::expr::{EvalCtx, GuardedEval, eval_guarded_formula_classified_mut, eval_view_call};
 use crate::overlay::SnapshotOverlay;
@@ -10,10 +11,10 @@ use archsig_ir::{
     provenance_to_location,
 };
 use archsig_lang::check::archmap::DefaultSnapshotResolution;
-use archsig_lang::check::schema::ResolvedType;
-use num_bigint::BigInt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub use crate::domain_enum::{enumerate_domain_values, enumerate_domain_values_filtered};
 
 /// `archsig verify` の既定 1 `invariant` あたり違反列挙上限（P-14）。
 pub const DEFAULT_MAX_VIOLATIONS: usize = 50;
@@ -388,6 +389,7 @@ fn evaluate_single_invariant(
         not_applicable: 0,
         missing_acc: BTreeSet::new(),
         unknown_locs: BTreeSet::new(),
+        undet_acc: None,
         refuted: Vec::new(),
         total_violations: 0,
     };
@@ -396,6 +398,7 @@ fn evaluate_single_invariant(
     let not_applicable = rstate.not_applicable;
     let missing_acc = rstate.missing_acc;
     let unknown_locs = rstate.unknown_locs;
+    let undet_acc = rstate.undet_acc;
     let refuted = rstate.refuted;
     let total_violations = rstate.total_violations;
 
@@ -407,6 +410,7 @@ fn evaluate_single_invariant(
         not_applicable,
         missing_acc,
         unknown_locs,
+        undet_acc,
     )
 }
 
@@ -437,6 +441,7 @@ fn build_violation_record(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_single_invariant_status(
     inv: &IrInvariant,
     refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
@@ -445,6 +450,7 @@ fn finalize_single_invariant_status(
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+    undet_acc: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
 ) -> EvalResult<InvariantStatus> {
     if !refuted.is_empty() {
         let violations: Vec<ViolationRecord> = refuted
@@ -477,6 +483,19 @@ fn finalize_single_invariant_status(
         });
     }
 
+    if let Some((code, detail, missing_slots)) = undet_acc {
+        let locs: Vec<SourceLocation> = unknown_locs
+            .iter()
+            .filter_map(provenance_to_location)
+            .collect();
+        return Ok(InvariantStatus::Undetermined {
+            code,
+            missing_slots,
+            detail,
+            locations: locs,
+        });
+    }
+
     Ok(InvariantStatus::Established {
         checked_tuples: checked,
         not_applicable_tuples: not_applicable,
@@ -489,6 +508,7 @@ struct ParallelTupleChunkResult {
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+    first_undet: Option<(usize, UndeterminedCode, String, BTreeSet<SlotKey>)>,
     refuted: Vec<(usize, BTreeMap<String, EvalVal>, EvalTrace)>,
     total_violations: usize,
     first_non_int_err: Option<(usize, EvalError)>,
@@ -593,6 +613,18 @@ fn evaluate_single_invariant_parallel(
                                 res.interrupted = Some(e);
                                 break 'chunk_loop;
                             }
+                            Err(EvalError::Undetermined {
+                                code,
+                                detail,
+                                missing_slots,
+                            }) if code != UndeterminedCode::ResourceLimitExceeded => {
+                                res.missing_acc.extend(missing_slots.iter().cloned());
+                                res.unknown_locs.extend(trace.accessed_provenances);
+                                if res.first_undet.is_none() {
+                                    res.first_undet = Some((tuple_idx, code, detail, missing_slots));
+                                }
+                                continue;
+                            }
                             Err(e) => {
                                 res.first_non_int_err = Some((tuple_idx, e));
                                 break 'chunk_loop;
@@ -648,6 +680,7 @@ fn evaluate_single_invariant_parallel(
     let mut all_refuted: Vec<(usize, BTreeMap<String, EvalVal>, EvalTrace)> = Vec::new();
     let mut total_violations = 0usize;
     let mut first_non_int_err: Option<(usize, EvalError)> = None;
+    let mut first_undet: Option<(usize, UndeterminedCode, String, BTreeSet<SlotKey>)> = None;
 
     for w in worker_results {
         if let Some(e) = w.interrupted {
@@ -659,6 +692,11 @@ fn evaluate_single_invariant_parallel(
         unknown_locs.extend(w.unknown_locs);
         total_violations += w.total_violations;
         all_refuted.extend(w.refuted);
+        if let Some((idx, code, detail, ms)) = w.first_undet
+            && first_undet.as_ref().is_none_or(|(b_idx, ..)| idx < *b_idx)
+        {
+            first_undet = Some((idx, code, detail, ms));
+        }
         if let Some((idx, e)) = w.first_non_int_err
             && first_non_int_err
                 .as_ref()
@@ -693,6 +731,7 @@ fn evaluate_single_invariant_parallel(
         not_applicable,
         missing_acc,
         unknown_locs,
+        first_undet.map(|(_, c, d, m)| (c, d, m)),
     )
 }
 
@@ -706,6 +745,7 @@ struct TupleEvalAcc<'a> {
     not_applicable: usize,
     missing_acc: BTreeSet<SlotKey>,
     unknown_locs: BTreeSet<archsig_ir::ProvenanceRef>,
+    undet_acc: Option<(UndeterminedCode, String, BTreeSet<SlotKey>)>,
     refuted: Vec<(BTreeMap<String, EvalVal>, EvalTrace)>,
     total_violations: usize,
 }
@@ -727,20 +767,33 @@ fn recurse_tuples(
             &acc.inv.body,
             env,
             &mut trace,
-        )? {
-            GuardedEval::NotApplicable => {
+        ) {
+            Ok(GuardedEval::NotApplicable) => {
                 acc.not_applicable += 1;
                 return Ok(false);
             }
-            GuardedEval::UnknownGuard { missing_slots } => {
+            Ok(GuardedEval::UnknownGuard { missing_slots }) => {
                 acc.missing_acc.extend(missing_slots);
                 acc.unknown_locs.extend(trace.accessed_provenances);
                 return Ok(false);
             }
-            GuardedEval::Evaluated(v) => {
+            Ok(GuardedEval::Evaluated(v)) => {
                 acc.checked += 1;
                 v
             }
+            Err(EvalError::Undetermined {
+                code,
+                detail,
+                missing_slots,
+            }) if code != UndeterminedCode::ResourceLimitExceeded => {
+                acc.missing_acc.extend(missing_slots.iter().cloned());
+                acc.unknown_locs.extend(trace.accessed_provenances);
+                if acc.undet_acc.is_none() {
+                    acc.undet_acc = Some((code, detail, missing_slots));
+                }
+                return Ok(false);
+            }
+            Err(e) => return Err(e),
         };
         match val {
             EvalVal::Known(IrValue::Bool(true)) => return Ok(false),
@@ -786,145 +839,4 @@ fn recurse_tuples(
     }
     env.remove(pname);
     Ok(false)
-}
-
-fn check_bound_subject_type(
-    pname: &str,
-    bsnap: &str,
-    bsubj: &str,
-    actual_type: &str,
-    expected_ty: &ResolvedType,
-) -> EvalResult<()> {
-    let expected_q = match expected_ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => q.as_str(),
-        other => {
-            return Err(EvalError::usage(format!(
-                "`--bind {pname}=@{bsnap}/{bsubj}` expected entity/arrow parameter, found `{other:?}`"
-            )));
-        }
-    };
-    if actual_type != expected_q {
-        return Err(EvalError::usage(format!(
-            "`--bind {pname}=@{bsnap}/{bsubj}` has type `{actual_type}`, expected `{expected_q}`"
-        )));
-    }
-    Ok(())
-}
-
-fn matching_subjects_filtered(
-    snap: &archsig_ir::IrSnapshot,
-    ty: &ResolvedType,
-    snap_id: &str,
-    excluded: Option<&BTreeSet<String>>,
-) -> EvalResult<Vec<IrValue>> {
-    let target_q = match ty {
-        ResolvedType::Entity(q)
-        | ResolvedType::Ref(q)
-        | ResolvedType::Owned { target: q, .. }
-        | ResolvedType::Arrow(q) => q.as_str(),
-        other => {
-            return Err(EvalError::invalid(format!(
-                "expected entity/arrow parameter type, got `{other:?}`"
-            )));
-        }
-    };
-    let Some(ids) = snap.subjects_by_type.get(target_q) else {
-        return Ok(Vec::new());
-    };
-    Ok(ids
-        .iter()
-        .filter(|id| !excluded.is_some_and(|ex| ex.contains(*id)))
-        .map(|id| IrValue::SubjectRef {
-            snapshot: snap_id.to_owned(),
-            subject: id.clone(),
-        })
-        .collect())
-}
-
-/// 有限型・エンティティ型の値集合を列挙する（量化式 `QuantDomain::Type` 用）。
-pub fn enumerate_domain_values(
-    ir: &UnifiedIr,
-    snapshot_id: &str,
-    ty: &ResolvedType,
-    control: Option<&Control>,
-) -> EvalResult<Vec<IrValue>> {
-    enumerate_domain_values_filtered(ir, snapshot_id, ty, control, None)
-}
-
-/// 除外 subject 集合を適用して有限型・エンティティ型の値集合を列挙する。
-pub fn enumerate_domain_values_filtered(
-    ir: &UnifiedIr,
-    snapshot_id: &str,
-    ty: &ResolvedType,
-    control: Option<&Control>,
-    excluded: Option<&BTreeSet<String>>,
-) -> EvalResult<Vec<IrValue>> {
-    if let Some(ctl) = control {
-        ctl.checkpoint(Checkpoint::FiniteIteration)
-            .map_err(|s| EvalError::interrupted(s, "domain enumeration cancelled"))?;
-    }
-    let max_pts = ir.limits.max_enum_points;
-    match ty {
-        ResolvedType::Unit => Ok(vec![IrValue::Unit]),
-        ResolvedType::Bool => Ok(vec![IrValue::Bool(false), IrValue::Bool(true)]),
-        ResolvedType::Fp(p) => {
-            let max_fp = ir.limits.max_fp_points.min(max_pts);
-            let p_usize = usize::try_from(p).unwrap_or(usize::MAX);
-            if p_usize > max_fp {
-                return Err(EvalError::Undetermined {
-                    code: UndeterminedCode::ResourceLimitExceeded,
-                    detail: format!("Fp({p}) exceeds max_fp_points={max_fp}"),
-                    missing_slots: BTreeSet::new(),
-                });
-            }
-            Ok((0..p_usize)
-                .map(|v| IrValue::Fp {
-                    value: BigInt::from(v),
-                    modulus: p.clone(),
-                })
-                .collect())
-        }
-        ResolvedType::Data(dq) => {
-            let dt = ir
-                .object_model
-                .data_types
-                .get(dq)
-                .ok_or_else(|| EvalError::usage(format!("unknown data type `{dq}`")))?;
-            if !dt.is_finite {
-                return Err(EvalError::undetermined(
-                    UndeterminedCode::FiniteEnumerationOutOfScope,
-                    format!("data type `{dq}` is not finite"),
-                ));
-            }
-            Ok(dt
-                .ctors
-                .iter()
-                .map(|c| IrValue::Ctor {
-                    path: c.qname.clone(),
-                    args: Vec::new(),
-                })
-                .collect())
-        }
-        ResolvedType::Option(inner) => {
-            let mut vals = vec![IrValue::None];
-            for iv in enumerate_domain_values_filtered(ir, snapshot_id, inner, control, excluded)? {
-                vals.push(IrValue::Some(Box::new(iv)));
-            }
-            Ok(vals)
-        }
-        ResolvedType::Entity(_)
-        | ResolvedType::Ref(_)
-        | ResolvedType::Owned { .. }
-        | ResolvedType::Arrow(_) => {
-            let snap = &ir.object_model.snapshots[snapshot_id];
-            matching_subjects_filtered(snap, ty, snapshot_id, excluded)
-        }
-        other => Err(EvalError::undetermined(
-            UndeterminedCode::FiniteEnumerationOutOfScope,
-            format!("cannot finitely enumerate type `{other:?}`"),
-        )),
-    }
 }

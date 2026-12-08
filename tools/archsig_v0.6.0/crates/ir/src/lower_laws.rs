@@ -142,6 +142,8 @@ pub(crate) fn lower_exposes(
     for (mn, lm) in &laws.modules {
         for (qname, ex) in &lm.exposes {
             let mut reads_fields = BTreeSet::new();
+            let mut when_fields = BTreeSet::new();
+            let mut cost_fields = BTreeSet::new();
             let mut optional_reads = Vec::new();
             let mut observe_cost_count = 0usize;
             let mut clauses = Vec::with_capacity(ex.clauses.len());
@@ -166,7 +168,7 @@ pub(crate) fn lower_exposes(
                     }
                     CheckedExposeClause::ObserveCost { expr, cost } => {
                         observe_cost_count += 1;
-                        reads_fields.extend(expand_refs(&[expr], views));
+                        cost_fields.extend(expand_refs(&[expr], views));
                         clauses.push(IrExposeClause::ObserveCost {
                             expr: expr.clone(),
                             cost: lower_rat(cost),
@@ -175,7 +177,7 @@ pub(crate) fn lower_exposes(
                 }
             }
             if let Some(w) = &ex.when_expr {
-                reads_fields.extend(expand_refs(&[w], views));
+                when_fields.extend(expand_refs(&[w], views));
             }
             out.insert(
                 qname.clone(),
@@ -185,6 +187,8 @@ pub(crate) fn lower_exposes(
                     name: ex.short_name.clone(),
                     params: lower_params(&ex.params),
                     reads_fields,
+                    when_fields,
+                    cost_fields,
                     optional_reads,
                     observe_cost_count,
                     when_expr: ex.when_expr.clone(),

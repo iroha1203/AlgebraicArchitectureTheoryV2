@@ -8,7 +8,8 @@ use archsig_lang::check::schema::ResolvedType;
 pub use archsig_lang::typed::{
     TypedExpr, TypedExprKind, TypedMatchArm, TypedPattern, TypedPatternKind, TypedQuantDomain,
 };
-use num_bigint::BigUint;
+use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -358,7 +359,7 @@ pub fn format_typed_expr(expr: &TypedExpr) -> String {
         TypedExprKind::String(s) => escape_canonical_str(s),
         TypedExprKind::Int(n) => n.to_string(),
         TypedExprKind::Rat { num, den } => IrRat::new(num.clone(), den.clone()).to_display_string(),
-        TypedExprKind::Fp { value, modulus } => format!("({value} mod {modulus})"),
+        TypedExprKind::Fp { value, modulus } => format_fp_canonical(value, modulus),
         TypedExprKind::None => "none".to_owned(),
         TypedExprKind::Some(inner) => format!("some({})", format_typed_expr(inner)),
         TypedExprKind::Var(name) => name.clone(),
@@ -544,6 +545,12 @@ pub fn format_typed_expr(expr: &TypedExpr) -> String {
     format!("({body}:{})", format_resolved_type(&expr.ty))
 }
 
+fn format_fp_canonical(value: &BigInt, modulus: &BigUint) -> String {
+    let m = BigInt::from(modulus.clone());
+    let norm = value.mod_floor(&m);
+    format!("({norm} mod {modulus})")
+}
+
 fn format_typed_pattern(pat: &TypedPattern) -> String {
     match &pat.kind {
         TypedPatternKind::Wildcard => "_".to_owned(),
@@ -554,7 +561,7 @@ fn format_typed_pattern(pat: &TypedPattern) -> String {
         TypedPatternKind::Rat { num, den } => {
             IrRat::new(num.clone(), den.clone()).to_display_string()
         }
-        TypedPatternKind::Fp { value, modulus } => format!("({value} mod {modulus})"),
+        TypedPatternKind::Fp { value, modulus } => format_fp_canonical(value, modulus),
         TypedPatternKind::None => "none".to_owned(),
         TypedPatternKind::Some(inner) => format!("some({})", format_typed_pattern(inner)),
         TypedPatternKind::Tuple(items) => {

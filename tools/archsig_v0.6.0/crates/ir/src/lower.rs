@@ -18,10 +18,13 @@ use crate::provenance::{
 use archsig_lang::ast::archmap::{SourceAnchor, ValueExpr, ValueExprKind};
 use archsig_lang::ast::lock::LockFile;
 use archsig_lang::check::CheckedBundle;
-use archsig_lang::check::schema::ResolvedType;
+use archsig_lang::check::schema::{CheckedData, ResolvedType};
 use archsig_lang::digest::compute_schema_digests;
 use archsig_lang::fmt::expr::format_expr;
 use archsig_lang::source_cache::SourceFileCache;
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -224,7 +227,12 @@ fn build_object_model(
                         fact_cache,
                         source_cache,
                     )?;
-                    let state = match try_lower_value_expr(&mf.value)? {
+                    let state = match try_lower_value_expr_with_type(
+                        &mf.value,
+                        Some(&mf.ty),
+                        &msnap.using_schemas,
+                        &bundle.schemas.data_types,
+                    )? {
                         Some(value) => FieldState::Known {
                             value,
                             ty: mf.ty.clone(),
@@ -362,11 +370,20 @@ fn build_candidate_family(
                 fact_cache,
                 source_cache,
             )?;
+            let cand_ty = msnap
+                .subjects
+                .get(&mc.subject)
+                .and_then(|s| schema_field_type(bundle, &s.type_qname, &mc.field));
             cands.push(IrCandidate {
                 snapshot: sid.clone(),
                 subject: mc.subject.clone(),
                 field: mc.field.clone(),
-                value: try_lower_value_expr(&mc.value)?,
+                value: try_lower_value_expr_with_type(
+                    &mc.value,
+                    cand_ty.as_ref(),
+                    &msnap.using_schemas,
+                    &bundle.schemas.data_types,
+                )?,
                 provenance: prov,
                 from_snapshot: mc.from_snapshot.clone(),
                 raw: mc.clone(),
@@ -431,10 +448,48 @@ fn build_candidate_family(
     })
 }
 
+fn schema_field_type(
+    bundle: &CheckedBundle,
+    type_qname: &str,
+    field: &str,
+) -> Option<ResolvedType> {
+    bundle
+        .schemas
+        .entities
+        .get(type_qname)
+        .and_then(|e| e.fields.iter().find(|f| f.name == field).map(|f| f.ty.clone()))
+        .or_else(|| {
+            bundle
+                .schemas
+                .arrows
+                .get(type_qname)
+                .and_then(|a| a.fields.iter().find(|f| f.name == field).map(|f| f.ty.clone()))
+        })
+}
+
+pub(crate) struct ValueLowerCtx<'a> {
+    pub(crate) using_schemas: &'a [String],
+    pub(crate) data_types: &'a BTreeMap<String, CheckedData>,
+}
+
+/// 型・スキーマ情報を伴って `ValueExpr` を正規化済み `Option<IrValue>` へ変換する。
+pub fn try_lower_value_expr_with_type(
+    val: &ValueExpr,
+    expected_ty: Option<&ResolvedType>,
+    using_schemas: &[String],
+    data_types: &BTreeMap<String, CheckedData>,
+) -> IrResult<Option<IrValue>> {
+    let lctx = ValueLowerCtx {
+        using_schemas,
+        data_types,
+    };
+    lower_value_expr_depth(val, expected_ty, Some(&lctx), 0)
+}
+
 /// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する。
 /// 深さ上限超過時は `Missing` と混同せず `IrError::invalid("nesting_depth_exceeded", ...)` を返す。
 pub fn try_lower_value_expr(val: &ValueExpr) -> IrResult<Option<IrValue>> {
-    lower_value_expr_depth(val, 0)
+    lower_value_expr_depth(val, None, None, 0)
 }
 
 /// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する（互換ラッパ）。
@@ -442,7 +497,12 @@ pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
     try_lower_value_expr(val).ok().flatten()
 }
 
-fn lower_value_expr_depth(val: &ValueExpr, depth: usize) -> IrResult<Option<IrValue>> {
+fn lower_value_expr_depth(
+    val: &ValueExpr,
+    expected_ty: Option<&ResolvedType>,
+    lctx: Option<&ValueLowerCtx<'_>>,
+    depth: usize,
+) -> IrResult<Option<IrValue>> {
     if depth >= archsig_lang::parser::MAX_NESTING_DEPTH {
         return Err(IrError::invalid(
             "nesting_depth_exceeded",
@@ -452,10 +512,63 @@ fn lower_value_expr_depth(val: &ValueExpr, depth: usize) -> IrResult<Option<IrVa
             ),
         ));
     }
-    archsig_common::maybe_grow_stack(|| lower_value_expr_depth_inner(val, depth))
+    archsig_common::maybe_grow_stack(|| lower_value_expr_depth_inner(val, expected_ty, lctx, depth))
 }
 
-fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Option<IrValue>> {
+fn resolve_ctor_meta<'a>(
+    path: &archsig_lang::ast::types::TypeRef,
+    expected_ty: Option<&ResolvedType>,
+    lctx: Option<&ValueLowerCtx<'a>>,
+) -> Option<(String, &'a [ResolvedType])> {
+    let ctx = lctx?;
+    let segs = &path.segments;
+    if let Some(ResolvedType::Data(dq)) = expected_ty
+        && let Some(dt) = ctx.data_types.get(dq)
+    {
+        let short = if segs.len() == 3 {
+            &segs[2]
+        } else if segs.len() == 2 {
+            &segs[1]
+        } else {
+            return None;
+        };
+        if let Some(ctor) = dt.ctors.iter().find(|c| &c.name == short) {
+            return Some((ctor.qname.clone(), &ctor.args));
+        }
+    }
+    if segs.len() == 3 {
+        let dq = format!("{}.{}", segs[0], segs[1]);
+        if let Some(dt) = ctx.data_types.get(&dq)
+            && let Some(ctor) = dt.ctors.iter().find(|c| c.name == segs[2])
+        {
+            return Some((ctor.qname.clone(), &ctor.args));
+        }
+    } else if segs.len() == 2 {
+        let mut found = None;
+        for s in ctx.using_schemas {
+            let dq = format!("{s}.{}", segs[0]);
+            if let Some(dt) = ctx.data_types.get(&dq)
+                && let Some(ctor) = dt.ctors.iter().find(|c| c.name == segs[1])
+            {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((ctor.qname.clone(), ctor.args.as_slice()));
+            }
+        }
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+fn lower_value_expr_depth_inner(
+    val: &ValueExpr,
+    expected_ty: Option<&ResolvedType>,
+    lctx: Option<&ValueLowerCtx<'_>>,
+    depth: usize,
+) -> IrResult<Option<IrValue>> {
     match &val.kind {
         ValueExprKind::Missing => Ok(None),
         ValueExprKind::Unit => Ok(Some(IrValue::Unit)),
@@ -465,10 +578,17 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
         ValueExprKind::Rat { num, den } => {
             Ok(Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))))
         }
-        ValueExprKind::Fp(fp) => Ok(Some(IrValue::Fp {
-            value: fp.value.clone(),
-            modulus: fp.modulus.clone(),
-        })),
+        ValueExprKind::Fp(fp) => {
+            let value = if fp.modulus.is_zero() {
+                fp.value.clone()
+            } else {
+                fp.value.mod_floor(&BigInt::from(fp.modulus.clone()))
+            };
+            Ok(Some(IrValue::Fp {
+                value,
+                modulus: fp.modulus.clone(),
+            }))
+        }
         ValueExprKind::SnapRef { snapshot, subject } => Ok(Some(IrValue::SubjectRef {
             snapshot: snapshot.clone(),
             subject: subject.clone(),
@@ -476,13 +596,27 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
         ValueExprKind::Ident(s) => Ok(Some(IrValue::Ident(s.clone()))),
         ValueExprKind::None => Ok(Some(IrValue::None)),
         ValueExprKind::Some(inner) => {
-            Ok(lower_value_expr_depth(inner, depth + 1)?.map(|v| IrValue::Some(Box::new(v))))
+            let inner_ty = match expected_ty {
+                Some(ResolvedType::Option(t)) => Some(t.as_ref()),
+                _ => None,
+            };
+            Ok(
+                lower_value_expr_depth(inner, inner_ty, lctx, depth + 1)?
+                    .map(|v| IrValue::Some(Box::new(v))),
+            )
         }
-        ValueExprKind::Annotated { expr, .. } => lower_value_expr_depth(expr, depth + 1),
+        ValueExprKind::Annotated { expr, .. } => {
+            lower_value_expr_depth(expr, expected_ty, lctx, depth + 1)
+        }
         ValueExprKind::Tuple(items) => {
+            let item_tys = match expected_ty {
+                Some(ResolvedType::Tuple(ts)) if ts.len() == items.len() => Some(ts.as_slice()),
+                _ => None,
+            };
             let mut out = Vec::with_capacity(items.len());
-            for item in items {
-                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+            for (idx, item) in items.iter().enumerate() {
+                let it = item_tys.and_then(|ts| ts.get(idx));
+                let Some(v) = lower_value_expr_depth(item, it, lctx, depth + 1)? else {
                     return Ok(None);
                 };
                 out.push(v);
@@ -490,9 +624,13 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
             Ok(Some(IrValue::Tuple(out)))
         }
         ValueExprKind::List(items) => {
+            let elem_ty = match expected_ty {
+                Some(ResolvedType::List(t)) => Some(t.as_ref()),
+                _ => None,
+            };
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+                let Some(v) = lower_value_expr_depth(item, elem_ty, lctx, depth + 1)? else {
                     return Ok(None);
                 };
                 out.push(v);
@@ -500,9 +638,13 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
             Ok(Some(IrValue::List(out)))
         }
         ValueExprKind::Set(items) => {
+            let elem_ty = match expected_ty {
+                Some(ResolvedType::Set(t)) => Some(t.as_ref()),
+                _ => None,
+            };
             let mut vals = Vec::with_capacity(items.len());
             for item in items {
-                let Some(v) = lower_value_expr_depth(item, depth + 1)? else {
+                let Some(v) = lower_value_expr_depth(item, elem_ty, lctx, depth + 1)? else {
                     return Ok(None);
                 };
                 vals.push(v);
@@ -512,12 +654,16 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
             Ok(Some(IrValue::Set(vals)))
         }
         ValueExprKind::Map(entries) => {
+            let (k_ty, v_ty) = match expected_ty {
+                Some(ResolvedType::Map(k, v)) => (Some(k.as_ref()), Some(v.as_ref())),
+                _ => (None, None),
+            };
             let mut pairs = Vec::with_capacity(entries.len());
             for (k, v) in entries {
-                let Some(lk) = lower_value_expr_depth(k, depth + 1)? else {
+                let Some(lk) = lower_value_expr_depth(k, k_ty, lctx, depth + 1)? else {
                     return Ok(None);
                 };
-                let Some(lv) = lower_value_expr_depth(v, depth + 1)? else {
+                let Some(lv) = lower_value_expr_depth(v, v_ty, lctx, depth + 1)? else {
                     return Ok(None);
                 };
                 pairs.push((lk, lv));
@@ -526,15 +672,21 @@ fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> IrResult<Optio
             Ok(Some(IrValue::Map(pairs)))
         }
         ValueExprKind::Ctor { path, args } => {
+            let meta = resolve_ctor_meta(path, expected_ty, lctx);
+            let (resolved_path, arg_tys) = match meta {
+                Some((qname, tys)) if tys.len() == args.len() => (qname, Some(tys)),
+                _ => (path.joined(), None),
+            };
             let mut out = Vec::with_capacity(args.len());
-            for a in args {
-                let Some(v) = lower_value_expr_depth(a, depth + 1)? else {
+            for (idx, a) in args.iter().enumerate() {
+                let at = arg_tys.and_then(|ts| ts.get(idx));
+                let Some(v) = lower_value_expr_depth(a, at, lctx, depth + 1)? else {
                     return Ok(None);
                 };
                 out.push(v);
             }
             Ok(Some(IrValue::Ctor {
-                path: path.joined(),
+                path: resolved_path,
                 args: out,
             }))
         }

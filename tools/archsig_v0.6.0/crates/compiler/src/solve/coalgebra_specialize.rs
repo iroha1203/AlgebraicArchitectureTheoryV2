@@ -13,11 +13,13 @@ use crate::solve::lower_expr::{
 use archsig_common::control::{Checkpoint, Control};
 use archsig_eval::{EvalCtx, EvalError, EvalTrace, EvalVal, SlotKey, eval_expr, format_ir_value};
 use archsig_ir::{
-    BinaryOp, IrChange, IrInvariant, IrSnapshot, IrValue, IrView, SourceLocation, TypedExpr,
-    TypedExprKind, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr,
+    BinaryOp, IrChange, IrInvariant, IrRat, IrSnapshot, IrValue, IrView, SourceLocation,
+    TypedExpr, TypedExprKind, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
+use num_bigint::BigInt;
+use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct BranchSpecCtx<'a> {
@@ -469,7 +471,7 @@ pub(crate) fn specialize_expr_for_discrete(
         }
         TypedExprKind::Var(name) => {
             if let Some(EvalVal::Known(val)) = local_env.get(name)
-                && let Some(lit_expr) = ir_value_to_typed_expr(val, &expr.ty)
+                && let Some(lit_expr) = ir_value_to_typed_expr(sctx.ir, val, &expr.ty)
             {
                 return Ok(lit_expr);
             }
@@ -625,8 +627,10 @@ fn try_fold_discrete_eval(
     local_env: &BTreeMap<String, EvalVal>,
 ) -> Result<Option<TypedExpr>, SolveLowerOutcome> {
     match try_eval_raw(expr, sctx, br, local_env)? {
-        Some(EvalVal::Known(v)) => Ok(ir_value_to_typed_expr(&v, &expr.ty)),
-        Some(EvalVal::LitInt(n)) => Ok(ir_value_to_typed_expr(&IrValue::Int(n), &expr.ty)),
+        Some(EvalVal::Known(v)) => Ok(ir_value_to_typed_expr(sctx.ir, &v, &expr.ty)),
+        Some(EvalVal::LitInt(n)) => {
+            Ok(ir_value_to_typed_expr(sctx.ir, &IrValue::Int(n), &expr.ty))
+        }
         Some(EvalVal::Unknown { missing_slots }) => Err(SolveLowerOutcome::Undetermined {
             code: UndeterminedCode::UnobservedDependency,
             detail: "discrete expression depends on unobserved slot(s)".to_owned(),
@@ -708,14 +712,21 @@ fn match_typed_pattern(
         (TypedPatternKind::Bool(a), IrValue::Bool(b)) => a == b,
         (TypedPatternKind::String(a), IrValue::Str(b)) => a == b,
         (TypedPatternKind::Int(a), IrValue::Int(b)) => a == b,
-        (TypedPatternKind::Rat { num, den }, IrValue::Rat(r)) => *num == r.num && *den == r.den,
+        (TypedPatternKind::Rat { num, den }, IrValue::Rat(r)) => {
+            IrRat::new(num.clone(), den.clone()) == *r
+        }
         (
             TypedPatternKind::Fp { value, modulus },
             IrValue::Fp {
                 value: vv,
                 modulus: vm,
             },
-        ) => value == vv && modulus == vm,
+        ) => {
+            modulus == vm && {
+                let m = BigInt::from(modulus.clone());
+                value.mod_floor(&m) == vv.mod_floor(&m)
+            }
+        }
         (TypedPatternKind::None, IrValue::None) => true,
         (TypedPatternKind::Some(ip), IrValue::Some(iv)) => match_typed_pattern(ip, iv, env),
         (TypedPatternKind::Tuple(ps), IrValue::Tuple(vs)) if ps.len() == vs.len() => ps
@@ -739,7 +750,11 @@ fn match_typed_pattern(
     }
 }
 
-fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> Option<TypedExpr> {
+fn ir_value_to_typed_expr(
+    ir: &UnifiedIr,
+    val: &IrValue,
+    ty: &ResolvedType,
+) -> Option<TypedExpr> {
     let kind = match val {
         IrValue::Unit => TypedExprKind::Unit,
         IrValue::Bool(b) => TypedExprKind::Bool(*b),
@@ -754,16 +769,46 @@ fn ir_value_to_typed_expr(val: &IrValue, ty: &ResolvedType) -> Option<TypedExpr>
             modulus: modulus.clone(),
         },
         IrValue::None => TypedExprKind::None,
-        IrValue::Ctor { path, args } if args.is_empty() => {
+        IrValue::Some(inner) => {
+            let ResolvedType::Option(inner_ty) = ty else {
+                return None;
+            };
+            let te = ir_value_to_typed_expr(ir, inner, inner_ty)?;
+            TypedExprKind::Some(Box::new(te))
+        }
+        IrValue::Tuple(vs) => {
+            let ResolvedType::Tuple(ts) = ty else {
+                return None;
+            };
+            if vs.len() != ts.len() {
+                return None;
+            }
+            let items = vs
+                .iter()
+                .zip(ts.iter())
+                .map(|(v, t)| ir_value_to_typed_expr(ir, v, t))
+                .collect::<Option<Vec<_>>>()?;
+            TypedExprKind::Tuple(items)
+        }
+        IrValue::Ctor { path, args } => {
             let ResolvedType::Data(dq) = ty else {
                 return None;
             };
-            let short = path.rsplit("::").next().unwrap_or(path).to_owned();
+            let dt = ir.object_model.data_types.get(dq)?;
+            let ctor = dt
+                .ctors
+                .iter()
+                .find(|c| (c.qname == *path || c.name == *path) && c.args.len() == args.len())?;
+            let targs = args
+                .iter()
+                .zip(ctor.args.iter())
+                .map(|(a, aty)| ir_value_to_typed_expr(ir, a, aty))
+                .collect::<Option<Vec<_>>>()?;
             TypedExprKind::Ctor {
                 data_qname: dq.clone(),
-                ctor_qname: path.clone(),
-                ctor_short: short,
-                args: Vec::new(),
+                ctor_qname: ctor.qname.clone(),
+                ctor_short: ctor.name.clone(),
+                args: targs,
             }
         }
         _ => return None,

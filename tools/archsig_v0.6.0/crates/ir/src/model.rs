@@ -21,7 +21,7 @@ use num_traits::Zero;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// 既約分母正の厳密有理数。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IrRat {
     pub num: BigInt,
     pub den: BigInt,
@@ -82,6 +82,18 @@ impl IrRat {
             (other.num.clone(), other.den.clone())
         };
         (ln * rd).cmp(&(rn * ld))
+    }
+}
+
+impl PartialOrd for IrRat {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for IrRat {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.cmp_math(other)
     }
 }
 
@@ -313,6 +325,8 @@ pub struct IrExpose {
     pub name: String,
     pub params: Vec<(String, ResolvedType)>,
     pub reads_fields: BTreeSet<(String, String)>,
+    pub when_fields: BTreeSet<(String, String)>,
+    pub cost_fields: BTreeSet<(String, String)>,
     pub optional_reads: Vec<IrOptionalRead>,
     pub observe_cost_count: usize,
     pub when_expr: Option<TypedExpr>,

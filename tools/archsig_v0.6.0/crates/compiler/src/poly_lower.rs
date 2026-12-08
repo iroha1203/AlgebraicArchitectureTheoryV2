@@ -46,6 +46,7 @@ impl PolyLowerError {
 pub struct PolyLowerEnv<'a> {
     pub ir: &'a UnifiedIr,
     pub snapshot_id: Option<&'a str>,
+    #[allow(dead_code)]
     pub module_name: &'a str,
     pub domain: CoeffDomain,
     /// ローカル変数（ビュー仮引数・let 束縛・エンティティ名等）の式置換
@@ -186,14 +187,32 @@ pub fn formula_to_poly_equations(
     expr: &TypedExpr,
     env: &PolyLowerEnv<'_>,
 ) -> Result<Vec<PolyExpr>, PolyLowerError> {
+    formula_to_poly_equations_depth(expr, env, 0)
+}
+
+fn formula_to_poly_equations_depth(
+    expr: &TypedExpr,
+    env: &PolyLowerEnv<'_>,
+    depth: usize,
+) -> Result<Vec<PolyExpr>, PolyLowerError> {
+    if depth >= MAX_VIEW_INLINE_DEPTH {
+        return Err(PolyLowerError::NonPolynomial(
+            "view expansion depth exceeded".to_owned(),
+        ));
+    }
     match &expr.kind {
+        TypedExprKind::Bool(true) => Ok(Vec::new()),
+        TypedExprKind::Bool(false) => Ok(vec![PolyExpr::constant(int_to_scalar(
+            &BigInt::from(1),
+            &env.domain,
+        )?)]),
         TypedExprKind::Binary {
             op: BinaryOp::And,
             lhs,
             rhs,
         } => {
-            let mut out = formula_to_poly_equations(lhs, env)?;
-            out.extend(formula_to_poly_equations(rhs, env)?);
+            let mut out = formula_to_poly_equations_depth(lhs, env, depth)?;
+            out.extend(formula_to_poly_equations_depth(rhs, env, depth)?);
             Ok(out)
         }
         TypedExprKind::Binary {
@@ -201,9 +220,24 @@ pub fn formula_to_poly_equations(
             lhs,
             rhs,
         } => {
-            let lp = expr_to_poly(lhs, env, 0)?;
-            let rp = expr_to_poly(rhs, env, 0)?;
+            let lp = expr_to_poly(lhs, env, depth)?;
+            let rp = expr_to_poly(rhs, env, depth)?;
             Ok(vec![PolyExpr::diff(lp, rp)])
+        }
+        TypedExprKind::Let { name, value, body } => {
+            let vp = expr_to_poly(value, env, depth)?;
+            let mut next = env.clone();
+            next.var_polys.insert(name.clone(), vp);
+            formula_to_poly_equations_depth(body, &next, depth)
+        }
+        TypedExprKind::ViewCall { view_qname, args } => {
+            let Some(v) = env.ir.visibility_cover.views.get(view_qname) else {
+                return Err(PolyLowerError::NonPolynomial(format!(
+                    "unknown view `{view_qname}` in polynomial lowering"
+                )));
+            };
+            let sub = build_view_sub_env(v, args, env, depth)?;
+            formula_to_poly_equations_depth(&v.body, &sub, depth + 1)
         }
         _ => Err(PolyLowerError::EqualityExpected(
             "expected polynomial equality (`==` / `and`)".to_owned(),
@@ -291,7 +325,8 @@ pub fn expr_to_poly(
                 if let Some(pv) = env.field_vars.get(&(param.clone(), field.clone())) {
                     return Ok(pv.clone());
                 }
-                if let Some(sid) = env.snapshot_id
+                if !env.entity_params.contains(param)
+                    && let Some(sid) = env.snapshot_id
                     && let Some(snap) = env.ir.object_model.snapshots.get(sid)
                     && let Some(subj) = snap.subjects.get(param)
                 {
@@ -358,31 +393,67 @@ fn subject_field_to_poly(
     }
 }
 
-fn inline_view_typed_call(
-    v: &IrView,
+pub(crate) fn build_view_sub_env<'a>(
+    v: &'a IrView,
     args: &[TypedExpr],
-    env: &PolyLowerEnv<'_>,
+    env: &PolyLowerEnv<'a>,
     depth: usize,
-) -> Result<PolyExpr, PolyLowerError> {
+) -> Result<PolyLowerEnv<'a>, PolyLowerError> {
     if v.params.len() != args.len() {
         return Err(PolyLowerError::NonPolynomial(format!(
             "view `{}` arity mismatch",
             v.qname
         )));
     }
-    let mut sub = env.clone();
-    sub.module_name = &v.module;
+    let mut sub = PolyLowerEnv {
+        ir: env.ir,
+        snapshot_id: env.snapshot_id,
+        module_name: &v.module,
+        domain: env.domain.clone(),
+        var_polys: BTreeMap::new(),
+        entity_params: BTreeSet::new(),
+        field_vars: BTreeMap::new(),
+        post_field_vars: BTreeMap::new(),
+        arg_vars: BTreeMap::new(),
+    };
     for ((pname, pty), arg_expr) in v.params.iter().zip(args.iter()) {
         if entity_or_arrow_qname(pty).is_some() {
-            if let TypedExprKind::Var(caller_name) = &arg_expr.kind {
-                let mut copied = Vec::new();
-                for ((ep, f), poly) in &env.field_vars {
-                    if ep == caller_name {
-                        copied.push(((pname.clone(), f.clone()), poly.clone()));
-                    }
+            let TypedExprKind::Var(caller_name) = &arg_expr.kind else {
+                return Err(PolyLowerError::NonPolynomial(format!(
+                    "view `{}` entity/arrow parameter `{pname}` requires variable argument",
+                    v.qname
+                )));
+            };
+            let mut copied_any = false;
+            for ((ep, f), poly) in &env.field_vars {
+                if ep == caller_name {
+                    sub.field_vars.insert((pname.clone(), f.clone()), poly.clone());
+                    copied_any = true;
                 }
-                for (k, val) in copied {
-                    sub.field_vars.insert(k, val);
+            }
+            for ((ep, f), poly) in &env.post_field_vars {
+                if ep == caller_name {
+                    sub.post_field_vars
+                        .insert((pname.clone(), f.clone()), poly.clone());
+                    copied_any = true;
+                }
+            }
+            sub.entity_params.insert(pname.clone());
+            if !copied_any && !env.entity_params.contains(caller_name) {
+                let Some(subj) = env
+                    .snapshot_id
+                    .and_then(|sid| env.ir.object_model.snapshots.get(sid))
+                    .and_then(|snap| snap.subjects.get(caller_name))
+                else {
+                    return Err(PolyLowerError::NonPolynomial(format!(
+                        "unknown entity argument `{caller_name}` for view `{}`",
+                        v.qname
+                    )));
+                };
+                for fname in subj.fields.keys() {
+                    if let Ok(poly) = subject_field_to_poly(subj, fname, &env.domain) {
+                        sub.field_vars.insert((pname.clone(), fname.clone()), poly);
+                    }
                 }
             }
         } else {
@@ -390,7 +461,41 @@ fn inline_view_typed_call(
             sub.var_polys.insert(pname.clone(), ap);
         }
     }
+    Ok(sub)
+}
+
+fn inline_view_typed_call(
+    v: &IrView,
+    args: &[TypedExpr],
+    env: &PolyLowerEnv<'_>,
+    depth: usize,
+) -> Result<PolyExpr, PolyLowerError> {
+    let sub = build_view_sub_env(v, args, env, depth)?;
     expr_to_poly(&v.body, &sub, depth + 1)
+}
+
+/// 展開済み `Poly<C>` をアフィン形式 `(coeffs, rhs)`（`coeffs · x = rhs`）へ検証付きで変換する。
+pub(crate) fn try_affine_row_from_poly<C: RingCoeff>(
+    poly: &Poly<C>,
+    num_vars: usize,
+    zero: &C,
+) -> Option<(Vec<C>, C)> {
+    let mut row = vec![zero.zero_like(); num_vars];
+    let mut constant = zero.zero_like();
+    for (mono, coeff) in poly.terms() {
+        if mono.is_one() {
+            constant = coeff.clone();
+        } else if mono.total_degree() == 1 {
+            let (idx, _) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1)?;
+            if idx >= num_vars {
+                return None;
+            }
+            row[idx] = coeff.clone();
+        } else {
+            return None;
+        }
+    }
+    Some((row, constant.neg_ref()))
 }
 
 /// 展開済み `Poly<C>` をアフィン形式 `(coeffs, rhs)`（`coeffs · x = rhs`）へ変換する。
@@ -404,7 +509,10 @@ pub(crate) fn affine_row_from_poly<C: RingCoeff>(
     for (mono, coeff) in poly.terms() {
         if mono.is_one() {
             constant = coeff.clone();
-        } else if let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1) {
+        } else if mono.total_degree() == 1
+            && let Some((idx, _)) = mono.exps().iter().enumerate().find(|(_, e)| **e == 1)
+            && idx < num_vars
+        {
             row[idx] = coeff.clone();
         }
     }
@@ -441,7 +549,7 @@ pub(crate) fn polyexpr_to_affine_row(
             if !poly.is_affine() {
                 return None;
             }
-            let (row, c) = affine_row_from_poly(&poly, n, &Rat::zero());
+            let (row, c) = try_affine_row_from_poly(&poly, n, &Rat::zero())?;
             let row_lits = row
                 .into_iter()
                 .map(|r| ScalarLit::rat(r.num().clone(), r.den().clone()))
@@ -454,7 +562,7 @@ pub(crate) fn polyexpr_to_affine_row(
             if !poly.is_affine() {
                 return None;
             }
-            let (row, c) = affine_row_from_poly(&poly, n, &BigInt::zero());
+            let (row, c) = try_affine_row_from_poly(&poly, n, &BigInt::zero())?;
             Some((row.into_iter().map(ScalarLit::Z).collect(), ScalarLit::Z(c)))
         }
         CoeffDomain::Fp(m) => {
@@ -463,7 +571,7 @@ pub(crate) fn polyexpr_to_affine_row(
                 return None;
             }
             let zero_fp = FpElem::zero(m.clone())?;
-            let (row, c) = affine_row_from_poly(&poly, n, &zero_fp);
+            let (row, c) = try_affine_row_from_poly(&poly, n, &zero_fp)?;
             let row_lits = row
                 .into_iter()
                 .map(|fp| ScalarLit::fp(BigInt::from(fp.value().clone()), m.clone()))
@@ -669,5 +777,191 @@ fn eval_affine_poly_ring<C: RingCoeff>(
         PolyExpr::Unobserved { slot, .. } => {
             Err(PolyLowerError::Unobserved(BTreeSet::from([slot.clone()])))
         }
+    }
+}
+
+#[cfg(test)]
+mod issue7040_tests {
+    use super::*;
+    use archsig_ir::TypedExprKind;
+    use archsig_lang::check::check_bundle;
+    use archsig_lang::parser::{
+        archmap::parse_archmap_file, law::parse_law_file, schema::parse_schema_file,
+        workspace::parse_workspace_file,
+    };
+    use archsig_lang::span::SourceFile;
+
+    fn build_ir(schema: &str, law: &str, map: &str) -> UnifiedIr {
+        let ws = "workspace T {\n  root \".\";\n  schemas [\"a.atoms\"];\n  laws [\"a.law\"];\n  maps [\"a.archmap\"];\n}\n";
+        let f0 = SourceFile::new(0, "archsig.workspace".to_owned(), ws.to_owned());
+        let f1 = SourceFile::new(1, "a.atoms".to_owned(), schema.to_owned());
+        let f2 = SourceFile::new(2, "a.law".to_owned(), law.to_owned());
+        let f3 = SourceFile::new(3, "a.archmap".to_owned(), map.to_owned());
+        let p_ws = parse_workspace_file(&f0).unwrap();
+        let p_sc = parse_schema_file(&f1).unwrap();
+        let p_lw = parse_law_file(&f2).unwrap();
+        let p_mp = parse_archmap_file(&f3).unwrap();
+        let checked = check_bundle(vec![f0, f1, f2, f3], &p_ws, &[p_sc], &[p_lw], &[p_mp], None).unwrap();
+        archsig_ir::lower_bundle(&checked, None).unwrap()
+    }
+
+    #[test]
+    fn inline_view_fixed_snapshot_subject_and_shadow_isolation_and_nonaffine_reject() {
+        let schema = "schema S version 1 {\n  entity E \"e\" {\n    x: Q \"x\";\n  }\n}\n";
+        let law = "law L using S {\n  view v_ent(a: E): Q = a.x + 1;\n  view v_sh(k: Q): Q = k + 2;\n}\n";
+        let map = "archmap M using S {\n  origin o0 observed via static_analysis @ \"src/a.rs:1\";\n  snapshot v1 by o0 {\n    subject e1: E { x = 5; }\n  }\n}\n";
+        let ir = build_ir(schema, law, map);
+        let env = PolyLowerEnv {
+            ir: &ir,
+            snapshot_id: Some("v1"),
+            module_name: "L",
+            domain: CoeffDomain::Q,
+            var_polys: BTreeMap::from([("x".to_owned(), PolyExpr::param("outer_x"))]),
+            entity_params: BTreeSet::new(),
+            field_vars: BTreeMap::from([(("a".to_owned(), "x".to_owned()), PolyExpr::param("outer_a_x"))]),
+            post_field_vars: BTreeMap::from([(
+                ("a".to_owned(), "x".to_owned()),
+                PolyExpr::param("post_a_x"),
+            )]),
+            arg_vars: BTreeMap::new(),
+        };
+        // Primed field inside view call inherits post_field_vars
+        let call_primed = TypedExpr {
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.v_ent".to_owned(),
+                args: vec![TypedExpr {
+                    kind: TypedExprKind::Var("a".to_owned()),
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }],
+            },
+            ty: ResolvedType::Q,
+        };
+        let mut primed_view = ir.visibility_cover.views["L.v_ent"].clone();
+        primed_view.body = TypedExpr {
+            kind: TypedExprKind::FieldAccess {
+                target: Box::new(TypedExpr {
+                    kind: TypedExprKind::Var("a".to_owned()),
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }),
+                field: "x".to_owned(),
+                primed: true,
+                owner_type_qname: "S.E".to_owned(),
+            },
+            ty: ResolvedType::Q,
+        };
+        let mut ir_with_primed = ir.clone();
+        ir_with_primed
+            .visibility_cover
+            .views
+            .insert("L.v_ent".to_owned(), primed_view);
+        let env_primed = PolyLowerEnv {
+            ir: &ir_with_primed,
+            ..env.clone()
+        };
+        let lowered_primed = expr_to_poly(&call_primed, &env_primed, 0).unwrap();
+        assert_eq!(lowered_primed, PolyExpr::param("post_a_x"));
+
+        // Shadowing isolation: calling v_sh(10) must not leak outer `var_polys` or fail
+        let call_sh = TypedExpr {
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.v_sh".to_owned(),
+                args: vec![TypedExpr {
+                    kind: TypedExprKind::Int(10.into()),
+                    ty: ResolvedType::Q,
+                }],
+            },
+            ty: ResolvedType::Q,
+        };
+        let lowered_sh = expr_to_poly(&call_sh, &env, 0).unwrap();
+        let vo_sh = VarOrder::new(vec![]).unwrap();
+        let b_sh = ExprBindings::params_only(&vo_sh);
+        let p_sh = Poly::from_expr_q(&lowered_sh, &b_sh).unwrap();
+        assert_eq!(try_affine_row_from_poly(&p_sh, 0, &Rat::zero()).unwrap().1, Rat::from_int(-12));
+
+        let call_fixed = TypedExpr {
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.v_ent".to_owned(),
+                args: vec![TypedExpr {
+                    kind: TypedExprKind::Var("e1".to_owned()),
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }],
+            },
+            ty: ResolvedType::Q,
+        };
+        let lowered = expr_to_poly(&call_fixed, &env, 0).unwrap();
+        let vo0 = VarOrder::new(vec![]).unwrap();
+        let bindings = ExprBindings::params_only(&vo0);
+        let poly = Poly::from_expr_q(&lowered, &bindings).unwrap();
+        let (_, neg_c) = try_affine_row_from_poly(&poly, 0, &Rat::zero()).unwrap();
+        assert_eq!(neg_c, Rat::from_int(-6));
+
+        // try_affine_row_from_poly must reject x * y (degree 2)
+        let xy = PolyExpr::prod(PolyExpr::param("x"), PolyExpr::param("y"));
+        let vo = VarOrder::new(vec!["x".to_owned(), "y".to_owned()]).unwrap();
+        let b2 = ExprBindings::params_only(&vo);
+        let p2 = Poly::from_expr_q(&xy, &b2).unwrap();
+        assert!(try_affine_row_from_poly(&p2, 2, &Rat::zero()).is_none());
+
+        // Non-Var entity argument in ViewCall must be rejected (no silent empty env + snapshot shadowing)
+        let mut ir_with_e1_param = ir.clone();
+        ir_with_e1_param.visibility_cover.views.insert(
+            "L.v_collide".to_owned(),
+            archsig_ir::IrView {
+                qname: "L.v_collide".to_owned(),
+                module: "L".to_owned(),
+                name: "v_collide".to_owned(),
+                params: vec![("e1".to_owned(), ResolvedType::Entity("S.E".to_owned()))],
+                ret_ty: ResolvedType::Q,
+                body: TypedExpr {
+                    kind: TypedExprKind::FieldAccess {
+                        target: Box::new(TypedExpr {
+                            kind: TypedExprKind::Var("e1".to_owned()),
+                            ty: ResolvedType::Entity("S.E".to_owned()),
+                        }),
+                        field: "x".to_owned(),
+                        primed: false,
+                        owner_type_qname: "S.E".to_owned(),
+                    },
+                    ty: ResolvedType::Q,
+                },
+                ..ir.visibility_cover.views["L.v_ent"].clone()
+            },
+        );
+        let env_col = PolyLowerEnv {
+            ir: &ir_with_e1_param,
+            ..env.clone()
+        };
+        let bad_non_var = TypedExpr {
+            kind: TypedExprKind::ViewCall {
+                view_qname: "L.v_collide".to_owned(),
+                args: vec![TypedExpr {
+                    kind: TypedExprKind::If {
+                        cond: Box::new(TypedExpr { kind: TypedExprKind::Bool(true), ty: ResolvedType::Bool }),
+                        then_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
+                        else_branch: Box::new(TypedExpr { kind: TypedExprKind::Var("e1".to_owned()), ty: ResolvedType::Entity("S.E".to_owned()) }),
+                    },
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }],
+            },
+            ty: ResolvedType::Q,
+        };
+        assert!(expr_to_poly(&bad_non_var, &env_col, 0).is_err());
+
+        // Bound entity parameter with missing field mapping must NOT pierce into snapshot subject of same name
+        let mut env_bound_missing = env_col.clone();
+        env_bound_missing.entity_params.insert("e1".to_owned());
+        let access_bound = TypedExpr {
+            kind: TypedExprKind::FieldAccess {
+                target: Box::new(TypedExpr {
+                    kind: TypedExprKind::Var("e1".to_owned()),
+                    ty: ResolvedType::Entity("S.E".to_owned()),
+                }),
+                field: "x".to_owned(),
+                primed: false,
+                owner_type_qname: "S.E".to_owned(),
+            },
+            ty: ResolvedType::Q,
+        };
+        assert!(expr_to_poly(&access_bound, &env_bound_missing, 0).is_err());
     }
 }

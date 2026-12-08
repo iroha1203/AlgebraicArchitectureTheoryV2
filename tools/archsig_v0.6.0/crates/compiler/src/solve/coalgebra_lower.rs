@@ -53,11 +53,27 @@ pub struct ReconstructedDiscrete {
     pub indicator_vars: BTreeSet<String>,
 }
 
-pub(crate) fn is_discrete_finite_ty(ty: &ResolvedType) -> bool {
-    matches!(
-        ty,
-        ResolvedType::Unit | ResolvedType::Bool | ResolvedType::Data(_)
-    )
+pub(crate) fn is_discrete_finite_ty(ty: &ResolvedType, ir: &UnifiedIr) -> bool {
+    is_discrete_finite_ty_depth(ty, ir, 0)
+}
+
+fn is_discrete_finite_ty_depth(ty: &ResolvedType, ir: &UnifiedIr, depth: usize) -> bool {
+    if depth >= 32 {
+        return false;
+    }
+    match ty {
+        ResolvedType::Unit | ResolvedType::Bool => true,
+        ResolvedType::Data(dq) => ir
+            .object_model
+            .data_types
+            .get(dq)
+            .is_some_and(|dt| dt.is_finite),
+        ResolvedType::Option(inner) => is_discrete_finite_ty_depth(inner, ir, depth + 1),
+        ResolvedType::Tuple(ts) => ts
+            .iter()
+            .all(|t| is_discrete_finite_ty_depth(t, ir, depth + 1)),
+        _ => false,
+    }
 }
 
 pub(crate) fn zero_lit_for(domain: &CoeffDomain) -> ScalarLit {
