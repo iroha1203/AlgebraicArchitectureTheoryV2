@@ -222,6 +222,26 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarke
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeImageEdges
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeNoninvertible
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionSupportExample
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientExampleData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalNativeCoefficientComponents
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientUnit
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTowerTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTowerComponent
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTowerInclusion
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTower
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTowerLeftPasting
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientOriginalReadout
+import Formal.SHIGURE.Part3.SemanticChanges.CatPseudofunctorOfPointwiseComparisons
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientTowerRightPasting
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalVerticalMaps
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalCoefficientVertical
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalNativeCoefficientAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientAssociativity
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorTotalNativeCoefficientUnits
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientUnits
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientPseudofunctor
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1928,7 +1948,42 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.sourceEdge_noninvertible,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.originalChain_noninvertible,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.even_domain_completed_total_not_originally_admitted,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.admitted_of_comap
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.admitted_of_comap,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.modelAtRoot,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.originalModelIso,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.changeAtRoot,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.change_at_root_original,
+  SHIGURE.SemanticChanges.TensorTheory.fixedTotalNativeUnit,
+  SHIGURE.SemanticChanges.TensorTheory.fixed_total_native_unit_square,
+  SHIGURE.SemanticChanges.TensorTheory.fixedTotalNativeComposition,
+  SHIGURE.SemanticChanges.TensorTheory.fixed_total_native_composition_square,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficientUnit_component,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficientComposition_component,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientUnitComponent,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficient_first_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTowerComponent,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientIteratedInclusion,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTowerInclusion,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_square,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_leftPasting,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientUnit_square,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientUnit_original,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_original,
+  SHIGURE.SemanticChanges.catPseudofunctorOfPointwiseComparisons,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_rightPasting,
+  SHIGURE.SemanticChanges.NativeFixedReduct.totalMap_vertical,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficientChange_vertical,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficient_assoc,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_assoc,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficient_leftUnit,
+  SHIGURE.SemanticChanges.TensorTheory.mixedTotalCoefficient_rightUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_leftUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientTower_rightUnit,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedTotalCoefficientPseudofunctor,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.original_total_coefficient_readout,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.TotalCoefficientFixture.original_total_coefficient_naturality
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
