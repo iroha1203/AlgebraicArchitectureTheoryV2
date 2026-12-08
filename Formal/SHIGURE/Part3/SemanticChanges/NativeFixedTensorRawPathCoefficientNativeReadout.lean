@@ -41,11 +41,13 @@ private abbrev rawEvaluation (S : Under R) :
       ChangeGroupoid (fixedAt E names rep rep_eq kept data S) :=
   fixedRawChangeEvaluation E names rep rep_eq kept S.right (rootedData data S)
 
-private abbrev nativeReadout {S T : Under R} (f : S ⟶ T) {n : ℕ}
-    (X : FixedRawPaths E names rep rep_eq kept S.right (rootedData data S) n) (i : Fin n) :=
+private abbrev coefficientTarget (S : Under R) := S.right
+
+local notation "nativeAdjacentReadout[" S "," T "," f "," X "," i "]" =>
   generalPathMap_adjacent_readout
     (C := fixedAt E names rep rep_eq kept data S) (D := fixedAt E names rep rep_eq kept data T)
-    (C' := TotalCategory (mixedSemantics E S.right)) (D' := TotalCategory (mixedSemantics E T.right))
+    (C' := TotalCategory (mixedSemantics E (coefficientTarget S)))
+    (D' := TotalCategory (mixedSemantics E (coefficientTarget T)))
     (rawEvaluation E names rep rep_eq kept data S) (rawEvaluation E names rep rep_eq kept data T)
     (rootedTotalCoefficient E names rep rep_eq kept data f)
     (rootedRawChangeCoefficient E names rep rep_eq kept data f)
@@ -56,7 +58,7 @@ private abbrev nativeReadout {S T : Under R} (f : S ⟶ T) {n : ℕ}
 its adjacent composite, including both chosen endpoint identifications. -/
 theorem rootedRawPathCoefficient_nativeAdjacent {S T : Under R} (f : S ⟶ T) {n : ℕ}
     (X : FixedRawPaths E names rep rep_eq kept S.right (rootedData data S) n) (i : Fin n) :
-    type_of% (nativeReadout E names rep rep_eq kept data f X i) :=
-  nativeReadout E names rep rep_eq kept data f X i
+    type_of% (nativeAdjacentReadout[S, T, f, X, i]) :=
+  nativeAdjacentReadout[S, T, f, X, i]
 
 end SHIGURE.SemanticChanges.TensorTheory.NamedDataIso

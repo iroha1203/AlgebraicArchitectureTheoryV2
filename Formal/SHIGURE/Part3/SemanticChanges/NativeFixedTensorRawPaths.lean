@@ -1,7 +1,16 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNervePathsReindex
 
-/-! # Original ordinary tensor changes and their fixed paths -/
+/-! # Original ordinary tensor changes and their fixed paths
+
+## Implementation notes
+
+The raw records specify both fixed endpoints and the primitive linear maps.
+The induced evaluation keeps those records as objects and reuses the original
+arrow groupoid for composition and inversion. The inverse object equivalence
+recovers the primitive data at the specified endpoints. Defining composition
+and inversion directly on the records would repeat the original comparison laws.
+-/
 
 universe u j h
 

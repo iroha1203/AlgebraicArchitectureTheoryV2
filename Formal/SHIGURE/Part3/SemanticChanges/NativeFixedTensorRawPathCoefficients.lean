@@ -2,7 +2,17 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPaths
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientAction
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveWitnessTransport
 
-/-! # Native scalar transport of every fixed ordinary tensor path -/
+/-! # Native scalar transport of every fixed ordinary tensor path
+
+## Implementation notes
+
+Evaluate each primitive change in the original fixed total category, apply its
+rooted coefficient functor, then recover the primitive record by the inverse
+equivalence. This uses the original scalar extension and refixing on whole fixed
+arrows. The same functor transports both endpoint isomorphisms of each path.
+A direct definition on primitive maps would repeat both scalar extension and
+refixing at the target shared datum.
+-/
 
 universe u j h
 

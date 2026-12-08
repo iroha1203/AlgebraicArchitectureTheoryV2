@@ -14,19 +14,20 @@ noncomputable def modFourPath :=
   (rootedRawPathCoefficient theories.{0} names (@representative) (@representative_eq)
     (@sharedWitness) sharedData reduceFour 2).obj path
 
-private abbrev first_readout (i : Fin 2) :=
-  rootedRawPathCoefficient_nativeAdjacent theories.{0} names (@representative) (@representative_eq)
-    (@sharedWitness) sharedData reduceFour path i
+private abbrev integralTheories := theories.{0}
 
-private abbrev second_readout (i : Fin 2) :=
-  rootedRawPathCoefficient_nativeAdjacent theories.{0} names (@representative) (@representative_eq)
-    (@sharedWitness) sharedData reduceTwo modFourPath i
+local notation "adjacentReadout[" f "," X "," i "]" =>
+  rootedRawPathCoefficient_nativeAdjacent integralTheories names (@representative) (@representative_eq)
+    (@sharedWitness) sharedData f X i
 
 /-- On the same primitive path, the native tower comparison commutes with
 reading the whole original chain, and both reductions give the native map
 of each adjacent edge with its specified endpoint identifications. -/
 theorem path_nonflat_readout (i : Fin 2) :
-    type_of% (And.intro original_tower_readout (And.intro (first_readout i) (second_readout i))) :=
-  ⟨original_tower_readout, first_readout i, second_readout i⟩
+    type_of% (And.intro original_tower_readout
+      (And.intro (adjacentReadout[reduceFour, path, i])
+        (adjacentReadout[reduceTwo, modFourPath, i]))) :=
+  ⟨original_tower_readout, adjacentReadout[reduceFour, path, i],
+    adjacentReadout[reduceTwo, modFourPath, i]⟩
 
 end SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge

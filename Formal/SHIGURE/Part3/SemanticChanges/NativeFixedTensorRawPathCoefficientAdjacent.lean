@@ -27,8 +27,7 @@ private abbrev rawEvaluation (S : Under R) :
       ChangeGroupoid (fixedAt E names rep rep_eq kept data S) :=
   fixedRawChangeEvaluation E names rep rep_eq kept S.right (rootedData data S)
 
-private abbrev adjacentProof {S T : Under R} (f : S ⟶ T) {n : ℕ}
-    (X : FixedRawPaths E names rep rep_eq kept S.right (rootedData data S) n) (i : Fin n) :=
+local notation "adjacentReadout[" S "," T "," f "," X "," i "]" =>
   generalPathMap_adjacent
     (C := fixedAt E names rep rep_eq kept data S) (D := fixedAt E names rep rep_eq kept data T)
     (rawEvaluation E names rep rep_eq kept data S) (rawEvaluation E names rep rep_eq kept data T)
@@ -40,7 +39,7 @@ private abbrev adjacentProof {S T : Under R} (f : S ⟶ T) {n : ℕ}
 including the original source and target identifications. -/
 theorem rootedRawPathCoefficient_adjacent {S T : Under R} (f : S ⟶ T) {n : ℕ}
     (X : FixedRawPaths E names rep rep_eq kept S.right (rootedData data S) n) (i : Fin n) :
-    type_of% (adjacentProof E names rep rep_eq kept data f X i) :=
-  adjacentProof E names rep rep_eq kept data f X i
+    type_of% (adjacentReadout[S, T, f, X, i]) :=
+  adjacentReadout[S, T, f, X, i]
 
 end SHIGURE.SemanticChanges.TensorTheory.NamedDataIso
