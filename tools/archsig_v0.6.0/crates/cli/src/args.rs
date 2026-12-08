@@ -200,6 +200,7 @@ pub struct RecordOpts {
     pub sets: Vec<String>,
     pub candidate: bool,
     pub aliases: Vec<String>,
+    pub completes: Vec<String>,
     pub removes: Vec<String>,
     pub interpretation: Option<String>,
     pub on: Option<String>,

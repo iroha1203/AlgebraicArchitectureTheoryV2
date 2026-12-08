@@ -9,7 +9,7 @@
 | `archsig.workspace` | `root`, `schemas`, `laws`, `maps`, `default_snapshot`, `limit` 設定 | 人間 / AI（`init` 生成可） |
 | `*.atoms` | `schema`: `entity`, `arrow`, `data`, `align`（非空説明文字列必須） | 人間 / AI |
 | `*.law` | `law`: 7 プリミティブ（`view`, `expose`, `invariant`, `operation`, `change`, `correspondence`, `migration`） | 人間 / AI |
-| `*.archmap` | `origin`, `snapshot`（`subject`/`update`/`remove`/`candidate`）, `interpretation`, `trace` | AI（`record`）/ 人間 |
+| `*.archmap` | `origin`, `snapshot`（`subject`/`update`/`remove`/`complete`/`candidate`）, `interpretation`, `trace` | AI（`record`）/ 人間 |
 | `archsig.lock` | 語彙 canonical digest、実ファイル SHA-256、`byte_span`、`excerpt_digest` | **CLI 自動管理のみ** |
 
 - **JSON 入力・手動ハッシュ不要**: `.atoms.json` / `.archmap.json` のような JSON 入力は syntax error（exit `65`）として拒否されます。`.archmap` には `origin` または各事実（`subject` / `update` / フィールド代入 / `candidate` / `branch` / `trace`）に `@ "rel/path:L1-L2"` だけを書きます。

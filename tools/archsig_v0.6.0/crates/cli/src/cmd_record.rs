@@ -9,9 +9,9 @@ use archsig_ir::{
     ResponseEnvelope, Severity, Verdict,
 };
 use archsig_lang::ast::archmap::{
-    ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, FieldAssign, OriginDecl,
-    OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry, UpdateDecl,
-    ValueExpr,
+    ArchMapItem, BranchAssign, BranchDecl, BranchVal, CandidateDecl, CompleteDecl, FieldAssign,
+    OriginDecl, OriginKind, OriginMode, RemoveDecl, SourceAnchor, SubjectDecl, TraceEntry,
+    UpdateDecl, ValueExpr,
 };
 use archsig_lang::ast::types::{Param, TypeExpr, TypeRef};
 use archsig_lang::lexer::lex_source;
@@ -90,12 +90,25 @@ pub(crate) fn run_record(
             "`archsig record` accepts only one of snapshot (`--snapshot`/`--extends`), `--interpretation`, or `--trace`",
         ));
     }
+    if !opts.completes.is_empty() && (opts.interpretation.is_some() || opts.trace.is_some()) {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--complete` on `archsig record` cannot be combined with `--interpretation` or `--trace`",
+        ));
+    }
+    if opts.where_expr.is_some() && opts.interpretation.is_none() && opts.completes.is_empty() {
+        return Err(IrError::usage(
+            "conflicting_flags",
+            "`--where` on `archsig record` requires `--interpretation` or `--complete`",
+        ));
+    }
 
     let is_pure_remove = opts.extends.is_none()
         && !opts.candidate
         && opts.subject.is_none()
         && opts.sets.is_empty()
         && opts.aliases.is_empty()
+        && opts.completes.is_empty()
         && opts.interpretation.is_none()
         && opts.trace.is_none()
         && opts.snapshot.is_some()
@@ -145,7 +158,8 @@ pub(crate) fn run_record(
         || opts.candidate
         || opts.subject.is_some()
         || !opts.sets.is_empty()
-        || !opts.aliases.is_empty();
+        || !opts.aliases.is_empty()
+        || !opts.completes.is_empty();
     let origin_already_exists = if opts.mode.is_none() && opts.via.is_none() && opts.note.is_none() {
         origin_exists_in_target_map(ws_dir, &map_rel_path, origin_id)?
     } else {
@@ -423,6 +437,36 @@ pub(crate) fn run_record(
             }
         }
 
+        if !opts.completes.is_empty() {
+            let (filter_field, filter_subject) = match opts.where_expr.as_deref() {
+                Some(raw_w) => {
+                    if opts.completes.len() > 1 {
+                        return Err(IrError::usage(
+                            "conflicting_flags",
+                            "`--where` cannot be combined with multiple `--complete` flags",
+                        ));
+                    }
+                    let (f, s) = parse_complete_where_cli(raw_w)?;
+                    (Some(f), Some(s))
+                }
+                None => (None, None),
+            };
+            for raw_ty in &opts.completes {
+                let ty = parse_type_ref_str(raw_ty)?;
+                actions.push(RecordAction::AddComplete {
+                    snapshot_id: snap_id.clone(),
+                    complete: CompleteDecl {
+                        ty,
+                        filter_field: filter_field.clone(),
+                        filter_subject: filter_subject.clone(),
+                        by_origin: origin_id.to_owned(),
+                        anchor: at_anchor.clone(),
+                        span: sp,
+                    },
+                });
+            }
+        }
+
         for rem_raw in &opts.removes {
             actions.push(RecordAction::RemoveItem {
                 snapshot_id: snap_id.clone(),
@@ -693,6 +737,15 @@ pub(crate) fn parse_expr_str(raw: &str) -> IrResult<archsig_lang::ast::expr::Exp
     parse_with("<cli:--where>", raw, parse_expr)
 }
 
+pub(crate) fn parse_complete_where_cli(raw: &str) -> IrResult<(String, String)> {
+    parse_with("<cli:--where>", raw, |p| {
+        let (field, _) = archsig_lang::parser::types::parse_field_key(p)?;
+        p.expect(&archsig_lang::lexer::TokenKind::EqEq)?;
+        let (subj, _) = p.expect_lower()?;
+        Ok((field, subj))
+    })
+}
+
 pub(crate) fn parse_trace_entry_cli(raw: &str) -> IrResult<TraceEntry> {
     let t = raw.trim();
     let normalized = if t.ends_with(';') {
@@ -795,9 +848,50 @@ pub(crate) fn parse_remove_cli(raw: &str, default_origin: Option<&str>) -> IrRes
                 })
             }
         }
+        "complete" => {
+            let rest = target.trim();
+            if rest.is_empty() {
+                return Err(IrError::usage(
+                    "invalid_remove",
+                    "`--remove complete` expects TypeRef or `TypeRef where field==subj`",
+                ));
+            }
+            let (ty_raw, filter_field, filter_subject) =
+                if let Some((lhs, rhs)) = split_complete_where_target(rest) {
+                    let (f, s) = parse_complete_where_cli(rhs)?;
+                    (lhs, Some(f), Some(s))
+                } else {
+                    (rest, None, None)
+                };
+            Ok(RemoveDecl::Complete {
+                ty: parse_type_ref_str(ty_raw)?,
+                filter_field,
+                filter_subject,
+                span: sp,
+            })
+        }
         other => Err(IrError::usage(
             "invalid_remove",
-            format!("unknown --remove kind `{other}` (expected subject|field|candidate)"),
+            format!("unknown --remove kind `{other}` (expected subject|field|complete|candidate)"),
         )),
     }
+}
+
+pub(crate) fn split_complete_where_target(raw: &str) -> Option<(&str, &str)> {
+    let bytes = raw.as_bytes();
+    let needle = b"where";
+    if bytes.len() <= needle.len() + 2 {
+        return None;
+    }
+    for i in 1..bytes.len().saturating_sub(needle.len()) {
+        if bytes[i - 1].is_ascii_whitespace()
+            && bytes[i..i + needle.len()].eq_ignore_ascii_case(needle)
+            && bytes
+                .get(i + needle.len())
+                .is_some_and(|b| b.is_ascii_whitespace())
+        {
+            return Some((raw[..i].trim(), raw[i + needle.len()..].trim()));
+        }
+    }
+    None
 }

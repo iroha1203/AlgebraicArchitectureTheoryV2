@@ -1,9 +1,9 @@
 //! Observation DSL（`*.archmap`）正規フォーマッタ。
 
 use crate::ast::archmap::{
-    ArchMapFile, ArchMapItem, ArchMapModule, BranchDecl, BranchVal, CandidateDecl, FieldAssign,
-    InterpretationDecl, OriginDecl, RemoveDecl, SnapshotDecl, SnapshotItem, SubjectDecl, TraceDecl,
-    TraceEntry, UpdateDecl, ValueExpr, ValueExprKind,
+    ArchMapFile, ArchMapItem, ArchMapModule, BranchDecl, BranchVal, CandidateDecl, CompleteDecl,
+    FieldAssign, InterpretationDecl, OriginDecl, RemoveDecl, SnapshotDecl, SnapshotItem,
+    SubjectDecl, TraceDecl, TraceEntry, UpdateDecl, ValueExpr, ValueExprKind,
 };
 use crate::fmt::expr::format_expr_at;
 use crate::fmt::{
@@ -79,6 +79,7 @@ fn format_snapshot(out: &mut String, s: &SnapshotDecl) {
             SnapshotItem::Update(upd) => format_update(out, upd),
             SnapshotItem::Remove(rem) => format_remove(out, rem),
             SnapshotItem::Candidate(cand) => format_candidate(out, cand),
+            SnapshotItem::Complete(comp) => format_complete(out, comp),
         }
     }
     out.push_str("  }\n");
@@ -162,7 +163,31 @@ fn format_remove(out: &mut String, rem: &RemoveDecl) {
             }
             out.push_str(";\n");
         }
+        RemoveDecl::Complete {
+            ty,
+            filter_field,
+            filter_subject,
+            ..
+        } => {
+            let _ = write!(out, "    remove complete {}", ty.joined());
+            if let (Some(f), Some(s)) = (filter_field, filter_subject) {
+                let _ = write!(out, " where {f} == {s}");
+            }
+            out.push_str(";\n");
+        }
     }
+}
+
+fn format_complete(out: &mut String, comp: &CompleteDecl) {
+    let _ = write!(out, "    complete {}", comp.ty.joined());
+    if let (Some(f), Some(s)) = (&comp.filter_field, &comp.filter_subject) {
+        let _ = write!(out, " where {f} == {s}");
+    }
+    let _ = write!(out, " by {}", comp.by_origin);
+    if let Some(anc) = &comp.anchor {
+        let _ = write!(out, " @ {}", format_quoted(&anc.raw));
+    }
+    out.push_str(";\n");
 }
 
 fn format_candidate(out: &mut String, cand: &CandidateDecl) {

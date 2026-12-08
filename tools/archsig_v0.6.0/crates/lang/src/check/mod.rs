@@ -3,6 +3,7 @@
 pub mod archmap;
 pub(crate) mod archmap_anchor;
 pub mod archmap_branch;
+pub(crate) mod archmap_complete;
 pub mod conclusion_injection;
 pub mod expr_type;
 pub mod expr_type_ops;

@@ -94,11 +94,22 @@ pub struct SnapshotDecl {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompleteDecl {
+    pub ty: TypeRef,
+    pub filter_field: Option<String>,
+    pub filter_subject: Option<String>,
+    pub by_origin: String,
+    pub anchor: Option<SourceAnchor>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SnapshotItem {
     Subject(SubjectDecl),
     Update(UpdateDecl),
     Remove(RemoveDecl),
     Candidate(CandidateDecl),
+    Complete(CompleteDecl),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,6 +153,12 @@ pub enum RemoveDecl {
         lhs: String,
         rhs: String,
         by_origin: Option<String>,
+        span: Span,
+    },
+    Complete {
+        ty: TypeRef,
+        filter_field: Option<String>,
+        filter_subject: Option<String>,
         span: Span,
     },
 }

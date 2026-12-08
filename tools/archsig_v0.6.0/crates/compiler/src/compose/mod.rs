@@ -9,6 +9,7 @@ pub(crate) mod merge;
 pub(crate) mod merge_multi;
 pub(crate) mod merge_overlap;
 pub(crate) mod migrate;
+pub(crate) mod migrate_protocol;
 pub(crate) mod migrate_transfer;
 pub(crate) mod migrate_tree;
 pub(crate) mod visibility;
