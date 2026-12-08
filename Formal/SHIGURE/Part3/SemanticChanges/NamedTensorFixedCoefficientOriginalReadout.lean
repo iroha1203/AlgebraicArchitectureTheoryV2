@@ -14,7 +14,7 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
   {R : CommAlgCat.{u} k} (data : TensorStructure R K) (names : Subsignature K P.signature)
 
 /-- Transport the rooted unit readout through the given actual native model iso on the whole reduct. -/
-theorem rootedCoefficientUnit_originalReduct (S : Under R)
+theorem rootedCoefficientUnit_original_reduct (S : Under R)
     (X : FixedModels names S.right (rootedData data S)) {M : Models P S.right} (e : X.val ≅ M) :
     (fixedReduct names S.right).map
         ((coefficientChange P (𝟙 S.right)).map e.inv ≫
@@ -38,7 +38,7 @@ theorem rootedCoefficientUnit_originalReduct (S : Under R)
     _ = _ := congrArg p.map (u.naturality_1 e)
 
 /-- Remove both refixes and read the rooted tower on the original model through its native isomorphism. -/
-theorem rootedCoefficientTower_originalReduct {S T U : Under R} (f : S ⟶ T) (g : T ⟶ U)
+theorem rootedCoefficientTower_original_reduct {S T U : Under R} (f : S ⟶ T) (g : T ⟶ U)
     (X : FixedModels names S.right (rootedData data S)) {M : Models P S.right} (e : X.val ≅ M) :
     (fixedReduct names U.right).map
         ((coefficientChange P f.right ⋙ coefficientChange P g.right).map e.inv ≫

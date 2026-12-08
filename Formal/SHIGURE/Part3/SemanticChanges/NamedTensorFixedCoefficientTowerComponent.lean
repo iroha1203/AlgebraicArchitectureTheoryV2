@@ -20,7 +20,7 @@ namespace SHIGURE.SemanticChanges.NativeFixedReduct
 open CategoryTheory
 
 /-- Two reduct squares paste using the shared fixedness equality of the middle model. -/
-theorem pasteFixedSquares {C : Type u} {D : Type v} [Category.{w} C] [Category.{z} D]
+theorem paste_fixed_squares {C : Type u} {D : Type v} [Category.{w} C] [Category.{z} D]
     (p : C ⥤ D) {a b c : D} (A : p.Fiber a) (B : p.Fiber b) (C' : p.Fiber c)
     (f : A.val ⟶ B.val) (g : B.val ⟶ C'.val) (s : a ⟶ b) (t : b ⟶ c)
     (first : p.map f ≫ eqToHom B.property = eqToHom A.property ≫ s)
@@ -62,13 +62,13 @@ def rootedCoefficientTowerComponent (names : Subsignature K P.signature)
   have leftSquare : p.map left.hom ≫ eqToHom C₂.1.property =
       eqToHom C₀.property ≫ ((fixedDataChange g.right).map (rootedDataMap data f).hom ≫
         (rootedDataMap data g).hom) :=
-    NativeFixedReduct.pasteFixedSquares p C₀ C₁ C₂.1 firstIso.hom C₂.2.val.hom
+    NativeFixedReduct.paste_fixed_squares p C₀ C₁ C₂.1 firstIso.hom C₂.2.val.hom
       ((fixedDataChange g.right).map (rootedDataMap data f).hom) (rootedDataMap data g).hom
       (rootedCoefficient_first_reduct data names f g A) C₂.2.property
   have rightSquare : p.map right.hom ≫ eqToHom D₁.1.property =
       eqToHom C₀.property ≫ ((fixedDataComposition f.right g.right (rootedData data S)).hom ≫
         (rootedDataMap data (f ≫ g)).hom) :=
-    NativeFixedReduct.pasteFixedSquares p C₀ D₀ D₁.1 towerIso.hom D₁.2.val.hom
+    NativeFixedReduct.paste_fixed_squares p C₀ D₀ D₁.1 towerIso.hom D₁.2.val.hom
       (fixedDataComposition f.right g.right (rootedData data S)).hom (rootedDataMap data (f ≫ g)).hom
       (fixed_coefficient_tower_reduct_square names f.right g.right (rootedData data S) A) D₁.2.property
   exact rightSquare.trans ((congrArg (fun h => eqToHom C₀.property ≫ h)

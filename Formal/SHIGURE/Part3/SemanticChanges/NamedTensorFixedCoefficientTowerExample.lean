@@ -20,8 +20,8 @@ private def reduceTwo : fourRoot ⟶ twoRoot := Under.homMk modFourToTwo rfl
 
 /-- The rooted ℤ → ℤ/4 → ℤ/2 comparator reads as the original native tower on the same integral model. -/
 theorem originalRootedNonflatTower_reduct :
-    type_of% (rootedCoefficientTower_originalReduct (P := theory)
+    type_of% (rootedCoefficientTower_original_reduct (P := theory)
       integralDatum fixedNames reduceFour reduceTwo originalAtRoot originalAtRootUnit) :=
-  rootedCoefficientTower_originalReduct (P := theory) integralDatum fixedNames reduceFour reduceTwo originalAtRoot originalAtRootUnit
+  rootedCoefficientTower_original_reduct (P := theory) integralDatum fixedNames reduceFour reduceTwo originalAtRoot originalAtRootUnit
 
 end SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate

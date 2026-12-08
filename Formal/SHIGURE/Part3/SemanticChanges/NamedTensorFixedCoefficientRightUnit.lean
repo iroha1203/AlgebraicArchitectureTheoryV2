@@ -16,7 +16,7 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
 /-- The fixed tower along an identity agrees with the fixed unit at the
 coefficient image, with the composite index identified by the category law. -/
-theorem rootedCoefficientTower_rightUnit (names : Subsignature K P.signature)
+theorem rootedCoefficientTower_right_unit (names : Subsignature K P.signature)
     {S T : Under R} (f : S ⟶ T) (A : FixedModels names S.right (rootedData data S)) :
     (rootedCoefficientTower data names f (𝟙 T)).hom.app A ≫
         eqToHom (congrArg

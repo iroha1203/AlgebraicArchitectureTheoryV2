@@ -59,7 +59,7 @@ def rootedCoefficientPseudofunctor (data : TensorStructure R K)
     let tower := (rootedCoefficientTower data names (𝟙 S) f).app A
     let unit := (rootedCoefficient data names f).mapIso
       ((rootedCoefficientUnit data names S).app A)
-    have left := rootedCoefficientTower_leftUnit data names f A
+    have left := rootedCoefficientTower_left_unit data names f A
     change tower.hom ≫ 𝟙 _ = unit.hom at left
     have coherence : tower.hom = unit.hom := (Category.comp_id _).symm.trans left
     change tower.inv ≫ unit.hom ≫ 𝟙 _ = 𝟙 _
@@ -70,7 +70,7 @@ def rootedCoefficientPseudofunctor (data : TensorStructure R K)
     funext A
     let tower := (rootedCoefficientTower data names f (𝟙 T)).app A
     let unit := (rootedCoefficientUnit data names T).app ((rootedCoefficient data names f).obj A)
-    have right := rootedCoefficientTower_rightUnit data names f A
+    have right := rootedCoefficientTower_right_unit data names f A
     change tower.hom ≫ 𝟙 _ = unit.hom at right
     have coherence : tower.hom = unit.hom := (Category.comp_id _).symm.trans right
     change tower.inv ≫ unit.hom ≫ 𝟙 _ = 𝟙 _

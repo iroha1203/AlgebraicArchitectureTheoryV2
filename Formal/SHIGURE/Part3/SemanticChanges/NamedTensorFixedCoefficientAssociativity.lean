@@ -39,8 +39,8 @@ theorem rootedCoefficientTower_assoc {S T U V : Under R}
     refix.hom ≫
       ((rootedCoefficientTower data names g h).hom.app ((rootedCoefficient data names f).obj A)).val ≫
       ((rootedCoefficientTower data names f (g ≫ h)).hom.app A).val
-  refine (rootedCoefficientTower_leftPasting data names f g h A).trans
-    (Eq.trans ?_ (rootedCoefficientTower_rightPasting data names f g h A).symm)
+  refine (rootedCoefficientTower_left_pasting data names f g h A).trans
+    (Eq.trans ?_ (rootedCoefficientTower_right_pasting data names f g h A).symm)
   have native :
       H.map ((modelScalarTower P f.right g.right).hom.app A.val) ≫
           (modelScalarTower P (f ≫ g).right h.right).hom.app A.val =

@@ -16,7 +16,7 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {P : Presentation k}
 
 /-- With the same three actual refixes, the fixed path combining the final
 two steps first reads as the corresponding original native path. -/
-theorem rootedCoefficientTower_rightPasting {S T U V : Under R}
+theorem rootedCoefficientTower_right_pasting {S T U V : Under R}
     (f : S ⟶ T) (g : T ⟶ U) (h : U ⟶ V)
     (A : FixedModels names S.right (rootedData data S)) :
     let H := coefficientChange P h.right

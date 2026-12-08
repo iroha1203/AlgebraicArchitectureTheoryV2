@@ -31,7 +31,7 @@ theorem rootedCoefficientTower_square {S T U : Under R} (f : S ⟶ T) (g : T ⟶
 
 /-- After the three actual refixes, the fixed path that first combines
 the initial two steps reads as the corresponding original native path. -/
-theorem rootedCoefficientTower_leftPasting {S T U V : Under R}
+theorem rootedCoefficientTower_left_pasting {S T U V : Under R}
     (f : S ⟶ T) (g : T ⟶ U) (h : U ⟶ V)
     (A : FixedModels names S.right (rootedData data S)) :
     let H := coefficientChange P h.right
