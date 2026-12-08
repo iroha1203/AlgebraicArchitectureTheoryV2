@@ -142,7 +142,8 @@ private theorem empty_operations_eq {A B : TensorStructure ℚ valueSignature}
       cases hq
       rfl
 
-private def mergedFixed : FixedModels (P := theory) valueNames scalars valueData :=
+/-- The original merged model with its fixed value, reused by proper context restriction. -/
+def mergedFixed : FixedModels (P := theory) valueNames scalars valueData :=
   ⟨mergedPullback, empty_operations_eq rfl⟩
 
 /-- Both endpoints use the same original fixed value module, so H induces its identity. -/
