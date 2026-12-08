@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAffineCoverCarrierFrame
 
-/-! # A finite family of actual carriers has simultaneous affine frames -/
+/-!
+# A finite family of actual carriers has simultaneous affine frames
+
+## Implementation notes
+
+Take a common affine neighbourhood within the intersection of the finitely many trivializing
+opens at a point. Separate neighbourhoods for each sort need not give one chart on which the
+whole collection of primitive structure maps can be expressed.
+-/
 
 universe u
 

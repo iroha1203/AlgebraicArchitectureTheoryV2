@@ -1,7 +1,16 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointDatum
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointReader
 
-/-! # Normalize refined charts on the original descended source -/
+/-!
+# Normalize refined charts on the original descended source
+
+## Implementation notes
+
+Use the existing coarse source counit and the comparison for composed pullbacks to put the
+local source over its given global model. The fixed target already has the required pullback
+type. Descending the refined source independently would introduce a new representative and
+require an extra identification with the given source.
+-/
 
 universe u v
 

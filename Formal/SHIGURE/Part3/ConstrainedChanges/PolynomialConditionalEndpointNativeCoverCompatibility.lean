@@ -1,7 +1,15 @@
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialChangePullback
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialDescentCarrierComparison
 
-/-! # Effective descent at the originally specified polynomial endpoints -/
+/-!
+# Effective descent at the originally specified polynomial endpoints
+
+## Implementation notes
+
+State the square using the actual forward carrier maps on every overlap test. The existing
+fppf endpoint theorem uses this square and derives the inverse square by cancellation.
+Storing the inverse condition would duplicate data already forced by the local isomorphisms.
+-/
 
 universe u v
 

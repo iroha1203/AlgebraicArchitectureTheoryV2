@@ -1,6 +1,15 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSharedEndpointFrames
 
-/-! # The original polynomial datum restricted along its actual shared frame cover -/
+/-!
+# The original polynomial datum restricted along its actual shared frame cover
+
+## Implementation notes
+
+Restrict the existing descent datum along the factorization of each refined map. This retains
+its original transition maps and allows its source comparison to use the same counit.
+Rebuilding a descent datum from the framed objects would require a separate proof that the
+new transitions agree.
+-/
 
 universe u v
 

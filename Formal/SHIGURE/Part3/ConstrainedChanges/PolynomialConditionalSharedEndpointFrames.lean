@@ -2,7 +2,16 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalEndpointFram
 import Formal.SHIGURE.Part2.Schemes.Effective.ProductRefinement
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialMixedDescent
 
-/-! # Shared affine frames of both original endpoint carriers on a refined fppf cover -/
+/-!
+# Shared affine frames of both original endpoint carriers on a refined fppf cover
+
+## Implementation notes
+
+Use the disjoint union of the two finite sort families at each original cover member. The
+pullback of the fixed target and the source member then have frames on a single affine chart,
+needed for the same endpoint matrix. Choosing separate covers would create a second
+refinement. A whole theory isomorphism is unnecessary for the finite union.
+-/
 
 universe u v
 

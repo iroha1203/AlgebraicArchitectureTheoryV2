@@ -1,7 +1,15 @@
 import Formal.SHIGURE.Part2.MinimalScheme.HomBundle
 import Formal.SHIGURE.Part2.Marked.AffineMarkedSchemeComparison
 
-/-! # A prescribed-rank carrier has an actual affine frame near each point -/
+/-!
+# A prescribed-rank carrier has an actual affine frame near each point
+
+## Implementation notes
+
+Use the module sheaf of the actual affine coordinate ring and its free basis. This produces
+the frame at the specified rank. A chart isomorphism with an unlabelled locally free module
+would lose the chosen basis needed later for the matrix readout.
+-/
 
 universe u
 

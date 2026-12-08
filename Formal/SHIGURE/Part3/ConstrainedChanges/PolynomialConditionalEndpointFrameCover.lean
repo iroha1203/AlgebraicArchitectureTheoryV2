@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalSimultaneousAffineFrames
 
-/-! # Actual affine frame covers of the independently prescribed endpoint -/
+/-!
+# Actual affine frame covers of the independently prescribed endpoint
+
+## Implementation notes
+
+Index the affine cover by points and choose one simultaneous frame near each point. An
+enumeration of all possible frames would add unneeded choices to the index; only an open
+cover carrying one frame per sort is required.
+-/
 
 universe u v
 

@@ -558,5 +558,9 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeCoeffici
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeComparison
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeComparisonObservation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeMarkedInput
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdmission
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdmissionExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalCoefficientComparisons
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

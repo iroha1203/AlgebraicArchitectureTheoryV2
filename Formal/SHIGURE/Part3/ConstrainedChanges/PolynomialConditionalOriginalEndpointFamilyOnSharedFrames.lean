@@ -1,6 +1,14 @@
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalOriginalCoverEndpointReadout
 
-/-! # Restrict the original whole family to its actual simultaneous frames -/
+/-!
+# Restrict the original whole family to its actual simultaneous frames
+
+## Implementation notes
+
+Pull the original family back along the actual refinement maps and adjust the target by the
+pullback composition comparison. An independently chosen family on the fine cover would lack
+the specified coarse component whose whole isomorphism must be recovered.
+-/
 
 universe u v
 
