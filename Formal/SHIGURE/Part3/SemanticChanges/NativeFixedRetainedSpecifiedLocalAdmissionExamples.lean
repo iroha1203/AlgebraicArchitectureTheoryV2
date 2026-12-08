@@ -9,17 +9,25 @@ namespace SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.
 
 open CategoryTheory TensorRealization UnaryContextExample
 
+/-- The chosen representatives of the original unary example. -/
 private abbrev choices := ChosenContextExamples.choices false
+/-- The original context family retaining the first unary operation. -/
 private abbrev contexts := ChosenContextExamples.retainedContext
+/-- The proper declaration context selected at the sole vertex. -/
 private abbrev context := keep .p
+/-- The sole index of the original discrete unary theory family. -/
 private def index : Discrete Unit := ⟨()⟩
 
+/-- The original shared signature contains both unary operation names. -/
 private def wholeNames : Subsignature theory.signature theory.signature :=
   ⟨SignatureNames.identity _, Function.injective_id, Function.injective_id,
     Function.injective_id, Function.injective_id, Function.injective_id⟩
 
+/-- The original shared signature regarded as a raw presentation. -/
 private abbrev shared := RawShared.presentation (k := ℚ) theory.signature
+/-- The preimage of the actual selected context in the original shared signature. -/
 private abbrev sharedPreimage := RetainedPointwise.Specified.retainedContext (K := shared) wholeNames context
+/-- The original name map from that preimage. -/
 private abbrev sharedInclusion := RetainedPointwise.Specified.sharedNames (K := shared) wholeNames context
 
 /-- The actual preimage contains the unary (p), while the same-typed (q) is outside its image. -/
@@ -33,21 +41,27 @@ theorem retained_partial_names :
   rw [hq] at present
   exact same_total_context_distinct_partial_values.2.1 present
 
+/-- The full raw shared datum read from the original model. -/
 private def raw : TensorDomainStructure.Diagrams scalars theory.signature :=
   (fixedReduct (P := theory) wholeNames scalars).obj model
 
+/-- The original unary model restricted to its actual retained context. -/
 private def source : FixedRetained.Models choices contexts (fun _ => wholeNames) scalars raw index :=
   (RetainedPointwise.Specified.retainedFixedModels (K := shared) wholeNames context scalars raw).obj
     ⟨model, rfl⟩
 
+/-- The native coefficient image of that same fixed local model. -/
 private abbrev image :=
   ((localCoefficientChange choices contexts (fun _ => wholeNames) (𝟙 scalars) raw index source).obj source).val
 
+/-- The original retained unary name. -/
 private def p : context.partials := ⟨.p, rfl⟩
 
+/-- The marked unit input in the original domain of the retained operation. -/
 private def markedOriginal : source.val.obj.dom p :=
   ⟨PiTensorProduct.tprod ℚ (fun _ => (1 : ℚ)), trivial⟩
 
+/-- The same input transported to the native scalar image domain. -/
 private def markedImage : image.obj.dom p :=
   (TensorDomainStructure.unitSubmodule (source.val.obj.dom p)).symm markedOriginal
 

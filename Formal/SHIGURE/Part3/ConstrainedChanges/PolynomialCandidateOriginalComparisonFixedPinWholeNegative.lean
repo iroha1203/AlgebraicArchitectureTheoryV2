@@ -47,13 +47,12 @@ private noncomputable def rationalAtThree : Γ(U, ⊤) →+* ℚ :=
     ((Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom.comp
       overlapToThree.appTop.hom)
 
-private theorem localPin_ne_negative : localPin ≠ -localPin := by
+/-- A monomorphism from the free line on the original D(3) chart
+is distinct from its negative, as detected by the same rational point. -/
+theorem quadraticCoverThree_mono_ne_neg {A : U.Modules} (f : free ⟶ A) [Mono f] : f ≠ -f := by
   intro bad
-  haveI : IsIso localPin := by
-    dsimp only [localPin, originalLocalFixedComparisonPin]
-    infer_instance
   have opposite : (𝟙 free : free ⟶ free) = -𝟙 free := by
-    apply (cancel_mono localPin).1
+    apply (cancel_mono f).1
     simpa only [Preadditive.neg_comp, Category.id_comp] using bad
   let u := Marked.Examples.twoThreeRankOneFreeIso U
   have equal := congrArg (fun h : free ⟶ free => u.inv ≫ h ≫ u.hom) opposite
@@ -62,6 +61,12 @@ private theorem localPin_ne_negative : localPin ≠ -localPin := by
     rationalAtThree (h.val.app (op ⊤) (1 : Γ(U, ⊤)))) equal
   change rationalAtThree 1 = rationalAtThree (-1) at signs
   norm_num only [map_one, map_neg] at signs
+
+private theorem localPin_ne_negative : localPin ≠ -localPin := by
+  haveI : IsIso localPin := by
+    dsimp only [localPin, originalLocalFixedComparisonPin]
+    infer_instance
+  exact quadraticCoverThree_mono_ne_neg localPin
 
 private theorem chartPin_negative : D.originalChartPin three z t (-p) = -localPin := by
   have reads : D.originalChartPin three z t (-p) = -(D.originalChartPin three z t p) := by

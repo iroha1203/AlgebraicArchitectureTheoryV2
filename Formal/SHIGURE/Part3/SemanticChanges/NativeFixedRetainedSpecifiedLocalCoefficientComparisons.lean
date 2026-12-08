@@ -17,10 +17,12 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
   {R : CommAlgCat.{u} k} (raw : TensorDomainStructure.Diagrams R K) (i : J)
   (witness : FixedRetained.Models A U names R raw i)
 
+/-- The retained names read in the original shared presentation. -/
 private abbrev selectedNames :=
   RetainedPointwise.Specified.retainedNames (K := RawShared.presentation (k := k) K)
     (names i) (U.val i)
 
+/-- The original local datum with admission supplied by its witness model. -/
 private abbrev admittedDatum :=
   admittedOfModel A U names R raw i witness
 
