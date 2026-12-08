@@ -11,25 +11,38 @@ open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations
 open SemanticChanges SemanticChanges.CompletionCandidates GeneralQuadraticExamples
 open SheafPolynomialTwoThreeDescentExamples RawPairwiseGL
 
+/-- The same original quadratic datum on the actual two-member cover. -/
 abbrev D := originalPairwise
+/-- The original retained parameter name of the quadratic specification. -/
 abbrev parameter : quadraticSpec.Parameter := ()
+/-- The vertex at which the original parameter is defined. -/
 abbrev vertex := quadraticSpec.parameterVertex parameter
+/-- The sort at which the retained parameter takes values. -/
 abbrev sort := quadraticSpec.parameterSort parameter
+/-- The common original shape for comparing the quadratic diagram to itself. -/
 abbrev sameShape : quadraticSpec.shape = quadraticSpec.shape := rfl
+/-- The quiver alignment induced by the common shape. -/
 abbrev ρ := PolynomialCandidateCommonShape.quiverOfEq sameShape
 
+/-- The original identity interpretation at each vertex. -/
 abbrev a (z : quadraticSpec.shape.Vertex) := Interpretation.identity (quadraticSpec.theory z)
+/-- The actual identity theory comparison at each vertex. -/
 abbrev α (z : quadraticSpec.shape.Vertex) : quadraticSpec.theory z ≅ quadraticSpec.theory z :=
   Iso.refl _
+/-- The chosen interpretation represents that same identity theory comparison. -/
 theorem ha (z : quadraticSpec.shape.Vertex) : Theory.ofInterpretation (a z) = (α z).hom :=
   Theory.ofInterpretation_id _
 
+/-- The original name's position after applying its theory comparison. -/
 abbrev position := comparedParameterPosition (P := quadraticSpec) (Q := quadraticSpec)
   parameter (ρ.obj vertex) (a vertex)
+/-- The original name is unchanged by the identity comparison. -/
 theorem position_eq : position = parameterPosition quadraticSpec parameter := rfl
 
+/-- The already constructed original quadratic whole comparison. -/
 noncomputable abbrev W := originalQuadraticIdentityComparison
 
+/-- The actual endpoint read from that whole comparison. -/
 noncomputable abbrev wholeEndpoint :=
   D.originalWholeEndpoint D sameShape a α ha W vertex
 

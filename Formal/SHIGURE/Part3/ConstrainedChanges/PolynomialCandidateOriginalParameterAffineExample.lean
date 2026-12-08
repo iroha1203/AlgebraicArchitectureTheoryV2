@@ -72,7 +72,7 @@ private theorem extra_read (x : quadraticSpec.RawData R) :
   have polynomial : quadraticSpec.extraEquation () =
       (MvPolynomial.X parameterCoordinate : MvPolynomial quadraticSpec.Coordinate ℤ) -
         (1 : MvPolynomial quadraticSpec.Coordinate ℤ) := rfl
-  rw [polynomial, map_sub, MvPolynomial.aeval_X, map_one] <;> rfl
+  rw [polynomial, map_sub, MvPolynomial.aeval_X, map_one]; rfl
 
 private theorem unit_read (x : quadraticSpec.RawData R) :
     MvPolynomial.aeval x.coordinates (quadraticSpec.unitValue ()) =
