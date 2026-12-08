@@ -8,9 +8,9 @@ use crate::compose::{
     eval_err_to_compose_interrupted_or_ir, finalize_compose_undet, resolve_migration,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, build_shigure_provenance, finalize_compute_outcome,
-    finalize_interrupted, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, build_shigure_provenance,
+    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
+    map_shigure_verdict, map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
 };
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
@@ -600,6 +600,74 @@ pub fn run_migrate(
                         inputs_doc,
                     },
                 );
+            }
+        }
+    }
+
+    match crate::compose::holonomy_lift::check_compose_holonomy_symmetry(
+        ctx,
+        &req.correspondences,
+        &req.snapshots,
+    )? {
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::None => {}
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Interrupted(sig, detail) => {
+            return finalize_interrupted(ctx, "compose", canon, sig, detail, backends, inputs_doc);
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::ResourceLimitExceeded(detail) => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_compose_undet(
+                ctx,
+                ComposeUndetArgs {
+                    canon,
+                    cache_key,
+                    backends,
+                    scope_kind: ProofScopeKind::BoundedModelCheck,
+                    code: UndeterminedCode::ResourceLimitExceeded,
+                    detail,
+                    locations: Vec::new(),
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        } => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            return finalize_undetermined_outcome(
+                ctx,
+                cache_key,
+                UndeterminedOutcomeArgs {
+                    command: "compose",
+                    canonical_args: canon,
+                    code,
+                    detail,
+                    backends_used: backends,
+                    scope_kind: ProofScopeKind::PartialEvaluation,
+                    vacuously_true_empty_fiber: false,
+                    missing_slots,
+                    next_actions: Vec::new(),
+                    inputs_doc,
+                },
+            );
+        }
+        crate::compose::holonomy_lift::HolonomyCheckOutcome::Report { report, finding } => {
+            if !backends.contains(&BackendKind::Diagnostics) {
+                backends.push(BackendKind::Diagnostics);
+            }
+            certs.insert(
+                "holonomy_h2".to_owned(),
+                crate::compose::tower_lim1::shigure_json_to_wire(&report.to_json()),
+            );
+            if let Some(f) = finding {
+                verdict = Verdict::Refuted;
+                findings.push(f);
             }
         }
     }

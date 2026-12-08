@@ -112,7 +112,7 @@
 | 26 種の `UndeterminedCode` 共通 | `code`（`findings[].code` と一致）、`detail` | 判定不能理由の構造化 |
 | `unobserved_dependency` | 上記 ＋ `missing_slots: String[]` | 欠測スロット特定 |
 | `guarded_operation_requires_model_check` | 上記 ＋ `guarded_operations: String[]` | TLA+ 要導出 `operation` 特定 |
-| `invariant_violated` / `partial_refuted` / `protocol_direct_switch_rejected` / `migrate_protocol_refuted` / `hensel_local_obstruction` / `tower_lim1_obstruction` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `exponent`, `modulus`, `nodes_explored`, `cech_torsion_order`, `residue_class`, `mittag_leffler_holds`, `verified`, `candidate`, `candidates`, 実行列検証詳細等） | 反証・競合・局所／$\lim^1$ 障害・移行切替違反・候補証明 |
+| `invariant_violated` / `partial_refuted` / `protocol_direct_switch_rejected` / `migrate_protocol_refuted` / `hensel_local_obstruction` / `tower_lim1_obstruction` / `guarded_op_domain_conflict` / `normalization_section_missing` / `normalization_info_loss` / `symmetry_lift_h2_obstruction` / 診断・合成系 | 種別固有キー（`invariant`, `bindings`, `unsat_core`, `prime`, `exponent`, `modulus`, `nodes_explored`, `cech_torsion_order`, `residue_class`, `mittag_leffler_holds`, `lhs_state`, `rhs_state`, `reason`, `word`, `lhs_defined`, `rhs_defined`, `class_index`, `candidate_states`, `op_name`, `fiber_class_index`, `fixed_rep`, `kernel_size`, `failing_pair`, `failing_word`, `vertical_group_order`, `vertical_group_abelian`, `verified`, `candidate`, `candidates`, 実行列検証詳細等） | 反証・競合・局所／$\lim^1$／商／正規化／$H^2$ 障害・移行切替違反・候補証明 |
 | `explain_observed_facts` / `explain_applicability` / `explain_backend_and_evidence` / `explain_reevaluation` | `handle`/`ir_sync`/`facts`, `applicability_satisfied`/`checks`, `backends_used`/`backend_reasons`/`certificate_summaries`, `reevaluation_verified`/`reevaluation` | `archsig explain <handle>` 根拠 4 節 |
 | `why_not_fix_violated` / `why_not_allow_out_of_scope` / `why_not_goal_violated` / `why_not_invariant_violated` | `fix_kind`/`target`/`detail`, `reason`/`subject`/`field`/`assigned`/`detail`, `goal_kind`/`expression`/`detail`, `invariant`/`bindings`/`detail` | `solve --why-not` 違反理由 |
 
@@ -156,7 +156,7 @@ AI エージェントが次の 1 手を推測で誤らないよう、状態に�
   1. `inputs`: 実行時点の `archsig.lock` スナップショット（全語彙 digest と全参照ファイルの SHA-256・`byte_span`）
   2. `ir_digest`: 計算対象となった統一 IR 部分グラフの canonical SHA-256
   3. `applicability_checks[]`: コンパイラが検査した全適用条件の合否と根拠
-  4. `certificates`: バックエンド別の厳密証明データ（Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、閉包恒等式、MUS 等）
+  4. `certificates`: バックエンド別の厳密証明データ（Rabinowitsch $1=\sum h_i f_i$、$d^1 d^0 = 0$ 検算、SNF $UMV=D$、双対汎関数 $\lambda$、アリアドネ局所消去・極小範囲・双対ハイパー辺 `ariadne`、反復塔 Mittag–Leffler / $\lim^1$ 解析 `tower_lim1`、ガード付き商閉包 `totalized_quotient`、正規化切断・$K_Y$ 解析 `normalization_section`、対称変換 Holonomy / $H^2$ 判定 `holonomy_h2`、閉包恒等式、MUS 等）
   5. `reevaluation`: 元 Law・元操作への独立再評価検算ログ
 
 ---

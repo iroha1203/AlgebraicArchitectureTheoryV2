@@ -51,6 +51,14 @@ pub fn run_merge(
             ctx, canon, cache_key, req,
         );
     }
+    if req.handles.is_empty()
+        && req.exposes.len() < 3
+        && crate::compose::holonomy_lift::has_symmetry_correspondences(ctx, &req.correspondences)?
+    {
+        return crate::compose::holonomy_lift::run_compose_holonomy_symmetry(
+            ctx, canon, cache_key, req,
+        );
+    }
     if req.handles.len() != 2 {
         return Err(IrError::usage(
             "invalid_merge_args",

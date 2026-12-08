@@ -24,12 +24,16 @@ pub mod groebner_field;
 pub mod groebner_z;
 pub mod hensel;
 pub mod hitting_set;
+pub mod holonomy_h2;
+mod holonomy_h2_abelian;
 pub mod interaction;
 pub mod linear;
+mod normalization_section;
 pub mod partition;
 pub mod poly;
 pub mod poly_expr;
 pub mod quotient;
+pub mod quotient_norm;
 pub mod scalar;
 pub mod snf;
 pub(crate) mod snf_inv;
@@ -51,6 +55,8 @@ mod tests_phase5;
 mod tests_issue6930;
 #[cfg(test)]
 mod tests_issue6931;
+#[cfg(test)]
+mod tests_issue6932;
 
 pub use ariadne::{
     AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
@@ -109,6 +115,10 @@ pub use hitting_set::{
     DEFAULT_MAX_HITTING_SET_RESULTS, DEFAULT_MAX_HITTING_SET_STEPS, HittingSetInput,
     HittingSetOutcome, enumerate_minimal_hitting_sets, verify_minimal_hitting_sets,
 };
+pub use holonomy_h2::{
+    ComponentHolonomySummary, GroupSectionStatus, HolonomyH2Report, LiftedElementWitness,
+    ProtocolEdgeSpec, ReversibleProtocolSpec, VisibleSymGenSpec, analyze_holonomy_and_h2,
+};
 pub use interaction::{
     analyze_coordinate_interaction, analyze_interaction_on_face, require_closed_for_interaction,
 };
@@ -126,6 +136,11 @@ pub use poly::{AlgebraError, ExprBindings, Monomial, Poly, VarOrder};
 pub use quotient::{
     DEFAULT_MAX_QUOTIENT_BRANCHES, DEFAULT_MAX_QUOTIENT_Y_PAIRS, QuotientStratum,
     quotient_membership_locus,
+};
+pub use quotient_norm::{
+    InfoLossWitness, NaturalityWitness, NormalizationSectionReport, PartialConflictReason,
+    PartialOpCounterexample, PartialOpSystem, PartialUnaryOp, SectionObstruction,
+    TotalizedQuotientReport, analyze_normalization_section, analyze_totalized_quotient,
 };
 pub use scalar::{FpElem, Rat, RingCoeff};
 pub use snf::{SnfFactorizationQ, SnfFactorizationZ, SnfRhsSolutionQ, SnfRhsSolutionZ};

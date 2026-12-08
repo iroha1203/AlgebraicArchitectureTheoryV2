@@ -750,5 +750,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextTotalL
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawContextComposition
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalOriginalExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
