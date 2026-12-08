@@ -721,5 +721,8 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalGatedIndepen
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalIndependentFixedProbeValue
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentProbeValue
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentUnitGate
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentIdentityRecord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGeneratorPins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGateRejection
 
 /-! # Admissible rules and conditional changes with fixed identification -/

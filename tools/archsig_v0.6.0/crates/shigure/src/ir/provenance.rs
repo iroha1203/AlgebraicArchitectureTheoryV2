@@ -361,6 +361,18 @@ pub enum MathClause {
     AatCh15Thm15Dot8,
     AatCh15Thm15Dot12,
     AatCh20Cor20Dot16,
+    /// Issue #6933: AAT 第12章 §12.5・第14章 §14.6・第16章 §16.13・付録C §C.8・付録D §D.5–D.6:
+    /// 複数Law導来交差 $\mathrm{Tor}_1$・モジュラ係数変更時の線形定義域交差増分と値写像降下・スペクトル根診断とモノドロミー選択。
+    AatCh12Thm12Dot9,
+    AatCh14Thm14Dot13,
+    AatCh14Prop14Dot15,
+    AatCh14Prop14Dot16,
+    AatCh16Const16Dot31,
+    AatCh16Thm16Dot32,
+    AatAppCPropCDot10,
+    AatAppDLemDDot6,
+    AatAppDThmDDot8,
+    AatAppDPropDDot9,
 }
 
 impl MathClause {
@@ -579,6 +591,16 @@ impl MathClause {
             MathClause::AatCh15Thm15Dot8 => "aat:ch15:thm15.8",
             MathClause::AatCh15Thm15Dot12 => "aat:ch15:thm15.12",
             MathClause::AatCh20Cor20Dot16 => "aat:ch20:cor20.16",
+            MathClause::AatCh12Thm12Dot9 => "aat:ch12:thm12.9",
+            MathClause::AatCh14Thm14Dot13 => "aat:ch14:thm14.13",
+            MathClause::AatCh14Prop14Dot15 => "aat:ch14:prop14.15",
+            MathClause::AatCh14Prop14Dot16 => "aat:ch14:prop14.16",
+            MathClause::AatCh16Const16Dot31 => "aat:ch16:const16.31",
+            MathClause::AatCh16Thm16Dot32 => "aat:ch16:thm16.32",
+            MathClause::AatAppCPropCDot10 => "aat:appc:propC.10",
+            MathClause::AatAppDLemDDot6 => "aat:appd:lemD.6",
+            MathClause::AatAppDThmDDot8 => "aat:appd:thmD.8",
+            MathClause::AatAppDPropDDot9 => "aat:appd:propD.9",
         }
     }
 }

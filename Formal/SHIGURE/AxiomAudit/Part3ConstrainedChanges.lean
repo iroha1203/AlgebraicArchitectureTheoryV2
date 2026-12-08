@@ -512,6 +512,9 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalGatedIndepen
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalIndependentFixedProbeValue
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentProbeValue
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentUnitGate
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentIdentityRecord
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGeneratorPins
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeIndependentGateRejection
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3418,12 +3421,7 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartNativeTarget,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartNativeAlpha,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartNativeAlpha_pin,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.fixedPinValue_isIso,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalFixedProbeLabels,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalFixedProbeName,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalFixedProbeName_map,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalFixedProbeName_congr,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.originalFixedProbeName_full,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentFixedPin_isIso,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentFixedProbeName,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentFixedProbeName_map,
@@ -3452,6 +3450,8 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIndex,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartObject,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.collapseEdge,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartOriginalRecord,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartEdge,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartGate,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartGate_comparison,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.stateLabel,
@@ -3471,7 +3471,18 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartGatedObservation,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartGatedObservation_value,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.twoThreeIndependentUnitGate_members,
-  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeOriginalMemberProbe_unit
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeOriginalMemberProbe_unit,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityRecord,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityRecord_law,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityObject,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityEndpoint,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartEdge_originalGenerator,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartCollapseArrow,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartPinFunctor,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityArrow_pin,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartCollapseArrow_pin_not_injective,
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.StateProbeExample.chartIdentityEndpoint_rejected
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges

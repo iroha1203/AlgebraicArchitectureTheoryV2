@@ -21,6 +21,7 @@ pub(crate) mod optimize_lower;
 pub(crate) mod optimize_math;
 pub(crate) mod optimize_verify;
 pub(crate) mod restore;
+pub(crate) mod tor1_diag;
 pub(crate) mod tower_diag;
 pub(crate) mod why_not;
 pub(crate) mod why_not_alg;

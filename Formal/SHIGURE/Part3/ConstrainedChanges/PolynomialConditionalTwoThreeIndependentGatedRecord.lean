@@ -6,10 +6,10 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.FinitePolynomialDiagramContextMod
 
 ## Implementation notes
 
-Admission uses the native isomorphism class of the prescribed source. The
-source component of every original marked comparison transports admission
-along that class. The fixed-target identification remains additional data
-of the endpoint fiber and is the original signed comparison in this example.
+Admission uses the native isomorphism class of the prescribed collapse.
+The complete commuting square of an original marked comparison transports
+admission along that class. The source endpoint fiber adds the original
+signed identification with its independently fixed target.
 -/
 
 noncomputable section
@@ -38,32 +38,38 @@ local instance chartNativeGroupoid (i : Fin 2) : Groupoid (chartObject i) :=
 abbrev collapseEdge : stateSpec.shape.Edge :=
   ⟨.source, .target, PolynomialCandidateNativeDescentGate.leftGenerator⟩
 
-private abbrev chartSource (i : Fin 2) :
-    chartObject i ⥤ ModelGroupoid (TotalCategory (sheafPolynomialDiagramSemantics (localCover.X i))) :=
+/-- The prescribed collapse record before imposing the additional admission condition. -/
+abbrev chartOriginalRecord (i : Fin 2) : chartObject i :=
+  ⟨Discrete.mk (), ⟨chartRecord i, chartRecord_law i⟩⟩
+
+/-- Read the selected generator, with both endpoints and its whole native map. -/
+abbrev chartEdge (i : Fin 2) :
+    chartObject i ⥤ ChangeGroupoid (TotalCategory (sheafPolynomialDiagramSemantics (localCover.X i))) :=
   let read := readIndependentLawfulObjects (P := fun _ : ChartIndex => stateSpec) (chartBase i)
   markedIndexedEdgeReadout
     (ofIndependentDiagrams (alignment := fun _ : ChartIndex => (rfl : stateSpec.shape = stateSpec.shape)) read)
-    chartIndex.theory (independentNamedPins chartIndex read) collapseEdge ⋙ EndpointChoice.source.functor _
+    chartIndex.theory (independentNamedPins chartIndex read) collapseEdge
 
-/-- Admit records whose original source belongs to the prescribed native model isomorphism class. -/
+/-- Admit records whose selected original change is isomorphic to the
+prescribed collapse as a whole native arrow. -/
 def chartGate (i : Fin 2) : IndependentLawfulGate chartIndex (chartBase i) :=
-  fun d => Nonempty ((chartSource i).obj d ≅ Core.mk (chartNativeSource i))
+  fun d => Nonempty ((chartEdge i).obj d ≅ (chartEdge i).obj (chartOriginalRecord i))
 
 /-- Every original marked comparison preserves and reflects admission via
-its source component. -/
+its whole change square. -/
 theorem chartGate_comparison (i : Fin 2) {d e : chartObject i} (f : d ⟶ e) :
     chartGate i d ↔ chartGate i e := by
-  let source := (chartSource i).mapIso (asIso f)
-  exact ⟨fun ⟨a⟩ => ⟨source.symm ≪≫ a⟩, fun ⟨a⟩ => ⟨source ≪≫ a⟩⟩
+  let edgeIso := (chartEdge i).mapIso (asIso f)
+  exact ⟨fun ⟨a⟩ => ⟨edgeIso.symm ≪≫ a⟩, fun ⟨a⟩ => ⟨edgeIso ≪≫ a⟩⟩
 
 /-- The selected label is the original state frame at the source vertex. -/
 abbrev stateLabel (t : ChartIndex) :
     (originalFixedProbeLabels chartIndex (markedIndexedEndpointVertex collapseEdge .source)).labels.obj t :=
   ⟨⟨(), rfl⟩, ()⟩
 
-/-- The signed example record belongs to the prescribed native source class. -/
+/-- The signed example record belongs to the prescribed native collapse class. -/
 abbrev chartAdmittedRecord (i : Fin 2) : ObjectProperty.FullSubcategory (chartGate i) :=
-  ⟨⟨Discrete.mk (), ⟨chartRecord i, chartRecord_law i⟩⟩, ⟨Iso.refl (Core.mk (chartNativeSource i))⟩⟩
+  ⟨chartOriginalRecord i, ⟨Iso.refl _⟩⟩
 
 /-- The independently fixed target of the original signed identification on this chart. -/
 abbrev chartFixedTarget (i : Fin 2) : ModelGroupoid (TotalCategory (sheafPolynomialDiagramSemantics (localCover.X i))) :=

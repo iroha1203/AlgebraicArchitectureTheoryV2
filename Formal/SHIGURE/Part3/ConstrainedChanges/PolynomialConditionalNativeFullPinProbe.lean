@@ -11,7 +11,7 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateNativePins
 
 open AlgebraicGeometry CategoryTheory SemanticChanges PolynomialRealizations
 
-/-- A native pin whose actual global section map is an isomorphism. -/
+/-- A native pin whose actual module-sheaf map is an isomorphism. -/
 abbrev FullPoints {X : Scheme.{u}} (M : X.Modules)
     (F : TotalCategory (sheafPolynomialDiagramSemantics X)) :=
   {p : Points M F // IsIso p.2}
