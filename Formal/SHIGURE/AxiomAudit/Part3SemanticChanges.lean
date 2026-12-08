@@ -105,6 +105,10 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeNoninvertible
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeData
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeExample
 import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeAmbient
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdmission
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalAdmissionExamples
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedSpecifiedCoefficientCoherence
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedLocalCoefficientComparisons
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1381,7 +1385,38 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalChain_adjacent,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.OriginalTotal,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalAmbientChain,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalAmbientChain_adjacent_noninvertible
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.originalAmbientChain_adjacent_noninvertible,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_admission,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_isEmpty,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.admittedOfModel,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.admittedOfModel_independent,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localAdmissionEquivalence,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_model_roundtrip,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_map_roundtrip,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_comparison_roundtrip,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientChange,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientChange_forget,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.local_coefficient_exhaustive,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.UnaryExample.retained_partial_names,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.UnaryExample.retained_scalar_partial_at_one,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.admissibleDataUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.admissibleDataComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_total_coefficient_exhaustive,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_total_coefficient_state,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixedTotalCoefficientChanges,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_total_coefficient_comparison,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixedTotalCoefficientNerve,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixedTotalCoefficientSegal,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_coefficient_unit_reduct_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_coefficient_tower_reduct_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixedTotalNativeUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_total_native_unit_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixedTotalNativeComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.fixed_total_native_composition_square,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientUnit,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientUnit_reduct,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientComposition,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.FixedRetained.RawLocal.localCoefficientComposition_reduct
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
