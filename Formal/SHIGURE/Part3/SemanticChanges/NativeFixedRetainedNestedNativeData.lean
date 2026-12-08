@@ -33,7 +33,6 @@ theorem nestedNativeContextRows_strong (R : CommAlgCat.{u} k) :
 
 /-- The original native context/theory cell evaluated through the named context arrow. -/
 abbrev nestedNativeContextCell (R : CommAlgCat.{u} k) {i l : J} (f : i ⟶ l) :=
-  Cat.Hom.toNatIso
-    (((chosenContextRows ident R).change (nestedNativeContextArrow ident inside)).naturality f.op.toLoc)
+  chosenContextInterchange ident inside R f
 
 end SHIGURE.SemanticChanges.TensorTheory.FixedRetained

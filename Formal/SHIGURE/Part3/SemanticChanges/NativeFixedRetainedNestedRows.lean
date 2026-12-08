@@ -1,5 +1,6 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedFibers
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedNativeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedFiberPointwiseComparison
 
 /-! # Nested ordinary tensor restriction on all retained fixed rows -/
 

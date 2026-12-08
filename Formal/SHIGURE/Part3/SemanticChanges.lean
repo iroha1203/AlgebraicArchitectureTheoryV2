@@ -536,10 +536,17 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedCompositionAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedPathNativeComposition
 import Formal.SHIGURE.Part3.SemanticChanges.NativeCopyingFixedHigherPastingExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeChain
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeNoninvertible
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeSpecifiedTensorTwoEdgeAmbient
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedNames
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedFibers
 import Formal.SHIGURE.Part3.SemanticChanges.NativeOrdinaryTheoryRows
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedNativeData
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedFiberPointwiseComparison
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedRows
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedTotal
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedCoefficients
@@ -554,5 +561,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedCoefficient
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedCoefficientStateTransport
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedNestedCoefficientState
 import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorNonflatObservationExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorMergedChosenContexts
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRetainedTensorMergedNestedNonflat
 
 /-! # Meaning-preserving changes and concrete coefficient families -/

@@ -27,7 +27,10 @@ variable {k : Type u} [CommRing k] {K : Signature.{u}} {J : Type j} [Category.{h
       (names i) (names i) (V.val i)) (V.val l))
   {R S : CommAlgCat.{u} k} (b : R ⟶ S) (data : TensorStructure R K)
 
-/-- The two named-cell pastings agree on every original state. -/
+/-- The ordinary Tensor instance of the mixed coefficient/context law in
+Setting 7.1 and Theorem 7.6, on the original fixed state map. The containment
+and derivation witnesses are the supported restriction of Construction 7.5.
+Both formulas use the named cells of the original rows. -/
 theorem nestedContextCoefficient_chi_paste
     {X Y : Total ident V names (@kept) (@treesV) R data} (H : X ⟶ Y) :
     type_of% (NativeFixedReduct.ordinaryContextState_pasting_right

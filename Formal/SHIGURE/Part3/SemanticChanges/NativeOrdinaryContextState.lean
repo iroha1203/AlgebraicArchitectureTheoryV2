@@ -1,4 +1,4 @@
-import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorTotalConsumers
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedCoefficients
 
 /-! # Reading an original whole ordinary state from a named row cell -/
 
@@ -50,8 +50,7 @@ theorem ordinaryContextState_paste {I : Type*} [Category I] {F G K : Iᵒᵖ ⥤
 theorem ordinaryTotal_eq_state {I : Type*} [Category I] {A D : Iᵒᵖ ⥤ Cat}
     {L M : TotalCategory A.toPseudoFunctor' ⥤ TotalCategory D.toPseudoFunctor'}
     (equal : L = M) {X Y : TotalCategory A.toPseudoFunctor'} (H : X ⟶ Y) :
-    HEq ((L.map H).fiber) ((M.map H).fiber) := by
-  cases equal
-  rfl
+    HEq ((L.map H).fiber) ((M.map H).fiber) :=
+  totalFunctorEq_fiberHEq D.toPseudoFunctor' equal H
 
 end SHIGURE.SemanticChanges.NativeFixedReduct

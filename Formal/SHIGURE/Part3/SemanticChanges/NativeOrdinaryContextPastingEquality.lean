@@ -1,6 +1,18 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeOrdinaryContextState
 
-/-! # Equality of the original state readouts along a commuting square -/
+/-! # Equality of the original state readouts along a commuting square
+
+## Implementation notes
+
+The two named propositions abbreviate heterogeneous equality for states in
+the two actual dependent codomains. Keeping the state type abstract in
+the generic rules reduced the specialized Transport and Agreement leaf
+checks from 30.39s and 30.85s to 27.07s and 28.89s.
+
+These are transport helpers for the dependent hom type. On a common hom
+type they reduce to equality, whose failure is precisely distinct arrows.
+The original non-flat example tests the substantive condition on real maps.
+-/
 
 namespace SHIGURE.SemanticChanges.NativeFixedReduct
 
