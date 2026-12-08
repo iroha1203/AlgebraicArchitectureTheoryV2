@@ -33,28 +33,4 @@ from that independent original vertex. -/
 noncomputable abbrev affineC2Model (z : P.shape.Vertex) :=
   polynomialDescendedModel (P.equation z) (P.rank z) (P.degree z).toSheaf A.affineFppfCover (A.affineVertexDatum z)
 
-/-- Full faithfulness lifts the actual comparison counit to a whole model
-isomorphism onto the original independent global vertex. -/
-noncomputable def affineC2ModelIso (z : P.shape.Vertex) : A.affineC2Model z ≅ A.model z :=
-  (fppfPolynomialComparison_fullyFaithful (P.theory z) (P.rank z) (P.degree z).toSheaf
-    A.affineFppfCover).preimageIso
-    (polynomialDescendedComparisonIso (P.equation z) (P.rank z) (P.degree z).toSheaf
-      A.affineFppfCover (A.affineVertexDatum z))
-
-/-- The whole comparison uses the literal original C2 local carrier counit
-on each member of the selected cover. -/
-theorem affineC2ModelIso_onSort (z : P.shape.Vertex) (r : A.affineFppfCover.I₀)
-    (s : (P.signature z).SortType) :
-    ((A.affineC2ModelIso z).hom.pullback (A.affineFppfCover.f r)).onSort s =
-      (polynomialDescendedLocalCarrierIso (P.equation z) (P.rank z) (P.degree z).toSheaf
-        A.affineFppfCover (A.affineVertexDatum z) r s).hom := by
-  let c := polynomialDescendedComparisonIso (P.equation z) (P.rank z) (P.degree z).toSheaf
-    A.affineFppfCover (A.affineVertexDatum z)
-  have recovers : (A.affineC2ModelIso z).hom.pullback (A.affineFppfCover.f r) = c.hom.hom r :=
-    polynomialComparisonPreimage_recovers (P.theory z) (P.rank z) (P.degree z).toSheaf
-      A.affineFppfCover c.hom r
-  exact (congrArg (fun h => h.onSort s) recovers).trans
-    (polynomialDescendedComparisonIso_onSort (P.equation z) (P.rank z) (P.degree z).toSheaf
-      A.affineFppfCover (A.affineVertexDatum z) r s)
-
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram

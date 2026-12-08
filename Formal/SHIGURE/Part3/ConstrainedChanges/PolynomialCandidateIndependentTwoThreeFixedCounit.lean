@@ -77,6 +77,14 @@ theorem twoThreeFixedThroughCounit_recovers (f : spec.FixedBlock) (r : Fin 2) :
     (spec.degree (spec.fixedVertex f)).toSheaf localCover (fixedModel f) (diagram.model (spec.fixedVertex f))
     (inclusion f) (twoThreeFixedDatum f) r
 
+/-- The fixed endpoint reconstructed on the actual cover is the original whole fixed endpoint. -/
+theorem twoThreeFixedThroughCounit_eq (f : spec.FixedBlock) :
+    twoThreeFixedThroughCounit f = diagram.fixedMark f := by
+  apply (actualCoverEndpointEquiv (inclusion f) localCover).injective
+  apply Subtype.ext
+  funext r
+  exact (twoThreeFixedThroughCounit_recovers f r).trans (twoThreeFixedLocal_recovers f r)
+
 /-- The exact full forward and inverse matrices read back through the
 C2 counit on the original D(2) chart. -/
 theorem twoThreeFixedThroughCounit_two (f : spec.FixedBlock) :
