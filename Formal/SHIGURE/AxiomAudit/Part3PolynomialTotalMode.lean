@@ -8,6 +8,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomi
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalOriginalExamples
 import Formal.SHIGURE.Part3.ConstrainedChanges.OriginalSheafPolynomialChangeTransport
+import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialTotalCompositionReadout
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveStateMaps
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveComparisons
 import Formal.SHIGURE.Part3.SemanticChanges.PolynomialRealizations.SheafPolynomialPrimitiveComparisonEquivalence
@@ -124,6 +125,7 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientFamily,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalCoefficientEvaluation,
   SHIGURE.PolynomialRealizations.TotalComparisons.originalContextComparison,
+  SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.totalComp_onSort,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.InterpretedCarrierMaps,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PreservesOnTests,
   SHIGURE.PolynomialRealizations.LocallyFreePolynomialModels.PrimitiveStateMap,

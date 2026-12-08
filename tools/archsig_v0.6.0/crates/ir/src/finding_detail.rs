@@ -399,6 +399,45 @@ pub fn validate_finding_detail(finding: &Finding) -> IrResult<()> {
             req_str(obj, "detail", code)?;
             req_bool(obj, "verified", code)?;
         }
+        "modular_domain_expansion_leak" => {
+            req_str(obj, "kind", code)?;
+            req_str(obj, "target_domain", code)?;
+            req_nat(obj, "intersection_growth_dim", code)?;
+            req_nat(obj, "tor1_coker_dim", code)?;
+            req_str_arr(obj, "leaked_witness_vectors", code)?;
+            req_bool(obj, "value_map_descends", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "derived_intersection_tor1_nonzero" => {
+            req_str(obj, "math_clause", code)?;
+            req_str_arr(obj, "vars", code)?;
+            req_bool(obj, "common_solution_exists", code)?;
+            req_nat(obj, "intersection_gb_len", code)?;
+            req_nat(obj, "product_gb_len", code)?;
+            req_str_arr(obj, "witness_polys", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "spectral_mode_mismatch" => {
+            req_str(obj, "math_clause", code)?;
+            req_str(obj, "coarse_char_poly", code)?;
+            req_str(obj, "fine_char_poly", code)?;
+            req_str(obj, "coarse_sqfree", code)?;
+            req_str(obj, "fine_sqfree", code)?;
+            req_bool(obj, "spectra_matched", code)?;
+            req_bool(obj, "sqfree_matched", code)?;
+            req_bool(obj, "verified", code)?;
+        }
+        "spectral_monodromy_obstruction" => {
+            req_str(obj, "math_clause", code)?;
+            req_str(obj, "param_var", code)?;
+            req_nat(obj, "total_degree_z", code)?;
+            req_nat(obj, "separable_degree_z", code)?;
+            req_str(obj, "discriminant", code)?;
+            req_nat(obj, "global_section_count", code)?;
+            req_bool(obj, "global_mode_selectable", code)?;
+            req_bool(obj, "all_roots_split", code)?;
+            req_bool(obj, "verified", code)?;
+        }
         "future_req_lift_obstructed" => {
             req_str(obj, "id", code)?;
             req_bool(obj, "base_point_valid", code)?;

@@ -18,6 +18,7 @@ pub mod cochain;
 pub mod congruence;
 pub mod constructible;
 pub mod constructible_image;
+pub mod derived_tor1;
 pub mod fp_solve;
 pub mod groebner;
 pub mod groebner_field;
@@ -28,6 +29,7 @@ pub mod holonomy_h2;
 mod holonomy_h2_abelian;
 pub mod interaction;
 pub mod linear;
+pub mod modular_domain_tor;
 mod normalization_section;
 pub mod partition;
 pub mod poly;
@@ -37,6 +39,7 @@ pub mod quotient_norm;
 pub mod scalar;
 pub mod snf;
 pub(crate) mod snf_inv;
+pub mod spectral_monodromy;
 pub mod syzygy;
 pub mod tower_lim1;
 mod tower_lim1_z;
@@ -57,6 +60,8 @@ mod tests_issue6930;
 mod tests_issue6931;
 #[cfg(test)]
 mod tests_issue6932;
+#[cfg(test)]
+mod tests_issue6933;
 
 pub use ariadne::{
     AriadneLocalSummary, AriadneMergeNode, AriadnePatchInput, AriadneTreeResult,
@@ -151,6 +156,14 @@ pub use syzygy::{
 pub use tower_lim1::{
     PeriodicTowerSpec, TowerLim1Report, TowerLim1Status, TowerStepSpec,
     analyze_periodic_tower_lim1,
+};
+pub use derived_tor1::{DerivedTor1Report, analyze_derived_intersection_tor1};
+pub use modular_domain_tor::{
+    ModularDomainReport, ModularDomainSpec, ValueDescentFailure, analyze_modular_domain_transport,
+};
+pub use spectral_monodromy::{
+    MonodromySelectionReport, SpectralComparisonReport, analyze_parametric_monodromy_q,
+    char_poly_ring, compare_spectral_patches, prod_char_poly_q,
 };
 
 /// 単項式順序の種別。
