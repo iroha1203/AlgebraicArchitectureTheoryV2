@@ -329,7 +329,7 @@ pub(crate) fn run_triage_aliases(
 
     let mut sig =
         collect_occurrence_signature(snap, &sort_map, &filter_fields, has_explicit_filter);
-    for (exp, e_idx, expr, param_name, param_tq) in compound_expose_reads {
+    for &(exp, e_idx, expr, param_name, param_tq) in &compound_expose_reads {
         if let Err(err) = append_compound_expose_read(
             ctx,
             snap,
@@ -562,6 +562,7 @@ pub(crate) fn run_triage_aliases(
         snap_id,
         aliases,
         &filter_fields,
+        &compound_expose_reads,
         has_explicit_filter,
         &mut verdict,
         &mut findings,

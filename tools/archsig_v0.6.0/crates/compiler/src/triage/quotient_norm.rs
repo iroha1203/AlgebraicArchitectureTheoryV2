@@ -10,10 +10,11 @@ use crate::shigure_bridge::{
 use archsig_eval::expr::{EvalCtx, eval_expr};
 use archsig_eval::value_ops::EvalTrace;
 use archsig_eval::{EvalError, EvalVal, SlotKey, SnapshotOverlay, format_ir_value};
-use archsig_ir::model::{FieldState, IrAliasCandidate, IrOperation, IrSnapshot, IrValue};
+use archsig_ir::model::{FieldState, IrAliasCandidate, IrExpose, IrOperation, IrSnapshot, IrValue};
 use archsig_ir::{
     CandidateEntry, Finding, FindingKind, IrExposeClause, IrResult, MissingSlot, Severity,
-    TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson, visit_typed_expr,
+    SourceLocation, TypedExpr, TypedExprKind, UndeterminedCode, Verdict, WireJson,
+    provenance_to_location, visit_typed_expr,
 };
 use archsig_shigure::algebra::poly::AlgebraError;
 use archsig_shigure::algebra::quotient_norm::{
@@ -32,6 +33,9 @@ pub(crate) enum QuotientAugmentOutcome {
     },
 }
 
+pub(crate) type CompoundExposeRead<'a> =
+    (&'a IrExpose, usize, &'a TypedExpr, &'a str, &'a str);
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn augment_triage_aliases_with_quotient_norm(
     ctx: &CompileCtx<'_>,
@@ -39,6 +43,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
     snap_id: &str,
     aliases: &[IrAliasCandidate],
     filter_fields: &BTreeSet<(String, String)>,
+    compound_expose_reads: &[CompoundExposeRead<'_>],
     has_explicit_filter: bool,
     verdict: &mut Verdict,
     findings: &mut Vec<Finding>,
@@ -81,16 +86,20 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             continue;
         }
         let anchor_id = &subj_ids[0];
-        let obs_fields = determine_obs_fields(
+        let Some(obs_spec) = determine_obs_spec(
             ctx,
             snap,
             &sort,
             subj_ids,
             &ops,
             filter_fields,
+            compound_expose_reads,
             has_explicit_filter,
-        );
-        let relevant_fields = collect_relevant_fields(&ops, &obs_fields);
+        ) else {
+            // Explicit filter selected no observations on this sort: do not leak unrequested exposes.
+            continue;
+        };
+        let relevant_fields = collect_relevant_fields(&ops, &obs_spec);
 
         let sys_res = match build_partial_op_system_for_sort(
             ctx,
@@ -101,7 +110,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
             anchor_id,
             &ops,
             aliases,
-            &obs_fields,
+            &obs_spec,
             &relevant_fields,
             &mut missing_keys,
         ) {
@@ -138,8 +147,27 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                     missing_slots,
                 });
             }
-            continue;
+            return Ok(QuotientAugmentOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "could not build finite partial operation system on sort `{sort}`"
+                ),
+                missing_slots: Vec::new(),
+            });
         };
+        let mut sort_locs: Vec<SourceLocation> = Vec::new();
+        for a in aliases {
+            if let Some(loc) = provenance_to_location(&a.provenance) {
+                sort_locs.push(loc);
+            }
+        }
+        for sid in subj_ids {
+            if let Some(subj) = snap.subjects.get(sid)
+                && let Some(loc) = provenance_to_location(&subj.provenance)
+            {
+                sort_locs.push(loc);
+            }
+        }
 
         let q_report =
             match run_shigure_guarded(ctx.ir, ctx.control, || analyze_totalized_quotient(&sys, &limits)) {
@@ -209,7 +237,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                         ("rhs_defined", WireJson::Bool(conflict.rhs_defined)),
                         ("verified", WireJson::Bool(q_report.quotient_verified)),
                     ]),
-                    locations: Vec::new(),
+                    locations: sort_locs.clone(),
                 });
             }
             continue;
@@ -289,7 +317,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                         ("detail", WireJson::Str(obs_w.detail.clone())),
                         ("verified", WireJson::Bool(n_report.verified)),
                     ]),
-                    locations: Vec::new(),
+                    locations: sort_locs.clone(),
                 });
             }
         } else {
@@ -328,7 +356,7 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
                         ("detail", WireJson::Str(il.detail.clone())),
                         ("verified", WireJson::Bool(n_report.verified)),
                     ]),
-                    locations: Vec::new(),
+                    locations: sort_locs.clone(),
                 });
             }
         }
@@ -353,24 +381,40 @@ pub(crate) fn augment_triage_aliases_with_quotient_norm(
     Ok(QuotientAugmentOutcome::Ok)
 }
 
-fn determine_obs_fields(
-    ctx: &CompileCtx<'_>,
+struct ObsSpec<'a> {
+    direct_fields: Vec<String>,
+    compound_exprs: Vec<(&'a IrExpose, usize, &'a TypedExpr, &'a str)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn determine_obs_spec<'a>(
+    ctx: &'a CompileCtx<'_>,
     snap: &IrSnapshot,
     sort: &str,
     subj_ids: &[String],
     ops: &[&IrOperation],
     filter_fields: &BTreeSet<(String, String)>,
+    compound_expose_reads: &[CompoundExposeRead<'a>],
     has_explicit_filter: bool,
-) -> Vec<String> {
+) -> Option<ObsSpec<'a>> {
     if has_explicit_filter {
-        let matched: Vec<String> = filter_fields
+        let direct_fields: Vec<String> = filter_fields
             .iter()
             .filter(|(t, _)| entity_matches_qname(sort, t))
             .map(|(_, f)| f.clone())
             .collect();
-        if !matched.is_empty() {
-            return matched;
+        let compound_exprs: Vec<(&IrExpose, usize, &TypedExpr, &str)> = compound_expose_reads
+            .iter()
+            .filter(|(_, _, _, _, tq)| entity_matches_qname(sort, tq))
+            .map(|(e, idx, expr, p, _)| (*e, *idx, *expr, *p))
+            .collect();
+        if direct_fields.is_empty() && compound_exprs.is_empty() {
+            return None;
         }
+        return Some(ObsSpec {
+            direct_fields,
+            compound_exprs,
+        });
     }
     let mut exposed = BTreeSet::new();
     for exp in ctx.ir.visibility_cover.exposes.values() {
@@ -394,7 +438,10 @@ fn determine_obs_fields(
         }
     }
     if !exposed.is_empty() {
-        return exposed.into_iter().collect();
+        return Some(ObsSpec {
+            direct_fields: exposed.into_iter().collect(),
+            compound_exprs: Vec::new(),
+        });
     }
     let mut mutated = BTreeSet::new();
     for op in ops {
@@ -413,10 +460,15 @@ fn determine_obs_fields(
         .filter(|f| !mutated.contains(*f))
         .cloned()
         .collect();
-    if !unmutated.is_empty() {
-        return unmutated;
-    }
-    all_fields.into_iter().collect()
+    let direct_fields = if !unmutated.is_empty() {
+        unmutated
+    } else {
+        all_fields.into_iter().collect()
+    };
+    Some(ObsSpec {
+        direct_fields,
+        compound_exprs: Vec::new(),
+    })
 }
 
 pub(crate) fn collect_direct_param_fields(
@@ -434,8 +486,13 @@ pub(crate) fn collect_direct_param_fields(
     });
 }
 
-fn collect_relevant_fields(ops: &[&IrOperation], obs_fields: &[String]) -> BTreeSet<String> {
-    let mut rel: BTreeSet<String> = obs_fields.iter().cloned().collect();
+fn collect_relevant_fields(ops: &[&IrOperation], obs_spec: &ObsSpec<'_>) -> BTreeSet<String> {
+    let mut rel: BTreeSet<String> = obs_spec.direct_fields.iter().cloned().collect();
+    for &(_, _, expr, p_name) in &obs_spec.compound_exprs {
+        let mut refs = Vec::new();
+        collect_direct_param_fields(expr, p_name, &mut refs);
+        rel.extend(refs);
+    }
     for op in ops {
         let p_name = &op.params[0].0;
         let mut refs = Vec::new();
@@ -463,7 +520,7 @@ fn build_partial_op_system_for_sort(
     anchor_id: &str,
     ops: &[&IrOperation],
     aliases: &[IrAliasCandidate],
-    obs_fields: &[String],
+    obs_spec: &ObsSpec<'_>,
     relevant_fields: &BTreeSet<String>,
     missing_keys: &mut BTreeSet<SlotKey>,
 ) -> Result<Option<PartialOpSystem>, EvalError> {
@@ -481,7 +538,7 @@ fn build_partial_op_system_for_sort(
         };
         let mut tuple = StateTuple::new();
         for (fname, fstate) in &subj.fields {
-            if !relevant_fields.contains(fname) && !obs_fields.contains(fname) {
+            if !relevant_fields.contains(fname) && !obs_spec.direct_fields.contains(fname) {
                 if let FieldState::Known { value: v, .. } = fstate {
                     tuple.insert(fname.clone(), v.clone());
                 }
@@ -506,11 +563,23 @@ fn build_partial_op_system_for_sort(
                         format!("reachable states on `{sort}` exceeded max_enum_points ({max_pts})"),
                     ));
                 }
+                let Some(obs_sig) = eval_obs_signature(
+                    ctx,
+                    snap,
+                    snap_id,
+                    anchor_id,
+                    &tuple,
+                    obs_spec,
+                    missing_keys,
+                )?
+                else {
+                    return Ok(None);
+                };
                 let idx = state_tuples.len();
                 state_map.insert(tuple.clone(), idx);
                 state_tuples.push(tuple.clone());
                 state_names.push(sid.clone());
-                obs_vec.push(format_obs_signature(&tuple, obs_fields));
+                obs_vec.push(obs_sig);
                 queue.push_back(idx);
                 idx
             }
@@ -545,9 +614,20 @@ fn build_partial_op_system_for_sort(
                                     ),
                                 ));
                             }
-                            let ni = state_tuples.len();
                             let label = format_state_label(&next_tuple);
-                            let obs_s = format_obs_signature(&next_tuple, obs_fields);
+                            let Some(obs_s) = eval_obs_signature(
+                                ctx,
+                                snap,
+                                snap_id,
+                                anchor_id,
+                                &next_tuple,
+                                obs_spec,
+                                missing_keys,
+                            )?
+                            else {
+                                return Ok(None);
+                            };
+                            let ni = state_tuples.len();
                             state_map.insert(next_tuple.clone(), ni);
                             state_tuples.push(next_tuple);
                             state_names.push(label);
@@ -661,8 +741,17 @@ fn eval_single_unary_op(
     Ok(OpStepResult::Defined(next_tuple))
 }
 
-fn format_obs_signature(tuple: &StateTuple, obs_fields: &[String]) -> String {
-    obs_fields
+fn eval_obs_signature(
+    ctx: &CompileCtx<'_>,
+    snap: &IrSnapshot,
+    snap_id: &str,
+    anchor_id: &str,
+    tuple: &StateTuple,
+    obs_spec: &ObsSpec<'_>,
+    missing_keys: &mut BTreeSet<SlotKey>,
+) -> Result<Option<String>, EvalError> {
+    let mut parts: Vec<String> = obs_spec
+        .direct_fields
         .iter()
         .map(|f| {
             let v = tuple
@@ -670,8 +759,49 @@ fn format_obs_signature(tuple: &StateTuple, obs_fields: &[String]) -> String {
                 .map_or_else(|| "<missing>".to_owned(), format_ir_value);
             format!("{f}={v}")
         })
-        .collect::<Vec<_>>()
-        .join(";")
+        .collect();
+    if !obs_spec.compound_exprs.is_empty() {
+        let mut ov = SnapshotOverlay {
+            snapshot_id: Some(snap_id.to_owned()),
+            ..Default::default()
+        };
+        for (k, v) in tuple {
+            ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
+        }
+        for &(exp, idx, expr, p_name) in &obs_spec.compound_exprs {
+            let ectx = EvalCtx {
+                ir: ctx.ir,
+                snapshot_id: snap_id,
+                overlay: Some(&ov),
+                post_overlay: None,
+                module_name: &exp.module,
+                using_schemas: &snap.using_schemas,
+                control: Some(ctx.control),
+                excluded_subjects: None,
+            };
+            let env = BTreeMap::from([(
+                p_name.to_owned(),
+                EvalVal::Known(IrValue::SubjectRef {
+                    snapshot: snap_id.to_owned(),
+                    subject: anchor_id.to_owned(),
+                }),
+            )]);
+            let mut tr = EvalTrace::default();
+            match eval_expr(&ectx, expr, &env, &mut tr, 0)? {
+                EvalVal::Unknown { missing_slots } => {
+                    missing_keys.extend(missing_slots);
+                    return Ok(None);
+                }
+                other => {
+                    let Some(v) = other.into_ir_value() else {
+                        return Ok(None);
+                    };
+                    parts.push(format!("{}#{idx}={}", exp.name, format_ir_value(&v)));
+                }
+            }
+        }
+    }
+    Ok(Some(parts.join(";")))
 }
 
 fn format_state_label(tuple: &StateTuple) -> String {

@@ -8,7 +8,8 @@ use crate::compose::assemble_nat::{
     NaturalityOutcome, build_assembled_ir, check_translate_naturality,
 };
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     make_undetermined_finding, slot_keys_to_missing_slots,
 };
 use archsig_eval::assemble::{AssembleStatus, AssembledSubject, assemble_snapshots};
@@ -540,38 +541,19 @@ pub fn run_assemble(
                     detail,
                     missing_slots,
                 } => {
-                    let f = Finding {
-                        id: "compose.assemble.holonomy.undetermined".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Blocking,
-                        code: code.as_str().to_owned(),
-                        title: detail.clone(),
-                        detail: archsig_ir::finding_detail::undetermined_detail(code, &detail),
-                        locations: Vec::new(),
-                    };
-                    return finalize_compute_outcome(
+                    return finalize_undetermined_outcome(
                         ctx,
                         cache_key,
-                        ComputeOutcomeArgs {
+                        UndeterminedOutcomeArgs {
                             command: "compose",
                             canonical_args: canon,
-                            verdict: Verdict::Undetermined,
-                            interrupt_kind: None,
-                            summary: format!("compose --assemble undetermined: {detail}"),
-                            findings: vec![f],
-                            candidates: Vec::new(),
+                            code,
+                            detail,
+                            backends_used: backends,
+                            scope_kind: ProofScopeKind::PartialEvaluation,
+                            vacuously_true_empty_fiber: false,
                             missing_slots,
                             next_actions: Vec::new(),
-                            scope_kind: ProofScopeKind::PartialEvaluation,
-                            backends_used: backends,
-                            applicability_satisfied: false,
-                            bounded: true,
-                            vacuously_true_empty_fiber: false,
-                            reevaluation_verified: false,
-                            caveat: detail,
-                            applicability_checks: Vec::new(),
-                            certificates: BTreeMap::new(),
-                            reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
                             inputs_doc,
                         },
                     );

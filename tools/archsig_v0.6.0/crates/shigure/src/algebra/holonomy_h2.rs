@@ -778,7 +778,18 @@ fn compute_centralizer(
     let pairs: Vec<(Vec<usize>, Vec<usize>)> = gens.iter().map(|g| (g.clone(), g.clone())).collect();
     let mut perm = vec![usize::MAX; fsize];
     let mut used = vec![false; fsize];
-    enum_conjugators(fsize, fsize, &pairs, 0, &mut perm, &mut used, Some(&mut out), limits)?;
+    let mut steps = 0usize;
+    enum_conjugators(
+        fsize,
+        fsize,
+        &pairs,
+        0,
+        &mut perm,
+        &mut used,
+        Some(&mut out),
+        &mut steps,
+        limits,
+    )?;
     // Move identity permutation to index 0
     if let Some(id_pos) = out.iter().position(|p| p.iter().enumerate().all(|(i, &v)| i == v))
         && id_pos != 0
@@ -799,7 +810,10 @@ fn find_conjugating_bijection(
     }
     let mut perm = vec![usize::MAX; src_len];
     let mut used = vec![false; dst_len];
-    enum_conjugators(src_len, dst_len, pairs, 0, &mut perm, &mut used, None, limits)
+    let mut steps = 0usize;
+    enum_conjugators(
+        src_len, dst_len, pairs, 0, &mut perm, &mut used, None, &mut steps, limits,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -811,6 +825,7 @@ fn enum_conjugators(
     perm: &mut [usize],
     used: &mut [bool],
     mut all_out: Option<&mut Vec<Vec<usize>>>,
+    steps: &mut usize,
     limits: &ShigureLimits,
 ) -> Result<Option<Vec<usize>>, AlgebraError> {
     if pos == src_len {
@@ -828,11 +843,23 @@ fn enum_conjugators(
         }
         return Ok(Some(perm.to_vec()));
     }
+    let step_budget = limits.max_enum_points.saturating_mul(64);
     for cand in 0..dst_len {
         if used[cand] {
             continue;
         }
-        check_cancelled("holonomy_conjugator_search")?;
+        *steps += 1;
+        if *steps > step_budget {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: limits.max_enum_points as u64,
+                observed: *steps as u64,
+                detail: "holonomy conjugator search exceeded step budget".to_owned(),
+            });
+        }
+        if (*steps).is_multiple_of(64) {
+            check_cancelled("holonomy_conjugator_search")?;
+        }
         perm[pos] = cand;
         used[cand] = true;
         // Incremental check: b(l(x)) == l_g(b(x)) whenever l(x) is already assigned
@@ -854,6 +881,7 @@ fn enum_conjugators(
                 perm,
                 used,
                 all_out.as_deref_mut(),
+                steps,
                 limits,
             )?
         {

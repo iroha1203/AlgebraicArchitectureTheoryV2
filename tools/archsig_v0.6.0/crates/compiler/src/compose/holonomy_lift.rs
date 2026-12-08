@@ -3,9 +3,11 @@
 
 use crate::compose::tower_lim1::shigure_json_to_wire;
 use crate::compose::{ComposeRequest, ComposeUndetArgs, finalize_compose_undet, resolve_correspondence_ir};
+use crate::inv_support::entity_matches_qname;
 use crate::plan_obs::interp_lower::resolve_entity_type_name;
 use crate::shigure_bridge::{
-    CompileCtx, ComputeOutcomeArgs, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
+    CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,
+    finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     run_shigure_guarded, slot_keys_to_missing_slots, try_load_cached_compute,
 };
 use crate::triage::quotient_norm::collect_direct_param_fields;
@@ -17,7 +19,8 @@ use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
     ApplicabilityCheck, BackendKind, CandidateEntry, EvidenceDoc, Finding, FindingKind,
     IrCorrClause, IrCorrespondence, IrResult, MissingSlot, NextAction, ProofScopeKind,
-    ResponseEnvelope, Severity, UndeterminedCode, Verdict, WireJson,
+    ResponseEnvelope, Severity, SourceLocation, UndeterminedCode, Verdict, WireJson,
+    provenance_to_location,
 };
 use archsig_shigure::algebra::holonomy_h2::{
     GroupSectionStatus, HolonomyH2Report, ProtocolEdgeSpec, ReversibleProtocolSpec,
@@ -123,62 +126,22 @@ pub(crate) fn run_compose_holonomy_symmetry(
             code,
             detail,
             missing_slots,
-        } => {
-            let mut f_detail = archsig_ir::finding_detail::undetermined_detail(code, &detail);
-            if !missing_slots.is_empty()
-                && let WireJson::Obj(ref mut map) = f_detail
-            {
-                map.insert(
-                    "missing_slots".to_owned(),
-                    WireJson::Arr(
-                        missing_slots
-                            .iter()
-                            .map(|ms| {
-                                WireJson::Str(format!(
-                                    "{}:{}.{}",
-                                    ms.snapshot, ms.subject, ms.field
-                                ))
-                            })
-                            .collect(),
-                    ),
-                );
-            }
-            let findings = vec![Finding {
-                id: format!("compose.holonomy.undetermined.{}", code.as_str()),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Info,
-                code: code.as_str().to_owned(),
-                title: detail.clone(),
-                detail: f_detail,
-                locations: Vec::new(),
-            }];
-            finalize_compute_outcome(
-                ctx,
-                cache_key,
-                ComputeOutcomeArgs {
-                    command: "compose",
-                    canonical_args: canon,
-                    verdict: Verdict::Undetermined,
-                    interrupt_kind: None,
-                    summary: format!("compose symmetry lift verification undetermined: {detail}"),
-                    findings,
-                    candidates: Vec::new(),
-                    missing_slots,
-                    next_actions: Vec::new(),
-                    scope_kind: ProofScopeKind::PartialEvaluation,
-                    backends_used: backends,
-                    applicability_satisfied: false,
-                    bounded: false,
-                    vacuously_true_empty_fiber: false,
-                    reevaluation_verified: false,
-                    caveat: detail,
-                    applicability_checks: Vec::new(),
-                    certificates: BTreeMap::new(),
-                    reevaluation_doc: WireJson::obj([("checked", WireJson::Bool(false))]),
-                    inputs_doc,
-                },
-            )
-        }
+        } => finalize_undetermined_outcome(
+            ctx,
+            cache_key,
+            UndeterminedOutcomeArgs {
+                command: "compose",
+                canonical_args: canon,
+                code,
+                detail,
+                backends_used: backends,
+                scope_kind: ProofScopeKind::PartialEvaluation,
+                vacuously_true_empty_fiber: false,
+                missing_slots,
+                next_actions: Vec::new(),
+                inputs_doc,
+            },
+        ),
         HolonomyCheckOutcome::Report { report, finding } => {
             let mut certs = BTreeMap::new();
             certs.insert(
@@ -284,7 +247,7 @@ pub(crate) fn check_compose_holonomy_symmetry(
         return Ok(HolonomyCheckOutcome::None);
     }
 
-    let spec = match extract_reversible_protocol_from_corrs(ctx, &corrs, snapshot_ids) {
+    let (spec, locations) = match extract_reversible_protocol_from_corrs(ctx, &corrs, snapshot_ids) {
         Ok(Ok(s)) => s,
         Ok(Err(outcome)) => return Ok(outcome),
         Err(EvalError::Interrupted { signal, detail }) => {
@@ -317,7 +280,7 @@ pub(crate) fn check_compose_holonomy_symmetry(
                     missing_slots: Vec::new(),
                 });
             }
-            let finding = holonomy_report_to_finding(&report);
+            let finding = holonomy_report_to_finding(&report, locations);
             Ok(HolonomyCheckOutcome::Report {
                 report: Box::new(report),
                 finding,
@@ -341,7 +304,10 @@ pub(crate) fn check_compose_holonomy_symmetry(
     }
 }
 
-fn holonomy_report_to_finding(report: &HolonomyH2Report) -> Option<Finding> {
+fn holonomy_report_to_finding(
+    report: &HolonomyH2Report,
+    locations: Vec<SourceLocation>,
+) -> Option<Finding> {
     match &report.section_status {
         GroupSectionStatus::SplitExists { .. } | GroupSectionStatus::Undetermined { .. } => None,
         GroupSectionStatus::IndividualLiftFailed {
@@ -375,7 +341,7 @@ fn holonomy_report_to_finding(report: &HolonomyH2Report) -> Option<Finding> {
                 ("detail", WireJson::Str(detail.clone())),
                 ("verified", WireJson::Bool(report.verified)),
             ]),
-            locations: Vec::new(),
+            locations,
         }),
         GroupSectionStatus::H2Obstruction {
             failing_pair,
@@ -415,7 +381,7 @@ fn holonomy_report_to_finding(report: &HolonomyH2Report) -> Option<Finding> {
                 ("detail", WireJson::Str(detail.clone())),
                 ("verified", WireJson::Bool(report.verified)),
             ]),
-            locations: Vec::new(),
+            locations,
         }),
     }
 }
@@ -424,7 +390,7 @@ fn extract_reversible_protocol_from_corrs(
     ctx: &CompileCtx<'_>,
     corrs: &[&IrCorrespondence],
     snapshot_ids: &[String],
-) -> Result<Result<ReversibleProtocolSpec, HolonomyCheckOutcome>, EvalError> {
+) -> Result<Result<(ReversibleProtocolSpec, Vec<SourceLocation>), HolonomyCheckOutcome>, EvalError> {
     let mut allowed: Option<BTreeSet<String>> = None;
     let mut sym_clauses: Vec<(&str, &str, &[archsig_ir::IrSymRule])> = Vec::new();
     for c in corrs {
@@ -519,6 +485,20 @@ fn extract_reversible_protocol_from_corrs(
             missing_slots: Vec::new(),
         }));
     };
+    for op in &edge_ops[1..] {
+        let same_ty = resolve_entity_type_name(&op.params[0].1)
+            .is_some_and(|tq| entity_matches_qname(param_tq, tq));
+        if !same_ty {
+            return Ok(Err(HolonomyCheckOutcome::Undetermined {
+                code: UndeterminedCode::ApplicabilityConditionNotMet,
+                detail: format!(
+                    "protocol operation `{}` parameter type does not match `{param_tq}`",
+                    op.qname
+                ),
+                missing_slots: Vec::new(),
+            }));
+        }
+    }
 
     let relevant = collect_op_relevant_fields(&edge_ops);
     let mut missing_keys = BTreeSet::new();
@@ -541,9 +521,13 @@ fn extract_reversible_protocol_from_corrs(
         }));
     };
 
+    let mut locations: Vec<SourceLocation> = Vec::new();
     let mut fiber_seed_list: Vec<(usize, BTreeMap<String, IrValue>)> = Vec::new();
     let mut anchor: Option<(String, String, Vec<String>)> = None;
     for snap in &target_snaps {
+        if let Some(loc) = provenance_to_location(&snap.provenance) {
+            locations.push(loc);
+        }
         let Some(sids) = snap.subjects_by_type.get(param_tq) else {
             continue;
         };
@@ -551,6 +535,9 @@ fn extract_reversible_protocol_from_corrs(
             let Some(subj) = snap.subjects.get(sid) else {
                 continue;
             };
+            if let Some(loc) = provenance_to_location(&subj.provenance) {
+                locations.push(loc);
+            }
             if anchor.is_none() {
                 anchor = Some((snap.id.clone(), sid.clone(), snap.using_schemas.clone()));
             }
@@ -577,7 +564,14 @@ fn extract_reversible_protocol_from_corrs(
                     missing_slots: ms,
                 }));
             }
-            let v_val = full.get(&v_field).map(format_ir_value).unwrap_or_default();
+            let Some(v_raw) = full.get(&v_field) else {
+                return Ok(Err(HolonomyCheckOutcome::Undetermined {
+                    code: UndeterminedCode::ApplicabilityConditionNotMet,
+                    detail: format!("subject `{sid}` lacks vertex field `{v_field}`"),
+                    missing_slots: Vec::new(),
+                }));
+            };
+            let v_val = format_ir_value(v_raw);
             let v_str = v_val.trim_matches('"').to_owned();
             if let Some(vi) = vertices.iter().position(|x| x == &v_str) {
                 let mut f_tuple = full;
@@ -606,11 +600,14 @@ fn extract_reversible_protocol_from_corrs(
         for op in &edge_ops {
             match eval_protocol_op(ctx, &anchor_snap_id, &anchor_sid, &using_schemas, op, &full)? {
                 ProtoStep::Defined(mut next_full) => {
-                    let nv_str = next_full
-                        .get(&v_field)
-                        .map(format_ir_value)
-                        .unwrap_or_default();
-                    let nv_clean = nv_str.trim_matches('"').to_owned();
+                    let Some(nv_raw) = next_full.get(&v_field) else {
+                        return Ok(Err(HolonomyCheckOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: format!("operation `{}` erased vertex field `{v_field}`", op.name),
+                            missing_slots: Vec::new(),
+                        }));
+                    };
+                    let nv_clean = format_ir_value(nv_raw).trim_matches('"').to_owned();
                     let Some(nvi) = vertices.iter().position(|x| x == &nv_clean) else {
                         return Ok(Err(HolonomyCheckOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -664,12 +661,14 @@ fn extract_reversible_protocol_from_corrs(
                 if let ProtoStep::Defined(mut next_full) =
                     eval_protocol_op(ctx, &anchor_snap_id, &anchor_sid, &using_schemas, op, &full)?
                 {
-                    let nv_clean = next_full
-                        .get(&v_field)
-                        .map(format_ir_value)
-                        .unwrap_or_default()
-                        .trim_matches('"')
-                        .to_owned();
+                    let Some(nv_raw) = next_full.get(&v_field) else {
+                        return Ok(Err(HolonomyCheckOutcome::Undetermined {
+                            code: UndeterminedCode::ApplicabilityConditionNotMet,
+                            detail: format!("op `{}` erased vertex field `{v_field}`", op.name),
+                            missing_slots: Vec::new(),
+                        }));
+                    };
+                    let nv_clean = format_ir_value(nv_raw).trim_matches('"').to_owned();
                     let Some(dvi) = vertices.iter().position(|x| x == &nv_clean) else {
                         return Ok(Err(HolonomyCheckOutcome::Undetermined {
                             code: UndeterminedCode::ApplicabilityConditionNotMet,
@@ -759,12 +758,15 @@ fn extract_reversible_protocol_from_corrs(
         });
     }
 
-    Ok(Ok(ReversibleProtocolSpec {
-        vertices,
-        fibers: fibers_str,
-        edges,
-        visible_generators,
-    }))
+    Ok(Ok((
+        ReversibleProtocolSpec {
+            vertices,
+            fibers: fibers_str,
+            edges,
+            visible_generators,
+        },
+        locations,
+    )))
 }
 
 fn resolve_unary_op<'a>(

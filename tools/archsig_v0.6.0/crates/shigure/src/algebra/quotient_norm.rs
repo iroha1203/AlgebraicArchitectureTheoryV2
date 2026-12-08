@@ -322,13 +322,6 @@ pub fn analyze_totalized_quotient(
         uf_union(&mut parent, &mut rank, l, r);
     }
     let mut cc_steps = 0usize;
-    let mut worklist: Vec<(usize, usize)> = Vec::new();
-    for x in 0..total_n {
-        let rx = uf_find(&mut parent, x);
-        if rx != x {
-            worklist.push((x, rx));
-        }
-    }
     let mut changed = !sys.requests.is_empty();
     while changed {
         changed = false;

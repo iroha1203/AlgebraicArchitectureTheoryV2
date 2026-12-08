@@ -289,4 +289,159 @@ fn issue6932_holonomy_lifts_abelian_h2_nonabelian_k_and_root_invariance() {
         rep_na.section_status,
         GroupSectionStatus::SplitExists { .. }
     ));
+
+    // 5. 多因子可換群 K = C_4 x C_2 (r = 2 合成・コセット持ち上げ) + H^2 障害
+    let c4_x_c2 = ReversibleProtocolSpec {
+        vertices: vec![
+            "a0".into(),
+            "a1".into(),
+            "b0".into(),
+            "b1".into(),
+        ],
+        fibers: vec![
+            vec!["0".into(), "1".into(), "2".into(), "3".into()],
+            vec!["0".into(), "1".into(), "2".into(), "3".into()],
+            vec!["0".into(), "1".into()],
+            vec!["0".into(), "1".into()],
+        ],
+        edges: vec![
+            ProtocolEdgeSpec {
+                name: "ea".into(),
+                src: 0,
+                dst: 1,
+                bijection: vec![0, 1, 2, 3],
+            },
+            ProtocolEdgeSpec {
+                name: "fa".into(),
+                src: 1,
+                dst: 0,
+                bijection: vec![1, 2, 3, 0],
+            },
+            ProtocolEdgeSpec {
+                name: "eb".into(),
+                src: 2,
+                dst: 3,
+                bijection: vec![0, 1],
+            },
+            ProtocolEdgeSpec {
+                name: "fb".into(),
+                src: 3,
+                dst: 2,
+                bijection: vec![1, 0],
+            },
+        ],
+        visible_generators: vec![VisibleSymGenSpec {
+            name: "flip".into(),
+            vertex_perm: vec![1, 0, 3, 2],
+            edge_perm: vec![1, 0, 3, 2],
+        }],
+    };
+    let rep_c4c2 = analyze_holonomy_and_h2(&c4_x_c2, &limits).unwrap();
+    assert_eq!(rep_c4c2.vertical_group_order, 8);
+    assert!(rep_c4c2.vertical_group_abelian);
+    assert!(rep_c4c2.verified);
+    assert!(matches!(
+        rep_c4c2.section_status,
+        GroupSectionStatus::H2Obstruction { .. }
+    ));
+
+    // 6. 非可換核 K = S_3 x C_2 での H^2 障害（solve_nonabelian_cocycle -> exists = false）
+    let nonabelian_obst = ReversibleProtocolSpec {
+        vertices: vec![
+            "a0".into(),
+            "a1".into(),
+            "b0".into(),
+            "b1".into(),
+        ],
+        fibers: vec![
+            vec!["0".into(), "1".into(), "2".into()],
+            vec!["0".into(), "1".into(), "2".into()],
+            vec!["0".into(), "1".into()],
+            vec!["0".into(), "1".into()],
+        ],
+        edges: vec![
+            ProtocolEdgeSpec {
+                name: "ea0".into(),
+                src: 0,
+                dst: 1,
+                bijection: vec![0, 1, 2],
+            },
+            ProtocolEdgeSpec {
+                name: "ea1".into(),
+                src: 1,
+                dst: 0,
+                bijection: vec![0, 1, 2],
+            },
+            ProtocolEdgeSpec {
+                name: "eb0".into(),
+                src: 2,
+                dst: 3,
+                bijection: vec![0, 1],
+            },
+            ProtocolEdgeSpec {
+                name: "eb1".into(),
+                src: 3,
+                dst: 2,
+                bijection: vec![1, 0],
+            },
+        ],
+        visible_generators: vec![VisibleSymGenSpec {
+            name: "swap".into(),
+            vertex_perm: vec![1, 0, 3, 2],
+            edge_perm: vec![1, 0, 3, 2],
+        }],
+    };
+    let rep_na_bad = analyze_holonomy_and_h2(&nonabelian_obst, &limits).unwrap();
+    assert_eq!(rep_na_bad.vertical_group_order, 12);
+    assert!(!rep_na_bad.vertical_group_abelian);
+    assert!(rep_na_bad.verified);
+    assert!(matches!(
+        rep_na_bad.section_status,
+        GroupSectionStatus::H2Obstruction { .. }
+    ));
+
+    // 7. 成分置換・個別リフト不可 (IndividualLiftFailed) + 事前合同不整合拒否
+    let ind_fail = ReversibleProtocolSpec {
+        vertices: vec!["u".into(), "v".into()],
+        fibers: vec![vec!["0".into(), "1".into(), "2".into()]; 2],
+        edges: vec![
+            ProtocolEdgeSpec {
+                name: "loop_u".into(),
+                src: 0,
+                dst: 0,
+                bijection: vec![1, 0, 2],
+            },
+            ProtocolEdgeSpec {
+                name: "loop_v".into(),
+                src: 1,
+                dst: 1,
+                bijection: vec![1, 2, 0],
+            },
+        ],
+        visible_generators: vec![VisibleSymGenSpec {
+            name: "cross".into(),
+            vertex_perm: vec![1, 0],
+            edge_perm: vec![1, 0],
+        }],
+    };
+    let rep_ind = analyze_holonomy_and_h2(&ind_fail, &limits).unwrap();
+    assert!(!rep_ind.all_elements_liftable);
+    assert!(matches!(
+        rep_ind.section_status,
+        GroupSectionStatus::IndividualLiftFailed { .. }
+    ));
+
+    let bad_part_sys = PartialOpSystem {
+        states: vec!["s0".into(), "s1".into(), "s2".into()],
+        obs: vec!["ok".into(), "ok".into(), "bad".into()],
+        ops: vec![PartialUnaryOp {
+            name: "f".into(),
+            transitions: vec![Some(0), Some(2), Some(2)],
+        }],
+        requests: vec![],
+    };
+    assert!(
+        analyze_normalization_section(&bad_part_sys, &[vec![0, 1], vec![2]], None, &limits)
+            .is_err()
+    );
 }

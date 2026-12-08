@@ -231,6 +231,7 @@ law FailoverUnsplit using FailoverSch {
   }
   correspondence c_sym(a: Node -> b: Node) {
     map a.role -> b.role;
+    map a.bit -> b.bit;
     symmetry swap {
       primary -> standby;
       standby -> primary;
@@ -294,6 +295,7 @@ law FailoverSplit using FailoverSch {
   }
   correspondence c_sym(a: Node -> b: Node) {
     map a.role -> b.role;
+    map a.bit -> b.bit;
     symmetry swap {
       primary -> standby;
       standby -> primary;
@@ -319,4 +321,199 @@ law FailoverSplit using FailoverSch {
             .any(|c| c.kind == "symmetry_group_section")
     );
     assert!(ev_ok.certificates.contains_key("holonomy_h2"));
+}
+
+#[test]
+fn issue6932_triage_obs_mismatch_compound_expose_and_assemble_migrate_symmetry() {
+    let tmp = TempDir::new("issue6932_extra");
+    // 1. Compound expose reads (`e.a + e.b`) and ObservationMismatch in `triage --aliases`
+    let schema = r#"
+schema CompoundSch version 1 {
+  entity Pair "pr" {
+    a: Z "a";
+    b: Z "b";
+  }
+  entity ObsSt "os" {
+    step: Z "step";
+    obs: Text "obs";
+  }
+  entity Node "nd" {
+    role: Text "role";
+    bit: Z "bit";
+  }
+}
+"#;
+    let law = r#"
+law CompLaw using CompoundSch {
+  expose sum_view(p: Pair) { reads p.a + p.b; }
+  expose raw_a_unused(p: Pair) { reads p.a; }
+  operation swap_ab(p: Pair) {
+    p.a' = p.b;
+    p.b' = p.a;
+  }
+
+  expose obs_view(o: ObsSt) { reads o.obs; }
+  operation step_obs(o: ObsSt) {
+    o.step' = if o.step == 0 then 2 else 2;
+    o.obs' = if o.step == 0 then "diff" else o.obs;
+  }
+
+  operation fwd(n: Node) when n.role == "primary" {
+    n.role' = "standby";
+  }
+  operation bwd_bad(n: Node) when n.role == "standby" {
+    n.role' = "primary";
+    n.bit' = 1 - n.bit;
+  }
+  correspondence c_sym(a: Node -> b: Node) {
+    map a.role -> b.role;
+    map a.bit -> b.bit;
+    symmetry swap {
+      primary -> standby;
+      standby -> primary;
+      fwd -> bwd_bad;
+      bwd_bad -> fwd;
+    }
+  }
+  migration roll(n: Node) {
+    max_steps 2;
+    phase p0 resource 1;
+    phase p1 resource 1;
+    step hop from p0 to p1 changes [n.role] cost 1 width 1;
+  }
+}
+"#;
+    let map = r#"
+archmap CompMap using CompoundSch {
+  origin o observed via static_analysis @ "c.rs:10";
+  origin p proposed via llm_candidate @ "c.rs:20";
+
+  snapshot v_compound by o {
+    subject x0: Pair { a = 1; b = 2; }
+    subject x1: Pair { a = 2; b = 1; }
+    candidate alias x0 == x1 by p;
+  }
+
+  snapshot v_obs_mismatch by o {
+    subject s0: ObsSt { step = 0; obs = "same"; }
+    subject s1: ObsSt { step = 1; obs = "same"; }
+    candidate alias s0 == s1 by p;
+  }
+
+  snapshot v_sym_ok by o {
+    subject n0: Node { role = "primary"; bit = 0; }
+    subject n1: Node { role = "primary"; bit = 1; }
+  }
+
+  snapshot v_sym_ok_b by o {
+    subject m0: Node { role = "primary"; bit = 0; }
+    subject m1: Node { role = "primary"; bit = 1; }
+  }
+
+  snapshot v_sym_miss by o {
+    subject n0: Node { role = "primary"; bit = missing; }
+    subject n1: Node { role = "primary"; bit = 1; }
+  }
+}
+"#;
+    let ir = compile_inline(schema, law, map);
+
+    // Explicit compound expose `sum_view` does not leak unrequested `raw_a_unused`
+    let (env_comp, _) = run_triage(&ir, "v_compound", vec!["CompLaw.sum_view".to_owned()]);
+    assert_eq!(env_comp.verdict, Verdict::Established);
+
+    // ObservationMismatch under unary op step (`step_obs`) -> Refuted + non-empty locations
+    let (env_om, _) = run_triage(&ir, "v_obs_mismatch", vec!["CompLaw.obs_view".to_owned()]);
+    assert_eq!(env_om.verdict, Verdict::Refuted);
+    let cf = env_om
+        .findings
+        .iter()
+        .find(|f| f.code == "guarded_op_domain_conflict")
+        .expect("observation_mismatch conflict");
+    assert!(
+        cf.detail.to_canonical_json_line().contains("observation_mismatch"),
+        "{}",
+        cf.detail.to_canonical_json_line()
+    );
+    assert!(!cf.locations.is_empty());
+
+    // compose --assemble with symmetry (Refuted + locations, and Missing -> clean Undetermined)
+    let ctx = CompileCtx {
+        ir: &ir,
+        state_dir: Some(&tmp.path),
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: true,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_asm_bad, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Assemble,
+            correspondences: vec!["CompLaw.c_sym".to_owned()],
+            snapshots: vec!["v_sym_ok".to_owned(), "v_sym_ok_b".to_owned()],
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("assemble bad");
+    env_asm_bad.validate(true).expect("valid envelope");
+    assert_eq!(env_asm_bad.verdict, Verdict::Refuted);
+    let sym_f = env_asm_bad
+        .findings
+        .iter()
+        .find(|f| f.code == "symmetry_lift_h2_obstruction")
+        .expect("assemble symmetry obstruction");
+    assert!(!sym_f.locations.is_empty());
+
+    let (env_asm_miss, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Assemble,
+            correspondences: vec!["CompLaw.c_sym".to_owned()],
+            snapshots: vec!["v_sym_ok_b".to_owned(), "v_sym_miss".to_owned()],
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("assemble missing slot must not crash validate");
+    env_asm_miss.validate(true).expect("valid undetermined envelope");
+    assert_eq!(env_asm_miss.verdict, Verdict::Undetermined);
+    assert!(!env_asm_miss.missing_slots.is_empty());
+    assert!(
+        env_asm_miss
+            .findings
+            .iter()
+            .any(|f| f.code == UndeterminedCode::UnobservedDependency.as_str())
+    );
+
+    // compose --migrate with symmetry (Refuted and Missing -> clean Undetermined)
+    let (env_mig_bad, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("CompLaw.roll".to_owned()),
+            correspondences: vec!["CompLaw.c_sym".to_owned()],
+            snapshots: vec!["v_sym_ok".to_owned()],
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate bad");
+    env_mig_bad.validate(true).expect("valid envelope");
+    assert_eq!(env_mig_bad.verdict, Verdict::Refuted);
+
+    let (env_mig_miss, _) = compile_and_run_compose(
+        &ctx,
+        &ComposeRequest {
+            mode: ComposeMode::Migrate,
+            migration: Some("CompLaw.roll".to_owned()),
+            correspondences: vec!["CompLaw.c_sym".to_owned()],
+            snapshots: vec!["v_sym_miss".to_owned()],
+            max_steps: Some(2),
+            ..ComposeRequest::default()
+        },
+    )
+    .expect("migrate missing slot must not crash validate");
+    env_mig_miss.validate(true).expect("valid undetermined envelope");
+    assert_eq!(env_mig_miss.verdict, Verdict::Undetermined);
+    assert!(!env_mig_miss.missing_slots.is_empty());
 }

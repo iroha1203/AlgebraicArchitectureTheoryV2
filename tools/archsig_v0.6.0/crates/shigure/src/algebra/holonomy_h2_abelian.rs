@@ -207,7 +207,7 @@ pub(super) fn solve_nonabelian_cocycle(
     let mut assigns = vec![usize::MAX; h_len];
     assigns[0] = 0;
     let mut steps = 0usize;
-    let budget = limits.max_enum_points.saturating_mul(64);
+    let budget = limits.max_nonabelian_group_search;
     let found = backtrack_cocycle(
         h_mult,
         k_mult,
@@ -252,10 +252,10 @@ fn backtrack_cocycle(
         }
         if *steps > budget {
             return Err(AlgebraError::ResourceLimitExceeded {
-                limit_name: "max_enum_points".to_owned(),
-                limit: (budget / 64) as u64,
+                limit_name: "max_nonabelian_group_search".to_owned(),
+                limit: budget as u64,
                 observed: *steps as u64,
-                detail: "nonabelian cocycle search exceeded step limit".to_owned(),
+                detail: "nonabelian cocycle search exceeded max_nonabelian_group_search".to_owned(),
             });
         }
         assigns[pos] = cand;
@@ -332,7 +332,18 @@ fn count_z1_abelian(
     assigns[0] = 0;
     let mut count = 0usize;
     let zero_c = vec![vec![0usize; h_len]; h_len];
-    enum_z1_recursive(h_mult, k_mult, alpha, &zero_c, h_gens, 0, &mut assigns, &mut count)?;
+    let k_inv = invert_group_table(k_mult);
+    enum_z1_recursive(
+        h_mult,
+        k_mult,
+        &k_inv,
+        alpha,
+        &zero_c,
+        h_gens,
+        0,
+        &mut assigns,
+        &mut count,
+    )?;
     Ok(Some(count))
 }
 
@@ -340,6 +351,7 @@ fn count_z1_abelian(
 fn enum_z1_recursive(
     h_mult: &[Vec<usize>],
     k_mult: &[Vec<usize>],
+    k_inv: &[usize],
     alpha: &[Vec<usize>],
     zero_c: &[Vec<usize>],
     h_gens: &[usize],
@@ -349,21 +361,40 @@ fn enum_z1_recursive(
 ) -> Result<(), AlgebraError> {
     if g_idx == h_gens.len() {
         check_cancelled("z1_enum")?;
-        if let Some(full) = close_crossed_hom(h_mult, k_mult, alpha, assigns) {
-            let k_inv = invert_group_table(k_mult);
-            if partial_cocycle_ok(h_mult, k_mult, &k_inv, alpha, zero_c, &full) {
-                *count += 1;
-            }
+        if let Some(full) = close_crossed_hom(h_mult, k_mult, alpha, assigns)
+            && partial_cocycle_ok(h_mult, k_mult, k_inv, alpha, zero_c, &full)
+        {
+            *count += 1;
         }
         return Ok(());
     }
     let g = h_gens[g_idx];
     if assigns[g] != usize::MAX {
-        return enum_z1_recursive(h_mult, k_mult, alpha, zero_c, h_gens, g_idx + 1, assigns, count);
+        return enum_z1_recursive(
+            h_mult,
+            k_mult,
+            k_inv,
+            alpha,
+            zero_c,
+            h_gens,
+            g_idx + 1,
+            assigns,
+            count,
+        );
     }
     for k in 0..k_mult.len() {
         assigns[g] = k;
-        enum_z1_recursive(h_mult, k_mult, alpha, zero_c, h_gens, g_idx + 1, assigns, count)?;
+        enum_z1_recursive(
+            h_mult,
+            k_mult,
+            k_inv,
+            alpha,
+            zero_c,
+            h_gens,
+            g_idx + 1,
+            assigns,
+            count,
+        )?;
     }
     assigns[g] = usize::MAX;
     Ok(())

@@ -51,6 +51,7 @@ law R6932 using Cli6932 {
 
   correspondence fail_sym(a: Node -> b: Node) {
     map a.role -> b.role;
+    map a.bit -> b.bit;
     symmetry swap {
       primary -> standby;
       standby -> primary;
@@ -95,6 +96,16 @@ archmap F6932 using Cli6932 {
 
   snapshot v_failover by o {
     subject n0: Node { role = "primary"; bit = 0; }
+    subject n1: Node { role = "primary"; bit = 1; }
+  }
+
+  snapshot v_failover_b by o {
+    subject m0: Node { role = "primary"; bit = 0; }
+    subject m1: Node { role = "primary"; bit = 1; }
+  }
+
+  snapshot v_failover_miss by o {
+    subject n0: Node { role = "primary"; bit = missing; }
     subject n1: Node { role = "primary"; bit = 1; }
   }
 }
@@ -226,6 +237,44 @@ archmap F6932 using Cli6932 {
     );
     let ev_c_ok = std::fs::read_to_string(ws.root.join("out_c_ok/evidence.json"))?;
     assert!(ev_c_ok.contains("holonomy_h2"));
+
+    // 6. compose --assemble symmetry unsplit -> exit 1; missing -> exit 2 (no envelope crash)
+    let c_asm_bad = cli(
+        &ws,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "R6932.fail_sym",
+            "--snapshots",
+            "v_failover,v_failover_b",
+        ],
+    );
+    let env_asm_bad = parse_env(&c_asm_bad)?;
+    assert_eq!(c_asm_bad.exit_code, 1, "{}", c_asm_bad.stdout);
+    assert_eq!(env_asm_bad.verdict, Verdict::Refuted);
+    assert!(
+        env_asm_bad
+            .findings
+            .iter()
+            .any(|f| f.code == "symmetry_lift_h2_obstruction")
+    );
+
+    let c_asm_miss = cli(
+        &ws,
+        &[
+            "compose",
+            "--assemble",
+            "--correspondence",
+            "R6932.fail_sym",
+            "--snapshots",
+            "v_failover_b,v_failover_miss",
+        ],
+    );
+    let env_asm_miss = parse_env(&c_asm_miss)?;
+    assert_eq!(c_asm_miss.exit_code, 2, "{}", c_asm_miss.stdout);
+    assert_eq!(env_asm_miss.verdict, Verdict::Undetermined);
+    assert!(!env_asm_miss.missing_slots.is_empty());
 
     Ok(())
 }

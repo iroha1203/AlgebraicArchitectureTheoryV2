@@ -41,6 +41,29 @@ pub fn analyze_normalization_section(
             detail: "classes do not cover all states".to_owned(),
         });
     }
+    // Upfront check: classes must be observation-constant and a congruence under all ops.
+    for g in classes {
+        let rep0 = g[0];
+        for &s in &g[1..] {
+            if sys.obs[s] != sys.obs[rep0] {
+                return Err(AlgebraError::OutOfScope {
+                    detail: "classes are not observation-constant".to_owned(),
+                });
+            }
+            for op in &sys.ops {
+                if op.transitions[s].map(|d| cls_id[d])
+                    != op.transitions[rep0].map(|d| cls_id[d])
+                {
+                    return Err(AlgebraError::OutOfScope {
+                        detail: format!(
+                            "classes are not a congruence under operation `{}`",
+                            op.name
+                        ),
+                    });
+                }
+            }
+        }
+    }
 
     let q_classes_str: Vec<Vec<String>> = classes
         .iter()
@@ -331,6 +354,7 @@ fn compute_endpoint_obs_kernel(
         .collect();
 
     let mut count = 0usize;
+    let mut steps = 0usize;
     let mut first_non_id: Option<Vec<usize>> = None;
     search_ky_automorphisms(
         sys,
@@ -340,6 +364,7 @@ fn compute_endpoint_obs_kernel(
         &mut perm,
         &mut used,
         &mut count,
+        &mut steps,
         &mut first_non_id,
         limits,
     )?;
@@ -369,6 +394,7 @@ fn search_ky_automorphisms(
     perm: &mut [usize],
     used: &mut [bool],
     count: &mut usize,
+    steps: &mut usize,
     first_non_id: &mut Option<Vec<usize>>,
     limits: &ShigureLimits,
 ) -> Result<(), AlgebraError> {
@@ -389,16 +415,32 @@ fn search_ky_automorphisms(
         }
         return Ok(());
     }
+    let step_budget = limits.max_enum_points.saturating_mul(64);
     let (ci, s) = non_reps[pos];
     for &cand in &classes[ci] {
+        *steps += 1;
+        if *steps > step_budget {
+            return Err(AlgebraError::ResourceLimitExceeded {
+                limit_name: "max_enum_points".to_owned(),
+                limit: limits.max_enum_points as u64,
+                observed: *steps as u64,
+                detail: "endpoint observation kernel K_Y search exceeded step budget".to_owned(),
+            });
+        }
         if used[cand] || sys.obs[cand] != sys.obs[s] {
             continue;
         }
         if !op_dom_matches(sys, s, cand) {
             continue;
         }
-        check_cancelled("endpoint_obs_kernel_search")?;
+        if (*steps).is_multiple_of(64) {
+            check_cancelled("endpoint_obs_kernel_search")?;
+        }
         perm[s] = cand;
+        if !perm_consistent_partial(sys, perm) {
+            perm[s] = usize::MAX;
+            continue;
+        }
         used[cand] = true;
         search_ky_automorphisms(
             sys,
@@ -408,6 +450,7 @@ fn search_ky_automorphisms(
             perm,
             used,
             count,
+            steps,
             first_non_id,
             limits,
         )?;
@@ -415,6 +458,23 @@ fn search_ky_automorphisms(
         perm[s] = usize::MAX;
     }
     Ok(())
+}
+
+fn perm_consistent_partial(sys: &PartialOpSystem, perm: &[usize]) -> bool {
+    for (x, &px) in perm.iter().enumerate() {
+        if px == usize::MAX {
+            continue;
+        }
+        for op in &sys.ops {
+            if let (Some(dx), Some(dpx)) = (op.transitions[x], op.transitions[px])
+                && perm[dx] != usize::MAX
+                && perm[dx] != dpx
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn op_dom_matches(sys: &PartialOpSystem, a: usize, b: usize) -> bool {
