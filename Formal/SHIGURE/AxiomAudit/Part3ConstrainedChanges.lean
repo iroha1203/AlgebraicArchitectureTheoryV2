@@ -446,6 +446,15 @@ import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentInd
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedPinValues
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedMarkedExecution
 import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialCandidateIndependentIndexedFixedPinNegative
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalFramedProbePolynomial
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAuthoredProbeChartPolynomial
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRectangularProbeCoordinates
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRectangularCarrierInverse
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalRectangularCarrierAffineChart
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAuthoredRectangularChartData
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalAuthoredRectangularAffineLocus
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeAuthoredProbeCoordinates
+import Formal.SHIGURE.Part3.ConstrainedChanges.PolynomialConditionalTwoThreeAuthoredUnitLocus
 
 /-! # SHIGURE Part 3 (Chapter 8: constrained changes) kernel audit -/
 
@@ -3204,7 +3213,31 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentNamedPins_respectsIndex,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndexedExecution.independentMarkedGroupoid,
   SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameWhole_rejects_changed_namedFixedPin,
-  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameIndex_rejects_changed_namedSort
+  SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.FixedOverlapExample.sameIndex_rejects_changed_namedSort,
+  SHIGURE.PolynomialRealizations.EndpointScalarProbe.framedMatrixReadout,
+  SHIGURE.PolynomialRealizations.EndpointScalarProbe.framedMatrixReadout_apply,
+  SHIGURE.PolynomialRealizations.EndpointScalarProbe.framedCoordinatePolynomial,
+  SHIGURE.PolynomialRealizations.EndpointScalarProbe.framedCoordinatePolynomial_aeval,
+  SHIGURE.PolynomialRealizations.authoredEndpointChartPolynomial,
+  SHIGURE.PolynomialRealizations.authoredEndpointChartPolynomial_aeval,
+  SHIGURE.PolynomialRealizations.EndpointProbeChartSlots,
+  SHIGURE.PolynomialRealizations.endpointProbeChartCoordinates,
+  SHIGURE.PolynomialRealizations.authoredEndpointChartPolynomial_aeval_originalEntries,
+  SHIGURE.PolynomialRealizations.isoOfRectangularMatrices,
+  SHIGURE.PolynomialRealizations.framedIsoMatrixInverse,
+  SHIGURE.PolynomialRealizations.isoOfRectangularMatrices_coordinates,
+  SHIGURE.PolynomialRealizations.rectangularCarrierChartEnumeration,
+  SHIGURE.PolynomialRealizations.rectangularCarrierChart,
+  SHIGURE.PolynomialRealizations.rectangularCarrierChartPointEquiv,
+  SHIGURE.PolynomialRealizations.rectangularCarrierChartPointEquiv_coordinates,
+  SHIGURE.PolynomialRealizations.rectangularCarrierProbePolynomial,
+  SHIGURE.PolynomialRealizations.authoredRectangularAffineChart,
+  SHIGURE.PolynomialRealizations.rectangularCarrierProbePolynomial_value,
+  SHIGURE.PolynomialRealizations.authoredRectangularAffinePointEquiv,
+  SHIGURE.PolynomialRealizations.authoredRectangularAffineRingPointEquiv,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeAuthoredMatrixProbeValue,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeAuthoredMatrixProbe_values,
+  SHIGURE.PolynomialRealizations.SheafPolynomialTwoThreeDescentExamples.twoThreeAuthoredUnitLocus_members
 ]
 
 end SHIGURE.AxiomAudit.Part3ConstrainedChanges
