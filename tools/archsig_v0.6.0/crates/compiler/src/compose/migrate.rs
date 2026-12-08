@@ -572,7 +572,22 @@ pub fn run_migrate(
         certs.insert((*tag).to_owned(), o.to_json());
         checks.extend(shigure_checks_to_ir(&o.applicability));
         if matches!(o.verdict, ShVerdict::Refuted) {
-            if let Some(ew) = &o.empty_witness {
+            if *tag == "protocol" {
+                if let Some(ew) = &o.empty_witness {
+                    certs.insert("empty_witness".to_owned(), ew.to_json());
+                }
+                findings.push(Finding {
+                    id: "f_mig_protocol".to_owned(),
+                    kind: FindingKind::Obstruction,
+                    severity: Severity::Blocking,
+                    code: archsig_ir::DomainFindingCode::MigrateProtocolRefuted
+                        .as_str()
+                        .to_owned(),
+                    title: "migration protocol execution refuted within step bound".to_owned(),
+                    detail: o.to_json(),
+                    locations: Vec::new(),
+                });
+            } else if let Some(ew) = &o.empty_witness {
                 let code = match *tag {
                     "migration_plan" => archsig_ir::DomainFindingCode::MigrateMigrationPlanRefuted,
                     "path" => archsig_ir::DomainFindingCode::MigratePathRefuted,
@@ -591,18 +606,6 @@ pub fn run_migrate(
                     code: code.as_str().to_owned(),
                     title: format!("migration {tag} refuted (verified={})", ew.verified),
                     detail: ew.to_json(),
-                    locations: Vec::new(),
-                });
-            } else if *tag == "protocol" {
-                findings.push(Finding {
-                    id: "f_mig_protocol".to_owned(),
-                    kind: FindingKind::Obstruction,
-                    severity: Severity::Blocking,
-                    code: archsig_ir::DomainFindingCode::MigrateProtocolRefuted
-                        .as_str()
-                        .to_owned(),
-                    title: "migration protocol execution refuted within step bound".to_owned(),
-                    detail: o.to_json(),
                     locations: Vec::new(),
                 });
             }

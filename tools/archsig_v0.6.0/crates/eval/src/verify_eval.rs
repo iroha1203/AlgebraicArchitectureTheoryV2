@@ -242,8 +242,12 @@ pub fn evaluate_invariants_with_limit(
             .collect()
     } else {
         let mut out = Vec::with_capacity(opts.targets.len());
+        let mut seen = BTreeSet::new();
         for t in &opts.targets {
-            out.push(resolve_invariant(ir, t)?);
+            let inv = resolve_invariant(ir, t)?;
+            if seen.insert(inv.qname.as_str()) {
+                out.push(inv);
+            }
         }
         out
     };
@@ -508,6 +512,11 @@ fn evaluate_single_invariant_parallel(
     let next_chunk = AtomicUsize::new(0);
     let earliest_refuted = AtomicUsize::new(usize::MAX);
     let stop_on_first = matches!(limit, ViolationLimit::FirstOnly);
+    let cap = match limit {
+        ViolationLimit::FirstOnly => 1,
+        ViolationLimit::UpTo(n) => n.max(1),
+        ViolationLimit::All => usize::MAX,
+    };
     let worker_count = jobs.min(total_tuples.div_ceil(CHUNK_SIZE)).max(1);
     let shared_ctrl = control.map(Control::shared);
 
@@ -597,7 +606,7 @@ fn evaluate_single_invariant_parallel(
                                     earliest_ref.fetch_min(tuple_idx, Ordering::AcqRel);
                                     res.refuted.push((tuple_idx, env.clone(), trace));
                                     break 'chunk_loop;
-                                } else {
+                                } else if res.refuted.len() < cap {
                                     res.refuted.push((tuple_idx, env.clone(), trace));
                                 }
                             }
@@ -666,11 +675,6 @@ fn evaluate_single_invariant_parallel(
     {
         return Err(e);
     }
-    let cap = match limit {
-        ViolationLimit::FirstOnly => 1,
-        ViolationLimit::UpTo(n) => n.max(1),
-        ViolationLimit::All => usize::MAX,
-    };
     let kept: Vec<(BTreeMap<String, EvalVal>, EvalTrace)> = all_refuted
         .into_iter()
         .take(cap)

@@ -51,31 +51,54 @@ fn p5_all_workspace_finding_code_emissions_are_registered_and_non_dynamic() {
     assert!(!rs_files.is_empty());
 
     let mut checked_literals = 0usize;
+    let mut checked_typed = 0usize;
     for path in &rs_files {
         let content = std::fs::read_to_string(path).expect("read rs");
         let lines: Vec<&str> = content.lines().collect();
-        for (idx, line) in lines.iter().enumerate() {
-            let trimmed = line.trim();
+        let mut idx = 0usize;
+        while idx < lines.len() {
+            let trimmed = lines[idx].trim();
             if trimmed.starts_with("//") {
+                idx += 1;
                 continue;
             }
-            // 直近 12 行以内に `Finding {`（または `FindingSpec {`）がある場合のみ `code:` を検査
+            // 直近 12 行以内に `Finding {` がある場合のみ `code:` を検査
             let lo = idx.saturating_sub(12);
             let in_finding = lines[lo..=idx].iter().any(|l| {
                 let lt = l.trim();
-                !lt.starts_with("//") && (lt.contains("Finding {") || lt.contains("FindingSpec {"))
+                !lt.starts_with("//") && lt.contains("Finding {")
             });
             if !in_finding || !trimmed.starts_with("code:") {
+                idx += 1;
                 continue;
             }
-            let rhs = trimmed.trim_start_matches("code:").trim();
+            // 改行折返しを含めてカンマ `,` まで式を結合する
+            let mut expr = trimmed.trim_start_matches("code:").trim().to_owned();
+            let mut cur = idx;
+            while !expr.contains(',') && cur + 1 < lines.len() {
+                cur += 1;
+                let cont = lines[cur].trim();
+                if !cont.starts_with("//") {
+                    if !expr.is_empty() {
+                        expr.push(' ');
+                    }
+                    expr.push_str(cont);
+                }
+            }
+            let expr_clean = expr.split(',').next().unwrap_or("").trim();
             assert!(
-                !rhs.starts_with("format!("),
-                "dynamic format! Finding.code forbidden at {}:{}: {trimmed}",
+                !expr_clean.is_empty(),
+                "empty Finding.code expression at {}:{}",
                 path.display(),
                 idx + 1
             );
-            if let Some(after_quote) = rhs.strip_prefix('"')
+            assert!(
+                !expr_clean.contains("format!("),
+                "dynamic format! Finding.code forbidden at {}:{}: {expr_clean}",
+                path.display(),
+                idx + 1
+            );
+            if let Some(after_quote) = expr_clean.strip_prefix('"')
                 && let Some((lit, _)) = after_quote.split_once('"')
             {
                 assert!(
@@ -85,12 +108,28 @@ fn p5_all_workspace_finding_code_emissions_are_registered_and_non_dynamic() {
                     idx + 1
                 );
                 checked_literals += 1;
+            } else {
+                // 非リテラル経路は型付き enum `.as_str()` または `SilenceReason::code()` のみ許可（fail-closed）
+                let is_typed = expr_clean.contains(".as_str()")
+                    || expr_clean.contains("reason.code()")
+                    || expr_clean.contains("DomainFindingCode::")
+                    || expr_clean.contains("UndeterminedCode::");
+                assert!(
+                    is_typed,
+                    "untyped non-literal Finding.code `{expr_clean}` at {}:{}",
+                    path.display(),
+                    idx + 1
+                );
+                checked_typed += 1;
             }
+            idx = cur + 1;
         }
     }
     assert!(
-        checked_literals >= 40,
-        "expected static workspace scan to verify >= 40 Finding.code literals, got {checked_literals}"
+        checked_literals + checked_typed >= 100,
+        "expected static workspace scan to verify >= 100 Finding.code emissions, got {} literals + {} typed",
+        checked_literals,
+        checked_typed
     );
 }
 
@@ -311,7 +350,33 @@ fn p14_verify_enumerates_50_by_default_supports_max_all_and_parallel_determinism
         );
     }
 
-    // 3. 不正値・競合フラグは usage (exit 64) で拒否
+    // 3. 重複 `--target`（短縮名＋完全修飾名を含む）でも 1 回のみ評価され、件数・打ち切りが矛盾しないこと
+    for jobs in [1usize, 4] {
+        let (env_dup, ev_dup) = compile_and_run_verify_with_jobs(
+            &ctx70,
+            &VerifyRequest {
+                snapshot: Some("s0".to_owned()),
+                targets: vec![
+                    "positive".to_owned(),
+                    "MultiLaw.positive".to_owned(),
+                    "MultiLaw.positive".to_owned(),
+                ],
+                ..VerifyRequest::default()
+            },
+            jobs,
+        )
+        .unwrap();
+        assert_eq!(env_dup.findings.len(), 50);
+        assert!(env_dup.summary.contains("50 of 70"));
+        let vv_dup = ev_dup.certificates["verify_violations"]
+            .as_obj("vv_dup")
+            .unwrap();
+        assert_eq!(vv_dup.get("reported_violations"), Some(&WireJson::Nat(50)));
+        assert_eq!(vv_dup.get("total_violations"), Some(&WireJson::Nat(70)));
+        assert_eq!(vv_dup.get("truncated"), Some(&WireJson::Bool(true)));
+    }
+
+    // 4. 不正値・競合フラグは usage (exit 64) で拒否
     assert!(
         compile_and_run_verify_with_jobs(
             &ctx70,

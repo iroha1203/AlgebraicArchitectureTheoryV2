@@ -28,7 +28,8 @@ use crate::verify::safe_scheme::run_verify_safe_scheme;
 use archsig_eval::{
     DEFAULT_MAX_VIOLATIONS, EvalError, EvalResult, EvalVal, InvariantEvalOutcome, InvariantStatus,
     VerifyEvalOptions, ViolationLimit, evaluate_invariants_with_limit, evaluate_view,
-    extract_overlay_from_handle, format_ir_value, resolve_target_snapshot, slot_key_to_ir_type,
+    extract_overlay_from_handle, format_ir_value, resolve_invariant, resolve_target_snapshot,
+    slot_key_to_ir_type,
 };
 use archsig_ir::store::{HandleRef, load_handle_checked};
 use archsig_ir::{
@@ -236,7 +237,23 @@ pub fn compile_and_run_verify_with_jobs(
             .map(|i| i.qname.clone())
             .collect()
     } else {
-        req.targets.clone()
+        let mut deduped = Vec::with_capacity(req.targets.len());
+        let mut seen = std::collections::BTreeSet::new();
+        for t in &req.targets {
+            let inv = resolve_invariant(ctx.ir, t).map_err(eval_err_to_ir)?;
+            if seen.insert(inv.qname.clone()) {
+                deduped.push(inv.qname.clone());
+            }
+        }
+        deduped
+    };
+    let opts = VerifyEvalOptions {
+        targets: if req.targets.is_empty() {
+            Vec::new()
+        } else {
+            target_names.clone()
+        },
+        ..opts
     };
 
     let eval_raw: EvalResult<Vec<InvariantEvalOutcome>> = if jobs <= 1 || target_names.is_empty() {

@@ -821,7 +821,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
         let (code, sev, title) = match &anc.status {
             AnchorStatus::Fresh => continue,
             AnchorStatus::Unlocked => (
-                "unlocked_anchor",
+                archsig_ir::DomainFindingCode::UnlockedAnchor,
                 Severity::Warning,
                 format!("unlocked anchor `{}:{}`", anc.path, anc.range_label),
             ),
@@ -830,7 +830,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
                 new_end_line,
                 ..
             } => (
-                "line_shifted",
+                archsig_ir::DomainFindingCode::LineShifted,
                 Severity::Blocking,
                 format!(
                     "anchor `{}:{}` shifted to {new_start_line}-{new_end_line}",
@@ -838,12 +838,12 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
                 ),
             ),
             AnchorStatus::StaleContent { .. } => (
-                "stale_content",
+                archsig_ir::DomainFindingCode::StaleContent,
                 Severity::Blocking,
                 format!("anchor `{}:{}` content drifted", anc.path, anc.range_label),
             ),
             AnchorStatus::MissingFile => (
-                "missing_file",
+                archsig_ir::DomainFindingCode::MissingFile,
                 Severity::Blocking,
                 format!("anchored file `{}` missing", anc.path),
             ),
@@ -852,7 +852,7 @@ fn lock_report_findings(rep: &archsig_lang::lock::LockCheckReport) -> Vec<Findin
             id: format!("lock.anchor.{i}"),
             kind: FindingKind::Violation,
             severity: sev,
-            code: code.to_owned(),
+            code: code.as_str().to_owned(),
             title,
             detail: archsig_ir::finding_detail::anchor_drift_detail(
                 &anc.path,
