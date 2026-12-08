@@ -510,16 +510,14 @@ fn find_shortest_distinguishing_word(
     rhs: usize,
     limits: &ShigureLimits,
 ) -> Result<Vec<String>, AlgebraError> {
-    let total_n = bot + 1;
     let total_obs = |s: usize| -> Option<&str> { (s < bot).then(|| sys.obs[s].as_str()) };
     if total_obs(lhs) != total_obs(rhs) {
         return Ok(Vec::new());
     }
+    type BfsParentMap = BTreeMap<(usize, usize), Option<(usize, usize, usize)>>;
     let mut queue = VecDeque::new();
-    let mut visited = vec![false; total_n * total_n];
-    let mut parent: Vec<Option<(usize, usize, usize)>> = vec![None; total_n * total_n];
-    let start = lhs * total_n + rhs;
-    visited[start] = true;
+    let mut visited: BfsParentMap = BTreeMap::new();
+    visited.insert((lhs, rhs), None);
     queue.push_back((lhs, rhs));
 
     let mut steps = 0usize;
@@ -540,14 +538,12 @@ fn find_shortest_distinguishing_word(
             }
             let na = t[a];
             let nb = t[b];
-            let idx = na * total_n + nb;
-            if !visited[idx] {
-                visited[idx] = true;
-                parent[idx] = Some((a, b, oi));
+            if let std::collections::btree_map::Entry::Vacant(e) = visited.entry((na, nb)) {
+                e.insert(Some((a, b, oi)));
                 if total_obs(na) != total_obs(nb) {
                     let mut word = Vec::new();
                     let mut cur = (na, nb);
-                    while let Some((pa, pb, p_oi)) = parent[cur.0 * total_n + cur.1] {
+                    while let Some(Some((pa, pb, p_oi))) = visited.get(&cur).copied() {
                         word.push(sys.ops[p_oi].name.clone());
                         cur = (pa, pb);
                     }

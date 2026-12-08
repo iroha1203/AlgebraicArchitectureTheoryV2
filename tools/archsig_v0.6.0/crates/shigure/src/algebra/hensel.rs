@@ -1,6 +1,6 @@
 //! 付録 C.9 補題 C.12：Hensel 素数冪局所反証および Newton 単純根復元（`Z` / `Q` 厳密検算付き）。
 
-use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
+use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use crate::algebra::poly::{AlgebraError, Poly};
 use crate::algebra::scalar::{FpElem, Rat};
 use crate::algebra::syzygy::jacobian_polys;
@@ -436,10 +436,18 @@ pub fn try_hensel_newton_root_z(
         if pow_p_n as usize > enum_cap {
             continue;
         }
-        if let Some(w) = newton_lift_p_adic(eqs_z, &jac_z, num_vars, p, limits, |cand, m_pk| {
-            let centered: Vec<BigInt> = cand.iter().map(|v| balanced_mod(v, m_pk)).collect();
-            verify_z_point(eqs_z, invs_z, &centered).then_some(centered)
-        })? {
+        if let Some(w) = newton_lift_p_adic(
+            eqs_z,
+            invs_z,
+            &jac_z,
+            num_vars,
+            p,
+            limits,
+            |cand, m_pk| {
+                let centered: Vec<BigInt> = cand.iter().map(|v| balanced_mod(v, m_pk)).collect();
+                verify_z_point(eqs_z, invs_z, &centered).then_some(centered)
+            },
+        )? {
             return Ok(Some(w));
         }
     }
@@ -484,7 +492,10 @@ pub fn try_hensel_newton_root_q(
     if eqs_q.len() < num_vars {
         return Ok(None);
     }
-    let eqs_z: Vec<Poly<BigInt>> = eqs_q.iter().map(clear_denominators_poly).collect();
+    let eqs_z: Vec<Poly<BigInt>> = eqs_q
+        .iter()
+        .map(|p| clear_denominators_poly(p, limits))
+        .collect::<Result<_, _>>()?;
     let jac_z = jacobian_polys(&eqs_z, num_vars)?;
     let enum_cap = limits.max_enum_points.min(2048);
 
@@ -496,18 +507,53 @@ pub fn try_hensel_newton_root_q(
         if pow_p_n as usize > enum_cap {
             continue;
         }
-        if let Some(w) = newton_lift_p_adic(&eqs_z, &jac_z, num_vars, p, limits, |cand, m_pk| {
-            let rats: Option<Vec<Rat>> = cand
-                .iter()
-                .map(|v| wang_rational_reconstruct(v, m_pk))
-                .collect();
-            let rats = rats?;
-            verify_q_point(eqs_q, invs_q, &rats).then_some(rats)
-        })? {
+        // `Q` 上の開条件 `g(x) != 0` には `Z` 単元条件 `g(x) ≡ ±1 (mod p)` が不要なため、
+        // 基底 `F_p`-根列挙には `&[]` を渡し、`verify_q_point(eqs_q, invs_q, &rats)` で厳密判定する。
+        if let Some(w) = newton_lift_p_adic(
+            &eqs_z,
+            &[],
+            &jac_z,
+            num_vars,
+            p,
+            limits,
+            |cand, m_pk| {
+                let rats: Option<Vec<Rat>> = cand
+                    .iter()
+                    .map(|v| wang_rational_reconstruct(v, m_pk))
+                    .collect();
+                let rats = rats?;
+                verify_q_point(eqs_q, invs_q, &rats).then_some(rats)
+            },
+        )? {
             return Ok(Some(w));
         }
     }
     Ok(None)
+}
+
+fn select_independent_rows_q(
+    jac: &[Vec<Poly<Rat>>],
+    num_vars: usize,
+    pt: &[Rat],
+    limits: &ShigureLimits,
+) -> Result<Option<Vec<usize>>, AlgebraError> {
+    let m = jac.len();
+    if m < num_vars {
+        return Ok(None);
+    }
+    if m == num_vars {
+        return Ok(Some((0..num_vars).collect()));
+    }
+    let mut jt = vec![vec![Rat::zero(); m]; num_vars];
+    for (r_idx, row_polys) in jac.iter().enumerate() {
+        for (c_idx, jp) in row_polys.iter().enumerate() {
+            let jv = jp.eval_at(pt)?;
+            limits.check_rat_bits(&jv, "hensel_q_row_select")?;
+            jt[c_idx][r_idx] = jv;
+        }
+    }
+    let rref = rref_field(&jt, m, &Rat::zero())?;
+    Ok((rref.pivot_cols.len() == num_vars).then_some(rref.pivot_cols))
 }
 
 fn try_q_newton_from_hint(
@@ -521,7 +567,9 @@ fn try_q_newton_from_hint(
         return Ok(None);
     }
     let jac = jacobian_polys(eqs_q, num_vars)?;
-    let sub_rows: Vec<usize> = (0..num_vars).collect();
+    let Some(sub_rows) = select_independent_rows_q(&jac, num_vars, hint, limits)? else {
+        return Ok(None);
+    };
     let mut cur = hint.to_vec();
     for step in 1..=6 {
         crate::control::check_cancelled("hensel_q_hint")?;
@@ -585,8 +633,49 @@ fn q_newton_step(
     }
 }
 
+type FpSubJacobian = (Vec<Vec<FpElem>>, Vec<usize>);
+
+fn select_independent_rows_fp(
+    jac_z: &[Vec<Poly<BigInt>>],
+    num_vars: usize,
+    bar_a: &[BigInt],
+    p_u: &BigUint,
+    zero_fp: &FpElem,
+) -> Result<Option<FpSubJacobian>, AlgebraError> {
+    let m = jac_z.len();
+    if m < num_vars {
+        return Ok(None);
+    }
+    let mut all_rows = Vec::with_capacity(m);
+    for row_polys in jac_z {
+        let mut row = Vec::with_capacity(num_vars);
+        for jp in row_polys {
+            let v = jp.eval_at(bar_a)?;
+            row.push(FpElem::from_checked_prime(v, p_u.clone()));
+        }
+        all_rows.push(row);
+    }
+    if m == num_vars {
+        return Ok(Some((all_rows, (0..num_vars).collect())));
+    }
+    let mut jt = vec![vec![zero_fp.clone(); m]; num_vars];
+    for (r_idx, row) in all_rows.iter().enumerate() {
+        for (c_idx, val) in row.iter().enumerate() {
+            jt[c_idx][r_idx] = val.clone();
+        }
+    }
+    let rref = rref_field(&jt, m, zero_fp)?;
+    if rref.pivot_cols.len() != num_vars {
+        return Ok(None);
+    }
+    let sub_rows = rref.pivot_cols;
+    let j0_fp = sub_rows.iter().map(|&r| all_rows[r].clone()).collect();
+    Ok(Some((j0_fp, sub_rows)))
+}
+
 fn newton_lift_p_adic<T, F>(
     eqs_z: &[Poly<BigInt>],
+    invs_z: &[Poly<BigInt>],
     jac_z: &[Vec<Poly<BigInt>>],
     num_vars: usize,
     p: u64,
@@ -609,26 +698,21 @@ where
         p,
         &p_big,
         eqs_z,
-        &[],
+        invs_z,
         64,
         &mut coord,
         &mut base_roots,
     )?;
 
-    let sub_rows: Vec<usize> = (0..num_vars).collect();
     for bar_a in base_roots {
-        // J_sub(bar_a) が mod p で可逆（単純根）か判定し初期逆行列 B_0 を構成する。
+        // J_sub(bar_a) が mod p で可逆（単純根）か判定し初期逆行列 B_0 を構成する（過剰決定系では独立行を選択）。
+        let Some((j0_fp, sub_rows)) =
+            select_independent_rows_fp(jac_z, num_vars, &bar_a, &p_u, &zero_fp)?
+        else {
+            continue;
+        };
         let mut j_inv_0: Vec<Vec<BigInt>> = vec![vec![BigInt::zero(); num_vars]; num_vars];
         let mut invertible = true;
-        let mut j0_fp = Vec::with_capacity(num_vars);
-        for &r_idx in &sub_rows {
-            let mut row = Vec::with_capacity(num_vars);
-            for jp in &jac_z[r_idx] {
-                let v = jp.eval_at(&bar_a)?;
-                row.push(FpElem::from_checked_prime(v, p_u.clone()));
-            }
-            j0_fp.push(row);
-        }
         for col in 0..num_vars {
             let mut e_col = vec![zero_fp.clone(); num_vars];
             e_col[col] = FpElem::from_checked_prime(BigInt::one(), p_u.clone());
@@ -751,17 +835,22 @@ fn balanced_mod(v: &BigInt, m: &BigInt) -> BigInt {
     if &r * BigInt::from(2) > *m { r - m } else { r }
 }
 
-fn clear_denominators_poly(p: &Poly<Rat>) -> Poly<BigInt> {
+fn clear_denominators_poly(
+    p: &Poly<Rat>,
+    limits: &ShigureLimits,
+) -> Result<Poly<BigInt>, AlgebraError> {
     let mut lcm = BigInt::one();
     for c in p.terms().values() {
         lcm = lcm.lcm(c.den());
+        limits.check_bigint_bits(&lcm, "hensel_clear_den_lcm")?;
     }
     let mut out = Poly::zero(p.num_vars(), BigInt::zero());
     for (m, c) in p.terms() {
         let scaled = (c.num() * (&lcm / c.den())).clone();
+        limits.check_bigint_bits(&scaled, "hensel_clear_den_coeff")?;
         out.add_term(m.clone(), scaled);
     }
-    out
+    Ok(out)
 }
 
 fn map_poly_coeff<A, B, F>(p: &Poly<A>, zero_b: B, mut f: F) -> Poly<B>

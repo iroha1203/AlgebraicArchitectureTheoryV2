@@ -2,7 +2,10 @@
 //! 指定将来要求の 1 次持ち上げ障害 $[J_t \tau] \in \operatorname{coker} J_z$・Fitting イデアル滑らかチャート・表示変化診断。
 
 use super::multi_lift::map_algebra_err;
-use super::multi_lift_triple::{eval_jacobian_at, eval_syzygy_dual_dim};
+use super::multi_lift_triple::{
+    build_jacobian_polys, eval_jacobian_polys, eval_syzygy_dual_dim_from_gens,
+    precompute_syzygy_gens,
+};
 use crate::algebra::MonomialOrder;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use crate::algebra::poly::Poly;
@@ -230,6 +233,18 @@ where
         MathClause::AatCh12Thm12Dot21,
     ));
 
+    struct TcPrecomp<C: RingCoeff> {
+        name: String,
+        new_polys: Vec<Poly<C>>,
+        new_jac: Vec<Vec<Poly<C>>>,
+        new_syz: Vec<Vec<Poly<C>>>,
+        ideals_globally_equal: bool,
+    }
+
+    let j_full_polys = build_jacobian_polys(&polys, total_vars)?;
+    let mut old_syz_cache: Option<Vec<Vec<Poly<C>>>> = None;
+    let mut tc_cache: Option<Vec<TcPrecomp<C>>> = None;
+
     let mut candidate_entries = Vec::with_capacity(spec.candidates.len());
     let mut all_verified = true;
 
@@ -252,7 +267,7 @@ where
             base_residuals.push(val.to_string());
         }
 
-        let j_full = eval_jacobian_at(&polys, &full_pt, total_vars)?;
+        let j_full = eval_jacobian_polys(&j_full_polys, &full_pt, total_vars)?;
         let j_t: Vec<Vec<C>> = j_full.iter().map(|row| row[..n_req].to_vec()).collect();
         let j_z: Vec<Vec<C>> = j_full.iter().map(|row| row[n_req..].to_vec()).collect();
 
@@ -378,7 +393,48 @@ where
         // theory_comparison (命題 12.23)
         let mut theory_comparisons = Vec::with_capacity(tc_polys.len());
         if !tc_polys.is_empty() && base_point_valid {
-            let e_old_dim = eval_syzygy_dual_dim(&polys, &full_pt, &vars, zero_c, limits)?;
+            if old_syz_cache.is_none() {
+                old_syz_cache = Some(precompute_syzygy_gens(&polys, &vars, limits)?);
+            }
+            if tc_cache.is_none() {
+                let mut items = Vec::with_capacity(tc_polys.len());
+                for (tc_name, extra_polys, new_polys) in &tc_polys {
+                    let new_jac = build_jacobian_polys(new_polys, total_vars)?;
+                    let new_syz = precompute_syzygy_gens(new_polys, &vars, limits)?;
+                    let mut ideals_globally_equal = true;
+                    for ep in extra_polys {
+                        if polys.is_empty() {
+                            if !ep.is_zero() {
+                                ideals_globally_equal = false;
+                                break;
+                            }
+                        } else if ideal_membership_field_with_limits(
+                            ep,
+                            &polys,
+                            &vars,
+                            MonomialOrder::Grevlex,
+                            limits,
+                        )
+                        .map_err(map_algebra_err)?
+                        .is_none()
+                        {
+                            ideals_globally_equal = false;
+                            break;
+                        }
+                    }
+                    items.push(TcPrecomp {
+                        name: tc_name.clone(),
+                        new_polys: new_polys.clone(),
+                        new_jac,
+                        new_syz,
+                        ideals_globally_equal,
+                    });
+                }
+                tc_cache = Some(items);
+            }
+            let old_syz = old_syz_cache.as_deref().unwrap_or(&[]);
+            let tc_items = tc_cache.as_deref().unwrap_or(&[]);
+            let e_old_dim = eval_syzygy_dual_dim_from_gens(&polys, old_syz, &full_pt, zero_c)?;
             let rref_old = rref_field(&j_full, total_vars, zero_c).map_err(map_algebra_err)?;
             let old_tangent_sol = solve_affine_field(&j_full, &zero_r, total_vars, zero_c)
                 .map_err(map_algebra_err)?;
@@ -389,14 +445,16 @@ where
             let old_tangent_dim = old_t_basis.len();
             let old_obstruction_dim = e_old_dim.saturating_sub(rref_old.rank);
 
-            for (tc_name, extra_polys, new_polys) in &tc_polys {
-                let new_valid = new_polys
+            for tc in tc_items {
+                let new_valid = tc
+                    .new_polys
                     .iter()
                     .all(|p| p.eval_at(&full_pt).is_ok_and(|v| v.coeff_is_zero()));
-                let r_new = new_polys.len();
+                let r_new = tc.new_polys.len();
                 let zero_r_new = vec![zero_c.zero_like(); r_new];
-                let e_new_dim = eval_syzygy_dual_dim(new_polys, &full_pt, &vars, zero_c, limits)?;
-                let j_new = eval_jacobian_at(new_polys, &full_pt, total_vars)?;
+                let e_new_dim =
+                    eval_syzygy_dual_dim_from_gens(&tc.new_polys, &tc.new_syz, &full_pt, zero_c)?;
+                let j_new = eval_jacobian_polys(&tc.new_jac, &full_pt, total_vars)?;
                 let rref_new = rref_field(&j_new, total_vars, zero_c).map_err(map_algebra_err)?;
                 let new_tangent_sol = solve_affine_field(&j_new, &zero_r_new, total_vars, zero_c)
                     .map_err(map_algebra_err)?;
@@ -438,27 +496,7 @@ where
                 let tangent_map_surjective = new_valid && old_tangent_dim == new_tangent_dim;
                 let first_order_invariants_match =
                     tangent_map_surjective && old_obstruction_dim == new_obstruction_dim;
-                let mut ideals_globally_equal = true;
-                for ep in extra_polys {
-                    if polys.is_empty() {
-                        if !ep.is_zero() {
-                            ideals_globally_equal = false;
-                            break;
-                        }
-                    } else if ideal_membership_field_with_limits(
-                        ep,
-                        &polys,
-                        &vars,
-                        MonomialOrder::Grevlex,
-                        limits,
-                    )
-                    .map_err(map_algebra_err)?
-                    .is_none()
-                    {
-                        ideals_globally_equal = false;
-                        break;
-                    }
-                }
+                let ideals_globally_equal = tc.ideals_globally_equal;
                 // 命題 12.23 は必要条件のみを与えるため、大域イデアル一致時のみ Some(true)、
                 // 1次不変量不一致時のみ Some(false)、1次一致だが大域イデアル不一致時は None とする。
                 let presentation_equivalent = if new_valid && ideals_globally_equal {
@@ -469,7 +507,7 @@ where
                     None
                 };
                 theory_comparisons.push(TheoryComparisonEntry {
-                    name: tc_name.clone(),
+                    name: tc.name.clone(),
                     old_tangent_dim,
                     new_tangent_dim,
                     tangent_map_surjective,

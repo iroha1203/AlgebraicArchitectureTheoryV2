@@ -439,7 +439,11 @@ fn pollard_rho_factor(
     if n.is_even() {
         return Ok(BigUint::from(2u32));
     }
-    for c_val in [1u32, 3, 5, 7, 11, 13] {
+    let sq = n.sqrt();
+    if &(&sq * &sq) == n {
+        return Ok(sq);
+    }
+    for c_val in [1u32, 3, 5, 7, 11, 13, 17, 19, 23, 29] {
         let c = BigUint::from(c_val) % n;
         let mut x = BigUint::from(2u32) % n;
         let mut y = x.clone();
@@ -459,11 +463,14 @@ fn pollard_rho_factor(
             return Ok(d);
         }
     }
-    Err(factor_error_limit(*steps, limits))
+    Err(factor_error_limit(
+        (*steps).max(limits.max_prime_factor_steps),
+        limits,
+    ))
 }
 
 /// 正整数 $g_n$ を素数冪 $g_n = \prod p^\alpha$ へ厳密分解し、全素数性と積一致を検算する。
-pub(super) fn factor_prime_powers(
+pub(crate) fn factor_prime_powers(
     n_signed: &BigInt,
     limits: &ShigureLimits,
 ) -> Result<Vec<(BigUint, u32)>, SilenceReason> {
@@ -479,6 +486,11 @@ pub(super) fn factor_prime_powers(
     }
     let mut factors: Vec<BigUint> = Vec::new();
     let mut steps = 0usize;
+    let trial_cap = if limits.max_prime_factor_steps == 0 {
+        0
+    } else {
+        (limits.max_prime_factor_steps / 4).clamp(1, 10_000)
+    };
 
     while rem.is_even() {
         factors.push(BigUint::from(2u32));
@@ -488,10 +500,10 @@ pub(super) fn factor_prime_powers(
     let mut d = BigUint::from(3u32);
     let two = BigUint::from(2u32);
     while &d * &d <= rem {
-        steps += 1;
-        if steps > limits.max_prime_factor_steps {
+        if steps >= trial_cap {
             break;
         }
+        steps += 1;
         if (&rem % &d).is_zero() {
             factors.push(d.clone());
             rem /= &d;
@@ -508,6 +520,12 @@ pub(super) fn factor_prime_powers(
         if is_prime(&cur) {
             factors.push(cur);
         } else {
+            let sq = cur.sqrt();
+            if (&sq * &sq) == cur {
+                work.push(sq.clone());
+                work.push(sq);
+                continue;
+            }
             let split = pollard_rho_factor(&cur, &mut steps, limits)?;
             let other = &cur / &split;
             work.push(split);

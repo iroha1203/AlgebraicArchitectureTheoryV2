@@ -445,8 +445,7 @@ fn compute_tor1_coker_dim_fp(
             }
             dot *= sign;
             let q_val = &dot / scale;
-            let fe = FpElem::new(q_val, p.clone())
-                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
+            let fe = FpElem::from_checked_prime(q_val, p.clone());
             coords.push(fe);
         }
         Ok(coords)
@@ -486,10 +485,7 @@ fn cols_to_row_matrix_fp(
     for c in cols {
         let mut r = Vec::with_capacity(d);
         for x in c {
-            r.push(
-                FpElem::new(x.clone(), p.clone())
-                    .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?,
-            );
+            r.push(FpElem::from_checked_prime(x.clone(), p.clone()));
         }
         rows.push(r);
     }
@@ -646,8 +642,7 @@ fn apply_cols_fp(
     let mut out = vec![zero_fp.zero_like(); out_dim];
     for (j, fcol) in f_cols.iter().enumerate() {
         for r in 0..out_dim {
-            let fe = FpElem::new(fcol[r].clone(), p.clone())
-                .ok_or(AlgebraError::InvalidPrimeModulus { modulus: p.clone() })?;
+            let fe = FpElem::from_checked_prime(fcol[r].clone(), p.clone());
             out[r] = out[r].add_ref(&alpha[j].mul_ref(&fe));
         }
     }

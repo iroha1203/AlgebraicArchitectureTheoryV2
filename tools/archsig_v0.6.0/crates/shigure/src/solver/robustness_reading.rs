@@ -398,7 +398,11 @@ fn eval_fine_robust_constructible(
     let fine_sets = build_family_constructible_sets(&checked_fine, None)?;
     let no_fail_candidates = fine_sets.c_space.difference(&fine_sets.p_minus)?;
     if let Some(dc) = designated {
-        let pt: Vec<_> = dc.values.iter().map(ScalarVal::as_rat).collect();
+        let pt: Vec<_> = dc
+            .values
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<Vec<_>, _>>()?;
         no_fail_candidates.contains_point(&pt)
     } else {
         Ok(!no_fail_candidates.is_empty())

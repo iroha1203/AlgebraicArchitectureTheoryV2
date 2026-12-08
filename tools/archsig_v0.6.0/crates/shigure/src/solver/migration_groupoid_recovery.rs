@@ -7,7 +7,7 @@ use crate::ir::result::migration::{
     GroupoidCompositionEntry, GroupoidMorphismEntry, OptimalGroupoidResult,
 };
 use crate::solver::migration_tree_groupoid::{advance_tuple, verify_global_assignment};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn recover_and_verify_groupoid(
@@ -60,7 +60,7 @@ pub(super) fn recover_and_verify_groupoid(
             });
         }
     }
-    let mut state_objs = HashSet::new();
+    let mut state_objs = BTreeSet::new();
     for iso in &g.state_isos {
         state_objs.insert(iso.from.as_str());
         state_objs.insert(iso.to.as_str());
@@ -221,7 +221,7 @@ pub(super) fn recover_and_verify_groupoid(
                 });
             }
         }
-        let mut step_objs = HashSet::new();
+        let mut step_objs = BTreeSet::new();
         for m in &g.step_mors {
             step_objs.insert(m.from.as_str());
             step_objs.insert(m.to.as_str());

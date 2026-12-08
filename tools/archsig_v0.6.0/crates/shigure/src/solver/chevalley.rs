@@ -394,10 +394,10 @@ pub(crate) fn build_family_constructible_sets(
                     .iter()
                     .enumerate()
                     .map(|(i, v)| {
-                        Poly::var(u_vars.len(), i, Rat::zero())
-                            .sub(&Poly::constant(u_vars.len(), v.as_rat()))
+                        Ok(Poly::var(u_vars.len(), i, Rat::zero())
+                            .sub(&Poly::constant(u_vars.len(), v.as_rat()?)))
                     })
-                    .collect();
+                    .collect::<Result<_, SilenceReason>>()?;
                 eqs.extend(u_base_eqs.clone());
                 let st = ConstructibleSet::closed(u_vars.clone(), eqs)?;
                 acc = acc.union(&st)?;
@@ -438,10 +438,10 @@ pub(crate) fn build_family_constructible_sets(
                     .iter()
                     .enumerate()
                     .map(|(i, v)| {
-                        Poly::var(c_vars.len(), i, Rat::zero())
-                            .sub(&Poly::constant(c_vars.len(), v.as_rat()))
+                        Ok(Poly::var(c_vars.len(), i, Rat::zero())
+                            .sub(&Poly::constant(c_vars.len(), v.as_rat()?)))
                     })
-                    .collect();
+                    .collect::<Result<_, SilenceReason>>()?;
                 eqs.extend(c_base_eqs.clone());
                 acc = acc.union(&ConstructibleSet::closed(c_vars.clone(), eqs)?)?;
             }
@@ -670,7 +670,10 @@ fn finite_raw_pass_set(
     };
     for um in u_ms {
         let (u_vals, u_disp) = map_scalar_assignments(family.u_vars(), &um.assignments, domain)?;
-        let u_rats: Vec<Rat> = u_vals.iter().map(ScalarVal::as_rat).collect();
+        let u_rats: Vec<Rat> = u_vals
+            .iter()
+            .map(ScalarVal::as_rat)
+            .collect::<Result<_, _>>()?;
         if !seen_u_coords.insert(u_rats) {
             return Err(SilenceReason::ApplicabilityConditionNotMet {
                 condition: "raw_sequence_distinct_realization_coords".to_owned(),
@@ -691,14 +694,14 @@ fn finite_raw_pass_set(
             if w.passed {
                 let mut eqs: Vec<Poly<Rat>> = (0..u_len)
                     .map(|i| {
-                        Poly::var(uc_vars.len(), i, Rat::zero())
-                            .sub(&Poly::constant(uc_vars.len(), u_vals[i].as_rat()))
+                        Ok(Poly::var(uc_vars.len(), i, Rat::zero())
+                            .sub(&Poly::constant(uc_vars.len(), u_vals[i].as_rat()?)))
                     })
-                    .collect();
+                    .collect::<Result<_, SilenceReason>>()?;
                 for (j, cv) in cand.values.iter().enumerate() {
                     eqs.push(
                         Poly::var(uc_vars.len(), u_len + j, Rat::zero())
-                            .sub(&Poly::constant(uc_vars.len(), cv.as_rat())),
+                            .sub(&Poly::constant(uc_vars.len(), cv.as_rat()?)),
                     );
                 }
                 acc = acc.union(&ConstructibleSet::closed(uc_vars.clone(), eqs)?)?;
@@ -780,7 +783,11 @@ fn resolve_designated_candidate(
         return Ok((None, None));
     };
     let cand = resolve_candidate_selector(family, sel)?;
-    let pt: Vec<Rat> = cand.values.iter().map(ScalarVal::as_rat).collect();
+    let pt: Vec<Rat> = cand
+        .values
+        .iter()
+        .map(ScalarVal::as_rat)
+        .collect::<Result<_, _>>()?;
     let cls = if sets.robust_all_pass.contains_point(&pt)? {
         "robust_all_pass"
     } else if sets.all_fail.contains_point(&pt)? {
@@ -867,9 +874,10 @@ pub(crate) fn slice_set_at_c(
     u_vars: &VarOrder,
 ) -> Result<ConstructibleSet, SilenceReason> {
     let n_u = u_vars.len();
-    let fixed: BTreeMap<usize, Rat> = (0..c_vars.len())
-        .map(|j| (n_u + j, cand.values[j].as_rat()))
-        .collect();
+    let mut fixed: BTreeMap<usize, Rat> = BTreeMap::new();
+    for j in 0..c_vars.len() {
+        fixed.insert(n_u + j, cand.values[j].as_rat()?);
+    }
     let drop_tail = |p: &Poly<Rat>| -> Poly<Rat> {
         let sub = p.partial_eval(&fixed);
         let mut out = Poly::zero(n_u, Rat::zero());
