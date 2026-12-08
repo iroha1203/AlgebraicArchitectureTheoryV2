@@ -147,7 +147,10 @@ fn tla_ingest_allows_workspace_dir_under_separate_root_and_rejects_external_or_s
     assert!(updated_map.contains("tlc_log=.archsig/tla/run1/tlc.log"));
     let reloaded = load_workspace(&ws_path)?;
     let lrep = check_lock(&ws_path, &reloaded)?;
-    assert!(!lrep.has_drift_on_locked(), "unexpected lock drift: {lrep:?}");
+    assert!(
+        !lrep.has_drift_on_locked(),
+        "unexpected lock drift: {lrep:?}"
+    );
     Ok(())
 }
 

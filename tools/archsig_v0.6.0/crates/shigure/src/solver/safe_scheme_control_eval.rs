@@ -1,7 +1,7 @@
 //! 第24章 問題 24.8：有限制御区分多項式操作の多項式引き戻し展開・初期状態／双対プローブ評価・引数抽出。
 
 use super::safe_scheme::map_algebra_err;
-use super::safe_scheme_eval::{eval_dual_poly};
+use super::safe_scheme_eval::eval_dual_poly;
 use super::safe_scheme_field::{scalar_lit_to_fp, scalar_lit_to_rat};
 use super::safe_scheme_z::scalar_lit_to_z;
 use crate::algebra::MonomialOrder;
@@ -27,7 +27,11 @@ pub(super) struct PeelCandidates<C> {
 /// 有限制御判定核が利用する係数環演算の共通トレイト。
 pub(super) trait ControlDomainOps<C: RingCoeff> {
     fn zero_coeff(&self) -> C;
-    fn parse_expr(&self, expr: &PolyExpr, bindings: &ExprBindings) -> Result<Poly<C>, SilenceReason>;
+    fn parse_expr(
+        &self,
+        expr: &PolyExpr,
+        bindings: &ExprBindings,
+    ) -> Result<Poly<C>, SilenceReason>;
     fn lit_to_coeff(&self, lit: &ScalarLit) -> Result<C, SilenceReason>;
     fn peel_candidates(&self, deg: u64, max_enum_points: usize) -> PeelCandidates<C>;
 }
@@ -40,7 +44,10 @@ pub(super) struct FpDomainOps {
 }
 
 fn alternating_small_ints(deg: u64, limit: usize) -> Vec<i64> {
-    let want = usize::try_from(deg.saturating_add(1)).unwrap_or(limit).min(limit).max(1);
+    let want = usize::try_from(deg.saturating_add(1))
+        .unwrap_or(limit)
+        .min(limit)
+        .max(1);
     let mut out = Vec::with_capacity(want.min(limit));
     out.push(0);
     let mut k = 1i64;
@@ -59,7 +66,11 @@ impl ControlDomainOps<Rat> for QDomainOps {
         Rat::zero()
     }
 
-    fn parse_expr(&self, expr: &PolyExpr, bindings: &ExprBindings) -> Result<Poly<Rat>, SilenceReason> {
+    fn parse_expr(
+        &self,
+        expr: &PolyExpr,
+        bindings: &ExprBindings,
+    ) -> Result<Poly<Rat>, SilenceReason> {
         Poly::from_expr_q(expr, bindings).map_err(map_algebra_err)
     }
 
@@ -86,7 +97,11 @@ impl ControlDomainOps<BigInt> for ZDomainOps {
         BigInt::zero()
     }
 
-    fn parse_expr(&self, expr: &PolyExpr, bindings: &ExprBindings) -> Result<Poly<BigInt>, SilenceReason> {
+    fn parse_expr(
+        &self,
+        expr: &PolyExpr,
+        bindings: &ExprBindings,
+    ) -> Result<Poly<BigInt>, SilenceReason> {
         Poly::from_expr_z(expr, bindings).map_err(map_algebra_err)
     }
 
@@ -113,7 +128,11 @@ impl ControlDomainOps<FpElem> for FpDomainOps {
         self.zero_fp.clone()
     }
 
-    fn parse_expr(&self, expr: &PolyExpr, bindings: &ExprBindings) -> Result<Poly<FpElem>, SilenceReason> {
+    fn parse_expr(
+        &self,
+        expr: &PolyExpr,
+        bindings: &ExprBindings,
+    ) -> Result<Poly<FpElem>, SilenceReason> {
         Poly::from_expr_fp(expr, bindings, &self.modulus).map_err(map_algebra_err)
     }
 
@@ -291,8 +310,16 @@ fn compare_counterexample_key<C: RingCoeff>(
         .len()
         .cmp(&b.word.len())
         .then_with(|| {
-            let na: Vec<&str> = a.word.iter().map(|&i| transitions[i].name.as_str()).collect();
-            let nb: Vec<&str> = b.word.iter().map(|&i| transitions[i].name.as_str()).collect();
+            let na: Vec<&str> = a
+                .word
+                .iter()
+                .map(|&i| transitions[i].name.as_str())
+                .collect();
+            let nb: Vec<&str> = b
+                .word
+                .iter()
+                .map(|&i| transitions[i].name.as_str())
+                .collect();
             na.cmp(&nb)
         })
         .then_with(|| a.law_name.cmp(&b.law_name))
@@ -345,11 +372,20 @@ fn peel_witness_rec<C: RingCoeff, D: ControlDomainOps<C>>(
         let nonzero = !poly_c.is_zero() || poly_e.is_some_and(|e| !e.is_zero());
         return Ok(nonzero.then(|| acc.clone()));
     }
-    let deg = max_degree_of_var(poly_c, v_idx)
-        .max(poly_e.map_or(0, |pe| max_degree_of_var(pe, v_idx)));
+    let deg =
+        max_degree_of_var(poly_c, v_idx).max(poly_e.map_or(0, |pe| max_degree_of_var(pe, v_idx)));
     if deg == 0 {
         acc.push(dom.zero_coeff());
-        let res = peel_witness_rec(v_idx + 1, total_args, poly_c, poly_e, dom, limits, eval_budget, acc);
+        let res = peel_witness_rec(
+            v_idx + 1,
+            total_args,
+            poly_c,
+            poly_e,
+            dom,
+            limits,
+            eval_budget,
+            acc,
+        );
         acc.pop();
         return res;
     }
@@ -533,9 +569,7 @@ pub(super) fn evaluate_control_initial_states<C: RingCoeff, D: ControlDomainOps<
             cur_loc = tr.to_idx;
         }
         let target_law = &loc_laws[worst.base_loc_idx][worst.base_law_idx];
-        let res_poly = target_law
-            .substitute(&sym_state)
-            .map_err(map_algebra_err)?;
+        let res_poly = target_law.substitute(&sym_state).map_err(map_algebra_err)?;
         limits
             .check_poly(&res_poly, "safe_scheme_control_sym_res")
             .map_err(map_algebra_err)?;
@@ -628,9 +662,7 @@ fn eval_dual_poly_symbolic<C: RingCoeff>(
     limits
         .check_poly(&c0, "safe_scheme_control_dual_c0")
         .map_err(map_algebra_err)?;
-    let num_args = a_state
-        .first()
-        .map_or(arg_polys.len(), Poly::num_vars);
+    let num_args = a_state.first().map_or(arg_polys.len(), Poly::num_vars);
     let mut c1 = Poly::zero(num_args, expr.zero_coeff().clone());
     for (r, br) in b_state.iter().enumerate() {
         if br.is_zero() {
@@ -764,13 +796,7 @@ pub(super) fn evaluate_control_dual_states<C: RingCoeff, D: ControlDomainOps<C>>
             && cur_loc == worst.base_loc_idx
             && (!res_c.is_zero() || !res_e.is_zero())
         {
-            peel_nonzero_witness(
-                res_c.clone(),
-                Some(res_e.clone()),
-                total_args,
-                dom,
-                limits,
-            )?
+            peel_nonzero_witness(res_c.clone(), Some(res_e.clone()), total_args, dom, limits)?
         } else {
             None
         };

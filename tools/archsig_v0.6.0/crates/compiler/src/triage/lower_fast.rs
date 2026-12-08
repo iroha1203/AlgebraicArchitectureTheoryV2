@@ -31,7 +31,12 @@ pub(crate) fn build_triage_varying_coords(lc: &TriageLowerCtx<'_>) -> BTreeSet<S
     for coord in lc.covered_missing_coords {
         varying.insert(coord.clone());
     }
-    if let Some(cands) = lc.ir.candidate_family.candidates_by_snapshot.get(lc.snap_id) {
+    if let Some(cands) = lc
+        .ir
+        .candidate_family
+        .candidates_by_snapshot
+        .get(lc.snap_id)
+    {
         for c in cands {
             varying.insert(format!("{}.{}", c.subject, c.field));
         }
@@ -70,10 +75,11 @@ pub(crate) fn build_inv_varying_index(
             }
             if varying_coords.contains(&coord) && lc.coord_domains.contains_key(&coord) {
                 varying_subjects.insert(sid.clone());
-                varying_by_subject
-                    .entry(sid.clone())
-                    .or_default()
-                    .push((coord, sid.clone(), fname.clone()));
+                varying_by_subject.entry(sid.clone()).or_default().push((
+                    coord,
+                    sid.clone(),
+                    fname.clone(),
+                ));
             }
         }
     }

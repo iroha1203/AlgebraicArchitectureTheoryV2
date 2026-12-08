@@ -2,11 +2,11 @@
 
 mod common;
 
-use common::compile_inline;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{PlanObsMode, PlanObsRequest, compile_and_run_plan_obs};
 use archsig_ir::{SourceFreshness, Verdict, WireJson, WireJsonExt};
+use common::compile_inline;
 
 fn chevalley_region_is_empty(chev: &WireJson, field: &str) -> bool {
     let obj = chev.as_obj("chevalley").unwrap();

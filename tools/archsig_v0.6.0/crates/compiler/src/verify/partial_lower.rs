@@ -37,8 +37,12 @@ pub(crate) enum EffectiveField<'a> {
 pub(crate) enum PartialSubjectPrep {
     VacuousTrue,
     AlreadyTrue,
-    AlreadyFalse { detail: String },
-    MissingInWhen { missing_slots: BTreeSet<SlotKey> },
+    AlreadyFalse {
+        detail: String,
+    },
+    MissingInWhen {
+        missing_slots: BTreeSet<SlotKey>,
+    },
     Interrupted {
         signal: archsig_common::control::Signal,
         detail: String,
@@ -217,18 +221,14 @@ fn compile_subject_spec(
                     if let Some(EffectiveField::Missing { ty }) =
                         effective_field_state(snap_id, subj, fname, opts)
                     {
-                        let vals = match enumerate_domain_values(
-                            ctx.ir,
-                            snap_id,
-                            ty,
-                            Some(ctx.control),
-                        ) {
-                            Ok(v) => v,
-                            Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
-                                return Ok(PartialSubjectPrep::Interrupted { signal, detail });
-                            }
-                            Err(e) => return Err(e.to_string()),
-                        };
+                        let vals =
+                            match enumerate_domain_values(ctx.ir, snap_id, ty, Some(ctx.control)) {
+                                Ok(v) => v,
+                                Err(archsig_eval::EvalError::Interrupted { signal, detail }) => {
+                                    return Ok(PartialSubjectPrep::Interrupted { signal, detail });
+                                }
+                                Err(e) => return Err(e.to_string()),
+                            };
                         let sort_name = format!("{pname}_{fname}_sort");
                         let str_vals: Vec<String> = vals
                             .iter()
@@ -267,9 +267,7 @@ fn compile_subject_spec(
                 )) => {
                     return Ok(PartialSubjectPrep::Interrupted { signal, detail });
                 }
-                Ok(crate::partial_quantifier::QuantifierBuildOutcome::Unavailable) | Err(_) => {
-                    None
-                }
+                Ok(crate::partial_quantifier::QuantifierBuildOutcome::Unavailable) | Err(_) => None,
             };
             let open_domain = crate::verify::open_domain::build_partial_open_domain_spec(
                 ctx.ir, snap_id, inv, None,
@@ -371,13 +369,12 @@ fn compile_subject_spec(
                     poly_to_affine_row(p, &coord_names, &domain).map_err(|e| e.message())?;
                 eval_equations.push((format!("eval_{ei}"), coeffs, rhs));
             }
-            let affine_restriction =
-                crate::verify::open_domain::build_affine_restriction_spec(
-                    domain.clone(),
-                    coord_names.len(),
-                    &eval_equations,
-                    &record_rows,
-                );
+            let affine_restriction = crate::verify::open_domain::build_affine_restriction_spec(
+                domain.clone(),
+                coord_names.len(),
+                &eval_equations,
+                &record_rows,
+            );
             let open_domain = crate::verify::open_domain::build_partial_open_domain_spec(
                 ctx.ir,
                 snap_id,

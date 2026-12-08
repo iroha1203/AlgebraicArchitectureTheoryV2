@@ -26,11 +26,7 @@ impl Drop for RunContextGuard {
 }
 
 /// 指定した `ShigureLimits` と `Control` の両方を単一の TLS スコープへ設定して実行する。
-pub fn run_with_context<T>(
-    limits: &ShigureLimits,
-    control: &Control,
-    f: impl FnOnce() -> T,
-) -> T {
+pub fn run_with_context<T>(limits: &ShigureLimits, control: &Control, f: impl FnOnce() -> T) -> T {
     RUN_CONTEXT.with(|stack| {
         stack.borrow_mut().push(ShigureRunContext {
             limits: limits.clone(),

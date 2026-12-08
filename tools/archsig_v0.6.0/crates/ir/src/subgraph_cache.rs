@@ -27,7 +27,10 @@ impl SubgraphCacheKey {
     pub fn cache_digest_hex(&self) -> String {
         let wire = WireJson::obj([
             ("kind", WireJson::Str(self.kind.clone())),
-            ("subgraph_digest", WireJson::Str(self.subgraph_digest.clone())),
+            (
+                "subgraph_digest",
+                WireJson::Str(self.subgraph_digest.clone()),
+            ),
             ("limits_digest", WireJson::Str(self.limits_digest.clone())),
             ("solver_version", WireJson::Str(self.solver_version.clone())),
         ]);
@@ -59,7 +62,10 @@ pub fn save_subgraph_cache(
     let doc = WireJson::obj([
         ("key_digest", WireJson::Str(format!("sha256:{hex}"))),
         ("kind", WireJson::Str(key.kind.clone())),
-        ("subgraph_digest", WireJson::Str(key.subgraph_digest.clone())),
+        (
+            "subgraph_digest",
+            WireJson::Str(key.subgraph_digest.clone()),
+        ),
         ("solver_version", WireJson::Str(key.solver_version.clone())),
         ("payload", payload.clone()),
     ]);
@@ -91,10 +97,9 @@ pub fn load_subgraph_cache(state_dir: &Path, key: &SubgraphCacheKey) -> IrResult
         return Ok(None);
     };
     let expected_key = format!("sha256:{hex}");
-    let rec_key = req_field(obj, "key_digest", "SubgraphCacheEntry")
-        .and_then(|v| v.as_str("key_digest"));
-    let rec_kind =
-        req_field(obj, "kind", "SubgraphCacheEntry").and_then(|v| v.as_str("kind"));
+    let rec_key =
+        req_field(obj, "key_digest", "SubgraphCacheEntry").and_then(|v| v.as_str("key_digest"));
+    let rec_kind = req_field(obj, "kind", "SubgraphCacheEntry").and_then(|v| v.as_str("kind"));
     let rec_sub = req_field(obj, "subgraph_digest", "SubgraphCacheEntry")
         .and_then(|v| v.as_str("subgraph_digest"));
     let rec_ver = req_field(obj, "solver_version", "SubgraphCacheEntry")

@@ -2,13 +2,13 @@
 
 mod common;
 
-use common::compile_inline;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_plan_obs, compile_and_run_triage,
 };
 use archsig_ir::{BackendKind, NextAction, SourceFreshness, Verdict, WireJson, WireJsonExt};
+use common::compile_inline;
 use std::collections::BTreeMap;
 
 fn chevalley_region_non_empty(chev: &WireJson, field: &str) -> bool {

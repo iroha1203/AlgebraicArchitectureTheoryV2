@@ -13,7 +13,10 @@ pub fn compute_schema_digests(catalog: &CheckedSchemaCatalog) -> BTreeMap<String
     for name in &catalog.topo_order {
         let schema = &catalog.schemas[name];
         let canonical = render_canonical_schema(schema, catalog, &digests);
-        digests.insert(name.clone(), archsig_common::canonical::sha256_digest(canonical.as_bytes()));
+        digests.insert(
+            name.clone(),
+            archsig_common::canonical::sha256_digest(canonical.as_bytes()),
+        );
     }
     digests
 }

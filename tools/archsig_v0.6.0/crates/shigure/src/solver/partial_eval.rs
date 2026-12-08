@@ -4,8 +4,8 @@
 use crate::ir::change::PointDomain;
 use crate::ir::partial::{CheckedPartialTask, PartialRepresentation};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::occurrence_partial::PartialOutcomeDetail;
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::CoeffDomain;
 use crate::solver::partial_affine::analyze_affine_partial;
 use crate::solver::partial_completions::analyze_finite_partial;

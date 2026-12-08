@@ -10,11 +10,11 @@ use crate::algebra::hitting_set::{
 use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::visibility::{
     FalseMatchCounterexample, PatchVisibilityResult, UnresolvedVisibilityCounterexample,
     VisibilityCounterexample, VisibilityOutcomeDetail, WeightedCompletionEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::ir::visibility::{
     VisibilityAffineCandidateKind, VisibilityAffineCandidateSpec, VisibilityAffinePatchSpec,

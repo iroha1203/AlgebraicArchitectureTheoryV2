@@ -13,12 +13,12 @@ use crate::ir::presentation::{
     WordTranslation,
 };
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{
-    ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
-};
 use crate::ir::result::family_robustness::{
     ChevalleyOutcomeDetail, ChevalleyRegionSummary, CommonQuantifierResult,
     FiberNonEmptinessResult, ObservationOutcomeDetail, RobustnessOutcomeDetail,
+};
+use crate::ir::result::{
+    ApplicabilityCheck, ReevalCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
 use crate::ir::robustness::{
     CandidateSelector, CheckedChevalleyTask, CheckedRobustnessTask, ChevalleyTaskSpec,

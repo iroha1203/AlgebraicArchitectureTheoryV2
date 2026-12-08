@@ -11,8 +11,8 @@ use crate::algebra::{
 };
 use crate::ir::change::{NamedPoly, PointDomain};
 use crate::ir::provenance::SourceRef;
-use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::ir::result::family_robustness::RealizationWitness;
+use crate::ir::result::{EmptyWitness, SilenceReason};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::chevalley_sections::pick_rational_point_in_stratum;
 use crate::solver::context::{clear_denominators_to_z, display_polys};

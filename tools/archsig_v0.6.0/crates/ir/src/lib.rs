@@ -17,7 +17,12 @@ pub mod provenance;
 pub mod store;
 pub mod subgraph_cache;
 pub mod typed;
+pub mod typed_subst;
+pub mod typed_walk;
 
+pub use archsig_lang::check::archmap::{
+    CheckedBranch, CheckedBranchVal, DefaultSnapshotResolution,
+};
 pub use codes::{
     BackendKind, FindingKind, HumanGate, InterruptKind, ProofScopeKind, Severity, SourceFreshness,
     UndeterminedCode, Verdict, resolve_exit_code,
@@ -44,6 +49,12 @@ pub use overlay::{
 pub use provenance::{
     ProvenanceRef, SourceLocation, byte_span_to_line_range, provenance_to_location,
 };
+pub use store::{
+    CommandCacheKey, HandleRef, LoadedHandle, StoredHandle, compute_handle_id,
+    load_cached_response, load_evidence, load_handle, load_handle_checked, save_cached_response,
+    save_evidence, save_evidence_opts, save_handle, save_handle_opts, validate_handle_id,
+};
+pub use subgraph_cache::{SubgraphCacheKey, load_subgraph_cache, save_subgraph_cache};
 pub use typed::{
     BinaryOp, CoeffDomainStats, InvariantRole, IrChangeClause, IrCorrClause, IrExposeClause,
     IrMigrationClause, IrPostAssign, IrSymRule, IrWordStep, OriginKind, OriginMode, QuantKind,
@@ -51,10 +62,3 @@ pub use typed::{
     UnaryOp, collect_typed_coeff_stats, escape_canonical_str, format_resolved_type,
     format_typed_expr, visit_typed_expr,
 };
-pub use archsig_lang::check::archmap::{CheckedBranch, CheckedBranchVal, DefaultSnapshotResolution};
-pub use store::{
-    CommandCacheKey, HandleRef, LoadedHandle, StoredHandle, compute_handle_id,
-    load_cached_response, load_evidence, load_handle, load_handle_checked, save_cached_response,
-    save_evidence, save_evidence_opts, save_handle, save_handle_opts, validate_handle_id,
-};
-pub use subgraph_cache::{SubgraphCacheKey, load_subgraph_cache, save_subgraph_cache};

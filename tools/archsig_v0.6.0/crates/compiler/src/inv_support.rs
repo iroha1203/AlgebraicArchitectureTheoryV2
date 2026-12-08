@@ -1,303 +1,34 @@
 //! 型付きクロスエンティティ不変条件サポート解析および `expose` サポート収集。
 
-use crate::inv_subject_collect::collect_pat_bound_names;
 use crate::poly_lower::entity_or_arrow_qname;
 use archsig_ir::model::{IrExpose, IrSubject};
+use archsig_ir::typed_walk::{
+    ExprPolarity, PolarityMode, collect_free_var_polarities_memo, collect_pattern_bound_names,
+    expr_has_free_var_in, for_each_scoped_child,
+};
 use archsig_ir::{
     BinaryOp, IrExposeClause, IrInvariant, QuantKind, TypedExpr, TypedExprKind, TypedQuantDomain,
     UnifiedIr,
 };
 use archsig_lang::check::schema::ResolvedType;
-use std::collections::BTreeSet;
-
-fn expr_mentions_any_var(expr: &TypedExpr, vars: &BTreeSet<String>) -> bool {
-    if vars.is_empty() {
-        return false;
-    }
-    match &expr.kind {
-        TypedExprKind::Unit
-        | TypedExprKind::Bool(_)
-        | TypedExprKind::String(_)
-        | TypedExprKind::Int(_)
-        | TypedExprKind::Rat { .. }
-        | TypedExprKind::Fp { .. }
-        | TypedExprKind::None => false,
-        TypedExprKind::Var(v) => vars.contains(v),
-        TypedExprKind::Some(inner)
-        | TypedExprKind::Count(inner)
-        | TypedExprKind::Sum(inner)
-        | TypedExprKind::Rem { expr: inner, .. }
-        | TypedExprKind::TupleIndex { target: inner, .. }
-        | TypedExprKind::Pow { base: inner, .. }
-        | TypedExprKind::Unary { expr: inner, .. }
-        | TypedExprKind::FieldAccess { target: inner, .. }
-        | TypedExprKind::OwnedAll { owner: inner, .. } => expr_mentions_any_var(inner, vars),
-        TypedExprKind::Ctor { args, .. }
-        | TypedExprKind::Tuple(args)
-        | TypedExprKind::ListLit(args)
-        | TypedExprKind::SetLit(args)
-        | TypedExprKind::ViewCall { args, .. } => {
-            args.iter().any(|a| expr_mentions_any_var(a, vars))
-        }
-        TypedExprKind::FnCall { callee, args } => {
-            expr_mentions_any_var(callee, vars)
-                || args.iter().any(|a| expr_mentions_any_var(a, vars))
-        }
-        TypedExprKind::Index { target, index }
-        | TypedExprKind::Binary {
-            lhs: target,
-            rhs: index,
-            ..
-        } => expr_mentions_any_var(target, vars) || expr_mentions_any_var(index, vars),
-        TypedExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            expr_mentions_any_var(cond, vars)
-                || expr_mentions_any_var(then_branch, vars)
-                || expr_mentions_any_var(else_branch, vars)
-        }
-        TypedExprKind::Let { name, value, body } => {
-            if expr_mentions_any_var(value, vars) {
-                return true;
-            }
-            if vars.contains(name) {
-                let mut inner = vars.clone();
-                inner.remove(name);
-                expr_mentions_any_var(body, &inner)
-            } else {
-                expr_mentions_any_var(body, vars)
-            }
-        }
-        TypedExprKind::ListComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        }
-        | TypedExprKind::SetComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        } => {
-            if expr_mentions_any_var(iter, vars) {
-                return true;
-            }
-            let inner;
-            let scope = if vars.contains(var) {
-                inner = {
-                    let mut s = vars.clone();
-                    s.remove(var);
-                    s
-                };
-                &inner
-            } else {
-                vars
-            };
-            filter
-                .as_ref()
-                .is_some_and(|f| expr_mentions_any_var(f, scope))
-                || expr_mentions_any_var(elem, scope)
-        }
-        TypedExprKind::Match { scrutinee, arms } => {
-            if expr_mentions_any_var(scrutinee, vars) {
-                return true;
-            }
-            arms.iter().any(|arm| {
-                let mut bound = Vec::new();
-                collect_pat_bound_names(&arm.pattern, &mut bound);
-                let mut inner = vars.clone();
-                for b in &bound {
-                    inner.remove(b);
-                }
-                expr_mentions_any_var(&arm.body, &inner)
-            })
-        }
-        TypedExprKind::Quant {
-            var, domain, body, ..
-        } => {
-            let col_hit = match domain {
-                TypedQuantDomain::Type(_) => false,
-                TypedQuantDomain::Collection(col) => expr_mentions_any_var(col, vars),
-            };
-            if col_hit {
-                return true;
-            }
-            if vars.contains(var) {
-                let mut inner = vars.clone();
-                inner.remove(var);
-                expr_mentions_any_var(body, &inner)
-            } else {
-                expr_mentions_any_var(body, vars)
-            }
-        }
-    }
-}
+use std::collections::{BTreeMap, BTreeSet};
 
 fn expr_uses_var_non_positively(
     expr: &TypedExpr,
     target_var: &str,
     positive: bool,
     ir: &UnifiedIr,
-    view_stack: &mut Vec<String>,
+    view_memo: &mut BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 ) -> bool {
-    match &expr.kind {
-        TypedExprKind::Unit
-        | TypedExprKind::Bool(_)
-        | TypedExprKind::String(_)
-        | TypedExprKind::Int(_)
-        | TypedExprKind::Rat { .. }
-        | TypedExprKind::Fp { .. }
-        | TypedExprKind::None => false,
-        TypedExprKind::Var(v) => v == target_var && !positive,
-        TypedExprKind::Binary { op, lhs, rhs } => match op {
-            BinaryOp::And | BinaryOp::Or => {
-                expr_uses_var_non_positively(lhs, target_var, positive, ir, view_stack)
-                    || expr_uses_var_non_positively(rhs, target_var, positive, ir, view_stack)
-            }
-            BinaryOp::Implies => {
-                expr_uses_var_non_positively(lhs, target_var, false, ir, view_stack)
-                    || expr_uses_var_non_positively(rhs, target_var, positive, ir, view_stack)
-            }
-            _ => {
-                expr_uses_var_non_positively(lhs, target_var, false, ir, view_stack)
-                    || expr_uses_var_non_positively(rhs, target_var, false, ir, view_stack)
-            }
-        },
-        TypedExprKind::If {
-            cond,
-            then_branch,
-            else_branch,
-        } => {
-            expr_uses_var_non_positively(cond, target_var, false, ir, view_stack)
-                || expr_uses_var_non_positively(then_branch, target_var, positive, ir, view_stack)
-                || expr_uses_var_non_positively(else_branch, target_var, positive, ir, view_stack)
-        }
-        TypedExprKind::Match { scrutinee, arms } => {
-            if expr_uses_var_non_positively(scrutinee, target_var, false, ir, view_stack) {
-                return true;
-            }
-            arms.iter().any(|arm| {
-                let mut bound = Vec::new();
-                collect_pat_bound_names(&arm.pattern, &mut bound);
-                if bound.iter().any(|b| b == target_var) {
-                    false
-                } else {
-                    expr_uses_var_non_positively(&arm.body, target_var, positive, ir, view_stack)
-                }
-            })
-        }
-        TypedExprKind::Let { name, value, body } => {
-            let val_pos = positive
-                && !expr_uses_var_non_positively(body, name, positive, ir, view_stack);
-            if expr_uses_var_non_positively(value, target_var, val_pos, ir, view_stack) {
-                return true;
-            }
-            name != target_var
-                && expr_uses_var_non_positively(body, target_var, positive, ir, view_stack)
-        }
-        TypedExprKind::Quant {
-            kind,
-            var,
-            domain,
-            body,
-            ..
-        } => {
-            if let TypedQuantDomain::Collection(col) = domain
-                && expr_uses_var_non_positively(col, target_var, false, ir, view_stack)
-            {
-                return true;
-            }
-            let body_pos = positive && matches!(kind, QuantKind::Forall);
-            var != target_var
-                && expr_uses_var_non_positively(body, target_var, body_pos, ir, view_stack)
-        }
-        TypedExprKind::ViewCall { view_qname, args } => {
-            if view_stack.iter().any(|s| s == view_qname) {
-                let vset = BTreeSet::from([target_var.to_owned()]);
-                return args.iter().any(|a| expr_mentions_any_var(a, &vset));
-            }
-            let Some(view) = ir.visibility_cover.views.get(view_qname) else {
-                let vset = BTreeSet::from([target_var.to_owned()]);
-                return args.iter().any(|a| expr_mentions_any_var(a, &vset));
-            };
-            view_stack.push(view_qname.clone());
-            let mut non_pos = false;
-            for (idx, arg) in args.iter().enumerate() {
-                let arg_pos = view.params.get(idx).is_some_and(|(pname, _)| {
-                    positive
-                        && !expr_uses_var_non_positively(
-                            &view.body,
-                            pname,
-                            positive,
-                            ir,
-                            view_stack,
-                        )
-                });
-                if expr_uses_var_non_positively(arg, target_var, arg_pos, ir, view_stack) {
-                    non_pos = true;
-                    break;
-                }
-            }
-            view_stack.pop();
-            non_pos
-        }
-        TypedExprKind::Some(inner)
-        | TypedExprKind::Count(inner)
-        | TypedExprKind::Sum(inner)
-        | TypedExprKind::Rem { expr: inner, .. }
-        | TypedExprKind::TupleIndex { target: inner, .. }
-        | TypedExprKind::Pow { base: inner, .. }
-        | TypedExprKind::Unary { expr: inner, .. }
-        | TypedExprKind::FieldAccess { target: inner, .. }
-        | TypedExprKind::OwnedAll { owner: inner, .. } => {
-            expr_uses_var_non_positively(inner, target_var, false, ir, view_stack)
-        }
-        TypedExprKind::Ctor { args, .. }
-        | TypedExprKind::Tuple(args)
-        | TypedExprKind::ListLit(args)
-        | TypedExprKind::SetLit(args) => args
-            .iter()
-            .any(|a| expr_uses_var_non_positively(a, target_var, false, ir, view_stack)),
-        TypedExprKind::FnCall { callee, args } => {
-            expr_uses_var_non_positively(callee, target_var, false, ir, view_stack)
-                || args
-                    .iter()
-                    .any(|a| expr_uses_var_non_positively(a, target_var, false, ir, view_stack))
-        }
-        TypedExprKind::Index { target, index } => {
-            expr_uses_var_non_positively(target, target_var, false, ir, view_stack)
-                || expr_uses_var_non_positively(index, target_var, false, ir, view_stack)
-        }
-        TypedExprKind::ListComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        }
-        | TypedExprKind::SetComp {
-            elem,
-            var,
-            iter,
-            filter,
-            ..
-        } => {
-            if expr_uses_var_non_positively(iter, target_var, false, ir, view_stack) {
-                return true;
-            }
-            if var == target_var {
-                return false;
-            }
-            filter
-                .as_ref()
-                .is_some_and(|f| expr_uses_var_non_positively(f, target_var, false, ir, view_stack))
-                || expr_uses_var_non_positively(elem, target_var, false, ir, view_stack)
-        }
+    let pols = collect_free_var_polarities_memo(
+        expr,
+        &ir.visibility_cover.views,
+        PolarityMode::StrictPositiveForall,
+        view_memo,
+    );
+    match pols.get(target_var) {
+        None => false,
+        Some(p) => !positive || !p.is_strictly_positive(),
     }
 }
 
@@ -422,6 +153,7 @@ struct SupportWalkState<'a> {
     has_cyclic_view: bool,
     expansion_steps: usize,
     view_stack: Vec<String>,
+    view_memo: BTreeMap<(String, PolarityMode), BTreeMap<String, ExprPolarity>>,
 }
 
 const MAX_SUPPORT_VIEW_EXPANSIONS: usize = 1024;
@@ -435,25 +167,6 @@ impl<'a> SupportWalkState<'a> {
         direct_roots: &BTreeSet<String>,
     ) {
         match &expr.kind {
-            TypedExprKind::Unit
-            | TypedExprKind::Bool(_)
-            | TypedExprKind::String(_)
-            | TypedExprKind::Int(_)
-            | TypedExprKind::Rat { .. }
-            | TypedExprKind::Fp { .. }
-            | TypedExprKind::None
-            | TypedExprKind::Var(_) => {}
-            TypedExprKind::Some(inner)
-            | TypedExprKind::Count(inner)
-            | TypedExprKind::Sum(inner)
-            | TypedExprKind::Rem { expr: inner, .. }
-            | TypedExprKind::TupleIndex { target: inner, .. }
-            | TypedExprKind::Pow { base: inner, .. } => {
-                self.walk(inner, false, in_guard_cond, direct_roots);
-            }
-            TypedExprKind::Unary { expr: inner, .. } => {
-                self.walk(inner, false, in_guard_cond, direct_roots);
-            }
             TypedExprKind::FieldAccess {
                 target,
                 owner_type_qname,
@@ -486,20 +199,6 @@ impl<'a> SupportWalkState<'a> {
                 }
                 self.walk(owner, false, in_guard_cond, direct_roots);
             }
-            TypedExprKind::Ctor { args, .. }
-            | TypedExprKind::Tuple(args)
-            | TypedExprKind::ListLit(args)
-            | TypedExprKind::SetLit(args) => {
-                for a in args {
-                    self.walk(a, false, in_guard_cond, direct_roots);
-                }
-            }
-            TypedExprKind::FnCall { callee, args } => {
-                self.walk(callee, false, in_guard_cond, direct_roots);
-                for a in args {
-                    self.walk(a, false, in_guard_cond, direct_roots);
-                }
-            }
             TypedExprKind::ViewCall { view_qname, args } => {
                 for (idx, a) in args.iter().enumerate() {
                     let arg_pos = if positive
@@ -507,14 +206,12 @@ impl<'a> SupportWalkState<'a> {
                         && let Some(view) = self.ir.visibility_cover.views.get(view_qname)
                         && let Some((pname, _)) = view.params.get(idx)
                     {
-                        let mut vs = self.view_stack.clone();
-                        vs.push(view_qname.clone());
                         !expr_uses_var_non_positively(
                             &view.body,
                             pname,
                             positive,
                             self.ir,
-                            &mut vs,
+                            &mut self.view_memo,
                         )
                     } else {
                         false
@@ -546,46 +243,45 @@ impl<'a> SupportWalkState<'a> {
             }
             TypedExprKind::ListComp {
                 elem,
+                var,
                 iter,
                 filter,
                 ..
             }
             | TypedExprKind::SetComp {
                 elem,
+                var,
                 iter,
                 filter,
                 ..
             } => {
                 self.walk(iter, false, in_guard_cond, direct_roots);
+                let mut child_roots = direct_roots.clone();
+                child_roots.remove(var);
                 if let Some(f) = filter {
-                    let f_guard = in_guard_cond || expr_mentions_any_var(f, direct_roots);
-                    self.walk(f, false, f_guard, direct_roots);
+                    let f_guard = in_guard_cond || expr_has_free_var_in(f, &child_roots);
+                    self.walk(f, false, f_guard, &child_roots);
                 }
-                self.walk(elem, false, in_guard_cond, direct_roots);
+                self.walk(elem, false, in_guard_cond, &child_roots);
             }
-            TypedExprKind::Index { target, index } => {
-                self.walk(target, false, in_guard_cond, direct_roots);
-                self.walk(index, false, in_guard_cond, direct_roots);
+            TypedExprKind::Binary {
+                op: BinaryOp::Implies,
+                lhs,
+                rhs,
+            } => {
+                let lhs_guard = in_guard_cond || expr_has_free_var_in(lhs, direct_roots);
+                self.walk(lhs, false, lhs_guard, direct_roots);
+                self.walk(rhs, positive, in_guard_cond, direct_roots);
             }
-            TypedExprKind::Binary { op, lhs, rhs } => match op {
-                BinaryOp::And | BinaryOp::Or => {
-                    self.walk(lhs, positive, in_guard_cond, direct_roots);
-                    self.walk(rhs, positive, in_guard_cond, direct_roots);
-                }
-                BinaryOp::Implies => {
-                    let lhs_guard = in_guard_cond || expr_mentions_any_var(lhs, direct_roots);
-                    self.walk(lhs, false, lhs_guard, direct_roots);
-                    self.walk(rhs, positive, in_guard_cond, direct_roots);
-                }
-                _ => {
-                    self.walk(lhs, false, in_guard_cond, direct_roots);
-                    self.walk(rhs, false, in_guard_cond, direct_roots);
-                }
-            },
             TypedExprKind::Let { name, value, body } => {
-                let mut vs = self.view_stack.clone();
                 let val_pos = positive
-                    && !expr_uses_var_non_positively(body, name, positive, self.ir, &mut vs);
+                    && !expr_uses_var_non_positively(
+                        body,
+                        name,
+                        positive,
+                        self.ir,
+                        &mut self.view_memo,
+                    );
                 self.walk(value, val_pos, in_guard_cond, direct_roots);
                 let mut child_roots = direct_roots.clone();
                 if let TypedExprKind::Var(v) = &value.kind
@@ -602,18 +298,18 @@ impl<'a> SupportWalkState<'a> {
                 then_branch,
                 else_branch,
             } => {
-                let cond_guard = in_guard_cond || expr_mentions_any_var(cond, direct_roots);
+                let cond_guard = in_guard_cond || expr_has_free_var_in(cond, direct_roots);
                 self.walk(cond, false, cond_guard, direct_roots);
                 self.walk(then_branch, positive, in_guard_cond, direct_roots);
                 self.walk(else_branch, positive, in_guard_cond, direct_roots);
             }
             TypedExprKind::Match { scrutinee, arms } => {
-                let scr_guard = in_guard_cond || expr_mentions_any_var(scrutinee, direct_roots);
+                let scr_guard = in_guard_cond || expr_has_free_var_in(scrutinee, direct_roots);
                 self.walk(scrutinee, false, scr_guard, direct_roots);
                 for arm in arms {
                     let mut child_roots = direct_roots.clone();
                     let mut bound = Vec::new();
-                    collect_pat_bound_names(&arm.pattern, &mut bound);
+                    collect_pattern_bound_names(&arm.pattern, &mut bound);
                     for b in &bound {
                         child_roots.remove(b);
                     }
@@ -645,6 +341,28 @@ impl<'a> SupportWalkState<'a> {
                 let body_pos = positive && matches!(kind, QuantKind::Forall);
                 self.walk(body, body_pos, in_guard_cond, &child_roots);
             }
+            TypedExprKind::Binary {
+                op: BinaryOp::Eq | BinaryOp::NotEq,
+                lhs,
+                rhs,
+            } => {
+                self.walk(lhs, false, in_guard_cond, direct_roots);
+                self.walk(rhs, false, in_guard_cond, direct_roots);
+            }
+            _ => {
+                for_each_scoped_child(expr, &mut |child| {
+                    let child_pos = positive && child.rel_polarity.is_strictly_positive();
+                    if child.newly_bound.is_empty() {
+                        self.walk(child.expr, child_pos, in_guard_cond, direct_roots);
+                    } else {
+                        let mut child_roots = direct_roots.clone();
+                        for b in &child.newly_bound {
+                            child_roots.remove(b);
+                        }
+                        self.walk(child.expr, child_pos, in_guard_cond, &child_roots);
+                    }
+                });
+            }
         }
     }
 }
@@ -675,10 +393,11 @@ pub(crate) fn analyze_invariant_support(
         has_cyclic_view: false,
         expansion_steps: 0,
         view_stack: Vec::new(),
+        view_memo: BTreeMap::new(),
     };
     state.walk(&inv.body, true, false, &direct_roots);
     if let Some(w) = &inv.when_expr {
-        let w_guard = expr_mentions_any_var(w, &direct_roots);
+        let w_guard = expr_has_free_var_in(w, &direct_roots);
         state.walk(w, false, w_guard, &direct_roots);
     }
     let quant_pruning_safety = if !state.has_cyclic_view
@@ -719,6 +438,7 @@ pub(crate) fn analyze_expose_support(
         has_cyclic_view: false,
         expansion_steps: 0,
         view_stack: Vec::new(),
+        view_memo: BTreeMap::new(),
     };
     let empty_roots = BTreeSet::new();
     if let Some(w) = &exp.when_expr {
@@ -731,7 +451,8 @@ pub(crate) fn analyze_expose_support(
                     state.walk(e, false, false, &empty_roots);
                 }
             }
-            IrExposeClause::OptionalReads { expr, .. } | IrExposeClause::ObserveCost { expr, .. } => {
+            IrExposeClause::OptionalReads { expr, .. }
+            | IrExposeClause::ObserveCost { expr, .. } => {
                 state.walk(expr, false, false, &empty_roots);
             }
         }
@@ -795,6 +516,9 @@ archmap M using S {
         let inv = &ir.constraint_system.invariants["L.ex_coll_forall"];
         let using = ["S".to_owned()];
         let info = analyze_invariant_support(&ir, &using, inv);
-        assert_eq!(info.quant_pruning_safety, QuantPruningSafety::FullQuantDomain);
+        assert_eq!(
+            info.quant_pruning_safety,
+            QuantPruningSafety::FullQuantDomain
+        );
     }
 }

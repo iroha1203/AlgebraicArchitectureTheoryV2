@@ -5,8 +5,8 @@ use crate::ir::partial::{
     PartialRecordSpec, PartialTruth, PartialValue,
 };
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::ir::result::occurrence_partial::PartialLawEvalSummary;
+use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::solver::partial_kleene::{
     CompleteFiniteWorld, KleeneVal, build_partial_world_summary, eval_formula_complete,
     eval_law_kleene,

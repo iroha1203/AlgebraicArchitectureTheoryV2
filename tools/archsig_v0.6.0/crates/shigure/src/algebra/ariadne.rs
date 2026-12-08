@@ -262,7 +262,10 @@ pub fn eliminate_local_patch<C: FieldCoeff>(
     for (i, &v) in patch.var_indices.iter().enumerate() {
         if p_var_map.insert(v, i).is_some() {
             return Err(AlgebraError::OutOfScope {
-                detail: format!("duplicate variable index {v} in Ariadne patch `{}`", patch.patch_id),
+                detail: format!(
+                    "duplicate variable index {v} in Ariadne patch `{}`",
+                    patch.patch_id
+                ),
             });
         }
     }
@@ -406,13 +409,8 @@ pub fn eliminate_local_patch<C: FieldCoeff>(
     });
 
     // 4. 独立検算: D_i * s_i(col_l(D_i)) == col_l(D_i) かつ D_i * k == 0
-    let section_verified = verify_section_and_kernel(
-        &d_mat,
-        &e_mat,
-        &pivot_x_cols,
-        &kernel_basis,
-        zero,
-    );
+    let section_verified =
+        verify_section_and_kernel(&d_mat, &e_mat, &pivot_x_cols, &kernel_basis, zero);
 
     Ok(AriadneLocalSummary {
         patch_id: patch.patch_id.clone(),
@@ -526,8 +524,7 @@ pub fn build_ariadne_merge_tree(
                         outside.extend(vs.iter().copied());
                     }
                 }
-                let union_ij: BTreeSet<usize> =
-                    active[i].1.union(&active[j].1).copied().collect();
+                let union_ij: BTreeSet<usize> = active[i].1.union(&active[j].1).copied().collect();
                 let remaining_count = union_ij
                     .iter()
                     .filter(|v| outside.contains(v) || candidate_vars.contains(v))
@@ -592,13 +589,8 @@ pub fn synthesize_ariadne_with_tree<C: FieldCoeff>(
     limits: &ShigureLimits,
 ) -> Result<AriadneTreeResult<C>, AlgebraError> {
     let mut merge_summaries = Vec::new();
-    let (root_summary, depth) = eval_merge_node(
-        &tree,
-        &leaf_summaries,
-        &mut merge_summaries,
-        zero,
-        limits,
-    )?;
+    let (root_summary, depth) =
+        eval_merge_node(&tree, &leaf_summaries, &mut merge_summaries, zero, limits)?;
     Ok(AriadneTreeResult {
         tree,
         leaf_summaries,
@@ -667,7 +659,8 @@ pub fn synthesize_merge_children<C: FieldCoeff>(
         }
     }
     let all_vars: Vec<usize> = union_vars.into_iter().collect();
-    let var_pos: BTreeMap<usize, usize> = all_vars.iter().enumerate().map(|(i, &v)| (v, i)).collect();
+    let var_pos: BTreeMap<usize, usize> =
+        all_vars.iter().enumerate().map(|(i, &v)| (v, i)).collect();
 
     let mut combined_eqs = Vec::new();
     let mut child_inconsistent = false;
@@ -841,7 +834,9 @@ fn apply_rec_summary<C: RingCoeff>(
             summary.rec_const[xi].clone()
         };
         for (zi, &gz) in summary.public_vars.iter().enumerate() {
-            if gz < n_vars && !summary.rec_from_z[xi][zi].coeff_is_zero() && !values[gz].coeff_is_zero()
+            if gz < n_vars
+                && !summary.rec_from_z[xi][zi].coeff_is_zero()
+                && !values[gz].coeff_is_zero()
             {
                 acc = acc.add_ref(&summary.rec_from_z[xi][zi].mul_ref(&values[gz]));
             }

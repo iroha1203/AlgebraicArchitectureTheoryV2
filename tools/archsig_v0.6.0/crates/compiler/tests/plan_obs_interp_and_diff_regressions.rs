@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -10,6 +9,7 @@ use archsig_compiler::{
     compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
 };
 use archsig_ir::{BackendKind, SourceFreshness, Verdict};
+use common::{TempDir, compile_inline};
 use std::collections::BTreeMap;
 
 #[test]

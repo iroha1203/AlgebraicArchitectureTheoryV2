@@ -144,20 +144,32 @@ pub fn backend_reason(backend: BackendKind) -> &'static str {
     match backend {
         BackendKind::BasicEval => "スナップショット既知値上の基底環境で不変条件・view を直接評価",
         BackendKind::Partial => "欠測値を含む入力に対し三値論理および超評価で厳密下界を判定",
-        BackendKind::SafeScheme => "スキーム全語安全性（affine 安定化判定・非可換反例語探索）を適用",
+        BackendKind::SafeScheme => {
+            "スキーム全語安全性（affine 安定化判定・非可換反例語探索）を適用"
+        }
         BackendKind::OpenRepair => "公開境界固定・線形閉部分観測下の修復不能性を判定",
         BackendKind::FiniteRepair => "有限探索領域上の修復割当を全数評価して最小コスト解を探索",
         BackendKind::Snf => "Smith 標準形 (SNF) を用いて整数・有理数の線形制約系を厳密求解",
-        BackendKind::RationalHalfspace => "有理数線形等式と半空間制約を Fourier-Motzkin / Farkas 証明付きで求解",
-        BackendKind::ShigureSolve => "多項式・理想基底 (Gröbner / Rabinowitsch) による厳密代数修復探索を実行",
+        BackendKind::RationalHalfspace => {
+            "有理数線形等式と半空間制約を Fourier-Motzkin / Farkas 証明付きで求解"
+        }
+        BackendKind::ShigureSolve => {
+            "多項式・理想基底 (Gröbner / Rabinowitsch) による厳密代数修復探索を実行"
+        }
         BackendKind::Preservation => "設計不変条件・保存則の保存性を代数核へ変換して検証",
         BackendKind::Interaction => "不成立制約群から極小相互作用部分族 (MUS / 座標面支持) を抽出",
-        BackendKind::IntegerObstruction => "素数冪剰余上の局所障害および周期上界により整数非可解性を証明",
+        BackendKind::IntegerObstruction => {
+            "素数冪剰余上の局所障害および周期上界により整数非可解性を証明"
+        }
         BackendKind::Lift => "平方零拡大・syzygy 持ち上げ障害を計算して高次線形化不能性を診断",
         BackendKind::Artin => "普遍 Artin 試験で非線形障害が顕在化する最小次数を検出",
         BackendKind::RepairObs => "観測コスト・修復スコープ・パレート前線の多目的最適化を実行",
-        BackendKind::MultiLift => "将来要求スカラーパラメータに対する一次持ち上げ障害・接空間欠損を解析",
-        BackendKind::Assemble => "複数担当スナップショットの共有キー結合と操作自然性・全体 Law を統合検証",
+        BackendKind::MultiLift => {
+            "将来要求スカラーパラメータに対する一次持ち上げ障害・接空間欠損を解析"
+        }
+        BackendKind::Assemble => {
+            "複数担当スナップショットの共有キー結合と操作自然性・全体 Law を統合検証"
+        }
         BackendKind::AssembleMap => "担当間対応写像に基づき ArchMap スナップショットを整合合成",
         BackendKind::Localize => "並列 PR 変更の局所影響範囲と重なり領域を切り分け",
         BackendKind::Diagnose => "複数変更合流時の衝突・非整合要因を厳密診断",
@@ -176,7 +188,9 @@ pub fn backend_reason(backend: BackendKind) -> &'static str {
         BackendKind::Robustness => "解釈分岐族に対する頑健性（普遍性・指定候補・全環判定）を検証",
         BackendKind::Chevalley => "解釈分岐上の構成可能集合像・Chevalley 射影を厳密計算",
         BackendKind::Observations => "解釈分岐分離のための観測選択・適応決定木を計算",
-        BackendKind::HankelRealization => "入出力トレースの Hankel 行列から最小線形実現と分離語を導出",
+        BackendKind::HankelRealization => {
+            "入出力トレースの Hankel 行列から最小線形実現と分離語を導出"
+        }
         BackendKind::CheckFibers => "公開境界から見た観測ファイバー分離・隠れた差異の有無を検査",
         BackendKind::Revision => "前後スナップショット比較における無効化錐・SNF 再利用・退行を解析",
         BackendKind::TlaBridge => "有限範囲の TLA+ 仕様導出または TLC 実行ログの厳密還流を実行",

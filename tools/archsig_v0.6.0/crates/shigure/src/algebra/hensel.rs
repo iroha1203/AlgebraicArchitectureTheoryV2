@@ -40,7 +40,11 @@ pub fn try_prime_power_refutation_z(
     num_vars: usize,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselLocalObstruction>, AlgebraError> {
-    if let Some(bad) = eqs_z.iter().chain(invs_z).find(|p| p.num_vars() != num_vars) {
+    if let Some(bad) = eqs_z
+        .iter()
+        .chain(invs_z)
+        .find(|p| p.num_vars() != num_vars)
+    {
         return Err(AlgebraError::ArityMismatch {
             expected: num_vars,
             actual: bad.num_vars(),
@@ -70,21 +74,14 @@ pub fn try_prime_power_refutation_z(
         let mut layer: Vec<Vec<BigInt>> = Vec::new();
         let mut coord = vec![BigInt::zero(); num_vars];
         if !enumerate_base_mod_p(
-            0,
-            num_vars,
-            p,
-            &p_big,
-            eqs_z,
-            invs_z,
-            node_cap,
-            &mut coord,
-            &mut layer,
+            0, num_vars, p, &p_big, eqs_z, invs_z, node_cap, &mut coord, &mut layer,
         )? {
             continue;
         }
         let mut explored = pow_p_n as usize;
         if layer.is_empty() {
-            let verified = independently_verify_mod_pk(p, 1, &p_big, num_vars, eqs_z, invs_z, limits)?;
+            let verified =
+                independently_verify_mod_pk(p, 1, &p_big, num_vars, eqs_z, invs_z, limits)?;
             if verified {
                 return Ok(Some(HenselLocalObstruction {
                     prime: p,
@@ -187,8 +184,9 @@ pub fn try_prime_power_refutation_z(
                 break;
             }
             if next_layer.is_empty() {
-                let verified =
-                    independently_verify_mod_pk(p, exp, &next_mod, num_vars, eqs_z, invs_z, limits)?;
+                let verified = independently_verify_mod_pk(
+                    p, exp, &next_mod, num_vars, eqs_z, invs_z, limits,
+                )?;
                 if verified {
                     return Ok(Some(HenselLocalObstruction {
                         prime: p,
@@ -379,7 +377,11 @@ pub fn try_hensel_newton_root_z(
     baseline_hint: Option<&[BigInt]>,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselNewtonWitness<BigInt>>, AlgebraError> {
-    if let Some(bad) = eqs_z.iter().chain(invs_z).find(|p| p.num_vars() != num_vars) {
+    if let Some(bad) = eqs_z
+        .iter()
+        .chain(invs_z)
+        .find(|p| p.num_vars() != num_vars)
+    {
         return Err(AlgebraError::ArityMismatch {
             expected: num_vars,
             actual: bad.num_vars(),
@@ -434,20 +436,10 @@ pub fn try_hensel_newton_root_z(
         if pow_p_n as usize > enum_cap {
             continue;
         }
-        if let Some(w) = newton_lift_p_adic(
-            eqs_z,
-            &jac_z,
-            num_vars,
-            p,
-            limits,
-            |cand, m_pk| {
-                let centered: Vec<BigInt> = cand
-                    .iter()
-                    .map(|v| balanced_mod(v, m_pk))
-                    .collect();
-                verify_z_point(eqs_z, invs_z, &centered).then_some(centered)
-            },
-        )? {
+        if let Some(w) = newton_lift_p_adic(eqs_z, &jac_z, num_vars, p, limits, |cand, m_pk| {
+            let centered: Vec<BigInt> = cand.iter().map(|v| balanced_mod(v, m_pk)).collect();
+            verify_z_point(eqs_z, invs_z, &centered).then_some(centered)
+        })? {
             return Ok(Some(w));
         }
     }
@@ -462,7 +454,11 @@ pub fn try_hensel_newton_root_q(
     baseline_hint: Option<&[Rat]>,
     limits: &ShigureLimits,
 ) -> Result<Option<HenselNewtonWitness<Rat>>, AlgebraError> {
-    if let Some(bad) = eqs_q.iter().chain(invs_q).find(|p| p.num_vars() != num_vars) {
+    if let Some(bad) = eqs_q
+        .iter()
+        .chain(invs_q)
+        .find(|p| p.num_vars() != num_vars)
+    {
         return Err(AlgebraError::ArityMismatch {
             expected: num_vars,
             actual: bad.num_vars(),
@@ -500,21 +496,14 @@ pub fn try_hensel_newton_root_q(
         if pow_p_n as usize > enum_cap {
             continue;
         }
-        if let Some(w) = newton_lift_p_adic(
-            &eqs_z,
-            &jac_z,
-            num_vars,
-            p,
-            limits,
-            |cand, m_pk| {
-                let rats: Option<Vec<Rat>> = cand
-                    .iter()
-                    .map(|v| wang_rational_reconstruct(v, m_pk))
-                    .collect();
-                let rats = rats?;
-                verify_q_point(eqs_q, invs_q, &rats).then_some(rats)
-            },
-        )? {
+        if let Some(w) = newton_lift_p_adic(&eqs_z, &jac_z, num_vars, p, limits, |cand, m_pk| {
+            let rats: Option<Vec<Rat>> = cand
+                .iter()
+                .map(|v| wang_rational_reconstruct(v, m_pk))
+                .collect();
+            let rats = rats?;
+            verify_q_point(eqs_q, invs_q, &rats).then_some(rats)
+        })? {
             return Ok(Some(w));
         }
     }
@@ -614,7 +603,17 @@ where
     };
     let mut base_roots = Vec::new();
     let mut coord = vec![BigInt::zero(); num_vars];
-    let _ = enumerate_base_mod_p(0, num_vars, p, &p_big, eqs_z, &[], 64, &mut coord, &mut base_roots)?;
+    let _ = enumerate_base_mod_p(
+        0,
+        num_vars,
+        p,
+        &p_big,
+        eqs_z,
+        &[],
+        64,
+        &mut coord,
+        &mut base_roots,
+    )?;
 
     let sub_rows: Vec<usize> = (0..num_vars).collect();
     for bar_a in base_roots {
@@ -739,7 +738,11 @@ fn wang_rational_reconstruct(u: &BigInt, m: &BigInt) -> Option<Rat> {
     if t1.abs() > bound || t1.is_zero() {
         return None;
     }
-    let (num, den) = if t1.is_negative() { (-r1, -t1) } else { (r1, t1) };
+    let (num, den) = if t1.is_negative() {
+        (-r1, -t1)
+    } else {
+        (r1, t1)
+    };
     Rat::new(num, den)
 }
 
@@ -775,14 +778,18 @@ where
 }
 
 fn verify_z_point(eqs_z: &[Poly<BigInt>], invs_z: &[Poly<BigInt>], pt: &[BigInt]) -> bool {
-    eqs_z.iter().all(|eq| eq.eval_at(pt).is_ok_and(|v| v.is_zero()))
+    eqs_z
+        .iter()
+        .all(|eq| eq.eval_at(pt).is_ok_and(|v| v.is_zero()))
         && invs_z
             .iter()
             .all(|g| g.eval_at(pt).is_ok_and(|v| v.abs().is_one()))
 }
 
 fn verify_q_point(eqs_q: &[Poly<Rat>], invs_q: &[Poly<Rat>], pt: &[Rat]) -> bool {
-    eqs_q.iter().all(|eq| eq.eval_at(pt).is_ok_and(|v| v.is_zero()))
+    eqs_q
+        .iter()
+        .all(|eq| eq.eval_at(pt).is_ok_and(|v| v.is_zero()))
         && invs_q
             .iter()
             .all(|g| g.eval_at(pt).is_ok_and(|v| !v.is_zero()))

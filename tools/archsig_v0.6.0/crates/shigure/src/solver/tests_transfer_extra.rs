@@ -5,8 +5,8 @@ use crate::ir::presentation::{
     StateComparison, StateLaw, WordTranslation,
 };
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::result::morphism_flow::DomainRelation;
+use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::transfer::{
     CheckedTransferTask, OldWordLiftSpec, TransferSpec, TransferStepSpec, WordCheckSpec,
@@ -166,7 +166,8 @@ fn transfer_m01_nonlinear_rational_and_integer_silence() {
     };
     // x^2 - 2 = 0 (Z, IntegerPoints) は補題 C.12 の mod 4 局所不能により D_0^K = Empty と厳密判定され、
     // require_full_domain=false の合成転移は Established + DomainRelation::Empty になる。
-    let out_z_x2m2 = solve_transfer_task(&CheckedTransferTask::validate(spec_z_int.clone()).unwrap());
+    let out_z_x2m2 =
+        solve_transfer_task(&CheckedTransferTask::validate(spec_z_int.clone()).unwrap());
     assert_eq!(out_z_x2m2.verdict, Verdict::Established);
     assert_eq!(
         out_z_x2m2.transfer().unwrap().domain_relation,
@@ -176,10 +177,9 @@ fn transfer_m01_nonlinear_rational_and_integer_silence() {
     // 局所不能のない Hasse 反例 (x^2 - 17)(x^2 - 13)(x^2 - 221) = 0 は M-01 の通り Undetermined を維持。
     let x = PolyExpr::state("x");
     let mut spec_z_hasse = spec_z_int;
-    spec_z_hasse.steps[1].domain_laws[0].polynomial =
-        (PolyExpr::pow(x.clone(), 2) - clit(&z, 17))
-            * (PolyExpr::pow(x.clone(), 2) - clit(&z, 13))
-            * (PolyExpr::pow(x, 2) - clit(&z, 221));
+    spec_z_hasse.steps[1].domain_laws[0].polynomial = (PolyExpr::pow(x.clone(), 2) - clit(&z, 17))
+        * (PolyExpr::pow(x.clone(), 2) - clit(&z, 13))
+        * (PolyExpr::pow(x, 2) - clit(&z, 221));
     assert!(matches!(
         solve_transfer_task(&CheckedTransferTask::validate(spec_z_hasse).unwrap()).verdict,
         Verdict::Undetermined(SilenceReason::NonLinearRationalOrIntegerExistence {

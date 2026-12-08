@@ -4,8 +4,8 @@ use crate::algebra::{ExprBindings, GroebnerBasis, MonomialOrder, Poly, Rat, VarO
 use crate::ir::change::{EvalCondition, PointDomain};
 use crate::ir::morphism::StateMorphism;
 use crate::ir::presentation::{CoordValue, TranslatedStep};
-use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::result::morphism_flow::WordPreservationCheck;
+use crate::ir::result::{SilenceReason, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::ir::transfer::{TransferStepSpec, WordCheckSpec, WordStepExpr};
 use crate::solver::common_format::{

@@ -10,7 +10,7 @@ use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, VerifyEvalOptions, evaluate_invariants};
 use archsig_ir::model::{FieldState, IrSnapshot, IrSubject, IrValue};
-use archsig_ir::{IrInvariant, TypedPattern, TypedPatternKind, UndeterminedCode, UnifiedIr};
+use archsig_ir::{IrInvariant, UndeterminedCode, UnifiedIr};
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::ScalarLit;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -30,26 +30,6 @@ fn is_ref_like_ty(ty: &ResolvedType) -> bool {
             | ResolvedType::Arrow(_)
             | ResolvedType::Owned { .. }
     )
-}
-
-pub(crate) fn collect_pat_bound_names(pat: &TypedPattern, out: &mut Vec<String>) {
-    match &pat.kind {
-        TypedPatternKind::Var(v) => out.push(v.clone()),
-        TypedPatternKind::Some(inner) => collect_pat_bound_names(inner, out),
-        TypedPatternKind::Tuple(items) | TypedPatternKind::Ctor { args: items, .. } => {
-            for item in items {
-                collect_pat_bound_names(item, out);
-            }
-        }
-        TypedPatternKind::Wildcard
-        | TypedPatternKind::Unit
-        | TypedPatternKind::Bool(_)
-        | TypedPatternKind::String(_)
-        | TypedPatternKind::Int(_)
-        | TypedPatternKind::Rat { .. }
-        | TypedPatternKind::Fp { .. }
-        | TypedPatternKind::None => {}
-    }
 }
 
 pub(crate) struct SubjectCollectCtx<'a> {
@@ -543,10 +523,9 @@ pub(crate) fn collect_subjects_for_1param_inv(
         }
         if let Some(children) = graph.owned_by.get(&cur_id) {
             for src_id in children {
-                let is_sibling_root = snap
-                    .subjects
-                    .get(src_id)
-                    .is_some_and(|s| root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq)));
+                let is_sibling_root = snap.subjects.get(src_id).is_some_and(|s| {
+                    root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq))
+                });
                 if !is_sibling_root && !visited.contains(src_id) {
                     back_queue.push_back(src_id.clone());
                 }
@@ -554,10 +533,9 @@ pub(crate) fn collect_subjects_for_1param_inv(
         }
         if let Some(inc) = graph.rev_refs.get(&cur_id) {
             for src_id in inc {
-                let is_sibling_root = snap
-                    .subjects
-                    .get(src_id)
-                    .is_some_and(|s| root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq)));
+                let is_sibling_root = snap.subjects.get(src_id).is_some_and(|s| {
+                    root_tq.is_some_and(|rtq| entity_matches_qname(&s.type_qname, rtq))
+                });
                 if !is_sibling_root && !visited.contains(src_id) {
                     back_queue.push_back(src_id.clone());
                 }
@@ -647,10 +625,7 @@ pub(crate) fn collect_subjects_for_1param_inv(
         if !missing_ents.is_empty() {
             let mut newly_added = Vec::new();
             for (tq, sids) in &snap.subjects_by_type {
-                if !missing_ents
-                    .iter()
-                    .any(|ent| entity_matches_qname(tq, ent))
-                {
+                if !missing_ents.iter().any(|ent| entity_matches_qname(tq, ent)) {
                     continue;
                 }
                 for sid in sids {

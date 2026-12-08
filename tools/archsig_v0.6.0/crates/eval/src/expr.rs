@@ -173,7 +173,9 @@ pub fn eval_expr_mut(
             .ok_or_else(|| EvalError::invalid(format!("unbound variable `{name}`"))),
         TypedExprKind::ViewCall { view_qname, args } => {
             let Some(view) = ctx.ir.visibility_cover.views.get(view_qname) else {
-                return Err(EvalError::invalid(format!("unknown resolved view `{view_qname}`")));
+                return Err(EvalError::invalid(format!(
+                    "unknown resolved view `{view_qname}`"
+                )));
             };
             let mut evaluated_args = Vec::with_capacity(args.len());
             for a in args {
@@ -206,9 +208,9 @@ pub fn eval_expr_mut(
                 args: ir_args,
             }))
         }
-        TypedExprKind::FnCall { .. } => {
-            Err(EvalError::invalid("unsupported fn call target in evaluator"))
-        }
+        TypedExprKind::FnCall { .. } => Err(EvalError::invalid(
+            "unsupported fn call target in evaluator",
+        )),
         TypedExprKind::Tuple(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::Tuple),
         TypedExprKind::ListLit(xs) => eval_seq(ctx, xs, env, trace, depth, IrValue::List),
         TypedExprKind::SetLit(xs) => eval_seq(ctx, xs, env, trace, depth, |mut ys| {

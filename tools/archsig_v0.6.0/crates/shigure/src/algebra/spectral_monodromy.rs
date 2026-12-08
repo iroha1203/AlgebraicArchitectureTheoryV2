@@ -39,7 +39,12 @@ impl SpectralComparisonReport {
             ("verified", Json::Bool(self.verified)),
             (
                 "math_clauses",
-                Json::Arr(self.math_clauses.iter().map(|c| Json::str(c.stable_id())).collect()),
+                Json::Arr(
+                    self.math_clauses
+                        .iter()
+                        .map(|c| Json::str(c.stable_id()))
+                        .collect(),
+                ),
             ),
         ])
     }
@@ -66,7 +71,10 @@ impl MonodromySelectionReport {
         obj.insert("param_name".into(), Json::str(&self.param_name));
         obj.insert("char_poly".into(), Json::str(&self.char_poly));
         obj.insert("separable_poly".into(), Json::str(&self.separable_poly));
-        obj.insert("discriminant_poly".into(), Json::str(&self.discriminant_poly));
+        obj.insert(
+            "discriminant_poly".into(),
+            Json::str(&self.discriminant_poly),
+        );
         obj.insert(
             "separable_degree_z".into(),
             Json::Nat(self.separable_degree_z as u64),
@@ -179,7 +187,10 @@ pub fn char_poly_ring<T: Clone>(
 }
 
 /// 体係数の正方行列配列に対し $\prod_s \det(z I - A_s)$ を構成 16.31 に従い構築する。
-pub fn prod_char_poly_q(mats: &[Vec<Vec<Rat>>], limits: &ShigureLimits) -> Result<Vec<Rat>, AlgebraError> {
+pub fn prod_char_poly_q(
+    mats: &[Vec<Vec<Rat>>],
+    limits: &ShigureLimits,
+) -> Result<Vec<Rat>, AlgebraError> {
     let mut acc = vec![Rat::one()];
     for mat in mats {
         let cp = char_poly_ring(
@@ -233,7 +244,10 @@ pub fn compare_spectral_patches(
         spectra_matched,
         sqfree_matched,
         verified,
-        math_clauses: vec![MathClause::AatCh16Const16Dot31, MathClause::AatCh16Thm16Dot32],
+        math_clauses: vec![
+            MathClause::AatCh16Const16Dot31,
+            MathClause::AatCh16Thm16Dot32,
+        ],
     })
 }
 
@@ -338,9 +352,10 @@ fn find_global_sections(
         let Some(sqrt_d) = t_sqrt_exact(&delta, limits)? else {
             return Ok(Vec::new());
         };
-        let half = Rat::new(BigInt::from(1), BigInt::from(2)).ok_or_else(|| AlgebraError::OutOfScope {
-            detail: "internal division by 2 failed".to_owned(),
-        })?;
+        let half =
+            Rat::new(BigInt::from(1), BigInt::from(2)).ok_or_else(|| AlgebraError::OutOfScope {
+                detail: "internal division by 2 failed".to_owned(),
+            })?;
         let neg_b = t_neg(&p_sep[1]);
         let r1 = t_scale(&t_add(&neg_b, &sqrt_d, limits)?, &half, limits)?;
         let r2 = t_scale(&t_sub(&neg_b, &sqrt_d, limits)?, &half, limits)?;
@@ -431,7 +446,11 @@ fn enum_interp_sections(
     Ok(())
 }
 
-fn lagrange_interp(pts: &[Rat], vals: &[Rat], limits: &ShigureLimits) -> Result<PolyT, AlgebraError> {
+fn lagrange_interp(
+    pts: &[Rat],
+    vals: &[Rat],
+    limits: &ShigureLimits,
+) -> Result<PolyT, AlgebraError> {
     let mut acc = Vec::new();
     for i in 0..pts.len() {
         let mut basis = vec![vals[i].clone()];
@@ -467,10 +486,7 @@ fn rational_roots_monic_q(poly: &[Rat], limits: &ShigureLimits) -> Result<Vec<Ra
     for c in poly {
         lcm_d = lcm_d.lcm(c.den());
     }
-    let ints: Vec<BigInt> = poly
-        .iter()
-        .map(|c| c.num() * (&lcm_d / c.den()))
-        .collect();
+    let ints: Vec<BigInt> = poly.iter().map(|c| c.num() * (&lcm_d / c.den())).collect();
     let non_zero_const = ints.iter().position(|x| !x.is_zero());
     let Some(start) = non_zero_const else {
         return Ok(vec![Rat::zero()]);
@@ -746,12 +762,12 @@ fn t_sqrt_exact(p: &PolyT, limits: &ShigureLimits) -> Result<Option<PolyT>, Alge
     };
     let mut s = vec![Rat::zero(); m + 1];
     s[m] = sm.clone();
-    let two_sm_inv = sm
-        .mul_ref(&Rat::from_int(2))
-        .inv()
-        .ok_or_else(|| AlgebraError::OutOfScope {
-            detail: "exact polynomial sqrt leading coefficient is zero".to_owned(),
-        })?;
+    let two_sm_inv =
+        sm.mul_ref(&Rat::from_int(2))
+            .inv()
+            .ok_or_else(|| AlgebraError::OutOfScope {
+                detail: "exact polynomial sqrt leading coefficient is zero".to_owned(),
+            })?;
     for k in (0..m).rev() {
         let idx = m + k;
         let mut cross = Rat::zero();
@@ -761,7 +777,11 @@ fn t_sqrt_exact(p: &PolyT, limits: &ShigureLimits) -> Result<Option<PolyT>, Alge
                 cross = cross.add_ref(&s[j].mul_ref(&s[other]));
             }
         }
-        let target = p.get(idx).cloned().unwrap_or_else(Rat::zero).sub_ref(&cross);
+        let target = p
+            .get(idx)
+            .cloned()
+            .unwrap_or_else(Rat::zero)
+            .sub_ref(&cross);
         s[k] = target.mul_ref(&two_sm_inv);
         limits.check_rat_bits(&s[k], "poly_t sqrt")?;
     }

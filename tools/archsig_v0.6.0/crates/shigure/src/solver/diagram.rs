@@ -6,10 +6,12 @@ use crate::ir::diagram::{CheckedDiagramTask, DiagramEdge, DiagramRelation, Diagr
 use crate::ir::morphism::MorphismDirection;
 use crate::ir::presentation::Presentation;
 use crate::ir::provenance::{MathClause, Provenance};
+use crate::ir::result::morphism_flow::{
+    DiagramOutcomeDetail, RestoredDiagram, RestoredEdge, RestoredVertex,
+};
 use crate::ir::result::{
     ApplicabilityCheck, EmptyWitness, SilenceReason, SolverDetail, SolverOutcome, Verdict,
 };
-use crate::ir::result::morphism_flow::{DiagramOutcomeDetail, RestoredDiagram, RestoredEdge, RestoredVertex};
 use crate::ir::term::CoeffDomain;
 use crate::solver::common_format::{
     collect_change_and_eval_origins, collect_morphism_origins, collect_presentation_origins,

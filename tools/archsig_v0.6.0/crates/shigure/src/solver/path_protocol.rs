@@ -6,8 +6,8 @@ use crate::ir::morphism::StateMorphism;
 use crate::ir::path::{CheckedPathTask, ProtocolExecutionSpec};
 use crate::ir::presentation::{ComparisonPair, CoordValue, OperationDecl, Presentation};
 use crate::ir::provenance::{MathClause, Provenance};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::result::morphism_flow::{PathOutcomeKind, RejectedPathCandidate, RestoredPath};
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::common_format::{
     fmt_poly_expr, format_state_morphism, poly_q_to_expr, reeval_obligations_and_constraints,

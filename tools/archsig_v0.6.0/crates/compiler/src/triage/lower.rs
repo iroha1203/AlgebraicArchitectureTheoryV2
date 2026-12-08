@@ -9,11 +9,11 @@ use crate::poly_lower::{
     PolyLowerEnv, formula_to_poly_equations, poly_to_affine_row, scalar_from_typed_ir_value,
 };
 use crate::snapshot_ref_graph::SnapshotRefGraph;
-use crate::triage::push_triage_non_scalar_violation;
 use crate::triage::lower_fast::{
     TriageInvVaryingIndex, build_inv_varying_index, build_triage_varying_coords,
     eval_singleton_triage_subject,
 };
+use crate::triage::push_triage_non_scalar_violation;
 use archsig_common::control::Control;
 use archsig_eval::overlay::SnapshotOverlay;
 use archsig_eval::{InvariantStatus, SlotKey, VerifyEvalOptions, evaluate_invariants};
@@ -525,10 +525,7 @@ fn lower_single_triage_subject(
     Ok(sub_out)
 }
 
-fn merge_triage_sub(
-    out: &mut LoweredTriageConstraints,
-    sub_out: LoweredTriageConstraints,
-) -> bool {
+fn merge_triage_sub(out: &mut LoweredTriageConstraints, sub_out: LoweredTriageConstraints) -> bool {
     out.constraints.extend(sub_out.constraints);
     out.missing_slots.extend(sub_out.missing_slots);
     out.non_scalar_violations
@@ -589,8 +586,7 @@ pub(crate) fn lower_triage_constraints_with_jobs(
         let inv_info = analyze_invariant_support(lc.ir, &lc.snap.using_schemas, inv);
         if inv.entity_params.len() == 1 {
             let param_name = &inv.entity_params[0].0;
-            let varying_idx =
-                build_inv_varying_index(lc, &inv_info, &varying_coords, &ref_graph);
+            let varying_idx = build_inv_varying_index(lc, &inv_info, &varying_coords, &ref_graph);
             let inv_env = TriageInvEnv {
                 inv,
                 inv_info: &inv_info,
@@ -652,9 +648,8 @@ pub(crate) fn lower_triage_constraints_with_jobs(
                                 let Some(&(subj_id, subj)) = subjs_ref.get(idx) else {
                                     break;
                                 };
-                                let res = lower_single_triage_subject(
-                                    &worker_lc, env_ref, subj_id, subj,
-                                );
+                                let res =
+                                    lower_single_triage_subject(&worker_lc, env_ref, subj_id, subj);
                                 if let Ok(mut slot) = out_ref[idx].lock() {
                                     *slot = Some(res);
                                 }

@@ -30,6 +30,7 @@ pub fn run_verify_partial_with_jobs(
     eval_outcomes: &[InvariantEvalOutcome],
     opts: &VerifyEvalOptions,
     non_missing_undet: &[Finding],
+    unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
     jobs: usize,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_all: BTreeSet<SlotKey> = BTreeSet::new();
@@ -86,6 +87,7 @@ pub fn run_verify_partial_with_jobs(
             cache_key,
             acc,
             &all_target_invs,
+            unpreserved_open_refutation,
         );
     }
 
@@ -148,8 +150,10 @@ pub fn run_verify_partial_with_jobs(
         }
     }
 
-    let mut solved_map: BTreeMap<usize, Result<archsig_shigure::ir::result::SolverOutcome, EvalError>> =
-        BTreeMap::new();
+    let mut solved_map: BTreeMap<
+        usize,
+        Result<archsig_shigure::ir::result::SolverOutcome, EvalError>,
+    > = BTreeMap::new();
     if jobs > 1 && checked_specs.len() > 1 {
         let worker_count = jobs.min(checked_specs.len());
         let next_idx = std::sync::atomic::AtomicUsize::new(0);
@@ -280,115 +284,125 @@ pub fn run_verify_partial_with_jobs(
                             Err(e) => return Err(eval_err_to_ir(e)),
                         };
 
-                    task_counter += 1;
-                    let t_checks = shigure_checks_to_ir(&sh_out.applicability);
-                    if !t_checks.iter().all(|c| c.passed) {
-                        acc.applicability_all = false;
-                    }
-                    acc.checks.extend(t_checks);
-
-                    let mut kleene_ok = false;
-                    let mut mus_ok = false;
-                    let mut truly_universal = false;
-                    if let Some(p) = &sh_out.partial() {
-                        kleene_ok = p.kleene_soundness_verified;
-                        mus_ok = p.mus_verified;
-                        truly_universal = !p.law_evaluations.is_empty()
-                            && p.law_evaluations.iter().all(|l| l.supervaluation == "true");
-                        acc.partial_certs.push(p.to_json());
-                    }
-
-                    match &sh_out.verdict {
-                        ShVerdict::Refuted => {
-                            acc.refuted_kleene_ok &= kleene_ok;
-                            acc.refuted_mus_ok &= mus_ok;
-                            let mus_str = sh_out
-                                .partial()
-                                .as_ref()
-                                .filter(|p| !p.minimal_inconsistent_subsets.is_empty())
-                                .map(|p| format!("MUS: {:?}", p.minimal_inconsistent_subsets))
-                                .unwrap_or_default();
-                            let detail = if mus_str.is_empty() {
-                                format!(
-                                    "invariant `{}` refuted across all admissible completions",
-                                    inv.qname
-                                )
-                            } else {
-                                format!(
-                                    "invariant `{}` inconsistent under partial observation ({mus_str})",
-                                    inv.qname
-                                )
-                            };
-                            let locs = collect_subject_locations(
-                                ctx.ir,
-                                snap_id,
-                                inv,
-                                subj_bind.as_ref(),
-                            );
-                            acc.refuted_findings.push(Finding {
-                                id: format!("f_partial_refuted_{task_counter}"),
-                                kind: FindingKind::Violation,
-                                severity: Severity::Blocking,
-                                code: "partial_refuted".to_owned(),
-                                title: format!(
-                                    "`{}` が全補完または整合条件下で反証されました",
-                                    inv.qname
-                                ),
-                                detail: archsig_ir::finding_detail::partial_refuted_detail(
-                                    &inv.qname,
-                                    detail,
-                                ),
-                                locations: locs,
-                            });
-                        }
-                        ShVerdict::Established => {
-                            if truly_universal {
-                                acc.established_kleene_ok &= kleene_ok;
-                                acc.established_count += 1;
-                            } else {
-                                acc.has_contingent = true;
-                            }
-                        }
-                        ShVerdict::Undetermined(reason) => {
-                            let (code, detail, acts) = map_silence_reason(reason);
+                        task_counter += 1;
+                        let t_checks = shigure_checks_to_ir(&sh_out.applicability);
+                        if !t_checks.iter().all(|c| c.passed) {
                             acc.applicability_all = false;
-                            acc.has_non_contingent = true;
-                            acc.next_actions.extend(acts);
-                            let mut locs = collect_subject_locations(
-                                ctx.ir,
-                                snap_id,
-                                inv,
-                                subj_bind.as_ref(),
-                            );
-                            if locs.is_empty() {
-                                locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                        }
+                        acc.checks.extend(t_checks);
+
+                        let mut kleene_ok = false;
+                        let mut mus_ok = false;
+                        let mut truly_universal = false;
+                        if let Some(p) = &sh_out.partial() {
+                            kleene_ok = p.kleene_soundness_verified;
+                            mus_ok = p.mus_verified;
+                            truly_universal = !p.law_evaluations.is_empty()
+                                && p.law_evaluations.iter().all(|l| l.supervaluation == "true");
+                            acc.partial_certs.push(p.to_json());
+                        }
+
+                        match &sh_out.verdict {
+                            ShVerdict::Refuted => {
+                                acc.refuted_kleene_ok &= kleene_ok;
+                                acc.refuted_mus_ok &= mus_ok;
+                                let mus_str = sh_out
+                                    .partial()
+                                    .as_ref()
+                                    .filter(|p| !p.minimal_inconsistent_subsets.is_empty())
+                                    .map(|p| format!("MUS: {:?}", p.minimal_inconsistent_subsets))
+                                    .unwrap_or_default();
+                                let detail = if mus_str.is_empty() {
+                                    format!(
+                                        "invariant `{}` refuted across all admissible completions",
+                                        inv.qname
+                                    )
+                                } else {
+                                    format!(
+                                        "invariant `{}` inconsistent under partial observation ({mus_str})",
+                                        inv.qname
+                                    )
+                                };
+                                let locs = collect_subject_locations(
+                                    ctx.ir,
+                                    snap_id,
+                                    inv,
+                                    subj_bind.as_ref(),
+                                );
+                                acc.refuted_findings.push((
+                                    inv.qname.clone(),
+                                    Finding {
+                                        id: format!("f_partial_refuted_{task_counter}"),
+                                        kind: FindingKind::Violation,
+                                        severity: Severity::Blocking,
+                                        code: "partial_refuted".to_owned(),
+                                        title: format!(
+                                            "`{}` が全補完または整合条件下で反証されました",
+                                            inv.qname
+                                        ),
+                                        detail: archsig_ir::finding_detail::partial_refuted_detail(
+                                            &inv.qname, detail,
+                                        ),
+                                        locations: locs,
+                                    },
+                                ));
                             }
-                            acc.undet_findings.push(Finding {
-                                id: format!("f_partial_undet_{task_counter}"),
-                                kind: FindingKind::UndeterminedReason,
-                                severity: Severity::Blocking,
-                                code: code.as_str().to_owned(),
-                                title: detail,
-                                detail: crate::shigure_bridge::silence_reason_to_finding_detail(
-                                    reason,
-                                    &[],
-                                ),
-                                locations: locs,
-                            });
+                            ShVerdict::Established => {
+                                if truly_universal {
+                                    acc.established_kleene_ok &= kleene_ok;
+                                    acc.established_count += 1;
+                                } else {
+                                    acc.has_contingent = true;
+                                }
+                            }
+                            ShVerdict::Undetermined(reason) => {
+                                let (code, detail, acts) = map_silence_reason(reason);
+                                acc.applicability_all = false;
+                                acc.has_non_contingent = true;
+                                acc.next_actions.extend(acts);
+                                let mut locs = collect_subject_locations(
+                                    ctx.ir,
+                                    snap_id,
+                                    inv,
+                                    subj_bind.as_ref(),
+                                );
+                                if locs.is_empty() {
+                                    locs = collect_snapshot_locations(ctx.ir, &acc.missing_all);
+                                }
+                                acc.undet_findings.push(Finding {
+                                    id: format!("f_partial_undet_{task_counter}"),
+                                    kind: FindingKind::UndeterminedReason,
+                                    severity: Severity::Blocking,
+                                    code: code.as_str().to_owned(),
+                                    title: detail,
+                                    detail: crate::shigure_bridge::silence_reason_to_finding_detail(
+                                        reason,
+                                        &[],
+                                    ),
+                                    locations: locs,
+                                });
+                            }
                         }
                     }
                 }
             }
         }
     }
-    }
 
-    finalize_partial_result(ctx, snap_id, canonical_args, cache_key, acc, &all_target_invs)
+    finalize_partial_result(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        acc,
+        &all_target_invs,
+        unpreserved_open_refutation,
+    )
 }
 
 struct PartialAgg {
     missing_all: BTreeSet<SlotKey>,
-    refuted_findings: Vec<Finding>,
+    refuted_findings: Vec<(String, Finding)>,
     undet_findings: Vec<Finding>,
     next_actions: Vec<NextAction>,
     checks: Vec<ApplicabilityCheck>,
@@ -467,22 +481,26 @@ impl PartialAgg {
     ) {
         let idx = self.refuted_findings.len() + 1;
         let locs = collect_subject_locations(ctx.ir, snap_id, inv, subj_bind);
-        self.refuted_findings.push(Finding {
-            id: format!("f_partial_ground_refuted_{idx}"),
-            kind: FindingKind::Violation,
-            severity: Severity::Blocking,
-            code: "invariant_violated".to_owned(),
-            title: detail.clone(),
-            detail: archsig_ir::finding_detail::invariant_violated_detail(
-                &inv.qname,
-                &BTreeMap::new(),
-                detail,
-            ),
-            locations: locs,
-        });
+        self.refuted_findings.push((
+            inv.qname.clone(),
+            Finding {
+                id: format!("f_partial_ground_refuted_{idx}"),
+                kind: FindingKind::Violation,
+                severity: Severity::Blocking,
+                code: "invariant_violated".to_owned(),
+                title: detail.clone(),
+                detail: archsig_ir::finding_detail::invariant_violated_detail(
+                    &inv.qname,
+                    &BTreeMap::new(),
+                    detail,
+                ),
+                locations: locs,
+            },
+        ));
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_partial_result(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
@@ -490,6 +508,7 @@ fn finalize_partial_result(
     cache_key: Option<&CommandCacheKey>,
     mut acc: PartialAgg,
     all_target_invs: &[&IrInvariant],
+    unpreserved_open_refutation: Option<crate::verify::open_domain::OpenDomainReport>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     let mut missing_slot_entries: Vec<MissingSlot> =
         build_missing_slot_entries(ctx.ir, &acc.missing_all);
@@ -515,38 +534,65 @@ fn finalize_partial_result(
     }
 
     if !acc.refuted_findings.is_empty() {
-        let ref_report =
-            crate::verify::open_domain::evaluate_open_domain_coverage_with_polarity(
+        let (refuted_findings, ref_report) =
+            match crate::verify::open_domain::filter_open_domain_preserved_refutations(
                 ctx,
                 snap_id,
-                all_target_invs,
-                false,
-            )?;
-        if let Some((sig, detail)) = ref_report.interrupted {
-            return finalize_interrupted(
-                ctx,
-                "verify",
-                canonical_args,
-                sig,
-                detail,
-                vec![BackendKind::Partial],
-                WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
-            );
-        }
-        if ref_report.has_type_wide_forall && !ref_report.all_covered {
-            return crate::verify::open_domain::finalize_open_domain_undetermined(
-                ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                ref_report,
-                certs,
-                acc.checks,
-                vec![BackendKind::Partial],
-                missing_slot_entries,
-            );
-        }
-        let summary = acc.refuted_findings[0].title.clone();
+                acc.refuted_findings,
+            )? {
+                crate::verify::open_domain::OpenDomainRefutationFilter::Interrupted(
+                    sig,
+                    detail,
+                ) => {
+                    return finalize_interrupted(
+                        ctx,
+                        "verify",
+                        canonical_args,
+                        sig,
+                        detail,
+                        vec![BackendKind::Partial],
+                        WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::AllUnpreserved {
+                    report,
+                } => {
+                    let merged = match unpreserved_open_refutation {
+                        Some(prev) => report.merge_uncovered(prev),
+                        None => report,
+                    };
+                    if !missing_slot_entries.is_empty() && !acc.next_actions.iter().any(|a| {
+                        matches!(
+                            a,
+                            NextAction::RunCommand { command, .. } if command.contains("plan-obs")
+                        )
+                    }) {
+                        acc.next_actions.push(NextAction::RunCommand {
+                            command: "archsig plan-obs --from <handle>".to_owned(),
+                            reason: "plan minimal observations to resolve missing dependencies"
+                                .to_owned(),
+                        });
+                    }
+                    return crate::verify::open_domain::finalize_open_domain_undetermined_with_extra(
+                        ctx,
+                        snap_id,
+                        canonical_args,
+                        cache_key,
+                        merged,
+                        certs,
+                        acc.checks,
+                        vec![BackendKind::Partial],
+                        missing_slot_entries,
+                        acc.undet_findings,
+                        acc.next_actions,
+                    );
+                }
+                crate::verify::open_domain::OpenDomainRefutationFilter::Preserved {
+                    findings,
+                    report,
+                } => (findings, report),
+            };
+        let summary = refuted_findings[0].title.clone();
         let reeval_ok = acc.refuted_kleene_ok && acc.refuted_mus_ok;
         if ref_report.has_any_forall {
             certs.insert(
@@ -565,7 +611,7 @@ fn finalize_partial_result(
                 verdict: Verdict::Refuted,
                 interrupt_kind: None,
                 summary,
-                findings: acc.refuted_findings,
+                findings: refuted_findings,
                 candidates: Vec::new(),
                 missing_slots: missing_slot_entries,
                 next_actions: Vec::new(),
@@ -593,9 +639,13 @@ fn finalize_partial_result(
     if acc.has_contingent
         || acc.has_non_contingent
         || !acc.undet_findings.is_empty()
+        || unpreserved_open_refutation.is_some()
         || (acc.established_count == 0 && !missing_slot_entries.is_empty())
     {
-        if acc.has_contingent || (acc.undet_findings.is_empty() && !missing_slot_entries.is_empty())
+        if acc.has_contingent
+            || (acc.undet_findings.is_empty()
+                && unpreserved_open_refutation.is_none()
+                && !missing_slot_entries.is_empty())
         {
             let msg = format!("unobserved slot(s) prevent definitive verification on `{snap_id}`");
             let slot_names = crate::shigure_bridge::missing_slot_labels(&missing_slot_entries);
@@ -646,8 +696,33 @@ fn finalize_partial_result(
                 WireJson::obj([("snapshot", WireJson::Str(snap_id.to_owned()))]),
             );
         }
-        if open_report.has_type_wide_forall && !open_report.all_covered {
-            acc.next_actions.extend(open_report.build_next_actions(snap_id));
+        let pos_uncovered = open_report.has_type_wide_forall && !open_report.all_covered;
+        if let Some(unpres) = unpreserved_open_refutation {
+            let combined = if pos_uncovered {
+                unpres.merge_uncovered(open_report)
+            } else {
+                unpres
+            };
+            acc.undet_findings.insert(
+                0,
+                combined.build_uncovered_finding(ctx, snap_id, &missing_slot_entries),
+            );
+            acc.next_actions
+                .extend(combined.build_next_actions(snap_id));
+            certs.insert(
+                "open_domain".to_owned(),
+                combined.to_certificate_wire_json(false),
+            );
+            acc.applicability_all &= combined.checks.iter().all(|c| c.passed);
+            acc.checks.extend(combined.checks);
+        } else if pos_uncovered {
+            acc.undet_findings.push(open_report.build_uncovered_finding(
+                ctx,
+                snap_id,
+                &missing_slot_entries,
+            ));
+            acc.next_actions
+                .extend(open_report.build_next_actions(snap_id));
             certs.insert(
                 "open_domain".to_owned(),
                 open_report.to_certificate_wire_json(false),
@@ -694,11 +769,8 @@ fn finalize_partial_result(
         );
     }
 
-    let open_report = crate::verify::open_domain::evaluate_open_domain_coverage(
-        ctx,
-        snap_id,
-        all_target_invs,
-    )?;
+    let open_report =
+        crate::verify::open_domain::evaluate_open_domain_coverage(ctx, snap_id, all_target_invs)?;
     if let Some((sig, detail)) = open_report.interrupted {
         return finalize_interrupted(
             ctx,

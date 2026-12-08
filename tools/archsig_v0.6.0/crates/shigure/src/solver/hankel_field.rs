@@ -14,12 +14,12 @@ use crate::algebra::artin::{RrefResult, rref_field};
 use crate::control::check_cancelled;
 use crate::ir::hankel::{HankelRealizationBodySpec, HankelTableEntrySpec, HankelTaskSpec};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::hankel::{
     HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelSeparatingWord,
     HankelSortMinimalityEntry, HankelSynthesisDetail, ReconstructedOpRealization,
     ReconstructedSortRealization,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::CoeffDomain;
 use std::collections::BTreeMap;
 

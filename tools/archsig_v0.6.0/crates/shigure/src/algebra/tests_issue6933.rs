@@ -8,7 +8,9 @@ use crate::algebra::derived_tor1::analyze_derived_intersection_tor1;
 use crate::algebra::modular_domain_tor::{ModularDomainSpec, analyze_modular_domain_transport};
 use crate::algebra::poly::{Monomial, Poly, VarOrder};
 use crate::algebra::scalar::{FpElem, Rat, RingCoeff};
-use crate::algebra::spectral_monodromy::{analyze_parametric_monodromy_q, compare_spectral_patches};
+use crate::algebra::spectral_monodromy::{
+    analyze_parametric_monodromy_q, compare_spectral_patches,
+};
 use crate::ir::term::CoeffDomain;
 use crate::limits::ShigureLimits;
 use num_bigint::{BigInt, BigUint};
@@ -107,7 +109,11 @@ fn issue6933_derived_intersection_tor1_example_12_10_and_koszul() {
 
     // 1. 例 12.10 前半: B = Q[t], I_1 = (t), I_2 = (t) -> 共通解 t=0 ありかつ Tor_1 != 0 (代表元 t)
     let vo_t = VarOrder::new(vec!["t".to_owned()]).unwrap();
-    let poly_t = poly_from_terms(1, vec![(Monomial::from_exps(vec![1]), Rat::one())], Rat::zero());
+    let poly_t = poly_from_terms(
+        1,
+        vec![(Monomial::from_exps(vec![1]), Rat::one())],
+        Rat::zero(),
+    );
     let rep1 = analyze_derived_intersection_tor1(
         &vo_t,
         std::slice::from_ref(&poly_t),
@@ -123,8 +129,16 @@ fn issue6933_derived_intersection_tor1_example_12_10_and_koszul() {
 
     // 2. 例 12.10 後半 (Koszul 横断交差): B = Q[x, y], I_1 = (x), I_2 = (y) -> I_1 \cap I_2 = (xy) = I_1 I_2 -> Tor_1 = 0
     let vo_xy = VarOrder::new(vec!["x".to_owned(), "y".to_owned()]).unwrap();
-    let poly_x = poly_from_terms(2, vec![(Monomial::from_exps(vec![1, 0]), Rat::one())], Rat::zero());
-    let poly_y = poly_from_terms(2, vec![(Monomial::from_exps(vec![0, 1]), Rat::one())], Rat::zero());
+    let poly_x = poly_from_terms(
+        2,
+        vec![(Monomial::from_exps(vec![1, 0]), Rat::one())],
+        Rat::zero(),
+    );
+    let poly_y = poly_from_terms(
+        2,
+        vec![(Monomial::from_exps(vec![0, 1]), Rat::one())],
+        Rat::zero(),
+    );
     let rep2 =
         analyze_derived_intersection_tor1(&vo_xy, &[poly_x], &[poly_y], Rat::zero(), &limits)
             .unwrap();
@@ -145,7 +159,11 @@ fn issue6933_derived_intersection_tor1_example_12_10_and_koszul() {
         ],
         z5.clone(),
     );
-    let g_z = poly_from_terms(3, vec![(Monomial::from_exps(vec![0, 0, 1]), one5.clone())], z5.clone());
+    let g_z = poly_from_terms(
+        3,
+        vec![(Monomial::from_exps(vec![0, 0, 1]), one5.clone())],
+        z5.clone(),
+    );
     let g_zx = poly_from_terms(
         3,
         vec![
@@ -178,8 +196,7 @@ fn issue6933_spectral_frame_invariance_and_monodromy_example_d_10() {
     let a = vec![vec![r(2), r(1)], vec![r(3), r(4)]];
     // P^{-1} A P = [[1,-1],[0,1]] [[2,1],[3,4]] [[1,1],[0,1]] = [[-1,-3],[3,4]] [[1,1],[0,1]] = [[-1,-4],[3,7]]
     let a_conj = vec![vec![r(-1), r(-4)], vec![r(3), r(7)]];
-    let rep_match =
-        compare_spectral_patches(std::slice::from_ref(&a), &[a_conj], &limits).unwrap();
+    let rep_match = compare_spectral_patches(std::slice::from_ref(&a), &[a_conj], &limits).unwrap();
     assert!(rep_match.spectra_matched);
     assert!(rep_match.sqfree_matched);
     assert!(rep_match.verified);
@@ -190,10 +207,7 @@ fn issue6933_spectral_frame_invariance_and_monodromy_example_d_10() {
     assert!(rep_diff.verified);
 
     // 2. 例 D.10 分裂する 2 根: diag(0, t) -> P(z, t) = z(z - t) -> 大域切断 0, t 存在
-    let mat_split = vec![
-        vec![vec![], vec![]],
-        vec![vec![], vec![r(0), r(1)]],
-    ];
+    let mat_split = vec![vec![vec![], vec![]], vec![vec![], vec![r(0), r(1)]]];
     let rep_s = analyze_parametric_monodromy_q("t", &mat_split, false, &limits).unwrap();
     assert_eq!(rep_s.separable_degree_z, 2);
     assert!(rep_s.global_mode_selectable);
@@ -202,10 +216,7 @@ fn issue6933_spectral_frame_invariance_and_monodromy_example_d_10() {
     assert!(rep_s.verified);
 
     // 3. 例 D.10 交換される 2 根: [[0, 1], [t, 0]] -> P(z, t) = z^2 - t -> モノドロミー障害（大域切断 0）
-    let mat_swap = vec![
-        vec![vec![], vec![r(1)]],
-        vec![vec![r(0), r(1)], vec![]],
-    ];
+    let mat_swap = vec![vec![vec![], vec![r(1)]], vec![vec![r(0), r(1)], vec![]]];
     let rep_swap = analyze_parametric_monodromy_q("t", &mat_swap, false, &limits).unwrap();
     assert_eq!(rep_swap.separable_degree_z, 2);
     assert!(!rep_swap.global_mode_selectable);

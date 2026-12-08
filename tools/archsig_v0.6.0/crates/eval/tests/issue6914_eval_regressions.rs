@@ -142,7 +142,10 @@ archmap M using S {
         1,
     )
     .unwrap();
-    assert!(matches!(filtered[0].status, InvariantStatus::Established { .. }));
+    assert!(matches!(
+        filtered[0].status,
+        InvariantStatus::Established { .. }
+    ));
 }
 
 #[test]
@@ -252,9 +255,7 @@ law L using S {
     );
     for idx in 0..400usize {
         if idx == 290 {
-            map.push_str(&format!(
-                "    subject it_{idx:03}: Item {{ v = {idx}; }}\n"
-            ));
+            map.push_str(&format!("    subject it_{idx:03}: Item {{ v = {idx}; }}\n"));
         } else {
             map.push_str(&format!(
                 "    subject it_{idx:03}: Item {{ v = {idx}; opt = 1; }}\n"
@@ -455,7 +456,9 @@ law L using S {
     );
     for idx in 0..6usize {
         let tier = if idx < 2 { 0 } else { 1 };
-        map.push_str(&format!("    subject e_{idx}: Endpoint {{ tier = {tier}; }}\n"));
+        map.push_str(&format!(
+            "    subject e_{idx}: Endpoint {{ tier = {tier}; }}\n"
+        ));
     }
     map.push_str("  }\n}\n");
 
@@ -590,7 +593,11 @@ law L using S {
         &ir2,
         "L.fix_all",
         Some("v0"),
-        &["L.inv_a".to_owned(), "L.inv_c".to_owned(), "L.inv_d".to_owned()],
+        &[
+            "L.inv_a".to_owned(),
+            "L.inv_c".to_owned(),
+            "L.inv_d".to_owned(),
+        ],
         &BTreeMap::new(),
         FiniteRepairOptions::default(),
         Some(&Control::unlimited()),

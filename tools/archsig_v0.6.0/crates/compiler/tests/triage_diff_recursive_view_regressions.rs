@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::TempDir;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -11,6 +10,7 @@ use archsig_compiler::{
 use archsig_eval::overlay::encode_ir_value;
 use archsig_ir::store::{StoredHandle, save_handle};
 use archsig_ir::{CandidateEntry, IrValue, SourceFreshness, Verdict, WireJson, WireJsonExt};
+use common::TempDir;
 use common::{compile_inline, cone_strs, mus_sets};
 use num_bigint::BigInt;
 

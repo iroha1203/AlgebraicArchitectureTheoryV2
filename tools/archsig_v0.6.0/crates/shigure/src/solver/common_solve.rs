@@ -758,12 +758,17 @@ pub(crate) fn solve_affine_or_nonlinear_z(
                 ));
                 let wit = EmptyWitness {
                     generators: residual_display.clone(),
-                    cofactors: vec![format!("mod_{}^{} = {}", obs.prime, obs.exponent, obs.modulus)],
+                    cofactors: vec![format!(
+                        "mod_{}^{} = {}",
+                        obs.prime, obs.exponent, obs.modulus
+                    )],
                     verified: true,
                 };
                 return refuted_system(checks, residual_display, Some(wit));
             }
-            Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+            Err(
+                e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. }),
+            ) => {
                 return undetermined_system(checks, residual_display, map_algebra_silence(e));
             }
             _ => {}
@@ -791,7 +796,9 @@ pub(crate) fn solve_affine_or_nonlinear_z(
                     }),
                 };
             }
-            Err(e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. })) => {
+            Err(
+                e @ (AlgebraError::ResourceLimitExceeded { .. } | AlgebraError::Cancelled { .. }),
+            ) => {
                 return undetermined_system(checks, residual_display, map_algebra_silence(e));
             }
             _ => {}

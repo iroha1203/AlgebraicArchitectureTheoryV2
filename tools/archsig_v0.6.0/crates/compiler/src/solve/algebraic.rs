@@ -683,9 +683,7 @@ fn solve_nonlinear_q_or_z(
     if rab.is_empty_over_closure {
         let mut certs = BTreeMap::new();
         if let Some(ew) = &rab.empty_witness {
-            certs.insert(
-                "empty_witness".to_owned(),
-                ew.to_json());
+            certs.insert("empty_witness".to_owned(), ew.to_json());
         }
         return finalize_refuted_with_diagnosis(
             dctx,

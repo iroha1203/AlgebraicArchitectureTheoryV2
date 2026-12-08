@@ -184,7 +184,10 @@ pub fn validate_safe_scheme_task(
             }
             let mut arg_set = BTreeSet::new();
             for a in &tr.arg_vars {
-                if a.trim().is_empty() || var_set.contains(a.as_str()) || !arg_set.insert(a.as_str()) {
+                if a.trim().is_empty()
+                    || var_set.contains(a.as_str())
+                    || !arg_set.insert(a.as_str())
+                {
                     return Err(err(format!(
                         "invalid or colliding arg_var `{a}` in control transition `{}`",
                         tr.name

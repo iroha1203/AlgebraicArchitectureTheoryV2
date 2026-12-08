@@ -235,10 +235,20 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
             });
         }
         limits.check_poly(poly, "groebner_field_nf")?;
-        reduce_poly_only_field(poly, &self.basis_polys, &self.basis_lms, None, self.order, limits)
+        reduce_poly_only_field(
+            poly,
+            &self.basis_polys,
+            &self.basis_lms,
+            None,
+            self.order,
+            limits,
+        )
     }
 
-    fn tracked_basis(&self, limits: &ShigureLimits) -> Result<&[TrackedPolyField<F>], AlgebraError> {
+    fn tracked_basis(
+        &self,
+        limits: &ShigureLimits,
+    ) -> Result<&[TrackedPolyField<F>], AlgebraError> {
         if let Some(cached) = self.tracked.get() {
             return Ok(cached.as_slice());
         }
@@ -254,7 +264,11 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
             &merged,
         )?;
         let _ = self.tracked.set(computed);
-        Ok(self.tracked.get().expect("initialized tracked basis").as_slice())
+        Ok(self
+            .tracked
+            .get()
+            .expect("initialized tracked basis")
+            .as_slice())
     }
 
     pub fn membership_with_limits(
@@ -295,8 +309,14 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
             });
         }
 
-        let quick_rem =
-            reduce_poly_only_field(target, &self.basis_polys, &self.basis_lms, None, self.order, limits)?;
+        let quick_rem = reduce_poly_only_field(
+            target,
+            &self.basis_polys,
+            &self.basis_lms,
+            None,
+            self.order,
+            limits,
+        )?;
         if !quick_rem.is_zero() {
             return Ok(MembershipResultField {
                 is_member: false,
@@ -326,7 +346,8 @@ impl<F: FieldCoeff> GroebnerBasisField<F> {
         for (c, f) in cofactors.iter().zip(&self.originals) {
             if !c.is_zero() && !f.is_zero() {
                 let prod = c.checked_mul_bounded(f, limits, "groebner_field_verify")?;
-                reconstructed = reconstructed.checked_add_bounded(&prod, limits, "groebner_field_verify")?;
+                reconstructed =
+                    reconstructed.checked_add_bounded(&prod, limits, "groebner_field_verify")?;
             }
         }
         let is_member = remainder.is_zero();
@@ -490,10 +511,15 @@ fn compute_untracked_basis_field<F: FieldCoeff>(
                 detail: format!("Groebner basis computation exceeded pair limit ({max_pairs})"),
             });
         }
-        let s_poly =
-            s_polynomial_only_field(&basis[i], &basis_lms[i], &basis[j], &basis_lms[j], order, limits)?;
-        let reduced =
-            reduce_poly_only_field(&s_poly, &basis, &basis_lms, None, order, limits)?;
+        let s_poly = s_polynomial_only_field(
+            &basis[i],
+            &basis_lms[i],
+            &basis[j],
+            &basis_lms[j],
+            order,
+            limits,
+        )?;
+        let reduced = reduce_poly_only_field(&s_poly, &basis, &basis_lms, None, order, limits)?;
         if !reduced.is_zero() {
             let monic = make_monic_poly_field(reduced, order, limits)?;
             let Some((new_lm, _)) = monic.leading_term(order) else {
@@ -712,11 +738,25 @@ fn s_polynomial_tracked_field<F: FieldCoeff>(
     let inv_a = lc_a.coeff_inv().expect("lc_a nonzero");
     let inv_b = lc_b.coeff_inv().expect("lc_b nonzero");
     let mut poly = a.poly.checked_mul_term(&m_a, &inv_a)?;
-    sub_mul_term_assign(&mut poly, &b.poly, &m_b, &inv_b, limits, "groebner_field_s_poly")?;
+    sub_mul_term_assign(
+        &mut poly,
+        &b.poly,
+        &m_b,
+        &inv_b,
+        limits,
+        "groebner_field_s_poly",
+    )?;
     let mut cofactors = Vec::with_capacity(a.cofactors.len());
     for (ca, cb) in a.cofactors.iter().zip(&b.cofactors) {
         let mut diff = ca.checked_mul_term(&m_a, &inv_a)?;
-        sub_mul_term_assign(&mut diff, cb, &m_b, &inv_b, limits, "groebner_field_s_poly_cof")?;
+        sub_mul_term_assign(
+            &mut diff,
+            cb,
+            &m_b,
+            &inv_b,
+            limits,
+            "groebner_field_s_poly_cof",
+        )?;
         cofactors.push(diff);
     }
     Ok(TrackedPolyField { poly, cofactors })
@@ -751,7 +791,14 @@ fn reduce_poly_only_field<F: FieldCoeff>(
                 let inv_g = lc_g.coeff_inv().expect("lc_g nonzero");
                 let q_coeff = lc_p.mul_ref(&inv_g);
                 limits.check_coeff(&q_coeff, "groebner_field_reduce")?;
-                sub_mul_term_assign(&mut p, g, &q_mono, &q_coeff, limits, "groebner_field_reduce")?;
+                sub_mul_term_assign(
+                    &mut p,
+                    g,
+                    &q_mono,
+                    &q_coeff,
+                    limits,
+                    "groebner_field_reduce",
+                )?;
                 divided = true;
                 break;
             }
@@ -794,7 +841,14 @@ fn divide_poly_tracked_field<F: FieldCoeff>(
                 limits.check_coeff(&q_coeff, "groebner_field_div")?;
                 q_row[idx].try_add_term(q_mono.clone(), q_coeff.clone())?;
                 limits.check_poly(&q_row[idx], "groebner_field_div_q")?;
-                sub_mul_term_assign(&mut p, &g.poly, &q_mono, &q_coeff, limits, "groebner_field_div")?;
+                sub_mul_term_assign(
+                    &mut p,
+                    &g.poly,
+                    &q_mono,
+                    &q_coeff,
+                    limits,
+                    "groebner_field_div",
+                )?;
                 divided = true;
                 break;
             }
@@ -831,14 +885,32 @@ fn reduce_tracked_field<F: FieldCoeff>(
         let mut divided = false;
         for (g, lm_g) in basis.iter().zip(basis_lms) {
             if let Some(q_mono) = lm_p.div_exact(lm_g) {
-                let lc_g = g.poly.leading_term(order).map(|(_, c)| c).expect("g nonzero");
+                let lc_g = g
+                    .poly
+                    .leading_term(order)
+                    .map(|(_, c)| c)
+                    .expect("g nonzero");
                 let inv_g = lc_g.coeff_inv().expect("lc_g nonzero");
                 let q_coeff = lc_p.mul_ref(&inv_g);
                 limits.check_coeff(&q_coeff, "groebner_field_red_tr")?;
-                sub_mul_term_assign(&mut p, &g.poly, &q_mono, &q_coeff, limits, "groebner_field_red_tr")?;
+                sub_mul_term_assign(
+                    &mut p,
+                    &g.poly,
+                    &q_mono,
+                    &q_coeff,
+                    limits,
+                    "groebner_field_red_tr",
+                )?;
                 for (dst, gc) in cofs.iter_mut().zip(&g.cofactors) {
                     if !gc.is_zero() {
-                        sub_mul_term_assign(dst, gc, &q_mono, &q_coeff, limits, "groebner_field_red_tr_cof")?;
+                        sub_mul_term_assign(
+                            dst,
+                            gc,
+                            &q_mono,
+                            &q_coeff,
+                            limits,
+                            "groebner_field_red_tr_cof",
+                        )?;
                     }
                 }
                 divided = true;

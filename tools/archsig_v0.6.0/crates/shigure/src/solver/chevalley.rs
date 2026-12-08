@@ -10,10 +10,10 @@ use crate::ir::family::{
     CandidateSpace, CheckedFamilySpec, GoodnessSpec, PreservationGoodnessSource, RealizationSpace,
 };
 use crate::ir::provenance::{MathClause, OriginKind, Provenance, SourceRef};
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::family_robustness::{
     ChevalleyOutcomeDetail, ChevalleyRegionSummary, UniversalRingStabilityResult,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::robustness::{CandidateSelector, CheckedChevalleyTask};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::chevalley_sections::{

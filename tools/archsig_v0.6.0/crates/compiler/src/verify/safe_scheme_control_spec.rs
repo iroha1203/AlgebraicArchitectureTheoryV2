@@ -122,7 +122,9 @@ pub(super) fn enumerate_finite_control_values(
                             limit_name: "max_enum_points",
                             limit: cap,
                             observed: out.len(),
-                            detail: format!("finite data `{dq}` values exceed max_enum_points ({cap})"),
+                            detail: format!(
+                                "finite data `{dq}` values exceed max_enum_points ({cap})"
+                            ),
                         });
                     }
                 } else {
@@ -196,7 +198,10 @@ pub(super) fn bounded_cartesian_product(
     for axis in axes {
         if let Some(ctl) = control {
             ctl.checkpoint(Checkpoint::FiniteIteration).map_err(|sig| {
-                ControlEnumError::Interrupted(sig, "control product enumeration cancelled".to_owned())
+                ControlEnumError::Interrupted(
+                    sig,
+                    "control product enumeration cancelled".to_owned(),
+                )
             })?;
         }
         if axis.is_empty() {
@@ -290,8 +295,8 @@ pub(super) fn stratify_safe_scheme_system(
             .iter()
             .any(|pa| expr_has_if_or_match(&pa.value, ir))
     });
-    let has_any_guard = ops.iter().any(|op| op.is_guarded)
-        || invs.iter().any(|inv| inv.when_expr.is_some());
+    let has_any_guard =
+        ops.iter().any(|op| op.is_guarded) || invs.iter().any(|inv| inv.when_expr.is_some());
 
     if !has_any_guard
         && !touches_control_field
@@ -323,8 +328,13 @@ pub(super) fn stratify_safe_scheme_system(
         }
         for pa in &op.post_assigns {
             if control_field_map.contains_key(&pa.field) {
-                if !is_pure_finite_control_expr(&pa.value, &ep, &control_field_map, &finite_args, ir)
-                {
+                if !is_pure_finite_control_expr(
+                    &pa.value,
+                    &ep,
+                    &control_field_map,
+                    &finite_args,
+                    ir,
+                ) {
                     ok = false;
                 }
             } else if !all_branch_conditions_finite_control(
@@ -374,10 +384,17 @@ pub(super) fn stratify_safe_scheme_system(
                 collect_used_control_fields(w, &ep, &control_field_map, ir, &mut used_fields);
             }
             for pa in &op.post_assigns {
-                if pa.owner_type_qname == entity_qname && control_field_map.contains_key(&pa.field) {
+                if pa.owner_type_qname == entity_qname && control_field_map.contains_key(&pa.field)
+                {
                     used_fields.insert(pa.field.clone());
                 }
-                collect_used_control_fields(&pa.value, &ep, &control_field_map, ir, &mut used_fields);
+                collect_used_control_fields(
+                    &pa.value,
+                    &ep,
+                    &control_field_map,
+                    ir,
+                    &mut used_fields,
+                );
             }
         }
     }
@@ -450,8 +467,12 @@ fn expr_has_if_or_match_inlined(expr: &TypedExpr) -> bool {
         TypedExprKind::Let { value, body, .. } => {
             expr_has_if_or_match_inlined(value) || expr_has_if_or_match_inlined(body)
         }
-        TypedExprKind::ListComp { elem, iter, filter, .. }
-        | TypedExprKind::SetComp { elem, iter, filter, .. } => {
+        TypedExprKind::ListComp {
+            elem, iter, filter, ..
+        }
+        | TypedExprKind::SetComp {
+            elem, iter, filter, ..
+        } => {
             expr_has_if_or_match_inlined(elem)
                 || expr_has_if_or_match_inlined(iter)
                 || filter.as_deref().is_some_and(expr_has_if_or_match_inlined)
@@ -752,8 +773,13 @@ fn all_branch_conditions_inlined(
                 return false;
             }
             let mut inner_locals = finite_locals.clone();
-            if is_pure_finite_control_inlined(value, entity_param, control_fields, finite_locals, ir)
-                && is_finite_control_type(&value.ty, ir)
+            if is_pure_finite_control_inlined(
+                value,
+                entity_param,
+                control_fields,
+                finite_locals,
+                ir,
+            ) && is_finite_control_type(&value.ty, ir)
             {
                 inner_locals.insert(name.clone());
             } else {
@@ -765,9 +791,13 @@ fn all_branch_conditions_inlined(
             var, domain, body, ..
         } => {
             let dom_ok = match domain {
-                TypedQuantDomain::Collection(c) => {
-                    all_branch_conditions_inlined(c, entity_param, control_fields, finite_locals, ir)
-                }
+                TypedQuantDomain::Collection(c) => all_branch_conditions_inlined(
+                    c,
+                    entity_param,
+                    control_fields,
+                    finite_locals,
+                    ir,
+                ),
                 TypedQuantDomain::Type(_) => true,
             };
             if !dom_ok {
@@ -873,8 +903,12 @@ fn collect_used_fields_inlined(
                 collect_used_fields_inlined(&arm.body, entity_param, control_fields, out);
             }
         }
-        TypedExprKind::ListComp { elem, iter, filter, .. }
-        | TypedExprKind::SetComp { elem, iter, filter, .. } => {
+        TypedExprKind::ListComp {
+            elem, iter, filter, ..
+        }
+        | TypedExprKind::SetComp {
+            elem, iter, filter, ..
+        } => {
             collect_used_fields_inlined(elem, entity_param, control_fields, out);
             collect_used_fields_inlined(iter, entity_param, control_fields, out);
             if let Some(f) = filter {

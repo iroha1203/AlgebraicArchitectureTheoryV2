@@ -4,18 +4,18 @@ use super::open_repair::{
     OpenRepairField, ReplaceOutcome, convert_lit, map_algebra_err, nonzero_rref_rows,
     push_clause_unique,
 };
-use crate::limits::ShigureLimitsExt;
 use super::open_repair_witness::{verify_strict_iso_witness, verify_subdivision_witness};
 use crate::ShigureLimits;
 use crate::algebra::artin::{AffineSolutionField, solve_affine_field};
 use crate::control::check_cancelled;
 use crate::ir::open_repair::{InternalReplaceSpec, OpenRepairLawSpec, OpenRepairScopeSpec};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::open_repair::{
     BoundaryCounterexample, InternalReplaceDetail, PinningCounterexample, ScopeSharedRelationEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::{CoeffDomain, PolyExpr};
+use crate::limits::ShigureLimitsExt;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]

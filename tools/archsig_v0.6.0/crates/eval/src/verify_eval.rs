@@ -1,9 +1,7 @@
 //! 基本 Evaluator・全称展開・`--eval` / `--bind` / スナップショット解決。
 
 use crate::error::{EvalError, EvalResult};
-use crate::expr::{
-    EvalCtx, GuardedEval, eval_guarded_formula_classified_mut, eval_view_call,
-};
+use crate::expr::{EvalCtx, GuardedEval, eval_guarded_formula_classified_mut, eval_view_call};
 use crate::overlay::SnapshotOverlay;
 use crate::value_ops::{EvalTrace, EvalVal, SlotKey, format_ir_value};
 use archsig_common::control::{Checkpoint, Control};
@@ -305,7 +303,10 @@ fn evaluate_single_invariant(
     let has_probe = false;
 
     const PARALLEL_TUPLE_THRESHOLD: usize = 256;
-    if jobs > 1 && total_tuples >= PARALLEL_TUPLE_THRESHOLD && !has_probe && !param_domains.is_empty()
+    if jobs > 1
+        && total_tuples >= PARALLEL_TUPLE_THRESHOLD
+        && !has_probe
+        && !param_domains.is_empty()
     {
         return evaluate_single_invariant_parallel(
             ir,
@@ -348,7 +349,14 @@ fn evaluate_single_invariant(
     let missing_acc = rstate.missing_acc;
     let unknown_locs = rstate.unknown_locs;
 
-    finalize_single_invariant_status(inv, outcome, checked, not_applicable, missing_acc, unknown_locs)
+    finalize_single_invariant_status(
+        inv,
+        outcome,
+        checked,
+        not_applicable,
+        missing_acc,
+        unknown_locs,
+    )
 }
 
 fn finalize_single_invariant_status(
@@ -463,8 +471,10 @@ fn evaluate_single_invariant_parallel(
                         if let Some(ctl) = worker_ctrl.as_ref()
                             && let Err(sig) = ctl.checkpoint(Checkpoint::FiniteIteration)
                         {
-                            res.interrupted =
-                                Some(EvalError::interrupted(sig, "invariant evaluation cancelled"));
+                            res.interrupted = Some(EvalError::interrupted(
+                                sig,
+                                "invariant evaluation cancelled",
+                            ));
                             break 'chunk_loop;
                         }
                         let mut rem = tuple_idx;
@@ -557,7 +567,9 @@ fn evaluate_single_invariant_parallel(
         missing_acc.extend(w.missing_acc);
         unknown_locs.extend(w.unknown_locs);
         if let Some((idx, env, trace)) = w.best_refuted
-            && best_refuted.as_ref().is_none_or(|(b_idx, _, _)| idx < *b_idx)
+            && best_refuted
+                .as_ref()
+                .is_none_or(|(b_idx, _, _)| idx < *b_idx)
         {
             best_refuted = Some((idx, env, trace));
         }
@@ -577,7 +589,14 @@ fn evaluate_single_invariant_parallel(
         return Err(e);
     }
     let outcome = best_refuted.map(|(_, env, trace)| (env, trace));
-    finalize_single_invariant_status(inv, outcome, checked, not_applicable, missing_acc, unknown_locs)
+    finalize_single_invariant_status(
+        inv,
+        outcome,
+        checked,
+        not_applicable,
+        missing_acc,
+        unknown_locs,
+    )
 }
 
 struct TupleEvalAcc<'a> {
@@ -775,9 +794,7 @@ pub fn enumerate_domain_values_filtered(
         }
         ResolvedType::Option(inner) => {
             let mut vals = vec![IrValue::None];
-            for iv in
-                enumerate_domain_values_filtered(ir, snapshot_id, inner, control, excluded)?
-            {
+            for iv in enumerate_domain_values_filtered(ir, snapshot_id, inner, control, excluded)? {
                 vals.push(IrValue::Some(Box::new(iv)));
             }
             Ok(vals)

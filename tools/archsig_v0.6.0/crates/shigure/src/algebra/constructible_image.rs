@@ -4,7 +4,6 @@
 //! Gröbner 層別を用いて `v: X -> C` の実像 `⋃_i (V(I_i) ∩ D(g_i))` を計算する。
 
 use crate::algebra::MonomialOrder;
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::constructible::{
     ConstructibleSet, LocallyClosedStratum, map_constructible_silence,
 };
@@ -12,6 +11,7 @@ use crate::algebra::groebner::{GroebnerBasis, rabinowitsch_solve};
 use crate::algebra::poly::{AlgebraError, Monomial, Poly, VarOrder};
 use crate::algebra::scalar::Rat;
 use crate::ir::result::SilenceReason;
+use crate::limits::ShigureLimitsExt;
 use std::collections::BTreeMap;
 
 /// 射影層別分岐の安全上限および単一枝上の fiber 方向 Gröbner 補完における S-pair 処理上限。

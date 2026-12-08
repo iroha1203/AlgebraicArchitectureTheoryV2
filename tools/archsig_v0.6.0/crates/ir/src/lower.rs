@@ -39,8 +39,13 @@ pub fn lower_bundle_with_cache(
 ) -> IrResult<UnifiedIr> {
     let origins = build_provenances(bundle, root_dir, source_cache)?;
     let mut fact_prov_cache: BTreeMap<(String, Option<String>), ProvenanceRef> = BTreeMap::new();
-    let object_model =
-        build_object_model(bundle, &origins, root_dir, &mut fact_prov_cache, source_cache)?;
+    let object_model = build_object_model(
+        bundle,
+        &origins,
+        root_dir,
+        &mut fact_prov_cache,
+        source_cache,
+    )?;
     let candidate_family = build_candidate_family(
         bundle,
         &origins,
@@ -434,9 +439,7 @@ pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
         ValueExprKind::Bool(b) => Some(IrValue::Bool(*b)),
         ValueExprKind::String(s) => Some(IrValue::Str(s.clone())),
         ValueExprKind::Int(n) => Some(IrValue::Int(n.clone())),
-        ValueExprKind::Rat { num, den } => {
-            Some(IrValue::Rat(IrRat::new(num.clone(), den.clone())))
-        }
+        ValueExprKind::Rat { num, den } => Some(IrValue::Rat(IrRat::new(num.clone(), den.clone()))),
         ValueExprKind::Fp(fp) => Some(IrValue::Fp {
             value: fp.value.clone(),
             modulus: fp.modulus.clone(),

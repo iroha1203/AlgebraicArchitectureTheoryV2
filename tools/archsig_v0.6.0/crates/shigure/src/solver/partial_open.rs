@@ -10,8 +10,8 @@ use crate::algebra::scalar::{FpElem, Rat};
 use crate::algebra::syzygy::FieldCoeff;
 use crate::ir::partial::{AffineRestrictionSpec, OpenDomainSpec, QuantifierHierarchySpec};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::occurrence_partial::{OpenDomainResultDetail, QuantifierHierarchyDetail};
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::solver::partial_affine::{rank_over_field, scalar_to_fp, scalar_to_rat};
 use crate::solver::partial_kleene::{

@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::compile_inline;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -10,6 +9,7 @@ use archsig_compiler::{
     compile_and_run_plan_obs, compile_and_run_triage,
 };
 use archsig_ir::{InterruptKind, SourceFreshness, Verdict, WireJson};
+use common::compile_inline;
 use std::collections::BTreeMap;
 use std::time::Duration;
 

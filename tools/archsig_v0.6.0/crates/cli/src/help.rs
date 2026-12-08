@@ -19,16 +19,16 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
         CmdHelp {
             name: "fmt",
             usage: "archsig fmt [--check] [PATHS...]",
-            modes: &[
-                ("format", "[PATHS...]"),
-                ("check", "--check [PATHS...]"),
-            ],
+            modes: &[("format", "[PATHS...]"), ("check", "--check [PATHS...]")],
         },
         CmdHelp {
             name: "lock",
             usage: "archsig lock [--check | --relocate | --rehash [--anchor STR]]",
             modes: &[
-                ("update", "(no mode flag): add unlocked entries and verify locked anchors"),
+                (
+                    "update",
+                    "(no mode flag): add unlocked entries and verify locked anchors",
+                ),
                 ("check", "--check"),
                 ("relocate", "--relocate"),
                 ("rehash", "--rehash [--anchor PATH:L1-L2]"),
@@ -43,45 +43,108 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             name: "record",
             usage: "archsig record --map PATH (--batch <FILE|-> | --snapshot ID ...)",
             modes: &[
-                ("fact", "--snapshot ID [--extends ID] --origin ID [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL..."),
-                ("candidate", "--candidate --snapshot ID --origin ID --mode proposed --via KIND [--at PATH:L1-L2] (--set SUBJ.FIELD=VAL | --alias S1==S2)"),
-                ("complete", "--snapshot ID --complete TypeRef [--where FIELD==SUBJ] --origin ID [--via KIND] [--at PATH:L1-L2]"),
-                ("remove", "--snapshot ID --remove (subject|field|complete|candidate) TARGET [--origin ID]"),
-                ("interpretation", "--interpretation ID --on SNAP --branch ID --origin ID [--at PATH:L1-L2] [--where EXPR] [--param P:Type]... --set ..."),
-                ("trace", "--trace ID --on TypeRef --observing TypeExpr --origin ID [--at PATH:L1-L2] --entry ..."),
-                ("batch", "--batch <FILE|-> [--map PATH] [--snapshot ID] [--origin ID] [--via KIND] [--mode MODE]"),
+                (
+                    "fact",
+                    "--snapshot ID [--extends ID] --origin ID [--via KIND] [--at PATH:L1-L2] --subject ID:Type --set FIELD=VAL...",
+                ),
+                (
+                    "candidate",
+                    "--candidate --snapshot ID --origin ID --mode proposed --via KIND [--at PATH:L1-L2] (--set SUBJ.FIELD=VAL | --alias S1==S2)",
+                ),
+                (
+                    "complete",
+                    "--snapshot ID --complete TypeRef [--where FIELD==SUBJ] --origin ID [--via KIND] [--at PATH:L1-L2]",
+                ),
+                (
+                    "remove",
+                    "--snapshot ID --remove (subject|field|complete|candidate) TARGET [--origin ID]",
+                ),
+                (
+                    "interpretation",
+                    "--interpretation ID --on SNAP --branch ID --origin ID [--at PATH:L1-L2] [--where EXPR] [--param P:Type]... --set ...",
+                ),
+                (
+                    "trace",
+                    "--trace ID --on TypeRef --observing TypeExpr --origin ID [--at PATH:L1-L2] --entry ...",
+                ),
+                (
+                    "batch",
+                    "--batch <FILE|-> [--map PATH] [--snapshot ID] [--origin ID] [--via KIND] [--mode MODE]",
+                ),
             ],
         },
         CmdHelp {
             name: "verify",
             usage: "archsig verify [--snapshot ID] [--target DECL]... [--eval VIEW | --on H | --all-words | --closed-scope]",
             modes: &[
-                ("default", "[--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H]"),
-                ("eval", "--eval VIEW [--snapshot ID] [--bind P=@SNAP/SUBJ]... [--on H]"),
-                ("all-words", "--all-words [--snapshot ID] [--target DECL]... [--entity TYPE] [--param-val P=V]... [--dual-probe]"),
-                ("closed-scope", "--closed-scope --expose DECL... [--change DECL] [--target DECL]... [--snapshot ID]"),
+                (
+                    "default",
+                    "[--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--on H]",
+                ),
+                (
+                    "eval",
+                    "--eval VIEW [--snapshot ID] [--bind P=@SNAP/SUBJ]... [--on H]",
+                ),
+                (
+                    "all-words",
+                    "--all-words [--snapshot ID] [--target DECL]... [--entity TYPE] [--param-val P=V]... [--dual-probe]",
+                ),
+                (
+                    "closed-scope",
+                    "--closed-scope --expose DECL... [--change DECL] [--target DECL]... [--snapshot ID]",
+                ),
             ],
         },
         CmdHelp {
             name: "solve",
             usage: "archsig solve --change DECL [--snapshot ID] [--diagnose] [--optimize ...] [--future-req DECL] [--why-not SUBJ.FIELD=VAL] [--rational-relax]",
             modes: &[
-                ("default", "--change DECL [--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]"),
-                ("optimize", "--change DECL --optimize scope|cost [--snapshot ID] [--target DECL]... [--bind ...]"),
-                ("future-req", "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--target DECL]..."),
-                ("why-not", "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--target DECL]... [--bind ...]"),
+                (
+                    "default",
+                    "--change DECL [--snapshot ID] [--target DECL]... [--bind P=@SNAP/SUBJ]... [--diagnose] [--rational-relax] [--max-candidates N]",
+                ),
+                (
+                    "optimize",
+                    "--change DECL --optimize scope|cost [--snapshot ID] [--target DECL]... [--bind ...]",
+                ),
+                (
+                    "future-req",
+                    "--change DECL --future-req DECL [--req-dir P=V]... [--compare-law MOD]... [--snapshot ID] [--target DECL]...",
+                ),
+                (
+                    "why-not",
+                    "--change DECL --why-not SUBJ.FIELD=VAL [--why-not ...] [--snapshot ID] [--target DECL]... [--bind ...]",
+                ),
             ],
         },
         CmdHelp {
             name: "compose",
             usage: "archsig compose (--assemble | --merge ... | --visibility | --internal-replace | --migrate DECL | --compare-reading)",
             modes: &[
-                ("assemble", "--assemble [--correspondence DECL]... [--snapshots S1,S2]... [--join L==R]..."),
-                ("merge", "--merge [H1 H2...] [--correspondence DECL]... [--expose DECL]... [--change DECL] [--snapshot ID]"),
-                ("visibility", "--visibility --expose DECL... [--change DECL] [--snapshot ID]"),
-                ("internal-replace", "--internal-replace --expose DECL... --before-law MOD --after-law MOD [--correspondence DECL]... [--change DECL] [--snapshot ID]"),
-                ("migrate", "--migrate DECL [--correspondence DECL]... [--max-steps N] [--from-phase P] [--to-phase P] [--require-full-domain] [--snapshot ID]"),
-                ("compare-reading", "--compare-reading --coarse MOD --fine MOD [--correspondence DECL]... [--coeff-target TYPE] [--snapshot ID]"),
+                (
+                    "assemble",
+                    "--assemble [--correspondence DECL]... [--snapshots S1,S2]... [--join L==R]...",
+                ),
+                (
+                    "merge",
+                    "--merge [H1 H2...] [--correspondence DECL]... [--expose DECL]... [--change DECL] [--snapshot ID]",
+                ),
+                (
+                    "visibility",
+                    "--visibility --expose DECL... [--change DECL] [--snapshot ID]",
+                ),
+                (
+                    "internal-replace",
+                    "--internal-replace --expose DECL... --before-law MOD --after-law MOD [--correspondence DECL]... [--change DECL] [--snapshot ID]",
+                ),
+                (
+                    "migrate",
+                    "--migrate DECL [--correspondence DECL]... [--max-steps N] [--from-phase P] [--to-phase P] [--require-full-domain] [--snapshot ID]",
+                ),
+                (
+                    "compare-reading",
+                    "--compare-reading --coarse MOD --fine MOD [--correspondence DECL]... [--coeff-target TYPE] [--snapshot ID]",
+                ),
             ],
         },
         CmdHelp {
@@ -89,7 +152,10 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             usage: "archsig triage [--snapshot ID] [--target DECL]... [--aliases ...]",
             modes: &[
                 ("multisource", "[--snapshot ID] [--target DECL]..."),
-                ("aliases", "--aliases [--correspondence DECL] [--expose DECL]... [--context-closed] [--snapshot ID] [--target DECL]..."),
+                (
+                    "aliases",
+                    "--aliases [--correspondence DECL] [--expose DECL]... [--context-closed] [--snapshot ID] [--target DECL]...",
+                ),
             ],
         },
         CmdHelp {
@@ -97,10 +163,22 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             usage: "archsig plan-obs (--from H | --interpretation ID | --from-trace ID | --check-fibers) ...",
             modes: &[
                 ("needed", "[--snapshot ID] [--target DECL]..."),
-                ("from-handle", "--from HANDLE [--snapshot ID] [--target DECL]..."),
-                ("interpretation", "--interpretation ID [--change DECL] [--target DECL]... [--adaptive] [--snapshot ID]"),
-                ("from-trace", "--from-trace ID [--max-state-dim N|E=N]... [--compare ID] [--check-minimality]"),
-                ("check-fibers", "--check-fibers --expose DECL... --target DECL... [--snapshot ID]"),
+                (
+                    "from-handle",
+                    "--from HANDLE [--snapshot ID] [--target DECL]...",
+                ),
+                (
+                    "interpretation",
+                    "--interpretation ID [--change DECL] [--target DECL]... [--adaptive] [--snapshot ID]",
+                ),
+                (
+                    "from-trace",
+                    "--from-trace ID [--max-state-dim N|E=N]... [--compare ID] [--check-minimality]",
+                ),
+                (
+                    "check-fibers",
+                    "--check-fibers --expose DECL... --target DECL... [--snapshot ID]",
+                ),
             ],
         },
         CmdHelp {
@@ -108,8 +186,14 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             usage: "archsig diff (--impact [--changed PATH] | <SNAP1> [<SNAP2> | --on H]) [--target DECL]...",
             modes: &[
                 ("impact", "--impact [--changed PATH]... [--target DECL]..."),
-                ("snapshots", "<SNAP1> <SNAP2> [--target DECL]... [--snf-reuse]"),
-                ("on-handle", "<SNAP1> --on HANDLE [--target DECL]... [--snf-reuse]"),
+                (
+                    "snapshots",
+                    "<SNAP1> <SNAP2> [--target DECL]... [--snf-reuse]",
+                ),
+                (
+                    "on-handle",
+                    "<SNAP1> --on HANDLE [--target DECL]... [--snf-reuse]",
+                ),
             ],
         },
         CmdHelp {
@@ -126,19 +210,31 @@ pub(crate) fn run_help(opts: &HelpOpts, _global: &GlobalOpts, _stderr: &mut Stri
             name: "tla",
             usage: "archsig tla (export --law-module MOD --out DIR ... | ingest --mapping PATH --tlc-log PATH --map PATH ...)",
             modes: &[
-                ("export", "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]"),
-                ("ingest", "tla ingest --mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]"),
+                (
+                    "export",
+                    "tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+                ),
+                (
+                    "ingest",
+                    "tla ingest --mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]",
+                ),
             ],
         },
         CmdHelp {
             name: "tla export",
             usage: "archsig tla export --law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
-            modes: &[("export", "--law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]")],
+            modes: &[(
+                "export",
+                "--law-module MOD --out DIR [--snapshot ID] [--subject ID] [--on H] [--module NAME] [--bound K=MIN..MAX]... [--param K=MIN..MAX]... [--check-deadlock true|false | --no-check-deadlock]",
+            )],
         },
         CmdHelp {
             name: "tla ingest",
             usage: "archsig tla ingest --mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]",
-            modes: &[("ingest", "--mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]")],
+            modes: &[(
+                "ingest",
+                "--mapping PATH --tlc-log PATH --map PATH [--snapshot ID] [--record-entity ENT] [--record-subject SUBJ]",
+            )],
         },
         CmdHelp {
             name: "version",

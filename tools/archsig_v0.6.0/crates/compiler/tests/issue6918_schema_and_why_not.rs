@@ -6,12 +6,10 @@ use archsig_common::control::Control;
 use archsig_compiler::{
     CompileCtx, ComposeMode, ComposeRequest, DiffMode, DiffRequest, PlanObsMode, PlanObsRequest,
     SolveRequest, TriageRequest, VerifyRequest, WhyNotAssignment, compile_and_run_compose,
-    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve,
-    compile_and_run_triage, compile_and_run_verify,
+    compile_and_run_diff, compile_and_run_plan_obs, compile_and_run_solve, compile_and_run_triage,
+    compile_and_run_verify,
 };
-use archsig_ir::{
-    IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail,
-};
+use archsig_ir::{IrValue, SourceFreshness, Verdict, WireJson, validate_finding_detail};
 use common::{TempDir, compile_inline, compile_multi};
 use std::path::Path;
 
@@ -38,7 +36,11 @@ fn wire_field<'a>(w: &'a WireJson, key: &str) -> Option<&'a WireJson> {
 }
 
 fn assert_all_details_valid(env: &archsig_ir::ResponseEnvelope) {
-    assert!(env.validate(true).is_ok(), "envelope invalid: {:?}", env.issues);
+    assert!(
+        env.validate(true).is_ok(),
+        "envelope invalid: {:?}",
+        env.issues
+    );
     for f in &env.findings {
         assert!(
             matches!(f.detail, WireJson::Obj(_)),

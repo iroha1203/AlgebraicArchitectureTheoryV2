@@ -103,7 +103,10 @@ pub(crate) fn solve_affine_direct_z(
                     return ctx.refuted(
                         residual_display,
                         Some(EmptyWitness {
-                            generators: vec![format!("mod_{}^{} = {}", obs.prime, obs.exponent, obs.modulus)],
+                            generators: vec![format!(
+                                "mod_{}^{} = {}",
+                                obs.prime, obs.exponent, obs.modulus
+                            )],
                             cofactors: vec![],
                             verified: true,
                         }),
@@ -235,7 +238,10 @@ pub(crate) fn solve_over_fp(
     ctx.refuted(residual_display, ref_witness)
 }
 
-pub(crate) type FpStrataPair = (Vec<Poly<FpElem>>, Vec<(Vec<Poly<FpElem>>, Vec<Poly<FpElem>>)>);
+pub(crate) type FpStrataPair = (
+    Vec<Poly<FpElem>>,
+    Vec<(Vec<Poly<FpElem>>, Vec<Poly<FpElem>>)>,
+);
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn collect_fp_strata(
@@ -290,12 +296,7 @@ pub(crate) fn collect_fp_strata(
             }
             let sa = ob.state_vars.len() + ob.arg_vars.len();
             match quotient_membership_locus_fp(
-                &target_p,
-                &src_polys,
-                sa,
-                param_vars,
-                fp_zero,
-                limits,
+                &target_p, &src_polys, sa, param_vars, fp_zero, limits,
             ) {
                 Ok(grp) => quotient_groups.push(grp),
                 Err(reason) => {

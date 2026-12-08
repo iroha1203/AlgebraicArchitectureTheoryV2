@@ -381,7 +381,10 @@ pub(crate) fn check_index(
                     files,
                     index.span,
                     "type_mismatch",
-                    format!("`List` index must have type `Z`, found `{:?}`", typed_index.ty),
+                    format!(
+                        "`List` index must have type `Z`, found `{:?}`",
+                        typed_index.ty
+                    ),
                 ));
             }
             Ok(TypedExpr {
@@ -495,7 +498,8 @@ pub(crate) fn check_binary(
         | BinaryOp::LtEq
         | BinaryOp::Gt
         | BinaryOp::GtEq => {
-            let (typed_lhs, typed_rhs) = check_pair_with_q_literal_inference(lhs, rhs, None, env, files)?;
+            let (typed_lhs, typed_rhs) =
+                check_pair_with_q_literal_inference(lhs, rhs, None, env, files)?;
             if typed_lhs.ty != typed_rhs.ty {
                 return Err(span_err(
                     files,
@@ -525,7 +529,9 @@ pub(crate) fn check_binary(
                         files,
                         span,
                         "type_mismatch",
-                        format!("ordering comparison is only valid for `Z` or `Q`, found `{other:?}`"),
+                        format!(
+                            "ordering comparison is only valid for `Z` or `Q`, found `{other:?}`"
+                        ),
                     )),
                 }
             } else {

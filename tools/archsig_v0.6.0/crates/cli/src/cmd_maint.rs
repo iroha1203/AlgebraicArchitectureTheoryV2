@@ -1,8 +1,6 @@
 //! 保守・準備・情報コマンド群: `init`, `fmt`, `lock`, `status`, `show`, `version`, `help`。
 
-use crate::args::{
-    FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts, ShowOpts, StatusOpts,
-};
+use crate::args::{FmtOpts, GlobalOpts, InitOpts, LockMode, LockOpts, ShowOpts, StatusOpts};
 use crate::loader::{load_workspace_context, read_bounded_utf8, resolve_cli_path};
 use archsig_common::control::{Checkpoint, Control};
 use archsig_common::fs::ensure_dir_no_symlink;
@@ -230,8 +228,9 @@ pub(crate) fn run_fmt(
     let jobs = global.jobs.min(targets.len().max(1)).max(1);
     let shared_ctrl = control.shared();
     let next_idx = std::sync::atomic::AtomicUsize::new(0);
-    let results_buf: Vec<std::sync::Mutex<Option<FmtTaskResult>>> =
-        (0..targets.len()).map(|_| std::sync::Mutex::new(None)).collect();
+    let results_buf: Vec<std::sync::Mutex<Option<FmtTaskResult>>> = (0..targets.len())
+        .map(|_| std::sync::Mutex::new(None))
+        .collect();
     std::thread::scope(|scope| {
         for _ in 0..jobs {
             let worker_shared = shared_ctrl.clone();

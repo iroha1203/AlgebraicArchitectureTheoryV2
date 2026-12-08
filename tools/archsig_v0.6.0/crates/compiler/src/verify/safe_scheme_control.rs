@@ -53,44 +53,40 @@ pub(super) fn try_run_finite_control_safe_scheme(
 ) -> IrResult<Option<(ResponseEnvelope, EvidenceDoc)>> {
     let target_invs = collect_target_entity_invariants(ctx.ir, entity_qname, &req.targets)?;
 
-    let control_fields = match stratify_safe_scheme_system(
-        ctx.ir,
-        entity_qname,
-        ops,
-        &target_invs,
-        &req.param_vals,
-    ) {
-        StratifyOutcome::NotFiniteControl => return Ok(None),
-        StratifyOutcome::Prop24_7Guarded {
-            offending_ops,
-            reason,
-        } => {
-            return finalize_prop24_7_guarded(
-                ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                entity_qname,
-                ops[0].module.as_str(),
+    let control_fields =
+        match stratify_safe_scheme_system(ctx.ir, entity_qname, ops, &target_invs, &req.param_vals)
+        {
+            StratifyOutcome::NotFiniteControl => return Ok(None),
+            StratifyOutcome::Prop24_7Guarded {
                 offending_ops,
                 reason,
-            )
-            .map(Some);
-        }
-        StratifyOutcome::InvApplicabilityOutOfScope(reason) => {
-            return finalize_applicability_undet(
-                ctx,
-                snap_id,
-                canonical_args,
-                cache_key,
-                entity_qname,
-                ops[0].module.as_str(),
-                reason,
-            )
-            .map(Some);
-        }
-        StratifyOutcome::FiniteControl { control_fields } => control_fields,
-    };
+            } => {
+                return finalize_prop24_7_guarded(
+                    ctx,
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    entity_qname,
+                    ops[0].module.as_str(),
+                    offending_ops,
+                    reason,
+                )
+                .map(Some);
+            }
+            StratifyOutcome::InvApplicabilityOutOfScope(reason) => {
+                return finalize_applicability_undet(
+                    ctx,
+                    snap_id,
+                    canonical_args,
+                    cache_key,
+                    entity_qname,
+                    ops[0].module.as_str(),
+                    reason,
+                )
+                .map(Some);
+            }
+            StratifyOutcome::FiniteControl { control_fields } => control_fields,
+        };
 
     let domain = match infer_control_safe_scheme_domain(ops, &target_invs, ctx.ir) {
         Ok(d) => d,
@@ -208,9 +204,8 @@ pub(super) fn try_run_finite_control_safe_scheme(
             match sb.kind {
                 TypedExprKind::Bool(true) => continue,
                 TypedExprKind::Bool(false) => {
-                    let one = int_to_scalar(&1.into(), &domain).map_err(|e| {
-                        IrError::invalid("scalar_lit", e.message())
-                    })?;
+                    let one = int_to_scalar(&1.into(), &domain)
+                        .map_err(|e| IrError::invalid("scalar_lit", e.message()))?;
                     let lname = format!("{}@false", inv.qname);
                     loc_law_sources.insert((loc_id.clone(), lname.clone()), *inv);
                     sh_laws.push(SafeSchemeLawSpec {
@@ -287,13 +282,18 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 .params
                 .iter()
                 .filter(|(pn, ty)| {
-                    pn != &ep && crate::verify::safe_scheme_control_spec::is_finite_control_type(ty, ctx.ir)
+                    pn != &ep
+                        && crate::verify::safe_scheme_control_spec::is_finite_control_type(
+                            ty, ctx.ir,
+                        )
                 })
                 .cloned()
                 .collect();
             let fin_arg_axes: Vec<Vec<IrValue>> = match finite_param_defs
                 .iter()
-                .map(|(_, ty)| enumerate_finite_control_values(ctx.ir, ty, limit, Some(ctx.control)))
+                .map(|(_, ty)| {
+                    enumerate_finite_control_values(ctx.ir, ty, limit, Some(ctx.control))
+                })
                 .collect::<Result<Vec<_>, _>>()
             {
                 Ok(a) => a,
@@ -376,7 +376,9 @@ pub(super) fn try_run_finite_control_safe_scheme(
                     let lit = parse_scalar_lit_str(raw_val, &domain).ok_or_else(|| {
                         IrError::usage(
                             "invalid_param_val",
-                            format!("invalid `--param-val {pn}={raw_val}` for coeff domain {domain}"),
+                            format!(
+                                "invalid `--param-val {pn}={raw_val}` for coeff domain {domain}"
+                            ),
                         )
                     })?;
                     fixed_scalar_ir.insert(pn.clone(), scalar_lit_to_ir_value(&lit));
@@ -434,8 +436,10 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 }
 
                 let mut to_cf_map = cf_map.clone();
-                let mut updates: BTreeMap<String, PolyExpr> =
-                    vars.iter().map(|v| (v.clone(), PolyExpr::state(v))).collect();
+                let mut updates: BTreeMap<String, PolyExpr> = vars
+                    .iter()
+                    .map(|v| (v.clone(), PolyExpr::state(v)))
+                    .collect();
                 let p_env = PolyLowerEnv {
                     ir: ctx.ir,
                     snapshot_id: Some(snap_id),
@@ -501,7 +505,11 @@ pub(super) fn try_run_finite_control_safe_scheme(
                                     cache_key,
                                     entity_qname,
                                     &op.module,
-                                    format!("operation `{}` at `{from_id}`: {}", op.qname, e.message()),
+                                    format!(
+                                        "operation `{}` at `{from_id}`: {}",
+                                        op.qname,
+                                        e.message()
+                                    ),
                                 )
                                 .map(Some);
                             }
@@ -523,7 +531,12 @@ pub(super) fn try_run_finite_control_safe_scheme(
                         )
                     })?
                     .clone();
-                let base_tr_name = if short_name_counts.get(op.name.as_str()).copied().unwrap_or(0) > 1 {
+                let base_tr_name = if short_name_counts
+                    .get(op.name.as_str())
+                    .copied()
+                    .unwrap_or(0)
+                    > 1
+                {
                     &op.qname
                 } else {
                     &op.name
@@ -569,12 +582,13 @@ pub(super) fn try_run_finite_control_safe_scheme(
         for (cname, cty) in &control_fields {
             match subj.fields.get(cname) {
                 Some(FieldState::Known { value, .. }) => {
-                    let canon = canonicalize_control_value(ctx.ir, value, cty).ok_or_else(|| {
-                        IrError::invalid(
-                            "unknown_control_location",
-                            format!("subject `{sid}` control state outside enumerated domain"),
-                        )
-                    })?;
+                    let canon =
+                        canonicalize_control_value(ctx.ir, value, cty).ok_or_else(|| {
+                            IrError::invalid(
+                                "unknown_control_location",
+                                format!("subject `{sid}` control state outside enumerated domain"),
+                            )
+                        })?;
                     cf_vals.push(canon);
                 }
                 _ => {
@@ -633,7 +647,11 @@ pub(super) fn try_run_finite_control_safe_scheme(
                 for dir_var in &vars {
                     let mut dvals = BTreeMap::new();
                     for (k, base_v) in &values {
-                        let eps = if k == dir_var { one.clone() } else { zero.clone() };
+                        let eps = if k == dir_var {
+                            one.clone()
+                        } else {
+                            zero.clone()
+                        };
                         dvals.insert(k.clone(), (base_v.clone(), eps));
                     }
                     dual_states.push(SafeSchemeDualStateSpec {

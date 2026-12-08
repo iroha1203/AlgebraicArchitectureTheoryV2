@@ -4,7 +4,6 @@ use super::hankel::{
     HankelWordAtlas, TypedWord, check_dim_limit, check_matrix_limits_z, col_words_for_sort,
     compose_op_paths, compose_paths, convert_z_lit, row_words_for_sort, table_block,
 };
-use crate::limits::ShigureLimitsExt;
 use super::open_repair::map_algebra_err;
 use crate::ShigureLimits;
 use crate::algebra::snf::SnfFactorizationZ;
@@ -14,13 +13,14 @@ use crate::ir::hankel::{
     HankelLawSpec, HankelRealizationBodySpec, HankelTableEntrySpec, HankelTaskSpec,
 };
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::hankel::{
     HankelComparisonDetail, HankelIsoSortEntry, HankelMinimalityDetail, HankelSeparatingWord,
     HankelSortMinimalityEntry, HankelSynthesisDetail, ReconstructedOpRealization,
     ReconstructedSortRealization,
 };
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::ScalarLit;
+use crate::limits::ShigureLimitsExt;
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use std::collections::BTreeMap;

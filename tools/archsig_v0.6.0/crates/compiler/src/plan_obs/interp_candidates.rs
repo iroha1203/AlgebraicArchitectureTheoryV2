@@ -307,9 +307,7 @@ pub(crate) fn try_lower_target_equations_with_change(
 
     let mut out = Vec::new();
     for inv in target_invs {
-        if inv.when_expr.is_some()
-            || !inv.scalar_params.is_empty()
-            || inv.entity_params.len() != 1
+        if inv.when_expr.is_some() || !inv.scalar_params.is_empty() || inv.entity_params.len() != 1
         {
             return None;
         }

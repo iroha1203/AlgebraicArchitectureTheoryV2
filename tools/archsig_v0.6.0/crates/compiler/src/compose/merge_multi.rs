@@ -2,12 +2,12 @@
 
 pub use crate::compose::merge_overlap::run_merge_nonabelian_overlap;
 
+use crate::compose::merge::load_overlays_from_handles;
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, ShigureComposeArgs, eval_err_to_compose_interrupted_or_ir,
     extend_inv_params, finalize_compose_undet, handle_compose_shigure_outcome, resolve_change_ir,
     zero_lit_domain,
 };
-use crate::compose::merge::load_overlays_from_handles;
 use crate::poly_lower::{
     PolyLowerEnv, detect_coeff_domain, entity_or_arrow_qname, scalar_from_typed_ir_value,
 };
@@ -20,8 +20,8 @@ use crate::solve::lower_expr::{
 use archsig_eval::verify_eval::resolve_target_snapshot;
 use archsig_ir::store::CommandCacheKey;
 use archsig_ir::{
-    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrResult,
-    ProofScopeKind, ResponseEnvelope, UndeterminedCode, WireJson,
+    BackendKind, CandidateEntry, EvidenceDoc, FieldState, InvariantRole, IrResult, ProofScopeKind,
+    ResponseEnvelope, UndeterminedCode, WireJson,
 };
 use archsig_shigure::ir::multi_lift::{
     MultiLiftLawSpec, MultiLiftNamedVecSpec, MultiLiftTaskSpec, MultiLiftTripleSpec,

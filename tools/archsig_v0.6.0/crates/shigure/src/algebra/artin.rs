@@ -2,9 +2,9 @@
 //! （$M^2 = 0$ 実検査付き）・体上 RREF 線形代数エンジン（G-141 E1–E5・F2–F8・H2–H6）。
 
 use crate::algebra::poly::AlgebraError;
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::scalar::RingCoeff;
 use crate::algebra::syzygy::FieldCoeff;
+use crate::limits::ShigureLimitsExt;
 
 pub use crate::algebra::artin_quotient::{
     LocalArtinQuotient, SquareZeroExtension, enumerate_monomials_up_to,

@@ -1,11 +1,11 @@
 //! AAT 付録 E §E.4: 時間付き局所費用の木分解 min-plus DP と全最適対象復元（定理 E.6）。
 
 use crate::algebra::scalar::Rat;
-use crate::limits::ShigureLimitsExt;
 use crate::ir::migration_plan::TreeGroupoidSpec;
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::ir::result::migration::TreeGroupoidResult;
+use crate::ir::result::{ApplicabilityCheck, SilenceReason};
+use crate::limits::ShigureLimitsExt;
 use crate::solver::migration_groupoid_recovery::recover_and_verify_groupoid;
 use std::collections::{BTreeMap, HashMap, HashSet};
 

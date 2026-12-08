@@ -11,11 +11,11 @@ use crate::ir::provenance::MathClause;
 use crate::ir::repair_obs::{
     OverwriteMode, OverwriteParetoSpec, OverwriteQueryKind, OverwriteQuerySpec,
 };
-use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::ir::result::repair_obs::{
     OverwriteComparisonEntry, OverwriteParetoResult, ParetoPointEntry, ScopeEvaluationEntry,
     WeightedMinimumEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason};
 use crate::ir::term::CoeffDomain;
 use num_bigint::BigInt;
 use num_traits::Zero;

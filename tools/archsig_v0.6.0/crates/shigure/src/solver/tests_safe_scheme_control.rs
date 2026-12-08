@@ -128,7 +128,11 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
         };
         let checked_ok = validate_safe_scheme_task(ok_spec).unwrap();
         let out_ok = solve_safe_scheme_task(&checked_ok);
-        assert_eq!(out_ok.verdict, Verdict::Established, "domain={domain}: {out_ok:?}");
+        assert_eq!(
+            out_ok.verdict,
+            Verdict::Established,
+            "domain={domain}: {out_ok:?}"
+        );
         let d_ok = out_ok.safe_scheme().unwrap();
         assert!(d_ok.reevaluation.matched);
         assert!(d_ok.closure_identities.iter().all(|c| c.verified));
@@ -171,7 +175,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                     to_location: "Confirmed".into(),
                     arg_vars: vec![],
                     updates: BTreeMap::from([
-                        ("x".into(), PolyExpr::Add(Box::new(pv("x")), Box::new(one.clone()))),
+                        (
+                            "x".into(),
+                            PolyExpr::Add(Box::new(pv("x")), Box::new(one.clone())),
+                        ),
                         ("y".into(), pv("y")),
                     ]),
                 },
@@ -182,7 +189,10 @@ fn finite_control_multi_location_established_and_counterexample_across_q_z_fp5()
                     arg_vars: vec![],
                     updates: BTreeMap::from([
                         ("x".into(), pv("x")),
-                        ("y".into(), PolyExpr::Add(Box::new(pv("y")), Box::new(one.clone()))),
+                        (
+                            "y".into(),
+                            PolyExpr::Add(Box::new(pv("y")), Box::new(one.clone())),
+                        ),
                     ]),
                 },
                 SafeSchemeControlTransitionSpec {
@@ -243,8 +253,14 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
             to_location: "Active".into(),
             arg_vars: vec!["u".into()],
             updates: BTreeMap::from([
-                ("bal".into(), PolyExpr::Add(Box::new(pv("bal")), Box::new(pa("u")))),
-                ("tot".into(), PolyExpr::Add(Box::new(pv("tot")), Box::new(pa("u")))),
+                (
+                    "bal".into(),
+                    PolyExpr::Add(Box::new(pv("bal")), Box::new(pa("u"))),
+                ),
+                (
+                    "tot".into(),
+                    PolyExpr::Add(Box::new(pv("tot")), Box::new(pa("u"))),
+                ),
             ]),
         }],
         initial_states: vec![SafeSchemeInitialStateSpec {
@@ -535,7 +551,10 @@ fn finite_control_symbolic_args_dual_probe_and_enum_limit() {
                     Box::new(PolyExpr::Add(
                         Box::new(PolyExpr::Mul(
                             Box::new(PolyExpr::Sub(
-                                Box::new(PolyExpr::Const(lit_for(&CoeffDomain::Fp(BigUint::from(2u32)), 1))),
+                                Box::new(PolyExpr::Const(lit_for(
+                                    &CoeffDomain::Fp(BigUint::from(2u32)),
+                                    1,
+                                ))),
                                 Box::new(pa("u")),
                             )),
                             Box::new(PolyExpr::Add(

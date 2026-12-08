@@ -132,7 +132,10 @@ archmap ModMap using ModSch {
         .expect("value descent fail finding");
     let vf_json = vf.detail.to_canonical_json_line();
     assert!(vf_json.contains("\"value_descent_failure\""), "{vf_json}");
-    assert!(vf_json.contains("\"value_map_descends\":false"), "{vf_json}");
+    assert!(
+        vf_json.contains("\"value_map_descends\":false"),
+        "{vf_json}"
+    );
 
     // 4. 命題 14.15 通過: s.out' = 2k は mod 2 でも一意に降下可能 + 平坦 Q では half_bad も通過
     let req_vok = ComposeRequest {

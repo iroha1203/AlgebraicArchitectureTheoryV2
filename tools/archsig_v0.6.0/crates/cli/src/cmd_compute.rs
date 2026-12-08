@@ -154,7 +154,12 @@ pub(crate) fn run_solve(
         return Ok((crate::interrupted_envelope("solve", sig), None, true));
     }
     let ir = ctx_loaded.lower_ir()?;
-    req.why_not = typecheck_why_not_assignments(&parsed_raw, opts.snapshot.as_deref(), &ir, &ctx_loaded.bundle.schemas)?;
+    req.why_not = typecheck_why_not_assignments(
+        &parsed_raw,
+        opts.snapshot.as_deref(),
+        &ir,
+        &ctx_loaded.bundle.schemas,
+    )?;
     let cctx = CompileCtx {
         ir: &ir,
         state_dir: Some(&ctx_loaded.state_dir),
@@ -169,7 +174,14 @@ pub(crate) fn run_solve(
 
 fn parse_why_not_raw(
     raws: &[String],
-) -> IrResult<Vec<(String, String, archsig_lang::ast::archmap::ValueExpr, String)>> {
+) -> IrResult<
+    Vec<(
+        String,
+        String,
+        archsig_lang::ast::archmap::ValueExpr,
+        String,
+    )>,
+> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::with_capacity(raws.len());
     for raw in raws {
@@ -207,17 +219,19 @@ fn parse_why_not_raw(
 }
 
 fn typecheck_why_not_assignments(
-    parsed: &[(String, String, archsig_lang::ast::archmap::ValueExpr, String)],
+    parsed: &[(
+        String,
+        String,
+        archsig_lang::ast::archmap::ValueExpr,
+        String,
+    )],
     snap_opt: Option<&str>,
     ir: &UnifiedIr,
     catalog: &archsig_lang::check::schema::CheckedSchemaCatalog,
 ) -> IrResult<Vec<WhyNotAssignment>> {
     let snap_id = archsig_compiler::resolve_target_snapshot_for_ir(ir, snap_opt)?;
     let snap = ir.object_model.snapshots.get(&snap_id).ok_or_else(|| {
-        IrError::invalid(
-            "unknown_snapshot",
-            format!("unknown snapshot `{snap_id}`"),
-        )
+        IrError::invalid("unknown_snapshot", format!("unknown snapshot `{snap_id}`"))
     })?;
 
     let snapshot_subjects: BTreeMap<String, String> = snap
@@ -268,12 +282,19 @@ fn typecheck_why_not_assignments(
                 catalog
                     .entities
                     .get(&subj.type_qname)
-                    .and_then(|e| e.fields.iter().find(|f| &f.name == field_name).map(|f| f.ty.clone()))
+                    .and_then(|e| {
+                        e.fields
+                            .iter()
+                            .find(|f| &f.name == field_name)
+                            .map(|f| f.ty.clone())
+                    })
                     .or_else(|| {
-                        catalog
-                            .arrows
-                            .get(&subj.type_qname)
-                            .and_then(|a| a.fields.iter().find(|f| &f.name == field_name).map(|f| f.ty.clone()))
+                        catalog.arrows.get(&subj.type_qname).and_then(|a| {
+                            a.fields
+                                .iter()
+                                .find(|f| &f.name == field_name)
+                                .map(|f| f.ty.clone())
+                        })
                     })
             })
             .ok_or_else(|| {

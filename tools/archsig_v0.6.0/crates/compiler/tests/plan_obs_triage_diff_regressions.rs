@@ -2,16 +2,14 @@
 
 mod common;
 
-use common::compile_inline;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
     DiffMode, DiffRequest, PlanObsMode, PlanObsRequest, TriageRequest, compile_and_run_diff,
     compile_and_run_plan_obs, compile_and_run_triage,
 };
-use archsig_ir::{
-    FindingKind, InterruptKind, SourceFreshness, Verdict,
-};
+use archsig_ir::{FindingKind, InterruptKind, SourceFreshness, Verdict};
+use common::compile_inline;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicI32;

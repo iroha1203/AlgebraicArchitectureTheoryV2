@@ -22,7 +22,8 @@ use archsig_common::control::{Checkpoint, Control, Signal};
 use archsig_eval::{SlotKey, resolve_invariant, resolve_view_decl};
 use archsig_ir::{
     FieldState, InvariantRole, IrChange, IrChangeClause, IrError, IrInvariant, IrRat, IrSnapshot,
-    IrValue, IrView, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr, provenance_to_location,
+    IrValue, IrView, SourceLocation, TypedExpr, UndeterminedCode, UnifiedIr,
+    provenance_to_location,
 };
 use archsig_lang::check::schema::ResolvedType;
 use archsig_shigure::ir::term::{CoeffDomain, PolyExpr};
@@ -178,15 +179,13 @@ pub fn lower_solve_problem(
         Err(early) => return Ok(early),
     };
     let discrete_params = discrete_collect.params;
-    let mut branches = match build_discrete_branches(
-        &discrete_params,
-        snap_id,
-        ir.limits.max_enum_points,
-    ) {
-        Ok(b) => b,
-        Err(early) => return Ok(early),
-    };
-    let single_inds = (discrete_params.len() == 1).then(|| discrete_params[0].indicator_vars.as_slice());
+    let mut branches =
+        match build_discrete_branches(&discrete_params, snap_id, ir.limits.max_enum_points) {
+            Ok(b) => b,
+            Err(early) => return Ok(early),
+        };
+    let single_inds =
+        (discrete_params.len() == 1).then(|| discrete_params[0].indicator_vars.as_slice());
 
     let change_tuples = match resolve_entity_tuples(
         snap_id,
@@ -421,7 +420,9 @@ pub fn lower_solve_problem(
                 if slot_post_map.contains_key(&key) {
                     return Ok(SolveLowerOutcome::Undetermined {
                         code: UndeterminedCode::ApplicabilityConditionNotMet,
-                        detail: format!("conflicting `allow` updates for discrete slot `{sid}.{field}`"),
+                        detail: format!(
+                            "conflicting `allow` updates for discrete slot `{sid}.{field}`"
+                        ),
                         missing_slots: BTreeSet::new(),
                         locations: provenance_to_location(slot_prov).into_iter().collect(),
                     });
@@ -494,9 +495,8 @@ pub fn lower_solve_problem(
                     }
                 }
                 let eff_cost = cost.clone().unwrap_or_else(|| default_cost.clone());
-                let locs: Vec<SourceLocation> = provenance_to_location(slot_prov)
-                    .into_iter()
-                    .collect();
+                let locs: Vec<SourceLocation> =
+                    provenance_to_location(slot_prov).into_iter().collect();
                 allow_slots.push(AllowSlotMeta {
                     param_name: target.clone(),
                     subject_id: sid.clone(),

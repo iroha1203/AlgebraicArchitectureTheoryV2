@@ -605,7 +605,11 @@ fn groebner_lazy_empty_witness_preserves_build_limits_over_tls() {
         x.add(&y).add(&z).sub(&one),
         x.mul(&y).add(&y.mul(&z)).add(&z.mul(&x)).sub(&one),
         x.mul(&y).mul(&z).sub(&one),
-        x.mul(&x).mul(&x).add(&y.mul(&y).mul(&y)).add(&z.mul(&z).mul(&z)).sub(&ten),
+        x.mul(&x)
+            .mul(&x)
+            .add(&y.mul(&y).mul(&y))
+            .add(&z.mul(&z).mul(&z))
+            .sub(&ten),
     ];
     let gb =
         GroebnerBasis::compute_with_limit(&gens, vars.clone(), MonomialOrder::Grevlex, 64).unwrap();

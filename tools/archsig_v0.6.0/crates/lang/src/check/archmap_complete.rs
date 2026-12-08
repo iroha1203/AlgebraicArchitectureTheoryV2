@@ -56,8 +56,7 @@ pub(crate) fn check_complete_decl(
 
     let filter = match (&comp.filter_field, &comp.filter_subject) {
         (Some(field), Some(subj_id)) => {
-            let field_ty =
-                lookup_decl_field_type(&type_qname, is_arrow, field, comp.span, ctx)?;
+            let field_ty = lookup_decl_field_type(&type_qname, is_arrow, field, comp.span, ctx)?;
             let expected_target = extract_ref_target_type(&field_ty).ok_or_else(|| {
                 span_err(
                     ctx.files,

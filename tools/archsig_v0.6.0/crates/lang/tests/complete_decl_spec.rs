@@ -5,7 +5,9 @@ use archsig_lang::check::check_bundle;
 use archsig_lang::check::load_workspace;
 use archsig_lang::error::{LangError, LangExitKind};
 use archsig_lang::fmt::archmap::format_archmap_file;
-use archsig_lang::lock::{AnchorStatus, check_lock, relocate_lock, update_lock_safe, verify_locked};
+use archsig_lang::lock::{
+    AnchorStatus, check_lock, relocate_lock, update_lock_safe, verify_locked,
+};
 use archsig_lang::parser::archmap::parse_archmap_file;
 use archsig_lang::parser::law::parse_law_file;
 use archsig_lang::parser::schema::parse_schema_file;
@@ -33,7 +35,14 @@ fn check_inline(
     let p_sch = parse_schema_file(&f1)?;
     let p_law = parse_law_file(&f2)?;
     let p_map = parse_archmap_file(&f3)?;
-    check_bundle(vec![f0, f1, f2, f3], &p_ws, &[p_sch], &[p_law], &[p_map], None)
+    check_bundle(
+        vec![f0, f1, f2, f3],
+        &p_ws,
+        &[p_sch],
+        &[p_law],
+        &[p_map],
+        None,
+    )
 }
 
 #[test]
@@ -77,7 +86,9 @@ archmap Obs using Org {
     let formatted2 = format_archmap_file(&ast2);
     assert_eq!(formatted1, formatted2);
     assert!(formatted1.contains("complete Member by complete @ \"src/a.rs:1-3\";"));
-    assert!(formatted1.contains("complete Member where dept == d1 by complete @ \"src/a.rs:1-3\";"));
+    assert!(
+        formatted1.contains("complete Member where dept == d1 by complete @ \"src/a.rs:1-3\";")
+    );
     assert!(formatted1.contains("remove complete Member;"));
 
     let checked = check_inline(sch, law, map).expect("check complete bundle");
@@ -153,7 +164,10 @@ archmap M using Org {
 fn complete_decl_record_and_lock_freshness_relocate() {
     let dir = TempDir::try_new("complete_lock").unwrap();
     let ws_path = dir.path.join("archsig.workspace");
-    dir.write("src/dom.rs", "pub struct A {}\npub struct B {}\npub struct C {}\n");
+    dir.write(
+        "src/dom.rs",
+        "pub struct A {}\npub struct B {}\npub struct C {}\n",
+    );
     dir.write(
         "archsig.workspace",
         "workspace W {\n  root \".\";\n  schemas [\"s.atoms\"];\n  laws [\"l.law\"];\n  maps [\"m.archmap\"];\n}\n",

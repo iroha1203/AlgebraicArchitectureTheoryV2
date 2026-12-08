@@ -2,8 +2,8 @@
 
 use crate::ast::law::{MigrationClause, MigrationDecl};
 use crate::check::law::{
-    LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_param_field,
-    make_expr_env, resolve_decl_ref, resolve_params,
+    LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_param_field, make_expr_env,
+    resolve_decl_ref, resolve_params,
 };
 use crate::check::schema::{CheckedSchemaCatalog, span_err};
 use crate::error::LangResult;
@@ -153,11 +153,7 @@ pub(crate) fn check_migration_decl(
                         schemas,
                         files,
                     )?;
-                    typed_changes.push((
-                        fref.target.clone(),
-                        owner_type_qname,
-                        fref.field.clone(),
-                    ));
+                    typed_changes.push((fref.target.clone(), owner_type_qname, fref.field.clone()));
                 }
                 if let Some(c) = cost {
                     check_nonneg_cost(c, *span, files)?;

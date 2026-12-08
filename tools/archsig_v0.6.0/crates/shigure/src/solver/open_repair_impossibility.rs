@@ -1,7 +1,6 @@
 //! AAT 第11章 §11.12 定理 11.24（閉部分表示からの外部非依存不能証拠と引き戻し検算）。
 
 use super::open_repair::{OpenRepairField, convert_lit, map_algebra_err};
-use crate::limits::ShigureLimitsExt;
 use crate::ShigureLimits;
 use crate::algebra::artin::{AffineSolutionField, rref_field, solve_affine_field};
 use crate::control::check_cancelled;
@@ -9,9 +8,10 @@ use crate::ir::open_repair::{
     ClosedImpossibilitySpec, OpenRepairEdgeRole, OpenRepairEdgeSpec, OpenRepairFaceSpec,
 };
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::result::open_repair::ClosedImpossibilityDetail;
+use crate::ir::result::{ApplicabilityCheck, ReevalCheck, SilenceReason};
 use crate::ir::term::CoeffDomain;
+use crate::limits::ShigureLimitsExt;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn local_allowed(e: &OpenRepairEdgeSpec) -> bool {

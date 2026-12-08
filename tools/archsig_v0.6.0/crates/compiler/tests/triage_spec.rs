@@ -2,11 +2,11 @@
 
 mod common;
 
-use common::{TempDir, compile_inline};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{TriageRequest, compile_and_run_triage};
 use archsig_ir::{BackendKind, FindingKind, SourceFreshness, UnifiedIr, Verdict, WireJsonExt};
+use common::{TempDir, compile_inline};
 use std::path::Path;
 
 fn run_triage(

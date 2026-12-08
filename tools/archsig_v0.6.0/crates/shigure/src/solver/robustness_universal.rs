@@ -9,7 +9,9 @@ use crate::algebra::{
 };
 use crate::ir::family::{CheckedFamilySpec, GoodnessSpec, RealizationSpace};
 use crate::ir::result::SilenceReason;
-use crate::ir::result::family_robustness::{DualNumberCounterexample, UniversalRingStabilityResult};
+use crate::ir::result::family_robustness::{
+    DualNumberCounterexample, UniversalRingStabilityResult,
+};
 use crate::ir::term::{CoeffDomain, PolyExpr, ScalarLit};
 use crate::solver::context::display_polys;
 use crate::solver::family_direct::substitute_preservation_pair;

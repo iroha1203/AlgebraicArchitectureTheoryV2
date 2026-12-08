@@ -87,7 +87,11 @@ pub(super) fn solve_abelian_h2_cocycle(
 ) -> Result<CocycleCheckResult, AlgebraError> {
     let h_len = h_mult.len();
     let k_len = k_mult.len();
-    let h0_order = Some((0..k_len).filter(|&k| (1..h_len).all(|g| alpha[g][k] == k)).count());
+    let h0_order = Some(
+        (0..k_len)
+            .filter(|&k| (1..h_len).all(|g| alpha[g][k] == k))
+            .count(),
+    );
 
     if h_len <= 1 || k_len <= 1 {
         return Ok(CocycleCheckResult {
@@ -177,12 +181,11 @@ pub(super) fn solve_abelian_h2_cocycle(
         AffineSolutionZ::Inconsistent { .. } => None,
     };
 
-    let h1_order = count_z1_abelian(h_mult, k_mult, alpha, h_gens, limits)?
-        .and_then(|z1| {
-            let h0 = h0_order?;
-            let b1 = k_len / h0.max(1);
-            Some((z1 / b1.max(1)).max(1))
-        });
+    let h1_order = count_z1_abelian(h_mult, k_mult, alpha, h_gens, limits)?.and_then(|z1| {
+        let h0 = h0_order?;
+        let b1 = k_len / h0.max(1);
+        Some((z1 / b1.max(1)).max(1))
+    });
 
     Ok(CocycleCheckResult {
         exists: exists.is_some(),
@@ -542,7 +545,8 @@ fn decompose_finite_abelian_group(k_mult: &[Vec<usize>]) -> Result<AbelianDecomp
                     chosen = lift;
                 } else {
                     return Err(AlgebraError::OutOfScope {
-                        detail: "failed p-primary direct summand lifting in abelian decomposition".to_owned(),
+                        detail: "failed p-primary direct summand lifting in abelian decomposition"
+                            .to_owned(),
                     });
                 }
             }
@@ -569,11 +573,21 @@ fn decompose_finite_abelian_group(k_mult: &[Vec<usize>]) -> Result<AbelianDecomp
     let total_combos = orders.iter().copied().product::<usize>();
     if total_combos != m {
         return Err(AlgebraError::OutOfScope {
-            detail: format!("abelian decomposition size mismatch: expected {m}, got {total_combos}"),
+            detail: format!(
+                "abelian decomposition size mismatch: expected {m}, got {total_combos}"
+            ),
         });
     }
     let mut cur_coords = vec![0i64; r];
-    fill_coords_table(k_mult, &gens, &orders, 0, 0, &mut cur_coords, &mut to_coords);
+    fill_coords_table(
+        k_mult,
+        &gens,
+        &orders,
+        0,
+        0,
+        &mut cur_coords,
+        &mut to_coords,
+    );
     Ok(AbelianDecomp {
         gens,
         orders,

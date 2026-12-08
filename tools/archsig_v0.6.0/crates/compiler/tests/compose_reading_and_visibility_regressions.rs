@@ -2,11 +2,11 @@
 
 mod common;
 
-use common::{TempDir, compile_multi};
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{ComposeMode, ComposeRequest, compile_and_run_compose};
 use archsig_ir::{SourceFreshness, UndeterminedCode, UnifiedIr, Verdict, WireJsonExt};
+use common::{TempDir, compile_multi};
 use std::path::Path;
 
 fn run_compose(

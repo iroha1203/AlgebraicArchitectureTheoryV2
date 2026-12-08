@@ -3,9 +3,7 @@
 use crate::args::GlobalOpts;
 use archsig_common::fs::{FsErrorKind, read_bounded_no_symlink};
 use archsig_ir::error::fs_err_to_ir;
-use archsig_ir::{
-    IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache,
-};
+use archsig_ir::{IrError, IrResult, SourceFreshness, UnifiedIr, lower_bundle_with_cache};
 use archsig_lang::ast::workspace::{LimitDecl, WorkspaceFile};
 use archsig_lang::check::{CheckedBundle, check_bundle, resolve_rel_path, resolve_ws_root};
 use archsig_lang::lock::{
@@ -48,7 +46,10 @@ pub(crate) fn read_bounded_utf8(path: &Path, max_bytes: u64) -> IrResult<String>
     let bytes = read_bounded_no_symlink(path, max_bytes).map_err(|e| match e.kind {
         FsErrorKind::TooLarge => IrError::invalid(
             "file_too_large",
-            format!("`{}` exceeds --max-file-bytes ({max_bytes})", path.display()),
+            format!(
+                "`{}` exceeds --max-file-bytes ({max_bytes})",
+                path.display()
+            ),
         ),
         _ => fs_err_to_ir(e),
     })?;

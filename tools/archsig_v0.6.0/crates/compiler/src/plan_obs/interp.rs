@@ -463,9 +463,7 @@ pub(crate) fn run_plan_obs_interpretation(
         app_checks.extend(shigure_checks_to_ir(&obs_out.applicability));
 
         if let Some(od) = &obs_out.observations() {
-            certificates.insert(
-                "observations".to_owned(),
-                od.to_json());
+            certificates.insert("observations".to_owned(), od.to_json());
             for (i, pair) in od.distinguishing_pairs.iter().enumerate() {
                 findings.push(Finding {
                     id: format!("plan-obs.interp.pair.{i}"),
@@ -694,14 +692,11 @@ pub(crate) fn run_plan_obs_interpretation(
                 title: format!(
                     "interpretation `{interp_id}` failed robustness or observation sufficiency"
                 ),
-                detail: certificates
-                    .get("robustness")
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        archsig_ir::finding_detail::detail_text(format!(
-                            "interpretation `{interp_id}` failed robustness or observation sufficiency"
-                        ))
-                    }),
+                detail: certificates.get("robustness").cloned().unwrap_or_else(|| {
+                    archsig_ir::finding_detail::detail_text(format!(
+                        "interpretation `{interp_id}` failed robustness or observation sufficiency"
+                    ))
+                }),
                 locations: Vec::new(),
             });
         }

@@ -14,16 +14,15 @@ use crate::shigure_bridge::{
     build_limit_actions_from_code, collect_field_observe_costs, eval_err_to_ir,
     finalize_compute_outcome, finalize_interrupted, finalize_undetermined_outcome,
     handle_eval_error, map_shigure_verdict, map_silence_reason, run_shigure_guarded,
-    shigure_checks_to_ir, slot_keys_to_missing_slots,
-    try_load_cached_compute,
+    shigure_checks_to_ir, slot_keys_to_missing_slots, try_load_cached_compute,
 };
 use crate::triage::aliases::run_triage_aliases;
 use crate::triage::lower::{
     TriageLowerCtx, ir_rat_to_cost_lit, is_scalar_coord_ty, lower_triage_constraints_with_jobs,
     scalar_from_value_or_bool,
 };
-use archsig_ir::WireJsonExt;
 use archsig_eval::resolve_target_snapshot;
+use archsig_ir::WireJsonExt;
 use archsig_ir::model::{FieldState, IrCandidate, IrRat, IrSnapshot, IrSubject};
 use archsig_ir::{
     BackendKind, CandidateEntry, CoeffDomainStats, EvidenceDoc, Finding, FindingKind, HumanGate,
@@ -681,9 +680,7 @@ fn run_triage_multisource(
     let mut certificates = BTreeMap::new();
 
     if let Some(detail) = &outcome.multisource() {
-        certificates.insert(
-            "multisource".to_owned(),
-            detail.to_json());
+        certificates.insert("multisource".to_owned(), detail.to_json());
         for (i, conflict) in detail.minimal_conflict_sets.iter().enumerate() {
             let locs = conflict
                 .iter()

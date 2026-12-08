@@ -88,7 +88,10 @@ fn build_12_patch_coupled_problem<C: FieldCoeff>(
         };
         let mut eqs = Vec::new();
         // 全パッチに 4 内部変数を必ず束縛する式を入れる（核が出ないよう一意決定 + X_i 検証）
-        eqs.push(mk_row(&[(x0, one.clone()), (bi, neg_one.clone())], zero.zero_like()));
+        eqs.push(mk_row(
+            &[(x0, one.clone()), (bi, neg_one.clone())],
+            zero.zero_like(),
+        ));
         eqs.push(mk_row(&[(x2, one.clone())], one.clone()));
         eqs.push(mk_row(&[(x2, one.clone()), (x3, one.clone())], two.clone()));
         match i {
@@ -224,11 +227,16 @@ fn run_12_patch_verification_over_field<C: FieldCoeff>(zero: &C) {
     }
 
     // 1. 決定論的最小充填木
-    let pub_lists: Vec<Vec<usize>> = leaf_summaries.iter().map(|s| s.public_vars.clone()).collect();
+    let pub_lists: Vec<Vec<usize>> = leaf_summaries
+        .iter()
+        .map(|s| s.public_vars.clone())
+        .collect();
     let tree_a = crate::algebra::ariadne::build_ariadne_merge_tree(&pub_lists, &cand_set);
-    let res_a = synthesize_ariadne_with_tree(leaf_summaries.clone(), tree_a, zero, &limits).unwrap();
+    let res_a =
+        synthesize_ariadne_with_tree(leaf_summaries.clone(), tree_a, zero, &limits).unwrap();
     let cls_a =
-        compute_dual_minimal_scopes(&patches, &res_a, &cand_vars, total_vars, zero, &limits).unwrap();
+        compute_dual_minimal_scopes(&patches, &res_a, &cand_vars, total_vars, zero, &limits)
+            .unwrap();
 
     // 2. 別の括弧づけ木（左結合逐次合成木: 定理11.7 第4段階不変性検証）
     let mut tree_b = AriadneMergeNode::Leaf(0);
@@ -258,7 +266,8 @@ fn run_12_patch_verification_over_field<C: FieldCoeff>(zero: &C) {
     }
     let res_b = synthesize_ariadne_with_tree(leaf_summaries, tree_b, zero, &limits).unwrap();
     let cls_b =
-        compute_dual_minimal_scopes(&patches, &res_b, &cand_vars, total_vars, zero, &limits).unwrap();
+        compute_dual_minimal_scopes(&patches, &res_b, &cand_vars, total_vars, zero, &limits)
+            .unwrap();
 
     assert_eq!(res_a.root_equations, res_b.root_equations);
     let ariadne_scopes: BTreeSet<Vec<usize>> = cls_a
@@ -277,17 +286,32 @@ fn run_12_patch_verification_over_field<C: FieldCoeff>(zero: &C) {
     assert!(cls_a.obstruction_hyperedges.iter().all(|o| o.verified));
     for sc in &cls_a.minimal_scopes {
         assert!(sc.reeval_verified);
-        assert!(verify_ariadne_global_solution(&patches, &sc.global_solution, zero));
+        assert!(verify_ariadne_global_solution(
+            &patches,
+            &sc.global_solution,
+            zero
+        ));
     }
 
     // 3. 大域直接求解との完全一致確認
     let mono_scopes = direct_monolithic_minimal_scopes(&patches, &cand_vars, total_vars, zero);
-    assert_eq!(ariadne_scopes, mono_scopes, "Ariadne scopes must equal monolithic solving");
+    assert_eq!(
+        ariadne_scopes, mono_scopes,
+        "Ariadne scopes must equal monolithic solving"
+    );
 
     // 4. 大域解と核基底復元も一致することを確認（全辺開放下）
     let root_n = res_a.root_vars.len();
-    let r_mat: Vec<Vec<C>> = res_a.root_equations.iter().map(|(r, _)| r.clone()).collect();
-    let r_rhs: Vec<C> = res_a.root_equations.iter().map(|(_, b)| b.clone()).collect();
+    let r_mat: Vec<Vec<C>> = res_a
+        .root_equations
+        .iter()
+        .map(|(r, _)| r.clone())
+        .collect();
+    let r_rhs: Vec<C> = res_a
+        .root_equations
+        .iter()
+        .map(|(_, b)| b.clone())
+        .collect();
     if let AffineSolutionField::Consistent {
         particular,
         kernel_basis,
@@ -372,7 +396,7 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
     assert!(!rep_2d.mittag_leffler_holds);
     assert!(rep_2d.is_obstructed());
 
-    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が唯一存在し非一意証人を捏造しないこと
+    // 3. ML 不成立でも a_n = 0 のときは大域解 c_n = 0 が唯一存在し非一意の証拠を誤生成しないこと
     let zero_forcing = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
         stage_dim: 1,
@@ -421,7 +445,10 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
             assert!(!unique_global_extension);
             assert_eq!(
                 non_uniqueness_witness,
-                Some((vec!["0".to_owned(), "0".to_owned()], vec!["1".to_owned(), "0".to_owned()]))
+                Some((
+                    vec!["0".to_owned(), "0".to_owned()],
+                    vec!["0".to_owned(), "1".to_owned()]
+                ))
             );
             assert!(verified);
         }
@@ -553,7 +580,11 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
         free_tail_dim: 0,
         degreewise_surjective: true,
     };
-    assert!(!analyze_periodic_tower_lim1(&composite_mu, &limits).unwrap().is_obstructed());
+    assert!(
+        !analyze_periodic_tower_lim1(&composite_mu, &limits)
+            .unwrap()
+            .is_obstructed()
+    );
 
     let mixed_diag = PeriodicTowerSpec {
         domain: CoeffDomain::Z,
@@ -565,7 +596,11 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
         free_tail_dim: 0,
         degreewise_surjective: true,
     };
-    assert!(!analyze_periodic_tower_lim1(&mixed_diag, &limits).unwrap().is_obstructed());
+    assert!(
+        !analyze_periodic_tower_lim1(&mixed_diag, &limits)
+            .unwrap()
+            .is_obstructed()
+    );
 
     // duplicate var_indices は静かに上書きせず明示エラー
     let dup_patch = AriadnePatchInput {
@@ -581,5 +616,142 @@ fn issue6931_tower_lim1_prop13_7_ex13_8_prop13_9_and_2d_matrix() {
         ..prop13_7
     };
     let rep_ns = analyze_periodic_tower_lim1(&non_surj, &limits).unwrap();
-    assert!(matches!(rep_ns.lim1_status, TowerLim1Status::Undetermined { .. }));
+    assert!(matches!(
+        rep_ns.lim1_status,
+        TowerLim1Status::Undetermined { .. }
+    ));
+}
+
+#[test]
+fn issue7012_tower_identity_and_non_uniqueness_across_z_q_fp() {
+    let limits = ShigureLimits::default();
+    let z_lit = |v: i64| ScalarLit::int(BigInt::from(v));
+    let p5 = BigUint::from(5u32);
+    let domains: Vec<(CoeffDomain, ScalarLit, ScalarLit)> = vec![
+        (CoeffDomain::Z, z_lit(1), z_lit(0)),
+        (
+            CoeffDomain::Q,
+            ScalarLit::rat(BigInt::from(1), BigInt::from(1)).unwrap(),
+            ScalarLit::rat(BigInt::from(0), BigInt::from(1)).unwrap(),
+        ),
+        (
+            CoeffDomain::Fp(p5.clone()),
+            ScalarLit::fp(BigInt::from(1), p5.clone()).unwrap(),
+            ScalarLit::fp(BigInt::from(0), p5).unwrap(),
+        ),
+    ];
+
+    for (dom, one, zero) in domains {
+        // 1. 恒等対応（free_tail_dim = 0）: 有限決定段 0、一意延長 true、非一意証人なし
+        let id_spec = PeriodicTowerSpec {
+            domain: dom.clone(),
+            stage_dim: 1,
+            period_steps: vec![TowerStepSpec {
+                matrix: vec![vec![one.clone()]],
+                forcing: vec![zero.clone()],
+            }],
+            free_tail_dim: 0,
+            degreewise_surjective: true,
+        };
+        let id_rep = analyze_periodic_tower_lim1(&id_spec, &limits).unwrap();
+        assert!(
+            matches!(
+                id_rep.lim1_status,
+                TowerLim1Status::VanishesGlobalExists {
+                    finite_determination_stage: Some(0),
+                    unique_global_extension: true,
+                    non_uniqueness_witness: None,
+                    verified: true,
+                    ..
+                }
+            ),
+            "identity tower over {dom:?} failed: {id_rep:?}"
+        );
+        assert!(
+            id_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "bijective identity tower must attribute Prop 13.9: {:?}",
+            id_rep.math_clauses
+        );
+
+        // 2. 特異非冪零 2x2 射影 diag(1, 0)（free_tail_dim = 0）: 安定像上で単射なので第0段から一意延長（遷移非全単射のため命題13.9は非帰属）
+        let proj_spec = PeriodicTowerSpec {
+            domain: dom.clone(),
+            stage_dim: 2,
+            period_steps: vec![TowerStepSpec {
+                matrix: vec![
+                    vec![one.clone(), zero.clone()],
+                    vec![zero.clone(), zero.clone()],
+                ],
+                forcing: vec![zero.clone(), zero.clone()],
+            }],
+            free_tail_dim: 0,
+            degreewise_surjective: true,
+        };
+        let proj_rep = analyze_periodic_tower_lim1(&proj_spec, &limits).unwrap();
+        assert!(
+            matches!(
+                proj_rep.lim1_status,
+                TowerLim1Status::VanishesGlobalExists {
+                    finite_determination_stage: Some(0),
+                    unique_global_extension: true,
+                    non_uniqueness_witness: None,
+                    verified: true,
+                    ..
+                }
+            ),
+            "projection tower over {dom:?} failed: {proj_rep:?}"
+        );
+        assert!(
+            !proj_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "non-bijective singular projection must not attribute Prop 13.9: {:?}",
+            proj_rep.math_clauses
+        );
+
+        // 3. 自由末尾次元あり（例13.8 型）: 非一意証人の両枝が第0段本体座標で一致し末尾のみで分岐
+        let tail_spec = PeriodicTowerSpec {
+            domain: dom.clone(),
+            stage_dim: 1,
+            period_steps: vec![TowerStepSpec {
+                matrix: vec![vec![one]],
+                forcing: vec![zero],
+            }],
+            free_tail_dim: 1,
+            degreewise_surjective: true,
+        };
+        let tail_rep = analyze_periodic_tower_lim1(&tail_spec, &limits).unwrap();
+        assert!(
+            !tail_rep
+                .math_clauses
+                .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot7)
+                && !tail_rep
+                    .math_clauses
+                    .contains(&crate::ir::provenance::MathClause::AatCh13Prop13Dot9),
+            "Ex 13.8 non-unique global existence must not attribute Prop 13.7 or Prop 13.9: {:?}",
+            tail_rep.math_clauses
+        );
+        match tail_rep.lim1_status {
+            TowerLim1Status::VanishesGlobalExists {
+                finite_determination_stage,
+                unique_global_extension,
+                non_uniqueness_witness: Some((a, b)),
+                verified,
+                ..
+            } => {
+                assert_eq!(finite_determination_stage, None);
+                assert!(!unique_global_extension);
+                assert!(verified);
+                assert_eq!(
+                    a[..1],
+                    b[..1],
+                    "same finite stage base must match for {dom:?}"
+                );
+                assert_ne!(a[1..], b[1..], "tail extension must diverge for {dom:?}");
+            }
+            other => panic!("expected non-unique witness for {dom:?}, got {other:?}"),
+        }
+    }
 }

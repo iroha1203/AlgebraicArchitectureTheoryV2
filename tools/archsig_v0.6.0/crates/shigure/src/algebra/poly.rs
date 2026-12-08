@@ -1,8 +1,8 @@
 //! 単項式 `Monomial`・多変数多項式 `Poly<C>`（偏微分・多項式代入・次数打ち切り含む）。
 
 use crate::algebra::MonomialOrder;
-use crate::limits::ShigureLimitsExt;
 use crate::algebra::scalar::{Rat, RingCoeff};
+use crate::limits::ShigureLimitsExt;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 

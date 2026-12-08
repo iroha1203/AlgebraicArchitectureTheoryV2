@@ -5,12 +5,12 @@ use crate::ast::law::{
     ChangeClause, ChangeDecl, CorrClause, CorrespondenceDecl, FixTarget, LawDecl, LawModule,
     ViewDecl,
 };
-pub(crate) use crate::check::law_migration::check_migration_decl;
 use crate::check::expr_type::check_expr;
 use crate::check::law::{
-    LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref,
-    check_param_field, make_expr_env, resolve_decl_ref, resolve_params,
+    LawDeclKind, ModuleScope, check_bool_expr, check_nonneg_cost, check_op_ref, check_param_field,
+    make_expr_env, resolve_decl_ref, resolve_params,
 };
+pub(crate) use crate::check::law_migration::check_migration_decl;
 use crate::check::schema::{CheckedSchemaCatalog, ResolvedType, span_err};
 use crate::error::LangResult;
 use crate::span::SourceFile;
@@ -440,8 +440,7 @@ pub(crate) fn check_change_decl(
             }
             ChangeClause::Goal { expr, .. } => {
                 let mut goal_env = make_expr_env(&params, using_schemas, schemas, scope, true);
-                let typed_goal =
-                    check_bool_expr(expr, &mut goal_env, "`change` `goal`", files)?;
+                let typed_goal = check_bool_expr(expr, &mut goal_env, "`change` `goal`", files)?;
                 checked_clauses.push(CheckedChangeClause::Goal(typed_goal));
             }
             ChangeClause::Invertible { expr, span } => {

@@ -8,7 +8,9 @@ use crate::algebra::ariadne::{
     AriadnePatchInput, AriadneTreeResult, recover_global_solution, rref_with_row_ops,
     verify_ariadne_global_solution,
 };
-use crate::algebra::hitting_set::{HittingSetInput, HittingSetOutcome, enumerate_minimal_hitting_sets};
+use crate::algebra::hitting_set::{
+    HittingSetInput, HittingSetOutcome, enumerate_minimal_hitting_sets,
+};
 use crate::algebra::poly::AlgebraError;
 use crate::algebra::scalar::RingCoeff;
 use crate::algebra::syzygy::FieldCoeff;
@@ -46,8 +48,12 @@ pub struct AriadneDualClassification<C: RingCoeff> {
 /// 指定範囲 $S$ の可否判定結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScopeFeasibility<C: FieldCoeff> {
-    Feasible { root_assignment: Vec<C> },
-    Infeasible { obstruction: AriadneDualObstruction<C> },
+    Feasible {
+        root_assignment: Vec<C>,
+    },
+    Infeasible {
+        obstruction: AriadneDualObstruction<C>,
+    },
 }
 
 /// `tree_res.root_equations` を固定順 `candidate_edge_vars` に整列した $(B_{\mathrm{root}}, o_{\mathrm{root}})$ を構築する。
@@ -242,8 +248,11 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
     let k_edges = candidate_edge_vars.len();
     let m_r = b_mat.len();
     let universe: Vec<String> = (0..k_edges).map(|i| format!("e_{i}")).collect();
-    let name_to_idx: BTreeMap<String, usize> =
-        universe.iter().enumerate().map(|(i, s)| (s.clone(), i)).collect();
+    let name_to_idx: BTreeMap<String, usize> = universe
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.clone(), i))
+        .collect();
 
     let mut obs_list: Vec<AriadneDualObstruction<C>> = Vec::new();
     let mut seen_hyperedges: BTreeSet<Vec<usize>> = BTreeSet::new();
@@ -264,7 +273,12 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
 
         let hyperedges: Vec<Vec<String>> = obs_list
             .iter()
-            .map(|ob| ob.support_edges.iter().map(|&i| universe[i].clone()).collect())
+            .map(|ob| {
+                ob.support_edges
+                    .iter()
+                    .map(|&i| universe[i].clone())
+                    .collect()
+            })
             .collect();
         let hs_out = enumerate_minimal_hitting_sets(&HittingSetInput {
             universe: universe.clone(),
@@ -289,7 +303,8 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
 
         let pre_existing_count = obs_list.len();
         let mut added_new_obs = 0usize;
-        let mut resolved_scopes: Vec<(Vec<usize>, Vec<C>)> = Vec::with_capacity(candidate_sets.len());
+        let mut resolved_scopes: Vec<(Vec<usize>, Vec<C>)> =
+            Vec::with_capacity(candidate_sets.len());
         for set_names in candidate_sets {
             let mut scope_edges: Vec<usize> = set_names.iter().map(|s| name_to_idx[s]).collect();
             scope_edges.sort_unstable();
@@ -305,7 +320,8 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
                 ScopeFeasibility::Infeasible { obstruction } => {
                     if !obstruction.verified {
                         return Err(AlgebraError::OutOfScope {
-                            detail: "Ariadne dual functional failed internal verification".to_owned(),
+                            detail: "Ariadne dual functional failed internal verification"
+                                .to_owned(),
                         });
                     }
                     if seen_hyperedges.insert(obstruction.support_edges.clone()) {
@@ -339,7 +355,8 @@ pub fn compute_dual_minimal_scopes<C: FieldCoeff>(
                 }
                 let global_solution =
                     recover_global_solution(tree_res, num_total_vars, &root_assignment, zero)?;
-                let reeval_verified = verify_ariadne_global_solution(patches, &global_solution, zero);
+                let reeval_verified =
+                    verify_ariadne_global_solution(patches, &global_solution, zero);
                 if !reeval_verified {
                     all_ok = false;
                 }

@@ -50,7 +50,10 @@ pub(crate) fn try_hensel_newton_solve(
             Ok(Ok(Some(obs))) if obs.verified => {
                 let obs_wire = WireJson::obj([
                     ("kind", WireJson::Str("hensel_local_obstruction".to_owned())),
-                    ("math_clause", WireJson::Str("aat:appendix_c:C.12".to_owned())),
+                    (
+                        "math_clause",
+                        WireJson::Str("aat:appendix_c:C.12".to_owned()),
+                    ),
                     ("prime", WireJson::Nat(obs.prime)),
                     ("exponent", WireJson::Nat(obs.exponent as u64)),
                     ("modulus", WireJson::Str(obs.modulus.to_string())),
@@ -190,10 +193,7 @@ pub(crate) fn try_hensel_newton_solve(
 }
 
 /// `Fp(p)` 領域に対して `Fp`-Gröbner + Rabinowitsch + Cantor-Zassenhaus 代数ソルバを実行する。
-pub(crate) fn dispatch_fp_algebraic(
-    dctx: &DomainDispatchCtx<'_>,
-    modulus: &BigUint,
-) -> IrOut {
+pub(crate) fn dispatch_fp_algebraic(dctx: &DomainDispatchCtx<'_>, modulus: &BigUint) -> IrOut {
     let ctx = dctx.ctx;
     let prob = dctx.prob;
     let (eqs_fp, invs_fp) = match expand_fp_polys(ctx, prob, dctx.bindings, modulus) {
@@ -345,14 +345,20 @@ pub(crate) fn dispatch_fp_algebraic(
 
 fn hensel_cert_wire(prime: Option<u64>, steps: usize) -> WireJson {
     WireJson::obj([
-        ("math_clause", WireJson::Str("aat:appendix_c:C.12".to_owned())),
+        (
+            "math_clause",
+            WireJson::Str("aat:appendix_c:C.12".to_owned()),
+        ),
         ("prime", prime.map_or(WireJson::Null, WireJson::Nat)),
         ("steps", WireJson::Nat(steps as u64)),
         ("verified", WireJson::Bool(true)),
     ])
 }
 
-fn extract_baseline_hint_z(prob: &LoweredSolveProblem, var_order: &VarOrder) -> Option<Vec<BigInt>> {
+fn extract_baseline_hint_z(
+    prob: &LoweredSolveProblem,
+    var_order: &VarOrder,
+) -> Option<Vec<BigInt>> {
     let mut hint = vec![BigInt::zero(); var_order.len()];
     let mut matched = 0usize;
     for slot in &prob.allow_slots {

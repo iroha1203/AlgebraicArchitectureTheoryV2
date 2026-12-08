@@ -24,7 +24,12 @@ fn mk_finding(kind: FindingKind, code: &str, detail: WireJson) -> Finding {
     }
 }
 
-fn minimal_envelope(cmd: &str, verdict: Verdict, exit_code: u8, findings: Vec<Finding>) -> ResponseEnvelope {
+fn minimal_envelope(
+    cmd: &str,
+    verdict: Verdict,
+    exit_code: u8,
+    findings: Vec<Finding>,
+) -> ResponseEnvelope {
     ResponseEnvelope {
         format: RESPONSE_FORMAT.to_owned(),
         semantics: RESPONSE_SEMANTICS.to_owned(),
@@ -48,16 +53,12 @@ fn minimal_envelope(cmd: &str, verdict: Verdict, exit_code: u8, findings: Vec<Fi
 fn all_26_undetermined_codes_pass_with_builders_and_fail_on_missing_fields() {
     for &uc in &UndeterminedCode::ALL {
         let valid = match uc {
-            UndeterminedCode::UnobservedDependency => unobserved_dependency_detail(
-                "missing s.f",
-                vec!["v1/s.f".to_owned()],
-                &[],
-            ),
-            UndeterminedCode::GuardedOperationRequiresModelCheck => guarded_ops_detail(
-                "guarded op",
-                vec!["L.step".to_owned()],
-                Some("v1"),
-            ),
+            UndeterminedCode::UnobservedDependency => {
+                unobserved_dependency_detail("missing s.f", vec!["v1/s.f".to_owned()], &[])
+            }
+            UndeterminedCode::GuardedOperationRequiresModelCheck => {
+                guarded_ops_detail("guarded op", vec!["L.step".to_owned()], Some("v1"))
+            }
             other => undetermined_detail(other, format!("reason: {}", other.as_str())),
         };
         let f = mk_finding(FindingKind::UndeterminedReason, uc.as_str(), valid);
@@ -119,7 +120,11 @@ fn domain_finding_builders_and_negative_validations() {
         mk_finding(
             FindingKind::Obstruction,
             "syzygy_lift_diagnosis",
-            subset_certificate_detail(1, 2, WireJson::obj([("status", WireJson::Str("ok".to_owned()))])),
+            subset_certificate_detail(
+                1,
+                2,
+                WireJson::obj([("status", WireJson::Str("ok".to_owned()))]),
+            ),
         ),
         mk_finding(
             FindingKind::CandidateSolution,
@@ -193,7 +198,10 @@ fn domain_finding_builders_and_negative_validations() {
         vec![mk_finding(
             FindingKind::Violation,
             "invariant_violated",
-            WireJson::obj([("detail", WireJson::Str("missing invariant/bindings".to_owned()))]),
+            WireJson::obj([(
+                "detail",
+                WireJson::Str("missing invariant/bindings".to_owned()),
+            )]),
         )],
     );
     assert!(bad_env.validate(true).is_err());
@@ -222,7 +230,10 @@ fn domain_finding_builders_and_negative_validations() {
                 "explain_applicability",
                 WireJson::obj([
                     ("applicability_satisfied", WireJson::Bool(true)),
-                    ("scope_kind", WireJson::Str("exact_algebraic_model".to_owned())),
+                    (
+                        "scope_kind",
+                        WireJson::Str("exact_algebraic_model".to_owned()),
+                    ),
                     ("source_freshness", WireJson::Str("fresh".to_owned())),
                     ("bounded", WireJson::Bool(false)),
                     ("vacuously_true_empty_fiber", WireJson::Bool(false)),
@@ -233,10 +244,16 @@ fn domain_finding_builders_and_negative_validations() {
                 FindingKind::Realization,
                 "explain_backend_and_evidence",
                 WireJson::obj([
-                    ("backends_used", WireJson::Arr(vec![WireJson::Str("direct_eval".to_owned())])),
+                    (
+                        "backends_used",
+                        WireJson::Arr(vec![WireJson::Str("direct_eval".to_owned())]),
+                    ),
                     ("backend_reasons", WireJson::Arr(Vec::new())),
                     ("certificate_keys", WireJson::Arr(Vec::new())),
-                    ("certificate_summaries", WireJson::Obj(archsig_ir::WireJsonObject::new())),
+                    (
+                        "certificate_summaries",
+                        WireJson::Obj(archsig_ir::WireJsonObject::new()),
+                    ),
                     ("caveat", WireJson::Str(String::new())),
                 ]),
             ),
@@ -256,7 +273,10 @@ fn domain_finding_builders_and_negative_validations() {
     );
     assert!(explain_env.validate(false).is_ok());
 
-    for code in ["migrate_protocol_refuted", "protocol_direct_switch_rejected"] {
+    for code in [
+        "migrate_protocol_refuted",
+        "protocol_direct_switch_rejected",
+    ] {
         let f = mk_finding(
             FindingKind::Obstruction,
             code,
@@ -301,7 +321,10 @@ fn domain_finding_builders_and_negative_validations() {
                 ("lhs_state", WireJson::Str("s0".to_owned())),
                 ("rhs_state", WireJson::Str("s1".to_owned())),
                 ("reason", WireJson::Str("guard_domain_mismatch".to_owned())),
-                ("word", WireJson::Arr(vec![WireJson::Str("bump".to_owned())])),
+                (
+                    "word",
+                    WireJson::Arr(vec![WireJson::Str("bump".to_owned())]),
+                ),
                 ("lhs_defined", WireJson::Bool(true)),
                 ("rhs_defined", WireJson::Bool(false)),
                 ("verified", WireJson::Bool(true)),
@@ -313,7 +336,10 @@ fn domain_finding_builders_and_negative_validations() {
                 ("class_index", WireJson::Nat(0)),
                 (
                     "candidate_states",
-                    WireJson::Arr(vec![WireJson::Str("a".to_owned()), WireJson::Str("b".to_owned())]),
+                    WireJson::Arr(vec![
+                        WireJson::Str("a".to_owned()),
+                        WireJson::Str("b".to_owned()),
+                    ]),
                 ),
                 ("op_name", WireJson::Str("toggle".to_owned())),
                 ("detail", WireJson::Str("no fixed point".to_owned())),
@@ -334,8 +360,14 @@ fn domain_finding_builders_and_negative_validations() {
             "symmetry_lift_h2_obstruction",
             WireJson::obj([
                 ("kind", WireJson::Str("h2_cocycle_obstruction".to_owned())),
-                ("failing_pair", WireJson::Arr(vec![WireJson::Str("g".to_owned())])),
-                ("failing_word", WireJson::Arr(vec![WireJson::Str("g".to_owned())])),
+                (
+                    "failing_pair",
+                    WireJson::Arr(vec![WireJson::Str("g".to_owned())]),
+                ),
+                (
+                    "failing_word",
+                    WireJson::Arr(vec![WireJson::Str("g".to_owned())]),
+                ),
                 ("vertical_group_order", WireJson::Nat(2)),
                 ("vertical_group_abelian", WireJson::Bool(true)),
                 ("detail", WireJson::Str("unsplit extension".to_owned())),
@@ -365,7 +397,10 @@ fn domain_finding_builders_and_negative_validations() {
                 ("common_solution_exists", WireJson::Bool(true)),
                 ("intersection_gb_len", WireJson::Nat(1)),
                 ("product_gb_len", WireJson::Nat(1)),
-                ("witness_polys", WireJson::Arr(vec![WireJson::Str("t".to_owned())])),
+                (
+                    "witness_polys",
+                    WireJson::Arr(vec![WireJson::Str("t".to_owned())]),
+                ),
                 ("verified", WireJson::Bool(true)),
             ]),
         ),

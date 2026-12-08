@@ -46,10 +46,7 @@ archmap FinMap using Fin {
     let findings = arr_field(&help_doc, "findings")?;
     let detail = field(&findings[0], "detail")?;
     assert_eq!(arr_field(detail, "commands")?.len(), 16);
-    assert_eq!(
-        run_bin_in(&ws.root, &["explain", "--help"])?.exit_code,
-        0
-    );
+    assert_eq!(run_bin_in(&ws.root, &["explain", "--help"])?.exit_code, 0);
 
     // 2. `solve --change ... --why-not ...`（却下 case exit 1 + 受理 case exit 0）
     let ref_wn = run_bin_in(

@@ -116,9 +116,15 @@ pub fn detect_coeff_domain(
     }
     let mut visited_views = HashSet::new();
     for e in exprs {
-        collect_typed_coeff_stats(e, &ir.visibility_cover.views, &mut stats, &mut visited_views);
+        collect_typed_coeff_stats(
+            e,
+            &ir.visibility_cover.views,
+            &mut stats,
+            &mut visited_views,
+        );
     }
-    coeff_domain_from_stats(&stats, "polynomial task").map_err(PolyLowerError::UnsupportedCoeffDomain)
+    coeff_domain_from_stats(&stats, "polynomial task")
+        .map_err(PolyLowerError::UnsupportedCoeffDomain)
 }
 
 pub(crate) fn entity_or_arrow_qname(ty: &ResolvedType) -> Option<&str> {
@@ -300,7 +306,9 @@ pub fn expr_to_poly(
             op: UnaryOp::Neg,
             expr: inner,
         } => Ok(PolyExpr::negate(expr_to_poly(inner, env, depth)?)),
-        TypedExprKind::Pow { base, exp } => Ok(PolyExpr::pow(expr_to_poly(base, env, depth)?, *exp)),
+        TypedExprKind::Pow { base, exp } => {
+            Ok(PolyExpr::pow(expr_to_poly(base, env, depth)?, *exp))
+        }
         TypedExprKind::Binary { op, lhs, rhs } => {
             let lp = expr_to_poly(lhs, env, depth)?;
             let rp = expr_to_poly(rhs, env, depth)?;
@@ -495,8 +503,9 @@ pub fn poly_to_affine_row(
             var_names,
             &Rat::zero(),
             |s| match s {
-                ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone())
-                    .ok_or_else(|| PolyLowerError::UnsupportedCoeffDomain("zero denominator".into())),
+                ScalarLit::Q { num, den } => Rat::new(num.clone(), den.clone()).ok_or_else(|| {
+                    PolyLowerError::UnsupportedCoeffDomain("zero denominator".into())
+                }),
                 _ => Err(PolyLowerError::UnsupportedCoeffDomain(format!(
                     "scalar `{s}` does not match {domain}"
                 ))),
@@ -617,20 +626,12 @@ fn eval_affine_poly_ring<C: RingCoeff>(
             let fb = eval_affine_poly_ring(b, var_names, zero, lit_to_c)?;
             if fa.coeffs.iter().all(RingCoeff::coeff_is_zero) {
                 Ok(RingAffForm {
-                    coeffs: fb
-                        .coeffs
-                        .iter()
-                        .map(|c| fa.constant.mul_ref(c))
-                        .collect(),
+                    coeffs: fb.coeffs.iter().map(|c| fa.constant.mul_ref(c)).collect(),
                     constant: fa.constant.mul_ref(&fb.constant),
                 })
             } else if fb.coeffs.iter().all(RingCoeff::coeff_is_zero) {
                 Ok(RingAffForm {
-                    coeffs: fa
-                        .coeffs
-                        .iter()
-                        .map(|c| c.mul_ref(&fb.constant))
-                        .collect(),
+                    coeffs: fa.coeffs.iter().map(|c| c.mul_ref(&fb.constant)).collect(),
                     constant: fa.constant.mul_ref(&fb.constant),
                 })
             } else {
@@ -665,8 +666,8 @@ fn eval_affine_poly_ring<C: RingCoeff>(
                 }
             }
         }
-        PolyExpr::Unobserved { slot, .. } => Err(PolyLowerError::Unobserved(BTreeSet::from([
-            slot.clone(),
-        ]))),
+        PolyExpr::Unobserved { slot, .. } => {
+            Err(PolyLowerError::Unobserved(BTreeSet::from([slot.clone()])))
+        }
     }
 }

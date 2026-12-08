@@ -1,11 +1,11 @@
 //! `compose --assemble`（モード 1: 3 担当以上モデル統合・共有キー同値閉包・操作自然性・全体 Law 検査）。
 
+use crate::compose::assemble_nat::{
+    NaturalityOutcome, build_assembled_ir, check_translate_naturality,
+};
 use crate::compose::{
     ComposeRequest, ComposeUndetArgs, eval_err_to_compose_interrupted_or_ir,
     finalize_compose_undet, resolve_correspondence_ir,
-};
-use crate::compose::assemble_nat::{
-    NaturalityOutcome, build_assembled_ir, check_translate_naturality,
 };
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, UndeterminedOutcomeArgs, eval_err_to_ir,

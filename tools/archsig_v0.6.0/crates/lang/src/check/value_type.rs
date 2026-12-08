@@ -241,7 +241,10 @@ pub fn check_value_expr(
                     files,
                     body.span,
                     "type_mismatch",
-                    format!("`fn` body has type `{:?}`, expected `{ret:?}`", body_typed.ty),
+                    format!(
+                        "`fn` body has type `{:?}`, expected `{ret:?}`",
+                        body_typed.ty
+                    ),
                 ));
             }
             Ok(())

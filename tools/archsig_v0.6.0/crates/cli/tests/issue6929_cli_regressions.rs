@@ -70,7 +70,12 @@ archmap M using OrdSch {
         ],
     );
     let ok_env = parse_env(&ok_out)?;
-    assert_eq!(ok_env.verdict, Verdict::Established, "ok_out={}", ok_out.stdout);
+    assert_eq!(
+        ok_env.verdict,
+        Verdict::Established,
+        "ok_out={}",
+        ok_out.stdout
+    );
     assert_eq!(ok_env.exit_code, 0);
     assert!(ok_env.proof_scope.as_ref().unwrap().reevaluation_verified);
     let handle = ok_env.handle.as_deref().expect("verify handle");
@@ -110,7 +115,12 @@ law OrdRules using OrdSch {
         ],
     );
     let bad_env = parse_env(&bad_out)?;
-    assert_eq!(bad_env.verdict, Verdict::Refuted, "bad_out={}", bad_out.stdout);
+    assert_eq!(
+        bad_env.verdict,
+        Verdict::Refuted,
+        "bad_out={}",
+        bad_out.stdout
+    );
     assert_eq!(bad_env.exit_code, 1);
     assert!(bad_env.proof_scope.as_ref().unwrap().reevaluation_verified);
     assert_eq!(bad_env.findings[0].code, "safe_scheme_counterexample_word");

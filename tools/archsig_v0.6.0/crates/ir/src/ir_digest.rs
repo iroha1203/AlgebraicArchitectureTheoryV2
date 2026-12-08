@@ -137,7 +137,10 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                                 .map_or(WireJson::Null, |o| WireJson::Str(o.clone())),
                         ),
                         ("arrow_endpoints", endpoints),
-                        ("origin", WireJson::Str(provenance_digest_tag(&subj.provenance))),
+                        (
+                            "origin",
+                            WireJson::Str(provenance_digest_tag(&subj.provenance)),
+                        ),
                         ("fields", WireJson::Arr(field_items)),
                         (
                             "missing_keys",
@@ -171,7 +174,10 @@ fn digest_snapshots(ir: &UnifiedIr) -> Vec<WireJson> {
                         .as_ref()
                         .map_or(WireJson::Null, |e| WireJson::Str(e.clone())),
                 ),
-                ("origin", WireJson::Str(provenance_digest_tag(&s.provenance))),
+                (
+                    "origin",
+                    WireJson::Str(provenance_digest_tag(&s.provenance)),
+                ),
                 (
                     "using_schemas",
                     WireJson::Arr(s.using_schemas.iter().cloned().map(WireJson::Str).collect()),
@@ -209,7 +215,10 @@ fn digest_candidates(ir: &UnifiedIr) -> WireJson {
             list.iter().map(move |a| {
                 WireJson::Str(format!(
                     "{sid}:{}=={}@{}<-{}",
-                    a.lhs, a.rhs, provenance_digest_tag(&a.provenance), a.from_snapshot
+                    a.lhs,
+                    a.rhs,
+                    provenance_digest_tag(&a.provenance),
+                    a.from_snapshot
                 ))
             })
         })
@@ -331,8 +340,10 @@ fn digest_exposes(ir: &UnifiedIr) -> WireJson {
                             IrExposeClause::OptionalReads { expr, cost } => format!(
                                 "opt_reads:{}@{}",
                                 format_typed_expr(expr),
-                                cost.as_ref()
-                                    .map_or_else(|| "default".to_owned(), |c| c.to_display_string())
+                                cost.as_ref().map_or_else(
+                                    || "default".to_owned(),
+                                    |c| c.to_display_string()
+                                )
                             ),
                             IrExposeClause::ObserveCost { expr, cost } => format!(
                                 "observe_cost:{}@{}",
@@ -465,7 +476,10 @@ fn digest_traces(ir: &UnifiedIr) -> WireJson {
                     .collect();
                 WireJson::obj([
                     ("id", WireJson::Str(tid.clone())),
-                    ("origin", WireJson::Str(provenance_digest_tag(&tr.provenance))),
+                    (
+                        "origin",
+                        WireJson::Str(provenance_digest_tag(&tr.provenance)),
+                    ),
                     (
                         "on_types",
                         WireJson::Arr(tr.on_types.iter().cloned().map(WireJson::Str).collect()),
@@ -515,8 +529,10 @@ fn digest_changes(ir: &UnifiedIr) -> WireJson {
                             } => format!(
                                 "allow:{target}.{field}@{owner_type_qname}={}@{}",
                                 format_typed_expr(value),
-                                cost.as_ref()
-                                    .map_or_else(|| "default".to_owned(), |c| c.to_display_string())
+                                cost.as_ref().map_or_else(
+                                    || "default".to_owned(),
+                                    |c| c.to_display_string()
+                                )
                             ),
                             IrChangeClause::ObserveCost { expr, cost } => format!(
                                 "observe_cost:{}@{}",
@@ -629,8 +645,10 @@ fn digest_corr_and_mig(ir: &UnifiedIr) -> WireJson {
                             )
                         }
                         IrCorrClause::Symmetry { name, rules } => {
-                            let rule_strs: Vec<String> =
-                                rules.iter().map(|r| format!("{}={}", r.lhs, r.rhs)).collect();
+                            let rule_strs: Vec<String> = rules
+                                .iter()
+                                .map(|r| format!("{}={}", r.lhs, r.rhs))
+                                .collect();
                             format!("sym:{name}:[{}]", rule_strs.join(";"))
                         }
                         IrCorrClause::Transition { name } => format!("tr:{name}"),

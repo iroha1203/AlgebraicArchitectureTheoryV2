@@ -162,9 +162,7 @@ pub(crate) fn collect_export_fields(
                 if req.bounds.contains_key(short_name) || req.bounds.contains_key(&full_name) {
                     return Err(IrError::invalid(
                         "invalid_bound",
-                        format!(
-                            "--bound cannot be specified for finite enum field `{short_name}`"
-                        ),
+                        format!("--bound cannot be specified for finite enum field `{short_name}`"),
                     ));
                 }
                 let ctor_short = path.rsplit('.').next().unwrap_or(path);

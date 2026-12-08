@@ -21,12 +21,12 @@ use archsig_ir::{
 };
 use archsig_lang::ast::archmap::{ValueExpr, ValueExprKind};
 use archsig_lang::check::schema::ResolvedType;
+use archsig_shigure::ir::HankelSynthesisDetail;
 use archsig_shigure::ir::hankel::{
     HankelCompareSpec, HankelOpSpec, HankelRealizationBodySpec, HankelSortSpec,
     HankelTableEntrySpec, HankelTaskSpec, validate_hankel_task,
 };
 use archsig_shigure::ir::provenance::{MathClause, Provenance};
-use archsig_shigure::ir::HankelSynthesisDetail;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_hankel_realization_task;
 use num_bigint::{BigInt, BigUint};
@@ -461,9 +461,7 @@ pub(crate) fn run_plan_obs_hankel(
     }
 
     if let Some(hd) = &final_outcome.hankel_realization() {
-        certificates.insert(
-            "hankel_realization".to_owned(),
-            hd.to_json());
+        certificates.insert("hankel_realization".to_owned(), hd.to_json());
         if let Some(synth) = &hd.synthesis {
             reeval_ok &= synth.reevaluation.matched;
             for sort_r in &synth.reconstructed_sorts {

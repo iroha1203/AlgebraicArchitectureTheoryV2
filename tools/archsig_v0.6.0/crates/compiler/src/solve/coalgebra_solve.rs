@@ -65,8 +65,11 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
         return Ok(early);
     }
 
-    let combos =
-        enumerate_indicator_combos(&prob.discrete_params, &prob.domain, ctx.ir.limits.max_enum_points);
+    let combos = enumerate_indicator_combos(
+        &prob.discrete_params,
+        &prob.domain,
+        ctx.ir.limits.max_enum_points,
+    );
     let numeric_vars = collect_numeric_vars(prob);
     let num_order = VarOrder::new(numeric_vars.clone())
         .map_err(|e| archsig_ir::IrError::invalid("var_order", e.to_string()))?;
@@ -169,7 +172,10 @@ pub(crate) fn solve_mixed_coalgebra(dctx: &DomainDispatchCtx<'_>) -> IrOut {
 
     let mut certs = BTreeMap::new();
     let wit = WireJson::obj([
-        ("kind", WireJson::Str("coalgebra_all_branches_empty".to_owned())),
+        (
+            "kind",
+            WireJson::Str("coalgebra_all_branches_empty".to_owned()),
+        ),
         ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
         ("branches_checked", WireJson::Nat(combos.len() as u64)),
         ("verified", WireJson::Bool(true)),
@@ -238,7 +244,10 @@ fn try_coalgebra_global_empty(
             }) && res.is_empty
             {
                 let wit = WireJson::obj([
-                    ("kind", WireJson::Str("coalgebra_global_emptiness".to_owned())),
+                    (
+                        "kind",
+                        WireJson::Str("coalgebra_global_emptiness".to_owned()),
+                    ),
                     ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
                     (
                         "witness",
@@ -285,7 +294,10 @@ fn try_coalgebra_global_empty(
                 && res.is_empty
             {
                 let wit = WireJson::obj([
-                    ("kind", WireJson::Str("coalgebra_global_emptiness".to_owned())),
+                    (
+                        "kind",
+                        WireJson::Str("coalgebra_global_emptiness".to_owned()),
+                    ),
                     ("math_clause", WireJson::Str("aat:part2:4.3".to_owned())),
                     ("modulus", WireJson::Str(m.to_string())),
                     (
@@ -636,9 +648,9 @@ fn solve_numeric_branch_z(
     }
     let eqs_q: Vec<_> = eqs_z.iter().map(lift_poly_z_to_q).collect();
     let invs_q: Vec<_> = invs_z.iter().map(lift_poly_z_to_q).collect();
-    if let Ok(Ok(rab)) =
-        run_shigure_guarded(ctx.ir, ctx.control, || rabinowitsch_solve(&eqs_q, &invs_q, var_order))
-        && rab.is_empty_over_closure
+    if let Ok(Ok(rab)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+        rabinowitsch_solve(&eqs_q, &invs_q, var_order)
+    }) && rab.is_empty_over_closure
     {
         return Ok(BranchOutcome::Refuted);
     }
@@ -716,33 +728,35 @@ fn solve_numeric_branch_q(
                 }
             })
             .collect();
-        return Ok(match solve_rational_halfspace(
-            num_vars,
-            &eq_rows,
-            &ineq_rows,
-            dctx.max_cands,
-            &ctx.ir.limits,
-            ctx.control,
-        ) {
-            HalfspaceOutcome::Feasible {
-                points,
-                has_freedom,
-                ..
-            } => BranchOutcome::Solutions {
-                param_sets: points
-                    .iter()
-                    .map(|p| rat_slice_to_param_map(var_order.vars(), p))
-                    .collect(),
-                branch_freedom: has_freedom,
+        return Ok(
+            match solve_rational_halfspace(
+                num_vars,
+                &eq_rows,
+                &ineq_rows,
+                dctx.max_cands,
+                &ctx.ir.limits,
+                ctx.control,
+            ) {
+                HalfspaceOutcome::Feasible {
+                    points,
+                    has_freedom,
+                    ..
+                } => BranchOutcome::Solutions {
+                    param_sets: points
+                        .iter()
+                        .map(|p| rat_slice_to_param_map(var_order.vars(), p))
+                        .collect(),
+                    branch_freedom: has_freedom,
+                },
+                HalfspaceOutcome::Infeasible { .. } => BranchOutcome::Refuted,
+                HalfspaceOutcome::Undetermined { code, detail } => {
+                    BranchOutcome::Undetermined(code, detail)
+                }
+                HalfspaceOutcome::Interrupted { signal, detail } => {
+                    BranchOutcome::Interrupted(signal, detail)
+                }
             },
-            HalfspaceOutcome::Infeasible { .. } => BranchOutcome::Refuted,
-            HalfspaceOutcome::Undetermined { code, detail } => {
-                BranchOutcome::Undetermined(code, detail)
-            }
-            HalfspaceOutcome::Interrupted { signal, detail } => {
-                BranchOutcome::Interrupted(signal, detail)
-            }
-        });
+        );
     }
     if invs_q.is_empty()
         && eqs_q.iter().all(Poly::is_affine)
@@ -756,8 +770,7 @@ fn solve_numeric_branch_q(
                 kernel_basis,
                 ..
             }) => {
-                let pts =
-                    sample_affine_points_q(&particular, &kernel_basis, &[], dctx.max_cands);
+                let pts = sample_affine_points_q(&particular, &kernel_basis, &[], dctx.max_cands);
                 return Ok(BranchOutcome::Solutions {
                     param_sets: pts
                         .iter()
@@ -772,9 +785,9 @@ fn solve_numeric_branch_q(
             _ => {}
         }
     }
-    if let Ok(Ok(rab)) =
-        run_shigure_guarded(ctx.ir, ctx.control, || rabinowitsch_solve(&eqs_q, &invs_q, var_order))
-    {
+    if let Ok(Ok(rab)) = run_shigure_guarded(ctx.ir, ctx.control, || {
+        rabinowitsch_solve(&eqs_q, &invs_q, var_order)
+    }) {
         if rab.is_empty_over_closure {
             return Ok(BranchOutcome::Refuted);
         }

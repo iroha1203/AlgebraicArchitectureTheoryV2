@@ -1,15 +1,15 @@
 //! `compose --compare-reading`（モード 6: `--coarse`/`--fine`/`--correspondence`/`--coeff-target` による
 //! `diagnostics` + `atlas` + `integer_obstruction` 零性反映・調和下界）。
 
-use crate::compose::{
-    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition,
-    collect_module_required_invs, eval_err_to_compose_interrupted_or_ir, extend_inv_params,
-    finalize_compose_undet, parse_coeff_target, resolve_correspondence_ir,
-};
 use crate::compose::compare_reading_nerve::{
     LawComparisonOutcome, ReadingGraphs, build_complex_spec, build_module_nerve,
     build_nerve_graph_edges, build_reading_graphs_and_maps, check_law_compatibility_and_readouts,
     const_expr, is_graph_connected, lit_to_i64,
+};
+use crate::compose::{
+    ComposeRequest, ComposeUndetArgs, cancelled_signal_from_condition,
+    collect_module_required_invs, eval_err_to_compose_interrupted_or_ir, extend_inv_params,
+    finalize_compose_undet, parse_coeff_target, resolve_correspondence_ir,
 };
 use crate::poly_lower::detect_coeff_domain;
 use crate::shigure_bridge::{
@@ -783,9 +783,7 @@ pub fn run_compare_reading(
         checks.extend(shigure_checks_to_ir(&o.applicability));
         if matches!(o.verdict, ShVerdict::Refuted) {
             if let Some(ew) = &o.empty_witness {
-                certs.insert(
-                    "empty_witness".to_owned(),
-                    ew.to_json());
+                certs.insert("empty_witness".to_owned(), ew.to_json());
             }
             findings.push(Finding {
                 id: format!("f_cmp_{tag}"),

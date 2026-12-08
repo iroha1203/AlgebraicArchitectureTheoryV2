@@ -2,7 +2,6 @@
 
 mod common;
 
-use common::TempDir;
 use archsig_common::control::Control;
 use archsig_compiler::CompileCtx;
 use archsig_compiler::{
@@ -14,6 +13,7 @@ use archsig_compiler::{
 use archsig_eval::{SlotKey, plan_needed_observations};
 use archsig_ir::store::load_handle;
 use archsig_ir::{NextAction, SourceFreshness, UndeterminedCode, Verdict, WireJsonExt};
+use common::TempDir;
 use common::compile_inline;
 use std::collections::BTreeSet;
 use std::fs;
@@ -199,10 +199,15 @@ archmap M using S {
         env.proof_scope
     );
     assert!(!env.findings.is_empty());
-    assert_eq!(env.findings[0].code, "partial_refuted", "{:?}", env.findings);
+    assert_eq!(
+        env.findings[0].code, "partial_refuted",
+        "{:?}",
+        env.findings
+    );
     let locs = &env.findings[0].locations;
     assert!(
-        locs.iter().any(|l| l.path == "src/bad_node.rs" && l.line_start == 42),
+        locs.iter()
+            .any(|l| l.path == "src/bad_node.rs" && l.line_start == 42),
         "expected refuted subject location src/bad_node.rs:42, got {locs:?}"
     );
     assert!(
@@ -501,9 +506,7 @@ archmap M using S {
         v_fresh.proof_scope.as_ref().unwrap().source_freshness,
         SourceFreshness::Fresh
     );
-    let cache_files_before: Vec<_> = fs::read_dir(tmp.path.join("cache"))
-        .unwrap()
-        .collect();
+    let cache_files_before: Vec<_> = fs::read_dir(tmp.path.join("cache")).unwrap().collect();
 
     let ctx_stale = CompileCtx {
         ir: &ir,
@@ -525,9 +528,7 @@ archmap M using S {
         v_stale.proof_scope.as_ref().unwrap().source_freshness,
         SourceFreshness::Stale
     );
-    let cache_files_after: Vec<_> = fs::read_dir(tmp.path.join("cache"))
-        .unwrap()
-        .collect();
+    let cache_files_after: Vec<_> = fs::read_dir(tmp.path.join("cache")).unwrap().collect();
     assert_eq!(
         cache_files_before.len(),
         cache_files_after.len(),
@@ -647,14 +648,23 @@ archmap M using S {
         fs::remove_file(&ev_path).unwrap();
         let recovered_del = run_fn(&ctx_fresh);
         assert_eq!(recovered_del.handle.as_deref(), Some(h.as_str()));
-        assert!(ev_path.exists(), "{name}: evidence not recreated after delete");
+        assert!(
+            ev_path.exists(),
+            "{name}: evidence not recreated after delete"
+        );
 
         // Corrupt evidence + store -> must recompute cleanly and restore valid JSON
         fs::write(&ev_path, "{broken").unwrap();
         fs::write(&st_path, "{broken").unwrap();
         let recovered_corrupt = run_fn(&ctx_fresh);
         assert_eq!(recovered_corrupt.handle.as_deref(), Some(h.as_str()));
-        assert!(archsig_ir::store::load_evidence(&tmp.path, &h).is_ok(), "{name}: corrupt evidence not healed");
-        assert!(load_handle(&tmp.path, &h).is_ok(), "{name}: corrupt store not healed");
+        assert!(
+            archsig_ir::store::load_evidence(&tmp.path, &h).is_ok(),
+            "{name}: corrupt evidence not healed"
+        );
+        assert!(
+            load_handle(&tmp.path, &h).is_ok(),
+            "{name}: corrupt store not healed"
+        );
     }
 }

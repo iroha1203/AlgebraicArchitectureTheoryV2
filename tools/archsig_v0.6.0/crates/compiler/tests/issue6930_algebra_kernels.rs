@@ -115,8 +115,14 @@ archmap HybridMap using Hybrid {
     let h = env_ok.handle.as_deref().unwrap();
     for i in 0..env_ok.candidates.len() {
         let label = &env_ok.candidates[i].label;
-        assert!(!label.contains("__idem_"), "must hide internal indicators: {label}");
-        assert_eq!(verify_cand(&ir, &tmp.path, "v0", h, i), Verdict::Established);
+        assert!(
+            !label.contains("__idem_"),
+            "must hide internal indicators: {label}"
+        );
+        assert_eq!(
+            verify_cand(&ir, &tmp.path, "v0", h, i),
+            Verdict::Established
+        );
     }
 
     // 2. Global emptiness across all discrete branches -> Refuted + coalgebra_empty_witness
@@ -170,7 +176,10 @@ archmap FpMap using FpDom {
     assert_eq!(env_ok.candidates.len(), 1);
     assert!(env_ok.candidates[0].label.contains("1000001"));
     let h = env_ok.handle.as_deref().unwrap();
-    assert_eq!(verify_cand(&ir, &tmp.path, "v0", h, 0), Verdict::Established);
+    assert_eq!(
+        verify_cand(&ir, &tmp.path, "v0", h, 0),
+        Verdict::Established
+    );
 
     // 2. k^2 + 1 == 0 (mod 1000003, 1000003 ≡ 3 mod 4) => Refuted
     let (env_no, ev_no) = run_solve(&ir, &tmp.path, "FpLaw.empty_quad", "v0");
@@ -217,7 +226,12 @@ archmap ZMap using ZDom {
     // 1. k^2 + 1 = 0 over Z => Refuted with hensel_local_obstruction finding + cert
     let (env_obs, ev_obs) = run_solve(&ir_z, &tmp.path, "ZLaw.obst", "v0");
     assert_eq!(env_obs.verdict, Verdict::Refuted, "{env_obs:?}");
-    assert!(env_obs.findings.iter().any(|f| f.code == "hensel_local_obstruction"));
+    assert!(
+        env_obs
+            .findings
+            .iter()
+            .any(|f| f.code == "hensel_local_obstruction")
+    );
     assert!(ev_obs.certificates.contains_key("empty_witness"));
 
     // 2. k^2 == 123454321 from baseline 11100 => Established (±11111) + hensel_newton_lift cert
@@ -225,7 +239,10 @@ archmap ZMap using ZDom {
     assert_eq!(env_root.verdict, Verdict::Established, "{env_root:?}");
     assert!(ev_root.certificates.contains_key("hensel_newton_lift"));
     let hz = env_root.handle.as_deref().unwrap();
-    assert_eq!(verify_cand(&ir_z, &tmp.path, "v0", hz, 0), Verdict::Established);
+    assert_eq!(
+        verify_cand(&ir_z, &tmp.path, "v0", hz, 0),
+        Verdict::Established
+    );
 
     // 3. Hasse counterexample stays fail-closed Undetermined(NonlinearPointExistenceOutOfScope)
     let (env_hasse, _) = run_solve(&ir_z, &tmp.path, "ZLaw.hasse", "v0");
@@ -265,5 +282,8 @@ archmap QMap using QDom {
     assert_eq!(env_q.verdict, Verdict::Established, "{env_q:?}");
     assert!(ev_q.certificates.contains_key("hensel_newton_lift"));
     let hq = env_q.handle.as_deref().unwrap();
-    assert_eq!(verify_cand(&ir_q, &tmp.path, "v0", hq, 0), Verdict::Established);
+    assert_eq!(
+        verify_cand(&ir_q, &tmp.path, "v0", hq, 0),
+        Verdict::Established
+    );
 }

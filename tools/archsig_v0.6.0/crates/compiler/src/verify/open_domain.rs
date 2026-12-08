@@ -22,8 +22,8 @@ use archsig_shigure::ir::partial::{
     validate_partial_task,
 };
 use archsig_shigure::ir::provenance::MathClause;
-use archsig_shigure::ir::result::occurrence_partial::OpenDomainResultDetail;
 use archsig_shigure::ir::result::Verdict as ShVerdict;
+use archsig_shigure::ir::result::occurrence_partial::OpenDomainResultDetail;
 use archsig_shigure::ir::term::{CoeffDomain, ScalarLit};
 use archsig_shigure::solve_partial_task;
 use std::collections::{BTreeMap, BTreeSet};
@@ -117,9 +117,15 @@ impl OpenDomainReport {
                 WireJson::Bool(self.has_type_wide_forall),
             ),
             ("all_covered", WireJson::Bool(self.all_covered)),
-            ("collection_foralls", WireJson::Nat(self.collection_count as u64)),
+            (
+                "collection_foralls",
+                WireJson::Nat(self.collection_count as u64),
+            ),
             ("owned_foralls", WireJson::Nat(self.owned_count as u64)),
-            ("type_wide_foralls", WireJson::Nat(self.type_wide_count as u64)),
+            (
+                "type_wide_foralls",
+                WireJson::Nat(self.type_wide_count as u64),
+            ),
             (
                 "completes_used",
                 WireJson::Arr(
@@ -194,7 +200,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
 
     for inv in invs {
         let mut collected = Vec::new();
-        let mut visited_views = BTreeSet::new();
         // `invariant when W { B }` は `W => B` なので `when_expr` の極性は `!initial_positive`。
         if let Some(when_e) = &inv.when_expr {
             collect_quantifiers_in_expr(
@@ -203,7 +208,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
                 inv,
                 when_e,
                 !initial_positive,
-                &mut visited_views,
                 &mut collected,
             );
         }
@@ -213,7 +217,6 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
             inv,
             &inv.body,
             initial_positive,
-            &mut visited_views,
             &mut collected,
         );
 
@@ -229,27 +232,10 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
 
         if !initial_positive {
             let mut pos_collected = Vec::new();
-            let mut pos_views = BTreeSet::new();
             if let Some(when_e) = &inv.when_expr {
-                collect_quantifiers_in_expr(
-                    ctx.ir,
-                    snap,
-                    inv,
-                    when_e,
-                    false,
-                    &mut pos_views,
-                    &mut pos_collected,
-                );
+                collect_quantifiers_in_expr(ctx.ir, snap, inv, when_e, false, &mut pos_collected);
             }
-            collect_quantifiers_in_expr(
-                ctx.ir,
-                snap,
-                inv,
-                &inv.body,
-                true,
-                &mut pos_views,
-                &mut pos_collected,
-            );
+            collect_quantifiers_in_expr(ctx.ir, snap, inv, &inv.body, true, &mut pos_collected);
             if !pos_collected.is_empty() {
                 has_pos_quantifier = true;
             }
@@ -280,7 +266,8 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
     let (covered_set, missing_completes) =
         collect_missing_completes_for_specs(snap, &type_wide_specs);
 
-    let od_spec = build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
+    let od_spec =
+        build_open_domain_spec_from_quantifiers(snap, &type_wide_specs, &missing_completes);
     let exec = execute_shigure_open_domain(ctx, invs, od_spec, "open_domain_coverage")?;
     let OpenDomainShigureExec {
         detail: open_domain_result,
@@ -311,9 +298,198 @@ pub(crate) fn evaluate_open_domain_coverage_with_polarity(
     })
 }
 
+/// 反証された不変条件ごとに開領域での反証保存性を判定したフィルタ結果。
+pub(crate) enum OpenDomainRefutationFilter {
+    Interrupted(Signal, String),
+    Preserved {
+        findings: Vec<Finding>,
+        report: OpenDomainReport,
+    },
+    AllUnpreserved {
+        report: OpenDomainReport,
+    },
+}
+
+/// 実際に反証された不変条件ごとに `initial_positive = false` で開領域反証保存性を検査し、
+/// 開領域拡張でも反証が保存される違反だけを抽出する。
+/// 保存される違反が 1 件でも残れば `Preserved`、すべて非保存の場合のみ `AllUnpreserved` を返す。
+pub(crate) fn filter_open_domain_preserved_refutations(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    findings_with_inv: Vec<(String, Finding)>,
+) -> IrResult<OpenDomainRefutationFilter> {
+    let mut seen_qnames: BTreeSet<String> = BTreeSet::new();
+    let mut unique_qnames: Vec<String> = Vec::new();
+    for (qname, _) in &findings_with_inv {
+        if seen_qnames.insert(qname.clone()) {
+            unique_qnames.push(qname.clone());
+        }
+    }
+
+    let mut preserved_qnames: BTreeSet<String> = BTreeSet::new();
+    let mut preserved_invs: Vec<&IrInvariant> = Vec::new();
+    let mut unpreserved_invs: Vec<&IrInvariant> = Vec::new();
+
+    for qname in &unique_qnames {
+        let Some(inv) = ctx.ir.constraint_system.invariants.get(qname) else {
+            preserved_qnames.insert(qname.clone());
+            continue;
+        };
+        let rep = evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &[inv], false)?;
+        if let Some((sig, detail)) = rep.interrupted {
+            return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+        }
+        if !rep.has_type_wide_forall || rep.all_covered {
+            preserved_qnames.insert(qname.clone());
+            preserved_invs.push(inv);
+        } else {
+            unpreserved_invs.push(inv);
+        }
+    }
+
+    let preserved_findings: Vec<Finding> = findings_with_inv
+        .into_iter()
+        .filter(|(qname, _)| preserved_qnames.contains(qname))
+        .map(|(_, f)| f)
+        .collect();
+
+    if !preserved_findings.is_empty() {
+        let report =
+            evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &preserved_invs, false)?;
+        if let Some((sig, detail)) = report.interrupted {
+            return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+        }
+        return Ok(OpenDomainRefutationFilter::Preserved {
+            findings: preserved_findings,
+            report,
+        });
+    }
+
+    let report =
+        evaluate_open_domain_coverage_with_polarity(ctx, snap_id, &unpreserved_invs, false)?;
+    if let Some((sig, detail)) = report.interrupted {
+        return Ok(OpenDomainRefutationFilter::Interrupted(sig, detail));
+    }
+    Ok(OpenDomainRefutationFilter::AllUnpreserved { report })
+}
+
+impl OpenDomainReport {
+    /// 2 つの開領域検査結果（例: 負極性反証検査と正極性成立検査）を未網羅情報を落とさず統合する。
+    pub(crate) fn merge_uncovered(mut self, other: Self) -> Self {
+        self.has_any_forall |= other.has_any_forall;
+        self.has_type_wide_forall |= other.has_type_wide_forall;
+        self.all_covered &= other.all_covered;
+        self.collection_count += other.collection_count;
+        self.owned_count += other.owned_count;
+        self.type_wide_count += other.type_wide_count;
+        for c in other.covered_completes {
+            if !self.covered_completes.contains(&c) {
+                self.covered_completes.push(c);
+            }
+        }
+        for m in other.missing_completes {
+            let dup = self.missing_completes.iter().any(|x| {
+                x.invariant == m.invariant && x.type_qname == m.type_qname && x.filter == m.filter
+            });
+            if !dup {
+                self.missing_completes.push(m);
+            }
+        }
+        self.checks.extend(other.checks);
+        if self.open_domain_result.is_none() {
+            self.open_domain_result = other.open_domain_result;
+        }
+        self
+    }
+
+    /// 開領域未網羅の `Finding` を構築する。
+    pub(crate) fn build_uncovered_finding(
+        &self,
+        ctx: &CompileCtx<'_>,
+        snap_id: &str,
+        missing_slots: &[MissingSlot],
+    ) -> Finding {
+        let missing_labels: Vec<String> = self
+            .missing_completes
+            .iter()
+            .map(|m| match &m.filter {
+                Some((field, subj)) => format!("complete:{}[{field}=={subj}]", m.type_qname),
+                None => format!("complete:{}", m.type_qname),
+            })
+            .collect();
+        let detail = if missing_labels.is_empty() {
+            format!(
+                "type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage"
+            )
+        } else {
+            format!(
+                "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
+                missing_labels.join(", ")
+            )
+        };
+        let first_inv = self
+            .missing_completes
+            .first()
+            .map(|m| m.invariant.clone())
+            .unwrap_or_default();
+        let mut locs: Vec<_> = ctx
+            .ir
+            .object_model
+            .snapshots
+            .get(snap_id)
+            .and_then(|s| provenance_to_location(&s.provenance))
+            .into_iter()
+            .collect();
+        for m in missing_slots {
+            locs.extend(m.suggested_locations.clone());
+        }
+        Finding {
+            id: "f_open_domain_uncovered".to_owned(),
+            kind: FindingKind::UndeterminedReason,
+            severity: Severity::Blocking,
+            code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
+            title: detail.clone(),
+            detail: archsig_ir::finding_detail::unobserved_dependency_detail(
+                detail,
+                missing_labels,
+                &[("invariant", WireJson::Str(first_inv))],
+            ),
+            locations: locs,
+        }
+    }
+}
+
 /// 開領域未網羅が判明したときに `Undetermined` (`UnobservedDependency`) 応答を確定する共通ヘルパ。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_open_domain_undetermined(
+    ctx: &CompileCtx<'_>,
+    snap_id: &str,
+    canonical_args: &str,
+    cache_key: Option<&CommandCacheKey>,
+    open_report: OpenDomainReport,
+    certificates: BTreeMap<String, WireJson>,
+    extra_checks: Vec<ApplicabilityCheck>,
+    backends_used: Vec<BackendKind>,
+    missing_slots: Vec<MissingSlot>,
+) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
+    finalize_open_domain_undetermined_with_extra(
+        ctx,
+        snap_id,
+        canonical_args,
+        cache_key,
+        open_report,
+        certificates,
+        extra_checks,
+        backends_used,
+        missing_slots,
+        Vec::new(),
+        Vec::new(),
+    )
+}
+
+/// 他の未決 finding・推奨行動を併記しつつ開領域未網羅の `Undetermined` 応答を確定する共通ヘルパ。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finalize_open_domain_undetermined_with_extra(
     ctx: &CompileCtx<'_>,
     snap_id: &str,
     canonical_args: &str,
@@ -323,46 +499,23 @@ pub(crate) fn finalize_open_domain_undetermined(
     mut extra_checks: Vec<ApplicabilityCheck>,
     backends_used: Vec<BackendKind>,
     missing_slots: Vec<MissingSlot>,
+    extra_findings: Vec<Finding>,
+    extra_next_actions: Vec<NextAction>,
 ) -> IrResult<(ResponseEnvelope, EvidenceDoc)> {
     certificates.insert(
         "open_domain".to_owned(),
         open_report.to_certificate_wire_json(false),
     );
-    let missing_labels: Vec<String> = open_report
-        .missing_completes
-        .iter()
-        .map(|m| match &m.filter {
-            Some((field, subj)) => format!("complete:{}[{field}=={subj}]", m.type_qname),
-            None => format!("complete:{}", m.type_qname),
-        })
-        .collect();
-    let detail = if missing_labels.is_empty() {
-        format!("type-wide universal quantifier on snapshot `{snap_id}` failed open-domain coverage")
-    } else {
-        format!(
-            "type-wide universal quantifier on snapshot `{snap_id}` lacks complete observation coverage: {}",
-            missing_labels.join(", ")
-        )
-    };
-    let first_inv = open_report
-        .missing_completes
-        .first()
-        .map(|m| m.invariant.clone())
-        .unwrap_or_default();
-    let mut locs: Vec<_> = ctx
-        .ir
-        .object_model
-        .snapshots
-        .get(snap_id)
-        .and_then(|s| provenance_to_location(&s.provenance))
-        .into_iter()
-        .collect();
-    for m in &missing_slots {
-        locs.extend(m.suggested_locations.clone());
-    }
-    let next_actions = open_report.build_next_actions(snap_id);
-    let applicability_ok =
-        extra_checks.iter().all(|c| c.passed) && open_report.checks.iter().all(|c| c.passed);
+    let primary = open_report.build_uncovered_finding(ctx, snap_id, &missing_slots);
+    let summary = primary.title.clone();
+    let mut findings = vec![primary];
+    let has_extra_undet = !extra_findings.is_empty();
+    findings.extend(extra_findings);
+    let mut next_actions = open_report.build_next_actions(snap_id);
+    next_actions.extend(extra_next_actions);
+    let applicability_ok = !has_extra_undet
+        && extra_checks.iter().all(|c| c.passed)
+        && open_report.checks.iter().all(|c| c.passed);
     extra_checks.extend(open_report.checks);
     finalize_compute_outcome(
         ctx,
@@ -372,20 +525,8 @@ pub(crate) fn finalize_open_domain_undetermined(
             canonical_args,
             verdict: Verdict::Undetermined,
             interrupt_kind: None,
-            summary: detail.clone(),
-            findings: vec![Finding {
-                id: "f_open_domain_uncovered".to_owned(),
-                kind: FindingKind::UndeterminedReason,
-                severity: Severity::Blocking,
-                code: UndeterminedCode::UnobservedDependency.as_str().to_owned(),
-                title: detail.clone(),
-                detail: archsig_ir::finding_detail::unobserved_dependency_detail(
-                    detail,
-                    missing_labels,
-                    &[("invariant", WireJson::Str(first_inv))],
-                ),
-                locations: locs,
-            }],
+            summary,
+            findings,
             candidates: Vec::new(),
             missing_slots,
             next_actions,
@@ -442,9 +583,12 @@ fn collect_missing_completes_for_specs(
                     }
                 } else {
                     for target_subj in &ff.required_targets {
-                        if let Some(decl) =
-                            find_filtered_complete(&snap.completes, type_qname, &ff.field, target_subj)
-                        {
+                        if let Some(decl) = find_filtered_complete(
+                            &snap.completes,
+                            type_qname,
+                            &ff.field,
+                            target_subj,
+                        ) {
                             covered_set.insert(format_complete_decl(decl));
                         } else {
                             push_missing(
@@ -472,11 +616,10 @@ pub(crate) fn build_partial_open_domain_spec(
 ) -> Option<OpenDomainSpec> {
     let snap = ir.object_model.snapshots.get(snap_id)?;
     let mut collected = Vec::new();
-    let mut visited_views = BTreeSet::new();
     if let Some(when_e) = &inv.when_expr {
-        collect_quantifiers_in_expr(ir, snap, inv, when_e, false, &mut visited_views, &mut collected);
+        collect_quantifiers_in_expr(ir, snap, inv, when_e, false, &mut collected);
     }
-    collect_quantifiers_in_expr(ir, snap, inv, &inv.body, true, &mut visited_views, &mut collected);
+    collect_quantifiers_in_expr(ir, snap, inv, &inv.body, true, &mut collected);
 
     let mut type_wide_specs = Vec::new();
     for q in collected {
@@ -506,18 +649,16 @@ fn execute_shigure_open_domain(
     od: OpenDomainSpec,
     task_suffix: &str,
 ) -> IrResult<OpenDomainShigureExec> {
-    let name = invs
-        .first()
-        .map_or_else(|| task_suffix.to_owned(), |i| format!("{}#{task_suffix}", i.qname));
+    let name = invs.first().map_or_else(
+        || task_suffix.to_owned(),
+        |i| format!("{}#{task_suffix}", i.qname),
+    );
     let prov = build_shigure_provenance(ctx.ir, vec![MathClause::AatCh18Thm18Dot16]);
     let spec = PartialTaskSpec {
         name,
         representation: PartialRepresentation::FiniteTable(
             archsig_shigure::ir::partial::FinitePartialPresentation {
-                sorts: BTreeMap::from([(
-                    UNIT_SORT.to_owned(),
-                    vec![UNIT_ELEM.to_owned()],
-                )]),
+                sorts: BTreeMap::from([(UNIT_SORT.to_owned(), vec![UNIT_ELEM.to_owned()])]),
                 operations: Vec::new(),
                 relations: Vec::new(),
                 slots: Vec::new(),
@@ -725,9 +866,7 @@ fn build_open_domain_spec_from_quantifiers(
                     sub_entries.insert(vec![sid.clone()], Some(SCOPE_ELEM.to_owned()));
                 }
                 let mut amb_entries = sub_entries.clone();
-                let is_uncovered = missing_completes
-                    .iter()
-                    .any(|m| m.type_qname == scope_sort);
+                let is_uncovered = missing_completes.iter().any(|m| m.type_qname == scope_sort);
                 for elem in &amb_carriers[scope_sort] {
                     if !sub_carriers[scope_sort].contains(elem) {
                         amb_entries.insert(

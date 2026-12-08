@@ -12,11 +12,11 @@ use crate::algebra::snf::SnfFactorizationZ;
 use crate::ir::change::PointDomain;
 use crate::ir::int_obs::{CheckedIntObsTask, IntObsComplexSpec};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::result::int_obs::{
     IntObsOutcomeDetail, IntObsRepairCheckDetail, IntObsZeroReflectionDetail, NonReflectionWitness,
     PrimePowerCheckEntry,
 };
+use crate::ir::result::{ApplicabilityCheck, SilenceReason, SolverDetail, SolverOutcome, Verdict};
 use crate::ir::term::{CoeffDomain, ScalarLit};
 use num_bigint::BigInt;
 use num_traits::Zero;

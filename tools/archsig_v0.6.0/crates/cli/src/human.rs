@@ -250,16 +250,16 @@ fn render_explain_human(out: &mut String, env: &ResponseEnvelope) -> String {
                             let om = fo.get("origin_mode").map(compact_wire).unwrap_or_default();
                             let ok = fo.get("origin_kind").map(compact_wire).unwrap_or_default();
                             let oid = fo.get("origin_id").map(compact_wire).unwrap_or_default();
-                            let loc = match (fo.get("path"), fo.get("line_start"), fo.get("line_end"))
-                            {
-                                (
-                                    Some(WireJson::Str(p)),
-                                    Some(WireJson::Nat(ls)),
-                                    Some(WireJson::Nat(le)),
-                                ) => format!(" at {p}:{ls}-{le}"),
-                                (Some(WireJson::Str(p)), _, _) => format!(" at {p}"),
-                                _ => String::new(),
-                            };
+                            let loc =
+                                match (fo.get("path"), fo.get("line_start"), fo.get("line_end")) {
+                                    (
+                                        Some(WireJson::Str(p)),
+                                        Some(WireJson::Nat(ls)),
+                                        Some(WireJson::Nat(le)),
+                                    ) => format!(" at {p}:{ls}-{le}"),
+                                    (Some(WireJson::Str(p)), _, _) => format!(" at {p}"),
+                                    _ => String::new(),
+                                };
                             let _ = writeln!(
                                 out,
                                 "   - @{snap}/{subj}.{fld} = {val} [{om} / {ok}, origin={oid}]{loc}"

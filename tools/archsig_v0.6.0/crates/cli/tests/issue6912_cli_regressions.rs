@@ -184,9 +184,16 @@ archmap M using S {
     assert_eq!(v_human.exit_code, 1);
     assert!(v_human.stdout.contains("R.not_b"), "{}", v_human.stdout);
     assert!(v_human.stdout.contains("x=@v0/b1"), "{}", v_human.stdout);
-    let s_human = cli(&ws_show, &["-H", "solve", "--change", "R.pick", "--snapshot", "v0"]);
+    let s_human = cli(
+        &ws_show,
+        &["-H", "solve", "--change", "R.pick", "--snapshot", "v0"],
+    );
     assert_eq!(s_human.exit_code, 0);
-    assert!(s_human.stdout.contains("changes: b1.m="), "{}", s_human.stdout);
+    assert!(
+        s_human.stdout.contains("changes: b1.m="),
+        "{}",
+        s_human.stdout
+    );
 
     // 6. DSL error location (`path`, 1-based `line`, 1-based `col`) across all 4 input file types
     let ws_err = TempWs::new("cli_6912_errloc")?;
@@ -199,7 +206,12 @@ archmap M using S {
     )?;
     let e_atom = parse_env(&cli(&ws_err, &["verify"]))?;
     assert_eq!(e_atom.exit_code, 65);
-    assert!(e_atom.issues[0].path.as_deref().is_some_and(|p| p.ends_with("s.atoms")));
+    assert!(
+        e_atom.issues[0]
+            .path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("s.atoms"))
+    );
     assert_eq!(e_atom.issues[0].line, Some(3));
     assert!(e_atom.issues[0].col.is_some_and(|c| c >= 1));
 
@@ -211,7 +223,12 @@ archmap M using S {
     )?;
     let e_law = parse_env(&cli(&ws_err, &["verify"]))?;
     assert_eq!(e_law.exit_code, 65);
-    assert!(e_law.issues[0].path.as_deref().is_some_and(|p| p.ends_with("l.law")));
+    assert!(
+        e_law.issues[0]
+            .path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("l.law"))
+    );
     assert_eq!(e_law.issues[0].line, Some(3));
     assert!(e_law.issues[0].col.is_some_and(|c| c >= 1));
 
@@ -223,7 +240,12 @@ archmap M using S {
     )?;
     let e_map = parse_env(&cli(&ws_err, &["verify"]))?;
     assert_eq!(e_map.exit_code, 65);
-    assert!(e_map.issues[0].path.as_deref().is_some_and(|p| p.ends_with("m.archmap")));
+    assert!(
+        e_map.issues[0]
+            .path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("m.archmap"))
+    );
     assert_eq!(e_map.issues[0].line, Some(4));
     assert!(e_map.issues[0].col.is_some_and(|c| c >= 1));
 

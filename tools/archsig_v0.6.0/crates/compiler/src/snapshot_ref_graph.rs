@@ -14,11 +14,7 @@ pub(crate) struct SnapshotRefGraph {
     root_reach_by_type: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
 }
 
-pub(crate) fn extract_subject_refs_from_value(
-    val: &IrValue,
-    snap_id: &str,
-    out: &mut Vec<String>,
-) {
+pub(crate) fn extract_subject_refs_from_value(val: &IrValue, snap_id: &str, out: &mut Vec<String>) {
     match val {
         IrValue::SubjectRef { snapshot, subject } if snapshot == snap_id => {
             out.push(subject.clone());
@@ -52,15 +48,14 @@ pub(crate) fn subject_eff_refs(
 ) -> Vec<String> {
     let mut refs = Vec::new();
     for (fname, fstate) in &subj.fields {
-        let eff_val = match overlay
-            .and_then(|ov| ov.overrides.get(&(subj_id.to_owned(), fname.clone())))
-        {
-            Some(opt) => opt.as_ref(),
-            None => match fstate {
-                FieldState::Known { value, .. } => Some(value),
-                FieldState::Missing { .. } => None,
-            },
-        };
+        let eff_val =
+            match overlay.and_then(|ov| ov.overrides.get(&(subj_id.to_owned(), fname.clone()))) {
+                Some(opt) => opt.as_ref(),
+                None => match fstate {
+                    FieldState::Known { value, .. } => Some(value),
+                    FieldState::Missing { .. } => None,
+                },
+            };
         if let Some(v) = eff_val {
             extract_subject_refs_from_value(v, &snap.id, &mut refs);
         }
@@ -85,7 +80,10 @@ impl SnapshotRefGraph {
             let mut valid_refs = Vec::new();
             for target in raw_refs {
                 if snap.subjects.contains_key(&target) {
-                    rev_refs.entry(target.clone()).or_default().push(sid.clone());
+                    rev_refs
+                        .entry(target.clone())
+                        .or_default()
+                        .push(sid.clone());
                     valid_refs.push(target);
                 }
             }
@@ -257,10 +255,7 @@ impl SnapshotRefGraph {
                     }
                 }
             }
-            if let Some(owner) = snap
-                .subjects
-                .get(&cur)
-                .and_then(|s| s.owned_by.as_deref())
+            if let Some(owner) = snap.subjects.get(&cur).and_then(|s| s.owned_by.as_deref())
                 && snap.subjects.contains_key(owner)
                 && visited.insert(owner.to_owned())
             {

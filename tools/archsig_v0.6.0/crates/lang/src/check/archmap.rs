@@ -468,40 +468,41 @@ fn materialize_snapshot(
     let snap_origin = require_origin(&decl.by_origin, origins, decl.span, files)?;
     let snap_mode = snap_origin.mode;
 
-    let (mut subjects, mut candidates, mut aliases, mut completes) = if let Some(parent_id) = &decl.extends {
-        let parent = &prev_snapshots[parent_id];
-        match (snap_mode, parent.mode) {
-            (OriginMode::Observed, OriginMode::Observed)
-            | (OriginMode::Proposed, OriginMode::Observed | OriginMode::Proposed)
-            | (OriginMode::Specification, OriginMode::Specification) => {}
-            _ => {
-                return Err(span_err(
-                    files,
-                    decl.span,
-                    "invalid_snapshot_extends_mode",
-                    format!(
-                        "`{}` snapshot `{}` cannot extend `{}` snapshot `{parent_id}`",
-                        snap_mode.as_str(),
-                        decl.id,
-                        parent.mode.as_str()
-                    ),
-                ));
+    let (mut subjects, mut candidates, mut aliases, mut completes) =
+        if let Some(parent_id) = &decl.extends {
+            let parent = &prev_snapshots[parent_id];
+            match (snap_mode, parent.mode) {
+                (OriginMode::Observed, OriginMode::Observed)
+                | (OriginMode::Proposed, OriginMode::Observed | OriginMode::Proposed)
+                | (OriginMode::Specification, OriginMode::Specification) => {}
+                _ => {
+                    return Err(span_err(
+                        files,
+                        decl.span,
+                        "invalid_snapshot_extends_mode",
+                        format!(
+                            "`{}` snapshot `{}` cannot extend `{}` snapshot `{parent_id}`",
+                            snap_mode.as_str(),
+                            decl.id,
+                            parent.mode.as_str()
+                        ),
+                    ));
+                }
             }
-        }
-        let mut s = parent.subjects.clone();
-        for subj in s.values_mut() {
-            for fld in subj.fields.values_mut() {
-                fld.value = transport_self_snap_ref(&fld.value, parent_id, &decl.id);
+            let mut s = parent.subjects.clone();
+            for subj in s.values_mut() {
+                for fld in subj.fields.values_mut() {
+                    fld.value = transport_self_snap_ref(&fld.value, parent_id, &decl.id);
+                }
             }
-        }
-        let mut cands = parent.candidates.clone();
-        for cand in &mut cands {
-            cand.value = transport_self_snap_ref(&cand.value, parent_id, &decl.id);
-        }
-        (s, cands, parent.aliases.clone(), parent.completes.clone())
-    } else {
-        (BTreeMap::new(), Vec::new(), Vec::new(), Vec::new())
-    };
+            let mut cands = parent.candidates.clone();
+            for cand in &mut cands {
+                cand.value = transport_self_snap_ref(&cand.value, parent_id, &decl.id);
+            }
+            (s, cands, parent.aliases.clone(), parent.completes.clone())
+        } else {
+            (BTreeMap::new(), Vec::new(), Vec::new(), Vec::new())
+        };
 
     let mut newly_added_subjects: Vec<(String, String, Option<String>)> = Vec::new();
     let mut updated_map_fields: HashSet<(String, String)> = HashSet::new();
@@ -714,9 +715,11 @@ fn materialize_snapshot(
                 apply_assigns(&subj.assigns, &mut actx)?;
                 if let Some(ms) = subjects.get(&subj.id) {
                     let eff_subj_anchor = ms.anchor.as_ref().or_else(|| {
-                        ms.fields
-                            .values()
-                            .find_map(|f| (f.origin_id == orig.id).then_some(f.anchor.as_ref()).flatten())
+                        ms.fields.values().find_map(|f| {
+                            (f.origin_id == orig.id)
+                                .then_some(f.anchor.as_ref())
+                                .flatten()
+                        })
                     });
                     check_fact_origin_anchor(
                         orig,
@@ -742,13 +745,7 @@ fn materialize_snapshot(
                 check_observed_snapshot_origin(snap_mode, orig, upd.span, files)?;
                 let upd_eff_anc = upd.anchor.as_ref().or(orig.anchor.as_ref());
                 if upd.assigns.is_empty() {
-                    check_fact_origin_anchor(
-                        orig,
-                        upd_eff_anc,
-                        upd.span,
-                        anchored_origins,
-                        files,
-                    )?;
+                    check_fact_origin_anchor(orig, upd_eff_anc, upd.span, anchored_origins, files)?;
                 }
                 let vctx = vbase.at(&live_types, &live_owners, exp_owner.as_deref());
                 let mut actx = AssignApplyCtx {

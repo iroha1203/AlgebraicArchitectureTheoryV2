@@ -126,12 +126,18 @@ impl TotalizedQuotientReport {
                 fmt_cls(&self.req_congruence_classes),
             ),
             ("obs_equiv_classes".into(), fmt_cls(&self.obs_equiv_classes)),
-            ("interval_nonempty".into(), Json::Bool(self.interval_nonempty)),
+            (
+                "interval_nonempty".into(),
+                Json::Bool(self.interval_nonempty),
+            ),
             (
                 "domain_preserved_and_reflected".into(),
                 Json::Bool(self.domain_preserved_and_reflected),
             ),
-            ("quotient_verified".into(), Json::Bool(self.quotient_verified)),
+            (
+                "quotient_verified".into(),
+                Json::Bool(self.quotient_verified),
+            ),
             (
                 "clauses".into(),
                 Json::Arr(
@@ -149,20 +155,11 @@ impl TotalizedQuotientReport {
                     ("lhs_state", Json::str(&cx.lhs_state)),
                     ("rhs_state", Json::str(&cx.rhs_state)),
                     ("reason", Json::str(cx.reason.as_str())),
-                    (
-                        "word",
-                        Json::Arr(cx.word.iter().map(Json::str).collect()),
-                    ),
+                    ("word", Json::Arr(cx.word.iter().map(Json::str).collect())),
                     ("lhs_defined", Json::Bool(cx.lhs_defined)),
                     ("rhs_defined", Json::Bool(cx.rhs_defined)),
-                    (
-                        "lhs_obs",
-                        cx.lhs_obs.as_ref().map_or(Json::Null, Json::str),
-                    ),
-                    (
-                        "rhs_obs",
-                        cx.rhs_obs.as_ref().map_or(Json::Null, Json::str),
-                    ),
+                    ("lhs_obs", cx.lhs_obs.as_ref().map_or(Json::Null, Json::str)),
+                    ("rhs_obs", cx.rhs_obs.as_ref().map_or(Json::Null, Json::str)),
                 ]),
             );
         }
@@ -360,7 +357,11 @@ pub fn analyze_totalized_quotient(
     let mut obs_class = vec![0usize; total_n];
     let mut obs_key_map: BTreeMap<Option<&str>, usize> = BTreeMap::new();
     for (x, slot) in obs_class.iter_mut().enumerate() {
-        let key = if x == bot { None } else { Some(sys.obs[x].as_str()) };
+        let key = if x == bot {
+            None
+        } else {
+            Some(sys.obs[x].as_str())
+        };
         let next_id = obs_key_map.len();
         let cid = *obs_key_map.entry(key).or_insert(next_id);
         *slot = cid;
@@ -377,8 +378,7 @@ pub fn analyze_totalized_quotient(
                 limit_name: "max_set_partitions".to_owned(),
                 limit: limits.max_set_partitions as u64,
                 observed: refine_steps as u64,
-                detail: "observation equivalence refinement exceeded max_set_partitions"
-                    .to_owned(),
+                detail: "observation equivalence refinement exceeded max_set_partitions".to_owned(),
             });
         }
         let mut sigs: BTreeMap<Vec<usize>, usize> = BTreeMap::new();
@@ -568,7 +568,13 @@ fn eval_word_conflict(
     lhs: usize,
     rhs: usize,
     word: &[String],
-) -> (PartialConflictReason, bool, bool, Option<String>, Option<String>) {
+) -> (
+    PartialConflictReason,
+    bool,
+    bool,
+    Option<String>,
+    Option<String>,
+) {
     let run_one = |mut cur: Option<usize>| -> Option<usize> {
         for w in word {
             let s = cur?;

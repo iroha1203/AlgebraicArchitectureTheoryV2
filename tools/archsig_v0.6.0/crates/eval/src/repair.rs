@@ -386,9 +386,7 @@ pub(crate) enum AllowSlotsResult {
     },
 }
 
-pub(crate) fn collect_finite_allow_slots(
-    args: AllowSlotsArgs<'_>,
-) -> EvalResult<AllowSlotsResult> {
+pub(crate) fn collect_finite_allow_slots(args: AllowSlotsArgs<'_>) -> EvalResult<AllowSlotsResult> {
     let AllowSlotsArgs {
         ir,
         snap_id,
@@ -840,7 +838,9 @@ pub(crate) fn check_goal_tuples(
     }
 }
 
-pub(crate) fn compute_minimal_scopes(solutions: &[FiniteRepairSolution]) -> Vec<BTreeSet<(String, String)>> {
+pub(crate) fn compute_minimal_scopes(
+    solutions: &[FiniteRepairSolution],
+) -> Vec<BTreeSet<(String, String)>> {
     let mut minimal = Vec::new();
     for (i, si) in solutions.iter().enumerate() {
         let strictly_subsumed = solutions.iter().enumerate().any(|(j, sj)| {

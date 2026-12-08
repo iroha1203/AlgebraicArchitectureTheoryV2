@@ -22,7 +22,10 @@ pub struct IntBound {
 pub enum ScalarKind {
     Z,
     Bool,
-    DataEnum { qname: String, variants: Vec<String> },
+    DataEnum {
+        qname: String,
+        variants: Vec<String>,
+    },
 }
 
 impl ScalarKind {

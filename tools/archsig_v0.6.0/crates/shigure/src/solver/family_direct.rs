@@ -7,8 +7,8 @@ use crate::ir::family::{
 };
 use crate::ir::presentation::{ComparisonPair, CoordValue, PhaseDecl, Presentation};
 use crate::ir::provenance::MathClause;
-use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason};
 use crate::ir::result::family_robustness::PairEvaluationWitness;
+use crate::ir::result::{ApplicabilityCheck, EmptyWitness, SilenceReason};
 use crate::ir::term::{CoeffDomain, PolyExpr};
 use crate::solver::context::{collect_presentation_params, display_polys};
 use crate::solver::family_eval::{EnumCandidate, EnumRealization, ScalarVal, eval_expr_at};

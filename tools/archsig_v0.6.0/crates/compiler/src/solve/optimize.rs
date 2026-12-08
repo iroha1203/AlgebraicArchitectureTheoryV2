@@ -3,8 +3,7 @@
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_adjust_limit_action, build_limit_actions_from_code,
     build_shigure_provenance, eval_err_to_ir, finalize_compute_outcome, finalize_interrupted,
-    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir,
-    slot_keys_to_missing_slots,
+    map_silence_reason, run_shigure_guarded, shigure_checks_to_ir, slot_keys_to_missing_slots,
 };
 use crate::solve::SolveRequest;
 use crate::solve::lower::lower_solve_problem;

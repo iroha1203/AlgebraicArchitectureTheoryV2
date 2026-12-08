@@ -51,9 +51,7 @@ pub fn analyze_normalization_section(
                 });
             }
             for op in &sys.ops {
-                if op.transitions[s].map(|d| cls_id[d])
-                    != op.transitions[rep0].map(|d| cls_id[d])
-                {
+                if op.transitions[s].map(|d| cls_id[d]) != op.transitions[rep0].map(|d| cls_id[d]) {
                     return Err(AlgebraError::OutOfScope {
                         detail: format!(
                             "classes are not a congruence under operation `{}`",
@@ -259,7 +257,9 @@ fn verify_section_reps(
 fn verify_preserving_idempotent(sys: &PartialOpSystem, cls_id: &[usize], idem: &[usize]) -> bool {
     let n = sys.states.len();
     for x in 0..n {
-        if idem[idem[x]] != idem[x] || cls_id[idem[x]] != cls_id[x] || sys.obs[idem[x]] != sys.obs[x]
+        if idem[idem[x]] != idem[x]
+            || cls_id[idem[x]] != cls_id[x]
+            || sys.obs[idem[x]] != sys.obs[x]
         {
             return false;
         }
@@ -285,9 +285,7 @@ fn diagnose_section_obstruction(
 ) -> SectionObstruction {
     for (ci, g) in classes.iter().enumerate() {
         for (oi, op) in sys.ops.iter().enumerate() {
-            if op_targets[oi][ci] == Some(ci)
-                && g.iter().all(|&s| op.transitions[s] != Some(s))
-            {
+            if op_targets[oi][ci] == Some(ci) && g.iter().all(|&s| op.transitions[s] != Some(s)) {
                 return SectionObstruction {
                     class_index: ci,
                     candidate_states: g.iter().map(|&s| sys.states[s].clone()).collect(),
@@ -304,10 +302,7 @@ fn diagnose_section_obstruction(
             }
         }
     }
-    let ci = classes
-        .iter()
-        .position(|g| g.len() > 1)
-        .unwrap_or(0);
+    let ci = classes.iter().position(|g| g.len() > 1).unwrap_or(0);
     let op_name = sys
         .ops
         .iter()
