@@ -375,11 +375,18 @@ section PointReflection
 variable {k R : Type u} [CommRing k] [CommRing R]
     (P : PolynomialDiagramSpec k) (D : NaturalDiagramData P R)
 
-/-- Detect equality of realized arrows with a common theory component by testing their
-points over all coefficient algebras. The vertex frames let the free-chart equivalence
-recover the original carrier maps from those tests. -/
-private theorem realized_hom_ext {a b : P.shape.Vertex}
-    {f h : (realizedPaths P D).obj a ⟶ (realizedPaths P D).obj b}
+private abbrev framedNativeVertex
+    (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v) (P.rank v) (P.degree v).toSheaf)
+    (v : P.shape.Vertex) : TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of R))) :=
+  ⟨polynomialCandidateVertexTheory P v, LocallyFreePolynomialModels.ofBounded (M v)⟩
+
+/-- Fixed theory components and all affine labelled point actions determine
+the actual sheaf arrows between these independently framed models. -/
+private theorem framed_hom_ext
+    (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v) (P.rank v) (P.degree v).toSheaf)
+    (frame : ∀ v s, RealizationFamilies.Marked.freeModuleSheaf (Spec (.of R)) (P.rank v s) ≅
+      (M v).str.carrier s)
+    {a b : P.shape.Vertex} {f h : framedNativeVertex P M a ⟶ framedNativeVertex P M b}
     (hb : f.base = h.base)
     (hp : ∀ (S : Type u) [CommRing S] [Algebra R S],
       letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
@@ -398,21 +405,21 @@ private theorem realized_hom_ext {a b : P.shape.Vertex}
     intro i f h hp
     apply LocallyFreePolynomialModels.Hom.ext
     apply (specFreeChartCarrierNaturalsEquiv (P.rank a) (P.rank b)
-      (Realization.model D a).str.carrier (Realization.model D b).str.carrier
-      (Realization.frame D a) (Realization.frame D b) i.onSort).injective
+      (M a).str.carrier (M b).str.carrier
+      (frame a) (frame b) i.onSort).injective
     apply NaturalLinearStateFamily.ext
     intro S inst alg s x
     letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
       (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
-    let E := freeChartCarrierPointEquiv (P.rank a) (Realization.model D a).str.carrier
-      (Realization.frame D a) S s
+    let E := freeChartCarrierPointEquiv (P.rank a) (M a).str.carrier
+      (frame a) S s
     obtain ⟨y, hy⟩ := E.surjective x
     have points := congrFun (hp S) (⟨s, y⟩ :
       SheafPoints (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
-        ((realizedPaths P D).obj a))
+        (framedNativeVertex P M a))
     change (⟨i.onSort s, y ≫ (Scheme.Modules.pullback
         (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)).map (f.onSort s)⟩ :
-      Σ t : (P.signature b).SortType, ModulePoint ((Realization.model D b).str.carrier t)
+      Σ t : (P.signature b).SortType, ModulePoint ((M b).str.carrier t)
         (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)) =
       ⟨i.onSort s, y ≫ (Scheme.Modules.pullback
         (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)).map (h.onSort s)⟩ at points
@@ -423,16 +430,30 @@ private theorem realized_hom_ext {a b : P.shape.Vertex}
       eq_of_heq (Sigma.mk.inj points).2
     rw [← hy]
     have read_f := specFreeChartCarrierNaturalsEquiv_point (P.rank a) (P.rank b)
-      (Realization.model D a).str.carrier (Realization.model D b).str.carrier
-      (Realization.frame D a) (Realization.frame D b) i.onSort f.onSort S s y
+      (M a).str.carrier (M b).str.carrier
+      (frame a) (frame b) i.onSort f.onSort S s y
     have read_h := specFreeChartCarrierNaturalsEquiv_point (P.rank a) (P.rank b)
-      (Realization.model D a).str.carrier (Realization.model D b).str.carrier
-      (Realization.frame D a) (Realization.frame D b) i.onSort h.onSort S s y
+      (M a).str.carrier (M b).str.carrier
+      (frame a) (frame b) i.onSort h.onSort S s y
     exact read_f.trans ((congrArg (fun z =>
-      freeChartCarrierPointEquiv (P.rank b) (Realization.model D b).str.carrier
-        (Realization.frame D b) S (i.onSort s) z) maps).trans read_h.symm)
+      freeChartCarrierPointEquiv (P.rank b) (M b).str.carrier
+        (frame b) S (i.onSort s) z) maps).trans read_h.symm)
   cases states
   rfl
+
+
+/-- Detect equality of realized arrows with a common theory component by testing their
+points over all coefficient algebras. The vertex frames let the free-chart equivalence
+recover the original carrier maps from those tests. -/
+private theorem realized_hom_ext {a b : P.shape.Vertex}
+    {f h : (realizedPaths P D).obj a ⟶ (realizedPaths P D).obj b}
+    (hb : f.base = h.base)
+    (hp : ∀ (S : Type u) [CommRing S] [Algebra R S],
+      letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+        (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+      sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S) f =
+        sheafPointMap (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S) h) : f = h :=
+  framed_hom_ext P (Realization.model D) (Realization.frame D) hb hp
 
 end PointReflection
 
@@ -440,21 +461,18 @@ section OriginalRelations
 variable {k R : Type u} [CommRing k] [CommRing R] [Algebra k R]
     (P : PolynomialDiagramSpec k) (D : SemanticDiagram P R)
 
-/-- Convert a named relation's coordinate conditions into equality on labelled states.
-`relationTyping` identifies the sort maps and `D.relations` supplies the coordinate
-equalities after that identification. -/
-private theorem rawPathValue_relation (r : P.shape.RelationName)
-    (S : Type u) [CommRing S] [Algebra R S] :
-    rawPathValue P D.toNaturalDiagramData S (P.shape.left r) =
-      rawPathValue P D.toNaturalDiagramData S (P.shape.right r) := by
-  have sorts := (P.relationTyping r).onSort_eq
-  let L := D.toNaturalDiagramData.pathFamily (P.shape.left r)
-  let K := D.toNaturalDiagramData.pathFamily (P.shape.right r)
-  have same : ∀ (s : (P.signature (P.shape.source r)).SortType)
+omit [Algebra k R] in
+/-- The typed point equalities give equality of labelled original states. -/
+private theorem rawPathValue_relation_of_points (N : NaturalDiagramData P R)
+    (r : P.shape.RelationName) (S : Type u) [CommRing S] [Algebra R S]
+    (points : ∀ (s : (P.signature (P.shape.source r)).SortType)
       (x : Fin (P.rank (P.shape.source r) s) → S)
       (j : Fin (P.rank (P.shape.target r) ((P.pathInterpretation (P.shape.left r)).onSort s))),
-      L.app S s x j = K.app S s x
-        (Fin.cast (congrArg (P.rank (P.shape.target r)) (congrFun sorts s)) j) := D.relations r S
+      (N.pathFamily (P.shape.left r)).app S s x j =
+        (N.pathFamily (P.shape.right r)).app S s x
+          (Fin.cast (congrArg (P.rank (P.shape.target r))
+            (congrFun (P.relationTyping r).onSort_eq s)) j)) :
+    rawPathValue P N S (P.shape.left r) = rawPathValue P N S (P.shape.right r) := by
   have transport {σ τ : Type u} (m : σ → ℕ) (n : τ → ℕ)
       {f g : σ → τ} (eq : f = g)
       (L : NaturalLinearStateFamily R f m n) (K : NaturalLinearStateFamily R g m n)
@@ -467,8 +485,18 @@ private theorem rawPathValue_relation (r : P.shape.RelationName)
     apply congrArg (fun y => (⟨f s, y⟩ : Σ t, Fin (n t) → S))
     funext j
     exact points s x j
-  exact transport _ _ sorts L K same
+  exact transport _ _ (P.relationTyping r).onSort_eq _ _ points
 
+
+
+/-- Convert a named relation's coordinate conditions into equality on labelled states.
+`relationTyping` identifies the sort maps and `D.relations` supplies the coordinate
+equalities after that identification. -/
+private theorem rawPathValue_relation (r : P.shape.RelationName)
+    (S : Type u) [CommRing S] [Algebra R S] :
+    rawPathValue P D.toNaturalDiagramData S (P.shape.left r) =
+      rawPathValue P D.toNaturalDiagramData S (P.shape.right r) :=
+  rawPathValue_relation_of_points P D.toNaturalDiagramData r S (D.relations r S)
 
 /-- Every original named relation holds for the actual reconstructed sheaf
 path action, as a consequence of the original typed relation and original
@@ -487,4 +515,172 @@ theorem realizedPaths_relations :
     rw [realizedPath_points, realizedPath_points, rawPathValue_relation]
 
 end OriginalRelations
+end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+
+namespace SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
+
+open AlgebraicGeometry CategoryTheory Opposite SchemeDescent
+open SemanticChanges SemanticChanges.CompletionCandidates PolynomialRealizations RealizationFamilies
+
+section FramedReadout
+
+variable {k R : Type u} [CommRing k] [CommRing R] (P : PolynomialDiagramSpec k)
+    (M : ∀ v, SheafPolynomialModel (Spec (.of R)) (P.theory v) (P.rank v) (P.degree v).toSheaf)
+    (H : ∀ e : P.shape.Edge, SheafPolynomialChange (P.interpretation e) (M e.1) (M e.2.1))
+    (frame : ∀ v s, Marked.freeModuleSheaf (Spec (.of R)) (P.rank v s) ≅ (M v).str.carrier s)
+    (D : NaturalDiagramData P R)
+    (read : ∀ e,
+      specFreeChartCarrierNaturalsEquiv (P.rank e.1) (P.rank e.2.1)
+        (M e.1).str.carrier (M e.2.1).str.carrier (frame e.1)
+        (frame e.2.1) (P.interpretation e).onSort (H e).onSort = (D.edge e).val)
+
+/-- The actual original affine generator action on independently framed
+models, with every mixed generator retained. -/
+def framedAffineEdges : P.shape.Vertex ⥤q
+    TotalCategory (sheafPolynomialDiagramSemantics (Spec (.of R))) where
+  obj v := ⟨polynomialCandidateVertexTheory P v,
+    LocallyFreePolynomialModels.ofBounded (T := (polynomialCandidateVertexTheory P v).obj) (M v)⟩
+  map {v w} f := boundedSheafPolynomialPrimitiveEdge (X := Spec (.of R))
+    (S := polynomialCandidateVertexTheory P v) (T := polynomialCandidateVertexTheory P w)
+    (m := P.rank v) (n := P.rank w) (d := (P.degree v).toSheaf) (e := (P.degree w).toSheaf)
+    (P.interpretation ⟨v, w, f⟩) (M v) (M w) (H ⟨v, w, f⟩)
+
+private theorem framedAffinePath_base {a b : P.shape.Vertex} (p : Quiver.Path a b) :
+    ((Paths.lift (framedAffineEdges P M H)).map p).base =
+      (ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation p)) :
+        polynomialCandidateVertexTheory P a ⟶ polynomialCandidateVertexTheory P b) := by
+  let F := Paths.lift (framedAffineEdges P M H) ⋙ Pseudofunctor.CoGrothendieck.forget
+    (sheafPolynomialDiagramSemantics (Spec (.of R)))
+  exact pathHom_readout F
+    (fun {_ _} e => ObjectProperty.homMk (Theory.ofInterpretation (P.interpretation ⟨_, _, e⟩)))
+    (fun {_ _} p => ObjectProperty.homMk (Theory.ofInterpretation (P.pathInterpretation p)))
+    (fun a => congrArg (fun i : Interpretation (P.theory a) (P.theory a) =>
+      (ObjectProperty.homMk (Theory.ofInterpretation i) :
+        polynomialCandidateVertexTheory P a ⟶ polynomialCandidateVertexTheory P a)) (P.pathInterpretation_nil a))
+    (fun {a b c} p e => congrArg (fun i : Interpretation (P.theory a) (P.theory c) =>
+      (ObjectProperty.homMk (Theory.ofInterpretation i) :
+        polynomialCandidateVertexTheory P a ⟶ polynomialCandidateVertexTheory P c)) (P.pathInterpretation_cons p e))
+    (fun {_ _} e => by
+      change ((Paths.lift (framedAffineEdges P M H)).map e.toPath).base = _
+      rw [Paths.lift_toPath]
+      rfl) p
+
+variable (S : Type u) [CommRing S] [Algebra R S]
+
+private def framedAffinePointDiagram : Paths P.shape.Vertex ⥤ Type u := by
+  letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+    (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+  exact Paths.lift (framedAffineEdges P M H) ⋙
+    sheafPointFunctor (sheafAffineAlgebraTest ⟨⊤, isAffineOpen_top (Spec (.of R))⟩ S)
+
+private def framedAffinePointCoordinates (v : P.shape.Vertex) :
+    (framedAffinePointDiagram P M H S).obj v ≃ (Σ s, Fin (P.rank v s) → S) :=
+  framedCoordinates (P.rank v) (M v).str.carrier (frame v) S
+
+include read in
+private theorem framedAffineGenerator_points {a b : P.shape.Vertex} (e : a ⟶ b)
+    (y : (framedAffinePointDiagram P M H S).obj a) :
+    framedAffinePointCoordinates P M H frame S b ((framedAffinePointDiagram P M H S).map e.toPath y) =
+      rawEdgeValue P D S e (framedAffinePointCoordinates P M H frame S a y) := by
+  dsimp only [framedAffinePointDiagram, Functor.comp_obj, Functor.comp_map, sheafPointFunctor, rawEdgeValue]
+  rw [Paths.lift_toPath]
+  exact framedRepresentative_points (T := polynomialCandidateVertexTheory P a)
+    (U := polynomialCandidateVertexTheory P b) (M a) (M b) (frame a) (frame b)
+    (P.interpretation ⟨a, b, e⟩) (H ⟨a, b, e⟩) (D.edge ⟨a, b, e⟩).val (read ⟨a, b, e⟩) S y
+
+include read in
+private theorem framedAffinePath_points {a b : P.shape.Vertex} (p : Quiver.Path a b)
+    (y : (framedAffinePointDiagram P M H S).obj a) :
+    framedAffinePointCoordinates P M H frame S b ((framedAffinePointDiagram P M H S).map p y) =
+      rawPathValue P D S p (framedAffinePointCoordinates P M H frame S a y) :=
+  pathCoordinates_readout (V := P.shape.Vertex) (framedAffinePointDiagram P M H S)
+    (fun v => Σ s, Fin (P.rank v s) → S) (fun v => framedAffinePointCoordinates P M H frame S v)
+    (fun {_ _} e => rawEdgeValue P D S e)
+    (rawPathValue P D S) (rawPathValue_nil P D S) (rawPathValue_cons P D S)
+    (fun {_ _} e => framedAffineGenerator_points P M H frame D read S e) p y
+
+omit [CommRing S] in
+/-- An equality of labelled vectors gives the coordinate equations with
+the specified original rank cast. -/
+private theorem labelledVector_entry {σ : Type u} {rank : σ → ℕ}
+    {s t : σ} (eq : s = t) {x : Fin (rank s) → S} {y : Fin (rank t) → S}
+    (same : (⟨s, x⟩ : Σ v, Fin (rank v) → S) = ⟨t, y⟩)
+    (i : Fin (rank s)) : x i = y (Fin.cast (congrArg rank eq) i) := by
+  cases eq
+  exact congrFun (eq_of_heq (Sigma.mk.inj same).2) i
+
+include read in
+/-- A named relation of the actual affine generators gives the same
+relation on the original natural path family over every coefficient algebra. -/
+theorem framedAffinePath_relation (law : P.shape.RespectsRelations (Paths.lift (framedAffineEdges P M H)))
+    (r : P.shape.RelationName) (s : (P.signature (P.shape.source r)).SortType)
+    (x : Fin (P.rank (P.shape.source r) s) → S)
+    (i : Fin (P.rank (P.shape.target r) ((P.pathInterpretation (P.shape.left r)).onSort s))) :
+    (D.pathFamily (P.shape.left r)).app S s x i =
+      (D.pathFamily (P.shape.right r)).app S s x
+        (Fin.cast (congrArg (P.rank (P.shape.target r)) (congrFun (P.relationTyping r).onSort_eq s)) i) := by
+  let F := framedAffinePointDiagram P M H S
+  let coordinates := framedAffinePointCoordinates P M H frame S
+  obtain ⟨y, hy⟩ := (coordinates (P.shape.source r)).surjective ⟨s, x⟩
+  have arrows : F.map (P.shape.left r) = F.map (P.shape.right r) := by
+    unfold F framedAffinePointDiagram
+    exact congrArg (fun h => (sheafPointFunctor _).map h) (law r)
+  have left := framedAffinePath_points P M H frame D read S (P.shape.left r) y
+  have right := framedAffinePath_points P M H frame D read S (P.shape.right r) y
+  have paths := left.symm.trans
+    ((congrArg (fun f => coordinates (P.shape.target r) (f y)) arrows).trans right)
+  change rawPathValue P D S (P.shape.left r) (coordinates _ y) =
+    rawPathValue P D S (P.shape.right r) (coordinates _ y) at paths
+  rw [hy] at paths
+  exact labelledVector_entry S (congrFun (P.relationTyping r).onSort_eq s) paths i
+
+include read in
+omit [CommRing S] [Algebra R S] in
+/-- Every named relation of the original affine action yields its full
+matrix equality in the original coefficient ring. Only the independently
+supplied natural readout and actual path equality are used. -/
+theorem framedAffinePath_matrix_relations
+    (law : P.shape.RespectsRelations (Paths.lift (framedAffineEdges P M H)))
+    (r : P.shape.RelationName) :
+    ∀ s i j, diagramPathMatrix P D.readout.matrices (P.shape.left r) s i j =
+      diagramPathMatrix P D.readout.matrices (P.shape.right r) s
+        (Fin.cast (congrArg (P.rank (P.shape.target r)) (congrFun (P.relationTyping r).onSort_eq s)) i) j := by
+  apply (D.readout.pathRelation_iff r).2
+  intro S _ _ s x i
+  have edges : D.readout.edge = (fun e => (D.edge e).val) :=
+    funext (fun e => D.readout_recovers_edge e)
+  rw [edges]
+  exact framedAffinePath_relation P M H frame D read S law r s x i
+
+include read in
+omit [CommRing S] [Algebra R S] in
+/-- Original path matrix residuals suffice for all original named
+relations in the actual independently framed sheaf action. -/
+theorem framedAffinePaths_relations_of_matrices
+    (matrix : ∀ (r : P.shape.RelationName) s i j,
+      diagramPathMatrix P D.readout.matrices (P.shape.left r) s i j =
+        diagramPathMatrix P D.readout.matrices (P.shape.right r) s
+          (Fin.cast (congrArg (P.rank (P.shape.target r))
+            (congrFun (P.relationTyping r).onSort_eq s)) i) j) :
+    P.shape.RespectsRelations (Paths.lift (framedAffineEdges P M H)) := by
+  intro r
+  apply framed_hom_ext P M frame
+  · rw [framedAffinePath_base, framedAffinePath_base]
+    exact ObjectProperty.hom_ext _ ((Theory.ofInterpretation_eq_iff _ _).2 (P.relationTyping r))
+  · intro S _ _
+    letI : Algebra Γ(Spec (.of R), ⊤) S := Algebra.compHom S
+      (Scheme.ΓSpecIso (.of R)).commRingCatIsoToRingEquiv.toRingHom
+    change (framedAffinePointDiagram P M H S).map (P.shape.left r) =
+      (framedAffinePointDiagram P M H S).map (P.shape.right r)
+    funext y
+    apply (framedAffinePointCoordinates P M H frame S (P.shape.target r)).injective
+    rw [framedAffinePath_points P M H frame D read S, framedAffinePath_points P M H frame D read S]
+    have points := (D.readout.pathRelation_iff r).1 (matrix r) S
+    have edges : D.readout.edge = (fun e => (D.edge e).val) :=
+      funext (fun e => D.readout_recovers_edge e)
+    rw [edges] at points
+    exact congrFun (rawPathValue_relation_of_points P D r S points)
+      (framedAffinePointCoordinates P M H frame S (P.shape.source r) y)
+
+end FramedReadout
 end SHIGURE.ConstrainedChanges.PolynomialCandidatePointPairwise
