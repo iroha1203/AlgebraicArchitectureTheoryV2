@@ -15,6 +15,7 @@ open SheafPolynomialBasicExamples (base)
 /-- The original larger context cannot be recovered after dropping the two observations. -/
 theorem forgetsOriginalObservations : ¬ ctx ≤ selected := strictlySmaller
 
+/-- Restrict the original observation model along its proper supported inclusion. -/
 private abbrev supportedRestriction : FixedTotal chosen larger data ⥤ FixedTotal chosen smaller data :=
   restrictTotal chosen (X := base) (U := smaller) (V := larger) (data := data) inside
 

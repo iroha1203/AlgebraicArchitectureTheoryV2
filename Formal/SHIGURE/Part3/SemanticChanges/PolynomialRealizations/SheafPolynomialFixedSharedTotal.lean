@@ -48,6 +48,7 @@ def totalReduct (U : NamedContext D K) (X : Scheme.{u}) :=
 abbrev FixedTotal (U : NamedContext D K) {X : Scheme.{u}} (data : SharedModels X K) :=
   (totalReduct D U X).Fiber data
 
+/-- Identify the target reduct along the original theory arrow with the prescribed shared model. -/
 private abbrev targetReductEquality (U : NamedContext D K) {data : SharedModels X K}
     {A B : FixedTotal D U data} (H : A.val ⟶ B.val) :
     ((reductTransformation D U X).app (op A.val.base)).toFunctor.obj

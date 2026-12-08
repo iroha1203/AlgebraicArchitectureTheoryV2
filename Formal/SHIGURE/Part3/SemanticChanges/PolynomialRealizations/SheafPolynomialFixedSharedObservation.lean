@@ -12,12 +12,14 @@ open NativeSetFixedTheory.ObservationExamples (values)
 open NativeCopyingTotalConsumers.ObservationFixture (chosen point)
 open SheafPolynomialBasicExamples (base unitPoint unitPoint_ne_zero)
 
+/-- Read the original fixed-value component of the vertical map. -/
 private theorem ambientChange_reduct (keepValue : Bool) :
     (totalReduct chosen larger base).map (ambientChange keepValue) =
       (namedReduct (T := vertexTheory) (larger.names point).val).map (carrierChange keepValue) :=
   ordinaryTotalReduct_vertical row (SharedModels base values)
     (reductTransformation chosen larger base) point (carrierChange keepValue)
 
+/-- In the authored observation model only the designated value sort is fixed. -/
 private theorem fixes_iff_value_component (keepValue : Bool) :
     Fixes (totalReduct chosen larger base) object object (ambientChange keepValue) ↔
       (if keepValue then 𝟙 line else 0) = 𝟙 line := by

@@ -219,7 +219,10 @@ theorem original_merged_sort_base_not_injective :
   SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct,
   SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct_vertical,
   SHIGURE.SemanticChanges.NativeFixedReduct.ordinary_row_coefficient_change,
-  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct_precompose
+  SHIGURE.SemanticChanges.NativeFixedReduct.ordinaryTotalReduct_precompose,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels.ofStructure,
+  SHIGURE.PolynomialRealizations.FixedShared.SharedModels.ext,
+  SHIGURE.PolynomialRealizations.FixedShared.restrictChangesForgetIso
 ]
 
 end SHIGURE.AxiomAudit.Part3PolynomialTotalMode

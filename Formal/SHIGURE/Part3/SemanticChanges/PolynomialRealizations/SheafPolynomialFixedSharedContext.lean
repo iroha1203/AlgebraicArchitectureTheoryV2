@@ -29,6 +29,7 @@ variable {J : Type j} [Category.{h} J] (D : SetTheory.ChosenInterpretations.{u} 
   [∀ i, IsEmpty (D.presentation i).signature.Rel]
   [∀ i, IsEmpty (D.presentation i).signature.Partial]
 
+/-- Identify the actual context action with the original ordinary row transformation. -/
 private theorem ordinaryContextChange_eq {U V : D.ClosedContextFamily}
     (inside : U ≤ V) (X : Scheme.{u}) :
     polynomialChosenModeContextChange D inside X =
@@ -36,6 +37,7 @@ private theorem ordinaryContextChange_eq {U V : D.ClosedContextFamily}
   have same := ordinary_row_coefficient_change (chosenContextRows D X) (homOfLE inside).op
   exact congrArg (fun η => Pseudofunctor.CoGrothendieck.map η) same.symm
 
+/-- The supported restriction and the shared reduct form the square used for fiber transport. -/
 private theorem total_reduct_context {U V : NamedContext D K} (inside : U ≤ V) (X : Scheme.{u}) :
     totalReduct D V X ⋙ 𝟭 (SharedModels X K) =
       polynomialChosenModeContextChange D inside.choose X ⋙ totalReduct D U X := by
@@ -64,5 +66,15 @@ def restrictChanges_forget {U V : NamedContext D K} (inside : U ≤ V) {data : S
   transportChanges_forget (totalReduct D V X) (totalReduct D U X)
     (polynomialChosenModeContextChange D inside.choose X) (𝟭 _)
     (total_reduct_context D inside X) data
+
+/-- Reading the actual supported (restrictChanges) in the ambient changes
+commutes with the original context action on all endpoints and comparisons. -/
+def restrictChangesForgetIso {U V : NamedContext D K} (inside : U ≤ V)
+    {data : SharedModels X K} :
+    restrictChanges D (data := data) inside ⋙
+        mapChanges (Functor.Fiber.fiberInclusion (p := totalReduct D U X) (S := data)) ≅
+      mapChanges (Functor.Fiber.fiberInclusion (p := totalReduct D V X) (S := data)) ⋙
+        mapChanges (polynomialChosenModeContextChange D inside.choose X) :=
+  restrictChanges_forget D inside (data := data)
 
 end SHIGURE.PolynomialRealizations.FixedShared

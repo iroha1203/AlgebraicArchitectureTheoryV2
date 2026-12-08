@@ -21,10 +21,12 @@ namespace SHIGURE.PolynomialRealizations.FixedShared
 
 open AlgebraicGeometry CategoryTheory LocallyFreePolynomialModels
 
+/-- Changing the law set preserves the relation names. -/
 local instance emptyTheoryRelIsEmpty (S : Signature.{u}) [IsEmpty S.Rel] :
     IsEmpty S.emptyTheory.signature.Rel :=
   show IsEmpty S.Rel from inferInstance
 
+/-- Changing the law set preserves the partial-operation names. -/
 local instance emptyTheoryPartialIsEmpty (S : Signature.{u}) [IsEmpty S.Partial] :
     IsEmpty S.emptyTheory.signature.Partial :=
   show IsEmpty S.Partial from inferInstance
@@ -32,18 +34,22 @@ local instance emptyTheoryPartialIsEmpty (S : Signature.{u}) [IsEmpty S.Partial]
 variable {K : Signature.{u}} [IsEmpty K.Rel] [IsEmpty K.Partial]
 variable {X : Scheme.{u}}
 
+/-- Use the shared primitive signature to read the fixed values. -/
 private abbrev sharedTheory (K : Signature.{u}) [IsEmpty K.Rel] [IsEmpty K.Partial] :
     PolynomialTheory.{u} :=
   ⟨K.emptyTheory, inferInstance, inferInstance⟩
 
+/-- Use the ambient theory arrow carried by the designated names. -/
 private abbrev namedArrow {T : PolynomialTheory.{u}} (names : SignatureNames K T.obj.signature) :
     sharedTheory K ⟶ T :=
   ObjectProperty.homMk names.ambientHom
 
+/-- The whole shared structure with finite local freeness at each sort. -/
 private abbrev UnlabelledStructure (X : Scheme.{u}) (K : Signature.{u})
     [IsEmpty K.Rel] [IsEmpty K.Partial] :=
   {A : SheafPolynomialStructure X K // ∀ s, ∃ n, SchemeDescent.IsFiniteLocallyFreeOfRank (A.carrier s) n}
 
+/-- Choose rank witnesses to reuse the original model Hom. -/
 private def rankRepresentative (X : Scheme.{u}) (K : Signature.{u})
     [IsEmpty K.Rel] [IsEmpty K.Partial] (A : UnlabelledStructure X K) :
     LocallyFreePolynomialModels X K.emptyTheory :=
@@ -59,12 +65,25 @@ abbrev SharedModels (X : Scheme.{u}) (K : Signature.{u}) [IsEmpty K.Rel] [IsEmpt
 abbrev SharedModels.str (A : SharedModels X K) : SheafPolynomialStructure X K :=
   (show UnlabelledStructure X K from A).val
 
+/-- Construct the fixed shared model from its original structure and finite
+local freeness witnesses. The input structure determines the shared object. -/
+def SharedModels.ofStructure (A : SheafPolynomialStructure X K)
+    (locallyFree : ∀ s, ∃ n, SchemeDescent.IsFiniteLocallyFreeOfRank (A.carrier s) n) :
+    SharedModels X K :=
+  ⟨A, locallyFree⟩
+
+/-- Equality of original primitive structures gives equality of shared models. -/
+@[ext] theorem SharedModels.ext {A B : SharedModels X K} (same : A.str = B.str) : A = B :=
+  Subtype.ext same
+
+/-- Retain each original shared operation and map component in the induced category. -/
 private def forgetRankLabels : LocallyFreePolynomialModels X K.emptyTheory ⥤ SharedModels X K where
   obj A := ⟨A.str, fun s => ⟨A.1 s, A.2.property.1 s⟩⟩
   map H := InducedCategory.homMk ⟨H.onSort, H.total_comm, H.quantity_comm⟩
   map_id _ := InducedCategory.hom_ext (LocallyFreePolynomialModels.Hom.ext rfl)
   map_comp _ _ := InducedCategory.hom_ext (LocallyFreePolynomialModels.Hom.ext rfl)
 
+/-- Read transport of shared structures on the original carrier. -/
 private theorem sharedEqToHom_onSort {A B : SharedModels X K} (same : A = B) (s : K.SortType) :
     (eqToHom same).hom.onSort s =
       eqToHom (congrArg (fun M : SharedModels X K => M.str.carrier s) same) := by
@@ -84,7 +103,8 @@ theorem namedReduct_structure {T : PolynomialTheory.{u}} (names : SignatureNames
   rw [interpretationPullback_toModel]
   exact names.toInterpretation_pullback_obj_restrict (A.toModel Y g)
 
-/-- The named reduct keeps the existing module-sheaf map on each shared sort. -/
+/-- Simplify a map of the shared reduct to the original module-sheaf map
+at the named sort. The normal form is the original map component. -/
 @[simp] theorem namedReduct_map_onSort {T : PolynomialTheory.{u}} (names : SignatureNames K T.obj.signature)
     {A B : LocallyFreePolynomialModels X T.obj} (H : A ⟶ B) (s : K.SortType) :
     ((namedReduct (T := T) names).map H).hom.onSort s = H.onSort (names.onSort s) := rfl
