@@ -26,7 +26,7 @@ use crate::solver::preservation::{
 };
 use crate::solver::restore::{
     extract_affine_substitution_q, find_witness_point_q, polys_to_affine_system_q,
-    restore_and_reeval_q, restore_and_reeval_q_point,
+    restore_and_reeval_q, restore_and_reeval_q_point, restore_and_reeval_z,
 };
 
 /// `CheckedShigureTask` に対して指定された問いを実行し、型付き `SolverOutcome` を返す。
@@ -104,8 +104,13 @@ fn execute_semantic_preservation(
             solve_over_fp(task, obligations, None, param_vars, &modulus, ctx)
         }
         CoeffDomain::Z if has_source_laws => {
-            // Z 上で状態 Law を持つ場合、SemanticPreservation で暗黙に Q 商環へ昇格させない。
-            // （代数閉包上での判定を明示要求する場合は ConditionalSolutionSpace + algebraic_closure を用いる。）
+            if param_vars.is_empty()
+                && let Some(out) =
+                    try_finish_unit_z_quotients(task, obligations, None, param_vars, &mut ctx)
+            {
+                return out;
+            }
+            // パラメータ付き Z 商環（Z-torsion 境界）は ConditionalSolutionSpace + explicit algebraic_closure へ誘導する。
             let reason = SilenceReason::QuotientIdealOutOfScope {
                 detail: "parametric quotient state-law preservation over Z (with possible Z-torsion) is out of scope; use Q or ConditionalSolutionSpace with explicit algebraic_closure".to_owned(),
             };
@@ -194,6 +199,17 @@ fn execute_conditional_solution_space(
         }
         CoeffDomain::Z if ctx.point_domain == PointDomain::IntegerPoints => {
             if has_source_laws {
+                if param_vars.is_empty()
+                    && let Some(out) = try_finish_unit_z_quotients(
+                        task,
+                        obligations,
+                        eval_cond,
+                        param_vars,
+                        &mut ctx,
+                    )
+                {
+                    return out;
+                }
                 let reason = SilenceReason::QuotientIdealOutOfScope {
                     detail: "parametric quotient state-law membership over Z (with possible Z-torsion) is out of scope; use Q or algebraic_closure".to_owned(),
                 };
@@ -600,20 +616,64 @@ fn finalize_q_or_z_solution(
             }
         }
         PointDomain::IntegerPoints => {
-            if !all_affine {
-                let reason = SilenceReason::NonLinearRationalOrIntegerExistence {
-                    point_domain: PointDomain::IntegerPoints,
-                    detail: "system is nonempty over algebraic closure, but general integer-point existence for nonlinear equations is out of scope".to_owned(),
-                };
-                ctx.checks.push(ApplicabilityCheck::failed(
-                    "integer_point_existence_decidable",
-                    MathClause::G141D4,
-                    reason.code(),
-                ));
-                return ctx.undetermined(residual_display, reason);
-            }
             let eqs_z = clear_denominators_to_z(final_eqs);
             let invs_z = clear_denominators_to_z(final_invs);
+            if !all_affine {
+                let sys = crate::solver::common_solve::solve_affine_or_nonlinear_z(
+                    &eqs_z,
+                    &invs_z,
+                    param_vars,
+                    ctx.checks,
+                );
+                ctx.checks = sys.checks;
+                return match sys.verdict {
+                    Verdict::Refuted => ctx.refuted(sys.residual_display, sys.empty_witness),
+                    Verdict::Undetermined(reason) => ctx.undetermined(sys.residual_display, reason),
+                    Verdict::Established => {
+                        if let Some(crate::solver::common_solve::ParamWitness::ZPoint {
+                            point,
+                            ..
+                        }) = sys.witness
+                        {
+                            match restore_and_reeval_z(task.pair(), eval_cond, param_vars, &point) {
+                                Ok(artifact) if artifact.reeval.matched => {
+                                    ctx.checks.push(ApplicabilityCheck::passed(
+                                        "restored_model_reevaluation_matched",
+                                        MathClause::G140E1E2,
+                                    ));
+                                    ctx.established(sys.residual_display, Some(artifact), None)
+                                }
+                                Ok(artifact) => {
+                                    let detail = artifact.reeval.detail.clone();
+                                    ctx.checks.push(ApplicabilityCheck::failed(
+                                        "restored_model_reevaluation_matched",
+                                        MathClause::G140E1E2,
+                                        detail.clone(),
+                                    ));
+                                    ctx.undetermined(
+                                        sys.residual_display,
+                                        SilenceReason::ApplicabilityConditionNotMet {
+                                            condition: "restored_model_reevaluation_matched"
+                                                .to_owned(),
+                                            detail,
+                                        },
+                                    )
+                                }
+                                Err(reason) => ctx.undetermined(sys.residual_display, reason),
+                            }
+                        } else {
+                            ctx.undetermined(
+                                sys.residual_display,
+                                SilenceReason::NonLinearRationalOrIntegerExistence {
+                                    point_domain: PointDomain::IntegerPoints,
+                                    detail: "nonlinear Z system without integer witness"
+                                        .to_owned(),
+                                },
+                            )
+                        }
+                    }
+                };
+            }
             solve_affine_direct_z(task, eval_cond, &eqs_z, &invs_z, param_vars, ctx)
         }
         PointDomain::FiniteFieldPoints(_) => ctx.undetermined(
@@ -680,5 +740,44 @@ fn restore_q_and_finish(
             )
         }
         Err(reason) => ctx.undetermined(residual_display, reason),
+    }
+}
+
+fn try_finish_unit_z_quotients(
+    task: &CheckedShigureTask,
+    obligations: &[PreservationObligation],
+    eval_cond: Option<&EvalCondition>,
+    param_vars: &VarOrder,
+    ctx: &mut SolveCtx,
+) -> Option<SolverOutcome> {
+    let eval_refs: Vec<&EvalCondition> = eval_cond.into_iter().collect();
+    match crate::solver::common_solve::try_decide_unit_z_quotients(
+        obligations,
+        &[],
+        &eval_refs,
+        param_vars,
+        &mut ctx.checks,
+    ) {
+        Ok(Some(out)) => Some(match out.verdict {
+            Verdict::Established => {
+                match restore_and_reeval_z(task.pair(), eval_cond, param_vars, &[]) {
+                    Ok(artifact) if artifact.reeval.matched => {
+                        ctx.clone().established(out.residual_display, Some(artifact), None)
+                    }
+                    Ok(artifact) => ctx.clone().undetermined(
+                        out.residual_display,
+                        SilenceReason::ApplicabilityConditionNotMet {
+                            condition: "restored_model_reevaluation_matched".to_owned(),
+                            detail: artifact.reeval.detail,
+                        },
+                    ),
+                    Err(reason) => ctx.clone().undetermined(out.residual_display, reason),
+                }
+            }
+            Verdict::Refuted => ctx.clone().refuted(out.residual_display, out.empty_witness),
+            Verdict::Undetermined(r) => ctx.clone().undetermined(out.residual_display, r),
+        }),
+        Ok(None) => None,
+        Err(reason) => Some(ctx.clone().undetermined(vec![], reason)),
     }
 }

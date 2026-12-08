@@ -396,12 +396,11 @@ fn ch24_ex24_6_non_reduced_dual_point_prop24_7_q0_m0_and_limits() {
         dual_states: vec![],
         unobserved_slots: vec![],
     });
-    // Wait: x + y^2 needs (1/2)*(2x) + y*y over Q[x,y] with polynomial cofactor y and fractional 1/2!
-    assert!(matches!(
-        z_non_princ.verdict,
-        Verdict::Undetermined(SilenceReason::UnsupportedCoeffRing {
-            domain: CoeffDomain::Z,
-            ..
-        })
-    ));
+    // Non-principal Z[x] with rational denominator: in Q[x,y], (2x, y) already contains x + y^2 (word_len 0),
+    // whereas in Z[x,y], StrongGroebnerBasisZ detects x + y^2 ∉ (2x, y), extends the filtration to (2x, y, x + y^2) = (x, y),
+    // and stabilizes at word_len = 1 (with empty initial_states, Established).
+    assert_eq!(z_non_princ.verdict, Verdict::Established);
+    let ss_zn = z_non_princ.safe_scheme().unwrap();
+    assert_eq!(ss_zn.stabilizing_word_length, 1);
+    assert!(ss_zn.reevaluation.matched);
 }

@@ -10,12 +10,12 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 | --- | --- |
 | `unobserved_dependency` | Depends on missing field (`missing`) or short trace; inspect `missing_slots[]` or run `plan-obs --from <h>` then `archsig record` |
 | `guarded_operation_requires_model_check` | `verify --all-words` encountered a `when`-guarded `operation` or branch depending on numeric/non-finite state; switch to `archsig tla export` -> `tla ingest` (purely finite-control `Bool`/enum guards are decided directly by `--all-words`) |
-| `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial rational/integer point existence over `Q`/`Z`; linearize, bound finitely, or review constraints |
+| `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial rational/integer point existence over `Q`/`Z` outside prime-power refutation and Hensel–Newton simple-root lifting; linearize, bound finitely, or review constraints |
 | `integer_inequality_out_of_scope` | Linear inequality repair over `Z`; model over `Fp(p)`/`Q`, discretize candidates, or review constraints |
 | `rational_change_quantification` | Unexpandable quantifier inside rational halfspace repair; bound finite domains explicitly |
 | `infinite_presentation_not_finitely_reducible` | Infinite presentation cannot be reduced finitely |
 | `unsupported_coeff_ring` | Requested operation does not support the inferred ring (e.g. non-field `Z` in `--closed-scope` or 3-PR merge) |
-| `quotient_ideal_out_of_scope` | Parametric quotient ideal membership over `Z` is out of scope |
+| `quotient_ideal_out_of_scope` | Parametric quotient ideal membership over `Z` is out of scope (0-parameter `Z` quotients are decided via strong Gröbner bases) |
 | `open_condition_in_interaction` | Open condition $D(g)$ interacts essentially with minimal conflict analysis |
 | `unbounded_search_out_of_scope` | Unbounded search without step bound; pass `max_steps` / `--max-steps N` |
 | `constructible_stratification_out_of_scope` | Constructible image stratification dimension or structure out of scope |

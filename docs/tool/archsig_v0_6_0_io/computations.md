@@ -46,7 +46,7 @@
 | 有限域 `change` + `invariant` | **有限修復核（部品表現＋`scopes`）＋ 欠測時 4 量化階層（`partial`）** | 局所許容関係の結合から包含極小変更範囲（前後値不一致フィールド集合）・全解・一意性判定・候補復元・元式再評価検算を実行。有限ドメインの欠測が残る場合は `QuantifierHierarchySpec` で $E/U/G/Q$・$G \iff U \wedge Q$ を評価し、共通一意解（$Q$ 成立）なら `established`、全補完不能（`all_infeasible`）なら `refuted`、それ以外は `quantifier_hierarchy` 証跡と必要スロット極小横断集合を添えて `undetermined` を返却 | 列挙上限超過 → `resource_limit_exceeded`；未観測依存 → `unobserved_dependency` |
 | `Z` アフィン等式 `change` | **整数 SNF 核** | $B=LA, d=c-Lx_0$ の SNF により特解＋全整数核を構成（有理解へ近似しない）。解なし時は `integer_obstruction` を自動起動 | 整数不等式 → `integer_inequality_out_of_scope` |
 | `Q` アフィン等式＋非狭義不等式（`<=`/`>=`） | **有理半空間核** | 既知有限量化を展開し等式＋閉半空間交差を厳密有理消去で求解・非負結合反証・具体点再評価 | 非対応量化 → `rational_change_quantification` |
-| 多項式 `change` / `goal` / `invertible`（`Q` / `Fp` / `Z`） | **`shigure_solve` + `preservation`** | 4 族の保存残差イデアル・商環閉性・Rabinowitsch 可逆条件 $ug-1=0$（`invertible g`）・Gröbner 基底・解なしの検算証拠（`empty_witness`、$1=\sum h_i f_i$ 検算）・復元＆モデル再評価 | $\mathbb{Q}/\mathbb{Z}$ 非線形点存在 → `nonlinear_point_existence_out_of_scope`；`Z` 商環パラメトリック → `quotient_ideal_out_of_scope` |
+| 多項式 `change` / `goal` / `invertible`（`Q` / `Fp` / `Z`＋有限離散 `Bool`/有限 `data` 混在） | **`shigure_solve` + `preservation`** | 4 族の保存残差イデアル・商環閉性（0 パラメータ `Z` は Strong Gröbner 基底、パラメトリック `Fp` は `Fp`-Gröbner 基底）・Rabinowitsch 可逆条件 $ug-1=0$（`invertible g`）・有限離散＋数値混合問題の直交冪等（複製余代数）大域空性／枝分解・大標数 `Fp` 代数求解（Cantor-Zassenhaus 分割）・非線形 `Z`/`Q` の素数冪局所反証（整数専用）および Hensel–Newton 単純根持ち上げ・解なし検算証拠（`empty_witness` / `hensel_local_obstruction` / `coalgebra_empty_witness`）・復元＆モデル再評価 | 局所障害・単純根の双方で判定できない非線形 $\mathbb{Q}/\mathbb{Z}$ 点存在 → `nonlinear_point_existence_out_of_scope`；パラメトリック `Z` 商環 → `quotient_ideal_out_of_scope` |
 | `solve` が `refuted` 時の原因診断（自動／`--diagnose`） | **`interaction` + `integer_obstruction` + `lift` / `artin`** | (1) 閉条件の極小不成立部分族（`interaction`）、(2) `Z` 上で有理可解・整数不可解なら複数 `expose` パッチ被覆（未宣言時は制約支持被覆）から整数鎖複体 $C^\bullet$ を構成し、有限素数冪 $\mathbb{Z}/p^\alpha\mathbb{Z}$ 局所判定・CRT・離散 Hodge–Laplacian 調和下界（$d^1 \neq 0$ サイクル基底上）を算出（`integer_obstruction`）、(3) 非線形 1 次／高次障害なら全 syzygy 平方零リフト（`lift`）および普遍 Artin 試験の初回検出次数 $\nu$（`artin`） | 開条件絡みの相互作用 → `open_condition_in_interaction`；非 Noetherian 無限表示 → `non_noetherian_infinite_presentation`；次数/S-pair 上限超過 → `resource_limit_exceeded` |
 | `--optimize`（許可範囲×観測費用） | **`repair_obs`（保存則・整数十分性・パレート）** | 各 `allow` の個別変更費用と `observe_cost`（線形結合および `rem(e, m)` 整数剰余観測を含む）から、凍結範囲の三項保存則（体次元・SNF 有限アーベル群位数積）、整数剰余/自由障害分離、上書き置換と許可範囲×観測費用の非凸含むパレート前線を算出 | $d^1 d^0 \ne 0$ / 非可逆行列 → `applicability_condition_not_met` |
 | `--future-req <inv>`（将来要求耐性） | **`multi_lift`（`future_req`）** | `<inv>` の追加スカラー引数を要求パラメータ `req_vars` ($t$)、`change` 調整変数を `internal_vars` ($z$)、`--req-dir`（省略時は標準基底方向）を要求接方向 $\tau$、`--compare-law` 群を表示比較先 `theory_comparisons` へ変換し、1 次持ち上げ障害 $[J_t\tau] \in \operatorname{coker} J_z$・Fitting 小行列式滑らかチャート・表示変化時の失われる接方向を計算 | 非体係数 → `unsupported_coeff_ring` |
@@ -96,12 +96,12 @@
 ### 3.1 判定不能理由コード一覧（全 26 種）
 1. `unobserved_dependency`: 未観測スロット（`missing`）または語長不足への依存。不足スロット一覧を必須添付。
 2. `guarded_operation_requires_model_check`: 数値変数や無限型に依存するガード・制御分岐付き `operation`（命題24.7型）に対する `--all-words` 要求（`tla export` を案内；有限制御型のみで閉じる区分多項式系は単体決定可）。
-3. `nonlinear_point_existence_out_of_scope`: `Q` / `Z` 上の一般非線形多項式に対する有理点／整数点存在判定。
+3. `nonlinear_point_existence_out_of_scope`: `Q` / `Z` 上の一般非線形多項式に対する有理点／整数点存在判定（素数冪局所反証および Hensel–Newton 単純根持ち上げの対象外となる非線形系）。
 4. `integer_inequality_out_of_scope`: `Z` 上の線形不等式修復。
 5. `rational_change_quantification`: 有理半空間核で展開不能な無限量化。
 6. `infinite_presentation_not_finitely_reducible`: 有限還元できない無限表示。
 7. `unsupported_coeff_ring`: 指定演算が非対応の係数環（例: 非体係数の `open_repair` / `triple_lift`、非単項 `Z` 補因子の `safe_scheme`）。
-8. `quotient_ideal_out_of_scope`: `Z` 上のパラメトリック状態ルール商環イデアル所属判定。
+8. `quotient_ideal_out_of_scope`: `Z` 上のパラメトリック状態ルール商環イデアル所属判定（0 パラメータ `Z` 商環は Strong Gröbner 基底で厳密決定可）。
 9. `open_condition_in_interaction`: 開条件 $D(g)$ が本質的に絡む相互作用解析。
 10. `unbounded_search_out_of_scope`: 探索長（`max_steps` / `max_length` 等）未指定の無界探索。
 11. `constructible_stratification_out_of_scope`: 構成可能像・層別の次元/構造適用外。
