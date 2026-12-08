@@ -18,7 +18,10 @@ universe cb cbh co ch
 
 variable {B : Type cb} {J : Type j} [Category.{cbh} B] [Category.{h} J]
 
-/-- The state equation for an arbitrary existing coefficient family. -/
+/-- The state equation for an arbitrary existing coefficient family.
+
+The CoGrothendieck map component formula proves the equality for every arrow
+of the displayed total category, as recorded by `coefficientStateEquation_true`. -/
 def coefficientStateEquation (F : CoefficientTheoryFamily.{cb,j,cbh,h,ch,co} B J)
     {R S : B} (b : R ⟶ S) {A C : TotalCategory (F.obj ⟨R⟩)} (H : A ⟶ C) : Prop :=
     ((Pseudofunctor.CoGrothendieck.map (F.map b.toLoc)).map H).fiber =

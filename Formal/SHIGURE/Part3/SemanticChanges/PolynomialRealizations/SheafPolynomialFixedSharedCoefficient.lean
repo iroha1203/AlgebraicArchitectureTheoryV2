@@ -84,7 +84,9 @@ def coefficientTotal (U : NamedContext D K) (f : Y ⟶ X) (data : SharedModels X
     (SharedModels.pullback f) (totalReduct_coefficient D U f) data
 
 /-- Forget the strict fiber condition after the original scheme pullback. -/
-def coefficientTotal_forget_eq (U : NamedContext D K) (f : Y ⟶ X) (data : SharedModels X K) :=
+theorem coefficientTotal_forget_eq (U : NamedContext D K) (f : Y ⟶ X) (data : SharedModels X K) :
+    type_of% (transport_forget (totalReduct D U X) (totalReduct D U Y) (totalCoefficientChange D U.ctx f)
+    (SharedModels.pullback f) (totalReduct_coefficient D U f) data) :=
   transport_forget (totalReduct D U X) (totalReduct D U Y) (totalCoefficientChange D U.ctx f)
     (SharedModels.pullback f) (totalReduct_coefficient D U f) data
 

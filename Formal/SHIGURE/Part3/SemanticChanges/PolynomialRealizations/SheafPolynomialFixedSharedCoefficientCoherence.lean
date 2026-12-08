@@ -45,7 +45,7 @@ def totalCoefficientTower (U : D.ClosedContextFamily) (f : Y ⟶ X) (g : Z ⟶ Y
       (((chosenCoefficientFamily D U).mapComp f.op.toLoc g.op.toLoc).symm)
 
 /-- The actual whole unit uses the exact fiber unit of the chosen coefficient family. -/
-private theorem totalCoefficientUnit_component (U : D.ClosedContextFamily)
+theorem totalCoefficientUnit_component (U : D.ClosedContextFamily)
     (A : TotalCategory (chosenModels D U X).toPseudoFunctor') :
     (totalCoefficientUnit D U X).hom.app A =
       verticalArrow (chosenModels D U X) A.base
@@ -54,7 +54,7 @@ private theorem totalCoefficientUnit_component (U : D.ClosedContextFamily)
   exact Category.comp_id _
 
 /-- The actual whole compositor uses the exact fiber compositor of the chosen coefficient family. -/
-private theorem totalCoefficientTower_component (U : D.ClosedContextFamily) (f : Y ⟶ X) (g : Z ⟶ Y)
+theorem totalCoefficientTower_component (U : D.ClosedContextFamily) (f : Y ⟶ X) (g : Z ⟶ Y)
     (A : TotalCategory (chosenModels D U X).toPseudoFunctor') :
     (totalCoefficientTower D U f g).hom.app A =
       verticalArrow (chosenModels D U Z) A.base
