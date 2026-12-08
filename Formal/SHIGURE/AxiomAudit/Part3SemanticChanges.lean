@@ -305,6 +305,7 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoeff
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextRowLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorNestedContextTotalLaws
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedTensorRawContextComposition
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawCoefficientOrdinalComparisons
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -2248,7 +2249,12 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.nestedContextRestriction_id,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.nestedContextRestriction_comp,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextIdentity,
-  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextComposition
+  SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextComposition,
+  SHIGURE.SemanticChanges.EvaluatedTransportCompositeSimplexLaw,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientUnit_simplex,
+  SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_simplex,
+  SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples.changedComparison_fails_composite_law,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
