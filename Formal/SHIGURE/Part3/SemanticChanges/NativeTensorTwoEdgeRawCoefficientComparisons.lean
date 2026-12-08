@@ -38,4 +38,9 @@ complete raw path and commute with the internal face that composes its edges. -/
 theorem path_tower_inner_face : type_of% (And.intro path_tower_readout towerInnerFace) :=
   ⟨path_tower_readout, towerInnerFace⟩
 
+/-- The two internal-face pastings agree on the same original nonflat two-edge path. -/
+theorem path_tower_inner_face_onPath :
+    type_of% (EvaluatedTransportCompositeSimplexLaw.components path_tower_inner_face.2 path) :=
+  EvaluatedTransportCompositeSimplexLaw.components path_tower_inner_face.2 path
+
 end SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge

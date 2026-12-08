@@ -2251,10 +2251,13 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextIdentity,
   SHIGURE.SemanticChanges.TensorTheory.FixedRetained.retainedRawContextComposition,
   SHIGURE.SemanticChanges.EvaluatedTransportCompositeSimplexLaw,
+  SHIGURE.SemanticChanges.evaluatedTransportCompositeSimplexComponents,
+  SHIGURE.SemanticChanges.EvaluatedTransportCompositeSimplexLaw.components,
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientUnit_simplex,
   SHIGURE.SemanticChanges.TensorTheory.NamedDataIso.rootedRawPathCoefficientTower_simplex,
   SHIGURE.SemanticChanges.EvaluatedMixedSimplex.ComparisonExamples.changedComparison_fails_composite_law,
-  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face,
+  SHIGURE.SemanticChanges.TensorTheory.NativeFixedVariableGate.RawTwoEdge.path_tower_inner_face_onPath
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges

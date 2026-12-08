@@ -35,6 +35,28 @@ def EvaluatedTransportCompositeSimplexLaw (χ : ∀ n, L n ≅ R n)
     {m n : SimplexCategory} (θ : m ⟶ n) : Prop :=
   EvaluatedTransportComparisonSimplexLaw source target (F := F ⋙ G) (G := H) L R left right χ θ
 
+/-- The two pasted comparison components on a selected path. Their common
+endpoints are given by the same raw reindexing and coefficient transports. -/
+def evaluatedTransportCompositeSimplexComponents (χ : ∀ n, L n ≅ R n)
+    {m n : SimplexCategory} (θ : m ⟶ n) (x : X n.len) :
+    let first := (evaluatedSimplexMap source θ ⋙ L m.len).obj x
+    let last := (R n.len ⋙ evaluatedSimplexMap target θ).obj x
+    (first ⟶ last) × (first ⟶ last) :=
+  ⟨(evaluatedSimplexMap_naturality source target (F ⋙ G) L left θ ≪≫
+      Functor.isoWhiskerRight (χ n.len) (evaluatedSimplexMap target θ)).hom.app x,
+    (Functor.isoWhiskerLeft (evaluatedSimplexMap source θ) (χ m.len) ≪≫
+      evaluatedSimplexMap_naturality source target H R right θ).hom.app x⟩
+
+variable {source target F G H L R left right} in
+/-- Evaluate an equality of complete pastings at one original raw path. -/
+theorem EvaluatedTransportCompositeSimplexLaw.components {χ : ∀ n, L n ≅ R n}
+    {m n : SimplexCategory} {θ : m ⟶ n}
+    (comparison : EvaluatedTransportCompositeSimplexLaw source target F G H L R left right χ θ)
+    (x : X n.len) :
+    (evaluatedTransportCompositeSimplexComponents source target F G H L R left right χ θ x).1 =
+      (evaluatedTransportCompositeSimplexComponents source target F G H L R left right χ θ x).2 :=
+  NatTrans.congr_app (congrArg Iso.hom comparison) x
+
 private theorem evaluatedTransportComposite_simplex (χ : F ⋙ G ≅ H) {m n : SimplexCategory} (θ : m ⟶ n) :
     EvaluatedTransportCompositeSimplexLaw source target F G H L R left right
       (fun r => EvaluatedTransport.lift (Functor.FullyFaithful.ofFullyFaithful (target r).functor)
