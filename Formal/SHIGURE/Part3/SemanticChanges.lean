@@ -616,5 +616,21 @@ import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientReductRea
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientOriginalReadout
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientExample
 import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedCoefficientTowerExample
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPaths
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorDataIsoTotalPoint
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorDataIsoTotalRebase
+import Formal.SHIGURE.Part3.SemanticChanges.NamedTensorFixedTotalCoefficientAction
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficients
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientSegal
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawRoot
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawRootedChain
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawData
+import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveRootReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawOriginalReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawOriginalTower
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientAdjacent
+import Formal.SHIGURE.Part3.SemanticChanges.NativeRawPathAdjacentReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedTensorRawPathCoefficientNativeReadout
+import Formal.SHIGURE.Part3.SemanticChanges.NativeTensorTwoEdgeRawNonflatReadout
 
 /-! # Meaning-preserving changes and concrete coefficient families -/
