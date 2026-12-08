@@ -1,4 +1,5 @@
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedCoefficientComponents
+import Formal.SHIGURE.Part3.SemanticChanges.NativeOrdinaryContextState
 
 /-! # Whole specified retained coefficient transport -/
 
@@ -25,8 +26,9 @@ private theorem ordinaryMap_as_cell {X Y : TotalCategory F.toPseudoFunctor'} (H 
       (⟨H.base, (α.app (op X.base)).toFunctor.map H.fiber ≫ (cell H.base).hom.app Y.fiber⟩ :
         (⟨X.base, (α.app (op X.base)).toFunctor.obj X.fiber⟩ : TotalCategory G.toPseudoFunctor') ⟶
           ⟨Y.base, (α.app (op Y.base)).toFunctor.obj Y.fiber⟩) := by
-  rw [cell_eq]
-  simpa only [Cat.Hom.toNatIso, eqToIso.hom, Cat.eqToHom_app] using ordinaryMap_as_edge α H
+  refine Pseudofunctor.CoGrothendieck.Hom.ext _ _ rfl ?_
+  simpa only [eqToHom_refl, Category.comp_id] using
+    ordinaryContextState α H (cell H.base) (cell_eq H.base)
 
 /-- Write the certified original cell directly into the ordinary total map. -/
 def ordinaryMapWithCells : TotalCategory F.toPseudoFunctor' ⥤ TotalCategory G.toPseudoFunctor' where

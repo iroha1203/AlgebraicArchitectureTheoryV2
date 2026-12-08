@@ -197,8 +197,6 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoeff
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNerveReadback
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawPathEvaluation
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientPathReadback
-import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientPathCoherence
-import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientPathAssociativity
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeModels
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeContext
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgePath
@@ -207,6 +205,8 @@ import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarke
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeImageEdges
 import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeNoninvertible
 import Formal.SHIGURE.Part3.SemanticChanges.ChangeNerveWitnessTransport
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgeMiddleModel
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCompletionSupportExample
 
 /-! # SHIGURE Part 3 (Chapter 7: semantic changes) kernel audit -/
 
@@ -1816,9 +1816,6 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalAmbientNerveFamily_map,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathReadback,
   SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathReadbackIso,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathsUnit,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.supportedRawPathsComposition,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.originalRawPaths_coefficientAssociativity,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.readModel,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.readState,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.readState_original_component,
@@ -1853,13 +1850,21 @@ theorem audit_anchor (p : Prop) : (p ∧ True) = p :=
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.retainedMark_read,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientMiddleModel,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientMiddleModel_read,
-  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientMiddleModel_marked,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPathMiddleMark,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPathMiddleMark_input,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPathMiddleCoordinate,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPathMiddleMark_read,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPathMiddleMark_ne_zero,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientChain_adjacent,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.coefficientPath_adjacent_comparison,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.sourceEdge_noninvertible,
   SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.originalChain_noninvertible,
   SHIGURE.SemanticChanges.generalPathMap_adjacent,
-  SHIGURE.SemanticChanges.generalPathToChangeNerveNaturality
+  SHIGURE.SemanticChanges.generalPathToChangeNerveNaturality,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualPathMiddle,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualPathMiddleModel,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked.actualPathMiddleModelComparison,
+  SHIGURE.SemanticChanges.TensorTheory.Specified.RawCompletion.even_domain_completed_total_not_originally_admitted
 ]
 
 end SHIGURE.AxiomAudit.Part3SemanticChanges
