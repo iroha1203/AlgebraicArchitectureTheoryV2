@@ -25,26 +25,4 @@ theorem actualCoverModuleMap_comm {X Y : Scheme.{u}} (cover : FppfCover.{u,v} X)
     ObjectProperty.homMk H
   exact moduleDatumMap_comm cover ((fppfModuleComparison cover).map H') q p b hp hb
 
-variable {X : Scheme.{u}} {S T : Theory.{u}}
-    [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
-    [IsEmpty T.signature.Rel] [IsEmpty T.signature.Partial]
-    {m : S.signature.SortType → ℕ} {n : T.signature.SortType → ℕ}
-    {d : SheafPolynomialDegreeBounds S.signature} {e : SheafPolynomialDegreeBounds T.signature}
-    {A : SheafPolynomialModel X S m d} {B : SheafPolynomialModel X T n e}
-    (a : Interpretation S T) (cover : FppfCover.{u,v} X)
-
-/-- The canonical source and target squares for a family of carrier maps
-on the original fppf cover. -/
-def ActualCoverMapCompatible
-    (map : ∀ j, SheafPolynomialCarrierMaps a (A.pullback (cover.f j)) (B.pullback (cover.f j))) : Prop :=
-  ∀ s {Y : Scheme.{u}} (q : Y ⟶ X) {j k : cover.I₀}
-    (p : Y ⟶ cover.X j) (r : Y ⟶ cover.X k)
-    (hp : p ≫ cover.f j = q) (hr : r ≫ cover.f k = q),
-    (Scheme.Modules.pullback p).map (map j s) ≫
-        canonicalModuleTransition cover (B.str.carrier (a.onSort s))
-          (B.carrierRank (a.onSort s)).1.quasiCoherent q p r hp hr =
-      canonicalModuleTransition cover (A.str.carrier s)
-          (A.carrierRank s).1.quasiCoherent q p r hp hr ≫
-        (Scheme.Modules.pullback r).map (map k s)
-
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent

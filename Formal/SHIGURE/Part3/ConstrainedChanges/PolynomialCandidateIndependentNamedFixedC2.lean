@@ -11,7 +11,9 @@ namespace SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentM
 open AlgebraicGeometry CategoryTheory SchemeDescent PolynomialRealizations RealizationFamilies
 open SemanticChanges SemanticChanges.CompletionCandidates PolynomialCandidatePointPairwise
 
-private theorem fixedReduct_compatible_on_comparison {X : Scheme.{u}} {S : Theory.{u}}
+/-- The actual local fixed family on the original models uses the same
+transition square in the canonical C2 presentation. -/
+theorem fixedReduct_compatible_on_comparison {X : Scheme.{u}} {S : Theory.{u}}
     [IsEmpty S.signature.Rel] [IsEmpty S.signature.Partial]
     {m : S.signature.SortType → ℕ} {dS : SheafPolynomialDegreeBounds S.signature}
     {sig : Signature.{u}} [IsEmpty sig.Rel] [IsEmpty sig.Partial] {I : Type u}
