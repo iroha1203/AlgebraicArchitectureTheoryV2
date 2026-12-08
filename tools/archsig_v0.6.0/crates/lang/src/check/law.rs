@@ -471,6 +471,7 @@ pub(crate) fn make_expr_env<'a>(
         allow_prime,
         allow_views: true,
         next_anon_owner: 0,
+        depth: 0,
     }
 }
 

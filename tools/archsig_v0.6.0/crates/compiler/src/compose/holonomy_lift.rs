@@ -884,10 +884,7 @@ fn eval_protocol_op(
     op: &IrOperation,
     full_tuple: &BTreeMap<String, IrValue>,
 ) -> Result<ProtoStep, EvalError> {
-    let mut ov = SnapshotOverlay {
-        snapshot_id: Some(snap_id.to_owned()),
-        ..Default::default()
-    };
+    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
     for (k, v) in full_tuple {
         ov.insert_known((anchor_sid.to_owned(), k.clone()), v.clone());
     }

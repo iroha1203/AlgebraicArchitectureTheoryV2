@@ -186,6 +186,35 @@ pub(crate) fn resolve_type_expr(
     ctx: &ResolveTypeCtx<'_>,
     files: &[SourceFile],
 ) -> LangResult<ResolvedType> {
+    resolve_type_expr_depth(te, ctx, files, 0)
+}
+
+fn resolve_type_expr_depth(
+    te: &TypeExpr,
+    ctx: &ResolveTypeCtx<'_>,
+    files: &[SourceFile],
+    depth: usize,
+) -> LangResult<ResolvedType> {
+    if depth >= crate::parser::MAX_NESTING_DEPTH {
+        return Err(span_err(
+            files,
+            te.span,
+            "nesting_depth_exceeded",
+            format!(
+                "type nesting depth exceeds maximum allowed ({})",
+                crate::parser::MAX_NESTING_DEPTH
+            ),
+        ));
+    }
+    archsig_common::maybe_grow_stack(|| resolve_type_expr_depth_inner(te, ctx, files, depth))
+}
+
+fn resolve_type_expr_depth_inner(
+    te: &TypeExpr,
+    ctx: &ResolveTypeCtx<'_>,
+    files: &[SourceFile],
+    depth: usize,
+) -> LangResult<ResolvedType> {
     match &te.kind {
         TypeExprKind::Primitive(p) => match p {
             PrimitiveType::Unit => Ok(ResolvedType::Unit),
@@ -293,15 +322,18 @@ pub(crate) fn resolve_type_expr(
         TypeExprKind::Tuple(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(resolve_type_expr(item, ctx, files)?);
+                out.push(resolve_type_expr_depth(item, ctx, files, depth + 1)?);
             }
             Ok(ResolvedType::Tuple(out))
         }
-        TypeExprKind::List(inner) => Ok(ResolvedType::List(Box::new(resolve_type_expr(
-            inner, ctx, files,
+        TypeExprKind::List(inner) => Ok(ResolvedType::List(Box::new(resolve_type_expr_depth(
+            inner,
+            ctx,
+            files,
+            depth + 1,
         )?))),
         TypeExprKind::Set(inner) => {
-            let resolved = resolve_type_expr(inner, ctx, files)?;
+            let resolved = resolve_type_expr_depth(inner, ctx, files, depth + 1)?;
             if resolved.contains_fn() {
                 return Err(span_err(
                     files,
@@ -312,11 +344,14 @@ pub(crate) fn resolve_type_expr(
             }
             Ok(ResolvedType::Set(Box::new(resolved)))
         }
-        TypeExprKind::Option(inner) => Ok(ResolvedType::Option(Box::new(resolve_type_expr(
-            inner, ctx, files,
+        TypeExprKind::Option(inner) => Ok(ResolvedType::Option(Box::new(resolve_type_expr_depth(
+            inner,
+            ctx,
+            files,
+            depth + 1,
         )?))),
         TypeExprKind::Map(k, v) => {
-            let rk = resolve_type_expr(k, ctx, files)?;
+            let rk = resolve_type_expr_depth(k, ctx, files, depth + 1)?;
             if !rk.is_valid_map_key_shape() {
                 return Err(span_err(
                     files,
@@ -328,15 +363,15 @@ pub(crate) fn resolve_type_expr(
             if let Some(fmap) = ctx.finite_data_set {
                 validate_map_key_finite(&rk, fmap, k.span, files)?;
             }
-            let rv = resolve_type_expr(v, ctx, files)?;
+            let rv = resolve_type_expr_depth(v, ctx, files, depth + 1)?;
             Ok(ResolvedType::Map(Box::new(rk), Box::new(rv)))
         }
         TypeExprKind::Fn { params, ret } => {
             let mut rp = Vec::with_capacity(params.len());
             for p_ty in params {
-                rp.push(resolve_type_expr(p_ty, ctx, files)?);
+                rp.push(resolve_type_expr_depth(p_ty, ctx, files, depth + 1)?);
             }
-            let rr = resolve_type_expr(ret, ctx, files)?;
+            let rr = resolve_type_expr_depth(ret, ctx, files, depth + 1)?;
             Ok(ResolvedType::Fn {
                 params: rp,
                 ret: Box::new(rr),

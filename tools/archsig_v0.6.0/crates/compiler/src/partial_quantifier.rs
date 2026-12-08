@@ -347,10 +347,9 @@ pub(crate) fn collect_inv_missing_slots(
                 continue;
             }
             let is_missing = if ov_applies
-                && let Some(val_opt) =
-                    overlay.and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
+                && let Some(entry) = overlay.and_then(|ov| ov.get_override(sid, fname))
             {
-                val_opt.is_none()
+                entry.is_missing()
             } else {
                 matches!(fstate, FieldState::Missing { .. })
             };

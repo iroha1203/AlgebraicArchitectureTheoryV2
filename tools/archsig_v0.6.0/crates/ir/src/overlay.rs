@@ -8,43 +8,173 @@ use crate::store::{HandleRef, LoadedHandle};
 use num_bigint::{BigInt, BigUint};
 use std::collections::BTreeMap;
 
+/// オーバーレイ内の単一スロット上書き状態（既知値と明示的欠測を型で区別する）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OverlayEntry {
+    Known(IrValue),
+    Missing,
+}
+
+impl OverlayEntry {
+    pub fn as_known(&self) -> Option<&IrValue> {
+        match self {
+            Self::Known(v) => Some(v),
+            Self::Missing => None,
+        }
+    }
+
+    pub fn is_missing(&self) -> bool {
+        matches!(self, Self::Missing)
+    }
+
+    pub fn from_opt(val: Option<IrValue>) -> Self {
+        match val {
+            Some(v) => Self::Known(v),
+            None => Self::Missing,
+        }
+    }
+}
+
+/// `SnapshotOverlay::lookup_field` が返す厳密なフィールド状態。
+/// `Option<&IrValue>` の `None` による 5 状態の混同を型で解消する。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OverlayFieldState<'a> {
+    OverrideKnown(&'a IrValue),
+    OverrideMissing,
+    BaselineKnown(&'a IrValue),
+    BaselineMissing,
+    SnapshotMissing,
+    SubjectMissing,
+    FieldMissing,
+}
+
+impl<'a> OverlayFieldState<'a> {
+    pub fn known_value(&self) -> Option<&'a IrValue> {
+        match self {
+            Self::OverrideKnown(v) | Self::BaselineKnown(v) => Some(v),
+            Self::OverrideMissing
+            | Self::BaselineMissing
+            | Self::SnapshotMissing
+            | Self::SubjectMissing
+            | Self::FieldMissing => None,
+        }
+    }
+
+    pub fn is_missing(&self) -> bool {
+        matches!(self, Self::OverrideMissing | Self::BaselineMissing)
+    }
+
+    pub fn is_absent(&self) -> bool {
+        matches!(
+            self,
+            Self::SnapshotMissing | Self::SubjectMissing | Self::FieldMissing
+        )
+    }
+}
+
 /// スナップショットの不変基底を汚さずに候補割当・一時更新を重畳するオーバーレイ。
+///
+/// 内部マップ `overrides` / `override_provenance` は非公開とし、検証済みメソッド経由でのみ操作する。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SnapshotOverlay {
     pub snapshot_id: Option<String>,
-    pub overrides: BTreeMap<(String, String), Option<IrValue>>,
-    pub override_provenance: BTreeMap<(String, String), ProvenanceRef>,
+    overrides: BTreeMap<(String, String), OverlayEntry>,
+    override_provenance: BTreeMap<(String, String), ProvenanceRef>,
     pub source_handle: Option<String>,
     pub candidate_index: Option<usize>,
 }
 
 impl SnapshotOverlay {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn for_snapshot(snapshot_id: impl Into<String>) -> Self {
+        Self {
+            snapshot_id: Some(snapshot_id.into()),
+            ..Self::default()
+        }
+    }
+
     pub fn insert_known(&mut self, key: (String, String), val: IrValue) {
-        self.overrides.insert(key, Some(val));
+        self.overrides.insert(key, OverlayEntry::Known(val));
     }
 
     pub fn insert_missing(&mut self, key: (String, String)) {
-        self.overrides.insert(key, None);
+        self.overrides.insert(key, OverlayEntry::Missing);
     }
 
-    pub fn get_field<'a>(
+    pub fn insert_entry(&mut self, key: (String, String), entry: OverlayEntry) {
+        self.overrides.insert(key, entry);
+    }
+
+    pub fn insert_opt(&mut self, key: (String, String), val: Option<IrValue>) {
+        self.overrides.insert(key, OverlayEntry::from_opt(val));
+    }
+
+    pub fn remove_override(&mut self, key: &(String, String)) -> Option<OverlayEntry> {
+        self.override_provenance.remove(key);
+        self.overrides.remove(key)
+    }
+
+    pub fn set_provenance(&mut self, key: (String, String), prov: ProvenanceRef) {
+        self.override_provenance.insert(key, prov);
+    }
+
+    pub fn provenance(&self, subject_id: &str, field_name: &str) -> Option<&ProvenanceRef> {
+        self.override_provenance
+            .get(&(subject_id.to_owned(), field_name.to_owned()))
+    }
+
+    pub fn get_override(&self, subject_id: &str, field_name: &str) -> Option<&OverlayEntry> {
+        self.overrides
+            .get(&(subject_id.to_owned(), field_name.to_owned()))
+    }
+
+    pub fn get_override_key(&self, key: &(String, String)) -> Option<&OverlayEntry> {
+        self.overrides.get(key)
+    }
+
+    pub fn override_iter(&self) -> impl Iterator<Item = (&(String, String), &OverlayEntry)> {
+        self.overrides.iter()
+    }
+
+    pub fn override_keys(&self) -> impl Iterator<Item = &(String, String)> {
+        self.overrides.keys()
+    }
+
+    pub fn override_len(&self) -> usize {
+        self.overrides.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.overrides.is_empty()
+    }
+
+    /// オーバーレイ・基底スナップショット・存在欠如の 7 状態を厳密に区別して返す。
+    pub fn lookup_field<'a>(
         &'a self,
         ir: &'a UnifiedIr,
         snapshot_id: &str,
         subject_id: &str,
         field_name: &str,
-    ) -> Option<&'a IrValue> {
-        if let Some(opt_v) = self
-            .overrides
-            .get(&(subject_id.to_owned(), field_name.to_owned()))
-        {
-            return opt_v.as_ref();
+    ) -> OverlayFieldState<'a> {
+        if let Some(entry) = self.get_override(subject_id, field_name) {
+            return match entry {
+                OverlayEntry::Known(v) => OverlayFieldState::OverrideKnown(v),
+                OverlayEntry::Missing => OverlayFieldState::OverrideMissing,
+            };
         }
-        let snap = ir.object_model.snapshots.get(snapshot_id)?;
-        let subj = snap.subjects.get(subject_id)?;
-        match subj.fields.get(field_name)? {
-            FieldState::Known { value, .. } => Some(value),
-            FieldState::Missing { .. } => None,
+        let Some(snap) = ir.object_model.snapshots.get(snapshot_id) else {
+            return OverlayFieldState::SnapshotMissing;
+        };
+        let Some(subj) = snap.subjects.get(subject_id) else {
+            return OverlayFieldState::SubjectMissing;
+        };
+        match subj.fields.get(field_name) {
+            Some(FieldState::Known { value, .. }) => OverlayFieldState::BaselineKnown(value),
+            Some(FieldState::Missing { .. }) => OverlayFieldState::BaselineMissing,
+            None => OverlayFieldState::FieldMissing,
         }
     }
 }
@@ -123,7 +253,7 @@ pub fn extract_overlay_from_handle(
     };
     for (subject, field, raw_val) in extracted.raw_assignments {
         let ir_val = decode_wire_opt_ir_value(&raw_val)?;
-        overlay.overrides.insert((subject, field), ir_val);
+        overlay.insert_opt((subject, field), ir_val);
     }
     Ok(overlay)
 }

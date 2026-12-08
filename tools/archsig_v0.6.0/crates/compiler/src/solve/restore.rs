@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct RestoredCandidate {
     pub(crate) entry: CandidateEntry,
+    pub(crate) cost: IrRat,
     pub(crate) reeval_ok: bool,
     pub(crate) detail_msg: String,
 }
@@ -71,10 +72,7 @@ pub(crate) fn restore_and_reeval_candidate(
     idx: usize,
     param_lits: &BTreeMap<String, ScalarLit>,
 ) -> Result<RestoredCandidate, EvalError> {
-    let mut overlay = SnapshotOverlay {
-        snapshot_id: Some(prob.snapshot_id.clone()),
-        ..Default::default()
-    };
+    let mut overlay = SnapshotOverlay::for_snapshot(prob.snapshot_id.clone());
     let mut assignments = BTreeMap::new();
     let mut changed_scope: BTreeSet<(String, String)> = BTreeSet::new();
     let mut total_cost = IrRat::new(BigInt::from(0), BigInt::from(1));
@@ -183,6 +181,7 @@ pub(crate) fn restore_and_reeval_candidate(
 
     Ok(RestoredCandidate {
         entry,
+        cost: total_cost,
         reeval_ok,
         detail_msg,
     })
@@ -346,10 +345,8 @@ fn independent_reevaluate(
 
 pub(crate) fn sort_and_reindex_candidates(items: &mut [RestoredCandidate]) {
     items.sort_by(|a, b| {
-        let ca = a.entry.cost.as_deref().unwrap_or("0");
-        let cb = b.entry.cost.as_deref().unwrap_or("0");
-        parse_rat_str(ca)
-            .cmp(&parse_rat_str(cb))
+        a.cost
+            .cmp_math(&b.cost)
             .then_with(|| a.entry.label.cmp(&b.entry.label))
     });
     for (idx, item) in items.iter_mut().enumerate() {
@@ -480,17 +477,6 @@ pub(crate) fn scalar_to_typed_ir_value(s: &ScalarLit, ty: &ResolvedType) -> IrVa
     normalize_value_for_type(&raw, ty)
 }
 
-fn parse_rat_str(s: &str) -> IrRat {
-    if let Some((a, b)) = s.split_once('/')
-        && let (Ok(n), Ok(d)) = (a.parse::<BigInt>(), b.parse::<BigInt>())
-    {
-        return IrRat::new(n, d);
-    }
-    s.parse::<BigInt>()
-        .map(|n| IrRat::new(n, BigInt::from(1)))
-        .unwrap_or_else(|_| IrRat::from_i64(0))
-}
-
 fn add_rat(a: &IrRat, b: &IrRat) -> IrRat {
     IrRat::new(&a.num * &b.den + &b.num * &a.den, &a.den * &b.den)
 }
@@ -567,5 +553,50 @@ fn scalar_mul(a: &ScalarLit, b: &ScalarLit, domain: &CoeffDomain) -> Result<Scal
             ScalarLit::fp(prod, p.clone()).ok_or_else(|| "bad fp mul".to_owned())
         }
         _ => Err("scalar domain mismatch".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dummy_cand(label: &str, cost: IrRat) -> RestoredCandidate {
+        RestoredCandidate {
+            entry: CandidateEntry {
+                index: 99,
+                kind: "repair".to_owned(),
+                label: label.to_owned(),
+                // 表示文字列が壊れていても IrRat 実体で数学比較されることを検証するため意図的に不整合値を入れる。
+                cost: Some("not-a-number".to_owned()),
+                payload: WireJson::Null,
+            },
+            cost,
+            reeval_ok: true,
+            detail_msg: String::new(),
+        }
+    }
+
+    #[test]
+    fn p6_sort_and_reindex_uses_exact_ir_rat_mathematical_order() {
+        let mut items = vec![
+            dummy_cand("one", IrRat::new(BigInt::from(1), BigInt::from(1))),
+            dummy_cand("half", IrRat::new(BigInt::from(1), BigInt::from(2))),
+            dummy_cand("third", IrRat::new(BigInt::from(1), BigInt::from(3))),
+            dummy_cand("two_thirds", IrRat::new(BigInt::from(2), BigInt::from(3))),
+            dummy_cand(
+                "huge",
+                IrRat::new(BigInt::from(10_000_000_000_i64), BigInt::from(3)),
+            ),
+            dummy_cand("neg_quarter", IrRat::new(BigInt::from(-1), BigInt::from(4))),
+        ];
+        sort_and_reindex_candidates(&mut items);
+        let labels: Vec<&str> = items.iter().map(|c| c.entry.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            vec!["neg_quarter", "third", "half", "two_thirds", "one", "huge"]
+        );
+        for (i, c) in items.iter().enumerate() {
+            assert_eq!(c.entry.index, i);
+        }
     }
 }

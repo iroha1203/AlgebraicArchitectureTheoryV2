@@ -61,11 +61,13 @@ pub(crate) fn effective_field_state<'a>(
     };
     if let Some(ov) = &opts.overlay
         && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id))
-        && let Some(val_opt) = ov.overrides.get(&(subj.id.clone(), field.to_owned()))
+        && let Some(entry) = ov.get_override(&subj.id, field)
     {
-        return match val_opt {
-            None => Some(EffectiveField::Missing { ty }),
-            Some(other) => Some(EffectiveField::Known { value: other, ty }),
+        return match entry {
+            archsig_ir::OverlayEntry::Missing => Some(EffectiveField::Missing { ty }),
+            archsig_ir::OverlayEntry::Known(other) => {
+                Some(EffectiveField::Known { value: other, ty })
+            }
         };
     }
     match subj.fields.get(field)? {

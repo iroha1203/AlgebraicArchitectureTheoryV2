@@ -72,7 +72,7 @@ pub fn run_merge_triple_lift(
         }
     }
     for ov in &overlays {
-        for (sid, fld) in ov.overrides.keys() {
+        for (sid, fld) in ov.override_keys() {
             ambient_slots.insert((sid.clone(), fld.clone()));
             if let Some(s) = snap.subjects.get(sid) {
                 ambient_type_fields.insert((s.type_qname.clone(), fld.clone()));
@@ -451,7 +451,9 @@ pub fn run_merge_triple_lift(
         let mut values = BTreeMap::new();
         for (slot_key, vname) in &slot_to_var {
             let b = base_point[vname].clone();
-            let diff = if let Some(Some(val)) = ov.overrides.get(slot_key)
+            let diff = if let Some(val) = ov
+                .get_override_key(slot_key)
+                .and_then(archsig_ir::OverlayEntry::as_known)
                 && let Some(ty) = slot_tys.get(slot_key)
                 && let Some(lit) = scalar_from_typed_ir_value(val, ty, &domain)
             {

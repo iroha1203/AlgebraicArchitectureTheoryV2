@@ -43,8 +43,9 @@ pub use model::{
     OperationClass, OperationSystem, UnifiedIr, VisibilityCover,
 };
 pub use overlay::{
-    HandleAssignments, SnapshotOverlay, decode_wire_ir_value, decode_wire_opt_ir_value,
-    encode_ir_value, encode_opt_ir_value, extract_handle_assignments, extract_overlay_from_handle,
+    HandleAssignments, OverlayEntry, OverlayFieldState, SnapshotOverlay, decode_wire_ir_value,
+    decode_wire_opt_ir_value, encode_ir_value, encode_opt_ir_value, extract_handle_assignments,
+    extract_overlay_from_handle,
 };
 pub use provenance::{
     ProvenanceRef, SourceLocation, byte_span_to_line_range, provenance_to_location,

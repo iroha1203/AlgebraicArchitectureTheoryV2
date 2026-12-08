@@ -433,6 +433,17 @@ fn build_candidate_family(
 
 /// `ValueExpr` を決定論的かつ `Missing` (`None`) と分離された `Option<IrValue>` へ変換する。
 pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
+    lower_value_expr_depth(val, 0)
+}
+
+fn lower_value_expr_depth(val: &ValueExpr, depth: usize) -> Option<IrValue> {
+    if depth >= archsig_lang::parser::MAX_NESTING_DEPTH {
+        return None;
+    }
+    archsig_common::maybe_grow_stack(|| lower_value_expr_depth_inner(val, depth))
+}
+
+fn lower_value_expr_depth_inner(val: &ValueExpr, depth: usize) -> Option<IrValue> {
     match &val.kind {
         ValueExprKind::Missing => None,
         ValueExprKind::Unit => Some(IrValue::Unit),
@@ -450,26 +461,28 @@ pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
         }),
         ValueExprKind::Ident(s) => Some(IrValue::Ident(s.clone())),
         ValueExprKind::None => Some(IrValue::None),
-        ValueExprKind::Some(inner) => lower_value_expr(inner).map(|v| IrValue::Some(Box::new(v))),
-        ValueExprKind::Annotated { expr, .. } => lower_value_expr(expr),
+        ValueExprKind::Some(inner) => {
+            lower_value_expr_depth(inner, depth + 1).map(|v| IrValue::Some(Box::new(v)))
+        }
+        ValueExprKind::Annotated { expr, .. } => lower_value_expr_depth(expr, depth + 1),
         ValueExprKind::Tuple(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(lower_value_expr(item)?);
+                out.push(lower_value_expr_depth(item, depth + 1)?);
             }
             Some(IrValue::Tuple(out))
         }
         ValueExprKind::List(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
-                out.push(lower_value_expr(item)?);
+                out.push(lower_value_expr_depth(item, depth + 1)?);
             }
             Some(IrValue::List(out))
         }
         ValueExprKind::Set(items) => {
             let mut vals = Vec::with_capacity(items.len());
             for item in items {
-                vals.push(lower_value_expr(item)?);
+                vals.push(lower_value_expr_depth(item, depth + 1)?);
             }
             vals.sort();
             vals.dedup();
@@ -478,7 +491,10 @@ pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
         ValueExprKind::Map(entries) => {
             let mut pairs = Vec::with_capacity(entries.len());
             for (k, v) in entries {
-                pairs.push((lower_value_expr(k)?, lower_value_expr(v)?));
+                pairs.push((
+                    lower_value_expr_depth(k, depth + 1)?,
+                    lower_value_expr_depth(v, depth + 1)?,
+                ));
             }
             pairs.sort();
             Some(IrValue::Map(pairs))
@@ -486,7 +502,7 @@ pub fn lower_value_expr(val: &ValueExpr) -> Option<IrValue> {
         ValueExprKind::Ctor { path, args } => {
             let mut out = Vec::with_capacity(args.len());
             for a in args {
-                out.push(lower_value_expr(a)?);
+                out.push(lower_value_expr_depth(a, depth + 1)?);
             }
             Some(IrValue::Ctor {
                 path: path.joined(),

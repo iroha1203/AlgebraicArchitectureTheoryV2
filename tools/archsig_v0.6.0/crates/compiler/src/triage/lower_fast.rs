@@ -1,7 +1,7 @@
 //! Stage B-4 `triage` 制約低下の変動座標索引・singleton 射影高速化ヘルパ。
 
 use crate::inv_subject_collect::{SubjectCollectCtx, collect_subjects_for_1param_inv};
-use crate::inv_support::{InvSupportInfo, field_matches_support_set};
+use crate::inv_support::{DepAnalysisMode, InvSupportInfo, field_matches_support_set};
 use crate::snapshot_ref_graph::SnapshotRefGraph;
 use crate::triage::lower::{
     LoweredTriageConstraints, TriageEvalUndetermined, TriageInvEnv, TriageLowerCtx,
@@ -63,7 +63,9 @@ pub(crate) fn build_inv_varying_index(
     let mut varying_subjects: BTreeSet<String> = BTreeSet::new();
     for (sid, s) in &lc.snap.subjects {
         for (fname, fstate) in &s.fields {
-            if !field_matches_support_set(s, fname, &inv_info.support_fields) {
+            if lc.dep_mode == DepAnalysisMode::Pruned
+                && !field_matches_support_set(s, fname, &inv_info.support_fields)
+            {
                 continue;
             }
             let coord = format!("{sid}.{fname}");
@@ -101,7 +103,9 @@ fn find_first_singleton_coord(
             continue;
         };
         for fname in rsubj.fields.keys() {
-            if !field_matches_support_set(rsubj, fname, support_fields) {
+            if lc.dep_mode == DepAnalysisMode::Pruned
+                && !field_matches_support_set(rsubj, fname, support_fields)
+            {
                 continue;
             }
             let coord = format!("{rid}.{fname}");

@@ -6,7 +6,9 @@ use archsig_ir::store::{HandleRef, LoadedHandle};
 use archsig_ir::{IrValue, WireJson};
 use archsig_lang::error::LangExitKind;
 
-pub use archsig_ir::overlay::{SnapshotOverlay, encode_ir_value, encode_opt_ir_value};
+pub use archsig_ir::overlay::{
+    OverlayEntry, OverlayFieldState, SnapshotOverlay, encode_ir_value, encode_opt_ir_value,
+};
 
 fn ir_err_to_eval(err: archsig_ir::IrError) -> EvalError {
     match err.exit {

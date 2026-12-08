@@ -61,7 +61,8 @@ fn lower_linear_rows_for_snap(
 
     for inv in inp.invs {
         let info = inv_infos.get(&inv.qname);
-        if inv.when_expr.is_some()
+        if inp.dep_mode == DepAnalysisMode::NaiveOracle
+            || inv.when_expr.is_some()
             || !inv.scalar_params.is_empty()
             || inv.entity_params.len() != 1
             || info.is_some_and(|i| i.has_quant)
@@ -320,11 +321,12 @@ fn collect_rel_coords_for_subj(
     subj: &archsig_ir::model::IrSubject,
     support_fields: &BTreeSet<(String, String)>,
     coord_domains: &BTreeMap<String, BTreeSet<ScalarLit>>,
+    prune_fields: bool,
 ) -> Vec<(String, String, String)> {
     let mut rel_coords = Vec::new();
     for fname in subj.fields.keys() {
         let coord = format!("{subj_id}.{fname}");
-        if field_matches_support_set(subj, fname, support_fields)
+        if (!prune_fields || field_matches_support_set(subj, fname, support_fields))
             && coord_domains.contains_key(&coord)
         {
             rel_coords.push((coord, subj_id.to_owned(), fname.clone()));
@@ -393,9 +395,13 @@ fn lower_allowed_tuples_for_snap(
                 let Some(rsubj) = snap.subjects.get(rid) else {
                     continue;
                 };
-                for c in
-                    collect_rel_coords_for_subj(rid, rsubj, &info.support_fields, inp.coord_domains)
-                {
+                for c in collect_rel_coords_for_subj(
+                    rid,
+                    rsubj,
+                    &info.support_fields,
+                    inp.coord_domains,
+                    inp.dep_mode == DepAnalysisMode::Pruned,
+                ) {
                     if seen_coords.insert(c.0.clone()) {
                         rel_coords.push(c);
                     }
@@ -430,6 +436,7 @@ fn lower_allowed_tuples_for_snap(
             subj,
             &info.support_fields,
             inp.coord_domains,
+            inp.dep_mode == DepAnalysisMode::Pruned,
         ));
     }
     match lower_subject_or_snap_tuples(
@@ -505,12 +512,12 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
                 let FieldState::Known { value: v1, .. } = base_fs else {
                     continue;
                 };
-                if let Some(ov_opt) = inp
+                if let Some(entry) = inp
                     .after_overlay_opt
-                    .and_then(|ov| ov.overrides.get(&(sid.clone(), fname.clone())))
+                    .and_then(|ov| ov.get_override(sid, fname))
                 {
-                    if ov_opt
-                        .as_ref()
+                    if entry
+                        .as_known()
                         .is_none_or(|ov_raw| !ir_values_eq_mod_snap(v1, ov_raw))
                     {
                         varying.insert(format!("{sid}.{fname}"));
@@ -547,13 +554,13 @@ fn build_revision_varying_coords(inp: &SnfBuildInput<'_>) -> BTreeSet<String> {
             }
         }
         if let Some(ov) = inp.after_overlay_opt {
-            for ((sid, fname), ov_opt) in &ov.overrides {
+            for ((sid, fname), entry) in ov.override_iter() {
                 let in_base = inp
                     .base_snap
                     .subjects
                     .get(sid)
                     .is_some_and(|s| s.fields.contains_key(fname));
-                if ov_opt.is_none() || !in_base {
+                if entry.is_missing() || !in_base {
                     varying.insert(format!("{sid}.{fname}"));
                 }
             }

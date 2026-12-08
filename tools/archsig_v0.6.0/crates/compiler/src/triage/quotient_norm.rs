@@ -593,10 +593,7 @@ fn build_partial_op_system_for_sort(
     while let Some(s_idx) = queue.pop_front() {
         let cur_tuple = state_tuples[s_idx].clone();
         for (oi, op) in ops.iter().enumerate() {
-            let mut ov = SnapshotOverlay {
-                snapshot_id: Some(snap_id.to_owned()),
-                ..Default::default()
-            };
+            let mut ov = SnapshotOverlay::for_snapshot(snap_id);
             for (k, v) in &cur_tuple {
                 ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
             }
@@ -762,10 +759,7 @@ fn eval_obs_signature(
         })
         .collect();
     if !obs_spec.compound_exprs.is_empty() {
-        let mut ov = SnapshotOverlay {
-            snapshot_id: Some(snap_id.to_owned()),
-            ..Default::default()
-        };
+        let mut ov = SnapshotOverlay::for_snapshot(snap_id);
         for (k, v) in tuple {
             ov.insert_known((anchor_id.to_owned(), k.clone()), v.clone());
         }

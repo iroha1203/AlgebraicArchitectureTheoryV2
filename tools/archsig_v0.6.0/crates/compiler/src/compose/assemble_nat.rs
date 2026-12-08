@@ -46,10 +46,7 @@ fn eval_op_sequence(
             format!("unknown snapshot `{snap_id}`"),
         )));
     };
-    let mut cur_ov = SnapshotOverlay {
-        snapshot_id: Some(snap_id.to_owned()),
-        ..Default::default()
-    };
+    let mut cur_ov = SnapshotOverlay::for_snapshot(snap_id);
     for op in ops {
         if op.params.len() != 1
             || crate::poly_lower::entity_or_arrow_qname(&op.params[0].1).is_none()

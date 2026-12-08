@@ -12,12 +12,16 @@ use crate::error::{LangError, LangResult};
 use crate::lexer::{DocComment, Token, TokenKind};
 use crate::span::{SourceFile, Span};
 
+/// 式・型・パターン・値式の最大ネスト深度上限（S-3: スタックオーバーフロー防止）。
+pub const MAX_NESTING_DEPTH: usize = 128;
+
 pub struct Parser<'a> {
     pub file: &'a SourceFile,
     tokens: &'a [Token],
     doc_comments: &'a [DocComment],
     pos: usize,
     next_doc_idx: usize,
+    depth: usize,
     pub(crate) suppress_in_op: bool,
     pub(crate) in_quant_domain: bool,
     pub(crate) quant_stop_dot_pos: Option<usize>,
@@ -31,10 +35,27 @@ impl<'a> Parser<'a> {
             doc_comments,
             pos: 0,
             next_doc_idx: 0,
+            depth: 0,
             suppress_in_op: false,
             in_quant_domain: false,
             quant_stop_dot_pos: None,
         }
+    }
+
+    pub(crate) fn with_depth<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> LangResult<T>,
+    ) -> LangResult<T> {
+        if self.depth >= MAX_NESTING_DEPTH {
+            return Err(self.err_here(
+                "nesting_depth_exceeded",
+                format!("nesting depth exceeds maximum allowed ({MAX_NESTING_DEPTH})"),
+            ));
+        }
+        self.depth += 1;
+        let res = archsig_common::maybe_grow_stack(|| f(self));
+        self.depth -= 1;
+        res
     }
 
     pub(crate) fn pos(&self) -> usize {

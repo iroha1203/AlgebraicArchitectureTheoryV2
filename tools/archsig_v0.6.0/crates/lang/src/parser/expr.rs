@@ -15,19 +15,21 @@ use num_bigint::BigInt;
 use num_traits::Zero;
 
 pub fn parse_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
-    if p.at_kw("let") {
-        return parse_let_expr(p);
-    }
-    if p.at_kw("if") {
-        return parse_if_expr(p);
-    }
-    if p.at_kw("match") {
-        return parse_match_expr(p);
-    }
-    if p.at_kw("forall") || p.at_kw("exists") {
-        return parse_quant_expr(p);
-    }
-    parse_implies_expr(p)
+    p.with_depth(|p| {
+        if p.at_kw("let") {
+            return parse_let_expr(p);
+        }
+        if p.at_kw("if") {
+            return parse_if_expr(p);
+        }
+        if p.at_kw("match") {
+            return parse_match_expr(p);
+        }
+        if p.at_kw("forall") || p.at_kw("exists") {
+            return parse_quant_expr(p);
+        }
+        parse_implies_expr(p)
+    })
 }
 
 fn with_reset_expr_flags<T>(
@@ -240,7 +242,7 @@ fn parse_implies_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     let lhs = parse_or_expr(p)?;
     if p.eat_kw("implies") {
-        let rhs = parse_implies_expr(p)?;
+        let rhs = p.with_depth(parse_implies_expr)?;
         Ok(Expr {
             kind: ExprKind::Binary {
                 op: BinaryOp::Implies,
@@ -386,7 +388,7 @@ fn parse_pow_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
 fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
     let start = p.peek().span.start;
     if p.eat_kw("not") {
-        let inner = parse_unary_expr(p)?;
+        let inner = p.with_depth(parse_unary_expr)?;
         return Ok(Expr {
             kind: ExprKind::Unary {
                 op: UnaryOp::Not,
@@ -396,7 +398,7 @@ fn parse_unary_expr(p: &mut Parser<'_>) -> LangResult<Expr> {
         });
     }
     if p.eat(&TokenKind::Minus) {
-        let inner = parse_unary_expr(p)?;
+        let inner = p.with_depth(parse_unary_expr)?;
         match &inner.kind {
             ExprKind::Int(n) if n.is_zero() => {
                 return Err(p.err_at(
@@ -749,6 +751,10 @@ fn parse_collection_or_comp(p: &mut Parser<'_>, start: usize, is_set: bool) -> L
 }
 
 pub fn parse_pattern(p: &mut Parser<'_>) -> LangResult<Pattern> {
+    p.with_depth(parse_pattern_inner)
+}
+
+fn parse_pattern_inner(p: &mut Parser<'_>) -> LangResult<Pattern> {
     let start = p.peek().span.start;
     if p.eat(&TokenKind::Underscore) {
         return Ok(Pattern {

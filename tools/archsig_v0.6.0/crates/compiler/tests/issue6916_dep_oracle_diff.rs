@@ -8,9 +8,15 @@ use archsig_compiler::{
     DepAnalysisMode, DiffMode, DiffRequest, TriageRequest, compile_and_run_diff_with_dep_mode,
     compile_and_run_triage_with_dep_mode,
 };
-use archsig_ir::{EvidenceDoc, ResponseEnvelope, SourceFreshness, Verdict, WireJsonExt};
+use archsig_eval::{
+    InvariantStatus, SnapshotOverlay, VerifyEvalOptions, evaluate_invariants, values_equal,
+};
+use archsig_ir::{
+    EvidenceDoc, FieldState, IrValue, ResponseEnvelope, SourceFreshness, UnifiedIr, Verdict,
+    WireJsonExt,
+};
 use common::compile_inline;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 struct SplitMix64(u64);
 
@@ -285,6 +291,260 @@ fn rev_cone_set(ev: &EvidenceDoc) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+/// P-11 独立評価器: `triage/lower` やフィールド/対象枝刈りを一切使わず、全候補スロットと全スナップショット
+/// 対象上で `evaluate_invariants` を直接実行して全ソース同時整合（`Established` 可否）の真値を計算する。
+fn independent_triage_all_sources_consistent(ir: &UnifiedIr, snap_id: &str, target: &str) -> bool {
+    let snap = &ir.object_model.snapshots[snap_id];
+    let cands = ir
+        .candidate_family
+        .candidates_by_snapshot
+        .get(snap_id)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let mut ov = SnapshotOverlay::for_snapshot(snap_id);
+    let mut claimed: BTreeMap<(String, String), IrValue> = BTreeMap::new();
+    for (sid, subj) in &snap.subjects {
+        for (fname, fstate) in &subj.fields {
+            if let FieldState::Known { value, .. } = fstate {
+                claimed.insert((sid.clone(), fname.clone()), value.clone());
+            }
+        }
+    }
+    for c in cands {
+        let key = (c.subject.clone(), c.field.clone());
+        let Some(cval) = &c.value else {
+            continue;
+        };
+        if let Some(prev) = claimed.get(&key) {
+            if !values_equal(prev, cval) {
+                return false;
+            }
+        } else {
+            claimed.insert(key.clone(), cval.clone());
+            ov.insert_known(key, cval.clone());
+        }
+    }
+    let opts = VerifyEvalOptions {
+        snapshot: Some(snap_id.to_owned()),
+        targets: vec![target.to_owned()],
+        bindings: BTreeMap::new(),
+        overlay: Some(ov),
+        excluded_subjects: None,
+    };
+    let outcomes = evaluate_invariants(ir, &opts, Some(&Control::unlimited())).unwrap();
+    outcomes
+        .iter()
+        .all(|o| matches!(o.status, InvariantStatus::Established { .. }))
+}
+
+/// P-11 独立評価器: スナップショット単体の不変条件成立を `evaluate_invariants` で直接評価する。
+fn independent_eval_snap_consistent(ir: &UnifiedIr, snap_id: &str, target: &str) -> bool {
+    let opts = VerifyEvalOptions {
+        snapshot: Some(snap_id.to_owned()),
+        targets: vec![target.to_owned()],
+        bindings: BTreeMap::new(),
+        overlay: None,
+        excluded_subjects: None,
+    };
+    let outcomes = evaluate_invariants(ir, &opts, Some(&Control::unlimited())).unwrap();
+    outcomes
+        .iter()
+        .all(|o| matches!(o.status, InvariantStatus::Established { .. }))
+}
+
+/// P-11 独立意味錐オラクル: `v1` と `v2` の差分スカラー座標集合 `delta` と、各 subject の不変条件が
+/// 実際に意味依存する座標（単一座標の `{v1, v2}` 摂動で真偽が変わる座標）から BFS で意味無効化錐を構成する。
+fn independent_semantic_cone(ir: &UnifiedIr, target: &str) -> BTreeSet<String> {
+    let v1 = &ir.object_model.snapshots["v1"];
+    let v2 = &ir.object_model.snapshots["v2"];
+    let mut delta: BTreeSet<String> = BTreeSet::new();
+    let mut v2_vals: BTreeMap<(String, String), IrValue> = BTreeMap::new();
+
+    for (sid, s1) in &v1.subjects {
+        for (fname, f1) in &s1.fields {
+            if let FieldState::Known {
+                value: val1, ty, ..
+            } = f1
+            {
+                let is_scalar = matches!(
+                    ty,
+                    archsig_lang::check::schema::ResolvedType::Z
+                        | archsig_lang::check::schema::ResolvedType::Q
+                        | archsig_lang::check::schema::ResolvedType::Bool
+                        | archsig_lang::check::schema::ResolvedType::Fp(_)
+                );
+                if !is_scalar {
+                    continue;
+                }
+                if let Some(FieldState::Known { value: val2, .. }) =
+                    v2.subjects.get(sid).and_then(|s| s.fields.get(fname))
+                {
+                    v2_vals.insert((sid.clone(), fname.clone()), val2.clone());
+                    if !values_equal(val1, val2) {
+                        delta.insert(format!("{sid}.{fname}"));
+                    }
+                }
+            }
+        }
+    }
+
+    let inv = &ir.constraint_system.invariants[target];
+    let param_name = &inv.entity_params[0].0;
+    let mut supports: Vec<BTreeSet<String>> = Vec::new();
+    for (sid, subj) in &v1.subjects {
+        if !subj.type_qname.ends_with(".Parent") {
+            continue;
+        }
+        let bindings = BTreeMap::from([(param_name.clone(), ("v1".to_owned(), sid.clone()))]);
+        let eval_with = |ov: SnapshotOverlay| -> bool {
+            let opts = VerifyEvalOptions {
+                snapshot: Some("v1".to_owned()),
+                targets: vec![target.to_owned()],
+                bindings: bindings.clone(),
+                overlay: Some(ov),
+                excluded_subjects: None,
+            };
+            let out = evaluate_invariants(ir, &opts, Some(&Control::unlimited())).unwrap();
+            out.iter()
+                .all(|o| matches!(o.status, InvariantStatus::Established { .. }))
+        };
+        let base_ok = eval_with(SnapshotOverlay::for_snapshot("v1"));
+        let mut supp = BTreeSet::new();
+        for ((csid, cfname), val2) in &v2_vals {
+            let coord = format!("{csid}.{cfname}");
+            if !delta.contains(&coord) {
+                continue;
+            }
+            let mut ov = SnapshotOverlay::for_snapshot("v1");
+            ov.insert_known((csid.clone(), cfname.clone()), val2.clone());
+            if eval_with(ov) != base_ok {
+                supp.insert(coord);
+            }
+        }
+        if !supp.is_empty() {
+            supports.push(supp);
+        }
+    }
+
+    let mut cone = delta.clone();
+    let mut q: VecDeque<String> = delta.into_iter().collect();
+    while let Some(cur) = q.pop_front() {
+        for supp in &supports {
+            if supp.contains(&cur) {
+                for s in supp {
+                    if cone.insert(s.clone()) {
+                        q.push_back(s.clone());
+                    }
+                }
+            }
+        }
+    }
+    cone
+}
+
+struct DiffSnapState {
+    thr: i64,
+    p_tag: Vec<usize>,
+    p_mode: Vec<usize>,
+    p_cap: Vec<i64>,
+    p_twin: Vec<usize>,
+    c_parent: Vec<usize>,
+    c_tag: Vec<usize>,
+    c_flag: Vec<bool>,
+    c_k: Vec<i64>,
+    gc_w: Vec<i64>,
+}
+
+impl DiffSnapState {
+    fn render(&self, snap: &str) -> String {
+        let pairs = self.p_tag.len();
+        let mut lines = vec![format!(
+            "    subject cfg0: Config {{ thr = {}; }}",
+            self.thr
+        )];
+        for i in 0..pairs {
+            let idx = i + 1;
+            lines.push(format!(
+                "    subject p{idx}: Parent {{ twin = @{snap}/p{}; tag = {}; mode = {}; cap = {}; }}",
+                self.p_twin[i], self.p_tag[i], self.p_mode[i], self.p_cap[i]
+            ));
+        }
+        for i in 0..pairs {
+            let idx = i + 1;
+            lines.push(format!(
+                "    subject ch{idx}: Child owned by p{idx} {{ parent = @{snap}/p{}; cfg = @{snap}/cfg0; tag = {}; flag = {}; k = {}; }}",
+                self.c_parent[i], self.c_tag[i], self.c_flag[i], self.c_k[i]
+            ));
+            lines.push(format!(
+                "    subject gc{idx}: GrandChild {{ child = @{snap}/ch{idx}; w = {}; }}",
+                self.gc_w[i]
+            ));
+        }
+        lines.join("\n")
+    }
+}
+
+/// Diff 用スナップショット対: `v1` からランダムに 2〜4 箇所（関連・無関係両方を含む）のみを変更して `v2` を
+/// 生成することで、フィールド・対象無枝刈りの `NaiveOracle` が上限内で厳密完走できるようにする。
+fn build_diff_pair_bodies(rng: &mut SplitMix64, pairs: usize) -> (String, String) {
+    let mut st = DiffSnapState {
+        thr: [0, 5][rng.pick(2)],
+        p_tag: (1..=pairs)
+            .map(|i| if rng.chance(1, 5) { 1 } else { i })
+            .collect(),
+        p_mode: (0..pairs).map(|_| rng.pick(2)).collect(),
+        p_cap: (0..pairs).map(|_| [5, 10, 20][rng.pick(3)]).collect(),
+        p_twin: (1..=pairs)
+            .map(|i| {
+                if pairs >= 2 && rng.chance(1, 4) {
+                    1 + (i % pairs)
+                } else {
+                    i
+                }
+            })
+            .collect(),
+        c_parent: (1..=pairs)
+            .map(|i| {
+                if pairs >= 2 && rng.chance(1, 5) {
+                    1 + (i % pairs)
+                } else {
+                    i
+                }
+            })
+            .collect(),
+        c_tag: (1..=pairs)
+            .map(|i| if rng.chance(1, 4) { 1 } else { i })
+            .collect(),
+        c_flag: (0..pairs).map(|_| rng.chance(4, 5)).collect(),
+        c_k: (0..pairs).map(|_| [2, 6, 15, 25][rng.pick(4)]).collect(),
+        gc_w: (0..pairs).map(|_| [1, 4, 12][rng.pick(3)]).collect(),
+    };
+    let v1_body = st.render("v1");
+    let mut_count = 2 + rng.pick(3);
+    for _ in 0..mut_count {
+        let idx = rng.pick(pairs);
+        match rng.pick(8) {
+            0 => st.thr = if st.thr == 0 { 5 } else { 0 },
+            1 => st.p_cap[idx] = [5, 10, 20][rng.pick(3)],
+            2 => st.p_mode[idx] = 1 - st.p_mode[idx],
+            3 => st.c_k[idx] = [2, 6, 15, 25][rng.pick(4)],
+            4 => st.c_flag[idx] = !st.c_flag[idx],
+            5 => st.gc_w[idx] = [1, 4, 12][rng.pick(3)],
+            6 => st.c_tag[idx] = 1 + rng.pick(pairs),
+            _ => {
+                if pairs >= 2 {
+                    st.c_parent[idx] = 1 + (st.c_parent[idx] % pairs);
+                    st.p_twin[idx] = 1 + (st.p_twin[idx] % pairs);
+                    st.p_tag[idx] = 1 + rng.pick(pairs);
+                }
+            }
+        }
+    }
+    let v2_body = st.render("v2");
+    (v1_body, v2_body)
+}
+
 #[test]
 fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
     let mut rng = SplitMix64(0x6916_DEAD_BEEF_CAFE);
@@ -317,16 +577,17 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 let pmode = rng.pick(2);
                 cands.push(format!("    candidate p1.mode = {pmode} by o3;"));
             }
+            if rng.chance(1, 3) {
+                let ck2 = [2, 18, 30][rng.pick(3)];
+                cands.push(format!("    candidate ch2.k = {ck2} by o3;"));
+            }
+            if rng.chance(1, 3) {
+                let thr_c = [0, 5][rng.pick(2)];
+                cands.push(format!("    candidate cfg0.thr = {thr_c} by o2;"));
+            }
             if rng.chance(1, 4) {
-                let target_ch = if rng.chance(1, 2) { "ch1" } else { "ch2" };
-                let ref_target = if target_ch == "ch1" && pairs >= 2 {
-                    "@s1/p2"
-                } else {
-                    "@s1/p1"
-                };
-                cands.push(format!(
-                    "    candidate {target_ch}.parent = {ref_target} by o3;"
-                ));
+                let gcw = [1, 12][rng.pick(2)];
+                cands.push(format!("    candidate gc1.w = {gcw} by o3;"));
             }
             let map = format!(
                 "archmap M using OracleSch {{\n  origin o1 observed via runtime_observation @ \"o.rs:1\";\n  origin o2 proposed via llm_candidate @ \"o.rs:2\";\n  origin o3 proposed via static_analysis @ \"o.rs:3\";\n  snapshot s1 by o1 {{\n{body}\n{}\n  }}\n}}\n",
@@ -358,6 +619,16 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                         panic!("case {case_idx} ({target}) Oracle triage err: {e}")
                     });
 
+            assert_ne!(
+                env_o.verdict,
+                Verdict::Undetermined,
+                "case {case_idx} ({target}) triage Oracle hit Undetermined: {env_o:?}"
+            );
+            assert_ne!(
+                env_p.verdict,
+                Verdict::Undetermined,
+                "case {case_idx} ({target}) triage Pruned hit Undetermined: {env_p:?}"
+            );
             assert_eq!(
                 env_p.verdict, env_o.verdict,
                 "case {case_idx} ({target}) triage verdict mismatch\nPruned: {env_p:?}\nOracle: {env_o:?}"
@@ -376,10 +647,16 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 normalized_mus_sets(&ev_o),
                 "case {case_idx} ({target}) triage MUS mismatch"
             );
+            let indep_ok = independent_triage_all_sources_consistent(&ir, "s1", target);
+            assert_eq!(
+                env_p.verdict == Verdict::Established,
+                indep_ok,
+                "case {case_idx} ({target}) triage verdict disagreed with independent evaluator (Pruned={:?}, indep_ok={indep_ok})",
+                env_p.verdict
+            );
             triage_checked += 1;
         } else {
-            let v1_body = build_snapshot_body(&mut rng, "v1", pairs, false);
-            let v2_body = build_snapshot_body(&mut rng, "v2", pairs, false);
+            let (v1_body, v2_body) = build_diff_pair_bodies(&mut rng, pairs);
             let map = format!(
                 "archmap M using OracleSch {{\n  origin o1 observed via runtime_observation @ \"o.rs:1\";\n  snapshot v1 by o1 {{\n{v1_body}\n  }}\n  snapshot v2 by o1 {{\n{v2_body}\n  }}\n}}\n"
             );
@@ -407,6 +684,16 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 compile_and_run_diff_with_dep_mode(&ctx, &req, DepAnalysisMode::NaiveOracle)
                     .unwrap_or_else(|e| panic!("case {case_idx} ({target}) Oracle diff err: {e}"));
 
+            assert_ne!(
+                env_o.verdict,
+                Verdict::Undetermined,
+                "case {case_idx} ({target}) Oracle hit Undetermined: {env_o:?}"
+            );
+            assert_ne!(
+                env_p.verdict,
+                Verdict::Undetermined,
+                "case {case_idx} ({target}) Pruned hit Undetermined: {env_p:?}"
+            );
             assert_eq!(
                 env_p.verdict, env_o.verdict,
                 "case {case_idx} ({target}) diff verdict mismatch\nPruned: {env_p:?}\nOracle: {env_o:?}"
@@ -420,13 +707,22 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 normalized_findings(&env_o),
                 "case {case_idx} ({target}) diff findings mismatch"
             );
-            assert_ne!(
-                env_o.verdict,
-                Verdict::Undetermined,
-                "case {case_idx} ({target}) Oracle hit Undetermined: {env_o:?}"
-            );
+
+            let indep_before = independent_eval_snap_consistent(&ir, "v1", target);
+            let indep_after = independent_eval_snap_consistent(&ir, "v2", target);
+            let sem_cone = independent_semantic_cone(&ir, target);
 
             if let (Some(rp), Some(ro)) = (rev_obj(&ev_p), rev_obj(&ev_o)) {
+                assert_eq!(
+                    rp.get("before_consistent"),
+                    Some(&archsig_ir::WireJson::Bool(indep_before)),
+                    "case {case_idx} ({target}) before_consistent disagreed with independent evaluator"
+                );
+                assert_eq!(
+                    rp.get("after_consistent"),
+                    Some(&archsig_ir::WireJson::Bool(indep_after)),
+                    "case {case_idx} ({target}) after_consistent disagreed with independent evaluator"
+                );
                 assert_eq!(
                     rp.get("before_consistent"),
                     ro.get("before_consistent"),
@@ -445,6 +741,10 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
                 let cone_p = rev_cone_set(&ev_p);
                 let cone_o = rev_cone_set(&ev_o);
                 assert!(
+                    sem_cone.is_subset(&cone_p),
+                    "case {case_idx} ({target}) Pruned cone {cone_p:?} missed semantic cone {sem_cone:?}"
+                );
+                assert!(
                     cone_p.is_subset(&cone_o),
                     "case {case_idx} ({target}) Pruned cone {cone_p:?} not subset of Oracle cone {cone_o:?}"
                 );
@@ -454,4 +754,93 @@ fn issue6916_parametric_pruned_vs_naive_oracle_320_cases() {
     }
 
     assert_eq!(triage_checked + diff_checked, 325);
+}
+
+#[test]
+fn p11_exact_invalidation_cone_equality_and_disjoint_subtree_isolation() {
+    let schema = r#"
+schema IsoSch version 1 {
+  entity Node "n" {
+    x: Z "x";
+    y: Z "y";
+    noise: Z "noise";
+  }
+}
+"#;
+    let law = r#"
+law IsoLaw using IsoSch {
+  invariant required eq_xy(n: Node) { n.x == n.y }
+}
+"#;
+    let map_single = r#"
+archmap M using IsoSch {
+  origin o1 observed via static_analysis @ "a.rs:1";
+  snapshot v1 by o1 { subject n1: Node { x = 1; y = 1; noise = 10; } }
+  snapshot v2 by o1 { subject n1: Node { x = 2; y = 2; noise = 10; } }
+}
+"#;
+    let ir_single = compile_inline(schema, law, map_single);
+    let ctx_s = CompileCtx {
+        ir: &ir_single,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let req = DiffRequest {
+        mode: DiffMode::Snapshots,
+        base_snapshot: Some("v1".to_owned()),
+        target_snapshot: Some("v2".to_owned()),
+        targets: vec!["IsoLaw.eq_xy".to_owned()],
+        ..DiffRequest::default()
+    };
+    let (_, ev_p) =
+        compile_and_run_diff_with_dep_mode(&ctx_s, &req, DepAnalysisMode::Pruned).unwrap();
+    let (_, ev_o) =
+        compile_and_run_diff_with_dep_mode(&ctx_s, &req, DepAnalysisMode::NaiveOracle).unwrap();
+    let cone_p = rev_cone_set(&ev_p);
+    let cone_o = rev_cone_set(&ev_o);
+    let expected_single: BTreeSet<String> =
+        ["n1.x".to_owned(), "n1.y".to_owned()].into_iter().collect();
+    assert_eq!(cone_p, expected_single);
+    assert!(cone_o.contains("n1.noise"));
+    assert_eq!(
+        cone_p,
+        cone_o
+            .iter()
+            .filter(|c| !c.ends_with(".noise"))
+            .cloned()
+            .collect::<BTreeSet<_>>()
+    );
+
+    let map_disjoint = r#"
+archmap M using IsoSch {
+  origin o1 observed via static_analysis @ "a.rs:1";
+  snapshot v1 by o1 {
+    subject n1: Node { x = 1; y = 1; noise = 10; }
+    subject n2: Node { x = 5; y = 5; noise = 20; }
+  }
+  snapshot v2 by o1 {
+    subject n1: Node { x = 2; y = 1; noise = 10; }
+    subject n2: Node { x = 5; y = 5; noise = 20; }
+  }
+}
+"#;
+    let ir_disj = compile_inline(schema, law, map_disjoint);
+    let ctx_d = CompileCtx {
+        ir: &ir_disj,
+        state_dir: None,
+        control: &Control::unlimited(),
+        no_cache: true,
+        no_fsync: false,
+        source_freshness: SourceFreshness::Fresh,
+    };
+    let (env_dp, ev_dp) =
+        compile_and_run_diff_with_dep_mode(&ctx_d, &req, DepAnalysisMode::Pruned).unwrap();
+    let (env_do, _) =
+        compile_and_run_diff_with_dep_mode(&ctx_d, &req, DepAnalysisMode::NaiveOracle).unwrap();
+    assert_eq!(env_dp.verdict, Verdict::Refuted);
+    assert_eq!(env_do.verdict, Verdict::Refuted);
+    assert_eq!(rev_cone_set(&ev_dp), expected_single);
 }

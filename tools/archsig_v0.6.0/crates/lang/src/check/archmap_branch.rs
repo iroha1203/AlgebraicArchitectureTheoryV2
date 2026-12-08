@@ -318,6 +318,7 @@ pub(crate) fn check_interpretation(
                 allow_prime: false,
                 allow_views: false,
                 next_anon_owner: 0,
+                depth: 0,
             };
             let w_typed = check_expr(w, Some(&ResolvedType::Bool), &mut env, files)?;
             if w_typed.ty != ResolvedType::Bool {
@@ -380,6 +381,7 @@ pub(crate) fn check_interpretation(
                         allow_prime: false,
                         allow_views: false,
                         next_anon_owner: 0,
+                        depth: 0,
                     };
                     let e_typed = check_expr(e, Some(&fty), &mut env, files)?;
                     if e_typed.ty != fty {

@@ -408,7 +408,7 @@ fn run_diff_snapshots(
             }
         };
         if ov.snapshot_id.as_deref().is_some_and(|sid| sid != base_id) {
-            for (subj, _) in ov.overrides.keys() {
+            for (subj, _) in ov.override_keys() {
                 if !base_snap.subjects.contains_key(subj) {
                     return Err(IrError::usage(
                         "snapshot_mismatch",
@@ -555,7 +555,7 @@ fn compute_changed_slots(
         }
     }
     if let Some(ov) = after_overlay_opt {
-        for (sid, f) in ov.overrides.keys() {
+        for (sid, f) in ov.override_keys() {
             keys.insert((sid.clone(), f.clone()));
         }
     }
@@ -571,7 +571,9 @@ fn compute_changed_slots(
                 FieldState::Missing { .. } => None,
             });
         let after_str = if let Some(ov) = after_overlay_opt {
-            ov.get_field(ir, base_id, &sid, &f).map(format_ir_value)
+            ov.lookup_field(ir, base_id, &sid, &f)
+                .known_value()
+                .map(format_ir_value)
         } else if let Some(after_s) = after_snap_opt {
             after_s
                 .subjects

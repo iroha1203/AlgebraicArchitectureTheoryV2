@@ -134,8 +134,8 @@ fn run_merge_two_diagram(
 
     // 合流スロットの観測性・競合検査
     let mut all_slots: BTreeSet<(String, String)> = BTreeSet::new();
-    all_slots.extend(ov_a.overrides.keys().cloned());
-    all_slots.extend(ov_b.overrides.keys().cloned());
+    all_slots.extend(ov_a.override_keys().cloned());
+    all_slots.extend(ov_b.override_keys().cloned());
 
     let mut missing_keys: BTreeSet<SlotKey> = BTreeSet::new();
     let mut conflicts = Vec::new();
@@ -150,20 +150,20 @@ fn run_merge_two_diagram(
             Some(FieldState::Known { value, .. }) => value.clone(),
             None => continue,
         };
-        let va = match ov_a.overrides.get(key) {
-            Some(None) => {
+        let va = match ov_a.get_override_key(key) {
+            Some(archsig_ir::OverlayEntry::Missing) => {
                 missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
                 continue;
             }
-            Some(Some(v)) => Some(v),
+            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
             None => None,
         };
-        let vb = match ov_b.overrides.get(key) {
-            Some(None) => {
+        let vb = match ov_b.get_override_key(key) {
+            Some(archsig_ir::OverlayEntry::Missing) => {
                 missing_keys.insert((snap_id.clone(), sid.clone(), fld.clone()));
                 continue;
             }
-            Some(Some(v)) => Some(v),
+            Some(archsig_ir::OverlayEntry::Known(v)) => Some(v),
             None => None,
         };
         match (va, vb) {
@@ -389,14 +389,10 @@ fn run_merge_two_diagram(
     }
 
     // 合流オーバーレイ上で全 required invariant を独立再評価検算
-    let merged_overlay = SnapshotOverlay {
-        snapshot_id: Some(snap_id.clone()),
-        overrides: merged_overrides
-            .iter()
-            .map(|(k, v)| (k.clone(), Some(v.clone())))
-            .collect(),
-        ..Default::default()
-    };
+    let mut merged_overlay = SnapshotOverlay::for_snapshot(snap_id.clone());
+    for (k, v) in &merged_overrides {
+        merged_overlay.insert_known(k.clone(), v.clone());
+    }
     let eval_opts = VerifyEvalOptions {
         snapshot: Some(snap_id.clone()),
         overlay: Some(merged_overlay),
@@ -681,14 +677,12 @@ fn try_build_merge_diagram_spec(
         };
         let base_lit = scalar_from_typed_ir_value(base_val, ty, domain)?;
         let va = ov_a
-            .overrides
-            .get(key)
-            .and_then(|o| o.as_ref())
+            .get_override_key(key)
+            .and_then(archsig_ir::OverlayEntry::as_known)
             .unwrap_or(base_val);
         let vb = ov_b
-            .overrides
-            .get(key)
-            .and_then(|o| o.as_ref())
+            .get_override_key(key)
+            .and_then(archsig_ir::OverlayEntry::as_known)
             .unwrap_or(base_val);
         let vm = merged.get(key).unwrap_or(base_val);
         let lit_a = scalar_from_typed_ir_value(va, ty, domain)?;

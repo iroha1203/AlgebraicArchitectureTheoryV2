@@ -33,6 +33,39 @@ pub fn check_value_expr(
     ctx: &ValueTypeCtx<'_>,
     files: &[SourceFile],
 ) -> LangResult<()> {
+    check_value_expr_depth(val, expected, ctx, files, 0)
+}
+
+fn check_value_expr_depth(
+    val: &ValueExpr,
+    expected: &ResolvedType,
+    ctx: &ValueTypeCtx<'_>,
+    files: &[SourceFile],
+    depth: usize,
+) -> LangResult<()> {
+    if depth >= crate::parser::MAX_NESTING_DEPTH {
+        return Err(span_err(
+            files,
+            val.span,
+            "nesting_depth_exceeded",
+            format!(
+                "value expression nesting depth exceeds maximum allowed ({})",
+                crate::parser::MAX_NESTING_DEPTH
+            ),
+        ));
+    }
+    archsig_common::maybe_grow_stack(|| {
+        check_value_expr_depth_inner(val, expected, ctx, files, depth)
+    })
+}
+
+fn check_value_expr_depth_inner(
+    val: &ValueExpr,
+    expected: &ResolvedType,
+    ctx: &ValueTypeCtx<'_>,
+    files: &[SourceFile],
+    depth: usize,
+) -> LangResult<()> {
     match (&val.kind, expected) {
         (ValueExprKind::Missing, _) => Ok(()),
         (ValueExprKind::Unit, ResolvedType::Unit) => Ok(()),
@@ -61,7 +94,7 @@ pub fn check_value_expr(
         }
         (ValueExprKind::None, ResolvedType::Option(_)) => Ok(()),
         (ValueExprKind::Some(inner), ResolvedType::Option(t)) => {
-            check_value_expr(inner, t, ctx, files)
+            check_value_expr_depth(inner, t, ctx, files, depth + 1)
         }
         (ValueExprKind::Annotated { expr, ty }, exp) => {
             let empty_owners = HashMap::new();
@@ -81,25 +114,25 @@ pub fn check_value_expr(
                     format!("annotation `{resolved:?}` does not match expected `{exp:?}`"),
                 ));
             }
-            check_value_expr(expr, &resolved, ctx, files)
+            check_value_expr_depth(expr, &resolved, ctx, files, depth + 1)
         }
         (ValueExprKind::Tuple(items), ResolvedType::Tuple(ts)) if items.len() == ts.len() => {
             for (v, t) in items.iter().zip(ts.iter()) {
-                check_value_expr(v, t, ctx, files)?;
+                check_value_expr_depth(v, t, ctx, files, depth + 1)?;
             }
             Ok(())
         }
         (ValueExprKind::List(items), ResolvedType::List(t))
         | (ValueExprKind::Set(items), ResolvedType::Set(t)) => {
             for v in items {
-                check_value_expr(v, t, ctx, files)?;
+                check_value_expr_depth(v, t, ctx, files, depth + 1)?;
             }
             Ok(())
         }
         (ValueExprKind::Map(entries), ResolvedType::Map(k_ty, v_ty)) => {
             for (k, v) in entries {
-                check_value_expr(k, k_ty, ctx, files)?;
-                check_value_expr(v, v_ty, ctx, files)?;
+                check_value_expr_depth(k, k_ty, ctx, files, depth + 1)?;
+                check_value_expr_depth(v, v_ty, ctx, files, depth + 1)?;
             }
             Ok(())
         }
@@ -172,7 +205,7 @@ pub fn check_value_expr(
                 ));
             }
             for (av, at) in args.iter().zip(&ctor.args) {
-                check_value_expr(av, at, ctx, files)?;
+                check_value_expr_depth(av, at, ctx, files, depth + 1)?;
             }
             Ok(())
         }
@@ -234,6 +267,7 @@ pub fn check_value_expr(
                 allow_prime: false,
                 allow_views: false,
                 next_anon_owner: 0,
+                depth: depth + 1,
             };
             let body_typed = check_expr(body, Some(ret), &mut env, files)?;
             if &body_typed.ty != ret.as_ref() {

@@ -248,7 +248,11 @@ fn run_triage_multisource(
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let selected_invs = collect_triage_invariants(ctx.ir, req)?;
-    let active_support = collect_triage_active_support(ctx.ir, req, snap, &selected_invs, cands)?;
+    let active_support = if dep_mode == DepAnalysisMode::NaiveOracle {
+        None
+    } else {
+        collect_triage_active_support(ctx.ir, req, snap, &selected_invs, cands)?
+    };
 
     let coeff_domain = match infer_snapshot_coeff_domain(snap, active_support.as_ref()) {
         Ok(d) => d,

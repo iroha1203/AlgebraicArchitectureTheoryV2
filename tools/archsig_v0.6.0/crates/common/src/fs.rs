@@ -1,6 +1,6 @@
 //! 原子的ファイル/ディレクトリ書込・symlink 拒否・上限付き読込・排他ロック・相対パス正規化共通基盤。
 
-use crate::limits::read_regular_file_bounded;
+use crate::limits::{DEFAULT_MAX_FILE_BYTES, read_regular_file_bounded, size_limit_exceeded_info};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -118,45 +118,45 @@ pub fn read_bounded_no_symlink(path: &Path, max_bytes: u64) -> Result<Vec<u8>, F
             format!("input `{}` is not a regular file", path.display()),
         ));
     }
-    read_regular_file_bounded(path, max_bytes).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::InvalidData {
-            FsError::new(
-                FsErrorKind::TooLarge,
-                format!(
-                    "`{}` exceeds max_file_bytes ({} > {max_bytes}): {e}",
-                    path.display(),
-                    meta.len()
-                ),
-            )
-        } else {
-            FsError::new(
-                FsErrorKind::Io,
-                format!("failed reading `{}`: {e}", path.display()),
-            )
-        }
+    read_regular_file_bounded(path, max_bytes)
+        .map_err(|e| classify_bounded_read_error(path, max_bytes, e))
+}
+
+fn classify_bounded_read_error(path: &Path, max_bytes: u64, e: std::io::Error) -> FsError {
+    if let Some(info) = size_limit_exceeded_info(&e) {
+        FsError::new(
+            FsErrorKind::TooLarge,
+            format!(
+                "`{}` exceeds max_file_bytes ({} > {max_bytes}): {e}",
+                path.display(),
+                info.observed
+            ),
+        )
+    } else if e.kind() == std::io::ErrorKind::NotFound {
+        FsError::new(
+            FsErrorKind::NotFound,
+            format!("input file `{}` not found: {e}", path.display()),
+        )
+    } else {
+        FsError::new(
+            FsErrorKind::Io,
+            format!("failed reading `{}`: {e}", path.display()),
+        )
+    }
+}
+
+pub fn read_no_symlink_bounded(path: &Path, max_bytes: u64) -> Result<String, FsError> {
+    let bytes = read_bounded_no_symlink(path, max_bytes)?;
+    String::from_utf8(bytes).map_err(|e| {
+        FsError::new(
+            FsErrorKind::InvalidUtf8,
+            format!("failed to read `{}` as UTF-8: {e}", path.display()),
+        )
     })
 }
 
 pub fn read_no_symlink(path: &Path) -> Result<String, FsError> {
-    reject_symlink_if_exists(path)?;
-    fs::read_to_string(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => FsError::new(
-            FsErrorKind::NotFound,
-            format!("missing `{}`: {e}", path.display()),
-        ),
-        std::io::ErrorKind::InvalidData => FsError::new(
-            FsErrorKind::InvalidUtf8,
-            format!("failed to read `{}` as UTF-8: {e}", path.display()),
-        ),
-        _ if fs::symlink_metadata(path).is_ok_and(|m| !m.is_file()) => FsError::new(
-            FsErrorKind::NotRegularFile,
-            format!("input `{}` is not a regular file: {e}", path.display()),
-        ),
-        _ => FsError::new(
-            FsErrorKind::Io,
-            format!("failed reading `{}`: {e}", path.display()),
-        ),
-    })
+    read_no_symlink_bounded(path, DEFAULT_MAX_FILE_BYTES)
 }
 
 pub fn write_atomic_no_symlink(path: &Path, bytes: &[u8]) -> Result<(), FsError> {
@@ -560,4 +560,36 @@ fn write_and_maybe_sync(path: &Path, bytes: &[u8], no_fsync: bool) -> std::io::R
         f.sync_all()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn p8_read_no_symlink_bounded_and_invalid_data_classification() {
+        let dir = std::env::temp_dir().join(format!("archsig-common-fs-p8-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let ok_file = dir.join("ok.txt");
+        fs::write(&ok_file, "hello").unwrap();
+        assert_eq!(read_no_symlink_bounded(&ok_file, 5).unwrap(), "hello");
+        assert_eq!(read_no_symlink(&ok_file).unwrap(), "hello");
+
+        let err_large = read_no_symlink_bounded(&ok_file, 4).unwrap_err();
+        assert_eq!(err_large.kind, FsErrorKind::TooLarge);
+
+        let bad_utf8 = dir.join("bad_utf8.bin");
+        fs::write(&bad_utf8, [0xffu8, 0xfe, 0x00]).unwrap();
+        let err_utf8 = read_no_symlink_bounded(&bad_utf8, 16).unwrap_err();
+        assert_eq!(err_utf8.kind, FsErrorKind::InvalidUtf8);
+
+        let genuine_invalid =
+            std::io::Error::new(std::io::ErrorKind::InvalidData, "genuine io invalid data");
+        let classified = classify_bounded_read_error(&ok_file, 16, genuine_invalid);
+        assert_eq!(classified.kind, FsErrorKind::Io);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

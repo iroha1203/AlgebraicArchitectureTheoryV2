@@ -483,11 +483,10 @@ fn eval_ground_branch_val(
             })
         }
         CheckedBranchVal::Expr(e) => {
-            let ov = SnapshotOverlay {
-                snapshot_id: Some(inp.snap_id.to_owned()),
-                overrides: overrides.clone(),
-                ..Default::default()
-            };
+            let mut ov = SnapshotOverlay::for_snapshot(inp.snap_id);
+            for (k, v) in overrides {
+                ov.insert_opt(k.clone(), v.clone());
+            }
             let ev_ctx = EvalCtx {
                 ir: inp.ir,
                 snapshot_id: inp.snap_id,
@@ -578,11 +577,10 @@ fn eval_ground_where(
     where_expr: &TypedExpr,
     overrides: &BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<bool, InterpLowerStop> {
-    let ov = SnapshotOverlay {
-        snapshot_id: Some(inp.snap_id.to_owned()),
-        overrides: overrides.clone(),
-        ..Default::default()
-    };
+    let mut ov = SnapshotOverlay::for_snapshot(inp.snap_id);
+    for (k, v) in overrides {
+        ov.insert_opt(k.clone(), v.clone());
+    }
     let ev_ctx = EvalCtx {
         ir: inp.ir,
         snapshot_id: inp.snap_id,
@@ -617,11 +615,10 @@ fn check_branch_satisfies_targets(
     inp: &BuildFamilyInput<'_>,
     overrides: BTreeMap<(String, String), Option<IrValue>>,
 ) -> Result<bool, InterpLowerStop> {
-    let overlay = SnapshotOverlay {
-        snapshot_id: Some(inp.snap_id.to_owned()),
-        overrides,
-        ..Default::default()
-    };
+    let mut overlay = SnapshotOverlay::for_snapshot(inp.snap_id);
+    for (k, v) in overrides {
+        overlay.insert_opt(k, v);
+    }
     let opts = VerifyEvalOptions {
         snapshot: Some(inp.snap_id.to_owned()),
         targets: inp.target_invs.iter().map(|i| i.qname.clone()).collect(),

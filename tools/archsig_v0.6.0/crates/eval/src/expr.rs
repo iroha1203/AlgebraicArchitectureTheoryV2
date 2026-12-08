@@ -1,7 +1,7 @@
 //! `UnifiedIr` 上の強 Kleene 三値式評価器（`TypedExpr` / `IrView` / `when` ガード対応）。
 
 use crate::error::{EvalError, EvalResult};
-use crate::overlay::SnapshotOverlay;
+use crate::overlay::{OverlayEntry, SnapshotOverlay};
 use crate::value_ops::{
     EvalTrace, EvalVal, SlotKey, eval_binary_eager, eval_pow, eval_rem, eval_sum, eval_unary,
     match_pattern, normalize_value_for_type, values_equal,
@@ -17,6 +17,32 @@ use num_integer::Integer;
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_VIEW_DEPTH: usize = 64;
+const MAX_EVAL_EXPR_DEPTH: usize = 512;
+
+thread_local! {
+    static EVAL_EXPR_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct EvalDepthGuard;
+
+impl EvalDepthGuard {
+    fn enter() -> EvalResult<Self> {
+        let cur = EVAL_EXPR_DEPTH.with(|c| c.get());
+        if cur >= MAX_EVAL_EXPR_DEPTH {
+            return Err(EvalError::invalid(format!(
+                "expression evaluation nesting depth exceeds maximum ({MAX_EVAL_EXPR_DEPTH})"
+            )));
+        }
+        EVAL_EXPR_DEPTH.with(|c| c.set(cur + 1));
+        Ok(Self)
+    }
+}
+
+impl Drop for EvalDepthGuard {
+    fn drop(&mut self) {
+        EVAL_EXPR_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
+    }
+}
 
 /// 式評価の読み取り専用コンテキスト。
 pub struct EvalCtx<'a> {
@@ -128,7 +154,18 @@ pub fn eval_expr_mut(
     trace: &mut EvalTrace,
     depth: usize,
 ) -> EvalResult<EvalVal> {
+    let _depth_guard = EvalDepthGuard::enter()?;
     ctx.check_ctrl()?;
+    archsig_common::maybe_grow_stack(|| eval_expr_mut_inner(ctx, expr, env, trace, depth))
+}
+
+fn eval_expr_mut_inner(
+    ctx: &EvalCtx<'_>,
+    expr: &TypedExpr,
+    env: &mut BTreeMap<String, EvalVal>,
+    trace: &mut EvalTrace,
+    depth: usize,
+) -> EvalResult<EvalVal> {
     match &expr.kind {
         TypedExprKind::Unit => Ok(EvalVal::Known(IrValue::Unit)),
         TypedExprKind::Bool(b) => Ok(EvalVal::Known(IrValue::Bool(*b))),
@@ -508,21 +545,18 @@ fn eval_field_access(
     };
     if let Some(ov) = active_overlay
         && (ov.snapshot_id.is_none() || ov.snapshot_id.as_deref() == Some(snap_id.as_str()))
-        && let Some(opt_val) = ov.overrides.get(&(subj_id.clone(), field.to_owned()))
+        && let Some(entry) = ov.get_override(&subj_id, field)
     {
-        if let Some(prov) = ov
-            .override_provenance
-            .get(&(subj_id.clone(), field.to_owned()))
-        {
+        if let Some(prov) = ov.provenance(&subj_id, field) {
             trace.record(prov);
         }
-        return match opt_val {
-            None => {
+        return match entry {
+            OverlayEntry::Missing => {
                 let mut missing_slots = BTreeSet::new();
                 missing_slots.insert((snap_id, subj_id, field.to_owned()));
                 Ok(EvalVal::Unknown { missing_slots })
             }
-            Some(v) => {
+            OverlayEntry::Known(v) => {
                 let fty = match subj.fields.get(field) {
                     Some(FieldState::Known { ty, .. } | FieldState::Missing { ty }) => Some(ty),
                     None => None,
