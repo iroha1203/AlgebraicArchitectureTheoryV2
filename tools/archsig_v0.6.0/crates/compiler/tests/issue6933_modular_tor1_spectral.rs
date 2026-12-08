@@ -415,6 +415,7 @@ archmap MonoMiss using SpecSch {
     let (env_miss, _) = compile_and_run_plan_obs(&ctx_miss, &req_miss).expect("miss mono");
     env_miss.validate(true).expect("miss env valid");
     assert_eq!(env_miss.verdict, Verdict::Undetermined);
+    assert!(!env_miss.missing_slots.is_empty());
     assert!(
         env_miss
             .findings

@@ -215,7 +215,16 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
             )
             .map(Some);
         }
-        Err(EvalError::Undetermined { code, detail, .. }) => {
+        Err(EvalError::Undetermined {
+            code,
+            detail,
+            missing_slots,
+        }) => {
+            let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                ctx.ir,
+                &snap.id,
+                &missing_slots,
+            );
             return finalize_undetermined_outcome(
                 ctx,
                 Some(cache_key),
@@ -227,7 +236,7 @@ pub(crate) fn try_run_standalone_interpretation_monodromy(
                     backends_used: backends,
                     scope_kind: ProofScopeKind::ExactAlgebraicModel,
                     vacuously_true_empty_fiber: false,
-                    missing_slots: Vec::new(),
+                    missing_slots: slots,
                     next_actions: Vec::new(),
                     inputs_doc: inputs_doc.clone(),
                 },

@@ -136,7 +136,11 @@ pub(crate) fn diagnose_refuted(
                 EvalError::Interrupted { signal, detail } => {
                     return Ok(DiagnoseOutcome::Interrupted { signal, detail });
                 }
-                EvalError::Undetermined { code, detail, .. } => {
+                EvalError::Undetermined {
+                    code,
+                    detail,
+                    missing_slots,
+                } => {
                     if !out.backends.contains(&BackendKind::Diagnostics) {
                         out.backends.push(BackendKind::Diagnostics);
                     }
@@ -147,15 +151,20 @@ pub(crate) fn diagnose_refuted(
                             ("detail", WireJson::Str(detail.clone())),
                         ]),
                     );
-                    out.findings.push(Finding {
-                        id: "f_diag_tor1_undet".to_owned(),
-                        kind: FindingKind::UndeterminedReason,
-                        severity: Severity::Info,
-                        code: code.as_str().to_owned(),
-                        title: format!("derived Tor1 diagnostic undetermined: {detail}"),
-                        detail: WireJson::obj([("detail", WireJson::Str(detail))]),
-                        locations: Vec::new(),
-                    });
+                    let slots = crate::shigure_bridge::slot_keys_to_missing_slots(
+                        ctx.ir,
+                        &input.prob.snapshot_id,
+                        &missing_slots,
+                    );
+                    let mut uf = crate::shigure_bridge::make_undetermined_finding(
+                        "f_diag_tor1_undet",
+                        code,
+                        format!("derived Tor1 diagnostic undetermined: {detail}"),
+                        detail,
+                        &slots,
+                    );
+                    uf.severity = Severity::Info;
+                    out.findings.push(uf);
                 }
                 other => return Err(crate::shigure_bridge::eval_err_to_ir(other)),
             }
