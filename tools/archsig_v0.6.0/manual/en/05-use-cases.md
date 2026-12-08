@@ -25,8 +25,8 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Assets**: `skills/archsig-observe/assets/uc3-solve-optimize-future/`
 - **Flow**:
   1. `archsig solve --change Rules.fix_pair --snapshot v0` returns `established` (exit `0`) with indexed candidates `h_...#0, #1, ...`; chain `show h#0`, `explain h`, and `verify --on h#0` (supports mixed finite `Bool`/`data` + `Z`/`Q`/`Fp` parameters, large-prime `Fp(p)` polynomial systems, and Hensel–Newton simple-root lifting over `Z`/`Q`).
-  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), and minimal conflicting clauses; `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
-  3. `--optimize scope,cost` produces Pareto-optimal repair scopes vs observation costs; `--future-req ... --compare-law AltRules` computes first-order lifting obstructions and smooth charts.
+  2. Unsolvable constraints (`Rules.unsat_chg`) with `--diagnose` return `refuted` (exit `1`), `empty_witness` (including `Fp`-Gröbner, orthogonal-idempotent global emptiness, and `Z` prime-power obstructions `hensel_local_obstruction`), periodic-chain global consistency obstructions (`tower_lim1_obstruction`), and minimal conflicting clauses; `solve --change Rules.fix_pair --why-not s.slot=val` explains all violated `fix`/`allow`/`goal`/`invertible`/`invariant` constraints for a specific rejected assignment without short-circuiting.
+  3. `--optimize scope[,cost]` computes inclusion-minimal repair scopes and Pareto frontiers (coupled multi-patch models automatically use Ariadne local elimination and `.archsig/cache/subgraph/` DAG caching with byte-for-byte identity to `--no-cache`); `--future-req ... --compare-law AltRules` computes first-order lifting obstructions and smooth charts.
 
 ## Use Case 4: Lock Freshness, Safe Relocation, Impact & Internal Replacement
 - **Assets**: `skills/archsig-observe/assets/uc4-freshness-diff-replace/`
@@ -48,7 +48,7 @@ The bundled [verify-assets.sh](../../skills/archsig-observe/scripts/verify-asset
 - **Flow**:
   1. `archsig compose --assemble --correspondence OrgRules.link_map --snapshots v_ord,v_inv --join o1.id==i1.oid` integrates team models.
   2. `archsig compose --merge <h1#0> <h2#0>` (also supports 3+ PR handles and nonabelian multi-patch overlaps) merges concurrent repairs cleanly.
-  3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets.
+  3. `archsig compose --visibility` computes minimal additional interface reads; `archsig compose --migrate ... --max-steps 2` plans staged rollouts with bridge/concurrency budgets and detects $\lim^1$ global consistency obstructions on periodic correspondence chains (preventing false `established` from finite prefixes alone).
 
 ## Use Case 7: Polyglot Cross-Service Consistency & Alias Triage
 - **Assets**: `skills/archsig-observe/assets/uc7-multilang-aliases/`

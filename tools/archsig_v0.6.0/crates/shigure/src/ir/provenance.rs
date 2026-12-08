@@ -340,6 +340,14 @@ pub enum MathClause {
     /// AAT 第II部 第4章 定理4.3（複製余代数の直交冪等元分解）および付録 C.9 補題C.12（Hensel・Newton 単根持ち上げ）。
     AatCh4Thm4Dot3,
     AatAppCLemCDot12,
+    /// AAT 第IV部 第11章・第13章・付録 C.4（アリアドネ局所消去・木分解合成・双対横断集合・反復塔 Mittag-Leffler / lim^1）。
+    AatCh11Thm11Dot6,
+    AatCh11Thm11Dot7,
+    AatCh11Thm11Dot8,
+    AatCh13Thm13Dot5,
+    AatCh13Prop13Dot7,
+    AatCh13Prop13Dot9,
+    AatAppCSecCDot4,
 }
 
 impl MathClause {
@@ -539,6 +547,13 @@ impl MathClause {
             MathClause::AatAppCPropCDot9 => "aat:appendix_c:C.9",
             MathClause::AatCh4Thm4Dot3 => "aat:part2:4.3",
             MathClause::AatAppCLemCDot12 => "aat:appendix_c:C.12",
+            MathClause::AatCh11Thm11Dot6 => "aat:ch11:thm11.6",
+            MathClause::AatCh11Thm11Dot7 => "aat:ch11:thm11.7",
+            MathClause::AatCh11Thm11Dot8 => "aat:ch11:thm11.8",
+            MathClause::AatCh13Thm13Dot5 => "aat:ch13:thm13.5",
+            MathClause::AatCh13Prop13Dot7 => "aat:ch13:prop13.7",
+            MathClause::AatCh13Prop13Dot9 => "aat:ch13:prop13.9",
+            MathClause::AatAppCSecCDot4 => "aat:appC:secC.4",
         }
     }
 }

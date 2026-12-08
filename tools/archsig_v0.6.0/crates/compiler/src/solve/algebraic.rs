@@ -533,6 +533,11 @@ fn dispatch_q_domain(dctx: &DomainDispatchCtx<'_>) -> IrResult<(ResponseEnvelope
     }
 
     if invs_q.is_empty() && eqs_q.iter().all(Poly::is_affine) {
+        if let Some((env, ev, _)) =
+            crate::solve::ariadne_solve::try_ariadne_solve(dctx, &eqs_q, &Rat::zero(), false)?
+        {
+            return Ok((env, ev));
+        }
         let outcome = match run_shigure_guarded(ctx.ir, ctx.control, || {
             solve_polynomial_system_q(&eqs_q, &[], dctx.var_order, &PointDomain::RationalPoints)
         }) {
