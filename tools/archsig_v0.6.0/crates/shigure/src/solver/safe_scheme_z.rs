@@ -26,7 +26,7 @@ use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use std::collections::BTreeSet;
 
-fn scalar_lit_to_z(lit: &ScalarLit) -> Result<BigInt, SilenceReason> {
+pub(super) fn scalar_lit_to_z(lit: &ScalarLit) -> Result<BigInt, SilenceReason> {
     match lit {
         ScalarLit::Z(n) => Ok(n.clone()),
         _ => Err(SilenceReason::UnsupportedCoeffRing {
@@ -36,7 +36,7 @@ fn scalar_lit_to_z(lit: &ScalarLit) -> Result<BigInt, SilenceReason> {
     }
 }
 
-fn poly_z_to_q(p: &Poly<BigInt>) -> Poly<Rat> {
+pub(super) fn poly_z_to_q(p: &Poly<BigInt>) -> Poly<Rat> {
     let mut out = Poly::zero(p.num_vars(), Rat::zero());
     for (m, c) in p.terms() {
         out.add_term(m.clone(), Rat::from_int(c.clone()));
@@ -56,7 +56,7 @@ fn poly_q_to_int(p: &Poly<Rat>) -> Option<Poly<BigInt>> {
 }
 
 /// $\mathbb{Z}[x]$ イデアル所属判定（SNF 定数整数補因子 → 整数係数 $\mathbb{Q}$-GB 持上げ → UFD/範囲外分岐）。
-fn z_ideal_membership(
+pub(super) fn z_ideal_membership(
     target: &Poly<BigInt>,
     gens: &[Poly<BigInt>],
     q_gb: Option<&GroebnerBasis>,
@@ -437,5 +437,8 @@ pub(super) fn solve_safe_scheme_z(
                 spec.initial_states.len() + spec.dual_states.len()
             ),
         },
+        control_location_count: None,
+        control_transition_count: None,
+        control_location_ideals: Default::default(),
     })
 }

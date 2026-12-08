@@ -19,7 +19,7 @@ use crate::ir::term::{CoeffDomain, ScalarLit};
 use crate::limits::ShigureLimits;
 use num_bigint::{BigInt, BigUint};
 
-trait FieldIdealBackend<C: FieldCoeff>: Sized {
+pub(super) trait FieldIdealBackend<C: FieldCoeff>: Sized {
     type Basis;
     fn build_basis(
         &self,
@@ -45,9 +45,9 @@ trait FieldIdealBackend<C: FieldCoeff>: Sized {
     ) -> Result<Option<EmptyWitness>, SilenceReason>;
 }
 
-struct QBackend;
-struct FpBackend {
-    zero_fp: FpElem,
+pub(super) struct QBackend;
+pub(super) struct FpBackend {
+    pub(super) zero_fp: FpElem,
 }
 
 impl FieldIdealBackend<Rat> for QBackend {
@@ -206,7 +206,7 @@ impl FieldIdealBackend<FpElem> for FpBackend {
     }
 }
 
-fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
+pub(super) fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
     match lit {
         ScalarLit::Z(n) => Ok(Rat::from_int(n.clone())),
         ScalarLit::Q { num, den } => {
@@ -222,7 +222,7 @@ fn scalar_lit_to_rat(lit: &ScalarLit) -> Result<Rat, SilenceReason> {
     }
 }
 
-fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
+pub(super) fn scalar_lit_to_fp(lit: &ScalarLit, p: &BigUint) -> Result<FpElem, SilenceReason> {
     match lit {
         ScalarLit::Z(n) => FpElem::new(n.clone(), p.clone()),
         ScalarLit::Fp { value, modulus } if modulus == p => {
@@ -357,7 +357,7 @@ pub(super) fn solve_safe_scheme_fp(
     )
 }
 
-fn monic_field<C: FieldCoeff>(p: &Poly<C>) -> Poly<C> {
+pub(super) fn monic_field<C: FieldCoeff>(p: &Poly<C>) -> Poly<C> {
     let Some((_, lc)) = p.leading_term(MonomialOrder::Grevlex) else {
         return p.clone();
     };
@@ -565,5 +565,8 @@ fn solve_field_generic<C: FieldCoeff, B: FieldIdealBackend<C>>(
                 spec.initial_states.len() + spec.dual_states.len()
             ),
         },
+        control_location_count: None,
+        control_transition_count: None,
+        control_location_ideals: Default::default(),
     })
 }

@@ -12,6 +12,10 @@ pub(crate) mod open_repair_complex;
 pub(crate) mod partial;
 pub(crate) mod partial_lower;
 pub(crate) mod safe_scheme;
+pub(crate) mod safe_scheme_control;
+pub(crate) mod safe_scheme_control_replay;
+pub(crate) mod safe_scheme_control_spec;
+pub(crate) mod safe_scheme_control_specialize;
 
 use crate::shigure_bridge::{
     CompileCtx, ComputeOutcomeArgs, build_limit_actions_from_code,

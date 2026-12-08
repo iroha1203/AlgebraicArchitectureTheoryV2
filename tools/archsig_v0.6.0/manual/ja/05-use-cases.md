@@ -18,7 +18,7 @@
 - **流れ**:
   1. 未観測（`missing`）を含む `v_miss` に `archsig verify --snapshot v_miss` → `undetermined`（exit `2`）＋ `next_actions: [plan-obs]` → `archsig plan-obs --from <handle>` で不足スロットを特定
   2. 矛盾する未確認候補を含む `v_part` で `partial` バックエンドが極小不整合集合（MUS）を抽出
-  3. 無ガード多項式 `operation` に対し `archsig verify --all-words --entity NodeSchema.Node --param-val d=1 --target NodeRules.k_ok` で安定語長 $m_0$ と最大安全スキーム／最短反例語を計算
+  3. 無ガード多項式または有限制御（`Bool`/有限 `data`/`Option`/タプル）ガード付き区分多項式 `operation` に対し `archsig verify --all-words --entity NodeSchema.Node [--param-val d=1] --target NodeRules.k_ok` で安定語長 $m_0$ と最大安全スキーム／全制御位置の閉包恒等式／最短反例語を計算
   4. `archsig verify --closed-scope --expose NodeRules.api --change NodeRules.adj` で 2 セル複体と双対汎関数による外部非依存修復可能性を検証
 
 ## ケース 3: 変更前の修復案探索・最適化・将来要求耐性
@@ -60,7 +60,7 @@
 ## ケース 8: 並行処理・ガード付き遷移の TLA+（TLC）双方向連携
 - **サンプル資産**: `skills/archsig-observe/assets/uc8-tla-bridge/`
 - **流れ**:
-  1. `when` ガード付き `operation` に対し `archsig verify --all-words` を実行すると `guarded_operation_requires_model_check`（exit `2`）＋ `next_actions: [run_tla]` を返却
+  1. 数値比較や無限型に依存する `when` ガード付き `operation`（例: `d >= 1`）に対し `archsig verify --all-words` を実行すると `guarded_operation_requires_model_check`（exit `2`）＋ `next_actions: [run_tla]` を返却（`Bool` や有限 `data` enum のみのガードは単体で `--all-words` 決定可能）
   2. `archsig tla export --law-module SafeRules --snapshot v0 --bound bal=0..12 --param inc.d=1..4 --out tla_out` で `.tla` / `.cfg`（既定 `CHECK_DEADLOCK TRUE`、`--no-check-deadlock` で無効化可） / `tla-mapping.json` を導出（`Z`, `Bool`, 引数なし有限 `data` enum, 非再帰 `view` に対応）
   3. TLC の反例ログ／通過ログを `archsig tla ingest --mapping ... --tlc-log ... --map ... --record-entity ClaimSchema.TlcCheckRecord` で `.archmap` の `proposed` スナップショットへ還流（`workspace.root` と分離されたワークスペース dir 配下も読込可、通過時は `proof_scope.bounded = true`）
 

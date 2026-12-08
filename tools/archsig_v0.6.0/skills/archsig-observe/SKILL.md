@@ -134,7 +134,7 @@ After source files change, follow this strict 4-stage discipline (never overwrit
 
 ## 5. Known Boundaries and the 4 Human Decision Gates
 
-- **Boundaries returning `undetermined` (exit `2`) instead of approximating**: linear `Z` inequalities (`integer_inequality_out_of_scope`), nonlinear `Q`/`Z` point existence (`nonlinear_point_existence_out_of_scope`), `verify --all-words` on `when`-guarded `operation`s (`guarded_operation_requires_model_check` -> run `tla export`), unbounded migration (`unbounded_search_out_of_scope`), SHIGURE resource limits (`resource_limit_exceeded` -> `--limit KEY=N` or decompose).
+- **Boundaries returning `undetermined` (exit `2`) instead of approximating**: linear `Z` inequalities (`integer_inequality_out_of_scope`), nonlinear `Q`/`Z` point existence (`nonlinear_point_existence_out_of_scope`), `verify --all-words` on numeric/unbounded `when`-guarded `operation`s (`guarded_operation_requires_model_check` -> run `tla export`, whereas purely finite-control `Bool`/enum guards with polynomial numeric updates are decided directly), unbounded migration (`unbounded_search_out_of_scope`), SHIGURE resource limits (`resource_limit_exceeded` -> `--limit KEY=N` or decompose).
 - **Pause for human approval at the 4 `HumanGate`s (`next_actions[].gate`)**:
   1. `adopt_required_law`: promote an observed rule/convention into an enforced `invariant required`.
   2. `confirm_observation`: confirm a `via llm_candidate` reading or adjudicate conflicting `candidate`s.

@@ -9,7 +9,7 @@ An `undetermined` verdict (exit `2`) is a valid, non-error mathematical result i
 | Code | Meaning & Typical Action |
 | --- | --- |
 | `unobserved_dependency` | Depends on missing field (`missing`) or short trace; inspect `missing_slots[]` or run `plan-obs --from <h>` then `archsig record` |
-| `guarded_operation_requires_model_check` | `verify --all-words` encountered a `when`-guarded `operation`; switch to `archsig tla export` -> `tla ingest` |
+| `guarded_operation_requires_model_check` | `verify --all-words` encountered a `when`-guarded `operation` or branch depending on numeric/non-finite state; switch to `archsig tla export` -> `tla ingest` (purely finite-control `Bool`/enum guards are decided directly by `--all-words`) |
 | `nonlinear_point_existence_out_of_scope` | Nonlinear polynomial rational/integer point existence over `Q`/`Z`; linearize, bound finitely, or review constraints |
 | `integer_inequality_out_of_scope` | Linear inequality repair over `Z`; model over `Fp(p)`/`Q`, discretize candidates, or review constraints |
 | `rational_change_quantification` | Unexpandable quantifier inside rational halfspace repair; bound finite domains explicitly |

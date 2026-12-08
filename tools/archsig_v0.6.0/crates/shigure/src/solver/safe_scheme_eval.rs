@@ -71,6 +71,8 @@ pub(super) fn verify_and_build_closure_identity<C: RingCoeff>(
     let verified = recon == *pulled;
     Ok(SafeSchemeClosureIdentity {
         op_name: op_name.to_owned(),
+        from_location: None,
+        to_location: None,
         generator_idx: gen_idx,
         generator_poly: gen_poly.display(vars, order),
         pulled_back_poly: pulled.display(vars, order),
@@ -136,10 +138,13 @@ pub(super) fn evaluate_initial_states<C: RingCoeff>(
         if failing.is_empty() {
             results.push(SafeSchemeStateResult {
                 id,
+                initial_control_location: None,
                 safe_for_all_words: true,
                 initial_laws_satisfied: init_ok,
                 counterexample_word: None,
+                counterexample_args: None,
                 violating_law: None,
+                reached_control_location: None,
                 reached_state: None,
                 residual_value: None,
                 verified: init_ok,
@@ -182,10 +187,13 @@ pub(super) fn evaluate_initial_states<C: RingCoeff>(
         }
         results.push(SafeSchemeStateResult {
             id,
+            initial_control_location: None,
             safe_for_all_words: false,
             initial_laws_satisfied: init_ok,
             counterexample_word: Some(worst.word.clone()),
+            counterexample_args: None,
             violating_law: Some(worst.law_name.clone()),
+            reached_control_location: None,
             reached_state: Some(reached),
             residual_value: Some(step_val.to_string()),
             verified,
@@ -224,10 +232,13 @@ pub(super) fn evaluate_dual_states<C: RingCoeff>(
         if failing.is_empty() {
             results.push(SafeSchemeDualStateResult {
                 id,
+                initial_control_location: None,
                 safe_for_all_words: true,
                 initial_laws_satisfied: init_ok,
                 counterexample_word: None,
+                counterexample_args: None,
                 violating_law: None,
+                reached_control_location: None,
                 reached_state: None,
                 residual_const: None,
                 residual_eps: None,
@@ -272,10 +283,13 @@ pub(super) fn evaluate_dual_states<C: RingCoeff>(
         }
         results.push(SafeSchemeDualStateResult {
             id,
+            initial_control_location: None,
             safe_for_all_words: false,
             initial_laws_satisfied: init_ok,
             counterexample_word: Some(worst.word.clone()),
+            counterexample_args: None,
             violating_law: Some(worst.law_name.clone()),
+            reached_control_location: None,
             reached_state: Some(reached),
             residual_const: Some(step_c.to_string()),
             residual_eps: Some(step_e.to_string()),
