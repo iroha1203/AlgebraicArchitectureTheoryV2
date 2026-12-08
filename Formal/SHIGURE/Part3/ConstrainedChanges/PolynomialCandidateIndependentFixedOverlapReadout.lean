@@ -20,28 +20,28 @@ attribute [local instance] independentFixedRelEmpty independentFixedPartialEmpty
 
 /-- The actual named fixed GL on the affine chart before Gamma-Spec
 normalization. -/
-noncomputable def affineFixedSectionGL (r : A.affineCover.I₀) (f : P.FixedBlock)
+noncomputable def affineFixedSectionGL (c : A.FramedAffineChart) (f : P.FixedBlock)
     (s : (P.fixedSignature f).SortType) :=
-  framedCarrierIsoEquiv (fixedSourceFrameOn (A.affineCover.f r) f s)
-    (rankFrame (P.fixedRanks f s) (A.affineFrame r (P.fixedVertex f) ((P.fixedNames f).val.onSort s)))
-    ((A.affineFixedMark r f).onSort s)
+  framedCarrierIsoEquiv (fixedSourceFrameOn (c.map) f s)
+    (rankFrame (P.fixedRanks f s) (c.frame (P.fixedVertex f) ((P.fixedNames f).val.onSort s)))
+    ((A.affineFixedMark c f).onSort s)
 
 /-- The original chart GL is precisely the Gamma-Spec normalized full
 section matrix, including its inverse. -/
-theorem affineFixedIdentificationMatrices_sectionGL (r : A.affineCover.I₀) (f : P.FixedBlock)
+theorem affineFixedIdentificationMatrices_sectionGL (c : A.FramedAffineChart) (f : P.FixedBlock)
     (s : (P.fixedSignature f).SortType) :
-    (A.affineFixedIdentificationMatrices r f).matrices s =
-      Matrix.GeneralLinearGroup.map (Scheme.ΓSpecIso (A.affineCover.X r)).commRingCatIsoToRingEquiv.toRingHom
-        (A.affineFixedSectionGL r f s) := rfl
+    (A.affineFixedIdentificationMatrices c f).matrices s =
+      Matrix.GeneralLinearGroup.map (Scheme.ΓSpecIso (c.ring)).commRingCatIsoToRingEquiv.toRingHom
+        (A.affineFixedSectionGL c f s) := rfl
 
 /-- The GL read on the common test is the entrywise pullback of the same
 fixed mark read on the chart. Both original carrier composition comparisons
 are used before reading the matrix. -/
 theorem chartFixedGLOn_pullback (a : A.AffineChartLeg q) (f : P.FixedBlock)
     (s : (P.fixedSignature f).SortType) :
-    A.chartFixedGLOn a f s = Matrix.GeneralLinearGroup.map a.hom.appTop.hom (A.affineFixedSectionGL a.index f s) := by
-  let g := A.affineCover.f a.index
-  let x := A.affineFrame a.index (P.fixedVertex f) ((P.fixedNames f).val.onSort s)
+    A.chartFixedGLOn a f s = Matrix.GeneralLinearGroup.map a.hom.appTop.hom (A.affineFixedSectionGL a.chart f s) := by
+  let g := a.chart.map
+  let x := a.chart.frame (P.fixedVertex f) ((P.fixedNames f).val.onSort s)
   let A₀ := (originalFixedSource P T f).str.carrier s
   let B₀ := (A.model (P.fixedVertex f)).str.carrier ((P.fixedNames f).val.onSort s)
   let c : A₀ ≅ B₀ := (A.fixedMark f).onSort s

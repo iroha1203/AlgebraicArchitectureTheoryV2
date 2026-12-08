@@ -17,6 +17,7 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 
 attribute [local instance] independentFixedRelEmpty independentFixedPartialEmpty
 
+/-- Transporting a free frame along its rank equality induces the same carrier transition matrix. -/
 private theorem rankFrame_transition {X : Scheme.{u}} {m n : ℕ} {M : X.Modules} (w : n = m)
     (a b : Marked.freeModuleSheaf X n ≅ M) :
     framedCarrierIsoEquiv (rankFrame w a) (rankFrame w b) (Iso.refl _) =
@@ -36,9 +37,10 @@ theorem chartFixedTargetGLOn_ambient (a b : A.AffineChartLeg q) (f : P.FixedBloc
 /-- The original coefficient ring maps to the sections of the test through
 the actual chart projection and the inverse Gamma-Spec normalization. -/
 noncomputable def chartLegCoefficients (a : A.AffineChartLeg q) :
-    A.affineCover.X a.index →+* Γ(Y, ⊤) :=
-  a.hom.appTop.hom.comp (Scheme.ΓSpecIso (A.affineCover.X a.index)).commRingCatIsoToRingEquiv.symm.toRingHom
+    a.chart.ring →+* Γ(Y, ⊤) :=
+  a.hom.appTop.hom.comp (Scheme.ΓSpecIso (a.chart.ring)).commRingCatIsoToRingEquiv.symm.toRingHom
 
+/-- Entrywise scalar and coordinate ring comparisons preserve inversion of both original matrices. -/
 private theorem inverseScalarNormalization {S R U : Type u} [CommRing S] [CommRing R] [CommRing U]
     {n : ℕ} (e : S ≃+* R) (g : S →+* U) (G : Matrix.GeneralLinearGroup (Fin n) S) :
     Matrix.GeneralLinearGroup.map g G =
@@ -53,16 +55,17 @@ forward and inverse matrices of the original named mark retained. -/
 theorem chartFixedGLOn_chartMatrix (a : A.AffineChartLeg q) (f : P.FixedBlock)
     (s : (P.fixedSignature f).SortType) :
     A.chartFixedGLOn a f s =
-      Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a) ((A.affineFixedIdentificationMatrices a.index f).matrices s) := by
-  let e := (Scheme.ΓSpecIso (A.affineCover.X a.index)).commRingCatIsoToRingEquiv
-  let G := A.affineFixedSectionGL a.index f s
+      Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a) ((A.affineFixedIdentificationMatrices a.chart f).matrices s) := by
+  let e := (Scheme.ΓSpecIso (a.chart.ring)).commRingCatIsoToRingEquiv
+  let G := A.affineFixedSectionGL a.chart f s
   calc
     _ = Matrix.GeneralLinearGroup.map a.hom.appTop.hom G := A.chartFixedGLOn_pullback a f s
     _ = Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a) (Matrix.GeneralLinearGroup.map e.toRingHom G) :=
       inverseScalarNormalization e a.hom.appTop.hom G
     _ = _ := congrArg (Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a))
-      (A.affineFixedIdentificationMatrices_sectionGL a.index f s).symm
+      (A.affineFixedIdentificationMatrices_sectionGL a.chart f s).symm
 
+/-- Transport the square and its inverse equation along the three actual matrix readouts. -/
 private theorem transportSquare_eq {L : Type u} [Group L] {G H V G' H' V' : L}
     (hG : G = G') (hH : H = H') (hV : V = V')
     (forward : V * G = H) (backward : H⁻¹ * V = G⁻¹) :
@@ -72,21 +75,50 @@ private theorem transportSquare_eq {L : Type u} [Group L] {G H V G' H' V' : L}
   cases hV
   exact ⟨forward, backward⟩
 
-/-- The actual full GL of each named fixed mark obeys both transport
-equalities under the two projections of each original geometric overlap. -/
-theorem affineFixedIdentification_geometric_overlap (r l : A.affineCover.I₀)
+/-- The named fixed matrices satisfy the geometric transport square on
+a common test through the two specified original affine charts. -/
+theorem fixedIdentification_geometric_test (a b : A.AffineChartLeg q)
     (f : P.FixedBlock) (s : (P.fixedSignature f).SortType) :
-    let a := A.chartOverlapLeft r l
-    let b := A.chartOverlapRight r l
-    let G := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a) ((A.affineFixedIdentificationMatrices r f).matrices s)
-    let H := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients b) ((A.affineFixedIdentificationMatrices l f).matrices s)
+    let G := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a)
+      ((A.affineFixedIdentificationMatrices a.chart f).matrices s)
+    let H := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients b)
+      ((A.affineFixedIdentificationMatrices b.chart f).matrices s)
     let V := rankCastGL (P.fixedRanks f s)
-      (A.chartOverlapTransitionGL r l (P.fixedVertex f) ((P.fixedNames f).val.onSort s))
-    V * G = H ∧ H⁻¹ * V = G⁻¹ := by
-  let a := A.chartOverlapLeft r l
-  let b := A.chartOverlapRight r l
-  exact transportSquare_eq (A.chartFixedGLOn_chartMatrix a f s) (A.chartFixedGLOn_chartMatrix b f s)
+      (A.chartTransitionGL a b (P.fixedVertex f) ((P.fixedNames f).val.onSort s))
+    V * G = H ∧ H⁻¹ * V = G⁻¹ :=
+  transportSquare_eq (A.chartFixedGLOn_chartMatrix a f s) (A.chartFixedGLOn_chartMatrix b f s)
     (A.chartFixedTargetGLOn_ambient a b f s) (A.chartFixedGLOn_transport a b f s)
     (A.chartFixedGLOn_inverse_transport a b f s)
+
+/-- Both coefficient pulls in the named square are those of the two
+projections from the literal geometric fiber product of affine charts. -/
+theorem fixedIdentification_geometric_overlap (c d : A.FramedAffineChart)
+    (f : P.FixedBlock) (s : (P.fixedSignature f).SortType) :
+    let a := A.chartOverlapLeft c d
+    let b := A.chartOverlapRight c d
+    let G := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a)
+      ((A.affineFixedIdentificationMatrices c f).matrices s)
+    let H := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients b)
+      ((A.affineFixedIdentificationMatrices d f).matrices s)
+    let V := rankCastGL (P.fixedRanks f s)
+      (A.chartOverlapTransitionGL c d (P.fixedVertex f) ((P.fixedNames f).val.onSort s))
+    V * G = H ∧ H⁻¹ * V = G⁻¹ :=
+  A.fixedIdentification_geometric_test (A.chartOverlapLeft c d) (A.chartOverlapRight c d) f s
+
+/-- The same square applies to every pair of the simultaneous affine cover. -/
+theorem affineFixedIdentification_geometric_overlap (r l : A.affineCover.I₀)
+    (f : P.FixedBlock) (s : (P.fixedSignature f).SortType) :
+    let c := A.affineChart r
+    let d := A.affineChart l
+    let a := A.chartOverlapLeft c d
+    let b := A.chartOverlapRight c d
+    let G := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients a)
+      ((A.affineFixedIdentificationMatrices c f).matrices s)
+    let H := Matrix.GeneralLinearGroup.map (A.chartLegCoefficients b)
+      ((A.affineFixedIdentificationMatrices d f).matrices s)
+    let V := rankCastGL (P.fixedRanks f s)
+      (A.chartOverlapTransitionGL c d (P.fixedVertex f) ((P.fixedNames f).val.onSort s))
+    V * G = H ∧ H⁻¹ * V = G⁻¹ :=
+  A.fixedIdentification_geometric_overlap (A.affineChart r) (A.affineChart l) f s
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram

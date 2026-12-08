@@ -13,6 +13,7 @@ open AlgebraicGeometry CategoryTheory Opposite SchemeDescent PolynomialRealizati
 open SemanticChanges PolynomialIndexedEndpointMatrices
 open ActualModelExamples SheafPolynomialQuadraticExamples SheafPolynomialTwoThreeDescentExamples
 
+/-- The proper fixed signature retains only the original parameter sort. -/
 private def K : Signature.{0} where
   SortType := Unit
   Total := Empty
@@ -24,6 +25,7 @@ private def K : Signature.{0} where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- Include that parameter under its actual ambient sort name. -/
 private def inclusion : SignatureNames K signature where
   onSort _ := .parameter
   onTotal f := nomatch f
@@ -35,24 +37,31 @@ private def inclusion : SignatureNames K signature where
   partialArity p := nomatch p
   quantityArity q := nomatch q
 
+/-- The proper fixed signature embeds its selected sort. -/
 private theorem inclusion_onSort_injective : Function.Injective inclusion.onSort := by
   intro a b _
   change Unit at a b
   exact Subsingleton.elim a b
 
+/-- The fixed parameter is a named subsignature of the original model. -/
 private def properInclusion : Subsignature K signature :=
   ⟨inclusion, ⟨inclusion_onSort_injective, (fun f => nomatch f), (fun r => nomatch r),
     (fun p => nomatch p), (fun q => nomatch q)⟩⟩
 
+/-- Use the original named inclusion to compare the proper fixed reduct with the full model. -/
 private abbrev translation : Interpretation K.emptyTheory theory := properInclusion.val.toInterpretation
 
+/-- The proper fixed signature has no relation names. -/
 local instance fixedRelEmpty : IsEmpty K.emptyTheory.signature.Rel := inferInstanceAs (IsEmpty Empty)
+/-- The proper fixed signature has no partial operation names. -/
 local instance fixedPartialEmpty : IsEmpty K.emptyTheory.signature.Partial := inferInstanceAs (IsEmpty Empty)
 
+/-- The proper parameter-only signature has no primitive degree constraints. -/
 private def fixedDegree : PrimitiveDegreeBounds K where
   total f := nomatch f
   quantity q := nomatch q
 
+/-- Use the bounded original nonlinear quadratic model. -/
 private def ambientDegree : PrimitiveDegreeBounds signature where
   total
     | .mix => 2
@@ -60,6 +69,7 @@ private def ambientDegree : PrimitiveDegreeBounds signature where
     | .observe => 0
   quantity _ := 2
 
+/-- Take the actual parameter module of the original model as fixed datum. -/
 private noncomputable def fixedModel : SheafPolynomialModel base K.emptyTheory (fun _ => 1) fixedDegree.toSheaf where
   str := {
     carrier := fun _ => line
@@ -71,14 +81,17 @@ private noncomputable def fixedModel : SheafPolynomialModel base K.emptyTheory (
     intro Y g law
     exact PEmpty.elim law
 
+/-- The prescribed source frame is the original marked rank-one parameter frame. -/
 private noncomputable def fixedFrame (s : K.SortType) :
     Marked.freeModuleSheaf base 1 ≅ fixedModel.str.carrier s :=
   show Marked.freeModuleSheaf base 1 ≅ line from Marked.Examples.twoThreeRankOneFreeIso base
 
+/-- Frame the full original model in each of its original sorts. -/
 private noncomputable def ambientFrame (s : signature.SortType) :
     Marked.freeModuleSheaf base 1 ≅ globalModel.str.carrier s :=
   Marked.Examples.twoThreeRankOneFreeIso base
 
+/-- Two lawful marks of the same proper reduct differ by the original parameter sign. -/
 private noncomputable def mark (b : Bool) : SheafPolynomialEndpointIso translation fixedModel globalModel where
   onSort s := by
     change line ≅ line
@@ -88,12 +101,15 @@ private noncomputable def mark (b : Bool) : SheafPolynomialEndpointIso translati
     exact ⟨(fun f => nomatch f), (fun rel => nomatch rel), (fun p => nomatch p),
       (fun p => nomatch p), (fun q => nomatch q)⟩
 
+/-- Read each genuine fixed isomorphism in the prescribed and ambient frames. -/
 private noncomputable def classifier :=
   basisEquiv (R := ℤ) (S := K.emptyTheory) (T := theory) (m := fun _ => 1) (n := fun _ => 1)
     fixedDegree ambientDegree fixedModel globalModel fixedFrame ambientFrame translation (fun _ => rfl)
 
+/-- The two concrete marks give their independently preserving chart matrices. -/
 private noncomputable def separateMatrices (b : Bool) := classifier (mark b)
 
+/-- A rational scalar test distinguishes identity from the parameter sign. -/
 private theorem parameterSign_nontrivial : (𝟙 line : line ⟶ line) ≠ -𝟙 line := by
   intro equal
   let sections := (Scheme.ΓSpecIso (.of ℤ)).commRingCatIsoToRingEquiv
@@ -101,6 +117,7 @@ private theorem parameterSign_nontrivial : (𝟙 line : line ⟶ line) ≠ -𝟙
   change sections 1 = sections (-1) at values
   norm_num only [map_one, map_neg] at values
 
+/-- The two proper fixed isomorphisms differ in their original parameter component. -/
 private theorem marks_distinct : mark false ≠ mark true := by
   intro equal
   have onSort := congrArg
@@ -127,78 +144,6 @@ theorem properFixedReduct_no_common_strict_frame :
   change (fixedFrame ()).hom ≫ 𝟙 line = (fixedFrame ()).hom ≫ (-𝟙 line) at equal
   exact parameterSign_nontrivial ((cancel_epi (fixedFrame ()).hom).1 equal)
 
-section Overlap
 
-open PolynomialCandidatePointPairwise.RawPairwiseGL PolynomialCandidateComparisonFrames
-
-private abbrev sourceCarrier := (fixedModel.pullback overlapMap).str.carrier ()
-private abbrev ambientCarrier := overlapUnframed.str.carrier SortName.parameter
-
-private noncomputable def sourceOverlapFrame :
-    Marked.freeModuleSheaf overlapScheme 1 ≅ sourceCarrier :=
-  pullFreeFrame overlapMap (fixedFrame ())
-
-private noncomputable def firstAmbientFrame :
-    Marked.freeModuleSheaf overlapScheme 1 ≅ ambientCarrier :=
-  pullFreeFrame overlapMap (ambientFrame SortName.parameter)
-
-private noncomputable def secondAmbientFrame :
-    Marked.freeModuleSheaf overlapScheme 1 ≅ ambientCarrier :=
-  firstAmbientFrame ≪≫ negativeIdentityIso ambientCarrier
-
-private noncomputable def fixedOverlapMark (b : Bool) : sourceCarrier ≅ ambientCarrier :=
-  ((mark b).pullback overlapMap).onSort ()
-
-private noncomputable def firstFixedGL (b : Bool) :=
-  framedCarrierIsoEquiv sourceOverlapFrame firstAmbientFrame (fixedOverlapMark b)
-
-private noncomputable def secondFixedGL (b : Bool) :=
-  framedCarrierIsoEquiv sourceOverlapFrame secondAmbientFrame (fixedOverlapMark b)
-
-private noncomputable def overlapTransitionGL :=
-  framedCarrierIsoEquiv firstAmbientFrame secondAmbientFrame (Iso.refl _)
-
-private theorem overlapMarks_distinct : fixedOverlapMark false ≠ fixedOverlapMark true := by
-  intro equal
-  have hom := congrArg Iso.hom equal
-  change (Scheme.Modules.pullback overlapMap).map (𝟙 line) =
-    (Scheme.Modules.pullback overlapMap).map (-𝟙 line) at hom
-  rw [CategoryTheory.Functor.map_id, CategoryTheory.Functor.map_neg, CategoryTheory.Functor.map_id] at hom
-  let u : ambientCarrier ≅ unitModule overlapScheme :=
-    firstAmbientFrame.symm ≪≫ Marked.Examples.twoThreeRankOneFreeIso overlapScheme
-  have pos : u.inv ≫ 𝟙 ambientCarrier ≫ u.hom = 𝟙 (unitModule overlapScheme) :=
-    (congrArg (fun h => u.inv ≫ h) (Category.id_comp u.hom)).trans u.inv_hom_id
-  have neg : u.inv ≫ (-𝟙 ambientCarrier) ≫ u.hom = -𝟙 (unitModule overlapScheme) :=
-    (by rw [Preadditive.neg_comp, Preadditive.comp_neg]; exact congrArg Neg.neg pos)
-  have opposite : (𝟙 ambientCarrier : ambientCarrier ⟶ ambientCarrier) = -𝟙 ambientCarrier := hom
-  have moved := pos.symm.trans
-    ((congrArg (fun h : ambientCarrier ⟶ ambientCarrier => u.inv ≫ h ≫ u.hom) opposite).trans neg)
-  let rational : Γ(overlapScheme, ⊤) →+* ℚ :=
-    overlapToRational.comp (Scheme.ΓSpecIso (.of OverlapRing)).commRingCatIsoToRingEquiv.toRingHom
-  have signs := congrArg (fun h : unitModule overlapScheme ⟶ unitModule overlapScheme =>
-    rational (h.val.app (op ⊤) (1 : Γ(overlapScheme, ⊤)))) moved
-  change rational 1 = rational (-1) at signs
-  norm_num only [map_one, map_neg] at signs
-
-/-- The actual proper fixed reduct on D(6) has its original preserving
-marks. Reading the same mark in a signed ambient frame satisfies both
-matrix equations. Substituting the other lawful mark fails that same square. -/
-theorem properFixedReduct_signed_overlap :
-    (∀ b : Bool,
-      overlapTransitionGL * firstFixedGL b = secondFixedGL b ∧
-        (secondFixedGL b)⁻¹ * overlapTransitionGL = (firstFixedGL b)⁻¹) ∧
-    overlapTransitionGL * firstFixedGL false ≠ secondFixedGL true := by
-  have forward (b : Bool) : overlapTransitionGL * firstFixedGL b = secondFixedGL b := by
-    simpa only [Iso.trans_refl] using
-      framedCarrierIsoEquiv_comp sourceOverlapFrame firstAmbientFrame secondAmbientFrame
-        (fixedOverlapMark b) (Iso.refl _)
-  refine ⟨fun b => ⟨forward b, ?_⟩, ?_⟩
-  · apply mul_right_cancel (b := firstFixedGL b)
-    rw [mul_assoc, forward, inv_mul_cancel, inv_mul_cancel]
-  · rw [forward]
-    intro bad
-    exact overlapMarks_distinct ((framedCarrierIsoEquiv sourceOverlapFrame secondAmbientFrame).injective bad)
-
-end Overlap
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateChartEndpoints

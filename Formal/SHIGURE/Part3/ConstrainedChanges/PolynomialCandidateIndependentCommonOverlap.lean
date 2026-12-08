@@ -26,9 +26,9 @@ variable {k : Type u} [CommRing k] {P : PolynomialDiagramSpec k}
 /-- An actual test scheme over the original base with a specified leg through
 one of the independent affine presentation charts. -/
 structure AffineChartLeg {Y : Scheme.{u}} (q : Y ⟶ T.left) where
-  index : A.affineCover.I₀
-  hom : Y ⟶ Spec (A.affineCover.X index)
-  over : hom ≫ A.affineCover.f index = q
+  chart : A.FramedAffineChart
+  hom : Y ⟶ Spec chart.ring
+  over : hom ≫ chart.map = q
 
 variable {Y : Scheme.{u}} {q : Y ⟶ T.left}
 
@@ -38,8 +38,8 @@ noncomputable def chartFrameOn (leg : A.AffineChartLeg q)
     (z : P.shape.Vertex) (s : (P.signature z).SortType) :
     Marked.freeModuleSheaf Y (P.rank z s) ≅
       (Scheme.Modules.pullback q).obj ((A.model z).str.carrier s) :=
-  pullFreeFrame leg.hom (A.affineFrame leg.index z s) ≪≫
-    moduleCompositionIso (A.affineCover.f leg.index) leg.hom q leg.over ((A.model z).str.carrier s)
+  pullFreeFrame leg.hom (leg.chart.frame z s) ≪≫
+    moduleCompositionIso leg.chart.map leg.hom q leg.over ((A.model z).str.carrier s)
 
 /-- The actual overlap is the identity on the one common global carrier.
 Its coordinates read both original chart frames. -/
@@ -73,28 +73,26 @@ theorem chartFrameOn_shared (a : A.AffineChartLeg q)
     (z : P.shape.Vertex) (s : (P.signature z).SortType) (shared : IsOriginalSharedSort P z s) :
     A.chartFrameOn a z s = pullFreeFrame q (A.sharedFrame z s shared) := by
   unfold chartFrameOn
-  rw [A.affineFrame_shared a.index z s shared]
-  exact pullFreeFrame_composition (A.affineCover.f a.index) a.hom a.over (A.sharedFrame z s shared)
+  rw [a.chart.frame_shared z s shared]
+  exact pullFreeFrame_composition a.chart.map a.hom a.over (A.sharedFrame z s shared)
 
-private abbrev leftMap (r l : A.affineCover.I₀) :=
-  pullback.fst (A.affineCover.f r) (A.affineCover.f l)
+/-- The geometric pair of original affine charts with its base map. -/
+abbrev chartOverlapBase (a b : A.FramedAffineChart) :=
+  pullback.fst a.map b.map ≫ a.map
 
-/-- The geometric affine chart pair with its base map. -/
-abbrev chartOverlapBase (r l : A.affineCover.I₀) := leftMap A r l ≫ A.affineCover.f r
+/-- The first projection from the original fiber product of charts. -/
+noncomputable def chartOverlapLeft (a b : A.FramedAffineChart) :
+    A.AffineChartLeg (A.chartOverlapBase a b) :=
+  ⟨a, pullback.fst a.map b.map, rfl⟩
 
-/-- The first leg on the original fiber product of charts. -/
-noncomputable def chartOverlapLeft (r l : A.affineCover.I₀) :
-    A.AffineChartLeg (A.chartOverlapBase r l) :=
-  ⟨r, leftMap A r l, rfl⟩
-
-/-- The second leg on the same original fiber product of charts. -/
-noncomputable def chartOverlapRight (r l : A.affineCover.I₀) :
-    A.AffineChartLeg (A.chartOverlapBase r l) :=
-  ⟨l, pullback.snd (A.affineCover.f r) (A.affineCover.f l), pullback.condition.symm⟩
+/-- The second projection from the same original fiber product. -/
+noncomputable def chartOverlapRight (a b : A.FramedAffineChart) :
+    A.AffineChartLeg (A.chartOverlapBase a b) :=
+  ⟨b, pullback.snd a.map b.map, pullback.condition.symm⟩
 
 /-- The full transition GL on the original geometric overlap. -/
-noncomputable def chartOverlapTransitionGL (r l : A.affineCover.I₀)
+noncomputable def chartOverlapTransitionGL (a b : A.FramedAffineChart)
     (z : P.shape.Vertex) (s : (P.signature z).SortType) :=
-  A.chartTransitionGL (A.chartOverlapLeft r l) (A.chartOverlapRight r l) z s
+  A.chartTransitionGL (A.chartOverlapLeft a b) (A.chartOverlapRight a b) z s
 
 end SHIGURE.ConstrainedChanges.PolynomialCandidateIndependent.IndependentMarkedDiagram
