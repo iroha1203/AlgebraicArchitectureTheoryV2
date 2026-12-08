@@ -1,0 +1,53 @@
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawMarkedTwoEdgePath
+import Formal.SHIGURE.Part3.SemanticChanges.NativeFixedRetainedSpecifiedRawCoefficientNestedPaths
+
+/-! # Proper nested declarations on both original marked nonflat tensor changes -/
+
+noncomputable section
+
+namespace SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked
+
+open CategoryTheory
+
+/-- Remove the original unary relation while retaining the original partial value and all its sorts. -/
+def partialContext : Specified.Context theory :=
+  { context with
+    relations := ∅
+    relationInputs := fun r => False.elim r.property }
+
+private def partialContexts : chosen.ContextFamily :=
+  ⟨fun _ => partialContext, {
+    representative := fun f => {
+      programs := (contexts.property.representative f).programs
+      relationNames := fun r => False.elim r.property
+      partialNames := (contexts.property.representative f).partialNames }
+    unit := contexts.property.unit
+    composition := contexts.property.composition
+    identificationLeft a := nomatch a
+    identificationRight a := nomatch a
+    identification a := nomatch a }⟩
+
+private theorem inside : partialContexts ≤ contexts := by
+  intro i
+  exact ⟨le_rfl, Set.empty_subset _, Set.Subset.rfl⟩
+
+/-- The nested change of context strictly drops a relation and retains the marked partial. -/
+theorem nestedRetainsPartial :
+    () ∈ (contexts.val index).relations ∧ () ∉ (partialContexts.val index).relations ∧
+      () ∈ (partialContexts.val index).partials :=
+  ⟨Set.mem_univ _, Set.notMem_empty _, Set.mem_univ _⟩
+
+private theorem partialTrees {i l : Index} (f : i ⟶ l) :
+    ComparisonSupported (kept f)
+      (RetainedPointwise.Specified.RawPullbacks.rawContext (sharedNames i) (partialContexts.val i)).total
+      (partialContexts.val l).total :=
+  sharedTrees f
+
+/-- On the actual mod-four path with both original noninvertible edges, first
+restricting the declarations compares with first extending by the nonflat mod-two map.
+The comparison lives in the same supported retained target nerve. -/
+def actualNonflatNestedPathComparison :=
+  (RawCompletion.originalSupportedNestedPaths chosen inside sharedNames (@kept) (@partialTrees)
+    (@sharedTrees) (@keptRelations) (@keptPartials) fourScalars sourceData fourToTwo 2).app originalPath
+
+end SHIGURE.SemanticChanges.TensorTheory.Specified.NativeTwoEdgeGate.Marked
